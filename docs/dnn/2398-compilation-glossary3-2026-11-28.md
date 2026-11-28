@@ -1,7 +1,9 @@
 # #2398 — les deux signatures du journal de `/Amis`, reproduites par le compilateur C# 5 intégré face à 2sxc 22
 
 **Mesures en lecture seule, 2026-11-28 de 22:30Z à 23:05Z, sur la préproduction**
-(`D:\Dev\Argumentum\DNNPlatform`, arbre servi de `dnn.argumentum.myia.io`) — rédaction close à 23:10Z.
+(`D:\Dev\Argumentum\DNNPlatform`, arbre servi de `dnn.argumentum.myia.io`) — rédaction close à 23:04Z
+(commit `dd1b0700`) ; complément à 23:12Z (§3.4, §4, §10 : l'identité des gabarits entre prod et préprod
+n'est **pas écartée**, elle n'est **pas relevée**).
 Aucune écriture sur la préprod ; aucune sur la production ; aucun `web.config` réel copié, ni exécuté.
 
 Répond aux deux volets du dispatch : *« relevé en lecture seule de la préproduction (Roslyn, CodeDom,
@@ -155,14 +157,18 @@ de l'appel.
   comportement anormal, pas une conséquence logique du refus de type) ;
 - la **topologie des lots sur la prod** : le journal montre une assembly compilée pour la vue principale
   *et* des erreurs de compilation pour les partielles — deux lots, ou une compilation non batchée ; c'est
-  la section D du contrôle (§6) qui le dira, là-bas.
+  la section D du contrôle (§6) qui le dira, là-bas ;
+- l'**identité des gabarits entre la prod et la préprod** : A5 relève, sur la préprod, la préprod contre ses
+  propres empreintes — 12/12 y est vrai par construction et n'exclut rien. La comparaison se lit par la
+  section C du contrôle **sur la prod** (ou par W2-20). Seul indice concordant à ce jour : la ligne 12 de
+  `PartTermDetails.cshtml` porte la même expression des deux côtés (web2, §1 ; reproduction, §2) — un numéro
+  de ligne, pas l'empreinte de 12 fichiers.
 
 ### 3.5 Écarté par la mesure (pour ne pas y revenir)
 
 | Hypothèse | Mesure |
 |---|---|
 | Données manquantes | 3 entités `Term` publiées, 8 `Title` non vides (web2) |
-| Gabarits différents de la préprod | **12/12 identiques** (A5 du contrôle) |
 | Chaîne Roslyn absente/incomplète sur la préprod | 318/318 fichiers de `bin/` conformes au manifeste + 32/32 dans `bin\roslyn\` (A2) |
 | Une référence manquante | sans `ToSic.Sxc.Core`, les **deux** compilateurs rendent CS0012 — jamais CS0570 |
 | Version de langage Roslyn | `/langversion:7.3` : 0 erreur |
@@ -183,6 +189,10 @@ A4 erreurs de compilation conservees : aucune erreur conservee
 A5 gabarits Glossary3 identiques a la preprod : 12/12
 -> le web.config declare deja Roslyn : R1 ne s applique pas ; le tableau de decision du document 2398 prend le relais
 ```
+
+Sur A5 : les 12 empreintes de référence que porte le contrôle sont celles de la préprod. Relevé sur la
+préprod, A5 ne peut donc rendre que 12/12 — il atteste que la référence est juste, pas que la prod y
+conforme (§3.4).
 
 Le nœud `<system.codedom>` de la préprod (812 caractères, deux compilateurs, version `4.1.0.0`) est la
 référence exacte du remède R1. Le cache (`…\Temporary ASP.NET Files\root\23eddc7c\8192315e`) porte le lot
@@ -276,11 +286,12 @@ relançant le contrôle, pas à l'avance.
 
 ## 10. Limites
 
-- Rien de ce document n'est mesuré **sur la prod** : le compilateur effectif (A1) et l'état du lot en cache
-  (A3) y restent à relever — c'est le seul geste qui manque, et il est en lecture seule.
+- Rien de ce document n'est mesuré **sur la prod** : le compilateur effectif (A1), l'état du lot en cache
+  (A3) et l'identité des 12 gabarits avec la préprod (A5) y restent à relever — c'est le geste qui manque,
+  et il est en lecture seule.
 - La reproduction hors ligne utilise les sources **générées par la préprod** ; une source générée par la
-  prod pourrait différer (même gabarit, autre compilateur) — la conclusion « Roslyn ne produit aucune des
-  deux signatures » tient sur les deux jeux.
+  prod pourrait différer (gabarits non comparés à rédaction, autre compilateur) — la conclusion « Roslyn ne
+  produit aucune des deux signatures » tient sur les deux jeux.
 - Le chiffre `web.config` prod (74 096 o) est RAPPORTÉ, pas re-mesuré ici (§1).
 
 ## 11. Qui fait quoi
@@ -304,6 +315,6 @@ relançant le contrôle, pas à l'avance.
 | `bin\Microsoft.CodeDom.Providers.DotNetCompilerPlatform.dll` (4.1.20305.0) | 37 312 o | `6c6010122934ff63` |
 | Lot Glossary3 sain en cache | 25 600 o | `28710652a87a5fd9` |
 | `web.config` préprod | 110 419 o | — (2026-11-17 15:36:26Z, CR 1205 / LF 1205) |
-| Gabarits Glossary3 | — | 12/12 identiques à l'arbre de la préprod |
+| Gabarits Glossary3 (12 fichiers : 3 éditions × 4 vues) | — | empreintes portées par le contrôle (section C) ; comparaison prod ↔ préprod **non relevée** à rédaction |
 
 Manifeste de référence : [`montee-2026-11-02/bin-manifest.tsv`](montee-2026-11-02/bin-manifest.tsv) (318 entrées).
