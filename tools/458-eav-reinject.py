@@ -851,6 +851,17 @@ def main(argv=None) -> int:
               f"{len(CURRENT_PLAN) - len(plan)} cellule(s) traduisible(s) et "
               f"{len(CURRENT_FR_PLAN) - len(fr_plan)} base(s) fr HORS perimetre : "
               f"ni evaluees, ni ecrites, et aucune comparaison de base fr pour elles")
+        # §5 de la contre-revue po-2023 c.6093174887 : une LIGNE PAR TRADUCTION
+        # NAMMEE dont la base fr n'est pas nommee. Le compte global ci-dessus ne dit
+        # pas QUELLE base n'a pas ete comparee : l'operateur qui nomme 7 traductions
+        # sans leur francais ne peut pas deviner qu'aucune base n'a ete comparee.
+        # La comparaison de base est ce qui garantit que la traduction ecrite traduit
+        # le texte reellement servi (revue ai-01 c.7038852934) : sans cette ligne,
+        # l'absence de comparaison ne se lit nulle part.
+        for p in plan:
+            if (p["entity_guid"].upper(), p["field"], "fr") not in only:
+                print(f"  base fr hors perimetre, non comparee : {p['entity_guid'][:8]}… "
+                      f"{p['field']} [{p['lang']}]")
     # En mode borne, tout le perimetre a ete NOMME : une cellule qu'un reglage ecarte
     # de l'ecriture est un refus, pas une note.
     noop = named_cells_not_written(actions, fr_actions) if only else []

@@ -99,7 +99,7 @@
 #    12. tools/test_2190-served-mindmap-inventory.py -- std-lib + git, OFFLINE : le
 #        serveur HTTP est local et jetable, aucune préprod ni réseau externe. Témoin
 #        identique au blob, mutation d'octets et route absente doivent être distingués.
-#    13. tools/test_458-eav-reinject-guards.py -- std-lib, offline, 93 cas. Charge
+#    13. tools/test_458-eav-reinject-guards.py -- std-lib, offline, 99 cas. Charge
 #        tools/458-eav-reinject.py SANS se connecter (EXP.run_query remplace par un
 #        faux qui sert des rangees synthetiques) et eprouve les gardes de refus
 #        G1-G3 de la re-injection EAV (#2326, revue c.7053569313) : chaque garde
@@ -145,9 +145,10 @@
 #        payload factice, contre six mutants. Sans shell, ce cas est saute sur un
 #        poste et ROUGE en CI : un contrat aveugle ne doit pas etre vert.
 #        Deux instruments de ce grain se lancent A LA MAIN, hors CI (ils rejouent
-#        des suites entieres) : tools/2181-reinject-mutations.py (59 mutations de
+#        des suites entieres) : tools/2181-reinject-mutations.py (64 mutations de
 #        l'outil — N1-N13 l'ecrasement nomme, N14-N34 le mode borne, N35-N59 le
-#        levier de la base fr — temoin 93/93)
+#        levier de la base fr, N60-N64 les gardes de cible manquante et la ligne §5
+#        — temoin 99/99)
 #        et tools/2181-reinject-rehearsal.py (repetition du
 #        plan entre deux registres, aucune base).
 #        Le faux run_query refuse tout SQL non attendu : une derive des
@@ -330,7 +331,7 @@ jobs:
           command -v pwsh || command -v powershell
 
       - name: Run the EAV reinject guard contract (#458 P23-24 G1-G3, P23-27 R1-R3, P23-38 R4-R5, #2181 --force, --only-cell, --fr-force)
-        # 93 cas, std-lib, offline : aucune connexion, aucun web.config. Les gardes
+        # 99 cas, std-lib, offline : aucune connexion, aucun web.config. Les gardes
         # de refus G1-G3 (paire (app, guid) multi-entites, vainqueur de carte sans
         # marge, carte non injective) sont eprouvees chacune par un temoin sain et
         # une MUTATION : la garde neutralisee dans le source doit laisser passer
@@ -344,6 +345,11 @@ jobs:
         # Depuis #2181 : --force, --only-cell, puis --fr-force (P24-54), le levier
         # nomme de la base fr du bloc — la garde « #2181 identique » du script
         # writer est jouee sous les PowerShell disponibles du runner.
+        # Depuis P24-63 (contre-revue po-2023 c.6093174887 §3.4 et §5) : les deux
+        # gardes de CIBLE MANQUANTE (MISSING_ENTITY_OR_FIELD, FR_MISSING) sont
+        # eprouvees au dry-run ET a l'apply — elles etaient anterieures a #2405 et
+        # aucun cas ne les eprouait — et la base fr hors perimetre est signalee PAR
+        # TRADUCTION, une ligne par traduction nommee dont la base n'est pas nommee.
         run: python tools/test_458-eav-reinject-guards.py
 
   eav-derive-run-registry:

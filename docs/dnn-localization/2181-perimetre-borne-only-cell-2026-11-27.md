@@ -1,6 +1,7 @@
 # `--only-cell` — le mode à blanc borné de la ré-injection EAV (#2181, W2-09/W2-14)
 
 **Date :** 2026-11-27 · **Lane :** po-2024 · **Pool :** #458, initiative après W2-14
+**Révision :** 2026-11-29, lane po-2023 — §7 (contre-revue po-2023 c.6093174887, §3.4 et §5)
 **Base :** `origin/master` `3162ae5f` (rebased après la fusion de #2373, `--force`) · **Registre :**
 `docs/dnn-localization/eav-content.csv` (pivot, pas la base)
 
@@ -8,8 +9,8 @@
 > l'exclusion » de la base fr du bloc. Ce n'est plus vrai depuis le levier nommé
 > `--fr-force GUID:CHAMP`, qui la lève **pour le seul nom de la base fr du bloc** :
 > [`2181-levier-nomme-base-fr-bloc-2026-11-28.md`](2181-levier-nomme-base-fr-bloc-2026-11-28.md).
-> Par défaut (sans le levier), tout ce qui suit tient. Les chiffres du §5 sont ceux de la date du
-> constat : la suite compte 93 cas et la batterie 59 mutations depuis P24-54.
+> Par défaut (sans le levier), tout ce qui suit tient. Les chiffres du §5 sont ceux de la révision
+> du 29/11 : la suite compte 99 cas et la batterie 64 mutations depuis P24-54.
 
 ---
 
@@ -97,8 +98,8 @@ Le mode borné ne tranche pas cette question : il la rend visible dans le dry-ru
 ## 5. Reproduire, hors ligne
 
 ```bash
-python tools/test_458-eav-reinject-guards.py     # 57 cas, aucune connexion
-python tools/2181-reinject-mutations.py          # témoin 57/57, puis 34 mutations, chacune vue par son cas
+python tools/test_458-eav-reinject-guards.py     # 99 cas, aucune connexion
+python tools/2181-reinject-mutations.py          # témoin 99/99, puis 64 mutations, chacune vue par son cas
 ```
 
 Le cas `test_la_passe_de_onze_cellules_de_w2_09_se_joue_a_blanc` rejoue la passe de W2-09 sur une
@@ -142,7 +143,56 @@ workflow ; elles sont gardées **toutes les deux**, et trois points ont changé 
   et rejoué par la batterie (N13) ; `test_mutation_sans_refus_de_rangee_rougit` garde le lien.
 - **Une batterie rejouable.** Les quinze mutations de la première version étaient jouées à la session,
   non commises. Elles sont rabattues dans `tools/2181-reinject-mutations.py` (N14-N34), aux côtés des
-  treize de `--force` (N1-N13) : 34 mutations, même témoin, même sortie. Les cinq dernières
-  (N30-N34) sont celles que la contre-revue po-2023 c.6093174887 nommait « non vues » : le plan
+  treize de `--force` (N1-N13) et des vingt-cinq du levier de base fr `--fr-force` (N35-N59) : **64
+  mutations**, même témoin, même sortie. Les cinq (N30-N34) sont celles que la contre-revue po-2023
+  c.6093174887 nommait « non vues » : le plan
   d'écriture et les bases fr réécrites reconstruits depuis le plan complet, les deux listes de
   cellules écartées rendues bloquantes hors périmètre, et le refus du `--force` hors périmètre.
+  Les cinq dernières (N60-N64) sont celles de la §7 ci-dessous.
+
+## 7. Ce que la contre-revue po-2023 (c.6093174887) a demandé après la fusion
+
+Deux points de la contre-revue n'étaient pas couverts par la suite, tous deux antérieurs à #2405
+— ils dataient d'avant le mode borné et n'avaient jamais été mesurés.
+
+### §3.4 de la revue — les deux gardes de cible manquante
+
+L'outil classe deux situations et les deux **refusent** :
+
+| Opération | Situation | Dry-run | Apply |
+| --- | --- | --- | --- |
+| `MISSING_ENTITY_OR_FIELD` | la cellule n'a pas de base (dim-0) sur la cible : l'entité/le champ n'y est pas résolu | `VERDICT: ECHEC (conflits ou cibles manquantes a arbitrer)`, rc 1 | `REFUS d'appliquer: conflits ou cibles manquantes non arbitres.`, rc 1 |
+| `FR_MISSING` | la base fr du registre n'a pas de valeur sur la cible | idem | idem |
+
+**Aucun cas ne les eprouait** : avant ce grain, le fichier de garde ne contenait ni l'un ni l'autre
+de ces noms d'opération. Une garde non eprouvée est une garde qui peut disparaître sans que rien ne
+rougisse — c'est le trou que la revue nommait.
+
+Six cas ajoutés (`GardesCiblesManquantes`), tous hors ligne, sur une cible synthétique où **une
+entité saine est présente et les entités sous test sont absentes** — le manque est la mesure :
+
+| Cas | Ce qu'il épingle |
+| --- | --- |
+| `test_le_dry_run_refuse_la_cellule_sans_entite_resolue` | `MISSING_ENTITY_OR_FIELD` au dry-run, verdict ECHEC, rc 1, **0 écriture** dimensionnée |
+| `test_l_apply_refuse_la_cellule_sans_entite_resolue` | le même manque à l'apply : refus **avant** toute écriture (et non le refus de `--backup-dir`) |
+| `test_le_dry_run_refuse_la_base_fr_sans_valeur_sur_la_cible` | `FR_MISSING` au dry-run |
+| `test_l_apply_refuse_la_base_fr_sans_valeur_sur_la_cible` | le même à l'apply |
+| `test_une_cellule_absente_des_deux_cotes_signale_les_deux_manques` | une entité absente des deux côtés : les deux gardes se mesurent sur la même cellule |
+
+Cinq mutations correspondantes (N60-N64) retirent chacune une garde de l'outil — ou la ligne §5 —
+et le cas qui la fixe rougit, et lui seul.
+
+### §5 de la revue — la base fr hors périmètre, signalée par traduction
+
+Le compte global (« N base(s) fr HORS perimetre ») ne dit pas **quelle** base n'a pas été
+comparée. L'opérateur qui nomme sept traductions sans leur français ne peut pas deviner qu'aucune
+base n'a été comparée — et la comparaison de base est ce qui garantit que la traduction écrite
+traduisait le texte réellement servi (revue ai-01 c.7038852934).
+
+L'outil imprime désormais **une ligne par traduction nommée dont la base fr n'est pas nommée** :
+
+    base fr hors perimetre, non comparee : AAAAAAAA… Title [en]
+
+Le cas `test_la_base_fr_non_nommee_est_signalee_par_traduction` l'épingle (mutation N64 : sans
+ligne, le cas rougit). Hors `--only-cell`, la ligne n'apparaît pas : toutes les bases fr y sont
+comparées, il n'y a rien à signaler.

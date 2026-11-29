@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""#2181 / P24-51, P24-55 et P24-54 - batterie de mutations du controle nomme, INDEPENDANTE des gardes.
+"""#2181 / P24-51, P24-55, P24-54 et P24-63 - batterie de mutations du controle nomme, INDEPENDANTE des gardes.
 
     python tools/2181-reinject-mutations.py [--work-dir <dossier>]
 
 Chaque mutation est une reecriture textuelle de `tools/458-eav-reinject.py` appliquee a
-une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (93 cas) est
+une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (99 cas) est
 rejouee sur la copie et doit rougir sur le cas nomme d'avance. La copie NON mutee
-(temoin) doit rester 93/93 : sans ce temoin, un rouge ne prouverait rien.
+(temoin) doit rester 99/99 : sans ce temoin, un rouge ne prouverait rien.
 
-TROIS SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
+QUATRE SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
 `--only-cell` (P24-55) — d'abord jouees en batterie de session non commise, elles sont
 ici pour etre rejouables par qui relit ; N30-N34 : les cinq mutations de la contre-revue
 po-2023 de ce mode. N35-N59 : le levier nomme de la base fr du bloc, `--fr-force`
 (P24-54) — parseur, classification, perimetre, transmission, writer, garde « #2181
-identique », post-contrat, rapport et fichier de resultat.
+identique », post-contrat, rapport et fichier de resultat. N60-N64 : les deux gardes de
+CIBLE MANQUANTE et la ligne §5 (P24-63, contre-revue po-2023 c.6093174887 §3.4).
 
 POURQUOI une batterie a part. Les mutations vivantes de la suite (ForceNomme.mutation,
 WriterForce.check/block) eprouvent les HELPERS de la suite : elles etablissent que
@@ -286,6 +287,31 @@ MUTATIONS = [
     ("N59 le fichier de resultat porte la cle du levier meme sans levier",
      [("    if nomme:\n", "    if True:\n")],
      "test_sans_fr_force_une_base_intacte_est_conforme"),
+    # P24-63 (§3.4 de la contre-revue po-2023 c.6093174887) : les deux gardes de
+    # CIBLE MANQUANTE, et la ligne §5. Ces gardes sont ANTERIEURES a #2405 et
+    # n'etaient eprouvees par AUCUN cas : une garde non eprouvee est une garde qui
+    # peut disparaitre sans que rien ne rougisse. Chaque mutation retire UNE garde ;
+    # le cas qui la fixe est nomme d'avance.
+    ("N60 la cible manquante ne bloque plus le dry-run",
+     [("        hard = conflicts or missing or fr_missing",
+       "        hard = conflicts or fr_missing")],
+     "test_le_dry_run_refuse_la_cellule_sans_entite_resolue"),
+    ("N61 la cible manquante ne bloque plus l'apply",
+     [("    if conflicts or missing or fr_missing:",
+       "    if conflicts or fr_missing:")],
+     "test_l_apply_refuse_la_cellule_sans_entite_resolue"),
+    ("N62 la base fr sans valeur ne bloque plus le dry-run",
+     [("        hard = conflicts or missing or fr_missing",
+       "        hard = conflicts or missing")],
+     "test_le_dry_run_refuse_la_base_fr_sans_valeur_sur_la_cible"),
+    ("N63 la base fr sans valeur ne bloque plus l'apply",
+     [("    if conflicts or missing or fr_missing:",
+       "    if conflicts or missing:")],
+     "test_l_apply_refuse_la_base_fr_sans_valeur_sur_la_cible"),
+    ("N64 la base fr hors perimetre n'est plus signalee par traduction",
+     [('            if (p["entity_guid"].upper(), p["field"], "fr") not in only:',
+       "            if False:")],
+     "test_la_base_fr_non_nommee_est_signalee_par_traduction"),
 ]
 
 

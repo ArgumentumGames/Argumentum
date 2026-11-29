@@ -1944,5 +1944,211 @@ class PostContratLevier(unittest.TestCase):
                          (27942, self.AVANT))
 
 
+class GardesCiblesManquantes(unittest.TestCase):
+    """#2181 / P24-63 (§3.4 de la contre-revue po-2023 c.6093174887) : les deux gardes
+    de CIBLE MANQUANTE, au dry-run ET à l'apply.
+
+    L'outil classe deux situations distinctes, et les deux REFUSENT :
+
+    - `MISSING_ENTITY_OR_FIELD` — une cellule dont l'entité/le champ n'est pas résolu
+      sur la cible (pas de base dim-0 pour ce couple (app, GUID, champ)) ;
+    - `FR_MISSING` — une base fr du registre dont la cible ne porte aucune valeur de
+      base : la réécriture porterait alors sur un texte qui n'est pas celui qui est
+      servi.
+
+    Elles bloquent le dry-run (« VERDICT: ECHEC (conflits ou cibles manquantes a
+    arbitrer) », rc 1) ET l'apply (« REFUS d'appliquer: conflits ou cibles manquantes
+    non arbitres. », rc 1).
+
+    **Aucun cas ne les eprouait.** Avant ce grain, le fichier de garde ne contenait ni
+    l'un ni l'autre de ces deux noms d'opération : une garde non eprouvée est une garde
+    qui peut disparaître sans que rien ne rougisse. Le trou est ANTERIEUR à #2405 — les
+    deux gardes sont plus anciennes que le mode borné.
+
+    Cible synthetique : UNE entité saine (base fr presente et concordante) et des
+    entités ABSENTES de la cible — le manque est la mesure. Tout est hors ligne :
+    registre synthetique sur disque, `EXP.run_query` remplacé, `EXP.read_connection_string`
+    factice, `run_writer` remplacé par un capteur qui n'écrit rien. Aucun `curl`,
+    aucune base, aucun PowerShell.
+    """
+
+    SAIN = "AAAAAAAA-0000-0000-0000-0000000000AA"
+    ABSENTE_TRAD = "BBBBBBBB-0000-0000-0000-0000000000BB"
+    ABSENTE_FR = "CCCCCCCC-0000-0000-0000-0000000000CC"
+    ABSENTE_LES_DEUX = "DDDDDDDD-0000-0000-0000-0000000000DD"
+
+    def setUp(self):
+        self.mod = load_tool()
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="cibles-manquantes-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.registry = self.tmp / "eav-content.csv"
+        self.fr_report = self.tmp / "fr-report.json"
+        self.log = self.TargetLog()
+        # Le writer est remplace PAR TOUT : si une garde disparait, le run doit
+        # s'echouer sur l'assertion du cas, pas executer un script PowerShell.
+        self.mod.run_writer = lambda *a, **k: 0
+        self.write_registry([])
+
+    # -- le registre synthetique ---------------------------------------------------
+    def write_registry(self, rows):
+        """Ecrase le registre : une liste de (guid, champ, {langue: valeur})."""
+        header = ("key,app_id,content_type,entity_guid,field,field_type,value_kind,"
+                  "fr,en,ru,pt,es,ar,fa,zh")
+        with open(self.registry, "w", newline="", encoding="utf-8") as fh:
+            fh.write(header + "\r\n")
+            for guid, field, langs in rows:
+                vals = [f"{guid}|{field}", "33", "Content", guid, field, "String", "editorial"]
+                vals += [langs.get(lang, "") for lang in ("fr",) + tuple(self.mod.LANGS)]
+                fh.write(",".join('"%s"' % v.replace('"', '""') for v in vals) + "\r\n")
+
+    def registre_sain(self):
+        """L'entite SAINE : sa base fr est presente sur la cible et concorde."""
+        return (self.SAIN, "Title", {"fr": "Base A"})
+
+    class TargetLog:
+        """Cible synthetique : une seule entite reellement presente, les autres absentes."""
+
+        def __init__(self):
+            self.sqls = []
+
+        def __call__(self, conn, sql):
+            self.sqls.append(sql)
+            if "HAVING COUNT(DISTINCT e.EntityId) > 1" in sql:
+                return []
+            if "e.EntityId AS eid" in sql:
+                return []
+            if "FROM TsDynDataApp" in sql:
+                return [{"app": 33, "zone": 3}]
+            if "FROM TsDynDataDimension" in sql:
+                spec = importlib.util.spec_from_file_location(
+                    "eavexp_probe3", HERE / "458-eav-content-export.py")
+                exp = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(exp)
+                return [{"id": 7 + i, "ext": ext, "zone": 3}
+                        for i, ext in enumerate(sorted(exp.DIM_EXTERNAL_KEY.values()))
+                        if ext != "fr-FR"]
+            if "ct.Name IN" in sql and "vd.ValueId IS NULL" in sql:  # build_app_map
+                return [{"app": 33, "g": "AAAAAAAA-0000-0000-0000-0000000000AA",
+                         "f": "Title", "val": "Base A"}]
+            if "TOP 1 v.ValueId AS vid" in sql:  # preservation du bloc #2181
+                return [{"vid": 27942, "val": "Corps servi (plus long)"}]
+            if "CONVERT(nvarchar(64), e.EntityGuid) AS g, e.EntityId AS id" in sql:
+                return []
+            if "ORDER BY app, entity_guid, field, dimension_id, vid" in sql:
+                return self.rows()
+            raise AssertionError("SQL inattendu sous cible synthetique:\n" + sql[:200])
+
+        def rows(self):
+            # Une seule entite presente : sa base (dim 0). Les entites sous test
+            # n'ont AUCUNE rangee — c'est la mesure du manque.
+            return [{"app": 33, "entity_guid": "AAAAAAAA-0000-0000-0000-0000000000AA",
+                     "entity_id": 15001, "field": "Title", "dimension_id": None,
+                     "vid": 700, "val": "Base A"}]
+
+    def run_main(self, extra=()):
+        self.mod.EXP.run_query = self.log
+        self.mod.EXP.read_connection_string = lambda p: "Server=synthetic;Database=x"
+        argv = ["--config", str(self.tmp / "web.config"), "--registry", str(self.registry),
+                "--fr-report", str(self.fr_report)] + list(extra)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = self.mod.main(argv)
+        return rc, buf.getvalue()
+
+    # -- MISSING_ENTITY_OR_FIELD ---------------------------------------------------
+    def test_le_dry_run_refuse_la_cellule_sans_entite_resolue(self):
+        """Une cellule dont l'entite n'est pas resolue sur la cible : le dry-run ECHOUCE."""
+        self.write_registry([
+            self.registre_sain(),
+            (self.ABSENTE_TRAD, "Title", {"en": "B en"}),
+        ])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("MISSING_ENTITY_OR_FIELD: 1", out)
+        self.assertIn("1 cellule(s) sans entite/champ resolu sur la cible", out)
+        self.assertIn("VERDICT: ECHEC (conflits ou cibles manquantes a arbitrer)", out)
+        # Une cible manquante n'est PAS une ecriture : rien n'est dimensionne.
+        self.assertIn("DRY-RUN: 0 ecriture(s)", out)
+
+    def test_l_apply_refuse_la_cellule_sans_entite_resolue(self):
+        """Meme manque, a l'apply : le refus precede toute ecriture."""
+        self.write_registry([
+            self.registre_sain(),
+            (self.ABSENTE_TRAD, "Title", {"en": "B en"}),
+        ])
+        rc, out = self.run_main(["--apply", "--backup-dir", str(self.tmp / "backup")])
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn("REFUS d'appliquer: conflits ou cibles manquantes non arbitres.", out)
+        # Le refus vient de la cible manquante, pas d'un forgot de sauvegarde.
+        self.assertNotIn("--apply exige --backup-dir", out)
+
+    # -- FR_MISSING ----------------------------------------------------------------
+    def test_le_dry_run_refuse_la_base_fr_sans_valeur_sur_la_cible(self):
+        """Une base fr que la cible ne porte pas : le dry-run ECHOUCE."""
+        self.write_registry([
+            self.registre_sain(),
+            (self.ABSENTE_FR, "Title", {"fr": "Base C du registre"}),
+        ])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("FR_MISSING: 1", out)
+        self.assertIn("1 cellule(s) de base fr SANS valeur sur la cible", out)
+        self.assertIn("VERDICT: ECHEC (conflits ou cibles manquantes a arbitrer)", out)
+
+    def test_l_apply_refuse_la_base_fr_sans_valeur_sur_la_cible(self):
+        """Meme base fr absente, a l'apply : le refus precede toute ecriture."""
+        self.write_registry([
+            self.registre_sain(),
+            (self.ABSENTE_FR, "Title", {"fr": "Base C du registre"}),
+        ])
+        rc, out = self.run_main(["--apply", "--backup-dir", str(self.tmp / "backup")])
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn("REFUS d'appliquer: conflits ou cibles manquantes non arbitres.", out)
+        self.assertNotIn("--apply exige --backup-dir", out)
+
+    # -- les deux a la fois ---------------------------------------------------------
+    def test_une_cellule_absente_des_deux_cotes_signale_les_deux_manques(self):
+        """Une entite absente de la cible, avec une base fr ET une traduction.
+
+        Les deux gardes sont alors mesurees sur la meme cellule : l'entite n'existe
+        pas sur la cible, donc ni sa base ni sa traduction n'ont de support.
+        """
+        self.write_registry([
+            self.registre_sain(),
+            (self.ABSENTE_LES_DEUX, "Title", {"fr": "Base D du registre", "en": "D en"}),
+        ])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("MISSING_ENTITY_OR_FIELD: 1", out)
+        self.assertIn("FR_MISSING: 1", out)
+        self.assertIn("1 cellule(s) sans entite/champ resolu sur la cible", out)
+        self.assertIn("1 cellule(s) de base fr SANS valeur sur la cible", out)
+        self.assertIn("VERDICT: ECHEC (conflits ou cibles manquantes a arbitrer)", out)
+
+    # -- §5 : la base fr hors perimetre, signalee PAR TRADUCTION --------------------
+    def test_la_base_fr_non_nommee_est_signalee_par_traduction(self):
+        """§5 : une LIGNE PAR traduction nommee dont la base fr n'est pas nommee.
+
+        Le compte global (« N base(s) fr HORS perimetre ») ne dit pas QUELLE base n'a
+        pas ete comparee. L'operateur qui nomme sept traductions sans leur francais
+        doit lire, pour chacune, que sa base n'a pas ete comparee — c'est la
+        comparaison qui garantit que la traduction traduisait le texte servi.
+        """
+        self.write_registry([(self.SAIN, "Title", {"fr": "Base A", "en": "A en"})])
+        # Hors perimetre : toutes les bases fr sont comparees, rien a signaler.
+        rc, out = self.run_main()
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertNotIn("base fr hors perimetre, non comparee", out)
+        # Traduction nommee SANS sa base : une ligne, qui la nomme.
+        rc, out = self.run_main(["--only-cell", f"{self.SAIN}:Title:en"])
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("base fr hors perimetre, non comparee : AAAAAAAA… Title [en]", out)
+        # La base nommee en plus : plus rien a signaler.
+        rc, out = self.run_main(["--only-cell", f"{self.SAIN}:Title:en",
+                                 "--only-cell", f"{self.SAIN}:Title:fr"])
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertNotIn("base fr hors perimetre, non comparee", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
