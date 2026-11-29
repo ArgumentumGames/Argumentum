@@ -501,8 +501,8 @@ if ($PSVersionTable.PSEdition -ne 'Desktop') {
                         }
                     }
                 }
-                if ($undetailed -gt 0) { '      ... ' + $undetailed + ' lot(s) de cette famille mesure(s) mais non detaille(s) (-MaxLotsPerFamily ' + $MaxLotsPerFamily + ')' }
                 }
+                if ($undetailed -gt 0) { '      ... ' + $undetailed + ' lot(s) de cette famille mesure(s) mais non detaille(s) (-MaxLotsPerFamily ' + $MaxLotsPerFamily + ')' }
             }
             '   -- fichiers .err du cache mentionnant Glossary3 --'
             $errs = @(Get-ChildItem -LiteralPath $cr -Recurse -File -Filter '*.err' -ErrorAction SilentlyContinue)
@@ -529,14 +529,24 @@ if ($PSVersionTable.PSEdition -ne 'Desktop') {
 }
 
 if ($ProbeDll) {
-    '== D-bis. sonde directe sur un lot : ' + $ProbeDll + ' =='
-    if (-not (Test-Path -LiteralPath $ProbeDll)) { '   DLL absente : ' + $ProbeDll }
-    elseif ($PSVersionTable.PSEdition -ne 'Desktop') { '   SONDE SAUTEE : Windows PowerShell 5.1 requis' }
-    else {
-        $script:Seen = 0; $script:WithBody = 0; $script:Bodyless = 0; $script:Unmeasured = 0
-        [System.AppDomain]::CurrentDomain.add_ReflectionOnlyAssemblyResolve($script:Resolver)
-        try { (Get-BatchDescription $ProbeDll @((Join-Path $Root 'bin'), (Split-Path -Parent $ProbeDll), $fxDir) '') | ForEach-Object { $_ } }
-        finally { [System.AppDomain]::CurrentDomain.remove_ReflectionOnlyAssemblyResolve($script:Resolver) }
+    # The probe is a COMFORT, never a condition of the verdict : whatever it does (absent path,
+    # directory instead of a file, invalid characters, assembly that cannot be read), the section E
+    # below must still be printed - the probe used to be able to swallow the whole verdict A3.
+    try {
+        '== D-bis. sonde directe sur un lot : ' + $ProbeDll + ' =='
+        if (Test-Path -LiteralPath $ProbeDll -PathType Container) { '   REFUSE : -ProbeDll doit nommer un FICHIER .dll, pas un repertoire : ' + $ProbeDll }
+        elseif (-not (Test-Path -LiteralPath $ProbeDll -PathType Leaf)) { '   DLL absente : ' + $ProbeDll }
+        elseif ($PSVersionTable.PSEdition -ne 'Desktop') { '   SONDE SAUTEE : Windows PowerShell 5.1 requis' }
+        else {
+            # the counters of the probe are reset: the verdict of A3 was computed before (section D)
+            $script:Seen = 0; $script:WithBody = 0; $script:Bodyless = 0; $script:Unmeasured = 0
+            [System.AppDomain]::CurrentDomain.add_ReflectionOnlyAssemblyResolve($script:Resolver)
+            try { (Get-BatchDescription $ProbeDll @((Join-Path $Root 'bin'), (Split-Path -Parent $ProbeDll), $fxDir) '') | ForEach-Object { $_ } }
+            finally { [System.AppDomain]::CurrentDomain.remove_ReflectionOnlyAssemblyResolve($script:Resolver) }
+        }
+    } catch {
+        '   SONDE ECHOUEE : ' + $_.Exception.GetType().Name + ' : ' + $_.Exception.Message
+        '   (le verdict A3 ci-dessous ne depend pas de cette sonde)'
     }
 }
 
