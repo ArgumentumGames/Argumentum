@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""#2181 / P24-51, P24-55 et P24-54 - batterie de mutations du controle nomme, INDEPENDANTE des gardes.
+"""#2181 / P24-51, P24-55, P24-54 et P24-63 - batterie de mutations du controle nomme, INDEPENDANTE des gardes.
 
     python tools/2181-reinject-mutations.py [--work-dir <dossier>]
 
 Chaque mutation est une reecriture textuelle de `tools/458-eav-reinject.py` appliquee a
-une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (93 cas) est
+une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (99 cas) est
 rejouee sur la copie et doit rougir sur le cas nomme d'avance. La copie NON mutee
-(temoin) doit rester 93/93 : sans ce temoin, un rouge ne prouverait rien.
+(temoin) doit rester 99/99 : sans ce temoin, un rouge ne prouverait rien.
 
-TROIS SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
+QUATRE SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
 `--only-cell` (P24-55) — d'abord jouees en batterie de session non commise, elles sont
 ici pour etre rejouables par qui relit ; N30-N34 : les cinq mutations de la contre-revue
 po-2023 de ce mode. N35-N59 : le levier nomme de la base fr du bloc, `--fr-force`
 (P24-54) — parseur, classification, perimetre, transmission, writer, garde « #2181
-identique », post-contrat, rapport et fichier de resultat.
+identique », post-contrat, rapport et fichier de resultat. N60-N64 : les deux gardes de
+CIBLE MANQUANTE et la ligne §5 (P24-63, contre-revue po-2023 c.6093174887 §3.4).
+N65-N66 : ce que la PR #2431 REVENDIQUAIT sans l'EPINGLER (contre-revue po-2024
+c.7254313361, reserves A et B) — une ligne PAR traduction nommee, et le refus d'apply
+AVANT tout appel du writer.
 
 POURQUOI une batterie a part. Les mutations vivantes de la suite (ForceNomme.mutation,
 WriterForce.check/block) eprouvent les HELPERS de la suite : elles etablissent que
@@ -286,6 +290,57 @@ MUTATIONS = [
     ("N59 le fichier de resultat porte la cle du levier meme sans levier",
      [("    if nomme:\n", "    if True:\n")],
      "test_sans_fr_force_une_base_intacte_est_conforme"),
+    # P24-63 (§3.4 de la contre-revue po-2023 c.6093174887) : les deux gardes de
+    # CIBLE MANQUANTE, et la ligne §5. Ces gardes sont ANTERIEURES a #2405 et
+    # n'etaient eprouvees par AUCUN cas : une garde non eprouvee est une garde qui
+    # peut disparaitre sans que rien ne rougisse. Chaque mutation retire UNE garde ;
+    # le cas qui la fixe est nomme d'avance.
+    ("N60 la cible manquante ne bloque plus le dry-run",
+     [("        hard = conflicts or missing or fr_missing",
+       "        hard = conflicts or fr_missing")],
+     "test_le_dry_run_refuse_la_cellule_sans_entite_resolue"),
+    ("N61 la cible manquante ne bloque plus l'apply",
+     [("    if conflicts or missing or fr_missing:",
+       "    if conflicts or fr_missing:")],
+     "test_l_apply_refuse_la_cellule_sans_entite_resolue"),
+    ("N62 la base fr sans valeur ne bloque plus le dry-run",
+     [("        hard = conflicts or missing or fr_missing",
+       "        hard = conflicts or missing")],
+     "test_le_dry_run_refuse_la_base_fr_sans_valeur_sur_la_cible"),
+    ("N63 la base fr sans valeur ne bloque plus l'apply",
+     [("    if conflicts or missing or fr_missing:",
+       "    if conflicts or missing:")],
+     "test_l_apply_refuse_la_base_fr_sans_valeur_sur_la_cible"),
+    ("N64 la base fr hors perimetre n'est plus signalee par traduction",
+     [('            if (p["entity_guid"].upper(), p["field"], "fr") not in only:',
+       "            if False:")],
+     "test_la_base_fr_non_nommee_est_signalee_par_traduction"),
+    # N65-N66 : les deux reserves de la contre-revue po-2024 (c.7254313361) sur la
+    # PR #2431. Elles ne sont visibles qu'APRES que les cas les eprouvent — chacune
+    # a laisse la suite 99/99 VERTE sur la tete 7c28dc7f :
+    #   - N65 = sa V1 : un cas a UNE traduction nommee ne distingue pas « une ligne
+    #     par traduction » de « une ligne, la premiere » ;
+    #   - N66 = sa V6 : le capteur du writer etait muet (lambda: 0) — « le refus
+    #     precede toute ecriture » n'etait tenu par aucun cas.
+    # N66 nomme des arguments qui EXISTENT a cette ligne (backup_dir et stamp ne sont
+    # definis qu'APRES le refus) : le rouge doit venir de l'assertion du cas, pas
+    # d'un NameError.
+    ("N65 la ligne §5 n'est imprimee que pour la premiere traduction",
+     [('        for p in plan:\n'
+       '            if (p["entity_guid"].upper(), p["field"], "fr") not in only:',
+       '        for p in plan[:1]:\n'
+       '            if (p["entity_guid"].upper(), p["field"], "fr") not in only:')],
+     "test_la_base_fr_non_nommee_est_signalee_par_traduction"),
+    ("N66 le refus d'apply passe APRES un appel du writer",
+     [('    if conflicts or missing or fr_missing:\n'
+       '        print("REFUS d\'appliquer: conflits ou cibles manquantes non arbitres.")\n'
+       '        return 1',
+       '    if conflicts or missing or fr_missing:\n'
+       '        run_writer(conn, writes, fr_writes, pres_before,\n'
+       '                   pathlib.Path(args.backup_dir or "."), "20260101T000000Z", app_map_info["map"])\n'
+       '        print("REFUS d\'appliquer: conflits ou cibles manquantes non arbitres.")\n'
+       '        return 1')],
+     "test_l_apply_refuse_la_cellule_sans_entite_resolue"),
 ]
 
 
