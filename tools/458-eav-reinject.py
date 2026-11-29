@@ -64,6 +64,18 @@ le nom, rien ne change : le bloc reste FR_EXCLUDED, et la sortie, le rapport et 
 fichier de resultat sont ceux d'avant, octet pour octet (deux phrases pres, qui
 disaient qu'aucune option ne levait l'exclusion).
 
+CARTE D'APPS NOMMEE (--app-map APP_REGISTRE:APP_CIBLE ; P24-67, arbitrage ai-01
+c.7256010935). G2 reconnait une app cible par son CONTENU fr. Une app du registre qui
+n'a qu'UNE cellule de base fr est donc irresolvable des que cette cellule change :
+mesure web2 (W2-19, c.7251421746) — app 48, `cells_fr: 1, matched: 0`, REFUS (G2)
+alors qu'un SEUL candidat porte son GUID. --app-map nomme la cible pour CETTE SEULE
+app (cumulable), comme --force nomme une cellule. Nommer ne cree pas une identite :
+l'app nommee doit etre candidate, partager au moins un GUID avec l'app du registre, et
+aucun autre candidat ne doit en partager autant (meme exigence de marge que G2) ; G3
+(carte injective) reste inchangee. La preuve imprime « carte NOMMEE » avec le compte
+de GUID communs, pour qu'on ne la prenne pas pour une carte mesuree. Sans le levier,
+rien ne change : sortie, rapports et ecritures sont ceux d'avant.
+
 FRANCAIS DE BASE (revue ai-01 c.7038852934). La colonne `fr` du registre est comparee
 a la valeur de base (dim-0) de la cible — sur l'entite epingle par la carte (app, guid).
 Au sein d'une (entite, attribut) plusieurs rangees dim-0 peuvent coexister (2sxc
@@ -95,6 +107,8 @@ USAGE
   # levier NOMME de la base fr du bloc #2181 (P24-54) : dry-run, puis apply
   python tools/458-eav-reinject.py --config <web.config cible> --fr-force 8A8636A4-069A-4692-A139-4773B161931B:Text
   python tools/458-eav-reinject.py --config <web.config cible> --fr-force 8A8636A4-069A-4692-A139-4773B161931B:Text --apply --backup-dir <hors-depot>
+  # carte d'apps NOMMEE (P24-67) : l'app 48 du registre joue vers l'app 48 de la cible
+  python tools/458-eav-reinject.py --config <web.config cible> --app-map 48:48
 """
 from __future__ import annotations
 
@@ -118,6 +132,9 @@ REGISTRY = EXP.REPO_ROOT / "docs" / "dnn-localization" / "eav-content.csv"
 LANGS = EXP.LANGS  # ["en","ru","pt","es","ar","fa","zh"]
 CURRENT_PLAN: list[dict] = []      # cellules traductibles (7 langues)
 CURRENT_FR_PLAN: list[dict] = []   # cellules de base fr (comparaison FR_* )
+# Carte NOMMEE par --app-map (P24-67) : {app du registre: app de la cible}. Lu par
+# build_app_map comme fetch_target lit CURRENT_PLAN — pose par main(), vide sans levier.
+CURRENT_NAMED_APP_MAP: dict = {}
 
 # 7 articles News de #2182, par GUID (ids dependent de la base ; sur le staging ils sont
 # 12020-12026, sur la preprod 12011-12017). Mesures: docs/dnn-localization/2182-*.
@@ -192,6 +209,41 @@ def build_fr_plan(reg_rows: list[dict]) -> list[dict]:
     return plan
 
 
+def named_candidate(a: int, tgt: int, scored, common, n_guids: int) -> dict:
+    """Candidat NOMME par --app-map (P24-67, arbitrage ai-01 c.7256010935).
+
+    Nommer ne cree pas une identite. --app-map remplace le departage par le CONTENU
+    pour une seule app du registre ; l'outil exige alors, sur les candidats MESURES
+    (meme content type, GUIDs du registre portes par la cible) :
+
+      G4  l'app nommee est candidate ET partage au moins un GUID avec l'app du
+          registre — sinon le nom designe une app qui ne porte rien de ce qu'on
+          veut ecrire ;
+      G5  aucun autre candidat ne partage AUTANT de GUIDs — nommer ne departage
+          pas une egalite : c'est la meme absence de marge que G2, seulement ecrite
+          a la main par l'operateur ;
+      G3  (dans build_app_map, inchangee) la carte entiere reste injective.
+
+    Rend l'entree de score du candidat nomme. `common` = {app candidate: nombre de
+    GUIDs communs avec l'app du registre}.
+    """
+    by_app = {s["app"]: s for s in scored}
+    if tgt not in by_app:
+        raise SystemExit(f"REFUS (G4): app {a} — app cible nommee {tgt} n'est pas candidate "
+                         f"(candidats {sorted(by_app)}) — nommer ne cree pas une identite")
+    if common[tgt] == 0:
+        raise SystemExit(f"REFUS (G4): app {a} — app cible nommee {tgt} sans aucun GUID commun "
+                         f"avec l'app du registre ({n_guids} GUID(s) cote registre) — nommer "
+                         f"ne cree pas une identite")
+    rivaux = sorted(s["app"] for s in scored
+                    if s["app"] != tgt and common[s["app"]] >= common[tgt])
+    if rivaux:
+        raise SystemExit(f"REFUS (G5): app {a} — carte nommee sans marge : l'app {tgt} partage "
+                         f"{common[tgt]} GUID(s) avec le registre, autant qu'un autre candidat "
+                         f"{rivaux} — nommer ne departage pas une egalite: {scored}")
+    return by_app[tgt]
+
+
 def build_app_map(conn, reg_rows) -> dict:
     """Carte app_registre -> app de LA base cible, mesuree a chaque execution.
 
@@ -208,6 +260,13 @@ def build_app_map(conn, reg_rows) -> dict:
     pour la quasi-totalite de ses cellules ; la copie demo ne le dit jamais. Sur la
     preprod la carte est l'identite ; sur le staging elle mappe vers les apps de la
     copie de prod. Vainqueur sans marge => REFUS (arbitrage, pas de hasard).
+
+    Carte NOMMEE (--app-map, P24-67) : une app du registre presente dans
+    CURRENT_NAMED_APP_MAP n'est pas departagee par le contenu — la cible est celle que
+    l'operateur a nommee, et l'outil exige qu'elle soit candidate, qu'elle partage au
+    moins un GUID, et qu'aucun rival n'en partage autant (G4, G5 : named_candidate).
+    G3 s'applique a la carte entiere, nommee ou non. Sans levier, ce qui suit ne
+    change pas : la carte, la preuve imprimee et l'evidence sont celles d'avant.
     """
     per_app = {}  # app registre -> {"guids", "cts", "cells": [(guid, field, fr)]}
     for r in reg_rows:
@@ -217,6 +276,7 @@ def build_app_map(conn, reg_rows) -> dict:
         if r.get("fr"):
             d["cells"].append((g, r["field"], r["fr"]))
     amap, evidence = {}, []
+    named_map = CURRENT_NAMED_APP_MAP or {}
     for a, d in sorted(per_app.items()):
         in_g = ", ".join("'" + g + "'" for g in sorted(d["guids"]))
         cts = ", ".join("'" + c.replace("'", "''") + "'" for c in sorted(d["cts"]))
@@ -237,6 +297,11 @@ WHERE e.TransDeletedId IS NULL AND vd.ValueId IS NULL
         for r in vals:
             key = (r["g"].upper(), r["f"])
             by_cand.setdefault(int(r["app"]), {}).setdefault(key, set()).add(r["val"] or "")
+        # GUIDs communs de chaque candidat avec l'app du registre — intersection,
+        # pas `overlap_guids` (qui compte les GUIDs portes par le candidat, sans
+        # intersection avec ceux du registre). Mesure a part : `scored` reste la
+        # structure imprimee par G2 et ecrite au rapport, octet pour octet.
+        common = {cand: len({g for g, _ in kv} & d["guids"]) for cand, kv in by_cand.items()}
         cells = d["cells"] or []
         scored = []
         for cand, kv in sorted(by_cand.items()):
@@ -246,6 +311,19 @@ WHERE e.TransDeletedId IS NULL AND vd.ValueId IS NULL
         scored.sort(key=lambda s: (-s["matched"], -s["overlap_guids"]))
         if not scored:
             raise SystemExit(f"REFUS: app {a} du registre introuvable sur la cible (aucun GUID reconnu)")
+        if a in named_map:
+            # Carte NOMMEE : les trois refus sont dans named_candidate (G4, G5) puis
+            # G3, plus bas, sur la carte entiere. Les cles de preuve supplementaires
+            # ne sont ajoutees QUE sur cette ligne, pour que la sortie d'un run sans
+            # levier reste octet pour octet celle d'avant.
+            win = named_candidate(a, named_map[a], scored, common, len(d["guids"]))
+            amap[a] = win["app"]
+            evidence.append({"registry_app": a, "target_app": win["app"],
+                             "matched": f"{win['matched']}/{win['cells_fr']}",
+                             "candidats": scored,
+                             "nommee": f"--app-map {a}:{win['app']}",
+                             "guids_communs": f"{common[win['app']]}/{len(d['guids'])}"})
+            continue
         win = scored[0]
         # G2 (revue ai-01 c.7053569313) : un vainqueur sans marge = un choix au hasard.
         # - matched == 0 : le contenu n'a rien departage (candidat sans fr reconnu, ou
@@ -276,10 +354,20 @@ WHERE e.TransDeletedId IS NULL AND vd.ValueId IS NULL
 
 
 def print_app_map(evidence) -> None:
-    """Imprime la carte mesuree : une ligne par app du registre, avec ses marges."""
+    """Imprime la carte : une ligne par app du registre, avec ses marges.
+
+    Une app resolue par --app-map est imprimee « carte NOMMEE », avec le compte de
+    GUID communs : c'est un nom VERIFIE, pas une mesure de contenu — sa ligne ne
+    doit pas se lire comme les autres (arbitrage ai-01 c.7256010935).
+    """
     print("carte d'apps (registre -> cible, mesuree a l'execution) :")
     for e in evidence:
         cands = ", ".join(f"{c['app']}:{c['matched']}/{c['cells_fr']}" for c in e["candidats"])
+        if e.get("nommee"):
+            print(f"  app {e['registry_app']} -> {e['target_app']} "
+                  f"(carte NOMMEE {e['nommee']} ; GUID communs {e['guids_communs']} ; "
+                  f"fr reconnu {e['matched']} ; candidats {cands})")
+            continue
         print(f"  app {e['registry_app']} -> {e['target_app']} "
               f"(fr reconnu {e['matched']} ; candidats {cands})")
 
@@ -592,6 +680,9 @@ def compute_actions(plan, target, app_map, allow_preserved=False, force=None):
 # (145 GUIDs distincts, 145 prefixes distincts au registre le 24/11 — un etat mesure,
 # pas une promesse du registre).
 FORCE_GUID_RE = re.compile(r"^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$")
+# Un AppId de --app-map (P24-67) : chiffres ASCII, rien d'autre (pas de signe, pas de
+# zero de tete — `48` s'ecrit `48`).
+APP_MAP_ID_RE = re.compile(r"^(?:0|[1-9][0-9]*)$")
 WRITE_OPS = ("INSERT", "UPDATE", "FORCE")
 
 
@@ -682,6 +773,19 @@ def parse_fr_force(item: str):
     return (parts[0].upper(), parts[1])
 
 
+def parse_app_map(item: str):
+    """`APP_REGISTRE:APP_CIBLE` -> (int, int), sinon None.
+
+    Les AppId sont des entiers, locaux a chaque base : ni GUID ni champ ici. Chiffres
+    ASCII seulement — un AppId n'a pas deux ecritures, et `isdigit()` accepterait des
+    chiffres non ASCII qu'aucune colonne de la base ne rend.
+    """
+    parts = item.split(":")
+    if len(parts) != 2 or not all(APP_MAP_ID_RE.match(p) for p in parts):
+        return None
+    return int(parts[0]), int(parts[1])
+
+
 def scope_plan(plan, fr_plan, only: set):
     """Borne les deux plans aux cellules nommees ; rend (plan, fr_plan, inconnues).
 
@@ -707,7 +811,7 @@ def named_cells_policy(actions, fr_actions) -> list[dict]:
 
 
 def main(argv=None) -> int:
-    global CURRENT_PLAN, CURRENT_FR_PLAN
+    global CURRENT_PLAN, CURRENT_FR_PLAN, CURRENT_NAMED_APP_MAP
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--config", default=str(EXP.DEFAULT_CONFIG))
     ap.add_argument("--apply", action="store_true", help="ecrit (defaut: dry-run)")
@@ -737,6 +841,11 @@ def main(argv=None) -> int:
                     help="borne l'ECRITURE aux cellules nommees (cumulable, 'fr' pour la base "
                          "dim-0) ; la carte d'apps, la cible et la preservation restent "
                          "mesurees sur le registre complet")
+    ap.add_argument("--app-map", action="append", default=[], metavar="APP_REGISTRE:APP_CIBLE",
+                    help="carte d'apps NOMMEE (cumulable) : l'app du registre joue vers l'app "
+                         "de la cible NOMMEE au lieu du departage par le contenu fr — pour "
+                         "cette seule app ; la cible doit etre candidate et partager des GUIDs "
+                         "sans egalite (G4, G5), et la carte reste injective (G3)")
     args = ap.parse_args(argv)
 
     excludes = {(PRESERVED_2181_GUID, PRESERVED_2181_FIELD)}
@@ -766,6 +875,24 @@ def main(argv=None) -> int:
             return 1
         only.add(key)
 
+    # Carte NOMMEE (--app-map, P24-67). Deux refus avant toute lecture du registre et
+    # de la base ; le troisieme — app absente du registre — attend le registre.
+    named_app_map = {}
+    for item in args.app_map:
+        pair = parse_app_map(item)
+        if pair is None:
+            print(f"REFUS: --app-map mal forme ({item!r}) — attendu APP_REGISTRE:APP_CIBLE "
+                  f"(deux AppId entiers)")
+            return 1
+        src_app, tgt_app = pair
+        if src_app in named_app_map and named_app_map[src_app] != tgt_app:
+            # Deux cibles pour une meme app du registre : les deux noms se contredisent,
+            # rien ne dit lequel l'operateur voulait.
+            print(f"REFUS: --app-map nomme l'app {src_app} du registre vers deux cibles "
+                  f"({named_app_map[src_app]} et {tgt_app}) — choisir l'une")
+            return 1
+        named_app_map[src_app] = tgt_app
+
     # Levier NOMME de la base fr du bloc #2181 (P24-54). Trois refus, tous avant toute
     # lecture du registre et de la base.
     named = set()
@@ -794,6 +921,22 @@ def main(argv=None) -> int:
         excludes.discard(levier)
 
     reg = read_registry(args.registry)
+    # Un --app-map qui ne nomme aucune app du REGISTRE ne nomme rien : sans ce refus,
+    # l'operateur croirait avoir fixe la carte de l'app 48 et G2 departagerait une
+    # autre app a sa place (meme contresens que --force hors du plan).
+    reg_apps = set()
+    for r in reg:
+        try:
+            reg_apps.add(int(r["app_id"]))
+        except (TypeError, ValueError):
+            continue  # une ligne sans AppId lisible est le probleme de build_plan, pas du nom
+    absentes = sorted(a for a in named_app_map if a not in reg_apps)
+    if absentes:
+        print("REFUS: --app-map nomme une app absente du registre : "
+              + ", ".join(str(a) for a in absentes)
+              + f" (apps du registre : {', '.join(str(a) for a in sorted(reg_apps))})")
+        return 1
+    CURRENT_NAMED_APP_MAP = named_app_map
     CURRENT_PLAN = build_plan(reg)
     CURRENT_FR_PLAN = build_fr_plan(reg)
     # `plan`/`fr_plan` = ce que l'ECRITURE considere ; les globals gardent le plan
