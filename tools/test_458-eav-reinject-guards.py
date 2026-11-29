@@ -95,6 +95,32 @@ GUID:CHAMP` la leve pour UN nom, le sien. Neuf proprietes de plus :
       a la main (le script entier, lui, exige la base) ;
   L9  le post-contrat de `run_writer` n'accepte la base changee que pour LE nom, UNE
       fois, la base valant le registre sur la rangee mesuree avant, #2182 intact.
+
+CARTE D'APPS NOMMEE (P24-67, arbitrage ai-01 c.7256010935). G2 reconnait une app cible
+par son CONTENU fr : une app du registre qui n'a qu'UNE cellule de base fr devient
+irresolvable des que cette cellule change (mesure web2, W2-19 c.7251421746 : app 48,
+`cells_fr: 1, matched: 0`, un seul candidat). `--app-map APP:CIBLE` remplace ce
+departage POUR CETTE SEULE APP. Cinq proprietes :
+  M1  sans levier, la preuve imprimee et l'evidence sont celles d'avant (cle par cle) ;
+  M2  l'app 48 a une seule cellule qui ne concorde plus passe avec `--app-map 48:48`
+      (dry-run : 7 FORCE, 1 FR_DRIFT, « plan coherent »), la carte NOMMEE est imprimee
+      avec son compte de GUID communs et parvient au writer en --apply ; le meme run
+      SANS le nom est le REFUS (G2) que web2 a mesure ;
+  M3  G4 : l'app nommee doit etre candidate et partager au moins un GUID avec le
+      registre — nommer ne cree pas une identite ;
+  M4  G5 : aucun autre candidat ne doit partager AUTANT de GUIDs (meme absence de
+      marge que G2, ecrite a la main) ;
+  M5  G3 reste : une carte nommee non injective est refusee.
+Et trois refus de la ligne de commande : un nom mal forme et deux cibles pour une meme
+app du registre (avant toute lecture), une app absente du registre (apres le registre,
+avant la base).
+Chaque garde a son mutant (le defaut passe sans elle : la carte se construit) et son
+controle inverse (une marge reelle passe). Les rouges sont des ASSERTIONS : le banc de
+cette classe rend l'ISSUE d'un appel (`issue`, `run_main`) au lieu de laisser sortir
+une exception — sous mutation, un plantage est nomme (« attendu un REFUS, eu plante
+KeyError: 48 »), jamais compte pour un refus. Sans le refus de forme, `pair` vaut None
+et le deballage leve TypeError : le cas epingle le MESSAGE du refus, son jumeau (N78)
+epingle le plantage qui le remplace.
 """
 import contextlib
 import hashlib
@@ -144,6 +170,48 @@ def mutated_tool(tag):
     echoue sur cette copie, c'est qu'il epingle autre chose que la garde."""
     return load_source(mutated_source([(f'raise SystemExit(f"REFUS ({tag})',
                                         f'print(f"REFUS ({tag})')]))
+
+
+class NsView:
+    """Vue attributaire sur le namespace d'une copie mutee (`load_source`).
+
+    Les fonctions chargees par `load_source` lisent leurs globales dans le dict
+    passe a exec, pas dans l'objet rendu par `type("M", (), ns)` : ecrire
+    `mod.CURRENT_PLAN = ...` sur l'objet n'atteint pas la globale que la fonction
+    lit. Cette vue delegue au dict — indispensable pour eprouver un etat de module
+    (CURRENT_NAMED_APP_MAP) et deux appels de `main()` dans la meme copie.
+    """
+
+    def __init__(self, ns):
+        object.__setattr__(self, "_ns", ns)
+
+    def __getattr__(self, name):
+        try:
+            return self._ns[name]
+        except KeyError:
+            raise AttributeError(name)
+
+    def __setattr__(self, name, value):
+        self._ns[name] = value
+
+
+def issue(fn, *args, **kwargs):
+    """Issue d'un appel, sans laisser sortir d'exception : (sortie, charge).
+
+    sortie = 'ok' (charge = la valeur de retour) | 'refus' (un REFUS de garde sort
+    en SystemExit ; charge = son message) | 'plante' (toute autre exception ;
+    charge = son type et son texte). Un plantage n'est PAS un refus : rendu comme
+    valeur, il fait rougir le cas par ASSERTION — « attendu un REFUS, eu plante
+    KeyError: 48 » — au lieu d'une ERROR, qui ne dit pas quelle garde a manque
+    (mutants A1/A2 de ai-01 sur #2431).
+    """
+    try:
+        return "ok", fn(*args, **kwargs)
+    except SystemExit as exc:
+        return "refus", (str(exc.code) if not isinstance(exc.code, int)
+                         else f"(code {exc.code})")
+    except Exception as exc:  # noqa: BLE001 — le banc NOMME le plantage, il ne le cache pas
+        return "plante", f"{type(exc).__name__}: {exc}"
 
 
 def from_of(sql):
@@ -2171,6 +2239,495 @@ class GardesCiblesManquantes(unittest.TestCase):
         self.assertEqual(out.count("base fr hors perimetre, non comparee"), 2, out[-900:])
         self.assertIn("base fr hors perimetre, non comparee : AAAAAAAA… Title [en]", out)
         self.assertIn("base fr hors perimetre, non comparee : AAAAAAAA… Title [ru]", out)
+
+
+class CarteNommeeAppMap(unittest.TestCase):
+    """#2421 / P24-67 (arbitrage ai-01 c.7256010935, voie (a)) : la carte d'apps NOMMEE.
+
+    Le cas fondateur est la mesure de web2 (W2-19, c.7251421746) : avec le registre
+    de la PR #2428, l'app 48 n'a QU'UNE cellule de base fr, celle que la PR change ;
+    G2 — qui reconnait une app cible par son contenu fr — refuse donc avant tout
+    rapport de cellule, alors qu'un seul candidat porte son GUID.
+
+    `--app-map APP_REGISTRE:APP_CIBLE` (cumulable) remplace ce departage pour CETTE
+    SEULE app. Il ne relache rien : la cible nommee doit etre candidate (G4), partager
+    au moins un GUID avec le registre (G4), n'etre egalee par aucun rival sur ce
+    compte (G5), et la carte entiere reste injective (G3). La preuve dit « carte
+    NOMMEE » avec les GUID communs : un nom verifie ne se lit pas comme une mesure.
+
+    Tout est hors ligne : registre synthetique sur disque, `EXP.run_query` remplace,
+    `EXP.read_connection_string` factice, `run_writer` remplace par un capteur qui
+    MEMORISE ses appels (et n'ecrit rien). Aucune base, aucun PowerShell.
+    """
+
+    FRAG = "FB8362B1-1A0D-4621-8F64-5CCB1D6E2F91"   # l'entite Html de l'app 48 (W2-19)
+    FRAG2 = "FB8362B1-0000-0000-0000-0000000000B2"
+    AUTRE = "99999999-0000-0000-0000-000000000099"
+    A1 = "AAAAAAAA-0000-0000-0000-00000000000A"
+    B1 = "BBBBBBBB-0000-0000-0000-00000000000B"
+
+    def setUp(self):
+        self.mod = load_tool()
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="carte-nommee-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.registry = self.tmp / "eav-content.csv"
+        self.fr_report = self.tmp / "fr-report.json"
+        self.map_rows = []      # rangees de la requete de build_app_map
+        self.target_rows = []   # rangees du grand SELECT de fetch_target
+        self.apps = [{"app": 48, "zone": 3}]
+        self.sqls = []
+        self.writer_calls = []
+        self.mod.run_writer = lambda *a, **k: self.writer_calls.append((a, k)) or 0
+        self.dims_map, self.dim_rows = self.dimensions()
+        self.write_registry([])
+
+    # -- le banc -------------------------------------------------------------------
+    def dimensions(self):
+        """({langue: DimensionId} de la zone 3, rangees a servir) — comme la preprod (7..13)."""
+        spec = importlib.util.spec_from_file_location(
+            "eavexp_appmap", HERE / "458-eav-content-export.py")
+        exp = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(exp)
+        by_lang, rows = {}, []
+        for i, (lang, ext) in enumerate(sorted(exp.DIM_EXTERNAL_KEY.items())):
+            if ext == "fr-FR":
+                continue
+            by_lang[lang] = 7 + i
+            rows.append({"id": 7 + i, "ext": ext, "zone": 3})
+        return by_lang, rows
+
+    def write_registry(self, rows):
+        """Ecrase le registre : une liste de (app_id, guid, champ, {langue: valeur})."""
+        header = ("key,app_id,content_type,entity_guid,field,field_type,value_kind,"
+                  "fr,en,ru,pt,es,ar,fa,zh")
+        with open(self.registry, "w", newline="", encoding="utf-8") as fh:
+            fh.write(header + "\r\n")
+            for app, guid, field, langs in rows:
+                vals = [f"{guid}|{field}", str(app), "Content", guid, field,
+                        "String", "editorial"]
+                vals += [langs.get(lang, "") for lang in ("fr",) + tuple(self.mod.LANGS)]
+                fh.write(",".join('"%s"' % v.replace('"', '""') for v in vals) + "\r\n")
+
+    def trow(self, app, guid, field, fr_value, trans=None, eid=15001, vid=700):
+        """Rangees de la cible pour une (app, GUID, champ) : base dim-0 + traductions."""
+        rows = [{"app": app, "entity_guid": guid, "entity_id": eid, "field": field,
+                 "dimension_id": None, "vid": vid, "val": fr_value}]
+        for lang, val in (trans or {}).items():
+            vid += 1
+            rows.append({"app": app, "entity_guid": guid, "entity_id": eid, "field": field,
+                         "dimension_id": self.dims_map[lang], "vid": vid, "val": val})
+        return rows
+
+    def query(self, conn, sql):
+        self.sqls.append(sql)
+        if "HAVING COUNT(DISTINCT e.EntityId) > 1" in sql:
+            return []
+        if "e.EntityId AS eid" in sql:
+            return []
+        if "FROM TsDynDataApp" in sql:
+            return list(self.apps)
+        if "FROM TsDynDataDimension" in sql:
+            return list(self.dim_rows)
+        if "vd.ValueId IS NULL" in sql and "ct.Name IN" in sql:  # build_app_map
+            return list(self.map_rows)
+        if "TOP 1 v.ValueId AS vid" in sql:  # preservation du bloc #2181
+            return [{"vid": 27942, "val": "Corps servi (plus long)"}]
+        if "CONVERT(nvarchar(64), e.EntityGuid) AS g, e.EntityId AS id" in sql:
+            return []
+        if "ORDER BY app, entity_guid, field, dimension_id, vid" in sql:
+            return list(self.target_rows)
+        raise AssertionError("SQL inattendu sous cible synthetique:\n" + sql[:200])
+
+    def run_main(self, extra=(), mod=None):
+        """(rc, sortie) d'un main() ; un plantage n'est ni un refus (1) ni une reussite (0).
+
+        rc vaut None quand main() leve autre chose que SystemExit, et la sortie porte
+        alors « PLANTAGE <type>: <texte> » : le cas qui attendait un refus rougit par
+        assertion, en nommant le plantage (cf. issue()).
+        """
+        mod = mod or self.mod
+        mod.EXP.run_query = self.query
+        mod.EXP.read_connection_string = lambda p: "Server=synthetic;Database=x"
+        argv = ["--config", str(self.tmp / "web.config"), "--registry", str(self.registry),
+                "--fr-report", str(self.fr_report)] + list(extra)
+        buf, msg, rc = io.StringIO(), "", None
+        with contextlib.redirect_stdout(buf):
+            try:
+                rc = mod.main(argv)
+            except SystemExit as exc:  # un REFUS de garde sort de main comme du CLI
+                if isinstance(exc.code, int):
+                    rc = exc.code
+                else:
+                    rc, msg = 1, str(exc.code or "")
+            except Exception as exc:  # noqa: BLE001 — le banc NOMME le plantage
+                rc, msg = None, f"PLANTAGE {type(exc).__name__}: {exc}"
+        return rc, buf.getvalue() + (("\n" + msg) if msg else "")
+
+    def carte(self, rows, reg, named=None, mod=None):
+        """Issue de `build_app_map` sur des rangees servies, sans passer par main()."""
+        return issue(self.map_with, rows, reg, named=named, mod=mod)
+
+    def assert_refus(self, resultat, *fragments):
+        """Le resultat est un REFUS dont le message porte chacun des fragments."""
+        sortie, charge = resultat
+        if sortie != "refus":
+            self.fail(f"attendu un REFUS portant {fragments[0]!r}, eu {sortie} : "
+                      f"{str(charge)[:400]}")
+        for fragment in fragments:
+            self.assertIn(fragment, charge)
+
+    def assert_carte(self, resultat):
+        """Le resultat est une carte (ni refus, ni plantage) : la renvoie."""
+        sortie, charge = resultat
+        if sortie != "ok":
+            self.fail(f"attendu une carte, eu {sortie} : {str(charge)[:400]}")
+        return charge
+
+    @staticmethod
+    def reg(*rows):
+        """Rangees de registre telles que les rend `read_registry` (dict, app en texte)."""
+        return [{"app_id": str(app), "entity_guid": guid, "content_type": "Content",
+                 "field": field, "fr": fr}
+                for app, guid, field, fr in rows]
+
+    def map_with(self, rows, reg, named=None, mod=None):
+        """`build_app_map` sur des rangees servies, sans passer par main().
+
+        `named=None` laisse la carte nommee du module telle quelle (celle que
+        `ns_mutant` a posee) ; un dict la remplace.
+        """
+        mod = mod or self.mod
+        mod.EXP.run_query = lambda conn, sql: list(rows)
+        if named is not None:
+            mod.CURRENT_NAMED_APP_MAP = dict(named)
+        return mod.build_app_map("fake-conn", reg)
+
+    def ns_mutant(self, replacements, named=None):
+        """Copie mutee du source, carte nommee posee sur SA globale (cf. NsView)."""
+        ns = {"__file__": str(TOOL)}
+        exec(compile(mutated_source(replacements), str(TOOL), "exec"), ns)  # noqa: S102
+        ns["CURRENT_NAMED_APP_MAP"] = dict(named or {})
+        return NsView(ns)
+
+    # -- le banc W2-19 : l'app 48 a UNE cellule de base fr --------------------------
+    def w219_bench(self):
+        """Le registre de la PR #2428 (447 o dans les 8 langues) contre la base servie.
+
+        La base porte encore la version de master : le fr du registre ne concorde plus,
+        et l'app 48 n'a qu'une cellule de base fr — c'est la mesure de web2.
+        """
+        self.apps = [{"app": 48, "zone": 3}]
+        self.write_registry([(48, self.FRAG, "Html",
+                              {"fr": "Nouveau fragment 447 o",
+                               **{lang: f"Nouveau fragment 447 o {lang}"
+                                  for lang in self.mod.LANGS}})])
+        self.map_rows = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "vieux fragment fr"}]
+        self.target_rows = self.trow(48, self.FRAG, "Html", "vieux fragment fr",
+                                     {lang: f"vieux fragment {lang}" for lang in self.mod.LANGS})
+
+    def w219_args(self):
+        """Les 8 cellules nommees (7 traductions + la base fr) et les 7 --force."""
+        extra = []
+        for lang in list(self.mod.LANGS) + ["fr"]:
+            extra += ["--only-cell", f"{self.FRAG}:Html:{lang}"]
+        for lang in self.mod.LANGS:
+            extra += ["--force", f"{self.FRAG}:Html:{lang}"]
+        return extra
+
+    # -- M1 : sans le levier, rien ne change ---------------------------------------
+    def test_sans_le_nom_la_preuve_est_celle_d_avant(self):
+        """La preuve et l'evidence d'un run sans levier sont celles d'avant, cle par cle."""
+        self.write_registry([(48, self.FRAG, "Html", {"fr": "Base fr", "en": "Base en"})])
+        self.map_rows = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "Base fr"}]
+        self.target_rows = self.trow(48, self.FRAG, "Html", "Base fr", {"en": "Base en"})
+        rc, out = self.run_main(["--only-cell", f"{self.FRAG}:Html:en"])
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("  app 48 -> 48 (fr reconnu 1/1 ; candidats 48:1/1)", out)
+        self.assertNotIn("carte NOMMEE", out)
+        self.assertNotIn("GUID communs", out)
+        ev = json.loads(self.fr_report.read_text(encoding="utf-8"))["app_map"]
+        self.assertEqual(set(ev[0]), {"registry_app", "target_app", "matched", "candidats"})
+
+    # -- M2 : le cas app 48, refus mesure puis passage nomme ------------------------
+    def test_l_app_48_une_seule_cellule_refuse_sans_le_nom(self):
+        """Le controle : le run SANS le nom est le REFUS (G2) que web2 a mesure."""
+        self.w219_bench()
+        rc, out = self.run_main(self.w219_args())
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("REFUS (G2): app 48", out)
+        self.assertIn("aucun contenu fr reconnu chez le candidat vainqueur", out)
+        self.assertIn("[{'app': 48, 'cells_fr': 1, 'matched': 0, 'overlap_guids': 1}]", out)
+        # Le refus vient AVANT toute preuve de carte : aucun plan, aucun compteur.
+        self.assertNotIn("carte d'apps", out)
+        self.assertNotIn("DRY-RUN:", out)
+
+    def test_l_app_48_une_seule_cellule_passe_avec_le_nom(self):
+        """Le meme run avec `--app-map 48:48` : plan coherent, 7 FORCE, 1 FR_DRIFT."""
+        self.w219_bench()
+        rc, out = self.run_main(["--app-map", "48:48"] + self.w219_args())
+        self.assertEqual(rc, 0, out[-1500:])
+        # La preuve NOMMEE dit son nom ET ses GUID communs : elle ne se lit pas comme
+        # une mesure de contenu (arbitrage ai-01 c.7256010935).
+        self.assertIn("carte NOMMEE --app-map 48:48 ; GUID communs 1/1 ; fr reconnu 0/1", out)
+        self.assertIn("  FORCE: 7", out)
+        self.assertIn("  FR_DRIFT: 1", out)
+        self.assertIn("DRY-RUN: 7 ecriture(s) dimensionnees prevues (0 INSERT + 0 UPDATE + "
+                      "7 ECRASEMENT(S) NOMME(S)) + 1 REECRITURE(S) de base fr", out)
+        self.assertIn("VERDICT: plan coherent, pret pour --apply", out)
+        ev = json.loads(self.fr_report.read_text(encoding="utf-8"))["app_map"]
+        self.assertEqual(ev[0]["nommee"], "--app-map 48:48")
+        self.assertEqual(ev[0]["guids_communs"], "1/1")
+        self.assertEqual(ev[0]["matched"], "0/1")
+
+    def test_l_apply_transmet_la_carte_nommee_au_writer(self):
+        """La carte nommee n'est pas qu'un affichage : elle parvient au writer."""
+        self.w219_bench()
+        rc, out = self.run_main(["--app-map", "48:48"] + self.w219_args()
+                                + ["--apply", "--backup-dir", str(self.tmp / "backup")])
+        self.assertEqual(rc, 0, out[-1200:])
+        self.assertEqual(len(self.writer_calls), 1, "le writer doit etre appele une fois")
+        args, _ = self.writer_calls[0]
+        self.assertEqual(args[6], {48: 48}, "la carte NOMMEE doit parvenir au writer")
+        self.assertEqual(len(args[1]), 7, "7 ecrasements nommes")
+        self.assertEqual(len(args[2]), 1, "1 reecriture de base fr")
+
+    def test_le_nom_ne_survit_pas_a_un_run_sans_levier(self):
+        """Deux main() dans le meme module : la carte nommee ne fuit pas au second run.
+
+        C'est le prix de la globale CURRENT_NAMED_APP_MAP (le fichier porte deja
+        CURRENT_PLAN ainsi). Un run sans levier doit refuser exactement comme avant.
+        """
+        self.w219_bench()
+        rc1, out1 = self.run_main(["--app-map", "48:48"] + self.w219_args())
+        self.assertEqual(rc1, 0, out1[-900:])
+        rc2, out2 = self.run_main(self.w219_args())
+        self.assertEqual(rc2, 1, out2[-900:])
+        self.assertIn("REFUS (G2)", out2)
+
+    def test_mutation_le_nom_survit_au_run_suivant(self):
+        """Mutant de la vie de la globale : posee seulement si le levier a servi."""
+        mod = self.ns_mutant([
+            ("    CURRENT_NAMED_APP_MAP = named_app_map",
+             "    if named_app_map:\n        CURRENT_NAMED_APP_MAP = named_app_map")])
+        self.w219_bench()
+        rc1, _ = self.run_main(["--app-map", "48:48"] + self.w219_args(), mod=mod)
+        rc2, out2 = self.run_main(self.w219_args(), mod=mod)
+        self.assertEqual(rc1, 0)
+        self.assertEqual(rc2, 0, "sous le mutant, la carte du run precedent survit")
+        self.assertNotIn("REFUS (G2)", out2)
+
+    # -- M3 : G4, nommer ne cree pas une identite ----------------------------------
+    def test_g4_l_app_nommee_doit_etre_candidate(self):
+        reg = self.reg((48, self.FRAG, "Html", "447 o nouveau"))
+        rows = [{"app": 44, "g": self.AUTRE, "f": "Html", "val": "x"}]
+        self.assert_refus(self.carte(rows, reg, named={48: 48}),
+                          "REFUS (G4): app 48", "app cible nommee 48", "n'est pas candidate",
+                          "candidats [44]")
+
+    def test_g4_aucun_guid_commun_refuse(self):
+        """Un candidat qui ne partage AUCUN GUID du registre : le nom ne le cree pas."""
+        reg = self.reg((48, self.FRAG, "Html", "447 o nouveau"))
+        rows = [{"app": 48, "g": self.AUTRE, "f": "Html", "val": "x"}]
+        self.assert_refus(self.carte(rows, reg, named={48: 48}), "REFUS (G4): app 48",
+                          "sans aucun GUID commun avec l'app du registre (1 GUID(s) cote registre)")
+        # CONTROLE INVERSE : le meme candidat portant le GUID du registre passe.
+        good = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "x"}]
+        self.assertEqual(self.assert_carte(self.carte(good, reg, named={48: 48}))["map"],
+                         {48: 48})
+
+    def test_mutation_g4_sans_guid_commun_passe(self):
+        """Jumeau en suite de N77 : le refus « aucun GUID commun » retire, la carte se fait.
+
+        L'aiguille nomme le SECOND refus G4 (celui de l'intersection) : le premier,
+        « n'est pas candidate », partage son prefixe, et la batterie les mute a part
+        (N67 et N77) pour que chacun ait son propre rouge.
+        """
+        mod = self.ns_mutant([(
+            'raise SystemExit(f"REFUS (G4): app {a} — app cible nommee {tgt} sans',
+            'print(f"REFUS (G4): app {a} — app cible nommee {tgt} sans')], named={48: 48})
+        reg = self.reg((48, self.FRAG, "Html", "447 o nouveau"))
+        rows = [{"app": 48, "g": self.AUTRE, "f": "Html", "val": "x"}]
+        # sans G4 : PAS de refus — le defaut passe en silence
+        out = self.assert_carte(self.carte(rows, reg, mod=mod))
+        self.assertEqual(out["map"], {48: 48})
+
+    def test_mutation_les_guids_communs_sont_l_overlap(self):
+        """Mutant de la MESURE : compter les GUIDs portes au lieu de l'intersection.
+
+        C'est ce que G4 refuse : une app qui porte des GUIDs de la cible sans partager
+        ceux de l'app du registre n'a AUCUN GUID commun, et le nom ne l'etablit pas.
+        """
+        mod = self.ns_mutant([('len({g for g, _ in kv} & d["guids"])',
+                               'len({g for g, _ in kv})')], named={48: 48})
+        reg = self.reg((48, self.FRAG, "Html", "447 o nouveau"))
+        rows = [{"app": 48, "g": self.AUTRE, "f": "Html", "val": "x"}]
+        out = self.assert_carte(self.carte(rows, reg, mod=mod))
+        self.assertEqual(out["map"], {48: 48})
+
+    # -- M4 : G5, nommer ne departage pas une egalite ------------------------------
+    def test_g5_une_egalite_de_guids_communs_refuse_le_nom(self):
+        reg = self.reg((48, self.FRAG, "Html", "447 o nouveau"))
+        rows = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"}]
+        self.assert_refus(self.carte(rows, reg, named={48: 48}), "REFUS (G5): app 48",
+                          "carte nommee sans marge", "autant qu'un autre candidat [49]")
+
+    def test_g5_une_marge_reelle_passe(self):
+        """Controle inverse de G5 : une app qui partage DEUX GUIDs contre un seul."""
+        reg = self.reg((48, self.FRAG, "Html", "nouveau"),
+                       (48, self.FRAG2, "Html", "nouveau 2"))
+        rows = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 48, "g": self.FRAG2, "f": "Html", "val": "vieux 2"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"}]
+        out = self.assert_carte(self.carte(rows, reg, named={48: 48}))
+        self.assertEqual(out["map"], {48: 48})
+        self.assertEqual(out["evidence"][0]["guids_communs"], "2/2")
+
+    def test_mutation_g5_egalite_passe(self):
+        """Jumeau en suite de N68 : G5 retiree, l'egalite passe en silence."""
+        mod = self.ns_mutant([('raise SystemExit(f"REFUS (G5)', 'print(f"REFUS (G5)')],
+                             named={48: 48})
+        reg = self.reg((48, self.FRAG, "Html", "447 o nouveau"))
+        rows = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"}]
+        out = self.assert_carte(self.carte(rows, reg, mod=mod))  # sans G5 : PAS de refus
+        self.assertEqual(out["map"], {48: 48})
+
+    def test_mutation_g5_ne_voit_que_le_depassement(self):
+        """Jumeau en suite de N81 : `>=` devient `>` — l'egalite n'est plus une egalite.
+
+        Le spec dit « si un autre candidat a AUTANT de GUID communs » : un rival qui
+        en partage exactement autant est une egalite, pas un depassement.
+        """
+        mod = self.ns_mutant([('if s["app"] != tgt and common[s["app"]] >= common[tgt])',
+                               'if s["app"] != tgt and common[s["app"]] > common[tgt])')],
+                             named={48: 48})
+        reg = self.reg((48, self.FRAG, "Html", "447 o nouveau"))
+        rows = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"}]
+        out = self.assert_carte(self.carte(rows, reg, mod=mod))  # l'egalite passe
+        self.assertEqual(out["map"], {48: 48})
+
+    # -- M5 : G3 reste, nommee ou non ----------------------------------------------
+    def g3_rows(self):
+        """Deux apps du registre partageant A1 ; la cible app 33 porte A1 ET B1."""
+        return [{"app": 33, "g": self.A1, "f": "Title", "val": "Titre fr"},
+                {"app": 33, "g": self.B1, "f": "Title", "val": "demo value"},
+                {"app": 35, "g": self.B1, "f": "Title", "val": "Titre fr 2"}]
+
+    def g3_reg(self):
+        return self.reg((33, self.A1, "Title", "Titre fr"),
+                        (35, self.A1, "Title", "Titre fr"),
+                        (35, self.B1, "Title", "Titre fr 2"))
+
+    def test_g3_une_carte_nommee_non_injective_refuse(self):
+        """Nommer l'app 35 vers l'app 33 rend la carte non injective : G3 refuse.
+
+        Sans le nom, l'app 35 serait departagee par le contenu (egalite 1 contre 1 :
+        REFUS G2) — c'est pourquoi le nom est le seul chemin vers ce cas, et G3 le
+        dernier mot.
+        """
+        self.assert_refus(self.carte(self.g3_rows(), self.g3_reg(), named={35: 33}),
+                          "REFUS (G3): carte non injective", "apps 33 et 35")
+
+    def test_mutation_g3_la_carte_nommee_non_injective_passe(self):
+        """Jumeau en suite de N69 : G3 retiree, la carte non injective se fait."""
+        mod = self.ns_mutant([('raise SystemExit(f"REFUS (G3)', 'print(f"REFUS (G3)')],
+                             named={35: 33})
+        out = self.assert_carte(self.carte(self.g3_rows(), self.g3_reg(), mod=mod))
+        self.assertEqual(sorted(out["map"].values()), [33, 33])
+
+    def test_deux_apps_nommees_vers_deux_cibles_restent_injectives(self):
+        """Cumulable et injective : deux noms distincts, deux cibles distinctes."""
+        reg = self.reg((33, self.A1, "Title", "Titre fr"),
+                       (35, self.B1, "Title", "Titre fr 2"))
+        rows = [{"app": 33, "g": self.A1, "f": "Title", "val": "Titre fr"},
+                {"app": 35, "g": self.B1, "f": "Title", "val": "Titre fr 2"}]
+        out = self.assert_carte(self.carte(rows, reg, named={33: 33, 35: 35}))
+        self.assertEqual(out["map"], {33: 33, 35: 35})
+        self.assertEqual([e["guids_communs"] for e in out["evidence"]], ["1/1", "1/1"])
+
+    # -- la forme du nom, et les contresens de portee ------------------------------
+    def test_parse_app_map_formes(self):
+        """Deux AppId entiers, ni zero de tete, ni signe, ni espace, ni troisieme membre."""
+        parse = self.mod.parse_app_map
+        self.assertEqual(issue(parse, "48:48"), ("ok", (48, 48)))
+        self.assertEqual(issue(parse, "0:0"), ("ok", (0, 0)))
+        for bad in ("48", "48:", ":48", "a:48", "48:4a", "-1:48", "48:-1",
+                    "048:48", "48:048", "48:5:6", " 48:48", "48:48 ", "48 : 48"):
+            self.assertEqual(issue(parse, bad), ("ok", None), bad)
+
+    def test_mutation_la_forme_accepte_un_zero_de_tete(self):
+        """Jumeau en suite de N79 : l'expression rationnelle large accepte « 048 »."""
+        mod = self.ns_mutant([(
+            'APP_MAP_ID_RE = re.compile(r"^(?:0|[1-9][0-9]*)$")',
+            'APP_MAP_ID_RE = re.compile(r"[0-9]+")')])
+        self.assertEqual(issue(mod.parse_app_map, "048:48"), ("ok", (48, 48)))
+        self.assertEqual(issue(mod.parse_app_map, "48:48 "), ("ok", (48, 48)))
+
+    def test_mutation_la_forme_laisse_passer_un_troisieme_membre(self):
+        """Jumeau en suite de N80 : sans le compte de membres, « 48:5:6 » nomme 48 -> 5."""
+        mod = self.ns_mutant([(
+            "    if len(parts) != 2 or not all(APP_MAP_ID_RE.match(p) for p in parts):",
+            "    if not all(APP_MAP_ID_RE.match(p) for p in parts):")])
+        self.assertEqual(issue(mod.parse_app_map, "48:5:6"), ("ok", (48, 5)))
+
+    def test_le_nom_mal_forme_est_refuse_avant_toute_lecture(self):
+        rc, out = self.run_main(["--app-map", "48"])
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("REFUS: --app-map mal forme ('48')", out)
+        self.assertIn("attendu APP_REGISTRE:APP_CIBLE", out)
+        self.assertEqual(self.sqls, [], "un nom mal forme ne doit rien lire")
+
+    def test_mutation_le_nom_mal_forme_plante(self):
+        """Jumeau en suite de N78 : le refus retire, « 48 » plante au lieu d'etre refuse.
+
+        Il n'y a pas de mutant PROPRE de ce refus — sans lui, `pair` vaut None et le
+        deballage leve TypeError. Le banc nomme le plantage (run_main) : le cas rouge
+        par assertion, pas par exception.
+        """
+        mod = self.ns_mutant([("    if pair is None:", "    if False:")])
+        rc, out = self.run_main(["--app-map", "48"], mod=mod)
+        self.assertIsNone(rc, "sous le mutant main() doit planter, pas rendre un refus")
+        self.assertIn("PLANTAGE TypeError", out)
+        self.assertEqual(self.sqls, [], "un plantage du nom mal forme ne doit rien lire")
+
+    def test_deux_cibles_pour_une_meme_app_refuse(self):
+        rc, out = self.run_main(["--app-map", "48:48", "--app-map", "48:49"])
+        self.assertEqual(rc, 1)
+        self.assertIn("REFUS: --app-map nomme l'app 48 du registre vers deux cibles "
+                      "(48 et 49)", out)
+        self.assertEqual(self.sqls, [], "deux noms contradictoires ne doivent rien lire")
+
+    def test_une_app_absente_du_registre_est_refusee(self):
+        """Un nom hors registre ne nomme rien : refus APRES lecture du registre, AVANT la base.
+
+        Le banc est COMPLET pour l'app 33 du registre (apps, dimensions, rangees
+        servies) : sans le refus, le run irait jusqu'au bout en ignorant le nom —
+        c'est le defaut que le cas doit montrer, pas un plantage du banc.
+        """
+        self.apps = [{"app": 33, "zone": 3}]
+        self.write_registry([(33, self.A1, "Title", {"fr": "Base", "en": "Base en"})])
+        self.map_rows = [{"app": 33, "g": self.A1, "f": "Title", "val": "Base"}]
+        self.target_rows = self.trow(33, self.A1, "Title", "Base", {"en": "Base en"})
+        rc, out = self.run_main(["--app-map", "48:48"])
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("REFUS: --app-map nomme une app absente du registre : 48", out)
+        self.assertIn("(apps du registre : 33)", out)
+        self.assertEqual(self.sqls, [], "un nom hors registre ne doit rien lire de la base")
+        # TEMOIN du banc : le meme registre sans le nom va au bout — le refus vient
+        # du nom, pas d'un banc incomplet.
+        rc_t, out_t = self.run_main()
+        self.assertEqual(rc_t, 0, out_t[-900:])
+
+    def test_le_meme_nom_deux_fois_est_admis(self):
+        """Nommer deux fois la MEME cible n'est pas une contradiction."""
+        self.write_registry([(48, self.FRAG, "Html", {"fr": "Base fr"})])
+        self.map_rows = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "Base fr"}]
+        self.target_rows = self.trow(48, self.FRAG, "Html", "Base fr")
+        rc, out = self.run_main(["--app-map", "48:48", "--app-map", "48:48"])
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("carte NOMMEE --app-map 48:48", out)
 
 
 if __name__ == "__main__":
