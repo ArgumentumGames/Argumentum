@@ -264,12 +264,16 @@ absence que si l'instrument pouvait voir un `1`.
 ## 8. Remèdes
 
 **R1 — rétablir le nœud Roslyn dans le `web.config` servi.** `2398-remede-codedom.ps1`, dry-run par
-défaut ; validé **132 OK / 0 FAIL** sur 5 fichiers synthétiques positifs et 12 négatifs (jamais exécuté sur
-un `web.config` réel). Propriétés : insertion du texte exact de la préprod avant le premier `<location>` ;
-vérification de la cohérence déclaration d'encodage / octets ; analyse XML du texte résultant ; sauvegarde
-**hors de l'arbre servi** et sur le même volume, puis `[System.IO.File]::Replace` ; piège global qui retire
-le fichier temporaire et déclare si l'écriture avait eu lieu ; refus (code 2) si le fournisseur intégré est
-déclaré, si la sauvegarde est dans l'arbre servi, ou si la cible manque.
+défaut ; validé **132 OK / 0 FAIL** sur 5 fichiers synthétiques positifs et 12 négatifs. Propriétés :
+insertion du texte exact de la préprod avant le premier `<location>` ; vérification de la cohérence
+déclaration d'encodage / octets ; analyse XML du texte résultant ; sauvegarde **hors de l'arbre servi** et
+sur le même volume, puis `[System.IO.File]::Replace` ; piège global qui retire le fichier temporaire et
+déclare si l'écriture avait eu lieu ; refus (code 2) si le fournisseur intégré est déclaré, si la
+sauvegarde est dans l'arbre servi, ou si la cible manque.
+
+⚠️ **Le script a été exécuté sur un `web.config` réel** (prod, 29/11 04:59:43Z, sous feu vert d'ai-01,
+c.7250625685) — l'affirmation contraire de la rédaction initiale était fausse. Ce que l'exécution a révélé
+n'était pas le contenu, mais les **droits du fichier** : voir §8bis.
 
 ```powershell
 # 1) dry-run — la sortie se poste AVANT le geste
@@ -281,8 +285,98 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File <ce dossier>\2398-remede
 ```
 
 Effet de bord annoncé : **redémarrage du domaine d'application** du site (changement de configuration) —
-pas d'`iisreset`. Retour arrière : recopier la sauvegarde (chemin imprimé par le dry-run, empreinte
-sha256 avant/après imprimée par l'application).
+pas d'`iisreset`. Retour arrière : reprendre la sauvegarde (chemin imprimé par le dry-run, empreinte
+sha256 avant/après imprimée par l'application) — la commande imprimée **conserve les droits en place**
+(§8bis) ; `Copy-Item -Force` sur le fichier existant ne les toucherait pas.
+
+### 8bis. Les droits du fichier écrit : ce que l'exécution sur la prod a montré, et le correctif
+
+**Ce qui a été mesuré sur la prod** (web2, W2-22, c.7251184258 ; relecture d'exécution, c.7251184519) :
+`[System.IO.File]::Replace` — l'appel du script de remède — **ne conserve ni les droits hérités ni le
+propriétaire** du fichier remplacé ; le résultat porte ceux du **fichier temporaire**, créé dans le
+répertoire de sauvegarde. Sur le `web.config` servi, juste après l'écriture (05:02:23Z) : **6 entrées de
+droits → 4**, **plus aucune entrée du pool d'application**, propriétaire `Administrator` → `BUILTIN\Administrators`.
+Le site lisait encore son fichier (`BUILTIN\Users` gardait `ReadAndExecute`) et les pages répondaient —
+mais le pool n'avait **plus aucun droit sur son propre fichier de configuration**. Réparé sur place à
+05:05:46Z (droits hérités du répertoire + propriétaire) : 6 entrées, sha256 de descripteur `ebf8d9c6bb5b2553`
+— **identique à celui mesuré sur le fichier lui-même avant le geste** — contenu inchangé.
+
+**Reproduit à blanc** (web2, 7 méthodes d'écriture, 2 runtimes, fichiers jetables hors prod ; sortie
+verbatim dans la relecture) : **6 bras sur 7 exécutés** (le bras `File.Move` n'a pas d'encombrement à
+3 arguments sur ce runtime), **3 bras perdent l'ACL et le propriétaire** d'avant (les trois
+`File.Replace` sur une cible à droits **hérités**). Les autres les conservent : cible à descripteur
+**protégé** (droits explicites : identiques), `WriteAllBytes` sur place, `Copy-Item -Force` sur le fichier
+existant. La documentation de `ReplaceFile` annonce pourtant la conservation des DACL — elle n'a pas été
+observée ici pour la **partie héritée**. C'est sur cette propriété annoncée que reposait le choix de
+`File.Replace` (écriture atomique, « garde l'ACL ») : la relecture de code, la mienne comme celle du feu
+vert (c.7250625685), ne pouvait pas la démentir — **seule l'exécution l'a fait**.
+
+**Deux conséquences sur le script** (web2) : il ne contrôlait que le **contenu** après l'écriture, et sa
+restauration automatique repassait par le même chemin ; surtout, son retour arrière imprimé
+(`Copy-Item -Force` sur le fichier existant) conserve les droits **en place** — il aurait restauré le
+contenu en **gardant** les mauvais droits.
+
+**Le correctif** (module `2398-acl-preserve.ps1`, partagé par le remède, son banc et le banc du contrôle) :
+
+- **capturer** le descripteur **avant** l'écriture (propriétaire, groupe, héritage, règles explicites), et
+  **l'enregistrer** à côté de la sauvegarde (`web.config.<horodatage>.acl.sddl`) — aucune valeur du
+  fichier n'est jamais imprimée ;
+- **rétablir** le descripteur après **chaque** `File.Replace` — l'écriture *et* la restauration automatique
+  — en **reconstruisant** propriétaire, groupe, héritage et règles explicites une par une ;
+- **comparer** ensuite le descripteur relu à celui capturé : **« descripteur après == descripteur avant »**
+  est une condition de **succès** *et* d'**échec** (trois issues : contenu et droits identiques / contenu
+  restauré mais **droits non d'origine** / restauration échouée) ;
+- **ne rien écrire** quand le descripteur n'a pas changé (une cible protégée le garde à travers
+  `File.Replace`) — ce n'est pas une économie, c'est une condition (§8bis.1) ;
+- l'empreinte du descripteur est calculée sur l'**objet ACL** (SID propriétaire, SID groupe, drapeau de
+  protection, règles triées `SID|droits|type|hérité`), **pas sur le texte SDDL** : elle ne dépend ni de la
+  langue de la machine ni de l'ordre de stockage.
+
+**Ce qui a été mesuré** (hors prod, sur cette machine) :
+
+| Mesure | Résultat |
+|---|---|
+| Banc `2398-acl-autotest.ps1` (15 contrôles) — Windows PowerShell 5.1 | **15/15** |
+| Le même banc — PowerShell 7.6 | **15/15** |
+| Banc avec la restauration neutralisée (mutant) | **3 rouges** (A2a/A2b/A2c), rc 1 |
+| Banc du remède, chemin `-Apply`, sur un **webroot synthétique** (`web.config` factice, aucun secret) | module réel : **rc 0**, descripteur inchangé ; module mutant : le script **voit** la perte (« les droits du fichier ne sont pas ceux d avant l ecriture », 1 entrée au lieu de 4), **restaure le contenu**, **signale les droits** honnêtement, **rc 1** |
+
+⚠️ **Le propriétaire n'est pas mesuré par le banc** : dans une session non élevée, cible et temporaire
+ont le même propriétaire — le banc l'annonce (`NON MESURE : le proprietaire`). Le changement de
+propriétaire sur la prod (`Administrator` → `BUILTIN\Administrators`) est la **mesure de web2**, et sa
+réparation sur place. L'empreinte **compare** le propriétaire (SID dans le texte haché) : un propriétaire
+qui changerait ferait rougir A2a et ferait échouer le remède — mais **le rétablissement du propriétaire
+par le script n'a pas été exécuté ici** (il exige le droit de s'en déclarer propriétaire).
+
+**§8bis.1 — la limite `SeSecurityPrivilege`** (mesurée le 29/11, session **non élevée**, identique sur
+Windows PowerShell 5.1 et PowerShell 7.6) : dès qu'un fichier porte un descripteur **protégé** et
+auto-hérité, **toute** écriture ultérieure de ses droits est refusée
+(`PrivilegeNotHeldException : SeSecurityPrivilege`). Le contournement retenu : construire un
+`FileSecurity` **neuf** (marque d'auto-héritage absente) et **ne pas écrire** quand rien n'a été perdu.
+⇒ **limite assumée** : un descripteur protégé qui **aurait été perdu** ne peut être rétabli que depuis une
+session élevée. Le cas de la prod (descripteur **hérité**) n'est pas concerné : c'est l'écriture ordinaire
+d'un descripteur non protégé.
+
+**Deux défauts d'exécution du contrôle, corrigés eux aussi** (web2, §4 de sa relecture) : la ligne
+« N lot(s) … non détaillé(s) » était imprimée **une fois par lot** non détaillé (**476 lignes** sur la
+prod, ~60 Ko de sortie) — sortie de la boucle sur les membres, elle est désormais imprimée **une fois par
+famille** ; et `-ProbeDll` acceptait un **répertoire**, la sonde D-bis échouant alors sur une valeur nulle
+**avant** l'affichage de la section E — ce qui **supprimait le verdict A3**. Le contrôle distingue désormais
+`-PathType Container` et `-PathType Leaf`, et la sonde est enveloppée : un échec de sonde ne peut plus
+avaler la section E.
+
+**Ce que la relecture d'exécution a rendu sur la prod** (web2, 04:55:06Z puis 05:07:38Z) : avant le geste,
+A1 `ABSENT`, A3 `EXECUTE SANS CORPS` sur **489 classes de page sur 493 mesurées**, **490** lots porteurs
+de Glossary3, `S2 : 489`, `S3 : 0`, `illisibles : 0`, A4 aucune erreur conservée, A5 **12/12** ; après le
+geste, A1 `ROSLYN` (2 compilateurs déclarés), le lot frais `App_Web_spaunckg` (05:02:17Z) porte ses
+**4 classes de page `Execute` avec corps**, A4 aucune erreur conservée, A5 **12/12** ; `/Amis` conforme
+dans les **8 langues** ; sur le témoin du site entier, **seules les 8 lignes `/Amis`** changent. La
+**condition 0** du feu vert est donc **tenue, mesurée sur `74f93690`** — et la cause de l'erreur de la prod
+est close par le geste lui-même.
+
+**Ce que la relecture n'a pas vérifié** : le banc `2398-controle-autotest.ps1` rejoué par web2 (annoncé à
+11/11 par l'auteur, avant l'ajout de C8) ; le rendu au navigateur (contre-recette d'ai-01) ; les pages
+hors témoin ; la préprod.
 
 **R1b — invalider un lot compilé périmé (conditionnel, SUPPOSÉ).** Si A1 rend ROSLYN et A3 un lot sans
 corps, le remède n'est plus la déclaration mais le cache : toucher le `LastWriteTime` des gabarits, ou
@@ -300,9 +394,17 @@ relançant le contrôle, pas à l'avance.
 
 ## 10. Limites
 
-- Rien de ce document n'est mesuré **sur la prod** : le compilateur effectif (A1), l'état du lot en cache
-  (A3) et l'identité des 12 gabarits avec la préprod (A5) y restent à relever — c'est le geste qui manque,
-  et il est en lecture seule.
+- ~~Rien de ce document n'est mesuré **sur la prod**~~ **c'est faux désormais** : le contrôle **et** le
+  remède y ont été **exécutés** le 29/11 (web2, c.7251184519 et c.7251184258). A1, A3 et A5 y sont
+  **relevés** (§8bis, dernière sous-section) ; le contrôle **corrigé** a rendu `A1 ABSENT` puis
+  `A1 ROSLYN`, `A3 EXECUTE SANS CORPS` (489/493), `A5 12/12`, et le geste a rétabli `/Amis` dans les
+  8 langues. Restent **non relevés sur la prod** : l'histogramme des sections du `web.config` de la prod
+  (§13) et l'identité de gabarit des 12 templates prod ↔ préprod **à rédaction** (A5 compare les empreintes
+  portées par le contrôle, pas la rédaction).
+- **Le remède n'est plus un script « jamais exécuté »** : il l'a été, sur la prod, et son premier effet de
+  bord mesuré concernait les **droits** du fichier, pas son contenu (§8bis). La version de l'arbre **corrigée
+  de ce défaut** n'a, elle, **pas** été exécutée sur la prod — elle ne l'est que sur des webroots
+  synthétiques (§8bis, tableau des mesures).
 - **Un A3 relevé en prod avec la version du contrôle du commit `dd1b0700` décrit un lot périmé, pas le
   lot qui échoue** (§12) : la version corrigée est celle du même dossier, à rejouer avant toute
   conclusion sur l'état du cache.
@@ -317,9 +419,9 @@ relançant le contrôle, pas à l'avance.
 
 | Lane | Rôle |
 |---|---|
-| **po-2023** (ce document) | a mesuré, reproduit, livré le contrôle, son **autotest** et le remède ; **n'exécute rien** sur la prod ni sur la préprod |
-| **web2** | seul exécuteur de la prod : relève A1…A5 (lecture seule) avec le contrôle **corrigé** (§12), produit l'histogramme des sections du `web.config` de la prod (§13), poste la sortie, applique R1 **après** relecture du dry-run par ai-01 |
-| **ai-01** | relit le dry-run, tranche entre R1 et R1b sur la sortie du contrôle, arbitre toute écriture |
+| **po-2023** (ce document) | a mesuré, reproduit, livré le contrôle, son **autotest** et le remède ; **n'exécute rien** sur la prod ni sur la préprod ; a repris, le 29/11, le **défaut de droits** trouvé par web2 (§8bis) — module de descripteur, banc à 15 contrôles, correctif du remède et des deux défauts d'exécution du contrôle |
+| **web2** | seul exécuteur de la prod : relève A1…A5 (lecture seule) avec le contrôle **corrigé** (§12), produit l'histogramme des sections du `web.config` de la prod (§13 — **toujours non produit**), poste la sortie, applique R1 **après** relecture du dry-run par ai-01 — **fait le 29/11** (04:59:43Z), puis constate et répare l'effet de bord sur les droits (§8bis) |
+| **ai-01** | relit le dry-run, tranche entre R1 et R1b sur la sortie du contrôle, arbitre toute écriture — feu vert donné le 29/11 04:23Z sous **6 conditions**, dont la condition 0 (contrôle corrigé) **tenue** (§8bis) |
 
 ## 12. Le défaut trouvé dans le contrôle par la revue de web2, et son correctif
 
@@ -395,6 +497,13 @@ d'instrument : un `0` qui n'aurait pas pu voir un `1`, et un `1` qui en cache un
   mesurés, cinq détaillés) ;
 - si web2 Constate `illisibles : N` non nul, **ce sont des lots que le contrôle n'a pas pu lire** :
   c'est un trou àInstrumenter, pas un verdict.
+
+> **Suite donnée (29/11).** Ces quatre points ont été relevés sur la prod par web2 : A3 rend
+> `EXECUTE SANS CORPS` sur **489 classes de page sur 493 mesurées** (490 lots porteurs de Glossary3,
+> `S2 : 489`, `S3 : 0`), **`illisibles : 0`**, et la ligne A3 porte le détail annoncé (§8bis). Le
+> compteur S2 (489) est **proche** des 465 relevés par web2 auparavant — l'écart tient aux lots disparus au
+> redémarrage du domaine d'application (149 assemblages examinés au lieu de 652, 2 lots au lieu de 490).
+> L'histogramme des sections du `web.config` de la prod, lui, reste **non relevé** (§13).
 
 ### 12.6 Limites nouvelles (à énoncer, pas à cacher)
 
