@@ -125,7 +125,8 @@ C1, ré-injection EAV, packs de langue, article et liens #135, fichiers E12, wra
    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File docs/dnn/2398-controle-compilation.ps1 -Root "<copie>"`.
    **Verdict attendu** : ligne A1 = **`ROSLYN`**, A2 = chaîne Roslyn complète. L'installeur DNN réécrit le
    `web.config` de l'arbre : le nœud `<system.codedom>` peut ne plus y être — c'est l'état mesuré de
-   l'arbre de prod après la bascule du 24/11 (§10.3, **origine non établie**). ⚠️ le script **sort toujours
+   l'arbre de prod après la bascule du 24/11 (§10.3, origine **datée** par W2-23 : le nœud n'a jamais
+   fait partie de la lignée du fichier servi). ⚠️ le script **sort toujours
    en 0** : lire le verdict dans le **texte** de la ligne A1. A1 = `ABSENT` ⇒ **STOP**, ne pas mettre en
    ligne : appliquer R1 (`docs/dnn/2398-remede-codedom.ps1`, dry-run par défaut) puis rejouer le contrôle.
    ⛔ Le remède ne se joue que sur la **copie validée**, jamais sur le `web.config` d'une préprod ou d'une
@@ -771,27 +772,36 @@ forme abrégée (début…fin). Aucune valeur de réglage n'est inscrite ici : n
 - **Effet mesuré.** `/Amis` a rendu **200 dans les 8 langues**, avec un corps `<!--2sxc:error-->` : le
   statut HTTP ne voyait rien, seul le corps portait le défaut. C'est pourquoi le contrôle A1 est désormais
   une **porte** (G4) et non une information.
-- **Remède R1, appliqué.** web2 a réinséré le nœud le **29/11 04:59:43Z** : `web.config` de prod,
+- **Remède R1, appliqué.** web2 a inséré le nœud le **29/11 04:59:43Z** : `web.config` de prod,
   74 096 → 74 914 o. Le bloc inséré vaut **812 o** — la taille exacte du bloc canonique porté par le
   `web.config` **vivant de la préprod** (lignes 1064–1069, sha256 `0597370fefdf…`, providers
   `DotNetCompilerPlatform` C# et VB en 4.1.0.0), que porte aussi, **à l'octet près**, le
   `web.config.example` de l'arbre (96 834 o). ⇒ comparer les 812 octets du bloc présent en prod au sha
-  `0597370fefdf…` donnerait la preuve que R1 a restauré **le** bloc de référence, et non une approximation.
-- **L'origine de la perte : NON ÉTABLIE.** Trois mesures la bornent, sans la dater :
-  1. **Ce n'est pas git** : `DNNPlatform/web.config` **n'est plus suivi** (PR #1055, `167fbd33c` — 824
-     lignes retirées du suivi) ; le fichier voyage par **copie**. ⚠️ un `git show origin/master:…` y rend un
-     **blob vide** : le « 0 occurrence » qu'il produit n'est pas une absence.
-  2. **Ce n'est pas la seule montée DNN** : la préprod tourne **DNN 10.4.1** (`DotNetNuke.dll`, 28/10) et
-     son `web.config` — réécrit le **17/11 16:36**, soit après la montée — **porte toujours** le nœud.
-  3. **Ce n'est pas une régénération depuis le gabarit de l'arbre** : le `web.config.example` porte le bloc
-     identique ; un fichier régénéré depuis ce gabarit l'aurait gardé.
-  Restent deux candidats : la **copie** du 24/11, et l'**écriture** du fichier côté serveur de prod pendant
-  la bascule. **W2-23** (web2, lecture seule) doit dater les 3 copies de l'arbre servi ; tant qu'il n'a pas
-  rendu, l'origine reste **non établie** — et le runbook la dit telle.
+  `0597370fefdf…` donnerait la preuve que R1 a posé **le** bloc de référence, et non une approximation.
+- **L'origine : datée — il n'y a PAS DE PERTE À DATER (W2-23).** web2 a mesuré (29/11 05:32Z,
+  [c.7251311919](https://github.com/ArgumentumGames/Argumentum/issues/2398#issuecomment-7251311919)) :
+  le nœud `<system.codedom>` **n'a jamais fait partie** du fichier de configuration racine **suivi** par le
+  dépôt, ni d'aucun **état daté conservé** de la configuration servie. Rien n'a été perdu — **R1 a ajouté
+  le nœud**.
+  1. **17 révisions du fichier suivi** (25/08/2020 → 15/06/2026) : **0 occurrence** à chacune, y compris
+     les montées DNN 9.11 et 2sxc 14.12 (04/01/2023) et l'endurcissement du 15/06/2026.
+  2. **Les états conservés, tous sans le nœud** : la configuration racine de web1 capturée le 10/08/2026,
+     sa sauvegarde de la minute précédente, une sauvegarde du 14/02/2024, et les deux copies de staging
+     (19/11 et 20/11).
+  3. Dans cette lignée, le **seul porteur** du nœud est le gabarit `web.config.example` de l'arbre
+     (96 834 o, 16/08/2026) — un **gabarit**, pas le fichier servi : la configuration servie n'a jamais
+     été reprise depuis lui.
+  ⇒ **L'absence vient de la lignée du fichier, pas de la bascule du 24/11** : la configuration servie a
+  toujours été compilée par le compilateur de la boîte.
 - **Ce que la bascule enseigne.** Le `web.config` servi **n'est pas** un objet dont on peut supposer la
-  fidélité : il voyage par copie, les installeurs le réécrivent, et ce n'est **pas** l'objet que git suit.
-  Une porte de lecture **avant mise en ligne** et **après toute montée** est la seule forme qui tient —
-  d'où G4.
+  fidélité : il voyage par copie, les installeurs le réécrivent, et ce n'est **pas** l'objet que git suit
+  — `DNNPlatform/web.config` **n'est plus suivi** (PR #1055, `167fbd33c` — 824 lignes retirées du
+  suivi), et un `git show origin/master:…` y rend un **blob vide** : le « 0 occurrence » qu'il produit
+  n'est pas une absence. La montée DNN, à elle seule, ne retire pas le nœud : la préprod tourne
+  **DNN 10.4.1** (`DotNetNuke.dll`, 28/10) et son `web.config` — réécrit le **17/11 16:36**, soit après
+  la montée — **porte toujours** le nœud. ⇒ sa lignée de production ne l'a jamais porté : à chaque jour
+  J, sa présence se **vérifie**, elle ne se suppose pas. Une porte de lecture **avant mise en ligne** et
+  **après toute montée** est la seule forme qui tient — d'où G4.
 
 ### 10.2 — Le renouvellement du certificat est en `SelfHosting` : aucun `web.config` enfant sous `.well-known`
 

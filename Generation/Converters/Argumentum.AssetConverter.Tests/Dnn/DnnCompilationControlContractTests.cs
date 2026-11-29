@@ -21,8 +21,11 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 	/// 4. Le runbook dit que le code de sortie du script n'est pas le verdict : le script sort
 	///    TOUJOURS en 0, seul le texte de la ligne A1 porte le verdict. Un runbook qui ne le
 	///    dirait pas donnerait un "vert machine-lisible" sans la mesure.
-	/// 5. Le runbook porte ce que la bascule du 24/11 a appris (§10.3), en déclarant l'origine
-	///    de la perte NON ÉTABLIE tant que W2-23 n'a pas rendu.
+	/// 5. Le runbook porte ce que la bascule du 24/11 a appris (§10.3), avec l'origine **datée**
+	///    par W2-23 (web2, 29/11 05:32Z, c.7251311919) : il n'y a **PAS DE PERTE À DATER** — le
+	///    nœud n'a jamais fait partie de la lignée du fichier servi, R1 l'a ajouté. La ligne
+	///    « NON ÉTABLIE » est interdite : elle a été vraie jusqu'à cette mesure, elle est périmée
+	///    depuis — et un jour J la lirait comme « cause à chercher » alors qu'elle est datée.
 	/// 6. La CORRESPONDANCE des deux verdicts, à chaque porte : lequel est ATTENDU et lequel
 	///    ARRÊTE, dans leur forme écrite — pas seulement leur présence. Un runbook qui les
 	///    inverse (« A1 = `ROSLYN` ⇒ STOP ») sinon reste vert : la séquence s'arrêterait sur le
@@ -46,11 +49,12 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 	/// la rangée d'index qu'il porte. Il ne se rend jamais vert par vacuité — pas de skip, pas de
 	/// "si le fichier existe alors".
 	///
-	/// CONTRÔLES INVERSES (trois tests, à la fin) : le détecteur est exercé sur un runbook dont
+	/// CONTRÔLES INVERSES (cinq tests, à la fin) : le détecteur est exercé sur un runbook dont
 	/// la ligne de contrôle a été retirée — il doit échouer ; sur la phrase du code de sortie
 	/// niée — elle ne doit pas être lue comme la phrase ; sur les deux verdicts inversés — ils
-	/// ne doivent pas satisfaire l'épinglage. Un détecteur calibré sur un texte sain est aveugle
-	/// à son propre trou.
+	/// ne doivent pas satisfaire l'épinglage ; sur l'origine de la perte déplacée hors de sa
+	/// section — elle ne doit pas être lue dans le §10.3. Un détecteur calibré sur un texte sain
+	/// est aveugle à son propre trou.
 	/// </summary>
 	public class DnnCompilationControlContractTests
 	{
@@ -239,19 +243,67 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 		}
 
 		[Fact]
-		public void Runbook_RecordsWhatTheCutoverTaught_AndDeclaresTheOriginNotEstablished()
+		public void Runbook_RecordsWhatTheCutoverTaught_AndCarriesTheDatedOrigin()
 		{
-			var section = Section(RunbookText(), "### 10.3 —", null);
+			// Le §10.3 est BORNÉ : dans ce runbook il est suivi d'autres sections (10.2, puis la
+			// suite). Sans borne de fin, la section court jusqu'à la fin du fichier et l'épinglage se
+			// satisfait sur n'importe quelle phrase déposée plus loin.
+			var section = Section(RunbookText(), "### 10.3 —", "### 10.2 —");
 
 			section.Should().NotBeNullOrEmpty(
-				"le runbook doit porter le §10.3 « ce que la bascule a appris » — ancre : « ### 10.3 — ».");
+				"le runbook doit porter le §10.3 « ce que la bascule a appris » — ancres : « ### 10.3 — » " +
+				"et « ### 10.2 — ».");
 
 			section.Should().Contain("system.codedom",
-				"le §10.3 doit nommer le nœud dont la perte a été mesurée.");
+				"le §10.3 doit nommer le nœud dont l'absence a été mesurée.");
 
-			section.Should().Contain("NON ÉTABLIE",
-				"tant que W2-23 (web2, lecture seule) n'a pas daté la perte, le runbook doit écrire " +
-				"que l'origine de la perte n'est pas établie — l'écrire serait inventer une cause.");
+			section.Should().Contain("W2-23",
+				"le §10.3 doit nommer la mesure qui date l'origine (W2-23, web2, c.7251311919) : une " +
+				"origine annoncée sans sa source n'est qu'une affirmation.");
+
+			section.Should().Contain("PAS DE PERTE À DATER",
+				"W2-23 a daté l'absence : le nœud n'a jamais fait partie de la lignée du fichier servi, " +
+				"R1 l'a ajouté. Le §10.3 doit porter cette mesure.");
+		}
+
+		[Fact]
+		public void Runbook_NoLongerDeclaresTheOriginUnknown_Anywhere()
+		{
+			// La formulation « origine non établie » a été vraie jusqu'à la mesure de W2-23 (29/11
+			// 05:32Z). Elle était écrite à DEUX endroits (l'étape de montée et le §10.3) : le contrat
+			// la cherche dans le runbook ENTIER, pas dans une section — sinon une des deux copies
+			// pouvait rester et se faire lire au jour J comme « cause à chercher ».
+			RunbookText().Should().NotContain("origine non établie",
+				"une ligne périmée ne dort pas, elle se fait exécuter : l'origine est datée (W2-23).");
+
+			RunbookText().Should().NotContain("NON ÉTABLIE",
+				"la formulation en capitales du §10.3 est périmée depuis la mesure de W2-23.");
+		}
+
+		[Fact]
+		public void DatedOrigin_IsReadInsideItsSection_NotAnywhereAfterwards()
+		{
+			// Contrôle inverse : l'origine datée doit être lue DANS le §10.3, pas « plus loin dans
+			// le fichier ». Avec une section non bornée, une phrase déposée hors du §10.3 passait
+			// pour le fait du §10.3 — et le contrat certifiait un §10.3 vide de son contenu.
+			var runbook = RunbookText();
+
+			Section(runbook, "### 10.3 —", "### 10.2 —").Should().Contain("PAS DE PERTE À DATER",
+				"témoin : le §10.3 porte l'origine datée.");
+
+			var emptied = runbook.Replace("PAS DE PERTE À DATER", "ORIGINE SANS DATE");
+			emptied.Should().NotBe(runbook, "le mutant a bien été appliqué : le §10.3 est vidé de son fait.");
+
+			// Une section NON bornée (fin = null) lit jusqu'à la fin du fichier : elle verrait la
+			// phrase déposée à la fin — c'est le trou.
+			Section(emptied + "\nPAS DE PERTE À DATER\n", "### 10.3 —", null).Should().Contain(
+				"PAS DE PERTE À DATER",
+				"le témoin du trou : sans borne de fin, une phrase déposée hors du §10.3 se lit dans la section.");
+
+			// La section BORNÉE ne la voit pas.
+			Section(emptied + "\nPAS DE PERTE À DATER\n", "### 10.3 —", "### 10.2 —").Should().NotContain(
+				"PAS DE PERTE À DATER",
+				"une origine déposée hors de sa section ne satisfait pas l'épinglage du §10.3.");
 		}
 
 		[Fact]
