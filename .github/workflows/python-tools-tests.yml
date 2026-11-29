@@ -220,17 +220,17 @@
 #        doivent etre lisibles ; sinon les cas echouent, jamais un saut (un contrat
 #        aveugle ne doit pas etre vert). Condition d'execution documentee dans la
 #        docstring du fichier.
-#    20. tools/test_133-ontology-index-page.py -- std-lib, OFFLINE, 9 cas, ~0,1 s.
+#    20. tools/test_133-ontology-index-page.py -- std-lib, OFFLINE, 13 cas, ~0,1 s.
 #        Epingle la page d'accueil lisible du dossier docs/ontology/ (P24-46) :
 #        le script relu sur l'arbre regenere docs/ontology/index.html OCTET POUR
-#        OCTET (le DoD « script rejoue => diff 0 »). Les cas 2 a 8 travaillent sur
-#        un jeu d'essai minuscule construit dans un dossier temporaire ; ils
-#        eprouvent que le controle `--check` VOIT une page perimee (un octet
-#        change dans un .owl, une page modifiee a la main, un .owl ajoute au
-#        dossier) et que la generation est deterministe (deux generations, les
-#        memes octets). Une annotation absente de l'en-tete n'est pas inventee :
-#        la ligne n'apparait pas sur la page. Condition d'execution documentee
-#        dans la docstring du fichier.
+#        OCTET (le DoD « script rejoue => diff 0 »). Les cas 2 a 10, 12 et 13
+#        travaillent sur un jeu d'essai minuscule construit dans un dossier
+#        temporaire ; ils eprouvent que le controle `--check` VOIT une page
+#        perimee (un octet change dans un .owl, une page modifiee a la main, un
+#        .owl ajoute au dossier) et que la generation est deterministe (deux
+#        generations, les memes octets). Une annotation absente de l'en-tete n'est
+#        pas inventee : la ligne n'apparait pas sur la page. Condition
+#        d'execution documentee dans la docstring du fichier.
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
 #   - push sur master / pull_request : déclenchés, y compris les changements du
@@ -470,7 +470,7 @@ jobs:
         run: python tools/test_133-owl-snapshot-pin.py
 
       - name: Run the ontology index page contract (docs/ontology/index.html)
-        # 9 cas, std-lib, offline : le script relu regenere la page OCTET POUR OCTET
+        # 13 cas, std-lib, offline : le script relu regenere la page OCTET POUR OCTET
         # (le DoD « script rejoue => diff 0 »), et le controle `--check` voit une page
         # perimee : un octet change dans un .owl, une page modifiee a la main, un .owl
         # ajoute au dossier. La generation est deterministe : deux generations, les
