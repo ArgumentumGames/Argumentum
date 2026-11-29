@@ -19,6 +19,15 @@
        .err artefacts. A page class whose Execute has NO body is what the production log
        reports as TypeLoadException "method 'Execute' has no implementation (no RVA)".
 
+       A batch whose page class cannot be loaded is DETECTED, not only seen when it is probed:
+       the reflection-only loader names the type it could not load in the LoaderException, and
+       that name is the only witness of a class that exists but has no body (in Types it is
+       null). Three independent signals are used, so that no batch can be silently invisible:
+         S1 a loaded type named ASP._Page_*Glossary3* ;
+         S2 a loader exception naming such a type (the production case) ;
+         S3 a generated source of the same batch mentioning Glossary3.
+       Assemblies whose types could not be loaded are always counted, named or not.
+
   Limits, stated: the script reads the FILE web.config, not the merged configuration. A
   <system.codedom> contributed by a parent level is outside what it sees - the framework root
   web.config declares the in-box Microsoft.CSharp.CSharpCodeProvider, and section D shows
@@ -42,6 +51,11 @@
 .PARAMETER ProbeDll
   Optional: a compiled page assembly to test for the Execute body (inverse control).
 
+.PARAMETER MaxLotsPerFamily
+  How many lots of the same family are detailed in section D. The others are counted, not
+  printed: a failed batch leaves one assembly per request (465 of them on the production).
+  Default: 5.
+
 .EXAMPLE
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\2398-controle-compilation.ps1 -Root C:\Production\Argumentum\staging-1041\DNNPlatform
 #>
@@ -50,7 +64,8 @@ param(
     [string]$BinManifest = '',
     [string[]]$CacheRoots = @(),
     [switch]$FullBin,
-    [string]$ProbeDll = ''
+    [string]$ProbeDll = '',
+    [int]$MaxLotsPerFamily = 5
 )
 
 $ErrorActionPreference = 'Stop'
@@ -259,6 +274,7 @@ foreach ($k in $templateRef.Keys) {
 $batchState = 'NON MESURE'
 $errState = 'aucune erreur conservee'
 $script:Seen = 0; $script:WithBody = 0; $script:Bodyless = 0; $script:Unmeasured = 0
+$script:ByLoader = 0; $script:BySource = 0; $script:GlossaryLots = 0
 $script:ProbeDirs = @()
 $script:Resolver = [System.ResolveEventHandler] {
     param($source, $resolveArgs)
@@ -272,6 +288,40 @@ $script:Resolver = [System.ResolveEventHandler] {
     try { return [System.Reflection.Assembly]::ReflectionOnlyLoad($resolveArgs.Name) } catch { }
     try { return [System.Reflection.Assembly]::ReflectionOnlyLoaded($resolveArgs.Name) } catch { }
     return $null
+}
+
+# The name of a Glossary3 page class as the reflection loader spells it in its messages.
+# Deliberately NOT keyed on the wording: the loader message is localized ("no RVA" in
+# English, "pas de RVA" in French) but the type name never changes.
+$script:GlossaryPagePattern = 'ASP\._Page_\S*Glossary3'
+
+# The first loader exception that names a Glossary3 page class ('' if there is none).
+function Get-LoaderGlossaryMessage($ex) {
+    foreach ($le in @($ex.LoaderExceptions)) {
+        if ($le -and $le.Message -match $script:GlossaryPagePattern) { return $le.Message }
+    }
+    return ''
+}
+
+# True when the loader states that the method has NO implementation - the "Execute" without
+# body. Only the two wordings measured are recognized; in any other wording the batch stays
+# "NON MESURE": the instrument never invents a verdict it has not read.
+function Test-NoImplementation([string]$message) {
+    if (-not $message) { return $false }
+    return ($message -match '(no RVA|pas de RVA)')
+}
+
+# S3 : the generated sources of the batch, when they are still next to the assembly. An
+# independent witness of the view a batch carries, when the loader message names nothing.
+function Test-GeneratedSourceGlossary([string]$dir, [string]$assemblyName) {
+    try {
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Filter ($assemblyName + '.*.cs') -ErrorAction SilentlyContinue)) {
+            $t = ''
+            try { $t = [System.IO.File]::ReadAllText($f.FullName) } catch { }
+            if ($t -match 'Glossary3') { return $true }
+        }
+    } catch { }
+    return $false
 }
 
 # Reflection-only read of a compiled page assembly. Fills the script-scope counters
@@ -289,8 +339,19 @@ function Get-BatchDescription([string]$dllPath, [string[]]$probeDirs, [string]$p
         catch [System.Reflection.ReflectionTypeLoadException] {
             $types = @($_.Exception.Types | Where-Object { $_ -ne $null })
             $n = @($_.Exception.Types | Where-Object { $_ -eq $null }).Count
-            $script:Unmeasured += $n
-            $lines += '      ATTENTION : ' + $n + ' type(s) NON CHARGE(S) - le verdict peut etre incomplet : ' + $_.Exception.LoaderExceptions[0].Message
+            $msg = Get-LoaderGlossaryMessage $_.Exception
+            if ((Test-NoImplementation $msg)) {
+                # The loader itself states that the method has no implementation: the page
+                # class exists and its Execute has NO BODY. That is the verdict, not a hole.
+                $script:Seen++
+                $script:Bodyless++
+                $lines += '        classe de page NON CHARGEABLE, Execute SANS CORPS (verdict lu dans l exception de chargement) : ' + $msg
+            } else {
+                $script:Unmeasured += $n
+                $first = ''
+                foreach ($le in @($_.Exception.LoaderExceptions)) { if ($le) { $first = $le.Message; break } }
+                $lines += '      ATTENTION : ' + $n + ' type(s) NON CHARGE(S) - le verdict peut etre incomplet : ' + $first
+            }
         }
         # closure classes generated by the compiler ("+<>c") are listed by ASP._Page_* too: skipped
         $pages = @($types | Where-Object { $_.FullName -like 'ASP._Page_*' -and $_.FullName -notlike '*+<*' })
@@ -340,32 +401,90 @@ if ($PSVersionTable.PSEdition -ne 'Desktop') {
             # batches to describe: those serving a Glossary3 view (marker), and those carrying a
             # Glossary3 page class (the single-file fallback of a failed batch has no marker)
             $candidates = @{}
+            $loaderMessages = @{}
             foreach ($a in $serving.Values) { $candidates[[string]$a] = $true }
+            $byMarker = $candidates.Count
             $unread = 0
+            $unloadedTypes = 0
+            # the local counters carry a different name from the script-scope accumulators: at the
+            # top level of a script $x and $script:x are the SAME variable, so "$script:ByLoader
+            # += $byLoader" would count every discovery twice (measured : S2 = 1 in section D,
+            # S2 = 2 in the A3 line).
+            $byLoaderCount = 0
+            $bySourceCount = 0
             foreach ($d in $allDll) {
                 $a = [System.IO.Path]::GetFileNameWithoutExtension($d.Name)
                 if ($candidates.ContainsKey($a)) { continue }
                 $types = @()
+                $loaderMsg = ''
+                $unnamed = 0
                 try {
                     $script:ProbeDirs = @((Join-Path $Root 'bin'), $d.DirectoryName, $fxDir)
                     $asm = [System.Reflection.Assembly]::ReflectionOnlyLoadFrom($d.FullName)
-                    try { $types = $asm.GetTypes() } catch [System.Reflection.ReflectionTypeLoadException] { $types = @($_.Exception.Types | Where-Object { $_ -ne $null }) }
+                    try { $types = $asm.GetTypes() }
+                    catch [System.Reflection.ReflectionTypeLoadException] {
+                        $types = @($_.Exception.Types | Where-Object { $_ -ne $null })
+                        $unnamed = @($_.Exception.Types | Where-Object { $_ -eq $null }).Count
+                        # S2 : the loader names the type it could not load. Keeping only the
+                        # non-null types (as the first version did) erased exactly the page
+                        # class that fails, and the batch was never a candidate.
+                        $loaderMsg = Get-LoaderGlossaryMessage $_.Exception
+                    }
                 } catch { $unread++ }
-                if (@($types | Where-Object { $_.FullName -like 'ASP._Page_*Glossary3*' -and $_.FullName -notlike '*+<*' }).Count -gt 0) { $candidates[$a] = $true }
+                $isGlossary = @($types | Where-Object { $_.FullName -like 'ASP._Page_*Glossary3*' -and $_.FullName -notlike '*+<*' }).Count -gt 0
+                if (-not $isGlossary -and $loaderMsg) {
+                    $isGlossary = $true
+                    $byLoaderCount++
+                    $loaderMessages[$a] = $loaderMsg
+                }
+                if (-not $isGlossary -and $unnamed -gt 0 -and (Test-GeneratedSourceGlossary $d.DirectoryName $a)) {
+                    $isGlossary = $true
+                    $bySourceCount++
+                }
+                if ($unnamed -gt 0 -and -not $isGlossary) { $unloadedTypes += $unnamed }
+                if ($isGlossary) { $candidates[$a] = $true }
             }
             '   assemblages examines : ' + $allDll.Count + ' | lots porteurs de Glossary3 : ' + $candidates.Count + ' | illisibles : ' + $unread
+            '      retenus par un marqueur .compiled (M) : ' + $byMarker + ' | decouverts par un type charge (S1) : ' + ($candidates.Count - $byMarker - $byLoaderCount - $bySourceCount) + ' | par le message du chargeur (S2) : ' + $byLoaderCount + ' | par la source generee (S3) : ' + $bySourceCount
+            $script:ByLoader += $byLoaderCount; $script:BySource += $bySourceCount
+            $script:GlossaryLots += $candidates.Count
             if ($unread -gt 0) { '      ATTENTION : ' + $unread + ' assemblage(s) illisible(s) - NON MESURE, un lot mal compile peut etre parmi eux'; $script:Unmeasured += $unread }
-            foreach ($a in ($candidates.Keys | Sort-Object)) {
-                $dlls = @($allDll | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Name) -eq $a })
-                if ($dlls.Count -eq 0) {
-                    '      --- lot ' + $a + ' : AUCUNE DLL en cache (marqueur sans assemblage : compilation en echec ou cache purge) ---'
-                    $script:Unmeasured++
-                    continue
-                }
-                foreach ($d in $dlls) {
-                    $bd = $d.DirectoryName
-                    '      --- lot ' + $a + ' (' + $bd + ') ---'
-                    (Get-BatchDescription $d.FullName @((Join-Path $Root 'bin'), $bd, $fxDir) '*Glossary3*') | ForEach-Object { $_ }
+            if ($unloadedTypes -gt 0) { '      ATTENTION : ' + $unloadedTypes + ' type(s) non charge(s) sans nom exploitable, dans des lots hors Glossary3 - NON MESURE' }
+            # Lots of one family (same name without its random suffix) are detailed only up to
+            # -MaxLotsPerFamily, but ALL of them are measured: a failed batch leaves one assembly
+            # per request (465 on the production), and the verdict has to count every one.
+            $families = @{}
+            foreach ($a in $candidates.Keys) {
+                $i = $a.LastIndexOf('.')
+                if ($i -gt 0) { $fam = $a.Substring(0, $i) } else { $fam = $a }
+                if (-not $families.ContainsKey($fam)) { $families[$fam] = @() }
+                $families[$fam] += $a
+            }
+            foreach ($fam in ($families.Keys | Sort-Object)) {
+                $members = @($families[$fam] | Sort-Object)
+                $famDll = @($allDll | Where-Object { $members -contains [System.IO.Path]::GetFileNameWithoutExtension($_.Name) } | Sort-Object LastWriteTimeUtc)
+                $famBytes = 0
+                foreach ($fd in $famDll) { $famBytes += $fd.Length }
+                '      === famille ' + $fam + ' : ' + $members.Count + ' lot(s)' + $(if ($famDll.Count -gt 0) { ' | ' + $famBytes + ' o | du ' + $famDll[0].LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss') + 'Z au ' + $famDll[$famDll.Count - 1].LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss') + 'Z' } else { '' }) + ' ==='
+                $shown = 0
+                $undetailed = 0
+                foreach ($a in $members) {
+                    $dlls = @($allDll | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Name) -eq $a })
+                    if ($dlls.Count -eq 0) {
+                        '      --- lot ' + $a + ' : AUCUNE DLL en cache (marqueur sans assemblage : compilation en echec ou cache purge) ---'
+                        $script:Unmeasured++
+                        continue
+                    }
+                    $detail = ($shown -lt $MaxLotsPerFamily)
+                    if (-not $detail) { $undetailed++ }
+                    foreach ($d in $dlls) {
+                        $bd = $d.DirectoryName
+                        $desc = @(Get-BatchDescription $d.FullName @((Join-Path $Root 'bin'), $bd, $fxDir) '*Glossary3*')
+                        if (-not $detail) { continue }
+                        $shown++
+                        '      --- lot ' + $a + ' (' + $bd + ') ---'
+                        $desc | ForEach-Object { $_ }
+                        if ($loaderMessages.ContainsKey($a)) { '      decouvert par le message du chargeur (S2)' }
                     foreach ($f in @(Get-ChildItem -LiteralPath $bd -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like ($a + '.*') } | Sort-Object Name)) {
                         '      artefact : ' + $f.Name + ' | ' + $f.Length + ' o | ' + $f.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss') + 'Z'
                         if ($f.Extension -eq '.cmdline') {
@@ -381,6 +500,8 @@ if ($PSVersionTable.PSEdition -ne 'Desktop') {
                             if ($errLines.Count -gt 0) { $errState = 'ERREURS CS CONSERVEES (' + $errLines.Count + ' lignes)' }
                         }
                     }
+                }
+                if ($undetailed -gt 0) { '      ... ' + $undetailed + ' lot(s) de cette famille mesure(s) mais non detaille(s) (-MaxLotsPerFamily ' + $MaxLotsPerFamily + ')' }
                 }
             }
             '   -- fichiers .err du cache mentionnant Glossary3 --'
@@ -402,7 +523,7 @@ if ($PSVersionTable.PSEdition -ne 'Desktop') {
         [System.AppDomain]::CurrentDomain.remove_ReflectionOnlyAssemblyResolve($script:Resolver)
     }
     if ($script:Seen -eq 0 -and $script:Unmeasured -eq 0) { $batchState = 'AUCUN LOT GLOSSARY3 EN CACHE' }
-    elseif ($script:Bodyless -gt 0) { $batchState = 'EXECUTE SANS CORPS sur ' + $script:Bodyless + ' classe(s) de page sur ' + $script:Seen + ' mesuree(s)  << compilateur integre (C# 5)' }
+    elseif ($script:Bodyless -gt 0) { $batchState = 'EXECUTE SANS CORPS sur ' + $script:Bodyless + ' classe(s) de page sur ' + $script:Seen + ' mesuree(s)  << le corps de la methode Execute est absent (RVA 0)' }
     elseif ($script:Unmeasured -gt 0) { $batchState = 'PARTIELLEMENT MESURE (' + $script:WithBody + ' classe(s) avec corps, ' + $script:Unmeasured + ' non mesuree(s))' }
     else { $batchState = 'LOT COMPILE AVEC CORPS (' + $script:WithBody + '/' + $script:Seen + ' classe(s) de page)' }
 }
@@ -423,7 +544,7 @@ if ($ProbeDll) {
 '== E. lecture =='
 '   A1 compilateur C# declare par le web.config servi : ' + $codedomState
 '   A2 chaine Roslyn sur le disque : ' + $roslynState + ' | fichiers de chaine bin\ differents de la preprod : ' + $chainDiff
-'   A3 lot Glossary3 en cache : ' + $batchState
+'   A3 lot Glossary3 en cache : ' + $batchState + ' | lots porteurs de Glossary3 : ' + $script:GlossaryLots + ' | decouverts par le message du chargeur (S2) : ' + $script:ByLoader + ' | par la source generee (S3) : ' + $script:BySource
 '   A4 erreurs de compilation conservees : ' + $errState
 '   A5 gabarits Glossary3 identiques a la preprod : ' + $templatesOk + '/' + $templateRef.Count
 if ($codedomState -eq 'ABSENT' -or $codedomState -eq 'INBOX_CSHARP') {

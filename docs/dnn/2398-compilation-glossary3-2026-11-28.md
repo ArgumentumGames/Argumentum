@@ -3,7 +3,9 @@
 **Mesures en lecture seule, 2026-11-28 de 22:30Z à 23:05Z, sur la préproduction**
 (`D:\Dev\Argumentum\DNNPlatform`, arbre servi de `dnn.argumentum.myia.io`) — rédaction close à 23:04Z
 (commit `dd1b0700`) ; complément à 23:12Z (§3.4, §4, §10 : l'identité des gabarits entre prod et préprod
-n'est **pas écartée**, elle n'est **pas relevée**).
+n'est **pas écartée**, elle n'est **pas relevée**) ; **complément du 2026-11-29 00:45Z (§12, §13 : le
+défaut trouvé dans le contrôle par la revue de web2, son correctif vérifié, et la composition de l'écart
+de taille du `web.config`)**.
 Aucune écriture sur la préprod ; aucune sur la production ; aucun `web.config` réel copié, ni exécuté.
 
 Répond aux deux volets du dispatch : *« relevé en lecture seule de la préproduction (Roslyn, CodeDom,
@@ -239,6 +241,18 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass `
 | D | cache : marqueurs, lots, verdict `Execute`, `.cmdline`, `.err` | `Execute avec corps` / `Execute SANS CORPS` / erreurs conservées |
 | E | synthèse | A1…A5 + pointeur de décision |
 
+**La section D détecte un lot dont la classe de page ne se charge pas** (et ne se contente pas de le
+constater quand on le sonde) — voir §12. Un lot est retenu par trois signaux indépendants :
+
+| Signal | Ce qu'il voit | Quand il joue |
+|---|---|---|
+| **S1** | un type chargé nommé `ASP._Page_*Glossary3*` | le lot se charge normalement |
+| **S2** | une **exception du chargeur** qui **nomme** un tel type | le cas de production : la classe existe, son `Execute` n'a pas de corps |
+| **S3** | une **source générée** du même lot qui mentionne `Glossary3` | quand le chargeur ne nomme rien |
+
+Un assemblage dont des types ne se chargent pas est **toujours compté**, nommé ou non : un `0` n'est une
+absence que si l'instrument pouvait voir un `1`.
+
 ## 7. Table de décision — indexée sur A1, à relever sur la prod
 
 | A1 sur la prod | Lecture | Geste |
@@ -289,18 +303,148 @@ relançant le contrôle, pas à l'avance.
 - Rien de ce document n'est mesuré **sur la prod** : le compilateur effectif (A1), l'état du lot en cache
   (A3) et l'identité des 12 gabarits avec la préprod (A5) y restent à relever — c'est le geste qui manque,
   et il est en lecture seule.
+- **Un A3 relevé en prod avec la version du contrôle du commit `dd1b0700` décrit un lot périmé, pas le
+  lot qui échoue** (§12) : la version corrigée est celle du même dossier, à rejouer avant toute
+  conclusion sur l'état du cache.
 - La reproduction hors ligne utilise les sources **générées par la préprod** ; une source générée par la
   prod pourrait différer (gabarits non comparés à rédaction, autre compilateur) — la conclusion « Roslyn ne
   produit aucune des deux signatures » tient sur les deux jeux.
-- Le chiffre `web.config` prod (74 096 o) est RAPPORTÉ, pas re-mesuré ici (§1).
+- Le chiffre `web.config` prod (74 096 o) est RAPPORTÉ, pas re-mesuré ici (§1, §13).
+- Le verdict `Execute SANS CORPS` n'est prononcé que si le **message du chargeur** le dit ; sinon le lot
+  reste `NON MESURE` (§12.6). Un `NON MESURE` est un trou d'instrument, pas une absence de défaut.
 
 ## 11. Qui fait quoi
 
 | Lane | Rôle |
 |---|---|
-| **po-2023** (ce document) | a mesuré, reproduit, livré le contrôle et le remède ; **n'exécute rien** sur la prod ni sur la préprod |
-| **web2** | seul exécuteur de la prod : relève A1…A5 (lecture seule) avec le contrôle, poste la sortie, applique R1 **après** relecture du dry-run par ai-01 |
+| **po-2023** (ce document) | a mesuré, reproduit, livré le contrôle, son **autotest** et le remède ; **n'exécute rien** sur la prod ni sur la préprod |
+| **web2** | seul exécuteur de la prod : relève A1…A5 (lecture seule) avec le contrôle **corrigé** (§12), produit l'histogramme des sections du `web.config` de la prod (§13), poste la sortie, applique R1 **après** relecture du dry-run par ai-01 |
 | **ai-01** | relit le dry-run, tranche entre R1 et R1b sur la sortie du contrôle, arbitre toute écriture |
+
+## 12. Le défaut trouvé dans le contrôle par la revue de web2, et son correctif
+
+**Rapporté par web2 (c.7247813360, revue de la PR #2427) : *« A3 ne voit pas le lot qui échoue. »***
+Vérifié ici : le défaut est réel, et il porte sur l'instrument que j'avais livré, pas sur le site.
+
+### 12.1 Le mécanisme, en une phrase
+
+La boucle de découverte du contrôle ne gardait que les types **qui se chargent**
+(`$_.Exception.Types | Where-Object { $_ -ne $null }`) ; or **la classe de page d'un lot sans corps est
+exactement l'entrée `null`** de cette liste — le type existe, il n'a pas de corps, le chargeur ne peut
+pas le charger et le rend donc `null`. Le lot qui échoue n'était donc **jamais candidat**, et le compteur
+des lots illisibles n'était jamais incrémenté. Sur la prod, A3 décrivait un lot **périmé** (celui du
+1er octobre) au lieu du lot qui échoue ; sans ce lot périmé, A3 aurait rendu **« AUCUN LOT GLOSSARY3 EN
+CACHE »** — un `0` qui n'aurait pas pu voir un `1`.
+
+C'est la même famille que « un `0` n'est une absence que si l'instrument pouvait voir un `1` » : le
+contrôle était vérifié sur la préprod, où le lot en cache est sain — **un instrument contrôlé sur un
+hôte sain est aveugle à son propre trou**.
+
+### 12.2 Ce qui a été changé dans le contrôle
+
+1. **Trois signaux de détection** (S1 type chargé / S2 message du chargeur / S3 source générée), pour
+   qu'aucun lot puisse être silencieusement invisible ;
+2. **le verdict est lu dans l'exception du chargeur** : quand le message dit que la méthode n'a pas
+   d'implémentation, le lot est classé `Execute SANS CORPS` — c'est une **mesure**, plus un « verdict
+   peut être incomplet » ;
+3. **les types non chargés sans nom exploitable sont comptés** et annoncés, jamais absorbés ;
+4. **regroupement par famille** (`-MaxLotsPerFamily`, défaut 5) : un lot en échec laisse une assembly
+   par requête (465 sur la prod) ; tous les lots sont **mesurés**, cinq seulement sont détaillés ;
+5. **les compteurs de la section D et la ligne A3 ont été rapprochés** (voir §12.4).
+
+### 12.3 La vérification — un banc d'essai qui tient par un test
+
+`2398-controle-autotest.ps1` (livré dans le même dossier) monte un **cache fictif** à partir des
+artefacts réels de la reproduction hors ligne : un lot sain (Roslyn, servi par un marqueur `.compiled`)
+et **N lots en échec d'identité distincte**, compilés par le compilateur intégré, **sans marqueur** —
+le cas de la production. Onze contrôles, dont un **mutant** et un **contrôle inverse** :
+
+| Contrôle | Attendu | Mesuré le 2026-11-29 00:41Z |
+|---|---|---|
+| C1 le lot qui échoue est vu | ≥ 1 verdict `Execute SANS CORPS` | **4** |
+| C2a S2 = nombre de lots en échec | 4 | **4** |
+| C2b les deux compteurs concordent | section D = A3 | **4 = 4** |
+| C3 aucun lot illisible | 0 | **0** |
+| C4 verdict A3 | `EXECUTE SANS CORPS` | `EXECUTE SANS CORPS sur 4 classe(s) de page sur 8 mesuree(s)` |
+| C5 le lot sain reste lu avec corps | ≥ 1 | **4 classes** |
+| **C6 mutant** — l'ancienne règle rejouée sur le même cache | **0** lot en échec vu | **0 sur 4** (la règle actuelle en voit 4) |
+| C7 contrôle inverse (motif / autre type) | vu / non vu | **OK / OK** |
+
+Le mutant est ce qui rend le test crédible : sans lui, un test qui passe ne prouve qu'une fois.
+
+**Le bras sain n'a pas bougé** — contrôle rejoué sur le **cache réel de la préprod** le 2026-11-29
+00:43Z, valeurs **identiques** à celles du §4 : `A3 … LOT COMPILE AVEC CORPS (4/4 classe(s) de page)`,
+`S2 : 0`, `illisibles : 0`, `A5 12/12`.
+
+### 12.4 Un second défaut, trouvé par le même banc d'essai
+
+La première exécution a rendu `S2 : 1` dans la section D et `S2 : 2` dans la ligne A3. Cause : au niveau
+d'un script PowerShell, `$byLoader` **et** `$script:ByLoader` sont **la même variable** — le compteur
+était donc compté deux fois. Les compteurs locaux portent maintenant un nom distinct. *(Rappel
+d'instrument : un `0` qui n'aurait pas pu voir un `1`, et un `1` qui en cache un autre.)*
+
+### 12.5 Ce que web2 doit attendre de la relecture sur la prod
+
+- **A3 ne pourra plus rendre « AUCUN LOT GLOSSARY3 EN CACHE »** : soit il rend `EXECUTE SANS CORPS`
+  (le lot en échec est dans le cache et il est désormais vu), soit il rend `PARTIELLEMENT MESURE` avec
+  le nombre de types non chargés ;
+- la ligne A3 porte désormais le détail de la détection :
+  `lots porteurs de Glossary3 : … | decouverts par le message du chargeur (S2) : … | par la source generee (S3) : …` ;
+- **le compte 465** est le nombre d'assemblies que web2 a relevées ; s'il les rejoue avec le contrôle
+  corrigé, le compteur `S2` doit approcher ce nombre (les lots sont regroupés par famille, tous
+  mesurés, cinq détaillés) ;
+- si web2 Constate `illisibles : N` non nul, **ce sont des lots que le contrôle n'a pas pu lire** :
+  c'est un trou àInstrumenter, pas un verdict.
+
+### 12.6 Limites nouvelles (à énoncer, pas à cacher)
+
+- **Le message du chargeur est localisé** (« no RVA » en anglais, « pas de RVA » en français). La
+  détection **ne s'appuie pas sur la formulation** : elle s'appuie sur le **nom du type**, qui ne change
+  jamais. La formulation ne sert qu'à **qualifier** le verdict ; dans une langue tierce, le lot reste
+  `NON MESURE` — le contrôle n'invente jamais un verdict qu'il n'a pas lu ;
+- **S3 dépend des sources générées** encore présentes dans le cache ; sans elles, et sans nom dans le
+  message du chargeur, un lot reste `NON MESURE` — mais il est désormais **annoncé** ;
+- un lot dont la classe est **non chargeable et non nommée** n'est pas un verdict : c'est un compte.
+
+## 13. L'écart de taille du `web.config` : de quoi il est fait
+
+**Question posée par web2 (c.7247810733, §5.2) :** le `web.config` de la prod pèse 74 096 o contre
+110 419 o sur la préprod — **36 323 o d'écart** ; est-ce que cet écart peut concerner la compilation ?
+
+**Mesuré sur la préprod** le 2026-11-29 avec `2398-webconfig-sections.ps1` (lecture seule : **aucune
+valeur** n'est lue, affichée ou copiée — seulement des noms de sections, des plages de lignes et des
+poids en octets) :
+
+| Section (enfant direct de `<configuration>`) | Blocs | Lignes | Octets | Part |
+|---|---:|---:|---:|---:|
+| `runtime` | 1 | 615 | **70 240** | **64 %** |
+| `dotnetnuke` | 1 | 159 | 10 091 | 9 % |
+| `system.web` | 1 | 104 | 7 637 | 7 % |
+| `system.webServer` | 1 | 70 | 6 801 | 6 % |
+| `location` | 19 | 135 | 4 473 | 4 % |
+| `configSections` | 1 | 33 | 4 069 | 4 % |
+| `appSettings` | 1 | 33 | 2 136 | 2 % |
+| **`system.codedom`** | 1 | 6 | **816** | 0,7 % |
+| `connectionStrings` | 1 | 7 | 517 | 0,5 % |
+| `resizer` | 1 | 8 | 331 | 0,3 % |
+| `system.web.webPages.razor` | 1 | 8 | 280 | 0,3 % |
+
+Lecture : **l'écart est dominé par `<runtime>`** — les *binding redirects* d'un arbre de développement
+(70 240 o, 615 lignes) — et non par les réglages de compilation. Le nœud que R1 insère pèse **816 o** ;
+le `<system.web>` (qui porte `<compilation>`) pèse 7 637 o. **L'écart de 36 323 o ne met donc pas R1 en
+doute** : il est d'une autre nature que la compilation.
+
+**Ce qui manque pour clore la question** : le même histogramme **sur la prod**. Il se produit avec le
+même instrument, en lecture seule, sur la machine de web2 :
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+  -File <ce dossier>\2398-webconfig-sections.ps1 -Path <web.config de la prod>
+```
+
+Les deux histogrammes se mettent bout à bout ; si `<runtime>` domine des deux côtés, l'écart estclos et
+sans effet sur la compilation. ⚠️ Le chiffre de 74 096 o pour la prod reste **RAPPORTÉ** (web2), non
+re-mesuré ici.
 
 ## Annexe — empreintes de référence (préprod)
 
