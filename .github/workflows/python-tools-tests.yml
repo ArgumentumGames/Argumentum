@@ -99,7 +99,7 @@
 #    12. tools/test_2190-served-mindmap-inventory.py -- std-lib + git, OFFLINE : le
 #        serveur HTTP est local et jetable, aucune préprod ni réseau externe. Témoin
 #        identique au blob, mutation d'octets et route absente doivent être distingués.
-#    13. tools/test_458-eav-reinject-guards.py -- std-lib, offline, 57 cas. Charge
+#    13. tools/test_458-eav-reinject-guards.py -- std-lib, offline, 99 cas. Charge
 #        tools/458-eav-reinject.py SANS se connecter (EXP.run_query remplace par un
 #        faux qui sert des rangees synthetiques) et eprouve les gardes de refus
 #        G1-G3 de la re-injection EAV (#2326, revue c.7053569313) : chaque garde
@@ -134,9 +134,23 @@
 #        cellules (dont le francais) » de W2-09 sur une cible synthetique.
 #        Les deux validateurs de nom (--force, --only-cell) sont le MEME
 #        (FORCE_GUID_RE) : un seul analyseur pour une seule forme de cle.
+#        Depuis P24-54 (#2181), le levier NOMME de la base fr du bloc,
+#        `--fr-force GUID:CHAMP` : il n'accepte qu'un seul nom (la base fr du bloc
+#        « L'argumentation », champ Text, GUID complet) ; sans lui la base reste
+#        FR_EXCLUDED comme sur master, et le rapport ne porte aucune section du
+#        levier. La branche FR_FORCE du script writer est LUE (comparaison
+#        ordinale de la valeur d'avant, rangee epinglee par ValueId, sous verrou),
+#        et les lignes de DECISION de la garde « #2181 identique » sont JOUEES
+#        sous chaque PowerShell disponible (`powershell` 5.1, `pwsh` 7) sur un
+#        payload factice, contre six mutants. Sans shell, ce cas est saute sur un
+#        poste et ROUGE en CI : un contrat aveugle ne doit pas etre vert.
 #        Deux instruments de ce grain se lancent A LA MAIN, hors CI (ils rejouent
-#        des suites entieres) : tools/2181-reinject-mutations.py (34 mutations de
-#        l'outil — N1-N13 l'ecrasement nomme, N14-N34 le mode borne — temoin 57/57)
+#        des suites entieres) : tools/2181-reinject-mutations.py (66 mutations de
+#        l'outil — N1-N13 l'ecrasement nomme, N14-N34 le mode borne, N35-N59 le
+#        levier de la base fr, N60-N64 les gardes de cible manquante et la ligne §5,
+#        N65-N66 une ligne PAR traduction nommee et le refus d'apply AVANT tout
+#        appel du writer (reserves A et B de la contre-revue po-2024
+#        c.7254313361) — temoin 99/99)
 #        et tools/2181-reinject-rehearsal.py (repetition du
 #        plan entre deux registres, aucune base).
 #        Le faux run_query refuse tout SQL non attendu : une derive des
@@ -209,17 +223,17 @@
 #        doivent etre lisibles ; sinon les cas echouent, jamais un saut (un contrat
 #        aveugle ne doit pas etre vert). Condition d'execution documentee dans la
 #        docstring du fichier.
-#    20. tools/test_133-ontology-index-page.py -- std-lib, OFFLINE, 9 cas, ~0,1 s.
+#    20. tools/test_133-ontology-index-page.py -- std-lib, OFFLINE, 13 cas, ~0,1 s.
 #        Epingle la page d'accueil lisible du dossier docs/ontology/ (P24-46) :
 #        le script relu sur l'arbre regenere docs/ontology/index.html OCTET POUR
-#        OCTET (le DoD « script rejoue => diff 0 »). Les cas 2 a 8 travaillent sur
-#        un jeu d'essai minuscule construit dans un dossier temporaire ; ils
-#        eprouvent que le controle `--check` VOIT une page perimee (un octet
-#        change dans un .owl, une page modifiee a la main, un .owl ajoute au
-#        dossier) et que la generation est deterministe (deux generations, les
-#        memes octets). Une annotation absente de l'en-tete n'est pas inventee :
-#        la ligne n'apparait pas sur la page. Condition d'execution documentee
-#        dans la docstring du fichier.
+#        OCTET (le DoD « script rejoue => diff 0 »). Les cas 2 a 10, 12 et 13
+#        travaillent sur un jeu d'essai minuscule construit dans un dossier
+#        temporaire ; ils eprouvent que le controle `--check` VOIT une page
+#        perimee (un octet change dans un .owl, une page modifiee a la main, un
+#        .owl ajoute au dossier) et que la generation est deterministe (deux
+#        generations, les memes octets). Une annotation absente de l'en-tete n'est
+#        pas inventee : la ligne n'apparait pas sur la page. Condition
+#        d'execution documentee dans la docstring du fichier.
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
 #   - push sur master / pull_request : déclenchés, y compris les changements du
@@ -306,8 +320,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Run the EAV reinject guard contract (#458 P23-24 G1-G3, P23-27 R1-R3, P23-38 R4-R5, #2181 --force, --only-cell)
-        # 57 cas, std-lib, offline : aucune connexion, aucun web.config. Les gardes
+      - name: Ensure a PowerShell shell is present (the #2181 guard is played under it)
+        # Le cas « la garde « #2181 identique » est jouee sous powershell » ne peut pas
+        # se sauter en CI : un contrat aveugle ne doit pas etre vert. L'image
+        # ubuntu-latest en porte un ; si elle change, cette etape l'installe plutot
+        # que de laisser le contrat se taire en silence.
+        run: |
+          if ! command -v pwsh >/dev/null 2>&1 && ! command -v powershell >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y powershell
+          fi
+          command -v pwsh || command -v powershell
+
+      - name: Run the EAV reinject guard contract (#458 P23-24 G1-G3, P23-27 R1-R3, P23-38 R4-R5, #2181 --force, --only-cell, --fr-force)
+        # 99 cas, std-lib, offline : aucune connexion, aucun web.config. Les gardes
         # de refus G1-G3 (paire (app, guid) multi-entites, vainqueur de carte sans
         # marge, carte non injective) sont eprouvees chacune par un temoin sain et
         # une MUTATION : la garde neutralisee dans le source doit laisser passer
@@ -318,6 +344,19 @@ jobs:
         # fragment FROM..WHERE compare sur les SQL captures (R4, ancre FROM depuis
         # la contre-revue po-2024 : mutation JOIN vue, divergence hors fragment
         # verte) et l'avertissement « la base a bouge entre les deux lectures » (R5).
+        # Depuis #2181 : --force, --only-cell, puis --fr-force (P24-54), le levier
+        # nomme de la base fr du bloc — la garde « #2181 identique » du script
+        # writer est jouee sous les PowerShell disponibles du runner.
+        # Depuis P24-63 (contre-revue po-2023 c.6093174887 §3.4 et §5) : les deux
+        # gardes de CIBLE MANQUANTE (MISSING_ENTITY_OR_FIELD, FR_MISSING) sont
+        # eprouvees au dry-run ET a l'apply — elles etaient anterieures a #2405 et
+        # aucun cas ne les eprouait — et la base fr hors perimetre est signalee PAR
+        # TRADUCTION, une ligne par traduction nommee dont la base n'est pas nommee.
+        # Deux reserves de la contre-revue po-2024 (c.7254313361) sont prises ici :
+        # le cas §5 nomme DEUX traductions sans leur base et exige deux lignes (une
+        # seule ne distinguait pas « une ligne par traduction » de « la premiere ») ;
+        # et le capteur du writer MEMORISE ses appels — les deux cas d'apply
+        # exigent ZERO appel, ce qu'un capteur muet ne tenait pas.
         run: python tools/test_458-eav-reinject-guards.py
 
   eav-derive-run-registry:
@@ -444,7 +483,7 @@ jobs:
         run: python tools/test_133-owl-snapshot-pin.py
 
       - name: Run the ontology index page contract (docs/ontology/index.html)
-        # 9 cas, std-lib, offline : le script relu regenere la page OCTET POUR OCTET
+        # 13 cas, std-lib, offline : le script relu regenere la page OCTET POUR OCTET
         # (le DoD « script rejoue => diff 0 »), et le controle `--check` voit une page
         # perimee : un octet change dans un .owl, une page modifiee a la main, un .owl
         # ajoute au dossier. La generation est deterministe : deux generations, les
