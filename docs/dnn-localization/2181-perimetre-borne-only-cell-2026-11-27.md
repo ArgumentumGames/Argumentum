@@ -1,7 +1,8 @@
 # `--only-cell` — le mode à blanc borné de la ré-injection EAV (#2181, W2-09/W2-14)
 
 **Date :** 2026-11-27 · **Lane :** po-2024 · **Pool :** #458, initiative après W2-14
-**Révision :** 2026-11-29, lane po-2023 — §7 (contre-revue po-2023 c.6093174887, §3.4 et §5)
+**Révision :** 2026-11-29, lane po-2023 — §7 (contre-revue po-2023 c.6093174887, §3.4 et §5) puis
+contre-revue po-2024 c.7254313361 (réserves A et B)
 **Base :** `origin/master` `3162ae5f` (rebased après la fusion de #2373, `--force`) · **Registre :**
 `docs/dnn-localization/eav-content.csv` (pivot, pas la base)
 
@@ -10,7 +11,8 @@
 > `--fr-force GUID:CHAMP`, qui la lève **pour le seul nom de la base fr du bloc** :
 > [`2181-levier-nomme-base-fr-bloc-2026-11-28.md`](2181-levier-nomme-base-fr-bloc-2026-11-28.md).
 > Par défaut (sans le levier), tout ce qui suit tient. Les chiffres du §5 sont ceux de la révision
-> du 29/11 : la suite compte 99 cas et la batterie 64 mutations depuis P24-54.
+> du 29/11 : la suite compte 99 cas et la batterie 66 mutations — 59 venues de P24-54 et avant
+> (N1-N59), 7 de ce grain (N60-N66).
 
 ---
 
@@ -99,7 +101,7 @@ Le mode borné ne tranche pas cette question : il la rend visible dans le dry-ru
 
 ```bash
 python tools/test_458-eav-reinject-guards.py     # 99 cas, aucune connexion
-python tools/2181-reinject-mutations.py          # témoin 99/99, puis 64 mutations, chacune vue par son cas
+python tools/2181-reinject-mutations.py          # témoin 99/99, puis 66 mutations, chacune vue par son cas
 ```
 
 Le cas `test_la_passe_de_onze_cellules_de_w2_09_se_joue_a_blanc` rejoue la passe de W2-09 sur une
@@ -143,12 +145,12 @@ workflow ; elles sont gardées **toutes les deux**, et trois points ont changé 
   et rejoué par la batterie (N13) ; `test_mutation_sans_refus_de_rangee_rougit` garde le lien.
 - **Une batterie rejouable.** Les quinze mutations de la première version étaient jouées à la session,
   non commises. Elles sont rabattues dans `tools/2181-reinject-mutations.py` (N14-N34), aux côtés des
-  treize de `--force` (N1-N13) et des vingt-cinq du levier de base fr `--fr-force` (N35-N59) : **64
+  treize de `--force` (N1-N13) et des vingt-cinq du levier de base fr `--fr-force` (N35-N59) : **66
   mutations**, même témoin, même sortie. Les cinq (N30-N34) sont celles que la contre-revue po-2023
   c.6093174887 nommait « non vues » : le plan
   d'écriture et les bases fr réécrites reconstruits depuis le plan complet, les deux listes de
   cellules écartées rendues bloquantes hors périmètre, et le refus du `--force` hors périmètre.
-  Les cinq dernières (N60-N64) sont celles de la §7 ci-dessous.
+  Les sept dernières (N60-N66) sont celles de la §7 ci-dessous.
 
 ## 7. Ce que la contre-revue po-2023 (c.6093174887) a demandé après la fusion
 
@@ -169,18 +171,49 @@ de ces noms d'opération. Une garde non eprouvée est une garde qui peut dispara
 rougisse — c'est le trou que la revue nommait.
 
 Six cas ajoutés (`GardesCiblesManquantes`), tous hors ligne, sur une cible synthétique où **une
-entité saine est présente et les entités sous test sont absentes** — le manque est la mesure :
+entité saine est présente et les entités sous test sont absentes** — le manque est la mesure.
+Cinq mesurent les deux gardes (le tableau ci-dessous) ; le sixième mesure la ligne du §5 de la revue,
+décrit plus bas :
 
 | Cas | Ce qu'il épingle |
 | --- | --- |
 | `test_le_dry_run_refuse_la_cellule_sans_entite_resolue` | `MISSING_ENTITY_OR_FIELD` au dry-run, verdict ECHEC, rc 1, **0 écriture** dimensionnée |
-| `test_l_apply_refuse_la_cellule_sans_entite_resolue` | le même manque à l'apply : refus **avant** toute écriture (et non le refus de `--backup-dir`) |
+| `test_l_apply_refuse_la_cellule_sans_entite_resolue` | le même manque à l'apply : refus **avant** toute écriture — **zéro appel du writer** (réserve B, ci-dessous) — et non le refus de `--backup-dir` |
 | `test_le_dry_run_refuse_la_base_fr_sans_valeur_sur_la_cible` | `FR_MISSING` au dry-run |
-| `test_l_apply_refuse_la_base_fr_sans_valeur_sur_la_cible` | le même à l'apply |
+| `test_l_apply_refuse_la_base_fr_sans_valeur_sur_la_cible` | le même à l'apply : refus **avant** toute écriture, **zéro appel du writer** |
 | `test_une_cellule_absente_des_deux_cotes_signale_les_deux_manques` | une entité absente des deux côtés : les deux gardes se mesurent sur la même cellule |
 
-Cinq mutations correspondantes (N60-N64) retirent chacune une garde de l'outil — ou la ligne §5 —
-et le cas qui la fixe rougit, et lui seul.
+Sept mutations correspondantes (N60-N66) ; chacune a un cas nommé d'avance, qui doit rougir :
+
+| Mutation | Ce qu'elle déplace | Cas nommé |
+| --- | --- | --- |
+| N60, N62 | une garde ne bloque plus le dry-run | le cas dry-run de cette garde |
+| N61, N63 | une garde ne bloque plus l'apply | le cas apply de cette garde |
+| N64 | la ligne §5 n'est plus imprimée | `test_la_base_fr_non_nommee_est_signalee_par_traduction` |
+| N65 | la ligne §5 n'est imprimée que pour la **première** traduction nommée | idem (réserve A) |
+| N66 | le refus d'apply passe **après** un appel du writer | les deux cas d'apply (réserve B) |
+
+### Réserves A et B de la contre-revue po-2024 (c.7254313361)
+
+La contre-revue de la PR #2431 a trouvé **CONFORME** ce que la PR faisait, et deux écarts entre ce
+qu'elle **revendiquait** et ce qu'elle **épinglait**. Chacune laissait la suite entière verte.
+
+- **Réserve A — « une ligne PAR traduction nommée » n'était pas mesurée.** Le cas ne nommait qu'une
+  traduction : il ne pouvait pas distinguer « une ligne par traduction » de « une ligne, la première ».
+  Il nomme désormais deux traductions (`en`, `ru`) sans leur base, exige **deux** lignes, et asserte
+  chacune. La mutation N65 n'imprime que la première : le cas rougit (`1 != 2`).
+- **Réserve B — « le refus précède toute écriture » n'était tenu par aucun cas.** Le writer était
+  remplacé par un capteur **muet** (`lambda *a, **k: 0`) : un refus placé après l'appel du writer
+  laissait la suite verte. Le capteur **mémorise** désormais ses appels, et les deux cas d'apply
+  exigent une liste vide. La mutation N66 appelle le writer avant le refus : les deux cas rougissent
+  **par assertion** (`assertEqual(self.writer_calls, [], …)`), pas par exception. N66 rougit aussi,
+  par exception, un cas antérieur à ce grain (`test_le_conflit_hors_lot_bloque_l_apply_sans_perimetre` :
+  le mutant appelle le writer avant que la sauvegarde existe) — sans effet sur le verdict, qui exige
+  le cas **nommé**.
+
+Contrôle inverse, mesuré le 29/11 : sur la suite de la tête `7c28dc7f` (celle que la contre-revue a
+lue), N65 rend **0 rouge** et N66 rend **1 rouge qui n'est aucun des cas nommés** — le trou, mesuré.
+Sur la suite de cette révision : témoin **99/99**, puis **66/66** mutations vues par leur cas.
 
 ### §5 de la revue — la base fr hors périmètre, signalée par traduction
 
@@ -194,5 +227,7 @@ L'outil imprime désormais **une ligne par traduction nommée dont la base fr n'
     base fr hors perimetre, non comparee : AAAAAAAA… Title [en]
 
 Le cas `test_la_base_fr_non_nommee_est_signalee_par_traduction` l'épingle (mutation N64 : sans
-ligne, le cas rougit). Hors `--only-cell`, la ligne n'apparaît pas : toutes les bases fr y sont
-comparées, il n'y a rien à signaler.
+ligne, le cas rougit ; mutation N65 : une seule ligne pour deux traductions nommées, le cas
+rougit aussi — « une ligne **par** traduction » n'est pas « une ligne, la première »). Hors
+`--only-cell`, la ligne n'apparaît pas : toutes les bases fr y sont comparées, il n'y a rien à
+signaler.

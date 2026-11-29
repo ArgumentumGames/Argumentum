@@ -16,6 +16,9 @@ po-2023 de ce mode. N35-N59 : le levier nomme de la base fr du bloc, `--fr-force
 (P24-54) — parseur, classification, perimetre, transmission, writer, garde « #2181
 identique », post-contrat, rapport et fichier de resultat. N60-N64 : les deux gardes de
 CIBLE MANQUANTE et la ligne §5 (P24-63, contre-revue po-2023 c.6093174887 §3.4).
+N65-N66 : ce que la PR #2431 REVENDIQUAIT sans l'EPINGLER (contre-revue po-2024
+c.7254313361, reserves A et B) — une ligne PAR traduction nommee, et le refus d'apply
+AVANT tout appel du writer.
 
 POURQUOI une batterie a part. Les mutations vivantes de la suite (ForceNomme.mutation,
 WriterForce.check/block) eprouvent les HELPERS de la suite : elles etablissent que
@@ -312,6 +315,32 @@ MUTATIONS = [
      [('            if (p["entity_guid"].upper(), p["field"], "fr") not in only:',
        "            if False:")],
      "test_la_base_fr_non_nommee_est_signalee_par_traduction"),
+    # N65-N66 : les deux reserves de la contre-revue po-2024 (c.7254313361) sur la
+    # PR #2431. Elles ne sont visibles qu'APRES que les cas les eprouvent — chacune
+    # a laisse la suite 99/99 VERTE sur la tete 7c28dc7f :
+    #   - N65 = sa V1 : un cas a UNE traduction nommee ne distingue pas « une ligne
+    #     par traduction » de « une ligne, la premiere » ;
+    #   - N66 = sa V6 : le capteur du writer etait muet (lambda: 0) — « le refus
+    #     precede toute ecriture » n'etait tenu par aucun cas.
+    # N66 nomme des arguments qui EXISTENT a cette ligne (backup_dir et stamp ne sont
+    # definis qu'APRES le refus) : le rouge doit venir de l'assertion du cas, pas
+    # d'un NameError.
+    ("N65 la ligne §5 n'est imprimee que pour la premiere traduction",
+     [('        for p in plan:\n'
+       '            if (p["entity_guid"].upper(), p["field"], "fr") not in only:',
+       '        for p in plan[:1]:\n'
+       '            if (p["entity_guid"].upper(), p["field"], "fr") not in only:')],
+     "test_la_base_fr_non_nommee_est_signalee_par_traduction"),
+    ("N66 le refus d'apply passe APRES un appel du writer",
+     [('    if conflicts or missing or fr_missing:\n'
+       '        print("REFUS d\'appliquer: conflits ou cibles manquantes non arbitres.")\n'
+       '        return 1',
+       '    if conflicts or missing or fr_missing:\n'
+       '        run_writer(conn, writes, fr_writes, pres_before,\n'
+       '                   pathlib.Path(args.backup_dir or "."), "20260101T000000Z", app_map_info["map"])\n'
+       '        print("REFUS d\'appliquer: conflits ou cibles manquantes non arbitres.")\n'
+       '        return 1')],
+     "test_l_apply_refuse_la_cellule_sans_entite_resolue"),
 ]
 
 

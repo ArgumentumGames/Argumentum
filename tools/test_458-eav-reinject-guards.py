@@ -1968,7 +1968,9 @@ class GardesCiblesManquantes(unittest.TestCase):
     Cible synthetique : UNE entité saine (base fr presente et concordante) et des
     entités ABSENTES de la cible — le manque est la mesure. Tout est hors ligne :
     registre synthetique sur disque, `EXP.run_query` remplacé, `EXP.read_connection_string`
-    factice, `run_writer` remplacé par un capteur qui n'écrit rien. Aucun `curl`,
+    factice, `run_writer` remplacé par un capteur qui n'écrit rien et qui MÉMORISE ses
+    appels (réserve B de la contre-revue po-2024 c.7254313361 : « le refus precede
+    toute ecriture » doit etre tenu par un cas, pas par une intention). Aucun `curl`,
     aucune base, aucun PowerShell.
     """
 
@@ -1986,7 +1988,12 @@ class GardesCiblesManquantes(unittest.TestCase):
         self.log = self.TargetLog()
         # Le writer est remplace PAR TOUT : si une garde disparait, le run doit
         # s'echouer sur l'assertion du cas, pas executer un script PowerShell.
-        self.mod.run_writer = lambda *a, **k: 0
+        # Il MEMORISE ses appels (contre-revue po-2024 c.7254313361, reserve B) :
+        # un capteur muet (lambda: 0) ne tenait pas « le refus precede toute
+        # ecriture » -- un refus place APRES l'appel du writer laissait la suite
+        # verte. Les deux cas d'apply exigent desormais ZERO appel.
+        self.writer_calls = []
+        self.mod.run_writer = lambda *a, **k: self.writer_calls.append((a, k)) or 0
         self.write_registry([])
 
     # -- le registre synthetique ---------------------------------------------------
@@ -2081,6 +2088,8 @@ class GardesCiblesManquantes(unittest.TestCase):
         self.assertIn("REFUS d'appliquer: conflits ou cibles manquantes non arbitres.", out)
         # Le refus vient de la cible manquante, pas d'un forgot de sauvegarde.
         self.assertNotIn("--apply exige --backup-dir", out)
+        # Le refus PRECEDE toute ecriture : le writer n'a pas ete appele.
+        self.assertEqual(self.writer_calls, [], "le writer a ete appele avant le refus")
 
     # -- FR_MISSING ----------------------------------------------------------------
     def test_le_dry_run_refuse_la_base_fr_sans_valeur_sur_la_cible(self):
@@ -2105,6 +2114,8 @@ class GardesCiblesManquantes(unittest.TestCase):
         self.assertEqual(rc, 1, out[-600:])
         self.assertIn("REFUS d'appliquer: conflits ou cibles manquantes non arbitres.", out)
         self.assertNotIn("--apply exige --backup-dir", out)
+        # Le refus PRECEDE toute ecriture : le writer n'a pas ete appele.
+        self.assertEqual(self.writer_calls, [], "le writer a ete appele avant le refus")
 
     # -- les deux a la fois ---------------------------------------------------------
     def test_une_cellule_absente_des_deux_cotes_signale_les_deux_manques(self):
@@ -2148,6 +2159,18 @@ class GardesCiblesManquantes(unittest.TestCase):
                                  "--only-cell", f"{self.SAIN}:Title:fr"])
         self.assertEqual(rc, 0, out[-900:])
         self.assertNotIn("base fr hors perimetre, non comparee", out)
+        # DEUX traductions nommees SANS leur base : une ligne CHACUNE (contre-revue
+        # po-2024 c.7254313361, reserve A). Un cas a une seule cellule ne distingue
+        # pas « une ligne par traduction » de « une ligne, la premiere » : sans ce
+        # second nom, la mutation N65 (la ligne §5 n'est imprimee que pour la
+        # premiere traduction) ne rougirait pas.
+        self.write_registry([(self.SAIN, "Title", {"fr": "Base A", "en": "A en", "ru": "A ru"})])
+        rc, out = self.run_main(["--only-cell", f"{self.SAIN}:Title:en",
+                                 "--only-cell", f"{self.SAIN}:Title:ru"])
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertEqual(out.count("base fr hors perimetre, non comparee"), 2, out[-900:])
+        self.assertIn("base fr hors perimetre, non comparee : AAAAAAAA… Title [en]", out)
+        self.assertIn("base fr hors perimetre, non comparee : AAAAAAAA… Title [ru]", out)
 
 
 if __name__ == "__main__":

@@ -145,10 +145,12 @@
 #        payload factice, contre six mutants. Sans shell, ce cas est saute sur un
 #        poste et ROUGE en CI : un contrat aveugle ne doit pas etre vert.
 #        Deux instruments de ce grain se lancent A LA MAIN, hors CI (ils rejouent
-#        des suites entieres) : tools/2181-reinject-mutations.py (64 mutations de
+#        des suites entieres) : tools/2181-reinject-mutations.py (66 mutations de
 #        l'outil — N1-N13 l'ecrasement nomme, N14-N34 le mode borne, N35-N59 le
-#        levier de la base fr, N60-N64 les gardes de cible manquante et la ligne §5
-#        — temoin 99/99)
+#        levier de la base fr, N60-N64 les gardes de cible manquante et la ligne §5,
+#        N65-N66 une ligne PAR traduction nommee et le refus d'apply AVANT tout
+#        appel du writer (reserves A et B de la contre-revue po-2024
+#        c.7254313361) — temoin 99/99)
 #        et tools/2181-reinject-rehearsal.py (repetition du
 #        plan entre deux registres, aucune base).
 #        Le faux run_query refuse tout SQL non attendu : une derive des
@@ -350,6 +352,11 @@ jobs:
         # eprouvees au dry-run ET a l'apply — elles etaient anterieures a #2405 et
         # aucun cas ne les eprouait — et la base fr hors perimetre est signalee PAR
         # TRADUCTION, une ligne par traduction nommee dont la base n'est pas nommee.
+        # Deux reserves de la contre-revue po-2024 (c.7254313361) sont prises ici :
+        # le cas §5 nomme DEUX traductions sans leur base et exige deux lignes (une
+        # seule ne distinguait pas « une ligne par traduction » de « la premiere ») ;
+        # et le capteur du writer MEMORISE ses appels — les deux cas d'apply
+        # exigent ZERO appel, ce qu'un capteur muet ne tenait pas.
         run: python tools/test_458-eav-reinject-guards.py
 
   eav-derive-run-registry:
