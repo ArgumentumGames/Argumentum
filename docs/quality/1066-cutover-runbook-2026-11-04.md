@@ -121,6 +121,16 @@ C1, ré-injection EAV, packs de langue, article et liens #135, fichiers E12, wra
    `<runtime><assemblyBinding>`.
    Leçons intégrées : bindingRedirect **superposés** (HTTP 200 malgré des `FileLoadException` — seul
    l'EventLog les voit, mesuré 02/11) ; pile BCL 2sxc (B1-inversion, 132 §5.5(a)).
+   **Contrôle A1 juste après la montée (porte G4, §9)** :
+   `powershell.exe -NoProfile -ExecutionPolicy Bypass -File docs/dnn/2398-controle-compilation.ps1 -Root "<copie>"`.
+   **Verdict attendu** : ligne A1 = **`ROSLYN`**, A2 = chaîne Roslyn complète. L'installeur DNN réécrit le
+   `web.config` de l'arbre : le nœud `<system.codedom>` peut ne plus y être — c'est l'état mesuré de
+   l'arbre de prod après la bascule du 24/11 (§10.3, origine **datée** par W2-23 : le nœud n'a jamais
+   fait partie de la lignée du fichier servi). ⚠️ le script **sort toujours
+   en 0** : lire le verdict dans le **texte** de la ligne A1. A1 = `ABSENT` ⇒ **STOP**, ne pas mettre en
+   ligne : appliquer R1 (`docs/dnn/2398-remede-codedom.ps1`, dry-run par défaut) puis rejouer le contrôle.
+   ⛔ Le remède ne se joue que sur la **copie validée**, jamais sur le `web.config` d'une préprod ou d'une
+   prod en service.
 6 bis. **Texte légal anglais — restaurer les 2 valeurs neutres** (web2), **juste après l'étape 6**.
    Cause mesurée : l'installeur DNN **écrase le neutre `GlobalResources.resx`**, et il **n'existe
    aucun `GlobalResources.en-US.resx`** — le neutre **est** le texte anglais
@@ -671,6 +681,28 @@ Ces trois surfaces sont donc des portes de lecture **avant** le swap — un éca
 - **Les autres écarts de G3 n'arrêtent rien** : ce sont ceux d'une montée de version (clé de zone 2sxc
   renommée, skins par défaut neufs, caches, version CRM).
 
+### G4 — le `web.config` servi déclare le compilateur Roslyn (avant le swap, et après toute montée DNN)
+
+- **Porte** : le `web.config` **de l'arbre servi** doit déclarer le nœud `<system.codedom>` avec un
+  provider de type `Microsoft.CodeDom.Providers.DotNetCompilerPlatform*` (C# **et** VB, version
+  4.1.0.0). Sans ce nœud, le **compilateur C# 5 du cadre** reste en vigueur : les 2sxc 22 dont les
+  accesseurs sont `internal` (`IPageService`, `ITweakButton`) ne compilent plus, et les pages dont la
+  classe générée n'a **pas de corps** tombent — en HTTP 200, sans que le statut rougisse (#2398, §10.3).
+- **Commande** : `powershell.exe -NoProfile -ExecutionPolicy Bypass -File docs/dnn/2398-controle-compilation.ps1 -Root "<racine DNN servie>"`.
+  Windows PowerShell **5.1** est requis : la section D (cache de compilation) utilise le **chargement en
+  réflexion seule**, absent de PowerShell 7.
+- **Verdict attendu** : la ligne **A1** du rapport doit porter **`ROSLYN`** ; la ligne **A2** doit porter
+  une chaîne Roslyn **présente et complète** (`bin\roslyn\`).
+  ⚠️ **Le script sort toujours en 0** : le verdict est dans le **texte** de la ligne A1, pas dans le code
+  de sortie. A1 = `ABSENT` ou `INBOX_CSHARP` ⇒ **STOP**, R1 s'applique (`2398-remede-codedom.ps1`,
+  dry-run par défaut) ; A1 = `NO_CSHARP_COMPILER` ⇒ cas non couvert, remontée à ai-01 avant toute écriture.
+- **Mode de défaillance mesuré** : l'arbre de prod n'a pas eu le nœud au moment de la bascule du 24/11
+  (§10.3) ; le site a alors servi `/Amis` **en 200** dans les 8 langues, avec un corps `<!--2sxc:error-->`
+  — une porte qui ne mesure que le statut HTTP ne voit rien.
+- **Quand elle se joue** : **avant la mise en ligne** (juste après la copie et la montée, avant le swap) et
+  **après toute montée DNN**. L'installeur DNN réécrit le `web.config` de l'arbre : le nœud peut ne plus y
+  être. ⛔ Ne pas supposer le `web.config` servi faithful à celui de la copie — c'est le sens de cette porte.
+
 ### Sondes après la bascule — P1, P1b, P2 (un écart est un `[WARN]`, pas un retour arrière)
 
 - **P1 — HTTP→HTTPS** : `http://www.argumentum.games/` doit répondre 301 vers HTTPS. C'est la sonde qui
@@ -727,6 +759,49 @@ forme abrégée (début…fin). Aucune valeur de réglage n'est inscrite ici : n
 - **Pour le prochain changement d'arbre servi.** Ces deux fichiers se **listent et se recopient avec le portail**.
   Ils ne suivent ni git, ni une copie d'arbre, ni la base ; et leur absence ne casse aucune page — seule la sonde
   d'audience (P2) la voit.
+
+### 10.3 — Le `web.config` servi ne portait pas le nœud `<system.codedom>` (P23-49)
+
+- **Ce qui a été mesuré, et où.** Le `web.config` **servi par la prod** ne déclarait pas le nœud
+  `<system.codedom>` : le **compilateur C# 5 du cadre** restait donc en vigueur. Les deux signatures de
+  l'échec de `/Amis` (module 597) sont celles de ce compilateur face à l'API 2sxc 22, dont `IPageService`
+  et `ITweakButton` portent un accesseur `internal` : `CS0570` sur les partiels, et une classe de page dont
+  `Execute` **n'a pas de corps**. Reproduites hors ligne depuis les sources générées de la préprod — Roslyn
+  ne produit ni l'une ni l'autre
+  ([`2398-compilation-glossary3-2026-11-28.md`](../dnn/2398-compilation-glossary3-2026-11-28.md)).
+- **Effet mesuré.** `/Amis` a rendu **200 dans les 8 langues**, avec un corps `<!--2sxc:error-->` : le
+  statut HTTP ne voyait rien, seul le corps portait le défaut. C'est pourquoi le contrôle A1 est désormais
+  une **porte** (G4) et non une information.
+- **Remède R1, appliqué.** web2 a inséré le nœud le **29/11 04:59:43Z** : `web.config` de prod,
+  74 096 → 74 914 o. Le bloc inséré vaut **812 o** — la taille exacte du bloc canonique porté par le
+  `web.config` **vivant de la préprod** (lignes 1064–1069, sha256 `0597370fefdf…`, providers
+  `DotNetCompilerPlatform` C# et VB en 4.1.0.0), que porte aussi, **à l'octet près**, le
+  `web.config.example` de l'arbre (96 834 o). ⇒ comparer les 812 octets du bloc présent en prod au sha
+  `0597370fefdf…` donnerait la preuve que R1 a posé **le** bloc de référence, et non une approximation.
+- **L'origine : datée — il n'y a PAS DE PERTE À DATER (W2-23).** web2 a mesuré (29/11 05:32Z,
+  [c.7251311919](https://github.com/ArgumentumGames/Argumentum/issues/2398#issuecomment-7251311919)) :
+  le nœud `<system.codedom>` **n'a jamais fait partie** du fichier de configuration racine **suivi** par le
+  dépôt, ni d'aucun **état daté conservé** de la configuration servie. Rien n'a été perdu — **R1 a ajouté
+  le nœud**.
+  1. **17 révisions du fichier suivi** (25/08/2020 → 15/06/2026) : **0 occurrence** à chacune, y compris
+     les montées DNN 9.11 et 2sxc 14.12 (04/01/2023) et l'endurcissement du 15/06/2026.
+  2. **Les états conservés, tous sans le nœud** : la configuration racine de web1 capturée le 10/08/2026,
+     sa sauvegarde de la minute précédente, une sauvegarde du 14/02/2024, et les deux copies de staging
+     (19/11 et 20/11).
+  3. Dans cette lignée, le **seul porteur** du nœud est le gabarit `web.config.example` de l'arbre
+     (96 834 o, 16/08/2026) — un **gabarit**, pas le fichier servi : la configuration servie n'a jamais
+     été reprise depuis lui.
+  ⇒ **L'absence vient de la lignée du fichier, pas de la bascule du 24/11** : la configuration servie a
+  toujours été compilée par le compilateur de la boîte.
+- **Ce que la bascule enseigne.** Le `web.config` servi **n'est pas** un objet dont on peut supposer la
+  fidélité : il voyage par copie, les installeurs le réécrivent, et ce n'est **pas** l'objet que git suit
+  — `DNNPlatform/web.config` **n'est plus suivi** (PR #1055, `167fbd33c` — 824 lignes retirées du
+  suivi), et un `git show origin/master:…` y rend un **blob vide** : le « 0 occurrence » qu'il produit
+  n'est pas une absence. La montée DNN, à elle seule, ne retire pas le nœud : la préprod tourne
+  **DNN 10.4.1** (`DotNetNuke.dll`, 28/10) et son `web.config` — réécrit le **17/11 16:36**, soit après
+  la montée — **porte toujours** le nœud. ⇒ sa lignée de production ne l'a jamais porté : à chaque jour
+  J, sa présence se **vérifie**, elle ne se suppose pas. Une porte de lecture **avant mise en ligne** et
+  **après toute montée** est la seule forme qui tient — d'où G4.
 
 ### 10.2 — Le renouvellement du certificat est en `SelfHosting` : aucun `web.config` enfant sous `.well-known`
 
