@@ -5,11 +5,11 @@
     python tools/2181-reinject-mutations.py [--work-dir <dossier>]
 
 Chaque mutation est une reecriture textuelle de `tools/458-eav-reinject.py` appliquee a
-une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (99 cas) est
+une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (124 cas) est
 rejouee sur la copie et doit rougir sur le cas nomme d'avance. La copie NON mutee
-(temoin) doit rester 99/99 : sans ce temoin, un rouge ne prouverait rien.
+(temoin) doit rester 124/124 : sans ce temoin, un rouge ne prouverait rien.
 
-QUATRE SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
+LES SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
 `--only-cell` (P24-55) — d'abord jouees en batterie de session non commise, elles sont
 ici pour etre rejouables par qui relit ; N30-N34 : les cinq mutations de la contre-revue
 po-2023 de ce mode. N35-N59 : le levier nomme de la base fr du bloc, `--fr-force`
@@ -18,7 +18,16 @@ identique », post-contrat, rapport et fichier de resultat. N60-N64 : les deux g
 CIBLE MANQUANTE et la ligne §5 (P24-63, contre-revue po-2023 c.6093174887 §3.4).
 N65-N66 : ce que la PR #2431 REVENDIQUAIT sans l'EPINGLER (contre-revue po-2024
 c.7254313361, reserves A et B) — une ligne PAR traduction nommee, et le refus d'apply
-AVANT tout appel du writer.
+AVANT tout appel du writer. N67-N81 : la carte d'apps NOMMEE `--app-map` (P24-67,
+#2421) — les deux motifs de G4 (N67, N77, N70) et la comparaison de G5 (N68, N81), G3
+sur une carte nommee (N69), les trois refus de la ligne de commande — forme (N78-N80),
+deux cibles (N76), app absente du registre (N75) — et le chemin du nom (N71-N74).
+
+LA NATURE DU ROUGE. Un cas nomme peut rougir de deux facons : FAIL (une assertion a
+parle) ou ERROR (une exception a traverse le cas). La batterie imprime laquelle, et
+compte a part les rouges par EXCEPTION : ils disent que quelque chose a casse sous la
+mutation, pas QUELLE garde a manque — un banc incomplet suffit (N75 rougissait par
+`KeyError: 33` tant que le banc ne servait pas l'app du registre).
 
 POURQUOI une batterie a part. Les mutations vivantes de la suite (ForceNomme.mutation,
 WriterForce.check/block) eprouvent les HELPERS de la suite : elles etablissent que
@@ -341,6 +350,68 @@ MUTATIONS = [
        '        print("REFUS d\'appliquer: conflits ou cibles manquantes non arbitres.")\n'
        '        return 1')],
      "test_l_apply_refuse_la_cellule_sans_entite_resolue"),
+    # N67-N81 : la carte d'apps NOMMEE, `--app-map` (P24-67, arbitrage ai-01
+    # c.7256010935, voie (a)). Les gardes G4 et G5 sont NEUVES : une garde qui n'a
+    # jamais rougi peut disparaitre sans que rien ne le dise. G4 a DEUX motifs, et ses
+    # deux `raise` partagent leur prefixe : une seule aiguille les aurait neutralises
+    # ensemble, et un seul cas aurait repondu pour deux gardes (N67, N77). G3 (N69) ne
+    # change pas — le cas nomme est celui ou SEUL le nom mene a la non-injectivite. Les
+    # trois refus de la ligne de commande ont chacun le leur (N75-N78, et N79-N80 pour
+    # la forme). Les mutations N71-N74 portent sur le chemin du nom (branche,
+    # transmission, preuve) : un levier qui s'affiche sans agir, ou qui agit sans
+    # s'afficher, est le defaut de ce grain.
+    ("N67 --app-map : G4 neutralisee (app nommee non candidate)",
+     [('raise SystemExit(f"REFUS (G4): app {a} — app cible nommee {tgt} n\'est',
+       'print(f"REFUS (G4): app {a} — app cible nommee {tgt} n\'est')],
+     "test_g4_l_app_nommee_doit_etre_candidate"),
+    ("N68 --app-map : G5 neutralisee (egalite de GUID communs)",
+     [('raise SystemExit(f"REFUS (G5)', 'print(f"REFUS (G5)')],
+     "test_g5_une_egalite_de_guids_communs_refuse_le_nom"),
+    ("N69 --app-map : G3 neutralisee sur une carte NOMMEE",
+     [('raise SystemExit(f"REFUS (G3)', 'print(f"REFUS (G3)')],
+     "test_g3_une_carte_nommee_non_injective_refuse"),
+    ("N70 --app-map : les GUID communs sont l'overlap, pas l'intersection",
+     [('len({g for g, _ in kv} & d["guids"])', 'len({g for g, _ in kv})')],
+     "test_g4_aucun_guid_commun_refuse"),
+    ("N71 --app-map : la carte nommee n'entre jamais dans build_app_map",
+     [("        if a in named_map:", "        if False:")],
+     "test_l_app_48_une_seule_cellule_passe_avec_le_nom"),
+    ("N72 --app-map : le nom ne parvient pas a la carte (globale vide)",
+     [("    CURRENT_NAMED_APP_MAP = named_app_map", "    CURRENT_NAMED_APP_MAP = {}")],
+     "test_l_app_48_une_seule_cellule_passe_avec_le_nom"),
+    ("N73 --app-map : la carte nommee survit au run suivant",
+     [("    CURRENT_NAMED_APP_MAP = named_app_map",
+       "    if named_app_map:\n        CURRENT_NAMED_APP_MAP = named_app_map")],
+     "test_le_nom_ne_survit_pas_a_un_run_sans_levier"),
+    ("N74 --app-map : la carte nommee s'imprime comme une mesure",
+     [('        if e.get("nommee"):', "        if False:")],
+     "test_l_app_48_une_seule_cellule_passe_avec_le_nom"),
+    ("N75 --app-map : une app absente du registre n'est plus refusee",
+     [("    if absentes:", "    if False:")],
+     "test_une_app_absente_du_registre_est_refusee"),
+    ("N76 --app-map : deux cibles pour une meme app ne refusent plus",
+     [("        if src_app in named_app_map and named_app_map[src_app] != tgt_app:",
+       "        if False:")],
+     "test_deux_cibles_pour_une_meme_app_refuse"),
+    ("N77 --app-map : G4 neutralisee (aucun GUID commun)",
+     [('raise SystemExit(f"REFUS (G4): app {a} — app cible nommee {tgt} sans',
+       'print(f"REFUS (G4): app {a} — app cible nommee {tgt} sans')],
+     "test_g4_aucun_guid_commun_refuse"),
+    ("N78 --app-map : un nom mal forme n'est plus refuse",
+     [("    if pair is None:", "    if False:")],
+     "test_le_nom_mal_forme_est_refuse_avant_toute_lecture"),
+    ("N79 --app-map : la forme accepte un zero de tete",
+     [('APP_MAP_ID_RE = re.compile(r"^(?:0|[1-9][0-9]*)$")',
+       'APP_MAP_ID_RE = re.compile(r"[0-9]+")')],
+     "test_parse_app_map_formes"),
+    ("N80 --app-map : la forme laisse passer un troisieme membre",
+     [("    if len(parts) != 2 or not all(APP_MAP_ID_RE.match(p) for p in parts):",
+       "    if not all(APP_MAP_ID_RE.match(p) for p in parts):")],
+     "test_parse_app_map_formes"),
+    ("N81 --app-map : G5 ne voit que le depassement (>= devient >)",
+     [('if s["app"] != tgt and common[s["app"]] >= common[tgt])',
+       'if s["app"] != tgt and common[s["app"]] > common[tgt])')],
+     "test_g5_une_egalite_de_guids_communs_refuse_le_nom"),
 ]
 
 
@@ -368,7 +439,11 @@ def run(d: pathlib.Path):
     out = p.stdout + p.stderr
     m = re.search(r"Ran (\d+) tests", out)
     failed = re.findall(r"^(?:FAIL|ERROR): (\S+)", out, re.M)
-    return p.returncode, (m.group(1) if m else "?"), failed
+    # FAIL = une assertion a parle ; ERROR = une exception a traverse le cas. Un cas
+    # dont le nettoyage plante apres une assertion peut figurer sous les deux : le
+    # FAIL l'emporte, l'assertion a parle.
+    fails = set(re.findall(r"^FAIL: (\S+)", out, re.M))
+    return p.returncode, (m.group(1) if m else "?"), failed, fails
 
 
 def main(argv=None) -> int:
@@ -379,22 +454,28 @@ def main(argv=None) -> int:
     work = pathlib.Path(args.work_dir or tempfile.mkdtemp(prefix="reinject-mutations-"))
     work.mkdir(parents=True, exist_ok=True)
 
-    rc, n, failed = run(build(work, "temoin", []))
+    rc, n, failed, fails = run(build(work, "temoin", []))
     print(f"TEMOIN (copie non mutee) : rc={rc}, {n} cas, rouges={failed or 'aucun'}")
     if rc != 0 or failed:
         print("VERDICT: temoin rouge — la batterie ne prouve rien, on s'arrete")
         return 1
-    unseen = []
+    unseen, par_exception = [], []
     for name, repl, expected in MUTATIONS:
-        rc, n, failed = run(build(work, name.split()[0], repl))
+        rc, n, failed, fails = run(build(work, name.split()[0], repl))
         seen = expected in failed
         if not seen:
             unseen.append(name)
-        print("%-46s rc=%d rouges=%d %s%s" % (
+        if seen and expected not in fails:
+            par_exception.append(name.split()[0])
+        print("%-58s rc=%d rouges=%d %s%s%s" % (
             name, rc, len(failed),
             "VU par " + expected if seen else "NON VU (attendu %s)" % expected,
-            "" if seen else " | rouges: %s" % failed))
+            "" if seen else " | rouges: %s" % failed,
+            " [par EXCEPTION]" if name.split()[0] in par_exception else ""))
     print(f"\n{len(MUTATIONS) - len(unseen)}/{len(MUTATIONS)} mutations vues par leur cas")
+    print(f"cas nomme rouge par ASSERTION : "
+          f"{len(MUTATIONS) - len(unseen) - len(par_exception)} ; par EXCEPTION seule : "
+          f"{len(par_exception)}" + (f" ({', '.join(par_exception)})" if par_exception else ""))
     print("sorties : " + str(work))
     print("VERDICT: " + ("chaque mutation est vue par son cas" if not unseen else
                          f"{len(unseen)} mutation(s) non vue(s) : " + " ; ".join(unseen)))

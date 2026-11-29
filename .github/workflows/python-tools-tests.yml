@@ -99,7 +99,7 @@
 #    12. tools/test_2190-served-mindmap-inventory.py -- std-lib + git, OFFLINE : le
 #        serveur HTTP est local et jetable, aucune préprod ni réseau externe. Témoin
 #        identique au blob, mutation d'octets et route absente doivent être distingués.
-#    13. tools/test_458-eav-reinject-guards.py -- std-lib, offline, 99 cas. Charge
+#    13. tools/test_458-eav-reinject-guards.py -- std-lib, offline, 124 cas. Charge
 #        tools/458-eav-reinject.py SANS se connecter (EXP.run_query remplace par un
 #        faux qui sert des rangees synthetiques) et eprouve les gardes de refus
 #        G1-G3 de la re-injection EAV (#2326, revue c.7053569313) : chaque garde
@@ -144,13 +144,22 @@
 #        sous chaque PowerShell disponible (`powershell` 5.1, `pwsh` 7) sur un
 #        payload factice, contre six mutants. Sans shell, ce cas est saute sur un
 #        poste et ROUGE en CI : un contrat aveugle ne doit pas etre vert.
+#        Depuis P24-67 (#2421, arbitrage ai-01 c.7256010935), la carte d'apps
+#        NOMMEE, `--app-map APP_REGISTRE:APP_CIBLE` : une app du registre qui n'a
+#        qu'UNE cellule de base fr est irresolvable par G2 des que cette cellule
+#        change (mesure web2 W2-19) ; le nom designe sa cible, sous deux gardes
+#        neuves (G4 candidate et GUID commun, G5 pas d'egalite de GUID communs) et
+#        G3 inchangee. Sans le levier, la sortie est celle d'avant, octet pour octet.
+#        Les rouges de cette classe sont des ASSERTIONS : son banc rend l'issue d'un
+#        appel (carte, refus, plantage nomme) au lieu de laisser sortir une exception
+#        — sous mutation, un plantage ne se lit jamais comme un refus.
 #        Deux instruments de ce grain se lancent A LA MAIN, hors CI (ils rejouent
-#        des suites entieres) : tools/2181-reinject-mutations.py (66 mutations de
+#        des suites entieres) : tools/2181-reinject-mutations.py (81 mutations de
 #        l'outil — N1-N13 l'ecrasement nomme, N14-N34 le mode borne, N35-N59 le
 #        levier de la base fr, N60-N64 les gardes de cible manquante et la ligne §5,
 #        N65-N66 une ligne PAR traduction nommee et le refus d'apply AVANT tout
 #        appel du writer (reserves A et B de la contre-revue po-2024
-#        c.7254313361) — temoin 99/99)
+#        c.7254313361), N67-N81 la carte d'apps NOMMEE `--app-map` — temoin 124/124)
 #        et tools/2181-reinject-rehearsal.py (repetition du
 #        plan entre deux registres, aucune base).
 #        Le faux run_query refuse tout SQL non attendu : une derive des
@@ -332,8 +341,8 @@ jobs:
           fi
           command -v pwsh || command -v powershell
 
-      - name: Run the EAV reinject guard contract (#458 P23-24 G1-G3, P23-27 R1-R3, P23-38 R4-R5, #2181 --force, --only-cell, --fr-force)
-        # 99 cas, std-lib, offline : aucune connexion, aucun web.config. Les gardes
+      - name: Run the EAV reinject guard contract (#458 P23-24 G1-G3, P23-27 R1-R3, P23-38 R4-R5, #2181 --force, --only-cell, --fr-force, --app-map)
+        # 124 cas, std-lib, offline : aucune connexion, aucun web.config. Les gardes
         # de refus G1-G3 (paire (app, guid) multi-entites, vainqueur de carte sans
         # marge, carte non injective) sont eprouvees chacune par un temoin sain et
         # une MUTATION : la garde neutralisee dans le source doit laisser passer
@@ -357,6 +366,13 @@ jobs:
         # seule ne distinguait pas « une ligne par traduction » de « la premiere ») ;
         # et le capteur du writer MEMORISE ses appels — les deux cas d'apply
         # exigent ZERO appel, ce qu'un capteur muet ne tenait pas.
+        # Depuis P24-67 (#2421, arbitrage ai-01 c.7256010935) : la carte d'apps
+        # NOMMEE, `--app-map APP_REGISTRE:APP_CIBLE` — le cas W2-19 (app 48, une
+        # seule cellule de base fr, REFUS (G2) mesure par web2) passe avec le nom,
+        # sous G4 (candidate, GUID commun), G5 (pas d'egalite de GUID communs) et
+        # G3 ; chaque garde a son mutant — les deux motifs de G4 a part, la
+        # comparaison de G5, les trois refus de la ligne de commande — et sans le
+        # levier la sortie est celle d'avant (preuve et evidence, cle par cle).
         run: python tools/test_458-eav-reinject-guards.py
 
   eav-derive-run-registry:

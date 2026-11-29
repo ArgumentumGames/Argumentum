@@ -204,7 +204,9 @@ DRY-RUN: 0 ecriture(s) dimensionnees prevues (0 INSERT + 0 UPDATE) + 0 REECRITUR
 VERDICT: plan coherent, pret pour --apply
 ```
 
-Ce que cela dit : **l'entité se résout sans ambiguïté** dans la cible (app 48 → 48, 1/1) et **le registre et la base portent aujourd'hui la même valeur** dans les 8 langues. Une fois le registre changé (étape 2), le même dry-run doit montrer 8 cellules en conflit — c'est l'attente, pas une anomalie.
+Ce que cela dit : **l'entité se résout sans ambiguïté** dans la cible (app 48 → 48, 1/1) et **le registre et la base portent aujourd'hui la même valeur** dans les 8 langues. Une fois le registre changé (étape 2), le même dry-run **ne va pas jusqu'au plan** : il refuse à la carte d'apps — `REFUS (G2): app 48 — aucun contenu fr reconnu chez le candidat vainqueur: [{'app': 48, 'cells_fr': 1, 'matched': 0, 'overlap_guids': 1}]` (*mesuré* par web2 sur la base servie, c.7251421746). L'app 48 n'a qu'**une** cellule de base fr, et c'est celle que le changement de registre modifie : la carte d'apps, qui reconnaît une cible par son contenu fr, ne reconnaît donc plus la sienne. Il faut nommer la cible — `--app-map 48:48` (§6.4) — et le plan passe alors en 7 `FORCE` et 1 `FR_DRIFT` (*dérivé* du banc hors ligne de la suite, P24-67 ; à lire tel quel sur le rejeu de W2-19).
+
+> *Correction du 29/11/2026 (po-2024, arbitrage ai-01 c.7256010935).* La première version de ce paragraphe annonçait « le même dry-run doit montrer 8 cellules en conflit — c'est l'attente ». C'était faux : l'outil s'arrête **en amont**, à la carte, et ne produit ni plan ni compteurs.
 
 Commande (identique en dry-run et en apply, `--apply` ajouté) :
 
@@ -231,15 +233,16 @@ La valeur à écrire dans les 8 cellules `FB8362B1-…|Html` est **exactement** 
 <p><iframe style="display: block; margin-left: auto; margin-right: auto; max-width: 100%;" src="https://d426a943.sibforms.com/serve/MUIEALayZPjEZxs-opk0OzYmVW3jhLQf3cnrC_OTywqy0s99xaHFqf0z3OqsCCsKf36Qvvfk6NepqHRTDHt2rWcQ9vhCIEGD4X4PM-rwWg_VZcUIRiraY8iJ9DvWbCZCFFw36up8e7ee5FPY8iDQ5sOIYn_Y0kzhxy4m3xQOfM94NmhfbKZ76hlh52U7D-GrcUHrxTpD2uD59W6O" width="540" height="305" frameborder="0" scrolling="auto" allowfullscreen="allowfullscreen"></iframe></p>
 ```
 
-Le registre est le **producteur**, jamais un miroir : la modification se fait dans `docs/dnn-localization/eav-content.csv`, par une PR — **une seule PR à la fois sur ce fichier** (règle de la lane). L'outil accepte `--registry <chemin>` : le dry-run peut donc porter sur une **copie modifiée** du registre, sans toucher `master` ni attendre une fusion.
+Le registre est le **producteur**, jamais un miroir : la modification se fait dans `docs/dnn-localization/eav-content.csv`, par une PR — **une seule PR à la fois sur ce fichier** (règle de la lane). L'outil accepte `--registry <chemin>` : le dry-run peut donc porter sur une **copie modifiée** du registre, sans toucher `master` ni attendre une fusion — **avec `--app-map 48:48`**, sans quoi il refuse à la carte (§6.2).
 
-⚠️ **Fenêtre à tenir** : le registre et la base doivent changer **ensemble**. Entre les deux, tout dry-run de ré-injection verra 8 conflits sur cette cellule et **refusera** un apply — c'est le transitoire attendu, pas un nouveau défaut. Le plus simple : préparer la copie modifiée, la réinjecter, **puis** fusionner la PR du registre.
+⚠️ **Fenêtre à tenir** : le registre et la base doivent changer **ensemble**. Entre les deux, tout dry-run porté par le registre modifié **refuse à la carte d'apps** (G2, §6.2) — pas sur la cellule : l'app 48 ne compte qu'une cellule de base fr, et c'est elle qui change. Ce transitoire attendu est donc ce `REFUS (G2)`, et `--app-map 48:48` en est la sortie **nommée** ; il n'est plus nécessaire une fois la base réécrite (*dérivé* de la règle G2 : le contenu fr de l'app concorde à nouveau avec le registre — non rejoué sur la base servie). Le plus simple : préparer la copie modifiée, la réinjecter, **puis** fusionner la PR du registre. *(Correction du 29/11/2026 : la première version annonçait « 8 conflits sur cette cellule » — mesure web2 W2-19, arbitrage ai-01 c.7256010935.)*
 
 ### 6.4 Étape 3 — l'écriture (web2)
 
 ```
 python tools/458-eav-reinject.py \
   --config <web.config du site servi> \
+  --app-map 48:48 \
   --only-cell … (les 8) \
   --force FB8362B1-1A0D-4621-8F64-5CCB1D6E2F91:Html:en \
   --force FB8362B1-1A0D-4621-8F64-5CCB1D6E2F91:Html:ru \
@@ -252,6 +255,8 @@ python tools/458-eav-reinject.py \
 ```
 
 `--force` est indispensable **pour les 7 traductions** : les deux côtés sont pleins et différents, donc l'outil refuse par défaut (CONFLICT) ; le nom de la cellule autorise **cette** cellule et rien d'autre.
+
+`--app-map 48:48` est **requis tant que le registre et la base portent des valeurs différentes** sur cette cellule (§6.3) : il nomme la cible de l'app 48 — l'app 48 — à la place du départage par le contenu fr, pour cette seule app. Nommer ne suffit pas : l'outil exige que l'app nommée soit candidate, qu'elle partage au moins un GUID avec le registre, qu'aucun autre candidat n'en partage autant, et que la carte reste injective (`REFUS (G4)`, `(G5)`, `(G3)`). La preuve s'imprime à part, pour ne pas se lire comme une mesure : `app 48 -> 48 (carte NOMMEE --app-map 48:48 ; GUID communs 1/1 ; fr reconnu 0/1 ; candidats 48:0/1)`. Sans le levier, la même commande est le `REFUS (G2)` du §6.2. *Outil de `master` à partir de la fusion de P24-67 (#2421) ; la ligne ci-dessus est celle du banc hors ligne, à relire sur la base servie.*
 
 ⚠️ **Pas de `--force …:Html:fr`.** La langue d'un `--force` doit être l'une des **7** de `LANGS` (`en ru pt es ar fa zh`) : `parse_force` rend `None` pour `fr` et l'outil sort en `REFUS: --force mal forme` — **avant toute connexion**, donc avant toute écriture (*mesuré*, 17:02Z, sur `master`, sans `--apply` et avec un `--config` inexistant : le refus tombe en rc 1 ; **contrôle positif** : la même commande avec `--force …:Html:en` franchit cette étape et va lire le `web.config` — l'instrument distingue bien les deux cas). La **base `fr`** de la cellule est portée par `--only-cell …:Html:fr` seule — `parse_only_cell` accepte `fr` pour la cellule de base (dim-0) — et sa dérive (`FR_DRIFT`) est **réécrite à l'apply sans `--force`** (`fr_writes`, même outil). *Signalé par la contre-revue de po-2024, rejoué et confirmé ici.*
 
@@ -271,7 +276,9 @@ Le témoin `dnn-page-witness.py --env prod` doit rester à son niveau actuel : l
 
 ### 6.6 Retour arrière
 
-Les 8 valeurs d'avant sont dans le `--backup-dir` (JSON, une entrée par valeur touchée) ; il suffit de réinjecter ces valeurs par le même chemin (`--only-cell` sur les 8, `--force` sur les **7 traductions** seulement — la même règle qu'au §6.4 — et `--apply`), ou de restaurer les lignes par SQL. **Le gel #972 (le `web.config`) n'est pas touché** par ce geste : ni le fichier, ni la base lisent ce que l'outil ne réécrit pas (la préservation est vérifiée avant et après, dans la même transaction).
+Les 8 valeurs d'avant sont dans le `--backup-dir` (JSON, une entrée par valeur touchée) ; il suffit de réinjecter ces valeurs par le même chemin (`--only-cell` sur les 8, `--force` sur les **7 traductions** seulement — la même règle qu'au §6.4 — et `--apply`), ou de restaurer les lignes par SQL. **Le retour arrière est dans le transitoire inversé** : la copie de registre porte l'ancienne valeur, la base la nouvelle — `--app-map 48:48` y est requis aussi, pour la même raison (§6.3 ; *dérivé* de la règle de la carte, P24-67). **Le gel #972 (le `web.config`) n'est pas touché** par ce geste : ni le fichier, ni la base lisent ce que l'outil ne réécrit pas (la préservation est vérifiée avant et après, dans la même transaction).
+
+> *§6.2, §6.3, §6.4 et §6.6 corrigés le 29/11/2026 par po-2024 (P24-67, arbitrage ai-01 c.7256010935, mesure web2 W2-19 c.7251421746) : le transitoire n'est pas « 8 conflits », c'est un `REFUS (G2)` à la carte d'apps, que `--app-map 48:48` franchit.*
 
 ---
 
