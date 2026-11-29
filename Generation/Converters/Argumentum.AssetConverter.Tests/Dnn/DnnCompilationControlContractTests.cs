@@ -23,6 +23,17 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 	///    dirait pas donnerait un "vert machine-lisible" sans la mesure.
 	/// 5. Le runbook porte ce que la bascule du 24/11 a appris (§10.3), en déclarant l'origine
 	///    de la perte NON ÉTABLIE tant que W2-23 n'a pas rendu.
+	/// 6. La CORRESPONDANCE des deux verdicts, à chaque porte : lequel est ATTENDU et lequel
+	///    ARRÊTE, dans leur forme écrite — pas seulement leur présence. Un runbook qui les
+	///    inverse (« A1 = `ROSLYN` ⇒ STOP ») sinon reste vert : la séquence s'arrêterait sur le
+	///    compilateur sain et se poursuivrait sur celui du cadre.
+	/// 7. La PHRASE du code de sortie, entière : « Le script sort toujours en 0 ». Le fragment
+	///    « toujours en 0 » est contenu aussi par la phrase niée.
+	/// 8. Une ancre de fin DÉCLARÉE et disparue rend la section introuvable : la section ne
+	///    s'élargit pas en silence jusqu'à la fin du fichier.
+	///
+	/// (6, 7, 8 : réserves A, B et C de la contre-revue de #2430, c.7254426586 — chacune avec
+	/// le mutant qui la rendait verte et le contrôle inverse qui la garde.)
 	///
 	/// POURQUOI UN CONTRAT ET PAS UNE NOTE
 	/// Le défaut qu'il surveille est un défaut SILENCIEUX : le `web.config` servi ne portait pas
@@ -35,9 +46,11 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 	/// la rangée d'index qu'il porte. Il ne se rend jamais vert par vacuité — pas de skip, pas de
 	/// "si le fichier existe alors".
 	///
-	/// CONTROLE INVERSE (dernier test) : le détecteur est exercé sur un runbook dont la ligne de
-	/// contrôle a été retirée — il doit échouer. Un détecteur calibré sur un texte sain est
-	/// aveugle à son propre trou.
+	/// CONTRÔLES INVERSES (trois tests, à la fin) : le détecteur est exercé sur un runbook dont
+	/// la ligne de contrôle a été retirée — il doit échouer ; sur la phrase du code de sortie
+	/// niée — elle ne doit pas être lue comme la phrase ; sur les deux verdicts inversés — ils
+	/// ne doivent pas satisfaire l'épinglage. Un détecteur calibré sur un texte sain est aveugle
+	/// à son propre trou.
 	/// </summary>
 	public class DnnCompilationControlContractTests
 	{
@@ -111,6 +124,17 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 
 			section.Should().Contain(StopVerdict,
 				"l'étape doit dire quel verdict ARRÊTE la séquence (A1 = ABSENT).");
+
+			// RÉSERVE C : ce n'est pas le JETON qui compte, c'est la CORRESPONDANCE — quel verdict
+			// est attendu, et quel verdict arrête. « A1 = `ROSLYN` ⇒ STOP » avec « A1 = `ABSENT`
+			// ⇒ continuez » passe sur un contrat qui n'épingle que la présence des deux mots.
+			section.Should().Contain("ligne A1 = **`ROSLYN`**",
+				"l'étape de montée doit épingler le verdict ATTENDU dans cette forme : " +
+				"« ligne A1 = **`ROSLYN`** » — un jeton seul ne dit pas ce qu'il faut qu'il arrive.");
+
+			section.Should().Contain("A1 = `ABSENT` ⇒ **STOP**",
+				"l'étape de montée doit épingler le verdict qui ARRÊTE dans cette forme : " +
+				"« A1 = `ABSENT` ⇒ **STOP** » — la séquence s'arrête sur le compilateur du cadre.");
 		}
 
 		[Fact]
@@ -129,6 +153,15 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 
 			section.Should().Contain(StopVerdict,
 				"la porte doit dire quel verdict arrête la mise en ligne (A1 = ABSENT).");
+
+			// RÉSERVE C, côté porte G4 : la correspondance, pas les jetons.
+			section.Should().Contain("doit porter **`ROSLYN`**",
+				"la porte G4 doit épingler le verdict ATTENDU dans cette forme : " +
+				"« doit porter **`ROSLYN`** ».");
+
+			section.Should().Contain("A1 = `ABSENT`",
+				"la porte G4 doit épingler le verdict qui ARRÊTE : « A1 = `ABSENT` » — sans la " +
+				"correspondance, un runbook inversé reste vert.");
 		}
 
 		[Fact]
@@ -138,15 +171,71 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 
 			section.Should().NotBeNullOrEmpty("la porte G4 doit exister.");
 
-			// Le script sort TOUJOURS en 0 : un runbook qui ne le dit pas fait lire un code de
-			// sortie comme un verdict -- un vert machine-lisible sans la mesure.
-			var saysExitCodeIsNotTheVerdict =
-				section!.Contains("toujours en 0", StringComparison.OrdinalIgnoreCase) ||
-				section.Contains("sort toujours en 0", StringComparison.OrdinalIgnoreCase);
-
-			saysExitCodeIsNotTheVerdict.Should().BeTrue(
+			// RÉSERVE B : la PHRASE, pas un fragment qu'une négation contient aussi.
+			// « le script NE sort PAS toujours en 0 » contient « toujours en 0 » : le contrat
+			// pouvait alors certifier l'inverse de ce qu'il veut dire.
+			SaysExitCodeIsNotTheVerdict(section!).Should().BeTrue(
 				"la porte G4 doit écrire que le script sort TOUJOURS en 0 et que le verdict se lit " +
 				"dans le TEXTE de la ligne A1.");
+		}
+
+		[Fact]
+		public void ExitCodePhrase_AndItsNegation_AreNotConfused()
+		{
+			// Contrôle inverse de la réserve B : le détecteur doit voir la négation.
+			var runbook = RunbookText();
+
+			SaysExitCodeIsNotTheVerdict(runbook).Should().BeTrue(
+				"le runbook porte la phrase attendue.");
+
+			var negated = runbook.Replace("Le script sort toujours en 0", "Le script NE sort PAS toujours en 0");
+
+			negated.Should().NotBe(runbook, "le mutant de la phrase a bien été appliqué.");
+
+			SaysExitCodeIsNotTheVerdict(negated).Should().BeFalse(
+				"une phrase niée ne doit pas être lue comme la phrase : le contrat certifierait " +
+				"l'inverse de ce qu'il épingle.");
+		}
+
+		[Fact]
+		public void Section_WithAMissingDeclaredEndAnchor_ReturnsNull()
+		{
+			// RÉSERVE A : une ancre de fin DÉCLARÉE et disparue rend la section introuvable.
+			// L'élargissement silencieux jusqu'à la fin du fichier faisait passer un § déplacé
+			// (et même une porte G4 renommée) pour une section valide.
+			var text = "DÉBUT\ncontenu de la section\nFIN\nreste du fichier\n";
+
+			Section(text, "DÉBUT", "FIN").Should().NotBeNullOrEmpty(
+				"les deux ancres présentes doivent produire la section.");
+
+			Section(text, "DÉBUT", "ABSENTE").Should().BeNull(
+				"une ancre de fin déclarée et absente rend la section introuvable — elle ne court " +
+				"pas jusqu'à la fin du fichier en silence.");
+
+			Section(text, "DÉBUT", null).Should().NotBeNullOrEmpty(
+				"sans ancre de fin, la section va jusqu'à la fin du fichier — c'est le cas voulu.");
+		}
+
+		[Fact]
+		public void VerdictCorrespondence_IsPinned_AndNotSatisfiedByItsInversion()
+		{
+			// Contrôle inverse de la réserve C : la correspondance épinglée doit rougir quand
+			// les deux verdicts sont inversés — c'est l'erreur de lecture que la porte existe
+			// pour empêcher.
+			var step = Section(RunbookText(), "6. **Montée DNN", "6 bis.");
+			step.Should().NotBeNullOrEmpty("l'étape de montée doit exister.");
+
+			var inverted = step!
+				.Replace("ligne A1 = **`ROSLYN`**", "ligne A1 = **`ABSENT`**")
+				.Replace("A1 = `ABSENT` ⇒ **STOP**", "A1 = `ROSLYN` ⇒ continuez");
+
+			inverted.Should().NotBe(step, "le mutant d'inversion a bien été appliqué.");
+
+			inverted.Should().NotContain("ligne A1 = **`ROSLYN`**",
+				"un runbook inversé ne doit pas satisfaire l'épinglage du verdict attendu.");
+
+			inverted.Should().NotContain("A1 = `ABSENT` ⇒ **STOP**",
+				"un runbook inversé ne doit pas satisfaire l'épinglage du verdict qui arrête.");
 		}
 
 		[Fact]
@@ -187,17 +276,30 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 			text.Contains(ControlScript, StringComparison.OrdinalIgnoreCase);
 
 		/// <summary>
-		/// Extrait la section du runbook comprise entre deux ancres. <paramref name="end"/> null
-		/// = jusqu'à la fin du fichier. Retourne null si l'ancre de début est absente : un §2
-		/// déplacé ne doit pas faire échouer le test sur unesection vide, mais le dire.
+		/// Le texte dit-il que le script sort TOUJOURS en 0 ? C'est la PHRASE entière qui est
+		/// cherchée, pas un fragment : « le script NE sort PAS toujours en 0 » contient
+		/// « toujours en 0 », et un fragment aurait laissé passer la négation.
 		/// </summary>
-		private static string? Section(string text, string start, string? end)
+		private static bool SaysExitCodeIsNotTheVerdict(string text) =>
+			text.Contains("Le script sort toujours en 0", StringComparison.OrdinalIgnoreCase);
+
+		/// <summary>
+		/// Extrait la section du runbook comprise entre deux ancres. <paramref name="end"/> null
+		/// = jusqu'à la fin du fichier. Retourne null si l'ancre de DÉBUT est absente, et aussi si
+		/// l'ancre de FIN — déclarée — est absente : une section ne s'élargit pas en silence
+		/// jusqu'à la fin du fichier. Sinon l'étape de montée, amputée de son contrôle et de son
+		/// ancre de fin, contenait la porte G4 — qui nomme la commande — et passait.
+		/// Interne pour être éprouvé sur un texte synthétique.
+		/// </summary>
+		internal static string? Section(string text, string start, string? end)
 		{
 			var i = text.IndexOf(start, StringComparison.Ordinal);
 			if (i < 0) return null;
 
-			var j = end is null ? text.Length : text.IndexOf(end, i + start.Length, StringComparison.Ordinal);
-			if (j < 0) j = text.Length;
+			if (end is null) return text.Substring(i);
+
+			var j = text.IndexOf(end, i + start.Length, StringComparison.Ordinal);
+			if (j < 0) return null; // ancre de fin déclarée et disparue : la section est introuvable
 
 			return text.Substring(i, j - i);
 		}
