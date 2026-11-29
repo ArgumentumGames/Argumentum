@@ -18,9 +18,17 @@
     - the resulting text is parsed and checked before any write: exactly one <system.codedom>,
       two compilers, their attributes equal to the reference, element count +4, attribute
       count +10, same top-level elements in the same order with the node inserted;
-    - the write is a temporary file next to web.config replaced into place atomically
-      (no window where a partial file can be read), after a byte-verified backup OUTSIDE the
-      served tree (-BackupDir is mandatory for -Apply and refused inside -Root).
+    - the write is a temporary file written in -BackupDir (outside the served tree, same volume)
+      and replaced into place atomically (no window where a partial file can be read), after a
+      byte-verified backup OUTSIDE the served tree (-BackupDir is mandatory for -Apply and refused
+      inside -Root);
+    - the SECURITY DESCRIPTOR of the file (owner, group, inheritance, explicit rules) is captured
+      before the write and put back after it: [System.IO.File]::Replace does NOT keep the
+      descriptor of a target that inherits its rights from its directory - measured on the
+      production the 2026-11-29 (web2), where the served web.config went from 6 entries of rights
+      to 4 with NO entry of the application pool, and its owner changed. "descriptor after ==
+      descriptor before" is a condition of SUCCESS and of the automatic rollback. The descriptor is
+      also written next to the backup (web.config.<stamp>.acl.sddl) to allow a manual restoration.
 
   Precondition, checked even in dry-run: the Roslyn chain on disk is byte-identical to the
   preprod (provider DLL, roslyn\csc.exe, vbc.exe, VBCSCompiler.exe, Microsoft.CodeAnalysis*.dll).
@@ -82,6 +90,13 @@ function Refuse([string]$msg, [int]$code) {
     '=> rien n a ete ecrit'
     exit $code
 }
+
+# the descriptor of the file (owner, group, inheritance, explicit rules) : captured before the
+# write, put back after it. Without it, File.Replace leaves the served web.config without the
+# rights of the application pool (measured on the production the 2026-11-29).
+$aclModule = Join-Path $PSScriptRoot '2398-acl-preserve.ps1'
+if (-not (Test-Path -LiteralPath $aclModule -PathType Leaf)) { Refuse ('module de descripteur absent : 2398-acl-preserve.ps1 (a copier avec ce script) : ' + $aclModule) 2 }
+. $aclModule
 
 # The node of the preprod, web.config of myia-po-2023 (2026-11-28), as data.
 $refCompilers = @(
@@ -348,45 +363,82 @@ Copy-Item -LiteralPath $cfg -Destination $bak
 if ((Sha $bak) -ne $origSha) { Refuse 'sauvegarde non identique a l original' 1 }
 'sauvegarde : ' + $bak + ' | sha256 ' + $origSha + ' (identique a l original)'
 
+# The SECURITY DESCRIPTOR of the file (owner, group, inheritance, explicit rules), captured BEFORE
+# the write. File.Replace does not keep it when the file inherits its rights (measured on the
+# production the 2026-11-29 : 6 entries -> 4, no entry of the application pool, owner changed).
+$desc0 = Get-FileDescriptor -Path $cfg
+$sddlFile = Join-Path $BackupDir ('web.config.' + $stamp + '.acl.sddl')
+[System.IO.File]::WriteAllText($sddlFile, $desc0.Sddl, (New-Object System.Text.UTF8Encoding($false)))
+function Rights-Brief($d) { if ($d) { '' + $d.RuleCount + ' entree(s) (' + $d.ExplicitCount + ' explicite(s)), heritage ' + $(if ($d.Protected) { 'coupe' } else { 'du repertoire' }) + ', proprietaire ' + $d.Owner + ', empreinte ' + $d.Sha256.Substring(0, 16) } else { 'descripteur illisible' } }
+function Manual-Restore([bool]$content, [bool]$rights) {
+    if ($content) { '   contenu, a la main : Copy-Item -LiteralPath "' + $bak + '" -Destination "' + $cfg + '" -Force' }
+    if ($rights) {
+        if ($desc0.Protected) { '   droits, a la main (session elevee) : powershell.exe -NoProfile -Command "$a = New-Object System.Security.AccessControl.FileSecurity; $a.SetSecurityDescriptorSddlForm([System.IO.File]::ReadAllText(''' + $sddlFile + ''')); Set-Acl -LiteralPath ''' + $cfg + ''' -AclObject $a"' }
+        else { '   droits, a la main (session elevee) : icacls "' + $cfg + '" /reset ; icacls "' + $cfg + '" /setowner "*' + $desc0.Acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value + '"   (heritage du repertoire retabli ; proprietaire d origine ' + $desc0.Owner + ' retabli ; descripteur d origine : ' + $sddlFile + ')' }
+    }
+}
+'droits avant : ' + (Rights-Brief $desc0) + ' | descripteur sauvegarde : ' + $sddlFile
+
 $tmp = Join-Path $BackupDir ('web.config.' + $stamp + '.tmp')
 $script:Tmp = $tmp
+$writeErr = ''
 try {
     [System.IO.File]::WriteAllBytes($tmp, $newBytes)
-    [System.IO.File]::Replace($tmp, $cfg, [NullString]::Value)
-    $script:Written = $true
-} catch {
-    $werr = $_.Exception.Message
-    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
-    ''
-    'ECHEC d ecriture : ' + $werr
-    '=> web.config non modifie (sha256 ' + (Sha $cfg) + ') | sauvegarde conservee : ' + $bak
-    exit 1
-}
+    # the replace, then the descriptor put back ; throws if the replace fails or the rights are not back
+    Invoke-FileReplacePreservingDescriptor -TempFile $tmp -Path $cfg -Descriptor0 $desc0
+} catch { $writeErr = $_.Exception.Message }
+if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+$script:Tmp = ''
 $after = [System.IO.File]::ReadAllBytes($cfg)
-if ((B64 $after) -ne (B64 $newBytes)) {
+$contentOk = ((B64 $after) -ceq (B64 $newBytes))
+$descNow = $null
+try { $descNow = Get-FileDescriptor -Path $cfg } catch { }
+$descOk = (Test-FileDescriptorEqual $desc0 $descNow)
+$script:Written = ((Sha $cfg) -ne $origSha)
+if (-not $contentOk -or -not $descOk) {
     ''
-    'ECHEC : le fichier ecrit ne correspond pas au texte valide - restauration de la sauvegarde'
-    $tmp2 = Join-Path $BackupDir ('web.config.' + $stamp + '.rollback.tmp')
-    try {
-        Copy-Item -LiteralPath $bak -Destination $tmp2
-        $script:Tmp = $tmp2
-        [System.IO.File]::Replace($tmp2, $cfg, [NullString]::Value)
-    } catch {
-        if (Test-Path -LiteralPath $tmp2) { Remove-Item -LiteralPath $tmp2 -Force -ErrorAction SilentlyContinue }
-        'RESTAURATION ECHOUEE : ' + $_.Exception.Message
-        '=> restaurer a la main : Copy-Item -LiteralPath "' + $bak + '" -Destination "' + $cfg + '" -Force'
+    if ($writeErr) { 'ECHEC d ecriture : ' + $writeErr }
+    if (-not $contentOk) { 'ECHEC : le fichier ecrit ne correspond pas au texte valide' }
+    if (-not $descOk) { 'ECHEC : les droits du fichier ne sont pas ceux d avant l ecriture | apres : ' + (Rights-Brief $descNow) }
+    if ((Sha $cfg) -eq $origSha) {
+        '=> web.config non modifie (sha256 ' + $origSha + ') | sauvegarde conservee : ' + $bak
+        if (-not $descOk) { Manual-Restore $false $true }
         exit 1
     }
-    if ((Sha $cfg) -eq $origSha) { '=> web.config restaure (sha256 identique a l original)'; $script:Written = $false }
-    else { 'ATTENTION : web.config ni valide ni identique a l original - restaurer : Copy-Item -LiteralPath "' + $bak + '" -Destination "' + $cfg + '" -Force' }
+    'restauration de la sauvegarde (meme chemin : remplacement atomique puis droits remis)...'
+    $tmp2 = Join-Path $BackupDir ('web.config.' + $stamp + '.rollback.tmp')
+    $script:Tmp = $tmp2
+    $rbErr = ''
+    try {
+        Copy-Item -LiteralPath $bak -Destination $tmp2
+        Invoke-FileReplacePreservingDescriptor -TempFile $tmp2 -Path $cfg -Descriptor0 $desc0
+    } catch { $rbErr = $_.Exception.Message }
+    if (Test-Path -LiteralPath $tmp2) { Remove-Item -LiteralPath $tmp2 -Force -ErrorAction SilentlyContinue }
+    $script:Tmp = ''
+    $rbContent = ((Sha $cfg) -eq $origSha)
+    $rbDesc = $false
+    try { $rbDesc = (Test-FileDescriptorEqual $desc0 (Get-FileDescriptor -Path $cfg)) } catch { }
+    $script:Written = (-not $rbContent)
+    ''
+    if ($rbContent -and $rbDesc) { '=> web.config restaure : contenu et droits identiques a l original' }
+    elseif ($rbContent) {
+        'ATTENTION : contenu restaure, MAIS les droits ne sont pas ceux d origine | apres : ' + (Rights-Brief (Get-FileDescriptor -Path $cfg))
+        Manual-Restore $false $true
+    } else {
+        'RESTAURATION ECHOUEE : ' + $rbErr
+        '=> web.config ni valide ni identique a l original (sha256 ' + (Sha $cfg) + ')'
+        Manual-Restore $true (-not $rbDesc)
+    }
+    'sauvegarde conservee : ' + $bak
     exit 1
 }
 ''
 'EFFECTUE : web.config modifie'
 '   avant  : ' + $oldBytes.Length + ' o | sha256 ' + $origSha
 '   apres  : ' + $after.Length + ' o | sha256 ' + (Sha $cfg)
-'   sauvegarde : ' + $bak
+'   droits  : identiques a ceux d avant - ' + (Rights-Brief $descNow)
+'   sauvegarde : ' + $bak + ' | descripteur : ' + $sddlFile
 '   redemarrage du domaine d application attendu (pas d iisreset)'
 '   verification : 2398-controle-compilation.ps1 -Root "' + $Root + '" puis temoin HTTP sur /Amis dans les 8 langues'
-'   retour arriere : Copy-Item -LiteralPath "' + $bak + '" -Destination "' + $cfg + '" -Force   (redemarre aussi le domaine d application)'
+'   retour arriere : Copy-Item -LiteralPath "' + $bak + '" -Destination "' + $cfg + '" -Force   (redemarre aussi le domaine d application ; conserve les droits en place)'
 exit 0

@@ -25,7 +25,11 @@
     C6 MUTANT: the discovery rule of the previous version, replayed on the same cache, finds ZERO
        failing batch - the test has teeth: it would have failed before the fix ;
     C7 INVERSE CONTROL: the loader-message pattern matches the English wording ("no RVA") and does
-       not match a message naming another type.
+       not match a message naming another type;
+    C8 the security descriptor of a written file: [System.IO.File]::Replace loses the rights of a
+       target that inherits them (measured on the production the 2026-11-29), and the module that
+       puts them back (2398-acl-preserve.ps1) really puts them back - the bench is
+       2398-acl-autotest.ps1, which needs no webroot and is run as a child process.
 
   Writes ONLY under -Out, which must not exist. Nothing is loaded for execution; the failing
   assemblies are read in reflection-only mode. Windows PowerShell 5.1 required (reflection-only).
@@ -264,6 +268,30 @@ $known = "Impossible de charger le type 'ASP._Page_Portals_1_2sxc_Glossary3_bs5_
 $other = "Impossible de charger le type 'ASP._Page_Portals_1_2sxc_Autre_cshtml' a partir de l assembly, car la methode 'Execute' has no implementation (no RVA)."
 Check 'C7a controle inverse : le motif voit le cas connu' ($known -match $pattern) 'message anglais (no RVA)'
 Check 'C7b controle inverse : le motif ne voit pas un autre type' (-not ($other -match $pattern)) 'message qui nomme une autre vue'
+
+# ---------------------------------------------------------------- C8 : the security descriptor of a written file
+# web2 (review of PR #2427, 2026-11-29) : [System.IO.File]::Replace does NOT keep the rights of a
+# target that inherits them - on the production the served web.config went from 6 entries of rights
+# to 4, with no entry of the application pool. The remedy now captures the descriptor before the
+# write and puts it back. The bench below proves it, and needs no webroot : it can be run anywhere.
+$aclBench = Join-Path $PSScriptRoot '2398-acl-autotest.ps1'
+if (-not (Test-Path -LiteralPath $aclBench -PathType Leaf)) {
+    '   ECHEC C8 : banc du descripteur absent : ' + $aclBench
+    $script:Fail++
+} else {
+    $aclLines = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $aclBench -Out (Join-Path $Out 'acl-bench') 2>&1 | Out-String -Stream
+    $rcAcl = $LASTEXITCODE
+    $aclPass = 0
+    $aclFail = 0
+    foreach ($l in $aclLines) {
+        if ($l -match '^\s+OK\s') { $aclPass++ }
+        elseif ($l -match '^\s+ECHEC\s') { $aclFail++ }
+    }
+    $aclLines | Where-Object { $_ -match '^\s+(OK|ECHEC|NON MESURE)' } | ForEach-Object { '   C8 ' + $_ }
+    Check 'C8 le banc du descripteur de securite aboutit (File.Replace perd les droits, le remede les retablit)' ($rcAcl -eq 0 -and $aclFail -eq 0 -and $aclPass -ge 10) ('rc=' + $rcAcl + ' | controles du banc : ' + $aclPass + ' verts, ' + $aclFail + ' rouges')
+    $script:Pass += $aclPass
+    $script:Fail += $aclFail
+}
 
 ''
 '== resume =='
