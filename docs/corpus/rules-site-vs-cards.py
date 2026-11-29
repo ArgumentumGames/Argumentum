@@ -179,6 +179,31 @@ def git_s_count(needle):
         return None
 
 
+def count_occurrences(needle, rows):
+    """Occurrences du needle dans le CSV ACTUEL (colonne Text des 15 cartes)."""
+    return sum((t or "").count(needle) for t in rows.values())
+
+
+def git_s_verdict(n_commits, occurrences_now):
+    """Verdict CALCULÉ d'un `git log -S`, sans légende accolée au compte.
+
+    -S liste les commits où le NOMBRE d'occurrences a changé. « 1 commit » signifie
+    donc UNE variation (entrée ou retrait unique) — il ne dit rien, seul, sur la
+    présence actuelle : c'est le CSV lu qui la dit. Jusqu'au 29/11/2026 la ligne
+    portait « (0 = jamais existé dans la lignée cartes) » quelle que soit la valeur,
+    et cette légende a été lue comme un résultat deux fois sur #1502 (c.6858054471,
+    c.7000640223 : « 1 commit (jamais dans la lignée cartes) » alors que la phrase
+    est dans le CSV, entrée par 80dccece, #1862).
+    """
+    if n_commits is None:
+        return "git indisponible"
+    if n_commits == 0:
+        return "0 commit — jamais existé dans la lignée cartes"
+    presence = "PRESENT" if occurrences_now > 0 else "ABSENT"
+    return (f"{n_commits} commit(s) — autant de variations du nombre d'occurrences ; "
+            f"{presence} du CSV actuel ({occurrences_now} occurrence(s))")
+
+
 def main(argv):
     sys.stdout.reconfigure(encoding="utf-8")
     args = list(argv[1:])
@@ -233,8 +258,8 @@ def main(argv):
         print("  ERREUR: git indisponible")
         structural_fail = True
     else:
-        print(f"  \"3 ou 4 joueurs\"  : {n3} commit(s)")
-        print(f"  \"5 joueurs et plus\": {n5} commit(s) (0 = jamais existé dans la lignée cartes)")
+        print(f"  \"3 ou 4 joueurs\"  : {git_s_verdict(n3, count_occurrences('3 ou 4 joueurs', rows))}")
+        print(f"  \"5 joueurs et plus\": {git_s_verdict(n5, count_occurrences('5 joueurs et plus', rows))}")
 
     # ── Matrice de similarité ──
     print("\n=== Matrice site↔cartes (appariement intra-variante, similarité SequenceMatcher sur texte normalisé) ===")

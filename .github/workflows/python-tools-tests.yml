@@ -20,7 +20,7 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (20), avec la condition qui les autorise ici :
+#   CABLES A CE JOUR (21), avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
@@ -234,6 +234,13 @@
 #        generations, les memes octets). Une annotation absente de l'en-tete n'est
 #        pas inventee : la ligne n'apparait pas sur la page. Condition
 #        d'execution documentee dans la docstring du fichier.
+#    21. tools/test_1502-r-site-git-s-verdict.py -- std-lib, offline, 9 cas. Charge
+#        docs/corpus/rules-site-vs-cards.py (module) SANS appeler son main() : aucune
+#        page telechargee, aucun depot git requis, aucun artefact. Eprouve le verdict
+#        CALCULE de l'historique `git -S` (#1502) : la legende « (0 = jamais existé) »
+#        etait collee au compte quelle que soit sa valeur et a ete lue comme un
+#        resultat dans deux rapports publies sur #1502 (c.6858054471, c.7000640223).
+#        Condition d'execution documentee dans la docstring du fichier.
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
 #   - push sur master / pull_request : déclenchés, y compris les changements du
@@ -560,3 +567,19 @@ jobs:
         # premier point d'un groupe format 12 de glyph id 0 n'est pas couvert,
         # une famille qui se deplie en rien donne une ligne ERREUR.
         run: python tools/fonts/test_font-coverage.py
+
+  r-site-git-s-verdict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the R-site git -S verdict contract (#1502)
+        # 9 cas, std-lib, OFFLINE : le module docs/corpus/rules-site-vs-cards.py est
+        # charge pour ses fonctions pures, son main() n'est jamais appele — aucune
+        # page telechargee, aucun depot git requis. Epingle le verdict CALCULE de
+        # l'historique `git -S` : seul 0 commit se lit « jamais existé », et la
+        # legende collee au compte (lue comme un resultat deux fois sur #1502) ne
+        # revient pas dans la source.
+        run: python tools/test_1502-r-site-git-s-verdict.py
