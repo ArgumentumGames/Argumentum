@@ -4,7 +4,9 @@
 
 ## 0. Ce que la case demandait, et ce qu'elle demandait en fait
 
-La case de #131 dit « OpenStore sur DNN 10 ». L'arbitrage de #1188 compare trois options : **monter en 4.2.4**, **passer à Stripe natif**, **garder l'existant**. Ce qui manquait pour trancher n'était pas un avis : c'était **le poids de ce qu'il faudrait porter** si l'existant est gardé. Ce document le chiffre. Il ne tranche rien.
+La case de #131 dit « OpenStore sur DNN 10 ». Cette question n'est plus portée par #131 : #1188 la reprend nommément — « **Trancher l'outil de la boutique : garder, mettre à jour ou passer à Stripe** (question déplacée depuis #131, décision de coordination du 13/11) ». Le numéro de la mise à jour, **4.2.4**, est celui que nommait le commentaire de #131 du 19/10.
+
+Ce qui manquait pour trancher n'était pas un avis : c'était **le poids de ce qu'il faudrait porter** si l'existant est gardé. Ce document le chiffre. Il ne tranche rien.
 
 ## 1. Le périmètre mesuré
 
