@@ -18,7 +18,9 @@ CE QUE CELA FAIT (et ne fait pas)
     - Par mode :
         `i18n`     8 langues x 5 routes : code HTTP, attribut `lang`, attribut `dir`,
                    repartition des scripts du texte visible (cyrillique, arabe, CJK,
-                   latin etendu), nombre de `rel=alternate`.
+                   latin etendu), nombre de `rel=alternate`, et **longueur du texte
+                   visible** — c'est elle qui dit si une route est une page de langue
+                   (elle sert du contenu traduit) ou une page qui n'en a pas.
         `hreflang` controle a trois instruments de l'absence d'alternates : occurrence
                    brute de la chaine `hreflang`, elements `rel="alternate"` reels,
                    cibles `hreflang` extraites. Les trois doivent concorder, sinon le
@@ -161,10 +163,12 @@ def mode_i18n(base, out):
             brut, elements, cibles = alternates(body)
             row = {"lang": lang, "route": route, "status": st, "lang_attr": langattr,
                    "dir": direc, "hreflang_brut": brut, "hreflang_elements": elements,
-                   "hreflang_cibles": cibles, "scripts": sc, "bytes": len(body)}
+                   "hreflang_cibles": cibles, "scripts": sc, "bytes": len(body),
+                   "texte_len": len(visible(body))}
             rows.append(row)
-            print("%-3s %-16s %4s  lang=%-6s dir=%-4s alt(brut/elem)=%-3d/%-3d  cyr=%-6d arab=%-6d cjk=%-6d latX=%d"
-                  % (lang, route, st, langattr, direc, brut, elements, sc["cyr"], sc["arab"], sc["cjk"], sc["latin_ext"]))
+            print("%-3s %-16s %4s  lang=%-6s dir=%-4s alt(brut/elem)=%-3d/%-3d texte=%-7d cyr=%-6d arab=%-6d cjk=%-6d latX=%d"
+                  % (lang, route, st, langattr, direc, brut, elements, row["texte_len"],
+                     sc["cyr"], sc["arab"], sc["cjk"], sc["latin_ext"]))
     out.extend(rows)
     return rows
 
