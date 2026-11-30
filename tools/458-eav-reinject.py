@@ -221,11 +221,22 @@ def named_candidate(a: int, tgt: int, scored, common, n_guids: int) -> dict:
           veut ecrire ;
       G5  aucun autre candidat ne partage AUTANT de GUIDs — nommer ne departage
           pas une egalite : c'est la meme absence de marge que G2, seulement ecrite
-          a la main par l'operateur ;
+          a la main par l'operateur. Le message dit si le rival en partage AUTANT
+          ou PLUS (P24-68) : les deux ne se corrigent pas pareil — une egalite est
+          une ambiguite, un depassement est un nom qui designe la mauvaise copie ;
+      G6  (P24-68) un nom qui contredit un vainqueur que G2 aurait ACCEPTE — fr
+          reconnu (> 0), avec marge — est refuse, et les deux apps sont nommees ;
+          un nom identique au vainqueur passe. Sans G6, `--app-map` pouvait donner
+          a une copie demo une app que le contenu designait deja sans ambiguite ;
       G3  (dans build_app_map, inchangee) la carte entiere reste injective.
 
     Rend l'entree de score du candidat nomme. `common` = {app candidate: nombre de
     GUIDs communs avec l'app du registre}.
+
+    Portee du second motif de G4 (aucun GUID commun) : la requete de build_app_map
+    filtre deja sur les GUIDs du registre, donc tout candidat SERVI par elle en
+    partage au moins un — ce motif ne mord que si le filtre de cette requete change
+    (ou sur des rangees qui ne viennent pas d'elle, comme le banc hors ligne).
     """
     by_app = {s["app"]: s for s in scored}
     if tgt not in by_app:
@@ -238,9 +249,34 @@ def named_candidate(a: int, tgt: int, scored, common, n_guids: int) -> dict:
     rivaux = sorted(s["app"] for s in scored
                     if s["app"] != tgt and common[s["app"]] >= common[tgt])
     if rivaux:
+        # « autant » (egalite) ou « plus » (depassement) : le spec dit les deux, et un
+        # seul mot pour les deux envoyait l'operateur chercher une egalite la ou le nom
+        # designait une copie plus pauvre que son rival (P24-68).
+        plus_forts = [r for r in rivaux if common[r] > common[tgt]]
+        comptes = ", ".join(f"{r} : {common[r]}" for r in rivaux)
+        if plus_forts:
+            detail = (f"{common[tgt]} GUID(s) avec le registre, PLUS qu'un autre candidat "
+                      f"(GUID communs par rival : {comptes})")
+            fin = "nommer ne rattrape pas un rival plus fort"
+        else:
+            detail = (f"{common[tgt]} GUID(s) avec le registre, autant qu'un autre candidat "
+                      f"{rivaux}")
+            fin = "nommer ne departage pas une egalite"
         raise SystemExit(f"REFUS (G5): app {a} — carte nommee sans marge : l'app {tgt} partage "
-                         f"{common[tgt]} GUID(s) avec le registre, autant qu'un autre candidat "
-                         f"{rivaux} — nommer ne departage pas une egalite: {scored}")
+                         f"{detail} — {fin}: {scored}")
+    # G6 (P24-68) : le nom contredit un departage par le contenu QUI AURAIT MARCHE.
+    # scored est trie comme G2 le lit : [0] est son vainqueur. Si G2 l'aurait accepte
+    # (fr reconnu, avec marge) et que le nom designe une AUTRE app, le nom n'est pas
+    # un levier sur une ambiguite — c'est un choix contraire a la mesure. Un nom
+    # identique au vainqueur n'est pas une contradiction : il passe.
+    gagnant = scored[0]
+    if (gagnant["app"] != tgt and gagnant["matched"] > 0
+            and (len(scored) == 1 or scored[1]["matched"] < gagnant["matched"])):
+        raise SystemExit(f"REFUS (G6): app {a} — le nom contredit le departage par le "
+                         f"contenu : l'app cible nommee {tgt} n'est pas celle que G2 "
+                         f"reconnait, l'app cible {gagnant['app']} (fr reconnu "
+                         f"{gagnant['matched']}/{gagnant['cells_fr']}, avec marge) — "
+                         f"nommer {gagnant['app']}, ou ne rien nommer: {scored}")
     return by_app[tgt]
 
 

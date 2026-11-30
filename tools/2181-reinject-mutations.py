@@ -5,9 +5,9 @@
     python tools/2181-reinject-mutations.py [--work-dir <dossier>]
 
 Chaque mutation est une reecriture textuelle de `tools/458-eav-reinject.py` appliquee a
-une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (124 cas) est
+une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (137 cas) est
 rejouee sur la copie et doit rougir sur le cas nomme d'avance. La copie NON mutee
-(temoin) doit rester 124/124 : sans ce temoin, un rouge ne prouverait rien.
+(temoin) doit rester 137/137 : sans ce temoin, un rouge ne prouverait rien.
 
 LES SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
 `--only-cell` (P24-55) — d'abord jouees en batterie de session non commise, elles sont
@@ -22,6 +22,9 @@ AVANT tout appel du writer. N67-N81 : la carte d'apps NOMMEE `--app-map` (P24-67
 #2421) — les deux motifs de G4 (N67, N77, N70) et la comparaison de G5 (N68, N81), G3
 sur une carte nommee (N69), les trois refus de la ligne de commande — forme (N78-N80),
 deux cibles (N76), app absente du registre (N75) — et le chemin du nom (N71-N74).
+N82-N87 : les quatre gardes de P24-68 — G5 dit « autant » ou « plus » (N82), G6 (N83), G2
+fermee pour toute app sous un nom, M-SCOPE (N84), et les trois refus d'apply restants
+place apres un appel du writer (N85-N87).
 
 LA NATURE DU ROUGE. Un cas nomme peut rougir de deux facons : FAIL (une assertion a
 parle) ou ERROR (une exception a traverse le cas). La batterie imprime laquelle, et
@@ -58,6 +61,11 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 TOOL = "458-eav-reinject.py"
 TRIO = (TOOL, "458-eav-content-export.py", "test_458-eav-reinject-guards.py")
+
+# L'appel du writer PLACE AVANT un refus d'apply (N66, N85-N87) : un dossier de
+# sauvegarde factice, jamais cree — le writer est un capteur dans la suite.
+RW = ('        run_writer(conn, writes, fr_writes, pres_before, '
+      'pathlib.Path(args.backup_dir or "."), "20260101T000000Z", app_map_info["map"])\n')
 
 # (nom, [(aiguille, remplacement)], cas qui DOIT rougir)
 MUTATIONS = [
@@ -412,6 +420,37 @@ MUTATIONS = [
      [('if s["app"] != tgt and common[s["app"]] >= common[tgt])',
        'if s["app"] != tgt and common[s["app"]] > common[tgt])')],
      "test_g5_une_egalite_de_guids_communs_refuse_le_nom"),
+    # N82-N87 : P24-68, les quatre gardes en un grain (lecture du merger c.7262099552
+    # sur #2433, et mutant A1 d'ai-01 sur #2431, c.7255917658). N82 : le message de G5
+    # dit « PLUS » pour un rival strictement plus fort — un mot unique pour les deux
+    # cas envoyait chercher une egalite qui n'existe pas. N83 : G6, le nom qui contredit
+    # un vainqueur que G2 aurait accepte. N84 : M-SCOPE, G2 fermee pour toutes les apps
+    # des qu'un nom est donne (les DEUX motifs de G2, une seule aiguille par motif).
+    # N85-N87 : le refus d'apply APRES un appel du writer, pour les trois refus que N66
+    # ne couvrait pas (reglage, politique, --backup-dir absent) — jumeaux de N66.
+    ("N82 --app-map : G5 dit « autant » pour un rival plus fort",
+     [("PLUS qu'un autre candidat", "autant qu'un autre candidat")],
+     "test_p24_68_g5_un_rival_strictement_plus_fort_est_nomme"),
+    ("N83 --app-map : G6 neutralisee (nom contredisant un vainqueur accepte)",
+     [('raise SystemExit(f"REFUS (G6)', 'print(f"REFUS (G6)')],
+     "test_p24_68_g6_un_nom_qui_contredit_un_vainqueur_accepte_est_refuse"),
+    ("N84 --app-map : G2 neutralisee pour toute app des qu'un nom est donne (M-SCOPE)",
+     [('if win["matched"] == 0:', 'if win["matched"] == 0 and not named_map:'),
+      ('if len(scored) > 1 and scored[1]["matched"] >= win["matched"]:',
+       'if len(scored) > 1 and scored[1]["matched"] >= win["matched"] and not named_map:')],
+     "test_p24_68_m_scope_avec_un_nom_une_autre_app_sans_marge_reste_refusee"),
+    ("N85 le refus de reglage (noop) passe APRES un appel du writer",
+     [('        print("REFUS d\'appliquer: cellule(s) nommee(s) qu\'un reglage ecarte de l\'ecriture "',
+       RW + '        print("REFUS d\'appliquer: cellule(s) nommee(s) qu\'un reglage ecarte de l\'ecriture "')],
+     "test_p24_68_le_refus_de_reglage_precede_tout_appel_du_writer"),
+    ("N86 le refus de politique passe APRES un appel du writer",
+     [('        print("REFUS d\'appliquer: cellule(s) nommee(s) exclue(s) par la politique de base fr "',
+       RW + '        print("REFUS d\'appliquer: cellule(s) nommee(s) exclue(s) par la politique de base fr "')],
+     "test_p24_68_le_refus_de_politique_precede_tout_appel_du_writer"),
+    ("N87 le refus --backup-dir absent passe APRES un appel du writer",
+     [('        print("REFUS: --apply exige --backup-dir (hors depot).")',
+       RW + '        print("REFUS: --apply exige --backup-dir (hors depot).")')],
+     "test_p24_68_le_refus_dossier_de_sauvegarde_absent_precede_tout_appel_du_writer"),
 ]
 
 
