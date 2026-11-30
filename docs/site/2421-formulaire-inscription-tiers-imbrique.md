@@ -1,6 +1,6 @@
 # Le formulaire d'inscription tiers ne fonctionne pas : le `<form>` Brevo est imbriqué dans le formulaire DNN (#2421)
 
-**Statut** : cause mesurée, remède proposé avec son geste exact. **Aucune écriture** n'a été faite — ni sur le site servi, ni en base, ni dans le dépôt hors de ce document. La mesure est **en lecture seule** (aucune soumission de formulaire, aucun login).
+**Statut** : cause mesurée, remède proposé avec son geste exact. **Aucune écriture** n'a été faite — ni sur le site servi, ni en base, ni dans le dépôt hors de ce document. La mesure est **en lecture seule** (aucune soumission de formulaire, aucun login). *(§9, ajoutée le 29/11 par la PR du registre : le dépôt, lui, est modifié — le registre EAV et sa copie d'exécution ; ni la base ni le site servi ne l'ont été.)*
 
 **Nature des affirmations** : chaque énoncé porte sa nature — *mesuré* (relevé sur les octets servis ou dans le DOM), *dérivé* (conséquence logique d'un fait mesuré), *rapporté* (reprise d'un rapport d'une autre lane, non remesuré).
 
@@ -300,3 +300,21 @@ Le témoin de pages, rejoué en prod le 28/11 (dispatch de 12:54Z, grain #2181),
 ---
 
 *po-2023 — mesure en lecture seule, 28/11/2026. Aucune écriture en production, aucune fusion, aucun formulaire soumis.*
+
+---
+
+## 9. Le registre après l'option A (P24-65, 29/11)
+
+*Section ajoutée par po-2024 avec la PR du registre (P24-65). Les §1 à §8 sont la mesure de po-2023 du 28/11 et ne changent pas. Chaque chiffre ci-dessous est **mesuré** sur la tête de cette PR, depuis la racine du dépôt ; le geste sur la base (§6.4) n'est pas fait à cette date.*
+
+**Ce que porte le registre.** Les 8 cellules `FB8362B1-…|Html` (`fr` à `zh`) valent la cellule `1D949D90-…|Text`, octet pour octet : 447 caractères ASCII, sha256 `f75399d6bb21dc02…`. Aucune autre cellule ne bouge. Contrôles : 8 cellules diffèrent, pas une de plus (scan des champs comparé, rangée par rangée, au module `csv`) ; 1 197 107 → 1 091 631 octets, soit −105 476, égal à la somme des deltas des 8 cellules ; les terminateurs de rangée sont identiques, rangée par rangée (le fichier n'a pas de BOM et ses rangées finissent par `LF`) ; `git diff --numstat` rend `1 1497`, soit les lignes physiques de la rangée.
+
+**L'épinglage suit.** `tools/458-derive-run-registry.py` refuse toute entrée qui n'est pas le registre officiel et épingle la sortie de la copie d'exécution. Les deux empreintes sont déplacées dans le même commit que les octets, comme pour les changements précédents du registre (l'historique est en tête de l'outil) : registre `2f1794e5ca586301` (1 091 631 octets), copie dérivée `2d8eb368…` (1 081 676 octets). 673 → 22 retirées → 651 conservées, inchangé ; la copie dérivée ne diffère de la précédente que par ces 8 cellules (`python tools/test_458-derive-run-registry.py`, 5 tests).
+
+**Ce que la garde protège désormais.** `DnnNewsletterFormGuardTests` lisait le fragment in-page traduit : squelette du fr, textes visibles, 6 messages du script. Avec l'iframe et la garde inchangée, 8 de ses 24 cas sont rouges, et 15 des 16 autres sont verts à vide (cellules identiques, plus de script, plus de texte) ; le 16e est le témoin du découpage, qui n'a plus d'usage. La garde asserte maintenant, dans les 8 langues : le fragment vaut la cellule `1D949D90-…|Text` ; une `<iframe>`, et une seule ; aucun `<form>`, aucun `<script>` ; une source `https` absolue. Le témoin arabe / persan reste, pointé sur `44088360-…|Text`, que le geste ne touche pas.
+
+**Ce que le registre ne porte plus.** Les 8 anciennes valeurs du fragment in-page (109 180 octets bruts : le formulaire traduit dans les 7 langues, dont les 6 messages de validation du script) quittent le registre. Elles restent lisibles dans l'historique git — `git show 79146d47:docs/dnn-localization/eav-content.csv` (blob de sha256 `7f1fb16617e1ec53…`) — et, après l'écriture de web2, dans son `--backup-dir` (§6.6). Si l'option A′ reprend un jour ces traductions, c'est là qu'elle les trouve : `44088360-…|Text` porte les textes visibles, pas les messages du script.
+
+**Conséquence pour le runbook de bascule.** Après l'`--apply`, la ligne « Préalable app 48 » de `docs/quality/1066-cutover-runbook-2026-11-04.md` (rangée #457) n'a plus d'objet : la cellule `fr` ne sera plus celle des 2 coquilles typographiques (sha `da87843404410f1a`, 13 314 caractères) mais l'iframe. Exécutée telle quelle, elle réécrirait l'ancien formulaire in-page sur le staging. Elle est à retirer ou à réécrire par qui porte le runbook ; cette PR ne la modifie pas.
+
+*po-2024 — 29/11/2026.*
