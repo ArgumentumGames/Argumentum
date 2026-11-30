@@ -29,7 +29,9 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 	/// 6. La CORRESPONDANCE des deux verdicts, à chaque porte : lequel est ATTENDU et lequel
 	///    ARRÊTE, dans leur forme écrite — pas seulement leur présence. Un runbook qui les
 	///    inverse (« A1 = `ROSLYN` ⇒ STOP ») sinon reste vert : la séquence s'arrêterait sur le
-	///    compilateur sain et se poursuivrait sur celui du cadre.
+	///    compilateur sain et se poursuivrait sur celui du cadre. À la porte G4, cette forme
+	///    inclut le VERBE d'arrêt (« ⇒ **STOP** ») : n'épingler que le jeton « A1 = `ABSENT` »
+	///    laissait le mutant M-G4 de #2430 — STOP remplacé par « continuez » — à 12/12 (P23-52).
 	/// 7. La PHRASE du code de sortie, entière : « Le script sort toujours en 0 ». Le fragment
 	///    « toujours en 0 » est contenu aussi par la phrase niée.
 	/// 8. Une ancre de fin DÉCLARÉE et disparue rend la section introuvable : la section ne
@@ -49,12 +51,13 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 	/// la rangée d'index qu'il porte. Il ne se rend jamais vert par vacuité — pas de skip, pas de
 	/// "si le fichier existe alors".
 	///
-	/// CONTRÔLES INVERSES (cinq tests, à la fin) : le détecteur est exercé sur un runbook dont
+	/// CONTRÔLES INVERSES (six tests, à la fin) : le détecteur est exercé sur un runbook dont
 	/// la ligne de contrôle a été retirée — il doit échouer ; sur la phrase du code de sortie
 	/// niée — elle ne doit pas être lue comme la phrase ; sur les deux verdicts inversés — ils
-	/// ne doivent pas satisfaire l'épinglage ; sur l'origine de la perte déplacée hors de sa
-	/// section — elle ne doit pas être lue dans le §10.3. Un détecteur calibré sur un texte sain
-	/// est aveugle à son propre trou.
+	/// ne doivent pas satisfaire l'épinglage ; sur l'arrêt de la porte G4 réécrit en
+	/// « continuez » — il ne doit pas satisfaire l'épinglage ; sur l'origine de la perte
+	/// déplacée hors de sa section — elle ne doit pas être lue dans le §10.3. Un détecteur
+	/// calibré sur un texte sain est aveugle à son propre trou.
 	/// </summary>
 	public class DnnCompilationControlContractTests
 	{
@@ -65,6 +68,13 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 
 		/// <summary>Le verdict qui arrête la séquence : le compilateur C# 5 du cadre reste en vigueur.</summary>
 		private const string StopVerdict = "ABSENT";
+
+		/// <summary>
+		/// La forme écrite de l'arrêt à la porte G4 : les deux verdicts qui arrêtent ET le verbe
+		/// qui les suit. Épingler « A1 = `ABSENT` » seul laissait passer le mutant M-G4 de
+		/// #2430, qui remplace « STOP » par « continuez » sans faire rougir le contrat.
+		/// </summary>
+		private const string GateStopPin = "A1 = `ABSENT` ou `INBOX_CSHARP` ⇒ **STOP**";
 
 		private static string RepoRoot => TestRepoRoot.Find();
 
@@ -158,14 +168,22 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 			section.Should().Contain(StopVerdict,
 				"la porte doit dire quel verdict arrête la mise en ligne (A1 = ABSENT).");
 
-			// RÉSERVE C, côté porte G4 : la correspondance, pas les jetons.
+			// RÉSERVE C, côté porte G4 : la correspondance ET le verbe d'arrêt, pas les jetons.
 			section.Should().Contain("doit porter **`ROSLYN`**",
 				"la porte G4 doit épingler le verdict ATTENDU dans cette forme : " +
 				"« doit porter **`ROSLYN`** ».");
 
-			section.Should().Contain("A1 = `ABSENT`",
-				"la porte G4 doit épingler le verdict qui ARRÊTE : « A1 = `ABSENT` » — sans la " +
-				"correspondance, un runbook inversé reste vert.");
+			// P23-52 : le mutant M-G4 de #2430 (remplacer « STOP » par « continuez » à cette
+			// porte) laissait le contrat à 12/12, parce que la porte n'épinglait que le jeton
+			// « A1 = `ABSENT` », jamais l'arrêt qu'il déclenche. C'est la forme écrite de
+			// l'arrêt qui est épinglée ici — même réserve que la réserve C, un cran plus loin.
+			section.Should().Contain(GateStopPin,
+				"la porte G4 doit épingler la correspondance ET l'arrêt dans leur forme écrite : " +
+				"« " + GateStopPin + " » — sinon un runbook qui remplacerait STOP par " +
+				"« continuez » resterait vert, et la mise en ligne partirait sur le compilateur du cadre.");
+
+			// Le même détecteur que celui qu'éprouve le contrôle inverse, sur la porte réelle.
+			GatePinsTheStop(section!).Should().BeTrue("témoin : la porte G4 réelle porte l'arrêt épinglé.");
 		}
 
 		[Fact]
@@ -240,6 +258,29 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 
 			inverted.Should().NotContain("A1 = `ABSENT` ⇒ **STOP**",
 				"un runbook inversé ne doit pas satisfaire l'épinglage du verdict qui arrête.");
+		}
+
+		[Fact]
+		public void GateStopPin_IsNotSatisfiedByTheMutantThatRewritesTheStop()
+		{
+			// Contrôle inverse du mutant M-G4 de #2430 : à la porte G4, remplacer « STOP » par
+			// « continuez » laissait le contrat à 12/12 — mesuré sur master 3e1fa57d avant ce
+			// grain. Un épinglage qui ne rougit pas sur ce mutant ne garde rien.
+			var gate = Section(RunbookText(), "### G4 —", "### Sondes après la bascule");
+			gate.Should().NotBeNullOrEmpty("la porte G4 doit exister.");
+
+			GatePinsTheStop(gate!).Should().BeTrue(
+				"témoin : la porte G4 réelle porte l'arrêt épinglé — sans lui, le contrôle inverse ne prouve rien.");
+
+			// Le mutant dans la forme où il a été joué : le jeton « **STOP** » remplacé par
+			// « **continuez** » sur le texte de la porte, rien d'autre.
+			var mutant = gate!.Replace("**STOP**", "**continuez**", StringComparison.Ordinal);
+
+			mutant.Should().NotBe(gate, "le mutant M-G4 a bien été appliqué.");
+
+			GatePinsTheStop(mutant).Should().BeFalse(
+				"un runbook qui remplace STOP par « continuez » ne doit pas satisfaire l'épinglage " +
+				"de l'arrêt : la mise en ligne partirait sur le compilateur C# 5 du cadre.");
 		}
 
 		[Fact]
@@ -334,6 +375,13 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 		/// </summary>
 		private static bool SaysExitCodeIsNotTheVerdict(string text) =>
 			text.Contains("Le script sort toujours en 0", StringComparison.OrdinalIgnoreCase);
+
+		/// <summary>
+		/// La porte épinglée-t-elle l'arrêt, dans sa forme écrite ? Interne pour être éprouvé sur
+		/// le texte réel de la porte ET sur son mutant (STOP remplacé par « continuez »).
+		/// </summary>
+		private static bool GatePinsTheStop(string section) =>
+			section.Contains(GateStopPin, StringComparison.Ordinal);
 
 		/// <summary>
 		/// Extrait la section du runbook comprise entre deux ancres. <paramref name="end"/> null

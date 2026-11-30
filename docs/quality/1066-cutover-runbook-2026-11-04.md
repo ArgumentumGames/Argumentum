@@ -701,7 +701,7 @@ Ces trois surfaces sont donc des portes de lecture **avant** le swap — un éca
   — une porte qui ne mesure que le statut HTTP ne voit rien.
 - **Quand elle se joue** : **avant la mise en ligne** (juste après la copie et la montée, avant le swap) et
   **après toute montée DNN**. L'installeur DNN réécrit le `web.config` de l'arbre : le nœud peut ne plus y
-  être. ⛔ Ne pas supposer le `web.config` servi faithful à celui de la copie — c'est le sens de cette porte.
+  être. ⛔ Ne pas supposer le `web.config` servi fidèle à celui de la copie — c'est le sens de cette porte.
 
 ### Sondes après la bascule — P1, P1b, P2 (un écart est un `[WARN]`, pas un retour arrière)
 
