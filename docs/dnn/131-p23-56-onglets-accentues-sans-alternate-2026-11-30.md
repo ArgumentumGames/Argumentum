@@ -53,6 +53,16 @@ par le banc, pas observés dans un navigateur.
   dans les 8 langues après déploiement = ai-01.
 - Ne touche pas à la liste des onglets, ni aux alias, ni aux URL elles-mêmes.
 
+## Incident de CI (#2445, première poussée)
+
+Vert sur mon poste, rouge sur le runner (3 tests, `Build` en Debug et en Release). Le banc
+n'a pas de BOM, et Windows PowerShell 5.1 lit un fichier sans BOM avec la page de codes ANSI
+de la machine : 65001 chez moi (lecture juste), 1252 sur le runner. Les littéraux accentués
+de mes cas y étaient déformés, et le cas « accent combinant » (U+0300) n'existe pas en 1252.
+Reproduit chez moi en relisant le script comme le runner le fait : `failures=1` sur la
+première poussée, `RESULT|OK` après correction. Les caractères accentués des cas sont
+désormais écrits en échappements C# (`è`, `é`, `̀`).
+
 ## Fichiers
 
 - `DNNPlatform/Portals/_default/Skins/2shineBS5/controls/theme-body.ascx` — émetteur.

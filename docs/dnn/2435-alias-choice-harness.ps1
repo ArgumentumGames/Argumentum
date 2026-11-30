@@ -205,6 +205,9 @@ public static class Program
 
     // #131 (P23-56): the accented tabs of the site, as each side hands its path. The request
     // path comes DECODED from IIS, the tab URL percent-ENCODED from Uri.AbsolutePath.
+    // The accented characters are written as C# escapes: this file carries no BOM, and Windows PowerShell
+    // 5.1 reads a BOM-less file with the ANSI code page of the machine (65001 on the dev box, 1252 on the
+    // CI runner) -- a literal accent is mangled there and the bench fails for the wrong reason (#2445).
     public static string Accent()
     {
         var host = "https://www.argumentum.games";
@@ -212,15 +215,15 @@ public static class Program
         var decoded = false;
         var cases = new[]
         {
-            new { Name = "regles_decoded", Raw = "/Règles", Tab = "/Règles", Bare = true, Relative = decoded },
-            new { Name = "regles_encoded", Raw = "/R%C3%A8gles", Tab = "/Règles", Bare = true, Relative = decoded },
-            new { Name = "regles_trailing", Raw = "/Règles/", Tab = "/Règles", Bare = true, Relative = decoded },
-            new { Name = "regles_relative", Raw = "/Règles", Tab = "/Règles", Bare = true, Relative = true },
-            new { Name = "regles_decomposed", Raw = "/Règles", Tab = "/Règles", Bare = true, Relative = decoded },
-            new { Name = "telechargements", Raw = "/Téléchargements", Tab = "/Téléchargements", Bare = true, Relative = decoded },
+            new { Name = "regles_decoded", Raw = "/R\u00e8gles", Tab = "/R\u00e8gles", Bare = true, Relative = decoded },
+            new { Name = "regles_encoded", Raw = "/R%C3%A8gles", Tab = "/R\u00e8gles", Bare = true, Relative = decoded },
+            new { Name = "regles_trailing", Raw = "/R\u00e8gles/", Tab = "/R\u00e8gles", Bare = true, Relative = decoded },
+            new { Name = "regles_relative", Raw = "/R\u00e8gles", Tab = "/R\u00e8gles", Bare = true, Relative = true },
+            new { Name = "regles_decomposed", Raw = "/Re\u0300gles", Tab = "/R\u00e8gles", Bare = true, Relative = decoded },
+            new { Name = "telechargements", Raw = "/T\u00e9l\u00e9chargements", Tab = "/T\u00e9l\u00e9chargements", Bare = true, Relative = decoded },
             new { Name = "argumentation_control", Raw = "/Argumentation", Tab = "/Argumentation", Bare = true, Relative = decoded },
-            new { Name = "regles_detail", Raw = "/Règles/details/une-regle/mid/602", Tab = "/Règles", Bare = false, Relative = decoded },
-            new { Name = "regles_other_tab", Raw = "/Téléchargements", Tab = "/Règles", Bare = false, Relative = decoded },
+            new { Name = "regles_detail", Raw = "/R\u00e8gles/details/une-regle/mid/602", Tab = "/R\u00e8gles", Bare = false, Relative = decoded },
+            new { Name = "regles_other_tab", Raw = "/T\u00e9l\u00e9chargements", Tab = "/R\u00e8gles", Bare = false, Relative = decoded },
         };
         var failures = 0;
         foreach (var c in cases)
@@ -235,8 +238,8 @@ public static class Program
     public static string AccentOld()
     {
         var host = "https://www.argumentum.games";
-        var old = BareOld(host + "/Règles", host + TabPath(host + "/Règles"));
-        var current = Bare(host + "/Règles", host + TabPath(host + "/Règles"));
+        var old = BareOld(host + "/R\u00e8gles", host + TabPath(host + "/R\u00e8gles"));
+        var current = Bare(host + "/R\u00e8gles", host + TabPath(host + "/R\u00e8gles"));
         return "old_bare=" + old.ToString().ToLowerInvariant() + "|new_bare=" + current.ToString().ToLowerInvariant();
     }
 
