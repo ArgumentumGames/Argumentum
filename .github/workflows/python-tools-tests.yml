@@ -599,3 +599,18 @@ jobs:
         # legende collee au compte (lue comme un resultat deux fois sur #1502) ne
         # revient pas dans la source.
         run: python tools/test_1502-r-site-git-s-verdict.py
+
+  fallacy-explorer-contract:
+    name: Fallacy explorer contract (#136)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the fallacy explorer view contract (#136)
+        # 5 regles, 5 mutants, std-lib, OFFLINE. Eprouve le TEXTE de la vue
+        # _FallacyExplorer_Root.cshtml : source App.Data, attributs lus, ordre de la
+        # cascade, 8 langues, garde de nullite du lien. Ne prouve ni compilation
+        # ni affichage : la compilation a blanc est docs/dnn/136-compilation-vue-hors-ligne.ps1.
+        run: python tools/test_136-fallacy-explorer-contract.py

@@ -1,14 +1,22 @@
 @inherits Custom.Hybrid.Razor14
-@using ToSic.Razor.Blade;
-@using System.Linq;
+@using System.Linq
+@using ToSic.Eav.Data
 @{
-  var query = App.Query["FallaciesFromCSV"];
-  var fallacies = AsList(query);
+  // #136 - The fallacy explorer reads the entities of the app (App.Data["Fallacy"]) and no longer
+  // a CSV query. The contract is tools/test_136-fallacy-explorer-contract.py.
+  //
+  // Languages are the 2sxc dimensions of each value. A value carries either one language
+  // (key such as "en-US") or none. The French source is stored without language, so the
+  // cascade is : the requested language, then English, then the value without language.
+  // On the current import no value carries a language : the page shows French everywhere.
+  // The "Link" attribute does not exist on the current import : the view shows no link.
 
-  // Culture-aware field selection: cascade lang -> en -> fr, mirroring Fallacy.LinkXxxFallback.
-  var lang = (CmsContext.Culture.CurrentCode ?? "fr-fr").Split(new[] { '-' })[0].ToLowerInvariant();
+  var requested = (CmsContext.Culture.CurrentCode ?? "fr-fr").ToLowerInvariant();
+  var lang = requested.Split('-')[0];
   var supported = new HashSet<string> { "fr", "en", "ru", "pt", "es", "ar", "fa", "zh" };
   if (!supported.Contains(lang)) { lang = "fr"; }
+  var rtl = lang == "ar" || lang == "fa";
+  var cascade = new[] { lang, "en" };
 
   var findOutMore = new Dictionary<string, string> {
     { "fr", "en savoir plus" }, { "en", "find out more" }, { "ru", "узнать больше" },
@@ -16,33 +24,47 @@
     { "fa", "بیشتر بدانید" }, { "zh", "了解更多" }
   };
 
-  string loc(dynamic f, string field)
-  {
-    var primary = ((IDictionary<string, object>)f).ContainsKey(field + "_" + lang) ? f[field + "_" + lang] : null;
-    if (!string.IsNullOrEmpty(primary?.ToString())) { return primary.ToString(); }
-    var en = ((IDictionary<string, object>)f).ContainsKey(field + "_en") ? f[field + "_en"] : null;
-    if (!string.IsNullOrEmpty(en?.ToString())) { return en.ToString(); }
-    var fr = ((IDictionary<string, object>)f).ContainsKey(field + "_fr") ? f[field + "_fr"] : null;
-    return fr?.ToString() ?? "";
-  }
-}
-<div @Edit.TagToolbar(Content)>
-   <ul>
-  @foreach(var fallacy in fallacies) {
-    <!-- this li will have class=selected if it's the current one -->
-    <li>
-      <!-- this creates a link to the current tutorial (data220) and product=id -->
-      <a href='@Link.To(parameters: "fallacy/" + fallacy.EntityId)'>
-        @loc(fallacy, "text") (#@fallacy.path)
-      </a>
-       <br>
-        <em>
-          @loc(fallacy, "desc")
-          (<a href="@loc(fallacy, "link")" target="_blank">@findOutMore[lang]</a>)
-        </em>
-     </li>
-  }
-</ul>
+  Func<IEntity, string, string> loc = (entity, field) => {
+    IAttribute attribute;
+    if (entity == null || field == null || !entity.Attributes.TryGetValue(field, out attribute) || attribute == null) { return null; }
+    foreach (var prefix in cascade) {
+      foreach (var value in attribute.Values) {
+        var languages = value.Languages;
+        if (languages != null && languages.Any(l => l != null && l.Key != null && l.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))) {
+          return value.ObjectContents as string;
+        }
+      }
+    }
+    foreach (var value in attribute.Values) {
+      var languages = value.Languages;
+      if (languages == null || !languages.Any()) { return value.ObjectContents as string; }
+    }
+    return null;
+  };
 
-<!-- unimportant stuff, hidden -->
+  var fallacies = AsList(App.Data["Fallacy"]).Cast<IEntity>()
+    .Select(f => new {
+      Entity = f,
+      Name = loc(f, "Name") ?? "",
+      Description = loc(f, "Description") ?? "",
+      Link = loc(f, "Link")
+    })
+    .OrderBy(r => r.Name, StringComparer.InvariantCultureIgnoreCase)
+    .ThenBy(r => r.Entity.EntityId)
+    .ToList();
+}
+<div class="fallacy-explorer" lang="@lang" dir="@(rtl ? "rtl" : "ltr")">
+   <ul>
+  @foreach (var fallacy in fallacies) {
+    <li @Edit.TagToolbar(fallacy.Entity)>
+      <strong>@fallacy.Name</strong>
+      @if (!string.IsNullOrWhiteSpace(fallacy.Description)) {
+        <em>@fallacy.Description</em>
+      }
+      @if (!string.IsNullOrWhiteSpace(fallacy.Link)) {
+        <a href="@fallacy.Link" target="_blank" rel="noopener">@findOutMore[lang]</a>
+      }
+    </li>
+  }
+  </ul>
 </div>
