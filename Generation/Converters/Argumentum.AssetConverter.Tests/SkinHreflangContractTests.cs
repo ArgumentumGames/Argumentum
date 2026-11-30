@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Xunit;
 
 namespace Argumentum.AssetConverter.Tests
@@ -26,6 +28,9 @@ namespace Argumentum.AssetConverter.Tests
 	{
 		private static readonly string SkinFile = Path.Combine(
 			TestRepoRoot.Find(), "DNNPlatform", "Portals", "_default", "Skins", "2shineBS5", "controls", "theme-body.ascx");
+
+		private static readonly string AliasChoiceBenchFile = Path.Combine(
+			TestRepoRoot.Find(), "docs", "dnn", "2435-alias-choice-harness.ps1");
 
 		private const string EmitterStart = "private void EmitLanguageAlternates()";
 		private const string EmitterEnd = "protected string ResourceFilePath";
@@ -132,7 +137,9 @@ namespace Argumentum.AssetConverter.Tests
 		/// Among the rows of one culture the emitter must now rank: the request's host first, then
 		/// the primary alias, then the first encountered. Every operand of that choice is named
 		/// here; a source predicate cannot execute the emitter (it is a WebForms skin), so the
-		/// behavioural proof is the served HTML — this pins that the rule cannot be removed silently.
+		/// behavioural proof is the bench of docs/dnn/2435-alias-choice-harness.ps1 — the emitter's
+		/// own text, cut out and compiled by the framework compiler, replayed on the production
+		/// table — and, on the served site, the HTML. This pins that the rule cannot be removed silently.
 		/// </summary>
 		private static bool AliasChoiceRanksRowsOfOneCulture(string block) =>
 			block.Contains("var requestAuthority = Request.Url.Authority;", StringComparison.Ordinal)
@@ -434,6 +441,126 @@ namespace Argumentum.AssetConverter.Tests
 			Assert.False(RequestHostOutranksThePrimaryFlag(swapped),
 				"the order check passed with the tiers swapped — primary-elsewhere would outrank the "
 				+ "request's own host, so the check would be vacuous");
+		}
+		/// <summary>
+		/// The behavioural contract of #2435: the emitter's own selection loop and its two helpers
+		/// are cut OUT of the skin, verbatim, compiled by the .NET Framework compiler -- the C# 5
+		/// one a skin falls back to when the served web.config carries no &lt;system.codedom&gt; node
+		/// (#2398) -- and replayed on the production alias table read on 2026-11-29 (W2-26).
+		///
+		/// A source predicate cannot EXECUTE the emitter (theme-body.ascx is a WebForms inline
+		/// &lt;script runat="server"&gt; control the test project cannot compile), so the predicates
+		/// above pin the SHAPE of the rule while this bench pins its BEHAVIOUR: a request on
+		/// www.argumentum.games must take fr-FR = id 8, a request on the dev host id 12, and the
+		/// choice must not depend on the enumeration order.
+		///
+		/// The bench lives in docs/dnn/2435-alias-choice-harness.ps1, beside the #2398 instruments it
+		/// shares its compiler with.
+		/// </summary>
+		[Fact]
+		public void TheVerbatimAliasChoiceReplaysTheW226TableOnTheFrameworkCompiler()
+		{
+			var (exit, output) = RunAliasChoiceBench(SkinFile);
+			Assert.Equal(0, exit);
+			Assert.Contains("RESULT|OK", output, StringComparison.Ordinal);
+			Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+			// The compiler oracle: the very same source plus ONE C# 6 construct must be refused, so
+			// "compiled" says something about the language level and not only about the syntax.
+			Assert.Contains("CS5_ORACLE|OK", output, StringComparison.Ordinal);
+			// The contract case of the coordination decision: the W2-26 rows, in BOTH enumeration
+			// orders, for a request on the production host and on the dev host. The WHOLE choice is
+			// compared (8 cultures), not only fr-FR.
+			Assert.Contains(
+				"ar-SA=14,en-US=13,es-ES=15,fa-IR=16,fr-FR=8,pt-BR=17,ru-RU=18,zh-CN=19|OK",
+				output, StringComparison.Ordinal);
+			Assert.Contains(
+				"ar-SA=14,en-US=13,es-ES=15,fa-IR=16,fr-FR=12,pt-BR=17,ru-RU=18,zh-CN=19|OK",
+				output, StringComparison.Ordinal);
+			Assert.DoesNotContain("UNEXPECTED", output, StringComparison.Ordinal);
+			Assert.Contains("failures=0", output, StringComparison.Ordinal);
+			// The rule must agree with the 3-step rule of the decision on every table of the
+			// exhaustive domain, and must not depend on the enumeration order.
+			Assert.Contains("mismatch_reading=0", output, StringComparison.Ordinal);
+			Assert.Contains("order_dependent=0", output, StringComparison.Ordinal);
+			// And the rule BEFORE the fix must reproduce the reported defect, otherwise this bench
+			// would be telling a wrong story about it.
+			Assert.Contains("MASTER-MODEL|reported|", output, StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// The bench must be able to SEE a broken skin. This mutant leaves every source predicate
+		/// GREEN -- the call site of the helper is unchanged -- and breaks the choice: the helper
+		/// returns the raw alias, path included, where it must return the authority, so the dev row
+		/// stops matching the request's host and a request on the dev host takes the primary row
+		/// (id 8) instead of id 12. Only a behavioural bench can see it.
+		/// </summary>
+		[Fact]
+		public void WithTheAuthorityHelperBlindTheBehaviouralBenchSeesIt()
+		{
+			var mutant = Mutate(File.ReadAllText(SkinFile),
+				"return slashAt >= 0 ? value.Substring(0, slashAt) : value;",
+				"return httpAlias;");
+			var path = Path.Combine(Path.GetTempPath(),
+				"p2435-mutant-" + Guid.NewGuid().ToString("N") + ".ascx");
+			File.WriteAllText(path, mutant);
+			try
+			{
+				var (exit, output) = RunAliasChoiceBench(path);
+				Assert.NotEqual(0, exit);
+				Assert.Contains("RESULT|FAIL", output, StringComparison.Ordinal);
+				// The failure must be the BEHAVIOUR, not an accident of the bench (a missing marker,
+				// a compile error): the mutant compiles, and the bench must say it chose the wrong row.
+				Assert.Contains("UNEXPECTED", output, StringComparison.Ordinal);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		/// <summary>
+		/// Runs the behavioural bench on a skin file. Windows PowerShell 5.1 is named EXPLICITLY:
+		/// PowerShell 7 compiles with Roslyn, which accepts C# 6 and would silently void the C# 5
+		/// oracle the bench asserts (#2398) -- the bench would then prove nothing about the level.
+		/// </summary>
+		private static (int exit, string output) RunAliasChoiceBench(string ascxPath)
+		{
+			var psi = new ProcessStartInfo
+			{
+				FileName = "powershell.exe",
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				UseShellExecute = false,
+				CreateNoWindow = true,
+				WorkingDirectory = TestRepoRoot.Find(),
+			};
+			// The bench prints ASCII only. Decoded as ASCII, a stray non-ASCII byte becomes '?'
+			// instead of shifting the rest of the line.
+			psi.StandardOutputEncoding = Encoding.ASCII;
+			psi.StandardErrorEncoding = Encoding.ASCII;
+			psi.ArgumentList.Add("-NoProfile");
+			psi.ArgumentList.Add("-ExecutionPolicy");
+			psi.ArgumentList.Add("Bypass");
+			psi.ArgumentList.Add("-File");
+			psi.ArgumentList.Add(AliasChoiceBenchFile);
+			psi.ArgumentList.Add("-Ascx");
+			psi.ArgumentList.Add(ascxPath);
+
+			using var process = Process.Start(psi);
+			if (process is null)
+			{
+				throw new InvalidOperationException(
+					"could not start powershell.exe for the #2435 alias-choice bench");
+			}
+			var stdout = process.StandardOutput.ReadToEnd();
+			var stderr = process.StandardError.ReadToEnd();
+			if (!process.WaitForExit(TimeSpan.FromSeconds(180)))
+			{
+				process.Kill();
+				throw new TimeoutException(
+					"the #2435 alias-choice bench timed out (180s) -- stdout='" + stdout + "' stderr='" + stderr + "'");
+			}
+			return (process.ExitCode, stdout + stderr);
 		}
 	}
 }
