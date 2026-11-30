@@ -481,6 +481,9 @@ namespace Argumentum.AssetConverter.Tests
 			// The rule must agree with the 3-step rule of the decision on every table of the
 			// exhaustive domain, and must not depend on the enumeration order.
 			Assert.Contains("mismatch_reading=0", output, StringComparison.Ordinal);
+			// Every divergence from the LITERAL reading of the decision must have the on-host-tie
+			// form: two equal counts would also be given by two different sets of the same size.
+			Assert.Contains("literal_set_equal=true", output, StringComparison.Ordinal);
 			Assert.Contains("order_dependent=0", output, StringComparison.Ordinal);
 			// And the rule BEFORE the fix must reproduce the reported defect, otherwise this bench
 			// would be telling a wrong story about it.

@@ -289,6 +289,11 @@ public static class Program
 
         int tables = 0, comparisons = 0, mismatchReading = 0, mismatchLiteral = 0, literalExpected = 0, orderDependent = 0;
         string firstLiteral = "";
+        // The SET of pairs (table, host) where the two readings diverge, and the SET where the
+        // on-host-tie form predicts a divergence. Comparing the COUNTS would be satisfied by two
+        // different sets of the same size; only the sets say that every divergence has that form.
+        var literalSet = new List<string>();
+        var expectedSet = new List<string>();
         for (int n = 1; n <= 3; n++)
         {
             int count = (int)Math.Pow(kinds.Count, n);
@@ -310,22 +315,41 @@ public static class Program
                     if (!Same(mine, decisionLiteral))
                     {
                         mismatchLiteral++;
+                        literalSet.Add(Signature(table, authority));
                         if (firstLiteral == "")
                         {
                             firstLiteral = Compact(mine) + " vs " + Compact(decisionLiteral) + " @" + authority;
                         }
                     }
                     if (!Same(mine, mineReversed)) { orderDependent++; }
-                    if (ExpectsLiteralDivergence(table, authority)) { literalExpected++; }
+                    if (ExpectsLiteralDivergence(table, authority))
+                    {
+                        literalExpected++;
+                        expectedSet.Add(Signature(table, authority));
+                    }
                 }
             }
         }
+        var onlyFound = literalSet.Where(s => !expectedSet.Contains(s)).ToList();
+        var onlyExpected = expectedSet.Where(s => !literalSet.Contains(s)).ToList();
         return "tables=" + tables + ";comparisons=" + comparisons
             + ";mismatch_reading=" + mismatchReading
             + ";mismatch_literal=" + mismatchLiteral
             + ";literal_expected=" + literalExpected
             + ";order_dependent=" + orderDependent
-            + ";first_literal=" + firstLiteral;
+            + ";literal_set_equal=" + ((onlyFound.Count == 0 && onlyExpected.Count == 0) ? "true" : "false")
+            + ";literal_only_found=" + onlyFound.Count
+            + ";literal_only_expected=" + onlyExpected.Count
+            + ";first_literal=" + firstLiteral
+            + ";first_only_found=" + (onlyFound.Count > 0 ? onlyFound[0] : "")
+            + ";first_only_expected=" + (onlyExpected.Count > 0 ? onlyExpected[0] : "");
+    }
+
+    // The identity of a (table, host) pair, used to compare the two sets above.
+    public static string Signature(DotNetNuke.Entities.Portals.PortalAliasInfo[] table, string authority)
+    {
+        return string.Join(",", table.Select(r => r.PortalAliasID + ":" + r.HTTPAlias + ":"
+            + r.CultureCode + ":" + (r.IsPrimary ? "1" : "0")).ToArray()) + "@" + authority;
     }
 
     // The only case the shipped rule and the literal reading of the decision can differ on: two
@@ -439,6 +463,11 @@ try {
     if ($literal.Groups[1].Value -ne $expected.Groups[1].Value) {
         Fail ('exhaustive-literal|' + $exhaustive)
     }
+    # Equal COUNTS would also be satisfied by two different sets of the same size: the sets must
+    # be equal, so that every divergence between the two readings really has the on-host-tie form.
+    if ($exhaustive -notmatch 'literal_set_equal=true') { Fail ('exhaustive-literal-set|' + $exhaustive) }
+    if ($exhaustive -notmatch 'literal_only_found=0') { Fail ('exhaustive-literal-only-found|' + $exhaustive) }
+    if ($exhaustive -notmatch 'literal_only_expected=0') { Fail ('exhaustive-literal-only-expected|' + $exhaustive) }
 
     Write-Key 'RESULT' 'OK'
     exit 0
