@@ -314,16 +314,33 @@
 
       var defaultLanguage = portal.DefaultLanguage;
 
-      // cultural alias rows only: the root/primary/dev aliases carry no CultureCode and never
-      // define a culture-specific URL (measured on portal 1: 8 culture rows + root fr-FR).
+      // cultural alias rows only: a row with no CultureCode never defines a culture-specific URL.
+      // #2435: SEVERAL rows may carry ONE culture — measured on the served production base (W2-26,
+      // 29/11): fr-FR sits on the primary alias AND on a dev-host row added on 2026-11-20. The
+      // former "last row wins" assignment let the dev row take fr-FR and x-default, so 7 alternates
+      // out of 8 announced a host that does not resolve from outside. The choice no longer depends
+      // on the enumeration order (which is NOT established — the core source is not in this
+      // repository): among the rows of one culture, prefer the one on the REQUEST'S host, then the
+      // primary alias, then the first encountered. A request on the dev host keeps the dev row for
+      // its own culture (derived contract case of W2-26) — the dev row is neither removed nor
+      // special-cased.
       var aliases = DotNetNuke.Entities.Portals.PortalAliasController.Instance
         .GetPortalAliasesByPortalId(portal.PortalId);
+      var requestAuthority = Request.Url.Authority;
       var aliasByCulture = new System.Collections.Generic.Dictionary<string, DotNetNuke.Entities.Portals.PortalAliasInfo>(
+        StringComparer.OrdinalIgnoreCase);
+      var aliasRankByCulture = new System.Collections.Generic.Dictionary<string, int>(
         StringComparer.OrdinalIgnoreCase);
       foreach (var alias in aliases)
       {
         if (string.IsNullOrWhiteSpace(alias.CultureCode)) { continue; }
-        aliasByCulture[alias.CultureCode] = alias;
+        var rank = AliasRank(alias, requestAuthority);
+        int held;
+        if (!aliasRankByCulture.TryGetValue(alias.CultureCode, out held) || rank < held)
+        {
+          aliasRankByCulture[alias.CultureCode] = rank;
+          aliasByCulture[alias.CultureCode] = alias;
+        }
       }
 
       // the neutral tab path, anchored on the default culture's URL (see comment above); on any
@@ -391,6 +408,31 @@
       head.Controls.Add(new LiteralControl(marker.ToString()));
     }
     catch { /* SEO only: never break the page on it */ }
+  }
+
+  // #2435: rank of an alias row among the rows that carry the SAME culture — lower wins, and an
+  // equal rank keeps the row already chosen (the first encountered). Two tiers crossed with the
+  // primary flag: 0 = on the request's host and primary, 1 = on the request's host, 2 = primary
+  // elsewhere, 3 = anything else. A rank, not a flag: "on the request's host" outranks "primary",
+  // but "primary" outranks an unrelated row — the order of the 29/11 coordination decision.
+  private static int AliasRank(DotNetNuke.Entities.Portals.PortalAliasInfo alias, string requestAuthority)
+  {
+    var tier = string.Equals(AliasAuthority(alias.HTTPAlias), requestAuthority, StringComparison.OrdinalIgnoreCase)
+      ? 0
+      : 2;
+    return alias.IsPrimary ? tier : tier + 1;
+  }
+
+  // host[:port] of an alias row. DNN stores HTTPAlias without a scheme, optionally followed by a
+  // path for a culture-scoped row ("www.example.org/en", W2-26) — the path is not the host.
+  private static string AliasAuthority(string httpAlias)
+  {
+    if (string.IsNullOrWhiteSpace(httpAlias)) { return ""; }
+    var value = httpAlias.Trim();
+    var schemeAt = value.IndexOf("://", StringComparison.Ordinal);
+    if (schemeAt >= 0) { value = value.Substring(schemeAt + 3); }
+    var slashAt = value.IndexOf('/');
+    return slashAt >= 0 ? value.Substring(0, slashAt) : value;
   }
   // #458: the breadcrumb's node label is DNN's page name — Tabs.TabName, i.e. the internal FRENCH
   // name — served as-is in every culture (measured 2026-11-03 on preprod: 4/32 nodes matched their
