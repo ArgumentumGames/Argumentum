@@ -125,6 +125,43 @@ namespace Argumentum.AssetConverter.Tests
 			&& !block.Contains("ContentLocalizationEnabled", StringComparison.Ordinal);
 
 		/// <summary>
+		/// #2435: several alias rows may carry ONE culture. Measured on the served production base
+		/// (W2-26, 2026-11-29): fr-FR sits on the primary alias AND on a dev-host row added on
+		/// 2026-11-20, and the former "last row wins" assignment let the dev row take fr-FR and
+		/// x-default — 7 alternates out of 8 announced a host that does not resolve from outside.
+		/// Among the rows of one culture the emitter must now rank: the request's host first, then
+		/// the primary alias, then the first encountered. Every operand of that choice is named
+		/// here; a source predicate cannot execute the emitter (it is a WebForms skin), so the
+		/// behavioural proof is the served HTML — this pins that the rule cannot be removed silently.
+		/// </summary>
+		private static bool AliasChoiceRanksRowsOfOneCulture(string block) =>
+			block.Contains("var requestAuthority = Request.Url.Authority;", StringComparison.Ordinal)
+			&& block.Contains("var rank = AliasRank(alias, requestAuthority);", StringComparison.Ordinal)
+			&& block.Contains("if (!aliasRankByCulture.TryGetValue(alias.CultureCode, out held) || rank < held)", StringComparison.Ordinal)
+			&& block.Contains("private static int AliasRank(", StringComparison.Ordinal)
+			&& block.Contains("AliasAuthority(alias.HTTPAlias), requestAuthority, StringComparison.OrdinalIgnoreCase", StringComparison.Ordinal)
+			&& block.Contains("return alias.IsPrimary ? tier : tier + 1;", StringComparison.Ordinal);
+
+		/// <summary>
+		/// The request's host outranks the PRIMARY flag, and the primary flag outranks an unrelated
+		/// row — the order of the 29/11 coordination decision (ai-01). Read on the rank's own text:
+		/// "not on the request's host" is the wider tier (2), and the primary flag only lowers a row
+		/// by one inside its tier. An emitter that ranked "primary" first would re-create the defect
+		/// for every request that arrives on a non-primary host.
+		/// The newline is normalised before matching: the working tree carries CRLF on Windows
+		/// (core.autocrlf) and LF on the Linux runner, and a predicate that matched only one of the
+		/// two would be green on one machine and red on the other for the same file.
+		/// </summary>
+		private static bool RequestHostOutranksThePrimaryFlag(string block)
+		{
+			var normalized = block.Replace("\r\n", "\n");
+			var tiers = System.Text.RegularExpressions.Regex.IsMatch(normalized, @"OrdinalIgnoreCase\)\s*\?\s*0\s*:\s*2;");
+			var primaryLowersInsideItsTier =
+				System.Text.RegularExpressions.Regex.IsMatch(normalized, @"return alias\.IsPrimary \? tier : tier \+ 1;");
+			return tiers && primaryLowersInsideItsTier;
+		}
+
+		/// <summary>
 		/// The canonical target is a value computed at request time. A literal would name one fixed
 		/// page for every page of the site — the classic way a canonical does more harm than its
 		/// absence. Asserted exactly where it is decidable: the C# string literal that carries
@@ -337,6 +374,66 @@ namespace Argumentum.AssetConverter.Tests
 				"GetPortalAliasesByPortalId(", "ContentLocalizationEnabled ? GetPortalAliasesByPortalId(");
 			Assert.False(AlternatesAreComposedFromCulturalAliasRows(mutated),
 				"the flag-independence check passed on a flag-reading emitter — it is vacuous");
+		}
+
+		// --- inverse controls for the #2435 alias ranking (several rows may carry ONE culture) ---
+
+		[Fact]
+		public void TheAliasChoiceIsRankedAndDoesNotDependOnTheEnumerationOrder()
+		{
+			// W2-26 measured the production table on 2026-11-29: fr-FR sits on the primary alias
+			// (id 8, www.argumentum.games) AND on a dev-host row added on 2026-11-20 (id 12). The
+			// shape before this grain — "last row wins" — let the dev row take fr-FR and x-default,
+			// and 7 alternates out of 8 announced a host that does not resolve from outside.
+			var block = EmitterBlock();
+			Assert.True(AliasChoiceRanksRowsOfOneCulture(block),
+				"among the rows that carry one culture the emitter must RANK (request host, then primary, "
+				+ "then first encountered) — an assignment that keeps the last row wins hands fr-FR to the "
+				+ "dev-host row and re-creates #2435");
+			Assert.True(RequestHostOutranksThePrimaryFlag(block),
+				"the request's host must outrank the primary flag, and the primary flag an unrelated row "
+				+ "(the 29/11 coordination decision)");
+		}
+
+		[Fact]
+		public void WithLastRowWinsTheAliasRankingCheckFails()
+		{
+			var mutated = Mutate(EmitterBlock(),
+				"if (!aliasRankByCulture.TryGetValue(alias.CultureCode, out held) || rank < held)",
+				"if (!aliasRankByCulture.TryGetValue(alias.CultureCode, out held) || true)");
+			Assert.False(AliasChoiceRanksRowsOfOneCulture(mutated),
+				"the ranking check passed on an unconditional assignment — every row overwrote the previous "
+				+ "one, which is the #2435 defect, so the check would be vacuous");
+		}
+
+		[Fact]
+		public void WithAConstantRankTheAliasRankingCheckFails()
+		{
+			var mutated = Mutate(EmitterBlock(),
+				"var rank = AliasRank(alias, requestAuthority);", "var rank = 0;");
+			Assert.False(AliasChoiceRanksRowsOfOneCulture(mutated),
+				"the ranking check passed with a constant rank — the request's host no longer takes part in "
+				+ "the choice, so the check would be vacuous");
+		}
+
+		[Fact]
+		public void WithThePrimaryFlagDroppedTheRankOrderCheckFails()
+		{
+			var mutated = Mutate(EmitterBlock(),
+				"return alias.IsPrimary ? tier : tier + 1;", "return tier;");
+			Assert.False(RequestHostOutranksThePrimaryFlag(mutated),
+				"the order check passed with the primary flag dropped — a culture's primary row would then "
+				+ "tie with any unrelated row of the same tier, so the check would be vacuous");
+		}
+
+		[Fact]
+		public void WithTheTiersSwappedTheRankOrderCheckFails()
+		{
+			// the order that re-creates the defect for every request arriving on a non-primary host
+			var swapped = Mutate(Mutate(EmitterBlock(), "? 0", "? 2"), ": 2;", ": 0;");
+			Assert.False(RequestHostOutranksThePrimaryFlag(swapped),
+				"the order check passed with the tiers swapped — primary-elsewhere would outrank the "
+				+ "request's own host, so the check would be vacuous");
 		}
 	}
 }
