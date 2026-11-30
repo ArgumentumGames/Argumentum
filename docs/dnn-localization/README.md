@@ -3,9 +3,9 @@
 <!-- index-of-record -->
 
 > **Entry point for the `#131` / `#132` / `#457` DNN documentation arc.**
-> The folder holds **220 tracked files** (`git ls-files docs/dnn-localization`, measured 2026-11-28). This
-> README is an **index of record, in four tranches**: tranche 1 (§1–§7) indexes the **52 root files whose
-> name is not `458-*`** — the 51 documents plus this README — and the two subfolders; tranche 2 (§8) the
+> The folder holds **222 tracked files** (`git ls-files docs/dnn-localization`, measured 2026-11-29). This
+> README is an **index of record, in four tranches**: tranche 1 (§1–§7) indexes the **54 root files whose
+> name is not `458-*`** — the 53 documents plus this README — and the two subfolders; tranche 2 (§8) the
 > **first 49 of the 134 `458-*` files**, tranche 3 (§9) the **next 50**, tranche 4 (§10) the **35 that
 > remain**. All 134 are indexed.
 > ⚠️ The mark above submits this file to `python tools/test_docs-index-contract.py` — completeness, one
@@ -102,7 +102,7 @@ Everything else is the record that led to it.
 
 ---
 
-## §4 — Measurements and records (#136 / #1180 / #1502 / #1781 / #2182)
+## §4 — Measurements and records (#136 / #1180 / #1502 / #1781 / #2182 / #2173)
 
 | File | Date | Status | What it is |
 |---|---|---|---|
@@ -117,6 +117,7 @@ Everything else is the record that led to it.
 | [1781-i3-en-regles-en-2026-10-11.md](1781-i3-en-regles-en-2026-10-11.md) | 2026-10-11 | `historical` | 27 en-US values written for the 5 Rules sheets. |
 | [2182-articles-actus-et-liens-mindmap-2026-11-09.md](2182-articles-actus-et-liens-mindmap-2026-11-09.md) | 2026-11-09 | `historical` | 7 Actus articles and 7 mind-map links, measured in the window of 09/11. |
 | [2182-plan-injection-147-cellules-2026-11-11.md](2182-plan-injection-147-cellules-2026-11-11.md) | 2026-11-11 | `current` | Injection plan for the 147 cells, replayable from the repo. Source = the `eav-content.csv` registry; the apply is still to come (option (c) at the apply). |
+| [2173-recette-production-articles-2026-11-29.md](2173-recette-production-articles-2026-11-29.md) | 2026-11-29 | `historical` | Grain P23-50: read-only recette of the 7 Actus articles (#2174–2180) on both environments, GET only — 401 constats per side, instrument code 0 on preproduction. The 56 detail pages are conformant on both sides; **one ECHEC, production only** — the `/fa/Actus` list serves 5 detail links, **0 of the 7 new articles**, and no page 2, where the seven other cultures list 7/7. 57 cosmetic ECARTs per side (`<title>` glued to the page label; `/fr/Actus` answering 404 while French is served unprefixed). Confirmed the same day by a probe sharing nothing with the PR's instrument (counter-review of PR #2432, comment c.7258593198), which also bounded it to the production `fa` list and nothing else. The correction is web2's; the cause (module version vs dimension) is outside this record. |
 
 ---
 
@@ -133,6 +134,7 @@ Everything else is the record that led to it.
 | File | Date | Status | What it is |
 |---|---|---|---|
 | [dnn-page-witness.py](dnn-page-witness.py) | 2026-11-26 | `current` | The **read-only recette witness** of #2398 / #2397 / #2181: anonymous GETs in the 8 cultures on both environments — the 2sxc error marker on 7 public journeys (list **and** detail), the FR menu link followed in the same session, and the presence of the **old French text** in the main body of `/xx/Argumentation`. Three guards precede any OK: the page read must be served in the expected culture (else `ERREUR`, never a verdict), the news detail must be the first link **under that culture's Actus path** with its destination verified, and a main body must exist (`dnn_ContentPane`, ≥ 400 chars). No line ever disappears: each culture always yields 7 constats (FR) or 9 (70 in all). Stdlib only; `--self-test` is the inverse control; the end-to-end fixtures (fake `fetch`, the three false greens of counter-review c.7202541558, one healthy site) are [`tools/test_2398-page-witness.py`](../../tools/test_2398-page-witness.py), wired in `python-tools-tests.yml`. Measured 2026-11-26 with the guards open: **production 22 failures** (8 `Amis` markers — every culture incl. FR, 7 old-FR bodies of 5070–6136 chars, 7 FR hrefs equal to the current URL), **preproduction 0** (70/70 judged, bodies 1417–4755 chars, FR link followed to `/` in `fr-FR` from each departure culture), 0 instrument errors. It **measures, it does not fix**. |
+| [2173-recette-articles-production.py](2173-recette-articles-production.py) | 2026-11-29 | `current` | Read-only recette of the 7 Actus articles (#2174–2180, epic #2173): GET only — no login, no cookie, no form, no write — 56 detail pages in the 8 cultures plus the 16 list pages, judged on **structural markers, never on a translated label**: the list cites each article by its served `<liste>/details/<slug>`, the detail answers 200 without redirection, `<html lang>` carries the expected culture, the body exists and is written in the expected script — and, for Latin languages, **differs from the French body of the same article** (an equal body is an FR fallback) — the illustration URL is served as `image/*`, and the set of `<owner>/<repo>/blob/<commit>/` Sources links is the same in the 8 languages of an article (no repository is presupposed: articles 3–6 cite other repositories). An OK is rendered only when the constat could be made — an unread page, a missing block or a network error give ERREUR, never OK; the inverse control runs on every pass (a nonexistent slug must answer 404, else exit code 2). Exit codes 0 / 1 / 2. Offline contract: [`tools/test_2173-recette-articles-production.py`](../../tools/test_2173-recette-articles-production.py), 19 cases on a synthetic site with `fetch` replaced, no DNS; its wiring in `python-tools-tests.yml` is recorded as follow-up, not done in PR #2432. |
 
 ---
 
