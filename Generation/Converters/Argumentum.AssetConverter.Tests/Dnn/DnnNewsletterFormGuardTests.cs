@@ -20,6 +20,7 @@ namespace Argumentum.AssetConverter.Tests
 	/// (<c>&lt;form id="Form"&gt;</c>) n'entre pas dans le DOM, et le script de Brevo cherchait
 	/// un élément absent. Les 8 cellules valent, octet pour octet, la cellule 1D949D90|Text
 	/// (l'iframe hébergée, déjà au registre) ; aucune ne porte de texte traduit.
+	/// Depuis P24-73, la hauteur de l'iframe y est 800 px, et non les 305 px du code d'intégration de Brevo.
 	///
 	/// Le fragment in-page traduit dans les 7 langues (pool #458 D2) est parti avec son objet :
 	/// squelette du fr à l'octet près, textes visibles repris du formulaire déjà traduit
@@ -39,6 +40,17 @@ namespace Argumentum.AssetConverter.Tests
 		// un <script> ferait de nouveau charger par la page celui de Brevo
 		private static readonly Regex FormOrScript = new Regex("<(form|script)\\b", RegexOptions.IgnoreCase);
 		private static readonly Regex HttpsSource = new Regex("<iframe\\b[^>]*\\bsrc=\"https://", RegexOptions.IgnoreCase);
+		private static readonly Regex IframeAttributes = new Regex("<iframe\\b[^>]*\\bwidth=\"(?<w>[0-9]+)\"\\s+height=\"(?<h>[0-9]+)\"[^>]*\\bscrolling=\"(?<s>[a-z]+)\"", RegexOptions.IgnoreCase);
+
+		/// <summary>
+		/// Hauteur du document hébergé par Brevo, mesuré dans le cadre de l'accueil servi, accordéon ouvert
+		/// (Chromium, 01/12/2026, <c>tools/2421-brevo-iframe-height.py</c>) : 635 px quand le cadre fait
+		/// 540 px de large (viewport 1280), 795 px quand il en fait 268 (viewport 390). Le bouton
+		/// « S'INSCRIRE » finit à 569 et 714 px. Une hauteur d'iframe inférieure à 795 fait défiler
+		/// le cadre au téléphone ; 305 px (la valeur fournie par Brevo) laisse le bouton hors cadre.
+		/// </summary>
+		private const int HostedDocumentHeightAtPhoneWidth = 795;
+		private const int HostedFrameWidth = 540;
 
 		private static Dictionary<string, string> Registry(string key)
 		{
@@ -83,6 +95,31 @@ namespace Argumentum.AssetConverter.Tests
 			Iframe.Matches(value).Should().HaveCount(1, $"[{lang}] une iframe, et une seule");
 			FormOrScript.Matches(value).Should().BeEmpty($"[{lang}] ni <form> (imbriqué dans celui du skin : la cause de #2421) ni <script> (la page ne charge plus celui de Brevo)");
 			HttpsSource.IsMatch(value).Should().BeTrue($"[{lang}] la source de l'iframe est une adresse https absolue");
+		}
+
+		[Theory]
+		[MemberData(nameof(LanguageCases))]
+		public void Iframe_Height_Shows_The_Hosted_Document_At_Phone_Width(string lang)
+		{
+			var value = Registry(Form)[lang];
+			var attributes = IframeAttributes.Match(value);
+			attributes.Success.Should().BeTrue($"[{lang}] largeur, hauteur et défilement de l'iframe se lisent en attributs");
+			var height = int.Parse(attributes.Groups["h"].Value, CultureInfo.InvariantCulture);
+			height.Should().BeGreaterThanOrEqualTo(HostedDocumentHeightAtPhoneWidth,
+				$"[{lang}] le document hébergé fait {HostedDocumentHeightAtPhoneWidth} px quand le cadre est étroit (téléphone) : "
+				+ "plus bas, le bouton « S'INSCRIRE » demande un défilement interne (305 px le laissait hors cadre)");
+		}
+
+		[Theory]
+		[MemberData(nameof(LanguageCases))]
+		public void Iframe_Width_And_Scrolling_Are_The_Ones_Of_The_Hosted_Copy(string lang)
+		{
+			// P24-73 ne change que la hauteur : largeur et défilement restent ceux de la cellule d'origine
+			var value = Registry(Form)[lang];
+			var attributes = IframeAttributes.Match(value);
+			attributes.Success.Should().BeTrue($"[{lang}] largeur, hauteur et défilement de l'iframe se lisent en attributs");
+			attributes.Groups["w"].Value.Should().Be(HostedFrameWidth.ToString(CultureInfo.InvariantCulture), $"[{lang}] largeur de l'iframe");
+			attributes.Groups["s"].Value.Should().Be("auto", $"[{lang}] le cadre garde son défilement de secours");
 		}
 
 		[Fact]

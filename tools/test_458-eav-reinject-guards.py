@@ -909,6 +909,13 @@ class PerimetreBorneOnlyCell(unittest.TestCase):
         self.write_registry()
         self.fr_report = self.tmp / "fr-report.json"
         self.log = self.TargetLog()
+        # P24-68 : le writer est remplace par un capteur qui MEMORISE ses appels. Les
+        # trois refus d'apply de ce mode (reglage, politique, --backup-dir absent)
+        # doivent chacun etre tenus par un cas NOMME « zero appel » — un capteur muet
+        # laissait un refus place APRES l'appel du writer passer la suite (mutant A1
+        # d'ai-01 sur #2431, c.7255917658).
+        self.writer_calls = []
+        self.mod.run_writer = lambda *a, **k: self.writer_calls.append((a, k)) or 0
 
     # -- le registre synthetique : le bloc (7 traductions) + une AUTRE entite en
     #    conflit sur es, hors du lot. Le fr du bloc est exclu par defaut (PRESERVED).
@@ -1322,6 +1329,46 @@ class PerimetreBorneOnlyCell(unittest.TestCase):
             + ["--force", f"{self.BODY['entity_guid']}:Text:ru"])
         self.assertEqual(rc, 1, out[-900:])
         self.assertIn("REFUS: --force nomme une cellule qui n'est pas au perimetre", out)
+
+    # -- P24-68 : chaque refus d'apply precede TOUT appel du writer ----------------
+    # Trois cas NOMMES, un par refus. Ils ne repetent pas les cas ci-dessus : ceux-ci
+    # epinglent le MESSAGE et le code de sortie ; un refus deplace APRES l'appel du
+    # writer les laissait verts. Ici c'est l'ordre qui est epingle.
+    def test_p24_68_le_refus_de_reglage_precede_tout_appel_du_writer(self):
+        """`noop` : 7 cellules nommees ecartees par defaut, --apply refuse, ZERO appel."""
+        rc, out = self.run_main(self.args_for(self.only_cells("body"))
+                                + ["--apply", "--backup-dir", str(self.tmp / "bak-noop")])
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn("REFUS d'appliquer: cellule(s) nommee(s) qu'un reglage ecarte de "
+                      "l'ecriture", out)
+        self.assertEqual(self.writer_calls, [],
+                         "le writer a ete appele AVANT le refus de reglage (noop)")
+
+    def test_p24_68_le_refus_de_politique_precede_tout_appel_du_writer(self):
+        """`policy` : la base fr du bloc, nommee et exclue, --apply refuse, ZERO appel."""
+        cell = f"{self.BODY['entity_guid']}:Text:fr"
+        rc, out = self.run_main(["--only-cell", cell, "--apply",
+                                 "--backup-dir", str(self.tmp / "bak-policy")])
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn("REFUS d'appliquer: cellule(s) nommee(s) exclue(s) par la politique",
+                      out)
+        self.assertEqual(self.writer_calls, [],
+                         "le writer a ete appele AVANT le refus de politique")
+
+    def test_p24_68_le_refus_dossier_de_sauvegarde_absent_precede_tout_appel_du_writer(self):
+        """`--backup-dir` absent : le plan est coherent, --apply refuse, ZERO appel.
+
+        C'est le seul des trois refus qui tombe alors que RIEN d'autre ne bloque :
+        sans son cas, un appel du writer place avant le controle du dossier
+        ecrirait sans aucune sauvegarde des valeurs d'avant.
+        """
+        cells = [(self.B["entity_guid"], "Summary", "en")]
+        rc, out = self.run_main(self.args_for(cells) + ["--apply"])
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn("REFUS: --apply exige --backup-dir (hors depot).", out)
+        self.assertNotIn("REFUS d'appliquer", out)  # le plan lui-meme est coherent
+        self.assertEqual(self.writer_calls, [],
+                         "le writer a ete appele SANS dossier de sauvegarde")
 
 
 # ---------------------------------------------------------------------------
@@ -2607,6 +2654,151 @@ class CarteNommeeAppMap(unittest.TestCase):
                 {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"}]
         out = self.assert_carte(self.carte(rows, reg, mod=mod))  # l'egalite passe
         self.assertEqual(out["map"], {48: 48})
+
+    # -- P24-68 : G5 dit « autant » ou « plus » ; G6 ; et le nom ne relache pas G2 --
+    def test_p24_68_g5_un_rival_strictement_plus_fort_est_nomme(self):
+        """Le nom designe l'app la plus PAUVRE en GUID communs : G5 refuse, en disant PLUS.
+
+        Controle inverse de l'egalite (ci-dessus) : le rival partage strictement plus
+        de GUIDs. Un message qui dirait « autant » enverrait chercher une egalite
+        qui n'existe pas.
+        """
+        reg = self.reg((48, self.FRAG, "Html", "nouveau"), (48, self.FRAG2, "Html", "nouveau 2"))
+        rows = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 49, "g": self.FRAG2, "f": "Html", "val": "vieux 2"}]
+        self.assert_refus(self.carte(rows, reg, named={48: 48}), "REFUS (G5): app 48",
+                          "carte nommee sans marge", "PLUS qu'un autre candidat",
+                          "49 : 2", "ne rattrape pas un rival plus fort")
+
+    def test_p24_68_g5_egalite_le_message_dit_autant_et_jamais_plus(self):
+        """Le temoin de forme : a egalite, le message dit AUTANT et pas PLUS."""
+        reg = self.reg((48, self.FRAG, "Html", "447 o nouveau"))
+        rows = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"}]
+        _, msg = self.carte(rows, reg, named={48: 48})
+        self.assertIn("autant qu'un autre candidat", msg)
+        self.assertNotIn("PLUS qu'un autre candidat", msg)
+
+    def test_p24_68_mutation_g5_le_message_ne_dit_plus_qu_autant(self):
+        """Jumeau en suite de N82 : « PLUS » remplace par « autant » — le cas rouge."""
+        mod = self.ns_mutant([('PLUS qu\'un autre candidat', 'autant qu\'un autre candidat')],
+                             named={48: 48})
+        reg = self.reg((48, self.FRAG, "Html", "nouveau"), (48, self.FRAG2, "Html", "nouveau 2"))
+        rows = [{"app": 48, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 49, "g": self.FRAG2, "f": "Html", "val": "vieux 2"}]
+        sortie, msg = self.carte(rows, reg, mod=mod)
+        self.assertEqual(sortie, "refus", msg)  # G5 parle toujours : c est son MOT qui ment
+        self.assertNotIn("PLUS qu'un autre candidat", msg)
+        self.assertIn("autant qu'un autre candidat", msg)
+
+    def test_p24_68_g6_un_nom_qui_contredit_un_vainqueur_accepte_est_refuse(self):
+        """G6 : G2 aurait accepte l'app 50 (fr reconnu 1/2, avec marge) ; on nomme 49.
+
+        Le nom passe G4 (candidate, 2 GUIDs communs) et G5 (le rival n en partage
+        qu un) : sans G6, il designait la copie demo — celle que le contenu designe
+        deja, sans ambiguite. Les deux apps sont nommees.
+        """
+        reg = self.reg((48, self.FRAG, "Html", "nouveau"), (48, self.FRAG2, "Html", "nouveau 2"))
+        # Le rival ne porte qu UN des deux GUIDs : c est ce qui laisse le nom passer
+        # G5 (2 communs contre 1) — avec deux, G5 parlerait avant G6.
+        rows = [{"app": 50, "g": self.FRAG, "f": "Html", "val": "nouveau"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 49, "g": self.FRAG2, "f": "Html", "val": "vieux 2"}]
+        self.assert_refus(self.carte(rows, reg, named={48: 49}), "REFUS (G6): app 48",
+                          "le nom contredit le departage par le contenu",
+                          "l'app cible nommee 49", "l'app cible 50",
+                          "fr reconnu 1/2, avec marge")
+
+    def test_p24_68_g6_le_nom_identique_au_vainqueur_passe(self):
+        """Controle inverse de G6 : nommer l'app que G2 reconnait n'est pas une contradiction."""
+        reg = self.reg((48, self.FRAG, "Html", "nouveau"), (48, self.FRAG2, "Html", "nouveau 2"))
+        rows = [{"app": 50, "g": self.FRAG, "f": "Html", "val": "nouveau"},
+                {"app": 50, "g": self.FRAG2, "f": "Html", "val": "nouveau 2"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"}]
+        out = self.assert_carte(self.carte(rows, reg, named={48: 50}))
+        self.assertEqual(out["map"], {48: 50})
+
+    def test_p24_68_g6_se_tait_devant_un_vainqueur_sans_marge(self):
+        """Pas de departage a contredire : G2 aurait refuse (egalite 1 contre 1).
+
+        Le nom 49 a deux GUIDs communs contre un pour le vainqueur de tri : G5 ne
+        parle pas, et G6 non plus — il ne compare que des vainqueurs que G2 aurait
+        ACCEPTES. Ici 49 et 50 reconnaissent chacune une cellule (1 contre 1) : G2
+        aurait refuse, il n y a pas de departage a contredire. Le nom passe.
+        """
+        # Deux GUIDs au registre, un seul avec fr ; l AUTRE est absent du registre.
+        # 50 : 1 GUID commun, 1 fr reconnu, 3 GUIDs portes ; 49 : 2 communs, 1 fr
+        # reconnu, 2 portes. Tri : 50 devant (meme fr reconnu, plus d overlap),
+        # mais SANS marge (1 contre 1) : G2 aurait refuse.
+        reg = self.reg((48, self.FRAG, "Html", "nouveau"), (48, self.FRAG2, "Html", ""))
+        rows = [{"app": 50, "g": self.FRAG, "f": "Html", "val": "nouveau"},
+                {"app": 50, "g": self.AUTRE, "f": "Html", "val": "hors registre"},
+                {"app": 50, "g": self.A1, "f": "Html", "val": "hors registre"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "nouveau"},
+                {"app": 49, "g": self.FRAG2, "f": "Html", "val": "sans fr au registre"}]
+        out = self.assert_carte(self.carte(rows, reg, named={48: 49}))
+        self.assertEqual(out["map"], {48: 49})
+
+    def test_p24_68_mutation_g6_neutralisee_le_nom_contredisant_passe(self):
+        """Jumeau en suite de N83 : G6 retiree, le nom contraire a la mesure se fait."""
+        mod = self.ns_mutant([('raise SystemExit(f"REFUS (G6)', 'print(f"REFUS (G6)')],
+                             named={48: 49})
+        reg = self.reg((48, self.FRAG, "Html", "nouveau"), (48, self.FRAG2, "Html", "nouveau 2"))
+        rows = [{"app": 50, "g": self.FRAG, "f": "Html", "val": "nouveau"},
+                {"app": 49, "g": self.FRAG, "f": "Html", "val": "vieux"},
+                {"app": 49, "g": self.FRAG2, "f": "Html", "val": "vieux 2"}]
+        out = self.assert_carte(self.carte(rows, reg, mod=mod))  # sans G6 : PAS de refus
+        self.assertEqual(out["map"], {48: 49})
+
+    def p24_68_bench_m_scope(self):
+        """Deux apps au registre : la 48 du banc W2-19, et la 33 sans marge (35 l'egale)."""
+        self.apps = [{"app": 33, "zone": 3}, {"app": 48, "zone": 3}]
+        self.write_registry([(33, self.A1, "Title", {"fr": "Titre fr"}),
+                             (48, self.FRAG, "Html",
+                              {"fr": "Nouveau fragment 447 o",
+                               **{lang: f"Nouveau fragment 447 o {lang}"
+                                  for lang in self.mod.LANGS}})])
+        self.map_rows = [{"app": 33, "g": self.A1, "f": "Title", "val": "Titre fr"},
+                         {"app": 35, "g": self.A1, "f": "Title", "val": "Titre fr"},
+                         {"app": 48, "g": self.FRAG, "f": "Html", "val": "vieux fragment fr"}]
+
+    def test_p24_68_m_scope_avec_un_nom_une_autre_app_sans_marge_reste_refusee(self):
+        """M-SCOPE : `--app-map 48:48` ne relache G2 que pour la seule app 48.
+
+        Mutant d'ai-01 sur #2433 (c.7262099552) : G2 neutralisee pour TOUTES les
+        apps des qu'un `--app-map` est donne. Ici l'app 33 n'est pas nommee, et son
+        egalite (33 contre 35) doit toujours refuser.
+        """
+        self.p24_68_bench_m_scope()
+        rc, out = self.run_main(["--app-map", "48:48"])
+        self.assertIn("REFUS (G2): app 33", out)
+        self.assertNotIn("REFUS (G2): app 48", out)
+        self.assertEqual(rc, 1, out[-600:])
+
+    def test_p24_68_m_scope_le_temoin_l_app_48_passe_seule(self):
+        """Controle inverse : la meme base, la 33 EN RETIRE du registre — plus aucun refus G2."""
+        self.p24_68_bench_m_scope()
+        self.write_registry([(48, self.FRAG, "Html", {"fr": "Nouveau fragment 447 o"})])
+        self.target_rows = self.trow(48, self.FRAG, "Html", "vieux fragment fr")
+        rc, out = self.run_main(["--app-map", "48:48"])
+        self.assertNotIn("REFUS", out)
+        self.assertIn("carte NOMMEE --app-map 48:48", out)
+        self.assertIn("VERDICT: plan coherent, pret pour --apply", out)
+        self.assertEqual(rc, 0, out[-900:])
+
+    def test_p24_68_mutation_m_scope_g2_neutralisee_des_qu_un_nom_est_donne(self):
+        """Jumeau en suite de N84 : les deux motifs de G2 ferment sous `not named_map`."""
+        self.p24_68_bench_m_scope()
+        mod = self.ns_mutant([('if win["matched"] == 0:', 'if win["matched"] == 0 and not named_map:'),
+                              ('if len(scored) > 1 and scored[1]["matched"] >= win["matched"]:',
+                               'if len(scored) > 1 and scored[1]["matched"] >= win["matched"] '
+                               'and not named_map:')])
+        rc, out = self.run_main(["--app-map", "48:48"], mod=mod)
+        # Sans la garde : l'egalite de la 33 (33 contre 35) est tranchee en silence.
+        self.assertNotIn("REFUS (G2): app 33", out)
+        self.assertIn("app 33 -> 33 (fr reconnu 1/1 ; candidats 33:1/1, 35:1/1", out)
 
     # -- M5 : G3 reste, nommee ou non ----------------------------------------------
     def g3_rows(self):
