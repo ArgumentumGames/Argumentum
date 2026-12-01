@@ -88,6 +88,11 @@ function Cut([string]$t, [string]$from, [string]$to) {
 
 $helpers = Cut $text '  // #2435: rank of an alias row' '  // #458: the breadcrumb''s node label'
 $loop = Cut $text '      var requestAuthority = Request.Url.Authority;' '      // the neutral tab path, anchored on the default culture''s URL'
+# #131 (P23-56): the tab-path composition, the bare-view comparison and its decoding helper.
+$tabpath = Cut $text '      var tabPath = neutralUrl.StartsWith' '      var scheme = Request.Url.Scheme;'
+$bare = Cut $text '      var normalizedRequestPath = DecodedForComparison' '      var canonicalUrl = bareView'
+# DecodedForComparison needs no cut of its own: it sits inside the helpers block above.
+$decoded = ''
 
 # --- the C# harness: the emitter's own text, plus the models it is compared to --------
 $template = @'
@@ -171,6 +176,71 @@ public static class Program
             else { result[culture] = first[culture]; }
         }
         return result;
+    }
+
+    // #131 (P23-56): THE TAB PATH, THE BARE-VIEW COMPARISON AND ITS HELPER -- VERBATIM FROM
+    // THE .ascx. Parameter names are the emitter's own so the cut text needs no rewrite.
+    public static string TabPath(string neutralUrl)
+    {
+<<TABPATH>>
+        return tabPath;
+    }
+
+    public static bool Bare(string requestPath, string currentUrl)
+    {
+<<BARE>>
+        return bareView;
+    }
+
+<<DECODED>>
+
+    // The rule BEFORE the fix (master, before #131 P23-56): TrimEnd, then the plain comparison.
+    public static bool BareOld(string requestPath, string currentUrl)
+    {
+        var normalizedRequestPath = requestPath.TrimEnd('/');
+        var normalizedCurrentUrl = currentUrl == null ? null : currentUrl.TrimEnd('/');
+        return normalizedCurrentUrl != null
+            && string.Equals(normalizedRequestPath, normalizedCurrentUrl, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // #131 (P23-56): the accented tabs of the site, as each side hands its path. The request
+    // path comes DECODED from IIS, the tab URL percent-ENCODED from Uri.AbsolutePath.
+    // The accented characters are written as C# escapes: this file carries no BOM, and Windows PowerShell
+    // 5.1 reads a BOM-less file with the ANSI code page of the machine (65001 on the dev box, 1252 on the
+    // CI runner) -- a literal accent is mangled there and the bench fails for the wrong reason (#2445).
+    public static string Accent()
+    {
+        var host = "https://www.argumentum.games";
+        // One anonymous type for the whole array (C# 5 has no common type for differing shapes).
+        var decoded = false;
+        var cases = new[]
+        {
+            new { Name = "regles_decoded", Raw = "/R\u00e8gles", Tab = "/R\u00e8gles", Bare = true, Relative = decoded },
+            new { Name = "regles_encoded", Raw = "/R%C3%A8gles", Tab = "/R\u00e8gles", Bare = true, Relative = decoded },
+            new { Name = "regles_trailing", Raw = "/R\u00e8gles/", Tab = "/R\u00e8gles", Bare = true, Relative = decoded },
+            new { Name = "regles_relative", Raw = "/R\u00e8gles", Tab = "/R\u00e8gles", Bare = true, Relative = true },
+            new { Name = "regles_decomposed", Raw = "/Re\u0300gles", Tab = "/R\u00e8gles", Bare = true, Relative = decoded },
+            new { Name = "telechargements", Raw = "/T\u00e9l\u00e9chargements", Tab = "/T\u00e9l\u00e9chargements", Bare = true, Relative = decoded },
+            new { Name = "argumentation_control", Raw = "/Argumentation", Tab = "/Argumentation", Bare = true, Relative = decoded },
+            new { Name = "regles_detail", Raw = "/R\u00e8gles/details/une-regle/mid/602", Tab = "/R\u00e8gles", Bare = false, Relative = decoded },
+            new { Name = "regles_other_tab", Raw = "/T\u00e9l\u00e9chargements", Tab = "/R\u00e8gles", Bare = false, Relative = decoded },
+        };
+        var failures = 0;
+        foreach (var c in cases)
+        {
+            var neutral = c.Relative ? c.Tab : host + c.Tab;
+            var bare = Bare(host + c.Raw, host + TabPath(neutral));
+            if (bare != c.Bare) { failures++; }
+        }
+        return "cases=" + cases.Length + "|failures=" + failures;
+    }
+
+    public static string AccentOld()
+    {
+        var host = "https://www.argumentum.games";
+        var old = BareOld(host + "/R\u00e8gles", host + TabPath(host + "/R\u00e8gles"));
+        var current = Bare(host + "/R\u00e8gles", host + TabPath(host + "/R\u00e8gles"));
+        return "old_bare=" + old.ToString().ToLowerInvariant() + "|new_bare=" + current.ToString().ToLowerInvariant();
     }
 
     // The anchor of the compiler oracle: a line the EMITTER DOES NOT OWN. The probe replaces it
@@ -391,7 +461,7 @@ public static class Program
 }
 '@
 
-$source = $template.Replace('<<LOOP>>', $loop).Replace('<<HELPERS>>', $helpers)
+$source = $template.Replace('<<LOOP>>', $loop).Replace('<<HELPERS>>', $helpers).Replace('<<TABPATH>>', $tabpath).Replace('<<BARE>>', $bare).Replace('<<DECODED>>', $decoded)
 
 # --- compile and replay -------------------------------------------------------------
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('p2353-' + [Guid]::NewGuid().ToString('N'))
@@ -468,6 +538,16 @@ try {
     if ($exhaustive -notmatch 'literal_set_equal=true') { Fail ('exhaustive-literal-set|' + $exhaustive) }
     if ($exhaustive -notmatch 'literal_only_found=0') { Fail ('exhaustive-literal-only-found|' + $exhaustive) }
     if ($exhaustive -notmatch 'literal_only_expected=0') { Fail ('exhaustive-literal-only-expected|' + $exhaustive) }
+
+    # #131 (P23-56): the accented tabs must be read as bare views, and the comparison BEFORE the
+    # fix must reproduce the reported defect (0 alternate on /Règles) -- otherwise the bench would
+    # be telling a wrong story about it.
+    $accent = [string]$program.GetMethod('Accent').Invoke($null, @())
+    $accentOld = [string]$program.GetMethod('AccentOld').Invoke($null, @())
+    Write-Key 'ACCENT' $accent
+    Write-Key 'ACCENT-OLD' $accentOld
+    if ($accent -notmatch 'failures=0') { Fail ('accent|' + $accent) }
+    if ($accentOld -notmatch 'old_bare=false\|new_bare=true') { Fail ('accent-old-model|' + $accentOld) }
 
     Write-Key 'RESULT' 'OK'
     exit 0

@@ -110,9 +110,24 @@ namespace Argumentum.AssetConverter.Tests
 			block.Contains("string.Equals(normalizedRequestPath, normalizedCurrentUrl, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal);
 
 		private static bool NormalizesOneOptionalTrailingSlash(string block) =>
-			block.Contains("var normalizedRequestPath = requestPath.TrimEnd('/');", StringComparison.Ordinal)
+			block.Contains("DecodedForComparison(requestPath.TrimEnd('/'))", StringComparison.Ordinal)
 			&& block.Contains("currentUrl.TrimEnd('/')", StringComparison.Ordinal)
 			&& block.Contains("var canonicalUrl = bareView ? currentUrl : requestPath;", StringComparison.Ordinal);
+
+		/// <summary>
+		/// #131 (P23-56): both sides of the bare-view equality are DECODED before they are
+		/// compared. IIS hands the request path decoded ("/Règles") while <c>Uri.AbsolutePath</c>
+		/// percent-encodes it ("/R%C3%A8gles") — measured 2026-11-30 on .NET Framework and .NET 8 —
+		/// so the plain comparison withheld the alternates of every accented tab. The decoded form
+		/// is used for the comparison ONLY: the helper is called on the two normalised strings and
+		/// nowhere else, so no decoded text is ever written to the page as a URL.
+		/// </summary>
+		private static bool DecodesBothSidesBeforeComparing(string block) =>
+			block.Contains("private static string DecodedForComparison(string value)", StringComparison.Ordinal)
+			&& block.Contains("return Uri.UnescapeDataString(value).Normalize();", StringComparison.Ordinal)
+			&& block.Contains("DecodedForComparison(requestPath.TrimEnd('/'))", StringComparison.Ordinal)
+			&& block.Contains("DecodedForComparison(currentUrl.TrimEnd('/'))", StringComparison.Ordinal)
+			&& block.Split(new[] { "DecodedForComparison(" }, StringSplitOptions.None).Length == 4;
 
 		/// <summary>
 		/// Per-culture URLs are composed from the portal's CULTURAL ALIAS ROWS — never from
@@ -344,13 +359,60 @@ namespace Argumentum.AssetConverter.Tests
 			// Measured 2026-10-26 on preprod: /en emitted 0 alternates while /en/ emitted 9.
 			// Removing either normalization must break this predicate, not merely change a comment.
 			var withoutRequestNormalization = Mutate(EmitterBlock(),
-				"var normalizedRequestPath = requestPath.TrimEnd('/');", "var normalizedRequestPath = requestPath;");
+				"DecodedForComparison(requestPath.TrimEnd('/'))", "DecodedForComparison(requestPath)");
 			Assert.False(NormalizesOneOptionalTrailingSlash(withoutRequestNormalization),
 				"the slash check passed without request-path normalization — it is vacuous");
 			var withoutCurrentNormalization = Mutate(EmitterBlock(),
 				"currentUrl.TrimEnd('/')", "currentUrl");
 			Assert.False(NormalizesOneOptionalTrailingSlash(withoutCurrentNormalization),
 				"the slash check passed without current-URL normalization — it is vacuous");
+		}
+
+		/// <summary>
+		/// #131 (P23-56). The source predicates pin the shape; this pins the BEHAVIOUR on the
+		/// text of the emitter itself: an accented tab (/Règles, /Téléchargements) is read as a
+		/// bare view, in the decoded and in the percent-encoded request form, and the comparison
+		/// that shipped before must reproduce the reported defect — 0 alternate.
+		/// </summary>
+		[Fact]
+		public void TheAccentedTabsAreReadAsBareViewsOnTheFrameworkCompiler()
+		{
+			Assert.True(DecodesBothSidesBeforeComparing(EmitterBlock()), "the emitter does not decode both sides");
+			var (exit, output) = RunAliasChoiceBench(SkinFile);
+			Assert.Equal(0, exit);
+			Assert.Contains("RESULT|OK", output, StringComparison.Ordinal);
+			Assert.Contains("ACCENT|cases=9|failures=0", output, StringComparison.Ordinal);
+			Assert.Contains("ACCENT-OLD|old_bare=false|new_bare=true", output, StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// The mutant keeps every call site: it only makes the helper return its argument. The
+		/// shape is intact, the behaviour is the defect — only the behavioural bench can see it.
+		/// </summary>
+		[Fact]
+		public void WithTheDecodingBlindTheAccentedTabsLoseTheirAlternates()
+		{
+			var mutant = Mutate(File.ReadAllText(SkinFile),
+				"return Uri.UnescapeDataString(value).Normalize();", "return value;");
+			var path = Path.Combine(Path.GetTempPath(),
+				"p2356-mutant-" + Guid.NewGuid().ToString("N") + ".ascx");
+			File.WriteAllText(path, mutant);
+			try
+			{
+				var (exit, output) = RunAliasChoiceBench(path);
+				Assert.NotEqual(0, exit);
+				Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+				Assert.Contains("RESULT|FAIL|accent|", output, StringComparison.Ordinal);
+				Assert.Contains("failures=4", output, StringComparison.Ordinal);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+			// And the source predicate sees the same mutant on the emitter block.
+			Assert.False(DecodesBothSidesBeforeComparing(
+				mutant.Substring(mutant.IndexOf(EmitterStart, StringComparison.Ordinal))),
+				"the decoding check passed on a helper that decodes nothing");
 		}
 
 		[Fact]

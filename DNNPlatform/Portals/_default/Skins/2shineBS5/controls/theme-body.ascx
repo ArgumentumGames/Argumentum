@@ -383,8 +383,15 @@
       // paths differ: request-path canonical only. NB: TrimEnd strips a root "/" too ("/".TrimEnd('/')
       // == "") - equality at the root holds because both sides are full URLs (authority + path),
       // never a lone path.
-      var normalizedRequestPath = requestPath.TrimEnd('/');
-      var normalizedCurrentUrl = currentUrl == null ? null : currentUrl.TrimEnd('/');
+      // #131 (P23-56): BOTH SIDES ARE DECODED before they are compared. IIS hands the request path
+      // decoded (served canonical of /Règles: "/Règles"), while Uri.AbsolutePath percent-encodes
+      // every non-ASCII character ("/Règles" -> "/R%C3%A8gles"; measured 2026-11-30 on .NET
+      // Framework and on .NET 8). The equality therefore failed on each accented tab: /Règles and
+      // /Téléchargements, the only two, served 0 alternate in the 8 languages while the 14 other
+      // pages served 9. Decoding both sides keeps the comparison true whatever form either
+      // side arrives in.
+      var normalizedRequestPath = DecodedForComparison(requestPath.TrimEnd('/'));
+      var normalizedCurrentUrl = currentUrl == null ? null : DecodedForComparison(currentUrl.TrimEnd('/'));
       var bareView = normalizedCurrentUrl != null
         && string.Equals(normalizedRequestPath, normalizedCurrentUrl, StringComparison.OrdinalIgnoreCase);
       var canonicalUrl = bareView ? currentUrl : requestPath;
@@ -421,6 +428,16 @@
       ? 0
       : 2;
     return alias.IsPrimary ? tier : tier + 1;
+  }
+
+  // #131 (P23-56): one path, one form, for the bare-view comparison only -- never for a URL that is
+  // written to the page. Percent-escapes are decoded once ("/R%C3%A8gles" and "/Règles" are the same
+  // path), then the text is put in the composed Unicode form (a browser sends composed characters;
+  // a tab name pasted elsewhere may be stored decomposed -- SUPPOSED, not measured: it costs
+  // nothing and guards the same equality).
+  private static string DecodedForComparison(string value)
+  {
+    return Uri.UnescapeDataString(value).Normalize();
   }
 
   // host[:port] of an alias row. DNN stores HTTPAlias without a scheme, optionally followed by a
