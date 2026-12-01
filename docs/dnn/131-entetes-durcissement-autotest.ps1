@@ -207,6 +207,8 @@ $mutDir = Join-Path $Out 'mutant'
 New-Item -ItemType Directory -Path $mutDir | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '2398-acl-preserve.ps1') -Destination $mutDir
 $srcText = [System.IO.File]::ReadAllText($Script)
+# the needles are written with LF: a checkout in CRLF must not hide them (CI red on 032ccdd8)
+$srcText = $srcText.Replace("`r`n", "`n")
 $needle1 = 'if ($HstsMaxAge -gt 300 -and -not $HstsConfirmeCertificat) {'
 $needle2 = 'if ($toAdd.Count -eq 0 -and -not $needSsl) {'
 if (-not $srcText.Contains($needle1) -or -not $srcText.Contains($needle2)) { 'RESULT|FAIL|mutant-needle-absent'; exit 1 }
