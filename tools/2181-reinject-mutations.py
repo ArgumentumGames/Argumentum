@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""#2181 / P24-51, P24-55, P24-54 et P24-63 - batterie de mutations du controle nomme, INDEPENDANTE des gardes.
+"""#2181 / P24-51, P24-55, P24-54, P24-63 et P24-71 - batterie de mutations du controle nomme, INDEPENDANTE des gardes.
 
     python tools/2181-reinject-mutations.py [--work-dir <dossier>]
 
 Chaque mutation est une reecriture textuelle de `tools/458-eav-reinject.py` appliquee a
-une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (155 cas) est
+une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (174 cas) est
 rejouee sur la copie et doit rougir sur le cas nomme d'avance. La copie NON mutee
-(temoin) doit rester 155/155 : sans ce temoin, un rouge ne prouverait rien.
+(temoin) doit rester 174/174 : sans ce temoin, un rouge ne prouverait rien.
 
 LES SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
 `--only-cell` (P24-55) — d'abord jouees en batterie de session non commise, elles sont
@@ -27,11 +27,22 @@ fermee pour toute app sous un nom, M-SCOPE (N84), et les trois refus d'apply res
 place apres un appel du writer (N85-N87).
 N88, N90 : le rapport FR hors du repertoire courant (P24-70) — le defaut qui rend
 de nouveau le chemin relatif (N88), et le rapport ecrit AVANT les refus d'apply (N90).
+N91-N96 : le chemin FR_UPDATE du writer (P24-71, reserve de web2 c.7264864139) — la
+base reecrite sous egalite SQL sur sa valeur d'avant ; web2 rapporte une collation
+insensible a la casse, non mesuree ici. Chaque aiguille est unique a ce bloc. Mesure du
+01/12 : les gardes d'avant (suite de master 22c67578, ancre de lecture deplacee — son
+temoin 155/155) restent VERTES sous les six. N97-N98 : le rapport FR dit qu'il decrit le
+plan (P24-71) — la cle `nature` absente, et le rapport ecrit apres le writer en apply.
+N99 : le refus d'une base fr NULL mesuree vide par le dry-run (P24-71). N100 : un refus
+mis en commentaire — le texte reste, la decision part.
 Le refus d'arbre du depot n'a PAS de mutant ici : la batterie travaille sur une copie
-hors de tout depot, ou cette garde est silencieuse par construction ; ses six cas
+hors de tout depot, ou cette garde est silencieuse par construction ; ses sept cas
 SAUTENT, nommes, dans la copie. Il est tenu par son jumeau DANS la suite
 (RapportFrHorsRepertoire.test_p24_70_mutation_refus_d_arbre…), qui ne tourne avec le
 vrai emplacement de l'outil que depuis le depot : `python tools/test_458-eav-reinject-guards.py`.
+Meme raison, meme remede, pour `path.resolve()` remplace par `path.absolute()` dans
+`resolve_fr_report` (condition du merger de #2449, c.7311286113) : jumeau dans la suite
+(RapportFrHorsRepertoire.test_p24_71_mutation_absolute…), saute dans la copie.
 
 LA NATURE DU ROUGE. Un cas nomme peut rougir de deux facons : FAIL (une assertion a
 parle) ou ERROR (une exception a traverse le cas). La batterie imprime laquelle, et
@@ -50,7 +61,9 @@ CE QUE CELA N'ETABLIT PAS. Le script writer n'est jamais execute contre une base
 (aucune base, aucune transaction) : une mutation du script est vue par les gardes de
 FORME, et — depuis P24-54 — par les lignes de DECISION de la garde « #2181 identique »,
 jouees sous PowerShell sur un payload factice (il faut un shell sur la machine : sans
-lui, ce cas est saute et N47, N48 et N51 ne sont plus vus que de forme). Et les
+lui, ce cas est saute et N47, N48 et N51 ne sont plus vus que de forme) — et, depuis
+P24-71, par les neuf lignes du bloc FR_UPDATE qui lisent la rangee et decident, jouees
+de meme sur un lecteur factice. Et les
 aiguilles sont textuelles : si l'outil change, une aiguille absente ARRETE la
 batterie en la nommant — jamais un vert par disparition.
 
@@ -73,6 +86,23 @@ TRIO = (TOOL, "458-eav-content-export.py", "test_458-eav-reinject-guards.py")
 # sauvegarde factice, jamais cree — le writer est un capteur dans la suite.
 RW = ('        run_writer(conn, writes, fr_writes, pres_before, '
       'pathlib.Path(args.backup_dir or "."), "20260101T000000Z", app_map_info["map"])\n')
+
+# La lecture de la rangee de base du chemin FR_UPDATE (P24-71), et sa fin : de la fermeture
+# de la chaine SQL au refus de rangee absente. La FIN nomme `FR_UPDATE` — c'est elle qui rend
+# l'aiguille unique, le jumeau FR_FORCE portant la meme lecture.
+LECTURE_FRU = ("SELECT TOP 1 v.ValueId, CONVERT(nvarchar(max), v.[Value]) FROM TsDynDataValue v "
+               "WITH (UPDLOCK,HOLDLOCK)")
+MILIEU_FRU = ("\nLEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId\n"
+              "WHERE v.EntityId=@e AND v.AttributeId=@a AND vd.ValueId IS NULL\n"
+              "ORDER BY v.ValueId DESC\n")
+FIN_SELECT_FRU = ('"@\n'
+                  '        [void]$cmd.Parameters.Add("@e",[System.Data.SqlDbType]::Int); '
+                  '$cmd.Parameters["@e"].Value=$eid\n'
+                  '        [void]$cmd.Parameters.Add("@a",[System.Data.SqlDbType]::Int); '
+                  '$cmd.Parameters["@a"].Value=$aid\n'
+                  '        $r = $cmd.ExecuteReader()\n'
+                  '        if (-not $r.Read()) { $r.Close(); throw "FR_UPDATE')
+LECTURE_FRU_COMPLET = LECTURE_FRU + MILIEU_FRU + FIN_SELECT_FRU
 
 # (nom, [(aiguille, remplacement)], cas qui DOIT rougir)
 MUTATIONS = [
@@ -467,6 +497,74 @@ MUTATIONS = [
        "    if report_path is not None:\n        write_fr_report(report_path, report_payload)\n"
        "    if conflicts or missing or fr_missing:\n        print(\"REFUS d'appliquer: conflits")],
      "test_p24_70_apply_refuse_ne_cree_meme_pas_le_dossier_du_rapport"),
+    # N91-N96 : P24-71 (#2421) — le chemin FR_UPDATE porte la discipline de FR_FORCE
+    # (reserve de web2 c.7264864139 : une base qui n'avait change que par la casse etait
+    # ecrasee). Chaque aiguille est UNIQUE au bloc FR_UPDATE — elle nomme `FR_UPDATE` ou
+    # `@vid0` — : le jumeau FR_FORCE porte les memes lignes, et un mutant qui le toucherait
+    # aussi serait vu par SES gardes, pas par celles du chemin FR_UPDATE. Le cas nomme est
+    # la lecture du bloc ; chaque decision a de plus son propre cas dans la suite.
+    ("N91 FR_UPDATE : retour a l'egalite SQL (decision retiree, v.[Value]=@old dans le UPDATE)",
+     [('if (-not [string]::Equals([string]$cur, [string]$old, '
+       '[System.StringComparison]::Ordinal)) {\n'
+       '            throw "FR_UPDATE $guid.$field : la valeur en base n\'est plus celle du '
+       'dry-run - ROLLBACK"\n        }\n', ""),
+      ('UPDATE TsDynDataValue SET [Value]=@v WHERE ValueId=@vid0',
+       'UPDATE TsDynDataValue SET [Value]=@v WHERE ValueId=@vid0 AND v.[Value]=@old')],
+     "test_p24_71_une_seule_branche_fr_update_et_conforme"),
+    ("N92 FR_UPDATE : comparaison non ordinale",
+     [('[string]::Equals([string]$cur, [string]$old, [System.StringComparison]::Ordinal)) {\n'
+       '            throw "FR_UPDATE', '($cur -eq $old)) {\n            throw "FR_UPDATE')],
+     "test_p24_71_une_seule_branche_fr_update_et_conforme"),
+    ("N93 FR_UPDATE : lecture de la rangee sans verrou",
+     [(LECTURE_FRU_COMPLET,
+       LECTURE_FRU.replace(" WITH (UPDLOCK,HOLDLOCK)", "") + MILIEU_FRU + FIN_SELECT_FRU)],
+     "test_p24_71_une_seule_branche_fr_update_et_conforme"),
+    ("N94 FR_UPDATE : ecriture non epinglee par son ValueId",
+     [('UPDATE TsDynDataValue SET [Value]=@v WHERE ValueId=@vid0',
+       'UPDATE TsDynDataValue SET [Value]=@v WHERE EntityId=@e')],
+     "test_p24_71_une_seule_branche_fr_update_et_conforme"),
+    ("N95 FR_UPDATE : la rangee epinglee peut etre une traduction (filtre dim-0 retire)",
+     [(LECTURE_FRU_COMPLET,
+       LECTURE_FRU + MILIEU_FRU.replace(" AND vd.ValueId IS NULL", "") + FIN_SELECT_FRU)],
+     "test_p24_71_une_seule_branche_fr_update_et_conforme"),
+    ("N96 FR_UPDATE : la valeur d'avant comparee n'est plus celle du dry-run",
+     [("        $val = $w.value; $old = $w.db_value; $app = [int]$w.target_app",
+       "        $val = $w.value; $old = $w.value; $app = [int]$w.target_app")],
+     "test_p24_71_une_seule_branche_fr_update_et_conforme"),
+    # N97-N98 : le rapport FR dit ce qu'il decrit (P24-71, lecture du merger de #2449,
+    # c.7311286113) — le plan mesure au dry-run, ecrit en apply AVANT l'appel du writer.
+    # N98 est vu par son cas nomme et aussi par un cas de sauvegarde existant ; les deux
+    # lisent le dossier a l'instant de l'appel du writer.
+    ("N97 rapport FR : la cle nature absente",
+     [('json.dumps({"nature": NATURE_RAPPORT_FR,\n                    "fr_drift": report,',
+       'json.dumps({"fr_drift": report,')],
+     "test_p24_71_le_rapport_dit_qu_il_decrit_le_plan_et_non_le_resultat"),
+    ("N98 rapport FR : ecrit APRES le writer en apply",
+     [("    if report_path is not None:  # jamais None ici : --apply exige --backup-dir\n"
+       "        write_fr_report(report_path, report_payload)\n", ""),
+      ('    return run_writer(conn, writes, fr_writes, pres_before, backup_dir, stamp, app_map_info["map"])\n',
+       '    rc_w = run_writer(conn, writes, fr_writes, pres_before, backup_dir, stamp, app_map_info["map"])\n'
+       "    if report_path is not None:\n        write_fr_report(report_path, report_payload)\n"
+       "    return rc_w\n")],
+     "test_p24_71_le_rapport_dit_qu_il_decrit_le_plan_et_non_le_resultat"),
+    # N99 : le refus d'une base fr NULL (P24-71). Le dry-run lit NULL comme vide ; sans
+    # ce refus, la comparaison ordinale laisse passer la base NULL mesuree vide, et
+    # l'ancien chemin ne l'ecrivait pas. Les lignes jouees le voient aussi (variante
+    # `base_null_acceptee`), quand un PowerShell est disponible.
+    ("N99 FR_UPDATE : une base NULL mesuree vide est acceptee (refus retire)",
+     [("if ($null -eq $cur -or $cur -is [System.DBNull]) {\n"
+       '            throw "FR_UPDATE $guid.$field : la base fr est NULL (le dry-run l\'a lue comme '
+       'vide) - ROLLBACK"\n        }\n', "")],
+     "test_p24_71_une_seule_branche_fr_update_et_conforme"),
+    # N100 : un refus en COMMENTAIRE. Le texte du `throw` reste dans le bloc ; lu avec
+    # ses commentaires, il passait pour une decision — et le bloc vide est valide en
+    # PowerShell : le chemin FR_UPDATE n'ecarte plus rien.
+    ("N100 FR_UPDATE : le refus ordinal est commente (bloc vide)",
+     [('            throw "FR_UPDATE $guid.$field : la valeur en base n\'est plus celle du '
+       'dry-run - ROLLBACK"\n',
+       '            # throw "FR_UPDATE $guid.$field : la valeur en base n\'est plus celle du '
+       'dry-run - ROLLBACK"\n')],
+     "test_p24_71_une_seule_branche_fr_update_et_conforme"),
 ]
 
 
