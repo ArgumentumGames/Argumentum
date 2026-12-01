@@ -2922,5 +2922,226 @@ class CarteNommeeAppMap(unittest.TestCase):
         self.assertIn("carte NOMMEE --app-map 48:48", out)
 
 
+# Les cas d'« arbre du depot » n'ont de sens que depuis le depot : la batterie de
+# mutations (2181-reinject-mutations.py) rejoue la suite sur une COPIE hors depot, ou
+# `repo_root_of` rend None par construction. Ils sautent alors, NOMMES — jamais verts
+# a vide — et le refus d'arbre y est tenu par personne : c'est dit dans la batterie.
+_OUTIL_HORS_DEPOT = load_tool().repo_root_of(str(TOOL)) is None
+
+
+class RapportFrHorsRepertoire(unittest.TestCase):
+    """P24-70 (#2181) : le rapport FR ne s'ecrit plus dans le repertoire courant.
+
+    Avant : `--fr-report` valait par defaut `fr-drift-report.json`, un chemin RELATIF,
+    donc le repertoire courant — ecrit sans condition, avant meme les refus d'apply.
+    Un essai lance depuis la racine du depot y laissait un fichier non suivi (0
+    occurrence dans .gitignore). La suite passait toujours un `--fr-report` explicite :
+    le defaut n'avait jamais ete exercé.
+
+    Banc : celui de `PerimetreBorneOnlyCell` (registre et cible synthetiques, aucune
+    base, `run_writer` capteur). Chaque cas part d'un repertoire courant VIDE et le
+    relit apres le run.
+    """
+
+    BENCH = PerimetreBorneOnlyCell
+    NOTE = "NOTE: rapport FR NON ecrit"
+
+    def setUp(self):
+        self.b = self.BENCH("run")  # le banc, sans lancer un de ses cas
+        self.BENCH.setUp(self.b)
+        self.addCleanup(self.b.doCleanups)
+        self.mod = self.b.mod
+        self.cwd = self.b.tmp / "cwd"
+        self.cwd.mkdir()
+        self.outside = self.b.tmp / "rapports"
+        self.backups = self.b.tmp / "sauvegardes"
+        here = pathlib.Path.cwd()
+        os.chdir(self.cwd)
+        self.addCleanup(os.chdir, here)
+
+    def run_main(self, extra=(), mod=None):
+        """Comme le banc, mais SANS `--fr-report` : c'est le defaut qu'on eprouve."""
+        m = NsView(mod) if isinstance(mod, dict) else (mod or self.mod)
+        m.EXP.run_query = self.b.log
+        m.EXP.read_connection_string = lambda p: "Server=synthetic;Database=x"
+        argv = ["--config", str(self.b.tmp / "web.config"), "--registry", str(self.b.registry)]
+        argv += list(extra)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = m.main(argv)
+        return rc, buf.getvalue()
+
+    def cwd_entries(self):
+        return sorted(e.name for e in self.cwd.iterdir())
+
+    def rmdir_if_exists(self, path):
+        path.unlink(missing_ok=True)
+
+    # -- le defaut, sans dossier
+
+    def test_p24_70_sans_dossier_le_rapport_ne_secrit_pas_dans_le_repertoire_courant(self):
+        """Controle qui rougissait avant : le defaut ecrivait ./fr-drift-report.json."""
+        rc, out = self.run_main()
+        self.assertNotIn("PLANTAGE", out)
+        self.assertIn("VERDICT:", out, out[-600:])
+        self.assertEqual(self.cwd_entries(), [], "rien dans le repertoire courant")
+        self.assertFalse((self.b.tmp / "fr-drift-report.json").exists(), "rien a cote non plus")
+        self.assertIn(self.NOTE, out)
+
+    def test_p24_70_sans_dossier_le_verdict_et_le_code_de_sortie_ne_changent_pas(self):
+        """La NOTE n'est pas un refus : dry-run avec conflit => rc 1, perimetre coherent => rc 0."""
+        rc_c, out_c = self.run_main()                                   # B.es en conflit
+        self.assertEqual(rc_c, 1, out_c[-600:])
+        self.assertIn("ECHEC (conflits", out_c)
+        cell = f"{self.b.BODY['entity_guid']}:Text:en"
+        rc_ok, out_ok = self.run_main(["--only-cell", cell, "--include-preserved-2181"])
+        self.assertEqual(rc_ok, 0, out_ok[-600:])
+        self.assertIn("plan coherent, pret pour --apply", out_ok)
+        self.assertEqual(self.cwd_entries(), [])
+
+    # -- un dossier nomme
+
+    def test_p24_70_report_dir_porte_le_rapport_en_dry_run(self):
+        rc, out = self.run_main(["--report-dir", str(self.outside)])
+        want = self.outside / "fr-drift-report.json"
+        self.assertTrue(want.is_file(), out[-600:])
+        payload = json.loads(want.read_text(encoding="utf-8"))
+        self.assertIn("fr_drift", payload)
+        self.assertIn("app_map", payload)
+        self.assertNotIn(self.NOTE, out)
+        self.assertEqual(self.cwd_entries(), [])
+
+    def test_p24_70_fr_report_nomme_gagne_sur_report_dir(self):
+        want = self.outside / "a-moi.json"
+        rc, out = self.run_main(["--report-dir", str(self.b.tmp / "ailleurs"),
+                                 "--fr-report", str(want)])
+        self.assertTrue(want.is_file(), out[-600:])
+        self.assertFalse((self.b.tmp / "ailleurs").exists(),
+                         "--report-dir ne cree rien quand --fr-report est donne")
+
+    def test_p24_70_backup_dir_porte_le_rapport_meme_en_dry_run(self):
+        rc, out = self.run_main(["--backup-dir", str(self.backups)])
+        self.assertTrue((self.backups / "fr-drift-report.json").is_file(), out[-600:])
+        self.assertEqual([e.name for e in self.backups.iterdir()], ["fr-drift-report.json"],
+                         "en dry-run le dossier de sauvegarde ne porte que le rapport")
+
+    def test_p24_70_report_dir_gagne_sur_backup_dir(self):
+        rc, out = self.run_main(["--backup-dir", str(self.backups), "--report-dir", str(self.outside)])
+        self.assertTrue((self.outside / "fr-drift-report.json").is_file())
+        self.assertFalse((self.backups / "fr-drift-report.json").exists())
+
+    # -- apply : apres les refus, jamais avant
+
+    def test_p24_70_apply_ecrit_le_rapport_dans_backup_dir(self):
+        cell = f"{self.b.BODY['entity_guid']}:Text:en"
+        rc, out = self.run_main(["--apply", "--backup-dir", str(self.backups), "--only-cell", cell, "--include-preserved-2181"])
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertEqual(len(self.b.writer_calls), 1, "le writer capteur a ete appele une fois")
+        self.assertTrue((self.backups / "fr-drift-report.json").is_file())
+        self.assertEqual(self.cwd_entries(), [])
+
+    def test_p24_70_apply_refuse_necrit_le_rapport_nulle_part(self):
+        """Conflit non arbitre : avant, le rapport s'ecrivait quand meme (dans le cwd)."""
+        rc, out = self.run_main(["--apply", "--backup-dir", str(self.backups),
+                                 "--report-dir", str(self.outside)])
+        self.assertEqual(rc, 1)
+        self.assertIn("REFUS d'appliquer: conflits", out)
+        self.assertEqual(self.b.writer_calls, [])
+        self.assertFalse((self.backups / "fr-drift-report.json").exists())
+        self.assertFalse((self.outside / "fr-drift-report.json").exists(),
+                         "le dossier du rapport non plus : le rapport suit les refus")
+        self.assertEqual(self.cwd_entries(), [])
+
+    def test_p24_70_apply_refuse_ne_cree_meme_pas_le_dossier_du_rapport(self):
+        rc, out = self.run_main(["--apply", "--backup-dir", str(self.backups),
+                                 "--report-dir", str(self.outside)])
+        self.assertEqual(rc, 1)
+        self.assertFalse(self.outside.exists(), "un apply refuse ne cree pas le dossier du rapport")
+
+    # -- l'arbre du depot
+
+    @unittest.skipIf(_OUTIL_HORS_DEPOT, "l'outil n'est pas dans un depot (copie de batterie) : le refus d'arbre est sans objet")
+    def test_p24_70_refus_d_un_fr_report_dans_l_arbre_du_depot(self):
+        target = HERE / "fr-drift-report.json"           # un chemin du vrai depot, jamais cree
+        self.addCleanup(self.rmdir_if_exists, target)
+        sortie, charge = issue(self.run_main, ["--fr-report", str(target)])
+        self.assertEqual(sortie, "refus", (sortie, charge))
+        self.assertIn("REFUS: le rapport FR ne s'ecrit pas dans l'arbre du depot", charge)
+        self.assertFalse(target.exists(), "aucun fichier dans l'arbre du depot")
+        self.assertEqual(self.cwd_entries(), [])
+
+    @unittest.skipIf(_OUTIL_HORS_DEPOT, "l'outil n'est pas dans un depot (copie de batterie) : le refus d'arbre est sans objet")
+    def test_p24_70_refus_d_un_report_dir_dans_l_arbre_du_depot(self):
+        target = HERE / "fr-drift-report.json"
+        self.addCleanup(self.rmdir_if_exists, target)
+        sortie, charge = issue(self.run_main, ["--report-dir", str(HERE)])
+        self.assertEqual(sortie, "refus", (sortie, charge))
+        self.assertIn("arbre du depot", charge)
+        self.assertFalse(target.exists())
+
+    @unittest.skipIf(_OUTIL_HORS_DEPOT, "l'outil n'est pas dans un depot (copie de batterie) : le refus d'arbre est sans objet")
+    def test_p24_70_refus_d_un_backup_dir_dans_l_arbre_du_depot(self):
+        sortie, charge = issue(self.run_main, ["--backup-dir", str(HERE / "outils-inexistants")])
+        self.assertEqual(sortie, "refus", (sortie, charge))
+        self.assertFalse((HERE / "outils-inexistants").exists(),
+                         "le refus precede la creation du dossier")
+
+    @unittest.skipIf(_OUTIL_HORS_DEPOT, "l'outil n'est pas dans un depot (copie de batterie) : le refus d'arbre est sans objet")
+    def test_p24_70_un_chemin_qui_remonte_dans_le_depot_est_vu(self):
+        """`<racine>/x/../fr-drift-report.json` resout dans l'arbre : refuse aussi."""
+        target = HERE / "sous-dossier-absent" / ".." / "fr-drift-report.json"
+        self.addCleanup(self.rmdir_if_exists, HERE / "fr-drift-report.json")
+        sortie, _ = issue(self.run_main, ["--fr-report", str(target)])
+        self.assertEqual(sortie, "refus")
+
+    @unittest.skipIf(_OUTIL_HORS_DEPOT, "l'outil n'est pas dans un depot (copie de batterie) : le refus d'arbre est sans objet")
+    def test_p24_70_la_racine_est_celle_du_depot_du_tool(self):
+        root = self.mod.repo_root_of(str(TOOL))
+        self.assertIsNotNone(root)
+        self.assertTrue((root / ".git").exists())
+        self.assertEqual((root / "tools" / "458-eav-reinject.py").resolve(), TOOL.resolve())
+
+    def test_p24_70_hors_depot_aucun_refus_mais_jamais_le_repertoire_courant(self):
+        """Copie du tool seule (pas de .git au-dessus) : pas de refus d'arbre, et le defaut
+        reste None — le repertoire courant n'est jamais une destination."""
+        self.assertIsNone(self.mod.repo_root_of(str(self.b.tmp / "pas-de-depot" / "tool.py")))
+        self.assertIsNone(self.mod.resolve_fr_report(None, None, None, repo_root=None))
+        self.assertEqual(self.mod.resolve_fr_report(None, str(self.outside), None, repo_root=None),
+                         self.outside / "fr-drift-report.json")
+
+    # -- mutants : chaque garde, neutralisee, est VUE par son cas
+
+    def test_p24_70_mutation_retour_au_repertoire_courant_le_fichier_y_reapparait(self):
+        """Le defaut rend de nouveau `fr-drift-report.json` relatif : le repertoire courant
+        recoit le fichier — le controle du premier cas, constate sur le mutant."""
+        mod = load_source(mutated_source([(
+            "        if not base:\n            return None\n",
+            "        if not base:\n            return pathlib.Path(FR_REPORT_NAME)\n")]))
+        rc, out = self.run_main(mod=mod)
+        self.assertEqual(self.cwd_entries(), ["fr-drift-report.json"], out[-400:])
+        self.assertNotIn(self.NOTE, out)
+
+    @unittest.skipIf(_OUTIL_HORS_DEPOT, "l'outil n'est pas dans un depot (copie de batterie) : le refus d'arbre est sans objet")
+    def test_p24_70_mutation_refus_d_arbre_neutralise_le_fichier_entre_dans_le_depot(self):
+        needle = 'raise SystemExit(f"REFUS: le rapport FR ne s\'ecrit pas dans l\'arbre du depot'
+        mod = load_source(mutated_source([(needle, needle.replace("raise SystemExit", "print"))]))
+        target = HERE / "fr-drift-report.json"
+        self.addCleanup(self.rmdir_if_exists, target)
+        sortie, charge = issue(self.run_main, ["--fr-report", str(target)], mod=mod)
+        self.assertTrue(target.is_file(), f"sous le mutant, le fichier entre dans l'arbre ({sortie}, {charge})")
+        target.unlink()
+
+    def test_p24_70_mutation_rapport_ecrit_avant_les_refus_d_apply_un_refus_le_laisse(self):
+        """Le rapport replace AVANT les refus d'apply : un apply refuse le laisse derriere."""
+        old = "    if conflicts or missing or fr_missing:\n        print(\"REFUS d'appliquer: conflits"
+        new = ("    if report_path is not None:\n        write_fr_report(report_path, report_payload)\n" + old)
+        mod = load_source(mutated_source([(old, new)]))
+        rc, out = self.run_main(["--apply", "--backup-dir", str(self.backups),
+                                 "--report-dir", str(self.outside)], mod=mod)
+        self.assertEqual(rc, 1)
+        self.assertTrue((self.outside / "fr-drift-report.json").is_file(),
+                        "sous le mutant, un apply refuse ecrit le rapport")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
