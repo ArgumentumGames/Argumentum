@@ -1,6 +1,6 @@
 # #131 (P23-65) — durcissement des en-têtes de réponse : le remède et son autotest
 
-Mesuré le 2026-12-01 sur `52bdb4a3` (origine `master`). **Le script n'a été exécuté sur aucun `web.config` réel** — ni production, ni préproduction, ni copie : uniquement sur les fichiers synthétiques de son autotest. L'exécution sur la production appartient à web2, après publication de sa sortie de dry-run sur le dashboard.
+Mesuré le 2026-12-01 sur `52bdb4a3` (origine `master`), complété le même jour après l'essai à blanc de web2 (`61180ed8`). **Le script n'a été exécuté sur aucun `web.config` réel** — ni production, ni préproduction, ni copie : uniquement sur les fichiers synthétiques de son autotest. L'exécution sur la production appartient à web2, après publication de sa sortie de dry-run sur le dashboard.
 
 ## Ce que le script fait
 
@@ -23,7 +23,7 @@ Trois issues, trois codes de sortie :
 
 - **0 — `DEJA PRESENT`** : tout ce qui est demandé est déjà en place (même nom, même valeur) ; rien n'est écrit, aucune sauvegarde n'est ajoutée.
 - **0 — `EFFECTUE`** (avec `-Apply`) : les entrées manquantes ont été ajoutées.
-- **2 — `REFUSE`** : cas non couvert, fichier intact — pas de `<customHeaders>`, `<customHeaders />` vide, pas de `<httpCookies>`, entrée homonyme présente deux fois, `-Apply` sans `-BackupDir`, sauvegarde dans l'arbre servi, déclaration d'encodage contredisant les octets.
+- **2 — `REFUSE`** : cas non couvert, fichier intact — pas de `<customHeaders>`, `<customHeaders />` vide, pas de `<httpCookies>`, enfant inconnu dans `<customHeaders>` (autre que `<add>`, `<remove>`, `<clear>`), entrée homonyme présente deux fois, `-Apply` sans `-BackupDir`, sauvegarde dans l'arbre servi, déclaration d'encodage contredisant les octets.
 
 ## Le plafond HSTS
 
@@ -33,15 +33,20 @@ Le critère de la confirmation (certificat valide sur chaque nom d'hôte desserv
 
 ## Ce qui le prouve
 
-[`131-entetes-durcissement-autotest.ps1`](131-entetes-durcissement-autotest.ps1) écrit dix fichiers `web.config` **fictifs**, portant un faux secret (`SYNTHETIC-SECRET-MARKER`), et donne **40 contrôles, 0 échec** :
+[`131-entetes-durcissement-autotest.ps1`](131-entetes-durcissement-autotest.ps1) écrit dix fichiers `web.config` **fictifs**, portant un faux secret (`SYNTHETIC-SECRET-MARKER`), et donne **48 contrôles, 0 échec** :
 
 - C1 dry-run n'écrit rien ; C2 les octets écrits sont exactement ceux attendus, construits indépendamment (BOM et CRLF conservés, une sauvegarde identique à l'original) ;
 - C3 idempotence ; C4 valeur différente refusée ; C5 plafond HSTS, avec et sans confirmation ;
 - C6 cas refusés ; C7 UTF-16 LE avec BOM et fins de ligne LF ;
 - C8 et C9 **mutants** : une copie du script sans le plafond ne refuse plus 86400 ; une copie sans le test d'idempotence écrit une sauvegarde là où le script n'en écrit pas — l'autotest voit bien ce qu'il prétend voir ;
+- C11 `<remove>` et `<clear>` dans `<customHeaders>` : laissés en place, les entrées nouvelles arrivent **après le dernier enfant** ; un enfant inconnu reste refusé ; deux mutants de plus (refus de `<remove>` remis ; entrées écrites avant les enfants existants) sont vus ;
 - C10 aucune exécution n'a imprimé le faux secret.
 
 L'autotest est rejoué par la suite xunit (`DnnHeadersHardeningContractTests`, 3 tests) sous Windows PowerShell 5.1, ainsi que deux contrats lis dans le source : le plafond est devant l'écriture, et la seule valeur réécrite est `requireSSL`.
+
+## Incident du 2026-12-01 : l'outil a refusé le fichier servi
+
+Première version (PR #2447, fusionnée `934d44f0`) : tout enfant de `<customHeaders>` autre que `<add>` était refusé. L'essai à blanc de web2 sur le fichier servi (W2-31) a donc rendu `REFUSE (2)` — **aucun fichier écrit**. Le fichier ouvert par trois `<remove>` : l'autotest n'avait jamais eu ce cas sous les yeux, et ses 40 contrôles ne voyaient pas ce qu'ils ne contenaient pas. Correctif (PR de suivi) : `<remove>` et `<clear>` sont acceptés et laissés à leur place ; les entrées vont après le dernier enfant.
 
 ## Limites et pièges
 
