@@ -60,4 +60,8 @@ Deux pièges mesurés en route, dans le banc : PowerShell est insensible à la c
 
 - `DNNPlatform/Portals/1/2sxc/Argumentum/_FallacyExplorer_Root.cshtml` — la vue réécrite
 - `tools/test_136-fallacy-explorer-contract.py` — le contrat, appelé par le workflow Python
+- `tools/test_136-contract-exit.py` — le code de sortie du contrat et le compte de ses contrôles, appelé par le même job
+
+Le 2026-12-01, deux mesures adverses ont durci le contrat. ai-01 : un mutant qui survive imprime « ECHEC » puis « OK » et sort en 0 — un verdict n'est une porte que par son code de sortie. po-2024 : le `--self-test` éprouve sa propre fonction et ne peut pas voir un contrat qui sort en 0 quoi qu'il arrive, ni un self-test qui ne joue plus rien. D'où deux étages : `--self-test` (chaque règle aveuglée laisse survivre son mutant, code 1) et, hors du contrat, `test_136-contract-exit.py` (sur une copie cassée de la vue, le processus sort en 1 ; le self-test joue exactement 8 contrôles). La règle « cascade » exige aussi que le préfixe soit utilisé.
+
 - `docs/dnn/136-compilation-vue-hors-ligne.ps1` — le banc de compilation

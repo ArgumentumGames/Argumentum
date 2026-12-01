@@ -618,3 +618,8 @@ jobs:
       - name: Inverse control of the contract (#136) - a blinded rule must exit 1
         # controle inverse : une regle aveuglee doit laisser le mutant survivre AVEC code 1
         run: python tools/test_136-fallacy-explorer-contract.py --self-test
+
+      - name: Exit code of the contract (#136) - the process itself must exit 1 on a broken view
+        # HORS du contrat : il eprouve le code de sortie du processus et le compte de controles
+        # joues par --self-test (deux mutants qui survivent a un self-test interne).
+        run: python tools/test_136-contract-exit.py

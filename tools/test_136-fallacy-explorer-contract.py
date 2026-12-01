@@ -6,7 +6,8 @@
     python tools/test_136-fallacy-explorer-contract.py --self-test
 
 Un mutant qui survit est un echec (code 1). `--self-test` est le controle inverse de
-cette propriete : chaque regle aveuglee a son tour doit laisser le code a 1.
+cette propriete : chaque regle aveuglee a son tour doit laisser le code a 1, et le processus
+lui-meme doit sortir en 1 sur une vue cassee (il prend `--view <fichier>`).
 
 La vue `DNNPlatform/Portals/1/2sxc/Argumentum/_FallacyExplorer_Root.cshtml` lit les
 entites de l'application (`App.Data["Fallacy"]`) et non plus une requete sur CSV. Ce test
@@ -78,6 +79,9 @@ def check_cascade(text):
     if marker not in text:
         return "la cascade n'est pas : langue demandee, puis anglais"
     loop = "foreach (var prefix in cascade)"
+    # le marqueur doit servir : la clef est comparee au prefixe de la cascade (contre-revue po-2024)
+    if "StartsWith(prefix" not in text:
+        return "la cascade est declaree mais le prefixe n'est pas utilise"
     tail = "if (languages == null || !languages.Any())"
     positions = [text.find(loop), text.find("return null;", text.find(loop) + 1), text.find(tail)]
     if 0 in positions or not positions[0] < positions[2] < positions[1]:
@@ -160,29 +164,56 @@ def mutants(text, checks=CHECKS):
 
 
 def self_test(text):
-    """Controle inverse : une regle AVEUGLEE laisse survivre son mutant, et le verdict doit alors
-    etre un echec (code 1). Mesure le 01/12 par ai-01 : la premiere version imprimait
-    « ECHEC mutant ... » puis « OK », code 0."""
-    failures = []
+    """Controle inverse, en deux etages.
+
+    Etage 1 (dans le processus) : une regle AVEUGLEE laisse survivre son mutant, et le verdict
+    doit alors etre un echec. Etage 2 (sous-processus) : sur une vue CASSEE, le processus lui-meme
+    doit sortir en 1 - un « return 0 » ou un « sys.exit(0) » ne doit pas passer (contre-revue po-2024).
+    Les comptes affiches sont les comptes joues, jamais des constantes.
+    """
+    played, failures = 0, []
     for name, _ in CHECKS:
+        played += 1
         blinded = [(n, (lambda _t: None) if n == name else f) for n, f in CHECKS]
         _, rc = verdict(text, blinded)
         if rc != 1:
-            failures.append("regle %s aveuglee : le mutant survient sans faire echouer (code 0)" % name)
+            failures.append("regle %s aveuglee : le mutant survit sans faire echouer (code 0)" % name)
+    played += 1
     _, rc = verdict(text)
     if rc != 0:
         failures.append("controle sain : code %d (attendu 0)" % rc)
+    broken = text.replace('App.Data["Fallacy"]', 'App.Query["FallaciesFromCSV"].List', 1)
+    if broken == text:
+        failures.append("vue cassee : motif a remplacer introuvable")
+    import subprocess, tempfile
+    with tempfile.TemporaryDirectory(prefix="136-selftest-") as tmp:
+        broken_view = pathlib.Path(tmp) / "broken.cshtml"
+        broken_view.write_text(broken, encoding="utf-8")
+        for label, target, want in (
+            ("processus sur la vue saine", [str(VIEW)], 0),
+            ("processus sur la vue cassee", ["--view", str(broken_view)], 1),
+        ):
+            played += 1
+            rc = subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve()), *target],
+                                capture_output=True).returncode
+            if rc != want:
+                failures.append("%s : code %d (attendu %d)" % (label, rc, want))
     for line in failures:
         print("SELF-TEST ECHEC " + line)
-    print("self-test : %d controle(s), %d echec(s)" % (len(CHECKS) + 1, len(failures)))
+    print("self-test : %d controle(s), %d echec(s)" % (played, len(failures)))
     return 1 if failures else 0
 
 
 def main():
-    if not VIEW.is_file():
-        print("vue introuvable : %s" % VIEW)
+    argv = sys.argv[1:]
+    view = VIEW
+    if "--view" in argv:
+        view = pathlib.Path(argv[argv.index("--view") + 1])
+    if not view.is_file():
+        print("vue introuvable : %s" % view)
         return 1
-    text = VIEW.read_text(encoding="utf-8")
+    text = view.read_text(encoding="utf-8")
+    lines, rc = verdict(text, CHECKS, BENCH.is_file())
     lines, rc = verdict(text, CHECKS, BENCH.is_file())
     print("\n".join(lines))
     if "--self-test" in sys.argv[1:]:
