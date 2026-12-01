@@ -5,9 +5,9 @@
     python tools/2181-reinject-mutations.py [--work-dir <dossier>]
 
 Chaque mutation est une reecriture textuelle de `tools/458-eav-reinject.py` appliquee a
-une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (137 cas) est
+une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (155 cas) est
 rejouee sur la copie et doit rougir sur le cas nomme d'avance. La copie NON mutee
-(temoin) doit rester 137/137 : sans ce temoin, un rouge ne prouverait rien.
+(temoin) doit rester 155/155 : sans ce temoin, un rouge ne prouverait rien.
 
 LES SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
 `--only-cell` (P24-55) — d'abord jouees en batterie de session non commise, elles sont
@@ -25,6 +25,13 @@ deux cibles (N76), app absente du registre (N75) — et le chemin du nom (N71-N7
 N82-N87 : les quatre gardes de P24-68 — G5 dit « autant » ou « plus » (N82), G6 (N83), G2
 fermee pour toute app sous un nom, M-SCOPE (N84), et les trois refus d'apply restants
 place apres un appel du writer (N85-N87).
+N88, N90 : le rapport FR hors du repertoire courant (P24-70) — le defaut qui rend
+de nouveau le chemin relatif (N88), et le rapport ecrit AVANT les refus d'apply (N90).
+Le refus d'arbre du depot n'a PAS de mutant ici : la batterie travaille sur une copie
+hors de tout depot, ou cette garde est silencieuse par construction ; ses six cas
+SAUTENT, nommes, dans la copie. Il est tenu par son jumeau DANS la suite
+(RapportFrHorsRepertoire.test_p24_70_mutation_refus_d_arbre…), qui ne tourne avec le
+vrai emplacement de l'outil que depuis le depot : `python tools/test_458-eav-reinject-guards.py`.
 
 LA NATURE DU ROUGE. Un cas nomme peut rougir de deux facons : FAIL (une assertion a
 parle) ou ERROR (une exception a traverse le cas). La batterie imprime laquelle, et
@@ -451,6 +458,15 @@ MUTATIONS = [
      [('        print("REFUS: --apply exige --backup-dir (hors depot).")',
        RW + '        print("REFUS: --apply exige --backup-dir (hors depot).")')],
      "test_p24_68_le_refus_dossier_de_sauvegarde_absent_precede_tout_appel_du_writer"),
+    ("N88 rapport FR : sans dossier, le defaut redevient le repertoire courant",
+     [("        if not base:\n            return None\n",
+       "        if not base:\n            return pathlib.Path(FR_REPORT_NAME)\n")],
+     "test_p24_70_sans_dossier_le_rapport_ne_secrit_pas_dans_le_repertoire_courant"),
+    ("N90 rapport FR : ecrit AVANT les refus d'apply (un apply refuse le laisse)",
+     [("    if conflicts or missing or fr_missing:\n        print(\"REFUS d'appliquer: conflits",
+       "    if report_path is not None:\n        write_fr_report(report_path, report_payload)\n"
+       "    if conflicts or missing or fr_missing:\n        print(\"REFUS d'appliquer: conflits")],
+     "test_p24_70_apply_refuse_ne_cree_meme_pas_le_dossier_du_rapport"),
 ]
 
 

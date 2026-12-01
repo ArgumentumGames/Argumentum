@@ -101,8 +101,15 @@ apply = une transaction, relecture in-tx octet par octet, COMMIT seulement si to
 conforme. En apply, --backup-dir est exige : un JSON par valeur touchee y est ecrit
 AVANT le premier INSERT/UPDATE (hors depot, jamais committe).
 
+RAPPORT FR (P24-70). La liste FR_DRIFT s'ecrit dans `<--report-dir ou --backup-dir>/
+fr-drift-report.json`, ou dans `--fr-report` ; plus jamais dans le repertoire courant.
+En apply, apres les refus ; en dry-run, en fin de passe. Un chemin dans l'arbre du
+depot est refuse avant toute ecriture ; en dry-run sans dossier, il n'est pas ecrit
+(une ligne NOTE le dit, le verdict ne change pas).
+
 USAGE
   python tools/458-eav-reinject.py --config DNNPlatform/web.config            # dry-run
+  python tools/458-eav-reinject.py --config DNNPlatform/web.config --report-dir <hors-depot>
   python tools/458-eav-reinject.py --config <web.config cible> --apply --backup-dir <hors-depot>
   # levier NOMME de la base fr du bloc #2181 (P24-54) : dry-run, puis apply
   python tools/458-eav-reinject.py --config <web.config cible> --fr-force 8A8636A4-069A-4692-A139-4773B161931B:Text
@@ -846,6 +853,54 @@ def named_cells_policy(actions, fr_actions) -> list[dict]:
     return [a for a in list(actions) + list(fr_actions) if a["op"] in SCOPED_POLICY_OPS]
 
 
+FR_REPORT_NAME = "fr-drift-report.json"
+
+
+def repo_root_of(script_file):
+    """Racine du depot portant le script : premier ancêtre (lui-même compris) qui contient
+    un `.git`. None hors depot (copie du tool seule)."""
+    here = pathlib.Path(script_file).resolve().parent
+    for anc in [here, *here.parents]:
+        if (anc / ".git").exists():
+            return anc
+    return None
+
+
+def resolve_fr_report(fr_report, report_dir, backup_dir, repo_root="_script"):
+    """Chemin du rapport FR, ou None quand aucun dossier ne le porte (P24-70).
+
+    Par ordre : `--fr-report` s'il est donne ; sinon `<--report-dir ou --backup-dir> /
+    fr-drift-report.json`. Plus jamais le repertoire courant, qui etait le defaut : un
+    essai lance depuis la racine du depot y laissait un fichier non suivi, que git
+    n'ignore pas (#2181, P24-70). Sans `--fr-report` ni dossier : None, et l'appelant
+    annonce que le rapport n'est pas ecrit.
+
+    REFUSE (SystemExit) un chemin dans l'arbre du depot, d'où qu'il vienne.
+    `repo_root` vaut la racine mesuree sur `__file__` par defaut ; `None` = hors depot.
+    """
+    if fr_report:
+        path = pathlib.Path(fr_report)
+    else:
+        base = report_dir or backup_dir
+        if not base:
+            return None
+        path = pathlib.Path(base) / FR_REPORT_NAME
+    root = repo_root_of(__file__) if repo_root == "_script" else repo_root
+    if root is not None:
+        target, root = path.resolve(), pathlib.Path(root).resolve()
+        if target == root or root in target.parents:
+            raise SystemExit(f"REFUS: le rapport FR ne s'ecrit pas dans l'arbre du depot ({path}) "
+                             f"— donner --report-dir, --backup-dir ou --fr-report hors depot.")
+    return path
+
+
+def write_fr_report(path, payload) -> pathlib.Path:
+    """Ecrit le rapport FR et son dossier ; rend le chemin ecrit."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(payload, encoding="utf-8")
+    return path
+
+
 def main(argv=None) -> int:
     global CURRENT_PLAN, CURRENT_FR_PLAN, CURRENT_NAMED_APP_MAP
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -866,8 +921,12 @@ def main(argv=None) -> int:
                          "discipline de --force : valeur d'avant sauvegardee avant la "
                          "transaction, rangee epinglee sous verrou, comparaison ordinale "
                          "in-tx, une rangee")
-    ap.add_argument("--fr-report", default="fr-drift-report.json",
-                    help="fichier ou ecrire la liste FR_DRIFT (defaut: ./fr-drift-report.json)")
+    ap.add_argument("--fr-report", default=None,
+                    help="fichier ou ecrire le rapport FR (défaut : <--report-dir ou --backup-dir>/"
+                         "fr-drift-report.json ; jamais le répertoire courant)")
+    ap.add_argument("--report-dir", default=None,
+                    help="dossier du rapport FR quand --fr-report n'est pas donné "
+                         "(défaut : --backup-dir ; hors dépôt)")
     ap.add_argument("--force", action="append", default=[], metavar="GUID:FIELD:LANG",
                     help="ecrasement NOMME (cumulable) : la cellule en CONFLIT designee par son "
                          "GUID COMPLET, son champ et sa langue est reecrite depuis le registre — "
@@ -1049,7 +1108,10 @@ def main(argv=None) -> int:
     # Rapport FR : listes dans un fichier (GUID court, ContentType.champ, longueurs).
     report = fr_report(fr_actions)
     named_report = fr_named_report(fr_actions)
-    pathlib.Path(args.fr_report).write_text(
+    # P24-70 : le chemin se resout AVANT toute ecriture (un refus d'arbre du depot stoppe ici),
+    # le fichier s'ecrit en fin de dry-run, ou en apply une fois les refus passes.
+    report_path = resolve_fr_report(args.fr_report, args.report_dir, args.backup_dir)
+    report_payload = (
         # `fr_named` (bases fr reecrites NOMMEMENT, --fr-force) n'apparait que si le levier a
         # servi : sans lui, le rapport est celui de master, octet pour octet.
         json.dumps({"fr_drift": report,
@@ -1064,9 +1126,13 @@ def main(argv=None) -> int:
              "len_registre": len(a["value"])}
             for a in fr_actions if a["op"] == "FR_DB_LOCAL"]}
                    | ({"fr_named": named_report} if named_report else {}),
-            ensure_ascii=False, indent=1), encoding="utf-8")
+            ensure_ascii=False, indent=1))
+    if report_path is None:
+        print("NOTE: rapport FR NON ecrit -- ni --report-dir ni --backup-dir : il ne s'ecrit "
+              "plus dans le repertoire courant. Donner --report-dir <hors depot> pour l'avoir.")
     if report:
-        print(f"  FR_DRIFT detaille -> {args.fr_report} ({len(report)} cellule(s))")
+        print(f"  FR_DRIFT detaille -> "
+              f"{report_path if report_path else '(non ecrit)'} ({len(report)} cellule(s))")
         for r in report[:15]:
             print(f"    - {r['guid8']} {r['content_type']}.{r['field']} "
                   f"base={r['len_base']}c registre={r['len_registre']}c")
@@ -1170,6 +1236,8 @@ def main(argv=None) -> int:
         else:
             verdict = "plan coherent, pret pour --apply"
         print("VERDICT: " + verdict)
+        if report_path is not None:
+            write_fr_report(report_path, report_payload)
         return 1 if (hard or noop) else 0
 
     if conflicts or missing or fr_missing:
@@ -1191,6 +1259,8 @@ def main(argv=None) -> int:
         return 1
     backup_dir = pathlib.Path(args.backup_dir)
     backup_dir.mkdir(parents=True, exist_ok=True)
+    if report_path is not None:  # jamais None ici : --apply exige --backup-dir
+        write_fr_report(report_path, report_payload)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     # Valeurs anterieures des bases reecrites : sauvegardees AVANT la transaction.
     (backup_dir / f"reinject-fr-prior-{stamp}.json").write_text(
