@@ -3,6 +3,10 @@
 """Contrat de la vue explorateur de sophismes (#136, grain P23-55) - stdlib, hors ligne.
 
     python tools/test_136-fallacy-explorer-contract.py
+    python tools/test_136-fallacy-explorer-contract.py --self-test
+
+Un mutant qui survit est un echec (code 1). `--self-test` est le controle inverse de
+cette propriete : chaque regle aveuglee a son tour doit laisser le code a 1.
 
 La vue `DNNPlatform/Portals/1/2sxc/Argumentum/_FallacyExplorer_Root.cshtml` lit les
 entites de l'application (`App.Data["Fallacy"]`) et non plus une requete sur CSV. Ce test
@@ -120,7 +124,21 @@ def run(text):
     return [(name, why) for name, why in ((n, f(code(text))) for n, f in CHECKS) if why]
 
 
-def mutants(text):
+def verdict(text, checks=CHECKS, bench_found=True):
+    """(lignes, code de sortie). Un mutant qui survit est un ECHEC : le code le dit."""
+    lines = []
+    for name, why in ((n, f(code(text))) for n, f in checks):
+        if why:
+            lines.append("ECHEC %s : %s" % (name, why))
+    lines += ["ECHEC " + line for line in mutants(text, checks)]
+    if not bench_found:
+        lines.append("ECHEC banc : introuvable %s" % BENCH)
+    ko = bool(lines)
+    lines.append("%s : %d regles, %d mutants" % ("KO" if ko else "OK", len(checks), 5))
+    return lines, (1 if ko else 0)
+
+
+def mutants(text, checks=CHECKS):
     """Un mutant par regle : il doit violer sa regle et aucune autre."""
     replace = {
         "source": ('App.Data["Fallacy"]', 'App.Query["FallaciesFromCSV"].List'),
@@ -134,11 +152,30 @@ def mutants(text):
         if old not in text:
             failures.append("mutant %s : motif a remplacer introuvable" % name)
             continue
-        broken = run(text.replace(old, new, 1))
+        broken = [(n, why) for n, why in ((n, f(code(text.replace(old, new, 1)))) for n, f in checks) if why]
         names = [n for n, _ in broken]
         if names != [name]:
             failures.append("mutant %s : regles violees %s (attendu [%s])" % (name, names, name))
     return failures
+
+
+def self_test(text):
+    """Controle inverse : une regle AVEUGLEE laisse survivre son mutant, et le verdict doit alors
+    etre un echec (code 1). Mesure le 01/12 par ai-01 : la premiere version imprimait
+    « ECHEC mutant ... » puis « OK », code 0."""
+    failures = []
+    for name, _ in CHECKS:
+        blinded = [(n, (lambda _t: None) if n == name else f) for n, f in CHECKS]
+        _, rc = verdict(text, blinded)
+        if rc != 1:
+            failures.append("regle %s aveuglee : le mutant survient sans faire echouer (code 0)" % name)
+    _, rc = verdict(text)
+    if rc != 0:
+        failures.append("controle sain : code %d (attendu 0)" % rc)
+    for line in failures:
+        print("SELF-TEST ECHEC " + line)
+    print("self-test : %d controle(s), %d echec(s)" % (len(CHECKS) + 1, len(failures)))
+    return 1 if failures else 0
 
 
 def main():
@@ -146,16 +183,11 @@ def main():
         print("vue introuvable : %s" % VIEW)
         return 1
     text = VIEW.read_text(encoding="utf-8")
-    bad = run(text)
-    for name, why in bad:
-        print("ECHEC %s : %s" % (name, why))
-    for line in mutants(text):
-        print("ECHEC " + line)
-    if not BENCH.is_file():
-        print("ECHEC banc : introuvable %s" % BENCH)
-        bad = bad + [("banc", "introuvable")]
-    print("%s : %d regles, %d mutants" % ("OK" if not bad else "KO", len(CHECKS), 5))
-    return 1 if bad else 0
+    lines, rc = verdict(text, CHECKS, BENCH.is_file())
+    print("\n".join(lines))
+    if "--self-test" in sys.argv[1:]:
+        return self_test(text)
+    return rc
 
 
 if __name__ == "__main__":

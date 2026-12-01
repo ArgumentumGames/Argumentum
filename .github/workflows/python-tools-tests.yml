@@ -614,3 +614,5 @@ jobs:
         # cascade, 8 langues, garde de nullite du lien. Ne prouve ni compilation
         # ni affichage : la compilation a blanc est docs/dnn/136-compilation-vue-hors-ligne.ps1.
         run: python tools/test_136-fallacy-explorer-contract.py
+        # controle inverse : une regle aveuglee doit laisser le mutant survivre AVEC code 1
+        run: python tools/test_136-fallacy-explorer-contract.py --self-test
