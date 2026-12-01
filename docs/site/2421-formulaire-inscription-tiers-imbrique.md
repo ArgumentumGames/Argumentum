@@ -318,3 +318,25 @@ Le témoin de pages, rejoué en prod le 28/11 (dispatch de 12:54Z, grain #2181),
 **Conséquence pour le runbook de bascule.** Après l'`--apply`, la ligne « Préalable app 48 » de `docs/quality/1066-cutover-runbook-2026-11-04.md` (rangée #457) n'a plus d'objet : la cellule `fr` ne sera plus celle des 2 coquilles typographiques (sha `da87843404410f1a`, 13 314 caractères) mais l'iframe. Exécutée telle quelle, elle réécrirait l'ancien formulaire in-page sur le staging. Elle est à retirer ou à réécrire par qui porte le runbook ; cette PR ne la modifie pas.
 
 *po-2024 — 29/11/2026.*
+## 10. La hauteur de l'iframe (P24-73, 01/12)
+
+**Le défaut.** L'iframe porte la hauteur du code d'intégration de Brevo, 305 px. Le formulaire hébergé est plus haut, et le bouton « S'INSCRIRE » tombe hors du cadre : il faut faire défiler l'iframe pour l'atteindre (constat visuel d'ai-01, c.7287622454).
+
+**Mesure** (Chromium, lecture seule, `python tools/2421-brevo-iframe-height.py` ; l'accueil servi, accordéon ouvert) :
+
+| viewport | largeur du cadre | hauteur du document hébergé | bas du bouton |
+|---|---:|---:|---:|
+| 1280 px | 540 px | 635 px | 569 px |
+| 390 px | 268 px | 795 px | 714 px |
+
+La largeur étroite dépend du navigateur (291 px relevés par ai-01 le 30/11, même hauteur de document).
+
+**Le geste.** Décision de coordination du 30/11 : option A gardée, la hauteur seule change. `height="305"` devient `height="800"` dans les deux rangées qui la portent, `FB8362B1-…|Html` et `1D949D90|Text` : 16 valeurs au module csv (2 rangées × 8 langues), soit les 9 cellules que nomme le grain ; la garde tient les 8 premières égales à la neuvième. À 800 px, le document entier tient dans le cadre aux deux largeurs, sans défilement ; `scrolling="auto"` reste en secours. Le prix est un vide d'environ 165 px sous le formulaire au poste (800 − 635). Une hauteur plus juste (720 px : le bouton à 714 px, sans marge pour un message de validation) a été écartée pour cette raison. Largeur et autres attributs ne changent pas.
+
+Écriture par octets dans les deux rangées seules : même taille de fichier (1 091 631 octets, sans BOM, fins de ligne inchangées), `git diff --numstat` rend `2 2`.
+
+**L'épinglage suit.** `tools/458-derive-run-registry.py` refuse le registre nouveau tant que son empreinte d'entrée n'est pas déplacée (mesuré : `STOP`, aucune sortie). Empreintes déplacées dans le même commit : registre `2f1794e5ca586301` → `69299b1e3ea8359b`, copie dérivée `2d8eb368…` → `d920e65d03d053ae…` (1 081 676 octets, inchangé). 673 → 22 retirées → 651 conservées ; la copie dérivée ne diffère de la précédente que par 16 cellules, sur les deux rangées du geste.
+
+**Ce que la garde protège désormais.** `DnnNewsletterFormGuardTests` gagne 16 cas (33 au total) : la hauteur attributée vaut au moins 795 px dans les 8 langues ; la largeur reste 540 et le défilement `auto`. Contrôles : registre à 305 px → 8 cas rouges, 25 verts ; la garde d'avant, sur le même registre à 305 px → 17 verts (elle ne voyait pas le défaut) ; seuil ramené à 0 → 33 verts (c'est le seuil qui mord).
+
+*po-2024 — 01/12/2026.*

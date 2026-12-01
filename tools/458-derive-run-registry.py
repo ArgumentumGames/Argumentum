@@ -8,8 +8,9 @@ Link row of the existing card 6A24AE92 — the 4 cells carrying a pre-release UR
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``2f1794e5ca586301``,
-    depuis P24-65 (#2421) le 29/11 ; avant : ``7f1fb16617e1ec53`` (#2399, 26/11),
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``69299b1e3ea8359b``,
+    depuis P24-73 (#2421) le 01/12 ; avant : ``2f1794e5ca586301`` (P24-65, 29/11),
+    ``7f1fb16617e1ec53`` (#2399, 26/11),
     ``caab704810924fb0`` (P23-36, 25/11), ``fc23b9a748ce3758`` (P24-32), ``277aac83e0b71e64``) ;
   - pas de BOM ;
   - 673 lignes de corps -> 22 retirées -> 651 conservées ;
@@ -17,7 +18,7 @@ Auto-checks (each one a STOP, exit non nul) :
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = 2d8eb3684619dd7da39dfcd7d0698b085a8bb991fc0c53ef6858d9053bee4989 (1 081 676 octets).
+  sha256 = d920e65d03d053aeaecafe8a766bbbb233e00425cbb0c462d0ca206855eac9fd (1 081 676 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
   - 92bf1e06… (1 166 864 octets) : calculée par ai-01 sur le blob master ;
   - fc23b9a7… (1 166 868 octets) : re-mesurée par po-2024 (P24-32, 24/11) ;
@@ -32,14 +33,18 @@ Historique, une empreinte de sortie par empreinte d'entrée :
   - 2f1794e5… (1 091 631 octets) : celle en tête, re-mesurée par po-2024 (P24-65, #2421, 29/11) après
     le remplacement des 8 cellules FB8362B1-…|Html par l'iframe du formulaire hébergé (option A,
     arbitrage ai-01 c.7245429996 ; -105 476 octets) — 673 -> 22 -> 651 inchangé, contrôle cellule à
-    cellule de la dérivée : 8 cellules, les 8 du grain.
+    cellule de la dérivée : 8 cellules, les 8 du grain ;
+  - 2f1794e5… (1 091 631 octets) : 2d8eb368… (1 081 676 octets), re-mesurée par po-2024 (P24-73, #2421, 01/12)
+    après le passage de la hauteur de l'iframe Brevo de 305 à 800 px dans les 16 cellules des deux rangées
+    qui la portent (FB8362B1-…|Html et 1D949D90-…|Text ; 0 octet) — 673 -> 22 -> 651 inchangé, contrôle
+    cellule à cellule de la dérivée : 16 cellules, les 16 du grain.
 Toute autre valeur : STOP, et poster les deux sorties.
 """
 import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == '2f1794e5ca586301', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == '69299b1e3ea8359b', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
