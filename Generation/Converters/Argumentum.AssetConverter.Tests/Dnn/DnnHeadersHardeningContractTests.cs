@@ -39,6 +39,9 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 				// the two mutants are what gives the self-test its teeth: both must have been SEEN
 				output.Contains("OK|C8 mutant 1", StringComparison.Ordinal).Should().BeTrue("the self-test output lacks: OK|C8 mutant 1");
 				output.Contains("OK|C9 mutant 2", StringComparison.Ordinal).Should().BeTrue("the self-test output lacks: OK|C9 mutant 2");
+				// the refusal of <remove> once blocked the production executor: both guards must stay SEEN
+				output.Contains("OK|C11 mutant 3", StringComparison.Ordinal).Should().BeTrue("the self-test output lacks: OK|C11 mutant 3");
+				output.Contains("OK|C11 mutant 4", StringComparison.Ordinal).Should().BeTrue("the self-test output lacks: OK|C11 mutant 4");
 			}
 			finally
 			{

@@ -19,6 +19,8 @@
   C7  UTF-16 LE with BOM and LF endings: the same result, in that encoding
   C8  MUTANT 1 (cap of HSTS removed): the refusal of C5 disappears - the test has teeth
   C9  MUTANT 2 (idempotence removed): C3 turns red
+  C11 <remove> and <clear> inside <customHeaders>: kept where they are, the new entries come AFTER
+      the last child; an unknown child is still refused
   C10 the fake secret marker is printed by NO run
 
   Windows PowerShell 5.1. Writes ONLY under -Out, which must not exist.
@@ -86,6 +88,10 @@ $base = $base + $nl
 $frame = '        <add name="X-Frame-Options" value="SAMEORIGIN" />' + $nl
 $two = $frame + '        <add name="X-Content-Type-Options" value="nosniff" />' + $nl + '        <add name="Referrer-Policy" value="strict-origin-when-cross-origin" />' + $nl
 $expected1 = $base.Replace($frame, $two).Replace('requireSSL="false"', 'requireSSL="true"')
+# the shape web2 measured on the served file (tag names only): <clear>, <remove>, then <add>
+$mixHead = '        <clear />' + $nl + '        <remove name="X-Powered-By" />' + $nl + '        <remove name="X-Content-Type-Options" />' + $nl
+$mix = $base.Replace($frame, $mixHead + $frame)
+$expectedMix = $base.Replace($frame, $mixHead + $two).Replace('requireSSL="false"', 'requireSSL="true"')
 
 function New-Case([string]$name, [string]$text, [System.Text.Encoding]$enc, [bool]$bom) {
     $dir = Join-Path $Out $name
@@ -215,6 +221,43 @@ $c = New-Case 'c9' $expected1 $utf8 $true
 $r = Run $m2 $c.root @('-BackupDir', $c.bak, '-Apply')
 Check (-not ($r.code -eq 0 -and $r.out -match 'DEJA PRESENT')) 'C9 mutant 2 (idempotence removed) no longer says DEJA PRESENT' ('exit ' + $r.code)
 Check ((BakCount $c.bak) -eq 1) 'C9 mutant 2 wrote a backup where the script writes none' ('backups ' + (BakCount $c.bak))
+
+# ---- C11 <remove> and <clear> kept, new entries after the last child
+$c = New-Case 'c11' $mix $utf8bom $true
+$r = Run $Script $c.root @('-BackupDir', $c.bak, '-Apply')
+$after = [byte[]](@(0xEF, 0xBB, 0xBF) + $utf8bom.GetBytes($expectedMix))
+Check ($r.code -eq 0) 'C11 <remove> and <clear>: apply exit 0' ('exit ' + $r.code + ' ' + $r.out)
+Check ([System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes($c.cfg)) -ceq [System.Convert]::ToBase64String($after)) 'C11 written bytes are exactly the expected ones (entries after the last child)' 'bytes differ'
+$doc = New-Object System.Xml.XmlDocument
+$doc.LoadXml([System.IO.File]::ReadAllText($c.cfg))
+$kids = @($doc.SelectSingleNode('/configuration/system.webServer/httpProtocol/customHeaders').ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.LocalName + ':' + $_.GetAttribute('name') })
+$wantKids = @('clear:', 'remove:X-Powered-By', 'remove:X-Content-Type-Options', 'add:X-Frame-Options', 'add:X-Content-Type-Options', 'add:Referrer-Policy')
+Check (($kids -join '|') -ceq ($wantKids -join '|')) 'C11 <remove>/<clear> kept in place, the 2 new entries are the last children' ($kids -join '|')
+$r = Run $Script $c.root @('-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 0 -and $r.out -match 'DEJA PRESENT') 'C11 second apply says DEJA PRESENT' ('exit ' + $r.code)
+$c = New-Case 'c11b' ($base.Replace($frame, $frame + '        <mistake name="x" />' + $nl)) $utf8 $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @()
+Check ($r.code -eq 2 -and $r.out -match 'REFUSE') 'C11 an unknown child is still REFUSED (exit 2)' ('exit ' + $r.code)
+Check ((Sha $c.cfg) -eq $before) 'C11b file untouched' 'file changed'
+$needle3 = "'Element' -and `$_.LocalName -ne 'add' -and `$_.LocalName -ne 'remove' -and `$_.LocalName -ne 'clear' })"
+$needle4 = '        $endOff = $ls' + "`r" + "`n" + '    } else {'
+$needle4 = $needle4.Replace("`r`n", "`n")
+if (-not $srcText.Contains($needle3) -or -not $srcText.Contains($needle4)) { 'RESULT|FAIL|mutant-needle-absent-3-4'; exit 1 }
+$m3 = Join-Path $mutDir 'mutant3.ps1'
+[System.IO.File]::WriteAllText($m3, $srcText.Replace($needle3, "'Element' -and `$_.LocalName -ne 'add' })"), (New-Object System.Text.UTF8Encoding($true)))
+$c = New-Case 'c11c' $mix $utf8 $true
+$r = Run $m3 $c.root @()
+Check ($r.code -eq 2) 'C11 mutant 3 (the refusal of <remove> put back) refuses the mix again' ('exit ' + $r.code)
+$m4 = Join-Path $mutDir 'mutant4.ps1'
+[System.IO.File]::WriteAllText($m4, $srcText.Replace($needle4, '        $endOff = $lineStarts[(($lineStarts | Where-Object { $_ -gt $chOff })[0])]' + "`n" + '    } else {'), (New-Object System.Text.UTF8Encoding($true)))
+$c = New-Case 'c11d' $mix $utf8 $true
+$r = Run $m4 $c.root @('-BackupDir', $c.bak, '-Apply')
+$doc2 = New-Object System.Xml.XmlDocument
+try { $doc2.LoadXml([System.IO.File]::ReadAllText($c.cfg)) } catch { }
+$kids2 = @()
+if ($doc2.DocumentElement) { $kids2 = @($doc2.SelectSingleNode('/configuration/system.webServer/httpProtocol/customHeaders').ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.LocalName + ':' + $_.GetAttribute('name') }) }
+Check (($kids2 -join '|') -cne ($wantKids -join '|')) 'C11 mutant 4 (entries written BEFORE the existing children) no longer passes the order check' ($kids2 -join '|')
 
 # ---- C10 no run printed the fake secret
 Check (-not $script:Leaked) 'C10 no run printed the fake secret marker' 'marker printed'

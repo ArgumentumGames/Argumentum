@@ -191,8 +191,13 @@ if ($ch.IsEmpty) { Refuse '<customHeaders> vide (<customHeaders />) : cas non co
 $oldAdds = @($ch.SelectNodes('add'))
 # LocalName, never Name: on an XmlElement PowerShell's .Name is the ADAPTED attribute "name"
 # (measured 2026-12-01: <add name="X-Frame-Options"> read as an element named X-Frame-Options).
-$chOther = @($ch.ChildNodes | Where-Object { $_.NodeType -eq 'Element' -and $_.LocalName -ne 'add' })
-if ($chOther.Count -gt 0) { Refuse ('<customHeaders> contient ' + $chOther.Count + ' element(s) qui ne sont pas <add> (<remove>, <clear>) : cas non couvert - remonter a ai-01') 2 }
+# <remove> and <clear> are left exactly where they are (measured 2026-12-01 by web2: the served file
+# opens its <customHeaders> with 3 <remove>). The new entries go AFTER the last existing child, so
+# that no <remove> placed before them can cancel them.
+$chOther = @($ch.ChildNodes | Where-Object { $_.NodeType -eq 'Element' -and $_.LocalName -ne 'add' -and $_.LocalName -ne 'remove' -and $_.LocalName -ne 'clear' })
+if ($chOther.Count -gt 0) {
+    Refuse ('<customHeaders> contient ' + $chOther.Count + ' element(s) inconnus (<' + $chOther[0].LocalName + '>) : cas non couvert - remonter a ai-01') 2
+}
 
 # ---------------------------------------------------------------- the plan (idempotence)
 $toAdd = New-Object 'System.Collections.Generic.List[object]'
@@ -258,7 +263,7 @@ if ($chLine -eq 0) { Refuse 'impossible de localiser <customHeaders> dans le tex
 $edits = New-Object 'System.Collections.Generic.List[object]'   # offset, length, inserted, kind
 $newText = $text
 
-# the header entries, right before </customHeaders>
+# the header entries, right before </customHeaders> = after the last <add>, <remove> or <clear>
 $chOff = Get-Offset $chLine $chCol '<customHeaders'
 if ($chOff -lt 0) { Refuse 'impossible de localiser <customHeaders> dans le texte' 2 }
 $endOff = $text.IndexOf('</customHeaders', $chOff, [System.StringComparison]::Ordinal)
