@@ -1470,8 +1470,8 @@ class LevierBaseFrBloc(unittest.TestCase):
             self.assertNotIn("NOMMEE(S) de base fr", out, extra)
             # La ligne du dry-run ne parle pas d'un levier que personne n'a leve.
             self.assertNotIn("--fr-force", out.split("DRY-RUN")[-1].split("VERDICT")[0], extra)
-            # Sans levier, le rapport ne porte AUCUNE section du levier : il reste celui
-            # de master, octet pour octet.
+            # Sans levier, le rapport ne porte AUCUNE section du levier : aucune cle du
+            # levier n'y apparait (la cle `nature`, P24-71, est la seule ajoutee depuis).
             self.assertNotIn("fr_named", self.report(), extra)
 
     def test_le_nom_complet_reecrit_la_base(self):
@@ -1622,12 +1622,12 @@ class WriterFrForce(unittest.TestCase):
         b = self.block(text)
         self.assertEqual([a for a in self.ASSERTS if a not in b], [])
         self.assertEqual(b.count("continue"), 1)
-        self.assertNotIn("@old", b)   # pas l'egalite SQL du chemin FR_UPDATE
+        self.assertNotIn("@old", b)   # pas de parametre de valeur d'avant : elle est LUE et comparee
         # Apres la resolution de l'entite (le G1 in-tx vaut pour elle aussi), avant
         # l'epingle du chemin FR_UPDATE.
         self.assertLess(text.index('throw "FR G1 in-tx: plusieurs entites'), text.index(self.START))
         self.assertLess(text.index(self.END),
-                        text.index("SELECT MAX(v.ValueId) FROM TsDynDataValue v WITH (UPDLOCK,HOLDLOCK)"))
+                        text.index('throw "FR_UPDATE $guid.$field : aucune rangee dim-0'))
 
     def test_une_seule_branche_fr_force_et_conforme(self):
         self.check(load_tool().WRITER_PS)
@@ -1675,7 +1675,7 @@ class WriterFrForce(unittest.TestCase):
 
     def test_mutation_fr_force_tombe_dans_fr_update_rougit(self):
         # Sans `continue`, la base nommee prendrait AUSSI le chemin FR_UPDATE : un second
-        # UPDATE sur la meme rangee, sous egalite SQL.
+        # UPDATE sur la meme rangee.
         ns = load_source(mutated_source([(
             "            $frforced++\n            continue\n", "            $frforced++\n")]))
         with self.assertRaises(AssertionError):
@@ -3011,6 +3011,39 @@ class RapportFrHorsRepertoire(unittest.TestCase):
         self.assertNotIn(self.NOTE, out)
         self.assertEqual(self.cwd_entries(), [])
 
+    def test_p24_71_le_rapport_dit_qu_il_decrit_le_plan_et_non_le_resultat(self):
+        """Lecture du merger de #2449 (c.7311286113) : en --apply, le rapport s'ecrit AVANT la
+        transaction. Il decrit le plan mesure au dry-run — et le dit, pour qu'on ne le lise
+        pas comme le compte rendu de l'ecriture. Le fichier d'un apply est celui du dry-run
+        qui le precede, cle par cle — et il est DEJA la quand le writer est appele : le
+        capteur lit le dossier a l'instant de l'appel, et l'apply part SANS rapport (sinon
+        celui du dry-run ferait croire a l'ordre qu'on mesure)."""
+        cell = f"{self.b.BODY['entity_guid']}:Text:en"
+        args = ["--only-cell", cell, "--include-preserved-2181", "--report-dir", str(self.outside)]
+        rc, out = self.run_main(args)
+        self.assertEqual(rc, 0, out[-600:])
+        want = self.outside / "fr-drift-report.json"
+        avant = want.read_text(encoding="utf-8")
+        charge = json.loads(avant)
+        self.assertIn("nature", charge, list(charge))
+        for attendu in ("PLAN mesure au dry-run", "AVANT la transaction", "ne dit pas si elle a ete commise",
+                        "COMMIT OK", "ROLLBACK"):
+            self.assertIn(attendu, charge["nature"], attendu)
+        self.assertEqual(list(charge)[:2], ["nature", "fr_drift"])   # lue en premier
+
+        want.unlink()
+        vu, capteur = [], self.mod.run_writer
+        def lecteur(*a, **k):
+            vu.append((want.exists(), want.read_text(encoding="utf-8") if want.exists() else None))
+            return capteur(*a, **k)
+        self.mod.run_writer = lecteur
+        self.addCleanup(setattr, self.mod, "run_writer", capteur)
+        rc, out = self.run_main(args + ["--apply", "--backup-dir", str(self.backups)])
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertEqual(vu, [(True, avant)],
+                         "a l'instant de l'appel du writer, le rapport du plan doit deja etre la")
+        self.assertEqual(want.read_text(encoding="utf-8"), avant, "apply : le rapport est le plan")
+
     def test_p24_70_fr_report_nomme_gagne_sur_report_dir(self):
         want = self.outside / "a-moi.json"
         rc, out = self.run_main(["--report-dir", str(self.b.tmp / "ailleurs"),
@@ -3088,11 +3121,23 @@ class RapportFrHorsRepertoire(unittest.TestCase):
 
     @unittest.skipIf(_OUTIL_HORS_DEPOT, "l'outil n'est pas dans un depot (copie de batterie) : le refus d'arbre est sans objet")
     def test_p24_70_un_chemin_qui_remonte_dans_le_depot_est_vu(self):
-        """`<racine>/x/../fr-drift-report.json` resout dans l'arbre : refuse aussi."""
-        target = HERE / "sous-dossier-absent" / ".." / "fr-drift-report.json"
-        self.addCleanup(self.rmdir_if_exists, HERE / "fr-drift-report.json")
-        sortie, _ = issue(self.run_main, ["--fr-report", str(target)])
-        self.assertEqual(sortie, "refus")
+        """Un chemin lexicalement hors depot remonte dans sa racine : refuse."""
+        root = self.mod.repo_root_of(str(TOOL))
+        target = root.parent / "voisin-absent" / ".." / root.name / "fr-drift-report.json"
+        sortie, charge = issue(self.mod.resolve_fr_report, str(target), None, None)
+        self.assertEqual(sortie, "refus", (sortie, charge))
+        self.assertIn("arbre du depot", charge)
+
+    @unittest.skipIf(_OUTIL_HORS_DEPOT, "l'outil n'est pas dans un depot : refus d'arbre sans objet")
+    def test_p24_71_mutation_absolute_accepte_le_chemin_qui_revient_dans_le_depot(self):
+        root = self.mod.repo_root_of(str(TOOL))
+        target = root.parent / "voisin-absent" / ".." / root.name / "fr-drift-report.json"
+        mod = NsView(load_source(mutated_source([(
+            "target, root = path.resolve(), pathlib.Path(root).resolve()",
+            "target, root = path.absolute(), pathlib.Path(root).resolve()") ])))
+        sortie, charge = issue(mod.resolve_fr_report, str(target), None, None)
+        self.assertEqual(sortie, "ok", (sortie, charge))
+        self.assertEqual(charge, target)
 
     @unittest.skipIf(_OUTIL_HORS_DEPOT, "l'outil n'est pas dans un depot (copie de batterie) : le refus d'arbre est sans objet")
     def test_p24_70_la_racine_est_celle_du_depot_du_tool(self):
@@ -3141,6 +3186,401 @@ class RapportFrHorsRepertoire(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertTrue((self.outside / "fr-drift-report.json").is_file(),
                         "sous le mutant, un apply refuse ecrit le rapport")
+# ---------------------------------------------------------------------------
+# P24-71 (#2421) : le chemin FR_UPDATE porte la discipline de FR_FORCE.
+# ---------------------------------------------------------------------------
+# Le lecteur factice du bloc JOUE : `Read`, `GetInt32`, `GetValue`, `Close`, tels
+# que le bloc les appelle. Une classe PowerShell (5.1 comme 7). Une colonne NULL y
+# est `[System.DBNull]::Value`, comme sous SqlClient — et PAS `$null` : mesure du
+# 01/12 sous les deux shells, `$null -eq [DBNull]::Value` est faux et la conversion
+# en chaine d'un DBNull est la chaine vide.
+HARNAIS_FRU_PS = r"""
+$ErrorActionPreference = "Stop"
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+class LecteurFrUpdate {
+    [object[]]$Rangee = @()
+    [bool]$Ferme = $false
+    [bool] Read() { return $this.Rangee.Length -gt 0 }
+    [int] GetInt32([int]$k) { return [int]$this.Rangee[$k] }
+    [object] GetValue([int]$k) { return $this.Rangee[$k] }
+    [void] Close() { $this.Ferme = $true }
+}
+%s
+$cases = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($env:FRU_CASES, [System.Text.Encoding]::UTF8))
+foreach ($v in $env:FRU_VARIANTES.Split("|")) {
+    foreach ($c in $cases) {
+        $r = [LecteurFrUpdate]::new()
+        if ($c.lue -ne "SANS_RANGEE") {
+            $valeur = switch ($c.lue) { "NULL_SQL" { [System.DBNull]::Value } "NUL" { $null } default { [string]$c.lue } }
+            $r.Rangee = @(27942, $valeur)
+        }
+        $script:lecteur = $r
+        $res = "PASSE"
+        try { & ("Invoke-FrUpdate-" + $v) -r $r -old $c.avant } catch { $res = "THROW: " + $_.Exception.Message }
+        Write-Output ("CAS|" + $v + "|" + $c.nom + "|" + $r.Ferme + "|" + $res)
+    }
+}
+"""
+
+
+class AiguilleAbsente(Exception):
+    """Une aiguille de mutation introuvable — ou ambigue — dans le bloc FR_UPDATE."""
+
+    def __init__(self, needle):
+        super().__init__(f"aiguille absente ou ambigue dans le bloc FR_UPDATE : {needle[:70]!r}")
+
+
+class WriterFrUpdate(unittest.TestCase):
+    """P24-71 : le chemin FR_UPDATE du writer, LU et JOUE — il exige la base pour tourner.
+
+    Reserve de web2 (c.7264864139 sur #2421) : une base fr classee FR_DRIFT etait
+    reecrite sous une EGALITE SQL sur sa valeur d'avant — `WHERE v.[Value]=@old` —
+    or l'egalite SQL suit le classement de la colonne (casse, espaces de fin ; c'est
+    une DEDUCTION de web2, le classement n'a ete mesure par personne), la ou FORCE
+    et FR_FORCE comparent ordinalement. Une base qui n'avait change que par la casse
+    entre le dry-run et l'apply etait donc ecrasee. Desormais le chemin FR_UPDATE
+    porte la discipline de FR_FORCE : la rangee de base est LUE sous verrou, sa valeur
+    comparee ORDINALEMENT a celle du dry-run, puis la rangee ecrite par son ValueId.
+    Un ecart — de casse ou d'autre chose — est un ROLLBACK.
+
+    Une base fr NULL est un ROLLBACK aussi, nomme comme tel. Le dry-run lit NULL et
+    '' comme vide (`row["val"] or ""`) et classe les deux FR_DRIFT ; l'ancien
+    `UPDATE ... AND v.[Value]=@old` ne touchait jamais une valeur NULL. Ce grain
+    resserre ce qui s'ecrit, il ne l'elargit pas : la base VIDE s'ecrit (comme avant),
+    la base NULL est refusee (comme avant), et le message dit pourquoi.
+
+    Deux instruments, comme pour la garde « #2181 identique ». Le premier LIT le bloc
+    (de l'amorce « Epingle une seule rangee dim-0 » au compteur) et epingle l'ordre :
+    lire, refuser NULL, comparer, ecrire. Le second JOUE sous PowerShell les neuf
+    lignes du bloc qui lisent la rangee et decident, extraites telles quelles, sur un
+    lecteur factice.
+
+    Ce que le second n'etablit pas : que le VRAI script fait cela (il exige la base),
+    ni le comportement du serveur SQL (aucun ici) : le verrou, le tri et le filtre
+    dim-0 sont des formes LUES, pas des effets joues — et le refus de l'ancien bloc
+    sur une base NULL est une DEDUCTION de la logique a trois valeurs de SQL.
+    """
+
+    START = "# Epingle une seule rangee dim-0"
+    END = "        $frupdated++"
+    ORDINAL = WriterFrForce.ORDINAL
+    IF_NULL = "if ($null -eq $cur -or $cur -is [System.DBNull]) {"
+    REFUS_NULL = ('throw "FR_UPDATE $guid.$field : la base fr est NULL (le dry-run l\'a lue comme '
+                  'vide) - ROLLBACK"')
+    IF = "if (-not " + WriterFrForce.ORDINAL + ") {"
+    REFUS = ('throw "FR_UPDATE $guid.$field : la valeur en base n\'est plus celle du '
+             'dry-run - ROLLBACK"')
+    PAS_DE_RANGEE = ('if (-not $r.Read()) { $r.Close(); throw "FR_UPDATE $guid.$field : aucune '
+                     'rangee dim-0')
+    LECTURE = "$vid0 = [int]$r.GetInt32(0); $cur = $r.GetValue(1); $r.Close()"
+    UPDATE = "UPDATE TsDynDataValue SET [Value]=@v WHERE ValueId=@vid0"
+    N_RANGEES = 'if ($n -ne 1) { throw "FR_UPDATE $guid.$field : $n rangee(s) touchee(s), attendu 1'
+    # La valeur d'avant comparee : celle du dry-run, chargee en tete de la boucle.
+    BOUCLE = "        $val = $w.value; $old = $w.db_value; $app = [int]$w.target_app"
+    ASSERTS = (
+        "SELECT TOP 1 v.ValueId, CONVERT(nvarchar(max), v.[Value]) FROM TsDynDataValue v "
+        "WITH (UPDLOCK,HOLDLOCK)",                               # la rangee et sa valeur, sous verrou
+        "LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId",
+        "AND vd.ValueId IS NULL",                                # la rangee de BASE (dim-0)
+        "ORDER BY v.ValueId DESC",                               # ... la MAX lue au dry-run
+        PAS_DE_RANGEE,                                           # rangee absente = refus nomme
+        LECTURE,                                                 # la valeur en base est LUE
+        IF_NULL,                                                 # une base NULL...
+        REFUS_NULL,                                              # ... = refus nomme
+        IF,                                                      # sinon : comparee ordinalement
+        REFUS,                                                   # ecart = refus
+        UPDATE,                                                  # la rangee epinglee par son ValueId
+        N_RANGEES,                                               # une rangee, sinon throw
+        "$frupdated++",
+    )
+    # Le bloc d'avant P24-71 (master 22c67578), litteral : la rangee MAX relue sans sa
+    # valeur, puis un UPDATE sous EGALITE SQL sur la valeur d'avant.
+    AVANT = '''        $cmd.Parameters.Clear()
+        $cmd.CommandText = @"
+SELECT MAX(v.ValueId) FROM TsDynDataValue v WITH (UPDLOCK,HOLDLOCK)
+LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId
+WHERE v.EntityId=@e AND v.AttributeId=@a AND vd.ValueId IS NULL
+"@
+        [void]$cmd.Parameters.Add("@e",[System.Data.SqlDbType]::Int); $cmd.Parameters["@e"].Value=$eid
+        [void]$cmd.Parameters.Add("@a",[System.Data.SqlDbType]::Int); $cmd.Parameters["@a"].Value=$aid
+        $vid0 = $cmd.ExecuteScalar()
+        if ($null -eq $vid0) { throw "FR_UPDATE $guid.$field : aucune rangee dim-0 (base modifiee depuis le dry-run?)" }
+
+        $cmd.Parameters.Clear()
+        $cmd.CommandText = @"
+UPDATE v SET v.[Value]=@v FROM TsDynDataValue v
+WHERE v.ValueId=@vid0 AND v.[Value]=@old
+"@
+        [void]$cmd.Parameters.Add("@v",[System.Data.SqlDbType]::NVarChar,-1); $cmd.Parameters["@v"].Value=$val
+        [void]$cmd.Parameters.Add("@old",[System.Data.SqlDbType]::NVarChar,-1); $cmd.Parameters["@old"].Value=$old
+        [void]$cmd.Parameters.Add("@vid0",[System.Data.SqlDbType]::Int); $cmd.Parameters["@vid0"].Value=[int]$vid0
+        $n = $cmd.ExecuteNonQuery()
+        if ($n -ne 1) { throw "FR_UPDATE $guid.$field : $n rangee(s) touchee(s), attendu 1 (base modifiee depuis le dry-run?)" }
+        $frupdated++'''
+    # Les lignes JOUEES : de l'execution du SELECT a la fin de la decision.
+    DEBUT = "        $r = $cmd.ExecuteReader()"
+    # (nom, valeur servie par le lecteur — SANS_RANGEE, NULL_SQL, NUL, sinon la valeur —,
+    #  valeur d'avant du dry-run, issue attendue du bloc reel)
+    CAS = (
+        ("base_intacte", "Corps du dry-run", "Corps du dry-run", "PASSE"),
+        ("la_casse_a_change", "corps du dry-run", "Corps du dry-run", "REFUS"),
+        ("un_accent_a_change_de_casse", "Été", "été", "REFUS"),
+        ("un_espace_de_fin_en_plus", "Corps du dry-run ", "Corps du dry-run", "REFUS"),
+        ("la_valeur_a_change", "Autre chose", "Corps du dry-run", "REFUS"),
+        ("la_base_est_devenue_NULL", "NULL_SQL", "Corps du dry-run", "NULL"),
+        # Le dry-run lit NULL et vide comme vide ; seule la base VIDE s'ecrit.
+        ("base_vide_mesuree_vide", "", "", "PASSE"),
+        ("base_NULL_mesuree_vide", "NULL_SQL", "", "NULL"),
+        ("base_nulle_et_mesuree_vide", "NUL", "", "NULL"),
+        ("plus_de_rangee_dim_0", "SANS_RANGEE", "Corps du dry-run", "ABSENTE"),
+    )
+    ISSUES = {
+        "PASSE": "PASSE",
+        "REFUS": "THROW: FR_UPDATE G.F : la valeur en base n'est plus celle du dry-run - ROLLBACK",
+        "NULL": "THROW: FR_UPDATE G.F : la base fr est NULL (le dry-run l'a lue comme vide) - ROLLBACK",
+        "ABSENTE": "THROW: FR_UPDATE G.F : aucune rangee dim-0 (base modifiee depuis le dry-run?)",
+    }
+
+    # -- ce qui est LU --------------------------------------------------------------
+    def block(self, text):
+        self.assertEqual((text.count(self.START), text.count(self.END)), (1, 1))   # un seul chemin
+        i = text.index(self.START)
+        return text[i:text.index(self.END, i) + len(self.END)]
+
+    def decision(self, b):
+        """Les trois lignes de decision du bloc, verbatim."""
+        i = b.index(self.IF)
+        lines = b[i:].splitlines()
+        self.assertGreaterEqual(len(lines), 3)
+        self.assertEqual(lines[2].strip(), "}")
+        return "\n".join(line.strip() for line in lines[:3])
+
+    def code(self, b):
+        """Le bloc SANS ses lignes de commentaire (`#` en tete). Une decision commentee
+        ne satisfait aucune garde : un `throw` ainsi mis en commentaire laisse un bloc
+        vide, valide en PowerShell, et le chemin FR_UPDATE n'ecarte plus rien."""
+        return "\n".join(l for l in b.split("\n") if not l.strip().startswith("#"))
+
+    def check(self, text):
+        b = self.block(text)
+        code = self.code(b)
+        self.assertEqual([a for a in self.ASSERTS if a not in code], [])
+        # Plus d'egalite SQL sur la valeur d'avant : ni dans le WHERE de l'UPDATE, ni en
+        # parametre — elle est LUE et comparee. Un commentaire du bloc cite l'ancienne
+        # forme pour dire pourquoi elle est partie : il n'est pas du code.
+        self.assertEqual([s for s in ("@old", "v.[Value]=@", "SELECT MAX(v.ValueId)") if s in code], [])
+        # Lire, refuser NULL, comparer, puis ecrire — dans cet ordre.
+        for avant, apres in ((self.PAS_DE_RANGEE, self.LECTURE), (self.LECTURE, self.IF_NULL),
+                             (self.IF_NULL, self.REFUS_NULL), (self.REFUS_NULL, self.IF),
+                             (self.IF, self.REFUS), (self.REFUS, self.UPDATE),
+                             (self.UPDATE, self.N_RANGEES), (self.N_RANGEES, "$frupdated++")):
+            self.assertLess(code.index(avant), code.index(apres), (avant, apres))
+        # La valeur d'avant comparee est celle du dry-run : chargee en tete de boucle, avant le bloc.
+        self.assertEqual(text.count(self.BOUCLE), 1)
+        self.assertLess(text.index(self.BOUCLE), text.index(self.START))
+        # Le bloc vit dans la boucle des reecritures de base fr : apres la branche nommee,
+        # avant la relecture in-tx et le COMMIT.
+        self.assertLess(text.index('if ($w.op -eq "FR_FORCE") {'), text.index(self.START))
+        self.assertLess(text.index(self.END), text.index("RELECTURE FR ECHEC"))
+        self.assertLess(text.index(self.END), text.index("$tx.Commit()"))
+
+    def mute(self, replacements=None, avant=None):
+        """Une COPIE du source, mutee dans le SEUL bloc FR_UPDATE. Le jumeau FR_FORCE
+        porte les memes lignes et ne doit pas bouger : le rouge dira quel bloc est
+        epingle. `avant` remplace toute la partie executable du bloc (du premier
+        `$cmd.Parameters.Clear()` au compteur)."""
+        src = TOOL.read_text(encoding="utf-8")
+        self.assertEqual((src.count(self.START), src.count(self.END)), (1, 1))
+        i, j = src.index(self.START), src.index(self.END) + len(self.END)
+        b = src[i:j]
+        if avant is not None:
+            b = b[:b.index("        $cmd.Parameters.Clear()")] + avant
+        for needle, repl in replacements or []:
+            if b.count(needle) != 1:
+                # Une aiguille absente n'est PAS un mutant vu : ce n'est pas une AssertionError,
+                # que `rougit` attendrait — le cas doit rougir, pas passer.
+                raise AiguilleAbsente(needle)
+            b = b.replace(needle, repl)
+        return load_source(src[:i] + b + src[j:])
+
+    def rougit(self, **mutation):
+        ns = self.mute(**mutation)   # AVANT le assertRaises : l'aiguille absente est une erreur
+        with self.assertRaises(AssertionError, msg="le bloc mute est passe pour conforme"):
+            self.check(ns["WRITER_PS"])
+
+    def test_p24_71_une_aiguille_absente_n_est_pas_un_mutant_vu(self):
+        """La valeur d'avant est chargee HORS du bloc : une mutation qui la vise ne peut
+        pas passer pour « vue » par `rougit`."""
+        with self.assertRaises(AiguilleAbsente):
+            self.rougit(replacements=[(self.BOUCLE, self.BOUCLE.replace("$old = $w.db_value", "$old = $w.value"))])
+
+    def test_p24_71_une_seule_branche_fr_update_et_conforme(self):
+        self.check(load_tool().WRITER_PS)
+
+    def test_p24_71_la_comparaison_est_celle_de_fr_force(self):
+        """Le predicat ordinal est celui de FR_FORCE ; le refus NULL de FR_UPDATE est
+        supplementaire (l'ancien UPDATE ne touchait pas SQL NULL)."""
+        text = load_tool().WRITER_PS
+        jumelle = WriterFrForce(methodName="test_une_seule_branche_fr_force_et_conforme")
+        self.assertIn(self.ORDINAL, jumelle.block(text))
+        self.assertIn(self.ORDINAL, self.decision(self.block(text)))
+
+    def test_p24_71_mutation_le_bloc_d_avant_rougit(self):
+        """Le bloc de master (22c67578), remis a sa place : lu comme non conforme."""
+        self.rougit(avant=self.AVANT)
+
+    def test_p24_71_mutation_retour_a_l_egalite_sql_rougit(self):
+        """La lecture gardee, la decision retiree, l'egalite SQL de retour dans le UPDATE :
+        la forme exacte du defaut signale — une base qui n'a change que par la casse
+        n'est plus comparee."""
+        self.rougit(replacements=[(self.IF + "\n            " + self.REFUS + "\n        }", ""),
+                                  (self.UPDATE, self.UPDATE + " AND v.[Value]=@old")])
+
+    def test_p24_71_mutation_fr_update_non_ordinale_rougit(self):
+        self.rougit(replacements=[(self.ORDINAL, "($cur -eq $old)")])
+
+    def test_p24_71_mutation_fr_update_sans_verrou_rougit(self):
+        self.rougit(replacements=[(
+            "SELECT TOP 1 v.ValueId, CONVERT(nvarchar(max), v.[Value]) FROM TsDynDataValue v "
+            "WITH (UPDLOCK,HOLDLOCK)",
+            "SELECT TOP 1 v.ValueId, CONVERT(nvarchar(max), v.[Value]) FROM TsDynDataValue v")])
+
+    def test_p24_71_mutation_fr_update_hors_base_rougit(self):
+        # Sans `vd.ValueId IS NULL`, la rangee epinglee pourrait etre une TRADUCTION.
+        self.rougit(replacements=[(
+            "WHERE v.EntityId=@e AND v.AttributeId=@a AND vd.ValueId IS NULL",
+            "WHERE v.EntityId=@e AND v.AttributeId=@a")])
+
+    def test_p24_71_mutation_fr_update_n_epingle_pas_la_max_rougit(self):
+        # Sans le tri, TOP 1 rend une rangee dim-0 ARBITRAIRE parmi celles de la paire.
+        self.rougit(replacements=[("ORDER BY v.ValueId DESC\n", "\n")])
+
+    def test_p24_71_mutation_fr_update_update_non_epinglee_rougit(self):
+        self.rougit(replacements=[(self.UPDATE, "UPDATE TsDynDataValue SET [Value]=@v WHERE EntityId=@e")])
+
+    def test_p24_71_mutation_fr_update_sans_refus_de_rangee_rougit(self):
+        self.rougit(replacements=[(
+            'if (-not $r.Read()) { $r.Close(); throw "FR_UPDATE $guid.$field : aucune rangee dim-0 '
+            '(base modifiee depuis le dry-run?)" }',
+            "# refus de rangee absente retire")])
+
+    def test_p24_71_mutation_fr_update_sans_refus_ordinal_rougit(self):
+        self.rougit(replacements=[(self.IF, "if ($false) {")])
+
+    def test_p24_71_mutation_une_base_null_acceptee_rougit(self):
+        """Le refus de la base NULL retire : sous sa seule comparaison ordinale, NULL_SQL
+        vaut le vide mesure par le dry-run — la base s'ecrirait (joue, ci-dessous)."""
+        self.rougit(replacements=[(self.IF_NULL + "\n            " + self.REFUS_NULL + "\n        }", "")])
+
+    def test_p24_71_mutation_un_refus_commente_rougit(self):
+        """Un `throw` mis en commentaire : texte encore present, decision absente. Lu
+        avec ses commentaires, le bloc passait pour conforme — et le bloc vide est
+        valide en PowerShell : plus rien n'est ecarte."""
+        self.rougit(replacements=[("            " + self.REFUS, "            # " + self.REFUS)])
+        self.rougit(replacements=[("            " + self.REFUS_NULL, "            # " + self.REFUS_NULL)])
+
+    def test_p24_71_mutation_fr_update_plusieurs_rangees_rougit(self):
+        self.rougit(replacements=[(self.N_RANGEES, 'if ($false) { throw "FR_UPDATE')])
+
+    def test_p24_71_mutation_la_valeur_d_avant_n_est_plus_celle_du_dry_run_rougit(self):
+        # `$old` pris ailleurs que de la mesure du dry-run : la comparaison ne garde plus rien.
+        ns = load_source(mutated_source([(self.BOUCLE, self.BOUCLE.replace(
+            "$old = $w.db_value", "$old = $w.value"))]))
+        with self.assertRaises(AssertionError):
+            self.check(ns["WRITER_PS"])
+
+    # -- ce qui est JOUE --------------------------------------------------------------
+    def jouees(self, b):
+        lignes = b[b.index(self.DEBUT):]
+        fin_null = lignes.index("\n        }") + len("\n        }")
+        fin_ordinal = lignes.index("\n        }", fin_null) + len("\n        }")
+        return lignes[:fin_ordinal]
+
+    def variantes(self):
+        """(nom, remplacements sur les lignes jouees, cas qui DOIT changer). Chaque variante
+        retire UNE decision — dans une COPIE des lignes ; les lignes reelles sont jouees
+        en premier."""
+        return [
+            # `-eq` : l'egalite de PowerShell, insensible a la casse — l'analogue, jouable
+            # ici, du classement que web2 deduit de la colonne.
+            ("egalite_insensible_a_la_casse", [(self.ORDINAL, "($cur -eq $old)")], "la_casse_a_change"),
+            ("lit_l_identifiant", [("GetValue(1)", "GetValue(0)")], "base_intacte"),
+            ("refus_neutralise", [(self.IF, "if ($false) {")], "la_valeur_a_change"),
+            ("lecteur_non_ferme", [("$cur = $r.GetValue(1); $r.Close()", "$cur = $r.GetValue(1)")],
+             "base_intacte"),
+            ("sans_refus_de_rangee_absente", [(self.PAS_DE_RANGEE, 'if ($false) { throw "FR_UPDATE')],
+             "plus_de_rangee_dim_0"),
+            # Le refus de la base NULL neutralise : NULL_SQL lu comme vide vaut le vide
+            # mesure — la base s'ecrit. C'est l'ecriture que ce grain interdit.
+            ("base_null_acceptee", [(self.IF_NULL, "if ($false) {")], "base_NULL_mesuree_vide"),
+            # Le refus ordinal en commentaire : un bloc vide, qui n'ecarte plus rien.
+            ("refus_ordinal_commente", [("            " + self.REFUS, "            # " + self.REFUS)],
+             "la_valeur_a_change"),
+        ]
+
+    def fonction(self, nom, lignes):
+        return ("function Invoke-FrUpdate-%s {\n    param($r, $old)\n"
+                "    $cmd = [pscustomobject]@{}\n"
+                "    $cmd | Add-Member -MemberType ScriptMethod -Name ExecuteReader -Value "
+                "{ return $script:lecteur }\n"
+                "    $guid = \"G\"; $field = \"F\"\n%s\n}\n" % (nom, lignes))
+
+    def jouer(self, ps, binaire):
+        """Un processus PowerShell : les lignes reelles et leurs variantes, tous les cas."""
+        reel = self.jouees(self.block(ps))
+        self.assertEqual(len(reel.split("\n")), 9, reel)   # rien d'autre entre elles
+        variantes = [("reel", reel)]
+        for nom, remplacements, _ in self.variantes():
+            t = reel
+            for aiguille, remplace in remplacements:
+                assert t.count(aiguille) == 1, f"aiguille de variante introuvable ou ambigue: {aiguille[:60]!r}"
+                t = t.replace(aiguille, remplace)
+            variantes.append((nom, t))
+        d = pathlib.Path(tempfile.mkdtemp(prefix="frupdate-"))
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "harnais.ps1").write_text(
+            HARNAIS_FRU_PS % "".join(self.fonction(n, t) for n, t in variantes),
+            encoding="utf-8-sig")
+        (d / "cas.json").write_text(json.dumps(
+            [{"nom": n, "lue": lue, "avant": avant} for n, lue, avant, _ in self.CAS]), encoding="utf-8")
+        env = os.environ.copy()
+        env.update(FRU_CASES=str(d / "cas.json"), FRU_VARIANTES="|".join(n for n, _ in variantes))
+        p = subprocess.run([binaire, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                            "-File", str(d / "harnais.ps1")],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           env=env, timeout=300)
+        vus = {}
+        for l in p.stdout.splitlines():
+            c = l.split("|")
+            if c[0] == "CAS" and len(c) >= 5:
+                vus[(c[1], c[2])] = (c[3] == "True", "|".join(c[4:]))
+        self.assertEqual(p.returncode, 0, p.stderr[-800:])
+        self.assertEqual(len(vus), len(self.CAS) * len(variantes), (p.stdout[-800:], p.stderr[-800:]))
+        return vus
+
+    def test_p24_71_le_bloc_fr_update_est_jouee_sous_powershell(self):
+        dispo = powershell_disponibles()
+        if not dispo:
+            if os.environ.get("CI"):
+                self.fail("CI sans PowerShell : le bloc FR_UPDATE ne peut pas etre joue (instrument absent)")
+            self.skipTest("aucun PowerShell sur cette machine : bloc LU, pas JOUE")
+        attendu = {n: (True, self.ISSUES[issue]) for n, _, _, issue in self.CAS}   # lecteur ferme partout
+        for binaire in dispo:
+            with self.subTest(shell=binaire):
+                vus = self.jouer(load_tool().WRITER_PS, binaire)
+                for n, issue in attendu.items():
+                    self.assertEqual(vus[("reel", n)], issue, n)
+                for v, _, temoin in self.variantes():
+                    self.assertNotEqual(vus[(v, temoin)], vus[("reel", temoin)], (v, temoin))
+                # Le cas de la reserve, dans les deux sens : la base qui n'a change que par la
+                # casse est REFUSEE par le bloc reel, et PASSEE des que la comparaison redevient
+                # une egalite insensible a la casse.
+                self.assertEqual(vus[("reel", "la_casse_a_change")], (True, self.ISSUES["REFUS"]))
+                self.assertEqual(vus[("egalite_insensible_a_la_casse", "la_casse_a_change")], (True, "PASSE"))
+                # La base NULL, dans les deux sens : refusee par le bloc reel — mesuree
+                # vide, elle ne vaut le vide qu'une fois son refus neutralise.
+                self.assertEqual(vus[("reel", "base_NULL_mesuree_vide")], (True, self.ISSUES["NULL"]))
+                self.assertEqual(vus[("base_null_acceptee", "base_NULL_mesuree_vide")], (True, "PASSE"))
 
 
 if __name__ == "__main__":

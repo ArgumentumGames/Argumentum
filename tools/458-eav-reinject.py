@@ -62,7 +62,8 @@ preservation « #2181 identique » n'accepte cette reecriture que pour CE nom, e
 alors que la base vaut exactement le registre, sur la rangee mesuree au dry-run. Sans
 le nom, rien ne change : le bloc reste FR_EXCLUDED, et la sortie, le rapport et le
 fichier de resultat sont ceux d'avant, octet pour octet (deux phrases pres, qui
-disaient qu'aucune option ne levait l'exclusion).
+disaient qu'aucune option ne levait l'exclusion ; et la cle `nature` du rapport,
+ajoutee par P24-71).
 
 CARTE D'APPS NOMMEE (--app-map APP_REGISTRE:APP_CIBLE ; P24-67, arbitrage ai-01
 c.7256010935). G2 reconnait une app cible par son CONTENU fr. Une app du registre qui
@@ -90,6 +91,11 @@ explicites (--fr-exclude guid:field ; par defaut le bloc #2181, ou la prod est e
 avance) et sauf references 'file:NNN' (FR_DB_LOCAL : id ADAM locaux a la base, jamais
 ecrits cross-base). La valeur anterieure de chaque base reecrite est sauvegardee dans
 --backup-dir AVANT la transaction. Une base absente (FR_MISSING) refuse l'apply.
+Dans la transaction, chaque base reecrite est relue sous verrou et doit valoir ENCORE
+ce que le dry-run a mesure — comparaison ORDINALE, comme --force (P24-71) : une base
+qui n'en differe que par la casse est un ROLLBACK, pas une ecriture. Une base fr NULL
+est un ROLLBACK aussi, nomme comme tel : le dry-run la lit comme vide, et une
+reecriture n'en remplit pas une.
 
 PRESERVATION (controle avant ET apres, dans la meme transaction). Le contenu propre a
 la cible ne doit pas bouger : bloc #2181 et les 7 entites #2182 (recherchees par
@@ -105,7 +111,9 @@ RAPPORT FR (P24-70). La liste FR_DRIFT s'ecrit dans `<--report-dir ou --backup-d
 fr-drift-report.json`, ou dans `--fr-report` ; plus jamais dans le repertoire courant.
 En apply, apres les refus ; en dry-run, en fin de passe. Un chemin dans l'arbre du
 depot est refuse avant toute ecriture ; en dry-run sans dossier, il n'est pas ecrit
-(une ligne NOTE le dit, le verdict ne change pas).
+(une ligne NOTE le dit, le verdict ne change pas). Il decrit le PLAN mesure au
+dry-run (cle `nature`) : en apply il est ecrit AVANT la transaction et ne dit pas
+si elle a ete commise.
 
 USAGE
   python tools/458-eav-reinject.py --config DNNPlatform/web.config            # dry-run
@@ -855,6 +863,14 @@ def named_cells_policy(actions, fr_actions) -> list[dict]:
 
 FR_REPORT_NAME = "fr-drift-report.json"
 
+# Ce que le rapport FR decrit (P24-71, lecture du merger de #2449, c.7311286113) : le PLAN
+# mesure au dry-run. En --apply il est ecrit apres les refus et AVANT la transaction — un
+# ROLLBACK du writer laisse donc ce fichier intact, avec ses listes. Il ne dit pas si
+# l'ecriture a eu lieu : le resultat se lit dans la sortie de l'outil.
+NATURE_RAPPORT_FR = ("PLAN mesure au dry-run. En --apply, ce rapport est ecrit AVANT la "
+                     "transaction : il ne dit pas si elle a ete commise — le resultat est dans "
+                     "la sortie de l'outil (COMMIT OK, ou ROLLBACK et son motif)")
+
 
 def repo_root_of(script_file):
     """Racine du depot portant le script : premier ancêtre (lui-même compris) qui contient
@@ -1113,8 +1129,9 @@ def main(argv=None) -> int:
     report_path = resolve_fr_report(args.fr_report, args.report_dir, args.backup_dir)
     report_payload = (
         # `fr_named` (bases fr reecrites NOMMEMENT, --fr-force) n'apparait que si le levier a
-        # servi : sans lui, le rapport est celui de master, octet pour octet.
-        json.dumps({"fr_drift": report,
+        # servi : sans lui, cette cle est absente.
+        json.dumps({"nature": NATURE_RAPPORT_FR,
+                    "fr_drift": report,
                     "app_map": app_map_info["evidence"],
                     "excluded": [
             {"key": f"{a['entity_guid']}/{a['field']}", "len_base": len(a["db_value"]),
@@ -1203,7 +1220,8 @@ def main(argv=None) -> int:
 
     fr_writes = [{**a, "op": "FR_UPDATE"} for a in fr_actions if a["op"] == "FR_DRIFT"]
     # Reecritures NOMMEES d'une base fr (--fr-force, P24-54) : la discipline de --force,
-    # une branche a part du writer — jamais le chemin FR_UPDATE (egalite SQL).
+    # une branche a part du writer — jamais le chemin FR_UPDATE (depuis P24-71, la
+    # meme comparaison ordinale).
     fr_writes += [{**a, "op": "FR_FORCE"} for a in fr_actions if a["op"] == "FR_FORCE"]
     writes = planned_writes(actions)
     n_forced = sum(1 for a in writes if a["op"] == "FORCE")
@@ -1446,8 +1464,9 @@ WHERE e.EntityGuid = @g AND e.AppId = @app AND c.Name = @ct AND a.StaticName = @
             # qu'elle porte ENCORE la valeur du dry-run — comparaison ORDINALE, parce que
             # l'egalite SQL suit le classement de la colonne — puis on l'ecrit par son
             # ValueId : une rangee. Une valeur anterieure differente, ou la rangee
-            # disparue, est un ROLLBACK : rien n'est ecrase. Le chemin FR_UPDATE (egalite
-            # SQL sur la valeur d'avant) n'est pas pris pour une base nommee.
+            # disparue, est un ROLLBACK : rien n'est ecrase. Le chemin FR_UPDATE n'est
+            # pas pris pour une base nommee (il porte depuis P24-71 la meme comparaison
+            # ordinale, sans le nom).
             $cmd.Parameters.Clear()
             $cmd.CommandText = @"
 SELECT TOP 1 v.ValueId, CONVERT(nvarchar(max), v.[Value]) FROM TsDynDataValue v WITH (UPDLOCK,HOLDLOCK)
@@ -1477,25 +1496,35 @@ ORDER BY v.ValueId DESC
         # peut en porter plusieurs (mesure 20/11 : 961 paires). Le choix du ValueId MAX
         # est un choix de DETERMINISME — la relecture in-tx relira la meme rangee que
         # l'ecriture. Il n'etablit pas laquelle de ces rangees le site rend (M1/M3).
+        # P24-71 : la discipline de FR_FORCE (reserve de web2, c.7264864139). La valeur
+        # d'avant est comparee ORDINALEMENT, et plus par egalite SQL dans le UPDATE —
+        # l'egalite SQL suit le classement de la colonne (casse, espaces de fin). Une
+        # base qui n'en differe que par la casse est un ROLLBACK, pas une ecriture.
+        # Une base fr NULL est un ROLLBACK nomme : le dry-run la lit comme vide
+        # (`row["val"] or ""`), l'ancien `UPDATE ... AND v.[Value]=@old` ne la touchait
+        # jamais — ce chemin resserre, il n'elargit pas ce qui s'ecrit.
         $cmd.Parameters.Clear()
         $cmd.CommandText = @"
-SELECT MAX(v.ValueId) FROM TsDynDataValue v WITH (UPDLOCK,HOLDLOCK)
+SELECT TOP 1 v.ValueId, CONVERT(nvarchar(max), v.[Value]) FROM TsDynDataValue v WITH (UPDLOCK,HOLDLOCK)
 LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId
 WHERE v.EntityId=@e AND v.AttributeId=@a AND vd.ValueId IS NULL
+ORDER BY v.ValueId DESC
 "@
         [void]$cmd.Parameters.Add("@e",[System.Data.SqlDbType]::Int); $cmd.Parameters["@e"].Value=$eid
         [void]$cmd.Parameters.Add("@a",[System.Data.SqlDbType]::Int); $cmd.Parameters["@a"].Value=$aid
-        $vid0 = $cmd.ExecuteScalar()
-        if ($null -eq $vid0) { throw "FR_UPDATE $guid.$field : aucune rangee dim-0 (base modifiee depuis le dry-run?)" }
-
+        $r = $cmd.ExecuteReader()
+        if (-not $r.Read()) { $r.Close(); throw "FR_UPDATE $guid.$field : aucune rangee dim-0 (base modifiee depuis le dry-run?)" }
+        $vid0 = [int]$r.GetInt32(0); $cur = $r.GetValue(1); $r.Close()
+        if ($null -eq $cur -or $cur -is [System.DBNull]) {
+            throw "FR_UPDATE $guid.$field : la base fr est NULL (le dry-run l'a lue comme vide) - ROLLBACK"
+        }
+        if (-not [string]::Equals([string]$cur, [string]$old, [System.StringComparison]::Ordinal)) {
+            throw "FR_UPDATE $guid.$field : la valeur en base n'est plus celle du dry-run - ROLLBACK"
+        }
         $cmd.Parameters.Clear()
-        $cmd.CommandText = @"
-UPDATE v SET v.[Value]=@v FROM TsDynDataValue v
-WHERE v.ValueId=@vid0 AND v.[Value]=@old
-"@
+        $cmd.CommandText = "UPDATE TsDynDataValue SET [Value]=@v WHERE ValueId=@vid0"
         [void]$cmd.Parameters.Add("@v",[System.Data.SqlDbType]::NVarChar,-1); $cmd.Parameters["@v"].Value=$val
-        [void]$cmd.Parameters.Add("@old",[System.Data.SqlDbType]::NVarChar,-1); $cmd.Parameters["@old"].Value=$old
-        [void]$cmd.Parameters.Add("@vid0",[System.Data.SqlDbType]::Int); $cmd.Parameters["@vid0"].Value=[int]$vid0
+        [void]$cmd.Parameters.Add("@vid0",[System.Data.SqlDbType]::Int); $cmd.Parameters["@vid0"].Value=$vid0
         $n = $cmd.ExecuteNonQuery()
         if ($n -ne 1) { throw "FR_UPDATE $guid.$field : $n rangee(s) touchee(s), attendu 1 (base modifiee depuis le dry-run?)" }
         $frupdated++
