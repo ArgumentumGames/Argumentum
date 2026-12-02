@@ -21,8 +21,8 @@ CE QUI EST EPINGLE :
      depuis l'ancienne vue (`text`, `desc`, `path`).
   3. La cascade : langue demandee, puis anglais, puis valeur sans langue, dans cet ordre.
   4. Les 8 langues : l'ensemble admis et les libelles du lien sont les memes 8 codes.
-  5. Le lien : l'attribut `Link` n'existe pas sur l'import courant ; aucun `href` n'est
-     ecrit sans la garde de nullite.
+  5. Le lien : aucun `href` sans garde non vide et prefixes http:// ou https://.
+     Ce contrat textuel ne prouve pas le comportement du navigateur.
 
 Chaque regle a son mutant : un texte qui la viole doit faire echouer cette regle seule.
 """
@@ -104,13 +104,16 @@ def check_languages(text):
 
 
 def check_link(text):
-    guard = "if (!string.IsNullOrWhiteSpace(fallacy.Link))"
+    guard = ('if (!string.IsNullOrWhiteSpace(fallacy.Link) &&\n'
+             '           (fallacy.Link.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||\n'
+             '            fallacy.Link.StartsWith("https://", StringComparison.OrdinalIgnoreCase))) {')
     href = 'href="@fallacy.Link"'
-    if href not in text:
-        return "la vue n'ecrit plus le lien externe"
+    text = text.replace("\r\n", "\n")
     g = text.find(guard)
-    if g < 0 or text.find(href) < g or text.find("</a>", g) - g > 400:
-        return "un href est ecrit sans la garde de nullite sur Link"
+    if g < 0 or not re.match(r'\s*<a href="@fallacy\.Link"[^>]*>.*?</a>\s*}', text[g + len(guard):], re.S):
+        return "le lien n'est pas directement garde par la validation http/https et la non-nullite"
+    if text.count(href) != 1:
+        return "la vue doit ecrire un seul lien externe garde"
     return None
 
 
@@ -149,7 +152,8 @@ def mutants(text, checks=CHECKS):
         "attributs": ('loc(f, "Link")', 'loc(f, "path")'),
         "cascade": ('new[] { lang, "en" }', 'new[] { "en", lang }'),
         "langues": ('{ "fa", "بیشتر بدانید" }, ', ''),
-        "lien": ('if (!string.IsNullOrWhiteSpace(fallacy.Link)) {', 'if (true) {'),
+        "lien": ('fallacy.Link.StartsWith("https://", StringComparison.OrdinalIgnoreCase)',
+                 'fallacy.Link.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase)'),
     }
     failures = []
     for name, (old, new) in replace.items():
@@ -213,7 +217,6 @@ def main():
         print("vue introuvable : %s" % view)
         return 1
     text = view.read_text(encoding="utf-8")
-    lines, rc = verdict(text, CHECKS, BENCH.is_file())
     lines, rc = verdict(text, CHECKS, BENCH.is_file())
     print("\n".join(lines))
     if "--self-test" in sys.argv[1:]:
