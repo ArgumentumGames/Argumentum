@@ -2,7 +2,7 @@
   "id": "a8948bb2-1194-4858-a57b-3fc19edf3f75",
   "version": "2.0",
   "name": "Argumentum",
-  "url": "http://argumentum.myia.org",
+  "url": "https://www.argumentum.games",
   "tests": [{
     "id": "f941ac4a-49af-4c2d-89d3-27ea85e12c37",
     "name": "test falacies front",
@@ -88,6 +88,6 @@
     "timeout": 300,
     "tests": ["f941ac4a-49af-4c2d-89d3-27ea85e12c37"]
   }],
-  "urls": ["http://argumentum.myia.org/"],
+  "urls": ["https://www.argumentum.games/"],
   "plugins": []
 }

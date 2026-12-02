@@ -9,8 +9,9 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``f6e002faf4897bc8``,
-    depuis P24-81 (#135) le 02/12 ; avant : ``69299b1e3ea8359b`` (P24-73),
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``339ed8cb5cb3fd49``,
+    depuis P24-82 (#2173) le 02/12 ; avant : ``f6e002faf4897bc8`` (P24-81, 02/12),
+    ``69299b1e3ea8359b`` (P24-73),
     ``2f1794e5ca586301`` (P24-65, 29/11),
     ``7f1fb16617e1ec53`` (#2399, 26/11),
     ``caab704810924fb0`` (P23-36, 25/11), ``fc23b9a748ce3758`` (P24-32), ``277aac83e0b71e64``) ;
@@ -20,9 +21,13 @@ Auto-checks (each one a STOP, exit non nul) :
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = 0890b5f523d2ae950fe2ffc69e5403fa127216260ee992f14377bbab01cf11e3 (1 083 582 octets).
+  sha256 = 9f13c45b9b1f0df085bcda182b9d4d9e3afe796e2efd892029c1d437d4550108 (1 083 600 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
-  - f6e002fa… (1 092 408 octets) : celle en tête, P24-81 (#135, 02/12) ;
+  - 339ed8cb… (1 092 426 octets) : celle en tête, P24-82 (#2173, 02/12) après le passage en https
+    de 17 adresses réparties sur 9 cellules (le vestige argumentum.myia.org vers le domaine
+    canonique, 1 cellule ; les deux liens des remerciements, 8 cellules × 2 ; +18 octets) —
+    673 -> 21 -> 652 inchangé, contrôle cellule à cellule de la dérivée : 9 cellules, les 9 du grain ;
+  - f6e002fa… (1 092 408 octets) : 0890b5f5… (1 083 582 octets), P24-81 (#135, 02/12) ;
   - 69299b1e… (1 091 631 octets) : d920e65d… (1 081 676 octets), P24-73 ;
   - 92bf1e06… (1 166 864 octets) : calculée par ai-01 sur le blob master ;
   - fc23b9a7… (1 166 868 octets) : re-mesurée par po-2024 (P24-32, 24/11) ;
@@ -48,7 +53,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == 'f6e002faf4897bc8', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == '339ed8cb5cb3fd49', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
