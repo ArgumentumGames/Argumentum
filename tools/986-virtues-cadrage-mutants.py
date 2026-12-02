@@ -49,6 +49,15 @@ FAILING = L('    print("→ FAIL (%d défaut%s)" % (len(defects), "" if len(defe
 # (ce que FAIT le mutant, texte à remplacer, texte de remplacement)
 MUTANTS = [
     # ------------------------------------------------------------ lecture du CSV
+    ("csv — un CSV qui n'est pas de l'UTF-8 n'est plus refusé",
+     L('    try:', '        text = blob.decode("utf-8-sig")', '    except UnicodeDecodeError as exc:',
+       '        raise Instrument("le CSV n\'est pas de l\'UTF-8 (%s)" % exc)'),
+     L('    try:', '        text = blob.decode("utf-8-sig")', '    except UnicodeDecodeError as exc:',
+       '        ' + NO, '            raise')),
+    ("fichier — une source qui n'est pas de l'UTF-8 n'est plus refusée",
+     L('            raise Instrument("%s n\'est pas de l\'UTF-8 (%s) — un `>` de Windows PowerShell 5.1 écrit de l\'UTF-16"',
+       '                             % (shown(path, root), exc))'),
+     '            ' + NO + '\n                pass'),
     ("csv — le BOM devient une lettre du premier nom de colonne",
      r'''blob.decode("utf-8-sig")''', r'''blob.decode("utf-8")'''),
     ("csv — des colonnes en double dans l'en-tête ne sont plus refusées",

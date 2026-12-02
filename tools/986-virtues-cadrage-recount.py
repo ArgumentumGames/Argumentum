@@ -122,7 +122,11 @@ def git_blob(root, ref, path):
 
 def load_csv(blob):
     """Toutes les rangées du CSV. Le BOM n'est pas une lettre du premier nom de colonne."""
-    reader = csv.DictReader(io.StringIO(blob.decode("utf-8-sig"), newline=""))
+    try:
+        text = blob.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise Instrument("le CSV n'est pas de l'UTF-8 (%s)" % exc)
+    reader = csv.DictReader(io.StringIO(text, newline=""))
     names = reader.fieldnames or []
     if len(set(names)) != len(names):
         raise Instrument("en-tête du CSV : colonnes en double")
@@ -609,6 +613,16 @@ def shown(path, root):
         return path
 
 
+def utf8(path, root=ROOT):
+    """Le texte d'un fichier en UTF-8. Un `>` de Windows PowerShell 5.1 écrit de l'UTF-16."""
+    with io.open(path, encoding="utf-8") as handle:
+        try:
+            return handle.read()
+        except UnicodeDecodeError as exc:
+            raise Instrument("%s n'est pas de l'UTF-8 (%s) — un `>` de Windows PowerShell 5.1 écrit de l'UTF-16"
+                             % (shown(path, root), exc))
+
+
 def run(argv=None, root=ROOT):
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -625,15 +639,13 @@ def run(argv=None, root=ROOT):
     root = args.repo
     try:
         nodes = load_csv(git_blob(root, args.ref, CSV_PATH))
-        with io.open(args.note, encoding="utf-8") as handle:
-            note = parse_note(handle.read())
+        note = parse_note(utf8(args.note, root))
         sources = []
         for path, reader in ((args.proposition, parse_proposition), (args.audit, parse_audit)):
             if not path:
                 sources.append(None)
                 continue
-            with io.open(path, encoding="utf-8") as handle:
-                sources.append(reader(handle.read()))
+            sources.append(reader(utf8(path, root)))
     except (Instrument, OSError) as exc:
         print("→ INSTRUMENT : %s" % exc)
         return 2

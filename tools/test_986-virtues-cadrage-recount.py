@@ -26,12 +26,21 @@ CE QUI EST ÉPINGLÉ
          jalonné », dans les quatre sorts du pk 89
   13-15 table absente (INSTRUMENT, jamais PASS), table vide (mesuré), table dans un bloc de
          code (non lue) ; tableau des chiffres ; table des négations
-  16    CSV illisible : INSTRUMENT
+  16    CSV illisible : INSTRUMENT — y compris un CSV qui n'est pas de l'UTF-8, dont le
+         décodage planterait et rendrait le code de FAIL
   17-22 l'audit ; la proposition carte à carte ; un sort faux dans les deux tables, vu par les
          chiffres annoncés ; cartes absentes ; bilan et annonces de la proposition ; sources
          illisibles
   23-25 par la ligne de commande, sur un dépôt git jetable : 0 / 1 / 2, et le CSV lu dans le
-         blob, pas dans le fichier de travail
+         blob, pas dans le fichier de travail ; une note, une proposition ou un audit en
+         UTF-16 (ce qu'écrit un `>` de Windows PowerShell 5.1) rendent 2, pas un traceback
+
+LES DEUX HELPERS. `verdict(read)` attend un verdict et échoue NOMMÉMENT si un Instrument sort
+à la place ; `instrument(text, reader, expected)` attend INSTRUMENT et échoue nommément sur
+toute autre exception. Sans eux, retirer une garde laisserait sortir une exception, et la
+batterie de mutants compterait ces cas « rouges seulement par plantage » : vus, mais pas
+comme un refus nommé. Le code de sortie est affirmé AVANT la lecture de la dernière ligne de
+la sortie : un traceback laisse stdout vide, et un IndexError masquerait le défaut.
 
 CE QUI N'EST PAS ÉPINGLÉ : que la vraie note s'accorde avec le vrai CSV. C'est le rôle de
 l'instrument (`python -I tools/986-virtues-cadrage-recount.py --ref REF`) ; son résultat sur
@@ -383,15 +392,28 @@ class Contract(unittest.TestCase):
         """Un seul défaut, et c'est celui-ci."""
         self.exact(defects, pattern)
 
+    def verdict(self, read):
+        """Ce que dit `read()` — un Instrument levé là où un verdict est attendu est un échec, nommé."""
+        try:
+            return read()
+        except rec.Instrument as exc:
+            self.fail("Instrument levé là où un verdict était attendu : %s" % exc)
+
     def instrument(self, text, reader, expected):
         """Le texte est illisible pour l'instrument : INSTRUMENT, et rien d'autre — ni PASS ni FAIL.
 
         `expected` est le message exact ; préfixé par `re:`, une expression rationnelle entière
         (les messages qui portent un numéro de ligne).
         """
-        with self.assertRaises(rec.Instrument) as caught:
+        try:
             reader(text)
-        message = str(caught.exception)
+        except rec.Instrument as exc:
+            message = str(exc)
+        except Exception as exc:                             # pylint: disable=broad-except
+            # Une garde retirée laisse sortir une autre exception : vue, mais ce n'est pas un refus.
+            self.fail("autre exception que Instrument — %s : %s" % (type(exc).__name__, exc))
+        else:
+            self.fail("aucun Instrument levé")
         if expected.startswith("re:"):
             self.assertTrue(re.fullmatch(expected[3:], message, re.S), message)
         else:
@@ -595,9 +617,9 @@ class TotalsAgainstRows(Contract):
         self.exact(alone(note(negations=[]))[0], "pk 4 : négation absente de la table des négations",
                    "pk 5 : négation absente de la table des négations")
         in_code = note(block=table(BILAN_HEADER, [("Famille Un", 9, 9, 9, 9, 9)]))
-        self.assertEqual(alone(in_code)[0], [])                              # un tableau cité n'en est pas un
+        self.assertEqual(self.verdict(lambda: alone(in_code)[0]), [])          # un tableau cité n'en est pas un
         head_without_rule = note(tail=("", "| Chiffre | Valeur | Nature |", "| Paquet après | 9 | mesuré |"))
-        self.assertEqual(alone(head_without_rule)[0], [])                    # sans ligne de séparation : pas une table
+        self.assertEqual(self.verdict(lambda: alone(head_without_rule)[0]), [])  # sans ligne de séparation : pas une table
 
     def test_14_the_figure_table_is_read_line_by_line(self):
         self.only(judge(note(figures={"Cartes du deck": 5}))[0],
@@ -640,6 +662,8 @@ class TotalsAgainstRows(Contract):
                    "pk 4 : négation absente de la table des négations")
 
     def test_16_an_unreadable_csv_is_refused(self):
+        self.instrument(csv_bytes().decode("utf-8").encode("utf-16"), rec.load_csv,
+                        r"re:le CSV n'est pas de l'UTF-8 \(.*\)")   # un traceback rendrait le code de FAIL
         for blob, message in ((csv_bytes(nodes=[]), "le CSV ne contient aucune rangée"),
                               (b"pk,path\r\n1,0\r\n", "en-tête du CSV : colonne absente, 'depth'"),
                               (csv_bytes(header=list(rec.COLUMNS) + ["pk"]), "en-tête du CSV : colonnes en double"),
@@ -914,6 +938,15 @@ class CommandLine(Contract):
                 self.assertTrue(out.splitlines()[-1].startswith("→ INSTRUMENT : "))
         code, _ = repo.run(proposition=repo.write("illisible.md", "aucune table"))
         self.assertEqual(code, 2)
+        for name in ("note", "proposition", "audit"):
+            with self.subTest(source=name, encoding="utf-16"):
+                path = repo.write("utf16-" + name, "texte")
+                repo.write_bytes("utf16-" + name, "texte".encode("utf-16"))
+                code, out = repo.run(**{name: path})
+                # Un traceback rendrait le code de FAIL, sortie standard vide.
+                self.assertEqual(code, 2, "code %r, sortie standard %r" % (code, out))
+                last = out.splitlines()[-1]
+                self.assertTrue(last.startswith("→ INSTRUMENT : utf16-" + name + " n'est pas de l'UTF-8 ("), last)
         trapped = [dict(row, title_fr="Titre un PIÉGÉ") if row["pk"] == "1" else row for row in NODES]
         repo.write_bytes(rec.CSV_PATH, csv_bytes(trapped))
         code, out = repo.run()                                                  # fichier de travail seul : rien
