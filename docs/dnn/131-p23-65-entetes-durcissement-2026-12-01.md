@@ -15,9 +15,12 @@ Les paliers suivent la décision d'ai-01 sur #131 (commentaire 7290824262) :
 | Palier | Ce qui est écrit | Commande |
 |---|---|---|
 | 1 (défaut) | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (valeur paramétrable), et `requireSSL="true"` sur `<httpCookies>` | `-Palier 1` |
-| 3 | `Strict-Transport-Security: max-age=N` | `-Palier 3 [-HstsMaxAge 300|86400|31536000] [-HstsConfirmeCertificat]` |
+| 3 | `Strict-Transport-Security: max-age=N` | `-Palier 3 [-HstsMaxAge 300\|86400\|31536000] [-HstsConfirmeCertificat]` |
+| anonymousIdentification (P23-73) | Uniquement `cookieRequireSSL="false"` → `"true"` sur l'unique élément `<anonymousIdentification>` sous `<configuration><system.web>` | `-Palier anonymousIdentification` |
 
 Le palier 2 (CSP en `Report-Only`) n'est **pas** couvert : sa valeur attend l'inventaire des origines de P23-66.
+
+Pour ce palier isolé, l'élément absent, doublé, mal placé, sans attribut ou portant une valeur différente de `false` est refusé ; la valeur déjà `true` est également refusée, et non traitée comme `DEJA PRESENT`. Le résultat est comparé au document et au texte d'origine avant écriture. L'essai sur le fichier servi et toute pose restent du ressort de web2 ; ce test local ne les constitue pas.
 
 Trois issues, trois codes de sortie :
 
@@ -33,7 +36,7 @@ Le critère de la confirmation (certificat valide sur chaque nom d'hôte desserv
 
 ## Ce qui le prouve
 
-[`131-entetes-durcissement-autotest.ps1`](131-entetes-durcissement-autotest.ps1) écrit dix fichiers `web.config` **fictifs**, portant un faux secret (`SYNTHETIC-SECRET-MARKER`), et donne **48 contrôles, 0 échec** :
+[`131-entetes-durcissement-autotest.ps1`](131-entetes-durcissement-autotest.ps1) écrit des fichiers `web.config` **fictifs**, portant un faux secret (`SYNTHETIC-SECRET-MARKER`). Les 48 contrôles d'origine couvrent les paliers 1 et 3 :
 
 - C1 dry-run n'écrit rien ; C2 les octets écrits sont exactement ceux attendus, construits indépendamment (BOM et CRLF conservés, une sauvegarde identique à l'original) ;
 - C3 idempotence ; C4 valeur différente refusée ; C5 plafond HSTS, avec et sans confirmation ;
@@ -42,7 +45,16 @@ Le critère de la confirmation (certificat valide sur chaque nom d'hôte desserv
 - C11 `<remove>` et `<clear>` dans `<customHeaders>` : laissés en place, les entrées nouvelles arrivent **après le dernier enfant** ; un enfant inconnu reste refusé ; deux mutants de plus (refus de `<remove>` remis ; entrées écrites avant les enfants existants) sont vus ;
 - C10 aucune exécution n'a imprimé le faux secret.
 
-L'autotest est rejoué par la suite xunit (`DnnHeadersHardeningContractTests`, 3 tests) sous Windows PowerShell 5.1, ainsi que deux contrats lis dans le source : le plafond est devant l'écriture, et la seule valeur réécrite est `requireSSL`.
+Le palier `anonymousIdentification` (P23-73) ajoute **51 contrôles**, mesurés le 2026-12-02 sous Windows PowerShell 5.1, toujours sur fichiers fictifs :
+
+- à blanc : rien d'écrit, plan, taille, empreinte du résultat et écart mesuré ;
+- avec `-Apply` : octets écrits identiques à un attendu construit indépendamment (UTF-8 avec et sans BOM, CRLF et LF ; UTF-16 LE avec BOM), sauvegarde et empreinte conformes ;
+- refus (sortie 2, fichier intact, pas de sauvegarde) : élément absent, en double, hors de `<system.web>`, attribut absent ou d'une autre valeur, déjà à `true` même avec `-Apply`, `-Apply` sans `-BackupDir` ; un palier inconnu est refusé par le paramètre lui-même ;
+- cas pièges : espaces autour de `=`, guillemets simples, `>` dans une valeur, sosies dans un commentaire et dans la valeur d'un autre attribut ; le palier s'applique sans `<customHeaders>` ni `<httpCookies>` ; le palier 1, sur un fichier qui porte l'élément, n'y touche pas ;
+- un contrôle inverse : la comparaison d'octets voit un écart d'un bit ;
+- quatre **mutants** exécutés avec `-Apply` : aucun n'écrit sur son cas. Trois sont arrêtés par une autre garde du script, le quatrième refuse un cas que le script traite. Ils montrent que ces contrôles voient le changement, pas qu'une écriture fautive aurait eu lieu.
+
+L'autotest est appelé par la suite xUnit (`DnnHeadersHardeningContractTests`) sous Windows PowerShell 5.1. Les contrats lisent aussi dans le source le plafond HSTS et les deux changements d'attributs distincts ; les octets sont vérifiés par l'autotest, pas par ces recherches textuelles.
 
 ## Incident du 2026-12-01 : l'outil a refusé le fichier servi
 
