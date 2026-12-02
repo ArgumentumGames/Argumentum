@@ -96,6 +96,26 @@ GUID:CHAMP` la leve pour UN nom, le sien. Neuf proprietes de plus :
   L9  le post-contrat de `run_writer` n'accepte la base changee que pour LE nom, UNE
       fois, la base valant le registre sur la rangee mesuree avant, #2182 intact.
 
+LISTE FERMEE du levier (P24-81, #135 c.7345303588). `--fr-force` accepte trois noms, plus
+un : le bloc, et la base fr `Link` des deux cartes de telechargement (6A24AE92… et
+C50AC298…). Decision de coordination du 02/12, revocable par l'owner. Sept proprietes de
+plus (`LevierListeFermee`) :
+  N1  la liste est fermee, et chaque entree cite sa decision ;
+  N2  un GUID arbitraire, un quasi-identique, un nom de la liste sous un autre champ :
+      REFUS avant toute lecture — le refus imprime la liste, avec ses decisions ;
+  N3  nommer une carte ne leve PAS l'exclusion par defaut du bloc ; le bloc nomme avec
+      une autre base est un REFUS — il s'ecrit seul ;
+  N4  CHAQUE nom doit etre au plan : le refus de perimetre nomme les absents, eux seuls ;
+  N5  replique hors ligne du plan attendu par W2-36 : perimetre borne aux 16 cellules
+      des deux cartes + les deux noms -> 2 FR_FORCE, 14 INSERT, rien d'autre, « plan
+      coherent » ; en --apply le writer recoit exactement cela ;
+  N6  la sauvegarde d'avant porte, pour chaque base nommee, SA rangee (ValueId lu a la
+      cible) — la sauvegarde inscrivait celle du bloc pour toute base nommee ;
+  N7  une entree retiree de la liste fait refuser SON nom.
+La garde « #2181 identique » est de plus JOUEE devant deux FR_FORCE de cartes, le bloc
+non nomme (`Garde2181Levier`) : intact il passe, modifie il refuse — la garde n'a pas
+change.
+
 CARTE D'APPS NOMMEE (P24-67, arbitrage ai-01 c.7256010935). G2 reconnait une app cible
 par son CONTENU fr : une app du registre qui n'a qu'UNE cellule de base fr devient
 irresolvable des que cette cellule change (mesure web2, W2-19 c.7251421746 : app 48,
@@ -1495,16 +1515,19 @@ class LevierBaseFrBloc(unittest.TestCase):
 
     # -- L3, L4, L5 : les refus ----------------------------------------------------
     def test_le_nom_faux_est_refuse_avant_toute_lecture(self):
-        # Un nom JUSTE mais pas le sien : l'outil refuse, et dit lequel il attend.
-        faux = {"un autre GUID": f"{self.h.B['entity_guid']}:Summary",
-                "un autre champ": f"{self.G}:Summary",
-                "le champ en minuscules": f"{self.G}:text"}
-        for label, nom in faux.items():
+        # Un nom JUSTE mais pas de la liste fermee (P24-81) : l'outil refuse, relit le
+        # nom refuse en entier, et imprime la liste acceptee avec ses decisions.
+        faux = {"un autre GUID": (f"{self.h.B['entity_guid']}:Summary",
+                                  self.h.B["entity_guid"], "Summary"),
+                "un autre champ": (f"{self.G}:Summary", self.G, "Summary"),
+                "le champ en minuscules": (f"{self.G}:text", self.G, "text")}
+        for label, (nom, g, f) in faux.items():
             rc, out = self.h.run_main(["--fr-force", nom])
-            self.assertEqual(rc, 1, (label, out[-400:]))
-            self.assertIn("REFUS: --fr-force n'accepte qu'un nom, celui de la base fr du "
-                          "bloc #2181", out, label)
-            self.assertIn(f"({self.G} champ Text) — refuse", out, label)
+            self.assertEqual(rc, 1, (label, out[-600:]))
+            self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee — "
+                          f"refuse : {g} champ {f}.", out, label)
+            self.assertIn(f"  - {self.G} champ Text : #2181 c.7218258887", out, label)
+        # Le cas des cartes (un quasi-identique, un autre champ) : `LevierListeFermee`.
         incomplets = ("8A8636A4:Text", self.G.replace("-", "") + ":Text", f"{self.G}:Text:fr",
                       f"{self.G}:", f"{self.G}::", "", ":Text")
         for nom in incomplets:
@@ -1583,6 +1606,427 @@ class LevierBaseFrBloc(unittest.TestCase):
         self.assertEqual(vu["fr"], [])
         self.assertEqual([n for n in vu["fichiers"] if "fr-force-prior" in n], [])
         self.assertNotIn("base(s) fr nommee(s)", out)
+
+
+class LevierListeFermee(unittest.TestCase):
+    """N1 a N7 (P24-81, #135 c.7345303588) : `--fr-force` accepte une LISTE FERMEE.
+
+    Trois noms, plus un : le bloc « L'argumentation » (P24-54), et la base fr `Link` des
+    deux cartes de telechargement de la page Cartes — la Print and Play allegee
+    (6A24AE92…) et l'affiche A0 (C50AC298…). Decision de coordination du 02/12,
+    revocable par l'owner : la page passe tout de suite sur la pre-version v2.1.0-review ;
+    le motif de la protection du 29/11 (#2181 c.7256008446, decision 1) tombe.
+
+    Le banc est celui de `PerimetreBorneOnlyCell`, COMPOSE (cf. `LevierBaseFrBloc`), plus
+    les deux cartes : au registre, une rangee chacune comme au registre officiel apres
+    P24-81 (content type Link, huit URL de la pre-version) ; sur la cible synthetique,
+    une base fr SERVIE differente par carte (ValueId 601 et 602), sans lien de dimension
+    — les 7 traductions sont a inserer. Valeurs servies, ids et numeros de dimension sont
+    SYNTHETIQUES : cette suite ne lit aucune base.
+    """
+    BLOC = "8A8636A4-069A-4692-A139-4773B161931B"
+    LIGHT = "6A24AE92-8177-44EF-841B-6A7C41937597"
+    A0 = "C50AC298-0283-46F8-A86D-72E5115F7BF5"
+    PREF = "https://github.com/ArgumentumGames/Argumentum/releases/download/v2.1.0-review/"
+    FICHIER = {LIGHT: "Argumentum_TarotCards_Print.Play_Light_A4_%s.pdf",
+               A0: "Argumentum_Fallacies_Web_A0_%s.pdf"}
+    SERVI = {LIGHT: "/Portals/1/Downloads/light-servi.pdf",   # SYNTHETIQUE
+             A0: "/Portals/1/Downloads/a0-servi.zip"}         # SYNTHETIQUE
+    VID = {LIGHT: 601, A0: 602}
+    ENTITE = {LIGHT: 14001, A0: 14002}
+
+    class Cible:
+        """La cible du banc, PLUS les deux cartes (bases fr servies, sans dimension)."""
+
+        def __init__(self, base, lignes):
+            self.base, self.lignes = base, lignes
+            self.sqls = base.sqls
+
+        def rows(self):
+            return self.base.rows() + self.lignes
+
+        def __call__(self, conn, sql):
+            if "ORDER BY app, entity_guid, field, dimension_id, vid" in sql:
+                self.sqls.append(sql)
+                return self.rows()
+            if "FROM TsDynDataDimension" in sql:
+                # Les 7 cultures de la zone 3, numeros 31 a 37 (SYNTHETIQUES).
+                spec = importlib.util.spec_from_file_location(
+                    "eavexp_probe3", HERE / "458-eav-content-export.py")
+                exp = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(exp)
+                cultures = [e for e in sorted(exp.DIM_EXTERNAL_KEY.values()) if e != "fr-FR"]
+                return [{"id": 31 + i, "ext": ext, "zone": 3} for i, ext in enumerate(cultures)]
+            if "ct.Name IN" in sql and "vd.ValueId IS NULL" in sql:  # build_app_map
+                # Les cartes sont candidates de l'app 33 sans y dire le fr du registre.
+                return self.base(conn, sql) + [
+                    {"app": 33, "g": l["entity_guid"], "f": l["field"], "val": l["val"]}
+                    for l in self.lignes]
+            return self.base(conn, sql)
+
+    def setUp(self):
+        self.h = PerimetreBorneOnlyCell(methodName="test_parse_only_cell_formes")
+        self.h.setUp()
+        self.addCleanup(self.h.doCleanups)
+        self.mod = self.h.mod
+        for g in (self.LIGHT, self.A0):
+            self.ajoute_au_registre(g, self.url(g, "fr"))
+        self.h.log = self.Cible(self.h.log, [
+            {"app": 33, "entity_guid": g, "entity_id": self.ENTITE[g], "field": "Link",
+             "dimension_id": None, "vid": self.VID[g], "val": self.SERVI[g]}
+            for g in (self.LIGHT, self.A0)])
+
+    def url(self, g, lang):
+        return self.PREF + self.FICHIER[g] % lang
+
+    def ajoute_au_registre(self, g, fr):
+        """Une rangee de carte, comme au registre officiel apres P24-81."""
+        with open(self.h.registry, "a", newline="", encoding="utf-8") as fh:
+            vals = [f"{g}|Link", "33", "Link", g, "Link", "Hyperlink", "editorial", fr]
+            vals += [self.url(g, lang) for lang in self.mod.LANGS]
+            fh.write(",".join('"%s"' % v for v in vals) + "\r\n")
+
+    def cartes(self):
+        return [(self.LIGHT, "Link"), (self.A0, "Link")]
+
+    def argv(self, perimetre=(), noms=()):
+        """`--only-cell` sur les 8 langues de chaque (GUID, champ) + un `--fr-force` par nom."""
+        argv = []
+        for g, f in perimetre:
+            for lang in ("fr",) + tuple(self.mod.LANGS):
+                argv += ["--only-cell", f"{g}:{f}:{lang}"]
+        for g, f in noms:
+            argv += ["--fr-force", f"{g}:{f}"]
+        return argv
+
+    def capteur(self, mod=None):
+        """`run_writer` remplace par un capteur, sur le module JOUE (cf. `LevierBaseFrBloc`) :
+        garde ce qui lui est transmis, et un instantane du dossier de sauvegarde au
+        moment de l'appel."""
+        cible = mod or self.h.mod
+        vu = {"appels": 0, "fr": None, "writes": None, "fichiers": None, "backup": None}
+
+        def sensor(conn, writes, fr_writes, pres_before, backup_dir, stamp, app_map):
+            vu["appels"] += 1
+            vu["fr"] = [dict(w) for w in fr_writes]
+            vu["writes"] = [dict(w) for w in writes]
+            vu["backup"] = pathlib.Path(backup_dir)
+            vu["fichiers"] = sorted(p.name for p in vu["backup"].iterdir())
+            return 0
+
+        original = cible.run_writer
+        cible.run_writer = sensor
+        self.addCleanup(setattr, cible, "run_writer", original)
+        return vu
+
+    def sur_une_copie(self, remplacements):
+        """Braque le banc sur une COPIE mutee de l'outil, pour la suite du cas.
+
+        Le capteur de `run_writer` y est pose d'office : le banc d'origine ne connait
+        que SON module, et un `--apply` joue sur la copie ne doit jamais atteindre le
+        vrai writer.
+        """
+        self.h.mod = NsView(load_source(mutated_source(remplacements)))
+        self.addCleanup(setattr, self.h, "mod", self.mod)
+        self.capteur()
+
+    # -- amorce ---------------------------------------------------------------------
+    def test_le_banc_parle_des_vraies_cartes(self):
+        # Sans cette amorce, tout ce qui suit eprouverait des GUID que l'outil ne connait pas.
+        self.assertEqual(self.mod.PRESERVED_2181_GUID, self.BLOC)
+        self.assertEqual(self.mod.DOWNLOAD_LIGHT_GUID, self.LIGHT)
+        self.assertEqual(self.mod.DOWNLOAD_A0_GUID, self.A0)
+        # Les longueurs du registre officiel (mesurees le 02/12 sur `6A24AE92…|Link`).
+        self.assertEqual((len(self.url(self.LIGHT, "fr")), len(self.url(self.A0, "fr"))), (126, 112))
+
+    # -- N1 ------------------------------------------------------------------------
+    def test_la_liste_est_fermee_et_chaque_entree_cite_sa_decision(self):
+        noms = self.mod.FR_FORCE_NAMES
+        self.assertEqual(set(noms), {(self.BLOC, "Text"), (self.LIGHT, "Link"), (self.A0, "Link")})
+        # Chaque decision se CITE : une issue et un commentaire, tous deux numerotes.
+        self.assertIn("#2181 c.7218258887", noms[(self.BLOC, "Text")])
+        self.assertIn("#2181 c.7256008446", noms[(self.BLOC, "Text")])
+        decision_cartes = "#135 c.7345303588 (decision de coordination du 02/12)"
+        self.assertEqual(noms[(self.LIGHT, "Link")], decision_cartes)
+        self.assertEqual(noms[(self.A0, "Link")], decision_cartes)
+
+    def test_chaque_nom_de_la_liste_est_accepte(self):
+        for g, f in ((self.BLOC, "Text"), (self.LIGHT, "Link"), (self.A0, "Link")):
+            with self.subTest(nom=f"{g}:{f}"):
+                rc, out = self.h.run_main(["--only-cell", f"{g}:{f}:fr", "--fr-force", f"{g.lower()}:{f}"])
+                self.assertEqual(rc, 0, out[-900:])
+                self.assertIn("base fr (dim-0) :\n  FR_FORCE: 1", out)
+                self.assertIn(f"  - {g} ", out)
+                self.assertIn("VERDICT: plan coherent, pret pour --apply", out)
+
+    # -- N2 ------------------------------------------------------------------------
+    def test_un_nom_hors_liste_est_refuse_avant_toute_lecture(self):
+        hors = {"un GUID arbitraire": "0F2E4C6A-1234-4ABC-9DEF-001122334455",
+                "la carte allegee, UN chiffre de difference": "6A24AE93" + self.LIGHT[8:],
+                "la carte A0, UN chiffre de difference": "C50AC299" + self.A0[8:],
+                "une carte sous un autre champ": self.LIGHT,
+                "le bloc sous un autre champ": self.BLOC,
+                "une autre entite du registre": self.h.B["entity_guid"]}
+        champs = {"une carte sous un autre champ": "LinkText", "le bloc sous un autre champ": "Summary",
+                  "une autre entite du registre": "Summary"}
+        for label, g in hors.items():
+            with self.subTest(cas=label):
+                rc, out = self.h.run_main(["--fr-force", f"{g}:{champs.get(label, 'Link')}"])
+                self.assertEqual(rc, 1, out[-600:])
+                self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee — refuse",
+                              out)
+                # Le refus imprime la liste acceptee — TOUTE la liste, et rien qu'elle.
+                liste = [l for l in out.splitlines() if l.startswith("  - ")]
+                self.assertEqual([l.split(" : ")[0] for l in liste],
+                                 [f"  - {self.BLOC} champ Text", f"  - {self.LIGHT} champ Link",
+                                  f"  - {self.A0} champ Link"], out[-700:])
+        # Un nom de la liste sans ses tirets n'est pas une cle : refus de FORME.
+        rc, out = self.h.run_main(["--fr-force", self.LIGHT.replace("-", "") + ":Link"])
+        self.assertEqual(rc, 1, out[-300:])
+        self.assertIn("REFUS: --fr-force mal forme", out)
+        self.assertEqual(self.h.log.sqls, [], "aucune lecture de la cible")
+
+    # -- N3 ------------------------------------------------------------------------
+    def test_nommer_une_carte_ne_leve_pas_l_exclusion_du_bloc(self):
+        noms = self.cartes()
+        # Plan complet, puis perimetre borne aux deux cartes et a la seule base fr du bloc.
+        for borne in (False, True):
+            with self.subTest(borne=borne):
+                argv = self.argv(noms, noms) if borne else self.argv((), noms)
+                if borne:
+                    argv = ["--only-cell", f"{self.BLOC}:Text:fr"] + argv
+                rc, out = self.h.run_main(argv)
+                # Le bloc n'est pas nomme : il reste sous l'exclusion par defaut.
+                self.assertIn("FR_EXCLUDED: 1", out, out[-900:])
+                self.assertIn("FR_FORCE: 2", out)
+                self.assertNotIn("8A8636A4-069A-4692-A139-4773B161931B Content.Text [fr]", out)
+        # Perimetre borne : le bloc, nomme par --only-cell mais pas par --fr-force, est la
+        # seule cellule ecartee — le verdict le dit a blanc…
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("plan coherent pour les 16 cellule(s) inscriptible(s) ; 1 nommee(s) "
+                      "EXCLUE(S) par la politique de base fr", out)
+        # …et l'apply le refuse, sans atteindre le writer.
+        vu = self.capteur()
+        rc, out = self.h.run_main(argv + ["--apply", "--backup-dir", str(self.h.tmp / "backup")])
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn("REFUS d'appliquer: cellule(s) nommee(s) exclue(s) par la politique "
+                      "de base fr", out)
+        self.assertEqual(vu["appels"], 0)
+
+    def test_mutation_la_ligne_de_master_leve_l_exclusion_des_qu_une_carte_est_nommee(self):
+        # `if named:` levait l'exclusion du bloc des qu'UN nom etait donne : nommer les
+        # deux cartes y rendait sa base FR_DRIFT — et le chemin commun la reecrivait en
+        # --apply (FR_UPDATE), alors que personne ne l'avait demande.
+        self.sur_une_copie([("    if levier in named:\n", "    if named:\n")])
+        vu = self.capteur()
+        rc, out = self.h.run_main(["--only-cell", f"{self.BLOC}:Text:fr"]
+                                  + self.argv(self.cartes(), self.cartes())
+                                  + ["--apply", "--backup-dir", str(self.h.tmp / "backup")])
+        self.assertEqual(rc, 0, out[-700:])
+        self.assertNotIn("FR_EXCLUDED", out)
+        self.assertIn("  FR_DRIFT: 1", out)
+        self.assertEqual([(w["entity_guid"][:8], w["op"]) for w in vu["fr"]],
+                         [("8A8636A4", "FR_UPDATE"), ("6A24AE92", "FR_FORCE"),
+                          ("C50AC298", "FR_FORCE")])
+
+    def test_le_bloc_nomme_avec_une_autre_base_est_refuse(self):
+        for autres in ([(self.LIGHT, "Link")], [(self.A0, "Link")], self.cartes()):
+            with self.subTest(autres=autres):
+                rc, out = self.h.run_main(self.argv((), [(self.BLOC, "Text")] + autres))
+                self.assertEqual(rc, 1, out[-500:])
+                self.assertIn(f"REFUS: --fr-force nomme la base fr du bloc #2181 avec "
+                              f"{len(autres)} autre(s) base(s) — le bloc s'ecrit seul", out)
+        self.assertEqual(self.h.log.sqls, [], "le refus tombe avant la connexion")
+        # Controle inverse : le bloc seul passe comme avant (L2).
+        rc, out = self.h.run_main(["--only-cell", f"{self.BLOC}:Text:fr",
+                                   "--fr-force", f"{self.BLOC}:Text"])
+        self.assertEqual(rc, 0, out[-600:])
+        self.assertIn("FR_FORCE: 1", out)
+
+    def test_mutation_bloc_et_carte_acceptes_rougit(self):
+        # Sans le refus, le plan parviendrait au writer avec le bloc ET une carte : la
+        # garde du writer roulerait la transaction APRES avoir ecrit.
+        self.sur_une_copie([("    if len(named) > 1 and levier in named:", "    if False:")])
+        rc, out = self.h.run_main(["--only-cell", f"{self.BLOC}:Text:fr",
+                                   "--only-cell", f"{self.LIGHT}:Link:fr",
+                                   "--fr-force", f"{self.BLOC}:Text",
+                                   "--fr-force", f"{self.LIGHT}:Link"])
+        self.assertEqual(rc, 0, out[-700:])
+        self.assertIn("FR_FORCE: 2", out)
+
+    # -- N4 ------------------------------------------------------------------------
+    def test_chaque_nom_doit_etre_au_perimetre(self):
+        refus = "REFUS: --fr-force nomme une base fr qui n'est pas au perimetre : "
+        light, a0 = self.cartes()
+        # L'A0, nommee, hors du perimetre borne a l'allegee : REFUS, et elle seule est nommee.
+        rc, out = self.h.run_main(self.argv([light], [light, a0]))
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn(refus + "C50AC298… Link", out.splitlines(), out[-600:])
+        # Les deux cartes nommees, hors d'un perimetre qui n'a que le bloc : les deux, dans
+        # l'ordre des GUID — ni plus, ni moins.
+        rc, out = self.h.run_main(["--only-cell", f"{self.BLOC}:Text:fr"]
+                                  + self.argv((), [light, a0]))
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn(refus + "6A24AE92… Link; C50AC298… Link", out.splitlines(), out[-600:])
+        # Le bloc, nomme, hors du perimetre des deux cartes.
+        rc, out = self.h.run_main(self.argv([light, a0], [(self.BLOC, "Text")]))
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn(refus + "8A8636A4… Text", out.splitlines(), out[-600:])
+        self.assertEqual(self.h.log.sqls, [], "le refus tombe avant la connexion")
+
+    def test_mutation_un_nom_hors_perimetre_passe_rougit(self):
+        # L'ancienne ligne refusait quand AUCUN nom n'etait au plan : un nom de trop
+        # passait, et le run disait « plan coherent » en n'ecrivant que l'autre.
+        self.sur_une_copie([(
+            'if not any((p["entity_guid"].upper(), p["field"]) == n',
+            'if named and not any((p["entity_guid"].upper(), p["field"]) in named')])
+        light, a0 = self.cartes()
+        rc, out = self.h.run_main(self.argv([light], [light, a0]))
+        self.assertEqual(rc, 0, out[-700:])
+        self.assertIn("FR_FORCE: 1", out)
+        self.assertNotIn("C50AC298", out)
+
+    def test_un_nom_dont_la_base_est_vide_au_registre_est_refuse(self):
+        # Avant P24-81, la rangee A0 n'avait que sa cellule fr ; apres, les huit. Une
+        # base fr VIDE au registre n'entre pas dans le plan : le nom ne designe rien.
+        self.h.write_registry()
+        for g in (self.LIGHT, self.A0):
+            self.ajoute_au_registre(g, self.url(g, "fr") if g == self.LIGHT else "")
+        rc, out = self.h.run_main(["--fr-force", f"{self.A0}:Link"])
+        self.assertEqual(rc, 1, out[-500:])
+        self.assertIn("REFUS: --fr-force nomme une base fr qui n'est pas au plan : C50AC298… Link",
+                      out.splitlines(), out[-500:])
+        self.assertEqual(self.h.log.sqls, [])
+
+    # -- L4, pour une carte ----------------------------------------------------------
+    def test_une_carte_exclue_et_nommee_est_refusee(self):
+        argv = ["--fr-exclude", f"{self.LIGHT}:Link", "--fr-force", f"{self.A0}:Link",
+                "--fr-force", f"{self.LIGHT.lower()}:Link"]
+        rc, out = self.h.run_main(argv)
+        self.assertEqual(rc, 1, out[-500:])
+        self.assertIn("REFUS: --fr-force et --fr-exclude nomment la meme base fr "
+                      "(6A24AE92… Link) — choisir l'un des deux", out)
+        self.assertEqual(self.h.log.sqls, [])
+
+    # -- ce que le levier change pour une carte --------------------------------------
+    def test_sans_le_levier_les_cartes_suivent_la_regle_commune(self):
+        # CONSTAT, epingle pour ce qu'il dit : les cartes ne sont PAS exclues par defaut.
+        # Sans --fr-force leur base derive (FR_DRIFT) et se reecrit par le chemin commun
+        # en --apply ; le levier ne les AUTORISE pas, il les NOMME — valeur d'avant a
+        # part, ligne relue par l'operateur. Seul `--only-cell` les tient hors d'un lot.
+        rc, out = self.h.run_main(self.argv(self.cartes(), ()))
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("FR_DRIFT: 2", out)
+        self.assertNotIn("FR_FORCE", out)
+        self.assertIn("+ 2 REECRITURE(S) de base fr (FR_DRIFT non exclues)", out)
+        self.assertNotIn("dont", out.split("REECRITURE(S) de base fr (FR_DRIFT non exclues")[1])
+
+    # -- N5 ------------------------------------------------------------------------
+    def test_replique_w2_36_le_plan_attendu(self):
+        # Plan attendu par la decision de coordination du 02/12 (#135 c.7345303588) :
+        # perimetre borne aux 16 cellules des deux cartes + les deux noms -> 2 FR_FORCE,
+        # 14 INSERT, 0 autre ecriture, 0 cible manquante, « plan coherent ». Sans le
+        # changement, ce run est le REFUS « un seul nom » de P24-54.
+        cartes = self.cartes()
+        self.assertEqual(len(self.argv(cartes, ())) // 2, 16)
+        rc, out = self.h.run_main(self.argv(cartes, cartes))
+        self.assertEqual(rc, 0, out[-1800:])
+        self.assertIn("perimetre (--only-cell): 16 cellule(s) nommee(s)", out)
+        self.assertIn("base fr (dim-0) :\n  FR_FORCE: 2", out)
+        self.assertIn("  - 6A24AE92-8177-44EF-841B-6A7C41937597 Link.Link [fr] "
+                      f"db={len(self.SERVI[self.LIGHT])}c -> registre=126c", out)
+        self.assertIn("  - C50AC298-0283-46F8-A86D-72E5115F7BF5 Link.Link [fr] "
+                      f"db={len(self.SERVI[self.A0])}c -> registre=112c", out)
+        self.assertIn("DRY-RUN: 14 ecriture(s) dimensionnees prevues (14 INSERT + 0 UPDATE) "
+                      "+ 2 REECRITURE(S) de base fr (FR_DRIFT non exclues, dont 2 NOMMEE(S) "
+                      "par --fr-force). Aucune ecriture effectuee.", out)
+        self.assertIn("VERDICT: plan coherent, pret pour --apply", out)
+        # Comptes du run : rien d'autre que 14 INSERT et 2 FR_FORCE. (`\n  X:` en tete de
+        # ligne : le compte de l'operation X — « FORCE: » seul se lit aussi dans FR_FORCE.)
+        for interdit in ("FR_DRIFT:", "FR_EXCLUDED", "CONFLICT", "UPDATE:", "MISSING",
+                         "\n  FORCE:", "REFUS", "ECHEC", "EXCLUE(S)"):
+            self.assertNotIn(interdit, out, interdit)
+        self.assertNotIn("NOMMEE(S) de base fr", out.replace(
+            "2 REECRITURE(S) NOMMEE(S) de base fr (--fr-force)", ""))
+
+    def test_replique_w2_36_l_apply_transmet_exactement_ce_plan_au_writer(self):
+        vu = self.capteur()
+        rc, out = self.h.run_main(self.argv(self.cartes(), self.cartes())
+                                  + ["--apply", "--backup-dir", str(self.h.tmp / "backup")])
+        self.assertEqual(rc, 0, out[-1200:])
+        self.assertEqual(vu["appels"], 1, out[-600:])
+        self.assertEqual(sorted(w["op"] for w in vu["writes"]), ["INSERT"] * 14, vu["writes"])
+        self.assertEqual([(w["entity_guid"], w["op"]) for w in vu["fr"]],
+                         [(self.LIGHT, "FR_FORCE"), (self.A0, "FR_FORCE")])
+        # Les 14 INSERT : les 7 dimensions de chacune des deux cartes, pas une autre.
+        self.assertEqual(sorted({(w["entity_guid"]) for w in vu["writes"]}),
+                         sorted([self.LIGHT, self.A0]))
+        self.assertEqual(sorted({w["dim"] for w in vu["writes"]}), [31, 32, 33, 34, 35, 36, 37])
+        self.assertEqual(sorted({w["value"] for w in vu["writes"]}),
+                         sorted(self.url(g, lang) for g in (self.LIGHT, self.A0) for lang in self.mod.LANGS))
+
+    # -- N6 ------------------------------------------------------------------------
+    def test_la_sauvegarde_d_avant_porte_la_rangee_de_chaque_base(self):
+        vu = self.capteur()
+        rc, out = self.h.run_main(self.argv(self.cartes(), self.cartes())
+                                  + ["--apply", "--backup-dir", str(self.h.tmp / "backup")])
+        self.assertEqual(rc, 0, out[-1200:])
+        self.assertIn("2 base(s) fr nommee(s) (--fr-force), valeur d'avant sauvegardee "
+                      "+ 2 bases fr", out)
+        # L'inverse se lit, base par base : la valeur d'avant, la nouvelle, et LA rangee
+        # de CETTE base — sur master, toute base nommee recevait celle du bloc (27942).
+        (nom,) = [n for n in vu["fichiers"] if n.startswith("reinject-fr-force-prior-")]
+        avant = json.loads((vu["backup"] / nom).read_text(encoding="utf-8"))
+        self.assertEqual(avant, [
+            {"entity_guid": self.LIGHT, "content_type": "Link", "field": "Link", "lang": "fr",
+             "target_app": 33, "base_value_id": 601, "prior_value": self.SERVI[self.LIGHT],
+             "new_value": self.url(self.LIGHT, "fr")},
+            {"entity_guid": self.A0, "content_type": "Link", "field": "Link", "lang": "fr",
+             "target_app": 33, "base_value_id": 602, "prior_value": self.SERVI[self.A0],
+             "new_value": self.url(self.A0, "fr")}])
+
+    def test_mutation_la_sauvegarde_porte_la_rangee_du_bloc_pour_toute_base(self):
+        # La ligne de master : `b2181.get("value_id")` pour toute base nommee. Un retour
+        # arriere lu sur cette sauvegarde reecrirait la rangee du BLOC pour une carte.
+        self.sur_une_copie([('(target.get("existing_vid") or {}).get(',
+                            '(lambda *_: b2181.get("value_id"))(')])
+        vu = self.capteur()
+        rc, out = self.h.run_main(self.argv(self.cartes(), self.cartes())
+                                  + ["--apply", "--backup-dir", str(self.h.tmp / "backup")])
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertEqual(vu["appels"], 1, out[-600:])
+        (nom,) = [n for n in vu["fichiers"] if n.startswith("reinject-fr-force-prior-")]
+        avant = json.loads((vu["backup"] / nom).read_text(encoding="utf-8"))
+        self.assertEqual([(a["entity_guid"][:8], a["base_value_id"]) for a in avant],
+                         [("6A24AE92", 27942), ("C50AC298", 27942)])
+
+    # -- N7 ------------------------------------------------------------------------
+    def test_mutation_une_entree_retiree_fait_refuser_son_nom(self):
+        entrees = {
+            (self.BLOC, "Text"): (
+                '    (PRESERVED_2181_GUID, PRESERVED_2181_FIELD): "#2181 c.7218258887 ; '
+                '#2181 c.7256008446 (decision 2)",\n'),
+            (self.LIGHT, "Link"): (
+                '    (DOWNLOAD_LIGHT_GUID, "Link"): "#135 c.7345303588 '
+                '(decision de coordination du 02/12)",\n'),
+            (self.A0, "Link"): (
+                '    (DOWNLOAD_A0_GUID, "Link"): "#135 c.7345303588 '
+                '(decision de coordination du 02/12)",\n'),
+        }
+        for cle, ligne in entrees.items():
+            with self.subTest(entree=cle):
+                self.sur_une_copie([(ligne, "")])
+                rc, out = self.h.run_main(["--fr-force", f"{cle[0]}:{cle[1]}"])
+                self.assertEqual(rc, 1, out[-500:])
+                self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee", out)
+                self.assertEqual(sum(1 for l in out.splitlines() if l.startswith("  - ")), 2,
+                                 out[-600:])
+                # Temoin : les deux autres noms de la liste passent encore.
+                for autre in set(entrees) - {cle}:
+                    rc, out = self.h.run_main(["--only-cell", f"{autre[0]}:{autre[1]}:fr",
+                                               "--fr-force", f"{autre[0]}:{autre[1]}"])
+                    self.assertEqual(rc, 0, (autre, out[-600:]))
+                    self.assertIn("FR_FORCE: 1", out)
 
 
 class WriterFrForce(unittest.TestCase):
@@ -1710,6 +2154,10 @@ class Garde2181Levier(unittest.TestCase):
     RANGEE = ("THROW: preservation #2181 (base fr nommee) : la rangee reecrite n'est pas celle "
               "du dry-run - ROLLBACK")
     AUTRE = "BBBBBBBB-0000-0000-0000-00000000000B"
+    # P24-81 : les deux cartes de la liste fermee de --fr-force (le temoin est l'amorce
+    # de `test_la_garde_est_jouee_sous_powershell` : ce sont celles de l'outil).
+    CARTE_LIGHT = "6A24AE92-8177-44EF-841B-6A7C41937597"
+    CARTE_A0 = "C50AC298-0283-46F8-A86D-72E5115F7BF5"
 
     # -- ce qui est LIT --------------------------------------------------------------
     def decision(self, text):
@@ -1816,6 +2264,14 @@ class Garde2181Levier(unittest.TestCase):
             ("le_nom_DEUX_fois", [ff(g, f), ff(g, f)], 27942, "registre", "False", self.ANCIEN),
             ("le_nom_ET_un_autre", [ff(g, f), ff(self.AUTRE, f)], 27942, "registre",
              "False", self.ANCIEN),
+            # P24-81 (plan W2-36 de #135) : deux FR_FORCE de CARTES, le bloc non nomme —
+            # la ligne de commande ne permet plus l'autre combinaison. `$ff.Count -eq 1`
+            # est faux : la garde reste celle d'avant P24-54, le bloc doit etre identique
+            # au dry-run. La branche FR_FORCE epingle alors la rangee de la carte (601).
+            ("deux_CARTES_base_intacte", [ff(self.CARTE_LIGHT, "Link"), ff(self.CARTE_A0, "Link")],
+             601, "avant", "False", "PASSE"),
+            ("deux_CARTES_base_modifiee", [ff(self.CARTE_LIGHT, "Link"), ff(self.CARTE_A0, "Link")],
+             601, "apres", "False", self.ANCIEN),
         ]
 
     def variantes(self, mod):
@@ -1891,6 +2347,9 @@ class Garde2181Levier(unittest.TestCase):
 
     def test_la_garde_est_jouee_sous_powershell(self):
         mod = load_tool()
+        # Amorce P24-81 : les cartes jouees sont bien celles de la liste fermee de l'outil.
+        self.assertEqual((mod.DOWNLOAD_LIGHT_GUID, mod.DOWNLOAD_A0_GUID),
+                         (self.CARTE_LIGHT, self.CARTE_A0))
         dispo = powershell_disponibles()
         if not dispo:
             if os.environ.get("CI"):

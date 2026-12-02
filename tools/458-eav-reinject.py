@@ -53,8 +53,12 @@ du 20/11 : la prod est en avance). Le registre, depuis, a ete corrige : 6687 car
 (empreinte ae3f216e…, sha256 des octets UTF-8 — re-mesure par po-2024 le 28/11) contre
 6709 en production (9bd05ea5… — RAPPORTE par web2, #2181 c.7218258887) : la correction
 n'est pas en production. Aucune option ne levait
-l'exclusion. --fr-force la leve pour UN seul nom, le sien (GUID complet, champ Text) :
-tout autre nom est un REFUS. Nomme, le bloc est reecrit depuis le registre sous la
+l'exclusion. --fr-force la leve pour UN seul nom, le sien (GUID complet, champ Text).
+Depuis P24-81 (02/12), le levier accepte une LISTE FERMEE (FR_FORCE_NAMES) : le bloc, et
+la base fr `Link` des deux cartes de telechargement (6A24AE92…, C50AC298… — decision de
+coordination du 02/12, #135 c.7345303588). Chaque entree cite sa decision ; tout autre
+nom est un REFUS. Le bloc s'ecrit seul ; nommer une carte ne leve pas l'exclusion du bloc.
+Nomme, le bloc est reecrit depuis le registre sous la
 discipline de --force : valeur d'avant sauvegardee dans --backup-dir AVANT la transaction
 (`reinject-fr-force-prior-*.json`), rangee de base epinglee sous verrou, comparaison
 ORDINALE in-tx contre la valeur du dry-run, une rangee, sinon ROLLBACK. La garde de
@@ -119,9 +123,14 @@ USAGE
   python tools/458-eav-reinject.py --config DNNPlatform/web.config            # dry-run
   python tools/458-eav-reinject.py --config DNNPlatform/web.config --report-dir <hors-depot>
   python tools/458-eav-reinject.py --config <web.config cible> --apply --backup-dir <hors-depot>
-  # levier NOMME de la base fr du bloc #2181 (P24-54) : dry-run, puis apply
+  # levier NOMME de la base fr du bloc #2181 (P24-54) : dry-run, puis apply — le bloc seul
   python tools/458-eav-reinject.py --config <web.config cible> --fr-force 8A8636A4-069A-4692-A139-4773B161931B:Text
   python tools/458-eav-reinject.py --config <web.config cible> --fr-force 8A8636A4-069A-4692-A139-4773B161931B:Text --apply --backup-dir <hors-depot>
+  # levier NOMME des deux cartes de telechargement (P24-81) : dry-run, puis apply. Ici le
+  # plan est COMPLET (les deux bases fr seules sont nommees, le reste suit la discipline
+  # commune) ; pour ne traiter QUE les deux cartes, borner par --only-cell <GUID>:Link:<langue>
+  # sur les 8 langues de chacune.
+  python tools/458-eav-reinject.py --config <web.config cible> --fr-force 6A24AE92-8177-44EF-841B-6A7C41937597:Link --fr-force C50AC298-0283-46F8-A86D-72E5115F7BF5:Link
   # carte d'apps NOMMEE (P24-67) : l'app 48 du registre joue vers l'app 48 de la cible
   python tools/458-eav-reinject.py --config <web.config cible> --app-map 48:48
 """
@@ -170,6 +179,25 @@ NEWS_2182_GUIDS = [
 # uniquement sur arbitrage explicite (--include-preserved-2181).
 PRESERVED_2181_GUID = "8A8636A4-069A-4692-A139-4773B161931B"
 PRESERVED_2181_FIELD = "Text"
+
+# Les deux cartes de telechargement de la page Cartes (app 33), champ Link. Leur base fr
+# vise encore le fichier servi d'avant ; le registre porte l'URL de la pre-version
+# v2.1.0-review (P24-81, #135 c.7345303588).
+DOWNLOAD_LIGHT_GUID = "6A24AE92-8177-44EF-841B-6A7C41937597"  # Print and Play allegee
+DOWNLOAD_A0_GUID = "C50AC298-0283-46F8-A86D-72E5115F7BF5"     # affiche A0
+
+# LISTE FERMEE des noms que --fr-force accepte (P24-81) : (GUID majuscule, champ) -> la
+# decision qui l'y met. Tout autre nom est un REFUS, avant toute lecture du registre et
+# de la base. Une entree par ligne : la batterie de mutants en retire une entiere.
+# - bloc « L'argumentation » : levier nomme ouvert par ai-01 le 27/11 (c.7218258887),
+#   borne a cette seule cellule par l'arbitrage du 29/11 (c.7256008446, decision 2) ;
+# - les deux cartes : decision de coordination du 02/12, revocable par l'owner — la page
+#   passe tout de suite sur v2.1.0-review, le motif de la protection du 29/11 tombe.
+FR_FORCE_NAMES = {
+    (PRESERVED_2181_GUID, PRESERVED_2181_FIELD): "#2181 c.7218258887 ; #2181 c.7256008446 (decision 2)",
+    (DOWNLOAD_LIGHT_GUID, "Link"): "#135 c.7345303588 (decision de coordination du 02/12)",
+    (DOWNLOAD_A0_GUID, "Link"): "#135 c.7345303588 (decision de coordination du 02/12)",
+}
 
 
 def read_registry(path=None) -> list[dict]:
@@ -562,13 +590,26 @@ ORDER BY app, entity_guid, field, dimension_id, vid;
     # vid croissant + dernier-gagnant garde le ValueId MAX si une (entite, attr, dim)
     # portait plusieurs rangees — determinisme, pas une regle de resolution.
     existing = {}
+    existing_vid = {}  # meme cle -> ValueId (le MAX d'une (entite, attr, dim) : dernier-gagnant)
     entities = {}
     for row in rows:
         a = int(row["app"]); g = row["entity_guid"].upper()
         entities[(a, g)] = int(row["entity_id"])
         dim = int(row["dimension_id"]) if str(row["dimension_id"]).strip() not in ("", "None") else 0
         existing[(a, g, row["field"], dim)] = row["val"] or ""
-    return {"lang_dim_by_app": lang_dim_by_app, "existing": existing, "entities": entities}
+        vid = str(row.get("vid", "")).strip()
+        if vid not in ("", "None"):
+            existing_vid[(a, g, row["field"], dim)] = int(vid)
+        else:
+            # Meme dernier-gagnant que `existing` : une ligne SANS vid ne laisse pas
+            # sous la cle l'id d'une ligne anterieure — ce serait l'id d'une AUTRE valeur.
+            existing_vid[(a, g, row["field"], dim)] = None
+    # `existing_vid` (P24-81) renseigne la sauvegarde d'avant d'une base fr nommee
+    # (la valeur d'avant d'une CARTE l'a rendue necessaire : la sauvegarde enregistrait la
+    # rangee du bloc pour toute base nommee). Ce n'est pas une epingle : le writer choisit
+    # et verifie SA rangee in-tx, sous verrou.
+    return {"lang_dim_by_app": lang_dim_by_app, "existing": existing, "entities": entities,
+            "existing_vid": existing_vid}
 
 
 def preservation_probe(conn, app_map=None) -> dict:
@@ -814,7 +855,8 @@ def parse_fr_force(item: str):
     MEME validateur de GUID que --force et --only-cell (FORCE_GUID_RE) : GUID COMPLET,
     casse indifferente. Le champ est pris tel quel : c'est le StaticName du schema,
     compare a l'identique. La forme d'un nom est une ; ce qu'il designe, c'est a
-    main() de le dire — et --fr-force n'en accepte qu'un (P24-54).
+    main() de le dire — et --fr-force n'accepte que la liste fermee FR_FORCE_NAMES
+    (P24-54, P24-81).
     """
     parts = item.split(":")
     if len(parts) != 2 or not parts[1]:
@@ -932,8 +974,9 @@ def main(argv=None) -> int:
                     help="exclut une cellule de base fr de la reecriture (cumulable) ; "
                          "le bloc #2181 est exclu par defaut")
     ap.add_argument("--fr-force", action="append", default=[], metavar="GUID:FIELD",
-                    help="reecriture NOMMEE de la base fr du bloc #2181, leve son exclusion "
-                         "par defaut — UN seul nom accepte, le sien (GUID COMPLET, champ) ; "
+                    help="reecriture NOMMEE d'une base fr de la liste fermee (bloc #2181 "
+                         "Text ; cartes 6A24AE92… et C50AC298… Link) — tout autre nom est "
+                         "refuse ; nommer le bloc leve son exclusion par defaut, lui seul ; "
                          "discipline de --force : valeur d'avant sauvegardee avant la "
                          "transaction, rangee epinglee sous verrou, comparaison ordinale "
                          "in-tx, une rangee")
@@ -1004,8 +1047,8 @@ def main(argv=None) -> int:
             return 1
         named_app_map[src_app] = tgt_app
 
-    # Levier NOMME de la base fr du bloc #2181 (P24-54). Trois refus, tous avant toute
-    # lecture du registre et de la base.
+    # Leviers NOMMES des bases fr (P24-54, P24-81) : la LISTE FERMEE FR_FORCE_NAMES.
+    # Quatre refus, tous avant toute lecture du registre et de la base.
     named = set()
     levier = (PRESERVED_2181_GUID, PRESERVED_2181_FIELD)
     for item in args.fr_force:
@@ -1013,12 +1056,14 @@ def main(argv=None) -> int:
         if key is None:
             print(f"REFUS: --fr-force mal forme ({item!r}) — attendu GUID-complet:CHAMP")
             return 1
-        if key != levier:
-            # Le levier n'accepte qu'UN nom : celui de la base fr du bloc. Tout autre
-            # nom est une faute de frappe ou une tentative — les deux refusent, et rien
-            # d'autre que ce bloc ne quitte FR_EXCLUDED par ce chemin.
-            print(f"REFUS: --fr-force n'accepte qu'un nom, celui de la base fr du bloc #2181 "
-                  f"({levier[0]} champ {levier[1]}) — refuse : {key[0]} champ {key[1]}")
+        if key not in FR_FORCE_NAMES:
+            # Un nom hors liste est une faute de frappe ou une tentative — les deux
+            # refusent. La liste est fermee : rien d'autre que ses noms ne quitte
+            # FR_EXCLUDED par ce chemin, et la decision de chaque nom se relit ici.
+            print(f"REFUS: --fr-force n'accepte que les noms de sa liste fermee — refuse : "
+                  f"{key[0]} champ {key[1]}. Noms acceptes, chacun avec sa decision :")
+            for g, f in FR_FORCE_NAMES:
+                print(f"  - {g} champ {f} : {FR_FORCE_NAMES[(g, f)]}")
             return 1
         if key in excluded_by_name:
             # Exclue ET nommee sur la meme ligne de commande : les deux reglages se
@@ -1027,8 +1072,18 @@ def main(argv=None) -> int:
                   f"({key[0][:8]}… {key[1]}) — choisir l'un des deux")
             return 1
         named.add(key)
-    if named:
-        # Le levier leve l'exclusion PAR DEFAUT du bloc — et seulement elle.
+    if len(named) > 1 and levier in named:
+        # Le bloc s'ecrit SEUL. Sa garde de preservation (writer et post-contrat) ne cede
+        # que pour UN FR_FORCE, le sien : nomme avec une carte, la base du bloc serait
+        # reecrite puis la transaction ROULLEE par la garde. Refuse ici, avant toute
+        # lecture — et avant toute ecriture.
+        print(f"REFUS: --fr-force nomme la base fr du bloc #2181 avec {len(named) - 1} autre(s) "
+              f"base(s) — le bloc s'ecrit seul : lancer le bloc a part")
+        return 1
+    if levier in named:
+        # Le nom du BLOC leve l'exclusion PAR DEFAUT du bloc — et seulement lui. Nommer
+        # une carte ne l'y autorise pas : le bloc reste FR_EXCLUDED, et son ecriture non
+        # demandee resterait un FR_UPDATE du plan commun (P24-81).
         excludes.discard(levier)
 
     reg = read_registry(args.registry)
@@ -1060,14 +1115,19 @@ def main(argv=None) -> int:
             print("REFUS: --only-cell nomme une cellule absente du plan (vide au registre ou "
                   "inconnue) : " + "; ".join(f"{g[:8]}… {f} [{lang}]" for g, f, lang in inconnues))
             return 1
-    if named and not any((p["entity_guid"].upper(), p["field"]) in named for p in fr_plan):
-        # Le nom ne designe aucune base fr du plan d'ecriture : hors perimetre borne, ou
-        # cellule vide au registre. Meme contresens que --force hors perimetre — croire
-        # avoir demande la reecriture de la base et n'ecrire rien.
-        print("REFUS: --fr-force nomme une base fr qui n'est pas au %s : "
-              % ("perimetre" if only else "plan")
-              + "; ".join(f"{g[:8]}… {f}" for g, f in sorted(named)))
-        return 1
+    if named:
+        # CHAQUE nom doit designer une base fr du plan d'ecriture (P24-81 : plusieurs
+        # noms peuvent l'etre) : hors perimetre borne, ou cellule vide au registre. Meme
+        # contresens que --force hors perimetre — croire avoir demande la reecriture de
+        # la base et n'ecrire rien.
+        hors_plan = sorted(n for n in named
+                           if not any((p["entity_guid"].upper(), p["field"]) == n
+                                      for p in fr_plan))
+        if hors_plan:
+            print("REFUS: --fr-force nomme une base fr qui n'est pas au %s : "
+                  % ("perimetre" if only else "plan")
+                  + "; ".join(f"{g[:8]}… {f}" for g, f in hors_plan))
+            return 1
     conn = EXP.read_connection_string(pathlib.Path(args.config))
     print(f"registre: {len(reg)} lignes, {len(CURRENT_PLAN)} cellules traductibles non vides, "
           f"{len(CURRENT_FR_PLAN)} cellules de base fr")
@@ -1294,9 +1354,13 @@ def main(argv=None) -> int:
             json.dumps([{"entity_guid": a["entity_guid"], "content_type": a["content_type"],
                          "field": a["field"], "lang": a["lang"],
                          "target_app": a["target_app"],
-                         # La rangee de base mesuree au dry-run : c'est elle que le
-                         # writer epingle, et elle que l'inverse reecrira.
-                         "base_value_id": b2181.get("value_id"),
+                         # ValueId MAX lu au dry-run pour cette base dans l'app cible.
+                         # Le writer choisit a nouveau sous verrou et compare la valeur,
+                         # pas cet identifiant : en cas de changement concurrent, il ne
+                         # garantit pas que la rangee ecrite porte cet identifiant.
+                         # LU PAR BASE : auparavant la sauvegarde portait celui du bloc.
+                         "base_value_id": (target.get("existing_vid") or {}).get(
+                             (a["target_app"], a["entity_guid"], a["field"], 0)),
                          "prior_value": a["db_value"], "new_value": a["value"]}
                         for a in fr_forced],
                        ensure_ascii=False, indent=1), encoding="utf-8")

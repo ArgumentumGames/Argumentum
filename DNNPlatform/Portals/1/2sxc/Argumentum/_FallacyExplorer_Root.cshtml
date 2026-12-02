@@ -61,7 +61,9 @@
       @if (!string.IsNullOrWhiteSpace(fallacy.Description)) {
         <em>@fallacy.Description</em>
       }
-      @if (!string.IsNullOrWhiteSpace(fallacy.Link)) {
+      @if (!string.IsNullOrWhiteSpace(fallacy.Link) &&
+           (fallacy.Link.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            fallacy.Link.StartsWith("https://", StringComparison.OrdinalIgnoreCase))) {
         <a href="@fallacy.Link" target="_blank" rel="noopener">@findOutMore[lang]</a>
       }
     </li>
