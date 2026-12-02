@@ -3,23 +3,27 @@
 
 Arbitrage ai-01 du 22/11 21:40Z (option iii, ``ai01-arbitrage-missing-pp-20261122``) :
 aucune URL de pré-release n'atteint le site ; le registre officiel du dépôt reste intact.
-Drops: every row of the 3 P&P Link entities absent from prod (MISSING), and the
-Link row of the existing card 6A24AE92 — the 4 cells carrying a pre-release URL.
+Drops: every row of the 3 P&P Link entities absent from prod (MISSING).
+P24-81 (#135 c.7345303588) conserves 6A24AE92|Link and permits only the exact
+pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``69299b1e3ea8359b``,
-    depuis P24-73 (#2421) le 01/12 ; avant : ``2f1794e5ca586301`` (P24-65, 29/11),
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``f6e002faf4897bc8``,
+    depuis P24-81 (#135) le 02/12 ; avant : ``69299b1e3ea8359b`` (P24-73),
+    ``2f1794e5ca586301`` (P24-65, 29/11),
     ``7f1fb16617e1ec53`` (#2399, 26/11),
     ``caab704810924fb0`` (P23-36, 25/11), ``fc23b9a748ce3758`` (P24-32), ``277aac83e0b71e64``) ;
   - pas de BOM ;
-  - 673 lignes de corps -> 22 retirées -> 651 conservées ;
-  - aucune chaîne ``-review`` ne survit dans ce qui reste ;
+  - 673 lignes de corps -> 21 retirées -> 652 conservées ;
+  - seules les URL exactes des deux cartes peuvent contenir ``-review`` ;
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = d920e65d03d053aeaecafe8a766bbbb233e00425cbb0c462d0ca206855eac9fd (1 081 676 octets).
+  sha256 = 0890b5f523d2ae950fe2ffc69e5403fa127216260ee992f14377bbab01cf11e3 (1 083 582 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
+  - f6e002fa… (1 092 408 octets) : celle en tête, P24-81 (#135, 02/12) ;
+  - 69299b1e… (1 091 631 octets) : d920e65d… (1 081 676 octets), P24-73 ;
   - 92bf1e06… (1 166 864 octets) : calculée par ai-01 sur le blob master ;
   - fc23b9a7… (1 166 868 octets) : re-mesurée par po-2024 (P24-32, 24/11) ;
   - caab7048… (1 197 651 octets) : ef3eaa6a… (1 187 696 octets), re-mesurée par po-2023
@@ -44,17 +48,30 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == '69299b1e3ea8359b', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == 'f6e002faf4897bc8', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
 ki, gi, fi = hdr.index('key'), hdr.index('entity_guid'), hdr.index('field')
 MISSING = {'494AB453-EC8B-4372-A6F7-A4A13A142153', '8BF57CB5-4AC3-4E21-902C-32700B3C66BC', 'AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F'}
-drop = lambda r: r[gi].upper() in MISSING or r[ki] == '6A24AE92-8177-44EF-841B-6A7C41937597|Link'
+drop = lambda r: r[gi].upper() in MISSING
 kept = [r for r in body if not drop(r)]
 gone = [r[ki] for r in body if drop(r)]
-assert len(body) == 673 and len(gone) == 22 and len(kept) == 651, (len(body), len(gone), len(kept))
-assert not any('-review' in c for r in kept for c in r), 'STOP: a pre-release URL survived'
+assert len(body) == 673 and len(gone) == 21 and len(kept) == 652, (len(body), len(gone), len(kept))
+# P24-81 (#135 c.7345303588) : les seules cellules -review admises sont les URL
+# exactes de ces deux cartes, chacune dans la colonne de sa langue.
+langs = ('fr', 'en', 'ru', 'pt', 'es', 'ar', 'fa', 'zh')
+base = 'https://github.com/ArgumentumGames/Argumentum/releases/download/v2.1.0-review/'
+allowed = {
+    '6A24AE92-8177-44EF-841B-6A7C41937597|Link': 'Argumentum_TarotCards_Print.Play_Light_A4_',
+    'C50AC298-0283-46F8-A86D-72E5115F7BF5|Link': 'Argumentum_Fallacies_Web_A0_',
+}
+for r in kept:
+    for index, cell in enumerate(r):
+        if '-review' in cell:
+            lang = hdr[index]
+            assert (r[ki] in allowed and lang in langs and
+                    cell == base + allowed[r[ki]] + lang + '.pdf'), 'STOP: unauthorized -review cell'
 buf = io.StringIO(newline='')
 csv.writer(buf, lineterminator='\r\n').writerows([hdr] + kept)
 out = buf.getvalue().encode('utf-8')

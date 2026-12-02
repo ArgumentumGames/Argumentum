@@ -4,6 +4,8 @@
 **Base :** `origin/master` `21d64b7d` · **Outil :** `tools/458-eav-reinject.py`
 **Registre :** `docs/dnn-localization/eav-content.csv` (pivot, pas la base)
 
+> **Erratum du 02/12 (P24-81, #135 c.7345303588).** « Un seul nom » a vécu jusqu'à P24-81 : `--fr-force` accepte depuis une **liste fermée de trois noms** — le bloc, et la base fr `Link` des deux cartes de téléchargement. Les §1 à §3 et les figures du §4 décrivent l'état du 28/11 ; le §8 porte l'état courant.
+
 ---
 
 ## 1. Ce qui bloquait
@@ -124,3 +126,55 @@ python tools/458-eav-reinject.py --config <web.config cible> --fr-force 8A8636A4
 Le premier passage est à blanc (aucune écriture) : il annonce la réécriture nommée, sa ligne, et les
 longueurs avant/après. Le second exige `--backup-dir` hors du dépôt, sauvegarde la valeur d'avant, et
 n'écrit qu'après les refus du writer.
+
+---
+
+## 8. P24-81 (02/12) — la liste fermée, et les deux cartes de téléchargement
+
+**Date :** 2026-12-02 · **Pool :** #458, grain P24-81 · **Décision :** coordination du 02/12, #135 c.7345303588 (révisable par l'owner) — la page Cartes passe sur la pré-version `v2.1.0-review`.
+
+### 8.1 Le levier accepte trois noms, pas un de plus
+
+`FR_FORCE_NAMES`, dans `tools/458-eav-reinject.py` : une entrée par nom, portant la décision qui l'y met.
+
+| Nom (`GUID` complet, champ) | Carte | Décision |
+|---|---|---|
+| `8A8636A4-069A-4692-A139-4773B161931B`, `Text` | le bloc « L'argumentation » | #2181 c.7218258887 ; #2181 c.7256008446 (décision 2) |
+| `6A24AE92-8177-44EF-841B-6A7C41937597`, `Link` | Print and Play léger | #135 c.7345303588 |
+| `C50AC298-0283-46F8-A86D-72E5115F7BF5`, `Link` | affiche A0 | #135 c.7345303588 |
+
+- Tout autre nom est un **REFUS avant toute lecture** ; le refus imprime la liste entière, décision par décision.
+- **Le bloc s'écrit seul.** Nommé avec une autre base : REFUS avant toute lecture. La garde de préservation (writer et post-contrat) ne cède que pour **un seul** `FR_FORCE`, le sien — nommé avec une carte, la transaction aurait été écrite puis roulée.
+- **Nommer une carte ne lève pas l'exclusion du bloc** : il reste `FR_EXCLUDED`. La généralisation naïve (`if named:` au lieu de `if levier in named:`) la levait : la base du bloc passait en `FR_DRIFT`, et un `--apply` non borné l'aurait réécrite par le chemin commun, sans que personne l'ait demandé (mutant N104).
+- **Chaque nom doit être dans le plan** — hors du périmètre `--only-cell`, ou base vide au registre : REFUS, qui nomme les absents et eux seuls. L'ancienne ligne ne refusait que si *aucun* nom n'y était : un nom de trop passait sans un mot.
+- La sauvegarde d'avant (`reinject-fr-force-prior-*.json`) porte, pour chaque base nommée, **sa** rangée (`base_value_id` : le `ValueId` maximal lu au dry-run). Elle portait celle du bloc pour toute base (mutant N106) : un retour arrière lu dessus réécrivait la rangée du bloc pour une carte. Ce `ValueId` **renseigne** — le writer choisit et vérifie sa rangée dans la transaction, sous verrou, et ne compare pas cet identifiant.
+- **Constat** : sans `--fr-force`, les deux cartes ne sont pas exclues par défaut. Leur base fr dérive (`FR_DRIFT`) et suit le chemin commun. Le levier les **nomme** ; il ne les autorise pas.
+
+### 8.2 Le registre et le dérivateur
+
+- **Registre** (`docs/dnn-localization/eav-content.csv`) : les 8 cellules de `C50AC298-…|Link` visent `https://github.com/ArgumentumGames/Argumentum/releases/download/v2.1.0-review/Argumentum_Fallacies_Web_A0_<lang>.pdf` (avant : une archive ZIP servie, en fr seul). La ligne `6A24AE92-…|Link` portait déjà ses 8 URL `-review` : inchangée.
+- **Dérivateur** (`tools/458-derive-run-registry.py`) : il conserve désormais la ligne `6A24AE92-…|Link` (673 → 21 retirées → 652 conservées) et n'admet que les 16 URL `-review` **exactes** de ces deux lignes, chacune dans la colonne de sa langue. Toute autre chaîne `-review` dans ce qui reste est un STOP. L'arbitrage du 22/11 (aucune URL de pré-release n'atteint le site) est donc desserré pour ces deux cartes, et elles seules.
+
+### 8.3 Mesures (02/12)
+
+| Figure | Nature | Comment la re-mesurer |
+|---|---|---|
+| Registre : **1 ligne modifiée**, aucune autre | **mesuré** | `git show --numstat --format= <commit du grain> -- docs/dnn-localization/eav-content.csv` → `1 1` |
+| Registre : **1 092 408 octets** (avant 1 091 631 : +777), sha256 `f6e002faf4897bc8…` | **mesuré** | `git show <ref>:docs/dnn-localization/eav-content.csv \| sha256sum` (et `\| wc -c`) — sur le blob, jamais sur la copie de travail |
+| BOM absente ; 216 CRLF et 5 333 LF, inchangés (une ligne remplacée par une ligne) | **mesuré** | lecture binaire du blob : `raw.count(b"\r\n")`, `raw.count(b"\n")` |
+| Dérivée : 673 → **21 → 652** ; sha256 `0890b5f523d2ae95…`, **1 083 582 octets** (avant : 22 → 651, `d920e65d…`, 1 081 676) | **mesuré** | `python -I tools/458-derive-run-registry.py docs/dnn-localization/eav-content.csv <out.csv>` |
+| Entre les deux dérivées (outil et registre d'avant, puis d'après) : **1 ligne ajoutée** (`6A24AE92-…\|Link`), **8 cellules modifiées** (`C50AC298-…\|Link`, les 8 langues), rien d'autre | **mesuré**, script de session non commité | comparer les deux sorties, clé par clé puis cellule par cellule |
+| Suite de gardes : **192 cas** (avant 174) | **mesuré** | `python tools/test_458-eav-reinject-guards.py` |
+| Batterie : **105 mutants sur 105 vus** par leur cas (avant 99) ; les six nouveaux par assertion | **mesuré** | `python tools/2181-reinject-mutations.py` |
+| Contrat du dérivateur : **6 cas** (avant 5) | **mesuré** | `python tools/test_458-derive-run-registry.py` |
+| Les 16 URL répondent **200** à une requête `HEAD` | **mesuré** le 02/12, ponctuel | `curl -sIL -o /dev/null -w "%{http_code}" <URL>` |
+
+### 8.4 W2-36 — ce qui est attendu, et par qui
+
+Après fusion, l'essai borné appartient à **web2** : périmètre `--only-cell` réduit aux 16 cellules des deux cartes, plus les deux noms `--fr-force`. Plan attendu : **2 `FR_FORCE`** (les deux bases fr), **14 `INSERT`** (les 7 traductions de chaque carte), **0 autre écriture**. La suite rejoue ce plan hors ligne, sur une cible synthétique (`LevierListeFermee`) : c'est ce que l'apply **transmet** qui est affirmé, pas un effet en base.
+
+### 8.5 Ce qui n'a **pas** été vérifié
+
+- **Aucune base n'a été lue ni écrite** par cette lane : ni dry-run, ni apply, ni dépôt de la copie d'exécution pour le staging.
+- Le script writer n'est pas exécuté (aucune base) : sa branche `FR_FORCE` est lue, et les lignes de décision de la garde « #2181 identique » sont jouées sous PowerShell devant deux `FR_FORCE` de cartes — le bloc intact passe, modifié il refuse.
+- Les 16 URL ont répondu 200 le 02/12 : une mesure ponctuelle, pas une garantie de disponibilité.

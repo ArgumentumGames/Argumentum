@@ -5,9 +5,9 @@
     python tools/2181-reinject-mutations.py [--work-dir <dossier>]
 
 Chaque mutation est une reecriture textuelle de `tools/458-eav-reinject.py` appliquee a
-une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (174 cas) est
+une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (192 cas) est
 rejouee sur la copie et doit rougir sur le cas nomme d'avance. La copie NON mutee
-(temoin) doit rester 174/174 : sans ce temoin, un rouge ne prouverait rien.
+(temoin) doit rester 192/192 : sans ce temoin, un rouge ne prouverait rien.
 
 LES SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
 `--only-cell` (P24-55) — d'abord jouees en batterie de session non commise, elles sont
@@ -35,6 +35,11 @@ temoin 155/155) restent VERTES sous les six. N97-N98 : le rapport FR dit qu'il d
 plan (P24-71) — la cle `nature` absente, et le rapport ecrit apres le writer en apply.
 N99 : le refus d'une base fr NULL mesuree vide par le dry-run (P24-71). N100 : un refus
 mis en commentaire — le texte reste, la decision part.
+N101-N106 : la LISTE FERMEE du levier `--fr-force` (P24-81, #135 c.7345303588) — une
+entree retiree de la liste, pour chacune des trois (N101-N103 : le nom retire doit etre
+refuse, et son cas de liste rougir) ; l'exclusion du bloc levee des qu'une carte est
+nommee (N104) ; le bloc nomme avec une autre base accepte (N105) ; la sauvegarde d'avant
+qui porte la rangee du bloc pour toute base nommee (N106).
 Le refus d'arbre du depot n'a PAS de mutant ici : la batterie travaille sur une copie
 hors de tout depot, ou cette garde est silencieuse par construction ; ses sept cas
 SAUTENT, nommes, dans la copie. Il est tenu par son jumeau DANS la suite
@@ -257,7 +262,7 @@ MUTATIONS = [
     # P24-54 : le levier nomme de la base fr du bloc, `--fr-force GUID:CHAMP`. Chaque
     # mutation retire UNE decision ; le cas qui la fixe est nomme d'avance.
     ("N35 --fr-force accepte n'importe quel nom",
-     [("        if key != levier:", "        if False:")],
+     [("        if key not in FR_FORCE_NAMES:", "        if False:")],
      "test_le_nom_faux_est_refuse_avant_toute_lecture"),
     ("N36 --fr-force mal forme accepte (GUID incomplet)",
      [("""    if len(parts) != 2 or not parts[1]:
@@ -280,8 +285,7 @@ MUTATIONS = [
      [("        if key in excluded_by_name:", "        if False:")],
      "test_exclue_et_nommee_sur_la_meme_base_refuse"),
     ("N41 --fr-force hors perimetre accepte",
-     [('    if named and not any((p["entity_guid"].upper(), p["field"]) in named for p in fr_plan):',
-       "    if False:")],
+     [('        if hors_plan:', '        if False:')],
      "test_le_levier_hors_perimetre_est_refuse"),
     ("N42 la base nommee n'est pas transmise au writer",
      [('    fr_writes += [{**a, "op": "FR_FORCE"} for a in fr_actions if a["op"] == "FR_FORCE"]',
@@ -559,6 +563,12 @@ MUTATIONS = [
     # N100 : un refus en COMMENTAIRE. Le texte du `throw` reste dans le bloc ; lu avec
     # ses commentaires, il passait pour une decision — et le bloc vide est valide en
     # PowerShell : le chemin FR_UPDATE n'ecarte plus rien.
+    ("N101 entree bloc retiree", [('    (PRESERVED_2181_GUID, PRESERVED_2181_FIELD): "#2181 c.7218258887 ; #2181 c.7256008446 (decision 2)",\n', '')], "test_la_liste_est_fermee_et_chaque_entree_cite_sa_decision"),
+    ("N102 entree Light retiree", [('    (DOWNLOAD_LIGHT_GUID, "Link"): "#135 c.7345303588 (decision de coordination du 02/12)",\n', '')], "test_la_liste_est_fermee_et_chaque_entree_cite_sa_decision"),
+    ("N103 entree A0 retiree", [('    (DOWNLOAD_A0_GUID, "Link"): "#135 c.7345303588 (decision de coordination du 02/12)",\n', '')], "test_la_liste_est_fermee_et_chaque_entree_cite_sa_decision"),
+    ("N104 exclusion du bloc levee par toute carte", [('    if levier in named:', '    if named:')], "test_nommer_une_carte_ne_leve_pas_l_exclusion_du_bloc"),
+    ("N105 bloc et carte acceptes", [('    if len(named) > 1 and levier in named:', '    if False:')], "test_le_bloc_nomme_avec_une_autre_base_est_refuse"),
+    ("N106 mauvais identifiant sauvegarde", [('(target.get("existing_vid") or {}).get(', '(lambda *_: b2181.get("value_id"))(')], "test_la_sauvegarde_d_avant_porte_la_rangee_de_chaque_base"),
     ("N100 FR_UPDATE : le refus ordinal est commente (bloc vide)",
      [('            throw "FR_UPDATE $guid.$field : la valeur en base n\'est plus celle du '
        'dry-run - ROLLBACK"\n',
