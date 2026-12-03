@@ -35,14 +35,17 @@ Exit 0 when the step ran and its guards hold, 2 when a guard fails, 1 on a usage
 Python >= 3.9, std-lib only. Output files hold public URLs only: no credential, no cookie.
 """
 import argparse
+import contextlib
 import datetime
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import pathlib
 import re
 import sys
+import tempfile
 import time
 import urllib.parse
 from collections import Counter, defaultdict
@@ -450,8 +453,13 @@ def synth(args):
         # compares the targets AND the hosts with the extraction. The first version compared the targets only,
         # under a name that promised both: a missing host would have passed. Non-http targets, which carry no
         # host, are compared apart so that excluding them from the host count cannot hide one.
-        "targets_and_hosts_as_extracted": expected is None or (
-            len(targets) == expected and len(hosts_http) == hosts_extracted and non_http_here == non_http_extracted),
+        # W2-41 (merger reading c.7367638407): the host and non-http comparisons are made ALWAYS. Only the
+        # equality of the target COUNT with --expected-targets stays conditional, because the documented
+        # command is the one that carries the option. Before, omitting the option silenced the two
+        # comparisons the guard's name promises: a run against a truncated extraction passed unseen.
+        "targets_and_hosts_as_extracted": (len(hosts_http) == hosts_extracted
+                                           and non_http_here == non_http_extracted
+                                           and (expected is None or len(targets) == expected)),
         "no_dead_link_on_a_single_reading": not summary["dead_single_concordant_reading"],
         "multi_address_targets_match_their_attributes": marked_multi == required_multi and all(
             r["multi_address_node"] is mm["targets"][r["url"]].get("multi_address_node") for r in rows),
@@ -481,6 +489,115 @@ def synth(args):
     return 0 if all(guards.values()) else 2
 
 
+# ---------------------------------------------------------------- selftest (offline, no request)
+def _fixture(folder, hosts=("a.test", "b.test"), non_http=("curie",), read_hosts=None, read_non_http=True):
+    """Write the two files `synth` reads, in a temporary folder, and return their paths.
+
+    `read_hosts` narrows the targets of the READINGS file only: a host present in the extraction and
+    absent from the readings is exactly the fault the guard has to see (a run played on a truncated
+    extraction). Every reading is one 200, so no other guard has a reason to go red."""
+    read_hosts = tuple(hosts if read_hosts is None else read_hosts)
+    mm_targets = {}
+    for h in hosts:
+        mm_targets["https://%s/p" % h] = {"langs": ["fr"], "pks": ["1"], "kinds": ["fallacies"],
+                                          "families": ["f"], "http": True, "multi_address_node": False}
+    for n in non_http:
+        mm_targets[n] = {"langs": ["fr"], "pks": ["1"], "kinds": ["fallacies"], "families": ["f"],
+                         "http": False, "multi_address_node": False}
+    mm = {"summary": {"hosts": len(hosts), "non_http_targets": {n: 1 for n in non_http}},
+          "targets": mm_targets, "occurrences": []}
+    urls = ["https://%s/p" % h for h in read_hosts] + (list(non_http) if read_non_http else [])
+    state = {"targets": urls, "readings": {}, "controls_before": None, "controls_after": None,
+             "https_twin": {}, "runs": []}
+    for u in urls:
+        if urllib.parse.urlsplit(u).scheme in ("http", "https"):
+            state["readings"][u] = [{"status": 200, "chain": [200], "final": u, "at": "2026-12-03T00:00:00+01:00"}]
+    r, m = folder / "readings.json", folder / "mm.json"
+    r.write_text(json.dumps(state), encoding="utf-8")
+    m.write_text(json.dumps(mm), encoding="utf-8")
+    return r, m
+
+
+def selftest_guards(folder):
+    """The guards of `synth`, played on a fixture — the case the merger asked for (c.7367638407):
+    'option omitted + wrong host => exit 2'. A list rather than a single run, so that the first case
+    (everything consistent, option omitted => exit 0) proves each red case can see a green too."""
+    cases = [
+        # name, fixture keywords, --expected-targets, expected exit, expected value of the guard
+        ("consistent, option omitted", {}, None, 0, True),
+        ("option omitted, one host absent from the readings", {"read_hosts": ("a.test",)}, None, 2, False),
+        ("option omitted, one non-http target absent", {"read_non_http": False}, None, 2, False),
+        ("option given, right count, one host absent", {"read_hosts": ("a.test",)}, 2, 2, False),
+        ("option given, wrong count", {}, 4, 2, False),
+    ]
+    results = []
+    for i, (name, kw, expected, want_exit, want_guard) in enumerate(cases):
+        d = folder / ("case%d" % i)
+        d.mkdir()
+        readings, mm_links = _fixture(d, **kw)
+        out = d / "out.json"
+        args = argparse.Namespace(readings=str(readings), mm_links=str(mm_links), out=str(out),
+                                  expected_targets=expected, lists=False)
+        with contextlib.redirect_stdout(io.StringIO()):
+            got_exit = synth(args)
+        guard = json.loads(out.read_text(encoding="utf-8"))["summary"]["guards"]["targets_and_hosts_as_extracted"]
+        results.append((name, got_exit == want_exit and guard is want_guard,
+                        "exit %s (attendu %s), garde %s (attendu %s)" % (got_exit, want_exit, guard, want_guard)))
+    # the control case must keep every other guard green, otherwise the red cases above could be red for
+    # a reason that has nothing to do with the guard under test
+    control = json.loads((folder / "case0" / "out.json").read_text(encoding="utf-8"))["summary"]["guards"]
+    other = {k: v for k, v in control.items() if k != "targets_and_hosts_as_extracted"}
+    results.append(("control: every other guard green", all(other.values()), json.dumps(other)))
+    return results
+
+
+def selftest():
+    """Offline, no request: the reader's decision table, the address split, canonical()'s identity and
+    the aggregator's guards on a fixture. Exit 2 as soon as one case is red — a red guard is a result,
+    not an instrument failure."""
+    failures, run = [], []
+
+    def case(name, ok, detail=""):
+        run.append(name)
+        print("%-72s %s%s" % (name, "OK" if ok else "RED", "" if ok else "   <- " + str(detail)))
+        if not ok:
+            failures.append(name)
+
+    try:
+        S.selftest(lambda *a: None)
+        case("reader decision table (16 cases)", True)
+    except AssertionError as e:
+        case("reader decision table (16 cases)", False, e)
+
+    split_cases = [
+        ("https://a.test/x#f\nhttps://b.test/y", ["https://a.test/x#f", "https://b.test/y"]),
+        ("http://web.archive.org/web/20210109083616/http://www.example.org/x#force",
+         ["http://web.archive.org/web/20210109083616/http://www.example.org/x#force"]),
+        ("https://a.test/x", ["https://a.test/x"]),
+        # W2-41, mutant M1: a space that separates nothing. The whitespace sits INSIDE one address (a
+        # query) and no scheme follows it; splitting on any whitespace would cut one address in two.
+        ("https://a.test/recherche?q=mot compose", ["https://a.test/recherche?q=mot compose"]),
+        ("", []),
+    ]
+    for value, wanted in split_cases:
+        got = split_addresses(value)
+        case("split_addresses %r" % value, got == wanted, "got %r" % (got,))
+
+    # W2-41, mutant S5: canonical() must drop the fragment — two positions inside one page are one target.
+    for value, wanted in [("https://a.test/x#haut", "https://a.test/x"),
+                          ("https://A.test:443/X?a=b%3d#bas", "https://a.test/X?a=b%3d")]:
+        got = S.canonical(value)
+        case("canonical %r" % value, got == wanted, "got %r" % (got,))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, ok, detail in selftest_guards(pathlib.Path(tmp)):
+            case("synth guard: " + name, ok, detail)
+
+    print("SELFTEST_CASES=%d FAILURES=%d" % (len(run), len(failures)))
+    print("SELFTEST_EXIT=" + ("0" if not failures else "2"))
+    return 0 if not failures else 2
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="step")
@@ -501,20 +618,11 @@ def main():
     s.add_argument("out")
     s.add_argument("--expected-targets", type=int, help="fail unless this many targets were aggregated")
     s.add_argument("--lists", action="store_true", help="print the dead, refused, discordant, not-conclusive and moved lists")
-    ap.add_argument("--selftest", action="store_true", help="run the decision table without any request")
+    ap.add_argument("--selftest", action="store_true",
+                    help="run the decision table, the address split, canonical() and the aggregator's guards, without any request")
     args = ap.parse_args()
     if args.selftest:
-        ok = S.selftest() is None
-        cases = [("https://a.test/x#f\nhttps://b.test/y", ["https://a.test/x#f", "https://b.test/y"]),
-                 ("http://web.archive.org/web/20210109083616/http://www.example.org/x#force",
-                  ["http://web.archive.org/web/20210109083616/http://www.example.org/x#force"]),
-                 ("https://a.test/x", ["https://a.test/x"]), ("", [])]
-        for value, wanted in cases:
-            got = split_addresses(value)
-            print("split_addresses %-90s -> %s" % (repr(value), got))
-            ok = ok and got == wanted
-        print("SELFTEST_EXIT=" + ("0" if ok else "2"))
-        return 0 if ok else 2
+        return selftest()
     if not args.step:
         ap.print_help()
         return 1
