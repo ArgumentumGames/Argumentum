@@ -9,8 +9,9 @@ POURQUOI. Le bilan case par case de #131 (commentaire du 30/11/2026, P23-54) ann
 des mesures publiques : 8 langues x 5 routes, inventaire des `rel=alternate`, contenu
 rendu de l'explorateur de sophismes, fiche de la boutique, en-tetes HTTP servis. Un
 « MESURÉ » qui n'est pas rejouable n'est pas une preuve : ces sondes rendent la
-mesure rejouable par une autre lane, sur une autre machine, sans acces au depot
-interne.
+mesure rejouable par une autre lane, sur une autre machine, avec le seul corpus du
+depot public pour les noms temoins — aucun etat interne (dashboard, base, artefact
+de build).
 
 CE QUE CELA FAIT (et ne fait pas)
     - Interroge le site public, en lecture seule : GET, `Accept-Encoding: identity`,
@@ -28,27 +29,44 @@ CE QUE CELA FAIT (et ne fait pas)
         `explorer` l'explorateur de sophismes (`/Argumentation`) contre le controle
                    positif : les 8 pages statiques `/fallacies_<lang>.html`. L'explorateur
                    est mesure par le nombre de `<li>` et par la presence de noms de
-                   sophismes connus dans la langue ; les pages statiques servent de
-                   temoin que l'instrument SAIT voir un contenu quand il y en a.
+                   sophismes dans la langue ; les pages statiques servent de temoin que
+                   l'instrument SAIT voir un contenu quand il y en a.
+                   Les noms temoins sont LUS DANS LE CORPUS, colonnes `text_<lang>` des
+                   chemins `1.3.3.2.1` (Homme de paille) et `5.1.2.2.4` (Faux dilemme) de
+                   `Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv` (`--csv` pour un
+                   autre chemin). Une liste ecrite a la main derive du corpus en silence :
+                   le `fa` portait `مرد بز` la ou le CSV dit `آدم پوشالی`, et le `ru`
+                   `Соломенное чучело` la ou il dit `Соломенный человечек`, si bien que
+                   le temoin rendait 0 sans que rien ne le signale. Un temoin positif qui
+                   rend 0 fait ECHOUER la sonde, avec une ligne nommee.
         `shop`     fiche produit : marqueurs du module, stock, prix, rupture.
         `headers`  en-tetes HTTP servis, compares a ce que declare le depot.
     - N'ecrit rien dans le depot : la sortie est sur stdout, ou dans le fichier `--json`.
 
 CONDITION D'EXECUTION. Reseau vers le site public (aucune ecriture, aucune base, aucun
 artefact de build). Le mode `--self-test` est hors reseau : il eprouve les compteurs sur
-du HTML SYNTHETIQUE, temoins et mutants.
+du HTML SYNTHETIQUE, des CSV jetables, temoins et mutants.
+
+SORTIE. `0` : tout ce qui a ete mesure l'a ete avec ses temoins. `2` : au moins une
+ligne `ECHEC|...` (temoin aveugle, temoin indisponible, corpus illisible) — une mesure
+sans temoin n'est pas rendue. `1` : erreur d'argument.
 
 CE QUE CELA NE FAIT PAS. Aucune ecriture en production, aucune ecriture en base, aucun
-commit. Le depot et la base ne sont pas interroges : le bilan cite des etats de
-depot (manifeste de module, inventaire 2sxc, `web.config.example`) qui relevent d'une
-autre sonde, cote depot.
+commit, aucune ecriture dans le depot. Le seul fichier du depot LU est le corpus des
+noms temoins (`Cards/Fallacies/…Taxonomy.csv`, ou `--csv`) ; les autres etats de depot
+cites par le bilan (manifeste de module, inventaire 2sxc, `web.config.example`)
+relevent d'une autre sonde, cote depot.
 """
 import argparse
+import csv
 import io
 import json
+import os
 import re
+import shutil
 import ssl
 import sys
+import tempfile
 import unicodedata  # noqa: F401  (garde : les sondes ne normalisent pas le texte)
 import urllib.error
 import urllib.parse
@@ -59,20 +77,15 @@ LANGS = ["fr", "en", "ru", "pt", "es", "ar", "fa", "zh"]
 ROUTES = ["/", "/Argumentation", "/Règles", "/Téléchargements", "/Amis"]
 CTX = ssl.create_default_context()
 
-# Noms de sophismes SPECIFIQUES, par langue : temoins de CONTENU (le nombre de <li>
-# ne distingue pas la navigation d'une liste peuplee). Les mots GENERIQUES
-# ("sophisme", "nature") sont listes a part : ils apparaissent dans la navigation et
-# ne prouveraient rien sur le contenu.
-FALLACY_NAMES = {
-    "fr": ["Faux dilemme", "Homme de paille"],
-    "en": ["False dilemma", "Straw man"],
-    "ru": ["Ложная дилемма", "Соломенное чучело"],
-    "pt": ["Falso dilema", "Homem de palha"],
-    "es": ["Falso dilema", "Hombre de paja"],
-    "ar": ["رجل القش"],
-    "fa": ["مرد بز"],
-    "zh": ["虚假两难", "稻草人"],
-}
+# Noms de sophismes TEMOINS DE CONTENU (le nombre de <li> ne distingue pas la
+# navigation d'une liste peuplee). Ils ne sont PAS ecrits ici : ils se lisent dans le
+# corpus, colonne `text_<lang>` des deux chemins ci-dessous. Une liste manuelle derive
+# du corpus sans le dire — mesure du 30/11 : `fa` et `ru` rendaient 0 sur la page qui
+# contient la liste, donc « 0 nom » n'y etait pas une mesure.
+CSV_RELATIVE = os.path.join("Cards", "Fallacies", "Argumentum Fallacies - Taxonomy.csv")
+WITNESS_PATHS = ("1.3.3.2.1", "5.1.2.2.4")   # Homme de paille, Faux dilemme
+# Mots GENERIQUES, a part : ils apparaissent dans la navigation et ne prouveraient
+# rien sur le contenu. `fa` ecrit `مغالطه` (le `مغالطة` arabe est garde en alias).
 GENERIC_TERMS = {
     "fr": ["sophisme", "sophismes"],
     "en": ["fallacy", "fallacies"],
@@ -80,9 +93,89 @@ GENERIC_TERMS = {
     "pt": ["sofisma", "sofismas"],
     "es": ["sofisma", "sofismas"],
     "ar": ["مغالطة"],
-    "fa": ["مغالطة"],
+    "fa": ["مغالطه", "مغالطة"],
     "zh": ["谬误"],
 }
+
+
+def default_csv_path():
+    """Le corpus du depot, a cote de `tools/`."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(os.path.dirname(here), CSV_RELATIVE)
+
+
+def load_witnesses(csv_path=None):
+    """{lang: [noms temoins]} lu dans le corpus, `text_<lang>` des chemins WITNESS_PATHS.
+
+    Refuse (ValueError) un chemin absent ou une cellule vide : un temoin incomplet ne
+    prouve rien, et le refus doit etre vu plutot que rendu comme un 0 silencieux.
+    """
+    path = csv_path or default_csv_path()
+    found = {}
+    with io.open(path, "r", encoding="utf-8-sig", newline="") as fh:
+        for row in csv.DictReader(fh):
+            corpus_path = (row.get("path") or "").strip()
+            if corpus_path in WITNESS_PATHS:
+                found[corpus_path] = row
+    missing = [p for p in WITNESS_PATHS if p not in found]
+    if missing:
+        raise ValueError("CSV %s : chemin(s) temoin introuvable(s) %s"
+                         % (path, ", ".join(missing)))
+    witnesses, empty = {}, []
+    for lang in LANGS:
+        names = []
+        for p in WITNESS_PATHS:
+            cell = (found[p].get("text_%s" % lang) or "").strip()
+            if cell:
+                names.append(cell)
+            else:
+                empty.append("%s:%s" % (p, lang))
+        witnesses[lang] = names
+    if empty:
+        raise ValueError("CSV %s : cellule(s) text_<lang> vide(s) %s"
+                         % (path, ", ".join(empty)))
+    return witnesses
+
+
+def witness_hits(txt, names):
+    """Occurrences des noms temoins dans le texte visible (les noms absents sont omis)."""
+    return {n: txt.count(n) for n in names if txt.count(n)}
+
+
+def check_witness(lang, hits, names, status=200):
+    """Ligne d'echec NOMMEE si le temoin positif ne voit rien, sinon None."""
+    if status != 200:
+        return ("temoin positif indisponible en %s : /fallacies_%s.html rend %s -- "
+                "aucune mesure de contenu n'est possible" % (lang, lang, status))
+    if not hits:
+        return ("temoin aveugle en %s : 0 occurrence de %d nom(s) temoin(s) sur la page "
+                "positive /fallacies_%s.html -- un 0 sur l'explorateur n'est pas une mesure"
+                % (lang, len(names), lang))
+    return None
+
+
+def concordance(brut, elements, cibles):
+    """Les TROIS instruments doivent concorder avant qu'un « 0 » soit une mesure.
+
+    `brut` >= `elements` (chaque element porte sa chaine), autant de cibles que
+    d'elements, et zero chaine quand il n'y a aucun element — sinon une page qui
+    contient `hreflang` dans un script, sans aucun `<link rel=alternate>`, passerait
+    pour concordante.
+    """
+    if brut < elements or elements != len(cibles):
+        return False
+    return brut == 0 if elements == 0 else True
+
+
+FAILURES = []
+
+
+def fail(message, echo=True):
+    """Une mesure sans temoin ne se rend pas : ligne nommee, et code de sortie 2."""
+    FAILURES.append(message)
+    if echo:
+        print("ECHEC|%s" % message)
+
 
 
 def get(url, timeout=45):
@@ -182,7 +275,7 @@ def mode_hreflang(base, out):
             url = base + prefix + urllib.parse.quote(route, safe="/")
             st, final, body = get(url)
             brut, elements, cibles = alternates(body)
-            concordant = (elements == len(cibles)) or (elements == 0 and brut == 0)
+            concordant = concordance(brut, elements, cibles)
             row = {"lang": lang, "route": route, "status": st, "brut": brut,
                    "elements": elements, "cibles": cibles, "concordant": concordant}
             rows.append(row)
@@ -192,31 +285,40 @@ def mode_hreflang(base, out):
     return rows
 
 
-def mode_explorer(base, out):
+def mode_explorer(base, out, witnesses, fetch=get, quiet=False):
     """L'explorateur contre son temoin positif : les pages statiques."""
+    def say(fmt, *values):
+        if not quiet:
+            print(fmt % values)
+
     rows = []
     for lang in LANGS:
         prefix = "" if lang == "fr" else "/" + lang
-        st, final, body = get(base + prefix + "/Argumentation")
+        st, final, body = fetch(base + prefix + "/Argumentation")
         lis = len(re.findall(r"<li\b", body))
         v = visible(body)
-        hits = {n: v.count(n) for n in FALLACY_NAMES[lang] if v.count(n)}
+        hits = witness_hits(v, witnesses[lang])
         generiques = {n: v.count(n) for n in GENERIC_TERMS.get(lang, []) if v.count(n)}
         row = {"lang": lang, "route": "/Argumentation", "status": st, "li": lis,
                "noms_specifiques": hits, "mots_generiques": generiques, "texte_len": len(v)}
         rows.append(row)
-        print("%-3s /Argumentation  %4s  <li>=%-5d texte=%-7d noms_specifiques=%-14s mots_generiques=%s"
-              % (lang, st, lis, len(v), hits or "-", generiques or "-"))
-    print("--- temoin positif : pages statiques ---")
+        say("%-3s /Argumentation  %4s  <li>=%-5d texte=%-7d noms_specifiques=%-14s mots_generiques=%s",
+            lang, st, lis, len(v), hits or "-", generiques or "-")
+    say("--- temoin positif : pages statiques ---")
     for lang in LANGS:
-        st, final, body = get(base + "/fallacies_%s.html" % lang)
+        st, final, body = fetch(base + "/fallacies_%s.html" % lang)
         lis = len(re.findall(r"<li\b", body))
         v = visible(body)
-        hits = sum(v.count(n) for n in FALLACY_NAMES[lang])
+        hits = witness_hits(v, witnesses[lang])
+        total = sum(hits.values())
         row = {"lang": lang, "route": "/fallacies_%s.html" % lang, "status": st, "li": lis,
-               "noms_total": hits, "texte_len": len(v)}
+               "noms_total": total, "noms": hits, "texte_len": len(v)}
         rows.append(row)
-        print("  /fallacies_%s.html -> %s  texte=%-7d occurrences de noms=%d" % (lang, st, len(v), hits))
+        say("  /fallacies_%s.html -> %s  texte=%-7d occurrences de noms=%d %s",
+            lang, st, len(v), total, hits or "")
+        ligne = check_witness(lang, hits, witnesses[lang], st)
+        if ligne:
+            fail(ligne, echo=not quiet)
     out.extend(rows)
     return rows
 
@@ -268,11 +370,13 @@ def mode_headers(base, out):
 
 
 def self_test():
-    """Hors reseau : les compteurs doivent voir ce qui est present.
+    """Hors reseau : les compteurs voient ce qui est present, et REFUSENT un temoin muet.
 
-    Temoins : un HTML synthetique avec 3 alternates, 5 caracteres cyrilliques, 2 `<li>`
-    et un nom de sophisme ; le meme HTML sans ces contenus doit rendre 0. Un instrument
-    qui rend 0 partout ne prouve rien.
+    Temoins : un HTML synthetique avec 3 alternates, du cyrillique, 2 `<li>` et un nom
+    de sophisme ; le meme HTML sans ces contenus doit rendre 0. Quatre mutants doivent
+    etre vus : le nom retire du visible, une page dont la chaine `hreflang` ne vient pas
+    d'un `<link rel=alternate>` (regle de concordance d'avant), un CSV de temoins auquel
+    il manque une cellule, un CSV auquel il manque un chemin.
     """
     plein = ('<html lang="ru" dir="ltr"><body>'
              '<link rel="alternate" hreflang="fr" href="/fr/">'
@@ -286,6 +390,16 @@ def self_test():
     assert alternates(plein)[1] == 3, "3 elements rel=alternate attendus"
     assert len(alternates(plein)[2]) == 3, "3 cibles attendues"
     assert alternates(vide) == (0, 0, []), "0 attendu sur une page sans alternate"
+
+    # concordance : les trois instruments, et le mutant « brut ignore »
+    assert concordance(3, 3, ["fr", "en", "ru"]) is True, "trois instruments concordants"
+    assert concordance(0, 0, []) is True, "page sans alternate : les trois a zero"
+    assert concordance(2, 3, ["fr", "en", "ru"]) is False, "brut < elements doit echouer"
+    assert concordance(3, 3, ["fr", "en"]) is False, "elements != cibles doit echouer"
+    ancienne = (0 == len([])) or (0 == 0 and 1 == 0)
+    assert ancienne is True, "la regle d'avant rendait True sur ce mutant"
+    assert concordance(1, 0, []) is False, \
+        "mutant brut ignore : la chaine hreflang hors <link rel=alternate>"
 
     assert scripts(visible(plein))["cyr"] > 0, "du cyrillique attendu"
     assert scripts(visible(vide))["cyr"] == 0, "0 cyrillique attendu sur la page vide"
@@ -304,7 +418,73 @@ def self_test():
     mutant = plein.replace("Ложная дилемма", "XXXXX")
     assert "Ложная дилемма" not in visible(mutant), "le mutant doit etre vu"
 
-    print("self-test : 11 assertions, toutes vertes")
+    # temoin de contenu : ce qu'il voit, et ce qu'il refuse de laisser passer
+    assert witness_hits(visible(plein), ["Ложная дилемма", "Нет такого"]) == \
+        {"Ложная дилемма": 1}, "un seul nom present attendu"
+    assert witness_hits(visible(mutant), ["Ложная дилемма"]) == {}, "aucun nom attendu"
+    assert check_witness("fr", {"Faux dilemme": 1}, ["Faux dilemme", "Homme de paille"]) is None, \
+        "un temoin qui voit ne doit rien signaler"
+    ligne = check_witness("fa", {}, ["آدم پوشالی", "دوگانه کاذب"])
+    assert ligne and "temoin aveugle en fa" in ligne, "temoin aveugle : ligne nommee attendue"
+    ligne = check_witness("fa", {"آدم پوشالی": 1}, ["آدم پوشالی"], 404)
+    assert ligne and "404" in ligne, "temoin indisponible : le statut doit etre nomme"
+
+    # temoins du corpus : lus dans le CSV, un par chemin, aucun vide
+    witness = load_witnesses()
+    assert sorted(witness) == sorted(LANGS), "un jeu de temoins par langue"
+    assert all(len(witness[l]) == len(WITNESS_PATHS) for l in LANGS), \
+        "chaque langue doit rendre un nom par chemin temoin"
+    assert all(name for names in witness.values() for name in names), "aucun nom vide"
+
+    # mutants de corpus : cellule manquante, puis chemin manquant => refus nomme
+    tmpdir = tempfile.mkdtemp(prefix="sondes-131-")
+    chemin = os.path.join(tmpdir, "taxonomie.csv")
+    entete = "path,text_fr,text_en,text_ru,text_pt,text_es,text_ar,text_fa,text_zh\n"
+    try:
+        with io.open(chemin, "w", encoding="utf-8", newline="") as fh:
+            fh.write(entete)
+            fh.write("%s,Faux dilemme,False dilemma,Ложная дилемма,Falso dilema,Falso dilema,"
+                     "مغالطة ثنائية زائفة,دوگانه کاذب,错误二择一谬误\n" % WITNESS_PATHS[0])
+            fh.write("%s,Homme de paille,Straw man,,,,,,\n" % WITNESS_PATHS[1])
+        try:
+            load_witnesses(chemin)
+            raise AssertionError("un CSV aux cellules vides doit etre refuse")
+        except ValueError as e:
+            assert "text_<lang> vide" in str(e), "refus nominal attendu, vu : %s" % e
+
+        with io.open(chemin, "w", encoding="utf-8", newline="") as fh:
+            fh.write(entete)
+            fh.write("%s,Faux dilemme,False dilemma,Ложная дилемма,Falso dilema,Falso dilema,"
+                     "مغالطة ثنائية زائفة,دوگانه کاذب,错误二择一谬误\n" % WITNESS_PATHS[0])
+        try:
+            load_witnesses(chemin)
+            raise AssertionError("un CSV auquel il manque un chemin doit etre refuse")
+        except ValueError as e:
+            assert "introuvable" in str(e), "refus nominal attendu, vu : %s" % e
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+    # chemin COMPLET : une page positive sans nom fait echouer la sonde, la meme page
+    # avec le nom ne signale rien (mutant « temoin aveugle »).
+    temoins = {lang: ["TEMOIN-%s" % lang] for lang in LANGS}
+
+    def get_aveugle(url, timeout=45):
+        return 200, url, "<html><body><ul><li>menu</li></ul></body></html>"
+
+    def get_pleine(url, timeout=45):
+        lang = url.rsplit("fallacies_", 1)[-1].split(".html")[0]
+        return 200, url, "<html><body><p>TEMOIN-%s</p></body></html>" % lang
+
+    del FAILURES[:]
+    mode_explorer("https://exemple.test", [], temoins, fetch=get_aveugle, quiet=True)
+    assert len(FAILURES) == len(LANGS), "un echec nomme par langue attendu"
+    assert any("temoin aveugle en fa" in ligne for ligne in FAILURES), \
+        "la ligne d'echec doit nommer la langue"
+    del FAILURES[:]
+    mode_explorer("https://exemple.test", [], temoins, fetch=get_pleine, quiet=True)
+    assert FAILURES == [], "aucune defaillance quand le temoin voit son nom"
+
+    print("self-test : 32 assertions, toutes vertes")
     return 0
 
 
@@ -316,21 +496,37 @@ def main(argv=None):
     ap.add_argument("--self-test", action="store_true",
                     help="equivalent a --mode self-test (hors reseau)")
     ap.add_argument("--json", dest="json_path", default="", help="fichier de sortie JSON")
+    ap.add_argument("--csv", default="", help="corpus des noms temoins (defaut : celui du depot)")
     args = ap.parse_args(argv)
 
     if args.mode == "self-test" or args.self_test:
         return self_test()
 
     out = []
-    modes = ["i18n", "hreflang", "explorer", "shop", "headers"] if args.mode == "all" else [args.mode]
+    del FAILURES[:]
+    modes =["i18n", "hreflang", "explorer", "shop", "headers"] if args.mode == "all" else [args.mode]
+    witnesses = {}
+    if "explorer" in modes:
+        try:
+            witnesses = load_witnesses(args.csv or None)
+        except (IOError, OSError, ValueError) as e:
+            fail("temoins indisponibles : %s -- mode explorer non execute" % e)
+            modes = [m for m in modes if m != "explorer"]
     for m in modes:
         print("=== mode %s ===" % m)
-        {"i18n": mode_i18n, "hreflang": mode_hreflang, "explorer": mode_explorer,
-         "shop": mode_shop, "headers": mode_headers}[m](args.base, out)
+        if m == "explorer":
+            mode_explorer(args.base, out, witnesses)
+        else:
+            {"i18n": mode_i18n, "hreflang": mode_hreflang,
+             "shop": mode_shop, "headers": mode_headers}[m](args.base, out)
     if args.json_path:
         with io.open(args.json_path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump({"mesures": out}, fh, ensure_ascii=False, indent=1)
         print("ecrit : %s" % args.json_path)
+    if FAILURES:
+        print("RESULT|%d echec(s) : mesure non rendue" % len(FAILURES))
+        return 2
+    print("RESULT|OK")
     return 0
 
 
