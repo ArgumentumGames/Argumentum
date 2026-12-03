@@ -20,7 +20,7 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (22), avec la condition qui les autorise ici :
+#   CABLES A CE JOUR (23), avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
@@ -259,6 +259,17 @@
 #        PAS execute ici. Attendues ecrites a la main, jamais par l'outil. Epingle
 #        les chiffres de l'export Fallacies commite que publie le plan P23-60
 #        (docs/dnn/136-p23-60-import-plan.md), l'origine de ses GUID comprise.
+#        Condition d'execution documentee dans la docstring du fichier.
+#    23. tools/test_2173-recette-articles-production.py -- std-lib, OFFLINE. Charge
+#        docs/dnn-localization/2173-recette-articles-production.py (la recette des 7
+#        articles d'Actus, #2173) et execute son run() EN ENTIER avec un `fetch` FAUX :
+#        aucun DNS, aucun reseau, le site servi n'est jamais demande. Le site
+#        synthetique porte la forme SERVIE des listes (conteneur
+#        `app-news5-details-link`, ancre `link-overlay` sans texte, href ABSOLU --
+#        mesure du 03/12/2026 sur les 8 pages de liste) : un motif de liens qui ne
+#        verrait plus les href absolux rougit ici. Un second pas rejoue le self-test
+#        de l'instrument (--self-test : chaque detecteur doit voir le defaut fabrique).
+#        Cable par P23-62, suite de la contre-revue de #2432 (c.7258593198).
 #        Condition d'execution documentee dans la docstring du fichier.
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -663,3 +674,26 @@ jobs:
         # l'agregateur sur une fixture temporaire -- dont « option omise + hote faux
         # => exit 2 » et son controle. Un exit 2 est une garde rouge, pas une panne.
         run: python tools/131-w238-mindmap-links.py --selftest
+
+  dnn-2173-recette-articles:
+    name: "Recette of the 7 Actus articles (#2173)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Run the offline contract of the recette (#2173)"
+        # std-lib, OFFLINE : la recette docs/dnn-localization/2173-recette-articles-production.py
+        # est chargee et son run() execute EN ENTIER avec un `fetch` FAUX -- aucun DNS,
+        # aucun reseau, le site servi n'est jamais demande. Le site synthetique porte la
+        # forme SERVIE des listes (conteneur `app-news5-details-link`, ancre
+        # `link-overlay` sans texte, href ABSOLU -- mesure du 03/12/2026 sur les 8 pages
+        # de liste) : un motif de liens qui ne verrait plus les href absolux rougit ici.
+        run: python tools/test_2173-recette-articles-production.py
+
+      - name: "Inverse control of the instrument (#2173) - every detector must see its fabricated defect"
+        # controle inverse EMBARQUE de la recette : chaque detecteur est eprouve sur un
+        # defaut fabrique ; un detecteur aveugle sort avec 2. Joux a chaque passage en
+        # production, il ne l'etait pas en CI.
+        run: python docs/dnn-localization/2173-recette-articles-production.py --self-test
