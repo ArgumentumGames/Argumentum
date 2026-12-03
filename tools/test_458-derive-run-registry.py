@@ -14,7 +14,8 @@ contre le registre committé, sans toucher à la base.
 CE QUI EST ÉPINGLÉ :
   1. Le registre officiel committé passe : 673 corps -> 21 retirées -> 652
      conservées, et l'empreinte de sortie est EXACTEMENT celle mesurée sur le
-     registre committé (``9f13c45b…``, 1 083 600 octets depuis P24-82 (#2173) le 02/12 ; avant
+     registre committé (``6e30b8c4…``, 1 083 600 octets depuis P24-83 (#2472) le 03/12 ; avant
+     ``9f13c45b…``, 1 083 600 octets (P24-82, #2173, 02/12) ;
      ``0890b5f5…``, 1 083 582 octets (P24-81, 02/12) ; ``d920e65d…``, 1 081 676 octets (P24-73, 01/12) ;
      ``2d8eb368…`` (P24-65, 29/11) ;
      ``03bb92ae…``, 1 187 152 octets depuis #2399 le 26/11 ;
@@ -53,8 +54,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE / "458-derive-run-registry.py"
 REGISTRY = HERE.parent / "docs" / "dnn-localization" / "eav-content.csv"
 
-OFFICIAL_IN = "339ed8cb5cb3fd49"
-EXPECTED_OUT_SHA = "9f13c45b9b1f0df085bcda182b9d4d9e3afe796e2efd892029c1d437d4550108"
+OFFICIAL_IN = "0b7832e9fa653ccb"
+EXPECTED_OUT_SHA = "6e30b8c4129140676ed112ed9d7fa0a871af0ff49b6fca10dd3fcbd7a2acaddb"
 EXPECTED_OUT_BYTES = 1083600
 
 MISSING_ENTITIES = {
