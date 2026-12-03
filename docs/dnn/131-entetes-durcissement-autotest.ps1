@@ -23,7 +23,7 @@
       the last child; an unknown child is still refused
   C12 palier anonymousIdentification (P23-73): that attribute ALONE - dry-run, the bytes written,
       the refusals (absent, twice, misplaced, no attribute, another value, already "true"), a file
-      without <customHeaders> nor <httpCookies>, an odd tag, two look-alikes, UTF-16 ; four mutants
+      without <customHeaders> nor <httpCookies>, an odd tag, two look-alikes, UTF-16 ; six mutants
   C10 the fake secret marker is printed by NO run
 
   Windows PowerShell 5.1. Writes ONLY under -Out, which must not exist.
@@ -407,23 +407,26 @@ try {
 } finally { $ErrorActionPreference = $oldPreference }
 Check ($r.code -ne 0 -and (Sha $c.cfg) -eq $before) 'C12 an unknown palier is refused by the parameter itself' ('exit ' + $r.code)
 
-# ---- C12 mutants 5 to 8: copies of the script, ONE change each, all run WITH -Apply.
-# What they show: none of the four ends in a write. Three are stopped by a SECOND guard of the script
-# (5 and 7: the verification of the resulting document; 8: the refusal of any other value), the fourth
-# refuses a file the real script handles. They prove that these cases notice the change; a mutant
-# stopped by another guard is not evidence of a write gone wrong.
+# ---- C12 mutants 5 to 10: copies of the script, ONE change each, all run WITH -Apply.
+# What they show: none of the six ends in a write. Five are stopped by ANOTHER guard of the script
+# (5, 7 and 10: the verification of the resulting document; 9: the check of the textual gap;
+# 8: a reason other than the right one), and 6 refuses a file the real script handles. They prove
+# that these cases notice the change; a mutant stopped by another guard is
+# not evidence of a write gone wrong. Each refusal must be the NAMED one: a fragment found in an
+# exception text is not a refusal (three int + string messages once ended in PSInvalidCastException).
 $needle5 = 'if ($anonNodes.Count -gt 1) { Refuse'
 $needle6 = '$anEnd = Get-TagEnd $text $anOff'
 $needle7 = '$anOff = Get-Offset $anLine $anCol ''<anonymousIdentification'''
 $needle8 = 'if ($cookieSsl -ceq ''true'') { Refuse'
-if (-not ($srcText.Contains($needle5) -and $srcText.Contains($needle6) -and $srcText.Contains($needle7) -and $srcText.Contains($needle8))) { 'RESULT|FAIL|mutant-needle-absent-5-8'; exit 1 }
+$needle9 = 'foreach ($e in $ordered) { $newText = $newText.Remove($e.newOffset, $e.length).Insert($e.newOffset, $e.inserted) }'
+if (-not ($srcText.Contains($needle5) -and $srcText.Contains($needle6) -and $srcText.Contains($needle7) -and $srcText.Contains($needle8) -and $srcText.Contains($needle9))) { 'RESULT|FAIL|mutant-needle-absent-5-10'; exit 1 }
 $bomEnc = New-Object System.Text.UTF8Encoding($true)
 $m5 = Join-Path $mutDir 'mutant5.ps1'
 [System.IO.File]::WriteAllText($m5, $srcText.Replace($needle5, 'if ($false) { Refuse'), $bomEnc)
 $c = New-Case 'c12m5' $anonTwice $utf8 $true
 $before = Sha $c.cfg
 $r = Run $m5 $c.root ($pal + @('-BackupDir', $c.bak, '-Apply'))
-Check ($r.code -ne 0 -and $r.out.Contains('element(s) <anonymousIdentification> dans le resultat, attendu 1') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C12 mutant 5 (the refusal of the double taken away): with -Apply still nothing written - the resulting document is refused, and that is what the message names' ('exit ' + $r.code + ' ' + $r.out)
+Check ($r.code -eq 1 -and $r.out.Contains('REFUSE (1) : le document resultant') -and $r.out.Contains('element(s) <anonymousIdentification> dans le resultat, attendu 1') -and -not $r.out.Contains('ARRET INATTENDU') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C12 mutant 5 (the refusal of the double taken away): with -Apply still nothing written - the resulting document is refused by name, not by a crash' ('exit ' + $r.code + ' ' + $r.out)
 $m6 = Join-Path $mutDir 'mutant6.ps1'
 [System.IO.File]::WriteAllText($m6, $srcText.Replace($needle6, '$anEnd = $text.IndexOf(''>'', $anOff, [System.StringComparison]::Ordinal)'), $bomEnc)
 $c = New-Case 'c12m6' $oddBase $utf8 $true
@@ -435,13 +438,28 @@ $m7 = Join-Path $mutDir 'mutant7.ps1'
 $c = New-Case 'c12m7' $decoyBase $utf8 $true
 $before = Sha $c.cfg
 $r = Run $m7 $c.root ($pal + @('-BackupDir', $c.bak, '-Apply'))
-Check ($r.code -ne 0 -and $r.out.Contains('difference(s) de structure') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C12 mutant 7 (the tag looked up by a text search: the edit lands in the comment): with -Apply still nothing written - the resulting document is refused' ('exit ' + $r.code + ' ' + $r.out)
+Check ($r.code -eq 1 -and $r.out.Contains('REFUSE (1) : le document resultant') -and $r.out.Contains('difference(s) de structure') -and -not $r.out.Contains('ARRET INATTENDU') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C12 mutant 7 (the tag looked up by a text search: the edit lands in the comment): with -Apply still nothing written - the resulting document is refused by name, not by a crash' ('exit ' + $r.code + ' ' + $r.out)
 $m8 = Join-Path $mutDir 'mutant8.ps1'
 [System.IO.File]::WriteAllText($m8, $srcText.Replace($needle8, 'if ($false) { Refuse'), $bomEnc)
 $c = New-Case 'c12m8' $anonExpected $utf8 $true
 $before = Sha $c.cfg
 $r = Run $m8 $c.root ($pal + @('-BackupDir', $c.bak, '-Apply'))
 Check ($r.code -ne 0 -and -not $r.out.Contains('deja a "true"') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C12 mutant 8 (the refusal of "already true" taken away): with -Apply still nothing written, but the reason given is no longer the right one' ('exit ' + $r.code + ' ' + $r.out)
+# 9: the resulting TEXT differs by more than the value (the attribute now carries single quotes),
+# while its XML tree is the same. Only the check of the textual gap can name that.
+$m9 = Join-Path $mutDir 'mutant9.ps1'
+[System.IO.File]::WriteAllText($m9, $srcText.Replace($needle9, $needle9 + "`n" + 'if ($anon) { $newText = $newText.Replace(''cookieRequireSSL="true"'', (''cookieRequireSSL='' + [char]39 + ''true'' + [char]39)) }'), $bomEnc)
+$c = New-Case 'c12m9' $anonBase $utf8 $true
+$before = Sha $c.cfg
+$r = Run $m9 $c.root ($pal + @('-BackupDir', $c.bak, '-Apply'))
+Check ($r.code -eq 1 -and $r.out.Contains('REFUSE (1) : l ecart entre le texte d origine et le texte resultant ne serait pas exactement "false" -> "true" a une seule place') -and -not $r.out.Contains('ARRET INATTENDU') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C12 mutant 9 (a second textual difference the XML tree cannot see): with -Apply nothing written - the check of the textual gap names it' ('exit ' + $r.code + ' ' + $r.out)
+# 10: the resulting value is "1", not "true", at the place the two documents are allowed to differ.
+$m10 = Join-Path $mutDir 'mutant10.ps1'
+[System.IO.File]::WriteAllText($m10, $srcText.Replace($needle9, $needle9 + "`n" + 'if ($anon) { $newText = $newText.Replace(''cookieRequireSSL="true"'', ''cookieRequireSSL="1"'') }'), $bomEnc)
+$c = New-Case 'c12m10' $anonBase $utf8 $true
+$before = Sha $c.cfg
+$r = Run $m10 $c.root ($pal + @('-BackupDir', $c.bak, '-Apply'))
+Check ($r.code -eq 1 -and $r.out.Contains('REFUSE (1) : le document resultant') -and $r.out.Contains('cookieRequireSSL ne serait pas "true"') -and -not $r.out.Contains('ARRET INATTENDU') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C12 mutant 10 (the resulting value is "1"): with -Apply nothing written - the check of the value names it' ('exit ' + $r.code + ' ' + $r.out)
 
 # ---- C10 no run printed the fake secret
 Check (-not $script:Leaked) 'C10 no run printed the fake secret marker' 'marker printed'

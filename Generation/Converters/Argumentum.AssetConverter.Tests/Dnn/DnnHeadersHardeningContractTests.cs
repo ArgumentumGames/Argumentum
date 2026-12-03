@@ -44,7 +44,10 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 				output.Contains("OK|C11 mutant 4", StringComparison.Ordinal).Should().BeTrue("the self-test output lacks: OK|C11 mutant 4");
 				// These controls demonstrate that the synthetic cases observe each injected change;
 				// a mutant rejected by another guard is not evidence of an unsafe write.
-				foreach (var mutant in new[] { 5, 6, 7, 8 })
+				// The refusal of a duplicate once ended in a PSInvalidCastException: mutants 5 and 7
+				// must be stopped by the NAMED refusal, and 9 / 10 keep the textual-gap and value
+				// guards visible (their neutralisation used to leave the whole self-test green).
+				foreach (var mutant in new[] { 5, 6, 7, 8, 9, 10 })
 					output.Contains($"OK|C12 mutant {mutant}", StringComparison.Ordinal).Should().BeTrue($"the self-test must exercise mutant {mutant}");
 			}
 			finally

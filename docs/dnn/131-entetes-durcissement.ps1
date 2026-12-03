@@ -453,11 +453,13 @@ if ($anon) {
     $anOnce = @($newXml.SelectNodes('//anonymousIdentification')).Count
     $anValueOk = ($anNode -and $anNode.GetAttribute('cookieRequireSSL') -ceq 'true')
     $anWhy = @()
-    if ($anStruct -ne 0) { $anWhy += ($anStruct + ' difference(s) de structure') }
-    if ($script:anDiff -ne 1) { $anWhy += ($script:anDiff + ' valeur(s) d attribut differente(s), attendu 1') }
+    # Cast BEFORE "+": Windows PowerShell 5.1 otherwise converts the right-hand
+    # string to Int32 and the named refusal ends in PSInvalidCastException.
+    if ($anStruct -ne 0) { $anWhy += ([string]$anStruct + ' difference(s) de structure') }
+    if ($script:anDiff -ne 1) { $anWhy += ([string]$script:anDiff + ' valeur(s) d attribut differente(s), attendu 1') }
     elseif ($script:anDiffWhere -cne 'anonymousIdentification/cookieRequireSSL') { $anWhy += ('la valeur differente n est pas celle de anonymousIdentification/cookieRequireSSL mais de ' + $script:anDiffWhere) }
     if (-not $anValueOk) { $anWhy += 'cookieRequireSSL ne serait pas "true" sur <configuration><system.web><anonymousIdentification>' }
-    if ($anOnce -ne 1) { $anWhy += ($anOnce + ' element(s) <anonymousIdentification> dans le resultat, attendu 1') }
+    if ($anOnce -ne 1) { $anWhy += ([string]$anOnce + ' element(s) <anonymousIdentification> dans le resultat, attendu 1') }
     if ($anWhy.Count -gt 0) {
         Refuse ('le document resultant ne serait pas l origine avec pour seule difference cookieRequireSSL="false" -> "true" : ' + ($anWhy -join ' ; ')) 1
     }

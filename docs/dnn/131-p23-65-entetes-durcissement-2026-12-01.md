@@ -45,16 +45,20 @@ Le critère de la confirmation (certificat valide sur chaque nom d'hôte desserv
 - C11 `<remove>` et `<clear>` dans `<customHeaders>` : laissés en place, les entrées nouvelles arrivent **après le dernier enfant** ; un enfant inconnu reste refusé ; deux mutants de plus (refus de `<remove>` remis ; entrées écrites avant les enfants existants) sont vus ;
 - C10 aucune exécution n'a imprimé le faux secret.
 
-Le palier `anonymousIdentification` (P23-73) ajoute **51 contrôles**, mesurés le 2026-12-02 sous Windows PowerShell 5.1, toujours sur fichiers fictifs :
+Le palier `anonymousIdentification` (P23-73) ajoute **53 contrôles**, mesurés le 2026-12-03 sous Windows PowerShell 5.1, toujours sur fichiers fictifs :
 
 - à blanc : rien d'écrit, plan, taille, empreinte du résultat et écart mesuré ;
 - avec `-Apply` : octets écrits identiques à un attendu construit indépendamment (UTF-8 avec et sans BOM, CRLF et LF ; UTF-16 LE avec BOM), sauvegarde et empreinte conformes ;
 - refus (sortie 2, fichier intact, pas de sauvegarde) : élément absent, en double, hors de `<system.web>`, attribut absent ou d'une autre valeur, déjà à `true` même avec `-Apply`, `-Apply` sans `-BackupDir` ; un palier inconnu est refusé par le paramètre lui-même ;
 - cas pièges : espaces autour de `=`, guillemets simples, `>` dans une valeur, sosies dans un commentaire et dans la valeur d'un autre attribut ; le palier s'applique sans `<customHeaders>` ni `<httpCookies>` ; le palier 1, sur un fichier qui porte l'élément, n'y touche pas ;
 - un contrôle inverse : la comparaison d'octets voit un écart d'un bit ;
-- quatre **mutants** exécutés avec `-Apply` : aucun n'écrit sur son cas. Trois sont arrêtés par une autre garde du script, le quatrième refuse un cas que le script traite. Ils montrent que ces contrôles voient le changement, pas qu'une écriture fautive aurait eu lieu.
+- six **mutants** exécutés avec `-Apply` : aucun n'écrit sur son cas. Cinq sont arrêtés par une autre garde du script, le sixième refuse un cas que le script traite. Les deux derniers injectent un défaut que la comparaison des arbres XML ne voit pas ou tolère : l'écart textuel et la valeur de l'attribut sont ainsi chacun nommés par le contrôle qui les refuse. Les messages de refus sont bâtis en chaînes (`[string]`), car sous Windows PowerShell 5.1 `int + chaîne` levait `PSInvalidCastException` avant le refus nommé. Ils montrent que ces contrôles voient le changement, pas qu'une écriture fautive aurait eu lieu.
 
 L'autotest est appelé par la suite xUnit (`DnnHeadersHardeningContractTests`) sous Windows PowerShell 5.1. Les contrats lisent aussi dans le source le plafond HSTS et les deux changements d'attributs distincts ; les octets sont vérifiés par l'autotest, pas par ces recherches textuelles.
+
+## Correctif de contre-lecture (2026-12-03, po-2024, #2462 c.7363407742)
+
+Le premier banc laissait vert un plantage de diagnostic : ses contrôles cherchaient un fragment présent aussi dans le texte d'une exception. Ils exigent désormais `REFUSE (1) : le document resultant` et l'absence d'`ARRET INATTENDU`. Deux mutations externes rejouées contre les deux nouvelles assertions : le refus de l'écart textuel neutralisé (`if ($false) { Refuse`) → le mutant 9 seul échoue ; la valeur forcée (`$anValueOk = $true -or …`) → le mutant 10 seul échoue. Dans les deux cas : 101 contrôles, 1 échec, sortie 1, aucun `ARRET INATTENDU`.
 
 ## Incident du 2026-12-01 : l'outil a refusé le fichier servi
 
