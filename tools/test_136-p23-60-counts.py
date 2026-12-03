@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 28 cases, std-lib only.
+"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 30 cases, std-lib only.
 
-Run without argument: the 28 cases. Run with --self-test: the file turns
-against the tool with 14 mutants (scope widened to deleted entities or types,
+Run without argument: the 30 cases. Run with --self-test: the file turns
+against the tool with 15 mutants (scope widened to deleted entities or types,
 dimensions of another zone counted, every dimension row taken for a language,
 publication forced, the publication state ignored on the GUID key, a name key
 that reads like another, derived GUIDs read in the other byte order, the
-SELECT-only guard blinded, a lenient reader of the export, a blind comparison).
+SELECT-only guard blinded, the missing-column guard blinded, a lenient reader of the export, a blind comparison).
 Each mutant must be caught by its detector, and
 each detector must pass first on the healthy tool. Exit 0 when all are caught,
 1 when one survives. The environment variable P2360_SELF_TEST_BLIND=1 blinds
@@ -70,6 +70,7 @@ import xml.etree.ElementTree as ET
 from unittest import mock
 
 TOOL = pathlib.Path(__file__).with_name('136-p23-60-counts.py')
+PLAN = pathlib.Path(__file__).resolve().parent.parent / 'docs/dnn/136-p23-60-import-plan.md'
 import importlib.util  # noqa: E402
 
 spec = importlib.util.spec_from_file_location('counts136', TOOL)
@@ -91,6 +92,31 @@ KEY = lambda stats: (stats['keys'], stats['colliding_keys'], stats['entities_in_
 
 def guid(tail):
     return FORMAT % tail
+
+
+def plan_table(text, heading):
+    """The Markdown table immediately after a named section, split on the exact delimiters."""
+    at = text.index(heading)
+    rest = text[at + len(heading):]
+    header_at = rest.index('\n| ')
+    lines = []
+    for line in rest[header_at + 1:].splitlines():
+        if not line.startswith('|') or not line.endswith('|'):
+            break
+        cells = [cell.strip() for cell in line[1:-1].split('|')]
+        if lines and set(cells) <= {'---', '---:'}:
+            lines.append(cells)
+            continue
+        if len(lines) == 1:
+            break
+        lines.append(cells)
+    assert len(lines) >= 2 and set(lines[1]) <= {'---', '---:'}, (heading, lines[:2])
+    return lines[0], lines[2:]
+
+
+def plan_number(cell):
+    assert re.fullmatch(r'\d{1,3}(?: \d{3})*|\d+', cell), 'not a printed count: %r' % cell
+    return int(cell.replace(' ', ''))
 
 
 def build_db(inactive=('de-DE',), extra_active=()):
@@ -562,6 +588,23 @@ class ExitCodes(Shared, unittest.TestCase):
         del bad['names'][0]['dimension']
         cases['a missing column'] = bad
         bad = json.loads(json.dumps(good))
+        for column in m.REQUIRED_COLUMNS['app']:
+            del bad['app'][0][column]
+        cases['all columns of the only application row missing'] = bad
+        bad = json.loads(json.dumps(good))
+        del bad['dimensions'][0]['parent_key']
+        del bad['dimensions'][1]['active']
+        cases['two dimension columns missing on different rows'] = bad
+        bad = json.loads(json.dumps(good))
+        del bad['attributes'][0]['static_name']
+        cases['an attribute name column missing'] = bad
+        bad = json.loads(json.dumps(good))
+        del bad['entities'][0]['is_published']
+        cases['a publication column missing'] = bad
+        bad = json.loads(json.dumps(good))
+        del bad['values'][0]['value_count']
+        cases['a value count column missing'] = bad
+        bad = json.loads(json.dumps(good))
         bad['entities'][0]['entity_guid'] = 'not-a-guid'
         cases['an invalid GUID'] = bad
         bad = json.loads(json.dumps(good))
@@ -589,6 +632,9 @@ class ExitCodes(Shared, unittest.TestCase):
             with self.subTest(label):
                 code, errors = self.in_process(['report', '--rows', str(directory)])
                 self.assertEqual((code, errors[:7]), (1, 'ERROR: '), errors)
+                if 'column' in label:
+                    self.assertIn('missing column(s)', errors)
+        self.assertEqual(len(cases), 17, 'each refusal case must be executed, not silently skipped')
         broken = base / 'malformed'
         with database() as db:
             write_rows(broken, db)
@@ -597,6 +643,20 @@ class ExitCodes(Shared, unittest.TestCase):
         done = run('report', '--rows', broken)
         self.assertEqual((done.returncode, done.stderr[:7]), (1, 'ERROR: '))
         self.assertEqual(run('report', '--rows', STATE['rows'].parent / 'nowhere').returncode, 1)
+
+    def test_18b_missing_column_is_refused_by_name(self):
+        """The guard itself, row by row: a missing required column names the rowset, the row and the column."""
+        for name, columns in m.REQUIRED_COLUMNS.items():
+            healthy = dict.fromkeys(columns)
+            m.check_columns(name, [healthy])            # the witness: a complete row is accepted
+            for column in columns:
+                row = dict.fromkeys(columns)
+                del row[column]
+                with self.subTest(rowset=name, column=column):
+                    with self.assertRaises(ValueError) as caught:
+                        m.check_columns(name, [healthy, row])
+                    self.assertEqual(str(caught.exception),
+                                     '%s, row 2: missing column(s) %s' % (name, column))
 
     def test_19_compare_sees_a_changed_row(self):
         before = fixture()
@@ -739,6 +799,65 @@ class Export(Shared, unittest.TestCase):
             'csv_paths': 1408, 'guids_derived_from_a_csv_path': 1405, 'guids_of_neither_origin': []})
 
 
+    def test_24b_the_plan_publishes_the_measured_figures(self):
+        """The document, not only the output of the tool: its tables are compared with `keys`."""
+        text = PLAN.read_text(encoding='utf-8')
+        out = m.export_report(m.read_export(m.XML))
+        spaced = lambda value: format(value, ',').replace(',', ' ')
+
+        def line_with(fragment):
+            found = [line for line in text.splitlines() if fragment in line]
+            self.assertEqual(len(found), 1, (fragment, found))
+            return found[0]
+
+        self.assertIn('Racine `SexyContentData`. %s blocs enfants' % spaced(out['blocks']),
+                      line_with('blocs enfants'))
+        self.assertIn('**%s entités × %s langues**' % (spaced(out['entities']), len(out['languages'])),
+                      line_with('entités ×'))
+        header, rows = plan_table(text, '## 4. Ce que contient le fichier (MESURÉ)')
+        self.assertEqual(header, ['Élément', 'Blocs avec une valeur', 'Blocs avec un élément vide', 'Blocs sans l\'élément'])
+        counts = lambda tag: [out['elements'][tag].get(kind, 0) for kind in
+                              ('value', 'element_empty', 'element_absent')]
+        self.assertEqual({row[0]: [plan_number(cell) for cell in row[1:]] for row in rows}, {
+            '`Guid`, `Language`, `Name`, `Description`': counts('Guid'),
+            '`Example`': counts('Example'), '`Parent`': counts('Parent'), '`Card`': counts('Card'),
+            '`Author`, `Date`, `Difficulty`, `Family`, `Licence`, `Original`, `Subfamily`, `SubsubFamily`':
+                counts('Author')})
+        absent = ', '.join('`%s`' % tag for tag in out['elements_absent_from_export'])
+        self.assertIn('Absents du fichier : %s.' % absent, line_with('Absents du fichier'))
+
+        header, rows = plan_table(text, '### 5.2. Les comptes côté export (MESURÉ, `keys`)')
+        self.assertEqual(header, ['Clé', 'Clés distinctes', 'Clés en collision', 'Entités en trop'])
+        keys = out['keys']
+        self.assertEqual([(row[0], [plan_number(cell.strip('*')) for cell in row[1:]]) for row in rows], [
+            ('**GUID**', list(KEY(keys['guid']))),
+            ('Nom français exact', list(KEY(keys['exact']['name_fr']))),
+            ('(Parent, nom français)', list(KEY(keys['exact']['parent_and_name_fr']))),
+            ('(Parent, nom anglais)', list(KEY(keys['exact']['parent_and_name_en']))),
+            ('(Nom français, nom anglais)', list(KEY(keys['exact']['name_fr_and_name_en'])))])
+        for variant in ('casefold', 'loose'):     # the sentence below the table says these are equal
+            for name in ('name_fr', 'parent_and_name_fr', 'parent_and_name_en', 'name_fr_and_name_en'):
+                self.assertEqual(KEY(keys[variant][name]), KEY(keys['exact'][name]), (variant, name))
+        origin = out['guid_origin']
+        self.assertIn('%s GUID sur %s valent' % (spaced(origin['guids_derived_from_a_csv_path']),
+                                                 spaced(out['entities'])), line_with('valent `MD5'))
+        self.assertIn('Les %d autres sont ceux de 2021' % len(origin['guids_kept_from_the_fixture']),
+                      line_with('Les %d autres' % len(origin['guids_kept_from_the_fixture'])))
+        self.assertIn('aucun élément `Link`', line_with('0 bloc sur %s' % spaced(out['blocks'])))
+
+        header, rows = plan_table(text, '**L\'essai à blanc est le juge.**')
+        self.assertEqual(header, ['Aperçu 2sxc', 'Instrument', 'Attendu'])
+        self.assertEqual({row[0]: row[2] for row in rows}, {
+            '`AmountOfEntitiesCreated`': spaced(origin['guids_derived_from_a_csv_path']),
+            '`AmountOfEntitiesUpdated`': str(len(origin['guids_kept_from_the_fixture'])),
+            '`AmountOfEntitiesDeleted`': '1 010, et seulement avec `ClearEntities = All`',
+            '`DocumentElementsCount`': spaced(out['blocks']),
+            '`LanguagesInDocumentCount`': str(len(out['languages'])),
+            '`AttributeNamesNotImported`': "`['Order']`"})
+        # The application counts are REPORTED (1 013 entities, 3 GUIDs in common), not measured
+        # here: only their arithmetic is checked, never presented as a measurement of production.
+        self.assertEqual(1013 - len(origin['guids_kept_from_the_fixture']), 1010)
+
     def test_26_self_test_exit_codes(self):
         """The process itself: 0 when every mutant is killed, 1 when one survives."""
         def self_test_process(environment):
@@ -875,6 +994,20 @@ def check_compare():
     assert identical is False, 'the comparison called two different rowsets identical'
 
 
+def check_missing_columns():
+    """A required column absent from a row must be refused by name, not only fail later."""
+    rows = fixture()
+    row = dict.fromkeys(m.REQUIRED_COLUMNS['names'], 'synthetic')
+    del row['dimension']
+    rows['names'] = [row]
+    try:
+        m.check_columns('names', rows['names'])
+    except ValueError as exc:
+        assert str(exc) == 'names, row 1: missing column(s) dimension', str(exc)
+        return
+    raise AssertionError('the missing dimension column was accepted')
+
+
 def nothing():
     pass
 
@@ -898,6 +1031,8 @@ MUTANTS = [
      check_keys),
     ('derived GUIDs read in the other byte order', guid_read_big_endian, check_origin),
     ('SELECT-only guard blinded', lambda: mock.patch.object(m, 'FORBIDDEN', re.compile(r'(?!)')), check_guard),
+    ('missing-column guard blinded',
+     lambda: mock.patch.object(m, 'check_columns', lambda name, rows: None), check_missing_columns),
     ('export reader made lenient', lenient_reader, check_strict_reader),
     ('comparison made blind', blind_compare, check_compare),
 ]
