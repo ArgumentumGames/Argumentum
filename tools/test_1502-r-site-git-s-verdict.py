@@ -7,7 +7,7 @@
 CONDITION D'EXÉCUTION (pour le câblage dans python-tools-tests.yml) : stdlib seulement,
 aucun réseau, aucun dépôt git requis, aucun artefact. Le module
 `docs/corpus/rules-site-vs-cards.py` est chargé pour ses fonctions pures ; son `main()`
-n'est jamais appelé (il télécharge 6 pages publiées).
+n'est jamais appelé (il télécharge les pages publiées et interroge git).
 
 POURQUOI CE FICHIER EXISTE. L'instrument documente que « chaque verdict est CALCULÉ —
 rien d'imprimé en chaîne fixe » (#1517 v1 : une conclusion figée avait traversé le
