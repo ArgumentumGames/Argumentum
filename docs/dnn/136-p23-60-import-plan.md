@@ -174,6 +174,8 @@ Deux points que l'instrument **ne voit pas**, et que web2 doit lire par ailleurs
 
 Si l'aperçu et l'instrument ne sont pas d'accord, on s'arrête : l'un des deux se trompe, et on ne sait pas lequel.
 
+**Cette section a été jouée le 03/12/2026**, en lecture seule, sur l'installation servie : les neuf lignes attendues plus haut sont **toutes conformes**, les deux points que l'instrument ne voit pas (langue par défaut du site, taille du corps) sont lus, et l'instrument a été corrigé au passage — il cherchait le type par `StaticName`, que l'installation servie remplit d'un GUID, le nom étant dans `Name`. Sortie, verdict et reproduction : [`136-p23-60-w234-comptes-2026-12-03.md`](136-p23-60-w234-comptes-2026-12-03.md).
+
 ## 9. Recommandation, alternatives, décision attendue
 
 ### 9.1. Recommandation de la lane : deux temps
@@ -217,7 +219,8 @@ Pourquoi dans cet ordre : au Temps 2, si l'import échoue après le retrait, les
 - **Les langues d'une zone** sont les lignes de dimension rattachées à la racine des cultures (`EfcZoneLoaderService.cs` l.42-45). La racine elle-même n'est pas une langue et n'est pas une anomalie.
 - **Codes de sortie** : `report` rend 0 (rapport imprimé), 1 (entrée illisible ou incohérente), 2 (rien mesuré : aucune entité du type dans l'application). `compare` rend 0 (identiques), 3 (différents), 1 (entrée incohérente).
 - **Listes** (`report --lists <dossier>`) : 01 entités à réécrire par GUID, 02 entités à créer, 03 anciennes hors du fichier, 04 paires de noms, 05 noms en collision partagés, 06 valeurs que l'import remplacera, ligne par ligne.
-- **Autotest** : `tools/test_136-p23-60-counts.py`, 30 cas sur une base SQLite fictive, dont les chiffres du fichier committé et un contrat qui les compare ligne par ligne aux tableaux de ce plan. `--self-test` applique 15 mutants de l'outil ; les 15 doivent être attrapés. Les deux tournent dans le workflow Python (job `p23-60-import-counts`).
+- **Le type est cherché par `StaticName` ou par `Name`** : l'installation servie remplit `StaticName` d'un GUID pour un type créé par l'administration, et porte le nom dans `Name`. Un rapport qui ne lit qu'une des deux colonnes sort en code 2 sans rien mesurer.
+- **Autotest** : `tools/test_136-p23-60-counts.py`, 31 cas sur une base SQLite fictive, dont les chiffres du fichier committé et un contrat qui les compare ligne par ligne aux tableaux de ce plan. `--self-test` applique 17 mutants de l'outil ; les 17 doivent être attrapés. Les deux tournent dans le workflow Python (job `p23-60-import-counts`).
 
 ## 11 bis. Sauvegarde
 
@@ -268,7 +271,8 @@ Critère de réussite de la sauvegarde : les fichiers existent, se rouvrent, et 
 ## 16. Fichiers
 
 - `tools/136-p23-60-counts.py` — le script des comptes
-- `tools/test_136-p23-60-counts.py` — ses 30 cas et ses 15 mutants
+- `tools/test_136-p23-60-counts.py` — ses 31 cas et ses 17 mutants
+- `136-p23-60-w234-comptes-2026-12-03.md` — la sortie de W2-34 jouée sur l'installation servie, comparée à la section 8
 - `Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/2sxcContentExport_Argumentum_Fallacies_0.0.1.xml` — le fichier à importer
 - `Generation/Converters/Argumentum.AssetConverter/Dnn2sxc/Dnn2sxcTaxonomyExporter.cs` — l'exporteur qui l'écrit
 - `136-explorateur-sophismes-app-data-2026-11-30.md` — l'état de l'application 60 au 30/11
