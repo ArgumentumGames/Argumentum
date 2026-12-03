@@ -113,10 +113,13 @@ def queries(dialect='tsql', app_id=APP_ID, type_name=TYPE_NAME, title=TITLE_ATTR
         raise ValueError('unknown dialect %r' % dialect)
     expr = DIALECTS[dialect]
     app = int(app_id)
-    # A deleted content type can still carry the same StaticName: the importer only
+    # A deleted content type can still carry the same name: the importer only
     # sees the live type, so the deleted ones stay out of the scope.
-    type_filter = "ct.AppId = %d AND ct.StaticName = '%s' AND ct.TransDeletedId IS NULL" % (
-        app, sql_text(type_name))
+    # 2sxc does not always put the human name in StaticName: a content type created
+    # through the administration of the installed version carries a GUID in StaticName
+    # and its name in Name. The type is therefore looked for by either column.
+    type_filter = ("ct.AppId = %d AND (ct.StaticName = '%s' OR ct.Name = '%s') "
+                   "AND ct.TransDeletedId IS NULL" % (app, sql_text(type_name), sql_text(type_name)))
     from_entity = ("FROM TsDynDataEntity e\n"
                    "JOIN TsDynDataContentType ct ON ct.ContentTypeId = e.ContentTypeId\n")
     names_joins = ("JOIN TsDynDataValue v ON v.EntityId = e.EntityId\n"
@@ -399,6 +402,17 @@ def unpublished_among(by_guid, guids):
     return sum(1 for guid in guids for _entity_id, published in by_guid[guid] if not published)
 
 
+def type_matches(entry, type_name):
+    """Does this content type carry the wanted name?
+
+    2sxc does not always put the human name in StaticName: a content type created
+    through the administration of the installed version carries a GUID in StaticName
+    and its name in Name (measured on the served installation, #136). Both columns
+    are therefore read, and the report says which one carried the name."""
+    wanted = type_name.casefold()
+    return entry['static_name'].casefold() == wanted or entry['type_name'].casefold() == wanted
+
+
 def build_report(items, rows, app_id=APP_ID, type_name=TYPE_NAME, title=TITLE_ATTRIBUTE):
     """The counts the import plan depends on. Raises NothingMeasured (exit 2) when the
     type has no entity in the application, ValueError (exit 1) on inconsistent rowsets."""
@@ -474,21 +488,22 @@ def build_report(items, rows, app_id=APP_ID, type_name=TYPE_NAME, title=TITLE_AT
             'static_name': str(row['static_name']), 'type_name': str(row['type_name']),
             'deleted': row['type_deleted_id'] is not None, 'rows': []})
         entry['rows'].append(row)
-    wanted = [type_id for type_id, entry in types.items()
-              if entry['static_name'].casefold() == type_name.casefold()]
+    wanted = [type_id for type_id, entry in types.items() if type_matches(entry, type_name)]
     alive = [type_id for type_id in wanted if not types[type_id]['deleted']]
     present = sorted('%s (StaticName) / %s%s' % (entry['static_name'], entry['type_name'],
                                                  ', deleted' if entry['deleted'] else '')
                      for entry in types.values())
     if len(alive) != 1:
         if not alive:
-            raise NothingMeasured("content type '%s' is not in application %d by StaticName. Types present: %s"
+            raise NothingMeasured("content type '%s' is not in application %d by StaticName or Name. "
+                                  "Types present: %s"
                                   % (type_name, app_id, '; '.join(present) or 'none'))
         raise ValueError('%d content types named %s are alive in application %d: %s'
                          % (len(alive), type_name, app_id, alive))
     if len(wanted) != 1:
-        warnings.append('a deleted content type also carries the StaticName %s' % type_name)
+        warnings.append('a deleted content type also carries the name %s' % type_name)
     entry = types[alive[0]]
+    matched_by = ('StaticName' if entry['static_name'].casefold() == type_name.casefold() else 'Name')
     attributes = collections.OrderedDict()
     deleted_attributes = set()
     for row in entry['rows']:
@@ -509,6 +524,7 @@ def build_report(items, rows, app_id=APP_ID, type_name=TYPE_NAME, title=TITLE_AT
                         % (', '.join(titles) or 'none', title))
     out['content_type'] = collections.OrderedDict([
         ('id', alive[0]), ('static_name', entry['static_name']), ('type_name', entry['type_name']),
+        ('matched_by', matched_by),
         ('attributes', [collections.OrderedDict([('name', name), ('type', attributes[name][0]),
                                                  ('is_title', attributes[name][1])])
                         for name in sorted(attributes)]),

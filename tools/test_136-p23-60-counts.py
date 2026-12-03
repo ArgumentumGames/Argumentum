@@ -119,8 +119,11 @@ def plan_number(cell):
     return int(cell.replace(' ', ''))
 
 
-def build_db(inactive=('de-DE',), extra_active=()):
-    """The fixture. One parameter per language state the plan has to tell apart."""
+def build_db(inactive=('de-DE',), extra_active=(), type_static_name='Fallacy'):
+    """The fixture. One parameter per language state the plan has to tell apart.
+
+    `type_static_name` reproduces the installed 2sxc, where a content type created through
+    the administration carries a GUID in StaticName and its name in Name."""
     db = sqlite3.connect(':memory:')
     db.row_factory = sqlite3.Row
     db.executescript('''
@@ -158,9 +161,9 @@ def build_db(inactive=('de-DE',), extra_active=()):
     for index, language in enumerate(extra_active):
         db.execute(dimension, (30 + index, 1, language, None, language, 1, 3))
     db.executemany('INSERT INTO TsDynDataContentType VALUES (?,?,?,?,?)', [
-        (1, 'Fallacy', 'Fallacy', 60, None), (2, 'Rule', 'Rule', 60, None),
+        (1, type_static_name, 'Fallacy', 60, None), (2, 'Rule', 'Rule', 60, None),
         (3, 'Fallacy', 'Fallacy', 61, None), (4, 'Memo', 'Memo', 60, None),
-        (5, 'Fallacy', 'Fallacy', 60, 7)])
+        (5, type_static_name, 'Fallacy', 60, 7)])
     db.executemany('INSERT INTO TsDynDataAttribute VALUES (?,?,?,?,0,?,?)', [
         (10, 'Name', 'String', 1, 1, None), (11, 'Description', 'String', 1, 0, None),
         (12, 'Parent', 'String', 1, 0, None), (13, 'Order', 'Number', 1, 0, None),
@@ -445,6 +448,20 @@ class Report(Shared, unittest.TestCase):
         self.assertEqual(content_type['export_elements_absent_from_type'],
                          sorted((set(SPARSE) - {'Card'}) | {'Example'}))
         self.assertTrue(any('deleted content type' in text for text in out['warnings']))
+
+    def test_27_type_named_in_the_name_column(self):
+        """The installed 2sxc carries a GUID in StaticName and the name in Name:
+        the report must find the type all the same, and say which column carried it."""
+        guid_static = 'ce2041a3-622e-428c-809a-9e0cff5648a2'
+        out, _lists = report(rows=fixture(type_static_name=guid_static))
+        content_type = out['content_type']
+        self.assertEqual((content_type['id'], content_type['static_name'], content_type['type_name'],
+                          content_type['matched_by']),
+                         (1, guid_static, 'Fallacy', 'Name'))
+        self.assertEqual(out['entities']['count'], 16)
+        self.assertEqual(out['guid_key']['entities_to_update'], 5)
+        classic, _lists = report()
+        self.assertEqual(classic['content_type']['matched_by'], 'StaticName')
 
     def test_12_values_per_attribute_and_dimension(self):
         out, _lists = report()
@@ -921,6 +938,15 @@ def check_scope():
     assert sorted(row['entity_id'] for row in rows['entities']) == list(range(1, 9)) + [10, 11, 12, 13, 14, 15, 16, 17]
 
 
+def check_type_lookup():
+    """The installed 2sxc carries the name of the type in Name, not in StaticName:
+    the tool must find the type all the same, in the statements and in the report."""
+    out, _lists = report(rows=fixture(type_static_name='ce2041a3-622e-428c-809a-9e0cff5648a2'))
+    assert out['content_type']['type_name'] == 'Fallacy', out['content_type']
+    assert out['content_type']['matched_by'] == 'Name', out['content_type']
+    assert out['entities']['count'] == 16, out['entities']
+
+
 def check_languages():
     out, _lists = report()
     assert out['languages']['active_languages_not_in_export'] == [], out['languages']
@@ -1035,6 +1061,12 @@ MUTANTS = [
      lambda: mock.patch.object(m, 'check_columns', lambda name, rows: None), check_missing_columns),
     ('export reader made lenient', lenient_reader, check_strict_reader),
     ('comparison made blind', blind_compare, check_compare),
+    ('the type looked for by StaticName only',
+     lambda: mock.patch.object(m, 'type_matches',
+                                lambda entry, name: entry['static_name'].casefold() == name.casefold()),
+     check_type_lookup),
+    ('the Name column not read in the SQL', lambda: sql_mutant(" OR ct.Name = 'Fallacy'", ''),
+     check_type_lookup),
 ]
 
 
