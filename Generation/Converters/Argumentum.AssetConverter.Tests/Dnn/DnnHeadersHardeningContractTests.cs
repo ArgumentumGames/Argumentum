@@ -42,6 +42,13 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 				// the refusal of <remove> once blocked the production executor: both guards must stay SEEN
 				output.Contains("OK|C11 mutant 3", StringComparison.Ordinal).Should().BeTrue("the self-test output lacks: OK|C11 mutant 3");
 				output.Contains("OK|C11 mutant 4", StringComparison.Ordinal).Should().BeTrue("the self-test output lacks: OK|C11 mutant 4");
+				// These controls demonstrate that the synthetic cases observe each injected change;
+				// a mutant rejected by another guard is not evidence of an unsafe write.
+				// The refusal of a duplicate once ended in a PSInvalidCastException: mutants 5 and 7
+				// must be stopped by the NAMED refusal, and 9 / 10 keep the textual-gap and value
+				// guards visible (their neutralisation used to leave the whole self-test green).
+				foreach (var mutant in new[] { 5, 6, 7, 8, 9, 10 })
+					output.Contains($"OK|C12 mutant {mutant}", StringComparison.Ordinal).Should().BeTrue($"the self-test must exercise mutant {mutant}");
 			}
 			finally
 			{
@@ -82,8 +89,10 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 			var text = File.ReadAllText(Script);
 			text.Contains("le script ne reecrit aucune entree existante", StringComparison.Ordinal).Should().BeTrue("an existing entry with another value is refused, never rewritten");
 			text.Contains("DEJA PRESENT", StringComparison.Ordinal).Should().BeTrue("the script has an already-in-place exit");
-			// the only attribute the script changes is requireSSL, false -> true
-			text.Contains("'requireSSL=' + $m.Groups[1].Value + 'true'", StringComparison.Ordinal).Should().BeTrue("the only attribute rewritten is requireSSL");
+			// Palier 1 changes httpCookies requireSSL; the isolated anonymousIdentification palier
+			// changes cookieRequireSSL. The synthetic self-test checks the resulting bytes.
+			text.Contains("'requireSSL=' + $m.Groups[1].Value + 'true'", StringComparison.Ordinal).Should().BeTrue("palier 1 sets requireSSL");
+			text.Contains("kind = 'cookieRequireSSL'", StringComparison.Ordinal).Should().BeTrue("the anonymousIdentification palier records its isolated edit");
 		}
 
 		private static (int Exit, string Output) Run(string script, string scratch)

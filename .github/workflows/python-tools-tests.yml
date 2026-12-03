@@ -20,7 +20,7 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (21), avec la condition qui les autorise ici :
+#   CABLES A CE JOUR (22), avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
@@ -249,6 +249,16 @@
 #        CALCULE de l'historique `git -S` (#1502) : la legende « (0 = jamais existé) »
 #        etait collee au compte quelle que soit sa valeur et a ete lue comme un
 #        resultat dans deux rapports publies sur #1502 (c.6858054471, c.7000640223).
+#        Condition d'execution documentee dans la docstring du fichier.
+#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 28 cas + --self-test
+#        (14 mutants), ~3 s. Charge tools/136-p23-60-counts.py SANS connexion :
+#        les six SELECT sont joues sur une base SQLite fictive (16 entites de
+#        l'app 60 : brouillon sous un GUID partage, dimension pendante, attribut
+#        et type supprimes, autre application, racine des cultures et ligne qui
+#        n'est pas une langue) ; le texte T-SQL lui-meme n'est
+#        PAS execute ici. Attendues ecrites a la main, jamais par l'outil. Epingle
+#        les chiffres de l'export Fallacies commite que publie le plan P23-60
+#        (docs/dnn/136-p23-60-import-plan.md), l'origine de ses GUID comprise.
 #        Condition d'execution documentee dans la docstring du fichier.
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -617,3 +627,39 @@ jobs:
         # HORS du contrat : il eprouve le code de sortie du processus et le compte de controles
         # joues par --self-test (deux mutants qui survivent a un self-test interne).
         run: python tools/test_136-contract-exit.py
+
+  p23-60-import-counts:
+    name: P23-60 import counts (#136)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the counts witnesses (#136, P23-60)
+        # 28 cas, std-lib, OFFLINE. Les six SELECT sont joues sur une base SQLite
+        # fictive (deux expressions scalaires changent, DIALECTS) ; le texte T-SQL
+        # n'est PAS execute ici. Attendues ecrites a la main, jamais par l'outil.
+        run: python tools/test_136-p23-60-counts.py
+
+      - name: Inverse control (#136, P23-60) - every mutant must be caught
+        # controle inverse : 14 mutants de l'outil, chacun doit etre pris par son
+        # detecteur, et chaque detecteur doit d'abord passer sur l'outil sain.
+        # Un mutant qui survit sort avec 1.
+        run: python tools/test_136-p23-60-counts.py --self-test
+
+  mindmap-links-selftest:
+    name: Mind-map link instrument self-test (#131 W2-38)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the instrument self-test (#131 W2-38, W2-41)
+        # std-lib, OFFLINE, aucune requete, aucun artefact : la table de decision du
+        # lecteur (16 cas), cinq decoupes d'adresses (dont un espace qui ne separe rien),
+        # deux identites canonical() (fragment retire) et six cas des gardes de
+        # l'agregateur sur une fixture temporaire -- dont « option omise + hote faux
+        # => exit 2 » et son controle. Un exit 2 est une garde rouge, pas une panne.
+        run: python tools/131-w238-mindmap-links.py --selftest

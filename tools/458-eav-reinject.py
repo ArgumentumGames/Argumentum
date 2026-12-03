@@ -56,8 +56,11 @@ n'est pas en production. Aucune option ne levait
 l'exclusion. --fr-force la leve pour UN seul nom, le sien (GUID complet, champ Text).
 Depuis P24-81 (02/12), le levier accepte une LISTE FERMEE (FR_FORCE_NAMES) : le bloc, et
 la base fr `Link` des deux cartes de telechargement (6A24AE92…, C50AC298… — decision de
-coordination du 02/12, #135 c.7345303588). Chaque entree cite sa decision ; tout autre
-nom est un REFUS. Le bloc s'ecrit seul ; nommer une carte ne leve pas l'exclusion du bloc.
+coordination du 02/12, #135 c.7345303588). Depuis P24-87 (03/12), la liste compte CINQ
+noms : s'y ajoutent les deux bases fr de W2-40 (830C93A5… `Link`, 857B89C4… `Content` —
+decision d'ai-01 du 03/12, #2173 c.7378251852, volet (a)). Chaque entree cite sa decision ;
+tout autre nom est un REFUS. Le bloc s'ecrit seul ; nommer une carte ne leve pas
+l'exclusion du bloc.
 Nomme, le bloc est reecrit depuis le registre sous la
 discipline de --force : valeur d'avant sauvegardee dans --backup-dir AVANT la transaction
 (`reinject-fr-force-prior-*.json`), rangee de base epinglee sous verrou, comparaison
@@ -131,6 +134,10 @@ USAGE
   # commune) ; pour ne traiter QUE les deux cartes, borner par --only-cell <GUID>:Link:<langue>
   # sur les 8 langues de chacune.
   python tools/458-eav-reinject.py --config <web.config cible> --fr-force 6A24AE92-8177-44EF-841B-6A7C41937597:Link --fr-force C50AC298-0283-46F8-A86D-72E5115F7BF5:Link
+  # levier NOMME des deux bases fr de W2-40 (P24-87) : le plan est BORNE aux 9 cellules
+  # de W2-40 (la base fr `Link`, puis `Content` sur ses 8 langues) ; le plan attendu est
+  # 2 FR_FORCE + 7 INSERT, « plan coherent »
+  python tools/458-eav-reinject.py --config <web.config cible> --fr-force 830C93A5-68F0-423B-B385-20E72251A3CC:Link --fr-force 857B89C4-AE62-4376-AC23-C728213800D9:Content --only-cell 830C93A5-68F0-423B-B385-20E72251A3CC:Link:fr --only-cell 857B89C4-AE62-4376-AC23-C728213800D9:Content:fr ...
   # carte d'apps NOMMEE (P24-67) : l'app 48 du registre joue vers l'app 48 de la cible
   python tools/458-eav-reinject.py --config <web.config cible> --app-map 48:48
 """
@@ -186,17 +193,29 @@ PRESERVED_2181_FIELD = "Text"
 DOWNLOAD_LIGHT_GUID = "6A24AE92-8177-44EF-841B-6A7C41937597"  # Print and Play allegee
 DOWNLOAD_A0_GUID = "C50AC298-0283-46F8-A86D-72E5115F7BF5"     # affiche A0
 
+# Les deux cellules francaises de BASE de W2-40 (P24-87) : le lien « En savoir plus » de
+# la page des sophismes (app 33, champ Link) et le corps de l'actu « Lancement
+# d'Argumentum » (app 52, champ Content). Les 9 cellules de W2-40 se posent par cet
+# outil, et l'outil n'ecrit une base francaise que par --fr-force : ces deux noms
+# doivent etre dans la liste fermee.
+W2_40_LINK_GUID = "830C93A5-68F0-423B-B385-20E72251A3CC"
+W2_40_CONTENT_GUID = "857B89C4-AE62-4376-AC23-C728213800D9"
+
 # LISTE FERMEE des noms que --fr-force accepte (P24-81) : (GUID majuscule, champ) -> la
 # decision qui l'y met. Tout autre nom est un REFUS, avant toute lecture du registre et
 # de la base. Une entree par ligne : la batterie de mutants en retire une entiere.
 # - bloc « L'argumentation » : levier nomme ouvert par ai-01 le 27/11 (c.7218258887),
 #   borne a cette seule cellule par l'arbitrage du 29/11 (c.7256008446, decision 2) ;
 # - les deux cartes : decision de coordination du 02/12, revocable par l'owner — la page
-#   passe tout de suite sur v2.1.0-review, le motif de la protection du 29/11 tombe.
+#   passe tout de suite sur v2.1.0-review, le motif de la protection du 29/11 tombe ;
+# - les deux cellules de base de W2-40 : decision d'ai-01 du 03/12 (c.7378251852, volet
+#   (a)), revocable par l'owner — la pose attend l'essai a blanc de cet outil.
 FR_FORCE_NAMES = {
     (PRESERVED_2181_GUID, PRESERVED_2181_FIELD): "#2181 c.7218258887 ; #2181 c.7256008446 (decision 2)",
     (DOWNLOAD_LIGHT_GUID, "Link"): "#135 c.7345303588 (decision de coordination du 02/12)",
     (DOWNLOAD_A0_GUID, "Link"): "#135 c.7345303588 (decision de coordination du 02/12)",
+    (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 (decision d'ai-01 du 03/12)",
+    (W2_40_CONTENT_GUID, "Content"): "#2173 c.7378251852 (decision d'ai-01 du 03/12)",
 }
 
 

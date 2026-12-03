@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  #131 (P23-65) - harden the response headers and the cookies of the served web.config of a DNN webroot.
+  #131 (P23-65, P23-73) - harden the response headers and the cookies of the served web.config of a DNN webroot.
 
 .DESCRIPTION
   Dry-run by default: NOTHING is written unless -Apply is given.
@@ -20,6 +20,13 @@
     once the certificate of every served name is known to renew automatically.
     Never includeSubDomains, never preload.
 
+  Palier anonymousIdentification (-Palier anonymousIdentification), P23-73: that change ALONE.
+    <system.web><anonymousIdentification cookieRequireSSL="false"> becomes cookieRequireSSL="true".
+    Nothing else is read or written: no header entry, no other attribute. The element must be
+    there exactly once, under <configuration><system.web>, carrying the attribute with the value
+    "false": absent, duplicated, already "true", placed elsewhere, or with another value REFUSES
+    the run (exit 2). One -Palier per run: this one is never combined with another.
+
   How the edit is made:
     - the file is decoded with its own encoding (UTF-8 with or without BOM, UTF-16 LE or BE),
       the decoded text is re-encoded and compared with the original bytes: any difference
@@ -28,19 +35,24 @@
     - the resulting text is parsed and checked before any write: the entries of <customHeaders>
       are the old ones in their order followed by the new ones, httpCookies has requireSSL="true",
       element count +N, attribute count +2N, same top-level elements, and taking the edits back
-      out gives the original text again;
+      out gives the original text again. For the palier anonymousIdentification (N = 0) the two
+      documents are also compared node by node: ONE difference is allowed, the value of
+      cookieRequireSSL, and the gap between the two texts is exactly "false" -> "true";
     - the write is a temporary file written in -BackupDir (outside the served tree, same volume)
       and replaced into place atomically, after a byte-verified backup OUTSIDE the served tree;
     - the SECURITY DESCRIPTOR of the file is captured before the write and put back after it
       (module 2398-acl-preserve.ps1, to copy next to this script): "descriptor after ==
       descriptor before" is a condition of SUCCESS and of the automatic rollback.
 
-  Idempotent: every requested change that is already in place is skipped; when all of them are,
-  the script says DEJA PRESENT and exits 0 without writing and without backup.
+  Paliers 1 and 3: requested changes already in place are skipped; when all are in place,
+  the script says DEJA PRESENT and exits 0 without writing or backup. The anonymousIdentification
+  palier instead refuses an already true value (exit 2).
 
   Cases NOT covered, REFUSED (exit 2): no <customHeaders>, no <httpCookies>, an empty
   <customHeaders />, requireSSL with another value than true/false, a same-named header with
-  another value, a HSTS max-age above 300 without -HstsConfirmeCertificat.
+  another value, a HSTS max-age above 300 without -HstsConfirmeCertificat; for the palier
+  anonymousIdentification: no, two or misplaced <anonymousIdentification>, cookieRequireSSL
+  already "true", absent, or with another value than "false".
 
   Stated side effect of -Apply: the change of web.config restarts the application domain of the
   site (a few seconds of cold start). It is NOT an iisreset and never touches IIS.
@@ -52,6 +64,7 @@
 
 .PARAMETER Palier
   1 (default): nosniff, Referrer-Policy, requireSSL. 3: HSTS only.
+  anonymousIdentification: cookieRequireSSL="true" on <anonymousIdentification>, nothing else.
 
 .PARAMETER ReferrerPolicy
   Value of the Referrer-Policy entry. Default: strict-origin-when-cross-origin.
@@ -74,10 +87,12 @@
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\131-entetes-durcissement.ps1 -Root C:\Production\Argumentum\staging-1041\DNNPlatform
 .EXAMPLE
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\131-entetes-durcissement.ps1 -Root C:\Production\Argumentum\staging-1041\DNNPlatform -BackupDir C:\Production\Argumentum\backups-131 -Apply
+.EXAMPLE
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\131-entetes-durcissement.ps1 -Root C:\Production\Argumentum\staging-1041\DNNPlatform -Palier anonymousIdentification -BackupDir C:\Production\Argumentum\backups-131 -Apply
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Root,
-    [ValidateSet('1', '3')][string]$Palier = '1',
+    [ValidateSet('1', '3', 'anonymousIdentification')][string]$Palier = '1',
     [ValidateSet('no-referrer', 'no-referrer-when-downgrade', 'same-origin', 'strict-origin', 'strict-origin-when-cross-origin')]
     [string]$ReferrerPolicy = 'strict-origin-when-cross-origin',
     [ValidateSet(300, 86400, 31536000)][int]$HstsMaxAge = 300,
@@ -113,11 +128,14 @@ function Refuse([string]$msg, [int]$code) {
 }
 
 # ---------------------------------------------------------------- what is asked
+$anon = ($Palier -eq 'anonymousIdentification')
 if ($Palier -eq '1') {
     $wanted = @(
         [ordered]@{ name = 'X-Content-Type-Options'; value = 'nosniff' }
         [ordered]@{ name = 'Referrer-Policy';        value = $ReferrerPolicy }
     )
+} elseif ($anon) {
+    $wanted = @()   # that palier adds no header entry
 } else {
     if ($HstsMaxAge -gt 300 -and -not $HstsConfirmeCertificat) {
         Refuse ('HSTS max-age=' + $HstsMaxAge + ' sans -HstsConfirmeCertificat : plafond 300 s (un max-age long est retenu par les navigateurs et ne se reprend pas)') 2
@@ -185,18 +203,22 @@ if ($xml.DocumentElement.Name -ne 'configuration') { Refuse ('element racine ina
 $topOld = @($xml.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.LocalName })
 $elemOld = @($xml.SelectNodes('//*')).Count
 $attrOld = @($xml.SelectNodes('//@*')).Count
-$ch = $xml.SelectSingleNode('/configuration/system.webServer/httpProtocol/customHeaders')
-if (-not $ch) { Refuse 'pas de <system.webServer><httpProtocol><customHeaders> dans ce web.config : cas non couvert - remonter a ai-01' 2 }
-if ($ch.IsEmpty) { Refuse '<customHeaders> vide (<customHeaders />) : cas non couvert - remonter a ai-01' 2 }
-$oldAdds = @($ch.SelectNodes('add'))
-# LocalName, never Name: on an XmlElement PowerShell's .Name is the ADAPTED attribute "name"
-# (measured 2026-12-01: <add name="X-Frame-Options"> read as an element named X-Frame-Options).
-# <remove> and <clear> are left exactly where they are (measured 2026-12-01 by web2: the served file
-# opens its <customHeaders> with 3 <remove>). The new entries go AFTER the last existing child, so
-# that no <remove> placed before them can cancel them.
-$chOther = @($ch.ChildNodes | Where-Object { $_.NodeType -eq 'Element' -and $_.LocalName -ne 'add' -and $_.LocalName -ne 'remove' -and $_.LocalName -ne 'clear' })
-if ($chOther.Count -gt 0) {
-    Refuse ('<customHeaders> contient ' + $chOther.Count + ' element(s) inconnus (<' + $chOther[0].LocalName + '>) : cas non couvert - remonter a ai-01') 2
+# <customHeaders> is read by the two header paliers only: anonymousIdentification never is.
+$oldAdds = @()
+if (-not $anon) {
+    $ch = $xml.SelectSingleNode('/configuration/system.webServer/httpProtocol/customHeaders')
+    if (-not $ch) { Refuse 'pas de <system.webServer><httpProtocol><customHeaders> dans ce web.config : cas non couvert - remonter a ai-01' 2 }
+    if ($ch.IsEmpty) { Refuse '<customHeaders> vide (<customHeaders />) : cas non couvert - remonter a ai-01' 2 }
+    $oldAdds = @($ch.SelectNodes('add'))
+    # LocalName, never Name: on an XmlElement PowerShell's .Name is the ADAPTED attribute "name"
+    # (measured 2026-12-01: <add name="X-Frame-Options"> read as an element named X-Frame-Options).
+    # <remove> and <clear> are left exactly where they are (measured 2026-12-01 by web2: the served file
+    # opens its <customHeaders> with 3 <remove>). The new entries go AFTER the last existing child, so
+    # that no <remove> placed before them can cancel them.
+    $chOther = @($ch.ChildNodes | Where-Object { $_.NodeType -eq 'Element' -and $_.LocalName -ne 'add' -and $_.LocalName -ne 'remove' -and $_.LocalName -ne 'clear' })
+    if ($chOther.Count -gt 0) {
+        Refuse ('<customHeaders> contient ' + $chOther.Count + ' element(s) inconnus (<' + $chOther[0].LocalName + '>) : cas non couvert - remonter a ai-01') 2
+    }
 }
 
 # ---------------------------------------------------------------- the plan (idempotence)
@@ -221,7 +243,20 @@ if ($Palier -eq '1') {
     elseif ($ssl -eq 'false') { $needSsl = $true }
     else { Refuse ('<httpCookies requireSSL="' + $ssl + '"> : cas non couvert (attendu "true" ou "false") - remonter a ai-01') 2 }
 }
-if ($toAdd.Count -eq 0 -and -not $needSsl) {
+# anonymousIdentification: exactly one element, under <configuration><system.web>, its attribute at "false".
+# Nothing is ADDED there: a file without the element, or without the attribute, is not this palier's case.
+$needAnon = $false
+if ($anon) {
+    $anonNodes = @($xml.SelectNodes('//anonymousIdentification'))
+    if ($anonNodes.Count -eq 0) { Refuse 'pas de <anonymousIdentification> dans ce web.config : cas non couvert - remonter a ai-01' 2 }
+    if ($anonNodes.Count -gt 1) { Refuse ('<anonymousIdentification> present ' + $anonNodes.Count + ' fois : cas non couvert - remonter a ai-01') 2 }
+    if (-not $xml.SelectSingleNode('/configuration/system.web/anonymousIdentification')) { Refuse '<anonymousIdentification> hors de <configuration><system.web> : cas non couvert - remonter a ai-01' 2 }
+    $cookieSsl = $anonNodes[0].GetAttribute('cookieRequireSSL')
+    if ($cookieSsl -ceq 'true') { Refuse '<anonymousIdentification cookieRequireSSL="true"> : deja a "true", rien a changer' 2 }
+    if ($cookieSsl -cne 'false') { Refuse '<anonymousIdentification> sans cookieRequireSSL="false" (attribut absent, ou d une autre valeur) : cas non couvert - remonter a ai-01' 2 }
+    $needAnon = $true
+}
+if ($toAdd.Count -eq 0 -and -not $needSsl -and -not $needAnon) {
     ''
     'DEJA PRESENT : les ' + $deja + ' changement(s) demande(s) sont deja en place - rien a faire'
     '=> rien n a ete ecrit (sortie 0)'
@@ -244,30 +279,107 @@ function Get-Offset([int]$line, [int]$col, [string]$mustStart) {
     }
     return -1
 }
+# The end (">") of the start tag opened at $from, quotes respected: a ">" inside an attribute
+# value does not end the tag.
+function Get-TagEnd([string]$t, [int]$from) {
+    $q = [char]0
+    for ($i = $from; $i -lt $t.Length; $i++) {
+        $c = $t[$i]
+        if ($q -ne [char]0) { if ($c -eq $q) { $q = [char]0 } }
+        elseif ($c -eq '"' -or $c -eq "'") { $q = $c }
+        elseif ($c -eq '>') { return $i }
+    }
+    return -1
+}
+# One attribute of a start tag ($tag runs from "<" to ">" inclusive), found by walking the
+# attributes one by one: a look-alike inside the VALUE of another attribute is never taken for
+# the attribute. Returns $null when $attr is not there, or when the tag is not a plain list of
+# name="value" attributes.
+function Find-Attr([string]$tag, [string]$attr) {
+    $blank = @(' ', "`t", "`r", "`n")
+    $stop = @(' ', "`t", "`r", "`n", '=', '/', '>')
+    $i = 1
+    while ($i -lt $tag.Length -and $tag[$i] -notin $blank -and $tag[$i] -ne '/' -and $tag[$i] -ne '>') { $i++ }
+    while ($i -lt $tag.Length) {
+        while ($i -lt $tag.Length -and $tag[$i] -in $blank) { $i++ }
+        if ($i -ge $tag.Length -or $tag[$i] -eq '/' -or $tag[$i] -eq '>') { break }
+        $nameAt = $i
+        while ($i -lt $tag.Length -and $tag[$i] -notin $stop) { $i++ }
+        $name = $tag.Substring($nameAt, $i - $nameAt)
+        while ($i -lt $tag.Length -and $tag[$i] -in $blank) { $i++ }
+        if ($i -ge $tag.Length -or $tag[$i] -ne '=') { return $null }
+        $i++
+        while ($i -lt $tag.Length -and $tag[$i] -in $blank) { $i++ }
+        if ($i -ge $tag.Length -or ($tag[$i] -ne '"' -and $tag[$i] -ne "'")) { return $null }
+        $q = $tag[$i]
+        $i++
+        $valAt = $i
+        while ($i -lt $tag.Length -and $tag[$i] -ne $q) { $i++ }
+        if ($i -ge $tag.Length) { return $null }
+        if ($name -ceq $attr) { return @{ offset = $nameAt; length = ($i + 1 - $nameAt); valueOffset = $valAt; valueLength = ($i - $valAt) } }
+        $i++
+    }
+    return $null
+}
+# Two documents node by node (elements, their attributes in order, text, comments): returns the
+# number of structural differences (another node, name, attribute or child count, text) and
+# counts in $script:anDiff every attribute whose VALUE differs, the last one named in
+# $script:anDiffWhere (element and attribute names only, never a value). get_Name() and never
+# .Name: on an XmlElement PowerShell's .Name is the adapted attribute "name" (see above).
+function Compare-Trees($a, $b) {
+    if ($a.NodeType -ne $b.NodeType) { return 1 }
+    if ($a.NodeType -eq [System.Xml.XmlNodeType]::Element) {
+        $d = 0
+        if ($a.get_Name() -cne $b.get_Name()) { $d++ }
+        $attrsA = @($a.Attributes); $attrsB = @($b.Attributes)
+        if ($attrsA.Count -ne $attrsB.Count) { $d++ }
+        for ($i = 0; $i -lt [Math]::Min($attrsA.Count, $attrsB.Count); $i++) {
+            if ($attrsA[$i].get_Name() -cne $attrsB[$i].get_Name()) { $d++ }
+            elseif ($attrsA[$i].Value -cne $attrsB[$i].Value) { $script:anDiff++; $script:anDiffWhere = $a.get_Name() + '/' + $attrsA[$i].get_Name() }
+        }
+        $kidsA = @($a.ChildNodes); $kidsB = @($b.ChildNodes)
+        if ($kidsA.Count -ne $kidsB.Count) { $d++ }
+        else { for ($i = 0; $i -lt $kidsA.Count; $i++) { $d = $d + (Compare-Trees $kidsA[$i] $kidsB[$i]) } }
+        return $d
+    }
+    if ($a.Value -cne $b.Value) { return 1 }
+    return 0
+}
+# The length of the common beginning of two texts, character by character.
+function Get-CommonPrefix([string]$a, [string]$b) {
+    $max = [Math]::Min($a.Length, $b.Length)
+    $p = 0
+    while ($p -lt $max -and $a[$p] -ceq $b[$p]) { $p++ }
+    return $p
+}
 $settings = New-Object System.Xml.XmlReaderSettings
 $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
 $settings.XmlResolver = $null
 # the reader walks the text already decoded (one source of truth): line numbers refer to $text itself
 $reader = [System.Xml.XmlReader]::Create((New-Object System.IO.StringReader($text)), $settings)
-$chLine = 0; $chCol = 0; $ckLine = 0; $ckCol = 0
+$chLine = 0; $chCol = 0; $ckLine = 0; $ckCol = 0; $anLine = 0; $anCol = 0
 try {
     while ($reader.Read()) {
         if ($reader.NodeType -eq [System.Xml.XmlNodeType]::Element) {
             if ($reader.Depth -eq 3 -and $reader.Name -eq 'customHeaders' -and $chLine -eq 0) { $chLine = $reader.LineNumber; $chCol = $reader.LinePosition }
             if ($reader.Depth -eq 2 -and $reader.Name -eq 'httpCookies' -and $ckLine -eq 0) { $ckLine = $reader.LineNumber; $ckCol = $reader.LinePosition }
+            if ($reader.Depth -eq 2 -and $reader.Name -ceq 'anonymousIdentification' -and $anLine -eq 0) { $anLine = $reader.LineNumber; $anCol = $reader.LinePosition }
         }
     }
 } catch { Refuse ('texte illisible par le lecteur XML : ' + $_.Exception.Message) 2 } finally { $reader.Close() }
-if ($chLine -eq 0) { Refuse 'impossible de localiser <customHeaders> dans le texte' 2 }
+if ($chLine -eq 0 -and -not $anon) { Refuse 'impossible de localiser <customHeaders> dans le texte' 2 }
 
-$edits = New-Object 'System.Collections.Generic.List[object]'   # offset, length, inserted, kind
+$edits = New-Object 'System.Collections.Generic.List[object]'   # offset, length, inserted, old, kind
 $newText = $text
 
 # the header entries, right before </customHeaders> = after the last <add>, <remove> or <clear>
-$chOff = Get-Offset $chLine $chCol '<customHeaders'
-if ($chOff -lt 0) { Refuse 'impossible de localiser <customHeaders> dans le texte' 2 }
-$endOff = $text.IndexOf('</customHeaders', $chOff, [System.StringComparison]::Ordinal)
-if ($endOff -lt 0) { Refuse 'balise fermante </customHeaders> introuvable' 2 }
+$chOff = -1; $endOff = -1
+if (-not $anon) {
+    $chOff = Get-Offset $chLine $chCol '<customHeaders'
+    if ($chOff -lt 0) { Refuse 'impossible de localiser <customHeaders> dans le texte' 2 }
+    $endOff = $text.IndexOf('</customHeaders', $chOff, [System.StringComparison]::Ordinal)
+    if ($endOff -lt 0) { Refuse 'balise fermante </customHeaders> introuvable' 2 }
+}
 if ($toAdd.Count -gt 0) {
     $lines = New-Object 'System.Collections.Generic.List[string]'
     foreach ($w in $toAdd) { $lines.Add('<add name="' + $w.name + '" value="' + $w.value + '" />') }
@@ -285,7 +397,7 @@ if ($toAdd.Count -gt 0) {
         # the closing tag follows the last entry on the same line: nothing is invented
         $inserted = ($lines -join '')
     }
-    $edits.Add(@{ offset = $endOff; inserted = $inserted; kind = 'headers' })
+    $edits.Add(@{ offset = $endOff; length = 0; inserted = $inserted; old = ''; kind = 'headers' })
 }
 
 # requireSSL, inside the <httpCookies ... /> tag
@@ -299,23 +411,31 @@ if ($needSsl) {
     $m = [regex]::Match($tag, '\brequireSSL\s*=\s*(["''])false\1')
     if (-not $m.Success) { Refuse 'attribut requireSSL="false" introuvable dans la balise <httpCookies> du texte' 2 }
     $inserted = $tag.Substring(0, $m.Index) + 'requireSSL=' + $m.Groups[1].Value + 'true' + $m.Groups[1].Value + $tag.Substring($m.Index + $m.Length)
-    $edits.Add(@{ offset = $ckOff; length = $tag.Length; inserted = $inserted; kind = 'requireSSL' })
+    $edits.Add(@{ offset = $ckOff; length = $tag.Length; inserted = $inserted; old = $tag; kind = 'requireSSL' })
+}
+
+# cookieRequireSSL, inside the <anonymousIdentification ...> tag: the VALUE "false" becomes "true";
+# the attribute around it and every other attribute of the tag stay character for character
+if ($needAnon) {
+    $anOff = Get-Offset $anLine $anCol '<anonymousIdentification'
+    if ($anOff -lt 0) { Refuse 'impossible de localiser <anonymousIdentification> dans le texte' 2 }
+    $anEnd = Get-TagEnd $text $anOff
+    if ($anEnd -lt 0) { Refuse 'fin de la balise <anonymousIdentification> introuvable' 2 }
+    $tag = $text.Substring($anOff, $anEnd - $anOff)
+    $attr = Find-Attr $tag 'cookieRequireSSL'
+    if (-not $attr -or $tag.Substring($attr.valueOffset, $attr.valueLength) -cne 'false') { Refuse 'attribut cookieRequireSSL="false" introuvable dans la balise <anonymousIdentification> du texte' 2 }
+    $edits.Add(@{ offset = ($anOff + $attr.valueOffset); length = 5; inserted = 'true'; old = 'false'; kind = 'cookieRequireSSL' })
 }
 
 # each edit keeps the offset it has IN THE RESULTING TEXT ("false" -> "true" shifts what follows by one)
 $ordered = @($edits | Sort-Object { $_.offset })
 $shift = 0
 foreach ($e in $ordered) {
-    $len = 0
-    if ($e.kind -eq 'requireSSL') { $len = $e.length }
     $e.newOffset = $e.offset + $shift
-    $shift = $shift + ($e.inserted.Length - $len)
+    $shift = $shift + ($e.inserted.Length - $e.length)
 }
 $newText = $text
-foreach ($e in $ordered) {
-    if ($e.kind -eq 'requireSSL') { $newText = $newText.Remove($e.newOffset, $e.length).Insert($e.newOffset, $e.inserted) }
-    else { $newText = $newText.Insert($e.newOffset, $e.inserted) }
-}
+foreach ($e in $ordered) { $newText = $newText.Remove($e.newOffset, $e.length).Insert($e.newOffset, $e.inserted) }
 
 # ---------------------------------------------------------------- check of the resulting text (before any write)
 $n = $toAdd.Count
@@ -323,19 +443,49 @@ $newXml = New-Object System.Xml.XmlDocument
 $newXml.XmlResolver = $null
 $newXml.PreserveWhitespace = $true
 try { $newXml.LoadXml($newText) } catch { Refuse ('le texte resultant ne serait pas analysable : ' + $_.Exception.Message) 1 }
-$newCh = $newXml.SelectSingleNode('/configuration/system.webServer/httpProtocol/customHeaders')
-$newAdds = @($newCh.SelectNodes('add'))
-if ($newAdds.Count -ne ($oldAdds.Count + $n)) { Refuse ('le texte resultant porterait ' + $newAdds.Count + ' entree(s) <add> (attendu ' + ($oldAdds.Count + $n) + ')') 1 }
-$listOk = $true
-for ($i = 0; $i -lt $oldAdds.Count; $i++) {
-    if ($newAdds[$i].OuterXml -cne $oldAdds[$i].OuterXml) { $listOk = $false; '   entree differente de l origine : rang ' + $i }
+$newAdds = @()
+$anAt = 0
+if ($anon) {
+    # the two documents node by node: ONE difference allowed, the value of cookieRequireSSL
+    $script:anDiff = 0; $script:anDiffWhere = ''
+    $anStruct = Compare-Trees $xml.DocumentElement $newXml.DocumentElement
+    $anNode = $newXml.SelectSingleNode('/configuration/system.web/anonymousIdentification')
+    $anOnce = @($newXml.SelectNodes('//anonymousIdentification')).Count
+    $anValueOk = ($anNode -and $anNode.GetAttribute('cookieRequireSSL') -ceq 'true')
+    $anWhy = @()
+    # Cast BEFORE "+": Windows PowerShell 5.1 otherwise converts the right-hand
+    # string to Int32 and the named refusal ends in PSInvalidCastException.
+    if ($anStruct -ne 0) { $anWhy += ([string]$anStruct + ' difference(s) de structure') }
+    if ($script:anDiff -ne 1) { $anWhy += ([string]$script:anDiff + ' valeur(s) d attribut differente(s), attendu 1') }
+    elseif ($script:anDiffWhere -cne 'anonymousIdentification/cookieRequireSSL') { $anWhy += ('la valeur differente n est pas celle de anonymousIdentification/cookieRequireSSL mais de ' + $script:anDiffWhere) }
+    if (-not $anValueOk) { $anWhy += 'cookieRequireSSL ne serait pas "true" sur <configuration><system.web><anonymousIdentification>' }
+    if ($anOnce -ne 1) { $anWhy += ([string]$anOnce + ' element(s) <anonymousIdentification> dans le resultat, attendu 1') }
+    if ($anWhy.Count -gt 0) {
+        Refuse ('le document resultant ne serait pas l origine avec pour seule difference cookieRequireSSL="false" -> "true" : ' + ($anWhy -join ' ; ')) 1
+    }
+    # and measured on the two texts, without the list of edits: the same beginning, then
+    # "false" -> "true", then the same end
+    $anAt = Get-CommonPrefix $text $newText
+    $anGapOk = $false
+    if ($newText.Length -eq ($text.Length - 1) -and ($anAt + 5) -le $text.Length) {
+        $anGapOk = -not (($text.Substring($anAt, 5) -cne 'false') -or ($newText.Substring($anAt, 4) -cne 'true') -or ($text.Substring($anAt + 5) -cne $newText.Substring($anAt + 4)))
+    }
+    if (-not $anGapOk) { Refuse 'l ecart entre le texte d origine et le texte resultant ne serait pas exactement "false" -> "true" a une seule place' 1 }
+} else {
+    $newCh = $newXml.SelectSingleNode('/configuration/system.webServer/httpProtocol/customHeaders')
+    $newAdds = @($newCh.SelectNodes('add'))
+    if ($newAdds.Count -ne ($oldAdds.Count + $n)) { Refuse ('le texte resultant porterait ' + $newAdds.Count + ' entree(s) <add> (attendu ' + ($oldAdds.Count + $n) + ')') 1 }
+    $listOk = $true
+    for ($i = 0; $i -lt $oldAdds.Count; $i++) {
+        if ($newAdds[$i].OuterXml -cne $oldAdds[$i].OuterXml) { $listOk = $false; '   entree differente de l origine : rang ' + $i }
+    }
+    for ($i = 0; $i -lt $n; $i++) {
+        $w = $toAdd[$i]; $a = $newAdds[$oldAdds.Count + $i]
+        if ($a.GetAttribute('name') -cne $w.name -or $a.GetAttribute('value') -cne $w.value -or -not $a.IsEmpty) { $listOk = $false; '   entree ajoutee non conforme : ' + $w.name }
+    }
+    if (-not $listOk) { Refuse 'les entrees de <customHeaders> ne seraient pas les anciennes suivies des nouvelles' 1 }
+    if ($Palier -eq '1' -and $newXml.SelectSingleNode('/configuration/system.web/httpCookies').GetAttribute('requireSSL') -cne 'true') { Refuse 'requireSSL ne serait pas "true" dans le texte resultant' 1 }
 }
-for ($i = 0; $i -lt $n; $i++) {
-    $w = $toAdd[$i]; $a = $newAdds[$oldAdds.Count + $i]
-    if ($a.GetAttribute('name') -cne $w.name -or $a.GetAttribute('value') -cne $w.value -or -not $a.IsEmpty) { $listOk = $false; '   entree ajoutee non conforme : ' + $w.name }
-}
-if (-not $listOk) { Refuse 'les entrees de <customHeaders> ne seraient pas les anciennes suivies des nouvelles' 1 }
-if ($Palier -eq '1' -and $newXml.SelectSingleNode('/configuration/system.web/httpCookies').GetAttribute('requireSSL') -cne 'true') { Refuse 'requireSSL ne serait pas "true" dans le texte resultant' 1 }
 $topNew = @($newXml.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.LocalName })
 $sameTop = ($topNew.Count -eq $topOld.Count)
 if ($sameTop) { for ($i = 0; $i -lt $topNew.Count; $i++) { if ($topNew[$i] -cne $topOld[$i]) { $sameTop = $false } } }
@@ -350,25 +500,33 @@ if ($attrNew -ne ($attrOld + 2 * $n + $sslAttrDelta)) { Refuse ('le nombre d att
 $back = $newText
 foreach ($e in @($ordered | Sort-Object { $_.newOffset } -Descending)) {
     $at = $e.newOffset
-    if ($e.kind -eq 'requireSSL') {
-        if (-not $back.Substring($at, $e.inserted.Length).Equals($e.inserted, [System.StringComparison]::Ordinal)) { Refuse 'l attribut change est introuvable a sa place dans le texte resultant' 1 }
-        $back = $back.Remove($at, $e.inserted.Length).Insert($at, $tag)
-    } else {
-        if (-not $back.Substring($at, $e.inserted.Length).Equals($e.inserted, [System.StringComparison]::Ordinal)) { Refuse 'le texte ajoute est introuvable a sa place dans le texte resultant' 1 }
-        $back = $back.Remove($at, $e.inserted.Length)
-    }
+    if (-not $back.Substring($at, $e.inserted.Length).Equals($e.inserted, [System.StringComparison]::Ordinal)) { Refuse 'le texte ecrit pour une modification est introuvable a sa place dans le texte resultant' 1 }
+    $back = $back.Remove($at, $e.inserted.Length).Insert($at, $e.old)
 }
 if ($back -cne $text) { Refuse 'le retrait des modifications ne redonnerait pas le texte d origine' 1 }
 
 # ---------------------------------------------------------------- report
 $newBytes = [byte[]]($enc.GetPreamble() + $enc.GetBytes($newText))
+$sha256 = [System.Security.Cryptography.SHA256]::Create()
+$newSha = [System.BitConverter]::ToString($sha256.ComputeHash($newBytes)).Replace('-', '').ToLowerInvariant()
+$sha256.Dispose()
 ''
 foreach ($e in $edits) {
     if ($e.kind -eq 'headers') { 'a ajouter avant </customHeaders> (' + $n + ' entree(s)) :'; $e.inserted -split ([regex]::Escape($nl)) | Where-Object { $_ -match '<add' } | ForEach-Object { '   ' + $_.Trim() } }
-    else { 'a changer : <httpCookies> requireSSL="false" -> requireSSL="true"' }
+    elseif ($e.kind -eq 'requireSSL') { 'a changer : <httpCookies> requireSSL="false" -> requireSSL="true"' }
+    else { 'a changer : <anonymousIdentification> cookieRequireSSL="false" -> cookieRequireSSL="true"' }
 }
-'controle du texte resultant : XML analysable | entrees <add> : ' + $oldAdds.Count + ' -> ' + $newAdds.Count + ' | elements ' + $elemOld + ' -> ' + $elemNew + ' | attributs ' + $attrOld + ' -> ' + $attrNew + ' | retrait des modifications = texte d origine'
+if ($anon) {
+    # the gap in BYTES (encoding marks included): everything before and after the value is identical
+    $anAtB = $enc.GetPreamble().Length + $enc.GetByteCount($text.Substring(0, $anAt))
+    $anZoneOld = $enc.GetByteCount('false'); $anZoneNew = $enc.GetByteCount('true')
+    'controle du texte resultant : XML analysable | elements ' + $elemOld + ' -> ' + $elemNew + ' | attributs ' + $attrOld + ' -> ' + $attrNew + ' | documents compares noeud par noeud : une seule valeur d attribut differente | retrait des modifications = texte d origine'
+    'ecart avec le fichier actuel : ' + $anAtB + ' o identiques, puis ' + $anZoneOld + ' o -> ' + $anZoneNew + ' o ("false" -> "true"), puis ' + ($oldBytes.Length - $anAtB - $anZoneOld) + ' o identiques'
+} else {
+    'controle du texte resultant : XML analysable | entrees <add> : ' + $oldAdds.Count + ' -> ' + $newAdds.Count + ' | elements ' + $elemOld + ' -> ' + $elemNew + ' | attributs ' + $attrOld + ' -> ' + $attrNew + ' | retrait des modifications = texte d origine'
+}
 'taille : ' + $oldBytes.Length + ' o -> ' + $newBytes.Length + ' o'
+'empreinte du fichier resultant : sha256 ' + $newSha
 
 if (-not $Apply) {
     ''
@@ -376,6 +534,7 @@ if (-not $Apply) {
     'pour appliquer (web2, apres relecture de ce dry-run par ai-01) :'
     '   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Root "' + $Root + '" -Palier ' + $Palier + ' -BackupDir "<dossier hors de l arbre servi>" -Apply'
     'effet de bord annonce : redemarrage du domaine d application du site (pas d iisreset)'
+    if ($anon) { 'effet attendu, a mesurer par le temoin HTTP : attribut Secure sur le cookie .ASPXANONYMOUS' }
     'retour arriere : Copy-Item -LiteralPath "<sauvegarde>" -Destination "' + $cfg + '" -Force'
     exit 0
 }
@@ -478,6 +637,7 @@ if (-not $contentOk -or -not $descOk) {
 '   droits  : identiques a ceux d avant - ' + (Rights-Brief $descNow)
 '   sauvegarde : ' + $bak + ' | descripteur : ' + $sddlFile
 '   redemarrage du domaine d application attendu (pas d iisreset)'
-'   verification : temoin HTTP sur les en-tetes de reponse de / dans les 8 langues'
+if ($anon) { '   verification : temoin HTTP sur l attribut Secure du cookie .ASPXANONYMOUS des 9 routes (8 accueils + /Login) ; epingle de taille du fichier servi a reprendre : ' + $after.Length + ' o' }
+else { '   verification : temoin HTTP sur les en-tetes de reponse de / dans les 8 langues' }
 '   retour arriere : Copy-Item -LiteralPath "' + $bak + '" -Destination "' + $cfg + '" -Force   (redemarre aussi le domaine d application ; conserve les droits en place)'
 exit 0

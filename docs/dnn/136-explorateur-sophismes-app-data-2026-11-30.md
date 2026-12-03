@@ -56,6 +56,8 @@ Deux pièges mesurés en route, dans le banc : PowerShell est insensible à la c
 3. **Une vue de détail**, si l'on veut cliquer sur un sophisme : elle n'existe pas dans l'application (MESURÉ : 10 fichiers suivis, aucune vue de détail des sophismes).
 4. **Famille et ordre** sur 1 010 entités, si l'on veut regrouper ou trier autrement que par nom.
 
+**Correction du 02/12 (P23-60, MESURÉ)** : contrairement au point 1, l'export committé ne contient aucun élément `Link` (0 bloc sur 11 264). Le type n'a pas cet attribut (RAPPORTÉ). Cet import ne fournit donc pas de lien externe ; voir le [plan d'import](136-p23-60-import-plan.md).
+
 ## 6. Fichiers
 
 - `DNNPlatform/Portals/1/2sxc/Argumentum/_FallacyExplorer_Root.cshtml` — la vue réécrite

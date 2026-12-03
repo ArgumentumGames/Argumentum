@@ -4,7 +4,7 @@
 **Base :** `origin/master` `21d64b7d` · **Outil :** `tools/458-eav-reinject.py`
 **Registre :** `docs/dnn-localization/eav-content.csv` (pivot, pas la base)
 
-> **Erratum du 02/12 (P24-81, #135 c.7345303588).** « Un seul nom » a vécu jusqu'à P24-81 : `--fr-force` accepte depuis une **liste fermée de trois noms** — le bloc, et la base fr `Link` des deux cartes de téléchargement. Les §1 à §3 et les figures du §4 décrivent l'état du 28/11 ; le §8 porte l'état courant.
+> **Erratum du 02/12 (P24-81, #135 c.7345303588).** « Un seul nom » a vécu jusqu'à P24-81 : `--fr-force` accepte depuis une **liste fermée de trois noms** — le bloc, et la base fr `Link` des deux cartes de téléchargement. Les §1 à §3 et les figures du §4 décrivent l'état du 28/11 ; le §8 porte l'état du 02/12 et le §9 celui du 03/12 — **la liste en compte cinq depuis P24-87**.
 
 ---
 
@@ -178,3 +178,56 @@ Après fusion, l'essai borné appartient à **web2** : périmètre `--only-cell`
 - **Aucune base n'a été lue ni écrite** par cette lane : ni dry-run, ni apply, ni dépôt de la copie d'exécution pour le staging.
 - Le script writer n'est pas exécuté (aucune base) : sa branche `FR_FORCE` est lue, et les lignes de décision de la garde « #2181 identique » sont jouées sous PowerShell devant deux `FR_FORCE` de cartes — le bloc intact passe, modifié il refuse.
 - Les 16 URL ont répondu 200 le 02/12 : une mesure ponctuelle, pas une garantie de disponibilité.
+
+---
+
+## 9. P24-87 (03/12) — les deux bases fr de W2-40
+
+**Date :** 2026-12-03 · **Pool :** #458, grain P24-87 · **Décision :** ai-01 du 03/12, #2173 c.7378251852 (volet (a), révisable par l'owner) — les 9 cellules de W2-40 se posent par cet outil, et l'outil n'écrit une base française que par `--fr-force`.
+
+### 9.1 Ce qui a changé
+
+`FR_FORCE_NAMES` compte désormais **cinq** noms : le bloc, les deux cartes de téléchargement (§8), et les deux **cellules françaises de base** de W2-40.
+
+| Nom (`GUID` complet, champ) | Cellule | Décision |
+|---|---|---|
+| `830C93A5-68F0-423B-B385-20E72251A3CC`, `Link` | le lien « En savoir plus » de la page des sophismes (app 33) | #2173 c.7378251852 (décision d'ai-01 du 03/12) |
+| `857B89C4-AE62-4376-AC23-C728213800D9`, `Content` | le corps de l'actu « Lancement d'Argumentum » (app 52) | #2173 c.7378251852 (décision d'ai-01 du 03/12) |
+
+- Les deux sont des **bases** (dim-0) : la colonne `fr` du registre. Le lien n'a qu'une cellule — un lien ne se traduit pas ; le corps de l'actu en a huit (la base et ses sept traductions). De là les **9 cellules** de W2-40.
+- Tout autre nom reste un **REFUS avant toute lecture** ; le refus imprime la liste entière, décision par décision (désormais cinq lignes).
+- Le bloc s'écrit toujours **seul** ; nommer une base ne lève pas son exclusion par défaut.
+
+### 9.2 Les cas de contrat
+
+La suite de gardes gagne une classe, `LevierW240` (huit cas), sur un banc synthétique **completé** de W2-40 :
+
+- une **ancre** dans l'app 33 et une dans l'app 52, dont la base servie vaut le registre : sans elles, G2 ne reconnaîtrait pas ces apps (une app dont la seule cellule de base dérive est `irrésolvable` — cf. P24-67), et le banc ne mesurerait qu'un refus de carte ;
+- les deux cellules de W2-40, au registre et sur la cible, avec une base fr **servie différente** — c'est la dérive que le levier nomme.
+
+| Cas | Ce qu'il fixe |
+|---|---|
+| l'ancre | les deux noms désignent des cellules **réelles** du registre officiel (app 33 / app 52 ; la base du lien seule, la base de l'actu et ses sept traductions) ; le cas se saute hors du dépôt (copie de batterie) |
+| sans le levier | les deux bases suivent la règle commune : `FR_DRIFT: 2`, pas `FR_FORCE` |
+| le levier | les deux bases nommées : `FR_FORCE: 2` |
+| le plan attendu | 9 `--only-cell` + 2 `--fr-force` → `FR_FORCE: 2`, 7 `INSERT`, ni conflit ni cible manquante, « plan coherent » — le plan que la décision attend de l'essai à blanc |
+| l'apply | le writer reçoit exactement cela : 7 `INSERT` (les sept dimensions du corps de l'actu) et 2 `FR_FORCE`, chacune dans **son** app (33 et 52) |
+| un nom hors liste | un quasi-identique (un chiffre de différence), la même entité sous un autre champ : REFUS **avant toute lecture**, la liste des cinq imprimée |
+| la mutation | la garde de liste neutralisée : le quasi-identique meurt plus loin, sur un **autre** message — le rouge du cas de liste est ce qui prouve que la garde mord |
+| une entrée retirée | le nom de l'entrée retirée est refusé, l'autre passe encore |
+
+### 9.3 Mesures (03/12)
+
+| Figure | Nature | Comment la re-mesurer |
+|---|---|---|
+| Liste fermée : **5 noms** | **mesuré** | `python -I -c "import importlib.util as u; s=u.spec_from_file_location('t','tools/458-eav-reinject.py'); m=u.module_from_spec(s); s.loader.exec_module(m); print(len(m.FR_FORCE_NAMES))"` |
+| Registre : `830C93A5…\|Link` (app 33, base seule) et `857B89C4…\|Content` (app 52, base + 7 traductions) | **mesuré** | `grep -n "830C93A5-68F0-423B-B385-20E72251A3CC\|Link\|857B89C4-AE62-4376-AC23-C728213800D9\|Content" docs/dnn-localization/eav-content.csv` |
+| Suite de gardes : **200 cas** (avant 192), tous verts | **mesuré** | `python -I tools/test_458-eav-reinject-guards.py` |
+| Batterie : **témoin 200/200** (aucun rouge), **107 mutants sur 107 vus** par le cas nommé d'avance (avant 105) ; `N107` et `N108` — une entrée de W2-40 retirée chacune — rougissent **23 cas** | **mesuré** | `python -I tools/2181-reinject-mutations.py` (hors CI) — verdict « chaque mutation est vue par son cas », code de sortie 0 |
+
+### 9.4 Ce qui n'a **pas** été vérifié
+
+- **Aucune base n'a été lue ni écrite** par cette lane : ni dry-run, ni apply, ni la pose de W2-40, qui reste à web2.
+- L'essai à blanc de l'outil sur la base servie **n'a pas été joué** : le plan ci-dessus est celui d'un banc synthétique, pas celui de la base. C'est web2 qui le joue, et c'est lui qui pose si le plan est exactement celui-là (décision d'ai-01 du 03/12, volet (a)).
+- Le script writer n'est pas exécuté (aucune base) : sa branche `FR_FORCE` n'est pas jouée pour ces deux noms.
+- La garde « #2181 identique » n'est pas rejouée devant ces deux `FR_FORCE` : elle ne cède que pour le nom du bloc (§3), et les deux noms de W2-40 ne la concernent pas.
