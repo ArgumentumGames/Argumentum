@@ -8,10 +8,10 @@ CONDITION D'EXECUTION : OFFLINE. `run()` de la recette est executee EN ENTIER, `
 remplacee par un faux qui sert un site SYNTHETIQUE dans la forme mesuree sur la
 production le 29/11/2026 (bloc `app-news5-detail`, listes `/actus` sans prefixe pour le
 francais et `/<lang>/Actus` ailleurs, 12 articles dont 7 nouveaux, illustration sur
-raw.githubusercontent.com, ligne Sources par un lien `github.com/<depot>/blob/<commit>/`).
+raw.githubusercontent.com, ligne Sources par un lien `github.com/<depot>/blob/<commit ou branche>/`).
 Aucun DNS, aucun reseau. Le site reel n'est JAMAIS demande par ce fichier.
 
-CE QUI EST EPINGLE (19 cas) :
+CE QUI EST EPINGLE (22 cas) :
   1. Site sain (cas 1) : 344 constats OK (56 pages x 6 + 8 listes), 0 ECHEC, 0 ERREUR,
      1 ECART (`/fr/Actus` a 404, le francais etant servi sans prefixe), code 0 — en 81
      requetes : 1 controle inverse, 56 details, 7 illustrations (une par article,
@@ -25,9 +25,12 @@ CE QUI EST EPINGLE (19 cas) :
   4. Ecriture (cas 4 a 6) : un corps latin sous `ru`, un corps arabe sans lettre persane
      sous `fa`, un corps persan sous `ar` -> ECHEC nomme. Un corps persan sous `fa` et un
      corps arabe sous `ar` restent OK.
-  5. Sources (cas 7, 8, 19) : ligne absente -> 8 ECHEC (un par langue) ; un article citant
-     UN AUTRE depot (jsboige/CoursIA) reste OK — le depot n'est pas presuppose ; un lien
-     de sources present dans UNE langue seulement -> ECHEC « liens differents du francais ».
+  5. Sources (cas 7, 8, 19, 20, 21, 22) : ligne absente -> 8 ECHEC (un par langue) ; un
+     article citant UN AUTRE depot (jsboige/CoursIA) reste OK — le depot n'est pas
+     presuppose ; un lien de sources present dans UNE langue seulement -> ECHEC « liens
+     differents du francais » ; un lien `blob/main/` (convention #2402) EST une source ;
+     un lien `tree/` n'en est pas une ; la branche PARTICIPE a la comparaison entre
+     langues (`main` en francais, `master` en anglais -> 7 ECHEC).
   6. Illustration (cas 9) : une image differente de celle du francais, une image en 404.
   7. Residu markdown (cas 10) : nomme les residus vus.
   8. Culture (cas 11) : une page pt servie en-US -> ECHEC « servi, attendu ».
@@ -374,12 +377,52 @@ class RecetteContract(unittest.TestCase):
         self.assertIn("abcdef123", echecs[0]["detail"])
         self.assertEqual(code, 1)
 
+    def test_20_sources_sur_branche_sont_vues(self):
+        """Un lien `blob/main/` est une source (convention #2402 : liens sur main)."""
+        main_link = ("<p><a href='https://github.com/ArgumentumGames/Argumentum/blob/main/"
+                     "Cards/Fallacies/x.csv'>lire</a></p>")
+        mutations = {(lang, "A2"): {"no_sources": True, "extra_sources": main_link} for lang in CULTURES}
+        mod, rows, code = run_on(FakeSite(mutations=mutations))
+        self.assertEqual([r for r in rows if r["verdict"] == "ECHEC" and r["constat"] == "sources"], [])
+        for lang in CULTURES:
+            row = of(rows, lang, "A2", "sources")[0]
+            self.assertEqual((row["verdict"], row["detail"]), ("OK", "ArgumentumGames/Argumentum @ main"))
+        self.assertEqual(code, 0)
+
+    def test_21_lien_tree_n_est_pas_une_source(self):
+        """Un lien `tree/` n'est pas une source : seules les formes `blob/` comptent."""
+        tree_link = ("<p><a href='https://github.com/ArgumentumGames/Argumentum/tree/main/"
+                     "docs/ontology/aif-export'>dossier</a></p>")
+        mutations = {(lang, "A3"): {"no_sources": True, "extra_sources": tree_link} for lang in CULTURES}
+        mod, rows, code = run_on(FakeSite(mutations=mutations))
+        echecs = [r for r in rows if r["verdict"] == "ECHEC"]
+        self.assertEqual(len(echecs), 8)
+        self.assertTrue(all(r["constat"] == "sources" for r in echecs))
+        self.assertIn("aucun lien", echecs[0]["detail"])
+        self.assertEqual(code, 1)
+
+    def test_22_branche_differente_du_francais(self):
+        """La branche PARTICIPE a la comparaison entre langues : `main` en fr, `master` ailleurs."""
+        def lien(branche):
+            return ("<p><a href='https://github.com/ArgumentumGames/Argumentum/blob/%s/"
+                    "Cards/Fallacies/x.csv'>lire</a></p>" % branche)
+        mutations = {(lang, "A2"): {"no_sources": True, "extra_sources": lien("main" if lang == "fr" else "master")}
+                     for lang in CULTURES}
+        mod, rows, code = run_on(FakeSite(mutations=mutations))
+        echecs = [r for r in rows if r["verdict"] == "ECHEC"]
+        self.assertEqual(len(echecs), 7)
+        self.assertTrue(all(r["constat"] == "sources" and r["lang"] != "fr" for r in echecs))
+        self.assertIn("liens differents du francais", echecs[0]["detail"])
+        self.assertIn("ArgumentumGames/Argumentum @ master", echecs[0]["detail"])
+        self.assertEqual(of(rows, "fr", "A2", "sources")[0]["verdict"], "OK")
+        self.assertEqual(code, 1)
+
     def test_18_controle_inverse_embarque_voit_tout(self):
         mod = load()
         with contextlib.redirect_stdout(io.StringIO()) as buffer:
             code = mod.self_test()
         self.assertEqual(code, 0)
-        self.assertIn("self-test : 22/22 vus", buffer.getvalue())
+        self.assertIn("self-test : 25/25 vus", buffer.getvalue())
 
 
 if __name__ == "__main__":
