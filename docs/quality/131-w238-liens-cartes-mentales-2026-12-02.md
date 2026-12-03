@@ -184,4 +184,25 @@ de l'attribut servi qui est fautive, pas le serveur distant.
 
 Raccorder ce `--selftest` à la suite Python de la CI est une proposition hors périmètre de cette PR.
 
-Refs #131
+## Mise à jour 2026-12-03 (W2-41, #458) — gardes rendues visibles, `--selftest` câblé en CI
+
+Suivi du grain W2-41, ouvert par la lecture du merger de #2460 (c.7367638407), qui mesurait deux mutants
+**verts** (S5 : `canonical()` garde le fragment ; M1 : couper sur n'importe quel espace) et la garde
+`targets_and_hosts_as_extracted` **court-circuitée** quand `--expected-targets` est omise.
+
+- **Garde** : les **hôtes** et les **cibles non-HTTP** sont comparés **toujours** ; seule l'égalité du
+  **nombre** de cibles à `--expected-targets` reste conditionnelle. Omettre l'option ne tait plus les
+  deux comparaisons que le nom de la garde promet.
+- **`--selftest` : neuf contrôles de plus** (14 au total, sans requête) — cinq découpes d'adresses (dont
+  un espace qui n'est pas un séparateur), deux identités `canonical()` (fragment retiré, port par défaut,
+  casse), et six cas de la garde sur une fixture temporaire : « option omise + hôte faux ⇒ exit 2 »,
+  « option omise + cible non-HTTP absente ⇒ exit 2 », « option donnée, bon compte, hôte absent ⇒ exit 2 »,
+  « option donnée, mauvais compte ⇒ exit 2 », et le contrôle « tout cohérent, option omise ⇒ exit 0 »
+  avec la vérification que les six autres gardes y restent vertes.
+- **CI** : `tools/131-w238-mindmap-links.py --selftest` est joué par le job `mindmap-links-selftest` de
+  `python-tools-tests.yml` — la dernière ligne de la section précédente est donc close.
+
+Preuve par mutants, sur des copies (la branche n'est jamais mutée) : sain → exit 0 ; M1 → 1 cas rouge ;
+S5 → 2 ; garde court-circuitée → 2 ; garde toujours vraie → 4 ; chaque mutant sort en 2.
+
+Refs #131 — mise à jour jouée par la lane web2.

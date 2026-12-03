@@ -647,3 +647,19 @@ jobs:
         # detecteur, et chaque detecteur doit d'abord passer sur l'outil sain.
         # Un mutant qui survit sort avec 1.
         run: python tools/test_136-p23-60-counts.py --self-test
+
+  mindmap-links-selftest:
+    name: Mind-map link instrument self-test (#131 W2-38)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the instrument self-test (#131 W2-38, W2-41)
+        # std-lib, OFFLINE, aucune requete, aucun artefact : la table de decision du
+        # lecteur (16 cas), cinq decoupes d'adresses (dont un espace qui ne separe rien),
+        # deux identites canonical() (fragment retire) et six cas des gardes de
+        # l'agregateur sur une fixture temporaire -- dont « option omise + hote faux
+        # => exit 2 » et son controle. Un exit 2 est une garde rouge, pas une panne.
+        run: python tools/131-w238-mindmap-links.py --selftest
