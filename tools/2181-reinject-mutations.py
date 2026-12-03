@@ -40,6 +40,8 @@ entree retiree de la liste, pour chacune des trois (N101-N103 : le nom retire do
 refuse, et son cas de liste rougir) ; l'exclusion du bloc levee des qu'une carte est
 nommee (N104) ; le bloc nomme avec une autre base accepte (N105) ; la sauvegarde d'avant
 qui porte la rangee du bloc pour toute base nommee (N106).
+N107-N108 : les deux entrees de W2-40 dans cette liste (P24-87, #2173 c.7378251852) —
+une entree retiree, une fois chacune ; le cas de liste rougit comme pour les trois autres.
 Le refus d'arbre du depot n'a PAS de mutant ici : la batterie travaille sur une copie
 hors de tout depot, ou cette garde est silencieuse par construction ; ses sept cas
 SAUTENT, nommes, dans la copie. Il est tenu par son jumeau DANS la suite
@@ -569,6 +571,10 @@ MUTATIONS = [
     ("N104 exclusion du bloc levee par toute carte", [('    if levier in named:', '    if named:')], "test_nommer_une_carte_ne_leve_pas_l_exclusion_du_bloc"),
     ("N105 bloc et carte acceptes", [('    if len(named) > 1 and levier in named:', '    if False:')], "test_le_bloc_nomme_avec_une_autre_base_est_refuse"),
     ("N106 mauvais identifiant sauvegarde", [('(target.get("existing_vid") or {}).get(', '(lambda *_: b2181.get("value_id"))(')], "test_la_sauvegarde_d_avant_porte_la_rangee_de_chaque_base"),
+    # N107-N108 (P24-87) : les deux entrees de W2-40 dans la liste fermee. Meme principe
+    # que N101-N103 — une entree retiree, une fois chacune ; le cas de liste rougit.
+    ("N107 entree W2-40 lien retiree", [('    (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 (decision d\'ai-01 du 03/12)",\n', '')], "test_la_liste_est_fermee_et_chaque_entree_cite_sa_decision"),
+    ("N108 entree W2-40 actu retiree", [('    (W2_40_CONTENT_GUID, "Content"): "#2173 c.7378251852 (decision d\'ai-01 du 03/12)",\n', '')], "test_la_liste_est_fermee_et_chaque_entree_cite_sa_decision"),
     ("N100 FR_UPDATE : le refus ordinal est commente (bloc vide)",
      [('            throw "FR_UPDATE $guid.$field : la valeur en base n\'est plus celle du '
        'dry-run - ROLLBACK"\n',

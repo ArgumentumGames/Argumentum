@@ -143,6 +143,7 @@ et le deballage leve TypeError : le cas epingle le MESSAGE du refus, son jumeau 
 epingle le plantage qui le remplace.
 """
 import contextlib
+import csv
 import hashlib
 import importlib.util
 import io
@@ -158,6 +159,10 @@ from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE / "458-eav-reinject.py"
+# Le registre officiel (pivot, pas la base) : l'ancre qui prouve que les noms de la
+# liste fermee designent des cellules REELLES. Absent de la copie de batterie (qui
+# vit hors de tout depot) : l'ancre se saute alors, comme les sept cas de l'arbre.
+REGISTRE_OFFICIEL = HERE.parent / "docs" / "dnn-localization" / "eav-content.csv"
 
 
 def load_tool():
@@ -1617,6 +1622,12 @@ class LevierListeFermee(unittest.TestCase):
     revocable par l'owner : la page passe tout de suite sur la pre-version v2.1.0-review ;
     le motif de la protection du 29/11 (#2181 c.7256008446, decision 1) tombe.
 
+    Depuis P24-87 (03/12), la liste en compte CINQ : s'y ajoutent les deux bases fr de
+    W2-40 — le lien « En savoir plus » de la page des sophismes (830C93A5…) et le corps
+    de l'actu « Lancement d'Argumentum » (857B89C4…) — decision d'ai-01 du 03/12
+    (#2173 c.7378251852, volet (a)). Le banc de W2-40 est une classe a part
+    (`LevierW240`) : les deux cellules sont dans une AUTRE app que le bloc et les cartes.
+
     Le banc est celui de `PerimetreBorneOnlyCell`, COMPOSE (cf. `LevierBaseFrBloc`), plus
     les deux cartes : au registre, une rangee chacune comme au registre officiel apres
     P24-81 (content type Link, huit URL de la pre-version) ; sur la cible synthetique,
@@ -1627,6 +1638,8 @@ class LevierListeFermee(unittest.TestCase):
     BLOC = "8A8636A4-069A-4692-A139-4773B161931B"
     LIGHT = "6A24AE92-8177-44EF-841B-6A7C41937597"
     A0 = "C50AC298-0283-46F8-A86D-72E5115F7BF5"
+    W2_40_LINK = "830C93A5-68F0-423B-B385-20E72251A3CC"
+    W2_40_CONTENT = "857B89C4-AE62-4376-AC23-C728213800D9"
     PREF = "https://github.com/ArgumentumGames/Argumentum/releases/download/v2.1.0-review/"
     FICHIER = {LIGHT: "Argumentum_TarotCards_Print.Play_Light_A4_%s.pdf",
                A0: "Argumentum_Fallacies_Web_A0_%s.pdf"}
@@ -1742,13 +1755,18 @@ class LevierListeFermee(unittest.TestCase):
     # -- N1 ------------------------------------------------------------------------
     def test_la_liste_est_fermee_et_chaque_entree_cite_sa_decision(self):
         noms = self.mod.FR_FORCE_NAMES
-        self.assertEqual(set(noms), {(self.BLOC, "Text"), (self.LIGHT, "Link"), (self.A0, "Link")})
+        self.assertEqual(set(noms), {(self.BLOC, "Text"), (self.LIGHT, "Link"), (self.A0, "Link"),
+                                     (self.W2_40_LINK, "Link"), (self.W2_40_CONTENT, "Content")})
         # Chaque decision se CITE : une issue et un commentaire, tous deux numerotes.
         self.assertIn("#2181 c.7218258887", noms[(self.BLOC, "Text")])
         self.assertIn("#2181 c.7256008446", noms[(self.BLOC, "Text")])
         decision_cartes = "#135 c.7345303588 (decision de coordination du 02/12)"
         self.assertEqual(noms[(self.LIGHT, "Link")], decision_cartes)
         self.assertEqual(noms[(self.A0, "Link")], decision_cartes)
+        # Les deux cellules de base de W2-40 : la decision d'ai-01 du 03/12 (volet (a)).
+        decision_w2_40 = "#2173 c.7378251852 (decision d'ai-01 du 03/12)"
+        self.assertEqual(noms[(self.W2_40_LINK, "Link")], decision_w2_40)
+        self.assertEqual(noms[(self.W2_40_CONTENT, "Content")], decision_w2_40)
 
     def test_chaque_nom_de_la_liste_est_accepte(self):
         for g, f in ((self.BLOC, "Text"), (self.LIGHT, "Link"), (self.A0, "Link")):
@@ -1764,10 +1782,19 @@ class LevierListeFermee(unittest.TestCase):
         hors = {"un GUID arbitraire": "0F2E4C6A-1234-4ABC-9DEF-001122334455",
                 "la carte allegee, UN chiffre de difference": "6A24AE93" + self.LIGHT[8:],
                 "la carte A0, UN chiffre de difference": "C50AC299" + self.A0[8:],
+                "la cellule de W2-40 du lien, UN chiffre de difference":
+                    "830C93A4" + self.W2_40_LINK[8:],
+                "la cellule de W2-40 de l'actu, UN chiffre de difference":
+                    "857B89C3" + self.W2_40_CONTENT[8:],
                 "une carte sous un autre champ": self.LIGHT,
                 "le bloc sous un autre champ": self.BLOC,
+                "la cellule de W2-40 du lien sous un autre champ": self.W2_40_LINK,
+                "la cellule de W2-40 de l'actu sous un autre champ": self.W2_40_CONTENT,
                 "une autre entite du registre": self.h.B["entity_guid"]}
         champs = {"une carte sous un autre champ": "LinkText", "le bloc sous un autre champ": "Summary",
+                  "la cellule de W2-40 du lien sous un autre champ": "LinkText",
+                  "la cellule de W2-40 de l'actu sous un autre champ": "Title",
+                  "la cellule de W2-40 de l'actu, UN chiffre de difference": "Content",
                   "une autre entite du registre": "Summary"}
         for label, g in hors.items():
             with self.subTest(cas=label):
@@ -1779,7 +1806,9 @@ class LevierListeFermee(unittest.TestCase):
                 liste = [l for l in out.splitlines() if l.startswith("  - ")]
                 self.assertEqual([l.split(" : ")[0] for l in liste],
                                  [f"  - {self.BLOC} champ Text", f"  - {self.LIGHT} champ Link",
-                                  f"  - {self.A0} champ Link"], out[-700:])
+                                  f"  - {self.A0} champ Link",
+                                  f"  - {self.W2_40_LINK} champ Link",
+                                  f"  - {self.W2_40_CONTENT} champ Content"], out[-700:])
         # Un nom de la liste sans ses tirets n'est pas une cle : refus de FORME.
         rc, out = self.h.run_main(["--fr-force", self.LIGHT.replace("-", "") + ":Link"])
         self.assertEqual(rc, 1, out[-300:])
@@ -2019,7 +2048,7 @@ class LevierListeFermee(unittest.TestCase):
                 rc, out = self.h.run_main(["--fr-force", f"{cle[0]}:{cle[1]}"])
                 self.assertEqual(rc, 1, out[-500:])
                 self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee", out)
-                self.assertEqual(sum(1 for l in out.splitlines() if l.startswith("  - ")), 2,
+                self.assertEqual(sum(1 for l in out.splitlines() if l.startswith("  - ")), 4,
                                  out[-600:])
                 # Temoin : les deux autres noms de la liste passent encore.
                 for autre in set(entrees) - {cle}:
@@ -2027,6 +2056,307 @@ class LevierListeFermee(unittest.TestCase):
                                                "--fr-force", f"{autre[0]}:{autre[1]}"])
                     self.assertEqual(rc, 0, (autre, out[-600:]))
                     self.assertIn("FR_FORCE: 1", out)
+
+
+class LevierW240(unittest.TestCase):
+    """P24-87 (#2173 c.7378251852, volet (a)) : les deux bases fr de W2-40.
+
+    W2-40 pose 9 cellules du registre : la base fr `Link` du lien « En savoir plus » de la
+    page des sophismes (830C93A5…, app 33) et le corps de l'actu « Lancement
+    d'Argumentum » (857B89C4…, app 52) sur ses huit langues. L'outil n'ecrit une base
+    francaise que par `--fr-force` : ces deux noms doivent porter la LISTE FERMEE
+    (P24-87). L'essai a blanc, puis la pose, appartiennent a web2 (W2-40).
+
+    Le banc est celui de `PerimetreBorneOnlyCell` (cible synthetique, aucune base lue),
+    COMPLETE de quatre rangees de registre et de quatre rangees de cible :
+
+    - une ANCRE dans l'app 33 (`Summary`, base servie EGALE au registre) : sans elle, G2
+      ne reconnaitrait pas l'app 33, dont la seule cellule de base derive ;
+    - la cellule de W2-40 du lien : au registre, la seule base fr (aucune traduction) ;
+      sur la cible, une base fr SERVIE differente — c'est la derive que le levier nomme ;
+    - la cellule de W2-40 de l'actu : au registre, la base fr et ses sept traductions ;
+      sur la cible, une base fr SERVIE differente, et rien pour les sept traductions ;
+    - une ANCRE dans l'app 52 (le `Title` de l'actu, base servie EGALE au registre) :
+      meme raison que pour l'app 33.
+
+    Valeurs, ids et numeros de dimension sont SYNTHETIQUES : cette suite ne lit aucune
+    base et ne touche aucun registre officiel. Ce qu'elle ne dit pas : que les deux
+    noms designent des cellules REELLES du registre — c'est l'ancre
+    `test_les_deux_noms_designent_des_cellules_du_registre`, qui lit le registre
+    officiel (et se saute hors du depot, comme les sept cas de l'arbre).
+    """
+    LINK = "830C93A5-68F0-423B-B385-20E72251A3CC"
+    CONTENT = "857B89C4-AE62-4376-AC23-C728213800D9"
+    ANCRE_33 = "44444444-4444-4444-4444-444444444433"
+    ANCRE_VALEUR = "Ancre app 33"
+    LIEN_REGISTRE = "Lien du registre"
+    LIEN_SERVI = "Lien servi (synthetique)"
+    CONTENU_REGISTRE = "Contenu du registre"
+    CONTENU_SERVI = "Contenu servi (synthetique)"
+    TITRE_REGISTRE = "Titre du registre"
+    VID_LIEN = 701
+    VID_CONTENU = 702
+    VID_TITRE = 703
+    VID_ANCRE = 704
+    DIMS = [7, 8, 9, 10, 11, 12, 13]  # numeros de dimension SYNTHETIQUES de ce banc
+
+    class Cible:
+        """La cible du banc, PLUS les quatre rangees de W2-40.
+
+        Les CANDIDATS (carte d'apps) sont filtres par les GUIDs de la requete, comme
+        le SQL reel les filtre : sinon la carte de l'app 52 verrait les rangees de
+        l'app 33, et G2 mesurerait un rival qui n'existe pas.
+        """
+
+        def __init__(self, base, lignes, candidats):
+            self.base, self.lignes, self.candidats = base, lignes, candidats
+            self.sqls = base.sqls
+
+        def rows(self):
+            return self.base.rows() + self.lignes
+
+        def __call__(self, conn, sql):
+            if "ORDER BY app, entity_guid, field, dimension_id, vid" in sql:
+                self.sqls.append(sql)
+                return self.rows()
+            if "FROM TsDynDataApp" in sql:
+                # Les DEUX apps de W2-40 sont en zone 3 (numeros SYNTHETIQUES).
+                self.sqls.append(sql)
+                return [{"app": 33, "zone": 3}, {"app": 52, "zone": 3}]
+            if "ct.Name IN" in sql and "vd.ValueId IS NULL" in sql:  # build_app_map
+                self.sqls.append(sql)
+                guids = {g.upper() for g in re.findall(
+                    r"'([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-"
+                    r"[0-9A-Fa-f]{12})'", sql)}
+                return [c for c in self.candidats if c["g"].upper() in guids]
+            if "TOP 1 v.ValueId AS vid" in sql:  # preservation du bloc #2181 : hors de ce banc
+                self.sqls.append(sql)
+                return []
+            return self.base(conn, sql)
+
+    def setUp(self):
+        self.h = PerimetreBorneOnlyCell(methodName="test_parse_only_cell_formes")
+        self.h.setUp()
+        self.addCleanup(self.h.doCleanups)
+        self.mod = self.h.mod
+        self.ecrit_le_registre()
+        self.h.log = self.Cible(self.h.log, self.lignes_cible(), self.candidats())
+
+    # -- le registre synthetique ----------------------------------------------------
+    def ecrit_le_registre(self):
+        header = ("key,app_id,content_type,entity_guid,field,field_type,value_kind,"
+                  "fr,en,ru,pt,es,ar,fa,zh")
+        rangees = [
+            # (app, content_type, GUID, champ, field_type, fr, traductions)
+            (33, "Link", self.ANCRE_33, "Summary", "String", self.ANCRE_VALEUR, {}),
+            (33, "Link", self.LINK, "Link", "Hyperlink", self.LIEN_REGISTRE, {}),
+            (52, "News", self.CONTENT, "Content", "String", self.CONTENU_REGISTRE,
+             {lang: "Contenu %s du registre" % lang for lang in self.mod.LANGS}),
+            (52, "News", self.CONTENT, "Title", "String", self.TITRE_REGISTRE, {}),
+        ]
+        with open(self.h.registry, "w", newline="", encoding="utf-8") as fh:
+            fh.write(header + "\r\n")
+            for app, ct, g, champ, ft, fr, trads in rangees:
+                vals = [f"{g}|{champ}", str(app), ct, g, champ, ft, "editorial", fr]
+                vals += [trads.get(lang, "") for lang in self.mod.LANGS]
+                fh.write(",".join('"%s"' % v for v in vals) + "\r\n")
+
+    # -- la cible synthetique ------------------------------------------------------
+    def lignes_cible(self):
+        return [
+            {"app": 33, "entity_guid": self.ANCRE_33, "entity_id": 14001, "field": "Summary",
+             "dimension_id": None, "vid": self.VID_ANCRE, "val": self.ANCRE_VALEUR},
+            {"app": 33, "entity_guid": self.LINK, "entity_id": 14002, "field": "Link",
+             "dimension_id": None, "vid": self.VID_LIEN, "val": self.LIEN_SERVI},
+            {"app": 52, "entity_guid": self.CONTENT, "entity_id": 14003, "field": "Content",
+             "dimension_id": None, "vid": self.VID_CONTENU, "val": self.CONTENU_SERVI},
+            {"app": 52, "entity_guid": self.CONTENT, "entity_id": 14003, "field": "Title",
+             "dimension_id": None, "vid": self.VID_TITRE, "val": self.TITRE_REGISTRE},
+        ]
+
+    def candidats(self):
+        """Les lignes de la carte d'apps (forme : app, g, f, val)."""
+        return [
+            {"app": 33, "g": self.ANCRE_33, "f": "Summary", "val": self.ANCRE_VALEUR},
+            {"app": 33, "g": self.LINK, "f": "Link", "val": self.LIEN_SERVI},
+            {"app": 52, "g": self.CONTENT, "f": "Content", "val": self.CONTENU_SERVI},
+            {"app": 52, "g": self.CONTENT, "f": "Title", "val": self.TITRE_REGISTRE},
+        ]
+
+    # -- la ligne de commande de W2-40 ----------------------------------------------
+    def perimetre(self):
+        """Les 9 `--only-cell` de W2-40 : la base fr du lien, puis `Content` sur ses 8 langues."""
+        argv = ["--only-cell", f"{self.LINK}:Link:fr"]
+        for lang in ("fr",) + tuple(self.mod.LANGS):
+            argv += ["--only-cell", f"{self.CONTENT}:Content:{lang}"]
+        return argv
+
+    def noms(self):
+        return ["--fr-force", f"{self.LINK}:Link", "--fr-force", f"{self.CONTENT}:Content"]
+
+    def capteur(self, mod=None):
+        """`run_writer` remplace par un capteur : ce que l'apply PASSE est affirme,
+        pas un effet en base."""
+        cible = mod or self.h.mod
+        vu = {"appels": 0, "fr": None, "writes": None, "fichiers": None, "backup": None}
+
+        def sensor(conn, writes, fr_writes, pres_before, backup_dir, stamp, app_map):
+            vu["appels"] += 1
+            vu["fr"] = [dict(w) for w in fr_writes]
+            vu["writes"] = [dict(w) for w in writes]
+            vu["backup"] = pathlib.Path(backup_dir)
+            vu["fichiers"] = sorted(p.name for p in vu["backup"].iterdir())
+            return 0
+
+        original = cible.run_writer
+        cible.run_writer = sensor
+        self.addCleanup(setattr, cible, "run_writer", original)
+        return vu
+
+    def sur_une_copie(self, remplacements):
+        """Braque le banc sur une COPIE mutee de l'outil (cf. `LevierListeFermee`)."""
+        self.h.mod = NsView(load_source(mutated_source(remplacements)))
+        self.addCleanup(setattr, self.h, "mod", self.mod)
+        self.capteur()
+
+    # -- l'ancre : les deux noms designent des cellules REELLES du registre --------
+    def test_les_deux_noms_designent_des_cellules_du_registre(self):
+        if not REGISTRE_OFFICIEL.exists():
+            self.skipTest("hors du depot (copie de batterie) : le registre officiel n'est pas la")
+        with open(REGISTRE_OFFICIEL, "r", encoding="utf-8-sig", newline="") as fh:
+            lignes = {r["key"]: r for r in csv.DictReader(fh)}
+        # La cellule du lien : UNE base fr, aucune traduction (un lien ne se traduit pas).
+        lien = lignes.get(f"{self.LINK}|Link")
+        self.assertIsNotNone(lien, "la cellule du lien n'est pas au registre officiel")
+        self.assertEqual(lien["app_id"], "33")
+        self.assertEqual(lien["field"], "Link")
+        self.assertTrue(lien["fr"], "la base fr du lien est vide au registre")
+        self.assertEqual([lien[lang] for lang in self.mod.LANGS], [""] * len(self.mod.LANGS))
+        # La cellule du corps de l'actu : UNE base fr ET ses sept traductions.
+        actu = lignes.get(f"{self.CONTENT}|Content")
+        self.assertIsNotNone(actu, "la cellule du corps de l'actu n'est pas au registre officiel")
+        self.assertEqual(actu["app_id"], "52")
+        self.assertEqual(actu["field"], "Content")
+        self.assertTrue(actu["fr"], "la base fr du corps de l'actu est vide au registre")
+        self.assertTrue(all(actu[lang] for lang in self.mod.LANGS),
+                        "les sept traductions du corps de l'actu ne sont pas toutes au registre")
+        # Et les deux noms sont dans la liste fermee de l'outil.
+        self.assertIn((self.LINK, "Link"), self.mod.FR_FORCE_NAMES)
+        self.assertIn((self.CONTENT, "Content"), self.mod.FR_FORCE_NAMES)
+
+    # -- le levier change l'operation, sans rien changer d'autre -------------------
+    def test_sans_le_levier_les_deux_bases_suivent_la_regle_commune(self):
+        rc, out = self.h.run_main(self.perimetre())
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("FR_DRIFT: 2", out)
+        self.assertNotIn("FR_FORCE", out)
+        self.assertIn("+ 2 REECRITURE(S) de base fr (FR_DRIFT non exclues)", out)
+
+    def test_le_levier_nomme_les_deux_bases(self):
+        rc, out = self.h.run_main(self.perimetre() + self.noms())
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("base fr (dim-0) :\n  FR_FORCE: 2", out)
+        self.assertNotIn("FR_DRIFT:", out)
+
+    # -- le plan attendu par W2-40 -------------------------------------------------
+    def test_replique_w2_40_le_plan_attendu(self):
+        # Ce que la decision d'ai-01 du 03/12 attend de l'essai a blanc : exactement 2
+        # FR_FORCE, les 7 ecritures des cellules non francaises, 0 cible manquante,
+        # « plan coherent ».
+        argv = self.perimetre() + self.noms()
+        self.assertEqual(sum(1 for a in argv if a == "--only-cell"), 9)
+        self.assertEqual(sum(1 for a in argv if a == "--fr-force"), 2)
+        rc, out = self.h.run_main(argv)
+        self.assertEqual(rc, 0, out[-1800:])
+        self.assertIn("perimetre (--only-cell): 9 cellule(s) nommee(s)", out)
+        self.assertIn("base fr (dim-0) :\n  FR_FORCE: 2", out)
+        self.assertIn(f"  - {self.LINK} Link.Link [fr] "
+                      f"db={len(self.LIEN_SERVI)}c -> registre={len(self.LIEN_REGISTRE)}c", out)
+        self.assertIn(f"  - {self.CONTENT} News.Content [fr] "
+                      f"db={len(self.CONTENU_SERVI)}c -> registre={len(self.CONTENU_REGISTRE)}c", out)
+        self.assertIn("DRY-RUN: 7 ecriture(s) dimensionnees prevues (7 INSERT + 0 UPDATE) "
+                      "+ 2 REECRITURE(S) de base fr (FR_DRIFT non exclues, dont 2 NOMMEE(S) "
+                      "par --fr-force). Aucune ecriture effectuee.", out)
+        self.assertIn("VERDICT: plan coherent, pret pour --apply", out)
+        # Rien d'autre : ni conflit, ni cible manquante, ni exclusion.
+        for interdit in ("FR_DRIFT:", "FR_EXCLUDED", "CONFLICT", "UPDATE:", "MISSING",
+                         "\n  FORCE:", "REFUS", "ECHEC", "EXCLUE(S)"):
+            self.assertNotIn(interdit, out, interdit)
+
+    def test_replique_w2_40_l_apply_transmet_exactement_ce_plan_au_writer(self):
+        vu = self.capteur()
+        rc, out = self.h.run_main(self.perimetre() + self.noms()
+                                  + ["--apply", "--backup-dir", str(self.h.tmp / "backup")])
+        self.assertEqual(rc, 0, out[-1200:])
+        self.assertEqual(vu["appels"], 1, out[-600:])
+        # Les 7 INSERT : les sept dimensions de la cellule de l'actu, et rien d'autre.
+        self.assertEqual(sorted(w["op"] for w in vu["writes"]), ["INSERT"] * 7, vu["writes"])
+        self.assertEqual({w["entity_guid"] for w in vu["writes"]}, {self.CONTENT})
+        self.assertEqual(sorted({w["dim"] for w in vu["writes"]}), self.DIMS)
+        self.assertEqual(sorted({w["value"] for w in vu["writes"]}),
+                         sorted("Contenu %s du registre" % lang for lang in self.mod.LANGS))
+        # Les 2 bases nommees : chacune dans SON app.
+        self.assertEqual([(w["entity_guid"], w["op"], w["target_app"]) for w in vu["fr"]],
+                         [(self.LINK, "FR_FORCE", 33), (self.CONTENT, "FR_FORCE", 52)])
+
+    # -- un nom hors liste reste refuse --------------------------------------------
+    def test_un_nom_hors_liste_est_refuse_avant_toute_lecture(self):
+        hors = {"la cellule du lien, UN chiffre de difference": "830C93A4" + self.LINK[8:],
+                "la cellule de l'actu, UN chiffre de difference": "857B89C3" + self.CONTENT[8:],
+                "la cellule du lien sous un autre champ": self.LINK,
+                "la cellule de l'actu sous un autre champ": self.CONTENT}
+        champs = {"la cellule de l'actu, UN chiffre de difference": "Content",
+                  "la cellule du lien sous un autre champ": "LinkText",
+                  "la cellule de l'actu sous un autre champ": "Title"}
+        for label, g in hors.items():
+            with self.subTest(cas=label):
+                rc, out = self.h.run_main(["--fr-force", f"{g}:{champs.get(label, 'Link')}"])
+                self.assertEqual(rc, 1, out[-600:])
+                self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee — refuse",
+                              out)
+                # Le refus imprime la liste acceptee — TOUTE la liste, et rien qu'elle.
+                liste = [l for l in out.splitlines() if l.startswith("  - ")]
+                self.assertEqual([l.split(" : ")[0] for l in liste],
+                                 [f"  - 8A8636A4-069A-4692-A139-4773B161931B champ Text",
+                                  f"  - 6A24AE92-8177-44EF-841B-6A7C41937597 champ Link",
+                                  f"  - C50AC298-0283-46F8-A86D-72E5115F7BF5 champ Link",
+                                  f"  - {self.LINK} champ Link",
+                                  f"  - {self.CONTENT} champ Content"], out[-700:])
+        self.assertEqual(self.h.log.sqls, [], "aucune lecture de la cible")
+
+    def test_mutation_le_nom_hors_liste_passe_rougit(self):
+        # La garde de la liste fermee neutralisee : le quasi-identique passe le premier
+        # filtre et meurt plus loin, sur un AUTRE message (« hors plan »). Le cas qui
+        # fixe le REFUS de liste rougit alors — c'est ce rouge qui prouve que la garde
+        # mord, et que le nom hors liste n'est refuse QUE par elle.
+        self.sur_une_copie([("        if key not in FR_FORCE_NAMES:", "        if False:")])
+        rc, out = self.h.run_main(["--fr-force", "830C93A4" + self.LINK[8:] + ":Link"])
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertNotIn("n'accepte que les noms de sa liste fermee", out)
+        self.assertIn("REFUS: --fr-force nomme une base fr qui n'est pas au plan", out)
+
+    def test_mutation_une_entree_retiree_fait_refuser_son_nom(self):
+        entrees = {
+            (self.LINK, "Link"): (
+                '    (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 '
+                '(decision d\'ai-01 du 03/12)",\n'),
+            (self.CONTENT, "Content"): (
+                '    (W2_40_CONTENT_GUID, "Content"): "#2173 c.7378251852 '
+                '(decision d\'ai-01 du 03/12)",\n'),
+        }
+        for cle, ligne in entrees.items():
+            with self.subTest(entree=cle):
+                self.sur_une_copie([(ligne, "")])
+                rc, out = self.h.run_main(["--fr-force", f"{cle[0]}:{cle[1]}"])
+                self.assertEqual(rc, 1, out[-500:])
+                self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee", out)
+                self.assertEqual(sum(1 for l in out.splitlines() if l.startswith("  - ")), 4,
+                                 out[-600:])
+                # Temoin : l'AUTRE nom de W2-40 passe encore (le plan est complet).
+                autre = (self.CONTENT, "Content") if cle[0] == self.LINK else (self.LINK, "Link")
+                rc, out = self.h.run_main(self.perimetre() + ["--fr-force", f"{autre[0]}:{autre[1]}"])
+                self.assertEqual(rc, 0, out[-600:])
+                self.assertIn("FR_FORCE: 1", out)
 
 
 class WriterFrForce(unittest.TestCase):
