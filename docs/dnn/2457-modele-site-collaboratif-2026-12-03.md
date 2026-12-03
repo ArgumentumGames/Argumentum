@@ -70,7 +70,7 @@ Niveau 2 — sous-entités rattachées par un champ de relation 2sxc
 | `Card` | Boolean | MESURÉ | Appartenance au deck imprimé : 175 rangées où `carte` ∈ {1,2} (03/12). **Jamais éditable sur le site** : il dérive du CSV. |
 | `Difficulty`, `Date`, `Author`, `Original`, `Licence` | Number / DateTime / String | LU | Présents dans l'export ; dans l'app, seuls `Difficulty`, `Card`, `Date` portent des valeurs (RAPPORTÉ, inventaire de zone 3). Lesquels sont déclarés dans le schéma du type : **À VENIR W2-35**. |
 | `Link` | Hyperlink | MESURÉ | **Absent** de l'export (0 bloc sur 11 264) et du type. La page le réclame (références externes, #136) : à ajouter au type et à l'export, puis second import reconnu par GUID (plan P23-60 §11). |
-| `Order` | Number | MESURÉ | L'export le déclare mais l'import le refuse (`AttributeNamesNotImported = ['Order']`, plan P23-60). Ne pas en dépendre pour l'ordre d'affichage : l'ordre se dérive du `path` ou de la position dans la famille. |
+| `Order` | Number | MESURÉ + RAPPORTÉ | Le type le déclare, le fichier ne le porte pas : 0 occurrence de `Order` dans l'export (11 264 blocs) et 0 dans la fixture 2021, comptées sur les deux fichiers de `Data/Dnn2sxc/`. L'import **conserve** la valeur existante : `AttributeNamesNotImported = ['Order']` liste les attributs du **type** absents du fichier, ce n'est pas un refus (plan P23-60, l.157 et l.173). Ne pas en dépendre pour l'ordre d'affichage : l'ordre se dérive du `path` ou de la position dans la famille. |
 
 ### 3.2 `Virtue`
 
@@ -149,7 +149,7 @@ Le schéma est **arrêté** par #136 (`c.5246556676`), à une exception près : 
 |---|---|---|---|
 | `Title`, `Description` | String (dimensionnés) | OWNER | « peut-être des collections thématiques, comme les proverbes ». |
 | `LastReviewedOn` | DateTime | proposition | Une collection est éditoriale : elle se date. |
-| `Items` | Entity (relation multiple) **ou** entités `CollectionItem` | proposition | Si l'ordre compte, une entité de jointure `CollectionItem { Collection, Fallacy/Virtue, Position }` est plus sûre qu'un champ `Order` : l'import 2sxc **refuse `Order`** (MESURÉ, plan P23-60). |
+| `Items` | Entity (relation multiple) **ou** entités `CollectionItem` | proposition | Si l'ordre compte, une entité de jointure `CollectionItem { Collection, Fallacy/Virtue, Position }` est plus sûre qu'un champ `Order` : `Order` n'est **pas dans le fichier importé** (0 occurrence sur 11 264 blocs) et l'import **conserve** la valeur existante au lieu de l'écrire (plan P23-60). |
 
 ### 4.5 Proposition de modification — `ChangeProposal`
 
