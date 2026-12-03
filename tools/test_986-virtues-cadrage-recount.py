@@ -34,13 +34,22 @@ CE QUI EST ÉPINGLÉ
   23-25 par la ligne de commande, sur un dépôt git jetable : 0 / 1 / 2, et le CSV lu dans le
          blob, pas dans le fichier de travail ; une note, une proposition ou un audit en
          UTF-16 (ce qu'écrit un `>` de Windows PowerShell 5.1) rendent 2, pas un traceback
+  26    un pk qui n'est pas un nombre : un défaut nommé, jamais un plantage ; le tri le place
+         après les nombres ; la note et l'audit restent lisibles, la proposition refuse
+  27    une négation citée deux fois est vue : compter avant de dédupliquer
+  28    par la ligne de commande : un pk non numérique rend 1 avec un `→ FAIL` nommant la
+         valeur — sans cette garde, le `ValueError` du tri rendait 1 sans verdict, sur stderr
+  29    « ² » passe `isdigit()` et fait lever `int()` : les quatre gardes de nombres que `int()`
+         lit ensuite le refusent nominativement (`isdecimal`) — INSTRUMENT dans les deux
+         sources, défaut nommé dans la note
 
-LES DEUX HELPERS. `verdict(read)` attend un verdict et échoue NOMMÉMENT si un Instrument sort
-à la place ; `instrument(text, reader, expected)` attend INSTRUMENT et échoue nommément sur
-toute autre exception. Sans eux, retirer une garde laisserait sortir une exception, et la
-batterie de mutants compterait ces cas « rouges seulement par plantage » : vus, mais pas
-comme un refus nommé. Le code de sortie est affirmé AVANT la lecture de la dernière ligne de
-la sortie : un traceback laisse stdout vide, et un IndexError masquerait le défaut.
+LES DEUX HELPERS. `verdict(read)` attend un verdict et échoue NOMMÉMENT si autre chose sort —
+un Instrument, ou une exception quelconque ; `instrument(text, reader, expected)` attend
+INSTRUMENT et échoue nommément sur toute autre exception. Sans eux, retirer une garde
+laisserait sortir une exception, et la batterie de mutants compterait ces cas « rouges
+seulement par plantage » : vus, mais pas comme un refus nommé. Le code de sortie est affirmé
+AVANT la lecture de la dernière ligne de la sortie : un traceback laisse stdout vide, et un
+IndexError masquerait le défaut.
 
 CE QUI N'EST PAS ÉPINGLÉ : que la vraie note s'accorde avec le vrai CSV. C'est le rôle de
 l'instrument (`python -I tools/986-virtues-cadrage-recount.py --ref REF`) ; son résultat sur
@@ -393,11 +402,16 @@ class Contract(unittest.TestCase):
         self.exact(defects, pattern)
 
     def verdict(self, read):
-        """Ce que dit `read()` — un Instrument levé là où un verdict est attendu est un échec, nommé."""
+        """Ce que dit `read()` — un Instrument, ou toute autre exception, là où un verdict est
+        attendu est un échec nommé : la batterie de mutants compte les plantages à part, et ce
+        compte doit rester vide."""
         try:
             return read()
         except rec.Instrument as exc:
             self.fail("Instrument levé là où un verdict était attendu : %s" % exc)
+        except Exception as exc:                             # pylint: disable=broad-except
+            self.fail("autre exception là où un verdict était attendu — %s : %s"
+                      % (type(exc).__name__, exc))
 
     def instrument(self, text, reader, expected):
         """Le texte est illisible pour l'instrument : INSTRUMENT, et rien d'autre — ni PASS ni FAIL.
@@ -460,6 +474,66 @@ class NoteAgainstCsv(Contract):
         self.assertEqual([row[0] for row in cards["Famille Un"]], ["0", "1"])      # le témoin : elle est partie
         defects, _, _ = judge(note(cards=cards), cards=cards)
         self.only(defects, "pk 2 : absent de la note")
+
+    def test_26_a_pk_that_is_not_a_number_is_named_and_never_crashes_the_sort(self):
+        # Reproduit la contre-lecture po-2023 : `| 0 |` → `| zero |` faisait lever le
+        # `ValueError` de `sorted(..., key=int)` — sortie 1, sans verdict final.
+        cards = add(None, "Famille Deux", ("zero", "C", M_QUATRE, REPERE))
+        defects, _, _ = alone(note(cards=cards))
+        self.exact(defects, r"ligne \d+ : pk 'zero' n'est pas un nombre",
+                   "pk zero : étranger au deck")                        # après les nombres, sans exception
+        for reader, text in ((rec.parse_note, note(cards=cards)),         # la note reste lisible : le défaut
+                             (rec.parse_audit, audit_text(cards=cards))):  # est du ressort du verdict, pas
+            with self.subTest(reader=reader.__name__):                    # d'un refus d'instrument
+                reader(text)                         # un pk non numérique n'empêche pas de lire la note
+        self.instrument(proposition_text(cards=cards), rec.parse_proposition,
+                        r"re:proposition ligne \d+ : pk 'zero' n'est pas un nombre")
+
+    def test_27_a_negation_listed_twice_is_seen_before_deduplication(self):
+        # Le compte précède le `set` : deux lignes pour la même négation ne s'effacent plus.
+        defects, seen, _ = alone(note(negations=NEGATIONS + NEGATIONS[:1]))
+        self.only(defects, "pk 4 : négation en double dans la table des négations")
+        self.assertIn("table des négations — 3 lignes relues", seen)    # les 3 lignes sont lues
+        self.exact(alone(note(negations=[NEGATIONS[0], NEGATIONS[0]]))[0],     # le doublon ne masque pas
+                   "pk 4 : négation en double dans la table des négations",   # la négation absente
+                   "pk 5 : négation absente de la table des négations")
+
+    def test_28_a_pk_that_is_not_a_number_is_a_named_fail_from_the_command_line(self):
+        repo = Repo()
+        self.addCleanup(repo.discard)
+        repo.write(rec.NOTE_PATH, note(cards=add(None, "Famille Deux", ("zero", "C", M_QUATRE, REPERE))))
+        repo.commit("pk non numérique")
+        code, out = repo.run(proposition=False, audit=False)
+        # Avant la garde : 1 aussi — mais par un `ValueError` sur stderr, sans ligne de verdict.
+        self.assertEqual(code, 1)
+        self.assertEqual(out.splitlines()[-3:],
+                         ["KO  ligne %d : pk 'zero' n'est pas un nombre"
+                          % line_of(note(cards=add(None, "Famille Deux", ("zero", "C", M_QUATRE, REPERE))),
+                                    "| zero | Titre zero | C | Repère | " + M_QUATRE + " |"),
+                          "KO  pk zero : étranger au deck", "→ FAIL (2 défauts)"])
+
+    def test_29_a_superscript_two_is_not_a_number_for_a_guard_that_int_reads_next(self):
+        # « ² » passe `isdigit()` alors que `int('²')` lève ValueError : une garde de nombres
+        # écrite avec `isdigit` laissait passer la cellule, et le plantage remplaçait le refus —
+        # le défaut relevé par la contre-lecture, sur une autre garde. Les deux gardes des
+        # sources refusent (INSTRUMENT) ; les deux de la note nomment (FAIL).
+        two = "²"
+        self.assertTrue(two.isdigit())                       # le témoin de la prémisse : c'est bien
+        with self.assertRaises(ValueError):                  # `isdigit` qui dit vrai à tort
+            int(two)
+        self.instrument(proposition_text(bilan=[("Famille Un", two, 2, 1, 0), ("Famille Deux", 3, 0, 1, 2),
+                                                ("Total", 6, 2, 2, 2)]),
+                        rec.parse_proposition,
+                        r"re:proposition ligne \d+ : « famille \| 4 nombres » attendu, .+")
+        self.instrument(audit_text(families=[("Famille Un", two, 1, 1, 1), ("Famille Deux", 3, 0, 0, 3)]),
+                        rec.parse_audit,
+                        r"re:audit ligne \d+ : « N\. famille \| 4 nombres \| taux » attendu, .+")
+        self.only(self.verdict(lambda: alone(note(bilan=[("Famille Un", two, 2, 1, 0, 2),
+                                                         ("Famille Deux", 3, 0, 1, 2, 2),
+                                                         ("Total", 6, 2, 2, 2, 4)]))[0]),
+                 r"ligne \d+ du bilan : 6 colonnes attendues, la seconde et les suivantes des nombres")
+        self.only(self.verdict(lambda: alone(note(figures={"Cartes du deck": two}))[0]),
+                  "chiffre 'Cartes du deck' : ² annoncé, 6 compté")
 
     def test_03_a_row_that_is_not_a_card_or_is_unknown_is_stranger_to_the_deck(self):
         cards = add(add(None, "Famille Deux", ("3", "C", M_QUATRE, REPERE)), "Famille Deux",

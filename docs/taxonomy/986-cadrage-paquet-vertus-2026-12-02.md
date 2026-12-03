@@ -1,6 +1,8 @@
 # #986 — Note de cadrage : le paquet Vertus décrit la personne qui argumente
 
-**Rédigée le 2026-12-03** par po-2024, d'après la proposition de cadrage de c.7340933357 (02/12/2026), validée par l'owner le 02/12 en direct — validation **rapportée** par le coordinateur dans c.7341510607, non constatée par la lane. Elle remplace le [pré-brouillon à trois postures](986-c1-note-cadrage-pre-draft-3-postures.md).
+**Rédigée le 2026-12-03** par po-2024, d'après la proposition de cadrage de c.7340933357 (02/12/2026), validée par l'owner le 02/12 en direct — validation **rapportée** par le coordinateur dans c.7341510607, non constatée par la lane. Elle remplace le [pré-brouillon à trois postures](986-c1-note-cadrage-pre-draft-3-postures.md). La date du nom de fichier est celle de la proposition qu'elle reprend ; la note elle-même est écrite le 03/12.
+
+**Un écart déclaré avec la proposition** — détail au §11 : le prénom de l'owner, présent dans une cellule de sa table des négations, est remplacé par « l'owner » (règle du dépôt : pas de nom de personne privée dans un fichier suivi). C'est le seul changement de contenu apporté à la proposition. Un second écart, relevé par la contre-lecture de po-2023 sur la PR #2461, est **corrigé** : la phrase du §7 qui porte le mandat de crédit de la traduction reprend la proposition mot à mot.
 
 **Base** : `master` `5f3c61d6` — les chiffres sont recomptés sur le CSV de cette révision, au moment de la rédaction ; la commande est au §12. **Aucune cellule du CSV ne change avant le tag `v2.0.0`** : la séquence est au §9.
 
@@ -262,7 +264,7 @@ Les 37 Repères quittent le paquet, et rien n'est supprimé :
 - Pour une carte B, on lit si le geste est visible. S'il l'est déjà (« Citer ses sources », « Illustrer par des exemples »), on ne touche à rien.
 - Sinon, la retouche porte d'abord sur la **description**, le titre restant ; le titre ne change que si c'est nécessaire. Exemple : dans « Définitions claires », la remarque prescrit déjà l'acte (« assurez-vous de parler du même concept »), qui monte simplement dans la description.
 - **Chaque retouche est soumise à l'owner avant d'être faite**, sous forme d'un tableau avant/après : changer une carte existante reste une décision de l'owner. Ce tableau fait l'objet d'une PR à part, après la présente note.
-- Une retouche rouvre la traduction des 7 autres langues pour la cellule touchée, par la voie habituelle (vérification cellule par cellule), sur un crédit à mandater : **aucun appel payant sans décision de l'owner**.
+- Une retouche rouvre la traduction des 7 autres langues pour la cellule touchée. Elle passe par la voie habituelle (`gpt-5.6-sol`, vérification cellule par cellule), sur le crédit déjà mandaté. Phrase reprise telle quelle de la proposition, y compris son état de mandat ; l'écart corrigé est déclaré au §11.
 - Deux cas limites restent conditionnels : « Prise en compte des exceptions » et « Représentation parcimonieuse » sont gardées, mais si la relecture n'arrive pas à rendre le geste explicite, la carte passe en Repère — et ce passage est soumis.
 
 ## 8. L'option « Raisonnement jalonné »
@@ -299,6 +301,11 @@ Donc :
 | la présente note | les totaux, le paquet après, les chiffres de l'option | **dérivé** des lignes du §4 et du CSV, recompté par `recount` |
 
 Ce que la note ne vérifie pas : qu'une classe est juste — c'est le jugement de l'audit du 28/08 ; que les sorts sont bons — ils sont validés par l'owner ; le site ; ce que deviendront les tests quand la colonne changera. Une note fidèle à ses sources ne dit pas que la proposition est vraie.
+
+**Écarts entre la proposition et la note** — un état de mandat ne change pas silencieusement dans une transcription : un écart déclaré (le prénom), un écart corrigé (la phrase de crédit du §7) :
+
+1. **Table des négations (§5), colonne « Pourquoi » de la carte pk 217** : le prénom de l'owner, présent dans la cellule de la proposition, est remplacé par « l'owner ». Raison : la règle du dépôt interdit un nom de personne privée dans un fichier suivi. C'est le seul changement de contenu apporté à ces colonnes, et le §5 le dit.
+2. **§7, phrase sur la traduction — écart corrigé, pas écart de contenu** : la proposition écrit « sur le crédit déjà mandaté » et nomme `gpt-5.6-sol`. Une première version de cette note la réécrivait « sur un crédit à mandater : aucun appel payant sans décision de l'owner » — **écart non déclaré**, relevé par la contre-lecture de po-2023 (revue du 03/12 sur la PR #2461). La note restaure la **formulation de la source** ; rien d'autre n'est déduit de ce mandat : aucun appel payant n'a été fait pour cette note, et tout appel payant reste une décision de l'owner, quel que soit l'état du mandat cité.
 
 ## 12. Recompter
 

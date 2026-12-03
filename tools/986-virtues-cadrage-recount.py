@@ -22,7 +22,8 @@ ensemble. L'instrument relit donc la note et la compare à des SOURCES :
 CE QUI EST VÉRIFIÉ
   contre le CSV — toujours
    1. pk : celui de chaque ligne de la note est une carte du deck (`card == "1"`) ;
-      aucun manquant, aucun en double, aucun étranger
+      aucun manquant, aucun en double, aucun étranger, aucun qui ne soit pas un nombre
+      (un tel pk est un défaut nommé, jamais un plantage du tri)
    2. titre : celui de la note est le `title_fr` du CSV, à l'octet
    3. famille : chaque carte est rangée sous la famille de son `family_fr`. La carte
       racine (profondeur 0) porte sa propre famille dans le CSV : elle est comptée dans
@@ -33,8 +34,8 @@ CE QUI EST VÉRIFIÉ
       un défaut : jamais une carte rangée quelque part par défaut
    5. totaux : ceux des titres de section, du bilan par famille et du tableau des
       chiffres sont recalculés à partir des lignes de la note et du CSV
-   6. négations : la table des négations cite les mêmes cartes, les mêmes libellés de
-      sort et les descriptions (`description_fr`) du CSV, à l'octet
+   6. négations : la table des négations cite les mêmes cartes — aucune deux fois —, les mêmes
+      libellés de sort et les descriptions (`description_fr`) du CSV, à l'octet
   contre la proposition — avec --proposition
    7. carte par carte, le titre, la classe, le sort (le suffixe « (reco) » mis à part)
       et le motif de la note sont ceux de la proposition ; le bilan par famille de la
@@ -107,6 +108,12 @@ NUMBER_WORDS = {"aucun": 0, "aucune": 0, "un": 1, "une": 1, "deux": 2, "trois": 
 
 class Instrument(Exception):
     """L'instrument n'a pas pu mesurer : rien n'est conclu, ni bien ni mal."""
+
+
+def pk_order(pk):
+    """Clé de tri des pk : les nombres d'abord, puis ce qui n'en est pas — ne lève jamais,
+    alors que `key=int` lèverait sur un pk qui n'est pas un nombre."""
+    return (0, int(pk)) if pk.isdecimal() else (1, pk)
 
 
 # ---------------------------------------------------------------- lecture
@@ -267,12 +274,14 @@ def parse_proposition(text):
                 if lettre not in ("A", "B", "C") or not tiret:
                     raise Instrument("proposition ligne %d : « pk | titre | sort | classe — motif » attendu, %r"
                                      % (line, row))
+                if not row[0].isdecimal():
+                    raise Instrument("proposition ligne %d : pk %r n'est pas un nombre" % (line, row[0]))
                 if row[0] in cards:
                     raise Instrument("proposition ligne %d : pk %s en double" % (line, row[0]))
                 cards[row[0]] = (row[1], row[2], lettre, motif)
         elif len(header) == 5 and header[0] == "Famille" and header[1].startswith("Cartes"):
             for row, line in rows:
-                if len(row) != 5 or not all(cell.strip("*").isdigit() for cell in row[1:]):
+                if len(row) != 5 or not all(cell.strip("*").isdecimal() for cell in row[1:]):
                     raise Instrument("proposition ligne %d : « famille | 4 nombres » attendu, %r" % (line, row))
             bilan = rows
     for pattern, names in ANCHORS:
@@ -300,7 +309,7 @@ def parse_audit(text):
                 named = re.match(r"^\d+\.\s*(.+)$", row[0])
                 if not named:
                     continue                               # un Total, une ligne de lecture : pas une famille
-                if len(row) != 6 or not all(cell.strip("*").isdigit() for cell in row[1:5]):
+                if len(row) != 6 or not all(cell.strip("*").isdecimal() for cell in row[1:5]):
                     raise Instrument("audit ligne %d : « N. famille | 4 nombres | taux » attendu, %r" % (line, row))
                 families.append((named.group(1).strip(),) + tuple(int(cell.strip("*")) for cell in row[1:5]))
     if not cards:
@@ -364,10 +373,13 @@ def check(note, nodes, proposition=None, audit=None):
     doubled = [family for family, n in collections.Counter(section["family"] for section in sections).items() if n > 1]
     if doubled:
         defects.append("section en double : %s" % ", ".join(doubled))
+    for row in rows:                 # avant tout tri : un pk qui n'est pas un nombre est un défaut nommé,
+        if not row["pk"].isdecimal():  # jamais le `ValueError` de `key=int`, qui sortirait en traceback
+            defects.append("ligne %d : pk %r n'est pas un nombre" % (row["line"], row["pk"]))
     seen_pks = collections.Counter(pks)
-    for label, found in (("en double dans la note", sorted((pk for pk, n in seen_pks.items() if n > 1), key=int)),
-                         ("absent de la note", sorted(deck - set(seen_pks), key=int)),
-                         ("étranger au deck", sorted(set(seen_pks) - deck, key=int))):
+    for label, found in (("en double dans la note", sorted((pk for pk, n in seen_pks.items() if n > 1), key=pk_order)),
+                         ("absent de la note", sorted(deck - set(seen_pks), key=pk_order)),
+                         ("étranger au deck", sorted(set(seen_pks) - deck, key=pk_order))):
         if found:
             defects.append("pk %s : %s" % (", ".join(found), label))
     seen.append("pk — %d lignes dans la note, %d cartes dans le deck (`card == \"1\"`)" % (len(pks), len(deck)))
@@ -437,7 +449,7 @@ def check_bilan(bilan, per_family):
             defects.append("ligne %d du bilan : %r n'est pas une famille de la note" % (line, name))
             continue
         names.append(name)
-        if len(row) != 6 or not all(cell.strip("*").isdigit() for cell in row[1:]):
+        if len(row) != 6 or not all(cell.strip("*").isdecimal() for cell in row[1:]):
             defects.append("ligne %d du bilan : 6 colonnes attendues, la seconde et les suivantes des nombres" % line)
             continue
         cells_ = (int(cell.strip("*")) for cell in row[1:])
@@ -467,7 +479,7 @@ def stated_figures(figure_rows, figures):
         for _, line in stated[name][1:]:
             defects.append("ligne %d des chiffres : %s en double" % (line, name))
         text = stated[name][0][0]
-        if not text.strip("*").isdigit() or int(text.strip("*")) != value:
+        if not text.strip("*").isdecimal() or int(text.strip("*")) != value:
             defects.append("chiffre %r : %s annoncé, %d compté" % (name, text, value))
     for name in stated:
         if name not in figures:
@@ -476,14 +488,20 @@ def stated_figures(figure_rows, figures):
 
 
 def check_negations(negations, rows, by_pk):
-    """La table des négations dit les mêmes cartes, les mêmes sorts et les descriptions du CSV."""
+    """La table des négations dit les mêmes cartes, les mêmes sorts et les descriptions du CSV.
+
+    Les lignes sont comptées avant d'être dédupliquées : une carte citée deux fois est un
+    défaut — un `set` de cartes lues l'effacerait, et la table passerait à PASS.
+    """
     defects, listed = [], set()
+    counts = collections.Counter()
     card_of = {row["pk"]: row for row in rows}
     for row, line in negations:
         if len(row) != 5:
             defects.append("ligne %d des négations : 5 colonnes attendues, %d lues" % (line, len(row)))
             continue
         pk, _, title = row[0].partition(" — ")
+        counts[pk] += 1
         card = card_of.get(pk)
         if card is None:
             defects.append("ligne %d des négations : %r n'est pas une ligne de la table carte par carte" % (line, pk))
@@ -506,7 +524,9 @@ def check_negations(negations, rows, by_pk):
             defects.append("ligne %d des négations, pk %s : la description n'est pas le `description_fr` du CSV%s"
                            % (line, pk, how))
     announced = {row["pk"] for row in rows if sort_kind(row["sort"]) and sort_kind(row["sort"])[0] in NEGATIONS}
-    for pk in sorted(announced - listed, key=int):
+    for pk in sorted({pk for pk, n in counts.items() if n > 1}, key=pk_order):
+        defects.append("pk %s : négation en double dans la table des négations" % pk)
+    for pk in sorted(announced - listed, key=pk_order):
         defects.append("pk %s : négation absente de la table des négations" % pk)
     return defects
 
@@ -515,8 +535,8 @@ def check_proposition(proposition, rows, by_pk, per_family, figures):
     """La note contre la proposition validée : chaque carte, son bilan, ses chiffres annoncés."""
     defects, typos = [], []
     cards, mine = proposition["cards"], {row["pk"]: row for row in rows}
-    for label, pks in (("absentes de la note", sorted(set(cards) - set(mine), key=int)),
-                       ("absentes de la proposition", sorted(set(mine) - set(cards), key=int))):
+    for label, pks in (("absentes de la note", sorted(set(cards) - set(mine), key=pk_order)),
+                       ("absentes de la proposition", sorted(set(mine) - set(cards), key=pk_order))):
         if pks:
             defects.append("proposition — pk %s : %s" % (", ".join(pks), label))
     identical = 0
