@@ -25,7 +25,8 @@ CE QUE CELA FAIT (et ne fait pas)
         `hreflang` controle a trois instruments de l'absence d'alternates : occurrence
                    brute de la chaine `hreflang`, elements `rel="alternate"` reels,
                    cibles `hreflang` extraites. Les trois doivent concorder, sinon le
-                   « 0 » n'est pas une mesure.
+                   « 0 » n'est pas une mesure : la non-concordance est signalee par une
+                   ligne nommee et la sonde rend 2.
         `explorer` l'explorateur de sophismes (`/Argumentation`) contre le controle
                    positif : les 8 pages statiques `/fallacies_<lang>.html`. L'explorateur
                    est mesure par le nombre de `<li>` et par la presence de noms de
@@ -48,8 +49,8 @@ artefact de build). Le mode `--self-test` est hors reseau : il eprouve les compt
 du HTML SYNTHETIQUE, des CSV jetables, temoins et mutants.
 
 SORTIE. `0` : tout ce qui a ete mesure l'a ete avec ses temoins. `2` : au moins une
-ligne `ECHEC|...` (temoin aveugle, temoin indisponible, corpus illisible) — une mesure
-sans temoin n'est pas rendue. `1` : erreur d'argument.
+ligne `ECHEC|...` (temoin aveugle, temoin indisponible, instruments non concordants,
+corpus illisible) — une mesure sans temoin n'est pas rendue. `1` : erreur d'argument.
 
 CE QUE CELA NE FAIT PAS. Aucune ecriture en production, aucune ecriture en base, aucun
 commit, aucune ecriture dans le depot. Le seul fichier du depot LU est le corpus des
@@ -59,6 +60,7 @@ relevent d'une autre sonde, cote depot.
 """
 import argparse
 import csv
+import inspect
 import io
 import json
 import os
@@ -266,27 +268,43 @@ def mode_i18n(base, out):
     return rows
 
 
-def mode_hreflang(base, out):
-    """Le controle : les trois instruments doivent concorder sur chaque page."""
+def mode_hreflang(base, out, fetch=None, quiet=False):
+    """Le controle : les trois instruments doivent concorder sur chaque page.
+
+    Une non-concordance est une MESURE SANS TEMOIN : la ligne est nommee et la sonde
+    echoue (sortie 2). Sans cela, `RESULT|OK` ne prouverait rien sur les lignes
+    qu'il affiche : il faudrait les lire une a une pour savoir qu'elles concordent.
+    """
+    fetch = fetch or get
+
+    def say(fmt, *values):
+        if not quiet:
+            print(fmt % values)
+
     rows = []
     for lang in LANGS:
         prefix = "" if lang == "fr" else "/" + lang
-        for route in ["/", "/Argumentation", "/Règles", "/Téléchargements", "/Amis"]:
+        for route in ROUTES:
             url = base + prefix + urllib.parse.quote(route, safe="/")
-            st, final, body = get(url)
+            st, final, body = fetch(url)
             brut, elements, cibles = alternates(body)
             concordant = concordance(brut, elements, cibles)
             row = {"lang": lang, "route": route, "status": st, "brut": brut,
                    "elements": elements, "cibles": cibles, "concordant": concordant}
             rows.append(row)
-            print("%-3s %-16s %4s  brut=%-3d elements=%-3d cibles=%-2d  concordant=%s"
-                  % (lang, route, st, brut, elements, len(cibles), concordant))
+            say("%-3s %-16s %4s  brut=%-3d elements=%-3d cibles=%-2d  concordant=%s",
+                lang, route, st, brut, elements, len(cibles), concordant)
+            if not concordant:
+                fail("instruments non concordants en %s %s : brut=%d elements=%d cibles=%d"
+                     % (lang, route, brut, elements, len(cibles)), echo=not quiet)
     out.extend(rows)
     return rows
 
 
-def mode_explorer(base, out, witnesses, fetch=get, quiet=False):
+def mode_explorer(base, out, witnesses, fetch=None, quiet=False):
     """L'explorateur contre son temoin positif : les pages statiques."""
+    fetch = fetch or get
+
     def say(fmt, *values):
         if not quiet:
             print(fmt % values)
@@ -484,7 +502,103 @@ def self_test():
     mode_explorer("https://exemple.test", [], temoins, fetch=get_pleine, quiet=True)
     assert FAILURES == [], "aucune defaillance quand le temoin voit son nom"
 
-    print("self-test : 32 assertions, toutes vertes")
+    # mutant : une page temoin en 404 doit produire la ligne « temoin positif
+    # indisponible » PAR LE CHEMIN COMPLET (mode_explorer), pas seulement quand
+    # check_witness est appele directement.
+    def get_404(url, timeout=45):
+        return 404, url, "<html><body>404</body></html>"
+
+    del FAILURES[:]
+    mode_explorer("https://exemple.test", [], temoins, fetch=get_404, quiet=True)
+    assert len(FAILURES) == len(LANGS), \
+        "un echec par langue attendu sur une page temoin en 404 (%d)" % len(FAILURES)
+    assert all("temoin positif indisponible" in ligne for ligne in FAILURES), \
+        "le statut 404 doit produire la ligne « temoin positif indisponible »"
+
+    # mode hreflang : une page qui porte la chaine `hreflang` hors <link
+    # rel=alternate> n'est PAS concordante : la ligne est nommee et la sonde echoue.
+    def get_non_concordant(url, timeout=45):
+        return 200, url, ('<html><head><script>var marqueur = "hreflang";</script>'
+                          '</head><body>page</body></html>')
+
+    del FAILURES[:]
+    mode_hreflang("https://exemple.test", [], fetch=get_non_concordant, quiet=True)
+    assert len(FAILURES) == len(LANGS) * len(ROUTES), \
+        "une non-concordance par page doit etre signalee (%d)" % len(FAILURES)
+    assert all("instruments non concordants en" in ligne for ligne in FAILURES), \
+        "la ligne doit nommer l'instrument en echec"
+    assert any("brut=1" in ligne and "elements=0" in ligne for ligne in FAILURES), \
+        "la ligne doit porter les trois compteurs"
+
+    # la ligne d'echec est RENDUE sur stdout (prefixe `ECHEC|`)
+    tampon = io.StringIO()
+    ancien_stdout = sys.stdout
+    del FAILURES[:]
+    try:
+        sys.stdout = tampon
+        mode_hreflang("https://exemple.test", [], fetch=get_non_concordant, quiet=False)
+    finally:
+        sys.stdout = ancien_stdout
+    rendu = tampon.getvalue()
+    assert "ECHEC|instruments non concordants en" in rendu, \
+        "la ligne d'echec doit etre rendue sur stdout"
+    assert FAILURES, "les echecs doivent rester consignes"
+
+    # `main()` rend 2 quand une mesure n'est pas rendue, et 0 quand elle l'est.
+    # C'est le SEUL endroit qui decide du code de sortie : sans ce cas, une
+    # regression qui le rendsrait 0 passerait le self-test.
+    tmpdir2 = tempfile.mkdtemp(prefix="sondes-131-main-")
+    csv_main = os.path.join(tmpdir2, "temoins.csv")
+    noms = {lang: ["NOM-%s-%d" % (lang, i) for i in range(len(WITNESS_PATHS))]
+            for lang in LANGS}
+    try:
+        with io.open(csv_main, "w", encoding="utf-8", newline="") as fh:
+            fh.write("path,text_fr,text_en,text_ru,text_pt,text_es,text_ar,text_fa,text_zh\n")
+            for i, p in enumerate(WITNESS_PATHS):
+                fh.write("%s,%s\n" % (p, ",".join(noms[lang][i] for lang in LANGS)))
+
+        def get_sans_nom(url, timeout=45):
+            return 200, url, "<html><body><ul><li>menu</li></ul></body></html>"
+
+        def get_avec_nom(url, timeout=45):
+            m = re.search(r"/fallacies_([a-z]{2})\.html", url)
+            corps = " ".join(noms[m.group(1)]) if m else "menu"
+            return 200, url, "<html><body><ul><li>%s</li></ul></body></html>" % corps
+
+        global get
+        sauvegarde = get
+        ancien_stdout = sys.stdout
+        try:
+            # la sortie de main() est capturee : le self-test ne doit pas laisser
+            # trainer des lignes `ECHEC|` qui ressembleraient a une panne reelle
+            sys.stdout = io.StringIO()
+            get = get_sans_nom
+            del FAILURES[:]
+            rc = main(["--mode", "explorer", "--base", "https://exemple.test",
+                       "--csv", csv_main])
+            assert rc == 2, "main() doit rendre 2 quand une mesure n'est pas rendue (%s)" % rc
+            assert FAILURES, "des echecs doivent etre consignes"
+
+            get = get_non_concordant
+            del FAILURES[:]
+            rc = main(["--mode", "hreflang", "--base", "https://exemple.test"])
+            assert rc == 2, \
+                "main() doit rendre 2 quand les instruments ne concordent pas (%s)" % rc
+
+            get = get_avec_nom
+            del FAILURES[:]
+            rc = main(["--mode", "explorer", "--base", "https://exemple.test",
+                       "--csv", csv_main])
+            assert rc == 0, "main() doit rendre 0 quand tout est mesure avec temoin (%s)" % rc
+            assert FAILURES == [], "aucune defaillance dans le cas nominal"
+        finally:
+            sys.stdout = ancien_stdout
+            get = sauvegarde
+    finally:
+        shutil.rmtree(tmpdir2, ignore_errors=True)
+
+    print("self-test : %d assertions, toutes vertes"
+          % inspect.getsource(self_test).count("assert "))
     return 0
 
 
