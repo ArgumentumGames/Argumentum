@@ -3,9 +3,9 @@
 <!-- index-of-record -->
 
 > **Entry point for the `#131` / `#132` / `#457` DNN documentation arc.**
-> The folder holds **222 tracked files** (`git ls-files docs/dnn-localization`, measured 2026-11-29). This
-> README is an **index of record, in four tranches**: tranche 1 (§1–§7) indexes the **54 root files whose
-> name is not `458-*`** — the 53 documents plus this README — and the two subfolders; tranche 2 (§8) the
+> The folder holds **223 tracked files** (`git ls-files docs/dnn-localization`, measured 2026-12-02). This
+> README is an **index of record, in four tranches**: tranche 1 (§1–§7) indexes the **55 root files whose
+> name is not `458-*`** — the 54 documents plus this README — and the two subfolders; tranche 2 (§8) the
 > **first 49 of the 134 `458-*` files**, tranche 3 (§9) the **next 50**, tranche 4 (§10) the **35 that
 > remain**. All 134 are indexed.
 > ⚠️ The mark above submits this file to `python tools/test_docs-index-contract.py` — completeness, one
@@ -118,6 +118,7 @@ Everything else is the record that led to it.
 | [2182-articles-actus-et-liens-mindmap-2026-11-09.md](2182-articles-actus-et-liens-mindmap-2026-11-09.md) | 2026-11-09 | `historical` | 7 Actus articles and 7 mind-map links, measured in the window of 09/11. |
 | [2182-plan-injection-147-cellules-2026-11-11.md](2182-plan-injection-147-cellules-2026-11-11.md) | 2026-11-11 | `current` | Injection plan for the 147 cells, replayable from the repo. Source = the `eav-content.csv` registry; the apply is still to come (option (c) at the apply). |
 | [2173-recette-production-articles-2026-11-29.md](2173-recette-production-articles-2026-11-29.md) | 2026-11-29 | `historical` | Grain P23-50: read-only recette of the 7 Actus articles (#2174–2180) on both environments, GET only — 401 constats per side, instrument code 0 on preproduction. The 56 detail pages are conformant on both sides; **one ECHEC, production only** — the `/fa/Actus` list serves 5 detail links, **0 of the 7 new articles**, and no page 2, where the seven other cultures list 7/7. 57 cosmetic ECARTs per side (`<title>` glued to the page label; `/fr/Actus` answering 404 while French is served unprefixed). Confirmed the same day by a probe sharing nothing with the PR's instrument (counter-review of PR #2432, comment c.7258593198), which also bounded it to the production `fa` list and nothing else. The correction is web2's; the cause (module version vs dimension) is outside this record. |
+| [2173-liens-http-2026-12-02.md](2173-liens-http-2026-12-02.md) | 2026-12-02 | `current` | Grain P24-82: the five `http://` addresses of W2-38, each with where it lives (8 `GlobalResources*.resx`, 9 cells of the `eav-content.csv` registry, `Argumentum.side`, or the DNN menu — in the database), the proposed `https://` target and the measured status, size and sha256 on both sides (anonymous GET, 2026-12-02). Repository-side corrections made; the ontology IRI does not change; the site apply (9 cells, menu entry) is still to come and is web2's. |
 
 ---
 

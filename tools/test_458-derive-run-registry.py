@@ -14,8 +14,9 @@ contre le registre committé, sans toucher à la base.
 CE QUI EST ÉPINGLÉ :
   1. Le registre officiel committé passe : 673 corps -> 21 retirées -> 652
      conservées, et l'empreinte de sortie est EXACTEMENT celle mesurée sur le
-     registre committé (``0890b5f5…``, 1 083 582 octets depuis P24-81 (#135) le 02/12 ; avant
-     ``d920e65d…``, 1 081 676 octets (P24-73, 01/12) ; ``2d8eb368…`` (P24-65, 29/11) ;
+     registre committé (``9f13c45b…``, 1 083 600 octets depuis P24-82 (#2173) le 02/12 ; avant
+     ``0890b5f5…``, 1 083 582 octets (P24-81, 02/12) ; ``d920e65d…``, 1 081 676 octets (P24-73, 01/12) ;
+     ``2d8eb368…`` (P24-65, 29/11) ;
      ``03bb92ae…``, 1 187 152 octets depuis #2399 le 26/11 ;
      ``ef3eaa6a…``, 1 187 696 octets ; ``a130a663…``, 1 166 868 octets avant
      l'append P23-36 du 25/11 ; ``92bf1e06…``, 1 166 864 octets avant la correction
@@ -52,9 +53,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE / "458-derive-run-registry.py"
 REGISTRY = HERE.parent / "docs" / "dnn-localization" / "eav-content.csv"
 
-OFFICIAL_IN = "f6e002faf4897bc8"
-EXPECTED_OUT_SHA = "0890b5f523d2ae950fe2ffc69e5403fa127216260ee992f14377bbab01cf11e3"
-EXPECTED_OUT_BYTES = 1083582
+OFFICIAL_IN = "339ed8cb5cb3fd49"
+EXPECTED_OUT_SHA = "9f13c45b9b1f0df085bcda182b9d4d9e3afe796e2efd892029c1d437d4550108"
+EXPECTED_OUT_BYTES = 1083600
 
 MISSING_ENTITIES = {
     "494AB453-EC8B-4372-A6F7-A4A13A142153",
