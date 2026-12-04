@@ -1,5 +1,11 @@
 # #986 (C1) — Pré-draft : trois postures pour le principe générateur du deck Vertus
 
+> **Remplacé le 2026-12-03.** Ce pré-draft est conservé comme la mesure d'origine et
+> l'inventaire des trois postures ; il n'est plus la pièce courante de #986. Le cadrage
+> retenu est dans la [note de cadrage du paquet Vertus](986-cadrage-paquet-vertus-2026-12-02.md)
+> (principe des dispositions pour le paquet, sort de chacune des 131 cartes). Son corps
+> n'est pas réécrit : il se lit comme un document daté du 2026-09-21.
+
 **Auteur** : po-2024 (worker) · **Date** : 2026-09-21 · **Base** : master `cea6e699`
 **Grain** : pool #458 v7 ⑥ · **Statut** : **pré-draft — ⛔ aucune posture n'est retenue ici**
 
