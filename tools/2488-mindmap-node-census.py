@@ -132,7 +132,11 @@ def render(c, hosts_note=True):
 
 
 def synthetic_tree():
-    """Un parent sans exemple, un enfant qui en porte un : le piege du sous-arbre."""
+    """Un parent sans exemple, un enfant qui en porte un : le piege du sous-arbre.
+
+    Et un noeud « exemple seul » : sa note ne porte QUE l'exemple, aucun texte
+    hors <i>. Sans lui, un outil qui lirait l'exemple comme une description
+    garderait un auto-test vert (reserve K1 de #2494)."""
     xml = """<map version="1.0.1">
   <node TEXT="parent">
     <richcontent TYPE="NOTE"><html><body><p><font size="4">description du parent</font></p><p><i /></p></body></html></richcontent>
@@ -141,6 +145,9 @@ def synthetic_tree():
     </node>
     <node TEXT="sans lien">
       <richcontent TYPE="NOTE"><html><body><p><font size="4">description seule</font></p></body></html></richcontent>
+    </node>
+    <node TEXT="exemple seul">
+      <richcontent TYPE="NOTE"><html><body><p><i>exemple sans description</i></p></body></html></richcontent>
     </node>
   </node>
 </map>"""
@@ -155,33 +162,44 @@ def self_test():
         checks.append((name, bool(ok), detail))
 
     c = census(synthetic_tree())
-    check("3 noeuds", c["nodes"] == 3, "obtenu %d" % c["nodes"])
+    check("4 noeuds", c["nodes"] == 4, "obtenu %d" % c["nodes"])
     check("3 descriptions", c["desc"] == 3, "obtenu %d" % c["desc"])
+    # le texte des <i> est l'exemple, jamais la description : le noeud « exemple seul »
+    # a du texte dans sa note et n'a PAS de description
+    check("sans description = ['exemple seul']", c["without_desc"] == ["exemple seul"],
+          "obtenu %r" % (c["without_desc"],))
     # le parent n'a PAS d'exemple, meme si son enfant en a un
-    check("1 seul noeud avec exemple (l'enfant)", c["ex"] == 1, "obtenu %d" % c["ex"])
+    check("2 noeuds avec exemple (l'enfant, l'exemple seul)", c["ex"] == 2, "obtenu %d" % c["ex"])
     check("sans exemple = ['parent', 'sans lien']", c["without_ex"] == ["parent", "sans lien"],
           "obtenu %r" % (c["without_ex"],))
     check("aucun lien, aucun noeud avec les trois", c["link"] == 0 and c["all_three"] == 0,
           "obtenu (%d, %d)" % (c["link"], c["all_three"]))
     # le piege : par sous-arbre, le parent serait compte comme porteur d'exemple
-    check("le compte par sous-arbre trouve 2 porteurs (le piege)", c["subtree_with_example"] == 2,
+    check("le compte par sous-arbre trouve 3 porteurs (le piege)", c["subtree_with_example"] == 3,
           "obtenu %d" % c["subtree_with_example"])
     check("les deux comptes different (le piege est distingue)", c["ex"] != c["subtree_with_example"],
           "les deux valent %d" % c["ex"])
 
-    # la repartition des liens, sur une carte ou chaque forme figure une fois
+    # la repartition des liens, sur une carte ou chaque forme figure une fois ;
+    # « f » porte un exemple et un lien, mais aucune description
     xml = """<map version="1.0.1">
   <node TEXT="a" ID="ID_1" LINK="https://exemple.org/a"/>
   <node TEXT="b" LINK="#0123abcd-4567-89ab-cdef-0123456789ab"/>
   <node TEXT="c" LINK="0123abcd-4567-89ab-cdef-0123456789ab"/>
   <node TEXT="d" LINK="www.exemple.org/sans-schema"/>
   <node TEXT="e" LINK="une phrase en anglais."/>
+  <node TEXT="f" LINK="https://exemple.org/f">
+    <richcontent TYPE="NOTE"><html><body><p><i>exemple seul, avec lien</i></p></body></html></richcontent>
+  </node>
 </map>"""
     c2 = census(list(ET.fromstring(xml).iter("node")))
     got = tuple(len(c2["links"][k]) for k in ("http(s)", "#guid", "guid nu", "autre"))
-    check("liens : http(s), #guid, guid nu, autre = (1, 1, 1, 2)", got == (1, 1, 1, 2), "obtenu %r" % (got,))
+    check("liens : http(s), #guid, guid nu, autre = (2, 1, 1, 2)", got == (2, 1, 1, 2), "obtenu %r" % (got,))
     check("un seul noeud porte un ID", c2["nodes_with_id"] == 1, "obtenu %d" % c2["nodes_with_id"])
     check("sans exemple : 5 (aucune note)", len(c2["without_ex"]) == 5, "obtenu %d" % len(c2["without_ex"]))
+    check("exemple + lien sans description : ni « les trois » ni de description pour f",
+          c2["all_three"] == 0 and c2["without_desc"] == ["a", "b", "c", "d", "e", "f"],
+          "obtenu (%d, %r)" % (c2["all_three"], c2["without_desc"]))
 
     red = [c for c in checks if not c[1]]
     for name, ok, detail in checks:
