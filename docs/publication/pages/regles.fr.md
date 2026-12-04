@@ -7,7 +7,7 @@ Ce fichier est la source française de la page Règles. Il ne part pas en ligne 
 
 ## 1. Ce que la page sert aujourd'hui (mesuré)
 
-Relevé du 2026-12-04 sur la page publique, en lecture seule (`curl -sS -L https://www.argumentum.games/R%C3%A8gles`, HTTP 200). **La taille de la page servie varie d'une requête à l'autre** — 38 594, 38 638 et 39 319 octets observés le même jour — et la cause est identifiée : les jetons anti-forgery ASP.NET (`__VIEWSTATE`, `__EVENTVALIDATION`, `rvt`) changent de longueur d'une requête à l'autre. Le **contenu** mesuré ci-dessous, lui, est stable d'une requête à l'autre (comptages refaits sur deux requêtes consécutives) :
+Relevé du 2026-12-04 sur la page publique, en lecture seule (`curl -sS -L https://www.argumentum.games/R%C3%A8gles`, HTTP 200). **La taille de la page servie n'est pas stable d'une requête à l'autre** — 38 594, 38 638 et 39 319 octets observés le même jour, soit **725 octets d'écart maximal** — mais **le texte visible, lui, est stable** : **3 672 caractères**, relevés sur huit requêtes rapprochées. La cause n'est **pas** la longueur des jetons anti-forgery : `__VIEWSTATE` (348 caractères), `__EVENTVALIDATION` (112) et `__VIEWSTATEGENERATOR` (8) sont de **longueur constante** ; seule leur **valeur** change d'une requête à l'autre. L'écart vient d'un **bloc fixe** que certains rendus portent et d'autres non (deux champs cachés `__EVENTTARGET` / `__EVENTARGUMENT` et un script) — **constat de po-2023**, que je n'ai pas pu reproduire : mes huit requêtes rapprochées sont restées constantes à 38 638 octets. Ce qui est mesuré ci-dessous, c'est le **contenu**, et il est stable :
 
 - `lang="fr-FR"`, `dir="ltr"`, titre « Règles | Argumentum » ;
 - **quatre modules** : le **603** (l'introduction), le **602** (les cinq jeux), le **587** (le pied « Retrouvez-nous ») et le **600** (le formulaire de contact) ; les deux derniers ne relèvent pas de ce grain (mesuré par `grep -o 'id="module-[0-9]*"'`, qui donne exactement `module-603`, `module-602`, `module-587`, `module-600`) ;
@@ -23,7 +23,7 @@ Relevé du 2026-12-04 sur la page publique, en lecture seule (`curl -sS -L https
 | 4 | `64E365CA-D01D-4C07-8108-4A0782561D9E` | Le dernier beau parleur | de 1 à 8 | `le-dernier-beau-parleur` | → 200, **22 699 octets** |
 | 5 | `430DEE14-DCC8-490D-AA45-6721D04EFF89` | La parlote coinchée | 4 | `la-parlote-coinchee` | → 200, **24 449 octets** |
 
-Les tailles en octets viennent du relevé du 2026-12-04 et **varient d'une requête à l'autre comme la page principale** (mêmes jetons anti-forgery) ; ce qui est stable, c'est le HTTP 200, le nombre de sections et le nombre de liens.
+Les tailles en octets viennent du relevé du 2026-12-04 et **varient d'une requête à l'autre comme la page principale** (même cause, §1) ; ce qui est stable, c'est le HTTP 200, le nombre de sections et le nombre de liens.
 
 L'ordre servi est celui du tableau ci-dessus (école → bingo → moulin → beau parleur → parlote) ; il diffère de l'ordre des cartes imprimées (école → bingo → **beau parleur → moulin** → parlote), et l'appariement des compteurs se fait donc **par titre**, jamais par position (§3).
 
@@ -33,13 +33,13 @@ Trois constats mesurés :
 
 1. **La page ne dit pas quel jeu choisir.** Le texte visible de `/Règles` ne contient **aucune** occurrence de « classe », « soirée », « formation », « public », « occasion » ni « situation » (0 pour chacun) ; les seuls jeux de mots de contexte sont « école » (2, dans le nom du jeu) et « équipe » (1, dans le résumé de la parlote). Les cinq jeux sont alignés, dans l'ordre, avec leur nombre de joueurs et un paragraphe : la personne qui arrive sur la page doit déjà savoir lequel elle veut.
 2. **Aucune règle imprimable n'est accessible, et une promesse de téléchargement est sans lien.** Sur `/Règles` comme sur la page de détail d'un jeu, le nombre de liens est **50** et **25** respectivement, dont **0** vers un fichier (`.pdf`, `.zip`, dossier `Downloads`, release GitHub). En revanche la page de détail de **l'école des menteurs** affiche bien les étiquettes de l'application — « carte mémo » (**3 occurrences** sans distinction de casse, après décodage des entités HTML) et la phrase « Vous pouvez télécharger la carte mémo suivante pour retrouver facilement les règles. » (**1**) — **sans aucun lien derrière**. Les **quatre autres** pages de jeu n'affichent **ni l'étiquette ni la phrase** (**0** et **0** chacune) : c'est la même distribution que celle du champ `Memo` dans le registre, renseigné pour un seul jeu (§2.3). Aucun document de règles n'est publié non plus : la release `v2.1.0-review` porte **80 fichiers**, tous des cartes (`Argumentum_Fallacies…`, `Argumentum_PokerCards…`, `Argumentum_TarotCards…`), **aucun document de règles** ; et les cinq fichiers de la page Téléchargements n'en contiennent pas davantage (§2.3).
-3. **Les nombres de joueurs sont justes et ne sont pas une cellule du registre.** L'instrument [`docs/corpus/rules-site-vs-cards.py`](../../corpus/rules-site-vs-cards.py) compare la page servie aux 15 cartes imprimées : pour le français, **5 comparaisons sur 5 concordantes** (école 3-10, bingo 1-20, moulin 2-8, beau parleur 1-8, parlote 4), chacune par appariement de titre. Le même instrument a servi à la clôture de #1502 (**40 lignes sur 40 concordantes** sur les 8 langues, relevé d'ai-01 le 04/12). Il faut noter que le nombre de joueurs **n'existe pas dans le registre** : parmi les 68 enregistrements de l'app 60, aucun ne porte de nombre de joueurs ; les huit champs des cinq jeux sont `Title`, `Summary`, `Material`, `Installation`, `Content`, `Variants`, `Memo` et `UrlKey` (les autres enregistrements de l'app appartiennent à l'album de démonstration et aux étiquettes de sections) — le nombre vient du module, il n'est donc pas modifiable depuis le registre. Ce n'était pas le sujet : il est juste.
+3. **Les nombres de joueurs sont justes et ne sont pas une cellule du registre.** L'instrument [`docs/corpus/rules-site-vs-cards.py`](../../corpus/rules-site-vs-cards.py) compare la page servie aux 15 cartes imprimées : pour le français, **5 comparaisons sur 5 concordantes** (école 3-10, bingo 1-20, moulin 2-8, beau parleur 1-8, parlote 4), chacune par appariement de titre. Le même instrument a servi à la clôture de #1502 (**40 lignes sur 40 concordantes** sur les 8 langues, relevé d'ai-01 le 04/12). Il faut noter que le nombre de joueurs **n'existe pas dans le registre** : parmi les 68 enregistrements de l'app 60, aucun ne porte de nombre de joueurs ; les champs des jeux ne sont pas les mêmes pour tous — l'école des menteurs et le moulin à baratin en portent **huit** (`Title`, `Summary`, `Material`, `Installation`, `Content`, `Variants`, `Memo`, `UrlKey`), le bingo, le beau parleur et la parlote en portent **sept** : **aucune ligne `Memo`** (les autres enregistrements de l'app appartiennent à l'album de démonstration et aux étiquettes de sections) — le nombre vient du module, il n'est donc pas modifiable depuis le registre. Ce n'était pas le sujet : il est juste.
 
 ## 2. Les cellules cibles
 
 | Section | Cellule | Champ | Ce que cette PR propose |
 |---|---|---|---|
-| L'introduction | `2538A3F0-9785-458E-9F8A-EDF4001B1BBE` (app 33) | `Text` | **réécrite** (§2.1) — le lien vers l'école des menteurs est conservé |
+| L'introduction | `2538A3F0-9785-458E-9F8A-EDF4001B1BBE` (app 33) | `Text` | **réécrite** (§2.1) — le lien vers l'école des menteurs est **reconduit tel quel** |
 | Le guide « quel jeu pour quelle situation » | *(aucune)* | — | **nouveau bloc, plan pour web2** (§2.2) |
 | Les règles imprimables | *(aucune)* | — | **lien à créer** — la cible est un choix de l'owner (§2.3) |
 | Les cinq résumés | app 60 : `AE1EDEFA…`, `36AF82F9…`, `0167188C…`, `64E365CA…`, `430DEE14…` | `Summary` | **inchangés** — le texte des règles reste intact (§3) |
@@ -49,15 +49,17 @@ Trois constats mesurés :
 
 > Argumentum se joue de cinq façons différentes, avec les mêmes cartes d'arguments fallacieux : chaque jeu met l'argument trompeur en scène autrement, et s'adresse à un public différent.
 >
-> La règle pour débuter, pour découvrir les cartes, c'est celle de **l'école des menteurs**.
+> La règle pour débuter, pour découvrir les cartes, c'est celle de <a href="/R%C3%A8gles/details/l-ecole-des-menteurs/mid/602" target="_blank" rel="noopener"><strong>l'école des menteurs</strong></a>.
 >
-> Chaque jeu a ses règles, son matériel et son déroulé : ils sont détaillés dans la page du jeu. Pour savoir lequel choisir, le guide ci-dessous dit à qui s'adresse chaque jeu et combien de joueurs il demande.
+> Chaque jeu a ses règles, son matériel et son déroulé : ils sont détaillés dans la page du jeu. Pour savoir lequel choisir, le guide ci-dessous, **dont l'emplacement reste à trancher (§4)**, dit à qui s'adresse chaque jeu et combien de joueurs il demande.
 >
-> Nous rassemblons dans cette page les règles que nous avons imaginées et toutes celles que vous nous conseillez. N'hésitez pas à proposer une variante, une amélioration ou un nouveau jeu !
+> Nous rassemblons dans cette page les règles que nous avons imaginées et toutes celles que vous nous conseillez.
+>
+> N'hésitez pas à proposer une variante, une amélioration ou un nouveau jeu !
 >
 > [à confirmer par l'owner : vers quoi doivent pointer les « règles imprimables » ? Le paragraphe vient ici une fois la cible choisie ; il ne part pas en ligne sous cette forme. Voir §2.3 pour ce qui a été mesuré.]
 
-*(Le second paragraphe conserve le lien vers la page de l'école des menteurs, qui est déjà dans la cellule : `/Règles/details/l-ecole-des-menteurs/mid/602`. Les troisième et quatrième paragraphes sont ceux de la page actuelle, dans le même ordre et avec la même invitation à proposer une variante.)*
+*(Le second paragraphe **reconduit l'ancre telle quelle** : dans la cellule, elle est `<a href="/R%C3%A8gles/details/l-ecole-des-menteurs/mid/602" target="_blank" rel="noopener"><strong>l'&eacute;cole des menteurs</strong></a>` — 604 caractères, 4 `<p>`, une seule ancre. La proposition porte l'ancre, pas seulement le gras : l'appliquer en gras seul **supprimerait le lien**. Le troisième paragraphe est nouveau, les quatrième et cinquième sont ceux de la page actuelle, **dans le même ordre et en deux paragraphes distincts**, avec la même invitation à proposer une variante.)*
 
 ### 2.2 Le guide « quel jeu pour quelle situation » — proposé
 
@@ -81,13 +83,13 @@ La page n'a aujourd'hui **aucun** lien vers un document de règles (constat 2), 
 
 - la release `v2.1.0-review` publie **80 fichiers**, tous des cartes — **aucun document de règles** ;
 - la page Téléchargements sert **cinq** fichiers (deux PDF, deux archives d'images, une carte mentale) — **aucun document de règles** ;
-- l'application porte les étiquettes « Carte mémo » et « Télécharger la carte mémo », et le champ `Memo` est renseigné **pour un seul jeu** (l'école des menteurs, 278 caractères) ; il est **vide** pour les quatre autres — et les pages de jeu suivent la même distribution (seule celle de l'école des menteurs affiche l'étiquette « carte mémo », §1, constat 2) ;
+- l'application porte les étiquettes « Carte mémo » et « Télécharger la carte mémo », et le champ `Memo` est renseigné **pour un seul jeu** (l'école des menteurs, 278 caractères) ; il est **vide** pour le moulin à baratin (ligne présente, **0 caractère**) et **absent** des trois autres (bingo, beau parleur, parlote — **aucune ligne `Memo`**) — et les pages de jeu suivent la même distribution (seule celle de l'école des menteurs affiche l'étiquette « carte mémo », §1, constat 2) ;
 - les cartes mémo existent dans le dépôt (`Cards/Memo/`, `Generation/CardPen/Memo`) mais **aucun fichier imprimable** n'en est publié.
 
 > [à confirmer par l'owner : quelle est la « règle imprimable » que la page doit proposer ?]
 >
 > - **Voie A — publier un PDF des règles par jeu** et le lier depuis chaque page de jeu. Cela suppose de produire et de publier un fichier : hors de la portée de cette lane, et le format est à définir.
-> - **Voie B — câbler la carte mémo** que les pages annoncent déjà : publier la carte mémo de chaque jeu et relier le bouton « Télécharger la carte mémo ». Le champ `Memo` n'existe que pour l'école des menteurs : les quatre autres jeux auraient d'abord leur carte mémo à écrire.
+> - **Voie B — câbler la carte mémo** que les pages annoncent déjà : publier la carte mémo de chaque jeu et relier le bouton « Télécharger la carte mémo ». Le champ `Memo` n'est renseigné que pour l'école des menteurs : il est vide pour le moulin et absent des trois autres — les quatre autres jeux auraient d'abord leur carte mémo à écrire.
 > - **Voie C — ne rien lier**, et retirer des pages de jeu la promesse « Vous pouvez télécharger la carte mémo suivante pour retrouver facilement les règles. », qui est aujourd'hui seguida d'aucun lien.
 >
 > Quelle que soit la voie retenue, le paragraphe du §2.1 ne part pas en ligne avec le trou.
@@ -98,7 +100,7 @@ Ce que ce grain **ne touche pas**, et qui est vérifié tel quel :
 
 - les cinq résumés (`Summary`), les cinq pages de jeu (`Material`, `Installation`, `Content`, `Variants`, `Memo`) : **aucune cellule de l'app 60 n'est écrite par cette PR** ;
 - les cinq pages de détail `/Règles/details/…/mid/602` : leur contenu est le texte des règles, réécrit par le owner s'il le veut, jamais par cette lane ;
-- le lien vers l'école des menteurs, déjà présent dans l'introduction, est **conservé** dans la proposition du §2.1.
+- le lien vers l'école des menteurs, déjà présent dans l'introduction (ancre exacte : `<a href="/R%C3%A8gles/details/l-ecole-des-menteurs/mid/602" target="_blank" rel="noopener">`), est **reconduit tel quel** dans la proposition du §2.1 : la proposition porte l'ancre, pas seulement le texte en gras — l'appliquer en gras seul supprimerait le lien.
 
 Ce que la comparaison site ↔ cartes imprimées établit au passage, et que ce grain constate sans le modifier : les sections servies correspondent section par section aux sections des cartes (école **15** sections, bingo **7**, beau parleur **9**, moulin **10**, parlote **10**), et les **compteurs de joueurs concordent** — 5/5 en français, 40/40 sur les 8 langues au relevé de #1502. L'instrument indique aussi, par son contrôle « par rang », que l'appariement par position produirait **2 faux écarts** : l'ordre du site et celui des cartes diffèrent (moulin/parleur inversés), c'est le titre qui apparie.
 
@@ -122,7 +124,7 @@ Ce que la comparaison site ↔ cartes imprimées établit au passage, et que ce 
 
 ## 5. Sources
 
-- Page Règles publique et les cinq pages de jeu, relevées le 2026-12-04 en lecture seule (`/Règles` : 38 594 à 39 319 octets selon la requête ; détail : 22 605 à 29 605 octets selon la requête — la variation vient des jetons anti-forgery ASP.NET, pas du contenu).
+- Page Règles publique et les cinq pages de jeu, relevées le 2026-12-04 en lecture seule (`/Règles` : 38 594 à 39 319 octets selon la requête ; détail : 22 605 à 29 605 octets selon la requête — la variation **ne vient pas** des jetons anti-forgery, dont la longueur est constante (348 / 112 / 8 caractères) ; le **texte visible est stable**, 3 672 caractères sur huit requêtes rapprochées).
 - Registre `docs/dnn-localization/eav-content.csv` : app 33 (cellule `2538A3F0-…`, champ `Text`), app 60 (les cinq jeux : `Title`, `Summary`, `Material`, `Installation`, `Content`, `Variants`, `Memo`, `UrlKey` ; et les étiquettes de sections de l'application).
 - [`docs/corpus/rules-site-vs-cards.py`](../../corpus/rules-site-vs-cards.py) — instrument #1502 : compteurs de joueurs des 8 langues × 5 variantes et matrice de correspondance pages Règles ↔ 15 cartes imprimées.
 - Release `v2.1.0-review` — liste des 80 fichiers publiés, mesurée le 2026-12-04.
