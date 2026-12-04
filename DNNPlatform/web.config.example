@@ -149,6 +149,31 @@
         <add name="Permissions-Policy" value="camera=(), microphone=(), geolocation=()" />
       </customHeaders>
     </httpProtocol>
+    <!-- #2173 (W2-42 / W2-44): DNN redirects its own pages to HTTPS, but a static
+         file (.owl, .html, .svg, ...) is served in clear over http (measured 04/12/2026).
+         This rule sends an http request to https, except the ACME HTTP-01 challenge
+         path, which must stay reachable in clear for certificate renewal.
+         Scoped to the hosts that serve content in clear AND have an HTTPS binding
+         (measured 04/12/2026): constituons.fr and democratie.biz are bound on port 80
+         alone, so a redirect would land on a refused connection, and
+         argumentum.fr already redirects to https by itself. A host added later goes
+         in this list once its certificate is bound.
+         REQUIRES the IIS URL Rewrite module: on a server without it, IIS refuses the
+         whole site (500.19, the rewrite section cannot be read). Check the module is
+         listed before deploying this file. -->
+    <rewrite>
+      <rules>
+        <rule name="HTTP to HTTPS" stopProcessing="true">
+          <match url="(.*)" />
+          <conditions logicalGrouping="MatchAll">
+            <add input="{HTTPS}" pattern="^OFF$" />
+            <add input="{HTTP_HOST}" pattern="^(?:www\.)?argumentum\.games$|^argumentum\.myia\.org$" ignoreCase="true" />
+            <add input="{REQUEST_URI}" pattern="^/\.well-known/acme-challenge/" negate="true" />
+          </conditions>
+          <action type="Redirect" url="https://{HTTP_HOST}/{R:1}" redirectType="Permanent" appendQueryString="true" />
+        </rule>
+      </rules>
+    </rewrite>
   </system.webServer>
   <system.web>
     <machineKey validationKey="REDACTED_DO_NOT_COMMIT" decryptionKey="REDACTED_DO_NOT_COMMIT" decryption="AES" validation="HMACSHA256" />
