@@ -20,7 +20,7 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (23), avec la condition qui les autorise ici :
+#   CABLES A CE JOUR (24), avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
@@ -270,6 +270,15 @@
 #        verrait plus les href absolux rougit ici. Un second pas rejoue le self-test
 #        de l'instrument (--self-test : chaque detecteur doit voir le defaut fabrique).
 #        Cable par P23-62, suite de la contre-revue de #2432 (c.7258593198).
+#        Condition d'execution documentee dans la docstring du fichier.
+#    24. tools/test_2173-titre-page-articles.py -- std-lib, OFFLINE, 3 regles + 3
+#        mutants + --self-test (6 controles). Eprouve le TEXTE des trois vues de
+#        detail de l'app News5 (bs3, bs4, bs5) et EVALUE l'expression passee a
+#        `page.SetTitle` pour recomposer le titre final : le skin compose
+#        "Actus | Argumentum", 2sxc y prepend sa valeur, et la jonction doit porter
+#        un separateur " | " (mesure du 04/12/2026 : le titre servi collait l'onglet
+#        au titre de l'article). Aucune page demandee, aucun depot, aucune base.
+#        Cable par P23-64 (#2489).
 #        Condition d'execution documentee dans la docstring du fichier.
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -697,3 +706,24 @@ jobs:
         # defaut fabrique ; un detecteur aveugle sort avec 2. Joux a chaque passage en
         # production, il ne l'etait pas en CI.
         run: python docs/dnn-localization/2173-recette-articles-production.py --self-test
+
+  page-title-articles-contract:
+    name: Article page title contract (#2173, P23-64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the article page title contract (#2173, P23-64)
+        # 3 regles, 3 mutants, std-lib, OFFLINE. Eprouve le TEXTE des trois vues de
+        # detail de l'app News5 (bs3, bs4, bs5) et EVALUE l'expression passee a
+        # `page.SetTitle` pour recomposer le titre final : le skin compose
+        # "Actus | Argumentum", 2sxc y prepend sa valeur, et la jonction doit porter
+        # un separateur " | " (mesure du 04/12/2026 : le titre servi collait l'onglet
+        # au titre de l'article). Ne prouve ni compilation ni depot.
+        run: python tools/test_2173-titre-page-articles.py
+
+      - name: Inverse control of the contract (#2173, P23-64) - a blinded rule must exit 1
+        # controle inverse : une regle aveuglee doit laisser le mutant survivre AVEC code 1
+        run: python tools/test_2173-titre-page-articles.py --self-test
