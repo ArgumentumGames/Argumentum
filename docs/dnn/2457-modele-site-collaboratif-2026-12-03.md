@@ -1,6 +1,6 @@
 # #2457 — Le modèle du site collaboratif : deux niveaux, clés, langues, droits, chemin d'une proposition
 
-**Date** : 2026-12-03 · **Grain** : P24-77 (po-2024) · **Statut** : proposition de modèle, à contre-lire par po-2023, puis à arbitrer par l'owner pour le seuil.
+**Date** : 2026-12-03 · **Grain** : P24-77 (po-2024) · **Statut** : proposition de modèle, à contre-lire par po-2023 ; le seuil d'ouverture d'une PR est arbitré par l'owner le 2026-12-04 (§8).
 
 **Objet** : donner un modèle lisible du site collaboratif demandé par l'owner le 02/12/2026 ([#2457](https://github.com/ArgumentumGames/Argumentum/issues/2457)) : une page par sophisme, par vertu et par scénario, des blocs rattachés, des contributions votées qui reviennent au dépôt par des PR. Ce document est un **modèle**, pas un import : il ne modifie aucun CSV, ne crée aucun type, ne pose aucune vue. Les champs des types de 2021 arrivent avec W2-35 ; les endroits qu'ils complètent sont marqués.
 
@@ -176,7 +176,7 @@ Le schéma est **arrêté** par #136 (`c.5246556676`), à une exception près : 
 | `Author` | String / relation `Contributor` | OWNER | Pseudonyme par défaut. |
 | `CreatedAt`, `Hidden` | DateTime, Boolean | proposition | `Hidden` sert la modération : on masque, on ne supprime pas (la preuve reste). |
 | `ParentComment` | Entity (relation vers `Comment`) | proposition | Fil de discussion à un seul niveau de réponse. |
-| `Value` | Number | OWNER | Vote : `+1`/`-1`, ou 1–5 à trancher par l'owner. **Un vote par (votant, cible)** : contrainte vérifiée à l'écriture, pas dérivée. |
+| `Value` | Number | OWNER | Vote : `+1`/`-1`, ou 1–5 à trancher par l'owner ; l'échelle ne conditionne pas le seuil. **Un vote par (votant, cible)** : contrainte vérifiée à l'écriture, pas dérivée. Le seuil d'ouverture d'une PR est fixé à 5 votes (§8). |
 
 Le type `Comment` de 2021 existe dans l'app 60 (**0 entité**) ; ses champs sont **À VENIR W2-35**. On le lit avant de le réutiliser ; s'il porte déjà `TargetKind`/`TargetKey`, le modèle ci-dessus s'y projette, sinon il le remplace.
 
@@ -232,7 +232,7 @@ Deux lignes portent la décision de gouvernance : **personne n'édite le contenu
 ## 8. Le chemin d'une proposition jusqu'à la PR
 
 1. **Soumission** — un inscrit ouvre une `ChangeProposal` : jeu, clé, colonne, valeur actuelle (photographiée), valeur proposée, raison.
-2. **Vote** — les votes s'accumulent ; l'état passe à `threshold-reached` quand le seuil est atteint (seuil : décision de l'owner, §11).
+2. **Vote** — les votes s'accumulent ; l'état passe à `threshold-reached` à **5 votes** (arbitrage owner du 2026-12-04, un seul vote par personne ; §8, *Le seuil, décidé*).
 3. **Export** — un export versionné des propositions retenues rejoint le dépôt (ce qui n'existe que sur le site vit sur le site, mais s'exporte : décision 2 de #2457).
 4. **Outil** (P24-78) — pour chaque proposition : vérifie que la valeur actuelle est **encore** celle du CSV (sinon refus nommé), modifie **la seule cellule** (BOM et fins de ligne conservés), regroupe par jeu de données, rédige le corps de la PR.
 5. **PR** — les quatre contrôles CI requis, une contre-relecture par une lane autre que l'auteur, la décision de l'owner pour le contenu d'une carte existante (`AGENTS.md` §7) ; fusion par ai-01.
@@ -243,6 +243,8 @@ Deux lignes portent la décision de gouvernance : **personne n'édite le contenu
 - **Contenu ajouté, propre au site** (commentaire, exemple, field report, galerie) : publié sur le site après validation éditeur ; **aucune PR**, le CSV n'est pas concerné. La modération est la barrière.
 - **Contenu d'une carte existante** (titre, description, exemple d'une carte du CSV) : proposition → seuil → PR → CI + contre-relecture + décision de l'owner. Le seuil raccourcit la file ; il ne décide pas.
 - **Typographie** (accents, guillemets, espaces) : corrigée sans demander, dans toutes les langues (`AGENTS.md` §7) — mais toujours par PR, puisque le CSV est le maître.
+
+**Le seuil, décidé.** L'owner a arbitré le 2026-12-04 : le choix **(a)**, un seuil fixe — **5 votes, un seul vote par personne sur une proposition**, la valeur que la lane recommandait dans (a) — « pour commencer », selon ses mots. Le registre po-2024 a porté la question (`Q-po2024-2026-12-03-1`). Ce seuil ouvre la PR ; il ne la fusionne pas. Rien n'est figé : la valeur se révise sans migration, et une portée par type ne se rouvre que si l'usage la demande (§10).
 
 Le grain P24-78 applique exactement ce chemin, hors ligne, sans écriture GitHub.
 
@@ -271,7 +273,7 @@ Deux constats mesurés à garder en tête : **un seul type est affiché** (`Game
 ## 10. Ce que la note ne mesure pas, et ce qu'elle laisse ouvert
 
 - **Les champs des types de 2021** : pas dans le dépôt. W2-35 (lecture seule en production, après la fusion de P23-69) les rend ; cette note marque chaque endroit qu'ils complètent. Le script P23-69 et sa sortie sont la seule source admise pour ces champs.
-- **Le seuil d'approbation** : valeur numérique, portée par type, et qui peut ouvrir une PR. **Décision de l'owner** — question au registre à l'arrivée de cette note.
+- **Le seuil d'approbation** : **fixé** à 5 votes, un seul par personne (arbitrage owner du 2026-12-04, §8) ; ne reste ouvert qu'une éventuelle portée **par type**, rouverte seulement si l'usage la demande.
 - **Le dessin exact des relations** : deux champs typés (galerie) contre un couple (type, clé) (commentaires) est une proposition ; le prototype P23-70 et un essai sur l'app 60 trancheront ce que 2sxc 22 accepte et ce qu'il sait interroger.
 - **La contamination** : afficher ou non le texte synthétique, et l'exclure des statistiques — à trancher quand le bloc field report se construit (#136).
 - **Les données personnelles et l'anti-spam** : avant d'ouvrir les contributions au public. Hors de cette note.
