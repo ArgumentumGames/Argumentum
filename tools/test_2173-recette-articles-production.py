@@ -6,12 +6,12 @@
 
 CONDITION D'EXECUTION : OFFLINE. `run()` de la recette est executee EN ENTIER, `fetch`
 remplacee par un faux qui sert un site SYNTHETIQUE dans la forme mesuree sur la
-production le 29/11/2026 (bloc `app-news5-detail`, listes `/actus` sans prefixe pour le
+production (29/11/2026 et 03/12/2026 : bloc `app-news5-detail`, listes `/actus` sans prefixe pour le
 francais et `/<lang>/Actus` ailleurs, 12 articles dont 7 nouveaux, illustration sur
-raw.githubusercontent.com, ligne Sources par un lien `github.com/<depot>/blob/<commit>/`).
+raw.githubusercontent.com, ligne Sources par un lien `github.com/<depot>/blob/<commit ou branche>/`).
 Aucun DNS, aucun reseau. Le site reel n'est JAMAIS demande par ce fichier.
 
-CE QUI EST EPINGLE (19 cas) :
+CE QUI EST EPINGLE (22 cas) :
   1. Site sain (cas 1) : 344 constats OK (56 pages x 6 + 8 listes), 0 ECHEC, 0 ERREUR,
      1 ECART (`/fr/Actus` a 404, le francais etant servi sans prefixe), code 0 — en 81
      requetes : 1 controle inverse, 56 details, 7 illustrations (une par article,
@@ -25,9 +25,12 @@ CE QUI EST EPINGLE (19 cas) :
   4. Ecriture (cas 4 a 6) : un corps latin sous `ru`, un corps arabe sans lettre persane
      sous `fa`, un corps persan sous `ar` -> ECHEC nomme. Un corps persan sous `fa` et un
      corps arabe sous `ar` restent OK.
-  5. Sources (cas 7, 8, 19) : ligne absente -> 8 ECHEC (un par langue) ; un article citant
-     UN AUTRE depot (jsboige/CoursIA) reste OK — le depot n'est pas presuppose ; un lien
-     de sources present dans UNE langue seulement -> ECHEC « liens differents du francais ».
+  5. Sources (cas 7, 8, 19, 20, 21, 22) : ligne absente -> 8 ECHEC (un par langue) ; un
+     article citant UN AUTRE depot (jsboige/CoursIA) reste OK — le depot n'est pas
+     presuppose ; un lien de sources present dans UNE langue seulement -> ECHEC « liens
+     differents du francais » ; un lien `blob/main/` (convention #2402) EST une source ;
+     un lien `tree/` n'en est pas une ; la branche PARTICIPE a la comparaison entre
+     langues (`main` en francais, `master` en anglais -> 7 ECHEC).
   6. Illustration (cas 9) : une image differente de celle du francais, une image en 404.
   7. Residu markdown (cas 10) : nomme les residus vus.
   8. Culture (cas 11) : une page pt servie en-US -> ECHEC « servi, attendu ».
@@ -38,6 +41,15 @@ CE QUI EST EPINGLE (19 cas) :
      constat ERREUR : l'instrument ne voit pas un echec, la recette ne conclut pas.
  12. Formes epinglees en LITTERAUX (cas 16 a 18) : cultures et prefixes, deux
      environnements, les 7 slugs, les chemins de liste et de detail.
+
+FORME DES LISTES (cas 16). Le montage d'origine de ce fichier servait une liste en
+`app-news5-item`, de href RELATIF : ce n'est pas la forme servie (reserve 1 de la
+contre-revue de #2432). Mesure du 03/12/2026, en lecture seule, sur les 8 pages de
+liste de production : `app-news5-item` 0 fois ; le servi est un conteneur
+`app-news5-details-link` portant en premier enfant une ancre `link-overlay` SANS
+TEXTE, de href ABSOLU. Le site synthetique sert desormais cette forme
+(FORME_SERVIE_ITEM) ; la forme d'origine reste epinglee en litteral
+(FORME_RELATIVE_ITEM) et le motif des liens doit voir les deux.
 """
 import contextlib
 import importlib.util
@@ -71,6 +83,57 @@ SLUGS = [
     "la-dette-d-irreversibilite-du-discours-une-prediction-posee-sur-le-corpus-d-argumentum",
     "le-site-argumentum-en-huit-langues",
 ]
+
+# --- Forme SERVIE d'un item de liste d'Actus.
+# Mesure du 03/12/2026, en lecture seule (GET sans login ni cookie) sur les 8 pages
+# de liste de production (/actus et /<lang>/Actus pour en, ru, pt, es, ar, fa, zh) :
+# les 8 portent la meme forme -- `app-news5-item` 0 fois, `app-news5-details-link` et
+# `link-overlay` 10 fois chacune, 10 liens de detail de href ABSOLU. Balises et
+# attributs retranscrits tels que servis ; textes (titre, date, teaser, libelles)
+# raccourcis, dans la langue de la page en. Les %s sont, dans l'ordre : href de
+# l'ancre, illustration, alternative, titre, lien de categorie, teaser.
+SERVEUR_SERVI = "https://www.argumentum.games"
+FORME_SERVIE_ITEM = (
+    u'<div class="app-news5-details-link">\n'
+    u'          <a class="link-overlay" href="%s"></a>\n'
+    u'          <div class="row">\n'
+    u'            <div class="mb-3 mb-md-0 col-12 col-md-6 col-lg-4">\n'
+    u'<div class="app-news5-img">\n'
+    u'  <span class="overlay"></span>\n'
+    u'  <img loading="lazy" class="img-fluid"\n'
+    u"    src='%s'\n"
+    u'    alt="%s" />\n'
+    u'</div>\n'
+    u'            </div>\n'
+    u'            <div class="col-12 col-md-6 col-lg-8">\n'
+    u'<div class="app-text">\n'
+    u'  <div></div>\n'
+    u"  <h2 class='app-news5-list'>%s</h2>\n"
+    u"  <span class='app-news5-date app-date-border'>11/9/2026</span>\n"
+    u'    <span class="app-news5-categories">\n'
+    u"        <a href='%s'>Releases</a>\n"
+    u'    </span>\n'
+    u'  <p>%s</p>\n'
+    u'</div>\n'
+    u'<span class="app-news5-readmore">read more \u203a</span>\n'
+    u'            </div>\n'
+    u'          </div>\n'
+    u'        </div>')
+
+# Forme du montage d'origine (PR #2432) : classe `app-news5-item`, href RELATIF,
+# guillemets simples, texte = slug. Elle n'est PAS servie (mesure ci-dessus). Elle
+# reste epinglee : le motif des liens ne doit dependre ni d'une classe ni de
+# l'origine de l'URL, et un href entre guillemets simples doit rester vu.
+FORME_RELATIVE_ITEM = u'<div class="app-news5-item"><a href=\'/en/Actus/details/%s\'>%s</a></div>'
+
+
+def served_item(lang, slug):
+    """Un item de liste dans la forme SERVIE : ancre sans texte, href ABSOLU sur le
+    domaine servi, chemin de detail de la langue (FR sans prefixe)."""
+    listing = "/actus" if lang == "fr" else "/%s/Actus" % lang
+    return FORME_SERVIE_ITEM % (
+        SERVEUR_SERVI + mod_detail_path(lang, slug), image_url("A7"), slug, slug,
+        SERVEUR_SERVI + listing + "?category=sorties", "accroche")
 
 
 def load():
@@ -147,9 +210,7 @@ class FakeSite(object):
         new = [] if lang in self.listing_omits else SLUGS
         items = new + OLD                      # 12 articles, 10 par page
         window = items[(page_no - 1) * 10: page_no * 10]
-        quote = "'" if lang in ("fr", "ru", "ar", "zh") else '"'   # les deux formes servies
-        links = "".join("<div class=\"app-news5-item\"><a href=%s%s%s>%s</a></div>" % (
-            quote, mod_detail_path(lang, slug), quote, slug) for slug in window)
+        links = "".join(served_item(lang, slug) for slug in window)   # la forme servie
         path = "/actus" if lang == "fr" else "/%s/Actus" % lang
         final = BASE + path + ("" if page_no == 1 else "?page=%d" % page_no)
         page = ("<html lang='%s'><head><title>liste</title></head><body>%s</body></html>" % (
@@ -353,6 +414,38 @@ class RecetteContract(unittest.TestCase):
                          ["#2174", "#2175", "#2176", "#2177", "#2178", "#2179", "#2180"])
         self.assertEqual(mod.ENVS, {"prod": "https://www.argumentum.games",
                                     "preprod": "https://dnn.argumentum.myia.io"})
+        # Formes de LISTE. La forme servie, en litteral : conteneur, ancre SANS texte
+        # en premier enfant, titre dans un h2 (guillemets simples).
+        self.assertEqual(FORME_SERVIE_ITEM.count("%s"), 6)
+        self.assertTrue(FORME_SERVIE_ITEM.startswith(
+            u'<div class="app-news5-details-link">\n'
+            u'          <a class="link-overlay" href="'), FORME_SERVIE_ITEM[:120])
+        self.assertIn(u'"></a>\n', FORME_SERVIE_ITEM)
+        self.assertIn(u"<h2 class='app-news5-list'>%s</h2>", FORME_SERVIE_ITEM)
+        self.assertNotIn("app-news5-item", FORME_SERVIE_ITEM)
+        for lang, chemin in (("fr", "/actus/details/s"), ("en", "/en/Actus/details/s"),
+                             ("zh", "/zh/Actus/details/s")):
+            self.assertIn(u'<a class="link-overlay" href="%s%s"></a>' % (SERVEUR_SERVI, chemin),
+                          served_item(lang, "s"), lang)
+        self.assertEqual(FORME_RELATIVE_ITEM, u'<div class="app-news5-item">'
+                         u"<a href='/en/Actus/details/%s'>%s</a></div>")
+        # Le motif des liens voit les deux formes : 10 items servis, dont un lien de
+        # categorie qui n'est pas un lien de detail.
+        servie = "".join(served_item("en", slug) for slug in SLUGS + OLD)
+        self.assertEqual(mod.listed_slugs([servie]), SLUGS + OLD)
+        relative = FORME_RELATIVE_ITEM % ("a-one", "x") + FORME_RELATIVE_ITEM % ("b-two", "y")
+        self.assertEqual(mod.listed_slugs([relative]), ["a-one", "b-two"])
+        # Le site synthetique sert la forme servie, dans les 8 langues.
+        for lang in CULTURES:
+            page = FakeSite().listing(lang, 1)[3].decode("utf-8")
+            self.assertEqual(page.count('class="app-news5-details-link"'), 10, lang)
+            self.assertEqual(page.count('class="link-overlay"'), 10, lang)
+            self.assertEqual(page.count("app-news5-item"), 0, lang)
+            self.assertNotIn(u'href="/', page, lang)
+            self.assertEqual(mod.listed_slugs([page]), SLUGS + OLD[:3], lang)
+        page2 = FakeSite().listing("en", 2)[3].decode("utf-8")
+        self.assertEqual((page2.count('class="link-overlay"'), mod.listed_slugs([page2])),
+                         (2, OLD[3:]))
 
     def test_17_chemins(self):
         mod = load()
@@ -374,12 +467,52 @@ class RecetteContract(unittest.TestCase):
         self.assertIn("abcdef123", echecs[0]["detail"])
         self.assertEqual(code, 1)
 
+    def test_20_sources_sur_branche_sont_vues(self):
+        """Un lien `blob/main/` est une source (convention #2402 : liens sur main)."""
+        main_link = ("<p><a href='https://github.com/ArgumentumGames/Argumentum/blob/main/"
+                     "Cards/Fallacies/x.csv'>lire</a></p>")
+        mutations = {(lang, "A2"): {"no_sources": True, "extra_sources": main_link} for lang in CULTURES}
+        mod, rows, code = run_on(FakeSite(mutations=mutations))
+        self.assertEqual([r for r in rows if r["verdict"] == "ECHEC" and r["constat"] == "sources"], [])
+        for lang in CULTURES:
+            row = of(rows, lang, "A2", "sources")[0]
+            self.assertEqual((row["verdict"], row["detail"]), ("OK", "ArgumentumGames/Argumentum @ main"))
+        self.assertEqual(code, 0)
+
+    def test_21_lien_tree_n_est_pas_une_source(self):
+        """Un lien `tree/` n'est pas une source : seules les formes `blob/` comptent."""
+        tree_link = ("<p><a href='https://github.com/ArgumentumGames/Argumentum/tree/main/"
+                     "docs/ontology/aif-export'>dossier</a></p>")
+        mutations = {(lang, "A3"): {"no_sources": True, "extra_sources": tree_link} for lang in CULTURES}
+        mod, rows, code = run_on(FakeSite(mutations=mutations))
+        echecs = [r for r in rows if r["verdict"] == "ECHEC"]
+        self.assertEqual(len(echecs), 8)
+        self.assertTrue(all(r["constat"] == "sources" for r in echecs))
+        self.assertIn("aucun lien", echecs[0]["detail"])
+        self.assertEqual(code, 1)
+
+    def test_22_branche_differente_du_francais(self):
+        """La branche PARTICIPE a la comparaison entre langues : `main` en fr, `master` ailleurs."""
+        def lien(branche):
+            return ("<p><a href='https://github.com/ArgumentumGames/Argumentum/blob/%s/"
+                    "Cards/Fallacies/x.csv'>lire</a></p>" % branche)
+        mutations = {(lang, "A2"): {"no_sources": True, "extra_sources": lien("main" if lang == "fr" else "master")}
+                     for lang in CULTURES}
+        mod, rows, code = run_on(FakeSite(mutations=mutations))
+        echecs = [r for r in rows if r["verdict"] == "ECHEC"]
+        self.assertEqual(len(echecs), 7)
+        self.assertTrue(all(r["constat"] == "sources" and r["lang"] != "fr" for r in echecs))
+        self.assertIn("liens differents du francais", echecs[0]["detail"])
+        self.assertIn("ArgumentumGames/Argumentum @ master", echecs[0]["detail"])
+        self.assertEqual(of(rows, "fr", "A2", "sources")[0]["verdict"], "OK")
+        self.assertEqual(code, 1)
+
     def test_18_controle_inverse_embarque_voit_tout(self):
         mod = load()
         with contextlib.redirect_stdout(io.StringIO()) as buffer:
             code = mod.self_test()
         self.assertEqual(code, 0)
-        self.assertIn("self-test : 22/22 vus", buffer.getvalue())
+        self.assertIn("self-test : 25/25 vus", buffer.getvalue())
 
 
 if __name__ == "__main__":
