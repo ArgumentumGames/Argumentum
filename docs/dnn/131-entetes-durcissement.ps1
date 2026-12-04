@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  #131 (P23-65, P23-73) - harden the response headers and the cookies of the served web.config of a DNN webroot.
+  #131 (P23-65, P23-73, P23-67) - harden the response headers and the cookies of the served web.config of a DNN webroot.
 
 .DESCRIPTION
   Dry-run by default: NOTHING is written unless -Apply is given.
@@ -48,10 +48,21 @@
   the script says DEJA PRESENT and exits 0 without writing or backup. The anonymousIdentification
   palier instead refuses an already true value (exit 2).
 
+  The order of the document decides what is served (P23-67): the children of <customHeaders> are
+  applied one after the other and the last one about a name wins. A <remove> standing AFTER the
+  <add> of a wanted name takes that header away although its <add> is there: REFUSED, never read
+  "deja en place". A <remove> standing BEFORE the <add> of the same name is harmless, and so is a
+  <remove> without any <add> of that name (the new entry goes after it, as every new entry does).
+
+  The rule of case is explicit (P23-67): only the lower-case "add", "remove" and "clear" are known
+  inside <customHeaders>. <ADD>, <REMOVE>, <CLEAR> and any other spelling are refused like an
+  unknown child. That IIS reads a tag whatever its case is supposed, not measured here.
+
   Cases NOT covered, REFUSED (exit 2): no <customHeaders>, no <httpCookies>, an empty
   <customHeaders />, requireSSL with another value than true/false, a same-named header with
-  another value, a HSTS max-age above 300 without -HstsConfirmeCertificat; for the palier
-  anonymousIdentification: no, two or misplaced <anonymousIdentification>, cookieRequireSSL
+  another value, a wanted header whose <remove> stands after its <add>, a tag of <customHeaders>
+  not written in lower case, a HSTS max-age above 300 without -HstsConfirmeCertificat; for the
+  palier anonymousIdentification: no, two or misplaced <anonymousIdentification>, cookieRequireSSL
   already "true", absent, or with another value than "false".
 
   Stated side effect of -Apply: the change of web.config restarts the application domain of the
@@ -205,6 +216,8 @@ $elemOld = @($xml.SelectNodes('//*')).Count
 $attrOld = @($xml.SelectNodes('//@*')).Count
 # <customHeaders> is read by the two header paliers only: anonymousIdentification never is.
 $oldAdds = @()
+# names of the wanted headers whose <remove> stands AFTER their <add> (P23-67): not served
+$removedAfter = @()
 if (-not $anon) {
     $ch = $xml.SelectSingleNode('/configuration/system.webServer/httpProtocol/customHeaders')
     if (-not $ch) { Refuse 'pas de <system.webServer><httpProtocol><customHeaders> dans ce web.config : cas non couvert - remonter a ai-01' 2 }
@@ -215,9 +228,26 @@ if (-not $anon) {
     # <remove> and <clear> are left exactly where they are (measured 2026-12-01 by web2: the served file
     # opens its <customHeaders> with 3 <remove>). The new entries go AFTER the last existing child, so
     # that no <remove> placed before them can cancel them.
-    $chOther = @($ch.ChildNodes | Where-Object { $_.NodeType -eq 'Element' -and $_.LocalName -ne 'add' -and $_.LocalName -ne 'remove' -and $_.LocalName -ne 'clear' })
+    # -cne, never -ne: the rule of case is EXPLICIT. Only the lower-case "add", "remove" and "clear" are
+    # known. PowerShell's -ne ignores the case, the XPath above ('add') does not: with -ne an upper-case
+    # <REMOVE> or <CLEAR> passed as known while <ADD> was refused (measured 2026-12-01 by po-2024).
+    $chOther = @($ch.ChildNodes | Where-Object { $_.NodeType -eq 'Element' -and $_.LocalName -cne 'add' -and $_.LocalName -cne 'remove' -and $_.LocalName -cne 'clear' })
     if ($chOther.Count -gt 0) {
         Refuse ('<customHeaders> contient ' + $chOther.Count + ' element(s) inconnus (<' + $chOther[0].LocalName + '>) : cas non couvert - remonter a ai-01') 2
+    }
+    # The order of the document decides what is served: the children of <customHeaders> are applied one
+    # after the other, the last one about a name wins. A <remove> standing AFTER the <add> of the same
+    # name takes that header away although its <add> is there: such a wanted name is refused by the plan
+    # below, never read "deja en place". Before the <add>, or without any <add> of that name, a <remove>
+    # is harmless. Measured 2026-12-04 on the served file (read only): its 5 <remove> all stand before
+    # the <add> of the same names, and every tag is lower case.
+    $addNames = @()
+    foreach ($el in @($ch.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })) {
+        if ($el.LocalName -ceq 'add') { $addNames += $el.GetAttribute('name') }
+        elseif ($el.LocalName -ceq 'remove') {
+            $rmName = $el.GetAttribute('name')
+            if ($addNames -contains $rmName) { $removedAfter += $rmName }
+        }
     }
 }
 
@@ -226,6 +256,11 @@ $toAdd = New-Object 'System.Collections.Generic.List[object]'
 $deja = 0
 foreach ($w in $wanted) {
     $same = @($oldAdds | Where-Object { $_.GetAttribute('name') -ieq $w.name })
+    # A <remove> of that name stands AFTER its <add>: the header is not served, although this <add> is
+    # here. Refused, never read "deja en place" and never doubled by a second <add> (P23-67).
+    if ($same.Count -gt 0 -and ($removedAfter -contains $w.name)) {
+        Refuse ('<customHeaders> porte un <remove name="' + $w.name + '"> APRES le <add> du meme nom : cet en-tete n est pas servi, les enfants sont appliques dans l ordre du document - cas non couvert, le script ne reecrit aucune entree existante - remonter a ai-01') 2
+    }
     if ($same.Count -eq 0) { $toAdd.Add($w); continue }
     if ($same.Count -gt 1) { Refuse ('<customHeaders> porte ' + $same.Count + ' entrees du meme nom : ' + $w.name) 2 }
     if ($same[0].GetAttribute('value') -cne $w.value) {

@@ -8,7 +8,7 @@ using Xunit;
 namespace Argumentum.AssetConverter.Tests.Dnn
 {
 	/// <summary>
-	/// #131 (P23-65): the header hardening script of the served web.config and its self-test.
+	/// #131 (P23-65, P23-67): the header hardening script of the served web.config and its self-test.
 	/// The self-test works on SYNTHETIC web.config files only (never the real one, never a copy of
 	/// it): it is replayed here on the Windows PowerShell 5.1 the executor will use.
 	/// </summary>
@@ -49,6 +49,13 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 				// guards visible (their neutralisation used to leave the whole self-test green).
 				foreach (var mutant in new[] { 5, 6, 7, 8, 9, 10 })
 					output.Contains($"OK|C12 mutant {mutant}", StringComparison.Ordinal).Should().BeTrue($"the self-test must exercise mutant {mutant}");
+				// P23-67: the order of the document. A <remove> standing after the <add> of a wanted name is
+				// refused; the mutant that reads the <add> only again reproduces the defect, and the mutant that
+				// ignores the case of the tags again lets <REMOVE> and <CLEAR> pass. Both must stay SEEN.
+				output.Contains("OK|C13 <add X/> puis <remove X/> : REFUSE exit 2 avec -Apply", StringComparison.Ordinal).Should().BeTrue("the self-test must refuse a <remove> standing after the <add> of a wanted name");
+				output.Contains("OK|C13 mutant 11 (retour a la lecture des seuls <add>) : le cas <add X/> puis <remove X/> n est plus refuse", StringComparison.Ordinal).Should().BeTrue("the self-test must exercise the mutant that reads the <add> only again");
+				output.Contains("OK|C13 mutant 12 (la casse ignoree a nouveau)", StringComparison.Ordinal).Should().BeTrue("the self-test must exercise the mutant that ignores the case of the tags again");
+				output.Contains("OK|C13 replica of the served shape, palier 3 : the second apply says DEJA PRESENT", StringComparison.Ordinal).Should().BeTrue("the self-test must check that the new refusal does not fire on the shape of the served file");
 			}
 			finally
 			{
@@ -93,6 +100,28 @@ namespace Argumentum.AssetConverter.Tests.Dnn
 			// changes cookieRequireSSL. The synthetic self-test checks the resulting bytes.
 			text.Contains("'requireSSL=' + $m.Groups[1].Value + 'true'", StringComparison.Ordinal).Should().BeTrue("palier 1 sets requireSSL");
 			text.Contains("kind = 'cookieRequireSSL'", StringComparison.Ordinal).Should().BeTrue("the anonymousIdentification palier records its isolated edit");
+		}
+
+		/// <summary>
+		/// P23-67: the plan reads the order of the document. A wanted name whose &lt;remove&gt; stands
+		/// after its &lt;add&gt; is not served: it is refused before any write, never read "deja en place".
+		/// The rule of case of the tags is explicit: only the lower-case names are known.
+		/// </summary>
+		[Fact]
+		public void ARemoveStandingAfterTheAddOfAWantedNameIsRefusedBeforeAnyWrite()
+		{
+			var text = File.ReadAllText(Script);
+			const string guard = "if ($same.Count -gt 0 -and ($removedAfter -contains $w.name)) {";
+			text.Contains(guard, StringComparison.Ordinal).Should().BeTrue("the guard on the order of the document is present");
+			var guardAt = text.IndexOf(guard, StringComparison.Ordinal);
+			var writeAt = text.IndexOf("Invoke-FileReplacePreservingDescriptor -TempFile $tmp", StringComparison.Ordinal);
+			writeAt.Should().BeGreaterThan(guardAt, "the guard is checked before the write");
+			// the <remove> are read in the order of the document: a name is "removed after" only once its <add> was met
+			text.Contains("if ($addNames -contains $rmName) { $removedAfter += $rmName }", StringComparison.Ordinal).Should().BeTrue("the <remove> are read in the order of the document");
+			// the rule of case is explicit: no case-insensitive comparison is left on the three tag names,
+			// it let <REMOVE> and <CLEAR> pass where <ADD> was refused
+			text.Contains("$_.LocalName -cne 'add' -and $_.LocalName -cne 'remove' -and $_.LocalName -cne 'clear'", StringComparison.Ordinal).Should().BeTrue("only the lower-case tag names are known");
+			text.Contains("$_.LocalName -ne 'add'", StringComparison.Ordinal).Should().BeFalse("a case-insensitive comparison on a tag name is the implicit rule that P23-67 retires");
 		}
 
 		private static (int Exit, string Output) Run(string script, string scratch)
