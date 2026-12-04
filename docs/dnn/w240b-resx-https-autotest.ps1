@@ -67,7 +67,11 @@ function Attendu([string]$p) {
 }
 
 New-Item -ItemType Directory -Path $Out | Out-Null
-$served = Join-Path $Out 'served'
+# L arbre servi du banc porte la forme de production : le dossier des ressources, sous une racine
+# de site. Le lot de sauvegarde vit HORS de cette racine (comme en production) ; un lot ecrit sous
+# la racine du site est refuse par l outil (C8b), meme quand il est hors de -Root.
+$site = Join-Path $Out 'site'
+$served = Join-Path $site 'App_GlobalResources'
 $backups = Join-Path $Out 'backups'
 New-Item -ItemType Directory -Path $served | Out-Null
 New-Item -ItemType Directory -Path $backups | Out-Null
@@ -176,6 +180,19 @@ Check 'C7 le plan reste valide avec une autre URL http' ($r[1] -eq 0) ('code=' +
 $r = Lancer @('-Root', $served, '-Apply', '-BackupDir', (Join-Path $served 'sauvegardes'))
 Check 'C8 exit 2 si -BackupDir est dans l arbre servi' ($r[1] -eq 2) ('code=' + $r[1])
 
+'--- C8b : -Apply refuse un -BackupDir sous la racine du site, hors de -Root ---'
+# defaut mesure le 03/12 : un lot sous DNNPlatform/ etait accepte, la garde ne comparait qu a -Root.
+# Le cas tourne sur une copie dediee : si la garde disparaissait, le mutant poserait CETTE copie et
+# non l arbre des cas suivants (un cas doit rougir seul).
+$site2 = Join-Path $Out 'site2'
+$served2 = Join-Path $site2 'App_GlobalResources'
+New-Item -ItemType Directory -Path $served2 | Out-Null
+foreach ($f in $src) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $served2 $f.Name) }
+$r = Lancer @('-Root', $served2, '-Apply', '-BackupDir', (Join-Path $site2 'lot-sous-la-racine'))
+Check 'C8b exit 2 si -BackupDir est sous la racine du site' ($r[1] -eq 2) ('code=' + $r[1])
+Check 'C8b le refus nomme la racine du site' ($r[0] -match 'racine du site') 'motif nomme'
+Check 'C8b le lot refuse n a pas ete cree' (-not (Test-Path -LiteralPath (Join-Path $site2 'lot-sous-la-racine'))) 'aucun dossier'
+
 '--- C9 : -Apply refuse un -BackupDir sur un autre volume ---'
 $r = Lancer @('-Root', $served, '-Apply', '-BackupDir', 'Z:\w240b-test')
 Check 'C9 exit 2 si -BackupDir est sur un autre volume' ($r[1] -eq 2) ('code=' + $r[1])
@@ -266,6 +283,9 @@ if ($nbLigne -eq 1) {
     Check 'C15 le mutant sort en 1' ($r[1] -eq 1) ('code=' + $r[1])
     Check 'C15 le mutant annonce ARRET INATTENDU' ($r[0] -match 'ARRET INATTENDU') 'verdict'
     Check 'C15 le mutant annonce le retour arriere' ($r[0] -match 'retour arriere') 'retour arriere'
+    # le trap ne doit compter que les poses (3 faites + celle en cours), jamais les analyses.
+    # Avec un $poses distinct du $script:Poses, ce compte valait 12 (8 analyses + 3 poses + 1).
+    Check 'C15 le compte du trap est exact (4 : 3 posees + celle en cours)' ($r[0] -match '=> 4 fichier\(s\) pose\(s\) ou en cours') 'compte du trap'
     $revOk = 0; $revDroits = 0
     foreach ($f in $src) {
         if ((Sha (Join-Path $served $f.Name)) -eq $shaAvant[$f.Name]) { $revOk++ }
@@ -273,6 +293,46 @@ if ($nbLigne -eq 1) {
     }
     Check 'C15 apres l arret, les 8 fichiers sont revenus a leur empreinte d avant-pose' ($revOk -eq 8) ("$revOk/8")
     Check 'C15 apres l arret, les descripteurs sont revenus a leur valeur d avant-pose' ($revDroits -eq 8) ("$revDroits/8")
+}
+
+'--- C16 : 7 fichiers dans le dossier des ressources -> refus de compte, aucune ecriture ---'
+$sept = Join-Path $Out 'sept\App_GlobalResources'
+New-Item -ItemType Directory -Path $sept | Out-Null
+foreach ($f in ($src | Select-Object -Skip 1)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $sept $f.Name) }
+$r = Lancer @('-Root', $sept)
+'   sortie : ' + ($r[0].Trim() -replace "`r?`n", ' | ')
+Check 'C16 exit 2 avec 7 fichiers dans le dossier' ($r[1] -eq 2) ('code=' + $r[1])
+Check 'C16 le refus dit 8 attendus et 7 trouves' ($r[0] -match 'trouve\(s\) : 7') 'motif de compte'
+$septIntact = @(Get-ChildItem -LiteralPath $sept -Filter 'GlobalResources*.resx' -File | Where-Object { (Sha $_.FullName) -ne $sha0[$_.Name] })
+Check 'C16 les 7 fichiers du cas sont intacts' ($septIntact.Count -eq 0) ('fichiers modifies : ' + $septIntact.Count)
+
+'--- C17 : descripteur altere apres l ecriture -> arret et retour arriere (modele C15) ---'
+$lignePose = 'Invoke-FileReplacePreservingDescriptor -TempFile $tmp -Path $a.Path -Descriptor0 $d0'
+$nbPose = ([regex]::Matches($outilTxt, [regex]::Escape($lignePose))).Count
+Check 'C17 la pose de l outil est trouvee une seule fois (sinon ce chemin n est plus teste)' ($nbPose -eq 1) ("$nbPose occurrence(s)")
+if ($nbPose -eq 1) {
+    $dirD = Join-Path $Out 'outil-descripteur'
+    New-Item -ItemType Directory -Path $dirD | Out-Null
+    $moduleD = Join-Path (Split-Path -Parent $Tool) '2398-acl-preserve.ps1'
+    if (Test-Path -LiteralPath $moduleD -PathType Leaf) { Copy-Item -LiteralPath $moduleD -Destination $dirD }
+    $mutantD = Join-Path $dirD (Split-Path -Leaf $Tool)
+    # le mutant pose le fichier PUIS altere son descripteur (une regle explicite ajoutee) : le
+    # controle reel de l outil doit le voir, et le trap doit remettre contenu ET descripteur.
+    $ajout = $lignePose + "`r`n" + '    $aclD = Get-Acl -LiteralPath $a.Path; [void]$aclD.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule([System.Security.Principal.WindowsIdentity]::GetCurrent().User, [System.Security.AccessControl.FileSystemRights]::Read, [System.Security.AccessControl.AccessControlType]::Allow))); Set-Acl -LiteralPath $a.Path -AclObject $aclD'
+    $txtD = $outilTxt.Replace($lignePose, $ajout)
+    [System.IO.File]::WriteAllText($mutantD, $txtD, (New-Object System.Text.UTF8Encoding($false)))
+    $r = LancerOutil $mutantD @('-Root', $served, '-Apply', '-BackupDir', $backups)
+    '   sortie : ' + ($r[0].Trim() -replace "`r?`n", ' | ')
+    Check 'C17 le mutant sort en 1' ($r[1] -eq 1) ('code=' + $r[1])
+    Check 'C17 le mutant nomme le descripteur different' ($r[0] -match 'descripteur de securite different') 'verdict'
+    Check 'C17 le mutant annonce le retour arriere' ($r[0] -match 'retour arriere') 'retour arriere'
+    $rev2Ok = 0; $rev2Droits = 0
+    foreach ($f in $src) {
+        if ((Sha (Join-Path $served $f.Name)) -eq $shaAvant[$f.Name]) { $rev2Ok++ }
+        if ((Desc (Join-Path $served $f.Name)) -eq $descAvant[$f.Name]) { $rev2Droits++ }
+    }
+    Check 'C17 apres l arret, les 8 fichiers sont revenus a leur empreinte d avant-pose' ($rev2Ok -eq 8) ("$rev2Ok/8")
+    Check 'C17 apres l arret, les descripteurs sont revenus a leur valeur d avant-pose' ($rev2Droits -eq 8) ("$rev2Droits/8")
 }
 
 '--- C13 : le blanc sur l arbre REEL (lecture seule) ---'

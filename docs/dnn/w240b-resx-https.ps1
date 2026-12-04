@@ -23,6 +23,17 @@
   2398-acl-preserve.ps1 (ce module documente la mesure qui justifie la restauration du descripteur).
 
   Effet de bord attendu : toucher App_GlobalResources redemarre le domaine d application (pas d iisreset).
+
+  Deux faits mesures le 04/12/2026 sur le lot servi (geste de nuit, 05:58 locale, W2-40 (b)) :
+    - le redemarrage du domaine d application est concurrent du lot : IIS tient ouvert le fichier
+      suivant pendant que l application se relance, et le remplacement atomique leve
+      "Unable to remove the file to be replaced" (5e fichier). Le lot s arrete (exit 1) et le trap
+      remet les fichiers deja poses ; aucun second essai n est arme sans la decision d ai-01 sur
+      W2-40 (b) a/b/c ;
+    - les deux etats du geste ne portent qu UNE variable : $script:Poses (ce que le trap remet).
+      Un $poses distinct n existe pas en PowerShell (meme variable, insensible a la casse) : un
+      $poses = @() apres la sauvegarde reinitialisait l etat des poses et le trap comptait alors
+      les 8 analyses avec les poses (compte faux, 4 + 1). Le script n en tient qu une.
 #>
 [CmdletBinding()]
 param(
@@ -194,6 +205,16 @@ $bakVol = [System.IO.Path]::GetPathRoot($BackupDir)
 if (-not $bakVol -or ($bakVol -ine $rootVol)) { Refuse ('-BackupDir doit etre sur le volume de l arbre servi (' + $rootVol + ') : ' + $bakVol) 2 }
 $bakNoSlash = $BackupDir.TrimEnd('\')
 if ($bakNoSlash -eq $Root -or $bakNoSlash.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)) { Refuse '-BackupDir est dans l arbre servi' 2 }
+# La racine du SITE : le parent du dossier de ressources (App_GlobalResources). Tout ce qui est
+# dessous peut etre servi par IIS (mesure d ai-01 : un lot accepte sous DNNPlatform/) : un lot de
+# sauvegarde n y entre pas, meme quand il est hors de -Root.
+$siteRoot = Split-Path -Parent $Root
+if ($siteRoot) {
+    $siteRoot = [System.IO.Path]::GetFullPath($siteRoot).TrimEnd('\')
+    if ($bakNoSlash -eq $siteRoot -or $bakNoSlash.StartsWith($siteRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        Refuse ('-BackupDir est sous la racine du site (' + $siteRoot + ') : un lot ecrit la serait servi par IIS') 2
+    }
+}
 if (Test-Path -LiteralPath $BackupDir -PathType Leaf) { Refuse '-BackupDir existe deja en tant que fichier' 2 }
 if (-not (Test-Path -LiteralPath $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir | Out-Null }
 $stamp = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHHmmssZ')
@@ -202,14 +223,14 @@ New-Item -ItemType Directory -Path $lot | Out-Null
 'lot de sauvegarde : ' + $lot
 
 # ---------------------------------------------------------------- sauvegarde des 8 + descripteurs + retour arriere
-$poses = @()
+# Une seule variable d etat : $script:Poses (initialisee plus haut, lue par le trap). Ne jamais en
+# declarer une seconde orthographe : PowerShell les fusionne et le trap compterait des analyses.
 foreach ($a in $analyses) {
     $bak = Join-Path $lot ($a.Nom + '.bak')
     Copy-Item -LiteralPath $a.Path -Destination $bak
     if ((Sha $bak) -ne $a.Sha) { Refuse ('sauvegarde non identique a l original : ' + $a.Nom) 1 }
     $d0 = Get-FileDescriptor -Path $a.Path
     [System.IO.File]::WriteAllText((Join-Path $lot ($a.Nom + '.acl.sddl')), $d0.Sddl, (New-Object System.Text.UTF8Encoding($false)))
-    $poses += $a
     'sauvegarde : ' + $a.Nom + ' | ' + $a.Octets + ' o | sha256 ' + $a.Sha + ' | descripteur ' + $d0.RuleCount + ' entree(s), empreinte ' + $d0.Sha256.Substring(0, 16)
 }
 $manifeste = @(($analyses | ForEach-Object { $_.Nom + "`t" + $_.Sha + "`t" + $_.Octets + "`t" + $_.ShaApres + "`t" + $_.TailleApres }))
