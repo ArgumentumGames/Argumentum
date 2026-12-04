@@ -112,7 +112,7 @@ Dans les deux cas, le lien servi doit être republié depuis la cellule du regis
 - **Les tailles et les contenus sont datés du 2026-12-04** : ils changeront au prochain tag (#134) et à la refonte de la page (#135). Les chiffres de ce fichier ne valent que pour les fichiers aujourd'hui servis.
 - **Le nombre de cartes du paquet complet n'est pas affirmé** : le brouillon #135 en attend 175 par langue pour la version 2.0, valeur **dérivée** de la configuration de génération, pas re-mesurée ici. Les 157 fichiers PNG des fiches 2 et 3 sont, eux, **mesurés** dans les archives servies.
 - **Le texte des règles et le contenu des cartes ne sont pas touchés** ; la page Règles et la page Amis relèvent des grains P24-85 et P24-86.
-- **La cible des dix ancres internes du `.mm` n'a pas été identifiée** : le fichier ne donne un identifiant qu'à un seul de ses 1 013 nœuds (la racine), et le CSV de la taxonomie (1 408 lignes) ne contient aucun de ces dix identifiants — il ne comporte aucun GUID, seulement la clé `PK`. Ces ancres ne peuvent pas, en l'état, résoudre vers la carte mentale.
+- **La cible des dix ancres internes du `.mm` n'a pas été identifiée** : le fichier ne donne un identifiant qu'à un seul de ses 1 013 nœuds (la racine), et le CSV de la taxonomie (1 408 **records** ; 1 525 lignes physiques) ne contient aucun de ces dix identifiants — il ne comporte aucun GUID, seulement la clé `PK`. Ces ancres ne peuvent pas, en l'état, résoudre vers la carte mentale.
 
 ## 5. Sources
 
