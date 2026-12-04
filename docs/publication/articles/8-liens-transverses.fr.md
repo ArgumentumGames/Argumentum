@@ -30,9 +30,9 @@ Rien de tout cela ne demande de lire le CSV. La carte est la version publique de
 
 ## Une couche vivante, donc discutée
 
-Rien de tout cela n’est figé : une relecture est en cours, verbe par verbe. Elle corrige trois familles d’erreurs.
+Rien de tout cela n’est figé. Une relecture est ouverte (#2438) : elle avancera famille par famille, et vise trois sortes d’erreurs.
 
-Certains verbes sont mal choisis : une relation classée « dénonce » dit parfois seulement « à ne pas confondre », ce qui n’est pas la même chose qu’un sophisme qui en dénonce un autre. Certaines cibles sont à chercher chez un ancêtre ou chez un enfant : deux puces filles peuvent partager la relation qu’on avait écrite à la mère, et la flèche pointe alors trop haut. Enfin, plusieurs dizaines de relations joignent deux nœuds qui portent le même nom dans deux branches différentes : parfois la relation est réelle, et le nom dit que c’est le même sophisme vu sous deux familles ; parfois c’est le nom qui est à corriger.
+Certains verbes sont mal choisis : une relation classée « dénonce » dit parfois seulement « à ne pas confondre », ce qui n’est pas la même chose qu’un sophisme qui en dénonce un autre. Certaines cibles sont à chercher chez un ancêtre ou chez un enfant : deux nœuds enfants peuvent partager la relation qu’on avait écrite au nœud parent, et la flèche pointe alors trop haut. Enfin, plusieurs dizaines de relations joignent deux nœuds qui portent le même nom dans deux branches différentes : parfois la relation est réelle, et le nom dit que c’est le même sophisme vu sous deux familles ; parfois c’est le nom qui est à corriger.
 
 Une relation fausse ne casse pas la carte : elle envoie le lecteur au mauvais endroit. C’est pourquoi elle se relit plutôt que de rester telle quelle, et c’est pourquoi cette couche est présentée ici comme un travail en cours, pas comme un dictionnaire achevé.
 
@@ -46,9 +46,9 @@ Et « exploite » décrit une mécanique, pas une intention. Le corpus ne dit 
 
 ## Où la lire
 
-- la carte mentale de chaque langue et sa variante « liens » : [dossier `Cards/Fallacies/Mindmaps`](https://github.com/ArgumentumGames/Argumentum/tree/main/Cards/Fallacies/Mindmaps) ;
-- la taxonomie, avec ses huit colonnes `crossLink_*` : [`Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv`](https://github.com/ArgumentumGames/Argumentum/blob/main/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv).
+- la carte mentale de chaque langue et sa variante « liens » : [dossier `Cards/Fallacies/Mindmaps`](https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps) ;
+- la taxonomie, avec ses huit colonnes `crossLink_*` : [`Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv`](https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv).
 
 ---
 
-*Sources : dépôt [Argumentum](https://github.com/ArgumentumGames/Argumentum), [taxonomie des sophismes](https://github.com/ArgumentumGames/Argumentum/blob/main/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv) et [carte mentale française](https://github.com/ArgumentumGames/Argumentum/tree/main/Cards/Fallacies/Mindmaps/fr), lues le 3 décembre 2026. Comptes mesurés par `tools/2173-liens-transverses.py`, instrument rejouable : 1 408 nœuds, 581 relations, 487 nœuds portant au moins un lien, 0 relation vers un ancêtre ou un descendant. Par verbe : exploite 327, est apparenté à 86, permet 60, inverse 41, précède 31, s’oppose à 25, dénonce 9, reflète 2. Relations dont les deux bouts portent le même libellé : 65 ; couples réciproques : 71. Libellés des verbes cités d’après la légende de `Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html`, où le survol et le panneau de clic sont décrits (#2190).*
+*Sources : dépôt [Argumentum](https://github.com/ArgumentumGames/Argumentum), [taxonomie des sophismes](https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv) et [carte mentale française](https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr), lues le 3 décembre 2026. Comptes mesurés par `tools/2173-liens-transverses.py`, instrument rejouable : 1 408 nœuds, 581 relations, 487 nœuds portant au moins un lien, 0 relation vers un ancêtre ou un descendant. Par verbe : exploite 327, est apparenté à 86, permet 60, inverse 41, précède 31, s’oppose à 25, dénonce 9, reflète 2. Relations dont les deux bouts portent le même libellé : 65 ; couples réciproques : 71. Libellés des verbes cités d’après la légende de `Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html`, où le survol et le panneau de clic sont décrits (#2190).*
