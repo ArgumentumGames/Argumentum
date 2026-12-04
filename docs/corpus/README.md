@@ -84,7 +84,7 @@ toujours prescrit pour le contrôle #1502. Aucun script n'est exécuté par cett
 
 | Fichier | Daté | Statut | Ce que c'est |
 |---|---|---|---|
-| [`rules-site-vs-cards.py`](rules-site-vs-cards.py) | 2026-09-23 → 10-10 | `current` | Instrument #1502 de comparaison des six pages Règles aux 15 cartes ; son en-tête prévoit encore le rejeu préprod P23-03. Lecture seule HTTP, contrôle inverse par copie mutée. Relecture faite le 20/11 ; écarts site↔cartes = résultats, non échecs |
+| [`rules-site-vs-cards.py`](rules-site-vs-cards.py) | 2026-09-23 → 12-04 | `current` | Instrument #1502 de comparaison des pages Règles aux 15 cartes ; son en-tête prévoit encore le rejeu préprod P23-03. Lecture seule HTTP, contrôle inverse par copie mutée ; `--self-test` joue les mutants hors ligne. Depuis le 04/12 : compteurs joueurs des **8 langues × 5 variantes** (40 lignes, appariement par titre) + contrôle « par rang » calculé. Relecture faite le 20/11 ; écarts site↔cartes = résultats, non échecs |
 
 ### Quatre constats épars (4)
 

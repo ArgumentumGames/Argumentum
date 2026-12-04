@@ -20,8 +20,13 @@ CE QUE CHAQUE CONSTAT MESURE (marqueurs STRUCTURELS, jamais un libelle traduit) 
   image      — une URL `raw.githubusercontent.com/.../docs/publication/articles/illustrations/`
                est servie, identique a celle du francais pour le meme article, et
                repond 200 avec un type image/*.
-  sources    — un lien `github.com/<proprietaire>/<depot>/blob/<commit>/` est present, et
-               l'ENSEMBLE de ces liens est le meme dans les 8 langues d'un article.
+  sources    — un lien `github.com/<proprietaire>/<depot>/blob/<commit ou branche>/` est
+               present, et l'ENSEMBLE de ces liens est le meme dans les 8 langues d'un
+               article. La reference est lue telle quelle (commit hexadecimal OU nom de
+               branche ou d'etiquette) : la convention #2402 pointe sur `main`, un
+               commit epingle n'est plus la regle. Seules les formes `blob/` comptent :
+               un lien `tree/` n'est pas une source. La reference PARTICIPE a la
+               comparaison entre langues (fr `main`, en `master` -> ECHEC).
                Le depot N'EST PAS presuppose : les articles 3, 4, 5 et 6 citent d'autres
                depots (jsboige/CoursIA, jsboigeEpita/2025-Epita-Intelligence-Symbolique).
   marqueur   — aucun residu markdown dans le texte du bloc ("](", "**", "##", backtick).
@@ -90,7 +95,10 @@ MIN_BODY_CHARS = 400
 RESIDUE = ("](", "**", "##", "`")
 ILL_RE = re.compile(r"https://raw\.githubusercontent\.com/[^\"'\s<>]*?/docs/publication/"
                     r"articles/illustrations/[^\"'\s<>]*")
-SRC_RE = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/blob/([0-9a-f]{8,40})/")
+# La reference est lue telle quelle : un commit hexadecimal OU un nom de branche ou
+# d'etiquette (la convention #2402 pointe sur `main`). Un seul segment, pas de `/`.
+SRC_RE = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/blob/"
+                     r"([0-9a-f]{8,40}|[A-Za-z0-9][A-Za-z0-9._-]*)/")
 # Guillemets doubles OU simples : la forme servee n'est pas presupposee.
 DETAIL_RE = re.compile(r"href=([\"'])([^\"']*?/details/([^\"'/?#]+))\1", re.I)
 FA_ONLY = "پچژگکی"   # پ چ ژ گ ک ی — formes persanes
@@ -229,6 +237,12 @@ def self_test():
     cases.append(("bloc present", article_block(ok_page) is not None))
     cases.append(("titre extrait", clean(re.search(r"<h2[^>]*>(.*?)</h2>", article_block(ok_page), re.S).group(1)) == "Titre"))
     cases.append(("sources : autre depot vu", SRC_RE.search(article_block(ok_page)) is not None))
+    cases.append(("sources : commit lu tel quel", SRC_RE.findall(article_block(ok_page))
+                  == [("jsboige", "CoursIA", "7eea21ebefe")]))
+    cases.append(("sources : lien de branche vu", SRC_RE.findall(article_block(
+        ok_page.replace("7eea21ebefe", "main"))) == [("jsboige", "CoursIA", "main")]))
+    cases.append(("sources : lien tree/ non vu", SRC_RE.search(article_block(
+        ok_page.replace("/blob/", "/tree/"))) is None))
     cases.append(("image : url extraite", ILL_RE.search(article_block(ok_page)) is not None))
     cases.append(("culture lue (guillemets simples)", page_culture(ok_page) == ("en-US", None)))
     cases.append(("culture lue (guillemets doubles)", page_culture(ok_page.replace("'", '"')) == ("en-US", None)))
@@ -351,7 +365,7 @@ def run(base, timeout, strict=False, out=None):
                         ist, ctype, nbytes, "" if same else ", image differente du francais"))
             srcs = sorted(set("%s/%s @ %s" % s for s in SRC_RE.findall(block)))
             if not srcs:
-                note(prefix_lang, code, "sources", "ECHEC", "aucun lien github.com/<depot>/blob/<commit>/")
+                note(prefix_lang, code, "sources", "ECHEC", "aucun lien github.com/<depot>/blob/<commit ou branche>/")
             else:
                 if prefix_lang == "fr":
                     fr_sources[code] = srcs
