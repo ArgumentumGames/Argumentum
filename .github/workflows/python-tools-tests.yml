@@ -250,6 +250,10 @@
 #        etait collee au compte quelle que soit sa valeur et a ete lue comme un
 #        resultat dans deux rapports publies sur #1502 (c.6858054471, c.7000640223).
 #        Condition d'execution documentee dans la docstring du fichier.
+#        Le meme job joue en outre l'auto-test de l'instrument
+#        (`python docs/corpus/rules-site-vs-cards.py --self-test`) : hors ligne,
+#        mutants sur un jeu d'essai en memoire, code de sortie 2 si un defaut
+#        n'est pas vu. Cable par P23-77.
 #    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 28 cas + --self-test
 #        (14 mutants), ~3 s. Charge tools/136-p23-60-counts.py SANS connexion :
 #        les six SELECT sont joues sur une base SQLite fictive (16 entites de
@@ -623,6 +627,12 @@ jobs:
         # legende collee au compte (lue comme un resultat deux fois sur #1502) ne
         # revient pas dans la source.
         run: python tools/test_1502-r-site-git-s-verdict.py
+
+      - name: Run the R-site instrument self-test (#1502, mutants)
+        # Hors ligne : aucune requete, aucun depot git, aucun artefact. L'auto-test
+        # joue des mutants sur un jeu d'essai en memoire ; un defaut non vu fait
+        # echouer le job (code de sortie 2). Cable par P23-77.
+        run: python docs/corpus/rules-site-vs-cards.py --self-test
 
   fallacy-explorer-contract:
     name: Fallacy explorer contract (#136)

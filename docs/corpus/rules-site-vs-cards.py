@@ -383,15 +383,24 @@ def matrice_langues(base, records, langs):
 # ---------------------------------------------------------------------------
 
 
-def _page_synth(titres, compteurs, mot="joueurs"):
-    """Page HTML d'essai : une section h2 par variante, avec son compteur."""
+def _page_synth(titres, compteurs, mot="joueurs", supplementaires=None):
+    """Page HTML d'essai : une section h2 par variante, avec son compteur.
+
+    `supplementaires` : une ligne supplementaire par section (None si la
+    section n'en porte pas). Une section qui porte UNE SECONDE ligne numerotee
+    apres son compteur rend la lecture "premiere ligne numerotee" porteuse : un
+    mutant "derniere ligne numerotee" y verrait d'autres nombres.
+    """
     morceaux = []
-    for titre, cpt in zip(titres, compteurs):
+    for index, (titre, cpt) in enumerate(zip(titres, compteurs)):
         if len(cpt) == 1:
             ligne = "%d %s" % (cpt[0], mot)
         else:
             ligne = "de %d à %d %s" % (cpt[0], cpt[1], mot)
-        morceaux.append("<h2>%s</h2><p>%s</p>" % (titre, ligne))
+        extra = ""
+        if supplementaires and index < len(supplementaires) and supplementaires[index]:
+            extra = "<p>%s</p>" % supplementaires[index]
+        morceaux.append("<h2>%s</h2><p>%s</p>%s" % (titre, ligne, extra))
     return ('<html><body><div id="dnn_ContentPane">' + "".join(morceaux)
             + "</div><footer>x</footer></body></html>")
 
@@ -445,8 +454,17 @@ def _self_test():
                 rows[pk_cpt] = ligne
         return rows
 
+    # La PREMIERE section du jeu d'essai porte UNE SECONDE ligne numerotee apres
+    # son compteur. Sans elle, la lecture "premiere ligne numerotee" et la
+    # lecture "derniere ligne numerotee" se confondraient, et un mutant
+    # "derniere ligne" passerait sans etre vu.
+    SUPPLEMENTAIRE = "Duree conseillee : 45 minutes"
+
     def page_synth(ordre, mot="joueurs"):
-        return _page_synth([TITRE[v] for v in ordre], [COMPTEUR[v] for v in ordre], mot=mot)
+        supplementaires = [SUPPLEMENTAIRE if i == 0 else None
+                           for i, _v in enumerate(ordre)]
+        return _page_synth([TITRE[v] for v in ordre], [COMPTEUR[v] for v in ordre],
+                           mot=mot, supplementaires=supplementaires)
 
     def positions_differentes(a, b):
         return sum(1 for x, y in zip(a, b) if x != y)
@@ -545,6 +563,31 @@ def _self_test():
     l9, _ = lignes_de_langue(page_fa("بازیکن"), cartes_fa(""), "fa")
     joue("mot persan absent des cartes",
          bool(l9) and all(verdict(x) == "MOT ABSENT" for x in l9))
+
+    # 9. mutant : la lecture "derniere ligne numerotee" (au lieu de la premiere).
+    #    La section qui porte une seconde ligne numerotee rend les deux lectures
+    #    DIFFERENTES : le mutant est vu, il ne passe pas.
+    def derniere_ligne_nombree(lignes):
+        for ligne in reversed(lignes):
+            if re.search(r"\d", ligne):
+                return ligne
+        return None
+
+    def sections_dernier(brut):
+        out = []
+        for titre, corps in site_sections(brut):
+            lignes = [x.strip() for x in corps.split("\n") if x.strip()]
+            ligne = derniere_ligne_nombree(lignes)
+            if ligne is not None:
+                out.append((titre, ligne, chiffres(ligne)))
+        return out
+
+    premiere = sections_numerotees(page)
+    derniere = sections_dernier(page)
+    joue("mutant \u00ab derniere ligne numerotee \u00bb (section a deux lignes numerotees)",
+         bool(premiere) and bool(derniere)
+         and premiere[0][2] != derniere[0][2]
+         and premiere[0][2] == list(COMPTEUR[ordre_site[0]]))
 
     if len(joues) < 10:
         echecs.append("moins de 10 verifications jouees (%d) — l'auto-test s'est vide"

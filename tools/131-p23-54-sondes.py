@@ -73,6 +73,7 @@ import unicodedata  # noqa: F401  (garde : les sondes ne normalisent pas le text
 import urllib.error
 import urllib.parse
 import urllib.request
+from html import unescape
 
 DEFAULT_BASE = "https://www.argumentum.games"
 LANGS = ["fr", "en", "ru", "pt", "es", "ar", "fa", "zh"]
@@ -196,10 +197,15 @@ def get(url, timeout=45):
 
 
 def visible(html):
-    """Texte visible : hors script/style, sans les balises, entities HTML debarrassees."""
+    """Texte visible : hors script/style, sans les balises, entities HTML RESOLUES.
+
+    Les entities sont decodees (unescape) et non effacees : un nom ecrit
+    "Faux &eacute; dilemme" reste visible, la ou une suppression le rendait
+    introuvable.
+    """
     html = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", html)
     txt = re.sub(r"(?s)<[^>]+>", " ", html)
-    txt = re.sub(r"&#\d+;|&[a-zA-Z]+;", " ", txt)
+    txt = unescape(txt)
     return " ".join(txt.split())
 
 
@@ -431,6 +437,13 @@ def self_test():
 
     assert "Ложная дилемма" in visible(plein), "le texte visible doit contenir le nom"
     assert "Ложная дилемма" not in visible(vide), "la page vide ne contient pas de nom"
+
+    # entities HTML : elles sont RESOLUES, pas effacees. Un nom ecrit avec une
+    # entity doit rester visible (il disparaitait de la mesure avant).
+    encode = plein.replace("\u041b\u043e\u0436\u043d\u0430\u044f \u0434\u0438\u043b\u0435\u043c\u043c\u0430",
+                           "Faux &eacute; dilemme")
+    assert "Faux \u00e9 dilemme" in visible(encode), "une entity doit etre resolue"
+    assert "Faux &eacute; dilemme" not in visible(encode), "l'entity ne doit pas rester brute"
 
     # mutant : le nom disparait du visible => le temoin de contenu doit tomber a 0
     mutant = plein.replace("Ложная дилемма", "XXXXX")
