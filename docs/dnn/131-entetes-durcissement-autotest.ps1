@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  #131 (P23-65, P23-73) - self-test of 131-entetes-durcissement.ps1 on SYNTHETIC web.config files only.
+  #131 (P23-65, P23-73, P23-67) - self-test of 131-entetes-durcissement.ps1 on SYNTHETIC web.config files only.
 
 .DESCRIPTION
   The script under test edits the served web.config. This self-test never comes near it: every case
@@ -25,6 +25,12 @@
       the refusals (absent, twice, misplaced, no attribute, another value, already "true"), a file
       without <customHeaders> nor <httpCookies>, an odd tag, two look-alikes, UTF-16 ; six mutants
   C10 the fake secret marker is printed by NO run
+  C13 (P23-67) the order of the document: a <remove> AFTER the <add> of a wanted name (REFUSE exit 2,
+      file intact, no backup) ; the same two lines the other way round, the shape of the served file
+      (read "deja en place", written bytes exact) ; the explicit rule of case (<ADD>, <REMOVE>, <CLEAR>,
+      <Remove> refused like an unknown child) ; two mutants: back to reading the <add> only (the defect
+      is reproduced: "deja en place" said of a header that is not served, and the file is written),
+      and the case ignored again (<CLEAR> and <REMOVE> pass as known, and the file is written)
 
   Windows PowerShell 5.1. Writes ONLY under -Out, which must not exist.
 
@@ -245,7 +251,7 @@ $before = Sha $c.cfg
 $r = Run $Script $c.root @()
 Check ($r.code -eq 2 -and $r.out -match 'REFUSE') 'C11 an unknown child is still REFUSED (exit 2)' ('exit ' + $r.code)
 Check ((Sha $c.cfg) -eq $before) 'C11b file untouched' 'file changed'
-$needle3 = "'Element' -and `$_.LocalName -ne 'add' -and `$_.LocalName -ne 'remove' -and `$_.LocalName -ne 'clear' })"
+$needle3 = "'Element' -and `$_.LocalName -cne 'add' -and `$_.LocalName -cne 'remove' -and `$_.LocalName -cne 'clear' })"
 $needle4 = '        $endOff = $ls' + "`r" + "`n" + '    } else {'
 $needle4 = $needle4.Replace("`r`n", "`n")
 if (-not $srcText.Contains($needle3) -or -not $srcText.Contains($needle4)) { 'RESULT|FAIL|mutant-needle-absent-3-4'; exit 1 }
@@ -460,6 +466,119 @@ $c = New-Case 'c12m10' $anonBase $utf8 $true
 $before = Sha $c.cfg
 $r = Run $m10 $c.root ($pal + @('-BackupDir', $c.bak, '-Apply'))
 Check ($r.code -eq 1 -and $r.out.Contains('REFUSE (1) : le document resultant') -and $r.out.Contains('cookieRequireSSL ne serait pas "true"') -and -not $r.out.Contains('ARRET INATTENDU') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C12 mutant 10 (the resulting value is "1"): with -Apply nothing written - the check of the value names it' ('exit ' + $r.code + ' ' + $r.out)
+
+# ---- C13 (P23-67) the order of the document, and the explicit rule of case
+$nosniff = '        <add name="X-Content-Type-Options" value="nosniff" />' + $nl
+$rmNosniff = '        <remove name="X-Content-Type-Options" />' + $nl
+$referrer = '        <add name="Referrer-Policy" value="strict-origin-when-cross-origin" />' + $nl
+$afterText = $base.Replace($frame, $frame + $nosniff + $rmNosniff)
+$served = $base.Replace($frame, $rmNosniff + $nosniff + $frame)
+if ($afterText -eq $base -or $served -eq $base) { 'RESULT|FAIL|c13-template-absent'; exit 1 }
+$rmMsg = '<remove name="X-Content-Type-Options"> APRES le <add> du meme nom'
+# <add X/> then <remove X/>: the header is not served. REFUSE (exit 2), file intact, no backup.
+$c = New-Case 'c13a' $afterText $utf8 $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @()
+Check ($r.code -eq 2 -and $r.out.Contains('REFUSE (2)') -and $r.out.Contains($rmMsg) -and -not $r.out.Contains('deja en place') -and -not $r.out.Contains('ARRET INATTENDU')) 'C13 <add X/> puis <remove X/> : REFUSE exit 2 (dry-run)' ('exit ' + $r.code + ' ' + $r.out)
+Check ((Sha $c.cfg) -eq $before) 'C13 <add X/> puis <remove X/> : fichier intact (dry-run)' 'file changed'
+$r = Run $Script $c.root @('-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 2 -and $r.out.Contains('REFUSE (2)') -and $r.out.Contains($rmMsg) -and -not $r.out.Contains('EFFECTUE')) 'C13 <add X/> puis <remove X/> : REFUSE exit 2 avec -Apply' ('exit ' + $r.code + ' ' + $r.out)
+Check ((Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C13 <add X/> puis <remove X/> avec -Apply : fichier intact, aucune sauvegarde' 'file changed or backup written'
+# the other wanted name, Referrer-Policy, and palier 3: the same refusal
+$c = New-Case 'c13a2' ($base.Replace($frame, $frame + $referrer + '        <remove name="Referrer-Policy" />' + $nl)) $utf8 $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @()
+Check ($r.code -eq 2 -and $r.out.Contains('<remove name="Referrer-Policy"> APRES le <add> du meme nom') -and (Sha $c.cfg) -eq $before) 'C13 <add Referrer-Policy/> puis <remove Referrer-Policy/> : REFUSE exit 2, fichier intact' ('exit ' + $r.code + ' ' + $r.out)
+$c = New-Case 'c13a3' ($base.Replace($frame, $frame + '        <add name="Strict-Transport-Security" value="max-age=300" />' + $nl + '        <remove name="Strict-Transport-Security" />' + $nl)) $utf8 $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @('-Palier', '3')
+Check ($r.code -eq 2 -and $r.out.Contains('<remove name="Strict-Transport-Security"> APRES le <add> du meme nom') -and (Sha $c.cfg) -eq $before) 'C13 palier 3, <add HSTS/> puis <remove HSTS/> : REFUSE exit 2, fichier intact' ('exit ' + $r.code + ' ' + $r.out)
+
+# the same two lines the other way round -- the shape of the served file (its 5 <remove> all stand
+# before the <add> of the same names, measured 2026-12-04): harmless, read "deja en place"
+$c = New-Case 'c13b' $served $utf8bom $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @()
+Check ($r.code -eq 0 -and $r.out.Contains('deja en place : <add name="X-Content-Type-Options" />') -and -not $r.out.Contains('REFUSE') -and (Sha $c.cfg) -eq $before) 'C13 <remove X/> AVANT <add X/> : lu deja en place, sortie 0, rien ecrit' ('exit ' + $r.code + ' ' + $r.out)
+$r = Run $Script $c.root @('-BackupDir', $c.bak, '-Apply')
+$afterB = [System.IO.File]::ReadAllBytes($c.cfg)
+Check ($r.code -eq 0) 'C13 <remove X/> AVANT <add X/> : apply exit 0' ('exit ' + $r.code + ' ' + $r.out)
+$wantServed = $base.Replace($frame, $rmNosniff + $nosniff + $frame + $referrer).Replace('requireSSL="false"', 'requireSSL="true"')
+Check ([System.Convert]::ToBase64String($afterB) -ceq [System.Convert]::ToBase64String([byte[]](@(0xEF, 0xBB, 0xBF) + $utf8.GetBytes($wantServed)))) 'C13 <remove X/> AVANT <add X/> : les octets ecrits sont exactement les attendus (seul Referrer-Policy est ajoute)' 'bytes differ'
+$doc3 = New-Object System.Xml.XmlDocument
+$doc3.LoadXml([System.IO.File]::ReadAllText($c.cfg))
+$kids3 = @($doc3.SelectSingleNode('/configuration/system.webServer/httpProtocol/customHeaders').ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.LocalName + ':' + $_.GetAttribute('name') })
+Check (($kids3 -join '|') -ceq (@('remove:X-Content-Type-Options', 'add:X-Content-Type-Options', 'add:X-Frame-Options', 'add:Referrer-Policy') -join '|')) 'C13 <remove X/> AVANT <add X/> : les deux lignes restent a leur place, l entree nouvelle vient en dernier' ($kids3 -join '|')
+
+# the rule of case is explicit: another spelling than the lower-case one is refused like an unknown child
+function Check-CaseRefusal([string]$name, [string]$text, [string]$tag, [string]$label) {
+    $c = New-Case $name $text $utf8 $true
+    $before = Sha $c.cfg
+    $r = Run $Script $c.root @('-BackupDir', $c.bak, '-Apply')
+    Check ($r.code -eq 2 -and $r.out.Contains('REFUSE (2)') -and $r.out.Contains('element(s) inconnus (<' + $tag + '>)') -and -not $r.out.Contains('EFFECTUE') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) $label ('exit ' + $r.code + ' ' + $r.out)
+}
+Check-CaseRefusal 'c13c1' ($mix.Replace('<clear />', '<CLEAR />')) 'CLEAR' 'C13 <CLEAR /> : REFUSE exit 2, fichier intact'
+Check-CaseRefusal 'c13c2' ($mix.Replace('<remove name="X-Powered-By" />', '<REMOVE name="X-Powered-By" />')) 'REMOVE' 'C13 <REMOVE> : REFUSE exit 2, fichier intact'
+Check-CaseRefusal 'c13c3' ($mix.Replace('<remove name="X-Powered-By" />', '<Remove name="X-Powered-By" />')) 'Remove' 'C13 <Remove> : REFUSE exit 2, fichier intact'
+Check-CaseRefusal 'c13c4' ($base.Replace('<add name="X-Frame-Options"', '<ADD name="X-Frame-Options"')) 'ADD' 'C13 <ADD> : REFUSE exit 2, fichier intact'
+
+# a synthetic replica of the shape of the SERVED file (measured 2026-12-04, read only: 5 <remove> then
+# 6 <add>, every tag lower case; the values of the entries the script does not touch are dummies here):
+# the new refusal must NOT fire on it, and the palier 3 entry goes after the <remove> of its name.
+$servedShape = $base.Replace($frame, (
+    '        <remove name="X-Powered-By" />' + $nl +
+    '        <remove name="X-XSS-Protection" />' + $nl +
+    '        <remove name="X-Frame-Options" />' + $nl +
+    '        <remove name="X-Content-Type-Options" />' + $nl +
+    '        <remove name="Strict-Transport-Security" />' + $nl +
+    '        <add name="X-XSS-Protection" value="dummy" />' + $nl +
+    $frame + $nosniff +
+    '        <add name="Content-Security-Policy" value="dummy" />' + $nl +
+    $referrer +
+    '        <add name="Permissions-Policy" value="dummy" />' + $nl))
+if ($servedShape -eq $base) { 'RESULT|FAIL|c13d-template-absent'; exit 1 }
+$c = New-Case 'c13d1' $servedShape $utf8 $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @()
+Check ($r.code -eq 0 -and -not $r.out.Contains('REFUSE') -and $r.out.Contains('deja en place : <add name="X-Content-Type-Options" />') -and $r.out.Contains('deja en place : <add name="Referrer-Policy" />') -and $r.out.Contains('a changer : <httpCookies>') -and (Sha $c.cfg) -eq $before) 'C13 replica of the served shape, palier 1 : the two wanted entries read deja en place, exit 0, nothing written' ('exit ' + $r.code + ' ' + $r.out)
+$c = New-Case 'c13d2' $servedShape $utf8 $true
+$r = Run $Script $c.root @('-Palier', '3')
+Check ($r.code -eq 0 -and -not $r.out.Contains('REFUSE') -and $r.out.Contains('a ajouter avant </customHeaders>') -and $r.out.Contains('Strict-Transport-Security')) 'C13 replica of the served shape, palier 3 : the entry is planned (the <remove> of its name stands before), exit 0' ('exit ' + $r.code + ' ' + $r.out)
+$c = New-Case 'c13d3' $servedShape $utf8bom $true
+$r = Run $Script $c.root @('-Palier', '3', '-BackupDir', $c.bak, '-Apply')
+$hsts = '        <add name="Strict-Transport-Security" value="max-age=300" />' + $nl
+$wantShape = $servedShape.Replace('        <add name="Permissions-Policy" value="dummy" />' + $nl, '        <add name="Permissions-Policy" value="dummy" />' + $nl + $hsts)
+$afterD = [System.IO.File]::ReadAllBytes($c.cfg)
+Check ($r.code -eq 0) 'C13 replica of the served shape, palier 3 with -Apply : exit 0' ('exit ' + $r.code + ' ' + $r.out)
+Check ([System.Convert]::ToBase64String($afterD) -ceq [System.Convert]::ToBase64String([byte[]](@(0xEF, 0xBB, 0xBF) + $utf8.GetBytes($wantShape)))) 'C13 replica of the served shape, palier 3 : the HSTS entry is written AFTER the <remove> of its name - the header will be served' 'bytes differ'
+$r = Run $Script $c.root @('-Palier', '3', '-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 0 -and $r.out.Contains('DEJA PRESENT')) 'C13 replica of the served shape, palier 3 : the second apply says DEJA PRESENT' ('exit ' + $r.code + ' ' + $r.out)
+
+# ---- C13 mutants 11 and 12: copies of the script, ONE change each. Each must FAIL the acceptance.
+# 11: back to reading the <add> only. The defect is reproduced: with -Apply the mutant says "deja
+# en place" a header that is not served, and writes.
+$needle11 = 'if ($same.Count -gt 0 -and ($removedAfter -contains $w.name)) {'
+if (-not $srcText.Contains($needle11)) { 'RESULT|FAIL|mutant-needle-absent-11'; exit 1 }
+$m11 = Join-Path $mutDir 'mutant11.ps1'
+[System.IO.File]::WriteAllText($m11, $srcText.Replace($needle11, 'if ($false) {'), $bomEnc)
+$c = New-Case 'c13m11' $afterText $utf8 $true
+$before = Sha $c.cfg
+$r = Run $m11 $c.root @('-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 0 -and $r.out.Contains('deja en place : <add name="X-Content-Type-Options" />') -and $r.out.Contains('EFFECTUE') -and -not $r.out.Contains('REFUSE') -and -not $r.out.Contains('ARRET INATTENDU')) 'C13 mutant 11 (retour a la lecture des seuls <add>) : avec -Apply il dit deja en place un en-tete qui n est pas servi, et ecrit' ('exit ' + $r.code + ' ' + $r.out)
+$docM = New-Object System.Xml.XmlDocument
+try { $docM.LoadXml([System.IO.File]::ReadAllText($c.cfg)) } catch { }
+$kidsM = @()
+if ($docM.DocumentElement) { $kidsM = @($docM.SelectSingleNode('/configuration/system.webServer/httpProtocol/customHeaders').ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.LocalName + ':' + $_.GetAttribute('name') }) }
+Check (($kidsM -join '|') -ceq 'add:X-Frame-Options|add:X-Content-Type-Options|remove:X-Content-Type-Options|add:Referrer-Policy') 'C13 mutant 11 : dans le fichier ecrit le <remove> suit toujours le <add> - l en-tete n est pas servi' ($kidsM -join '|')
+$mutantRefused = ($r.code -eq 2 -and $r.out.Contains('REFUSE (2)') -and (Sha $c.cfg) -eq $before)
+Check (-not $mutantRefused) 'C13 mutant 11 (retour a la lecture des seuls <add>) : le cas <add X/> puis <remove X/> n est plus refuse - le mutant echoue au critere d acceptation' ('exit ' + $r.code + ' ' + $r.out)
+# 12: the case ignored again (-ne in the place of -cne). <CLEAR> and <REMOVE> pass as known, the file is written.
+$m12 = Join-Path $mutDir 'mutant12.ps1'
+[System.IO.File]::WriteAllText($m12, $srcText.Replace($needle3, "'Element' -and `$_.LocalName -ne 'add' -and `$_.LocalName -ne 'remove' -and `$_.LocalName -ne 'clear' })"), $bomEnc)
+$c = New-Case 'c13m12' ($mix.Replace('<clear />', '<CLEAR />').Replace('<remove name="X-Powered-By" />', '<REMOVE name="X-Powered-By" />')) $utf8 $true
+$before = Sha $c.cfg
+$r = Run $m12 $c.root @('-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 0 -and $r.out.Contains('EFFECTUE') -and -not $r.out.Contains('REFUSE') -and -not $r.out.Contains('ARRET INATTENDU') -and (Sha $c.cfg) -cne $before) 'C13 mutant 12 (la casse ignoree a nouveau) : <CLEAR> et <REMOVE> passent pour connus et le fichier est ecrit - le mutant echoue au critere d acceptation' ('exit ' + $r.code + ' ' + $r.out)
 
 # ---- C10 no run printed the fake secret
 Check (-not $script:Leaked) 'C10 no run printed the fake secret marker' 'marker printed'
