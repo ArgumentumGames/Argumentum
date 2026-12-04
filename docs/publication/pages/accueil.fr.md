@@ -2,13 +2,13 @@
 
 **Épic :** #2173 · **Grain :** P24-83 · **Issue :** #2472 · **Lane :** po-2024 · **Date :** 2026-12-03
 **Cible :** app 33 du registre `docs/dnn-localization/eav-content.csv` · **Page servie :** `https://www.argumentum.games/`
-**Révisé :** 2026-12-04 — deux corrections de la contre-lecture po-2023 : **treize** profils servis (et non douze), et le titre **servi** du profil n° 3 (§2.2) ; puis seconde lecture du même retour : le doublon n'est exact **qu'en français**, le compte des items se fait par `app-accordion4-title`, et la taille de la page servie varie d'une requête à l'autre ; puis troisième lecture du même retour : « Citoyen concerné » est le **cinquième** profil servi (et non le treizième), le doublon n'est exact qu'au champ `Text` — au champ `Title`, seuls `ru` et `zh` diffèrent — et une désactivation perdrait **7 textes et 2 titres** ; puis quatrième lecture du même retour : la répartition **13 + 2** des items d'accordéon sur la page entière (13 dans le panneau du module 578, 2 dans le module 600 — « Contactez-nous », « Inscription à la Newsletter ») est écrite au §1, et la **taille de la page** y est datée plutôt que présentée comme une mesure stable.
+**Révisé :** 2026-12-04 — deux corrections de la contre-lecture po-2023 : **treize** profils servis (et non douze), et le titre **servi** du profil n° 3 (§2.2) ; puis seconde lecture du même retour : le doublon n'est exact **qu'en français**, le compte des items se fait par `app-accordion4-title`, et la taille de la page servie varie d'une requête à l'autre ; puis troisième lecture du même retour : « Citoyen concerné » est le **cinquième** profil servi (et non le treizième), le doublon n'est exact qu'au champ `Text` — au champ `Title`, seuls `ru` et `zh` diffèrent — et une désactivation perdrait **7 textes et 2 titres** ; puis quatrième lecture du même retour : la répartition **13 + 2** des items d'accordéon sur la page entière (13 dans le panneau du module 578, 2 dans le module 600 — « Contactez-nous », « Inscription à la Newsletter ») est écrite au §1, et la **taille de la page** y est datée plutôt que présentée comme une mesure stable ; puis lecture du fusionneur (ai-01, c.7411673522) : la correction du texte resté hors de sa balise est étendue aux **cinq autres langues** (35 cellules de plus, **42** au total) et la taille de la page servie **suit l'agent HTTP** — 82 508 o sans agent navigateur, 83 233 o avec — au lieu de « varier d'une requête à l'autre ».
 
 Ce fichier est la source française de la page d'accueil. Il ne part pas en ligne : l'owner le lit, puis le texte entre dans le registre, passe dans la chaîne de traduction de #2182, et web2 l'injecte après un essai à blanc publié et le feu vert d'ai-01. **Le texte des règles et le contenu des cartes ne sont pas touchés** (`AGENTS.md` §7).
 
 ## 1. Ce que la page sert aujourd'hui (mesuré)
 
-Relevé du 2026-12-03 sur la page publique, en lecture seule (`curl -sS -L https://www.argumentum.games/`) : **la taille n'est pas une mesure stable** — **83 233 octets** au relevé du 2026-12-03, **82 431** et **82 508** au recontrôle du 2026-12-04 (82 508 pour po-2023 à 05:32Z comme pour ma relecture du 04/12), 83 233 pour une autre requête du 04/12 : c'est une page dynamique — **ce qui ne varie pas** est le panneau des profils : **13** items (module 578), mêmes titres, et **15** marqueurs `font-weight: 400;">` sur la page entière :
+Relevé du 2026-12-03 sur la page publique, en lecture seule (`curl -sS -L https://www.argumentum.games/`) : **la taille suit l'agent HTTP, pas l'instant** — **82 508 octets** sans agent navigateur (`curl`, `Wget`, `Python-urllib`, `Python-requests` : 9 requêtes sur 9), **83 233 octets** avec (`Mozilla/5.0`, Chrome 131, Firefox 133, HeadlessChrome : 9 sur 9), **82 401 octets** sans `User-Agent` du tout (2 sur 2), et une autre taille encore quand l'URL porte un paramètre (82 754 octets pour `?nocache=t241`, 1 requête ; 81 996 pour celui de po-2023, rapporté) — mesuré le 2026-12-04 en octets bruts du corps HTTP, 21 requêtes. *Corrigé :* une première version écrivait que la taille « n'est pas une mesure stable » (82 431, 82 508 et 83 233 lus comme une variation d'une requête à l'autre). **82 974** est le nombre de **caractères** de la page à agent navigateur (83 233 octets), pas une taille ; **82 431** n'a été revu par aucune des 21 requêtes — il est retiré. **Ce qui ne varie pas**, quel que soit l'agent, est le panneau des profils : **13** items (module 578), mêmes titres, et **15** marqueurs `font-weight: 400;">` sur la page entière :
 
 - une introduction « **Bienvenue** » de **trois phrases**, puis un bouton « Acheter le jeu » ;
 - le panneau « **À qui s'adresse Argumentum ?** Cliquez pour en savoir plus : » et **treize** profils d'une à quatre phrases ;
@@ -17,7 +17,7 @@ Relevé du 2026-12-03 sur la page publique, en lecture seule (`curl -sS -L https
 Trois constats mesurés :
 
 1. **Treize profils servis.** Le panneau du module 578 porte **13** items d'accordéon, comptés par le sélecteur `app-accordion4-title` (13 occurrences dans le panneau) : le compte par `data-accordion-parent` en donne **14**, parce qu'il compte aussi la déclaration de l'option (`"attrParent":"data-accordion-parent"`). Sur la **page entière**, les items se répartissent **13 + 2** : les treize du panneau (module 578) et deux dans le module 600 — « Contactez-nous » et « Inscription à la Newsletter » ; le compte par `data-accordion-parent` y donne **17**, dont **2** déclarations. Le registre porte **quatorze** textes qui commencent par « Vous » : un seul n'est pas servi — `39622E28-…`, **doublon exact en français** de `22735AB5-…` (même titre, même texte, 642 caractères) ; **les sept autres traductions du champ `Text` diffèrent** (en 554/559, ru 557/547, pt 545/544, es 597/601, ar 418/412, fa 499/506, zh 185/185 — pour le chinois, la même longueur mais un contenu différent) ; au champ `Title`, en revanche, `en`, `pt`, `es`, `ar` et `fa` sont **identiques** et seuls `ru` et `zh` diffèrent. `F94D9E30-…` (« Les amis d'Argumentum ») appartient à la page Amis et son texte commence par « Ils » : il n'a jamais fait partie des quatorze. **Le compte par le motif `font-weight: 400;">` trompe** : il en trouve 15 — 3 paragraphes d'introduction et 12 profils — parce que le **cinquième servi**, « Citoyen concerné » (`FB989A3B-…`), ne porte **aucun `<span>`** dans son texte (`<p>Vous essayez de prendre vos responsabilités…`). Un `grep` de ce motif ne peut pas le voir ; le comptage par les items d'accordéon, oui. *(Corrigé le 2026-12-04 après la contre-lecture de la PR.)*
-2. **Sept profils sur treize portent un « V » hors de sa balise.** Dans le HTML servi, le texte commence par `<p>V<span style="font-weight: 400;">ous…` : le « V » initial est rejeté hors du `<span>` qui porte le reste du mot. C'est un reste de copier-coller. **Le registre porte exactement la même forme** — la correction appartient donc au registre, et elle est faite dans cette PR (§3).
+2. **Sept profils sur treize portent leur première lettre hors de sa balise.** Dans le HTML servi, le texte commence par `<p>V<span style="font-weight: 400;">ous…` : le « V » initial est rejeté hors du `<span>` qui porte le reste du mot. C'est un reste de copier-coller. **Le registre porte exactement la même forme dans les six langues qui la portent** — « W » ou « D » ou « Y » en anglais, « В », « С » ou « Х » en russe, « V » ou « Q » en portugais, « ¿Q », « ¿T », « ¿ » ou « C » en espagnol, « 您 » ou « 你 » en chinois ; l'arabe et le perse n'ont pas cette balise dans ces cellules — la correction appartient donc au registre, et elle est faite **dans les 42 cellules** dans cette PR (§3). *Corrigé le 2026-12-04 : la première version ne voyait que la colonne française.*
 3. **Deux profils ne parlent pas à leur public.** Le profil « Étudiant ou passionné de philosophie » porte la phrase d'un formateur (« Vous voulez familiariser **vos élèves** à une lecture critique… ») ; et le texte du profil « Formateur, lycéen, jeune adulte » est le même que celui du doublon.
 
 ## 2. Les cellules cibles
@@ -44,7 +44,7 @@ Ce qui n'est pas dans cette PR : le contenu de la liste des Actus, le menu, le p
 
 ### 2.2 Le panneau des profils — proposition, profil par profil
 
-L'ordre est celui de la page servie. « Garder » veut dire : le texte est déjà propre à son public, on n'y touche pas (au-delà du « V »). « Réécrire » : le texte est générique ou ne parle pas à son public ; la proposition est en §2.3. Les titres sont ceux que la page **sert** ; pour un profil, le registre dit autre chose (note sous le tableau).
+L'ordre est celui de la page servie. « Garder » veut dire : le texte est déjà propre à son public, on n'y touche pas (au-delà de la lettre hors balise). « Réécrire » : le texte est générique ou ne parle pas à son public ; la proposition est en §2.3. Les titres sont ceux que la page **sert** ; pour un profil, le registre dit autre chose (note sous le tableau).
 
 | # | Cellule | Titre servi | Proposition |
 |---:|---|---|---|
@@ -52,7 +52,7 @@ L'ordre est celui de la page servie. « Garder » veut dire : le texte est déj�
 | 2 | `22735AB5-C812-4F51-8EC6-D6D361F26562` | Formateur, lycéen, jeune adulte | **réécrire** — trois publics en un seul titre ; la proposition sépare l'usage du formateur de celui de l'élève |
 | 3 | `89A1007F-D665-4EAE-8BF5-F46D142E1258` | Étudiant ou professionnel du droit | **réécrire** — la phrase porte une coquille (« faire face à aux discours ») et deux questions mal ponctuées ; le titre servi et celui du registre divergent (« du » / « en », note ci-dessous) |
 | 4 | `3B1B930B-E312-4D08-96CA-BA9E948BBCA6` | Acteur de théâtre, d'improvisation, metteur en scène | **garder** — le propos est déjà propre à ce public |
-| 5 | `FB989A3B-9EB8-476D-8489-646CA3F1EEB1` | Citoyen concerné | **garder** — le propos est propre à son public (démocratie, désinformation), et ce texte ne porte pas le « V » hors balise |
+| 5 | `FB989A3B-9EB8-476D-8489-646CA3F1EEB1` | Citoyen concerné | **garder** — le propos est propre à son public (démocratie, désinformation), et ce texte ne porte pas de lettre hors balise |
 | 6 | `BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC` | Étudiant ou passionné de philosophie | **réécrire** — le texte parle à un professeur (« vos élèves »), pas à l'étudiant annoncé par le titre |
 | 7 | `A4E2C6C3-6F8C-49F8-AC5A-6E6C274ADF2E` | Étudiant en sciences politiques | **garder** — le propos est propre à ce public |
 | 8 | `F26B93ED-F4EF-4DB8-B34A-141FA5E4461A` | Journaliste | **garder** — le propos est propre à ce public |
@@ -86,9 +86,9 @@ L'ordre est celui de la page servie. « Garder » veut dire : le texte est déj�
 
 > Vous lisez de la philosophie et voulez aiguiser votre lecture critique — distinguer l'argument de la formule, l'objection de la manœuvre ? Argumentum rend familiers les procédés qui font passer un raisonnement faux pour un raisonnement juste : les textes s'en lisent ensuite avec un œil plus sûr.
 
-## 3. La correction du « V » — faite dans cette PR
+## 3. La correction du texte resté hors de sa balise — faite dans cette PR
 
-Les sept cellules concernées, mesurées sur le registre et sur la page servie :
+Les sept profils concernnés — leur cellule `Text`, dans chaque langue qui porte la balise —, mesurés sur le registre et sur la page servie :
 
 | Cellule | Titre |
 |---|---|
@@ -100,9 +100,23 @@ Les sept cellules concernées, mesurées sur le registre et sur la page servie :
 | `DF500297-38C0-4817-AC59-EADEE2EA9B60` | Étudiant en sciences cognitives |
 | `8B35E162-3233-4318-923C-6575AE03452D` | Syndicaliste |
 
-Le registre porte **sept** fois la forme française complète `<p>V<span style="font-weight: 400;">ous…` (colonne `fr`) ; la correction la remplace par `<p><span style="font-weight: 400;">Vous…`, **dans ces sept cellules et nulle part ailleurs** : après correction, la forme française n'a plus aucune occurrence et le fichier garde sa taille — 1 092 426 octets avant et après, mesuré sur les blobs git, les sept remplacements ayant la même longueur.
+Le registre porte **quarante-deux cellules** où le texte commence par une lettre — ou, en espagnol, par le « ¿ » d'ouverture — restée **hors** du `<span style="font-weight: 400;">` qui porte le reste du paragraphe :
 
-**Attention au motif nu.** La balise seule `<p>V<span style="font-weight: 400;">` apparaît **13** fois dans le fichier de `master` : **7 en `fr`** (corrigées ici) et **6 en `pt`**, où la même balise cassée coupe le mot portugais (« ocê… »). Cette PR ne touche pas le `pt` : c'est une autre langue, et la même correction y attend son grain. Deux pièges de comptage : la forme française (`…">ous`) donne 7, la balise nue en donne 13 ; et un `grep` du motif sur le fichier **brut** n'en trouve **aucune** — l'échappement CSV y double ses guillemets, la forme brute est `<p>V<span style=""font-weight: 400;"">`, présente 13 fois. Le compte se fait après analyse CSV, cellule par cellule.
+| Langue | Cellules | Forme (registre, colonne analysée) |
+|---|---:|---|
+| `fr` | 7 | `<p>V<span style="font-weight: 400;">ous…` |
+| `en` | 7 | `<p>W<span …>ould…`, `<p>D<span …>o…`, `<p>Y<span …>ou…` |
+| `ru` | 7 | `<p>В<span …>ы…`, `<p>С<span …>читаете…`, `<p>Х<span …>отите…` |
+| `pt` | 7 | `<p>V<span …>ocê…`, `<p>Q<span …>uer…` |
+| `es` | 7 | `<p>¿Q<span …>uiere…`, `<p>¿T<span …>e…`, `<p>¿<span …>Quieres…`, `<p>C<span …>onoces…` |
+| `zh` | 7 | `<p>您<span …>想…`, `<p>你<span …>是否…` |
+| `ar`, `fa` | 0 | ces cellules ne portent pas la balise |
+
+La correction déplace ce texte **dans** la balise (`<p>V<span style="font-weight: 400;">ous…` → `<p><span style="font-weight: 400;">Vous…`), **dans ces 42 cellules et nulle part ailleurs** : après correction, la forme n'a plus **aucune** occurrence dans le registre, et le fichier garde sa taille — **1 092 426 octets** avant et après, mesuré sur les blobs git, les 42 remplacements ayant la même longueur ; ses 216 CRLF et ses 5 333 LF sont inchangés.
+
+**Le périmètre, mesuré et non supposé.** Les **128** balises `font-weight: 400;">` du registre suivent toutes un `<p>` : 93 sont bien placées, 31 portent **une** lettre hors d'elles et 4 en portent **deux** (« ¿Q », « ¿T ») — soit **35** cellules défectueuses dans les cinq autres langues, plus les **7** de la colonne française. La sonde `<p>\w<span` n'en voit que **29** : le « ¿ » espagnol n'est pas un caractère de mot (`\w`), et les six cellules qu'elle ne voit pas portent le défaut comme les autres. C'est un invariant de **colonne**, pas de langue (`AGENTS.md` §4 : un invariant sur un champ texte vaut pour les huit colonnes ; le défaut signalé est une sonde, pas un périmètre) ; et une correction typographique ne demande pas d'arbitrage (`AGENTS.md` §7) — elle est faite dans les six langues.
+
+**Attention au motif nu.** Un `grep` du motif sur le fichier **brut** n'en trouve **aucune** : l'échappement CSV y double ses guillemets, la forme brute est `<p>V<span style=""font-weight: 400;"">`. Le compte se fait après analyse CSV, cellule par cellule ; sur le fichier brut, les 128 balises se comptent avec la forme échappée.
 
 Le titre de la rangée `89A1007F-…` de ce tableau est celui du registre (« en droit ») ; la page sert « du droit » (§2.2). C'est une correction typographique : elle ne demande pas d'arbitrage (`AGENTS.md` §7), et elle vaut dans les huit langues le jour où les cellules sont réinjectées.
 
