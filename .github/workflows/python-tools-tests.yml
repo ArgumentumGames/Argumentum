@@ -20,7 +20,7 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (25), avec la condition qui les autorise ici :
+#   CABLES A CE JOUR (26), avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
@@ -304,6 +304,29 @@
 #        demande le reseau vers le site public. Ce job eprouve la derivation, pas la
 #        mesure ; la valeur mesuree est datee et nommee dans le document de
 #        reference (docs/dnn/131-p23-66-origines-csp-2026-12-04.md).
+#        Condition d'execution documentee dans la docstring du fichier.
+#    26. tools/test_2173-w244-https-rewrite.py -- std-lib, OFFLINE, 5 tests + 14
+#        mutants, ~0,1 s. Eprouve le GABARIT DNNPlatform/web.config.example (le
+#        seul porteur versionne de la configuration IIS du site : #972 / #1049,
+#        DNNPlatform/web.config n'est jamais suivi) comme une DONNEE. Forme
+#        R1-R5 : le gabarit est suivi et le fichier vivant ne l'est pas ; une
+#        seule regle ; stopProcessing ; action 301 en https sur le meme hote,
+#        requete conservee ; trois conditions ETees -- {HTTPS} eteint, hote
+#        servi en clair, chemin hors de l'exemption ACME. Semantique R6 : 17
+#        vecteurs joues dans un petit modele des semantiques publiees du module
+#        URL Rewrite, qui suit la regle telle qu'elle est ecrite -- jamais ce
+#        qu'IIS fera. Les 14 mutants sont construits EN MEMOIRE sur l'arbre
+#        reel (le depot n'est jamais modifie) et chacun doit etre vu par la
+#        forme, et par la semantique quand elle peut le voir.
+#        Ce que ce job NE prouve PAS : que le module URL Rewrite est installe
+#        sur la machine cible (sans lui, IIS refuse le fichier entier, 500.19),
+#        ni qu'une reponse servie obeit a la regle (sondes du jour J, W2-42
+#        etape 3). Rouge = le gabarit a derive (exemption ACME retiree ou
+#        inversee, cible restee en http, requete perdue, borne d'hote perdue).
+#        Un seul appel externe : `git ls-files` (invariant #1049) ; si git
+#        manque, le test ECHOUE au lieu de se sauter.
+#        Cable par W2-46 (#2173). Mode isole (`-I`) : l'invocation ecrite
+#        dans la docstring du fichier.
 #        Condition d'execution documentee dans la docstring du fichier.
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -783,3 +806,29 @@ jobs:
         # chacun par le controle qui DOIT le voir (un mutant attrape par un autre
         # controle est un mutant attrape par accident).
         run: python tools/131-p23-66-origines-csp.py --self-test
+
+  w2-44-https-rewrite-contract:
+    name: HTTP to HTTPS rewrite contract (#2173, W2-44)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the HTTP to HTTPS rewrite contract (#2173, W2-44)
+        # 5 tests + 14 mutants, std-lib, OFFLINE. Eprouve le GABARIT
+        # DNNPlatform/web.config.example (le seul porteur versionne de la
+        # configuration IIS du site ; le fichier vivant n'est jamais suivi, #1049)
+        # comme une DONNEE : forme R1-R5 puis semantique R6, evaluees par un
+        # modele des semantiques publiees du module URL Rewrite (17 vecteurs,
+        # dont l'exemption ACME et ses voisins). Les 14 mutants sont construits
+        # EN MEMOIRE sur l'arbre reel : le depot n'est jamais modifie.
+        # Rouge = le gabarit a derive : exemption ACME retiree ou inversee,
+        # cible restee en http, requete perdue, borne d'hote perdue.
+        # Ne prouve ni que le module URL Rewrite est installe sur la cible
+        # (sans lui : 500.19), ni qu'une reponse servie obeit a la regle.
+        # Un seul appel externe : `git ls-files` ; si git manque, le test
+        # ECHOUE au lieu de se sauter. Le controle inverse est EMBARQUE dans la
+        # meme commande (test_mutants_tous_vus) : le contrat n'a pas de
+        # --self-test separe.
+        run: python -I tools/test_2173-w244-https-rewrite.py
