@@ -182,11 +182,56 @@ worker (non tranchante) :
 4. Après arbitrage T1/T1b/T2/T3 : une seule passe d'écriture cartes (si décision) + republication site +
    régén 8 langues dans la fenêtre — **jamais l'inverse** (le site n'alimente pas le dépôt).
 
+## 6. Re-mesure du 04/12/2026 — compteurs joueurs, 8 langues × 5 variantes (grain P23-63)
+
+Le §2 ne mesurait que le `fr` (une page publiée, une colonne CSV). L'instrument mesure
+désormais **40 lignes** — 8 langues × 5 variantes — site publié d'un côté, carte du dépôt
+de l'autre, **appariées par titre** : l'ordre des sections du site (école, bingo, moulin,
+beau, parlote) n'est pas celui des cartes (école, bingo, beau, moulin, parlote), et un
+appariement par **rang** produirait **2 faux écarts dans chacune des 8 langues** — compté
+et affiché par l'instrument, pas affirmé.
+
+Mesure du 04/12/2026 sur `origin/master`, pages publiques `www.argumentum.games` :
+
+| Langue | école | bingo | beau | moulin | parlote |
+|---|---|---|---|---|---|
+| fr · en · ru · pt · es · ar · fa · zh (8/8) | 3-10 | 1-20 | 1-8 | 2-8 | 4 |
+
+**40 lignes, 40 concordantes, 0 écart.** Chaque ligne compare la section du site et la ligne
+« Règles du jeu » de la carte du dépôt, dans la colonne de la langue (`Text`, `Text_en` …
+`Text_zh`), et contrôle en plus le mot « joueurs » des deux côtés (`بازیکن` en persan, avec
+les chiffres persans `۳`-`۱۰` lus comme des nombres).
+
+Ce que cette re-mesure change dans ce dossier :
+
+- **T1 (école) est soldé côté site** : le site publié sert **3-10**, comme la carte
+  `Rules_02`. La question « 4-10 est-il une évolution non répercutée ? » est supplantée par
+  la décision owner du 23/09 (« monter à 10 ») et la re-synchronisation qui a suivi ; la
+  mesure du §2 (site 4-10 / carte 4-8) reste un relevé **daté du 23/09**, pas un état courant.
+- **T1b (bingo) est soldé de la même façon** : site **1-20**, carte `Rules_07` **1-20**.
+- **T3 (« 5 joueurs et plus » : site seul, jamais cartes) n'est plus vraie** : la phrase est
+  désormais **PRÉSENTE** dans le CSV (1 occurrence) et `git log -S` compte **1 commit** ; le
+  relevé du §2 (0 commit) datait d'avant son entrée. Un « 0 commit » se relit toujours contre
+  le CSV lu, jamais seul.
+- **T2 (règle « à 3 ou 4 joueurs »)** n'est pas concerné : il porte sur des sections (jury,
+  pioches), pas sur le compteur. Inchangé.
+
+Ce que cette re-mesure **n'établit pas** : aucune lecture du *sens* des textes (un compteur
+est un nombre, pas une règle) ; rien au-delà du compteur dans `es`/`ar`/`fa`/`zh` ; rien sur
+la préprod (elle se sonde par `--base`).
+
 ## Reproductibilité
 
 ```bash
-python docs/corpus/rules-site-vs-cards.py   # depuis la racine, lecture seule, ~15 s
+python docs/corpus/rules-site-vs-cards.py                # 8 langues, lecture seule, 7,4 s mesurées le 04/12
+python docs/corpus/rules-site-vs-cards.py --langs en,fa  # sous-ensemble de langues
+python docs/corpus/rules-site-vs-cards.py --self-test    # mutants hors ligne, aucun réseau
 ```
+
+Les verdicts (CONCORDANT / ECART / NON APPARIE / COMPTEUR CARTE ABSENT / MOT ABSENT) sont
+calculés ; les écarts site↔cartes sont des résultats, pas des échecs (code de sortie 0).
+Le contrôle inverse du §3bis reste valable ; `--self-test` le rejoue sans réseau, et c'est
+lui qui prouve que l'instrument peut rougir (un mutant non vu ⇒ code 2).
 
 ---
 *po-2023 (worker lane) — signale, ne déclare pas PASS · arbitrage : owner & ai-01*
