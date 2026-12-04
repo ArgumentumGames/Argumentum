@@ -663,3 +663,24 @@ jobs:
         # l'agregateur sur une fixture temporaire -- dont « option omise + hote faux
         # => exit 2 » et son controle. Un exit 2 est une garde rouge, pas une panne.
         run: python tools/131-w238-mindmap-links.py --selftest
+
+  page-title-articles-contract:
+    name: Article page title contract (#2173, P23-64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the article page title contract (#2173, P23-64)
+        # 3 regles, 3 mutants, std-lib, OFFLINE. Eprouve le TEXTE des trois vues de
+        # detail de l'app News5 (bs3, bs4, bs5) et EVALUE l'expression passee a
+        # `page.SetTitle` pour recomposer le titre final : le skin compose
+        # "Actus | Argumentum", 2sxc y prepend sa valeur, et la jonction doit porter
+        # un separateur " | " (mesure du 04/12/2026 : le titre servi collait l'onglet
+        # au titre de l'article). Ne prouve ni compilation ni depot.
+        run: python tools/test_2173-titre-page-articles.py
+
+      - name: Inverse control of the contract (#2173, P23-64) - a blinded rule must exit 1
+        # controle inverse : une regle aveuglee doit laisser le mutant survivre AVEC code 1
+        run: python tools/test_2173-titre-page-articles.py --self-test

@@ -23,7 +23,11 @@
   }
 
   page.AddMeta("description", Tags.Strip(article.Teaser));
-  page.SetTitle(newsHelpers.DateShortGregorian(article.Date) + " - " + article.Title);
+  // #2173: 2sxc PREPEND this value to the title the skin already composed
+  // ("Actus | Argumentum"). Without the trailing separator the article title was
+  // glued to the tab name ("...depot reproductibleActus | Argumentum"). Same
+  // convention as Gallery7/bs3/_Album.cshtml and Glossary3.
+  page.SetTitle(newsHelpers.DateShortGregorian(article.Date) + " - " + article.Title + " | ");
 }
 
 <div class="app-news5 app-news5-detail" @Edit.TagToolbar(article)>
