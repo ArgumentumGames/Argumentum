@@ -14,6 +14,16 @@
       Existing entries are never rewritten: a same-named entry with another value REFUSES the run.
     - <system.web><httpCookies requireSSL="..."> is set to "true". The node must already exist.
 
+  Palier 2 (-Palier 2): Content-Security-Policy-Report-Only, one entry whose value is -CspPolicy.
+    The default is the value measured by P23-66 (2026-12-04, 88 pages, read only), copied verbatim
+    from docs/dnn/131-p23-66-origines-csp-2026-12-04.md. Report-Only blocks nothing: without
+    report-to / report-uri its reports reach the browser console only, and no collection point has
+    been chosen. The value is written verbatim or refused, never repaired: empty, off the printable
+    ASCII range, a character an XML attribute cannot carry, no default-src, or an empty directive
+    (two ";" in a row) is REFUSED (exit 2). This palier touches neither <httpCookies> nor
+    <anonymousIdentification>. A blocking Content-Security-Policy entry is not its business: the two
+    headers coexist and a browser applies both.
+
   Palier 3 (-Palier 3): HSTS, <add name="Strict-Transport-Security" value="max-age=N" />.
     N is -HstsMaxAge (300, 86400 or 31536000). Without -HstsConfirmeCertificat N is CAPPED at 300:
     a longer max-age is remembered by the browsers and cannot be taken back, so it is given only
@@ -75,7 +85,13 @@
 
 .PARAMETER Palier
   1 (default): nosniff, Referrer-Policy, requireSSL. 3: HSTS only.
+  2: Content-Security-Policy-Report-Only only, with the value of -CspPolicy.
   anonymousIdentification: cookieRequireSSL="true" on <anonymousIdentification>, nothing else.
+
+.PARAMETER CspPolicy
+  Value of the Content-Security-Policy-Report-Only entry (palier 2). Default: the value measured by
+  P23-66 and written in docs/dnn/131-p23-66-origines-csp-2026-12-04.md, directive for directive.
+  Given as one string, directives separated by "; ". Written verbatim or refused, never repaired.
 
 .PARAMETER ReferrerPolicy
   Value of the Referrer-Policy entry. Default: strict-origin-when-cross-origin.
@@ -103,7 +119,9 @@
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Root,
-    [ValidateSet('1', '3', 'anonymousIdentification')][string]$Palier = '1',
+    [ValidateSet('1', '2', '3', 'anonymousIdentification')][string]$Palier = '1',
+    # P23-66, measured 2026-12-04 on 88 served pages (read only). Verbatim: see the doc named above.
+    [string]$CspPolicy = "script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://d426a943.sibforms.com https://sibforms.com https://www.googletagmanager.com 'unsafe-inline'; style-src 'self' https://cdn.jsdelivr.net https://sibforms.com 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com https://www.googletagmanager.com; font-src 'self' https://fonts.cdnfonts.com; connect-src 'self' https://region1.google-analytics.com; frame-src 'self' https://d426a943.sibforms.com; object-src 'self'; default-src 'self'; base-uri 'self'",
     [ValidateSet('no-referrer', 'no-referrer-when-downgrade', 'same-origin', 'strict-origin', 'strict-origin-when-cross-origin')]
     [string]$ReferrerPolicy = 'strict-origin-when-cross-origin',
     [ValidateSet(300, 86400, 31536000)][int]$HstsMaxAge = 300,
@@ -147,6 +165,21 @@ if ($Palier -eq '1') {
     )
 } elseif ($anon) {
     $wanted = @()   # that palier adds no header entry
+} elseif ($Palier -eq '2') {
+    # The value is written verbatim into the attribute of one <add>, or refused: never repaired,
+    # never trimmed. Nothing here may be loosened silently - a CSP is a security policy.
+    if (-not $CspPolicy -or $CspPolicy.Trim().Length -eq 0) { Refuse 'palier 2 : -CspPolicy est vide' 2 }
+    if ($CspPolicy -cne $CspPolicy.Trim()) { Refuse 'palier 2 : -CspPolicy porte un espace au debut ou a la fin' 2 }
+    if ($CspPolicy -notmatch '^[\x20-\x7E]+$') { Refuse 'palier 2 : -CspPolicy porte un caractere hors ASCII imprimable (tabulation, saut de ligne, caractere accentue)' 2 }
+    # " < > & are refused by XML itself; a double quote would close the attribute. Refused here,
+    # by name, rather than by the parser two hundred lines further.
+    if ($CspPolicy -match '[<>&"]') { Refuse 'palier 2 : -CspPolicy porte < > & ou " : caractere impossible dans un attribut XML' 2 }
+    if ($CspPolicy -notmatch '(^|;\s*)default-src ') { Refuse 'palier 2 : -CspPolicy ne porte pas de directive default-src' 2 }
+    if ($CspPolicy -match ';\s*;') { Refuse 'palier 2 : -CspPolicy porte une directive vide (deux ; de suite)' 2 }
+    if ($CspPolicy -match ';\s*$') { Refuse 'palier 2 : -CspPolicy se termine par un ; - directive vide' 2 }
+    $wanted = @(
+        [ordered]@{ name = 'Content-Security-Policy-Report-Only'; value = $CspPolicy }
+    )
 } else {
     if ($HstsMaxAge -gt 300 -and -not $HstsConfirmeCertificat) {
         Refuse ('HSTS max-age=' + $HstsMaxAge + ' sans -HstsConfirmeCertificat : plafond 300 s (un max-age long est retenu par les navigateurs et ne se reprend pas)') 2
@@ -567,9 +600,16 @@ if (-not $Apply) {
     ''
     'DRY-RUN : rien n a ete ecrit'
     'pour appliquer (web2, apres relecture de ce dry-run par ai-01) :'
-    '   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Root "' + $Root + '" -Palier ' + $Palier + ' -BackupDir "<dossier hors de l arbre servi>" -Apply'
+    $cspArg = ''
+    if ($Palier -eq '2') { $cspArg = ' -CspPolicy "' + $CspPolicy + '"' }
+    '   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Root "' + $Root + '" -Palier ' + $Palier + $cspArg + ' -BackupDir "<dossier hors de l arbre servi>" -Apply'
     'effet de bord annonce : redemarrage du domaine d application du site (pas d iisreset)'
     if ($anon) { 'effet attendu, a mesurer par le temoin HTTP : attribut Secure sur le cookie .ASPXANONYMOUS' }
+    if ($Palier -eq '2') {
+        'rappels palier 2 : Report-Only ne bloque RIEN ; sans report-to / report-uri ses rapports ne vont'
+        'qu a la console du navigateur (aucun point de collecte choisi, P23-66) ; les pages d administration'
+        'connectees n ont pas ete mesurees et rapporteront des violations des qu un administrateur les ouvrira.'
+    }
     'retour arriere : Copy-Item -LiteralPath "<sauvegarde>" -Destination "' + $cfg + '" -Force'
     exit 0
 }
@@ -673,6 +713,7 @@ if (-not $contentOk -or -not $descOk) {
 '   sauvegarde : ' + $bak + ' | descripteur : ' + $sddlFile
 '   redemarrage du domaine d application attendu (pas d iisreset)'
 if ($anon) { '   verification : temoin HTTP sur l attribut Secure du cookie .ASPXANONYMOUS des 9 routes (8 accueils + /Login) ; epingle de taille du fichier servi a reprendre : ' + $after.Length + ' o' }
+elseif ($Palier -eq '2') { '   verification : l en-tete Content-Security-Policy-Report-Only sur la reponse de / dans les 8 langues ; Report-Only : aucune page ne doit changer de rendu' }
 else { '   verification : temoin HTTP sur les en-tetes de reponse de / dans les 8 langues' }
 '   retour arriere : Copy-Item -LiteralPath "' + $bak + '" -Destination "' + $cfg + '" -Force   (redemarre aussi le domaine d application ; conserve les droits en place)'
 exit 0

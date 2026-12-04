@@ -31,6 +31,11 @@
       <Remove> refused like an unknown child) ; two mutants: back to reading the <add> only (the defect
       is reproduced: "deja en place" said of a header that is not served, and the file is written),
       and the case ignored again (<CLEAR> and <REMOVE> pass as known, and the file is written)
+  C14 palier 2 (P23-66): Content-Security-Policy-Report-Only ALONE - dry-run, the exact bytes written,
+      requireSSL and every other header untouched, idempotence, a same-named entry carrying another
+      value and a <remove> standing after its <add> (REFUSE exit 2, no backup), three refusals of a
+      value (blank, no default-src, a trailing ";"), and a mutant whose plan loses that entry: the
+      C14a acceptance turns red
 
   Windows PowerShell 5.1. Writes ONLY under -Out, which must not exist.
 
@@ -579,6 +584,73 @@ $c = New-Case 'c13m12' ($mix.Replace('<clear />', '<CLEAR />').Replace('<remove 
 $before = Sha $c.cfg
 $r = Run $m12 $c.root @('-BackupDir', $c.bak, '-Apply')
 Check ($r.code -eq 0 -and $r.out.Contains('EFFECTUE') -and -not $r.out.Contains('REFUSE') -and -not $r.out.Contains('ARRET INATTENDU') -and (Sha $c.cfg) -cne $before) 'C13 mutant 12 (la casse ignoree a nouveau) : <CLEAR> et <REMOVE> passent pour connus et le fichier est ecrit - le mutant echoue au critere d acceptation' ('exit ' + $r.code + ' ' + $r.out)
+
+# ---- C14 palier 2 (Content-Security-Policy-Report-Only, P23-66): that entry ALONE, its value verbatim
+# The value below is built here, independently of the script's default: the acceptance proves the two
+# agree, it does not copy one into the other.
+$cspDefault = "script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://d426a943.sibforms.com https://sibforms.com https://www.googletagmanager.com 'unsafe-inline'; style-src 'self' https://cdn.jsdelivr.net https://sibforms.com 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com https://www.googletagmanager.com; font-src 'self' https://fonts.cdnfonts.com; connect-src 'self' https://region1.google-analytics.com; frame-src 'self' https://d426a943.sibforms.com; object-src 'self'; default-src 'self'; base-uri 'self'"
+$cspLine = '        <add name="Content-Security-Policy-Report-Only" value="' + $cspDefault + '" />' + $nl
+$expected2 = $base.Replace('      </customHeaders>', $cspLine + '      </customHeaders>')
+if ($expected2 -eq $base) { 'RESULT|FAIL|c14-template-absent'; exit 1 }
+
+$c = New-Case 'c14a' $base $utf8bom $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @('-Palier', '2')
+Check ($r.code -eq 0) 'C14a palier 2 dry-run exit 0' ('exit ' + $r.code + ' ' + $r.out)
+Check ((Sha $c.cfg) -eq $before) 'C14a palier 2 dry-run writes nothing' 'file changed'
+Check ($r.out.Contains('Content-Security-Policy-Report-Only') -and $r.out.Contains('DRY-RUN')) 'C14a palier 2 dry-run plans the entry' 'entry not named'
+Check (-not $r.out.Contains('a changer : <httpCookies>')) 'C14a palier 2 leaves requireSSL alone' 'requireSSL planned'
+Check ($r.out.Contains('Report-Only ne bloque RIEN')) 'C14a palier 2 restates that Report-Only blocks nothing' 'reminder absent'
+
+$c = New-Case 'c14b' $base $utf8bom $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @('-Palier', '2', '-BackupDir', $c.bak, '-Apply')
+$after = [System.IO.File]::ReadAllBytes($c.cfg)
+$want = [byte[]](@(0xEF, 0xBB, 0xBF) + $utf8.GetBytes($expected2))
+Check ($r.code -eq 0) 'C14b palier 2 apply exit 0' ('exit ' + $r.code + ' ' + $r.out)
+Check ([System.Convert]::ToBase64String($after) -ceq [System.Convert]::ToBase64String($want)) 'C14b palier 2 written bytes are exactly the expected ones' ('len ' + $after.Length + ' vs ' + $want.Length)
+$txt2 = [System.Text.Encoding]::UTF8.GetString($after)
+Check ($txt2.Contains('requireSSL="false"')) 'C14b palier 2 does not touch <httpCookies>' 'requireSSL changed'
+Check (-not $txt2.Contains('X-Content-Type-Options')) 'C14b palier 2 does not add another header' 'extra header written'
+Check ((BakCount $c.bak) -eq 1) 'C14b palier 2 keeps one backup' ('backups ' + (BakCount $c.bak))
+
+$done = Sha $c.cfg
+$nB = BakCount $c.bak
+$r = Run $Script $c.root @('-Palier', '2', '-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 0 -and $r.out.Contains('DEJA PRESENT')) 'C14c second palier 2 apply says DEJA PRESENT' ('exit ' + $r.code + ' ' + $r.out)
+Check ((Sha $c.cfg) -eq $done -and (BakCount $c.bak) -eq $nB) 'C14c second palier 2 apply writes nothing and adds no backup' ('backups ' + (BakCount $c.bak))
+
+function Check-CspRefusal([string]$name, [string]$text, [string]$label) {
+    $c = New-Case $name $text $utf8 $true
+    $before = Sha $c.cfg
+    $r = Run $Script $c.root @('-Palier', '2', '-BackupDir', $c.bak, '-Apply')
+    Check ($r.code -eq 2 -and $r.out.Contains('REFUSE (2)') -and -not $r.out.Contains('EFFECTUE') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) $label ('exit ' + $r.code + ' ' + $r.out)
+}
+$cspOther = '        <add name="Content-Security-Policy-Report-Only" value="' + "default-src 'none'" + '" />' + $nl
+Check-CspRefusal 'c14d' ($base.Replace($frame, $frame + $cspOther)) 'C14d une entree du meme nom avec une AUTRE valeur : REFUSE exit 2, fichier intact, aucune sauvegarde'
+Check-CspRefusal 'c14e' ($base.Replace($frame, $frame + $cspOther + '        <remove name="Content-Security-Policy-Report-Only" />' + $nl)) 'C14e un <remove> du meme nom APRES son <add> : REFUSE exit 2, fichier intact'
+$c = New-Case 'c14f1' $base $utf8 $true
+$before = Sha $c.cfg
+# a single space: PowerShell 5.1 drops an EMPTY argument of a native command, so the empty policy
+# cannot travel through this harness - a blank one takes the same branch of the script.
+$r = Run $Script $c.root @('-Palier', '2', '-CspPolicy', ' ')
+Check ($r.code -eq 2 -and $r.out.Contains('REFUSE (2)') -and $r.out.Contains('vide') -and (Sha $c.cfg) -eq $before) 'C14f -CspPolicy vide (un espace) : REFUSE exit 2, fichier intact' ('exit ' + $r.code + ' ' + $r.out)
+$c = New-Case 'c14f2' $base $utf8 $true
+$r = Run $Script $c.root @('-Palier', '2', '-CspPolicy', 'script-src https://cdn.jsdelivr.net')
+Check ($r.code -eq 2 -and $r.out.Contains('default-src')) 'C14f -CspPolicy sans default-src : REFUSE exit 2' ('exit ' + $r.code + ' ' + $r.out)
+$c = New-Case 'c14f3' $base $utf8 $true
+$r = Run $Script $c.root @('-Palier', '2', '-CspPolicy', "default-src 'self';")
+Check ($r.code -eq 2 -and $r.out.Contains('directive vide')) 'C14f -CspPolicy finissant par ; : REFUSE exit 2' ('exit ' + $r.code + ' ' + $r.out)
+
+# mutant 13: the palier 2 entry removed from the plan. The acceptance of C14a must go red.
+$needle13 = "[ordered]@{ name = 'Content-Security-Policy-Report-Only'; value = `$CspPolicy }"
+if (-not $srcText.Contains($needle13)) { 'RESULT|FAIL|mutant-needle-absent-13'; exit 1 }
+$m13 = Join-Path $mutDir 'mutant13.ps1'
+[System.IO.File]::WriteAllText($m13, $srcText.Replace($needle13, "[ordered]@{ name = 'X-Mutant-No-Csp'; value = `$CspPolicy }"), $bomEnc)
+$c = New-Case 'c14m13' $base $utf8bom $true
+$before = Sha $c.cfg
+$r = Run $m13 $c.root @('-Palier', '2')
+Check (-not ($r.code -eq 0 -and $r.out.Contains('Content-Security-Policy-Report-Only') -and (Sha $c.cfg) -eq $before)) 'C14 mutant 13 (entree du palier 2 retiree du plan) : echoue au critere d acceptation de C14a' ('exit ' + $r.code + ' ' + $r.out)
 
 # ---- C10 no run printed the fake secret
 Check (-not $script:Leaked) 'C10 no run printed the fake secret marker' 'marker printed'

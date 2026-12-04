@@ -18,7 +18,7 @@ Les paliers suivent la décision d'ai-01 sur #131 (commentaire 7290824262) :
 | 3 | `Strict-Transport-Security: max-age=N` | `-Palier 3 [-HstsMaxAge 300\|86400\|31536000] [-HstsConfirmeCertificat]` |
 | anonymousIdentification (P23-73) | Uniquement `cookieRequireSSL="false"` → `"true"` sur l'unique élément `<anonymousIdentification>` sous `<configuration><system.web>` | `-Palier anonymousIdentification` |
 
-Le palier 2 (CSP en `Report-Only`) n'est **pas** couvert : sa valeur attend l'inventaire des origines de P23-66.
+Le palier 2 (CSP en `Report-Only`) n'était **pas** couvert au 2026-12-01 : sa valeur attendait l'inventaire des origines de P23-66. Il l'est depuis le 2026-12-05 — `-Palier 2 [-CspPolicy "<valeur>"]`, valeur de P23-66 par défaut, écrite telle quelle ou refusée (vide, hors ASCII imprimable, caractère impossible dans un attribut XML, pas de `default-src`, directive vide), jamais réparée. Essai à blanc joué sur le fichier servi (lecture seule) le 2026-12-05 ; la pose n'est pas faite.
 
 Pour ce palier isolé, l'élément absent, doublé, mal placé, sans attribut ou portant une valeur différente de `false` est refusé ; la valeur déjà `true` est également refusée, et non traitée comme `DEJA PRESENT`. Le résultat est comparé au document et au texte d'origine avant écriture. L'essai sur le fichier servi et toute pose restent du ressort de web2 ; ce test local ne les constitue pas.
 
