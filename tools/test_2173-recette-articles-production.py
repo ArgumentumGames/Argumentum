@@ -11,6 +11,11 @@ francais et `/<lang>/Actus` ailleurs, 12 articles dont 7 nouveaux, illustration 
 raw.githubusercontent.com, ligne Sources par un lien `github.com/<depot>/blob/<commit ou branche>/`).
 Aucun DNS, aucun reseau. Le site reel n'est JAMAIS demande par ce fichier.
 
+La coupe des pages est DELIBEREMENT differente de la production : un des 7
+articles nouveaux est pose en page 2. Sans cela, un mutant "page 1 seulement"
+verrait les 7 articles et passerait -- la traversee des pages doit porter du
+poids, et pas seulement le nombre de requetes.
+
 CE QUI EST EPINGLE (22 cas) :
   1. Site sain (cas 1) : 344 constats OK (56 pages x 6 + 8 listes), 0 ECHEC, 0 ERREUR,
      1 ECART (`/fr/Actus` a 404, le francais etant servi sans prefixe), code 0 — en 81
@@ -208,7 +213,12 @@ class FakeSite(object):
 
     def listing(self, lang, page_no):
         new = [] if lang in self.listing_omits else SLUGS
-        items = new + OLD                      # 12 articles, 10 par page
+        # 12 articles, 10 par page. La coupe est DELIBEREMENT differente de la
+        # production : un des 7 nouveaux est pose en page 2 (la production sert
+        # les 7 nouveaux en page 1). Sans cela, un mutant "page 1 seulement"
+        # verrait les 7 articles et passerait : la traversee des pages doit
+        # porter du poids.
+        items = new[:6] + OLD[:4] + new[6:] + OLD[4:]
         window = items[(page_no - 1) * 10: page_no * 10]
         links = "".join(served_item(lang, slug) for slug in window)   # la forme servie
         path = "/actus" if lang == "fr" else "/%s/Actus" % lang
@@ -442,10 +452,10 @@ class RecetteContract(unittest.TestCase):
             self.assertEqual(page.count('class="link-overlay"'), 10, lang)
             self.assertEqual(page.count("app-news5-item"), 0, lang)
             self.assertNotIn(u'href="/', page, lang)
-            self.assertEqual(mod.listed_slugs([page]), SLUGS + OLD[:3], lang)
+            self.assertEqual(mod.listed_slugs([page]), SLUGS[:6] + OLD[:4], lang)
         page2 = FakeSite().listing("en", 2)[3].decode("utf-8")
         self.assertEqual((page2.count('class="link-overlay"'), mod.listed_slugs([page2])),
-                         (2, OLD[3:]))
+                         (2, [SLUGS[6]] + OLD[4:]))
 
     def test_17_chemins(self):
         mod = load()
