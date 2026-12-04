@@ -5,9 +5,9 @@
 Ce dossier ne fait que grossir : chaque chantier y dépose ses rapports datés, ses
 annotations CSV et ses scripts compagnons. Rien ne s'y supprime — chaque fichier
 est une pièce. Ce README **est** l'index de record du dossier depuis le 23/11/2026 :
-il cite les **168 fichiers** suivis, à travers les tranches **#498** (65), **#141**
+il cite les **170 fichiers** suivis, à travers les tranches **#498** (65), **#141**
 (21), **#499** (37), **#847** (15), **#202**, **#299**, **#986** et les cinq
-documents non numérotés (8), puis **#192** (8), **#497** (9) et **#600** (5). La
+documents non numérotés (9), puis **#192** (8), **#497** (9) et **#600** (5). La
 marque d'index a été posée avec la **dernière** tranche, conformément à
 [`docs/agents/consolidation.md`](../agents/consolidation.md) (§ *Procedure* :
 « Add the marker last »). À partir de maintenant **la CI tient la complétude** :
@@ -354,13 +354,13 @@ indexé plus bas avec les fichiers non numérotés ; le chantier porteur est #49
 - Le marqueur `<!-- index-of-record -->` n'était pas encore posé à cette tranche
   (il l'est avec la dernière) : la complétude ci-dessus est celle de sa PR.
 
-## Les tranches d'un fichier (#202, #299, #986) et les cinq documents non numérotés — 8 fichiers
+## Les tranches d'un fichier (#202, #299, #986) et les cinq documents non numérotés — 9 fichiers
 
 Compte établi par
 `git ls-files docs/taxonomy | grep -E '^docs/taxonomy/(202|299|986)-|^docs/taxonomy/(aif-structural-audit-method|family-gap-inventory|i18n-hierarchy-apply-spec|subsubfamily-gap-inventory|taxonomy-coherence-scan)\.md$' | wc -l`
-→ 8.
+→ 9.
 
-Ce lot rassemble deux familles que rien ne rapprochait jusqu'ici : **trois tranches
+Ce lot rassemble deux familles que rien ne rapprochait jusqu'ici : **quatre tranches
 d'un seul fichier** (#202, #299, #986), et **cinq documents non numérotés** qui
 n'appartiennent à aucun chantier — le dossier de méthode de l'audit #847, deux
 inventaires de qualité de données et leur spec d'application consolidée, et une
@@ -391,13 +391,14 @@ documents sont des pièces datées, pas un travail en attente.
 > Ce que cette mesure n'établit pas : elle ne dit pas *quand* ni par quelle PR les
 > 144 cellules ont été remplies. Elle établit l'état, pas l'historique.
 
-### Les trois tranches d'un fichier
+### Les quatre tranches d'un fichier
 
 | Fichier | Daté | Statut | Ce que c'est |
 |---|---|---|---|
 | [`202-bulk-en-scoping.md`](202-bulk-en-scoping.md) | 2026-07-01 | `historical` | Recensement **read-only** du « bulk EN » de #202 (master `18b4d023`) — conclusion : c'est un **dispatch périmé**. Les items de la phase 2 sont faits ou ne sont pas des trous de traduction (`Simple_name_en` 61/1408 remplis contre 40 sources FR : la source est vide, pas la traduction ; Scenarii 167/167 ; Virtues 8 langues ; Rules PT corrigé). #202 est **CLOSED/COMPLETED** |
 | [`299-llm-quality-delta-investigation.md`](299-llm-quality-delta-investigation.md) | 2026-07-23 | `historical` | Investigation **read-only** du **delta** entre le banc #299 (clos le 17/05) et l'état de juillet (pivot gpt-5.5, chemin `/v1/responses` de #852 câblé mais dormant) — **0 run live** (`DatasetUpdater.Enabled=false` sur les 48 configs, gel T&A). Entrée de la décision d'activation post-T&A. #299 est **CLOSED/COMPLETED** |
-| [`986-c1-note-cadrage-pre-draft-3-postures.md`](986-c1-note-cadrage-pre-draft-3-postures.md) | 2026-09-21 | `current` | **Pré-draft** du principe générateur du deck Vertus : la mesure (les titres des 131 cartes, le miroir qui atteint 33 % du deck Sophismes sans orphelin) puis **trois postures** — dispositions (A), standards (B), deux couches déclarées (C) — et un test d'inclusion applicable aux trois. ⚠️ **Aucune posture n'y est retenue** : #986 est **OPEN**, et son dernier commentaire (ai-01, 08/11) demande l'avis de Thomas. Ce statut dit « seule pièce écrite de la question, rien ne la remplace » — **pas** « décision prise » |
+| [`986-c1-note-cadrage-pre-draft-3-postures.md`](986-c1-note-cadrage-pre-draft-3-postures.md) | 2026-09-21 | `superseded` | **Pré-draft** du principe générateur du deck Vertus : la mesure (les titres des 131 cartes, le miroir qui atteint 33 % du deck Sophismes sans orphelin) puis **trois postures** — dispositions (A), standards (B), deux couches déclarées (C) — et un test d'inclusion applicable aux trois. Aucune posture n'y est retenue : remplacé le 2026-12-03 par la [note de cadrage](986-cadrage-paquet-vertus-2026-12-02.md), qui retient le principe des dispositions pour le paquet. Se lit comme la mesure d'origine et l'inventaire des postures |
+| [`986-cadrage-paquet-vertus-2026-12-02.md`](986-cadrage-paquet-vertus-2026-12-02.md) | 2026-12-03 | `current` | **Note de cadrage #986** : le paquet Vertus décrit la personne qui argumente — principe, critère d'entrée (trois conditions), bilan par famille, table des 131 cartes (`card == "1"` sur 223 nœuds, recomptés sur `master` `5f3c61d6`) avec classe, sort et motif, sort des 5 négations, devenir des 37 Repères, option « Raisonnement jalonné » (93 cartes / 36 Repères), séquencement (aucune cellule du CSV avant le tag `v2.0.0`). Établie d'après la proposition c.7340933357, dont la validation par l'owner est **rapportée** par le coordinateur (c.7341510607). Recomptable par `python -I tools/986-virtues-cadrage-recount.py` |
 
 ### Le dossier de méthode de l'audit AIF
 
@@ -423,8 +424,10 @@ documents sont des pièces datées, pas un travail en attente.
 
 - **Quand** les cellules du gap des 48 rangées ont été remplies, et par quelle PR :
   la mesure ci-dessus établit l'état, pas l'historique.
-- Le contenu des trois postures de #986 au-delà de leur existence : l'index les
-  nomme, il ne les arbitre pas — c'est l'objet de #986, qui attend un humain.
+- L'application du cadrage #986 : un principe et un sort par carte sont retenus dans
+  la tranche ci-dessus, mais **aucune cellule du CSV n'a changé** — la colonne ne
+  bouge qu'après le tag `v2.0.0`, et les retouches des cartes relues sont soumises à
+  l'owner une par une.
 
 ## La dernière tranche — #192 (8), #497 (9) et #600 (5) : 22 fichiers
 

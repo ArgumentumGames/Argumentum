@@ -43,7 +43,7 @@ lui-même. Ici :
 | Constat | Marqueur |
 |---|---|
 | illustration | URL `raw.githubusercontent.com/…/docs/publication/articles/illustrations/…`, **identique dans les 8 langues**, réponse 200 `image/*` |
-| sources | lien `github.com/<propriétaire>/<dépôt>/blob/<commit>/` — **le dépôt n'est pas présupposé** (les articles 3, 4, 5 et 6 citent d'autres dépôts) ; **l'ensemble** de ces liens doit être le même dans les 8 langues |
+| sources | lien `github.com/<propriétaire>/<dépôt>/blob/<commit ou branche>/` — la référence est lue telle quelle (commit hexadécimal **ou** nom de branche : la convention #2402 pointe sur `main`, corrigé le 2026-12-03, #2471) ; seules les formes `blob/` comptent ; **le dépôt n'est pas présupposé** (les articles 3, 4, 5 et 6 citent d'autres dépôts) ; **l'ensemble** de ces liens, référence comprise, doit être le même dans les 8 langues |
 | corps | écriture dominante (cyrillique / arabe / idéogrammes) et, pour les langues latines, corps **différent** du corps français du même article (un corps identique = repli FR) |
 | culture | `<html lang>` = la culture attendue, `dir` cohérent |
 
