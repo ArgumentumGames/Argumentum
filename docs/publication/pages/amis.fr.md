@@ -7,7 +7,7 @@ Ce fichier est la source française de la page Amis. Il ne part pas en ligne : l
 
 ## 1. Ce que la page sert aujourd'hui (mesuré)
 
-Relevé du 2026-12-04 sur la page publique, en lecture seule (`curl -sS -L https://www.argumentum.games/Amis`, 34 365 octets) : **quatre modules** délimités (604, 597, 587, 600), **1 921 caractères** de texte visible (scripts et styles retirés, balises retirées, entités décodées, espaces réduits).
+Relevé du 2026-12-04 sur la page publique, en lecture seule (`curl -sS -L https://www.argumentum.games/Amis`) : **34 365 octets** avec un agent navigateur (`-A "Mozilla/5.0"`), **33 640 octets** avec l'agent par défaut de `curl` — l'écart de **725 octets** est le bloc de postback du site (deux champs cachés `__EVENTTARGET` / `__EVENTARGUMENT`, le script `__doPostBack`, un appel `WebResource.axd` : 3 / 3 / 1 / 1 occurrences avec l'agent navigateur, 0 avec l'autre ; 22 scripts contre 20), **pas** une variation d'une requête à l'autre ; **quatre modules** délimités (604, 597, 587, 600), **1 921 caractères** de texte visible (scripts et styles retirés, balises retirées, entités décodées, espaces réduits), **identiques sur les deux rendus** (même empreinte du texte extrait).
 
 - le module **604** rend le titre **« Les amis d'Argumentum »** et un paragraphe d'introduction ;
 - le module **597** rend le glossaire `<div class="app-glossary3">` : l'intitulé **« Annuaire des amis d'Argumentum »**, un index de lettres (**C**, **D**, **P**), puis les entrées ;
