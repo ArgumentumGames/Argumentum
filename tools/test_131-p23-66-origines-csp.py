@@ -123,6 +123,23 @@ class BuildCspContract(unittest.TestCase):
               "connexion": {"https://cdn.c": ["u1"]},
               "cadre": {"https://cdn.frame": ["u1"]}}
 
+    @staticmethod
+    def jetons(value, directive):
+        """Les jetons d'une directive CSP, nom de la directive exclu.
+
+        Une directive est une suite de jetons separes par des espaces et terminee
+        par un ';'. Un controle par sous-chaine ne voit pas l'origine du site
+        lorsqu'elle est le DERNIER jeton d'une directive : la valeur porte alors
+        "https://site;" et non "https://site " (mesure du 2026-12-04 : le mutant
+        joue par le fusionneur laissait le contrat vert). Ici le controle porte
+        sur le jeton, donc sur toutes ses positions.
+        """
+        for partie in value.split(";"):
+            bits = partie.split()
+            if bits and bits[0] == directive:
+                return bits[1:]
+        raise AssertionError("directive absente : %s" % directive)
+
     def test_self_first_then_third_party(self):
         value = origins.build_csp(self.MERGED, inline={"scripts_inline": 2},
                                   base_origins=["https://site"])
@@ -195,8 +212,10 @@ class BuildCspContract(unittest.TestCase):
         merged = dict(self.MERGED)
         merged["script"] = {"https://site": ["u1"], "https://cdn.a": ["u1"]}
         value = origins.build_csp(merged, inline={}, base_origins=["https://site"])
-        self.assertIn("script-src 'self' https://cdn.a", value)
-        self.assertNotIn("https://site ", value)
+        jetons = self.jetons(value, "script-src")
+        self.assertIn("'self'", jetons)
+        self.assertIn("https://cdn.a", jetons)
+        self.assertNotIn("https://site", jetons)
 
 
 class BuildUrlsContract(unittest.TestCase):
