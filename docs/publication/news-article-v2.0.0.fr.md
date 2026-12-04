@@ -1,6 +1,6 @@
 # Article d'annonce — Argumentum v2.0.0 (brouillon FR canonique)
 
-> **Statut : BROUILLON (prep #135, reprise #999 ; remis à jour le 03/12/2026, P24-80).** Article public-facing
+> **Statut : BROUILLON (prep #135, reprise #999 ; remis à jour le 03/12/2026, P24-80 ; variantes de jeu alignées sur le titre des cartes le 04/12/2026, P24-80 suite).** Article public-facing
 > d'annonce de la release **v2.0.0** (re-scope v0.9.0 → v2.0.0, l'owner 2026-08-06), à publier sur le module
 > **News5** du portail DNN. Version FR canonique (le portail sert le FR en primaire). **La publication est GATED**
 > sur #134 (tag GitHub Release) et #131 (DNN live) — voir « Checklist de publication » en bas. Ce fichier est la
@@ -81,8 +81,8 @@ et les règles — sont traduites à 100 % dans chacune de ces langues, y compri
 
 Le deck principal compte **197 cartes** : **175** cartes de sophismes (un vrai doublon a été retiré
 de cette édition), **15** cartes de règles — dont **quatre variantes de jeu inédites** qui renouvellent
-les parties : *Bingo mixologie argumentative*, *Dernier Beau Parleur*, *Moulin à Baratin* et
-*Parlote Coinchée* — et la carte memo imprimée en **7 exemplaires**. Avec le deck de **167 scénarios**
+les parties : *Le Bingo mixologie argumentative*, *Le dernier beau parleur*, *Le moulin à baratin* et
+*La parlote coinchée* — et la carte memo imprimée en **7 exemplaires**. Avec le deck de **167 scénarios**
 (7 dos par catégorie), la boîte complète atteint **364 cartes** — **495** avec l'extension des
 131 cartes de **Vertus**.
 
