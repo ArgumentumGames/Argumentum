@@ -1,6 +1,6 @@
 # #2457 — Le modèle du site collaboratif : deux niveaux, clés, langues, droits, chemin d'une proposition
 
-**Date** : 2026-12-03 · **Grain** : P24-77 (po-2024) · **Statut** : proposition de modèle, à contre-lire par po-2023 ; le seuil d'ouverture d'une PR est arbitré par l'owner le 2026-12-04 (§8).
+**Date** : 2026-12-03 · **Grain** : P24-77 (po-2024) · **Statut** : proposition de modèle, à contre-lire par po-2023 ; la **valeur** du seuil est arbitrée par l'owner le 2026-12-04 ; **ce que le seuil déclenche** — ouvrir une PR, ou fusionner — **reste à trancher par l'owner** : c'est une proposition des lanes (§8, §10).
 
 **Objet** : donner un modèle lisible du site collaboratif demandé par l'owner le 02/12/2026 ([#2457](https://github.com/ArgumentumGames/Argumentum/issues/2457)) : une page par sophisme, par vertu et par scénario, des blocs rattachés, des contributions votées qui reviennent au dépôt par des PR. Ce document est un **modèle**, pas un import : il ne modifie aucun CSV, ne crée aucun type, ne pose aucune vue. Les champs des types de 2021 arrivent avec W2-35 ; les endroits qu'ils complètent sont marqués.
 
@@ -70,7 +70,7 @@ Niveau 2 — sous-entités rattachées par un champ de relation 2sxc
 | `Card` | Boolean | MESURÉ | Appartenance au deck imprimé : 175 rangées où `carte` ∈ {1,2} (03/12). **Jamais éditable sur le site** : il dérive du CSV. |
 | `Difficulty`, `Date`, `Author`, `Original`, `Licence` | Number / DateTime / String | LU | Présents dans l'export ; dans l'app, seuls `Difficulty`, `Card`, `Date` portent des valeurs (RAPPORTÉ, inventaire de zone 3). Lesquels sont déclarés dans le schéma du type : **À VENIR W2-35**. |
 | `Link` | Hyperlink | MESURÉ | **Absent** de l'export (0 bloc sur 11 264) et du type. La page le réclame (références externes, #136) : à ajouter au type et à l'export, puis second import reconnu par GUID (plan P23-60 §5.1). |
-| `Order` | Number | MESURÉ + RAPPORTÉ | Le type le déclare, le fichier ne le porte pas : 0 occurrence de `Order` dans l'export (11 264 blocs) et 0 dans la fixture 2021, comptées sur les deux fichiers de `Data/Dnn2sxc/`. L'import **conserve** la valeur existante : `AttributeNamesNotImported = ['Order']` liste les attributs du **type** absents du fichier, ce n'est pas un refus (plan P23-60, l.157 et l.173). Ne pas en dépendre pour l'ordre d'affichage : l'ordre se dérive du `path` ou de la position dans la famille. |
+| `Order` | Number | MESURÉ + RAPPORTÉ | Le type le déclare, le fichier ne le porte pas : 0 élément `<Order>` — et 0 occurrence de la chaîne `Order`, casse respectée — dans l'export (11 264 blocs) et dans la fixture 2021, comptés sur les deux fichiers de `Data/Dnn2sxc/`. L'import **conserve** la valeur existante, avec une portée : sur la réécriture d'une entité qui en porte déjà une ; une entité **créée** ne reçoit que les attributs du fichier, donc pas d'`Order` (RAPPORTÉ : contre-relecture de la PR, source 2sxc à la révision du plan, `EntitySaver.cs` l.129). Et `AttributeNamesNotImported = ['Order']` liste les attributs du **type** absents du fichier : ce n'est pas un refus (plan P23-60, l.157 et l.173 ; confirmé sur la source 2sxc par la contre-relecture de la PR : `XmlImportPreparations.cs` l.54–62, et `ImportListXml.cs` l.343, qui passe `preserveUntouchedAttributes` à vrai). Ne pas en dépendre pour l'ordre d'affichage : l'ordre se dérive du `path` ou de la position dans la famille. |
 
 ### 3.2 `Virtue`
 
@@ -149,7 +149,7 @@ Le schéma est **arrêté** par #136 (`c.5246556676`), à une exception près : 
 |---|---|---|---|
 | `Title`, `Description` | String (dimensionnés) | OWNER | « peut-être des collections thématiques, comme les proverbes ». |
 | `LastReviewedOn` | DateTime | proposition | Une collection est éditoriale : elle se date. |
-| `Items` | Entity (relation multiple) **ou** entités `CollectionItem` | proposition | Si l'ordre compte, une entité de jointure `CollectionItem { Collection, Fallacy/Virtue, Position }` est plus sûre qu'un champ `Order` : `Order` n'est **pas dans le fichier importé** (0 occurrence sur 11 264 blocs) et l'import **conserve** la valeur existante au lieu de l'écrire (plan P23-60). |
+| `Items` | Entity (relation multiple) **ou** entités `CollectionItem` | proposition | Si l'ordre compte, une entité de jointure `CollectionItem { Collection, Fallacy/Virtue, Position }` est plus sûre qu'un champ `Order` : `Order` n'est **pas dans le fichier importé** (0 élément `<Order>` sur 11 264 blocs) et l'import **conserve** la valeur existante au lieu de l'écrire — sur une entité qui en porte une (§3.1, ligne `Order` ; plan P23-60). |
 
 ### 4.5 Proposition de modification — `ChangeProposal`
 
@@ -176,7 +176,7 @@ Le schéma est **arrêté** par #136 (`c.5246556676`), à une exception près : 
 | `Author` | String / relation `Contributor` | OWNER | Pseudonyme par défaut. |
 | `CreatedAt`, `Hidden` | DateTime, Boolean | proposition | `Hidden` sert la modération : on masque, on ne supprime pas (la preuve reste). |
 | `ParentComment` | Entity (relation vers `Comment`) | proposition | Fil de discussion à un seul niveau de réponse. |
-| `Value` | Number | OWNER | Vote : `+1`/`-1`, ou 1–5 à trancher par l'owner ; l'échelle ne conditionne pas le seuil. **Un vote par (votant, cible)** : contrainte vérifiée à l'écriture, pas dérivée. Le seuil d'ouverture d'une PR est fixé à 5 votes (§8). |
+| `Value` | Number | OWNER | Vote : `+1`/`-1`, ou 1–5 à trancher par l'owner ; l'échelle ne conditionne pas le seuil. **Un vote par (votant, cible)** : contrainte vérifiée à l'écriture, pas dérivée. La **valeur** du seuil est fixée à 5 votes (§8) ; ce que le seuil déclenche est une proposition des lanes, à trancher par l'owner (§10). |
 
 Le type `Comment` de 2021 existe dans l'app 60 (**0 entité**) ; ses champs sont **À VENIR W2-35**. On le lit avant de le réutiliser ; s'il porte déjà `TargetKind`/`TargetKey`, le modèle ci-dessus s'y projette, sinon il le remplace.
 
@@ -225,11 +225,13 @@ Quatre rôles, alignés sur les rôles DNN et les permissions par entité de 2sx
 | Ouvrir / fusionner une PR | — | — | — | **jamais depuis le site** |
 | Gérer types, champs, permissions | — | — | — | oui |
 
-Deux lignes portent la décision de gouvernance : **personne n'édite le contenu d'une carte depuis le site, admin compris** — le maître est le CSV, et un changement passe par une PR (`AGENTS.md` §6-§7) ; **personne ne fusionne depuis le site** — la fusion reste GitHub, CI verte, relecture d'une autre lane, décision de l'owner pour le contenu existant. Le rôle admin du site administre le **site** (types, droits, modération), pas les données.
+Deux lignes portent la décision de gouvernance : **personne n'édite le contenu d'une carte depuis le site, admin compris** — le maître est le CSV, et un changement passe par une PR (`AGENTS.md` §6-§7) ; **personne ne fusionne depuis le site** — la fusion reste GitHub, CI verte, relecture d'une autre lane, décision de l'owner pour le contenu existant — que le seuil n'ouvre qu'une PR, sans jamais fusionner, est une **proposition** des lanes, pas un arbitrage de l'owner (§8, *Où se place le seuil*, et §10). Le rôle admin du site administre le **site** (types, droits, modération), pas les données.
 
 ---
 
 ## 8. Le chemin d'une proposition jusqu'à la PR
+
+Les six étapes ci-dessous sont le chemin que **les lanes proposent**. Une seule chose y est arbitrée : la **valeur** du seuil, à l'étape 2. Ce que le seuil déclenche ensuite — l'étape 3, donc une PR — n'est pas décidé par l'owner (*Où se place le seuil*, ci-dessous, et §10).
 
 1. **Soumission** — un inscrit ouvre une `ChangeProposal` : jeu, clé, colonne, valeur actuelle (photographiée), valeur proposée, raison.
 2. **Vote** — les votes s'accumulent ; l'état passe à `threshold-reached` à **5 votes** (arbitrage owner du 2026-12-04, un seul vote par personne ; §8, *Le seuil, décidé*).
@@ -238,13 +240,19 @@ Deux lignes portent la décision de gouvernance : **personne n'édite le contenu
 5. **PR** — les quatre contrôles CI requis, une contre-relecture par une lane autre que l'auteur, la décision de l'owner pour le contenu d'une carte existante (`AGENTS.md` §7) ; fusion par ai-01.
 6. **Retour au site** — l'état de la proposition passe à `pr-open`, puis `closed`, avec le lien de la PR.
 
-**Où se place le seuil.** Le seuil **ouvre la PR ; il ne la fusionne pas**. Il filtre le bruit et donne un mandat communautaire ; il ne remplace ni la CI, ni la relecture, ni la décision de l'owner. La proposition de l'owner dans #2457 — « le seuil ouvre la PR ; un contenu ajouté (exemple, field report) se fusionne seul ; une carte existante passe par l'owner » — se lit donc ainsi :
+**Où se place le seuil — une proposition des lanes, pas une décision de l'owner.** Les lanes proposent que le seuil **ouvre la PR et ne la fusionne pas** : il filtre le bruit et donne un mandat communautaire ; il ne remplace ni la CI, ni la relecture, ni la décision de l'owner.
+
+**Ce n'est pas ce que l'owner a écrit.** Dans #2457, le 02/12, l'owner propose de « faire vivre les contributions sur le site, avec un système de votes et de commentaires à tous les étages, et les modifications qui passent un seuil d'approbation sont mergées ».
+
+L'exemple commenté ici vient d'ailleurs : c'est **ai-01** qui l'a écrit, dans les points ouverts du même corps, comme piste pour cette note et non comme arbitrage — « Par exemple : le seuil ouvre la PR ; un contenu ajouté (exemple, field report) se fusionne seul ; une carte existante passe par l'owner ». L'arbitrage du 04/12 (*Le seuil, décidé*, ci-dessous) porte sur la **valeur** du seuil ; il ne dit pas ce qu'il déclenche, et cette question est au registre de po-2024 (§10). Tant qu'elle n'a pas de réponse, ce paragraphe décrit l'option que les lanes recommandent, et rien n'est construit qui fusionne seul.
+
+L'exemple d'ai-01 se lit ainsi :
 
 - **Contenu ajouté, propre au site** (commentaire, exemple, field report, galerie) : publié sur le site après validation éditeur ; **aucune PR**, le CSV n'est pas concerné. La modération est la barrière.
 - **Contenu d'une carte existante** (titre, description, exemple d'une carte du CSV) : proposition → seuil → PR → CI + contre-relecture + décision de l'owner. Le seuil raccourcit la file ; il ne décide pas.
 - **Typographie** (accents, guillemets, espaces) : corrigée sans demander, dans toutes les langues (`AGENTS.md` §7) — mais toujours par PR, puisque le CSV est le maître.
 
-**Le seuil, décidé.** L'owner a arbitré le 2026-12-04 : le choix **(a)**, un seuil fixe — **5 votes, un seul vote par personne sur une proposition**, la valeur que la lane recommandait dans (a) — « pour commencer », selon ses mots. Le registre po-2024 a porté la question (`Q-po2024-2026-12-03-1`). Ce seuil ouvre la PR ; il ne la fusionne pas. Rien n'est figé : la valeur se révise sans migration, et une portée par type ne se rouvre que si l'usage la demande (§10).
+**Le seuil, décidé.** L'owner a arbitré le 2026-12-04 : le choix **(a)**, un seuil fixe — **5 votes, un seul vote par personne sur une proposition**, la valeur que la lane recommandait dans (a) — « pour commencer », selon ses mots. Le registre po-2024 a porté la question (`Q-po2024-2026-12-03-1`). Cet arbitrage fixe la **valeur** du seuil ; il ne dit pas ce que le seuil déclenche — ouvrir une PR, ou fusionner —, qui reste ouvert (ci-dessus, et §10). Rien n'est figé : la valeur se révise sans migration, et une portée par type ne se rouvre que si l'usage la demande (§10).
 
 Le grain P24-78 applique exactement ce chemin, hors ligne, sans écriture GitHub.
 
@@ -273,7 +281,8 @@ Deux constats mesurés à garder en tête : **un seul type est affiché** (`Game
 ## 10. Ce que la note ne mesure pas, et ce qu'elle laisse ouvert
 
 - **Les champs des types de 2021** : pas dans le dépôt. W2-35 (lecture seule en production, après la fusion de P23-69) les rend ; cette note marque chaque endroit qu'ils complètent. Le script P23-69 et sa sortie sont la seule source admise pour ces champs.
-- **Le seuil d'approbation** : **fixé** à 5 votes, un seul par personne (arbitrage owner du 2026-12-04, §8) ; ne reste ouvert qu'une éventuelle portée **par type**, rouverte seulement si l'usage la demande.
+- **La valeur du seuil d'approbation** : **fixée** à 5 votes, un seul par personne (arbitrage owner du 2026-12-04, §8) ; sur la valeur, ne reste ouverte qu'une éventuelle portée **par type**, rouverte seulement si l'usage la demande.
+- **Ce que déclenche le seuil** — ouvrir une PR, ou fusionner : **ouvert, à trancher par l'owner**. Ses mots du 02/12 dans #2457 disent « sont mergées » ; les lanes recommandent que le seuil ouvre une PR, fusionnée selon les règles actuelles (`AGENTS.md` §6-§7). La question est au registre de po-2024 (`Q-po2024-2026-12-04-1`) ; sans réponse, le §8 reste une proposition et rien n'est construit qui fusionne seul.
 - **Le dessin exact des relations** : deux champs typés (galerie) contre un couple (type, clé) (commentaires) est une proposition ; le prototype P23-70 et un essai sur l'app 60 trancheront ce que 2sxc 22 accepte et ce qu'il sait interroger.
 - **La contamination** : afficher ou non le texte synthétique, et l'exclure des statistiques — à trancher quand le bloc field report se construit (#136).
 - **Les données personnelles et l'anti-spam** : avant d'ouvrir les contributions au public. Hors de cette note.
