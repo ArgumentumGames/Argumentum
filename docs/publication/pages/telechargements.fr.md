@@ -1,6 +1,7 @@
 # Téléchargements du site — texte français
 
 **Épic :** #2173 · **Grain :** P24-84 · **Issue :** #2472 · **Lane :** po-2024 · **Date :** 2026-12-04
+**Révisé :** 2026-12-04 — contre-lecture d'ai-01 sur #2488 (fiche 5, §1 constat 1)
 **Cible :** app 33 du registre `docs/dnn-localization/eav-content.csv` (contenu `Link`, six fiches servies) · **Page servie :** `https://www.argumentum.games/Téléchargements`
 
 Ce fichier est la source française de la page Téléchargements. Il ne part pas en ligne : l'owner le lit, puis le texte entre dans le registre, passe dans la chaîne de traduction de #2182, et web2 l'injecte après un essai à blanc publié et le feu vert d'ai-01. **Le texte des règles et le contenu des cartes ne sont pas touchés** (`AGENTS.md` §7) ; la page ne référence que des fichiers déjà servis.
@@ -19,16 +20,18 @@ Relevé du 2026-12-04 sur la page publique, en lecture seule (`curl -sS -L https
 | 2 | `CA1C2089-710E-4F85-8C6B-EDE5BDE53253` | Cartes numériques | archive zip de **50 354 291 octets** (50,4 Mo) : **157 fichiers PNG 1417×1417 px** et un `.ini`, sous `Fallacies-Web/` |
 | 3 | `D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360` | Cartes numériques web légères | archive zip de **14 933 310 octets** (14,9 Mo) : **157 fichiers PNG 566×566 px** et un `.ini`, sous `Fallacies-Web-Light/` |
 | 4 | `C50AC298-0283-46F8-A86D-72E5115F7BF5` | Cartes numériques - Affiche A0 | PDF de **26 432 763 octets** (26,4 Mo), **1 page** de 2384×3371 pt (A0), sur la release `v2.1.0-review` |
-| 5 | `C0CAF546-D178-4E1C-BA6E-33E8AA692516` | MindMap de la Taxonomie des arguments fallacieux | archive zip de **6 417 247 octets** (6,4 Mo) : **deux fichiers**, `Argumentum_Fallacies_MindMap_Fr_2_cartes.svg` et `Argumentum_Fallacies_MindMap_Fr_Freemind.mm` — **français seulement** |
+| 5 | `C0CAF546-D178-4E1C-BA6E-33E8AA692516` | MindMap de la Taxonomie des arguments fallacieux | archive zip de **6 417 247 octets** (6,4 Mo) : **deux fichiers**, `Argumentum_Fallacies_MindMap_Fr_2_cartes.svg` et `Argumentum_Fallacies_MindMap_Fr_Freemind.mm` — **français seulement** ; le `.mm` porte **1 013 nœuds** |
 | 6 | `830C93A5-68F0-423B-B385-20E72251A3CC` | Vignettes de la classification de McCandless | **aucun fichier** : le lien ouvre une page HTML qui présente les vignettes (sprite et images au survol) |
 
 Tailles obtenues par `curl -sS -L -w '%{size_download}'` sur chaque URL servie ; pages et boîte des PDF par comptage des objets `/Type /Page`, corroboré par `/Count` ; contenu des archives par `zipfile` sur les trois zip téléchargés le 2026-12-04.
 
-Trois constats mesurés :
+Quatre constats mesurés :
 
-1. **Le registre porte onze entités `Link` dans l'app 33, la page en sert six.** Trois variantes « Print and Play » **complètes** (cartes tarot et cartes scénarios) et la variante **allégée des cartes scénarios** sont dans le registre mais pas sur la page (`Cartes scénario` et `complète` : 0 occurrence dans le HTML servi) ; l'entité `Demo link` est un reste de la démonstration 2sxc du module ; l'entité `Twitter` sert le pied de page. Publier ou non ces variantes appartient à la refonte #135, dont le brouillon couvre déjà l'ensemble complet.
+1. **Le registre porte onze entités `Link` dans l'app 33, la page en sert six.** **Trois variantes « Print and Play »** sont dans le registre mais pas sur la page : **deux complètes** (cartes d'arguments fallacieux — cartes tarot — et cartes scénario) et **une allégée** (cartes scénario) (`Cartes scénario` et `complète` : 0 occurrence dans le HTML servi) ; l'entité `Demo link` est un reste de la démonstration 2sxc du module ; l'entité `Twitter` sert le pied de page. Publier ou non ces variantes appartient à la refonte #135, dont le brouillon couvre déjà l'ensemble complet.
 2. **Le registre et la page ne disent pas la même chose pour McCandless.** La cellule `fr` du champ `Link` porte `https://www.argumentum.games/fallacies/fallacies.html` ; la page servie ouvre encore une adresse en `http://` sur l'ancien domaine du site. La note [`2173-liens-http-2026-12-02.md`](../../dnn-localization/2173-liens-http-2026-12-02.md) a relevé le 2026-12-02 que le registre portait alors la forme `http://` et proposait la forme `https://` : la cellule a changé depuis, **la page servie non**. L'écart et sa republication appartiennent à web2.
 3. **La licence n'est écrite nulle part alors que la page affirme un droit d'usage.** La description servie des cartes numériques dit qu'elles sont « librement utilisables pour appuyer et illustrer vos travaux d'analyse rhétorique » — sans licence citée. Or [`LICENSE-CONTENT.md`](../../../LICENSE-CONTENT.md) place sous CC BY-SA 4.0 **exactement** les cinq CSV et les deux ontologies qu'il énumère : **aucun PDF, aucune archive d'images, ni le SVG de la carte mentale** n'y figurent. La page ne peut donc pas annoncer CC BY-SA pour ces fichiers ; ce qu'elle annonce relève d'une décision de l'owner (§2.1).
+
+4. **Le fichier FreeMind ne porte pas description, exemple et lien sur chacun de ses nœuds.** Le `.mm` servi (**762 912 octets**, entrées d'archive datées du 31/03/2022) compte **1 013 nœuds**, chacun doté d'une note : **922** portent une description, **798** un exemple, **986** un lien — donc **91 nœuds sans description, 215 sans exemple, 27 sans lien**, et **783** seulement qui portent les trois. Les 27 nœuds sans lien sont des têtes de famille abstraites (« Insuffisance », « Argument bâclé », « Justification triviale »…). Des 986 liens, **974** sont des adresses `http(s)` vers **47 sites** — Wikipédia en français (350) et en anglais (231), RationalWiki (99), Logically Fallacious (81)… ; les 47 hôtes relevés sont français ou anglophones, à la lecture de leurs noms. Les **10** autres sont des ancres internes (**2** identifiants précédés de `#`, **8** nus) et **2** sont mal formés (une adresse sans schéma, une phrase anglaise à la place d'une URL). Aucune de ces dix ancres ne peut résoudre : le fichier ne donne un identifiant qu'à **un seul** nœud, la racine, et aucun des dix identifiants visés ne figure dans le CSV de la taxonomie.
 
 ## 2. Les cellules cibles
 
@@ -74,7 +77,9 @@ Les titres des fiches 1 à 3 et 5 restent tels quels : ils nomment correctement 
 
 **5. MindMap de la Taxonomie des arguments fallacieux** — `C0CAF546-…`
 
-> La taxonomie des sophismes dessinée comme une carte mentale : les grandes familles d'arguments trompeurs, leur hiérarchie, et les cartes retenues pour le jeu. L'archive contient deux fichiers — un SVG, pour regarder la carte dans un navigateur ou l'imprimer en grand, et un fichier FreeMind, pour la parcourir nœud par nœud : chaque nœud y porte sa description, son exemple et un lien vers une documentation externe, en français ou, à défaut, en anglais. C'est l'outil des curieux et des enseignants qui veulent voir la structure d'ensemble plutôt que carte par carte. Version française pour l'instant.
+> La taxonomie des sophismes dessinée comme une carte mentale : les grandes familles d'arguments trompeurs, leur hiérarchie, et les cartes retenues pour le jeu. L'archive contient deux fichiers — un SVG, pour regarder la carte dans un navigateur ou l'imprimer en grand, et un fichier FreeMind, pour la parcourir nœud par nœud : presque tous les nœuds y portent une description et un lien vers une documentation externe, en français ou en anglais, et près de huit sur dix un exemple. C'est l'outil des curieux et des enseignants qui veulent voir la structure d'ensemble plutôt que carte par carte. Version française pour l'instant.
+
+*(Les proportions viennent du relevé du §1, constat 4 : **922** nœuds sur 1 013 portent une description, **986** un lien — dont 974 vers un site externe —, **798** un exemple. La formulation précédente, « chaque nœud y porte sa description, son exemple et un lien », a été retirée sur la contre-lecture d'ai-01 : 215 nœuds sur 1 013 n'ont pas d'exemple et 27 n'ont pas de lien.)*
 
 **6. Vignettes de la classification de McCandless** — `830C93A5-…` — **deux options, l'owner tranche (§2.3)**
 
@@ -107,11 +112,13 @@ Dans les deux cas, le lien servi doit être republié depuis la cellule du regis
 - **Les tailles et les contenus sont datés du 2026-12-04** : ils changeront au prochain tag (#134) et à la refonte de la page (#135). Les chiffres de ce fichier ne valent que pour les fichiers aujourd'hui servis.
 - **Le nombre de cartes du paquet complet n'est pas affirmé** : le brouillon #135 en attend 175 par langue pour la version 2.0, valeur **dérivée** de la configuration de génération, pas re-mesurée ici. Les 157 fichiers PNG des fiches 2 et 3 sont, eux, **mesurés** dans les archives servies.
 - **Le texte des règles et le contenu des cartes ne sont pas touchés** ; la page Règles et la page Amis relèvent des grains P24-85 et P24-86.
+- **La cible des dix ancres internes du `.mm` n'a pas été identifiée** : le fichier ne donne un identifiant qu'à un seul de ses 1 013 nœuds (la racine), et le CSV de la taxonomie (1 408 **records** ; 1 525 lignes physiques) ne contient aucun de ces dix identifiants — il ne comporte aucun GUID, seulement la clé `PK`. Ces ancres ne peuvent pas, en l'état, résoudre vers la carte mentale.
 
 ## 5. Sources
 
 - Page Téléchargements publique, relevée le 2026-12-04 en lecture seule ; les trois archives et les deux PDF téléchargés le même jour pour en mesurer le contenu.
 - Registre `docs/dnn-localization/eav-content.csv`, app 33 : les onze entités `Link`, leurs champs `Title`, `Description`, `Link`, `LinkText`.
+- Le fichier FreeMind de l'archive servie (`.mm`, 762 912 octets), mesuré nœud par nœud le 2026-12-04 : descriptions, exemples et liens de ses 1 013 nœuds, avec [`tools/2488-mindmap-node-census.py`](../../../tools/2488-mindmap-node-census.py) — `python tools/2488-mindmap-node-census.py <fichier.mm>`, dont `--self-test` rejoue hors ligne le piège du compte par sous-arbre (10 contrôles) ; le CSV de la taxonomie (`Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv`) pour la recherche des cibles d'ancre.
 - [`LICENSE-CONTENT.md`](../../../LICENSE-CONTENT.md) — périmètre énuméré de CC BY-SA 4.0.
 - [`135-downloads-assets-table.md`](../135-downloads-assets-table.md) et [`downloads-v2.0.0.fr.md`](../downloads-v2.0.0.fr.md) — la refonte complète de la page, hors de ce grain.
 - [`2173-liens-http-2026-12-02.md`](../../dnn-localization/2173-liens-http-2026-12-02.md) — le relevé des liens `http://` du site.
