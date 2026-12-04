@@ -20,7 +20,7 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (24), avec la condition qui les autorise ici :
+#   CABLES A CE JOUR (25), avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
@@ -283,6 +283,27 @@
 #        un separateur " | " (mesure du 04/12/2026 : le titre servi collait l'onglet
 #        au titre de l'article). Aucune page demandee, aucun depot, aucune base.
 #        Cable par P23-64 (#2489).
+#        Condition d'execution documentee dans la docstring du fichier.
+#    25. tools/test_131-p23-66-origines-csp.py -- std-lib, OFFLINE, 26 cas, ~0,1 s.
+#        Charge tools/131-p23-66-origines-csp.py (l'inventaire des origines CSP
+#        reellement chargees en production, #131 P23-66) SANS navigateur et SANS
+#        reseau : Playwright n'est importe que par measure_with_browser, jamais au
+#        chargement du module. Eprouve la DERIVATION de la valeur
+#        `Content-Security-Policy-Report-Only` : origin_of garde l'hote ET le port et
+#        n'invente pas d'origine pour `data:` ou une URL relative ; classify range
+#        chaque type de ressource dans SA case ; merge_measurements fait l'UNION des
+#        origines ; build_csp met 'self' en tete, porte 'unsafe-inline' quand le
+#        site ecrit en ligne, ne met `data:` que si l'URI a ete observee, garde
+#        `'self'` dans `frame-src` meme sans cadre mesure (une directive n'est pas
+#        plus stricte que le `default-src` qu'elle remplace), et derive
+#        `object-src` du bucket `objet` lu dans le DOM — `'none'` sans objet
+#        mesure, `'self'` sinon ; build_urls place les statiques a la racine, sans
+#        prefixe de langue. Le test rejoue aussi l'auto-test de l'instrument : ses
+#        6 mutants doivent etre tues.
+#        LA MESURE REELLE (88 URL, un vrai navigateur) N'EST PAS cablee ici : elle
+#        demande le reseau vers le site public. Ce job eprouve la derivation, pas la
+#        mesure ; la valeur mesuree est datee et nommee dans le document de
+#        reference (docs/dnn/131-p23-66-origines-csp-2026-12-04.md).
 #        Condition d'execution documentee dans la docstring du fichier.
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -737,3 +758,28 @@ jobs:
       - name: Inverse control of the contract (#2173, P23-64) - a blinded rule must exit 1
         # controle inverse : une regle aveuglee doit laisser le mutant survivre AVEC code 1
         run: python tools/test_2173-titre-page-articles.py --self-test
+
+  p23-66-csp-origins:
+    name: CSP origin inventory derivation (#131 P23-66)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the CSP origin derivation contract (#131 P23-66)
+        # 26 cas, std-lib, OFFLINE : le module est charge SANS navigateur et SANS
+        # reseau (Playwright n'est importe que par measure_with_browser). Eprouve la
+        # DERIVATION de la valeur Content-Security-Policy-Report-Only, pas la mesure :
+        # la mesure reelle (88 URL) demande le reseau vers le site public et n'est
+        # pas cablee ici. Rouge = une derivation qui ne tient plus (origine du port
+        # perdue, type range dans la mauvaise case, union remplacée par la derniere
+        # mesure, en ligne ignore, `frame-src` sans 'self', `object-src` 'none'
+        # malgre un objet mesure, statique sous le prefixe de langue).
+        run: python tools/test_131-p23-66-origines-csp.py
+
+      - name: Inverse control of the instrument (#131 P23-66) - every mutant must die
+        # controle inverse : les 6 mutants de l'instrument doivent etre tues, et
+        # chacun par le controle qui DOIT le voir (un mutant attrape par un autre
+        # controle est un mutant attrape par accident).
+        run: python tools/131-p23-66-origines-csp.py --self-test
