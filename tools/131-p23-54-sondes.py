@@ -440,10 +440,28 @@ def self_test():
 
     # entities HTML : elles sont RESOLUES, pas effacees. Un nom ecrit avec une
     # entity doit rester visible (il disparaitait de la mesure avant).
+    # Trois ecritures eprouvees, pour que le controle ne protege pas une seule
+    # forme (reserve de #2496, c.7411849418, grain P23-79) : nommee (&eacute;),
+    # numerique (&#233;) et nommee hors &eacute; (&rsquo;). Le mutant E1 (seule
+    # &eacute; resolue) et le mutant E2 (numeriques effacees) rougissent ici.
     encode = plein.replace("\u041b\u043e\u0436\u043d\u0430\u044f \u0434\u0438\u043b\u0435\u043c\u043c\u0430",
                            "Faux &eacute; dilemme")
     assert "Faux \u00e9 dilemme" in visible(encode), "une entity doit etre resolue"
     assert "Faux &eacute; dilemme" not in visible(encode), "l'entity ne doit pas rester brute"
+
+    numerique = plein.replace("\u041b\u043e\u0436\u043d\u0430\u044f \u0434\u0438\u043b\u0435\u043c\u043c\u0430",
+                              "Faux &#233; dilemme")
+    assert "Faux \u00e9 dilemme" in visible(numerique), \
+        "une entity NUMERIQUE doit etre resolue : E1 la laisse brute, E2 l'efface"
+    assert "Faux &#233; dilemme" not in visible(numerique), \
+        "l'entity numerique ne doit pas rester brute (E1)"
+
+    nommee = plein.replace("\u041b\u043e\u0436\u043d\u0430\u044f \u0434\u0438\u043b\u0435\u043c\u043c\u0430",
+                           "Faux&rsquo;s dilemme")
+    assert "Faux\u2019s dilemme" in visible(nommee), \
+        "une entity nommee hors &eacute; doit etre resolue (E1)"
+    assert "Faux&rsquo;s dilemme" not in visible(nommee), \
+        "une entity nommee hors &eacute; ne doit pas rester brute"
 
     # mutant : le nom disparait du visible => le temoin de contenu doit tomber a 0
     mutant = plein.replace("Ложная дилемма", "XXXXX")
