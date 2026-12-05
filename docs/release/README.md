@@ -166,5 +166,11 @@ tranche aujourd'hui en faveur de « les cellules se comptent sur les rangées ca
 
 ---
 
+**Voir aussi** — [`p23-71-plan-memoire-16gio-2026-12-05.md`](p23-71-plan-memoire-16gio-2026-12-05.md) :
+où sont chargés les Gio du siège de régénération (tranche CI CoursIA 8,72 Gio dont 8,37 de cache,
+14 conteneurs non essentiels 8,00 Gio) et ce qu'il faut demander aux lanes propriétaires avant la passe.
+
+---
+
 *po-2023 (worker lane, `myia-po-2023`). Outils des grains 2 et 3 du pool c.5993735448 ; cette
 documentation est le volet manquant, écrite le 2026-10-08.*
