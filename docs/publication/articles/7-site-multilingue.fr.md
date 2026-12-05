@@ -1,8 +1,8 @@
 # Le site Argumentum, en huit langues
 
-![La page d’accueil du site en arabe, lue de droite à gauche](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/981e5233/docs/publication/articles/illustrations/7b-accueil-arabe.png)
+![La page d’accueil du site en arabe, lue de droite à gauche](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/1c426377/docs/publication/articles/illustrations/7b-accueil-arabe.png)
 
-*Illustration : `docs/publication/articles/illustrations/7b-accueil-arabe.png`, dépôt Argumentum, commit `981e5233` — capture de la page d’accueil du site en arabe (`dnn.argumentum.myia.io/ar/`, 15/11/2026) : les huit langues sont servies, pas seulement listées.*
+*Illustration : `docs/publication/articles/illustrations/7b-accueil-arabe.png`, dépôt Argumentum, commit `1c426377` — capture de la page d’accueil du site en arabe (`dnn.argumentum.myia.io/ar/`, 15/11/2026) : les huit langues sont servies, pas seulement listées.*
 
 Le site d’Argumentum paraît désormais en huit langues, du français au persan, et chaque page porte le même choix de langue. Les cartes mentales et l’ontologie de la taxonomie y ont leur place, dans la langue de lecture de chacun.
 
