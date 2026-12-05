@@ -96,6 +96,7 @@ def indexes(root):
 # Triée, un dossier par ligne. Plancher, pas plafond : un index qui n'y figure pas est tenu
 # par test_01 dès qu'il porte la marque. La PR qui pose une marque y ajoute son dossier.
 REQUIRED_INDEXES = (
+    "docs",
     "docs/agents",
     "docs/corpus",
     "docs/design",
