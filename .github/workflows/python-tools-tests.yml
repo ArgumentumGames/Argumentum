@@ -352,6 +352,20 @@
 #        en 1 si elle ne l'est pas ; il ne conclut pas une absence.
 #        Cable par P23-69 (#2457). Mode isole (`-I`).
 #        Condition d'execution documentee dans la docstring du fichier.
+#    29. tools/test_2457-p23-70-fallacy-detail.py -- std-lib + `dotnet`, OFFLINE, 8 regles
+#        textuelles, 9 mutants de texte, 7 mutants d'execution, 28 scenarios (172 attendus
+#        ecrits a la main), --self-test (15 controles), ~2 min. Eprouve la vue de detail d'un
+#        sophisme (#2457, grain P23-70) : source App.Data["Fallacy"], cascade de langue de
+#        l'explorateur (comparee LIGNE A LIGNE a sa lambda loc), garde http(s) de P23-68,
+#        404 par IPageService, parent et descendants dans le sens DOCUMENTE de 2sxc
+#        (Children = ce que mon champ designe), reserve des blocs de #2457, et un seul nom
+#        de page pour les 8 langues. Le bloc @functions de la vue est compile VERBATIM
+#        (niveau C# 5) et EXECUTE sur des entites fictives (fr, ar RTL, fa) : le balisage
+#        n'est pas execute. `dotnet` absent = code 1, jamais un saut ; le SDK .NET 9 est
+#        installe par le job (global.json latestFeature). La compilation par le moteur du
+#        site est docs/dnn/136-compilation-vue-hors-ligne.ps1, hors CI.
+#        Cable par P23-70 (#2457).
+#        Condition d'execution documentee dans la docstring du fichier.
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
 #   - push sur master / pull_request : déclenchés, y compris les changements du
@@ -875,3 +889,38 @@ jobs:
         # la base (W2-35 le joue en production), ni que la valeur d'une relation
         # est le GUID vise (le rapport sort en 1 « jointure a zero »).
         run: python -I tools/2457-p23-69-app60-schema.py --self-test
+
+  p23-70-fallacy-detail-contract:
+    name: Fallacy detail page contract (#2457, P23-70)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET SDK 9 (the bank compiles the view's block with it)
+        # The test writes a global.json pinning major.minor 9.0 with latestFeature.
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Run the fallacy detail contract (#2457, P23-70)
+        # 8 regles, 9 mutants de texte, 7 mutants d'execution, 28 scenarios / 172 attendus,
+        # OFFLINE : aucune page demandee, aucun reseau. Le bloc @functions de la vue est
+        # compile par `dotnet` et execute sur des entites fictives ; le balisage n'est pas
+        # execute (la compilation par le moteur du site est
+        # docs/dnn/136-compilation-vue-hors-ligne.ps1, hors CI). Un mutant qui survit sort en 1.
+        run: python -I tools/test_2457-p23-70-fallacy-detail.py
+
+      - name: Inverse control (#2457, P23-70) - blinded rule, broken input, played counts
+        # Chaque regle aveuglee laisse survivre son mutant ; moteur absent, bloc retire et
+        # vue cassee sortent en 1 ; les comptes joues sont compares a des constantes. Le
+        # compte final est epingle HORS de l'outil, ici : un controle ajoute ou retire
+        # rougit ce pas, et la ligne s'update dans le meme commit.
+        shell: bash
+        run: |
+          python -I tools/test_2457-p23-70-fallacy-detail.py --self-test > selftest.log 2>&1
+          rc=$?
+          tail -3 selftest.log
+          test $rc -eq 0
+          grep -q "self-test : 15 controles joues, 0 echecs" selftest.log
