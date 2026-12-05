@@ -5,9 +5,10 @@
 Ce dossier ne fait que grossir : chaque chantier y dépose ses rapports datés, ses
 annotations CSV et ses scripts compagnons. Rien ne s'y supprime — chaque fichier
 est une pièce. Ce README **est** l'index de record du dossier depuis le 23/11/2026 :
-il cite les **170 fichiers** suivis, à travers les tranches **#498** (65), **#141**
+il cite les **171 fichiers** suivis, à travers les tranches **#498** (65), **#141**
 (21), **#499** (37), **#847** (15), **#202**, **#299**, **#986** et les cinq
-documents non numérotés (9), puis **#192** (8), **#497** (9) et **#600** (5). La
+documents non numérotés (9), puis **#192** (8), **#497** (9), **#600** (5) et
+**#2438** (1). La
 marque d'index a été posée avec la **dernière** tranche, conformément à
 [`docs/agents/consolidation.md`](../agents/consolidation.md) (§ *Procedure* :
 « Add the marker last »). À partir de maintenant **la CI tient la complétude** :
@@ -493,6 +494,16 @@ Issue **MERGED** (27/06).
 | [`600-link-resolve-virtues.csv`](600-link-resolve-virtues.csv) | 2026-07-01 | `historical` | Les URL résolues pour Virtues — **180** rangées |
 | [`600-link-apply-report.md`](600-link-apply-report.md) | 2026-07-01 | `historical` | L'audit **DRY-RUN** du harnais d'application — `0 write under Cards/` (gel pré-tag) |
 | [`600-link-apply.py`](600-link-apply.py) | 2026-07-01 | `historical` | Le **harnais** — dry-run par défaut, `#595` drift-free ; applique le sidecar #618 (**2 934** URL `link_<lang>` candidates) à Fallacies et Virtues |
+
+### #2438 — la requalification des liens transverses (décembre 2026)
+
+Issue **OPEN** : le pilote est une proposition. L'owner valide la grille des huit
+verbes avant toute correction du CSV ; la couche elle-même n'est pas modifiée par
+la pièce ci-dessous.
+
+| Fichier | Daté | Statut | Ce que c'est |
+|---|---|---|---|
+| [`2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md`](2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md) | 2026-12-05 | `current` | Le **pilote** de la requalification : sens proposé des huit verbes (exemple et contre-exemple réels, direction et symétrie mesurées dans le code), **43** verdicts motivés sur la famille « Abus de langage », la lacune « inverser le sens » — lecture seule, aucune cellule modifiée |
 
 ### Non établi
 
