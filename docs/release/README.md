@@ -1,5 +1,7 @@
 # `docs/release/` — préparer le verdict visuel et la communication aux associés
 
+<!-- index-of-record -->
+
 Ce dossier porte les **deux livrables de sortie du run de régénération** : le comparateur de paquets
 (ce que le verdict visuel doit regarder) et le brouillon « quoi de neuf » (ce que les associés lisent).
 Les **deux outils existaient déjà** au dépôt ; ce qui manquait, c'était cette documentation — l'item
@@ -9,6 +11,10 @@ demandait explicitement « **Docs plus script**, en PR ».
 (`SELF-TEST PASS`, sortie 0). Rien à construire — à **faire tourner au bon moment**.
 ⚠️ Pour `what-changed-associates.py`, ce self-test **ne couvre pas le chemin de production** —
 voir le §5.
+
+**Relu le 2026-12-05** (`cadde6b2`) : les deux `--self-test` passent toujours (sorties 0, `SELF-TEST PASS`,
+6 contrôles et 15 assertions). Le §5 reste **ouvert** tel quel — rien dans ce dossier n'a été corrigé
+par cette relecture.
 
 ---
 
@@ -151,6 +157,12 @@ chemin de production**. Aucun effet sur les chiffres de ce dossier, tous mesuré
 **À trancher par le propriétaire de l'outil** : soit la copie se recale sur `diff_deck` (et
 l'assertion s'inverse), soit c'est `diff_deck` qui doit changer — le commentaire **l.141-142**
 tranche aujourd'hui en faveur de « les cellules se comptent sur les rangées cartes **uniquement** ».
+
+## Le fichier de ce dossier
+
+| Fichier | Daté | Statut | Ce que c'est |
+|---|---|---|---|
+| [`quoi-de-neuf-associes-2026-10-08.md`](quoi-de-neuf-associes-2026-10-08.md) | 2026-10-09 | `historical` | Le « quoi de neuf » rendu le 08/10 pour les associés : un instantané du census à cette date. Se **re-génère** à la tête du run (`what-changed-associates.py`), ne se corrige pas |
 
 ---
 
