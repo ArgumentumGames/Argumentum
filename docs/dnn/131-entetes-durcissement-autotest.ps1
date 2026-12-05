@@ -28,14 +28,19 @@
   C13 (P23-67) the order of the document: a <remove> AFTER the <add> of a wanted name (REFUSE exit 2,
       file intact, no backup) ; the same two lines the other way round, the shape of the served file
       (read "deja en place", written bytes exact) ; the explicit rule of case (<ADD>, <REMOVE>, <CLEAR>,
-      <Remove> refused like an unknown child) ; two mutants: back to reading the <add> only (the defect
+      <Remove> refused like an unknown child) ; a <remove> whose NAME differs in case from its <add>
+      (P23-80) refused the same way ; three mutants: back to reading the <add> only (the defect
       is reproduced: "deja en place" said of a header that is not served, and the file is written),
-      and the case ignored again (<CLEAR> and <REMOVE> pass as known, and the file is written)
+      the case ignored again (<CLEAR> and <REMOVE> pass as known, and the file is written),
+      and the name comparison made case-sensitive at read time (H1: the name of another case is no
+      longer seen, so the header that is not served is read "deja en place" and written)
   C14 palier 2 (P23-66): Content-Security-Policy-Report-Only ALONE - dry-run, the exact bytes written,
       requireSSL and every other header untouched, idempotence, a same-named entry carrying another
-      value and a <remove> standing after its <add> (REFUSE exit 2, no backup), three refusals of a
-      value (blank, no default-src, a trailing ";"), and a mutant whose plan loses that entry: the
-      C14a acceptance turns red
+      value and a <remove> standing after its <add> (REFUSE exit 2, no backup), five refusals of a
+      value (blank, no default-src, a trailing ";", a character an XML attribute cannot carry, two ";"
+      in a row), and three mutants: one whose plan loses that entry (the C14a acceptance turns red),
+      one whose refusal of < > & " is removed and one whose refusal of the empty directive is removed
+      (W2-49: each of the two new cases has teeth)
 
   Windows PowerShell 5.1. Writes ONLY under -Out, which must not exist.
 
@@ -498,6 +503,15 @@ $c = New-Case 'c13a3' ($base.Replace($frame, $frame + '        <add name="Strict
 $before = Sha $c.cfg
 $r = Run $Script $c.root @('-Palier', '3')
 Check ($r.code -eq 2 -and $r.out.Contains('<remove name="Strict-Transport-Security"> APRES le <add> du meme nom') -and (Sha $c.cfg) -eq $before) 'C13 palier 3, <add HSTS/> puis <remove HSTS/> : REFUSE exit 2, fichier intact' ('exit ' + $r.code + ' ' + $r.out)
+# the NAME of the <remove> carries another case than its <add> (P23-80): IIS compares the names without
+# the case, so this header is not served either and the same refusal applies.
+$caseRm = '        <remove name="x-content-type-options" />' + $nl
+$caseText = $base.Replace($frame, $frame + $nosniff + $caseRm)
+if ($caseText -eq $base) { 'RESULT|FAIL|c13e-template-absent'; exit 1 }
+$c = New-Case 'c13e' $caseText $utf8 $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @('-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 2 -and $r.out.Contains('REFUSE (2)') -and $r.out.Contains($rmMsg) -and -not $r.out.Contains('deja en place') -and -not $r.out.Contains('EFFECTUE') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C13 <add X/> puis <remove name="x-content-type-options"/> (autre casse du nom) : REFUSE exit 2, fichier intact' ('exit ' + $r.code + ' ' + $r.out)
 
 # the same two lines the other way round -- the shape of the served file (its 5 <remove> all stand
 # before the <add> of the same names, measured 2026-12-04): harmless, read "deja en place"
@@ -641,6 +655,16 @@ Check ($r.code -eq 2 -and $r.out.Contains('default-src')) 'C14f -CspPolicy sans 
 $c = New-Case 'c14f3' $base $utf8 $true
 $r = Run $Script $c.root @('-Palier', '2', '-CspPolicy', "default-src 'self';")
 Check ($r.code -eq 2 -and $r.out.Contains('directive vide')) 'C14f -CspPolicy finissant par ; : REFUSE exit 2' ('exit ' + $r.code + ' ' + $r.out)
+# W2-49: two refusals of a value that had no case - a character an XML attribute cannot carry, and
+# two ";" in a row (an empty directive in the middle of the policy).
+$c = New-Case 'c14g' $base $utf8 $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @('-Palier', '2', '-CspPolicy', "default-src 'self'; img-src <none>", '-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 2 -and $r.out.Contains('REFUSE (2)') -and $r.out.Contains('caractere impossible dans un attribut XML') -and -not $r.out.Contains('EFFECTUE') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C14g -CspPolicy portant < : REFUSE exit 2, fichier intact, aucune sauvegarde' ('exit ' + $r.code + ' ' + $r.out)
+$c = New-Case 'c14h' $base $utf8 $true
+$before = Sha $c.cfg
+$r = Run $Script $c.root @('-Palier', '2', '-CspPolicy', "default-src 'self';; img-src 'self'", '-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 2 -and $r.out.Contains('REFUSE (2)') -and $r.out.Contains('directive vide (deux ; de suite)') -and -not $r.out.Contains('EFFECTUE') -and (Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C14h -CspPolicy portant deux ; de suite : REFUSE exit 2, fichier intact, aucune sauvegarde' ('exit ' + $r.code + ' ' + $r.out)
 
 # mutant 13: the palier 2 entry removed from the plan. The acceptance of C14a must go red.
 $needle13 = "[ordered]@{ name = 'Content-Security-Policy-Report-Only'; value = `$CspPolicy }"
@@ -651,6 +675,35 @@ $c = New-Case 'c14m13' $base $utf8bom $true
 $before = Sha $c.cfg
 $r = Run $m13 $c.root @('-Palier', '2')
 Check (-not ($r.code -eq 0 -and $r.out.Contains('Content-Security-Policy-Report-Only') -and (Sha $c.cfg) -eq $before)) 'C14 mutant 13 (entree du palier 2 retiree du plan) : echoue au critere d acceptation de C14a' ('exit ' + $r.code + ' ' + $r.out)
+
+# mutants 14 and 15 (W2-49): ONE refusal of a value removed each. 14: < > & " - the value then makes
+# the resulting text unparsable, which another guard refuses by name; 15: ";;" - the value is written.
+$needle14 = 'if ($CspPolicy -match ''[<>&"]'') {'
+$needle15 = 'if ($CspPolicy -match '';\s*;'') {'
+$needle16 = 'if ($addNames -contains $rmName) {'
+if (-not ($srcText.Contains($needle14) -and $srcText.Contains($needle15) -and $srcText.Contains($needle16))) { 'RESULT|FAIL|mutant-needle-absent-14-16'; exit 1 }
+$m14 = Join-Path $mutDir 'mutant14.ps1'
+[System.IO.File]::WriteAllText($m14, $srcText.Replace($needle14, 'if ($false) {'), $bomEnc)
+$c = New-Case 'c14m14' $base $utf8 $true
+$before = Sha $c.cfg
+$r = Run $m14 $c.root @('-Palier', '2', '-CspPolicy', "default-src 'self'; img-src <none>", '-BackupDir', $c.bak, '-Apply')
+Check (-not ($r.code -eq 2 -and $r.out.Contains('caractere impossible dans un attribut XML'))) 'C14 mutant 14 (le refus des caracteres < > & " retire) : echoue au critere d acceptation de C14g' ('exit ' + $r.code + ' ' + $r.out)
+Check ((Sha $c.cfg) -eq $before -and (BakCount $c.bak) -eq 0) 'C14 mutant 14 : rien n est ecrit - le texte resultant n est pas analysable et il est refuse par son nom' 'file changed or backup written'
+$m15 = Join-Path $mutDir 'mutant15.ps1'
+[System.IO.File]::WriteAllText($m15, $srcText.Replace($needle15, 'if ($false) {'), $bomEnc)
+$c = New-Case 'c14m15' $base $utf8 $true
+$before = Sha $c.cfg
+$r = Run $m15 $c.root @('-Palier', '2', '-CspPolicy', "default-src 'self';; img-src 'self'", '-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 0 -and $r.out.Contains('EFFECTUE') -and -not $r.out.Contains('REFUSE') -and (Sha $c.cfg) -cne $before) 'C14 mutant 15 (le refus de la directive vide retire) : la valeur passe et le fichier est ecrit - le mutant echoue au critere d acceptation de C14h' ('exit ' + $r.code + ' ' + $r.out)
+
+# mutant 16 (P23-80, H1): the comparison of the names made case-SENSITIVE at read time (-ccontains).
+# The <remove> of another case is no longer seen: a header that is not served is read "deja en place".
+$m16 = Join-Path $mutDir 'mutant16.ps1'
+[System.IO.File]::WriteAllText($m16, $srcText.Replace($needle16, 'if ($addNames -ccontains $rmName) {'), $bomEnc)
+$c = New-Case 'c13m16' $caseText $utf8 $true
+$before = Sha $c.cfg
+$r = Run $m16 $c.root @('-BackupDir', $c.bak, '-Apply')
+Check ($r.code -eq 0 -and $r.out.Contains('deja en place : <add name="X-Content-Type-Options" />') -and $r.out.Contains('EFFECTUE') -and -not $r.out.Contains('REFUSE') -and -not $r.out.Contains('ARRET INATTENDU') -and (Sha $c.cfg) -cne $before) 'C13 mutant 16 (comparaison des noms sensible a la casse, H1) : il dit deja en place un en-tete qui n est pas servi, et ecrit - le mutant echoue au critere d acceptation de C13e' ('exit ' + $r.code + ' ' + $r.out)
 
 # ---- C10 no run printed the fake secret
 Check (-not $script:Leaked) 'C10 no run printed the fake secret marker' 'marker printed'
