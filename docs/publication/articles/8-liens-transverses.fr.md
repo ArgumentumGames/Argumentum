@@ -1,8 +1,8 @@
 # Ce qu’un sophisme fait à un autre : les liens transverses
 
-![Deux sophismes allumés en orange, reliés par une flèche épaissie, et le panneau qui nomme leur relation](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/5be5d490/docs/publication/articles/illustrations-candidats/8c-clic.png)
+![Deux sophismes allumés en orange, reliés par une flèche épaissie, et le panneau qui nomme leur relation](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/944376ea/docs/publication/articles/illustrations-candidats/8c-clic.png)
 
-*Illustration : `docs/publication/articles/illustrations-candidats/8c-clic.png`, dépôt Argumentum, commit `5be5d490` — capture de la carte mentale française : le clic sur une flèche ouvre le panneau qui nomme la relation, « Humiliation — exploite → Abus verbal », et laisse les deux sophismes allumés. Candidat soumis au choix de l’owner avec `8a-survol.png` et `8b-legende.png`.*
+*Illustration : `docs/publication/articles/illustrations-candidats/8c-clic.png`, dépôt Argumentum, commit `944376ea` — capture de la carte mentale française : le clic sur une flèche ouvre le panneau qui nomme la relation, « Humiliation — exploite → Abus verbal », et laisse les deux sophismes allumés. Candidat soumis au choix de l’owner avec `8a-survol.png` et `8b-legende.png`.*
 
 L’arbre range chaque sophisme sous un parent, et c’est ce qui rend la taxonomie traversable. Les liens transverses disent ce que l’arbre ne peut pas dire : ce qu’un sophisme fait à un autre, quand ce n’est ni son parent ni son enfant.
 
