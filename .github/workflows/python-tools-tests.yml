@@ -328,6 +328,31 @@
 #        Cable par W2-46 (#2173). Mode isole (`-I`) : l'invocation ecrite
 #        dans la docstring du fichier.
 #        Condition d'execution documentee dans la docstring du fichier.
+#    27. docs/dnn/2173-w242-pose-redirection-https-autotest.ps1 -- PowerShell (pwsh
+#        ou powershell), OFFLINE, 85 controles / 17 fixtures, ~10 s. Eprouve
+#        l'OUTIL DE POSE de la regle W2-44 dans un web.config SERVI (grain P23-83,
+#        pour W2-42 etape 3). Chaque fixture est une arborescence jetable sous le
+#        repertoire temporaire ; aucun web.config du depot n'est lu en ecriture.
+#        Cas positifs : essai a blanc sans ecriture, pose octet pour octet (tranche
+#        du gabarit), idempotence, section <rewrite> preexistante, ancre de repli
+#        sans </httpProtocol>, fichier sans BOM, fichier UTF-16LE.
+#        Refus : module URL Rewrite absent (500.19, fail-closed), regle de meme nom
+#        au contenu different (nomme le champ), exemption ACME perdue (negate
+#        inverse ET condition retiree), XML casse, deux sections <rewrite>, fins de
+#        ligne differentes, sauvegarde dans l'arbre servi, sonde indeterminee.
+#        Chaque refus est DOUBLE d'un cas positif du meme instrument : un refus ne
+#        prouve que si l'instrument sait dire oui. Les trois mutants exiges par le
+#        grain sont presents (module absent, regle differente, ACME perdue).
+#        Ce que ce job NE prouve PAS : que le module est installe sur la cible (la
+#        sonde reelle lit registre / schema / appcmd ; les modes present / absent /
+#        broken sont INJECTES ici), ni qu'un site sert en HTTPS apres la pose
+#        (sondes HTTP du jour J). Les controles de DESCRIPTEUR de securite (A2,
+#        A10) sont Windows-only : sur ubuntu-latest le chemin d'ecriture est
+#        copie + suppression, et ces assertions sont sautees -- la moitie ACL est
+#        mesuree sur les deux PowerShell de la machine (5.1 et 7.6), pas ici.
+#        Rouge = l'outil ecrit autre chose que la tranche
+#        du gabarit, accepte un module absent, ecrase un reglage different, ou perd
+#        l'exemption ACME.
 #    28. tools/2457-p23-69-app60-schema.py --self-test -- std-lib, OFFLINE,
 #        40 controles, ~0,8 s. Le numero 27 est tenu par la PR #2516 (P23-83,
 #        banc PowerShell de l'outil de pose W2-44) : si elle n'est pas encore
@@ -886,6 +911,42 @@ jobs:
         # meme commande (test_mutants_tous_vus) : le contrat n'a pas de
         # --self-test separe.
         run: python -I tools/test_2173-w244-https-rewrite.py
+
+  w2-42-pose-redirection-autotest:
+    name: W2-42 pose tool autotest (#2173, P23-83)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Ensure a PowerShell shell is present (the pose tool runs on the server under 5.1)
+        run: |
+          if ! command -v pwsh >/dev/null 2>&1 && ! command -v powershell >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y powershell
+          fi
+          command -v pwsh || command -v powershell
+
+      - name: Run the W2-42 pose autotest (#2173, P23-83)
+        # 83 controles / 17 fixtures, OFFLINE, ~10 s. Eprouve l'OUTIL DE POSE de la
+        # regle W2-44 dans un web.config SERVI (W2-42 etape 3). Les trois mutants
+        # exiges par le grain sont joues : module URL Rewrite absent (500.19),
+        # regle de meme nom au contenu different, exemption ACME perdue (negate
+        # inverse ET condition retiree). Chaque refus est double d'un cas positif
+        # du meme instrument : un refus ne prouve que si l'instrument sait dire oui.
+        # Ne prouve ni l'installation du module sur la cible (sonde INJECTEE), ni
+        # qu'un site sert en HTTPS apres la pose (sondes HTTP du jour J). Ne touche
+        # aucun web.config du depot : toutes les cibles sont des fixtures.
+        # Rouge = l'outil ecrit autre chose que la tranche du gabarit, accepte un
+        # module absent, ecrase un reglage different, ou perd l'exemption ACME.
+        run: |
+          if command -v pwsh >/dev/null 2>&1; then
+            pwsh -NoProfile -File docs/dnn/2173-w242-pose-redirection-https-autotest.ps1
+          else
+            powershell -NoProfile -File docs/dnn/2173-w242-pose-redirection-https-autotest.ps1
+          fi
+        shell: bash
 
   p23-69-app60-schema:
     name: App 60 schema reader self-test (#2457, P23-69)
