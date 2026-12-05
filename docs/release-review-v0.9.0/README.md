@@ -1,5 +1,7 @@
 # Argumentum v0.9.0 — Relecture visuelle complète (Thomas & Adeline)
 
+<!-- index-of-record -->
+
 > **⚠️ MISE À JOUR CHIFFRES — 2026-09-13 (po-2023, dispatch ai-01).** Le paquet de relecture compte
 > **80 PDF = 8 langues × 10 types**, et non 64 (= 8 × 8). Les occurrences de « 64 » ci-dessous sont
 > **barrées et datées, pas supprimées**. Source du chiffre vivant :
@@ -150,13 +152,19 @@ correct dans une écriture qu'on ne lit pas). Repères :
 ## 7. Comment nous remonter vos retours
 
 - **Idéal** : commentez directement sur l'**[issue #802](https://github.com/ArgumentumGames/Argumentum/issues/802)**.
-  Un tableau à cocher (langue × type de document) est fourni : voir [`CHECKLIST.md`](CHECKLIST.md).
+  Un tableau à cocher (langue × type de document) est fourni : voir `CHECKLIST.md`.
 - **Sinon** : envoyez vos remarques à jsboige (WhatsApp), on les reporte pour vous.
 
 **Format utile** : *langue + type de document + page + ce qui cloche* (une phrase suffit).
 Exemple : « ZH — TarotCards p51 — le titre déborde en bas du cadre » ou « A0 EN — case "Ad Hominem" déborde ».
 
 ---
+
+## Le fichier de ce dossier
+
+| Fichier | Daté | Statut | Ce que c'est |
+|---|---|---|---|
+| [`CHECKLIST.md`](CHECKLIST.md) | 2026-07-15 | `historical` | Le tableau à cocher langue × type que les relecteurs remplissaient en commentant #802. Pièce du round de relecture v0.9.0 — l'issue #802 est close (mesuré 2026-12-05) ; on ne le rejoue pas |
 
 ## 8. Ce qui est déjà validé en interne (pour info)
 
