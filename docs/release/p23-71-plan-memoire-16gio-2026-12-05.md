@@ -3,6 +3,10 @@
 **Mesures du 2026-12-05, 15:20Z–15:31Z, en lecture seule, sur `myia-po-2023`.**
 Lane : po-2023:Argumentum. Aucun conteneur arrêté, aucun `web.config` touché, aucun geste hors lecture.
 
+**Complété le 2026-12-05 au soir (UTC)**, après la revue NanoClaw de 17:33 et la décision de coordination
+d'ai-01 de 20:42Z : unités du §4.2 corrigées, option B re-dimensionnée et calendriée (§7), retour du
+`memory.reclaim` érigé en GO/NO-GO (§8, §9). Les mesures n'ont pas été reprises.
+
 ---
 
 ## 0. Ce que ce plan corrige
@@ -28,6 +32,8 @@ mesurables aujourd'hui n'y figuraient pas :
 - Seuil : **≥ 16 Gio de RAM libre mesurés** avant de lancer (fixé après l'écran bleu du 05/10).
 - Instrument : `Win32_OperatingSystem.FreePhysicalMemory`, **en Ko**, divisé par **1 MB**. Divisé par
   `1GB` il rend 0,06 pour 64 Gio — piège déjà pris sur ce siège.
+- **Unités** : Gio = MiB ÷ **1 024**, dans tout le document (3 112,9 MiB = 3,04 Gio ; 8 195,9 MiB = 8,00
+  Gio).
 - Ce que l'instrument ne voit pas : `Get-Counter` échoue ici (« objet spécifié introuvable ») ⇒ **pas de
   mesure de la liste de veille** ⇒ **un seul instrument**. Le chiffre publié est un plancher, jamais une
   moyenne.
@@ -147,7 +153,7 @@ de builds passés**, pas un build en cours.
 | comfyui-video-idle-monitor | 19,3 MiB | CoursIA |
 | **Total arrêtable** | **≈ 8,00 Gio** | |
 
-**Doit rester** (4 conteneurs, 3,11 Gio) :
+**Doit rester** (4 conteneurs, 3 112,9 MiB = **3,04 Gio**) :
 
 | Conteneur | Mesure | Rôle |
 |---|---|---|
@@ -216,13 +222,28 @@ n'est dans la liste d'arrêt**. Les quatre restent up pendant toute la fenêtre.
   3 h 06, + surcoûts) ⇒ **25 min au-delà des 3 h accordées par l'owner le 03/12**. C'est **le seul point
   qui demande l'arbitrage d'ai-01** :
   - **option A** : 3 h 30 acceptées, un seul passage — le moins de gestes ;
-  - **option B** (respecte la lettre des 3 h) : 8 passes d'**une** langue via le levier
-    `LocalizationConfig.Enabled = false` + `DefaultLanguage` (recette #1469, **jamais commitée**),
-    8 × 23 min ≈ 3 h 06 réparties sur **deux fenêtres** de ~1 h 35, plus une fenêtre de 2 h pour le CMYK
-    (≈ 70 s/PDF × 80 = 1 h 33). Coût : 8 invocations et 8 éditions de config au lieu d'une.
-- La passe **CMYK reste à part** (décision d'ai-01), sur le même arbre.
-- **Sans réponse d'ai-01 avant le créneau, la passe ne part pas** : on ne dépasse pas un accord par
-  défaut.
+  - **option B** (aucune fenêtre ne dépasse les 3 h accordées le 03/12) : 8 passes d'**une** langue via
+    le levier `LocalizationConfig.Enabled = false` + `DefaultLanguage` (recette #1469, **jamais
+    commitée**), 4 langues par soir, **deux soirs**. Dimensionnée **au rythme ci-dessus** (3 h 25 ÷ 8 =
+    25 min 37 s par langue, surcoûts compris) : 4 langues = 1 h 43 ⇒ **1 h 50 par fenêtre**, marge 7 min.
+    L'ancien chiffre (1 h 35) était calé sur les 23 min 15 seules : 2 minutes de marge, retiré (R2 de la
+    revue NanoClaw du 05/12). Calendrier proposé : dimanche 06/12 et lundi 07/12, 19:30Z–21:20Z chacun.
+    Coût : 8 invocations et 8 éditions de config au lieu d'une, et **deux** soirs de gel au lieu d'un.
+- La passe **CMYK reste à part** (décision d'ai-01), sur le même arbre. Dans **aucune** des deux options
+  elle ne tient dans le créneau A : ≈ 70 s/PDF × 80 = 1 h 33 estimés ⇒ **sa propre fenêtre de 2 h**
+  (proposée : mardi 08/12, 19:30Z–21:30Z). En option B seulement, elle peut fermer le deuxième soir si
+  ai-01 l'accepte : 1 h 50 + 1 h 33 = 3 h 23 d'affilée, 7 minutes sous la fin du créneau — je ne le
+  recommande pas.
+- **Gel des gabarits** (décision de coordination d'ai-01 du 05/12, révisable par l'owner) : pendant les
+  soirs de passe, ai-01 ne fusionne aucun changement de `Cards/**/*.json` ni de `Generation/CardPen/` —
+  un rendu Release lit les gabarits sur `master` (#1225), et les 8 langues doivent sortir d'un même
+  état. En option B, le worktree de passe reste **épinglé au SHA noté le premier soir** jusqu'au
+  dernier.
+- **Décision du 05/12 (ai-01, révisable par l'owner)** : **option B par défaut** ; l'option A est posée
+  à l'owner — s'il répond « une seule passe », la passe suit A.
+- **Sans les réponses des lanes CoursIA avant le créneau, la passe ne part pas** : aucun conteneur ne
+  s'arrête sans leur accord, et à la base prudente il faut **les deux** leviers (§5). Le silence de
+  l'owner sur l'option A ne bloque rien : la passe suit B.
 
 ---
 
@@ -234,9 +255,22 @@ n'est dans la liste d'arrêt**. Les quatre restent up pendant toute la fenêtre.
    `2b83edf2`). Re-mesurer si #2388 / #2394 sont toujours brouillons ⇒ ils partent en v2.0.1.
 2. Vérifier les prérequis : CardPen local `/index.html` 200 (mesuré 15:27Z), Ghostscript `gswin64c`
    10.07.1 (mesuré).
-3. Arrêt des conteneurs autorisés (par leurs propriétaires, ou sur leur autorisation), puis
-   `memory.reclaim` de la tranche CI.
-4. **Mesurer** `FreePhysicalMemory / 1MB` : ≥ 16 Gio, sinon **ne pas lancer** et re-poster.
+3. Arrêt des conteneurs autorisés (par leurs propriétaires, ou sur leur autorisation).
+4. **Mesurer** `FreePhysicalMemory / 1MB` : la base réelle du calcul (le plan retient 6,37).
+5. `memory.reclaim` de la tranche CI, puis **re-mesurer** : l'écart entre les deux relevés est ce que
+   le levier L1 **rend réellement** à l'hôte, et il décide de la suite — **GO/NO-GO sur la marge**.
+   Minimum à rendre = 16 − (base de l'étape 4 + ce que L2 a rendu), soit sur la base prudente :
+
+   | L2 | Base + L2 | L1 doit rendre au moins |
+   |---|---|---|
+   | complet (8,00 Gio) | 14,37 Gio | **1,63 Gio** |
+   | sans `tts-fishaudio` (4,80 Gio) | 11,17 Gio | **4,83 Gio** |
+   | refusé (0) | 6,37 Gio | 9,63 Gio — plus que le cache de la tranche (8,37) : **NO-GO** |
+
+   Sous le minimum : **ne pas lancer**, poster le relevé et re-arbitrer (§5) — le relevé dit quel levier
+   a manqué.
+6. **Mesurer** `FreePhysicalMemory / 1MB` une dernière fois : ≥ 16 Gio, sinon **ne pas lancer** et
+   re-poster.
 
 **Pendant**
 
@@ -260,8 +294,10 @@ n'est dans la liste d'arrêt**. Les quatre restent up pendant toute la fenêtre.
 - **La mémoire consommée par la passe elle-même n'est pas mesurée** : Playwright + Magick + QuestPDF,
   aucun relevé de pic à ce jour. La garde du §8 est là pour ça ; elle ne remplace pas une mesure.
 - **Le retour à l'hôte des 8,37 Gio après `memory.reclaim` n'est pas mesuré** : le §3 prouve que le
-  mécanisme rend de la mémoire (≈ 2 Gio déjà rendus), pas qu'il en rend 8,37 d'un coup. C'est la première
-  mesure à prendre dans la fenêtre, avant de lancer.
+  mécanisme rend de la mémoire (≈ 2 Gio déjà rendus), pas qu'il en rend 8,37 d'un coup. La marge de
+  6,74 Gio du §5 **suppose** ce rendu complet : à moitié rendu (≈ 4,19 Gio), il reste 2,56 Gio de marge
+  avec L2 complet, et il **manque 0,64 Gio** sans `tts-fishaudio` (il en faudrait 4,83). C'est donc un
+  **GO/NO-GO**, pas une information : seuils et conduite à tenir au §8.
 - **La durée CMYK** (≈ 70 s/PDF) est une extrapolation d'un débit mesuré, pas un chronométrage de 80 PDF.
 - **L'état des pools IIS est non mesuré** (jeton non élevé) : aucun calcul du plan ne s'appuie dessus.
 
