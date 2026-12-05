@@ -2518,6 +2518,16 @@ def self_test(out):
                 _put(root, rel, fh.read())
         for folder in required:
             _put(root, folder + "/README.md", "# %s\n\n%s\n" % (folder, DOCS_INDEX_MARKER))
+        # Un index PARENT (« docs », ajouté à REQUIRED_INDEXES par #2515) doit citer chacun de
+        # ses sous-index, sinon la base du rejeu est rouge et toutes ses têtes le sont aussi.
+        # La forme est dérivée de `required`, jamais recopiée à la main.
+        for parent in [f for f in required if "/" not in f]:
+            subs = [f for f in required if f.startswith(parent + "/")]
+            rows = "".join("| [%s](%s/) | `current` |\n" % (f.split("/")[-1], f.split("/")[-1])
+                           for f in subs)
+            _put(root, parent + "/README.md",
+                 "# %s\n\n%s\n\n| Dossier | Statut |\n|---|---|\n%s"
+                 % (parent, DOCS_INDEX_MARKER, rows))
         # docs/taxonomy tient un sous-dossier par un lien de dossier : forme licite du
         # contrat, dont le cas « base locale périmée » a besoin.
         _put(root, "docs/taxonomy/README.md",
