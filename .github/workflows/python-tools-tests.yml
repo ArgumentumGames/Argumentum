@@ -329,8 +329,9 @@
 #        dans la docstring du fichier.
 #        Condition d'execution documentee dans la docstring du fichier.
 #    27. docs/dnn/2173-w242-pose-redirection-https-autotest.ps1 -- PowerShell (pwsh
-#        ou powershell), OFFLINE, 221 controles / 39 fixtures sous PowerShell 7
-#        (214 / 38 sous Windows PowerShell 5.1 : le cas P3 y est declare non
+#        ou powershell), OFFLINE, 221 controles / 39 fixtures sous PowerShell 7 sur le
+#        siege -- **175 dans la CI**, ou le bloc descripteur est declare non applicable
+#        -- (214 / 38 sous Windows PowerShell 5.1 : le cas P3 y est declare non
 #        applicable), ~1 min. Eprouve l'OUTIL DE POSE de la regle W2-44 dans un
 #        web.config SERVI (grain P23-83, pour W2-42 etape 3). Chaque fixture est une
 #        arborescence jetable sous le repertoire temporaire ; aucun web.config du
@@ -941,7 +942,8 @@ jobs:
           command -v pwsh || command -v powershell
 
       - name: Run the W2-42 pose autotest (#2173, P23-83)
-        # 221 controles / 39 fixtures sous PowerShell 7, OFFLINE, ~1 min. Eprouve
+        # 175 controles ici (le bloc descripteur, Windows seulement, est declare non
+        # applicable : 221 sur le siege). OFFLINE, ~1 min. Eprouve
         # l'OUTIL DE POSE de la regle W2-44 dans un web.config SERVI (W2-42 etape 3).
         # Un cas par refus de l'outil (M1 a M22), la sonde REELLE du module sur un
         # dossier Windows et une ruche de registre factices (P), la garde "web.config

@@ -145,8 +145,12 @@ l'instrument ne sait pas dire oui.
 | **R** | 5 | le retour arrière, par un module de droits **factice** : R1 remplacement fait puis échec · R2 refus **avant** écriture · R3 droits non remissables · R4 octets dérivés · **R5 droits perdus SILENCIEUSEMENT** (la remise ne fait rien et ne lève pas : seule la relecture peut le dire) |
 
 Un **plancher anti-effondrement** ferme le banc : si le nombre de contrôles joués tombait sous
-200 — une condition devenue fausse, une plateforme qui saute un bloc — le banc rougirait au lieu
-de compter moins en silence. Il ne s'ajoute pas au total : il **porte** sur lui.
+le plancher — une condition devenue fausse, une plateforme qui saute un bloc — le banc rougirait
+au lieu de compter moins en silence. Il ne s'ajoute pas au total : il **porte** sur lui. Deux
+planchers, deux mesures : **200 sur Windows** (221 joués), **160 sur la CI ubuntu** (175 joués —
+le bloc descripteur, A2/M22/P4/R1–R5, y est déclaré non applicable). Un plancher unique de 200
+rougissait la CI sur un banc **sain** : mesuré le 2026-12-06 (run 47594772661, 175/175 verts,
+seul le plancher rouge) — c'est le plancher qui était faux, pas le banc.
 
 ### Les mutants d'implémentation — **37 joués, 37 tués** (mesure 2026-12-06)
 
@@ -275,5 +279,5 @@ est la **cause nommée**, et c'est cela que M5 vérifie.
 | Outil + banc + fiche | dans cette branche, PR ouverte |
 | CI | entrée 27 de `.github/workflows/python-tools-tests.yml` + job `w2-42-pose-redirection-autotest` |
 | Banc exécuté | **221 contrôles / 39 fixtures** verts sous PowerShell 7.6.10, **214 / 38** sous Windows PowerShell 5.1 ; mutants joués hors CI, tableau en §7 |
-| Ce que la CI garde, et ce qu'elle ne garde pas | le job `w2-42-pose-redirection-autotest` rejoue le banc sous **pwsh sur ubuntu** : il ne voit **ni** la moitié descripteur (A2, M22, R1 à R5 : Windows seulement), **ni** Windows PowerShell 5.1. Les chiffres ci-dessus sont une **mesure du siège**, pas ce que la CI rejoue. Un **plancher anti-effondrement** (200 contrôles) empêche en revanche une CI verte qui compterait moins |
+| Ce que la CI garde, et ce qu'elle ne garde pas | le job `w2-42-pose-redirection-autotest` rejoue le banc sous **pwsh sur ubuntu**, où **175 contrôles** s'exécutent : il ne voit **ni** la moitié descripteur (A2, M22, R1 à R5 : Windows seulement), **ni** Windows PowerShell 5.1. Les chiffres ci-dessus sont une **mesure du siège**, pas ce que la CI rejoue. Un **plancher anti-effondrement** (200 sur Windows, 160 sur la CI) empêche en revanche une CI verte qui compterait moins |
 | Pose en production | **non faite** — geste de web2, après essai à blanc |

@@ -1035,7 +1035,10 @@ else { Assert-That $true 'M22 non applicable (module de droits : Windows seuleme
 # s'executer -- une condition devenue fausse, une plateforme qui saute un bloc -- laisserait
 # la CI VERTE en comptant moins. Ce controle ne compte pas dans le total : il PORTE sur le
 # total, et il rougit le banc si le compte tombe sous le plancher.
-$script:Floor = 200
+# Deux planchers, deux mesures : Windows en joue 221, la CI ubuntu 175 (le bloc descripteur
+# -- A2, M22, P4, R1 a R5 -- est declare non applicable la-bas). Un plancher unique de 200
+# rougissait la CI sur un banc SAIN : mesure 2026-12-06, run 47594772661, 175/175 verts.
+$script:Floor = $(if ($script:OnWindows) { 200 } else { 160 })
 if ($script:Checks -lt $script:Floor) {
     $script:Failures.Add(('plancher anti-effondrement : {0} controles joues, {1} attendus au moins' -f $script:Checks, $script:Floor))
     Write-Output ('  [ROUGE] plancher anti-effondrement : {0} controles joues, {1} attendus au moins' -f $script:Checks, $script:Floor)
