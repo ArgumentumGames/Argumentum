@@ -20,7 +20,8 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (29 reels, numeros 1 a 30 : le 27 est reserve a la PR #2516),
+#   CABLES A CE JOUR (30 reels, numeros 1 a 29 et 31 : le 27 est devenu reel avec
+#   #2516, le 30 est reserve a la PR #2528),
 #   avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
@@ -442,7 +443,7 @@
 #        Cable par P23-70 (#2457).
 #        Condition d'execution documentee dans la docstring du fichier.
 #
-#    30. tools/135-p23-72-create-link-entities.py --self-test -- std-lib + `sqlite3`,
+#    31. tools/135-p23-72-create-link-entities.py --self-test -- std-lib + `sqlite3`,
 #        OFFLINE, 55 controles, ~0,1 s. Outil de creation des 3 cartes Link absentes de la
 #        page Telechargements app 33 (#135, P23-72) : il lit le registre EAV du depot
 #        (docs/dnn-localization/eav-content.csv), resout le schema des tables 2sxc,
