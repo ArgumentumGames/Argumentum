@@ -1249,7 +1249,15 @@ def main(argv=None) -> int:
             # references file:NNN divergentes — jamais ecrites, id ADAM locaux a la base
             {"key": f"{a['entity_guid']}/{a['field']}", "len_base": len(a["db_value"]),
              "len_registre": len(a["value"])}
-            for a in fr_actions if a["op"] == "FR_DB_LOCAL"]}
+            for a in fr_actions if a["op"] == "FR_DB_LOCAL"],
+            "null_base_refused": [
+            # base fr NULL en base : refusee des le dry-run. `len_base` est None, JAMAIS 0 :
+            # une base NULL n'a pas de longueur — ecrire 0 la ferait passer pour une chaine
+            # VIDE, c'est-a-dire exactement la confusion que le grain P24-76 vient de
+            # separer (`row["val"] or ""` repliait les deux).
+            {"key": f"{a['entity_guid']}/{a['field']}", "len_base": None,
+             "len_registre": len(a["value"])}
+            for a in fr_actions if a["op"] == "FR_NULL"]}
                    | ({"fr_named": named_report} if named_report else {}),
             ensure_ascii=False, indent=1))
     if report_path is None:
