@@ -33,7 +33,8 @@ La pose à la main est une famille d'incidents connue :
 | Fichier | Rôle |
 |---|---|
 | [`2173-w242-pose-redirection-https.ps1`](2173-w242-pose-redirection-https.ps1) | **l'outil de pose** — essai à blanc par défaut, `-Apply` écrit |
-| [`2173-w242-pose-redirection-https-autotest.ps1`](2173-w242-pose-redirection-https-autotest.ps1) | le banc : **40 fixtures jetables**, **231 contrôles** sous PowerShell 7 (224 sous 5.1 : le cas P3 y est déclaré non applicable, voir §8) |
+| [`2173-w242-pose-redirection-https-autotest.ps1`](2173-w242-pose-redirection-https-autotest.ps1) | le banc : **43 fixtures jetables**, **250 contrôles** sous PowerShell 7 (243 sous 5.1 : le cas P3 y est déclaré non applicable, voir §8) |
+| [`tools/2173-w242-mutant-campaign.py`](../../tools/2173-w242-mutant-campaign.py) | **la campagne de mutants** : chaque mutant porte son ancre unique, sa forme mutante et le cas du banc qui doit le tuer. C'est elle qui rend le compte de §7 **rejouable** par une commande |
 | [`2398-acl-preserve.ps1`](2398-acl-preserve.ps1) | le module de descripteur, **réutilisé** (une seule implémentation, déjà éprouvée) |
 
 Le gabarit lu est `DNNPlatform/web.config.example` ; la règle écrite est **la tranche de ce
@@ -50,6 +51,12 @@ gabarit**, indentation comprise — l'outil ne reformate rien.
    **pourquoi** : la trace nomme les trois sources interrogées et celle qui a manqué. Le banc
    exerce la sonde `auto` — pas seulement les modes injectés — sur un dossier Windows et une ruche
    de registre **factices** (variables du processus, remises après chaque cas).
+   Le **seam** d'auto-test (`ARGUMENTUM_W242_REGISTRY_ROOT`) retire une trace, mais il peut
+   aussi **inventer** un verdict : une ruche factice portant une sous-clé fait conclure
+   « module présent » (mesuré, cas P4). En **pose** (`-Apply`), l'outil **refuse** (code 2)
+   de poser sur un verdict fabriqué — et le refus **précède la sauvegarde** ; en essai à
+   blanc, il **imprime** que ce verdict peut être celui d'une ruche factice, pas de la
+   machine.
 3. **Idempotence.** Règle déjà présente **au contenu du gabarit** → code 0, aucune écriture.
    Règle du même nom **au contenu différent** → refus (code 3) avec le **diff champ par champ**.
 4. **Garde d'identité.** Après insertion, retirer l'insertion redonne **exactement** le texte
@@ -131,8 +138,8 @@ La seconde ligne **est** le contrôle : chaque sauvegarde est vérifiée par emp
 
 ## 7. Le banc — et ce qui le rend capable de voir un vrai défaut
 
-**231 contrôles sur 40 fixtures jetables**, PASS sur **PowerShell 7.6.10** et sur **Windows
-PowerShell 5.1.26100.9818** (**224 / 39** sous 5.1 : le cas P3 y est déclaré non applicable).
+**250 contrôles sur 43 fixtures jetables**, PASS sur **PowerShell 7.6.10** et sur **Windows
+PowerShell 5.1.26100.9818** (**243 / 42** sous 5.1 : le cas P3 y est déclaré non applicable).
 Chaque refus est **doublé d'un cas positif du même instrument** : un refus ne prouve rien si
 l'instrument ne sait pas dire oui.
 
@@ -140,70 +147,100 @@ l'instrument ne sait pas dire oui.
 |---|---|---|
 | **A** | 6 | cas positifs : essai à blanc sans écriture, pose octet pour octet, idempotence et descripteur inchangé (rejoués sur la fixture d'A2), `<rewrite>` préexistant, ancre de repli sans `</httpProtocol>`, fichier sans BOM, fichier UTF-16LE, BOM UTF-8 reproduit |
 | **M** | 22 | **un refus par garde** : M1 module absent (500.19) · M2 conflit de nom (code 3) · M3 exemption ACME en **deux** formes · M4 sauvegarde dans l'arbre servi · M5 XML cassé · M6 deux `<rewrite>` · M7 fins de ligne · M8 sonde indéterminée · M9 `web.config` absent · M10 règle déjà posée sans module · M11 `-Apply` sans `-BackupDir` · M12 dossier de sauvegarde inexistant · M13 gabarit introuvable · M14 racine absente · M15 gabarit à deux `<rewrite>` · M16 sans `<system.webServer>` · M17 sans `<rules>` · M18 deux règles de même nom · M19 fins de ligne mixtes · M20 ancre ambiguë · M21 octets non décodables · M22 module de droits absent |
-| **P** | 4 | la sonde **réelle** (`-ModuleProbe auto`) sur un dossier Windows et une ruche de registre **factices** : schéma présent, rien du tout, ni `windir`, clé de registre seule |
+| **P** | 6 | la sonde **réelle** (`-ModuleProbe auto`) sur un dossier Windows et une ruche de registre **factices** : schéma présent, rien du tout, ni `windir`, clé de registre seule, et **P5 le seam d'auto-test défini pendant une POSE** (refus), doublé de son contrôle positif — sans la variable, la même pose passe |
 | **G** | 3 | la garde « `web.config` suivi par git » : dépôt réel (refus), `git` **absent du PATH** (non évaluable, imprimé, pas de refus), `.git` **fichier** pointant vers un gitdir absent |
-| **R** | 5 | le retour arrière, par un module de droits **factice** : R1 remplacement fait puis échec · R2 refus **avant** écriture · R3 droits non remissables · R4 octets dérivés · **R5 droits perdus SILENCIEUSEMENT** (la remise ne fait rien et ne lève pas : seule la relecture peut le dire) |
+| **R** | 6 | le retour arrière, par un module de droits **factice** : R1 remplacement fait puis échec · R2 refus **avant** écriture · R3 droits non remissables · R4 octets dérivés · **R5 droits perdus SILENCIEUSEMENT** (la remise ne fait rien et ne lève pas : seule la relecture peut le dire) · **R6 le module rend la main SANS lever** (aucun signal ne vient de lui : seul le descripteur **relu par l'outil** peut le dire) |
 
 Un **plancher anti-effondrement** ferme le banc : si le nombre de contrôles joués tombait sous
 le plancher — une condition devenue fausse, une plateforme qui saute un bloc — le banc rougirait
 au lieu de compter moins en silence. Il ne s'ajoute pas au total : il **porte** sur lui. Deux
-planchers, deux mesures : **200 sur Windows** (231 joués), **160 sur la CI ubuntu** (175 joués —
-le bloc descripteur, A2/M22/P4/R1–R5, y est déclaré non applicable). Un plancher unique de 200
-rougissait la CI sur un banc **sain** : mesuré le 2026-12-06 (run 47594772661, 175/175 verts,
-seul le plancher rouge) — c'est le plancher qui était faux, pas le banc.
+planchers, deux mesures : **200 sur Windows** (250 joués), **160 sur la CI ubuntu** (196 joués,
+**mesurés** au run 47671489255 du 2026-12-06 — voir §9 — le bloc descripteur, A2/M22/P4/R1–R6, y
+est déclaré non applicable). Un
+plancher unique de 200 rougissait la CI sur un banc **sain** : mesuré le 2026-12-06 (run
+47594772661, 175/175 verts, seul le plancher rouge) — c'est le plancher qui était faux, pas le banc.
 
-### Les mutants d'implémentation — **37 joués, 37 tués** (mesure 2026-12-06)
+### Les mutants d'implémentation — **38 mutants, rejouables par une commande** (mesure 2026-12-06)
 
-(*un seul — la branche « hors Windows » — ne rougit que sous PowerShell 7 : le cas P3 est déclaré
-non applicable sous 5.1, par construction, voir §8*)
+La fiche annonçait « 37 joués, 37 tués » sans dire **comment** on recompte ce chiffre : aucun
+fichier du dépôt ne portait l'ancre de chaque mutant, sa forme mutante, ni le cas qui doit le
+tuer. Ce harnais comble ce manque : [`tools/2173-w242-mutant-campaign.py`](../../tools/2173-w242-mutant-campaign.py).
 
-Chaque mutant est construit depuis une **ancre vérifiée** (le texte d'origine est comparé avant
-toute écriture, une ancre fausse avorte la campagne), joué sur une **copie miroir** de l'outil, du
-banc et du module — le dépôt n'est jamais touché — sous **les deux interpréteurs**. Un mutant est
-**tué** quand au moins un cas rouge porte le libellé de la garde qu'il devait casser ; un `rc≠0`
-seul ne compte pas (voir §8).
+```bash
+python -I tools/2173-w242-mutant-campaign.py                    # la campagne complète (siège)
+python -I tools/2173-w242-mutant-campaign.py --shell powershell  # sous Windows PowerShell 5.1
+python -I tools/2173-w242-mutant-campaign.py --profil ci        # le sous-ensemble rejoué en CI
+python -I tools/2173-w242-mutant-campaign.py --ids x1-relecture-descripteur-desactivee
+```
 
-| Ce que le mutant change dans l'outil | Rouge sur |
-|---|---|
-| insertion décalée d'un caractère (`$anchor.Start`) | A1 (position, essai à blanc), A2 — **46 libellés** |
-| attente ACME inversée (`Negate = 'false'`) | A1, A2, M3a — **24 libellés** |
-| tranche écrite sans son saut de ligne final | A2 « bloc présent », A6 « bloc identique au gabarit » |
-| BOM perdu à l'écriture | A2 « BOM UTF-8 préservé » — 24 libellés |
-| rejeu traité comme conflit (idempotence cassée) | A3 et A5 « DÉJÀ POSÉE » — 14 libellés |
-| **M1** refus sur module absent désactivé (poser) | M1 : refus, cause, 500.19, fichier inchangé — 22 libellés |
-| **M5** XML illisible traité comme configuration **vide** | M5 « nomme la cause » |
-| **M6** deux `<rewrite>` acceptés | M6 « nomme le compte » |
-| **M8** sonde indéterminée acceptée | M8 « nomme l'état » (`etat INDETERMINE`) |
-| **M9** cible sans `web.config` acceptée | M9 : refus **et** cause (l'outil plante, code `-1`) |
-| **M10** règle déjà posée **sans** module acceptée | M10 « signale l'état dégradé », « 500.19 » |
-| **M11** `-Apply` sans `-BackupDir` accepté | M11 : refus et cause (code `-1`) |
-| **M12** dossier de sauvegarde absent accepté | M12 : refus et cause (code `-1`) |
-| **M13** gabarit introuvable accepté | M13 : refus et cause (code `-1`) |
-| **M14** racine absente acceptée | M14 : refus et cause (code `-1`) |
-| **M15** gabarit à deux `<rewrite>` accepté | M15 : refus et cause (code `-1`) |
-| **M16** sans `<system.webServer>` accepté | M16 : refus et cause (code `-1`) |
-| **M17** `<rewrite>` sans `<rules>` accepté | M17 : refus et cause (code `-1`) |
-| **M18** nom multiple accepté | M18 : code attendu 3, « 2 règles portent déjà le nom » |
-| **M19** fins de ligne mixtes acceptées | M19 « nomme la cause » |
-| **M20** ancre ambiguë acceptée | M20 : refus et cause (code `-1`) |
-| **M21** octets non décodables acceptés | M21 : refus, cause, fichier inchangé |
-| **M21** garde d'identité d'octets désactivée | M21 : refus (`sortie 0, attendue 2`) |
-| **M22** module de droits absent accepté | M22 : refus et cause (code `-1`) |
-| **P1** le schéma IIS forcé absent | P1 : présent, témoin du schéma |
-| **P1/P2** sonde `auto` neutralisée | P1 (témoins) et P2 (refus attendu) |
-| **P4** registre ignoré | P4 : présent, ruche factice lue |
-| **P3** branche « hors Windows » retirée | P3 (cause, état, fail-closed) — **sous PowerShell 7 seulement**, par construction (§8) |
-| **fail-closed** désactivé (`-not $module.Determined`) | M8, P3 |
-| **G1** garde « suivi par git » désactivée | G1 : refus, cause, `#1049` |
-| **G2/G3** état git `unknown` non imprimé | G2 `NON EVALUABLE (…)`, G3 `code 128` sous 7 / mot de git sous 5.1 |
-| **R1/R2** remise du descripteur jamais tentée | R1 et R2 : message mesuré, descripteur d'origine |
-| **R1/R3** octets de la sauvegarde jamais remis | R1 : empreinte, descripteur ; R3 : message |
-| **R5** droits annoncés remis **sans relecture** (`$rightsOk = $true`) | R5 : « DROITS NON REMIS » exigé |
+Le dépôt n'est **jamais** touché : l'outil, le banc, le module de droits et le gabarit sont
+copiés dans un temporaire **hors de tout dépôt git** (un `.git` dans un ancêtre réveillerait
+les cas qui mesurent le dépôt de l'outil — mesuré : une copie **dans** le dépôt joue 4
+contrôles de moins). Le banc joue d'abord un **témoin** (la copie non mutée) : s'il n'est pas
+vert, la campagne s'arrête — une campagne jouée sur un banc rouge ne prouve rien. Chaque
+mutant est ensuite appliqué sur la copie, le banc rejoue, la copie est restaurée. Un mutant
+est **tué** quand le banc sort en code non nul **ET** qu'un libellé rouge porte le cas
+attendu : un `rc≠0` seul ne compte pas (le banc peut mourir d'une autre cause). Une ancre
+fausse **avorte** la campagne au lieu de muter le mauvais endroit. Un cas tueur qui n'existe
+que sur Windows rend le mutant **hors périmètre** ailleurs — pas « survivant ».
 
-Trois mutations ont dû être **écrites autrement** pour pouvoir rougir, et c'est une mesure en soi :
-le mutant qui **supprime** le `Fail` d'un garde laisse le message imprimé et un garde ultérieur
-rendre le même code 2 (`m05`, `m06`, `m08`) — d'où les cas qui lisent la **ligne de refus**
-(§8).
+*Mesuré le 2026-12-06 sur le siège, sous PowerShell 7.6.10 : **38 mutants joués, 38 tués, 0
+hors périmètre** (témoin vert : 250 contrôles, 43 fixtures) — dont
+`x1-relecture-descripteur-desactivee`, **rouge sur R6**. Sous Windows PowerShell 5.1 :
+**37 mutants joués, 37 tués, 1 hors périmètre** (témoin vert : 243 contrôles, 42 fixtures) —
+le mutant `p3-branche-hors-windows-retiree` est **hors périmètre** : son cas tueur (P3) est
+déclaré non applicable sous 5.1.*
+
+| Mutant | Fichier | Ce qu'il change | Doit rougir sur | Où |
+|---|---|---|---|---|
+| `x1-relecture-descripteur-desactivee` | outil | La RELECTURE du descripteur par l outil desactivee : seul temoin du quadrant « module rend la main, droits non remis » | `R6` | Windows |
+| `c3-seam-refus-desactive` | outil | Le refus de poser sur un verdict FABRIQUE (seam d auto-test) transforme en Write-Output : la pose passe | `P5` | toutes (CI) |
+| `c1-git-motif-sensible-a-la-casse` | outil | Motif git sensible a la casse : la garde se tait sur un depot qui porte `Web.config` | `G4` | toutes (CI) |
+| `m1-refus-module-absent-desactive` | outil | Refus « module absent » desactive : la regle se pose sur un site ou IIS refusera le fichier entier | `M1` | toutes |
+| `m5-xml-illisible-traite-vide` | outil | Le refus « XML invalide » devient un simple ecrit : la cause n est plus nommee par la ligne de refus | `M5` | toutes |
+| `m6-deux-rewrite-acceptes` | outil | Deux sections <rewrite> acceptees | `M6` | toutes |
+| `m8-sonde-indeterminee-acceptee` | outil | Sonde INDETERMINE acceptee (le garde ne decide plus) | `M8` | toutes |
+| `m9-cible-absente-acceptee` | outil | Une cible sans web.config est acceptee | `M9` | toutes |
+| `m10-deja-posee-sans-module-accepte` | outil | Regle deja posee MAIS module absent : l etat degrade n est plus signale | `M10` | toutes |
+| `m11-apply-sans-backupdir-accepte` | outil | -Apply sans -BackupDir accepte : la pose n aurait pas de retour arriere | `M11` | toutes |
+| `m12-dossier-de-sauvegarde-absent-accepte` | outil | Repertoire de sauvegarde inexistant accepte | `M12` | toutes |
+| `m13-gabarit-introuvable-accepte` | outil | Gabarit introuvable accepte | `M13` | toutes |
+| `m14-racine-absente-acceptee` | outil | Racine absente acceptee | `M14` | toutes |
+| `m15-gabarit-a-deux-rewrite-ajoute` | outil | Gabarit a deux sections <rewrite> accepte | `M15` | toutes |
+| `m16-sans-systemwebserver-accepte` | outil | Fichier servi sans <system.webServer> accepte | `M16` | toutes |
+| `m17-rewrite-sans-rules-accepte` | outil | <rewrite> sans <rules> accepte | `M17` | toutes |
+| `m18-nom-multiple-accepte` | outil | Deux regles de meme nom acceptees | `M18` | toutes |
+| `m19-fins-de-ligne-mixtes-acceptees` | outil | Fins de ligne mixtes acceptees | `M19` | toutes |
+| `m20-ancre-ambigue-acceptee` | outil | Ancre ambigue acceptee (le refus devient un ecrit) | `M20` | toutes |
+| `m21-octets-non-decodables-acceptes` | outil | Octets non decodables acceptes : l outil reecrirait le fichier avec U+FFFD | `M21` | toutes |
+| `m21-identite-comparee-sur-les-chaines` | outil | Garde d identite des octets neutralisee ($sameBytes toujours vrai) : la relecture octet par octet disparait, la garde ne peut plus jamais refuser | `M21` | toutes |
+| `m22-module-de-droits-absent-accepte` | outil | Module de preservation des droits absent accepte : File.Replace perd les droits (incident du 2026-11-29) | `M22` | Windows |
+| `p1-schema-iis-force-absent` | outil | Le schema IIS factice ne decide plus : le temoin de P1 disparait | `P1` | toutes |
+| `p2-sonde-auto-annonce-present` | outil | La sonde annonce « present » sans lire le disque : le refus « module absent » ne vient plus | `P2` | toutes |
+| `p3-branche-hors-windows-retiree` | outil | La branche « hors Windows » retiree : l etat devient determinable alors qu il ne l est pas (fail-closed perdu) | `P3` | toutes (pwsh >= 6) |
+| `p4-registre-ignore` | outil | La ruche factice n est plus lue : le registre decide (le temoin de P4 change) | `P4` | Windows |
+| `fail-closed-refus-retire` | outil | Le fail-closed devient un simple ecrit : l etat n est plus decide | `M8\|P3` | toutes |
+| `g1-garde-suivi-par-git-desactivee` | outil | La garde « web.config suivi par git » desactivee | `G1` | toutes |
+| `g23-etat-git-inconnu-non-imprime` | outil | L etat NON EVALUABLE n est plus imprime : la garde se tait sans le dire | `G2\|G3` | toutes |
+| `r12-remise-du-descripteur-jamais-tentee` | outil | Le retour arriere ne remet plus les DROITS : il ne rend que les octets | `R1` | Windows |
+| `r13-octets-de-la-sauvegarde-jamais-rendus` | outil | Les octets ne sont jamais rendus : le retour arriere n annule rien | `R1\|R3` | Windows |
+| `r5-droits-annonces-sans-relecture` | outil | Les droits sont annonces remis SANS relecture : une restauration promise, non lue | `R5` | Windows |
+| `a1-insertion-decalee-d-un-caractere` | outil | Sur l ANCRE DE REPLI (sans </httpProtocol>), la regle est inseree un caractere plus loin : plus la tranche du gabarit, et l outil refuse | `A6` | toutes |
+| `a1-insertion-collee-a-httpProtocol` | outil | Sur l ancre principale, la regle est collee a </httpProtocol> sans le saut de ligne : ce n est plus la tranche du gabarit a sa position | `A1\|A2` | toutes |
+| `acme-attente-inversee` | outil | L attente ACME est inversee dans l outil : le gabarit sans exemption passe | `A1\|M3` | toutes |
+| `tranche-ecrite-sans-son-saut-de-ligne` | outil | La tranche ecrite perd son saut de ligne final | `A2\|A6` | toutes |
+| `bom-perdu-a-l-ecriture` | outil | Le BOM du fichier servi est perdu a l ecriture | `A2` | toutes |
+| `rejeu-traite-comme-conflit` | outil | Le rejeu est traite comme un conflit : l idempotence est cassee | `A3\|A5` | toutes |
+
+Trois mutations ont dû être **écrites autrement** pour pouvoir rougir, et c'est une mesure en
+soi : le mutant qui **supprime** le `Fail` d'un garde laisse le message imprimé et un garde
+ultérieur rendre le même code 2 (`m5-xml-illisible-traite-vide`, `m6-deux-rewrite-acceptes`,
+`m8-sonde-indeterminee-acceptee`) — d'où les cas qui lisent la **ligne de refus** (§8).
+
+Une mutation a dû être **élargie** : `$sameBytes = $true` seul ne suffit pas, la relecture
+octet par octet qui suit rattrape la différence (`m21-identite-comparee-sur-les-chaines`) —
+c'est le **bloc entier** qu'il faut neutraliser pour que la garde d'identité ne puisse plus
+jamais refuser.
 
 ### La mesure qui a rendu A2 capable de voir l'incident du 2026-11-29
 
@@ -233,7 +270,7 @@ identiques, y compris l'empreinte du module. L'assertion neutralise ce drapeau e
 - **Que la règle posée suffit au parc** : W2-44 définit le contrat (nom, conditions, refus
   `www.`/`myia.org`, exemption ACME) ; l'outil écrit la tranche du gabarit, il ne juge pas le
   contrat — `tools/test_2173-w244-https-rewrite.py` le juge.
-- **Ce que la CI ubuntu ne voit pas** : le descripteur de sécurité (A2), M22, P4 et R1 à R5 sont
+- **Ce que la CI ubuntu ne voit pas** : le descripteur de sécurité (A2), M22, P4 et R1 à R6 sont
   Windows seulement et s'y déclarent « non applicable » ; Windows PowerShell 5.1 n'y existe pas.
   Ces cas ne sont mesurés que sur la machine, sur les deux interpréteurs.
 - **Le module de droits doit rester MUET sur le flux de succès.** `Restore-BackupToTarget` rend son
@@ -256,7 +293,9 @@ identiques, y compris l'empreinte du module. L'assertion neutralise ce drapeau e
   `GetString(GetBytes($text)) -ceq $text`. Un octet non décodable devient U+FFFD, qui se
   ré-encode et se relit à l'identique — mesuré : un fichier portant `0xFF` sortait en **code 0**,
   donc l'outil aurait **posé** en réécrivant l'octet invalide, hors de toute pose. Elle compare
-  désormais les **octets** ; le mutant `identite-octets-desactivee`, la désactivant, est rouge.
+  désormais les **octets** ; le mutant `m21-identite-comparee-sur-les-chaines`, qui neutralise la
+  relecture octet par octet, est rouge (mesuré : c'est le **bloc entier** qu'il faut couper —
+  `$sameBytes = $true` seul est rattrapé par la boucle qui suit).
 - **Deux cas de refus ne voyaient pas leur garde.** Une mutation qui remplace le `Fail` d'un garde
   par un simple `Write-Output` laisse le **message** imprimé, et un garde ultérieur rend le même
   code 2 : les cas restaient **verts** alors que le garde visé ne décidait plus rien (mesuré : deux
@@ -289,18 +328,35 @@ pour refuser.
   G4 (`refus : sortie 0, attendue 2`, la cause, `#1049`) — les autres cas restent verts. Le défaut
   est donc réel, et le cas le voit.
 
-**Restent à instruire, acceptés comme condition de mon accord avant toute pose réelle** (grains
-proposés par po-2024) : **C2** le quadrant « module rend la main, droits non remis » n'est pas
-couvert (son mutant X1 survit vert) ; **C3** la docstring du seam d'auto-test peut annoncer un
-`present` qu'elle n'a pas mesuré ; **C4** le « 37 joués / 37 tués » n'est pas rejouable faute de
-harnais de campagne. Ces trois points ne sont **pas** traités dans ce commit.
+**Les trois points qui restaient à instruire sont traités** (grain P24-93, contre-revue
+po-2024 du 2026-12-06, branche `fix/2173-banc-g4-r6`) :
+
+- **C2 — le quadrant « module rend la main, droits non remis »** est couvert par le cas
+  **R6** : un module factice remplace le fichier, **ne remet pas les droits et rend la main
+  sans lever**. Aucun signal ne vient de lui : le seul témoin est l'outil, qui **relit** le
+  descripteur après le remplacement. Le mutant **X1** (cette relecture désactivée) est rouge
+  sur R6 — avant ce cas, il **survivait vert**, et rien ne s'en apercevait.
+- **C3 — le seam d'auto-test** : la docstring affirmait « il ne peut que RETIRER des
+  témoignages, jamais en inventer ». C'est **faux** : une ruche factice qui porte une
+  sous-cle fait conclure « module présent » (le cas P4 s'en sert). Une pose ne peut pas
+  s'appuyer sur un verdict fabriqué — sans module réel, IIS refuse le fichier entier
+  (500.19). En pose (`-Apply`), le seam est donc **refusé** (code 2), et le refus **précède
+  la sauvegarde**. En essai à blanc il reste autorisé, et l'outil **imprime** que ce
+  verdict peut être celui d'une ruche factice et non de la machine. Le cas **P5** couvre
+  les deux moitiés (refus en pose ; contrôle positif — sans la variable, la même pose
+  passe).
+- **C4 — le « 37 joués / 37 tués » n'était pas rejouable** : rien dans le dépôt ne portait
+  l'ancre de chaque mutant. `tools/2173-w242-mutant-campaign.py` porte désormais la
+  campagne : chaque mutant y a son **ancre unique** (vérifiée avant toute écriture : une
+  ancre fausse avorte la campagne), sa **forme mutante** et le **cas du banc qui doit le
+  tuer**. Le compte de §7 est donc celui que la commande affiche.
 
 ## 9. État
 
 | Élément | État |
 |---|---|
-| Outil + banc + fiche | dans cette branche, PR ouverte |
-| CI | entrée 27 de `.github/workflows/python-tools-tests.yml` + job `w2-42-pose-redirection-autotest` |
-| Banc exécuté | **231 contrôles / 40 fixtures** verts sous PowerShell 7.6.10, **224 / 39** sous Windows PowerShell 5.1 ; mutants joués hors CI, tableau en §7 |
-| Ce que la CI garde, et ce qu'elle ne garde pas | le job `w2-42-pose-redirection-autotest` rejoue le banc sous **pwsh sur ubuntu**, où **175 contrôles** s'exécutent : il ne voit **ni** la moitié descripteur (A2, M22, R1 à R5 : Windows seulement), **ni** Windows PowerShell 5.1. Les chiffres ci-dessus sont une **mesure du siège**, pas ce que la CI rejoue. Un **plancher anti-effondrement** (200 sur Windows, 160 sur la CI) empêche en revanche une CI verte qui compterait moins |
+| Outil + banc + fiche | première livraison fusionnée sur `master` (PR #2516, grain P23-83) ; la révision du 2026-12-06 (C2, C3, C4 — grain P24-93) est portée par la **PR #2541** (branche `fix/2173-banc-g4-r6`) |
+| CI | entrée 27 de `.github/workflows/python-tools-tests.yml` + job `w2-42-pose-redirection-autotest`, qui rejoue le banc **puis** le sous-ensemble CI de la campagne de mutants (`python -I tools/2173-w242-mutant-campaign.py --profil ci`) |
+| Banc exécuté | **250 contrôles / 43 fixtures** verts sous PowerShell 7.6.10, **243 / 42** sous Windows PowerShell 5.1 (mesuré le 2026-12-06 après P5 et R6 : +19 contrôles, +3 fixtures par rapport à 231 / 40) ; la campagne de mutants se rejoue par `python -I tools/2173-w242-mutant-campaign.py`, compte en §7 |
+| Ce que la CI garde, et ce qu'elle ne garde pas | le job `w2-42-pose-redirection-autotest` rejoue le banc sous **pwsh sur ubuntu**, où **196 contrôles** s'exécutent (**mesuré** au run 47671489255 du 2026-12-06 : `AUTOTEST: PASS (196 controles, 35 fixtures)`, témoin vert de la campagne inclus ; avant ce run, le chiffre était **dérivé** — 185 mesurés dans le log du job de la tête du 2026-12-06, run 47619055723, + les 11 contrôles de P5, qui ne dépendent pas de la plateforme) : il ne voit **ni** la moitié descripteur (A2, M22, R1 à R6 : Windows seulement), **ni** Windows PowerShell 5.1. Les chiffres ci-dessus sont une **mesure du siège**, pas ce que la CI rejoue. Un **plancher anti-effondrement** (200 sur Windows, 160 sur la CI) empêche en revanche une CI verte qui compterait moins. La CI rejoue en outre **deux mutants de la campagne** (le motif git insensible à la casse et le refus de poser sur un verdict fabriqué) — mesurés sur ubuntu au même run : `CAMPAGNE: PASS (2 mutants joues, 2 tues, 0 hors perimetre)` ; la campagne complète reste une commande locale : elle est lente |
 | Pose en production | **non faite** — geste de web2, après essai à blanc |
