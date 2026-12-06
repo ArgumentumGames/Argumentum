@@ -175,6 +175,18 @@
 #        inverse (entree mutee d'un octet refusee). Aucune connexion, aucune base :
 #        la CI est le cas NOMINAL du rejouage du geste. Condition d'execution
 #        documentee dans la docstring du fichier.
+#    14 bis. tools/2495-six-pages-fr-check.py --self-test -- std-lib, offline, 7 controles,
+#        ~0,1 s. Contrat du grain P24-95 (#2472), place ici parce qu'il lit le meme
+#        registre que le contrat 14 et complete son epinglage : les 14 cellules de la
+#        colonne fr ecrites par les textes des six pages du site sont epinglees par
+#        empreinte, les 4 points reserves a l'owner gardent le texte servi, les 7
+#        colonnes hors fr et les 659 valeurs fr non ecrites sont epinglees par digest,
+#        et la forme des valeurs ecrites est controlee (pas de marquage markdown, pas
+#        de renvoi au brouillon, balisage HTML equilibre). Six mutants, chacun vert
+#        quand la regle qu'il vise est neutralisee ; le registre tel quel est le
+#        temoin. Aucune base, aucun site demande : la pose en production (W2-54) est
+#        un autre geste. Cable par P24-95 (#2472).
+#        Condition d'execution documentee dans la docstring du fichier.
 #    15. tools/test_458-cascade-drift-roundtrip.py -- std-lib + `git` (present sur le
 #        runner), offline, 3 cas, ~25 s. Construit un depot `git init` jetable de trois
 #        commits et eprouve tools/458-cascade-drift-scan.py sur la forme mesuree au
@@ -623,6 +635,14 @@ jobs:
         # autorisent leurs 16 URL -review exactes, tout autre -review est refuse.
         # Les controles inverses eprouvent l'empreinte et la garde des URL.
         run: python tools/test_458-derive-run-registry.py
+
+      - name: Run the six-pages-fr contract (#2472 P24-95)
+        # 7 controles, std-lib, offline : le registre officiel relu par le contrat qui
+        # suit celui du deriveur (14 bis en tete de fichier). Les 14 cellules fr ecrites
+        # par le grain P24-95, les 4 points reserves a l'owner, les deux digests (colonnes
+        # hors fr, fr non ecrits) et la forme des valeurs ; six mutants, chacun vert quand
+        # la regle qu'il vise est neutralisee, le registre tel quel pour temoin.
+        run: python tools/2495-six-pages-fr-check.py --self-test
 
       - name: Run the cascade-drift round-trip contract (#458 P24-42)
         # 3 cas, std-lib + git, offline, ~25 s : construit un depot git jetable (trois

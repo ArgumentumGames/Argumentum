@@ -9,8 +9,9 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``2f46bf9e2123e884``,
-    depuis W2-52 (#2471) le 06/12 ; avant : ``f912c512717169e8`` (P24-83 suite, #2472, 04/12),
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``b6dec79f9038268a``,
+    depuis P24-95 (#2472) le 06/12 ; avant : ``2f46bf9e2123e884`` (W2-52, #2471, 06/12),
+    ``f912c512717169e8`` (P24-83 suite, #2472, 04/12),
     ``0b7832e9fa653ccb`` (P24-83, #2472, 03/12),
     ``339ed8cb5cb3fd49`` (P24-82, #2173, 02/12),
     ``f6e002faf4897bc8`` (P24-81, 02/12),
@@ -24,9 +25,15 @@ Auto-checks (each one a STOP, exit non nul) :
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = f22e43ca4197f0af06bc33f25c61524684e6c187b064ca31c2c1a260be0c6c75 (1 083 600 octets).
+  sha256 = e4db39b2466561914e940f16b0ffb35fed9953b59aa2e64d7142d3cf61e50667 (1 085 058 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
-  - 2f46bf9e… (1 092 426 octets) : celle en tête, W2-52 (#2471, 06/12) après le ré-épinglage
+  - b6dec79f… (1 093 884 octets) : celle en tête, P24-95 (#2472, 06/12) après l'entrée dans la
+    colonne fr des textes proposés des six pages (accueil, téléchargements, règles, amis,
+    argumentation) — 14 cellules, colonne fr seule, +1 458 octets ; 673 -> 21 -> 652 inchangé ;
+    contrôle cellule à cellule de la dérivée contre celle de l'entrée 2f46bf9e… : 14 cellules,
+    les 14 du grain, colonne fr seule (+1 435 octets) ; contrat du grain :
+    tools/2495-six-pages-fr-check.py ;
+  - 2f46bf9e… (1 092 426 octets) : la précédente, W2-52 (#2471, 06/12) après le ré-épinglage
     des 63 liens d'images servis de ``981e5233`` (commit qu'aucune branche distante ne porte)
     vers ``1c426377`` (ancêtre de master ; blobs identiques 7/7) — 14 lignes, 63 cellules
     (fr 14 ; en/ru/pt/es/ar/fa/zh 7 chacune), 0 octet de différence de longueur ;
@@ -72,7 +79,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == '2f46bf9e2123e884', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == 'b6dec79f9038268a', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
