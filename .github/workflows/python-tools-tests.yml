@@ -429,7 +429,7 @@
 #        Cable par P23-70 (#2457).
 #        Condition d'execution documentee dans la docstring du fichier.
 #    30. tools/test_2173-pagination-finie.py --self-test -- std-lib, OFFLINE, 6 regles
-#        + 12 mutants + 24 controles, ~1 s. Contrat de la pagination finie de l app
+#        + 21 mutants + 38 controles, ~1 s. Contrat de la pagination finie de l app
 #        News5 (#2173, P23-74) : le pager partage
 #        DNNPlatform/Portals/1/2sxc/News5/shared/_List Paging.cshtml, inclus par les
 #        8 vues de liste (bs4 et bs5). Le contrat lit le TEXTE de la vue et EVALUE
@@ -440,9 +440,14 @@
 #        page 4. Decision : au-dela de la derniere page la vue pose 404 (et demande
 #        a ne pas etre remplacee par la page d erreur du serveur) ; son pager ne
 #        montre alors que les liens de la derniere page. Temoin EMBARQUE : la vue
-#        d origine (blob 09c6e126, empreinte verifiee) rougit sur 4 regles. Les 12
+#        d origine (blob 09c6e126, empreinte verifiee) rougit sur 4 regles. Les 21
 #        mutants sont construits EN MEMOIRE ; chacun doit violer SA regle et aucune
-#        autre ; chaque regle aveuglee doit laisser survivre ses mutants.
+#        autre ; chaque regle aveuglee doit laisser survivre ses mutants. La branche
+#        sans lien de chaque bouton se lit sur ce qu elle REND : un commentaire Razor
+#        ou HTML n est pas une ancre, une branche vide est un refus nomme, et la classe
+#        `disabled` de l item est lue dans sa forme, collee a son `@if` ; 5 variantes
+#        saines (un commentaire portant une ancre ; un `@if` imbrique) ne rougissent
+#        sous aucune regle.
 #        Ce que ce job NE prouve PAS : que la vue compile (le banc PowerShell
 #        docs/dnn/2173-p23-74-rendu-pagination-hors-ligne.ps1 la compile et
 #        l execute hors ligne, sous Windows seulement -- non cable ici), ni le
@@ -1078,7 +1083,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run the finite pagination contract (#2173, P23-74)
-        # 6 regles + 12 mutants + 24 controles, std-lib, OFFLINE, ~1 s. Contrat du
+        # 6 regles + 21 mutants + 38 controles, std-lib, OFFLINE, ~1 s. Contrat du
         # pager partage de l app News5 (shared/_List Paging.cshtml, inclus par les
         # 8 vues de liste bs4 et bs5). Lit le TEXTE de la vue et EVALUE ses quatre
         # decisions sur 28 cas (page demandee x nombre de pages). Defaut mesure sur
@@ -1087,8 +1092,12 @@ jobs:
         # Decision : au-dela de la derniere page la vue pose 404 ; son pager ne
         # montre alors que les liens de la derniere page. Temoin embarque : la vue
         # d origine (blob 09c6e126, empreinte verifiee) rougit sur 4 regles.
-        # Les 12 mutants sont construits EN MEMOIRE ; chacun doit violer SA regle
-        # et aucune autre.
+        # Les 21 mutants sont construits EN MEMOIRE ; chacun doit violer SA regle
+        # et aucune autre. La branche sans lien de chaque bouton se lit sur ce
+        # qu elle REND : un commentaire Razor ou HTML n est pas une ancre, une
+        # branche vide est un refus nomme, et la classe `disabled` de l item est
+        # lue dans sa forme, collee a son `@if` ; 5 variantes saines (un commentaire
+        # portant une ancre ; un `@if` imbrique) ne rougissent sous aucune regle.
         # Ne prouve ni que la vue compile (banc PowerShell, Windows seulement),
         # ni le statut HTTP reel sous DNN et IIS, ni que la production est posee.
         run: python -I tools/test_2173-pagination-finie.py --self-test

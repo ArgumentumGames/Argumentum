@@ -35,8 +35,9 @@ CE QUI EST EPINGLE, ET SUR QUOI :
 
 REGLES (6, au moins un mutant chacune) :
   1. suivant      : l ancre "suivant" est sous `@if (hasNext)`, sa branche sans lien n en
-                    porte pas ; hasNext est vrai sur une page reelle qui a une suivante
-                    et faux partout ailleurs (derniere page, au-dela).
+                    porte pas et rend un element `page-link`, et l item porte `disabled`
+                    quand le lien est absent ; hasNext est vrai sur une page reelle qui a
+                    une suivante et faux partout ailleurs (derniere page, au-dela).
   2. precedent    : symetrique pour l ancre "precedent" ; au-dela, le lien de la
                     derniere page est garde.
   3. au-dela      : le bloc `if (beyondLast)` pose 404 et TrySkipIisCustomErrors, aucun
@@ -46,6 +47,12 @@ REGLES (6, au moins un mutant chacune) :
   5. numeros      : le pager reste reserve aux listes de plus d une page, la boucle va
                     de 1 au nombre de pages, la marque active suit la page demandee.
   6. portee       : les 8 vues de liste incluent le pager partage, une fois chacune.
+
+  La branche sans lien des regles 1 et 2 se lit SUR CE QU ELLE REND : un commentaire
+  Razor (`@* ... *@`) ou HTML (`<!-- ... -->`) n est pas une ancre, une branche vide ou
+  reduite a un commentaire n est pas un bouton. La classe `disabled` de l item de chaque
+  bouton est lue dans sa forme `@(hasNext ? "" : "disabled")`, une fois, collee a son
+  `@if` : elle suit alors exactement l absence de lien, evaluee sur la matrice des pages.
 
 TEMOIN EMBARQUE : la vue d origine, octets du blob 09c6e126 (avant correctif), dont
 l empreinte est verifiee a chaque self-test. Pour la rejouer sans la tirer du module :
@@ -239,6 +246,47 @@ def disabled_branch(text, name):
     return text[tail.end():end]
 
 
+# Ce qu une branche donne a rendre : un commentaire Razor est retire par le serveur, un
+# commentaire HTML n est pas un element pour le navigateur. Ni l un ni l autre n est une ancre.
+RAZOR_COMMENT = re.compile(r"@\*.*?\*@", re.S)
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+
+
+def disabled_button(branch, which, page):
+    """Motif si la branche sans lien n est pas un bouton sans lien, None si elle est saine.
+
+    Deux defauts de la lecture precedente, releves par la contre-revue po-2024 du 06/12
+    (#2528) : une branche `else` VIDE passait pour saine (pas d ancre, donc rien a dire -
+    et la page perdait son bouton), et le texte brut etait lu : un `@* <a ...> *@` dans la
+    branche la faisait rougir. Et la clause "la branche porte encore une ancre" n etait
+    tenue par aucun mutant : sur la tete 8fa45a61, retiree, la suite restait verte
+    (26 controles, 0 echec).
+    """
+    button = HTML_COMMENT.sub("", RAZOR_COMMENT.sub("", branch))
+    if re.search(r"<a\b", button):
+        return "la branche sans lien %s porte encore une ancre" % which
+    if "page-link" not in button:
+        return ("la branche sans lien %s ne rend aucun element `page-link` : %s perd son "
+                "bouton" % (which, page))
+    return None
+
+
+def item_disabled(text, name, which):
+    """Motif si l item du bouton ne porte pas `disabled` quand le lien est absent, None sinon.
+
+    La forme attendue est lue UNE fois et COLLEE a son `@if`. Ce nit de la contre-revue
+    po-2024 (06/12, #2528) n etait tenu par aucun instrument : retirer le conditionnel
+    restait vert, ici comme dans les deux bancs PowerShell.
+    """
+    motif = re.compile(r"<li class='page-item @\(%s \? \"\" : \"disabled\"\)'>\s*@if \(%s\) \{"
+                       % (name, name))
+    if len(motif.findall(text)) != 1:
+        return ("l item du bouton %s ne porte pas la classe `disabled` quand le lien est "
+                "absent (attendu, une fois, colle a son `@if` : `@(%s ? \"\" : \"disabled\")`)"
+                % (which, name))
+    return None
+
+
 def check_suivant(texts):
     if PAGER not in texts:
         return "vue du pager absente"
@@ -251,8 +299,12 @@ def check_suivant(texts):
         if re.search(r'<a[^>]*href="@LinkToPageNumber\([^)]*\+\s*1\)">', text):
             return "un lien suivant est rendu sans garde : la derniere page en porte un"
         return "l ancre suivante n est pas sous `@if (hasNext) { ... } else { ... }`"
-    if "<a" in branch:
-        return "la branche sans lien suivant porte encore une ancre"
+    why = disabled_button(branch, "suivant", "la derniere page")
+    if why:
+        return why
+    why = item_disabled(text, "hasNext", "suivant")
+    if why:
+        return why
     values, err = evaluated(dec, "hasNext")
     if err:
         return err
@@ -278,8 +330,12 @@ def check_precedent(texts):
         if re.search(r'<a[^>]*href="@LinkToPageNumber\([^)]*-\s*1\)">', text):
             return "un lien precedent est rendu sans garde : la page 1 en porte un"
         return "l ancre precedente n est pas sous `@if (hasPrevious) { ... } else { ... }`"
-    if "<a" in branch:
-        return "la branche sans lien precedent porte encore une ancre"
+    why = disabled_button(branch, "precedent", "la page 1")
+    if why:
+        return why
+    why = item_disabled(text, "hasPrevious", "precedent")
+    if why:
+        return why
     values, err = evaluated(dec, "hasPrevious")
     if err:
         return err
@@ -390,6 +446,31 @@ MUTANTS = [
      '            <span aria-hidden="true">&raquo;</span>',
      '        }\n          <span class="page-link">\n'
      '            <span aria-hidden="true">&raquo;</span>'),
+    # Contre-revue po-2024 du delta (06/12) : une branche `else` VIDE restait verte, et la
+    # clause "la branche sans lien ne porte pas d ancre" n etait tenue par aucun mutant.
+    ("suivant", PAGER,
+     '        } else {\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&raquo;</span>\n          </span>\n        }',
+     '        } else {\n        }'),
+    ("suivant", PAGER,
+     '        } else {\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&raquo;</span>',
+     '        } else {\n          <a class="page-link" href="#">ici</a>\n'
+     '          <span class="page-link">\n            <span aria-hidden="true">&raquo;</span>'),
+    # Nit de la premiere contre-revue po-2024 (06/12) : retirer le conditionnel de la classe
+    # `disabled` de l item restait vert, et aucun instrument ne le tenait. Deux sens, un par
+    # bouton.
+    ("suivant", PAGER, '@(hasNext ? "" : "disabled")', '@("")'),
+    # B2 de la contre-revue du delta : un `@if ... } else {` IMBRIQUE dans la branche de
+    # l ancre, et le `else` de l ancre retire. C est l equilibrage des accolades qui ferme
+    # ce trou, pas la forme particuliere du mutant F1.
+    ("suivant", PAGER,
+     '        @if (hasNext) {\n          <a class="page-link" href="@LinkToPageNumber(shown + 1)">\n'
+     '            <span aria-hidden="true">&raquo;</span>\n          </a>\n        } else {',
+     '        @if (hasNext) {\n          @if (shown > 2) {\n            <span>avant</span>\n'
+     '          } else {\n            <span>apres</span>\n          }\n'
+     '          <a class="page-link" href="@LinkToPageNumber(shown + 1)">\n'
+     '            <span aria-hidden="true">&raquo;</span>\n          </a>\n        }'),
     ("precedent", PAGER, "bool hasPrevious = shown > 1;", "bool hasPrevious = shown >= 1;"),
     ("precedent", PAGER, "@if (hasPrevious) {", "@if (true) {"),
     ("precedent", PAGER,
@@ -397,6 +478,16 @@ MUTANTS = [
      '            <span aria-hidden="true">&laquo;</span>',
      '        }\n          <span class="page-link">\n'
      '            <span aria-hidden="true">&laquo;</span>'),
+    ("precedent", PAGER,
+     '        } else {\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&laquo;</span>\n          </span>\n        }',
+     '        } else {\n        }'),
+    ("precedent", PAGER,
+     '        } else {\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&laquo;</span>',
+     '        } else {\n          <a class="page-link" href="#">ici</a>\n'
+     '          <span class="page-link">\n            <span aria-hidden="true">&laquo;</span>'),
+    ("precedent", PAGER, '@(hasPrevious ? "" : "disabled")', '@("disabled")'),
     ("au-dela", PAGER, "if (beyondLast) {", "if (false) {"),
     ("au-dela", PAGER, "httpResponse.TrySkipIisCustomErrors = true;",
      "httpResponse.TrySkipIisCustomErrors = false;"),
@@ -410,6 +501,44 @@ MUTANTS = [
 ]
 WITNESS_RED = ["suivant", "precedent", "au-dela", "liens-reels"]   # regles que la vue d origine rougit
 WITNESS_GREEN = ["numeros", "portee"]                              # regles dont le texte n a pas change
+
+# (regle, vue, motif, remplacement) : des variantes SAINES. Aucune regle ne doit les rougir -
+# ce que le navigateur ne rend pas n est pas une ancre. Un lecteur du texte brut y voyait
+# une ancre et refusait une vue correcte.
+HEALTHY = [
+    ("suivant", PAGER,
+     '        } else {\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&raquo;</span>',
+     '        } else {\n'
+     '          @* pas de lien vers la page suivante : <a class="page-link"> n est pas rendu *@\n'
+     '          <span class="page-link">\n            <span aria-hidden="true">&raquo;</span>'),
+    ("suivant", PAGER,
+     '        } else {\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&raquo;</span>',
+     '        } else {\n          <!-- <a class="page-link" href="#">ici</a> -->\n'
+     '          <span class="page-link">\n            <span aria-hidden="true">&raquo;</span>'),
+    ("precedent", PAGER,
+     '        } else {\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&laquo;</span>',
+     '        } else {\n'
+     '          @* pas de lien vers la page precedente : <a class="page-link"> n est pas rendu *@\n'
+     '          <span class="page-link">\n            <span aria-hidden="true">&laquo;</span>'),
+    ("precedent", PAGER,
+     '        } else {\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&laquo;</span>',
+     '        } else {\n          <!-- <a class="page-link" href="#">ici</a> -->\n'
+     '          <span class="page-link">\n            <span aria-hidden="true">&laquo;</span>'),
+    # B1 de la contre-revue du delta : un `@if ... } else {` IMBRIQUE dans la branche de
+    # l ancre du suivant, l ancre gardant SON `else`. La vue est correcte ; un lecteur qui
+    # la rougit sur-refuse (un appariement au premier `}` suivant le faisait).
+    ("suivant", PAGER,
+     '        @if (hasNext) {\n          <a class="page-link" href="@LinkToPageNumber(shown + 1)">\n'
+     '            <span aria-hidden="true">&raquo;</span>\n          </a>\n        } else {',
+     '        @if (hasNext) {\n          @if (shown > 2) {\n            <span>avant</span>\n'
+     '          } else {\n            <span>apres</span>\n          }\n'
+     '          <a class="page-link" href="@LinkToPageNumber(shown + 1)">\n'
+     '            <span aria-hidden="true">&raquo;</span>\n          </a>\n        } else {'),
+]
 
 
 def run(texts, checks=CHECKS):
@@ -469,13 +598,15 @@ def verdict(texts, checks=CHECKS, solo=False):
 
 
 def self_test(texts):
-    """Controle inverse, en quatre etages.
+    """Controle inverse, en cinq etages.
 
     Etage 1 (dans le processus) : une regle AVEUGLEE laisse survivre ses mutants, sans
     qu une autre regle les voie, et le verdict reste un echec. Etage 2 : le controle
-    sain est vert. Etage 3 : le temoin embarque - la vue d origine, verifiee par son
-    empreinte - rougit sur les regles attendues, et elles seules. Etage 4 (sous-processus) :
-    sur une vue CASSEE, le processus lui-meme doit sortir en 1.
+    sain est vert. Etage 3 : des VARIANTES SAINES de la vue - un commentaire la ou un
+    lecteur du texte brut voit une ancre - ne rougissent sous aucune regle. Etage 4 : le
+    temoin embarque - la vue d origine, verifiee par son empreinte - rougit sur les regles
+    attendues, et elles seules. Etage 5 (sous-processus) : sur une vue CASSEE, le processus
+    lui-meme doit sortir en 1.
     Les comptes affiches sont les comptes joues, jamais des constantes.
     """
     played, failures = 0, []
@@ -497,6 +628,12 @@ def self_test(texts):
     _, rc = verdict(texts)
     if rc != 0:
         failures.append("controle sain : code %d (attendu 0)" % rc)
+    for rule, target, old, new in HEALTHY:
+        played += 1
+        variant = broken_of(texts, (rule, target, old, new))
+        seen = ["motif a remplacer introuvable"] if variant is None else run(variant)
+        if seen:
+            failures.append("variante saine (%s) : regles rouges %s" % (rule, seen))
     played += 1
     digest = hashlib.sha256(AVANT.encode("utf-8")).hexdigest()
     if digest != WITNESS_SHA256:
