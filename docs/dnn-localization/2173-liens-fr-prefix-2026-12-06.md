@@ -78,13 +78,14 @@ référence de moteur de recherche — cela n'est pas mesuré ici.
 **Proposition** (à trancher, contre-lecture demandée à po-2023) : requalifier la ligne «
 `/fr/Actus` répond 404, alors que le français est servi sur `/actus` » de **défaut** en
 **information**. La phrase reste vraie et garde sa valeur de constat ; ce qui change est qu'elle
-n'engage plus une correction. Le corps de #2173 la porte en deux endroits (§ « ce qui reste » et
-la liste finale) ; la reformulation est à faire dans l'issue, pas ici.
+n'engage plus une correction. Elle vit à deux endroits : le corps de #2173 (l.34, la recette
+P23-50 du 29/11) et le commentaire d'ai-01 du 30/11 (« Ce qui reste sur #2173 »). La
+reformulation est à faire dans l'issue, pas ici.
 
-Constat voisin, à ne pas confondre : le commentaire de po-2023 du 02/12 (c.4) écrit que
+Constat voisin, à ne pas confondre : le commentaire de po-2023 du 29/11 (c.4) écrit que
 `/fr/Actus` est « le chemin que le sélecteur de langue annonce ». Le 06/12, le sélecteur
 **n'annonce pas** `/fr/…` : l'entrée FR vise `racine` 8 + `sans prefixe` 48. C'est la phrase de
-la recette P23-50 (le français servi sans préfixe) que la mesure reproduit, pas la parenthèse du
+la recette (le français servi sans préfixe) que la mesure reproduit, pas la parenthèse du
 commentaire.
 
 ## 5. Constats en chemin (hors grain, aucune action demandée ici)
