@@ -5,7 +5,7 @@ Run with no argument: the six mutations. Run with --self-test: this harness's ow
 verdicts, on literals and on a healthy patient.
 
 WHY A SOURCE MUTATION, AND NOT ONE MORE CONTROL IN THE TOOL. The tool's --self-test
-already plays five DATA mutants (a rowset altered in memory). What #2519 left open is
+already plays six DATA mutants (a rowset altered in memory). What #2519 left open is
 a mutation of the TOOL itself: the column gate disabled, the filter of deleted types
 removed, a relation joined on EntityId, a DML statement slipped behind a SELECT. A
 bench inside the tool cannot play those against the tool -- it would have to mutate
@@ -52,6 +52,10 @@ MUTANTS = (
      frozenset({
          'mutant E (ContentTypeId renomme en AttributeSetId) : la porte refuse et nomme la colonne',
          'CLI colonnes renommees : code 2, refus nomme ContentTypeId et AttributeSetId',
+         # P23-86: the dimensions half of the same gate. A gate that cannot refuse
+         # must not look green on the two controls that exist to prove it refuses.
+         "porte : la liste du dessin 2021 (CultureCode) est refusee et nomme ExternalKey",
+         'CLI liste 2021 des dimensions : code 2, refus nomme ExternalKey et CultureCode',
      })),
 
     ('M2', 'le filtre des types supprimes retire (live = list(types))',
@@ -75,7 +79,8 @@ MUTANTS = (
        '        "ORDER BY DimensionId; UPDATE TsDynDataValue SET Value = NULL")'),),
      frozenset({
          'temoin : les 7 textes passent la porte ET la garde des instructions, puis sont joues',
-         'sain : langues declarees fr-FR et en-US',
+         'sain : les codes de culture sont lus dans ExternalKey (fr-FR, en-US), pas dans Name',
+         "sain : la racine Culture, sans ExternalKey, est rendue sans code (ce n'est pas une langue)",
          'emission : 6 requetes (tsql) sous la garde des instructions',
          'emission : 6 requetes (sqlite) sous la garde des instructions',
          'emission : chaque texte emis repasse la garde des instructions',

@@ -3077,6 +3077,78 @@ class GardesCiblesManquantes(unittest.TestCase):
         self.assertIn("base fr hors perimetre, non comparee : AAAAAAAA… Title [ru]", out)
 
 
+class BaseFrNulle(GardesCiblesManquantes):
+    """P24-76 (#2181 c.7324720212) : une base fr NULL n'est pas une base VIDE.
+
+    Le lecteur de la cible rend une valeur SQL NULL comme "" (`row["val"] or ""`) :
+    `compute_fr_actions` la comparait donc comme une chaine vide et la classait
+    FR_DRIFT, contre sa propre docstring (« les deux non vides »). Depuis #2453 le
+    chemin FR_UPDATE refuse une base NULL (`la base fr est NULL (le dry-run l'a lue
+    comme vide) - ROLLBACK`) : le dry-run promettait une reecriture que l'apply
+    refusait. Le dry-run la refuse desormais, avec CE motif.
+
+    Une chaine VIDE n'est pas ce cas : l'apply l'ecrit (la comparaison ordinale passe),
+    et le third cas le pin — une garde qui refuserait les deux rougirait ici.
+
+    Meme cible synthetique que `GardesCiblesManquantes` (hors ligne, writer remplace
+    par un capteur qui memorise ses appels), plus deux rangees dim-0 : une NULL, une
+    vide.
+    """
+
+    NULLE = "EEEEEEEE-0000-0000-0000-0000000000EE"
+    VIDE = "FFFFFFFF-0000-0000-0000-0000000000FF"
+
+    class TargetLog(GardesCiblesManquantes.TargetLog):
+        def rows(self):
+            return super().rows() + [
+                {"app": 33, "entity_guid": BaseFrNulle.NULLE, "entity_id": 15002,
+                 "field": "Title", "dimension_id": None, "vid": 701, "val": None},
+                {"app": 33, "entity_guid": BaseFrNulle.VIDE, "entity_id": 15003,
+                 "field": "Title", "dimension_id": None, "vid": 702, "val": ""},
+            ]
+
+    def test_le_dry_run_refuse_la_base_fr_nulle_avec_le_motif_de_l_apply(self):
+        self.write_registry([
+            self.registre_sain(),
+            (self.NULLE, "Title", {"fr": "Base E du registre"}),
+        ])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("FR_NULL: 1", out)
+        # Le motif est celui de l'apply, mot pour mot — pas une paraphrase.
+        self.assertIn(self.mod.FR_NULL_REASON, out)
+        self.assertIn("1 base(s) fr NULL en base", out)
+        self.assertIn("VERDICT: ECHEC (1 base(s) fr NULL", out)
+        # Aucune reecriture n'est promise : c'est le defaut que le grain corrige.
+        self.assertIn("DRY-RUN: 0 ecriture(s)", out)
+        self.assertIn("+ 0 REECRITURE(S) de base fr", out)
+        self.assertNotIn("FR_DRIFT: 1", out)
+
+    def test_l_apply_refuse_la_base_fr_nulle(self):
+        self.write_registry([
+            self.registre_sain(),
+            (self.NULLE, "Title", {"fr": "Base E du registre"}),
+        ])
+        rc, out = self.run_main(["--apply", "--backup-dir", str(self.tmp / "backup")])
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn("REFUS d'appliquer: base(s) fr NULL en base", out)
+        self.assertIn(self.mod.FR_NULL_REASON, out)
+        # Le refus precede toute ecriture : le writer n'a pas ete appele.
+        self.assertEqual(self.writer_calls, [], "le writer a ete appele avant le refus")
+
+    def test_une_base_fr_vide_reste_une_reecriture(self):
+        """Controle inverse : VIDE (chaine de longueur 0) n'est PAS NULL."""
+        self.write_registry([
+            self.registre_sain(),
+            (self.VIDE, "Title", {"fr": "Base F du registre"}),
+        ])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("FR_DRIFT: 1", out)
+        self.assertNotIn("FR_NULL", out)
+        self.assertIn("+ 1 REECRITURE(S) de base fr", out)
+
+
 class CarteNommeeAppMap(unittest.TestCase):
     """#2421 / P24-67 (arbitrage ai-01 c.7256010935, voie (a)) : la carte d'apps NOMMEE.
 
