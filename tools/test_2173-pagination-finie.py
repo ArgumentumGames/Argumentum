@@ -190,19 +190,53 @@ def beyond(page, count):
     return page > count and page > 1
 
 
+def balanced_end(text, open_brace):
+    """Index du `}` qui ferme l accolade ouverte a `open_brace`, ou None si le bloc n est
+    pas equilibre. Les accolades sont comptees : un `} else {` IMBRIQUE ne peut pas passer
+    pour la sortie du bloc.
+    """
+    depth = 0
+    for i in range(open_brace, len(text)):
+        char = text[i]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return None
+
+
+ELSE_TAIL = re.compile(r"\s*else\s*\{")
+
+
 def disabled_branch(text, name):
     """Le texte de la branche sans lien de `@if (name) { ... } else { ... }`, ou None si
-    l ancre conditionnelle n est pas trouvee, une fois, avec ses deux branches."""
+    l ancre conditionnelle n est pas trouvee une fois, ou si elle n est pas suivie de SA
+    branche `else`.
+
+    L appariement se fait par equilibrage des accolades depuis l ancre, jamais en
+    prenant le premier `} else {` venu : deux `@if` du meme fichier portent chacun le
+    leur, et le premier d entre eux n appartient pas forcement a l ancre cherchee. Un
+    appariement au premier venu laissait retirer le `else` du bouton precedent sans
+    qu aucune regle ne rougisse - la regle lisait alors la branche sans lien du bouton
+    SUIVANT, qui ne porte pas d ancre elle non plus, et rendait vert (contre-revue
+    po-2024 du 06/12, constat F1, #2528).
+    """
     marker = "@if (%s) {" % name
     if text.count(marker) != 1:
         return None
-    lines = text[text.index(marker):].split("\n")[1:]
-    try:
-        start = next(i for i, line in enumerate(lines) if line.strip() == "} else {") + 1
-        end = next(i for i in range(start, len(lines)) if lines[i].strip() == "}")
-    except StopIteration:
+    at = text.index(marker)
+    close = balanced_end(text, at + len(marker) - 1)
+    if close is None:
         return None
-    return "\n".join(lines[start:end])
+    tail = ELSE_TAIL.match(text, close + 1)
+    if not tail:
+        return None
+    end = balanced_end(text, tail.end() - 1)
+    if end is None:
+        return None
+    return text[tail.end():end]
 
 
 def check_suivant(texts):
@@ -211,6 +245,9 @@ def check_suivant(texts):
     text, dec = texts[PAGER], declarations(texts[PAGER])
     branch = disabled_branch(text, "hasNext")
     if branch is None:
+        if "@if (hasNext) {" in text:
+            return ("l ancre `@if (hasNext) { ... }` n est pas suivie de SA branche `else { ... }` : "
+                    "la derniere page n a plus de bouton sans lien")
         if re.search(r'<a[^>]*href="@LinkToPageNumber\([^)]*\+\s*1\)">', text):
             return "un lien suivant est rendu sans garde : la derniere page en porte un"
         return "l ancre suivante n est pas sous `@if (hasNext) { ... } else { ... }`"
@@ -235,6 +272,9 @@ def check_precedent(texts):
     text, dec = texts[PAGER], declarations(texts[PAGER])
     branch = disabled_branch(text, "hasPrevious")
     if branch is None:
+        if "@if (hasPrevious) {" in text:
+            return ("l ancre `@if (hasPrevious) { ... }` n est pas suivie de SA branche `else { ... }` : "
+                    "la page 1 n a plus de bouton sans lien")
         if re.search(r'<a[^>]*href="@LinkToPageNumber\([^)]*-\s*1\)">', text):
             return "un lien precedent est rendu sans garde : la page 1 en porte un"
         return "l ancre precedente n est pas sous `@if (hasPrevious) { ... } else { ... }`"
@@ -342,8 +382,21 @@ CHECKS = [
 MUTANTS = [
     ("suivant", PAGER, "bool hasNext = shown < pageCount;", "bool hasNext = shown <= pageCount;"),
     ("suivant", PAGER, "@if (hasNext) {", "@if (true) {"),
+    # F1 de la contre-revue po-2024 (06/12) : le bouton suivant perd sa branche sans lien.
+    # Un appariement au premier `} else {` venu lisait alors la branche du bouton PRECEDENT
+    # (qui ne porte pas d ancre non plus) et rendait vert : ce mutant ne rougissait pas.
+    ("suivant", PAGER,
+     '        } else {\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&raquo;</span>',
+     '        }\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&raquo;</span>'),
     ("precedent", PAGER, "bool hasPrevious = shown > 1;", "bool hasPrevious = shown >= 1;"),
     ("precedent", PAGER, "@if (hasPrevious) {", "@if (true) {"),
+    ("precedent", PAGER,
+     '        } else {\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&laquo;</span>',
+     '        }\n          <span class="page-link">\n'
+     '            <span aria-hidden="true">&laquo;</span>'),
     ("au-dela", PAGER, "if (beyondLast) {", "if (false) {"),
     ("au-dela", PAGER, "httpResponse.TrySkipIisCustomErrors = true;",
      "httpResponse.TrySkipIisCustomErrors = false;"),
