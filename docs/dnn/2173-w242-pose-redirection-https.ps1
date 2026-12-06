@@ -25,12 +25,26 @@
       remplacement atomique. Le retour arriere est IMPRIME avec son empreinte.
     - VERIFICATION APRES ECRITURE : octets attendus, XML bien forme, regle lisible ;
       tout ecart restaure la sauvegarde et sort en code 4.
+    - RETOUR ARRIERE MESURE : la sauvegarde est remise en OCTETS, puis le descripteur de
+      securite d'origine est remis, et les deux sont RELUS avant d'etre annonces. Le code 4
+      dit lequel des trois etats a ete mesure : « octets et droits », « octets, droits non
+      remis », ou « restauration non verifiee ».
 
   Ce que ce script NE prouve PAS : qu'IIS a charge le module, ni qu'une reponse servie
   obeit a la regle. La preuve d'effet est une sonde HTTP du jour J (W2-42 etape 3).
 
-  TROIS MUTANTS SONT EXERCES PAR L'AUTO-TEST (2173-w242-pose-redirection-https-autotest.ps1) :
-  module absent, regle de meme nom au contenu different, exemption ACME perdue.
+  UNE GARDE EST FAIL-OPEN, ET LE DIT : « web.config suivi par git » ne s'evalue pas sans
+  git. Quand git n'est pas executable, ou refuse de repondre, l'outil IMPRIME
+  « suivi git : NON EVALUABLE » et continue : ce refus protege un checkout (securite
+  faible, guerissable), pas la disponibilite du site.
+
+  L'AUTO-TEST (2173-w242-pose-redirection-https-autotest.ps1) donne un cas a CHAQUE refus
+  de l'outil, et un a chaque etat du retour arriere : les trois mutants exiges par le
+  grain (module absent, regle de meme nom au contenu different, exemption ACME perdue),
+  la sonde REELLE (`-ModuleProbe auto`, sur un dossier Windows et une ruche de registre
+  factices), la garde « suivi par git », et les retours arriere (par un module de droits
+  factice qui echoue au bon endroit). Les mutants de l'outil et ce qui les tue : fiche
+  du 2026-12-05, section 7.
 
 .PARAMETER Root
   Repertoire servi qui contient `web.config`.
@@ -52,6 +66,16 @@
 .PARAMETER ModuleProbe
   auto (defaut) = sonde reelle. present / absent / broken = injecte par l'auto-test.
 
+  Une variable d'environnement, ARGUMENTUM_W242_REGISTRY_ROOT, est elle aussi reservee a
+  l'auto-test : racine de registre lue par la sonde `auto` a la place de HKLM (une ruche
+  jetable rend le verdict deterministe sur toute machine). Ne jamais la definir pour une
+  vraie pose : elle ne peut que RETIRER des temoignages, jamais en inventer.
+
+.PARAMETER AclModule
+  Module de preservation des droits a charger. Auto-test SEULEMENT : l'auto-test y
+  substitue un module factice, qui echoue au bon endroit pour exercer le retour arriere.
+  Par defaut : 2398-acl-preserve.ps1, a cote de ce script. Ne pas changer pour une pose.
+
 .OUTPUTS
   Lignes prefixees [INFO] / [OK] / [REFUS] / [CONFLIT] / [ERREUR], puis
   `RESULTAT: <code>`.
@@ -60,7 +84,7 @@
   0 = posee, deja posee, ou essai a blanc concluant
   2 = refus (environnement, gabarit, structure, encodage, arguments)
   3 = conflit (regle de meme nom, contenu different)
-  4 = ecriture ou verification echouee (sauvegarde restauree)
+  4 = ecriture ou verification echouee : retour arriere joue, son etat MESURE est imprime
 
 .EXAMPLE
   .\2173-w242-pose-redirection-https.ps1 -Root 'D:\Sites\Argumentum'
@@ -76,7 +100,8 @@ param(
     [string]$BackupDir,
     [switch]$Apply,
     [string]$RuleName = 'HTTP to HTTPS',
-    [ValidateSet('auto', 'present', 'absent', 'broken')][string]$ModuleProbe = 'auto'
+    [ValidateSet('auto', 'present', 'absent', 'broken')][string]$ModuleProbe = 'auto',
+    [string]$AclModule
 )
 
 Set-StrictMode -Version Latest
@@ -136,8 +161,19 @@ function Read-TextFile {
     $body = New-Object byte[] ($bytes.Length - $bomLength)
     [Array]::Copy($bytes, $bomLength, $body, 0, $body.Length)
     $text = $encoder.GetString($body)
-    if (-not ($encoder.GetString($encoder.GetBytes($text)) -ceq $text)) {
-        Fail $EXIT_REFUS 'REFUS' ("'{0}' ne se relit pas a l'identique : encodage non reconnu (octets non decodables)." -f $Path)
+    # RELIT EN OCTETS : le texte decode, re-encode, doit rendre les OCTETS du corps,
+    # octet pour octet. Comparer les CHAINES ne suffit pas (mesure 2026-12-06) : un octet
+    # non decodable devient U+FFFD, qui se re-encode et se re-decode en U+FFFD — la chaine
+    # « se relit a l identique » alors que l octet est perdu. La garde ecrite ainsi ne
+    # pouvait jamais refuser : l outil aurait reecrit le fichier servi en y laissant un
+    # caractere de remplacement, hors de toute pose.
+    $rebuilt = $encoder.GetBytes($text)
+    $sameBytes = ($rebuilt.Length -eq $body.Length)
+    if ($sameBytes) {
+        for ($k = 0; $k -lt $body.Length; $k++) { if ($rebuilt[$k] -ne $body[$k]) { $sameBytes = $false; break } }
+    }
+    if (-not $sameBytes) {
+        Fail $EXIT_REFUS 'REFUS' ("'{0}' ne se relit pas a l'identique : encodage non reconnu (octets non decodables, qui seraient remplaces a l ecriture)." -f $Path)
     }
     $bomBytes = New-Object System.Collections.Generic.List[byte]
     for ($k = 0; $k -lt $bomLength; $k++) { $bomBytes.Add($bytes[$k]) }
@@ -370,7 +406,12 @@ function Test-UrlRewriteModule {
 
     $present = $false
     $determined = $true
-    foreach ($key in @('HKLM:\SOFTWARE\Microsoft\IIS Extensions\URL Rewrite', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\IIS Extensions\URL Rewrite')) {
+    # Auto-test seulement : ARGUMENTUM_W242_REGISTRY_ROOT deplace la lecture du registre
+    # vers une ruche jetable (defaut : HKLM). Le chemin lu est IMPRIME dans les temoignages.
+    $registryRoot = [Environment]::GetEnvironmentVariable('ARGUMENTUM_W242_REGISTRY_ROOT')
+    if ([string]::IsNullOrEmpty($registryRoot)) { $registryRoot = 'HKLM:' }
+    $registryRoot = $registryRoot.TrimEnd('\', '/')
+    foreach ($key in @("$registryRoot\SOFTWARE\Microsoft\IIS Extensions\URL Rewrite", "$registryRoot\SOFTWARE\WOW6432Node\Microsoft\IIS Extensions\URL Rewrite")) {
         try {
             if (Test-Path -LiteralPath $key) {
                 $subs = @(Get-ChildItem -LiteralPath $key -ErrorAction Stop)
@@ -387,38 +428,115 @@ function Test-UrlRewriteModule {
 
     $windir = $env:windir
     if ([string]::IsNullOrEmpty($windir)) { $windir = $env:SystemRoot }
+    # Chemins construits par le systeme d exploitation (pas de separateur en dur) : la
+    # sonde reelle peut ainsi etre exercee sur une machine d integration sans Windows.
+    $inetsrv = $null
     if (-not [string]::IsNullOrEmpty($windir)) {
-        $schema = Join-Path (Join-Path (Join-Path $windir 'System32') 'inetsrv') 'config\schema\rewrite_schema.xml'
+        $inetsrv = [IO.Path]::Combine($windir, 'System32', 'inetsrv')
+        $schema = [IO.Path]::Combine($inetsrv, 'config', 'schema', 'rewrite_schema.xml')
         if (Test-Path -LiteralPath $schema) { $present = $true; $evidence.Add(('schema IIS : {0}' -f $schema)) }
         else { $evidence.Add(('schema IIS : absent ({0})' -f $schema)) }
-        $dll = Join-Path (Join-Path (Join-Path $windir 'System32') 'inetsrv') 'rewrite.dll'
+        $dll = [IO.Path]::Combine($inetsrv, 'rewrite.dll')
         if (Test-Path -LiteralPath $dll) { $present = $true; $evidence.Add(('module : {0}' -f $dll)) }
         else { $evidence.Add(('module : absent ({0})' -f $dll)) }
     }
     else { $determined = $false; $evidence.Add('dossier Windows : inconnu (ni windir ni SystemRoot) : etat indeterminable hors Windows') }
 
-    try {
-        $appcmd = Join-Path (Join-Path (Join-Path $windir 'System32') 'inetsrv') 'appcmd.exe'
-        if (Test-Path -LiteralPath $appcmd) {
-            $listed = & $appcmd list modules 2>$null | Select-String -Pattern 'RewriteModule' -SimpleMatch
-            if ($null -ne $listed) { $present = $true; $evidence.Add('appcmd: RewriteModule liste') }
-            else { $evidence.Add('appcmd: RewriteModule non liste') }
+    if ($null -ne $inetsrv) {
+        try {
+            $appcmd = [IO.Path]::Combine($inetsrv, 'appcmd.exe')
+            if (Test-Path -LiteralPath $appcmd) {
+                $listed = & $appcmd list modules 2>$null | Select-String -Pattern 'RewriteModule' -SimpleMatch
+                if ($null -ne $listed) { $present = $true; $evidence.Add('appcmd: RewriteModule liste') }
+                else { $evidence.Add('appcmd: RewriteModule non liste') }
+            }
+            else { $evidence.Add('appcmd: absent') }
         }
-        else { $evidence.Add('appcmd: absent') }
+        catch { $evidence.Add(('appcmd: echec ({0})' -f $_.Exception.Message)) }
     }
-    catch { $evidence.Add(('appcmd: echec ({0})' -f $_.Exception.Message)) }
+    else { $evidence.Add('appcmd: dossier Windows inconnu') }
 
     return [pscustomobject]@{ Present = $present; Determined = $determined; Evidence = $evidence.ToArray() }
 }
 
 function Test-TrackedByGit {
+    <#
+      Rend un objet a trois etats : State = 'tracked' / 'untracked' / 'unknown'.
+      FAIL-OPEN, ET LE DIT. Hors de tout depot git, la cible ne peut pas etre suivie :
+      pas besoin de git pour le dire. Quand un depot est la et que git ne peut pas
+      repondre (absent du PATH, depot refuse), l'etat est 'unknown' et l'APPELANT
+      L'IMPRIME : une garde qui se tait vaut une absence de garde. Ce refus protege un
+      checkout (securite faible, guerissable), pas la disponibilite du site : il ne
+      bloque donc pas quand il ne peut pas trancher.
+      Detail : le code rendu par git, ou le mot de l'exception.
+    #>
     param([string]$RootPath)
+    $dir = $RootPath
+    $inRepository = $false
+    while (-not [string]::IsNullOrEmpty($dir)) {
+        if (Test-Path -LiteralPath (Join-Path $dir '.git')) { $inRepository = $true; break }
+        $parent = [IO.Directory]::GetParent($dir)
+        if ($null -eq $parent) { break }
+        $dir = $parent.FullName
+    }
+    if (-not $inRepository) {
+        return [pscustomobject]@{ State = 'untracked'; Detail = 'hors de tout depot git' }
+    }
     try {
         $out = & git -C $RootPath ls-files --error-unmatch -- 'web.config' 2>$null
-        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($out -join ''))) { return $true }
-        return $false
+        if ($LASTEXITCODE -eq 0) {
+            if (-not [string]::IsNullOrWhiteSpace(($out -join ''))) { return [pscustomobject]@{ State = 'tracked'; Detail = '' } }
+            return [pscustomobject]@{ State = 'unknown'; Detail = 'git ls-files : code 0 sans chemin' }
+        }
+        if ($LASTEXITCODE -eq 1) { return [pscustomobject]@{ State = 'untracked'; Detail = '' } }
+        return [pscustomobject]@{ State = 'unknown'; Detail = ('git ls-files : code {0}' -f $LASTEXITCODE) }
     }
-    catch { return $false }
+    catch { return [pscustomobject]@{ State = 'unknown'; Detail = $_.Exception.Message } }
+}
+
+function Restore-BackupToTarget {
+    <#
+      Le SEUL retour arriere de l'outil (deux appelants, trois chemins). Remet les
+      OCTETS de la sauvegarde, puis le descripteur de securite d origine, puis RELIT
+      les deux. Rend l etat MESURE, jamais une promesse :
+        BytesOk  = l empreinte de la cible relue est celle de l original ;
+        RightsOk = $null : pas de moitie « droits » (hors Windows, ou descripteur non
+                   capture) ; $true / $false : le descripteur relu est / n est pas
+                   celui d origine ;
+        Detail   = le mot de l echec, s il y en a un.
+      N imprime rien et ne sort pas : l appelant garde le mot de la fin.
+    #>
+    param([string]$Backup, [string]$Target, $Original, $Descriptor0)
+    $bytesOk = $false
+    $rightsOk = $null
+    $detail = ''
+    try {
+        [IO.File]::WriteAllBytes($Target, [IO.File]::ReadAllBytes($Backup))
+        $bytesOk = ((Get-FileHash -LiteralPath $Target -Algorithm SHA256).Hash -ceq $Original.Sha256)
+    }
+    catch { $detail = ('octets : {0}' -f $_.Exception.Message) }
+    if ($null -ne $Descriptor0) {
+        $rightsOk = $false
+        try {
+            if ($bytesOk) {
+                Restore-FileDescriptor -Path $Target -Descriptor0 $Descriptor0
+                $rightsOk = [bool](Test-FileDescriptorEqual $Descriptor0 (Get-FileDescriptor -Path $Target))
+            }
+        }
+        catch { $detail = ('droits : {0}' -f $_.Exception.Message) }
+    }
+    [pscustomobject]@{ BytesOk = $bytesOk; RightsOk = $rightsOk; Detail = $detail }
+}
+
+function Get-RestoreMessage {
+    # La phrase du retour arriere : ce que Restore-BackupToTarget a MESURE, rien d autre.
+    param($Restore, [string]$Target, [string]$Backup)
+    $detail = ''
+    if (-not [string]::IsNullOrEmpty($Restore.Detail)) { $detail = ' ({0})' -f $Restore.Detail }
+    if (-not $Restore.BytesOk) { return ('RESTAURATION NON VERIFIEE{0} — remettre a la main depuis {1}.' -f $detail, $Backup) }
+    if ($null -eq $Restore.RightsOk) { return 'SAUVEGARDE RESTAUREE et verifiee : octets (pas de descripteur capture).' }
+    if ($Restore.RightsOk) { return 'SAUVEGARDE RESTAUREE et verifiee : octets et droits.' }
+    return ('OCTETS restaures et verifies ; DROITS NON REMIS{0} — controler le descripteur de securite de {1} ; sauvegarde : {2}.' -f $detail, $Target, $Backup)
 }
 
 function Invoke-Main {
@@ -440,8 +558,13 @@ function Invoke-Main {
     if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
         Fail $EXIT_REFUS 'REFUS' ("'{0}' absent : il n'y a pas de configuration servie a modifier." -f $target)
     }
-    if (Test-TrackedByGit $rootFull) {
+    $tracked = Test-TrackedByGit $rootFull
+    if ($tracked.State -eq 'tracked') {
         Fail $EXIT_REFUS 'REFUS' ("'{0}' est SUIVI par git : le fichier servi ne doit jamais l'etre (#1049). Refus." -f $target)
+    }
+    if ($tracked.State -eq 'unknown') {
+        # Fail-open, DIT : sans cette ligne, un serveur sans git poserait sans que la garde existe.
+        Write-Output ('[INFO] suivi git : NON EVALUABLE ({0}) — la garde « fichier suivi par git » n a pas d effet sur cette cible.' -f $tracked.Detail)
     }
 
     Write-Output ('[INFO] cible    : {0}' -f $target)
@@ -665,7 +788,8 @@ function Invoke-Main {
     # absence est un refus (fail-closed), pas un repli silencieux.
     $onWindows = ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT)
     if ($onWindows) {
-        $aclModule = Join-Path $PSScriptRoot '2398-acl-preserve.ps1'
+        if ([string]::IsNullOrEmpty($AclModule)) { $AclModule = Join-Path $PSScriptRoot '2398-acl-preserve.ps1' }
+        $aclModule = $AclModule
         if (-not (Test-Path -LiteralPath $aclModule)) {
             Fail $EXIT_REFUS 'REFUS' ("module de preservation des droits absent : '{0}'. Refus : sans lui File.Replace perd les droits et le proprietaire du fichier servi (incident du 2026-11-29)." -f $aclModule)
         }
@@ -700,11 +824,15 @@ function Invoke-Main {
         Fail $EXIT_ERREUR 'ERREUR' 'le fichier temporaire ne porte pas l empreinte calculee : arret, original intact.'
     }
 
+    $descriptor0 = $null   # initialise AVANT le try : le catch le lit (StrictMode)
     try {
         if ($onWindows) {
             $descriptor0 = Get-FileDescriptor -Path $target
             Invoke-FileReplacePreservingDescriptor -TempFile $temp -Path $target -Descriptor0 $descriptor0
-            Write-Output ('[INFO] droits : descripteur capture ({0} regle(s), proprietaire {1}) puis remis et verifie.' -f $descriptor0.RuleCount, $descriptor0.Owner)
+            # Relu par l outil lui-meme : la ligne qui suit est une MESURE, pas la promesse du module.
+            $dAfter = Get-FileDescriptor -Path $target
+            if (-not (Test-FileDescriptorEqual $descriptor0 $dAfter)) { throw 'apres le remplacement, le descripteur relu n est pas le descripteur capture' }
+            Write-Output ('[INFO] droits : descripteur capture ({0} regle(s), proprietaire {1}), remis et RELU identique.' -f $descriptor0.RuleCount, $descriptor0.Owner)
         }
         else {
             [IO.File]::Copy($temp, $target, $true)
@@ -714,31 +842,26 @@ function Invoke-Main {
     catch {
         try { if (Test-Path -LiteralPath $temp) { [IO.File]::Delete($temp) } } catch { }
         # Une exception ici couvre deux etats distincts : remplacement non fait (cible
-        # intacte) OU droits non remis (fichier ecrit). On remet la sauvegarde dans les
-        # deux cas, puis on VERIFIE — ne jamais annoncer une restauration qu'on n'a pas lue.
-        $restored = $false
-        try {
-            [IO.File]::WriteAllBytes($target, [IO.File]::ReadAllBytes($backup))
-            $restored = ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ceq $tgt.Sha256)
-        }
-        catch { }
-        if ($restored) {
-            Fail $EXIT_ERREUR 'ERREUR' ("remplacement echoue : {0}. SAUVEGARDE RESTAUREE et verifiee depuis {1}." -f $_.Exception.Message, $backup)
-        }
-        Fail $EXIT_ERREUR 'ERREUR' ("remplacement echoue : {0}. RESTAURATION NON VERIFIEE — remettre a la main depuis {1}." -f $_.Exception.Message, $backup)
+        # intacte) OU droits non remis (fichier ecrit). On joue le retour arriere dans
+        # les deux cas, puis on RELIT — ne jamais annoncer une restauration qu'on n a
+        # pas lue. Le message dit l etat MESURE (octets, droits), rien d autre.
+        $why = $_.Exception.Message
+        $rb = Restore-BackupToTarget -Backup $backup -Target $target -Original $tgt -Descriptor0 $descriptor0
+        Fail $EXIT_ERREUR 'ERREUR' ("remplacement echoue : {0}. {1}" -f $why, (Get-RestoreMessage $rb $target $backup))
     }
     $afterSha = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
     if (-not ($afterSha -ceq $newSha)) {
-        [IO.File]::WriteAllBytes($target, [IO.File]::ReadAllBytes($backup))
-        Fail $EXIT_ERREUR 'ERREUR' ("empreinte ecrite {0} != attendue {1} : SAUVEGARDE RESTAUREE depuis {2}." -f $afterSha, $newSha, $backup)
+        $rb = Restore-BackupToTarget -Backup $backup -Target $target -Original $tgt -Descriptor0 $descriptor0
+        Fail $EXIT_ERREUR 'ERREUR' ("empreinte ecrite {0} != attendue {1} : {2}" -f $afterSha, $newSha, (Get-RestoreMessage $rb $target $backup))
     }
     try {
         $check = New-Object System.Xml.XmlDocument
         $check.LoadXml([IO.File]::ReadAllText($target, $tgt.Encoder))
     }
     catch {
-        [IO.File]::WriteAllBytes($target, [IO.File]::ReadAllBytes($backup))
-        Fail $EXIT_ERREUR 'ERREUR' ("le fichier ecrit ne se relit pas en XML ({0}) : SAUVEGARDE RESTAUREE depuis {1}." -f $_.Exception.Message, $backup)
+        $why = $_.Exception.Message
+        $rb = Restore-BackupToTarget -Backup $backup -Target $target -Original $tgt -Descriptor0 $descriptor0
+        Fail $EXIT_ERREUR 'ERREUR' ("le fichier ecrit ne se relit pas en XML ({0}) : {1}" -f $why, (Get-RestoreMessage $rb $target $backup))
     }
 
     Write-Output ('[OK] regle «{0}» posee dans {1}' -f $RuleName, $target)
