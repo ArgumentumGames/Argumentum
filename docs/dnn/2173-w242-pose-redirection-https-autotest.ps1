@@ -22,20 +22,26 @@
     A   positifs (essai a blanc, pose, idempotence, encodages, descripteur) ;
     M   REFUS — un cas par refus de l'outil (M1 a M22) ;
     P   la sonde REELLE du module (`-ModuleProbe auto`), sur un dossier Windows et une
-        ruche de registre FACTICES (variables du processus, remises ensuite) ;
+        ruche de registre FACTICES (variables du processus, remises ensuite) ; P5 refuse
+        une pose pendant que le seam d'auto-test est defini et que la sonde conclut
+        « present » (un verdict peut etre FABRIQUE), et pose sans le seam (controle positif) ;
     G   la garde « web.config suivi par git » (depot reel, git absent, .git sans depot) ;
     R   le RETOUR ARRIERE, par un module de droits factice (-AclModule) qui echoue au
-        bon endroit : remplacement fait, refuse, droits non remis, octets errones.
+        bon endroit : remplacement fait, refuse, droits non remis, octets errones, et
+        R6 « rend la main SANS lever » : seul le descripteur RELU par l outil peut le voir.
 
   Chaque cas de garde a son MUTANT ROUGE de l'outil, joue et mesure : fiche du
-  2026-12-05, section 7. Trois instruments du banc sont eux-memes controles, car un cas
-  qui ne peut pas echouer ne prouve rien : la marque laissee par le module factice (le
-  remplacement A eu lieu), l'asymetrie de droits du dossier de sauvegarde (une perte de
-  droits est VISIBLE), et le dossier / la ruche factices (nommes dans la sortie).
+  2026-12-05, section 7. La campagne de mutants est REJOUABLE par une commande
+  (`tools/2173-w242-mutant-campaign.py`) : chaque mutant porte son ANCRE unique, sa
+  forme mutante et le CAS qui doit le tuer. Trois instruments du banc sont eux-memes
+  controles, car un cas qui ne peut pas echouer ne prouve rien : la marque laissee par le
+  module factice (le remplacement A eu lieu), l'asymetrie de droits du dossier de
+  sauvegarde (une perte de droits est VISIBLE), et le dossier / la ruche factices
+  (nommes dans la sortie).
 
   Windows seulement (« non applicable » ailleurs, dont sur la machine d'integration
   ubuntu) : le descripteur de securite (A2), M22 (module de droits), P4 (registre) et
-  R1 a R4 (retour arriere). P3 (ni windir ni SystemRoot) tourne sous PowerShell 7 et
+  R1 a R6 (retour arriere). P3 (ni windir ni SystemRoot) tourne sous PowerShell 7 et
   sur ubuntu ; sous Windows PowerShell 5.1 il est declare non applicable (mesure du
   2026-12-06 : sans SystemRoot, Get-FileHash ne charge plus son fournisseur). La ligne
   finale dit sous quel PowerShell le banc a tourne.
@@ -795,6 +801,30 @@ if ($script:OnWindows) {
 }
 else { Assert-That $true 'P4 non applicable (registre : Windows seulement)' }
 
+Write-Output '== P5 : seam d auto-test DEFINI pendant une POSE => refus ================='
+# Le seam (ARGUMENTUM_W242_REGISTRY_ROOT) peut FABRIQUER un « present » : P4 le montre.
+# En pose, on ne peut pas s appuyer sur un verdict fabrique — sans module reel, IIS
+# refuserait le fichier ENTIER (500.19). Refus, AVANT toute sauvegarde.
+# Le dossier Windows factice porte le schema (celui de P1) : la sonde conclut « present »
+# sur TOUTE plateforme, le cas n est donc pas Windows seulement.
+# Contre-revue po-2024 du 2026-12-06 (#2516 c.7452941435, constat C3) : la docstring de
+# l outil affirmait que le seam « ne peut que RETIRER des temoignages ».
+$c = New-Case 'p5-seam-in-apply' $BaseBody
+$shaBefore = Get-Sha $c.Config
+$r = Invoke-WithEnvironment @{ 'windir' = $fakeWinSchema; 'ARGUMENTUM_W242_REGISTRY_ROOT' = $emptyHive } { Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'auto') }
+Assert-Refused 'P5' $r 2 'ARGUMENTUM_W242_REGISTRY_ROOT est defini' $c $shaBefore
+Assert-Contains $r 'module URL Rewrite : present' 'P5 la sonde a bien conclut « present » (sinon le refus serait celui du module, pas celui du seam)'
+Assert-Contains $r 'Refus de poser sur un verdict fabrique' 'P5 dit POURQUOI (verdict fabrique)'
+Assert-That ($r.Output -notmatch 'sauvegarde :') 'P5 aucune sauvegarde commencee (le refus precede la sauvegarde)'
+# Controle positif du MEME instrument : sans le seam, la MEME pose passe.
+$c = New-Case 'p5-seam-absent-pose' $BaseBody
+Add-BackupAsymmetry $c
+$r = Invoke-WithEnvironment @{ 'windir' = $fakeWinSchema; 'ARGUMENTUM_W242_REGISTRY_ROOT' = $null } { Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'auto') }
+Assert-ExitCode $r 0 'P5 sans le seam, la meme pose passe (controle positif)'
+Assert-Contains $r 'regle «HTTP to HTTPS» posee' 'P5 controle positif : la pose est annoncee'
+Assert-Contains $r 'schema IIS : ' 'P5 controle positif : la sonde a mesure le dossier factice'
+Assert-That ($r.Output -notmatch 'seam d auto-test') 'P5 controle positif : aucune ligne « seam » sans la variable'
+
 Assert-That ([Environment]::GetEnvironmentVariable('windir', 'Process') -ceq $windirBefore) 'P : windir du processus remis apres les cas'
 Assert-That ([Environment]::GetEnvironmentVariable('ARGUMENTUM_W242_REGISTRY_ROOT', 'Process') -ceq $seamBefore) 'P : la variable d auto-test ARGUMENTUM_W242_REGISTRY_ROOT est absente apres les cas'
 
@@ -964,6 +994,23 @@ function Invoke-FileReplacePreservingDescriptor {
 }
 '@
 
+    $stubR6 = New-Stub 'r6-module-rend-la-main-droits-non-remis.ps1' @'
+# STUB d auto-test : le remplacement FAIT, les droits ne sont PAS remes, et le module
+# RENDE LA MAIN SANS LEVER. Personne ne signale l echec : le seul temoin capable de la
+# voir est l OUTIL lui-meme, en RELISANT le descripteur apres le remplacement (X1 de
+# po-2024 : ce quadrant n etait couvert par AUCUN cas, le mutant X1 survivait vert).
+function Restore-FileDescriptor {
+    param($Path, $Descriptor0)
+    # RIEN : les droits ne sont pas remes.
+}
+function Invoke-FileReplacePreservingDescriptor {
+    param($TempFile, $Path, $Descriptor0)
+    [System.IO.File]::Replace($TempFile, $Path, [NullString]::Value)
+    [IO.File]::WriteAllText('__MARKER__', 'remplace')
+    # rend la main SANS lever : l appelant croit que tout s est bien passe.
+}
+'@
+
     Write-Output '== R1 : remplacement FAIT, droits non remis => retour arriere complet =='
     $c = New-Case 'r1-replaced-then-failed' $BaseBody
     Add-BackupAsymmetry $c
@@ -1041,8 +1088,30 @@ function Invoke-FileReplacePreservingDescriptor {
     Assert-That ((Get-Sha $c.Config) -ceq $shaBefore) 'R5 octets remis : empreinte = originale'
     Assert-That (((Get-Acl -LiteralPath $c.Config).Sddl -replace 'D:AI', 'D:') -ne $sddlBefore) 'R5 le descripteur a bien DERAPE (sinon la fixture ne peut pas perdre, et le cas ne prouve rien)'
     Clear-Marker
+
+    Write-Output '== R6 : module REND LA MAIN sans lever, droits non remis ================'
+    # Le quadrant que R5 ne couvre pas : R5 leve (le module signale l echec), R6 ne leve
+    # PAS (le module rend la main comme si tout allait bien). Aucun signal ne vient de
+    # l outside : le seul temoin est l OUTIL, qui RELIT le descripteur apres le
+    # remplacement et doit s en apercevoir (constat C2 de la contre-revue po-2024 du
+    # 2026-12-06, #2516 c.7452941435 : le mutant X1 survivait VERT, ce quadrant n etait
+    # couvert par aucun cas).
+    $c = New-Case 'r6-module-returns-silently' $BaseBody
+    Add-BackupAsymmetry $c
+    Clear-Marker
+    $shaBefore = Get-Sha $c.Config
+    $sddlBefore = (Get-Acl -LiteralPath $c.Config).Sddl -replace 'D:AI', 'D:'
+    $r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present', '-AclModule', $stubR6)
+    Assert-ExitCode $r 4 'R6 sort en code 4'
+    Assert-That (Test-Path -LiteralPath $script:StubMarker) 'R6 le remplacement A eu lieu (marque du module factice)'
+    Assert-Contains $r 'remplacement echoue : apres le remplacement, le descripteur relu n est pas le descripteur capture' 'R6 la cause est la RELECTURE du descripteur par l outil'
+    Assert-Contains $r 'OCTETS restaures et verifies ; DROITS NON REMIS' 'R6 dit VRAI : octets remis, droits non remis'
+    Assert-That ($r.Output -notmatch 'regle «HTTP to HTTPS» posee') 'R6 n annonce PAS la pose (le module a rendu la main sans lever)'
+    Assert-That ((Get-Sha $c.Config) -ceq $shaBefore) 'R6 octets remis : empreinte = originale'
+    Assert-That (((Get-Acl -LiteralPath $c.Config).Sddl -replace 'D:AI', 'D:') -ne $sddlBefore) 'R6 les droits n ont PAS ete remis (sinon la fixture ne peut pas perdre)'
+    Clear-Marker
 }
-else { Assert-That $true 'R1 a R5 non applicables (descripteur de securite : Windows seulement)' }
+else { Assert-That $true 'R1 a R6 non applicables (descripteur de securite : Windows seulement)' }
 
 Write-Output '== M22 : module de preservation des droits absent ===================='
 if ($script:OnWindows) {
@@ -1057,9 +1126,10 @@ else { Assert-That $true 'M22 non applicable (module de droits : Windows seuleme
 # s'executer -- une condition devenue fausse, une plateforme qui saute un bloc -- laisserait
 # la CI VERTE en comptant moins. Ce controle ne compte pas dans le total : il PORTE sur le
 # total, et il rougit le banc si le compte tombe sous le plancher.
-# Deux planchers, deux mesures : Windows en joue 221, la CI ubuntu 175 (le bloc descripteur
-# -- A2, M22, P4, R1 a R5 -- est declare non applicable la-bas). Un plancher unique de 200
-# rougissait la CI sur un banc SAIN : mesure 2026-12-06, run 47594772661, 175/175 verts.
+# Deux planchers, deux mesures : Windows en joue 250 (243 sous Windows PowerShell 5.1), la CI
+# ubuntu 196 (DERIVE : 185 mesures + les 11 controles de P5 ; le bloc descripteur -- A2, M22,
+# P4, R1 a R6 -- est declare non applicable la-bas). Un plancher unique de 200 rougissait la
+# CI sur un banc SAIN : mesure 2026-12-06, run 47594772661, 175/175 verts.
 $script:Floor = $(if ($script:OnWindows) { 200 } else { 160 })
 if ($script:Checks -lt $script:Floor) {
     $script:Failures.Add(('plancher anti-effondrement : {0} controles joues, {1} attendus au moins' -f $script:Checks, $script:Floor))
