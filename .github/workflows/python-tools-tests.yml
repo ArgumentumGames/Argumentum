@@ -20,7 +20,8 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (26), avec la condition qui les autorise ici :
+#   CABLES A CE JOUR (29 reels, numeros 1 a 30 : le 27 est reserve a la PR #2516),
+#   avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
@@ -427,6 +428,28 @@
 #        site est docs/dnn/136-compilation-vue-hors-ligne.ps1, hors CI.
 #        Cable par P23-70 (#2457).
 #        Condition d'execution documentee dans la docstring du fichier.
+#    30. tools/test_2173-pagination-finie.py --self-test -- std-lib, OFFLINE, 6 regles
+#        + 12 mutants + 24 controles, ~1 s. Contrat de la pagination finie de l app
+#        News5 (#2173, P23-74) : le pager partage
+#        DNNPlatform/Portals/1/2sxc/News5/shared/_List Paging.cshtml, inclus par les
+#        8 vues de liste (bs4 et bs5). Le contrat lit le TEXTE de la vue et EVALUE
+#        ses quatre decisions (beyondLast, shown, hasPrevious, hasNext) sur 28 cas
+#        (page demandee x nombre de pages), telles qu elles sont ecrites. Defaut
+#        mesure sur la preprod le 06/12/2026 : lien suivant vers la page 3 sur la
+#        derniere page, et /actus?page=3 rendu VIDE en 200 avec un lien vers la
+#        page 4. Decision : au-dela de la derniere page la vue pose 404 (et demande
+#        a ne pas etre remplacee par la page d erreur du serveur) ; son pager ne
+#        montre alors que les liens de la derniere page. Temoin EMBARQUE : la vue
+#        d origine (blob 09c6e126, empreinte verifiee) rougit sur 4 regles. Les 12
+#        mutants sont construits EN MEMOIRE ; chacun doit violer SA regle et aucune
+#        autre ; chaque regle aveuglee doit laisser survivre ses mutants.
+#        Ce que ce job NE prouve PAS : que la vue compile (le banc PowerShell
+#        docs/dnn/2173-p23-74-rendu-pagination-hors-ligne.ps1 la compile et
+#        l execute hors ligne, sous Windows seulement -- non cable ici), ni le
+#        statut HTTP reel sous DNN et IIS, ni que la production est posee (la
+#        pose revient a web2). Rouge = une decision a derive.
+#        Cable par P23-74 (#2173). Mode isole (`-I`).
+#        Condition d execution documentee dans la docstring du fichier.
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
 #   - push sur master / pull_request : déclenchés, y compris les changements du
@@ -1045,3 +1068,27 @@ jobs:
           tail -3 selftest.log
           test $rc -eq 0
           grep -q "self-test : 15 controles joues, 0 echecs" selftest.log
+
+  p23-74-pagination-finie:
+    name: Finite pagination contract (#2173, P23-74)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the finite pagination contract (#2173, P23-74)
+        # 6 regles + 12 mutants + 24 controles, std-lib, OFFLINE, ~1 s. Contrat du
+        # pager partage de l app News5 (shared/_List Paging.cshtml, inclus par les
+        # 8 vues de liste bs4 et bs5). Lit le TEXTE de la vue et EVALUE ses quatre
+        # decisions sur 28 cas (page demandee x nombre de pages). Defaut mesure sur
+        # la preprod le 06/12/2026 : lien suivant vers la page 3 sur la derniere
+        # page, /actus?page=3 rendu VIDE en 200 avec un lien vers la page 4.
+        # Decision : au-dela de la derniere page la vue pose 404 ; son pager ne
+        # montre alors que les liens de la derniere page. Temoin embarque : la vue
+        # d origine (blob 09c6e126, empreinte verifiee) rougit sur 4 regles.
+        # Les 12 mutants sont construits EN MEMOIRE ; chacun doit violer SA regle
+        # et aucune autre.
+        # Ne prouve ni que la vue compile (banc PowerShell, Windows seulement),
+        # ni le statut HTTP reel sous DNN et IIS, ni que la production est posee.
+        run: python -I tools/test_2173-pagination-finie.py --self-test

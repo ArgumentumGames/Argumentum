@@ -3,16 +3,37 @@
 @{
   var pages = AsList(Data["Paging"]).FirstOrDefault();
   int pageNumber = (int)pages.PageNumber;
+  int pageCount = (int)pages.PageCount;
+  // ?page=N beyond the last page : the data source lets N through and returns no article. The asked
+  // page does not exist : it answers 404. Beyond the last page the pager shows the links of the last
+  // page, so that every link of the pager leads to a real page. An empty list (0 page) keeps a real
+  // page 1 : it stays 200.
+  bool beyondLast = pageNumber > pageCount && pageNumber > 1;
+  int shown = beyondLast ? pageCount : pageNumber;
+  bool hasPrevious = shown > 1;
+  bool hasNext = shown < pageCount;
+  if (beyondLast) {
+    var httpResponse = System.Web.HttpContext.Current.Response;
+    httpResponse.StatusCode = 404;
+    // the page is served as is, not replaced by the generic error page of the server
+    httpResponse.TrySkipIisCustomErrors = true;
+  }
 }
 
 @if(pages.PageCount > 1) {
   <nav>
     <ul class="pagination justify-content-center">
-      @* Show previous button *@
-      <li class='page-item @(pageNumber == 1 ? "disabled" : "")'>
-        <a class="page-link" href="@LinkToPageNumber(pageNumber - 1)">
-          <span aria-hidden="true">&laquo;</span>
-        </a>
+      @* Show previous button : no link on the first page *@
+      <li class='page-item @(hasPrevious ? "" : "disabled")'>
+        @if (hasPrevious) {
+          <a class="page-link" href="@LinkToPageNumber(shown - 1)">
+            <span aria-hidden="true">&laquo;</span>
+          </a>
+        } else {
+          <span class="page-link">
+            <span aria-hidden="true">&laquo;</span>
+          </span>
+        }
       </li>
 
       @* Show button for every page *@
@@ -22,11 +43,17 @@
         </li>
       }
 
-      @* Show next button *@
-      <li class='page-item @(pageNumber == pages.PageCount ? "disabled" : "")'>
-        <a class="page-link" href="@LinkToPageNumber(pageNumber + 1)">
-          <span aria-hidden="true">&raquo;</span>
-        </a>
+      @* Show next button : no link on the last page *@
+      <li class='page-item @(hasNext ? "" : "disabled")'>
+        @if (hasNext) {
+          <a class="page-link" href="@LinkToPageNumber(shown + 1)">
+            <span aria-hidden="true">&raquo;</span>
+          </a>
+        } else {
+          <span class="page-link">
+            <span aria-hidden="true">&raquo;</span>
+          </span>
+        }
       </li>
     </ul>
   </nav>
