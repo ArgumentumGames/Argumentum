@@ -158,11 +158,12 @@ chemin de production**. Aucun effet sur les chiffres de ce dossier, tous mesuré
 l'assertion s'inverse), soit c'est `diff_deck` qui doit changer — le commentaire **l.141-142**
 tranche aujourd'hui en faveur de « les cellules se comptent sur les rangées cartes **uniquement** ».
 
-## Le fichier de ce dossier
+## Les fichiers de ce dossier
 
 | Fichier | Daté | Statut | Ce que c'est |
 |---|---|---|---|
 | [`quoi-de-neuf-associes-2026-10-08.md`](quoi-de-neuf-associes-2026-10-08.md) | 2026-10-09 | `historical` | Le « quoi de neuf » rendu le 08/10 pour les associés : un instantané du census à cette date. Se **re-génère** à la tête du run (`what-changed-associates.py`), ne se corrige pas |
+| [`p23-71-plan-memoire-16gio-2026-12-05.md`](p23-71-plan-memoire-16gio-2026-12-05.md) | 2026-12-05 | `current` | Le plan mémoire du créneau de régénération v2.0.0 : où sont chargés les Gio du siège de passe (tranche CI CoursIA 8,72 Gio dont 8,37 de cache, 14 conteneurs non essentiels 8,00 Gio), ce qu'il faut demander à leurs lanes avant la passe, et l'arithmétique du seuil de 16 Gio. Mesures du 05/12, **à re-mesurer dans la fenêtre** — jamais recopiées |
 
 ---
 
