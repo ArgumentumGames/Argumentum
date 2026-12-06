@@ -377,8 +377,15 @@ def _export_module():
     return mod
 
 
-def read_live(cs, cards_guids, group_key=""):
-    """Toutes les lectures du mode plan, en SELECT seuls."""
+def read_live(cs, cards_guids, group_key="", preconditions=True):
+    """Toutes les lectures du mode plan, en SELECT seuls.
+
+    `preconditions=False` saute le refus " carte deja presente " : c'est la lecture
+    d'APRES une repetition, ou l'on veut comparer l'etat rendu meme si le ROLLBACK a
+    echoue. Sans cela, une repetition ratee sortait par le message d'un pre-requis
+    (" carte(s) deja presente(s) ") et le verdict de ROLLBACK restait inatteignable,
+    envoyant l'operateur vers la mauvaise cause (contre-revue po-2024, F3, #2530).
+    """
     exp = _export_module()
     schema = exp.run_query(cs, SCHEMA_SQL)
     by_table = check_schema(schema)
@@ -404,11 +411,12 @@ def read_live(cs, cards_guids, group_key=""):
             raise SystemExit("type d'attribut inattendu pour %s : %s (attendu %s)"
                              % (f, r["type"], FIELD_TYPES[f]))
     dims = check_dimensions(exp.run_query(cs, DIM_SQL % ",".join(str(d) for d in DIMS.values())))
-    inlist = ", ".join("'" + x + "'" for x in cards_guids)
-    present = exp.run_query(cs, EXISTS_SQL % inlist)
-    if present:
-        raise SystemExit("carte(s) deja presente(s) dans la base : %s"
-                         % ", ".join("%s (app %s)" % (r["guid"], r["app"]) for r in present))
+    if preconditions:
+        inlist = ", ".join("'" + x + "'" for x in cards_guids)
+        present = exp.run_query(cs, EXISTS_SQL % inlist)
+        if present:
+            raise SystemExit("carte(s) deja presente(s) dans la base : %s"
+                             % ", ".join("%s (app %s)" % (r["guid"], r["app"]) for r in present))
     current = _current_order(g["json"], group_key)
     return {
         "json": g["json"],
@@ -418,6 +426,18 @@ def read_live(cs, cards_guids, group_key=""):
         "dimensions": dims,
         "entity_columns": sorted(by_table["TsDynDataEntity"]),
     }
+
+
+def length_only(before, after):
+    """Le comparateur NAIF : longueurs egales et meme liste d'ordre. C'est le piege que
+    C11 doit montrer : il rend " conforme " sur une substitution a longueur egale, donc
+    l'egalite caractere par caractere de `compare_states` est necessaire. C11 l'appelle
+    pour de vrai : une vitrine qui affirme deux proprietes de l'etat fabrique, sans
+    jamais construire le comparateur, ne rougirait pas si `compare_states` se degradait
+    (contre-revue po-2024, F1, #2530)."""
+    return (len(before["json"]) == len(after["json"])
+            and [g.upper() for g in before["current_guids"]]
+            == [g.upper() for g in after["current_guids"]])
 
 
 def compare_states(before, after):
@@ -636,21 +656,49 @@ def build_payload(cards, ops, live, group_new):
 def inverse_sql(ops, payload, stamp):
     """L'inverse, ecrit AVANT la pose, garde sur la valeur posee.
 
-    Il ne touche une ligne que si elle vaut encore ce que la pose y a ecrit : le Json du
-    groupe doit valoir group_new, les entites doivent exister, leurs valeurs doivent
-    valoir celles du plan. Sinon il ne fait RIEN et le dit.
+    Trois gardes, TOUTES posees avant la premiere ecriture, et un THROW qui nomme la
+    sienne : le Json du groupe doit valoir group_new (50001), chaque entite doit exister
+    (50002), chaque valeur doit valoir celle du plan, sur son attribut, son content type
+    et sa dimension (50003). Sinon il ne fait RIEN et le dit.
+
+    La troisieme garde manquait : les DELETE ne portaient que GUID+AppId, donc une
+    valeur editee entre la pose et l'inverse etait supprimee sans un mot, alors que
+    cette docstring l'annoncait (contre-revue po-2024, F4, #2530).
     """
     def q(s):
-        return "'" + s.replace("'", "''") + "'"
+        return "N'" + str(s).replace("'", "''") + "'"
+    apps = {e["guid"]: e["app"] for e in payload["entities"]}
+    cts = {e["guid"]: e["content_type"] for e in payload["entities"]}
     lines = []
     lines.append("-- inverse #135 P23-72, genere le " + stamp)
     lines.append("-- Ne touche une ligne que si elle vaut encore ce que la pose y a ecrit.")
+    lines.append("-- Gardes : 1 Json du groupe, 2 presence des entites, 3 valeur de chaque ligne.")
     lines.append("SET XACT_ABORT ON; BEGIN TRANSACTION;")
     lines.append("DECLARE @g INT = %d;" % GROUP_ENTITY)
     lines.append("IF EXISTS (SELECT 1 FROM TsDynDataEntity WHERE EntityId = @g "
-                 "AND (Json IS NULL OR Json <> N%s))" % q(payload["group_new"]))
+                 "AND (Json IS NULL OR Json <> %s))" % q(payload["group_new"]))
     lines.append("    THROW 50001, 'le Json du groupe ne vaut plus ce que la pose y a ecrit', 1;")
-    lines.append("UPDATE TsDynDataEntity SET Json = N%s WHERE EntityId = @g;" % q(payload["group_old"]))
+    for e in payload["entities"]:
+        lines.append("IF NOT EXISTS (SELECT 1 FROM TsDynDataEntity "
+                     "WHERE EntityGuid = %s AND AppId = %d)" % (q(e["guid"]), e["app"]))
+        lines.append("    THROW 50002, %s, 1;"
+                     % q("entite absente: %s (la pose a-t-elle ete jouee ?)" % e["guid"]))
+    for v in payload["values"]:
+        lines.append(
+            "IF NOT EXISTS (SELECT 1 FROM TsDynDataValue v "
+            "JOIN TsDynDataEntity e ON e.EntityId = v.EntityId "
+            "JOIN TsDynDataAttribute a ON a.AttributeId = v.AttributeId "
+            "JOIN TsDynDataContentType ct ON ct.ContentTypeId = a.ContentTypeId "
+            "LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId "
+            "WHERE e.EntityGuid = %s AND e.AppId = %d AND ct.Name = %s AND ct.AppId = %d "
+            "AND a.StaticName = %s AND a.TransDeletedId IS NULL "
+            "AND COALESCE(vd.DimensionId, 0) = %d AND v.Value = %s)"
+            % (q(v["guid"]), apps[v["guid"]], q(cts[v["guid"]]), apps[v["guid"]],
+               q(v["field"]), v["dim"], q(v["value"])))
+        lines.append("    THROW 50003, %s, 1;"
+                     % q("la valeur %s (dim %d) de %s ne vaut plus ce que la pose y a ecrit"
+                         % (v["field"], v["dim"], v["guid"])))
+    lines.append("UPDATE TsDynDataEntity SET Json = %s WHERE EntityId = @g;" % q(payload["group_old"]))
     for e in payload["entities"]:
         lines.append("DELETE vd FROM TsDynDataValueDimension vd "
                      "JOIN TsDynDataValue v ON v.ValueId = vd.ValueId "
@@ -772,11 +820,37 @@ def read_back(db, cards, ids):
 
 
 def play_inverse(db, payload):
-    """L'inverse du plan, joue sur la cible synthetique, avec sa garde."""
+    """L'inverse du plan, joue sur la cible synthetique, avec ses TROIS gardes.
+
+    Toutes les gardes sont posees avant la premiere ecriture : si l'une refuse, l'etat
+    reste celui de la pose. C'est la propriete que F4 exigeait de mesurer : un inverse
+    qui supprime quand meme une ligne editee ne garde rien.
+    """
     row = db.execute("SELECT Json FROM TsDynDataEntity WHERE EntityId = ?",
                      (payload["group_entity"],)).fetchone()
     if row is None or row[0] != payload["group_new"]:
         raise SystemExit("inverse: le Json du groupe ne vaut plus ce que la pose y a ecrit")
+    apps = {e["guid"]: e["app"] for e in payload["entities"]}
+    for e in payload["entities"]:
+        if db.execute("SELECT 1 FROM TsDynDataEntity WHERE EntityGuid = ? AND AppId = ?",
+                      (e["guid"], e["app"])).fetchone() is None:
+            raise SystemExit("inverse: entite absente: %s (la pose a-t-elle ete jouee ?)"
+                             % e["guid"])
+    for v in payload["values"]:
+        app = apps[v["guid"]]
+        found = db.execute(
+            "SELECT COUNT(*) FROM TsDynDataValue v "
+            "JOIN TsDynDataEntity e ON e.EntityId = v.EntityId "
+            "JOIN TsDynDataAttribute a ON a.AttributeId = v.AttributeId "
+            "JOIN TsDynDataContentType ct ON ct.ContentTypeId = a.ContentTypeId "
+            "LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId "
+            "WHERE e.EntityGuid = ? AND e.AppId = ? AND ct.AppId = ? "
+            "AND a.StaticName = ? AND a.TransDeletedId IS NULL "
+            "AND COALESCE(vd.DimensionId, 0) = ? AND v.Value = ?",
+            (v["guid"], app, app, v["field"], v["dim"], v["value"])).fetchone()[0]
+        if not found:
+            raise SystemExit("inverse: la valeur %s (dim %d) de %s ne vaut plus ce que la "
+                             "pose y a ecrit" % (v["field"], v["dim"], v["guid"]))
     db.execute("UPDATE TsDynDataEntity SET Json = ? WHERE EntityId = ?",
                (payload["group_old"], payload["group_entity"]))
     for e in payload["entities"]:
@@ -845,29 +919,40 @@ def self_test(registry):
     after = snapshot(db)
     check("R10 inverse : etat octet pour octet egal a l'etat d'avant", after == before)
 
-    # 3. controles inverses : ce que le modele DOIT refuser
-    def refuses(name, fn):
+    # 3. controles inverses : ce que le modele DOIT refuser, et ce QU'IL DIT
+    #    Le motif est exige : un refus qui cesse de NOMMER sa cause passerait sinon sans
+    #    un rouge (contre-revue po-2024, F2, #2530). Un accident (exception autre que
+    #    SystemExit) n'est pas un refus : il compte comme echec du controle.
+    def refused_message(fn):
+        """Le message du refus, ou la trace de ce qui n'est PAS un refus."""
         try:
             fn()
-        except SystemExit:
-            check(name, True)
-            return
-        except Exception:
-            check(name, True)
-            return
-        check(name, False, "aucun refus")
+        except SystemExit as exc:
+            return str(exc)
+        except Exception as exc:
+            return "accident (%s: %s)" % (type(exc).__name__, exc)
+        return "aucun refus"
+
+    def refuses(name, fn, motif):
+        msg = refused_message(fn)
+        check(name, motif in msg, "message %r (attendu %r)" % (msg[:160], motif))
 
     refuses("C1 ancre absente de l'ordre", lambda: build_ops(
-        cards, guids, "00000000-0000-0000-0000-000000000000", current))
+        cards, guids, "00000000-0000-0000-0000-000000000000", current),
+        "ancre absente de l'ordre courant")
     refuses("C2 carte deja presente", lambda: build_ops(
-        cards, [FIXTURE_EXISTING[0]] + guids[1:], DEFAULT_ANCHOR, current))
+        cards, [FIXTURE_EXISTING[0]] + guids[1:], DEFAULT_ANCHOR, current),
+        "carte deja presente dans le groupe")
     refuses("C3 ordre courant introuvable dans le Json", lambda: locate_order(
-        json.dumps({"Content": ["x"]}), current))
-    refuses("C4 Json sans liste de GUID", lambda: _current_order('{"a": 1}'))
+        json.dumps({"Content": ["x"]}), current),
+        "ne porte pas UNE liste egale a l'ordre courant")
+    refuses("C4 Json sans liste de GUID", lambda: _current_order('{"a": 1}'),
+            "porte 0 liste(s) de GUID")
     refuses("C5 deux listes candidates", lambda: _current_order(
-        json.dumps({"Content": current, "Autre": current})))
+        json.dumps({"Content": current, "Autre": current})),
+        "porte 2 liste(s) de GUID")
     refuses("C6 doublon dans le nouvel ordre", lambda: rewrite_group_json(
-        live_json, current, current + [current[0]]))
+        live_json, current, current + [current[0]]), "doublon dans le nouvel ordre")
     # C7 : un type de champ qui ne correspond pas au contrat du content type. La ligne
     # est MUTEE dans une copie du registre, puis relue par le meme lecteur.
     bad_rows = copy.deepcopy(rows)
@@ -876,13 +961,11 @@ def self_test(registry):
             r["field_type"] = "String"
             break
     refuses("C7 type de champ non conforme au contrat", lambda: cards_from_registry(
-        bad_rows, guids))
+        bad_rows, guids), "type de champ inattendu pour")
 
     # C8-C11 : la preuve du ROLLBACK compare deux etats relus par le meme instrument.
     # On l'eprouve sur des etats fabriques : identiques, un caractere change a longueur
-    # EGALE, et un ordre permute. Le dernier controle est l'inverse : un comparateur de
-    # longues seulement rendrait "vrai" sur le cas au caractere change, donc l'egalite
-    # caracteres est necessaire.
+    # EGALE, et un ordre permute.
     st = {"json": live_json, "current_guids": list(current)}
     st_same = {"json": live_json, "current_guids": list(current)}
     i = live_json.index('"') + 1
@@ -896,12 +979,69 @@ def self_test(registry):
           v is False and len(st_char["json"]) == len(live_json))
     v, _ = compare_states(st, st_ord)
     check("C10 ordre permute : ecart vu", v is False)
-    check("C11 controle inverse : la longueur seule ne prouve rien",
-          len(st_char["json"]) == len(live_json)
-          and (st_char["json"] == live_json) is False)
+    # C11 : le comparateur NAIF est construit, puis confronte a `compare_states` sur le
+    # meme couple d'etats. Les deux doivent diverger : sinon l'egalite caracteres n'est
+    # pas ce qui porte le verdict.
+    check("C11 controle inverse : le comparateur de longueurs SEUL dit conforme, "
+          "compare_states dit ecart",
+          length_only(st, st_char) is True and compare_states(st, st_char)[0] is False,
+          "length_only=%r compare_states=%r" % (length_only(st, st_char),
+                                                compare_states(st, st_char)[0]))
 
-    # 4. mutants : chaque mutant doit rougir une regle nommee
-    def mutant(name, mutate):
+    # C12-C14 : l'inverse a TROIS gardes, et il ne touche rien quand une seule refuse.
+    def posed():
+        d0 = build_fixture()
+        j0 = d0.execute("SELECT Json FROM TsDynDataEntity WHERE EntityId = 10071").fetchone()[0]
+        c0 = _current_order(j0)
+        o0, nl0 = build_ops(cards, guids, DEFAULT_ANCHOR, c0)
+        p0 = build_payload(cards, o0, {"json": j0}, rewrite_group_json(j0, c0, nl0))
+        play_sqlite(d0, cards, o0, p0)
+        return d0, p0
+
+    def wipe_entity(d0, guid):
+        d0.execute("DELETE FROM TsDynDataValueDimension WHERE ValueId IN ("
+                   "SELECT v.ValueId FROM TsDynDataValue v JOIN TsDynDataEntity e "
+                   "ON e.EntityId = v.EntityId WHERE e.EntityGuid = ?)", (guid,))
+        d0.execute("DELETE FROM TsDynDataValue WHERE EntityId IN "
+                   "(SELECT EntityId FROM TsDynDataEntity WHERE EntityGuid = ?)", (guid,))
+        d0.execute("DELETE FROM TsDynDataEntity WHERE EntityGuid = ?", (guid,))
+
+    d, p0 = posed()
+    d.execute("UPDATE TsDynDataValue SET Value = 'x' WHERE EntityId = "
+              "(SELECT EntityId FROM TsDynDataEntity WHERE EntityGuid = ?) "
+              "AND ValueId = (SELECT MIN(ValueId) FROM TsDynDataValue v2 "
+              "JOIN TsDynDataEntity e2 ON e2.EntityId = v2.EntityId "
+              "WHERE e2.EntityGuid = ?)", (guids[0], guids[0]))
+    d.commit()
+    posed_state = snapshot(d)
+    msg = refused_message(lambda: play_inverse(d, p0))
+    check("C12 inverse : une valeur editee apres la pose est refusee (motif nomme)",
+          "ne vaut plus ce que la pose y a ecrit" in msg, msg[:160])
+    check("C13 inverse refuse : l'etat reste celui de la pose, aucune ligne supprimee",
+          snapshot(d) == posed_state)
+
+    d, p0 = posed()
+    wipe_entity(d, guids[0])
+    d.commit()
+    msg = refused_message(lambda: play_inverse(d, p0))
+    check("C14 inverse : une entite absente est refusee (motif nomme)",
+          "entite absente" in msg, msg[:160])
+
+    # C15-C16 : l'inverse GENERE porte les trois gardes, toutes avant la premiere
+    # ecriture. C'est l'artefact que web2 jouera, pas seulement le rejeu synthetique.
+    sql = inverse_sql(ops, payload, "20260101T000000Z")
+    counts = (sql.count("THROW 50001"), sql.count("THROW 50002"), sql.count("THROW 50003"))
+    check("C15 inverse : une garde 50001, une 50002 par entite, une 50003 par valeur",
+          counts == (1, len(payload["entities"]), len(payload["values"])),
+          "trouvees %s, attendu %s" % (counts, (1, len(payload["entities"]),
+                                               len(payload["values"]))))
+    check("C16 inverse : aucun DELETE avant la derniere garde",
+          sql.index("DELETE") > sql.rindex("THROW"))
+
+    # 4. mutants : chacun doit rougir SA regle, par le mecanisme attendu
+    #    Le seau est exige : un mutant qui echoue par accident (une exception qui n'est
+    #    pas un refus nomme) n'a rien eprouve de la garde (contre-revue po-2024, F2).
+    def mutant_verdict(mutate):
         d2 = build_fixture()
         j = d2.execute("SELECT Json FROM TsDynDataEntity WHERE EntityId = 10071").fetchone()[0]
         cur = _current_order(j)
@@ -909,21 +1049,25 @@ def self_test(registry):
         gn2 = rewrite_group_json(j, cur, nl2)
         p2 = build_payload(cards, o2, {"json": j}, gn2)
         mutate(p2, nl2)
-        failed = []
         try:
             i2 = play_sqlite(d2, cards, o2, p2)
             read_back(d2, cards, i2)
             got = _current_order(d2.execute(
                 "SELECT Json FROM TsDynDataEntity WHERE EntityId = 10071").fetchone()[0])
             if got != nl2:
-                failed.append("ordre")
-        except SystemExit:
-            failed.append("refus")
-        except Exception:
-            failed.append("exception")
-        check("M %s : rouge (%s)" % (name, ",".join(failed) or "aucun"), bool(failed))
+                return True, "ordre"
+            return False, "aucun"
+        except SystemExit as exc:
+            return True, "refus: %s" % exc
+        except Exception as exc:
+            return False, "accident (%s: %s)" % (type(exc).__name__, exc)
 
-    mutant("une valeur retiree", lambda p, nl: p["values"].pop())
+    def mutant(name, mutate, seau):
+        killed, detail = mutant_verdict(mutate)
+        check("M %s : %s" % (name, detail), killed and seau in detail,
+              "" if killed and seau in detail else "attendu un %r" % seau)
+
+    mutant("une valeur retiree", lambda p, nl: p["values"].pop(), "relecture")
 
     def _drop_dim(p, nl):
         # Le PREMIER porteur d'une dimension, pas la premiere valeur : la premiere est
@@ -931,11 +1075,61 @@ def self_test(registry):
         i = next(k for k, v in enumerate(p["values"]) if v["dim"] != 0)
         p["values"][i]["dim"] = 0
 
-    mutant("une dimension debranchee", _drop_dim)
+    mutant("une dimension debranchee", _drop_dim, "relecture")
     mutant("ordre sans la deuxieme carte", lambda p, nl: (
         p.update({"group_new": rewrite_group_json(
-            p["group_old"], _current_order(p["group_old"]), [g for g in nl if g != nl[2]])})))
-    mutant("valeur alteree", lambda p, nl: p["values"][0].update({"value": "x"}))
+            p["group_old"], _current_order(p["group_old"]), [g for g in nl if g != nl[2]])})),
+        "ordre")
+    mutant("valeur alteree", lambda p, nl: p["values"][0].update({"value": "x"}), "relecture")
+
+    # C17 : le harnais lui-meme. Un accident du payload (champ inconnu : `fetchone()`
+    # rend None, l'indice leve TypeError) ne doit PAS etre compte comme mutant tue.
+    def _accident(p, nl):
+        p["values"][0]["field"] = "Nope"
+
+    killed, detail = mutant_verdict(_accident)
+    check("C17 un accident du payload n'est pas compte comme mutant tue",
+          killed is False and detail.startswith("accident"), detail)
+
+    # C18-C19 : F3. La lecture d'APRES une repetition dont le ROLLBACK a echoue. Le stub
+    # remplace la couche d'export et rend, dans l'ordre des appels de `read_live`, le
+    # schema, le groupe, les attributs, les dimensions, puis les cartes PRESENTES - donc
+    # l'etat exact que le verdict doit pouvoir nommer.
+    def stub_live():
+        q = []
+        q.append([{"tbl": t, "col": c, "nullable": 1, "has_default": 0, "is_identity": 0}
+                  for t, cols in REQUIRED_COLUMNS.items() for c in sorted(cols)])
+        q.append([{"app": APP, "ct_name": GROUP_CT_NAME, "json": live_json}])
+        q.append([{"static_name": f, "attribute_id": 100 + k, "type": FIELD_TYPES[f]}
+                  for k, f in enumerate(FIELDS)])
+        q.append([{"dimension_id": d, "culture": lang, "active": 1}
+                  for lang, d in DIMS.items()])
+        q.append([{"guid": guids[0], "app": APP}])
+
+        class Mod:
+            @staticmethod
+            def run_query(cs, sql):
+                return q.pop(0)
+        return lambda: Mod
+
+    saved_export = globals()["_export_module"]
+    try:
+        globals()["_export_module"] = stub_live()
+        msg = refused_message(lambda: read_live("cs", guids))
+        check("C18 'cartes presentes', garde de plan : le refus tombe et nomme les cartes",
+              "carte(s) deja presente(s) dans la base" in msg, msg[:160])
+        globals()["_export_module"] = stub_live()
+        after_live, refus = None, ""
+        try:
+            after_live = read_live("cs", guids, preconditions=False)
+        except SystemExit as exc:
+            refus = str(exc)
+        check("C19 meme etat, preconditions relachees : la lecture d'apres PASSE, "
+              "le verdict de ROLLBACK peut donc parler",
+              after_live is not None and after_live["current_guids"] == list(current),
+              refus[:160])
+    finally:
+        globals()["_export_module"] = saved_export
 
     ok = sum(1 for _, c, _ in checks if c)
     for name, cond, detail in checks:
@@ -1015,8 +1209,14 @@ def main(argv=None):
     if mode == "rehearse":
         # Preuve du ROLLBACK : etat APRES identique a l'etat d'avant, relu par le meme
         # instrument. Le Json du groupe doit valoir celui du plan (caractere par
-        # caractere) et l'ordre doit etre celui d'avant.
-        after = read_live(cs, guids, args.group_key)
+        # caractere) et l'ordre doit etre celui d'avant. Les pre-conditions sont
+        # relachees : si le ROLLBACK a echoue, les cartes sont presentes, et c'est
+        # precisement l'etat que le verdict doit pouvoir nommer (F3, #2530).
+        try:
+            after = read_live(cs, guids, args.group_key, preconditions=False)
+        except SystemExit as exc:
+            print("VERDICT: ECHEC - la relecture d'apres a refuse : %s" % exc)
+            return 1
         verdict, lines = compare_states(live, after)
         for line in lines:
             print(line)
