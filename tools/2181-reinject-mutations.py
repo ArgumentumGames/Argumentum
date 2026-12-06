@@ -35,6 +35,10 @@ temoin 155/155) restent VERTES sous les six. N97-N98 : le rapport FR dit qu'il d
 plan (P24-71) — la cle `nature` absente, et le rapport ecrit apres le writer en apply.
 N99 : le refus d'une base fr NULL mesuree vide par le dry-run (P24-71). N100 : un refus
 mis en commentaire — le texte reste, la decision part.
+N109-N111 (P24-76) : la classification d'une base fr NULL au dry-run (le classement
+d'avant la classe FR_NULL rougit le cas nomme), et la question « la garde #2181 lit-elle
+des lignes commentees ? » — mesuree NON sous ses deux formes (N110 : bornes du bloc
+deplacees, vue sans shell ; N111 : bornes intactes, vue par le harnais JOUE seulement).
 N101-N106 : la LISTE FERMEE du levier `--fr-force` (P24-81, #135 c.7345303588) — une
 entree retiree de la liste, pour chacune des trois (N101-N103 : le nom retire doit etre
 refuse, et son cas de liste rougir) ; l'exclusion du bloc levee des qu'une carte est
@@ -68,7 +72,7 @@ CE QUE CELA N'ETABLIT PAS. Le script writer n'est jamais execute contre une base
 (aucune base, aucune transaction) : une mutation du script est vue par les gardes de
 FORME, et — depuis P24-54 — par les lignes de DECISION de la garde « #2181 identique »,
 jouees sous PowerShell sur un payload factice (il faut un shell sur la machine : sans
-lui, ce cas est saute et N47, N48 et N51 ne sont plus vus que de forme) — et, depuis
+lui, ce cas est saute et N47, N48, N51 et N111 ne sont plus vus que de forme) — et, depuis
 P24-71, par les neuf lignes du bloc FR_UPDATE qui lisent la rangee et decident, jouees
 de meme sur un lecteur factice. Et les
 aiguilles sont textuelles : si l'outil change, une aiguille absente ARRETE la
@@ -581,6 +585,35 @@ MUTATIONS = [
        '            # throw "FR_UPDATE $guid.$field : la valeur en base n\'est plus celle du '
        'dry-run - ROLLBACK"\n')],
      "test_p24_71_une_seule_branche_fr_update_et_conforme"),
+    # N109-N111 (P24-76, #2181 c.7324720212).
+    # N109 : la base NULL relue comme une chaine vide et classee FR_DRIFT — le defaut
+    # que le dry-run promettait a l'apply, qui le refuse.
+    ("N109 FR : la base NULL classee FR_DRIFT (classement d'avant)",
+     [("        elif (ta, g, field, 0) in null_base:\n", "        elif False:\n")],
+     "test_le_dry_run_refuse_la_base_fr_nulle_avec_le_motif_de_l_apply"),
+    # N110-N111 : la garde « #2181 identique » lit-elle des lignes commentees ? Mesure
+    # du 06/12 : NON, de deux facons. Le refus mis en commentaire tel quel (N110) fait
+    # tomber les bornes du bloc — la lecture le voit sans shell. Le refus commente sous
+    # des bornes INTACTES (N111) n'est vu que par le harnais JOUE : le cas
+    # `sans_FR_FORCE_base_modifiee` n'obtient plus son throw (il faut un PowerShell).
+    ("N110 garde #2181 : le refus d'avant mis en commentaire (bornes du bloc deplacees)",
+     [('    if (-not $named2181 -and ($null -eq $v2181 -or -not ([string]$v2181 -ceq '
+       '[string]$payload.expected_2181_value))) { throw "preservation #2181: valeur de '
+       'base MODIFIEE (attendu identique au dry-run) - ROLLBACK" }\n',
+       '    # if (-not $named2181 -and ($null -eq $v2181 -or -not ([string]$v2181 -ceq '
+       '[string]$payload.expected_2181_value))) { throw "preservation #2181: valeur de '
+       'base MODIFIEE (attendu identique au dry-run) - ROLLBACK" }\n')],
+     "test_la_garde_est_lue_dans_le_script"),
+    ("N111 garde #2181 : le refus d'avant commente, bornes du bloc intactes",
+     [('    if (-not $named2181 -and ($null -eq $v2181 -or -not ([string]$v2181 -ceq '
+       '[string]$payload.expected_2181_value))) { throw "preservation #2181: valeur de '
+       'base MODIFIEE (attendu identique au dry-run) - ROLLBACK" }\n',
+       '    if (-not $named2181 -and ($null -eq $v2181 -or -not ([string]$v2181 -ceq '
+       '[string]$payload.expected_2181_value))) { }\n'
+       '    # if (-not $named2181 -and ($null -eq $v2181 -or -not ([string]$v2181 -ceq '
+       '[string]$payload.expected_2181_value))) { throw "preservation #2181: valeur de '
+       'base MODIFIEE (attendu identique au dry-run) - ROLLBACK" }\n')],
+     "test_la_garde_est_jouee_sous_powershell"),
 ]
 
 

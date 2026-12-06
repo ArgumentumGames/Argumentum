@@ -97,12 +97,16 @@ le registre — sauf exclusions
 explicites (--fr-exclude guid:field ; par defaut le bloc #2181, ou la prod est en
 avance) et sauf references 'file:NNN' (FR_DB_LOCAL : id ADAM locaux a la base, jamais
 ecrits cross-base). La valeur anterieure de chaque base reecrite est sauvegardee dans
---backup-dir AVANT la transaction. Une base absente (FR_MISSING) refuse l'apply.
+--backup-dir AVANT la transaction. Une base absente (FR_MISSING) refuse l'apply, et le
+dry-run la refuse deja. Une base NULL (FR_NULL) aussi, DES LE DRY-RUN et avec le motif
+de l'apply (P24-76) : le lecteur rend une valeur NULL comme "" (`row["val"] or ""`), et
+sans cette classe le dry-run promettait une reecriture que l'apply refuse — `FR_UPDATE`
+nomme le ROLLBACK « la base fr est NULL ». Une base VIDE (chaine de longueur 0, non
+NULL) n'est PAS ce cas : l'apply l'ecrit.
 Dans la transaction, chaque base reecrite est relue sous verrou et doit valoir ENCORE
 ce que le dry-run a mesure — comparaison ORDINALE, comme --force (P24-71) : une base
 qui n'en differe que par la casse est un ROLLBACK, pas une ecriture. Une base fr NULL
-est un ROLLBACK aussi, nomme comme tel : le dry-run la lit comme vide, et une
-reecriture n'en remplit pas une.
+est un ROLLBACK aussi, nomme comme tel.
 
 PRESERVATION (controle avant ET apres, dans la meme transaction). Le contenu propre a
 la cible ne doit pas bouger : bloc #2181 et les 7 entites #2182 (recherchees par
@@ -610,12 +614,21 @@ ORDER BY app, entity_guid, field, dimension_id, vid;
     # portait plusieurs rangees — determinisme, pas une regle de resolution.
     existing = {}
     existing_vid = {}  # meme cle -> ValueId (le MAX d'une (entite, attr, dim) : dernier-gagnant)
+    # Cles dont la valeur lue est SQL NULL. `existing` rend NULL comme "" (`row["val"] or
+    # ""`) et ne permet donc pas de les distinguer d'une chaine vide — or l'apply refuse
+    # l'un et ecrit l'autre (P24-76). Meme dernier-gagnant que `existing` : une rangee
+    # non NULL sous la meme cle efface le NULL d'une rangee anterieure.
+    null_base = set()
     entities = {}
     for row in rows:
         a = int(row["app"]); g = row["entity_guid"].upper()
         entities[(a, g)] = int(row["entity_id"])
         dim = int(row["dimension_id"]) if str(row["dimension_id"]).strip() not in ("", "None") else 0
         existing[(a, g, row["field"], dim)] = row["val"] or ""
+        if row["val"] is None:
+            null_base.add((a, g, row["field"], dim))
+        else:
+            null_base.discard((a, g, row["field"], dim))
         vid = str(row.get("vid", "")).strip()
         if vid not in ("", "None"):
             existing_vid[(a, g, row["field"], dim)] = int(vid)
@@ -628,7 +641,7 @@ ORDER BY app, entity_guid, field, dimension_id, vid;
     # rangee du bloc pour toute base nommee). Ce n'est pas une epingle : le writer choisit
     # et verifie SA rangee in-tx, sous verrou.
     return {"lang_dim_by_app": lang_dim_by_app, "existing": existing, "entities": entities,
-            "existing_vid": existing_vid}
+            "existing_vid": existing_vid, "null_base": null_base}
 
 
 def preservation_probe(conn, app_map=None) -> dict:
@@ -687,17 +700,24 @@ def compute_fr_actions(fr_plan, target, app_map, excludes: set, named=frozenset(
     """Classe chaque cellule de base fr du registre contre la cible.
 
     FR_SAME       base cible == fr du registre (rien a faire)
-    FR_DRIFT      les deux non vides, differents -> REECRITURE en --apply
+    FR_DRIFT      les deux differents -> REECRITURE en --apply. La base peut etre VIDE
+                  (chaine de longueur 0, non NULL) : l'apply l'ecrit. NULL n'est pas
+                  VIDE, c'est FR_NULL.
     FR_FORCE      comme FR_DRIFT, mais NOMMEE par --fr-force (P24-54) : reecrite sous
                   la discipline de --force (une rangee, comparaison ordinale in-tx)
     FR_EXCLUDED   exclue explicitement (defaut : bloc #2181, prod en avance)
     FR_DB_LOCAL   reference adam 'file:NNN' divergente -> JAMAIS ecrite (voir ci-dessous)
     FR_MISSING    aucune valeur de base sur la cible -> refuse l'apply
+    FR_NULL       base lue NULL -> refuse l'apply (« la base fr est NULL (le dry-run l'a
+                  lue comme vide) ») ; le dry-run la refuse DES MAINTENANT, avec ce motif
+                  (P24-76) : sans cette classe il promettait une reecriture que l'apply
+                  refuse. NULL est distinct de "" (voir fetch_target).
 
     `named` = les cles (GUID majuscule, champ) que --fr-force designe. Sans elles, la
     classification est celle d'avant P24-54, a la ligne pres.
     """
     existing = target["existing"]
+    null_base = target["null_base"]
     actions = []
     for p in fr_plan:
         g, field = p["entity_guid"], p["field"]
@@ -716,6 +736,11 @@ def compute_fr_actions(fr_plan, target, app_map, excludes: set, named=frozenset(
             # le staging vers les fichiers d'une autre base. Garde structurelle,
             # pas une politique : jamais ecrit, toujours rapporte.
             actions.append({**p, "op": "FR_DB_LOCAL", "db_value": base})
+        elif (ta, g, field, 0) in null_base:
+            # Base NULL, pas vide : l'apply refuse de la reecrire (FR_UPDATE) comme de
+            # l'ecraser nommement (FR_FORCE exige `$null -ne $cur`). Le dry-run refuse
+            # ici, avec ce motif — sinon il annonce une reecriture qui n'aura pas lieu.
+            actions.append({**p, "op": "FR_NULL", "db_value": base})
         else:
             op = "FR_FORCE" if (g.upper(), field) in named else "FR_DRIFT"
             actions.append({**p, "op": op, "db_value": base, "target_app": ta})
@@ -931,6 +956,10 @@ FR_REPORT_NAME = "fr-drift-report.json"
 NATURE_RAPPORT_FR = ("PLAN mesure au dry-run. En --apply, ce rapport est ecrit AVANT la "
                      "transaction : il ne dit pas si elle a ete commise — le resultat est dans "
                      "la sortie de l'outil (COMMIT OK, ou ROLLBACK et son motif)")
+
+# Motif du refus d'une base NULL, ecrit UNE fois : c'est le texte que l'apply leve dans
+# son ROLLBACK (branche FR_UPDATE du writer), et le dry-run doit le dire pareil (P24-76).
+FR_NULL_REASON = "la base fr est NULL (le dry-run l'a lue comme vide) - ROLLBACK"
 
 
 def repo_root_of(script_file):
@@ -1247,6 +1276,7 @@ def main(argv=None) -> int:
     conflicts = [a for a in actions if a["op"] == "CONFLICT"]
     missing = [a for a in actions if a["op"] == "MISSING_ENTITY_OR_FIELD"]
     fr_missing = [a for a in fr_actions if a["op"] == "FR_MISSING"]
+    fr_null = [a for a in fr_actions if a["op"] == "FR_NULL"]
     if missing:
         print(f"\n{len(missing)} cellule(s) sans entite/champ resolu sur la cible (extrait):")
         for a in missing[:15]:
@@ -1283,6 +1313,13 @@ def main(argv=None) -> int:
         print(f"\n{len(fr_missing)} cellule(s) de base fr SANS valeur sur la cible (extrait):")
         for a in fr_missing[:15]:
             print(f"  - {a['entity_guid'][:8]} {a['content_type']}.{a['field']}")
+    if fr_null:
+        # Le motif est celui de l'apply, mot pour mot : l'operateur lit ici ce qu'il
+        # lirait dans le ROLLBACK, pas une paraphrase (P24-76).
+        print(f"\n{len(fr_null)} base(s) fr NULL en base (pas vide : NULL) — refusee(s) : "
+              f"{FR_NULL_REASON}")
+        for a in fr_null[:15]:
+            print(f"  - {a['entity_guid']} {a['content_type']}.{a['field']}")
     if noop:
         print(f"\n{len(noop)} cellule(s) NOMMEE(S) qu'un reglage ecarte de l'ecriture — "
               f"elles ne s'ecriraient pas :")
@@ -1318,9 +1355,15 @@ def main(argv=None) -> int:
         # l'operateur chercher un conflit qui n'existe pas (contre-revue po-2023
         # 6093174887 §4.4). Le verdict imprime deja la liste juste au-dessus, il
         # doit la nommer ici aussi.
-        hard = conflicts or missing or fr_missing
+        hard = conflicts or missing or fr_missing or fr_null
         if hard:
-            verdict = "ECHEC (conflits ou cibles manquantes a arbitrer)"
+            if fr_null and not (conflicts or missing or fr_missing):
+                # La cause est NOMMEE quand elle est seule : une base NULL n'est pas une
+                # « cible manquante » — elle est la, et l'apply refuse de l'ecrire.
+                verdict = (f"ECHEC ({len(fr_null)} base(s) fr NULL en base — l'apply refuse "
+                           f"de les reecrire)")
+            else:
+                verdict = "ECHEC (conflits ou cibles manquantes a arbitrer)"
         elif noop:
             verdict = (f"ECHEC ({len(noop)} cellule(s) NOMMEE(S) qu'un reglage ecarte de "
                        f"l'ecriture — rien a arbitrer)")
@@ -1337,6 +1380,11 @@ def main(argv=None) -> int:
             write_fr_report(report_path, report_payload)
         return 1 if (hard or noop) else 0
 
+    if fr_null:
+        print("REFUS d'appliquer: base(s) fr NULL en base — l'apply n'en remplit aucune : "
+              + FR_NULL_REASON + " (retirer ces cellules du plan, ou remplir la base par "
+              "un autre chemin).")
+        return 1
     if conflicts or missing or fr_missing:
         print("REFUS d'appliquer: conflits ou cibles manquantes non arbitres.")
         return 1
