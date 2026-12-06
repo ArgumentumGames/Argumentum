@@ -503,7 +503,7 @@ la pièce ci-dessous.
 
 | Fichier | Daté | Statut | Ce que c'est |
 |---|---|---|---|
-| [`2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md`](2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md) | 2026-12-05 | `current` | Le **pilote** de la requalification : sens proposé des huit verbes (exemple et contre-exemple réels, direction et symétrie mesurées dans le code), **43** verdicts motivés sur la famille « Abus de langage », la lacune « inverser le sens » — lecture seule, aucune cellule modifiée |
+| [`2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md`](2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md) | 2026-12-05 | `current` | Le **pilote** de la requalification : sens proposé des huit verbes (exemple et contre-exemple réels, direction et symétrie mesurées dans le code), **43** verdicts motivés sur la famille « Abus de langage », la lacune « inverser le sens » — lecture seule, aucune cellule modifiée. **§9 (contre-lecture po-2023, 06/12)** : 40 accords dont 2 réserves, **3 désaccords** (n° 16, 20, 35), corpus du §2/§6 reproduit au chiffre près |
 
 ### Non établi
 

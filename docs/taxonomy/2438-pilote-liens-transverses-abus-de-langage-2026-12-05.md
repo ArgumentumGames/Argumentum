@@ -255,3 +255,88 @@ Cinq des 43 liens ont leur **retour au même verbe** dans le CSV : 03↔04, 05�
 ---
 
 *po-2024 — proposition, lecture seule ; aucune cellule modifiée.*
+
+---
+
+## 9. Contre-lecture (po-2023) — 2026-12-06
+
+**Statut.** Contre-lecture demandée par le grain P23-87 (#458) : relire la **source**, pas ce dossier. Lecture seule ; aucune cellule de CSV modifiée. Les désaccords sont consignés ici et argumentés par les deux définitions ; ils ne réécrivent aucun verdict du §5 — la décision appartient à l'auteur du pilote et à l'owner.
+
+**Instrument.** `python -I`, `csv.DictReader` sur `Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv` (`utf-8-sig`, `newline=''`), entrées non vides découpées sur `;`, cibles résolues sur `path` ; pour chaque lien, `text_fr` et `desc_fr` des **deux** extrémités relus à la main. Les 43 lignes du §5 sont appariées au CSV par un parseur qui reconstruit le triplet (source, verbe, cible).
+
+### 9.1 Ce que j'ai reproduit, et qui tient
+
+| Contrôle | Attendu (§2, §6) | Mesuré | Verdict |
+|---|---|---|---|
+| liens sortants de la famille | 43 | 43 | conforme |
+| répartition par verbe | 27 / 7 / 4 / 4 / 1 / 0 / 0 / 0 | identique | conforme |
+| cibles non résolues | 0 | 0 | conforme |
+| jetons qui seraient aussi un `PK` | 0 | 0 | conforme |
+| lignes du §5 ↔ liens du CSV | bijection | bijection, 0 manquante, 0 en double | conforme |
+| liens symétriques avec retour | 5 sur 12 | 5 sur 12 (03↔04, 05↔08, 09 ↔ `3.3.1.2.2`) | conforme |
+| table de couche entière | 581 liens, 65 homonymes, 11,2 % | 581 / 65 / 11,2 %, huit lignes par verbe identiques | conforme |
+| les six exemples du §3 hors pilote | attestés | attestés, relus un par un | conforme |
+
+Sur les six exemples : mon premier passage a cherché « Effet de cadrage » en `2.3.1.2` (qui est *Conditionnement opérant*) et rendu « absent » ; le nœud vit en `6.3.1.1.1.2.1`, et le lien `Cadrage —précède→ Effet de cadrage` existe bien. L'erreur était celle de mon instrument, pas du dossier.
+
+### 9.2 Les 43 verdicts
+
+**40 accords** — dont les quatre `Allows` (01, 23, 31, 33), les quatre `Inverts` (03, 04, 05, 08) et le `Mirrors` (09), relus un par un et non par famille —, dont **deux accords avec réserve** (02, 07) ; et **trois désaccords** (16, 20, 35).
+
+| n° | lien | verdict du §5 | contre-lecture |
+|---|---|---|---|
+| 16 | Double langage —exploite→ Élément de langage | garder | **désaccord** → retirer (ou est apparenté à) |
+| 20 | Concept volé —est apparenté à→ Contradiction entre prémisse et conclusion | garder | **désaccord de cohérence avec 21** (reflète, ou 21 qui revient) |
+| 35 | Propagande grise —exploite→ Ingénierie sociale | inverser le sens | **désaccord** → retirer (ou est apparenté à) ; le cas ne démontre pas la lacune du §4 |
+| 02 | Concept essentiellement contesté —exploite→ Indéfinissabilité | garder | réserve : l'asymétrie affirmée n'est pas dans les définitions |
+| 07 | Conjugaison émotive —exploite→ Distinction fantôme | garder | réserve : `permet` se lit aussi bien |
+
+Les 38 autres lignes : accord.
+
+### 9.3 Désaccord 1 — n° 16, « garder » → « retirer »
+
+- **Définition de la source** (Double langage, `5.1.2.3.2.2`) : « Vous utilisez délibérément des termes au sens déformé et trompeur pour masquer la réalité. » — **aucun mot** sur les formules toutes faites.
+- **Définition de la cible** (Élément de langage, `5.1.2.3.2.1`) : « Votre discours repose sur des formules toutes faites, chargées idéologiquement, pour influencer l'auditoire. »
+- **L'épreuve du §3.3** — retirer la cible et demander si la source perd son mécanisme — échoue : déformer délibérément le sens d'un terme ne suppose aucune formule toute faite ; un seul mot déformé suffit.
+- **La cohérence du dossier** : le n° 17 (`Double langage —exploite→ Mot à la mode`) est **retiré** au motif que « aucun ne repose sur l'autre, et le parent encode déjà la proximité ». 16 est un frère du même parent (`5.1.2.3.2`), avec le même verbe et la même absence de levier dans les définitions ; aucune raison écrite ne distingue les deux cas.
+- **Ce que je propose** : `retirer`, ou `est apparenté à` si l'owner veut conserver la proximité.
+
+### 9.4 Désaccord 2 — n° 20 contre n° 21 : une même règle, deux verdicts
+
+- Le n° 21 (`Définition circulaire —est apparenté à→ Pétition de principe`) reçoit `reflète` : « même schéma circulaire “X parce que X”, l'un dans le lexique, l'autre dans l'inférence ».
+- Le n° 20 (`Concept volé —est apparenté à→ Contradiction entre prémisse et conclusion`) reçoit `garder`, sur la raison « deux loci, parenté » : la source « niez un concept tout en continuant à l'utiliser » et la cible « une conclusion incompatible avec au moins une hypothèse » sont la **même forme** — employer X comme préalable, conclure non-X — l'une dans l'usage d'un concept, l'autre dans une prémisse explicite.
+- Les deux verdicts ne peuvent pas coexister sous le critère du 21 : ou bien le critère est « même schéma sous une autre surface » et 20 devient `reflète` ; ou bien le critère est plus étroit et c'est le **21** qui doit revenir à `est apparenté à`. Le dossier ne dit pas lequel des deux il applique.
+- Je ne tranche pas : c'est la grille, donc l'owner.
+
+### 9.5 Désaccord 3 — n° 35 : l'inversion n'est pas établie
+
+Le grain demandait de commencer ici (ai-01 jugeait l'inversion « interprétative : la définition de la cible ne nomme pas la propagande grise »). La mesure va dans son sens, et va plus loin :
+
+- **Définition de la cible** (Ingénierie sociale, `2.3.1.6`) : « Vous influencez subtilement les comportements et les décisions sociales au moyen de stratégies et de techniques **diverses**. » Elle ne nomme aucune technique, donc pas la source.
+- **Définition de la source** (Propagande grise, `5.3.3.2`) : « Vous dissimulez l'origine réelle de vos informations pour les rendre plus crédibles… »
+- **Ce que la couche range sous cette cible** — mesuré : ses enfants sont `2.3.1.6.1` Incitation douce, `2.3.1.6.2` Interface truquée, `2.3.1.6.3` Culture de la peur, `2.3.1.6.4` Sondage orienté — aucun n'est une propagande ; ses propres liens sortants sont `Cadrage` (`2.3.1.1`) et `Influence subconsciente` (`2.3.1.5`). La taxonomie place donc les « techniques » de l'ingénierie sociale **ailleurs** que dans la propagande grise.
+- **L'épreuve du §3.3, dans les deux sens** : retirer l'ingénierie sociale et demander si la propagande grise perd son mécanisme — non, dissimuler une origine ne suppose aucune ingénierie sociale. Retirer la propagande grise et demander si l'ingénierie sociale perd le sien — non, elle emploie « diverses » techniques. Le test échoue des deux côtés : `exploite` ne tient ni dans un sens ni dans l'autre.
+- **Ce que je propose** : `retirer`, ou `est apparenté à` (deux techniques de manipulation, l'une sur la provenance de l'information, l'autre sur le comportement).
+- **Conséquence pour le §4** : « inverser le sens » reste peut-être un verdict utile à la grille, mais **ce cas ne le démontre pas** — il faudrait un cas où la flèche inversée **passe** l'épreuve du verbe. En l'état, la lacune est tirée d'un cas d'espèce ; ajouter le septième verdict sur cette base donnerait un outil dont on ne sait pas qu'il s'applique.
+
+### 9.6 Réserves (le verdict passe, la raison dit plus que les définitions)
+
+- **02** (Concept essentiellement contesté —exploite→ Indéfinissabilité) : la raison affirme que « le sens intrinsèquement disputé s'appuie sur l'absence de définition claire ». Les deux définitions se répondent presque mot pour mot (« plusieurs interprétations » / « n'est pas clairement défini ») ; la cible peut exister sans la source, mais l'inverse est moins net, et `est apparenté à` est au moins aussi défendable. Le verdict peut rester ; la raison devrait être plus faible.
+- **07** (Conjugaison émotive —exploite→ Distinction fantôme) : la définition de la source décrit un geste qui **produit** la distinction fantôme — choisir deux verbes pour le même comportement, c'est affirmer une différence inexistante. `permet` se lit donc aussi bien que `exploite`. Le verdict tient si l'on entend que le locuteur s'appuie sur la différence qu'il suppose déjà admise.
+
+### 9.7 Précisions de mesure (aucun verdict changé)
+
+- **§6.2, « deux copies d'un seul »** : mot pour mot pour 06 et 38 seulement ; 13, 27 et 28 sont des paraphrases (le 27 ajoute « ou en inversant la portée »). Le retrait reste juste — mais la décision de fusion se prend sur le texte, et le texte n'est pas identique dans trois cas sur cinq.
+- **§6.3, « les 38 autres liens symétriques n'ont qu'un côté »** : 38 est le nombre des **autres liens**, tous verbes confondus ; parmi eux **sept** sont symétriques (les `IsRelatedTo`) et 31 sont dirigés. Le fait mesuré est : **5 des 12** liens symétriques de la famille ont leur retour.
+- **n° 41** (Interrogatoire clandestin —exploite→ Imposture) : la cible est définie plus étroitement — « se faire passer pour ce que vous n'êtes pas (expertise, identité, expérience) afin de renforcer votre argument » — que le mécanisme de la source, qui ne révèle ni identité ni intentions pour obtenir des informations et n'argumente pas. Le levier est la **dissimulation** ; `imposture` au sens de la cible ne la couvre qu'en partie. Le verdict tient si « imposture » se lit comme dissimulation.
+- **n° 23** (Classification non exclusive —permet→ Comparaison incohérente) : la définition de la source énonce déjà l'effet (« faussant ainsi votre comparaison ») ; la cible décrit le même dommage à une autre granularité. Le lien tient si l'on accepte qu'une cause nommée avec son effet reste un lien entre deux nœuds distincts.
+- **Constat hors verdict** : la définition de Propagande noire (`5.3.3.3`, identique en FR et EN) dit « faire croire que vos arguments viennent de vos alliés, alors qu'ils émanent de vos opposants » — l'inverse de la notion usuelle (matériel attribué à l'adversaire et produit par soi). Le n° 40 ne dépend pas de ce point ; la définition mérite une relecture éditoriale.
+
+### 9.8 Ce que cette contre-lecture n'établit pas
+
+- Elle est **française** (`text_fr`, `desc_fr`) ; les sept autres langues ne sont pas relues.
+- Elle ne juge **ni** les 60 liens entrants **ni** les autres familles (538 liens sortants).
+- Les huit définitions du §3 sont **proposées**, pas canoniques : mes désaccords se mesurent à elles, et tombent si l'owner les corrige.
+- Un jugement de lane reste un jugement : les trois désaccords sont des propositions, pas des corrections posées. Aucune cellule de CSV n'est modifiée par cette section.
+
+*po-2023 — contre-lecture, lecture seule.*
