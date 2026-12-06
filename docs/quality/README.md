@@ -124,3 +124,29 @@ Several files are cited **by path** from guard tests, workflows and other indexe
 | [`192-link-i18n-scoping.md`](192-link-i18n-scoping.md) | 2026-07-13 | `historical` | July 2026: the `link_*` URL coverage gap isolated as the only material residue of the drift audit. Read-only. #192 closed |
 | [`multilingual-drift-audit-2026-07.md`](multilingual-drift-audit-2026-07.md) | 2026-07-12 | `historical` | The July drift audit across the 4 CSV × 7 languages ("real translatable content is clean"), with a 15/09 erratum voiding its IP-name examples |
 | [`1548-memo-title-div-cascade.py`](1548-memo-title-div-cascade.py) | 2026-09-25 | `historical` | Evidence script: measures without the pipeline which `font-family` rule wins the cascade on the four MEMO letters under ar/fa/zh. #1548 closed |
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+| `58` | [`458-p24-97-insertion-triee-2026-12-06.md`](458-p24-97-insertion-triee-2026-12-06.md) | 2026-12-06 | `current` | Insertion triee par slot : deux branches ajoutent une fiche et fusionnent sans conflit (temoins, temoin inverse, taux de collision mesure) |
+<!-- grain-fiches:end -->
