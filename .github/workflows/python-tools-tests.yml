@@ -330,9 +330,11 @@
 #        Condition d'execution documentee dans la docstring du fichier.
 #    27. docs/dnn/2173-w242-pose-redirection-https-autotest.ps1 -- PowerShell (pwsh
 #        ou powershell), OFFLINE, 250 controles / 43 fixtures sous PowerShell 7 sur le
-#        siege -- **196 controles / 35 fixtures dans la CI** (DERIVE : 185 / 33 mesures
-#        au run 47619055723 + les 11 controles et 2 fixtures du cas P5, qui tourne
-#        partout ; la ligne finale du banc en CI dit le compte mesure), ou le bloc
+#        siege -- **196 controles / 35 fixtures dans la CI** (MESURE par le run
+#        47671489255 du 2026-12-06 : la ligne finale du banc en CI dit le compte
+#        mesure ; avant ce run, le chiffre etait DERIVE de 185 / 33 mesures au run
+#        47619055723 + les 11 controles et 2 fixtures du cas P5, qui tourne
+#        partout), ou le bloc
 #        descripteur est declare non applicable -- (243 / 42 sous Windows PowerShell
 #        5.1 : le cas P3 y est declare non applicable), ~1 min. Le meme job rejoue le
 #        sous-ensemble CI de la campagne de mutants :
@@ -960,8 +962,9 @@ jobs:
           command -v pwsh || command -v powershell
 
       - name: Run the W2-42 pose autotest (#2173, P23-83)
-        # 196 controles / 35 fixtures attendus ici (DERIVE : 185 / 33 mesures au run
-        # 47619055723 + le cas P5 ; le bloc descripteur, Windows seulement, est declare
+        # 196 controles / 35 fixtures attendus ici (MESURE par le run 47671489255 du
+        # 2026-12-06 ; avant ce run, DERIVE de 185 / 33 mesures au run 47619055723
+        # + le cas P5 ; le bloc descripteur, Windows seulement, est declare
         # non applicable : 250 / 43 sur le siege). OFFLINE, ~1 min. Eprouve
         # l'OUTIL DE POSE de la regle W2-44 dans un web.config SERVI (W2-42 etape 3).
         # Un cas par refus de l'outil (M1 a M22), la sonde REELLE du module sur un

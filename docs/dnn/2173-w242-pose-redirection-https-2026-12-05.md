@@ -155,7 +155,8 @@ Un **plancher anti-effondrement** ferme le banc : si le nombre de contrôles jou
 le plancher — une condition devenue fausse, une plateforme qui saute un bloc — le banc rougirait
 au lieu de compter moins en silence. Il ne s'ajoute pas au total : il **porte** sur lui. Deux
 planchers, deux mesures : **200 sur Windows** (250 joués), **160 sur la CI ubuntu** (196 joués,
-dérivés — voir §9 — le bloc descripteur, A2/M22/P4/R1–R6, y est déclaré non applicable). Un
+**mesurés** au run 47671489255 du 2026-12-06 — voir §9 — le bloc descripteur, A2/M22/P4/R1–R6, y
+est déclaré non applicable). Un
 plancher unique de 200 rougissait la CI sur un banc **sain** : mesuré le 2026-12-06 (run
 47594772661, 175/175 verts, seul le plancher rouge) — c'est le plancher qui était faux, pas le banc.
 
@@ -354,8 +355,8 @@ po-2024 du 2026-12-06, branche `fix/2173-banc-g4-r6`) :
 
 | Élément | État |
 |---|---|
-| Outil + banc + fiche | première livraison fusionnée sur `master` (PR #2516, grain P23-83) ; la révision du 2026-12-06 (C2, C3, C4 — grain P24-93) est portée par la branche `fix/2173-banc-g4-r6` |
+| Outil + banc + fiche | première livraison fusionnée sur `master` (PR #2516, grain P23-83) ; la révision du 2026-12-06 (C2, C3, C4 — grain P24-93) est portée par la **PR #2541** (branche `fix/2173-banc-g4-r6`) |
 | CI | entrée 27 de `.github/workflows/python-tools-tests.yml` + job `w2-42-pose-redirection-autotest`, qui rejoue le banc **puis** le sous-ensemble CI de la campagne de mutants (`python -I tools/2173-w242-mutant-campaign.py --profil ci`) |
 | Banc exécuté | **250 contrôles / 43 fixtures** verts sous PowerShell 7.6.10, **243 / 42** sous Windows PowerShell 5.1 (mesuré le 2026-12-06 après P5 et R6 : +19 contrôles, +3 fixtures par rapport à 231 / 40) ; la campagne de mutants se rejoue par `python -I tools/2173-w242-mutant-campaign.py`, compte en §7 |
-| Ce que la CI garde, et ce qu'elle ne garde pas | le job `w2-42-pose-redirection-autotest` rejoue le banc sous **pwsh sur ubuntu**, où **196 contrôles** s'exécutent (**dérivé** : 185 mesurés dans le log du job de la tête du 2026-12-06, run 47619055723, + les 11 contrôles de P5, qui ne dépendent pas de la plateforme ; la CI le confirmera au premier run) : il ne voit **ni** la moitié descripteur (A2, M22, R1 à R6 : Windows seulement), **ni** Windows PowerShell 5.1. Les chiffres ci-dessus sont une **mesure du siège**, pas ce que la CI rejoue. Un **plancher anti-effondrement** (200 sur Windows, 160 sur la CI) empêche en revanche une CI verte qui compterait moins. La CI rejoue en outre **deux mutants de la campagne** (le motif git insensible à la casse et le refus de poser sur un verdict fabriqué) — la campagne complète reste une commande locale : elle est lente |
+| Ce que la CI garde, et ce qu'elle ne garde pas | le job `w2-42-pose-redirection-autotest` rejoue le banc sous **pwsh sur ubuntu**, où **196 contrôles** s'exécutent (**mesuré** au run 47671489255 du 2026-12-06 : `AUTOTEST: PASS (196 controles, 35 fixtures)`, témoin vert de la campagne inclus ; avant ce run, le chiffre était **dérivé** — 185 mesurés dans le log du job de la tête du 2026-12-06, run 47619055723, + les 11 contrôles de P5, qui ne dépendent pas de la plateforme) : il ne voit **ni** la moitié descripteur (A2, M22, R1 à R6 : Windows seulement), **ni** Windows PowerShell 5.1. Les chiffres ci-dessus sont une **mesure du siège**, pas ce que la CI rejoue. Un **plancher anti-effondrement** (200 sur Windows, 160 sur la CI) empêche en revanche une CI verte qui compterait moins. La CI rejoue en outre **deux mutants de la campagne** (le motif git insensible à la casse et le refus de poser sur un verdict fabriqué) — mesurés sur ubuntu au même run : `CAMPAGNE: PASS (2 mutants joues, 2 tues, 0 hors perimetre)` ; la campagne complète reste une commande locale : elle est lente |
 | Pose en production | **non faite** — geste de web2, après essai à blanc |
