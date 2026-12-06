@@ -367,7 +367,9 @@
 #        module absent, ecrase un reglage different, perd l'exemption ACME, ou
 #        annonce un retour arriere sans avoir relu ce qu'il a remis.
 #    28. tools/2457-p23-69-app60-schema.py --self-test -- std-lib, OFFLINE,
-#        44 controles, ~0,8 s. Le numero 27 est tenu par la PR #2516 (P23-83,
+#        45 controles, ~0,8 s (mesure : master en porte 44, le banc de P24-92
+#        en ajoute un de plus ; les deux mesurees sont relevees sur l arbre
+#        fusionne). Le numero 27 est tenu par la PR #2516 (P23-83,
 #        banc PowerShell de l'outil de pose W2-44) : si elle n'est pas encore
 #        fusionnee a la lecture de ce registre, le trou est voulu.
 #        Charge le lecteur de schema des types 2sxc de l'app 60 (#2457 P23-69)
@@ -394,18 +396,23 @@
 #        UPDATE t ... » commence par SELECT) ; refuses : `;`, commentaire,
 #        en-tete hors SELECT, caractere hors grammaire, mot-cle reserve T-SQL
 #        hors READ_KEYWORDS (liste Microsoft du 2026-09-21 : 184 mots, plus
-#        `GO`, separateur de lot des clients). Six batteries de refus (25 cas),
+#        `GO`, separateur de lot des clients). Six batteries de refus (27 cas),
 #        cinq textes sains et 20 temoins de mots autorises l'eprouvent, et un
 #        controle rejoue le m3 du merger de #2519 (`;` + `UPDATE` derriere le
-#        SELECT de `dimensions`) AU POINT D'EMISSION.
-#        Les SIX mutations de l'OUTIL lui-meme (porte desactivee, filtre des
+#        SELECT de `dimensions`) AU POINT D'EMISSION. La relecture de
+#        l'impression a son controle NEGATIF : un bloc sans terminateur et un
+#        bloc a deux instructions sont nommes chacun par son motif.
+#        Les DIX mutations de l'OUTIL lui-meme (porte desactivee, filtre des
 #        supprimes retire, jointure sur EntityId, UPDATE derriere un SELECT,
-#        garde aveuglee, garde debranchee a l'emission) sont jouees EN CI par
-#        tools/test_2457-p23-85-schema-mutations.py (~6 s) : chaque copie mutee
+#        garde aveuglee, garde debranchee a l'emission, crochets gourmands,
+#        litteral gourmand, relecture aveuglee dans ses deux directions) sont
+#        jouees EN CI par tools/test_2457-p23-85-schema-mutations.py (~8 s) :
+#        chaque copie mutee
 #        doit rougir sur les SEULS controles ecrits a la main pour elle (R2 de
 #        NanoClaw sur #2519 : la preuve vivante d'une garde est une CI, pas un
 #        tableau dans un document). La garde et les mutations sont cablees par
-#        P23-85.
+#        P23-85 ; les trois angles morts a9-a11 de #2524 sont couverts par le
+#        grain P24-92.
 #        Ce que ce job NE prouve PAS : le schema REEL de la base de production
 #        (W2-35 joue les SELECT la-bas), ni que la valeur d'une relation est le
 #        GUID de l'entite visee -- le rapport dit « jointure a zero » et sort
@@ -981,14 +988,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Play the six source mutations of the reader, then the harness's own control (#2457, P23-85)
+      - name: Play the ten source mutations of the reader, then the harness's own control (#2457, P23-85/P24-92)
         # Chaque mutation copie l'outil, applique UN changement textuel (ancre
         # exactement une fois) et exige que le banc de la copie rougisse sur les
         # SEULS controles ecrits a la main pour elle ; un mutant qui survit, qui
         # rougit ailleurs, ou dont l'ancre a disparu, fait echouer l'etape. Le
         # second passage juge les verdicts du harnais sur des litteraux (banc vert
         # = survivant, rouge manquant = rouge ailleurs, plantage = sans bilan,
-        # ancre absente = instrument casse) et, devant l'outil SAIN, lit les six
+        # ancre absente = instrument casse) et, devant l'outil SAIN, lit les dix
         # mutants VERT : sans lui, un harnais qui imprimerait ROUGE a tout coup
         # passerait pour une preuve.
         run: |
@@ -996,7 +1003,7 @@ jobs:
           python -I tools/test_2457-p23-85-schema-mutations.py --self-test
 
       - name: Run the app 60 schema reader self-test (#2457, P23-69/P23-85)
-        # 44 controles, std-lib, OFFLINE, ~0,8 s. Les SELECT du lecteur de schema
+        # 45 controles, std-lib, OFFLINE, ~0,8 s. Les SELECT du lecteur de schema
         # (tools/2457-p23-69-app60-schema.py) sont joues sur une base SQLite
         # fictive : le texte T-SQL n'est PAS execute ici. Attendues ecrites a la
         # main. Deux gardes : la PORTE des colonnes (renommer ContentTypeId en

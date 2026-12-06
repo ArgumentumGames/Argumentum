@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The SOURCE mutations of tools/2457-p23-69-app60-schema.py, played in CI (P23-85, #2457).
 
-Run with no argument: the six mutations. Run with --self-test: this harness's own
+Run with no argument: the ten mutations. Run with --self-test: this harness's own
 verdicts, on literals and on a healthy patient.
 
 WHY A SOURCE MUTATION, AND NOT ONE MORE CONTROL IN THE TOOL. The tool's --self-test
@@ -23,14 +23,14 @@ reads the copy's own bench:
   - the number of controls must not change: a mutant that removes checks is not a
     killed mutant (SANS BILAN).
 
-WHAT THIS PROVES, AND WHAT IT DOES NOT. It proves that each of the six guards is
+WHAT THIS PROVES, AND WHAT IT DOES NOT. It proves that each of the guards is
 ALIVE in CI: neutralise it in the source and the bench goes red, without anyone
 reading the diff (the R2 of NanoClaw on #2519: the living proof of a guard is a CI
 run, not a table in a document). It does NOT prove that the T-SQL runs on SQL Server
 (nothing here runs T-SQL), nor that the guards are complete: they refuse what they
 list. Vocabulary: ROUGE = the bench failed, VERT = it stayed green.
 
-Execution condition: standard library, offline, no database server, ~5 s. Each
+Execution condition: standard library, offline, no database server, ~8 s. Each
 mutated copy lives in a temporary directory removed at exit; the working tree is
 never written.
 """
@@ -91,12 +91,15 @@ MUTANTS = (
      (('    _tokens, problem = lex_statement(sql)\n    return problem\n', '    return None\n'),),
      frozenset({
          "garde : a l'emission, un DML derriere le SELECT de dimensions est refuse (le m3 d'ai-01)",
-         'garde : refuse deux instructions (point-virgule) (3 cas)',
+         'garde : refuse deux instructions (point-virgule) (5 cas)',
          'garde : refuse un commentaire (3 cas)',
          "garde : refuse un en-tete qui n'est pas SELECT (5 cas)",
          'garde : refuse un mot-cle reserve hors READ_KEYWORDS (7 cas)',
          'garde : refuse un caractere hors grammaire ou un litteral non ferme (5 cas)',
          'garde : refuse une requete vide (2 cas)',
+         # the read of the printed text calls the same engine: blind it, and the read
+         # stops naming a block whose body carries two instructions.
+         "relecture de l'impression : un bloc sans terminateur et un bloc a deux instructions sont nommes",
      })),
 
     ('M6', "la garde debranchee a l'emission (one_select ne refuse plus)",
@@ -106,6 +109,37 @@ MUTANTS = (
        '    return sql\n', '    return sql\n'),),
      frozenset({
          "garde : a l'emission, un DML derriere le SELECT de dimensions est refuse (le m3 d'ai-01)",
+     })),
+
+    # The three blind angles ai-01 found on #2524 (a9, a10, a11), kept as mutants so
+    # that their case stays: a greedy token class lets the `;` disappear into a
+    # bracket identifier or a literal, and the read of the printed text can stop
+    # naming what is wrong without any control noticing.
+    ('M7', "l'identifiant entre crochets rendu gourmand (angle mort a10 de #2524)",
+     (("    r'|(?P<qid>\"[^\"]*\"|\\[[^\\]]*\\])'",
+       "    r'|(?P<qid>\"[^\"]*\"|\\[.*\\])'"),),
+     frozenset({
+         'garde : refuse deux instructions (point-virgule) (5 cas)',
+     })),
+
+    ('M8', "le litteral rendu gourmand (angle mort a11 de #2524)",
+     (("    r\"|(?P<str>'(?:[^']|'')*')\"",
+       "    r\"|(?P<str>'.*')\""),),
+     frozenset({
+         'garde : refuse deux instructions (point-virgule) (5 cas)',
+     })),
+
+    ('M9', "la relecture de l'impression ne nomme plus un bloc a deux instructions (angle mort a9 de #2524)",
+     (("        if problem:\n            bad.append('%s : %s' % (name, problem))\n",
+       "        if False:\n            bad.append('%s : %s' % (name, problem))\n"),),
+     frozenset({
+         "relecture de l'impression : un bloc sans terminateur et un bloc a deux instructions sont nommes",
+     })),
+
+    ('M10', "la relecture de l'impression ne nomme plus un bloc sans terminateur (angle mort a9 de #2524)",
+     (("        if not text.endswith(';'):\n", "        if False:\n"),),
+     frozenset({
+         "relecture de l'impression : un bloc sans terminateur et un bloc a deux instructions sont nommes",
      })),
 )
 
