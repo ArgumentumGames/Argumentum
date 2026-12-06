@@ -3221,8 +3221,10 @@ class BaseFrNulleDernierGagnant(BaseFrNulle):
     **V6 — « FR_NULL_REASON paraphrase ».** Les tests de #2537 comparent la sortie du
     dry-run a la CONSTANTE ; le texte que leve l'ECRIVAIN (source PowerShell) est un
     litteral distinct. Une paraphrase de l'une sans l'autre laissait le dry-run
-    annoncer un motif que l'apply ne dirait pas. Le troisieme cas lit le litteral de
-    l'ecrivain et exige l'egalite.
+    annoncer un motif que l'apply ne dirait pas. Le troisieme cas compare les deux
+    textes **observes** : le motif que le dry-run **imprime** (releve dans sa sortie)
+    et le litteral que l'ecrivain **leve** — sans passer par la constante, qu'une
+    paraphrase rendrait fausse des deux cotes.
 
     **Rapport.** `null_base_refused` nomme les bases refusees, avec `len_base` a `null`
     et JAMAIS `0` : une longueur nulle est celle d'une chaine VIDE — le rapport
@@ -3286,7 +3288,12 @@ class BaseFrNulleDernierGagnant(BaseFrNulle):
         self.assertIn("+ 0 REECRITURE(S) de base fr", out)
 
     def test_le_motif_que_leve_l_ecrivain_est_celui_du_dry_run(self):
-        """V6 : le litteral PowerShell du refus FR_UPDATE est `FR_NULL_REASON`.
+        """V6 : le motif que le dry-run IMPRIME est celui que l'ecrivain LEVE.
+
+        Comparaison des deux textes **observes** — le motif imprime par le dry-run,
+        releve dans sa sortie, et le litteral que l'ecrivain leve dans son `throw` —
+        et **non** la constante `FR_NULL_REASON` : comparer a la constante laisserait
+        passer une paraphrase du cote du dry-run (mutant N114).
 
         L'ecrivain leve quatre `throw "FR_UPDATE ..."` (rangee absente, valeur changee,
         base NULL, compte de rangees) : c'est celui de la base NULL qui doit porter le
@@ -3295,7 +3302,21 @@ class BaseFrNulleDernierGagnant(BaseFrNulle):
         motifs = re.findall(r'throw "FR_UPDATE \$guid\.\$field : ([^"]+)"', self.mod.WRITER_PS)
         nul = [m for m in motifs if "NULL" in m]
         self.assertEqual(len(nul), 1, "UN throw FR_UPDATE porte le motif de la base NULL")
-        self.assertEqual(nul[0], self.mod.FR_NULL_REASON)
+        motif_ecrivain = nul[0]
+
+        # Le dry-run, joue : son motif imprime (texte observe, pas la constante).
+        self.write_registry([
+            self.registre_sain(),
+            (self.NULLE, "Title", {"fr": "Base E du registre"}),
+        ])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        lignes = [l for l in out.split("\n")
+                  if "base(s) fr NULL en base" in l and "refusee(s) : " in l]
+        self.assertEqual(len(lignes), 1, out[-900:])
+        motif_imprime = lignes[0].split("refusee(s) : ", 1)[-1].strip()
+        self.assertEqual(motif_imprime, motif_ecrivain,
+                         "le motif que le dry-run imprime n'est pas celui que l'ecrivain leve")
 
     def test_le_rapport_nomme_les_bases_null_refusees_sans_longueur(self):
         """`null_base_refused` : la cle, `len_base` a `null` — jamais 0 (chaine VIDE)."""
