@@ -196,6 +196,10 @@ pass are delivered. The two 2sxc reports measure the **preprod base of 30/10**, 
 2026-11-24 — read them as the record of that date, with §0 of
 [`../dnn-localization/README.md`](../dnn-localization/README.md) for today's state.
 
+**Extended on 2026-12-06.** The last row below breaks the section's date range on purpose: it is the
+first `current` document of December, and it governs a gesture still to come (the relaunch threshold
+of the v2.0.0 pass).
+
 | File | Date | Status | What it is |
 |---|---|---|---|
 | [2026-08-23-mindmap-golden-master-instrument.md](2026-08-23-mindmap-golden-master-instrument.md) | 2026-08-23 | `historical` | #830: the design of the mindmap verdict instrument — a behavioural barème for the HTML wrappers, to be re-checked at every regen. Delivered as `MindmapWrapperCapabilitiesTests`; #830 is **closed completed**. |
@@ -204,6 +208,7 @@ pass are delivered. The two 2sxc reports measure the **preprod base of 30/10**, 
 | [2026-10-30-sxc-data-surface-measured.md](2026-10-30-sxc-data-surface-measured.md) | 2026-10-30 | `historical` | Measured 2sxc data surface on the preprod site (read-only, PR #2073). ⚠️ Its announcement that the Rules content was already in 2sxc in 8 languages is **inexact** — a confusion of granularity (game-level `Game Rule` ×5, not the CSV-line `Rule` type); the correction is in [2026-10-30-sxc-rules-import-state.md](2026-10-30-sxc-rules-import-state.md). |
 | [2026-10-30-sxc-rules-import-state.md](2026-10-30-sxc-rules-import-state.md) | 2026-10-30 | `historical` | State of the Rules import into 2sxc and of its gate (pool #458, item ②): the payload is ready and its DoD already automated; the row-level `Rule` content was not in the base on 30/10. Completes and corrects the data-surface report of the same day. |
 | [2026-11-05-2138-instrument-diagnostic-timeout.md](2026-11-05-2138-instrument-diagnostic-timeout.md) | 2026-11-05 | `historical` | #2138, condition 1: an instrument that says, at a `git cat-file` timeout, whether the exchange had started and where it stood. #2138 is **closed completed**. |
+| [2026-12-06-mesure-memoire-passe-regen-v200.md](2026-12-06-mesure-memoire-passe-regen-v200.md) | 2026-12-06 | `current` | P23-71: what the v2.0.0 regeneration pass **actually takes** in memory, measured by running it under guard. Run 1: host free memory fell 12.17 → 1.53 GiB in 3 min 25 during harvest, **nothing published**. Run 2, instrumented on an idle seat: the pipeline tree holds only **1.5–2.2 GiB** WorkingSet and **1.30 GiB** private, while host free memory moved on its own — the guard measures the **seat**, not the pass, so a neighbour can trip it alone. The **Fallacies harvest stays unmeasured**. Instrument: [`scripts/2026-12-06-garde-memoire-passe.ps1`](scripts/2026-12-06-garde-memoire-passe.ps1) (15 s sampling + pipeline-tree WorkingSet, which the 60 s guard could not attribute). |
 
 ---
 
