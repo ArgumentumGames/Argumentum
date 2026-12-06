@@ -61,15 +61,21 @@ gabarit**, indentation comprise — l'outil ne reformate rien.
 5. **Fins de ligne et encodage.** Refus si le fichier servi est en style différent du gabarit
    (pas de fichier à fins de ligne mixtes) ; BOM détecté et **reproduit** (UTF-8, UTF-16, sans BOM).
 6. **Sauvegarde hors de l'arbre servi**, même volume, empreinte vérifiée **avant** toute écriture.
-7. **Écriture atomique** par le module `2398-acl-preserve.ps1` : descripteur de sécurité capturé,
+7. **Garde « `web.config` servi suivi par git »** (#972 / #1049) : refus si le fichier servi est
+   suivi — une pose sur un fichier suivi rend la revue incapable de comparer. Cette garde est
+   **fail-open assumée** : quand l'état ne peut pas être tranché (`git` absent du `PATH`, `.git`
+   pointant vers un gitdir absent), l'outil **imprime** `suivi git : NON EVALUABLE (<mot>)` et
+   poursuit — refuser bloquerait la pose sur une machine sans git, et l'invariant est tenu par
+   l'essai à blanc posté en revue. Les deux issues sont mesurées (G1 refus ; G2 et G3 trace).
+8. **Écriture atomique** par le module `2398-acl-preserve.ps1` : descripteur de sécurité capturé,
    remis et vérifié (propriétaire, groupe, héritage, règles explicites).
-8. **Vérification après écriture** : octets attendus, XML relu, **et relecture du descripteur**.
+9. **Vérification après écriture** : octets attendus, XML relu, **et relecture du descripteur**.
    Tout écart **restaure la sauvegarde** et sort en code 4, en imprimant l'état **mesuré** du
    retour arrière — quatre formes, aucune ne dit « restaurée » sans avoir relu :
    octets **et** droits vérifiés · octets seuls (aucun descripteur capturé) · octets restaurés
    mais **droits non remis** (l'écart est nommé) · restauration **non vérifiée**, avec le chemin
    de la sauvegarde à remettre à la main.
-9. **Retour arrière imprimé**, avec l'empreinte à retrouver (voir §6).
+10. **Retour arrière imprimé**, avec l'empreinte à retrouver (voir §6).
 
 ## 4. Usage
 
@@ -94,6 +100,11 @@ curl.exe -sI http://argumentum.games/ | Select-String -Pattern '^HTTP/|^Location
 
 Sortie : lignes `[INFO]` / `[OK]` / `[REFUS]` / `[CONFLIT]` / `[ERREUR]`, `SHA256_AVANT`,
 `SHA256_APRES`, `RETOUR_ARRIERE:`, puis `RESULTAT: <code>`.
+
+Deux détails d'usage qui refusent plutôt que de deviner : **`-BackupDir` doit déjà exister**
+(l'outil ne crée pas de répertoire — un chemin absent est un refus, code 2), et le nom de
+sauvegarde porte l'horodatage **à la seconde** : deux poses dans la même seconde sont refusées
+plutôt que de s'écraser l'une l'autre (une sauvegarde existante n'est jamais écrasée).
 
 ## 5. Séquence de fenêtre conseillée (web2)
 
@@ -264,4 +275,5 @@ est la **cause nommée**, et c'est cela que M5 vérifie.
 | Outil + banc + fiche | dans cette branche, PR ouverte |
 | CI | entrée 27 de `.github/workflows/python-tools-tests.yml` + job `w2-42-pose-redirection-autotest` |
 | Banc exécuté | **221 contrôles / 39 fixtures** verts sous PowerShell 7.6.10, **214 / 38** sous Windows PowerShell 5.1 ; mutants joués hors CI, tableau en §7 |
+| Ce que la CI garde, et ce qu'elle ne garde pas | le job `w2-42-pose-redirection-autotest` rejoue le banc sous **pwsh sur ubuntu** : il ne voit **ni** la moitié descripteur (A2, M22, R1 à R5 : Windows seulement), **ni** Windows PowerShell 5.1. Les chiffres ci-dessus sont une **mesure du siège**, pas ce que la CI rejoue. Un **plancher anti-effondrement** (200 contrôles) empêche en revanche une CI verte qui compterait moins |
 | Pose en production | **non faite** — geste de web2, après essai à blanc |
