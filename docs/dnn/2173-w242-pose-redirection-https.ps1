@@ -14,6 +14,11 @@
     - MODULE URL REWRITE : sonde en LECTURE SEULE (registre, schema IIS, appcmd). S'il
       manque, IIS refuse le fichier ENTIER (500.19) : le script refuse de poser.
       Sonde impossible a executer = refus aussi (fail-closed), jamais un feu vert muet.
+    - SEAM D AUTO-TEST, EN POSE : ARGUMENTUM_W242_REGISTRY_ROOT est une variable reservee
+      a l'auto-test (voir .PARAMETER ModuleProbe). Elle peut FABRIQUER un verdict
+      « module present » — une ruche factice suffit. En POSE (-Apply), le script REFUSE
+      (code 2) de poser sur un verdict fabrique ; en essai a blanc, il IMPRIME que ce
+      verdict peut etre celui d une ruche factice, pas de la machine.
     - REGLE DEJA PRESENTE, AUTRE CONTENU : refus (code 3) avec le diff champ par champ.
       Meme contenu = deja posee, code 0, aucune ecriture (idempotence).
     - REGLE ECRITE = CELLE DU GABARIT, OCTET POUR OCTET : le texte insere est la tranche
@@ -44,7 +49,9 @@
   la sonde REELLE (`-ModuleProbe auto`, sur un dossier Windows et une ruche de registre
   factices), la garde « suivi par git », et les retours arriere (par un module de droits
   factice qui echoue au bon endroit). Les mutants de l'outil et ce qui les tue : fiche
-  du 2026-12-05, section 7.
+  du 2026-12-05, section 7 — REJOUABLES par une commande,
+  `tools/2173-w242-mutant-campaign.py` : chaque mutant y porte son ANCRE (verifiee :
+  exactement une occurrence), sa FORME mutante et le CAS qui doit le tuer.
 
 .PARAMETER Root
   Repertoire servi qui contient `web.config`.
@@ -69,7 +76,16 @@
   Une variable d'environnement, ARGUMENTUM_W242_REGISTRY_ROOT, est elle aussi reservee a
   l'auto-test : racine de registre lue par la sonde `auto` a la place de HKLM (une ruche
   jetable rend le verdict deterministe sur toute machine). Ne jamais la definir pour une
-  vraie pose : elle ne peut que RETIRER des temoignages, jamais en inventer.
+  vraie pose.
+
+  LE SEAM INVENTE AUSSI DES TEMOIGNAGES (correction du 2026-12-06, contre-revue po-2024,
+  #2516 c.7452941435, constat C3). Ce paragraphe affirmait « elle ne peut que RETIRER des
+  temoignages, jamais en inventer » : FAUX. Une ruche factice qui porte une sous-cle fait
+  conclure « module present » a la sonde — le cas P4 de l'auto-test s'en sert. En POSE
+  (-Apply), le seam est donc REFUSE (code 2) des que la sonde conclut « present » : une
+  pose ne peut pas s appuyer sur un verdict fabrique, sinon IIS refuse le fichier entier
+  (500.19). En ESSAI A BLANC il reste autorise, et l outil IMPRIME que ce verdict peut
+  etre celui d une ruche factice, pas de la machine.
 
 .PARAMETER AclModule
   Module de preservation des droits a charger. Auto-test SEULEMENT : l'auto-test y
@@ -459,6 +475,32 @@ function Test-UrlRewriteModule {
     return [pscustomobject]@{ Present = $present; Determined = $determined; Evidence = $evidence.ToArray() }
 }
 
+function Assert-NoFabricatedPresence {
+    <#
+      Le seam d auto-test (ARGUMENTUM_W242_REGISTRY_ROOT) deplace la lecture du registre de
+      la sonde `auto`. Une ruche factice qui porte une sous-cle fait conclure « module
+      present » : le seam INVENTE un verdict, il ne se contente pas d en retirer (constat
+      C3 de la contre-revue po-2024, #2516 c.7452941435 — la docstring affirmait l inverse).
+      En pose, un verdict fabrique ferait ecrire une regle que IIS ne peut pas lire
+      (500.19 sur tout le site).
+        en POSE   : sonde `auto` + seam defini + verdict « present » => REFUS (code 2) ;
+        sinon     : rien n est ecrit, le seam reste l outil de l auto-test — et l outil
+                    IMPRIME que le verdict peut etre fabrique.
+      Quand la sonde conclut « absent » ou « indetermine », le refus du module suit
+      immediatement : on ne le double pas d un second motif.
+      Rend toujours : soit un [REFUS] (et l outil sort), soit une ligne [INFO], soit rien.
+    #>
+    param($Module)
+    $seam = [Environment]::GetEnvironmentVariable('ARGUMENTUM_W242_REGISTRY_ROOT')
+    if ([string]::IsNullOrEmpty($seam)) { return }
+    if ($ModuleProbe -ne 'auto') { return }
+    if (-not $Module.Present) { return }
+    if ($Apply) {
+        Fail $EXIT_REFUS 'REFUS' ("ARGUMENTUM_W242_REGISTRY_ROOT est defini ('{0}') : c est le seam d auto-test de la sonde, et une ruche factice peut FABRIQUER un « module present ». Refus de poser sur un verdict fabrique (sans module reel, IIS refuse le fichier entier : 500.19). Retirer la variable, puis rejouer." -f $seam)
+    }
+    Write-Output '[INFO] seam d auto-test : ARGUMENTUM_W242_REGISTRY_ROOT est defini — le verdict « present » de la sonde peut etre celui d une ruche factice : il ne garantit pas le module sur cette machine.'
+}
+
 function Test-TrackedByGit {
     <#
       Rend un objet a trois etats : State = 'tracked' / 'untracked' / 'unknown'.
@@ -636,11 +678,13 @@ function Invoke-Main {
     if ($sameName.Count -eq 1) {
         $actualSem = Get-RuleSemantics $sameName[0]
         if ((Get-SemanticSignature $actualSem) -ceq (Get-SemanticSignature $tplSem)) {
-            Write-Output ('[OK] la regle «{0}» est DEJA POSEE, au contenu du gabarit. Aucune ecriture.' -f $RuleName)
-            Write-Output ('SHA256: {0}' -f $tgt.Sha256)
+            # La sonde passe AVANT la ligne « DEJA POSEE » : un refus ne doit pas suivre un OK.
             $module = Test-UrlRewriteModule $ModuleProbe
             Write-Output ('[INFO] module URL Rewrite : {0}' -f $(if (-not $module.Determined) { 'INDETERMINE' } elseif ($module.Present) { 'present' } else { 'ABSENT' }))
             foreach ($e in $module.Evidence) { Write-Output ('        {0}' -f $e) }
+            Assert-NoFabricatedPresence $module
+            Write-Output ('[OK] la regle «{0}» est DEJA POSEE, au contenu du gabarit. Aucune ecriture.' -f $RuleName)
+            Write-Output ('SHA256: {0}' -f $tgt.Sha256)
             # Etat different de « rien a faire » : la regle est ecrite mais le serveur ne
             # peut pas lire le fichier. Le geste n'est pas de reecrire la regle.
             if (-not $module.Present) {
@@ -658,6 +702,7 @@ function Invoke-Main {
     $module = Test-UrlRewriteModule $ModuleProbe
     Write-Output ('[INFO] module URL Rewrite : {0}' -f $(if (-not $module.Determined) { 'INDETERMINE' } elseif ($module.Present) { 'present' } else { 'ABSENT' }))
     foreach ($e in $module.Evidence) { Write-Output ('        {0}' -f $e) }
+    Assert-NoFabricatedPresence $module
     if (-not $module.Determined) {
         Fail $EXIT_REFUS 'REFUS' 'sonde du module URL Rewrite inexecutable : etat INDETERMINE. Refus (fail-closed) : sans module, IIS refuse le fichier entier (500.19).'
     }

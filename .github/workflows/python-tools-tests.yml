@@ -329,10 +329,15 @@
 #        dans la docstring du fichier.
 #        Condition d'execution documentee dans la docstring du fichier.
 #    27. docs/dnn/2173-w242-pose-redirection-https-autotest.ps1 -- PowerShell (pwsh
-#        ou powershell), OFFLINE, 221 controles / 39 fixtures sous PowerShell 7 sur le
-#        siege -- **175 dans la CI**, ou le bloc descripteur est declare non applicable
-#        -- (214 / 38 sous Windows PowerShell 5.1 : le cas P3 y est declare non
-#        applicable), ~1 min. Eprouve l'OUTIL DE POSE de la regle W2-44 dans un
+#        ou powershell), OFFLINE, 250 controles / 43 fixtures sous PowerShell 7 sur le
+#        siege -- **196 controles / 35 fixtures dans la CI** (DERIVE : 185 / 33 mesures
+#        au run 47619055723 + les 11 controles et 2 fixtures du cas P5, qui tourne
+#        partout ; la ligne finale du banc en CI dit le compte mesure), ou le bloc
+#        descripteur est declare non applicable -- (243 / 42 sous Windows PowerShell
+#        5.1 : le cas P3 y est declare non applicable), ~1 min. Le meme job rejoue le
+#        sous-ensemble CI de la campagne de mutants :
+#        tools/2173-w242-mutant-campaign.py --profil ci (temoin + 2 mutants, ~3 min
+#        sur ubuntu). Eprouve l'OUTIL DE POSE de la regle W2-44 dans un
 #        web.config SERVI (grain P23-83, pour W2-42 etape 3). Chaque fixture est une
 #        arborescence jetable sous le repertoire temporaire ; aucun web.config du
 #        depot n'est lu en ecriture.
@@ -344,20 +349,26 @@
 #        formes, XML casse, deux sections <rewrite>, fins de ligne differentes,
 #        sauvegarde dans l'arbre servi, sonde indeterminee, octets non decodables,
 #        ...) ; P la sonde REELLE du module (-ModuleProbe auto) sur un dossier
-#        Windows et une ruche de registre FACTICES ; G la garde "web.config suivi
-#        par git" (depot reel, git absent, .git sans depot) ; R le RETOUR ARRIERE,
-#        par un module de droits factice (-AclModule) qui echoue au bon endroit,
-#        dont R5 ou la remise des droits ne fait RIEN et ne leve pas : le message
-#        doit alors dire "DROITS NON REMIS", relu et non annonce.
+#        Windows et une ruche de registre FACTICES, dont P5 : le seam d auto-test
+#        (ARGUMENTUM_W242_REGISTRY_ROOT) defini pendant une POSE est REFUSE (code 2),
+#        une ruche factice pouvant FABRIQUER un « module present » ; G la garde
+#        "web.config suivi par git" (depot reel, git absent, .git sans depot) ; R le
+#        RETOUR ARRIERE, par un module de droits factice (-AclModule) qui echoue au
+#        bon endroit, dont R5 ou la remise des droits ne fait RIEN et ne leve pas :
+#        le message doit alors dire "DROITS NON REMIS", relu et non annonce ; et R6
+#        ou le module REND LA MAIN sans lever, droits non remis : seul le
+#        descripteur RELU par l outil peut le voir.
 #        Chaque refus est DOUBLE d'un cas positif du meme instrument : un refus ne
-#        prouve que si l'instrument sait dire oui. Chaque garde a son MUTANT ROUGE,
-#        joue et mesure hors CI (fiche du 2026-12-05, section 7).
+#        prouve que si l'instrument sait dire oui. Chaque garde a son MUTANT ROUGE :
+#        la campagne complete est REJOUABLE par une commande locale
+#        (tools/2173-w242-mutant-campaign.py ; compte mesure dans la fiche du
+#        2026-12-05, section 7), et le sous-ensemble CI est rejoue par ce job.
 #        Ce que ce job NE prouve PAS : que le module est installe sur la cible (la
 #        sonde reelle lit registre / schema / appcmd ; les modes present / absent /
 #        broken sont INJECTES ici, et la sonde auto n'y voit que des dossiers et
 #        ruches factices), ni qu'un site sert en HTTPS apres la pose (sondes HTTP du
 #        jour J). ubuntu-latest ne voit PAS le descripteur de securite (A2), M22,
-#        P4 ni R1 a R5 -- Windows seulement, "non applicable" ailleurs -- et il ne
+#        P4 ni R1 a R6 -- Windows seulement, "non applicable" ailleurs -- et il ne
 #        voit pas Windows PowerShell 5.1 : ces cas sont mesures sur la machine, sur
 #        les deux interpreters. La ligne finale du banc dit sous lequel il a tourne.
 #        Cable par P23-83 (#2173). Mode isole (`-I`) : l'invocation ecrite
@@ -935,7 +946,7 @@ jobs:
   w2-42-pose-redirection-autotest:
     name: W2-42 pose tool autotest (#2173, P23-83)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -949,8 +960,9 @@ jobs:
           command -v pwsh || command -v powershell
 
       - name: Run the W2-42 pose autotest (#2173, P23-83)
-        # 175 controles ici (le bloc descripteur, Windows seulement, est declare non
-        # applicable : 221 sur le siege). OFFLINE, ~1 min. Eprouve
+        # 196 controles / 35 fixtures attendus ici (DERIVE : 185 / 33 mesures au run
+        # 47619055723 + le cas P5 ; le bloc descripteur, Windows seulement, est declare
+        # non applicable : 250 / 43 sur le siege). OFFLINE, ~1 min. Eprouve
         # l'OUTIL DE POSE de la regle W2-44 dans un web.config SERVI (W2-42 etape 3).
         # Un cas par refus de l'outil (M1 a M22), la sonde REELLE du module sur un
         # dossier Windows et une ruche de registre factices (P), la garde "web.config
@@ -959,18 +971,31 @@ jobs:
         # ne prouve que si l'instrument sait dire oui. Ne prouve ni l'installation du
         # module sur la cible (sonde INJECTEE), ni qu'un site sert en HTTPS apres la
         # pose (sondes HTTP du jour J). Ne voit pas le descripteur de securite, M22,
-        # P4 ni R1 a R5 (Windows seulement), ni Windows PowerShell 5.1 : mesures sur
+        # P4 ni R1 a R6 (Windows seulement), ni Windows PowerShell 5.1 : mesures sur
         # la machine. Ne touche aucun web.config du depot : toutes les cibles sont
         # des fixtures.
         # Rouge = l'outil ecrit autre chose que la tranche du gabarit, accepte un
-        # module absent, ecrase un reglage different, perd l'exemption ACME, ou
-        # annonce un retour arriere sans avoir relu ce qu'il a remis.
+        # module absent, ecrase un reglage different, perd l'exemption ACME, pose sur
+        # un verdict de sonde FABRIQUE par le seam d auto-test, ou annonce un retour
+        # arriere sans avoir relu ce qu'il a remis.
         run: |
           if command -v pwsh >/dev/null 2>&1; then
             pwsh -NoProfile -File docs/dnn/2173-w242-pose-redirection-https-autotest.ps1
           else
             powershell -NoProfile -File docs/dnn/2173-w242-pose-redirection-https-autotest.ps1
           fi
+        shell: bash
+
+      - name: Replay the CI subset of the mutant campaign (#2173, P24-93)
+        # Les deux mutants de la campagne que cette CI ubuntu peut VOIR : le motif git
+        # insensible a la casse (G4) et le refus de poser sur un verdict fabrique
+        # (P5). Chaque ancre est verifiee avant mutation (exactement une occurrence) ;
+        # un temoin non mute doit etre vert d'abord ; un mutant est TUE seulement si
+        # le banc sort en code non nul ET qu'un libelle rouge porte le cas attendu.
+        # Le depot n'est jamais touche : la campagne copie l'outil et le banc dans un
+        # temporaire hors de tout depot git. La campagne complete est une commande
+        # locale (38 mutants ; fiche du 2026-12-05, section 7). OFFLINE, ~3 min.
+        run: python -I tools/2173-w242-mutant-campaign.py --profil ci
         shell: bash
 
   p23-69-app60-schema:
