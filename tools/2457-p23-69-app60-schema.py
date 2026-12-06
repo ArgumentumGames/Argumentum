@@ -11,7 +11,7 @@ JSON object per output line (JSONL) in files named <query>.jsonl.
                               that F lists. A missing column is a refusal that
                               names it; nothing is guessed from a historical name.
   report --dir D              the schema document, read from the rowsets in D.
-  --self-test                 a synthetic database, five data mutants, and the
+  --self-test                 a synthetic database, six data mutants, and the
                               batteries of the statement guard.
 
 WHAT THE REPORT ANSWERS, and what it refuses to answer
@@ -28,7 +28,9 @@ WHAT THE REPORT ANSWERS, and what it refuses to answer
     values exist and none joins, the report says JOIN AT ZERO and exits 1: the
     value format is then not the one assumed, and that is not an absence.
   - the declared languages: the dimensions of the zone, with their culture codes
-    and their active flag.
+    and their active flag. The code is read from `ExternalKey` (see WHERE THE
+    CULTURE OF A DIMENSION LIVES, below); a row without one -- the zone's `Culture`
+    root -- is printed with `-` and is not a language.
 
   It does NOT say which language a translated value is in beyond the dimension
   it is attached to, and it does NOT read any content value.
@@ -38,7 +40,29 @@ THE COLUMN GATE. TsDynDataAttribute attaches to its type through `ContentTypeId`
 `AttributeSetId` instead would silently return nothing. So the tool refuses to
 emit an attribute query when the columns rowset does not list `ContentTypeId`,
 and it names `AttributeSetId` when that is what it saw. The refusal is exercised
-by the two mutants of `--self-test` that rename the column.
+by the cases of `--self-test` that rename the column.
+
+WHERE THE CULTURE OF A DIMENSION LIVES (P23-86, established 2026-12-06). The
+schema drawing of 2021 named a `CultureCode`; the 2sxc 22 table has NO such column
+-- W2-35's query failed with "invalid column name" (published 2026-12-06, #2457).
+Read at the source that built the installed assemblies (2sxc tag v22.01.00 =
+commit `0beee468`, whose EAV half is `2sic/eav-server` commit `c8f31852`, merged
+4 seconds after that tag):
+  * `TsDynDataDimension` has `DimensionId, Parent, Name, SystemKey, ExternalKey,
+    Active, ZoneId` (`TsDynDataDimension.cs`, measured by W2-35 in production).
+  * the EF model renames two of them: property `EnvironmentKey` IS column
+    `ExternalKey`, property `Key` IS column `SystemKey` (`EavDbContext.cs`).
+  * a language's code is the `EnvironmentKey`: `AddZoneDimension(name, externalKey)`
+    writes `EnvironmentKey = cultureCode` and leaves `Key` null, and language
+    resolution is `DimensionDefinition.Matches(cultureCode)`, which compares
+    `EnvironmentKey` case-insensitively (`DbDimensions.cs`, `DimensionDefinition.cs`).
+  * `SystemKey = 'Culture'` marks the ROOT row (parent of every language row), and
+    `Name` is the display name ("French"), not a code.
+The same repository already resolves cultures that way: `tools/458-eav-content-export.py`
+(`SELECT DimensionId, ExternalKey FROM TsDynDataDimension WHERE ExternalKey IN (...)`)
+and `tools/dnn_i18n/site_content_pipeline.py` ("the culture code lives in ExternalKey
+-- there is NO CultureCode column", measured 2026-10-10). A columns rowset that
+carries `CultureCode` instead of `ExternalKey` is refused, and the refusal names both.
 
 THE STATEMENT GUARD. A query leaves this tool only if it is ONE plain SELECT. The
 text is read as tokens, never as a prefix: `SELECT 1; UPDATE t SET x = NULL`
@@ -104,7 +128,7 @@ REQUIRED = {
                   'TsDynDataContentType': ('ContentTypeId', 'Name')},
     'valueshape': {'TsDynDataAttribute': ('AttributeId', 'Type', 'StaticName', 'ContentTypeId'),
                    'TsDynDataValue': ('AttributeId', 'Value')},
-    'dimensions': {'TsDynDataDimension': ('DimensionId', 'ZoneId', 'Name', 'CultureCode', 'Active')},
+    'dimensions': {'TsDynDataDimension': ('DimensionId', 'ZoneId', 'Name', 'ExternalKey', 'Active')},
 }
 
 # SQL Server and the SQLite witness share every join, filter and GROUP BY. Only
@@ -364,9 +388,15 @@ def query_valueshape(dialect='tsql'):
 
 
 def query_dimensions():
+    # The culture of a dimension is `ExternalKey` (P23-86). In 2sxc 22 the entity
+    # property is `EnvironmentKey` and the column is `ExternalKey` (EavDbContext,
+    # `dimension.Property(e => e.EnvironmentKey).HasColumnName("ExternalKey")`) ;
+    # `SystemKey` carries `Culture` on the ROOT row only (that is how a language
+    # row is recognised: its parent is the row whose SystemKey is 'Culture'), and
+    # `Name` is the display name ("French"), not a code.
     return (
         "SELECT DimensionId AS dimension_id, ZoneId AS zone_id, Name AS name,\n"
-        "       CultureCode AS culture_code, Active AS active\n"
+        "       ExternalKey AS culture_code, Active AS active\n"
         "FROM TsDynDataDimension\n"
         "ORDER BY DimensionId")
 
@@ -394,6 +424,9 @@ def gate(name, seen):
                 extra = ''
                 if c == 'ContentTypeId' and 'AttributeSetId' in present:
                     extra = " -- vu: 'AttributeSetId' (nommage EAV historique): ne pas s'y rattacher"
+                elif c == 'ExternalKey' and 'CultureCode' in present:
+                    extra = (" -- vu: 'CultureCode' (colonne d'un autre dessin): la culture d'une"
+                             " dimension se lit dans ExternalKey, jamais dans CultureCode (P23-86)")
                 missing.append('%s.%s%s' % (table, c, extra))
     if missing:
         raise Refusal("colonne(s) requise(s) absente(s) pour «%s» : %s" % (name, ', '.join(missing)))
@@ -578,8 +611,10 @@ CREATE TABLE TsDynDataValue (
     ValueId INTEGER PRIMARY KEY, EntityId INTEGER, AttributeId INTEGER, Value TEXT);
 CREATE TABLE TsDynDataValueDimension (
     ValueId INTEGER, DimensionId INTEGER, ReadOnly INTEGER);
+-- The seven columns W2-35 measured on the live table (P23-86): no CultureCode.
 CREATE TABLE TsDynDataDimension (
-    DimensionId INTEGER PRIMARY KEY, ZoneId INTEGER, Name TEXT, CultureCode TEXT, Active INTEGER);
+    DimensionId INTEGER PRIMARY KEY, Parent INTEGER, Name TEXT, SystemKey TEXT,
+    ExternalKey TEXT, Active INTEGER, ZoneId INTEGER);
 """
 
 # 377 Game Rule (3 champs, 1 entite), 376 Fallacy (2 champs dont une relation, 2 entites),
@@ -610,8 +645,11 @@ FIXTURE_DATA = [
     "INSERT INTO TsDynDataValueDimension VALUES (102,7,0)",
     "INSERT INTO TsDynDataValue VALUES (200,1,10,'00000000-0000-0000-0000-000000000003')",
     "INSERT INTO TsDynDataValue VALUES (201,2,10,'00000000-0000-0000-0000-000000000003')",
-    "INSERT INTO TsDynDataDimension VALUES (6,3,'fr-FR','fr-FR',1)",
-    "INSERT INTO TsDynDataDimension VALUES (7,3,'en-US','en-US',1)",
+    # dimensions: the zone's Culture root (SystemKey 'Culture', no ExternalKey), then
+    # two languages -- the code sits in ExternalKey, the Name is a display name.
+    "INSERT INTO TsDynDataDimension VALUES (5,NULL,'Culture Root','Culture',NULL,1,3)",
+    "INSERT INTO TsDynDataDimension VALUES (6,5,'French',NULL,'fr-FR',1,3)",
+    "INSERT INTO TsDynDataDimension VALUES (7,5,'English',NULL,'en-US',1,3)",
 ]
 
 
@@ -769,8 +807,14 @@ def self_test():
           'Name' in text and 'traduit: 1 valeur(s) sur 1 dimension(s)' in text)
     check('sain : relation Parent -> Game Rule (id 377), 1 entite',
           'relation -> Game Rule (id 377), 1 entite(s)' in text)
-    check('sain : langues declarees fr-FR et en-US',
-          'fr-FR' in text and 'en-US' in text and '2 dimension(s)' in text)
+    dim_lines = [l for l in text.splitlines() if l.strip().startswith('id ')]
+    root_line = next((l for l in dim_lines if 'Culture Root' in l), '')
+    check('sain : les codes de culture sont lus dans ExternalKey (fr-FR, en-US), pas dans Name',
+          'fr-FR' in text and 'en-US' in text and 'French' in text and 'English' in text
+          and '3 dimension(s)' in text,
+          '%d ligne(s) : %s' % (len(dim_lines), [w for w in ('fr-FR', 'en-US') if w in text]))
+    check('sain : la racine Culture, sans ExternalKey, est rendue sans code (ce n\'est pas une langue)',
+          bool(root_line) and ' - ' in root_line and 'fr-FR' not in root_line, root_line)
     check('sain : la note nomme AttributeSetId sans s\'y rattacher',
           "nommage EAV historique" in text)
     check('sain : ni type ni champ supprime dans le document',
@@ -827,6 +871,19 @@ def self_test():
     check('mutant D (dimensions ignorees) : le champ multilingue disparait',
           'traduit:' not in text_d)
 
+    # 5b. mutant F -- the wrong column for the culture: `Name` aliased as the code,
+    # the way the 2021 drawing (`CultureCode`) led one to read it. The display names
+    # are still printed, so the report is not empty -- only the CODES are gone, and
+    # that is what tells the two mappings apart.
+    sets_f = dict(sets)
+    sets_f['dimensions'] = play(
+        db, "SELECT DimensionId AS dimension_id, ZoneId AS zone_id, Name AS name, "
+            "Name AS culture_code, Active AS active FROM TsDynDataDimension")
+    text_f, _ = build_report(sets_f)
+    check('mutant F (Name lu comme code de culture) : rougit -- aucun code fr-FR ni en-US',
+          'fr-FR' not in text_f and 'en-US' not in text_f and 'French' in text_f,
+          [w for w in ('fr-FR', 'en-US') if w in text_f])
+
     # 6. the column gate
     seen_ok = cols
     try:
@@ -844,6 +901,20 @@ def self_test():
         gate_refused, gate_msg = True, str(exc)
     check('mutant E (ContentTypeId renomme en AttributeSetId) : la porte refuse et nomme la colonne',
           gate_refused and 'ContentTypeId' in gate_msg and 'AttributeSetId' in gate_msg, gate_msg)
+
+    # the same gate on the dimensions query, with the 2021 drawing's column list:
+    # `CultureCode` in place of `ExternalKey` (P23-86). This is the shape W2-35 hit
+    # in production ("invalid column name"), refused here BEFORE any statement exists.
+    seen_dims_2021 = {k: set(v) for k, v in cols.items()}
+    seen_dims_2021['TsDynDataDimension'] = (
+        (seen_dims_2021['TsDynDataDimension'] - {'ExternalKey'}) | {'CultureCode'})
+    try:
+        gate('dimensions', seen_dims_2021)
+        dims_refused, dims_msg = False, ''
+    except Refusal as exc:
+        dims_refused, dims_msg = True, str(exc)
+    check('porte : la liste du dessin 2021 (CultureCode) est refusee et nomme ExternalKey',
+          dims_refused and 'ExternalKey' in dims_msg and 'CultureCode' in dims_msg, dims_msg)
 
     # 7. the emission point: the column gate and the statement guard are crossed
     #    there, and what comes out is what `sql` prints -- nothing else.
@@ -964,6 +1035,12 @@ def self_test():
         with (tdir / 'columns-bad.jsonl').open('w', encoding='utf-8') as fh:
             for r in bad:
                 fh.write(json.dumps(r) + '\n')
+        old_dims = [dict(r, column_name='CultureCode')
+                    if (r['table_name'] == 'TsDynDataDimension' and r['column_name'] == 'ExternalKey')
+                    else r for r in sets['columns']]
+        with (tdir / 'columns-old-dims.jsonl').open('w', encoding='utf-8') as fh:
+            for r in old_dims:
+                fh.write(json.dumps(r) + '\n')
 
         rc, out, _ = run_cli('sql', '--only', 'columns')
         blocks, bad_blocks = printed_statements(out)
@@ -984,6 +1061,10 @@ def self_test():
         rc, out, err = run_cli('sql', '--columns-json', str(tdir / 'columns-bad.jsonl'))
         check('CLI colonnes renommees : code 2, refus nomme ContentTypeId et AttributeSetId',
               rc == 2 and 'ContentTypeId' in err and 'AttributeSetId' in err, (rc, err.strip()[:120]))
+
+        rc, out, err = run_cli('sql', '--columns-json', str(tdir / 'columns-old-dims.jsonl'))
+        check('CLI liste 2021 des dimensions : code 2, refus nomme ExternalKey et CultureCode',
+              rc == 2 and 'ExternalKey' in err and 'CultureCode' in err, (rc, err.strip()[:160]))
 
         rc, out, err = run_cli('sql')
         check('CLI sql sans --columns-json : code 2 (les autres requetes ne se devinent pas)',

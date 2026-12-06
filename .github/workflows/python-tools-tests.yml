@@ -329,7 +329,7 @@
 #        dans la docstring du fichier.
 #        Condition d'execution documentee dans la docstring du fichier.
 #    28. tools/2457-p23-69-app60-schema.py --self-test -- std-lib, OFFLINE,
-#        40 controles, ~0,8 s. Le numero 27 est tenu par la PR #2516 (P23-83,
+#        44 controles, ~0,8 s. Le numero 27 est tenu par la PR #2516 (P23-83,
 #        banc PowerShell de l'outil de pose W2-44) : si elle n'est pas encore
 #        fusionnee a la lecture de ce registre, le trou est voulu.
 #        Charge le lecteur de schema des types 2sxc de l'app 60 (#2457 P23-69)
@@ -341,9 +341,16 @@
 #        INFORMATION_SCHEMA.COLUMNS, et `TsDynDataAttribute.ContentTypeId`
 #        renomme en `AttributeSetId` (nommage EAV historique) est un refus qui
 #        nomme la colonne, code 2 -- jamais une jointure a zero lue comme
-#        « aucun champ ». Cinq mutants de DONNEES sont JOUES par l'auto-test
+#        « aucun champ ». Six mutants de DONNEES sont JOUES par l'auto-test
 #        (attache par AttributeSetId, type supprime compte, relation jointe sur
-#        EntityId, dimensions ignorees, colonne renommee).
+#        EntityId, dimensions ignorees, colonne renommee, `Name` lu comme code
+#        de culture).
+#        Depuis P23-86, la CULTURE D'UNE DIMENSION : la requete `dimensions`
+#        lit `ExternalKey` (propriete `EnvironmentKey` du modele EAV, la seule
+#        que `DimensionDefinition.Matches` compare et que l'ecriture d'une
+#        langue pose), et non `CultureCode` -- colonne qui n'existe pas et que
+#        la porte refuse desormais en nommant les deux (W2-35 l'a mesuree en
+#        production : « invalid column name »).
 #        Depuis P23-85, la GARDE DES INSTRUCTIONS : une requete n'est emise que
 #        si elle est UN SELECT, lu en LEXEMES et non en prefixe (« SELECT 1;
 #        UPDATE t ... » commence par SELECT) ; refuses : `;`, commentaire,
@@ -910,7 +917,7 @@ jobs:
           python -I tools/test_2457-p23-85-schema-mutations.py --self-test
 
       - name: Run the app 60 schema reader self-test (#2457, P23-69/P23-85)
-        # 40 controles, std-lib, OFFLINE, ~0,8 s. Les SELECT du lecteur de schema
+        # 44 controles, std-lib, OFFLINE, ~0,8 s. Les SELECT du lecteur de schema
         # (tools/2457-p23-69-app60-schema.py) sont joues sur une base SQLite
         # fictive : le texte T-SQL n'est PAS execute ici. Attendues ecrites a la
         # main. Deux gardes : la PORTE des colonnes (renommer ContentTypeId en
@@ -919,6 +926,10 @@ jobs:
         # lexemes : « SELECT 1; UPDATE ... » est refuse). Ne prouve pas le schema
         # reel de la base (W2-35 le joue en production), ni que la valeur d'une
         # relation est le GUID vise (le rapport sort en 1 « jointure a zero »).
+        # Depuis P23-86 la porte tient aussi les dimensions : `CultureCode` (colonne
+        # du dessin 2021, absente de la table) est refusee en nommant `ExternalKey`,
+        # qui porte la culture ; `SystemKey` ne marque que la racine 'Culture', et
+        # la requete ne s'en sert pas.
         run: python -I tools/2457-p23-69-app60-schema.py --self-test
 
   p23-70-fallacy-detail-contract:
