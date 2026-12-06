@@ -18,6 +18,10 @@ already uses at eight call sites of the same file (measured on ``cadde6b2``: lin
 The tool acts only on the path it is given. The production gesture (copying the files into the
 served skin tree) belongs to web2; this repository deploys nothing.
 
+Line endings: the patch writes the inserted block with the line ending it finds -- LF or CRLF --
+and leaves a BOM in place, so it can target the served tree (CRLF, measured by web2 on
+2026-12-05). A file whose line endings are mixed is refused rather than rewritten.
+
 Modes (the path is a positional value: it PRECEDES the flag that qualifies it)
   --simulate DIR           print the label each portal culture resolves to (writes nothing)
   --patch SRC --out DST    copy the files into DST and patch the COPIES (dry-run)
@@ -84,6 +88,16 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def line_ending(data: bytes, rel: str) -> bytes:
+    """The file's own line ending: CRLF if it carries any, LF otherwise. Mixed is refused --
+    the inserted block would then have to pick a convention the file does not hold."""
+    crlf = data.count(b"\r\n")
+    bare_lf = data.count(b"\n") - crlf
+    if crlf and bare_lf:
+        raise Precondition(f"{rel}: mixed line endings ({bare_lf} LF, {crlf} CRLF) -- nothing written")
+    return b"\r\n" if crlf else b"\n"
+
+
 def patch_ascx(data: bytes, rel: str) -> bytes:
     if data.count(OLD_ANCHOR) == 0:
         raise Precondition(f"{rel}: no hard-coded German anchor found -- already patched? nothing written")
@@ -91,30 +105,29 @@ def patch_ascx(data: bytes, rel: str) -> bytes:
         raise Precondition(f"{rel}: {data.count(OLD_ANCHOR)} occurrences of the anchor -- ambiguous; nothing written")
     if b"LocalizeString" not in data:
         raise Precondition(f"{rel}: no LocalizeString() in the file -- nothing written")
-    if data[:3] == b"\xef\xbb\xbf" or b"\r\n" in data:
-        raise Precondition(f"{rel}: BOM or CRLF -- the patch keeps the file's own convention; nothing written")
+    # A single line is replaced in place: no line ending is introduced, so a BOM or CRLF file is
+    # patched as it stands (the served tree is CRLF; measured by web2 on 2026-12-05).
     return data.replace(OLD_ANCHOR, NEW_ANCHOR)
 
 
 def patch_resx(data: bytes, culture: str, rel: str) -> bytes:
-    label = LABELS[culture]
-    if data[:3] == b"\xef\xbb\xbf" or b"\r\n" in data:
-        raise Precondition(f"{rel}: BOM or CRLF -- nothing written")
     if data.count(b"</root>") != 1:
         raise Precondition(f"{rel}: {data.count(b'</root>')} </root> -- unexpected shape; nothing written")
     if b"ToTop.Text" in data:
         raise Precondition(f"{rel}: ToTop.Text already present -- nothing written")
-    return data.replace(b"</root>", resx_block(culture) + b"</root>")
+    return data.replace(b"</root>", resx_block(culture, line_ending(data, rel)) + b"</root>")
 
 
-def resx_block(culture: str) -> bytes:
-    """The exact bytes inserted before ``</root>``: a comment and one ``ToTop.Text`` entry."""
-    return (
+def resx_block(culture: str, eol: bytes = b"\n") -> bytes:
+    """The exact bytes inserted before ``</root>``: a comment and one ``ToTop.Text`` entry,
+    written with the line ending of the file that receives them."""
+    block = (
         COMMENT
         + '  <data name="ToTop.Text" xml:space="preserve">\n'
         + f"    <value>{escape(LABELS[culture])}</value>\n"
         + "  </data>\n"
-    ).encode("utf-8")
+    )
+    return block.encode("utf-8").replace(b"\n", eol)
 
 
 def touched_files(root: pathlib.Path) -> list:
@@ -221,7 +234,8 @@ def simulate(root: pathlib.Path) -> dict:
 
 
 def write(path: pathlib.Path, text: str) -> None:
-    """UTF-8, no BOM, LF -- the convention of every file measured in the skin."""
+    """UTF-8, no BOM, LF -- the convention of the repository's own copy of the skin. The patch
+    itself preserves whatever convention the file it receives carries (see ``line_ending``)."""
     path.write_bytes(text.encode("utf-8"))
 
 
@@ -315,16 +329,49 @@ def self_test() -> int:
             pass
         expect(digest == {p: sha(p.read_bytes()) for p in touched_files(inplace)}, "refusal: bytes must not change")
 
-        # 6. mutants: CRLF resx, two anchors, missing method
-        crlf = base / "crlf"
-        shutil.copytree(src, crlf)
-        path = resx_path(crlf, "fr-FR")
-        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+        # 6. line endings: the served tree is CRLF -- the patch keeps its convention and its BOM,
+        # then `--check` holds and no bare LF is introduced
+        expect(line_ending(b"a\nb\n", "x") == b"\n", "line_ending: an LF file stays LF")
+        expect(line_ending(b"a\r\nb\r\n", "x") == b"\r\n", "line_ending: a CRLF file stays CRLF")
         try:
-            patch_tree(crlf)
-            failures.append("mutant CRLF: must be refused")
+            line_ending(b"a\nb\r\n", "x")
+            failures.append("line_ending: mixed endings must be refused")
         except Precondition:
             pass
+        expect(b"\n" not in resx_block("fr-FR", b"\r\n").replace(b"\r\n", b""),
+               "resx_block: a CRLF block must hold no bare LF")
+        crlf_src = base / "crlf-src"
+        shutil.copytree(src, crlf_src)
+        for p in touched_files(crlf_src):
+            p.write_bytes(p.read_bytes().replace(b"\n", b"\r\n"))
+        bommed = (crlf_src / SKIN_ASCX[0], resx_path(crlf_src, "zh-CN"))
+        for p in bommed:
+            p.write_bytes(b"\xef\xbb\xbf" + p.read_bytes())
+        crlf_out = base / "crlf-out"
+        crlf_out.mkdir()
+        copy_tree_files(crlf_src, crlf_out)
+        patch_tree(crlf_out)
+        expect(not check_tree(crlf_out), f"CRLF: the patched copy must hold, got {check_tree(crlf_out)}")
+        for p in touched_files(crlf_out):
+            rel = p.relative_to(crlf_out).as_posix()
+            data = p.read_bytes()
+            expect(data.count(b"\n") == data.count(b"\r\n"), f"CRLF {rel}: every LF must keep its CR")
+            if p.relative_to(crlf_out) in (pathlib.Path(SKIN_ASCX[0]), pathlib.Path(RESX_DIR) / "2shine.zh-CN.resx"):
+                expect(data[:3] == b"\xef\xbb\xbf", f"CRLF {rel}: the BOM must be preserved")
+                expect(data.count(b"\xef\xbb\xbf") == 1, f"CRLF {rel}: exactly one BOM")
+
+        # 7. mutants: mixed line endings, two anchors, missing method
+        mixed = base / "mixed"
+        shutil.copytree(crlf_src, mixed)
+        path = resx_path(mixed, "fr-FR")
+        path.write_bytes(path.read_bytes().replace(b"  </data>\r\n", b"  </data>\n", 1))
+        digest = {q: sha(q.read_bytes()) for q in touched_files(mixed)}
+        try:
+            patch_tree(mixed)
+            failures.append("mutant mixed line endings: must be refused")
+        except Precondition:
+            pass
+        expect(digest == {q: sha(q.read_bytes()) for q in touched_files(mixed)}, "mixed refusal: bytes must not change")
         two = base / "two"
         shutil.copytree(src, two)
         p = two / SKIN_ASCX[0]
