@@ -21388,6 +21388,12 @@
                         if (ext && ui.externalLink) ext.textContent = ui.externalLink;
                     })();
                     const verbLabels = ui.verbs;
+                    // #2190 (P23-90) — sens de lecture. Le gabarit porte <html lang="fr" dir="ltr">
+                    // (#457 T4b) : en ar et en fa la fleche doit pointer vers la gauche pour rester dans le sens de
+                    // lecture, sinon elle designe le mauvais noeud. Une regle, deux glyphes.
+                    const rtlDoc = (hostDoc.documentElement.getAttribute('dir') || '').toLowerCase() === 'rtl';
+                    const ARROW_TO_OBJECT = rtlDoc ? '\u2190' : '\u2192'; // vers l'objet (fin de la ligne logique)
+                    const ARROW_TO_CARD = rtlDoc ? '\u2192' : '\u2190';   // vers la fiche elle-meme (debut de la ligne)
 
                     const nodeEls = Array.prototype.slice.call(scope.querySelectorAll('g.node'));
                     const byPk = {}, byPath = {}, nodeIndex = [];
@@ -21515,7 +21521,7 @@
                         const srcRec = byPath[L.source], tgtRec = byPath[L.target];
                         linkBody.appendChild(mk(srcRec, L.source));
                         const v = hostDoc.createElement('span');
-                        v.textContent = ' — ' + L.verbLabel + ' → ';
+                        v.textContent = ' — ' + L.verbLabel + ' ' + ARROW_TO_OBJECT + ' ';
                         linkBody.appendChild(v);
                         linkBody.appendChild(mk(tgtRec, L.target));
                         linkPanel.classList.remove('hidden');
@@ -21598,12 +21604,21 @@
                         const links = (rec.path && linksByPath[rec.path]) || [];
                         if (!links.length) { relationsEl.classList.add('hidden'); return; }
                         links.slice(0, 12).forEach((L) => {
-                            const other = (L.source === rec.path) ? byPath[L.target] : byPath[L.source];
+                            // #2190 (P23-90) — SENS : la fiche est la source du lien quand il part d'elle, sa cible quand il
+                            // y arrive. Ecrire « verbe -> autre » dans les deux cas affirme l'inverse du corpus (fiche
+                            // « Appel a la pitie » : « exploite -> Demande d'exemption »). Entrante, la fleche revient vers
+                            // la fiche.
+                            const outgoing = (L.source === rec.path);
+                            const other = outgoing ? byPath[L.target] : byPath[L.source];
                             if (!other || other === rec) return;
                             const row = hostDoc.createElement('button');
                             row.type = 'button';
                             row.className = 'mm-relation';
-                            row.textContent = (L.verbLabel) + ' → ' + other.label;
+                            row.textContent = L.verbLabel + ' ' + (outgoing ? ARROW_TO_OBJECT : ARROW_TO_CARD) + ' ' + other.label;
+                            // Phrase complete en infobulle, dans la grammaire du panneau (« source — verbe -> cible »).
+                            row.title = outgoing
+                                ? rec.label + ' — ' + L.verbLabel + ' ' + ARROW_TO_OBJECT + ' ' + other.label
+                                : other.label + ' — ' + L.verbLabel + ' ' + ARROW_TO_OBJECT + ' ' + rec.label;
                             row.addEventListener('click', (ev) => {
                                 ev.stopPropagation();
                                 navigateTo(other);
