@@ -329,7 +329,7 @@
 #        dans la docstring du fichier.
 #        Condition d'execution documentee dans la docstring du fichier.
 #    28. tools/2457-p23-69-app60-schema.py --self-test -- std-lib, OFFLINE,
-#        23 controles, ~0,5 s. Le numero 27 est tenu par la PR #2516 (P23-83,
+#        40 controles, ~0,8 s. Le numero 27 est tenu par la PR #2516 (P23-83,
 #        banc PowerShell de l'outil de pose W2-44) : si elle n'est pas encore
 #        fusionnee a la lecture de ce registre, le trou est voulu.
 #        Charge le lecteur de schema des types 2sxc de l'app 60 (#2457 P23-69)
@@ -341,15 +341,31 @@
 #        INFORMATION_SCHEMA.COLUMNS, et `TsDynDataAttribute.ContentTypeId`
 #        renomme en `AttributeSetId` (nommage EAV historique) est un refus qui
 #        nomme la colonne, code 2 -- jamais une jointure a zero lue comme
-#        « aucun champ ». Cinq mutants sont JOUES par l'auto-test (attache par
-#        AttributeSetId, type supprime compte, relation jointe sur EntityId,
-#        dimensions ignorees, colonne renommee). Trois mutations de l'OUTIL
-#        lui-meme (porte desactivee, filtre des supprimes retire, jointure de
-#        relation sur EntityId) ont ete mesurees ROUGES le 05/12, hors CI.
+#        « aucun champ ». Cinq mutants de DONNEES sont JOUES par l'auto-test
+#        (attache par AttributeSetId, type supprime compte, relation jointe sur
+#        EntityId, dimensions ignorees, colonne renommee).
+#        Depuis P23-85, la GARDE DES INSTRUCTIONS : une requete n'est emise que
+#        si elle est UN SELECT, lu en LEXEMES et non en prefixe (« SELECT 1;
+#        UPDATE t ... » commence par SELECT) ; refuses : `;`, commentaire,
+#        en-tete hors SELECT, caractere hors grammaire, mot-cle reserve T-SQL
+#        hors READ_KEYWORDS (liste Microsoft du 2026-09-21 : 184 mots, plus
+#        `GO`, separateur de lot des clients). Six batteries de refus (25 cas),
+#        cinq textes sains et 20 temoins de mots autorises l'eprouvent, et un
+#        controle rejoue le m3 du merger de #2519 (`;` + `UPDATE` derriere le
+#        SELECT de `dimensions`) AU POINT D'EMISSION.
+#        Les SIX mutations de l'OUTIL lui-meme (porte desactivee, filtre des
+#        supprimes retire, jointure sur EntityId, UPDATE derriere un SELECT,
+#        garde aveuglee, garde debranchee a l'emission) sont jouees EN CI par
+#        tools/test_2457-p23-85-schema-mutations.py (~6 s) : chaque copie mutee
+#        doit rougir sur les SEULS controles ecrits a la main pour elle (R2 de
+#        NanoClaw sur #2519 : la preuve vivante d'une garde est une CI, pas un
+#        tableau dans un document). La garde et les mutations sont cablees par
+#        P23-85.
 #        Ce que ce job NE prouve PAS : le schema REEL de la base de production
 #        (W2-35 joue les SELECT la-bas), ni que la valeur d'une relation est le
 #        GUID de l'entite visee -- le rapport dit « jointure a zero » et sort
-#        en 1 si elle ne l'est pas ; il ne conclut pas une absence.
+#        en 1 si elle ne l'est pas ; il ne conclut pas une absence. La garde des
+#        instructions lit des lexemes : elle ne prouve pas la grammaire T-SQL.
 #        Cable par P23-69 (#2457). Mode isole (`-I`).
 #        Condition d'execution documentee dans la docstring du fichier.
 #    29. tools/test_2457-p23-70-fallacy-detail.py -- std-lib + `dotnet`, OFFLINE, 8 regles
@@ -879,15 +895,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Run the app 60 schema reader self-test (#2457, P23-69)
-        # 23 controles, std-lib, OFFLINE, ~0,5 s. Les SELECT du lecteur de schema
+      - name: Play the six source mutations of the reader, then the harness's own control (#2457, P23-85)
+        # Chaque mutation copie l'outil, applique UN changement textuel (ancre
+        # exactement une fois) et exige que le banc de la copie rougisse sur les
+        # SEULS controles ecrits a la main pour elle ; un mutant qui survit, qui
+        # rougit ailleurs, ou dont l'ancre a disparu, fait echouer l'etape. Le
+        # second passage juge les verdicts du harnais sur des litteraux (banc vert
+        # = survivant, rouge manquant = rouge ailleurs, plantage = sans bilan,
+        # ancre absente = instrument casse) et, devant l'outil SAIN, lit les six
+        # mutants VERT : sans lui, un harnais qui imprimerait ROUGE a tout coup
+        # passerait pour une preuve.
+        run: |
+          python -I tools/test_2457-p23-85-schema-mutations.py
+          python -I tools/test_2457-p23-85-schema-mutations.py --self-test
+
+      - name: Run the app 60 schema reader self-test (#2457, P23-69/P23-85)
+        # 40 controles, std-lib, OFFLINE, ~0,8 s. Les SELECT du lecteur de schema
         # (tools/2457-p23-69-app60-schema.py) sont joues sur une base SQLite
         # fictive : le texte T-SQL n'est PAS execute ici. Attendues ecrites a la
-        # main. Le controle qui compte est la PORTE des colonnes : renommer
-        # ContentTypeId en AttributeSetId est un refus code 2 qui nomme la
-        # colonne, jamais une jointure a zero. Ne prouve pas le schema reel de
-        # la base (W2-35 le joue en production), ni que la valeur d'une relation
-        # est le GUID vise (le rapport sort en 1 « jointure a zero »).
+        # main. Deux gardes : la PORTE des colonnes (renommer ContentTypeId en
+        # AttributeSetId est un refus code 2 qui nomme la colonne, jamais une
+        # jointure a zero) et la GARDE DES INSTRUCTIONS (un seul SELECT, lu en
+        # lexemes : « SELECT 1; UPDATE ... » est refuse). Ne prouve pas le schema
+        # reel de la base (W2-35 le joue en production), ni que la valeur d'une
+        # relation est le GUID vise (le rapport sort en 1 « jointure a zero »).
         run: python -I tools/2457-p23-69-app60-schema.py --self-test
 
   p23-70-fallacy-detail-contract:
