@@ -89,8 +89,13 @@ L'arrêt n'a pas saccagé la récolte déjà faite : les `.harvest.json` écrits
 
 | Jeu | Langues | Faces | Dos | Dpi |
 | --- | --- | ---: | ---: | ---: |
-| Rules | **6 sur 8** : `ar en es fr pt ru` | **15** (attendu 15) | 0 | 300 |
-| Memo | `fr en pt` | **1** | **1** | 300 |
+| Rules | **8 sur 8** : `ar en es fa fr pt ru zh` | **15** (attendu 15) | 0 | 300 |
+| Memo | `en es fr pt` | **1** | **1** | 300 |
+
+Chaque fichier a été relu par `json.load` puis compté (`Faces.Images` / `Backs.Images`). ⚠️ Un
+décompte antérieur, écrit dans une première version de cette note, donnait « Rules × 6 langues,
+Memo × 3 » : il avait été pris **avant** que les deux dernières langues du jeu Rules soient
+écrites par l'essai suivant. Le chiffre juste est celui du tableau, re-mesuré sur les 12 fichiers.
 
 La récolte des **Fallacies** n'a **rien** laissé : coupée avant l'écriture du fichier, ce qui est le
 comportement attendu (l'écriture est par jeu de cartes, en fin de jeu).
