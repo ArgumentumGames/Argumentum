@@ -55,15 +55,24 @@
   Windows PowerShell 5.1. Writes ONLY under -Out, which must not exist -- and, when -Out gives its
   files the AI flag, ONE disposable fixture root under the temporary directory of the session.
 
+  With -SkipMutants the internal mutants are not played, and a NOTE says so: the bench is then used to
+  judge an externally mutated copy of the launcher (see .PARAMETER SkipMutants).
+
 .PARAMETER Launcher
   The launcher under test. Default: 131-pose-gardee.ps1 of this directory.
+
+.PARAMETER SkipMutants
+  Do not play the internal mutants (T13-T16, T22, T23). Meant for an EXTERNALLY mutated copy given
+  through -Launcher: the internal mutants anchor on lines that such a mutation may have removed, and
+  their absence must not abort the run. The mutated launcher is then judged on the other cases alone.
 
 .EXAMPLE
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\131-pose-gardee-autotest.ps1 -Out D:\scratch\pose-gardee
 #>
 param(
     [string]$Launcher = '',
-    [Parameter(Mandatory = $true)][string]$Out
+    [Parameter(Mandatory = $true)][string]$Out,
+    [switch]$SkipMutants
 )
 
 $ErrorActionPreference = 'Stop'
@@ -500,38 +509,43 @@ function Mutant([int]$n, [string]$from, [string]$to, [string]$from2 = '', [strin
 }
 
 Reset-Fixture
-$m1 = Mutant 1 "if (`$min -lt 60 -or `$min -ge 350) { Refuse ('hors fenetre 01:00-05:50 locale : ' + `$t0.ToString('HH:mm')) 10 }" "if (`$false) { Refuse 'neutralise' 10 }"
-$r = Run $m1 (New-FixtureArgs 'm1' @('-Apply', '-NowForTest', $OUTW))
-Check ($r.code -eq 0 -and (Sha $cfg) -eq $resSha) 'T13 MUTANT 1 (gate 0 neutralised) : the out-of-window case WRITES the pinned result, T4 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
-Reset-Fixture
+if ($SkipMutants) {
+    'NOTE|mutants internes non joues (-SkipMutants) : le lanceur passe par -Launcher est juge sur les seuls cas'
+}
+else {
+    $m1 = Mutant 1 "if (`$min -lt 60 -or `$min -ge 350) { Refuse ('hors fenetre 01:00-05:50 locale : ' + `$t0.ToString('HH:mm')) 10 }" "if (`$false) { Refuse 'neutralise' 10 }"
+    $r = Run $m1 (New-FixtureArgs 'm1' @('-Apply', '-NowForTest', $OUTW))
+    Check ($r.code -eq 0 -and (Sha $cfg) -eq $resSha) 'T13 MUTANT 1 (gate 0 neutralised) : the out-of-window case WRITES the pinned result, T4 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
+    Reset-Fixture
 
-$m2 = Mutant 2 'if ($pin0.size -ne $ExpectedSize -or $pin0.sha -cne $ExpectedSha) {' 'if ($false) {' 'if ($pin1.sha -cne $ExpectedSha) { Refuse' 'if ($false) { Refuse'
-$r = Run $m2 (New-FixtureArgs 'm2' @('-Apply', '-NowForTest', $IN, '-ExpectedSha', ('1' * 64)))
-Check ((Sha $cfg) -eq $resSha) 'T14 MUTANT 2 (gates 2 and 4 neutralised) : the wrong-pin case WRITES; the backup is then judged against the caller wrong pin, exit 3, T7 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
-Reset-Fixture
+    $m2 = Mutant 2 'if ($pin0.size -ne $ExpectedSize -or $pin0.sha -cne $ExpectedSha) {' 'if ($false) {' 'if ($pin1.sha -cne $ExpectedSha) { Refuse' 'if ($false) { Refuse'
+    $r = Run $m2 (New-FixtureArgs 'm2' @('-Apply', '-NowForTest', $IN, '-ExpectedSha', ('1' * 64)))
+    Check ((Sha $cfg) -eq $resSha) 'T14 MUTANT 2 (gates 2 and 4 neutralised) : the wrong-pin case WRITES; the backup is then judged against the caller wrong pin, exit 3, T7 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
+    Reset-Fixture
 
-$m3 = Mutant 3 'if ($diff -ge 0) {' 'if ($false) {'
-$r = Run $m3 (New-FixtureArgs 'm3' @('-Apply', '-NowForTest', $IN, '-Reference', $refBad))
-Check ($r.code -eq 0 -and (Sha $cfg) -eq $resSha) 'T15 MUTANT 3 (reference comparison neutralised) : the altered-reference case WRITES, T8 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
-Reset-Fixture
+    $m3 = Mutant 3 'if ($diff -ge 0) {' 'if ($false) {'
+    $r = Run $m3 (New-FixtureArgs 'm3' @('-Apply', '-NowForTest', $IN, '-Reference', $refBad))
+    Check ($r.code -eq 0 -and (Sha $cfg) -eq $resSha) 'T15 MUTANT 3 (reference comparison neutralised) : the altered-reference case WRITES, T8 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
+    Reset-Fixture
 
-$m4 = Mutant 4 'if ($m.Groups[1].Value -cne $ResultSha -or [int]$s.Groups[2].Value -ne $ResultSize -or [int]$s.Groups[1].Value -ne $ExpectedSize) {' 'if ($false) {'
-$r = Run $m4 (New-FixtureArgs 'm4' @('-Apply', '-NowForTest', $IN, '-ResultSha', ('2' * 64)))
-Check ((Sha $cfg) -eq $resSha) 'T16 MUTANT 4 (announced-result pin neutralised) : the wrong-result case WRITES the result, T9 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
-Reset-Fixture
+    $m4 = Mutant 4 'if ($m.Groups[1].Value -cne $ResultSha -or [int]$s.Groups[2].Value -ne $ResultSize -or [int]$s.Groups[1].Value -ne $ExpectedSize) {' 'if ($false) {'
+    $r = Run $m4 (New-FixtureArgs 'm4' @('-Apply', '-NowForTest', $IN, '-ResultSha', ('2' * 64)))
+    Check ((Sha $cfg) -eq $resSha) 'T16 MUTANT 4 (announced-result pin neutralised) : the wrong-result case WRITES the result, T9 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
+    Reset-Fixture
 
-$m5 = Mutant 5 'if ($pin1.rights -cne $pin0.rights) { Refuse' 'if ($false) { Refuse'
-$env:W231_STUB_MODE = 'rights'
-$r = Run $m5 ($stubBase + @('-Apply', '-NowForTest', $IN))
-Check ((Sha $cfg) -eq $resSha) 'T22 MUTANT 5 (the rights refusal of gate 4 neutralised -- ai-01 K3) : the rights-moved case WRITES, T19 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
-Reset-Fixture
+    $m5 = Mutant 5 'if ($pin1.rights -cne $pin0.rights) { Refuse' 'if ($false) { Refuse'
+    $env:W231_STUB_MODE = 'rights'
+    $r = Run $m5 ($stubBase + @('-Apply', '-NowForTest', $IN))
+    Check ((Sha $cfg) -eq $resSha) 'T22 MUTANT 5 (the rights refusal of gate 4 neutralised -- ai-01 K3) : the rights-moved case WRITES, T19 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
+    Reset-Fixture
 
-$m6 = Mutant 6 "if (`$pin2.rights -cne `$pin0.rights) { `$warn += 'les droits du fichier ne sont pas ceux d avant l ecriture' }" "if (`$false) { `$warn += 'les droits du fichier ne sont pas ceux d avant l ecriture' }"
-$env:W231_STUB_MODE = 'rightsapply'
-$r = Run $m6 ($stubBase + @('-Apply', '-NowForTest', $IN))
-Check ($r.code -eq 0 -and $r.out.Contains('EFFECTUE') -and -not $r.out.Contains('ATTENTION : les droits du fichier')) 'T23 MUTANT 6 (the rights comparison of the verdict neutralised) : EFFECTUE without ATTENTION, T21 falls' ('exit ' + $r.code + ' ' + $r.out)
-$env:W231_STUB_MODE = ''
-Reset-Fixture
+    $m6 = Mutant 6 "if (`$pin2.rights -cne `$pin0.rights) { `$warn += 'les droits du fichier ne sont pas ceux d avant l ecriture' }" "if (`$false) { `$warn += 'les droits du fichier ne sont pas ceux d avant l ecriture' }"
+    $env:W231_STUB_MODE = 'rightsapply'
+    $r = Run $m6 ($stubBase + @('-Apply', '-NowForTest', $IN))
+    Check ($r.code -eq 0 -and $r.out.Contains('EFFECTUE') -and -not $r.out.Contains('ATTENTION : les droits du fichier')) 'T23 MUTANT 6 (the rights comparison of the verdict neutralised) : EFFECTUE without ATTENTION, T21 falls' ('exit ' + $r.code + ' ' + $r.out)
+    $env:W231_STUB_MODE = ''
+    Reset-Fixture
+}
 
 # ---- T17 the fake secret marker is printed by no run
 Check (-not $script:Leaked) 'T17 the fake secret marker is printed by NO run' 'marker leaked'
