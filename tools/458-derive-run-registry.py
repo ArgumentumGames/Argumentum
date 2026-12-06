@@ -9,8 +9,9 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``f912c512717169e8``,
-    depuis P24-83 suite (#2472) le 04/12 ; avant : ``0b7832e9fa653ccb`` (P24-83, #2472, 03/12),
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``2f46bf9e2123e884``,
+    depuis W2-52 (#2471) le 06/12 ; avant : ``f912c512717169e8`` (P24-83 suite, #2472, 04/12),
+    ``0b7832e9fa653ccb`` (P24-83, #2472, 03/12),
     ``339ed8cb5cb3fd49`` (P24-82, #2173, 02/12),
     ``f6e002faf4897bc8`` (P24-81, 02/12),
     ``69299b1e3ea8359b`` (P24-73),
@@ -23,9 +24,14 @@ Auto-checks (each one a STOP, exit non nul) :
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = 8b6e913645ae9d4e86de0b5d522398b79279fa243ad3b8c6f9217f7559f20676 (1 083 600 octets).
+  sha256 = f22e43ca4197f0af06bc33f25c61524684e6c187b064ca31c2c1a260be0c6c75 (1 083 600 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
-  - f912c512… (1 092 426 octets) : celle en tête, P24-83 suite (#2472, 04/12) après la correction
+  - 2f46bf9e… (1 092 426 octets) : celle en tête, W2-52 (#2471, 06/12) après le ré-épinglage
+    des 63 liens d'images servis de ``981e5233`` (commit qu'aucune branche distante ne porte)
+    vers ``1c426377`` (ancêtre de master ; blobs identiques 7/7) — 14 lignes, 63 cellules
+    (fr 14 ; en/ru/pt/es/ar/fa/zh 7 chacune), 0 octet de différence de longueur ;
+    673 -> 21 -> 652 inchangé ;
+  - f912c512… (1 092 426 octets) : la précédente, P24-83 suite (#2472, 04/12) après la correction
     typographique du texte resté HORS de sa balise dans les 7 profils de l'accueil (app 33 ;
     0 octet — même longueur d'octets) : 35 cellules, une par profil et par langue
     (en 7, ru 7, pt 7, es 7, zh 7 ; ar et fa sans occurrence) — le geste corrige le défaut
@@ -66,7 +72,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == 'f912c512717169e8', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == '2f46bf9e2123e884', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
