@@ -11,7 +11,8 @@ JSON object per output line (JSONL) in files named <query>.jsonl.
                               that F lists. A missing column is a refusal that
                               names it; nothing is guessed from a historical name.
   report --dir D              the schema document, read from the rowsets in D.
-  --self-test                 a synthetic database, and four mutants.
+  --self-test                 a synthetic database, five data mutants, and the
+                              batteries of the statement guard.
 
 WHAT THE REPORT ANSWERS, and what it refuses to answer
 
@@ -39,19 +40,38 @@ emit an attribute query when the columns rowset does not list `ContentTypeId`,
 and it names `AttributeSetId` when that is what it saw. The refusal is exercised
 by the two mutants of `--self-test` that rename the column.
 
-EXIT CODES. sql: 0, 2 when a required column is missing, 1 on an unreadable
-input. report: 0 document printed, 1 inconsistent input or a join at zero,
-2 nothing to read. --self-test: 0 all mutants caught, 1 one survived.
+THE STATEMENT GUARD. A query leaves this tool only if it is ONE plain SELECT. The
+text is read as tokens, never as a prefix: `SELECT 1; UPDATE t SET x = NULL`
+starts with SELECT and carries two statements. Refused: a `;` (the tool appends
+the one terminator when it prints), a comment (a comment can hide a lexeme), a
+first word other than SELECT, a character outside the grammar the emitted queries
+are made of, and any reserved keyword of T-SQL outside READ_KEYWORDS. The
+reserved list is Microsoft's own for SQL Server (learn.microsoft.com, "Reserved
+Keywords (Transact-SQL)", SQL Server 2025, page last updated 2026-09-21, read
+2026-12-06: 184 words), plus GO -- not a T-SQL keyword, but a batch separator for
+the clients that run these statements. Every keyword READ_KEYWORDS allows beyond
+the ones the queries use is carried by a witness statement in `--self-test`: an
+allowance without a case would be a hole nobody exercises (P23-85, #2457).
+
+EXIT CODES. sql: 0, 2 when a required column is missing or a query is refused by
+the statement guard, 1 on an unreadable input. report: 0 document printed, 1
+inconsistent input or a join at zero, 2 nothing to read. --self-test: 0 every
+control passes, 1 one of them is red.
 
 Execution condition: no artefact, no database server, no network. The self-test
 plays the statements on an in-memory SQLite database built here, with the same
 text as for SQL Server except four scalar expressions (DIALECTS). The T-SQL
-syntax itself is NOT executed: no SQL Server is reachable offline.
+syntax itself is NOT executed: no SQL Server is reachable offline. The TOOL's own
+source mutations (a guard neutralised, a DML slipped behind a SELECT) are played
+by tools/test_2457-p23-85-schema-mutations.py, wired in CI: that harness copies
+this file and mutates the COPY -- what a self-test inside this file cannot do to
+itself.
 """
 import argparse
 import collections
 import json
 import pathlib
+import re
 import sqlite3
 import sys
 
@@ -98,7 +118,167 @@ DIALECTS = {
 
 
 class Refusal(Exception):
-    """A required column is absent: the query is not emitted."""
+    """A required column is absent, or the text is not one plain SELECT: the
+    query is not emitted."""
+
+
+# --------------------------------------------------------------- statement guard
+# The reserved keywords of T-SQL, taken from Microsoft's page "Reserved Keywords
+# (Transact-SQL)", SQL Server 2025 (view=sql-server-ver17, page last updated
+# 2026-09-21, read 2026-12-06), transcribed by machine and PINNED by a control of
+# --self-test: a word dropped from this constant would be accepted silently.
+# 'WITHIN' is not here: the page reserves it only inside WITHIN GROUP, whose
+# GROUP is a keyword a SELECT of ours already needs.
+RESERVED_KEYWORDS = frozenset("""
+    ADD ALL ALTER AND ANY AS ASC AUTHORIZATION BACKUP BEGIN BETWEEN BREAK BROWSE
+    BULK BY CASCADE CASE CHECK CHECKPOINT CLOSE CLUSTERED COALESCE COLLATE COLUMN
+    COMMIT COMPUTE CONSTRAINT CONTAINS CONTAINSTABLE CONTINUE CONVERT CREATE CROSS
+    CURRENT CURRENT_DATE CURRENT_TIME CURRENT_TIMESTAMP CURRENT_USER CURSOR DATABASE
+    DBCC DEALLOCATE DECLARE DEFAULT DELETE DENY DESC DISK DISTINCT DISTRIBUTED
+    DOUBLE DROP DUMP ELSE END ERRLVL ESCAPE EXCEPT EXEC EXECUTE EXISTS EXIT EXTERNAL
+    FETCH FILE FILLFACTOR FOR FOREIGN FREETEXT FREETEXTTABLE FROM FULL FUNCTION GOTO
+    GRANT GROUP HAVING HOLDLOCK IDENTITY IDENTITYCOL IDENTITY_INSERT IF IN INDEX
+    INNER INSERT INTERSECT INTO IS JOIN KEY KILL LEFT LIKE LINENO LOAD MERGE
+    NATIONAL NOCHECK NONCLUSTERED NOT NULL NULLIF OF OFF OFFSETS ON OPEN
+    OPENDATASOURCE OPENQUERY OPENROWSET OPENXML OPTION OR ORDER OUTER OVER PERCENT
+    PIVOT PLAN PRECISION PRIMARY PRINT PROC PROCEDURE PUBLIC RAISERROR READ READTEXT
+    RECONFIGURE REFERENCES REPLICATION RESTORE RESTRICT RETURN REVERT REVOKE RIGHT
+    ROLLBACK ROWCOUNT ROWGUIDCOL RULE SAVE SCHEMA SECURITYAUDIT SELECT
+    SEMANTICKEYPHRASETABLE SEMANTICSIMILARITYDETAILSTABLE SEMANTICSIMILARITYTABLE
+    SESSION_USER SET SETUSER SHUTDOWN SOME STATISTICS SYSTEM_USER TABLE TABLESAMPLE
+    TEXTSIZE THEN TO TOP TRAN TRANSACTION TRIGGER TRUNCATE TRY_CONVERT TSEQUAL UNION
+    UNIQUE UNPIVOT UPDATE UPDATETEXT USE USER VALUES VARYING VIEW WAITFOR WHEN WHERE
+    WHILE WITH WRITETEXT
+""".split())
+
+# The only reserved keywords a query of this tool may use: the 21 the queries
+# below are made of, plus 20 of the read-only grammar, each one carried by a
+# witness statement of --self-test (READ_WITNESS). Everything else is refused:
+# UPDATE, DELETE, INTO, FOR (NEXT VALUE FOR advances a sequence), EXEC,
+# OPENROWSET, WAITFOR, SET, MERGE, TRUNCATE, WRITETEXT...
+READ_KEYWORDS = frozenset("""
+    ALL AND AS ASC BETWEEN BY CASE COALESCE CONVERT CROSS DESC DISTINCT ELSE END
+    EXCEPT EXISTS FROM FULL GROUP HAVING IN INNER INTERSECT IS JOIN LEFT LIKE NOT
+    NULL NULLIF ON OR ORDER OUTER RIGHT SELECT THEN TOP UNION WHEN WHERE
+""".split())
+
+# The punctuation a query is made of, and nothing else: the grammar is an
+# allow-list, so a character it does not name is refused rather than tolerated.
+PUNCTUATION = frozenset('(),.=+*')
+
+# Not a T-SQL keyword, but a batch separator for the clients that run these
+# statements (sqlcmd, SSMS, the ODBC drivers): refused as a word, so a statement
+# cannot be followed by a second batch.
+BATCH_SEPARATORS = frozenset({'GO'})
+
+# Everything a query may not carry, as a CLOSURE over the official list rather
+# than as a hand-written deny-list: WRITETEXT, UPDATETEXT or OFFSETS would be
+# missing from any list written by hand.
+REFUSED_KEYWORDS = (RESERVED_KEYWORDS - READ_KEYWORDS) | BATCH_SEPARATORS
+
+# One token at a time, and something is always consumed: whitespace, a comment
+# (line or block, the block's terminator optional so an unclosed one is still a
+# comment), a semicolon, a string literal ('' escapes the quote), a quoted
+# identifier, a word, a number, or ONE character -- which the grammar then judges.
+TOKEN = re.compile(
+    r"(?P<ws>\s+)"
+    r"|(?P<comment>--[^\n]*|/\*(?:.*?\*/|.*))"
+    r"|(?P<semi>;)"
+    r"|(?P<str>'(?:[^']|'')*')"
+    r'|(?P<qid>"[^"]*"|\[[^\]]*\])'
+    r"|(?P<word>[A-Za-z_][A-Za-z_0-9]*)"
+    r"|(?P<num>\d+(?:\.\d+)?)"
+    r"|(?P<punct>\S)",
+    re.DOTALL)
+
+
+def lex_statement(sql):
+    """The tokens of `sql` -- (kind, text, line) -- and the first reason it is
+    not ONE plain SELECT (None when it is). Reading stops at the first problem.
+
+    A prefix test is what P23-69 shipped and #2519's merger caught: a `;` and an
+    `UPDATE` behind the SELECT of `dimensions` starts with SELECT and left the
+    control green (the m3 mutant). The text is therefore read from the first
+    character to the last, and every reserved keyword of the body is judged --
+    `SELECT 1 UPDATE t SET a = 1` carries no semicolon and is still two
+    statements."""
+    tokens, line, pos = [], 1, 0
+    while pos < len(sql):
+        m = TOKEN.match(sql, pos)
+        kind, text = m.lastgroup, m.group()
+        if kind == 'ws':
+            line += text.count('\n')
+            pos = m.end()
+            continue
+        if kind == 'comment':
+            return tokens, 'commentaire ligne %d : un commentaire peut cacher un lexeme' % line
+        if kind == 'semi':
+            return tokens, ('point-virgule ligne %d : deux instructions -- le terminateur est '
+                            "ajoute a l'impression" % line)
+        if kind == 'punct' and text not in PUNCTUATION:
+            if text in '\'"[':
+                return tokens, 'litteral ou identifiant cite non ferme ligne %d' % line
+            return tokens, ('caractere hors grammaire «%s» ligne %d : la grammaire est %s'
+                            % (text, line, ' '.join(sorted(PUNCTUATION))))
+        tokens.append((kind, text, line))
+        line += text.count('\n')
+        pos = m.end()
+    if not tokens:
+        return tokens, 'requete vide'
+    kind, text, tok_line = tokens[0]
+    if kind != 'word' or text.upper() != 'SELECT':
+        return tokens, 'en-tete «%s» ligne %d : une requete commence par SELECT' % (text, tok_line)
+    for kind, text, tok_line in tokens:
+        if kind == 'word' and text.upper() in REFUSED_KEYWORDS:
+            return tokens, ('mot-cle «%s» ligne %d : reserve, refuse dans une requete'
+                            % (text.upper(), tok_line))
+    return tokens, None
+
+
+def single_statement_problem(sql):
+    """Why `sql` is not ONE plain SELECT, or None."""
+    _tokens, problem = lex_statement(sql)
+    return problem
+
+
+def words_in_statement(sql):
+    """The upper-cased word tokens of `sql`, and its problem (None when clean)."""
+    tokens, problem = lex_statement(sql)
+    return {text.upper() for kind, text, _line in tokens if kind == 'word'}, problem
+
+
+def one_select(name, sql):
+    """`sql` leaves the tool for the query `name` only if it is one plain SELECT.
+    A refusal exits 2 from `main`, as the column gate does: nothing is printed,
+    so no half-guarded statement is copied by an operator."""
+    problem = single_statement_problem(sql)
+    if problem:
+        raise Refusal('requete «%s» refusee par la garde des instructions : %s' % (name, problem))
+    return sql
+
+
+def printed_statements(out):
+    """The statements a `sql` run printed -- terminator removed -- and the blocks
+    that are not exactly one terminated SELECT. A block is read from its `-- name`
+    header, the way an operator copies it out of the terminal."""
+    blocks = []
+    for line in out.splitlines():
+        if line.startswith('-- '):
+            blocks.append([line[3:].strip(), []])
+        elif blocks:
+            blocks[-1][1].append(line)
+    statements, bad = [], []
+    for name, lines in blocks:
+        text = '\n'.join(lines).strip()
+        if not text.endswith(';'):
+            bad.append('%s : pas de terminateur' % name)
+            continue
+        body = text[:-1]
+        problem = single_statement_problem(body)
+        if problem:
+            bad.append('%s : %s' % (name, problem))
+        statements.append((name, body))
+    return statements, bad
 
 
 # --------------------------------------------------------------------------- sql
@@ -225,24 +405,27 @@ def emit(only, seen, dialect):
     for name in names:
         if name == 'types':
             gate('types', seen)
-            out.append((name, query_types()))
+            sql = query_types()
         elif name == 'attributes':
             gate('attributes', seen)
-            out.append((name, query_attributes()))
+            sql = query_attributes()
         elif name == 'translations':
             gate('translations', seen)
-            out.append((name, query_translations()))
+            sql = query_translations()
         elif name == 'relations':
             gate('relations', seen)
-            out.append((name, query_relations(dialect)))
+            sql = query_relations(dialect)
         elif name == 'valueshape':
             gate('valueshape', seen)
-            out.append((name, query_valueshape(dialect)))
+            sql = query_valueshape(dialect)
         elif name == 'dimensions':
             gate('dimensions', seen)
-            out.append((name, query_dimensions()))
+            sql = query_dimensions()
         else:
             raise Refusal('requete inconnue: %s' % name)
+        # One emission point, both guards: a caller cannot get a text past the
+        # column gate and hand it on unchecked.
+        out.append((name, one_select(name, sql)))
     return out
 
 
@@ -447,17 +630,112 @@ def play(db, sql):
 
 
 def fixture_sets():
+    """The synthetic database, and the rowsets of the queries AS THE TOOL EMITS
+    THEM for the witness dialect: the column gate and the statement guard crossed,
+    the text `sql --dialect sqlite` would print. A query a guard refuses is not
+    played -- its rowset stays empty -- and the refusal is returned so that a
+    control SEES it, instead of the bench dying on an unrelated index error."""
     db = build_fixture()
-    sets = {
-        'columns': play(db, query_columns('sqlite')),
-        'types': play(db, query_types()),
-        'attributes': play(db, query_attributes()),
-        'translations': play(db, query_translations()),
-        'relations': play(db, query_relations('sqlite')),
-        'valueshape': play(db, query_valueshape('sqlite')),
-        'dimensions': play(db, query_dimensions()),
-    }
-    return db, sets
+    sets, refused = {}, None
+    try:
+        columns = play(db, one_select('columns', query_columns('sqlite')))
+        seen = columns_by_table(columns)
+        sets['columns'] = columns
+        for name in QUERIES:
+            sets[name] = play(db, emit(name, seen, 'sqlite')[0][1])
+    except Refusal as exc:
+        refused = str(exc)
+        for name in ('columns',) + QUERIES:
+            sets.setdefault(name, [])
+    return db, sets, refused
+
+
+# The statement guard's cases, grouped by rule: a rule whose every case passes
+# reads as one line. The fourth field is the fragment the refusal must carry -- a
+# refusal for ANOTHER reason would not prove that rule fires.
+REFUSED_CASES = (
+    ('point-virgule', "un DML derriere le SELECT de dimensions (le m3 d'ai-01, #2519)",
+     'SELECT DimensionId FROM TsDynDataDimension; UPDATE TsDynDataValue SET Value = NULL',
+     'point-virgule'),
+    ('point-virgule', "le terminateur ecrit dans le texte (le tool l'ajoute a l'impression)",
+     'SELECT 1;', 'point-virgule'),
+    ('point-virgule', 'deux instructions en minuscules',
+     'select 1; update t set x = null', 'point-virgule'),
+    ('commentaire', 'un commentaire de ligne', 'SELECT 1 -- rien', 'commentaire'),
+    ('commentaire', 'un commentaire de bloc', 'SELECT /* ; */ 1', 'commentaire'),
+    ('commentaire', 'un commentaire de bloc non ferme', 'SELECT 1 /*', 'commentaire'),
+    ('en-tete', 'une instruction qui ne commence pas par SELECT', 'UPDATE t SET a = 1', 'en-tete'),
+    ('en-tete', 'une CTE devant un DELETE', 'WITH x AS (SELECT 1) DELETE FROM t', 'en-tete'),
+    ('en-tete', 'MERGE', 'MERGE t USING u ON 1 = 1', 'en-tete'),
+    ('en-tete', 'WAITFOR', "WAITFOR DELAY '00:00:01'", 'en-tete'),
+    ('en-tete', 'EXEC en tete', 'EXEC sp_who', 'en-tete'),
+    ('mot-cle', 'SELECT INTO', 'SELECT * INTO t2 FROM t', 'INTO'),
+    ('mot-cle', 'un mot-cle DML derriere un SELECT, sans point-virgule',
+     'SELECT 1 UPDATE t SET a = 1', 'UPDATE'),
+    ('mot-cle', 'un mot-cle reserve en minuscules dans le corps',
+     'SELECT delete FROM t', 'DELETE'),
+    ('mot-cle', 'NEXT VALUE FOR avance une sequence', 'SELECT NEXT VALUE FOR s', 'FOR'),
+    ('mot-cle', 'EXEC derriere un SELECT', 'SELECT 1 EXEC sp_who', 'EXEC'),
+    ('mot-cle', 'OPENROWSET(BULK ...)',
+     "SELECT * FROM OPENROWSET(BULK 'x', SINGLE_CLOB) AS r", 'OPENROWSET'),
+    ('mot-cle', 'le separateur de lot GO', 'SELECT 1\nGO\nUPDATE t SET a = 1', 'GO'),
+    ('hors grammaire', 'un litteral non ferme', "SELECT 'abc", 'non ferme'),
+    ('hors grammaire', 'un caractere que les requetes n emploient pas',
+     'SELECT 1 ?', 'hors grammaire'),
+    ('hors grammaire', 'un sigil de variable', 'SELECT @x', 'hors grammaire'),
+    ('hors grammaire', 'un espace de largeur nulle, invisible a la lecture',
+     'SELECT 1\u200b', 'hors grammaire'),
+    ('hors grammaire', 'un operateur hors de la grammaire',
+     'SELECT a - b FROM t', 'hors grammaire'),
+    ('vide', 'un texte vide', '', 'vide'),
+    ('vide', 'des espaces seuls', ' \n\t ', 'vide'),
+)
+
+GUARD_RULES = (
+    ('point-virgule', 'deux instructions (point-virgule)'),
+    ('commentaire', 'un commentaire'),
+    ('en-tete', "un en-tete qui n'est pas SELECT"),
+    ('mot-cle', 'un mot-cle reserve hors READ_KEYWORDS'),
+    ('hors grammaire', 'un caractere hors grammaire ou un litteral non ferme'),
+    ('vide', 'une requete vide'),
+)
+
+# What the guard must LET THROUGH, including the places where a keyword sits
+# inside a literal, or only LOOKS like one: two of these would be refused by a
+# naive word scan, and each reddens a guard that forgets to skip literals.
+ACCEPTED_CASES = (
+    ('un mot-cle dans un litteral est inerte', "SELECT 'UPDATE t SET a = 1' AS texte"),
+    ('un identifiant qui commence par un mot-cle', 'SELECT UpdatedAt FROM t'),
+    ('un identifiant entre crochets nommant un mot-cle', 'SELECT [UPDATE] FROM t'),
+    ('un identifiant entre guillemets nommant un mot-cle', 'SELECT "UPDATE" FROM t'),
+    ('une sous-requete', 'SELECT a FROM t WHERE a IN (SELECT b FROM u)'),
+)
+
+# Every READ keyword the queries above do NOT use is carried here, and the
+# control checks that its witness really carries it: an allowance is a promise
+# with a case, never a promise in a comment.
+READ_WITNESS = {
+    'ALL': 'SELECT 1 AS a UNION ALL SELECT 2',
+    'ASC': 'SELECT a FROM t ORDER BY a ASC',
+    'BETWEEN': 'SELECT a FROM t WHERE a BETWEEN 1 AND 2',
+    'COALESCE': 'SELECT COALESCE(a, 0) AS a FROM t',
+    'CROSS': 'SELECT * FROM a CROSS JOIN b',
+    'DESC': 'SELECT a FROM t ORDER BY a DESC',
+    'EXCEPT': 'SELECT 1 EXCEPT SELECT 2',
+    'EXISTS': 'SELECT a FROM t WHERE EXISTS (SELECT 1 FROM u)',
+    'FULL': 'SELECT * FROM a FULL JOIN b ON 1 = 1',
+    'HAVING': 'SELECT a FROM t GROUP BY a HAVING COUNT(*) = 1',
+    'INNER': 'SELECT * FROM a INNER JOIN b ON 1 = 1',
+    'INTERSECT': 'SELECT 1 INTERSECT SELECT 2',
+    'LIKE': "SELECT a FROM t WHERE a LIKE 'x%'",
+    'NOT': 'SELECT a FROM t WHERE a IS NOT NULL',
+    'NULLIF': 'SELECT NULLIF(a, 0) AS a FROM t',
+    'OR': 'SELECT a FROM t WHERE a = 1 OR a = 2',
+    'OUTER': 'SELECT * FROM a LEFT OUTER JOIN b ON 1 = 1',
+    'RIGHT': 'SELECT * FROM a RIGHT JOIN b ON 1 = 1',
+    'TOP': 'SELECT TOP 1 a FROM t',
+    'UNION': 'SELECT 1 UNION SELECT 2',
+}
 
 
 def self_test():
@@ -466,7 +744,9 @@ def self_test():
     def check(label, ok, detail=''):
         checks.append((label, bool(ok), detail))
 
-    db, sets = fixture_sets()
+    db, sets, refused_at_load = fixture_sets()
+    check('temoin : les 7 textes passent la porte ET la garde des instructions, puis sont joues',
+          refused_at_load is None, refused_at_load)
 
     cols = columns_by_table(sets['columns'])
     check('colonnes lues : AttributeSetId ET ContentTypeId sur TsDynDataAttribute',
@@ -480,10 +760,11 @@ def self_test():
           "3 vivant(s), 1 supprime(s) ecarte(s)" in text)
     check('sain : Fallacy 2 champs vivants (Ghost supprime ecarte), 2 entites',
           'Fallacy (id 376' in text and '2 champ(s) vivant(s), 2 entite(s) vivante(s)' in text)
-    section = text[text.index('-- Fallacy'):]
+    section = text[text.index('-- Fallacy'):] if '-- Fallacy' in text else ''
     section = section[:section.index('-- ', 3)] if '-- ' in section[3:] else section
     check('sain : ordre du document = SortOrder (Parent puis Name)',
-          section.index('Parent') < section.index('Name'), section)
+          'Parent' in section and 'Name' in section and section.index('Parent') < section.index('Name'),
+          section)
     check('sain : champ multilingue rendu (Name, 1 valeur sur 1 dimension)',
           'Name' in text and 'traduit: 1 valeur(s) sur 1 dimension(s)' in text)
     check('sain : relation Parent -> Game Rule (id 377), 1 entite',
@@ -492,6 +773,9 @@ def self_test():
           'fr-FR' in text and 'en-US' in text and '2 dimension(s)' in text)
     check('sain : la note nomme AttributeSetId sans s\'y rattacher',
           "nommage EAV historique" in text)
+    check('sain : ni type ni champ supprime dans le document',
+          '-- Old' not in text and 'Ghost' not in text,
+          [w for w in ('-- Old', 'Ghost') if w in text])
 
     # 2. mutant A -- attach by AttributeSetId (the historical mis-naming). The
     # rows carry AttributeSetId under the key the report reads, so every type
@@ -561,16 +845,105 @@ def self_test():
     check('mutant E (ContentTypeId renomme en AttributeSetId) : la porte refuse et nomme la colonne',
           gate_refused and 'ContentTypeId' in gate_msg and 'AttributeSetId' in gate_msg, gate_msg)
 
-    # 7. exit of the gate on a complete rowset
+    # 7. the emission point: the column gate and the statement guard are crossed
+    #    there, and what comes out is what `sql` prints -- nothing else.
+    emitted_t, emitted_s, refusal = [], [], None
     try:
-        emitted = emit(None, seen_ok, 'tsql')
-        check('emission : 6 requetes', [n for n, _ in emitted] == list(QUERIES), [n for n, _ in emitted])
-        check('emission : chaque requete est un SELECT',
-              all(sql.lstrip().upper().startswith('SELECT') for _, sql in emitted))
+        emitted_t = emit(None, seen_ok, 'tsql')
     except Refusal as exc:
-        check('emission : 6 requetes', False, str(exc))
+        refusal = str(exc)
+    check('emission : 6 requetes (tsql) sous la garde des instructions',
+          refusal is None and [n for n, _ in emitted_t] == list(QUERIES),
+          refusal or [n for n, _ in emitted_t])
+    refusal_s = None
+    try:
+        emitted_s = emit(None, seen_ok, 'sqlite')
+    except Refusal as exc:
+        refusal_s = str(exc)
+    check('emission : 6 requetes (sqlite) sous la garde des instructions',
+          refusal_s is None and [n for n, _ in emitted_s] == list(QUERIES),
+          refusal_s or [n for n, _ in emitted_s])
+    check('emission : chaque texte emis repasse la garde des instructions',
+          refusal is None and refusal_s is None
+          and all(single_statement_problem(sql) is None for _, sql in emitted_t + emitted_s))
 
-    # 8. the command line itself: exit codes are only what a process returns
+    # 8. the guard WIRED: a guard nothing calls protects nothing. The dimensions
+    #    query carries the merger's m3 here, and the refusal must come out of emit.
+    saved_dimensions = query_dimensions
+    globals()['query_dimensions'] = lambda: saved_dimensions() + \
+        '; UPDATE TsDynDataValue SET Value = NULL'
+    try:
+        try:
+            emit(None, seen_ok, 'tsql')
+            wired, wired_detail = False, 'ACCEPTEE'
+        except Refusal as exc:
+            wired, wired_detail = 'point-virgule' in str(exc), str(exc)
+    finally:
+        globals()['query_dimensions'] = saved_dimensions
+    check("garde : a l'emission, un DML derriere le SELECT de dimensions est refuse (le m3 d'ai-01)",
+          wired, wired_detail)
+
+    # 9. the guard on its own: every rule refuses its cases with its own message,
+    #    the read-only vocabulary passes, and every allowance has a case.
+    for rule, title in GUARD_RULES:
+        cases = [c for c in REFUSED_CASES if c[0] == rule]
+        details = []
+        for _rule, why, sql, fragment in cases:
+            problem = single_statement_problem(sql) or ''
+            if fragment not in problem:
+                details.append('%s -> %s' % (why, problem or 'ACCEPTEE'))
+        check('garde : refuse %s (%d cas)' % (title, len(cases)), not details, ' ; '.join(details))
+
+    admitted = []
+    for why, sql in ACCEPTED_CASES:
+        problem = single_statement_problem(sql)
+        if problem:
+            admitted.append('%s -> %s' % (why, problem))
+    check('garde : accepte %d textes sains (litteral inerte, identifiant proche, cite, sous-requete)'
+          % len(ACCEPTED_CASES), not admitted, ' ; '.join(admitted))
+
+    witnesses = []
+    for keyword, statement in sorted(READ_WITNESS.items()):
+        words, problem = words_in_statement(statement)
+        if problem or keyword not in words:
+            witnesses.append('%s -> %s' % (keyword, problem or 'mot absent du temoin'))
+    check('garde : les %d mots autorises hors requetes emises passent par leur temoin'
+          % len(READ_WITNESS), not witnesses, ' ; '.join(witnesses))
+
+    # The ten texts the tool WRITES (both dialects), read from their builders: the
+    # vocabulary controls below are about the grammar of those texts, not about
+    # what the guard let through -- a guard that emits nothing must not be able to
+    # make the grammar look smaller than it is.
+    built_texts = [
+        ('columns', query_columns('tsql')), ('columns', query_columns('sqlite')),
+        ('types', query_types()), ('attributes', query_attributes()),
+        ('translations', query_translations()),
+        ('relations', query_relations('tsql')), ('relations', query_relations('sqlite')),
+        ('valueshape', query_valueshape('tsql')), ('valueshape', query_valueshape('sqlite')),
+        ('dimensions', query_dimensions()),
+    ]
+
+    emitted_words = set()
+    for _name, sql in built_texts:
+        emitted_words |= words_in_statement(sql)[0]
+    without_case = sorted(k for k in READ_KEYWORDS if k not in emitted_words and k not in READ_WITNESS)
+    check('garde : aucun mot autorise sans usage dans une requete emise ni temoin',
+          not without_case, without_case)
+
+    check('garde : READ_KEYWORDS est inclus dans la liste reservee',
+          not (READ_KEYWORDS - RESERVED_KEYWORDS), sorted(READ_KEYWORDS - RESERVED_KEYWORDS))
+
+    punctuation = set()
+    for _name, sql in built_texts:
+        punctuation |= {t for kind, t, _line in lex_statement(sql)[0]
+                        if kind == 'punct' and t in PUNCTUATION}
+    check('garde : chaque caractere de la grammaire est utilise par une requete emise',
+          PUNCTUATION <= punctuation, sorted(PUNCTUATION - punctuation))
+
+    check('garde : la liste reservee porte %d mots (page Microsoft du 2026-09-21)'
+          % len(RESERVED_KEYWORDS), len(RESERVED_KEYWORDS) == 184, len(RESERVED_KEYWORDS))
+
+    # 10. the command line itself: exit codes are only what a process returns
     import subprocess
     import tempfile
 
@@ -593,12 +966,20 @@ def self_test():
                 fh.write(json.dumps(r) + '\n')
 
         rc, out, _ = run_cli('sql', '--only', 'columns')
-        check('CLI sql --only columns : code 0 et un SELECT',
-              rc == 0 and out.startswith('-- columns') and 'INFORMATION_SCHEMA.COLUMNS' in out)
+        blocks, bad_blocks = printed_statements(out)
+        check('CLI sql --only columns : code 0, un SELECT qui passe la garde',
+              rc == 0 and out.startswith('-- columns') and 'INFORMATION_SCHEMA.COLUMNS' in out
+              and len(blocks) == 1 and not bad_blocks, (rc, bad_blocks))
+
+        rc, out, _ = run_cli('sql', '--only', 'columns', '--dialect', 'sqlite')
+        blocks, bad_blocks = printed_statements(out)
+        check('CLI sql --only columns --dialect sqlite : code 0, un SELECT qui passe la garde',
+              rc == 0 and len(blocks) == 1 and not bad_blocks, (rc, bad_blocks))
 
         rc, out, err = run_cli('sql', '--columns-json', str(tdir / 'columns.jsonl'))
-        check('CLI sql --columns-json : code 0 et 6 requetes',
-              rc == 0 and out.count('-- ') == 6, (rc, out.count('-- ')))
+        blocks, bad_blocks = printed_statements(out)
+        check('CLI sql --columns-json : code 0, 6 blocs qui passent la garde',
+              rc == 0 and len(blocks) == 6 and not bad_blocks, (rc, bad_blocks or len(blocks)))
 
         rc, out, err = run_cli('sql', '--columns-json', str(tdir / 'columns-bad.jsonl'))
         check('CLI colonnes renommees : code 2, refus nomme ContentTypeId et AttributeSetId',
@@ -644,21 +1025,21 @@ def main(argv=None):
         return self_test()
 
     if args.cmd == 'sql':
-        if args.only == 'columns':
-            print('-- columns')
-            print(query_columns(args.dialect) + ';')
-            return 0
-        if not args.columns_json:
-            print('-- columns')
-            print(query_columns(args.dialect) + ';')
-            print('', file=sys.stderr)
-            print('-- les autres requetes demandent --columns-json (la sortie de `sql --only columns`,'
-                  ' une ligne JSON par ligne ci-dessus)', file=sys.stderr)
-            return 2
-        rows = read_jsonl(pathlib.Path(args.columns_json))
-        seen = columns_by_table(rows)
         try:
-            emitted = emit(args.only, seen, args.dialect)
+            columns = one_select('columns', query_columns(args.dialect))
+            if args.only == 'columns':
+                print('-- columns')
+                print(columns + ';')
+                return 0
+            if not args.columns_json:
+                print('-- columns')
+                print(columns + ';')
+                print('', file=sys.stderr)
+                print('-- les autres requetes demandent --columns-json (la sortie de `sql --only columns`,'
+                      ' une ligne JSON par ligne ci-dessus)', file=sys.stderr)
+                return 2
+            rows = read_jsonl(pathlib.Path(args.columns_json))
+            emitted = emit(args.only, columns_by_table(rows), args.dialect)
         except Refusal as exc:
             print('REFUS: %s' % exc, file=sys.stderr)
             return 2
