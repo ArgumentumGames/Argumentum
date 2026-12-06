@@ -28,8 +28,8 @@
   },
   "dependencies": {
     "bootstrap": "^4.4.1",
-    "make-fetch-happen": "^15.0.5",
-    "pacote": "^21.5.0",
+    "make-fetch-happen": "^16.0.2",
+    "pacote": "^22.0.2",
     "slidetoggle": "^3.2.2",
     "webpack-dev-server": "^5.2.6"
   }
