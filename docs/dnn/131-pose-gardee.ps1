@@ -20,6 +20,11 @@
   The verdict is read on the CONTENT: the served file must equal the pinned result (EFFECTUE), the
   original (NON POSE), or there is an anomaly. An exit code alone never decides.
 
+  The rights are compared by a FINGERPRINT of the descriptor (owner, group, inheritance flag,
+  sorted rules -- the tool's own definition, 2398-acl-preserve.ps1), never by the raw SDDL text:
+  its control flags (AI, AR) say how the DACL was built, not who may do what, and the write of an
+  inherited file makes AI appear while the ACEs and the owner stay identical (ai-01, 2026-12-06).
+
   Without -Apply the launcher only runs gates 1 to 4 and never writes into the served root. It
   writes the reference (-SaveReference) and the apply log (LogDir), and nowhere else.
 
@@ -62,10 +67,31 @@ function Refuse([string]$msg, [int]$code) {
     '=> rien n a ete ecrit par ce lanceur'
     exit $code
 }
+function Rights-FingerprintOfAcl($acl) {
+    # The rights that MATTER, on the ACL object and not on the SDDL text: owner, group,
+    # inheritance flag and the sorted rules. The control flags of the SDDL (AI, AR) are NOT
+    # rights: they say how the DACL was built, not who may do what. Measured 2026-12-06
+    # (ai-01, PR #2529): the write makes the flag AI appear on an inherited file, the ACEs and
+    # the owner being identical -- comparing the raw SDDL then reads a rights change that is
+    # not one. This is the very definition the tool uses (2398-acl-preserve.ps1), so the
+    # launcher and the tool can no longer disagree about the same file.
+    $ownerSid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+    $groupSid = ''
+    try { $groupSid = $acl.GetGroup([System.Security.Principal.SecurityIdentifier]).Value } catch { $groupSid = '' }
+    $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) | ForEach-Object {
+            '{0}|{1}|{2}|{3}' -f $_.IdentityReference.Value, [long]$_.FileSystemRights, [int]$_.AccessControlType, [int]$_.IsInherited
+        } | Sort-Object)
+    $text = 'O=' + $ownerSid + '|G=' + $groupSid + '|P=' + [int]$acl.AreAccessRulesProtected + '|' + ($rules -join ';')
+    $h = [System.Security.Cryptography.SHA256]::Create()
+    try { return ([System.BitConverter]::ToString($h.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($text))) -replace '-', '').ToLowerInvariant() }
+    finally { $h.Dispose() }
+}
+function Rights-Fingerprint([string]$p) {
+    return Rights-FingerprintOfAcl (Get-Acl -LiteralPath $p)
+}
 function Get-Pin([string]$p) {
     $i = Get-Item -LiteralPath $p
-    $acl = Get-Acl -LiteralPath $p
-    return @{ size = $i.Length; sha = (Sha $p); sddl = $acl.Sddl; mtime = $i.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss') }
+    return @{ size = $i.Length; sha = (Sha $p); rights = (Rights-Fingerprint $p); mtime = $i.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss') }
 }
 function Invoke-Tool([string[]]$extra) {
     if (-not $extra) { $extra = @() }
@@ -105,7 +131,7 @@ $cfg = Join-Path $Root 'web.config'
 if (-not (Test-Path -LiteralPath $cfg -PathType Leaf)) { Refuse ('web.config introuvable : ' + $cfg) 12 }
 $pin0 = Get-Pin $cfg
 if ($pin0.size -ne $ExpectedSize -or $pin0.sha -cne $ExpectedSha) { Refuse ('le fichier servi differe de l epingle : ' + $pin0.size + ' o ' + $pin0.sha + ' (epingle ' + $ExpectedSize + ' o ' + $ExpectedSha.Substring(0, 16) + ')') 12 }
-'porte 2 OK : epingle ' + $pin0.size + ' o ' + $pin0.sha.Substring(0, 16) + ' | mtime ' + $pin0.mtime
+'porte 2 OK : epingle ' + $pin0.size + ' o ' + $pin0.sha.Substring(0, 16) + ' | droits ' + $pin0.rights.Substring(0, 16) + ' | mtime ' + $pin0.mtime
 
 # ---- gate 3: the dry run of this instant equals the published reference, clock line excepted
 $dry = Invoke-Tool @()
@@ -138,7 +164,7 @@ if ($m.Groups[1].Value -cne $ResultSha -or [int]$s.Groups[2].Value -ne $ResultSi
 # ---- gate 4: the dry run wrote nothing
 $pin1 = Get-Pin $cfg
 if ($pin1.sha -cne $ExpectedSha) { Refuse 'le fichier servi a bouge pendant l essai a blanc -- arret' 14 }
-if ($pin1.sddl -cne $pin0.sddl) { Refuse 'les droits du fichier servi ont bouge pendant l essai a blanc -- arret' 14 }
+if ($pin1.rights -cne $pin0.rights) { Refuse 'les droits du fichier servi ont bouge pendant l essai a blanc (proprietaire, groupe, heritage, regles) -- arret' 14 }
 
 ''
 if (-not $Apply) {
@@ -164,7 +190,7 @@ $pin2 = Get-Pin $cfg
 if ($pin2.sha -ceq $ResultSha -and $pin2.size -eq $ResultSize) {
     $warn = @()
     if ($ap.code -ne 0) { $warn += ('l outil a sorti ' + $ap.code + ' alors que le contenu est le resultat valide') }
-    if ($pin2.sddl -cne $pin0.sddl) { $warn += 'les droits du fichier ne sont pas ceux d avant l ecriture' }
+    if ($pin2.rights -cne $pin0.rights) { $warn += 'les droits du fichier ne sont pas ceux d avant l ecriture' }
     $bakOk = $false
     $bakName = ''
     if (Test-Path -LiteralPath $dir -PathType Container) {
@@ -173,7 +199,7 @@ if ($pin2.sha -ceq $ResultSha -and $pin2.size -eq $ResultSize) {
         }
     }
     if (-not $bakOk) { $warn += 'AUCUNE sauvegarde identique a l original dans ' + $dir }
-    'EFFECTUE : web.config servi ' + $ExpectedSize + ' o -> ' + $pin2.size + ' o | sha256 ' + $pin2.sha.Substring(0, 16) + ' | droits identiques : ' + ($pin2.sddl -ceq $pin0.sddl) + ' | sauvegarde valide : ' + $bakOk + ' ' + $bakName
+    'EFFECTUE : web.config servi ' + $ExpectedSize + ' o -> ' + $pin2.size + ' o | sha256 ' + $pin2.sha.Substring(0, 16) + ' | droits identiques : ' + ($pin2.rights -ceq $pin0.rights) + ' ' + $pin2.rights.Substring(0, 16) + ' | sauvegarde valide : ' + $bakOk + ' ' + $bakName
     'redemarrage du domaine d application attendu (pas d iisreset) | retour arriere : Copy-Item -LiteralPath "' + $bakName + '" -Destination "' + $cfg + '" -Force'
     foreach ($w in $warn) { 'ATTENTION : ' + $w }
     if ($warn.Count -gt 0) { exit 3 }

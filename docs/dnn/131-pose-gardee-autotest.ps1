@@ -33,9 +33,27 @@
   T15 MUTANT 3 (gate 3 comparison neutralised): the altered-reference case writes - T8's criterion falls
   T16 MUTANT 4 (gate 3 pin of the announced result neutralised): the wrong-result case WRITES the
       result; the verdict then says ANOMALIE under the caller's wrong pin - T9's criterion falls
+  T19 the rights move DURING the dry run (the double adds one ACE after the tool has printed):
+      REFUSE (14), nothing written, no backup
+  T20 only a CONTROL FLAG moves during the dry run (the double re-applies the inheritance: AI
+      appears, the rules do not move): the gates pass, the write is done, the rights are judged
+      identical - this is the case ai-01 met on 2026-12-06
+  T21 the rights move AFTER a valid write: EFFECTUE with ATTENTION (3), the content is the result
+  T22 MUTANT 5 (the rights refusal of gate 4 neutralised -- ai-01's K3, which survived the bench of
+      the first version): the rights-moved case WRITES - T19's criterion falls
+  T23 MUTANT 6 (the rights comparison of the verdict neutralised): the rights-moved-after-write case
+      is reported EFFECTUE without ATTENTION - T21's criterion falls
   T17 the fake secret marker is printed by NO run
 
-  Windows PowerShell 5.1. Writes ONLY under -Out, which must not exist.
+  The rights are those of the tool (2398-acl-preserve.ps1, dot-sourced here): owner, group,
+  inheritance flag, sorted rules. The SDDL control flags (AI, AR) are not rights. ai-01 measured on
+  2026-12-06 that a file whose DACL does not carry AI gets it with the write, the ACEs and the
+  owner being identical: a bench comparing the raw SDDL then fails on such a seat and passes on
+  another. So the bench builds its fixture root in a zone whose files do NOT carry AI when the seat
+  has one (-Out first, then the temporary directory of the session), and says which one it took.
+
+  Windows PowerShell 5.1. Writes ONLY under -Out, which must not exist -- and, when -Out gives its
+  files the AI flag, ONE disposable fixture root under the temporary directory of the session.
 
 .PARAMETER Launcher
   The launcher under test. Default: 131-pose-gardee.ps1 of this directory.
@@ -71,6 +89,27 @@ function Run([string]$launcherPath, [string[]]$extra) {
     $out = & powershell.exe @args_ | Out-String
     if ($out.Contains('SYNTHETIC-SECRET-MARKER')) { $script:Leaked = $true }
     return @{ code = $LASTEXITCODE; out = $out }
+}
+
+# The rights, as the TOOL computes them: 2398-acl-preserve.ps1 is dot-sourced here, so the bench
+# compares with the very definition the write uses (owner, group, inheritance flag, sorted rules).
+# The SDDL control flags (AI, AR) are NOT rights: they say how the DACL was built.
+$aclModule = Join-Path $PSScriptRoot '2398-acl-preserve.ps1'
+if (-not (Test-Path -LiteralPath $aclModule -PathType Leaf)) { 'RESULT|FAIL|acl-module-absent'; exit 1 }
+. $aclModule
+function Dacl-Control([string]$sddl) { [regex]::Match($sddl, 'D:([A-Z]*)\(').Groups[1].Value }
+function Norm-Sddl([string]$sddl) {
+    $c = Dacl-Control $sddl
+    if (-not $c) { return $sddl }
+    return $sddl.Replace('D:' + $c + '(', 'D:' + ($c -replace 'AI|AR', '') + '(')
+}
+function Test-ZoneWithoutAi([string]$dir) {
+    $probe = Join-Path $dir ('pose-gardee-probe-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        [System.IO.File]::WriteAllText($probe, 'probe')
+        return ((Dacl-Control (Get-Acl -LiteralPath $probe).Sddl) -notmatch 'AI')
+    } catch { return $false }
+    finally { Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue }
 }
 
 $nl = "`r`n"
@@ -116,12 +155,26 @@ $resSize = $want.Length
 $hasher = [System.Security.Cryptography.SHA256]::Create()
 $resSha = ([System.BitConverter]::ToString($hasher.ComputeHash($want))).Replace('-', '').ToLowerInvariant()
 
-$root = Join-Path $Out 'root'
+# Where the fixture root lives. A file whose DACL does not carry the AI control flag gets it with
+# the write (ai-01, 2026-12-06) : the ACEs and the owner stay identical, the SDDL text changes.
+# A bench that compares the raw SDDL therefore fails on such a seat and passes on another. The
+# bench takes a zone whose files do NOT carry AI when the seat has one, and says which one it took.
+$zone = $null
+foreach ($z in (@($Out, $env:TEMP, $env:TMP) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -Unique)) {
+    if (Test-ZoneWithoutAi $z) { $zone = $z; break }
+}
+$zoneWithoutAi = $false
+if ($zone) { $zoneWithoutAi = $true } else { $zone = $Out }
+if ($zone -eq $Out) { $root = Join-Path $Out 'root' } else { $root = Join-Path $zone ('pose-gardee-root-' + [guid]::NewGuid().ToString('N')) }
+'FIXTURE|racine ' + $root + ' | zone ' + $(if ($zone -eq $Out) { '-Out' } else { $zone }) + ' | zone sans AI : ' + $zoneWithoutAi
 $cfg = Join-Path $root 'web.config'
 
 function Reset-Fixture {
     New-Item -ItemType Directory -Path (Join-Path $root 'bin') -Force | Out-Null
     [System.IO.File]::WriteAllText((Join-Path $root 'bin\DotNetNuke.dll'), 'SYNTHETIC - not an assembly')
+    # the file is RECREATED, not overwritten : an overwrite keeps the descriptor of the previous
+    # case (and the AI flag the write put there), a new file carries the fresh inheritance of its zone
+    if (Test-Path -LiteralPath $cfg) { Remove-Item -LiteralPath $cfg -Force }
     [System.IO.File]::WriteAllBytes($cfg, [byte[]]($bomBytes + $utf8.GetBytes($base)))
     # a fixed mtime: the dry run names it, and gate 3 compares that line too - a fixture rewritten
     # at another wall-clock second would make a VALID reference refuse, which is the gate doing
@@ -133,6 +186,9 @@ Reset-Fixture
 $orig = Sha $cfg
 $origSize = (Get-Item -LiteralPath $cfg).Length
 $sddl0 = (Get-Acl -LiteralPath $cfg).Sddl
+$ctl0 = Dacl-Control $sddl0
+$rights0 = (Get-FileDescriptor -Path $cfg).Sha256
+'FIXTURE|web.config temoin : D:' + $ctl0 + ' | empreinte outil ' + $rights0.Substring(0, 16) + ' | sans AI : ' + ($ctl0 -notmatch 'AI')
 
 $tool = Join-Path $PSScriptRoot '131-entetes-durcissement.ps1'
 if (-not (Test-Path -LiteralPath $tool)) { 'RESULT|FAIL|tool-absent'; exit 1 }
@@ -242,6 +298,8 @@ Check ($r.code -eq 13 -and $r.out.Contains('differe du resultat epingle')) 'T9 a
 Check ((Sha $cfg) -eq $orig) 'T9 another announced result writes nothing' 'file changed'
 
 # ---- T10 the apply on the fixture
+$sddlBefore = (Get-Acl -LiteralPath $cfg).Sddl
+$rightsBefore = (Get-FileDescriptor -Path $cfg).Sha256
 $r = Run $Launcher (New-FixtureArgs 't10' @('-Apply', '-NowForTest', $IN))
 Check ($r.code -eq 0 -and $r.out.Contains('EFFECTUE')) 'T10 apply exit 0 and says EFFECTUE' ('exit ' + $r.code + ' ' + $r.out)
 $after = [System.IO.File]::ReadAllBytes($cfg)
@@ -253,7 +311,19 @@ $bakDir = Join-Path $Out 'backups\t10'
 $baks = @()
 if (Test-Path -LiteralPath $bakDir) { $baks = @(Get-ChildItem -LiteralPath $bakDir -Filter '*.bak' -File -Recurse) }
 Check ($baks.Count -eq 1 -and (Sha $baks[0].FullName) -eq $orig) 'T10 exactly one backup, identical to the original' ('backups ' + $baks.Count)
-Check ((Get-Acl -LiteralPath $cfg).Sddl -eq $sddl0) 'T10 the descriptor of the file is unchanged' 'descriptor changed'
+$sddlAfter = (Get-Acl -LiteralPath $cfg).Sddl
+$ctlAfter = Dacl-Control $sddlAfter
+$rightsAfter = (Get-FileDescriptor -Path $cfg).Sha256
+Check ($rightsAfter -ceq $rightsBefore) 'T10 the rights are those of before the write (the tool definition: owner, group, inheritance, rules)' ('avant ' + $rightsBefore + ' apres ' + $rightsAfter)
+Check ((Norm-Sddl $sddlAfter) -ceq (Norm-Sddl $sddlBefore)) 'T10 the descriptor of the file is unchanged, control flags excepted' ('avant D:' + (Dacl-Control $sddlBefore) + ' apres D:' + $ctlAfter)
+$fp = [regex]::Match($r.out, '\| droits ([0-9a-f]{16}) \|')
+Check ($fp.Success -and $rightsBefore.StartsWith($fp.Groups[1].Value)) 'T10 the fingerprint the launcher prints is the tool one' ('lanceur ' + $fp.Groups[1].Value + ' outil ' + $rightsBefore.Substring(0, 16))
+if ((Dacl-Control $sddlBefore) -notmatch 'AI' -and $ctlAfter -match 'AI') {
+    # the case ai-01 met : the write makes AI appear, the rights do not move
+    Check ($r.code -eq 0 -and $r.out.Contains('droits identiques : True')) 'T10c the flag AI APPEARED with the write and the rights were judged identical' ('exit ' + $r.code)
+} else {
+    'NOTE|T10c not exercised on this seat : the fixture already carried AI before the write (D:' + (Dacl-Control $sddlBefore) + ' -> D:' + $ctlAfter + ')'
+}
 
 # ---- T11 a second apply: the pin moved
 $r = Run $Launcher (New-FixtureArgs 't10' @('-Apply', '-NowForTest', $IN))
@@ -276,8 +346,37 @@ param(
 )
 $real = $env:W231_REAL_TOOL
 if (-not ($Root.StartsWith($env:W231_FIXTURE_PREFIX, [System.StringComparison]::OrdinalIgnoreCase))) { 'STUB REFUSE : racine hors du banc'; exit 9 }
+$mode = $env:W231_STUB_MODE
+# The hook of the bench on the RIGHTS of the served file : the very write of the tool (a new
+# descriptor, the inheritance re-applied -- this is what makes the AI flag appear), with or
+# without one more explicit ACE. Nothing else is touched.
+function Set-HookRights([string]$p, [bool]$addAce) {
+    $o = Get-Acl -LiteralPath $p
+    $n = New-Object System.Security.AccessControl.FileSecurity
+    $n.SetAccessRuleProtection($o.AreAccessRulesProtected, $false)
+    foreach ($r in @($o.GetAccessRules($true, $false, [System.Security.Principal.SecurityIdentifier]))) {
+        [void]$n.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($r.IdentityReference, $r.FileSystemRights, $r.InheritanceFlags, $r.PropagationFlags, $r.AccessControlType)))
+    }
+    if ($addAce) {
+        $sid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-545')
+        [void]$n.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($sid, 'ReadAndExecute', 'Allow')))
+    }
+    $n.SetOwner($o.GetOwner([System.Security.Principal.SecurityIdentifier]))
+    $n.SetGroup($o.GetGroup([System.Security.Principal.SecurityIdentifier]))
+    Set-Acl -LiteralPath $p -AclObject $n
+}
 $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $real, '-Root', $Root, '-Palier', $Palier)
-if (-not $Apply -or $env:W231_STUB_MODE -eq 'real') {
+if ($mode -eq 'rights' -or $mode -eq 'flag' -or $mode -eq 'rightsapply') {
+    if ($Apply) { $a += @('-BackupDir', $BackupDir, '-Apply') }
+    $out = & powershell.exe @a | Out-String
+    $c = $LASTEXITCODE
+    # the tool has printed : the dry run still equals the reference, the rights are read AFTER it
+    if ((-not $Apply -and $mode -eq 'rights') -or ($Apply -and $mode -eq 'rightsapply')) { Set-HookRights (Join-Path $Root 'web.config') $true }
+    if (-not $Apply -and $mode -eq 'flag') { Set-HookRights (Join-Path $Root 'web.config') $false }
+    $out
+    exit $c
+}
+if (-not $Apply -or $mode -eq 'real') {
     if ($Apply) { $a += @('-BackupDir', $BackupDir, '-Apply') }
     & powershell.exe @a
     exit $LASTEXITCODE
@@ -303,7 +402,7 @@ switch ($env:W231_STUB_MODE) {
 [System.IO.File]::WriteAllText($stub, $stubText, $utf8)
 $stubSha = Sha $stub
 $env:W231_REAL_TOOL = $tool
-$env:W231_FIXTURE_PREFIX = $Out
+$env:W231_FIXTURE_PREFIX = $root
 $stubRef = Join-Path $Out 'reference-stub.txt'
 
 function New-StubArgs([string]$bakName, [string[]]$extra) {
@@ -346,6 +445,45 @@ $r = Run $Launcher ($stubBase + @('-Apply', '-NowForTest', $IN))
 Check ($r.code -eq 3 -and $r.out.Contains('EFFECTUE') -and $r.out.Contains('ATTENTION : l outil a sorti 7')) 'T12 a tool exiting 7 after a valid write : EFFECTUE + ATTENTION (3)' ('exit ' + $r.code + ' ' + $r.out)
 $env:W231_STUB_MODE = ''
 
+# ---- T19 the rights move DURING the dry run : REFUSE (14), nothing written
+Reset-Fixture
+$rightsT19 = (Get-FileDescriptor -Path $cfg).Sha256
+$env:W231_STUB_MODE = 'rights'
+$r = Run $Launcher ((New-StubArgs 't19' @()) + @('-Apply', '-NowForTest', $IN))
+Check ($r.code -eq 14 -and $r.out.Contains('REFUS (14)') -and $r.out.Contains('les droits du fichier servi ont bouge pendant l essai a blanc')) 'T19 the rights move during the dry run : REFUSE (14)' ('exit ' + $r.code + ' ' + $r.out)
+Check ((Sha $cfg) -eq $orig) 'T19 the rights-moved case writes nothing' 'file changed'
+Check (-not (Test-Path -LiteralPath (Join-Path $Out 'backups\t19'))) 'T19 the rights-moved case creates no backup directory' 'backup dir exists'
+Check ((Get-FileDescriptor -Path $cfg).Sha256 -cne $rightsT19) 'T19 the hook really moved the rights (one more explicit rule)' 'the hook was inert'
+
+# ---- T20 only a CONTROL FLAG moves during the dry run : the gates pass, rights judged identical
+Reset-Fixture
+$sddlT20 = (Get-Acl -LiteralPath $cfg).Sddl
+$ctlT20 = Dacl-Control $sddlT20
+$env:W231_STUB_MODE = 'flag'
+$r = Run $Launcher ((New-StubArgs 't20a' @()) + @('-NowForTest', $IN))
+Check ($r.code -eq 0 -and $r.out.Contains('PORTES OK') -and $r.out.Contains('ESSAI : rien n a ete ecrit')) 'T20 only a control flag moves during the dry run : the gates pass' ('exit ' + $r.code + ' ' + $r.out)
+Check ((Sha $cfg) -eq $orig) 'T20 the flag-moved case writes nothing in essay mode' 'file changed'
+$sddlT20b = (Get-Acl -LiteralPath $cfg).Sddl
+if ($ctlT20 -notmatch 'AI') {
+    Check ((Dacl-Control $sddlT20b) -match 'AI') 'T20 the flag AI really appeared with the dry run' ('D:' + $ctlT20 + ' -> D:' + (Dacl-Control $sddlT20b))
+    Check ((Norm-Sddl $sddlT20b) -ceq (Norm-Sddl $sddlT20)) 'T20 nothing but the control flag moved' 'the descriptor moved more than a flag'
+    Check ((Get-FileDescriptor -Path $cfg).Sha256 -ceq $rights0) 'T20 the rights are the same before and after the flag moved' 'the rights moved'
+} else {
+    'NOTE|T20 the flag case is not exercised on this seat : the fixture already carried AI'
+}
+$r = Run $Launcher ((New-StubArgs 't20b' @()) + @('-Apply', '-NowForTest', $IN))
+Check ($r.code -eq 0 -and $r.out.Contains('EFFECTUE') -and $r.out.Contains('droits identiques : True')) 'T20 the write is done and the rights are judged identical' ('exit ' + $r.code + ' ' + $r.out)
+Check ((Sha $cfg) -eq $resSha) 'T20 the file equals the announced result' (Sha $cfg)
+
+# ---- T21 the rights move AFTER a valid write : EFFECTUE with ATTENTION (3)
+Reset-Fixture
+$env:W231_STUB_MODE = 'rightsapply'
+$r = Run $Launcher ((New-StubArgs 't21' @()) + @('-Apply', '-NowForTest', $IN))
+Check ($r.code -eq 3 -and $r.out.Contains('EFFECTUE') -and $r.out.Contains('ATTENTION : les droits du fichier ne sont pas ceux d avant l ecriture')) 'T21 the rights move after a valid write : EFFECTUE with ATTENTION (3)' ('exit ' + $r.code + ' ' + $r.out)
+Check ((Sha $cfg) -eq $resSha) 'T21 the content is the valid result' (Sha $cfg)
+$env:W231_STUB_MODE = ''
+Reset-Fixture
+
 # ---- the mutants: each must make the corresponding acceptance criterion fall
 $launcherText = [System.IO.File]::ReadAllText($Launcher)
 New-Item -ItemType Directory -Path (Join-Path $Out 'mutants') | Out-Null
@@ -380,6 +518,19 @@ Reset-Fixture
 $m4 = Mutant 4 'if ($m.Groups[1].Value -cne $ResultSha -or [int]$s.Groups[2].Value -ne $ResultSize -or [int]$s.Groups[1].Value -ne $ExpectedSize) {' 'if ($false) {'
 $r = Run $m4 (New-FixtureArgs 'm4' @('-Apply', '-NowForTest', $IN, '-ResultSha', ('2' * 64)))
 Check ((Sha $cfg) -eq $resSha) 'T16 MUTANT 4 (announced-result pin neutralised) : the wrong-result case WRITES the result, T9 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
+Reset-Fixture
+
+$m5 = Mutant 5 'if ($pin1.rights -cne $pin0.rights) { Refuse' 'if ($false) { Refuse'
+$env:W231_STUB_MODE = 'rights'
+$r = Run $m5 ($stubBase + @('-Apply', '-NowForTest', $IN))
+Check ((Sha $cfg) -eq $resSha) 'T22 MUTANT 5 (the rights refusal of gate 4 neutralised -- ai-01 K3) : the rights-moved case WRITES, T19 falls' ('exit ' + $r.code + ' ' + (Sha $cfg))
+Reset-Fixture
+
+$m6 = Mutant 6 "if (`$pin2.rights -cne `$pin0.rights) { `$warn += 'les droits du fichier ne sont pas ceux d avant l ecriture' }" "if (`$false) { `$warn += 'les droits du fichier ne sont pas ceux d avant l ecriture' }"
+$env:W231_STUB_MODE = 'rightsapply'
+$r = Run $m6 ($stubBase + @('-Apply', '-NowForTest', $IN))
+Check ($r.code -eq 0 -and $r.out.Contains('EFFECTUE') -and -not $r.out.Contains('ATTENTION : les droits du fichier')) 'T23 MUTANT 6 (the rights comparison of the verdict neutralised) : EFFECTUE without ATTENTION, T21 falls' ('exit ' + $r.code + ' ' + $r.out)
+$env:W231_STUB_MODE = ''
 Reset-Fixture
 
 # ---- T17 the fake secret marker is printed by no run
