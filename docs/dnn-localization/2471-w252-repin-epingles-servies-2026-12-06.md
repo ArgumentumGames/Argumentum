@@ -70,21 +70,33 @@ et `dnn_i18n/test_roundtrip` (décodage d'une sortie console en `utf-8`, octet `
 - Les blobs sont identiques 7/7 : la pose **ne change pas une image**, seulement le préfixe de commit de 63 URL.
 - Le 8ᵉ visuel de P23-82 (`5be5d490`) n'apparaît **ni** dans l'export servi **ni** dans le dépôt : hors périmètre,
   et rien à ré-épingler de ce côté (mesuré, pas supposé — une absence ne vaut que si l'instrument a cherché).
-- Entre la fusion de ce lot et la pose, **le registre est en avance de 63 cellules** sur la base servie : toute
-  passe de ré-injection lancée dans cette fenêtre verra 63 dérives, toutes attendues.
+- Entre la fusion de ce lot et la pose, **le registre est en avance de 63 cellules** sur la base servie. Mesuré le
+  06/12 à 05:36Z, après la fusion (`7dc3d162`) : borné aux 63 cellules, l'essai à blanc rend **49 `CONFLICT` + 14
+  `FR_DRIFT`** ; hors périmètre, la carte d'apps affiche `app 52 → 52` à **`90/104`** au lieu de `104/104` — les 14
+  cellules `fr` de ce lot, toutes `(app 52, News)`. Attendu après la pose : `104/104`.
 
 ## 5. La pose (tick distinct des écritures du `web.config`)
 
-1. `python -X utf8 -I tools/458-eav-reinject.py --config <web.config servi>` — **essai à blanc**, aucune écriture.
-   Attendu : plan cohérent, **63 cellules** (49 `UPDATE` dimensionnés + 14 `FR_DRIFT`), **0 conflit**, **0 cible
-   manquante**. L'essai est publié avant tout `--apply`.
-2. `--apply --backup-dir <hors de l'arbre servi>` : sauvegarde des valeurs d'avant écrite **avant** la transaction,
-   une rangée touchée par cellule (comparaison ordinale en transaction), `ROLLBACK` sur tout écart.
-3. Témoin servi : 0 `981e5233` dans les 14 lignes du registre côté base ; images en 200 ; après expiration du cache
-   de page (600 s), un échantillon d'articles dans les 8 langues. Sonde 1105 **non re-épinglée** (le `web.config`
-   n'est pas modifié par une écriture EAV).
+**Rectificatif du 06/12.** La première version de ce plan annonçait « 49 `UPDATE` dimensionnés, 0 conflit » : c'était
+une **supposition**, publiée comme un attendu. L'outil ne classe `UPDATE` que les cellules **vides** en base
+(`compute_actions`) ; une cellule pleine et différente du registre est un `CONFLICT`, qui doit être **nommée** par
+`--force GUID:CHAMP:LANGUE` pour devenir `FORCE`. Les 14 cellules `fr`, elles, sont réécrites par `FR_DRIFT`
+(`FR_UPDATE` en `--apply`), sans `--fr-force`.
 
-Garde de W2-40 (1) reprise telle quelle : relevé avant par langue (§2), noms complets des cellules, sauvegarde
-hors arbre servi, témoin après.
+1. **Essai à blanc**, borné aux 63 cellules nommées (`--only-cell GUID:CHAMP:LANGUE` × 63), aucune écriture.
+   Mesuré le 06/12 à 05:36Z (19 s) : **`CONFLICT: 49` + `FR_DRIFT: 14`**, 0 cible manquante, exit 1 (conflits à
+   nommer) ; 1 680 cellules traduisibles et 486 bases `fr` hors périmètre, ni évaluées ni écrites ; #2181 et #2182
+   intacts avant. La sortie est publiée sur #2471 avant tout `--apply`.
+2. **Garde cellule par cellule** (lecture seule, 05:39Z, 3 s), reprise de W2-40 (1) : pour chacune des 63 cellules,
+   `base.replace("981e5233", "1c426377") == registre`. Mesuré : **63/63 sous la garde** ; **63 rangées vivantes
+   portent l'ancien jeton dans toute la base** (toutes dans l'app 52), **0** hors des 63 cellules. Témoin négatif :
+   un octet changé sur une cellule d'un registre copié ⇒ 62 sous la garde, 1 `HORS GARDE`, exit 1.
+3. `--force` × 49 (noms complets) + `--only-cell` × 63 + `--apply --backup-dir <hors dépôt et hors arbre servi>` :
+   valeur d'avant sauvegardée avant la transaction, une rangée touchée par cellule (comparaison ordinale en
+   transaction), `ROLLBACK` sur tout écart. Attendu : `FORCE=49 FR_UPDATE=14`.
+4. Témoin : **0 rangée** à `981e5233` dans toute la base ; 63/63 cellules égales au registre, mêmes `ValueId` ;
+   carte d'apps `app 52 → 52` à `104/104` ; images en 200 (déjà 14/14) ; après expiration du cache de page (600 s),
+   un échantillon d'articles dans les 8 langues. Sonde 1105 **non re-épinglée** (le `web.config` n'est pas modifié
+   par une écriture EAV).
 
 *web2*
