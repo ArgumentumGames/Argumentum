@@ -483,7 +483,13 @@ function Test-TrackedByGit {
         return [pscustomobject]@{ State = 'untracked'; Detail = 'hors de tout depot git' }
     }
     try {
-        $out = & git -C $RootPath ls-files --error-unmatch -- 'web.config' 2>$null
+        # Motif INSENSIBLE A LA CASSE (`:(icase)`) : le depot suivi porte `Web.config`
+        # (majuscule) a la racine de DNNPlatform et dans ses sous-dossiers, tandis que le
+        # fichier servi s'ecrit `web.config`. Un motif sensible a la casse rend code 1
+        # (« non suivi ») sur un fichier bel et bien suivi : la garde se taisait donc
+        # exactement dans le cas qu'elle existe pour refuser (releve par la contre-revue
+        # po-2024, #2516 c.7452941435, constat C1).
+        $out = & git -C $RootPath ls-files --error-unmatch -- ':(icase)web.config' 2>$null
         if ($LASTEXITCODE -eq 0) {
             if (-not [string]::IsNullOrWhiteSpace(($out -join ''))) { return [pscustomobject]@{ State = 'tracked'; Detail = '' } }
             return [pscustomobject]@{ State = 'unknown'; Detail = 'git ls-files : code 0 sans chemin' }

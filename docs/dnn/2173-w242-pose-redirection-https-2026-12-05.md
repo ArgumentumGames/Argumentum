@@ -33,7 +33,7 @@ La pose à la main est une famille d'incidents connue :
 | Fichier | Rôle |
 |---|---|
 | [`2173-w242-pose-redirection-https.ps1`](2173-w242-pose-redirection-https.ps1) | **l'outil de pose** — essai à blanc par défaut, `-Apply` écrit |
-| [`2173-w242-pose-redirection-https-autotest.ps1`](2173-w242-pose-redirection-https-autotest.ps1) | le banc : **39 fixtures jetables**, **221 contrôles** sous PowerShell 7 (214 sous 5.1 : le cas P3 y est déclaré non applicable, voir §8) |
+| [`2173-w242-pose-redirection-https-autotest.ps1`](2173-w242-pose-redirection-https-autotest.ps1) | le banc : **40 fixtures jetables**, **231 contrôles** sous PowerShell 7 (224 sous 5.1 : le cas P3 y est déclaré non applicable, voir §8) |
 | [`2398-acl-preserve.ps1`](2398-acl-preserve.ps1) | le module de descripteur, **réutilisé** (une seule implémentation, déjà éprouvée) |
 
 Le gabarit lu est `DNNPlatform/web.config.example` ; la règle écrite est **la tranche de ce
@@ -131,8 +131,8 @@ La seconde ligne **est** le contrôle : chaque sauvegarde est vérifiée par emp
 
 ## 7. Le banc — et ce qui le rend capable de voir un vrai défaut
 
-**221 contrôles sur 39 fixtures jetables**, PASS sur **PowerShell 7.6.10** et sur **Windows
-PowerShell 5.1.26100.9818** (**214 / 38** sous 5.1 : le cas P3 y est déclaré non applicable).
+**231 contrôles sur 40 fixtures jetables**, PASS sur **PowerShell 7.6.10** et sur **Windows
+PowerShell 5.1.26100.9818** (**224 / 39** sous 5.1 : le cas P3 y est déclaré non applicable).
 Chaque refus est **doublé d'un cas positif du même instrument** : un refus ne prouve rien si
 l'instrument ne sait pas dire oui.
 
@@ -147,7 +147,7 @@ l'instrument ne sait pas dire oui.
 Un **plancher anti-effondrement** ferme le banc : si le nombre de contrôles joués tombait sous
 le plancher — une condition devenue fausse, une plateforme qui saute un bloc — le banc rougirait
 au lieu de compter moins en silence. Il ne s'ajoute pas au total : il **porte** sur lui. Deux
-planchers, deux mesures : **200 sur Windows** (221 joués), **160 sur la CI ubuntu** (175 joués —
+planchers, deux mesures : **200 sur Windows** (231 joués), **160 sur la CI ubuntu** (175 joués —
 le bloc descripteur, A2/M22/P4/R1–R5, y est déclaré non applicable). Un plancher unique de 200
 rougissait la CI sur un banc **sain** : mesuré le 2026-12-06 (run 47594772661, 175/175 verts,
 seul le plancher rouge) — c'est le plancher qui était faux, pas le banc.
@@ -272,12 +272,35 @@ est la **cause nommée**, et c'est cela que M5 vérifie.
 
 - **Rien n'est posé.** Le `web.config` servi reste celui de web2, inchangé.
 
+### Un troisième défaut, trouvé par la contre-revue po-2024 — la garde git se taisait (2026-12-06)
+
+La garde « `web.config` suivi par git » interrogeait `git ls-files --error-unmatch -- 'web.config'`.
+Le dépôt suivi écrit **`Web.config`** (majuscule : `DNNPlatform/` en porte à sa racine et dans ses
+sous-dossiers), le fichier servi s'écrit **`web.config`**. Un motif **sensible à la casse** rend
+code 1, lu comme « non suivi » : la garde se taisait donc exactement dans le cas qu'elle existe
+pour refuser.
+
+- **Correctif** : motif `':(icase)web.config'`. Le commentaire du code dit pourquoi.
+- **Cas G4** (nouveau) : la fixture fabrique une entrée d'index au nom **MAJUSCULE** sans toucher
+  au fichier sur disque (`git hash-object -w` puis `update-index --cacheinfo`), et vérifie d'abord
+  les deux moitiés de l'instrument — le motif `icase` **voit** l'entrée, le motif sensible à la
+  casse **ne la voit pas**.
+- **Mutant mesuré** : en remettant le motif d'origine, le banc rend **3 rouges**, tous les trois sur
+  G4 (`refus : sortie 0, attendue 2`, la cause, `#1049`) — les autres cas restent verts. Le défaut
+  est donc réel, et le cas le voit.
+
+**Restent à instruire, acceptés comme condition de mon accord avant toute pose réelle** (grains
+proposés par po-2024) : **C2** le quadrant « module rend la main, droits non remis » n'est pas
+couvert (son mutant X1 survit vert) ; **C3** la docstring du seam d'auto-test peut annoncer un
+`present` qu'elle n'a pas mesuré ; **C4** le « 37 joués / 37 tués » n'est pas rejouable faute de
+harnais de campagne. Ces trois points ne sont **pas** traités dans ce commit.
+
 ## 9. État
 
 | Élément | État |
 |---|---|
 | Outil + banc + fiche | dans cette branche, PR ouverte |
 | CI | entrée 27 de `.github/workflows/python-tools-tests.yml` + job `w2-42-pose-redirection-autotest` |
-| Banc exécuté | **221 contrôles / 39 fixtures** verts sous PowerShell 7.6.10, **214 / 38** sous Windows PowerShell 5.1 ; mutants joués hors CI, tableau en §7 |
+| Banc exécuté | **231 contrôles / 40 fixtures** verts sous PowerShell 7.6.10, **224 / 39** sous Windows PowerShell 5.1 ; mutants joués hors CI, tableau en §7 |
 | Ce que la CI garde, et ce qu'elle ne garde pas | le job `w2-42-pose-redirection-autotest` rejoue le banc sous **pwsh sur ubuntu**, où **175 contrôles** s'exécutent : il ne voit **ni** la moitié descripteur (A2, M22, R1 à R5 : Windows seulement), **ni** Windows PowerShell 5.1. Les chiffres ci-dessus sont une **mesure du siège**, pas ce que la CI rejoue. Un **plancher anti-effondrement** (200 sur Windows, 160 sur la CI) empêche en revanche une CI verte qui compterait moins |
 | Pose en production | **non faite** — geste de web2, après essai à blanc |

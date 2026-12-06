@@ -818,6 +818,28 @@ if ($null -ne $gitCommand) {
     Assert-Refused 'G1' $r 2 'SUIVI par git' $c $shaBefore
     Assert-Contains $r '#1049' 'G1 nomme la decision (#1049)'
 
+    Write-Output '== G4 : suivi sous Web.config (MAJUSCULE), cible web.config => refus ====='
+    # Le depot suivi ecrit `Web.config` (DNNPlatform en porte a sa racine et dans ses
+    # sous-dossiers) ; le fichier servi s'ecrit `web.config`. Un motif SENSIBLE A LA
+    # CASSE rend code 1 « non suivi » et la garde se tait dans le cas qu'elle existe
+    # pour refuser (contre-revue po-2024, #2516 c.7452941435, constat C1). L'entree
+    # d'index est fabriquee au nom MAJUSCULE sans toucher au fichier sur disque.
+    $c = New-Case 'g4-tracked-caps' $BaseBody
+    $null = & git -C $c.Root -c init.defaultBranch=main init -q 2>$null
+    Assert-That ($LASTEXITCODE -eq 0) 'G4 depot git cree (fixture)'
+    $blob = (& git -C $c.Root hash-object -w -- (Join-Path $c.Served 'web.config')) 2>$null
+    Assert-That ($LASTEXITCODE -eq 0) 'G4 blob ecrit (fixture)'
+    $null = & git -C $c.Root update-index --add --cacheinfo ("100644,{0},served/Web.config" -f ($blob -join '').Trim()) 2>$null
+    Assert-That ($LASTEXITCODE -eq 0) 'G4 entree d index au nom MAJUSCULE (fixture)'
+    $icase = (& git -C $c.Served ls-files -- ':(icase)web.config') 2>$null
+    Assert-That ((($icase -join '').Trim()) -ne '') 'G4 controle : le motif icase VOIT l entree'
+    $cs = (& git -C $c.Served ls-files -- 'web.config') 2>$null
+    Assert-That ((($cs -join '').Trim()) -eq '') 'G4 controle : un motif sensible a la casse ne la voit pas'
+    $shaBefore = Get-Sha $c.Config
+    $r = Invoke-Tool @('-Root', $c.Served, '-ModuleProbe', 'present')
+    Assert-Refused 'G4' $r 2 'SUIVI par git' $c $shaBefore
+    Assert-Contains $r '#1049' 'G4 nomme la decision (#1049)'
+
     Write-Output '== G2 : depot suivi, mais git ABSENT du PATH => NON EVALUABLE, dit ==='
     $shaBefore = Get-Sha $c.Config
     $pathBefore = [Environment]::GetEnvironmentVariable('PATH', 'Process')
