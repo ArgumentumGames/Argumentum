@@ -29,13 +29,22 @@ CE QUI EST MESURE ICI (depot seul, 06/12/2026) :
     l'outil LIT le Json, y trouve l'UNE des listes dont les valeurs sont exactement les
     GUIDs courants dans l'ordre, et refuse si elle n'est pas unique ;
   - la cible synthetique (SQLite) joue le plan entier : creation, valeurs, dimensions,
-    ordre, relecture, inverse, et les mutants qui doivent rougir.
+    ordre, relecture, et les mutants qui doivent rougir ;
+  - l'inverse eprouve est l'inverse GENERE (le fichier .sql que web2 gardera), joue tel
+    quel sur la cible : il n'y a pas de seconde lecture ecrite en Python, donc aucune
+    divergence possible entre ce qui est joue et ce qui est garde. Chaque garde est
+    eprouvee par un etat qui la fait parler, et par un etat sain qui la tait.
 
 CE QUE CET OUTIL NE PROUVE PAS (declare, jamais suppose) : le schema REEL de la base de
 production (les colonnes sont lues a l'execution, et toute colonne NOT NULL sans valeur
-fournie est un REFUS qui la nomme) ; l'effet servi apres la pose (cache 2sxc, recyclage
-du pool) ; le rendu visuel de la page. Aucun acces base par la lane po-2023 : les trois
-modes sont joues par web2.
+fournie est un REFUS qui la nomme) ; la semantique T-SQL de l'inverse (THROW, XACT_ABORT,
+le classement de la base : une comparaison de texte y suit le classement de la colonne,
+insensible a la casse par defaut, et, d'apres la documentation de SQL Server, ignore les
+espaces de fin -- NON MESURE ici, aucun acces base -- alors que le rejeu compare octet par
+octet : la garde de production est MOINS stricte que son rejeu sur un ecart de casse ou
+d'espaces de fin) ; l'effet sert apres la pose (cache 2sxc, recyclage du pool) ; le rendu
+visuel de la page. Aucun acces base par la lane po-2023 : les trois modes sont joues par
+web2.
 
 MODE ISOLE : `python -I tools/135-p23-72-create-link-entities.py ...`. Aucune dependance
 externe ; la lecture passe par le transport deja eprouve de 458-eav-content-export.py
@@ -48,6 +57,7 @@ import csv
 import importlib.util
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -664,9 +674,24 @@ def inverse_sql(ops, payload, stamp):
     La troisieme garde manquait : les DELETE ne portaient que GUID+AppId, donc une
     valeur editee entre la pose et l'inverse etait supprimee sans un mot, alors que
     cette docstring l'annoncait (contre-revue po-2024, F4, #2530).
+
+    Les CONDITIONS de ces gardes sont eprouvees par `play_generated`, qui joue ce texte
+    tel quel (contre-revue po-2024, N1 et N2, #2530) : compter les THROW et ordonner les
+    DELETE disait que les gardes etaient la, pas ce qu'elles comparaient.
+
+    Un enonce par ligne, un THROW par ligne : le rejeu lit ligne par ligne, donc un saut
+    de ligne dans un texte pose est un refus nomme, ici, avant la pose.
     """
     def q(s):
         return "N'" + str(s).replace("'", "''") + "'"
+    for key in ("group_old", "group_new"):
+        if "\n" in payload[key] or "\r" in payload[key]:
+            raise SystemExit("inverse non generable : le Json du groupe (%s) porte un saut "
+                             "de ligne" % key)
+    for v in payload["values"]:
+        if "\n" in v["value"] or "\r" in v["value"]:
+            raise SystemExit("inverse non generable : la valeur %s (dim %d) de %s porte un "
+                             "saut de ligne" % (v["field"], v["dim"], v["guid"]))
     apps = {e["guid"]: e["app"] for e in payload["entities"]}
     cts = {e["guid"]: e["content_type"] for e in payload["entities"]}
     lines = []
@@ -741,7 +766,7 @@ FIXTURE_EXISTING = [
 
 def build_fixture():
     import sqlite3
-    db = sqlite3.connect(":memory:")
+    db = sqlite3.connect(":memory:", isolation_level=None)  # transactions explicites
     db.row_factory = sqlite3.Row
     db.executescript(FIXTURE_SQL)
     db.execute("INSERT INTO TsDynDataContentType VALUES (352,'Link',33,NULL)")
@@ -819,51 +844,103 @@ def read_back(db, cards, ids):
     return out
 
 
-def play_inverse(db, payload):
-    """L'inverse du plan, joue sur la cible synthetique, avec ses TROIS gardes.
+# Ce que l'inverse emploie, et rien d'autre : le rejeu lit ligne par ligne, et un enonce
+# qui n'entre dans aucune de ces formes est un refus nomme.
+_RE_DECLARE = re.compile(r"DECLARE @g INT = (\d+);")
+_RE_IF = re.compile(r"IF (NOT )?EXISTS \(SELECT 1 FROM (TsDynData\w+) *(.*?) WHERE (.*)\)$")
+_RE_THROW = re.compile(r"THROW (\d+), N?'((?:[^']|'')*)', 1;")
+_RE_DELETE_ALIAS = re.compile(r"DELETE (\w+) FROM (TsDynData\w+) \1 (.*?) WHERE (.+);$")
+_RE_UPDATE_GROUP = re.compile(r"UPDATE TsDynDataEntity SET Json = N'((?:[^']|'')*)' "
+                              r"WHERE EntityId = @g;$")
+_RE_DELETE_ENTITY = re.compile(r"DELETE FROM TsDynDataEntity WHERE (.+);$")
 
-    Toutes les gardes sont posees avant la premiere ecriture : si l'une refuse, l'etat
-    reste celui de la pose. C'est la propriete que F4 exigeait de mesurer : un inverse
-    qui supprime quand meme une ligne editee ne garde rien.
+
+def _to_sqlite(text, g):
+    """T-SQL -> SQLite, pour les formes ci-dessus : N'..' devient '..', et @g prend sa
+    valeur HORS des litteraux (un @g dans un texte pose n'est pas une variable)."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        prefix_free = not (out and (out[-1].isalnum() or out[-1] == "_"))
+        if (c == "'" or (c == "N" and i + 1 < n and text[i + 1] == "'" and prefix_free)):
+            if c == "N":
+                i += 1
+            out.append("'")
+            i += 1
+            while i < n:
+                if text.startswith("''", i):
+                    out.append("''")
+                    i += 2
+                elif text[i] == "'":
+                    out.append("'")
+                    i += 1
+                    break
+                else:
+                    out.append(text[i])
+                    i += 1
+        elif text.startswith("@g", i):
+            if g is None:
+                raise SystemExit("inverse genere : @g employe sans etre declare")
+            out.append(str(g))
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def play_generated(db, sql):
+    """L'inverse GENERE, joue tel quel sur la cible synthetique.
+
+    C'est l'artefact que web2 gardera qui est eprouve, pas une seconde lecture ecrite en
+    Python : deux implementations divergent sans que rien ne le voie (contre-revue
+    po-2024, N1 et N2, #2530). Une garde qui parle annule la transaction et ne nomme que
+    sa cause ; un enonce hors des formes connues est un refus du meme genre.
+
+    Ce que le rejeu NE prouve pas : la semantique T-SQL (THROW, XACT_ABORT) et le
+    classement de la base - le rejeu compare les textes octet par octet.
     """
-    row = db.execute("SELECT Json FROM TsDynDataEntity WHERE EntityId = ?",
-                     (payload["group_entity"],)).fetchone()
-    if row is None or row[0] != payload["group_new"]:
-        raise SystemExit("inverse: le Json du groupe ne vaut plus ce que la pose y a ecrit")
-    apps = {e["guid"]: e["app"] for e in payload["entities"]}
-    for e in payload["entities"]:
-        if db.execute("SELECT 1 FROM TsDynDataEntity WHERE EntityGuid = ? AND AppId = ?",
-                      (e["guid"], e["app"])).fetchone() is None:
-            raise SystemExit("inverse: entite absente: %s (la pose a-t-elle ete jouee ?)"
-                             % e["guid"])
-    for v in payload["values"]:
-        app = apps[v["guid"]]
-        found = db.execute(
-            "SELECT COUNT(*) FROM TsDynDataValue v "
-            "JOIN TsDynDataEntity e ON e.EntityId = v.EntityId "
-            "JOIN TsDynDataAttribute a ON a.AttributeId = v.AttributeId "
-            "JOIN TsDynDataContentType ct ON ct.ContentTypeId = a.ContentTypeId "
-            "LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId "
-            "WHERE e.EntityGuid = ? AND e.AppId = ? AND ct.AppId = ? "
-            "AND a.StaticName = ? AND a.TransDeletedId IS NULL "
-            "AND COALESCE(vd.DimensionId, 0) = ? AND v.Value = ?",
-            (v["guid"], app, app, v["field"], v["dim"], v["value"])).fetchone()[0]
-        if not found:
-            raise SystemExit("inverse: la valeur %s (dim %d) de %s ne vaut plus ce que la "
-                             "pose y a ecrit" % (v["field"], v["dim"], v["guid"]))
-    db.execute("UPDATE TsDynDataEntity SET Json = ? WHERE EntityId = ?",
-               (payload["group_old"], payload["group_entity"]))
-    for e in payload["entities"]:
-        db.execute("DELETE FROM TsDynDataValueDimension WHERE ValueId IN ("
-                   "SELECT v.ValueId FROM TsDynDataValue v JOIN TsDynDataEntity e "
-                   "ON e.EntityId = v.EntityId WHERE e.EntityGuid = ? AND e.AppId = ?)",
-                   (e["guid"], e["app"]))
-        db.execute("DELETE FROM TsDynDataValue WHERE EntityId IN ("
-                   "SELECT EntityId FROM TsDynDataEntity WHERE EntityGuid = ? AND AppId = ?)",
-                   (e["guid"], e["app"]))
-        db.execute("DELETE FROM TsDynDataEntity WHERE EntityGuid = ? AND AppId = ?",
-                   (e["guid"], e["app"]))
-    db.commit()
+    lines = [ln.strip() for ln in sql.split("\n")]
+    lines = [ln for ln in lines if ln and not ln.startswith("--")]
+
+    def refuse(message):
+        db.rollback()
+        raise SystemExit("inverse genere : %s" % message)
+
+    g, i = None, 0
+    while i < len(lines):
+        line = lines[i]
+        if line == "SET XACT_ABORT ON; BEGIN TRANSACTION;":
+            db.execute("BEGIN")
+        elif line == "COMMIT TRANSACTION;":
+            db.commit()
+        else:
+            m = _RE_DECLARE.fullmatch(line)
+            if m:
+                g = int(m.group(1))
+            elif line.startswith("IF "):
+                cond = _RE_IF.fullmatch(line)
+                throw = _RE_THROW.fullmatch(lines[i + 1]) if i + 1 < len(lines) else None
+                if not cond or not throw:
+                    refuse("enonce illisible (ligne %d) : %r" % (i + 1, line[:80]))
+                i += 1
+                test = "SELECT %sEXISTS (SELECT 1 FROM %s %s WHERE %s)" % (
+                    "NOT " if cond.group(1) else "", cond.group(2), cond.group(3),
+                    cond.group(4))
+                if db.execute(_to_sqlite(test, g)).fetchone()[0]:
+                    refuse("%s %s" % (throw.group(1), throw.group(2).replace("''", "'")))
+            else:
+                m = _RE_DELETE_ALIAS.fullmatch(line)
+                if m:
+                    body = _to_sqlite("%s %s %s WHERE %s" % (
+                        m.group(2), m.group(1), m.group(3), m.group(4)), g)
+                    db.execute("DELETE FROM %s WHERE rowid IN (SELECT %s.rowid FROM %s)"
+                               % (m.group(2), m.group(1), body))
+                elif _RE_UPDATE_GROUP.fullmatch(line) or _RE_DELETE_ENTITY.fullmatch(line):
+                    db.execute(_to_sqlite(line[:-1], g))
+                else:
+                    refuse("enonce illisible (ligne %d) : %r" % (i + 1, line[:80]))
+        i += 1
 
 
 # --------------------------------------------------------------------------- self-test
@@ -915,9 +992,20 @@ def self_test(registry):
                          .fetchone()[0])[1:4] == guids)
     check("R9 le reste du Json (template) est intact",
           json.loads(group_new)["Template"] == json.loads(live_json)["Template"])
-    play_inverse(db, payload)
+    # R10 : l'inverse GENERE, joue tel quel sur un etat sain, rend l'etat d'avant. Une
+    # garde qui refuserait toujours (un Json compare a un autre texte, par exemple) rouge
+    # ici : le rejeu ne passe pas par une lecture parallele ecrite en Python.
+    STAMP = "20260101T000000Z"
+    sql = inverse_sql(ops, payload, STAMP)
+    try:
+        play_generated(db, sql)
+        r10 = "aucun refus"
+    except SystemExit as exc:
+        db.rollback()
+        r10 = str(exc)
     after = snapshot(db)
-    check("R10 inverse : etat octet pour octet egal a l'etat d'avant", after == before)
+    check("R10 inverse genere, joue tel quel : etat octet pour octet egal a l'etat d'avant",
+          r10 == "aucun refus" and after == before, r10[:160])
 
     # 3. controles inverses : ce que le modele DOIT refuser, et ce QU'IL DIT
     #    Le motif est exige : un refus qui cesse de NOMMER sa cause passerait sinon sans
@@ -988,15 +1076,23 @@ def self_test(registry):
           "length_only=%r compare_states=%r" % (length_only(st, st_char),
                                                 compare_states(st, st_char)[0]))
 
-    # C12-C14 : l'inverse a TROIS gardes, et il ne touche rien quand une seule refuse.
-    def posed():
+    # C12-C14, C20-C26 : l'inverse GENERE a TROIS gardes, toutes avant la premiere
+    # ecriture ; et ce qui est joue est l'artefact lui-meme - le SQL que web2 gardera -
+    # jamais une seconde lecture ecrite en Python (contre-revue po-2024, N1 et N2,
+    # #2530 : compter les THROW et ordonner les DELETE disait que les gardes etaient la,
+    # pas ce qu'elles comparaient). Chaque cas pose, MUTE l'etat, puis joue le SQL genere :
+    # le rejeu doit refuser, NOMMER sa cause, et laisser l'etat tel que la mutation l'a
+    # laisse - la preuve qu'aucune ecriture n'a precede le refus.
+    def posed(fabricate=None):
         d0 = build_fixture()
         j0 = d0.execute("SELECT Json FROM TsDynDataEntity WHERE EntityId = 10071").fetchone()[0]
         c0 = _current_order(j0)
         o0, nl0 = build_ops(cards, guids, DEFAULT_ANCHOR, c0)
         p0 = build_payload(cards, o0, {"json": j0}, rewrite_group_json(j0, c0, nl0))
+        if fabricate:
+            fabricate(p0)
         play_sqlite(d0, cards, o0, p0)
-        return d0, p0
+        return d0, inverse_sql(o0, p0, STAMP)
 
     def wipe_entity(d0, guid):
         d0.execute("DELETE FROM TsDynDataValueDimension WHERE ValueId IN ("
@@ -1006,30 +1102,171 @@ def self_test(registry):
                    "(SELECT EntityId FROM TsDynDataEntity WHERE EntityGuid = ?)", (guid,))
         d0.execute("DELETE FROM TsDynDataEntity WHERE EntityGuid = ?", (guid,))
 
-    d, p0 = posed()
-    d.execute("UPDATE TsDynDataValue SET Value = 'x' WHERE EntityId = "
-              "(SELECT EntityId FROM TsDynDataEntity WHERE EntityGuid = ?) "
-              "AND ValueId = (SELECT MIN(ValueId) FROM TsDynDataValue v2 "
-              "JOIN TsDynDataEntity e2 ON e2.EntityId = v2.EntityId "
-              "WHERE e2.EntityGuid = ?)", (guids[0], guids[0]))
-    d.commit()
-    posed_state = snapshot(d)
-    msg = refused_message(lambda: play_inverse(d, p0))
-    check("C12 inverse : une valeur editee apres la pose est refusee (motif nomme)",
-          "ne vaut plus ce que la pose y a ecrit" in msg, msg[:160])
-    check("C13 inverse refuse : l'etat reste celui de la pose, aucune ligne supprimee",
-          snapshot(d) == posed_state)
+    def first_value_id(d0, guid):
+        return d0.execute(
+            "SELECT MIN(v.ValueId) FROM TsDynDataValue v JOIN TsDynDataEntity e "
+            "ON e.EntityId = v.EntityId WHERE e.EntityGuid = ?", (guid,)).fetchone()[0]
 
-    d, p0 = posed()
-    wipe_entity(d, guids[0])
-    d.commit()
-    msg = refused_message(lambda: play_inverse(d, p0))
-    check("C14 inverse : une entite absente est refusee (motif nomme)",
-          "entite absente" in msg, msg[:160])
+    def first_dimensioned_value_id(d0, guid):
+        return d0.execute(
+            "SELECT MIN(v.ValueId) FROM TsDynDataValue v "
+            "JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId "
+            "JOIN TsDynDataEntity e ON e.EntityId = v.EntityId WHERE e.EntityGuid = ?",
+            (guid,)).fetchone()[0]
+
+    def value_of(d0, value_id):
+        return d0.execute("SELECT Value FROM TsDynDataValue WHERE ValueId = ?",
+                          (value_id,)).fetchone()[0]
+
+    def value_motif(d0, value_id):
+        """Le refus d'une valeur nomme le champ, la dimension et l'entite de SA ligne."""
+        return d0.execute(
+            "SELECT 'la valeur ' || a.StaticName || ' (dim ' || COALESCE(vd.DimensionId, 0) "
+            "|| ') de ' || e.EntityGuid FROM TsDynDataValue v "
+            "JOIN TsDynDataAttribute a ON a.AttributeId = v.AttributeId "
+            "JOIN TsDynDataEntity e ON e.EntityId = v.EntityId "
+            "LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId "
+            "WHERE v.ValueId = ?", (value_id,)).fetchone()[0]
+
+    def guard_case(code, code_state, what, mutate, motif, fabricate=None):
+        """Pose, lit le motif ATTENDU sur l'etat pose, mute, joue l'inverse genere.
+
+        Le motif est lu sur l'etat d'avant la mutation et nomme la ligne mutee : un
+        refus qui viendrait d'une AUTRE garde (le Json du groupe, une autre valeur) ne
+        passe pas pour le sien.
+        """
+        d0, sql0 = posed(fabricate)
+        expect = motif(d0) if callable(motif) else motif
+        real = mutate(d0)
+        state = snapshot(d0)
+        msg = refused_message(lambda: play_generated(d0, sql0))
+        check("C%s inverse : %s, refuse (motif nomme)" % (code, what),
+              expect in msg and real is not False,
+              "message %r (attendu %r)" % (msg[:160], expect))
+        check("C%s inverse refuse : l'etat reste celui de la pose, aucune ligne ecrite (%s)"
+              % (code_state, what), snapshot(d0) == state)
+
+    def first_value_motif(d0):
+        return value_motif(d0, first_value_id(d0, guids[0]))
+
+    guard_case("12", "13", "une valeur editee apres la pose",
+               lambda d0: d0.execute("UPDATE TsDynDataValue SET Value = 'x' WHERE ValueId = ?",
+                                     (first_value_id(d0, guids[0]),)),
+               first_value_motif)
+    guard_case("14", "14b", "une entite absente",
+               lambda d0: wipe_entity(d0, guids[0]), "entite absente: %s" % guids[0])
+
+    def _dimension_changed(d0):
+        d0.execute("UPDATE TsDynDataValueDimension SET DimensionId = DimensionId + 1 "
+                   "WHERE ValueId = ?", (first_dimensioned_value_id(d0, guids[0]),))
+
+    guard_case("20", "20b", "une dimension changee apres la pose", _dimension_changed,
+               lambda d0: value_motif(d0, first_dimensioned_value_id(d0, guids[0])))
+    guard_case("21", "21b", "le Json du groupe modifie apres la pose",
+               lambda d0: d0.execute("UPDATE TsDynDataEntity SET Json = ? WHERE EntityId = 10071",
+                                     (live_json,)),
+               "le Json du groupe ne vaut plus")
+    guard_case("22", "22b", "une entite passee dans un autre app (garde 50002)",
+               lambda d0: d0.execute("UPDATE TsDynDataEntity SET AppId = 99 WHERE EntityGuid = ?",
+                                     (guids[0],)),
+               "entite absente: %s" % guids[0])
+    guard_case("23", "23b", "un content type renomme apres la pose",
+               lambda d0: d0.execute("UPDATE TsDynDataContentType SET Name = 'Lien' "
+                                     "WHERE ContentTypeId = 352"),
+               first_value_motif)
+    guard_case("29", "29b", "un content type passe dans un autre app",
+               lambda d0: d0.execute("UPDATE TsDynDataContentType SET AppId = 99 "
+                                     "WHERE ContentTypeId = 352"),
+               first_value_motif)
+
+    # C24 : la comparaison est une EGALITE. Un joker de motif (`_`, `%`) dans la valeur
+    # posee absorberait un caractere edite sous un LIKE, et l'inverse supprimerait une
+    # valeur editee. Le plan est FABRIQUE pour porter ces jokers : le registre peut ne
+    # pas en contenir, et ce controle ne doit pas dependre de ce qu'il contient.
+    JOKER, JOKER_GUID = "ab_cd%ef", payload["values"][0]["guid"]
+
+    def _joker_edit(d0):
+        vid = first_value_id(d0, JOKER_GUID)
+        if value_of(d0, vid) != JOKER:
+            return False
+        # Un caractere remplace sous le `_`, un autre insere sous le `%` : deux ecarts
+        # que `LIKE` absorbe et que l'egalite voit.
+        d0.execute("UPDATE TsDynDataValue SET Value = 'abXcdYef' WHERE ValueId = ?", (vid,))
+        return value_of(d0, vid) == "abXcdYef"
+
+    guard_case("24", "24b", "une valeur editee SOUS UN JOKER (`_`, `%`) de la valeur posee",
+               _joker_edit, lambda d0: value_motif(d0, first_value_id(d0, JOKER_GUID)),
+               fabricate=lambda p0: p0["values"][0].update({"value": JOKER}))
+
+    # C27-C28 : les deux autres conditions de la garde 50003 que ni le compte ni l'ordre
+    # ne tenaient - l'ATTRIBUT de la valeur, et son etat (non supprime logiquement).
+    def _swapped_fields(d0):
+        # Deux valeurs de base (dimension 0) de la meme carte changent de champ : chaque
+        # texte existe encore sur l'entite, mais plus sous son attribut.
+        rows = d0.execute(
+            "SELECT v.ValueId, v.Value FROM TsDynDataValue v "
+            "JOIN TsDynDataEntity e ON e.EntityId = v.EntityId WHERE e.EntityGuid = ? "
+            "AND NOT EXISTS (SELECT 1 FROM TsDynDataValueDimension vd WHERE vd.ValueId = v.ValueId) "
+            "ORDER BY v.ValueId LIMIT 2", (guids[0],)).fetchall()
+        if len(rows) != 2 or rows[0]["Value"] == rows[1]["Value"]:
+            return False
+        for k in (0, 1):
+            d0.execute("UPDATE TsDynDataValue SET Value = ? WHERE ValueId = ?",
+                       (rows[1 - k]["Value"], rows[k]["ValueId"]))
+        return True
+
+    guard_case("27", "27b", "deux valeurs de la meme carte qui changent de champ", _swapped_fields,
+               first_value_motif)
+    guard_case("28", "28b", "un attribut supprime logiquement apres la pose",
+               lambda d0: d0.execute("UPDATE TsDynDataAttribute SET TransDeletedId = 1 "
+                                     "WHERE StaticName = 'Title'"),
+               first_value_motif)
+
+    # C30 : la garde 50003 parle pour SON app. Un homonyme du GUID dans un autre app,
+    # portant le meme texte sur le meme attribut, ne tient pas lieu de la valeur posee :
+    # dans l'app de la carte, cette valeur a disparu. La garde 50002 passe (l'entite de
+    # l'app est la) ; sans `e.AppId` dans la 50003, l'homonyme la ferait taire. L'homonyme
+    # est FABRIQUE : c'est un etat que le schema admet, pas un etat du registre.
+    def _homonym(d0):
+        vid = first_value_id(d0, guids[0])
+        row = d0.execute(
+            "SELECT v.AttributeId AS a, v.Value AS val FROM TsDynDataValue v "
+            "WHERE v.ValueId = ?", (vid,)).fetchone()
+        twin = d0.execute(
+            "INSERT INTO TsDynDataEntity (EntityGuid, ContentTypeId, AppId, Json) "
+            "VALUES (?, 352, 99, NULL)", (guids[0],)).lastrowid
+        d0.execute("INSERT INTO TsDynDataValue (EntityId, AttributeId, Value) VALUES (?,?,?)",
+                   (twin, row["a"], row["val"]))
+        d0.execute("DELETE FROM TsDynDataValue WHERE ValueId = ?", (vid,))
+        return d0.execute("SELECT COUNT(*) FROM TsDynDataEntity WHERE EntityGuid = ?",
+                          (guids[0],)).fetchone()[0] == 2
+
+    guard_case("30", "30b", "la valeur a disparu de l'app, un homonyme du GUID la porte "
+               "dans un autre app", _homonym, first_value_motif)
+
+    # C25 : un enonce hors des formes connues. La forme est celle du mutant de po-2024 :
+    # une garde qui jette TOUJOURS ; sur un etat sain, l'inverse ne pourrait plus s'y
+    # appliquer, et rien ne le disait. La premiere garde du texte genere est remplacee :
+    # le controle ne depend d'aucune garde en particulier.
+    d, sql0 = posed()
+    at = sql0.index("\nIF ") + 1
+    broken = sql0[:at] + "IF N'toujours' IS NOT NULL OR 33 = 33" + sql0[sql0.index("\n", at):]
+    state = snapshot(d)
+    msg = refused_message(lambda: play_generated(d, broken))
+    check("C25 inverse : un enonce illisible est refuse (motif nomme)",
+          "enonce illisible" in msg, "message %r" % msg[:160])
+    check("C25 inverse refuse : aucune ligne ecrite (enonce illisible)", snapshot(d) == state)
+
+    # C26 : le rejeu lit une ligne par enonce ; un saut de ligne dans un texte pose rendrait
+    # cet artefact illisible pour lui. La generation refuse, avant la pose.
+    bad = copy.deepcopy(payload)
+    bad["values"][0]["value"] += "\n"
+    refuses("C26 generation : un texte pose porte un saut de ligne, l'inverse n'est pas genere",
+            lambda: inverse_sql(ops, bad, STAMP), "porte un saut de ligne")
 
     # C15-C16 : l'inverse GENERE porte les trois gardes, toutes avant la premiere
-    # ecriture. C'est l'artefact que web2 jouera, pas seulement le rejeu synthetique.
-    sql = inverse_sql(ops, payload, "20260101T000000Z")
+    # ecriture. Le compte et l'ordre disent qu'elles sont la ; leurs conditions sont
+    # eprouvees ci-dessus, en les faisant parler.
     counts = (sql.count("THROW 50001"), sql.count("THROW 50002"), sql.count("THROW 50003"))
     check("C15 inverse : une garde 50001, une 50002 par entite, une 50003 par valeur",
           counts == (1, len(payload["entities"]), len(payload["values"])),

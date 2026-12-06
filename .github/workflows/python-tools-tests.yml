@@ -443,17 +443,23 @@
 #        Condition d'execution documentee dans la docstring du fichier.
 #
 #    30. tools/135-p23-72-create-link-entities.py --self-test -- std-lib + `sqlite3`,
-#        OFFLINE, 33 controles, ~0,1 s. Outil de creation des 3 cartes Link absentes de la
+#        OFFLINE, 55 controles, ~0,1 s. Outil de creation des 3 cartes Link absentes de la
 #        page Telechargements app 33 (#135, P23-72) : il lit le registre EAV du depot
 #        (docs/dnn-localization/eav-content.csv), resout le schema des tables 2sxc,
 #        calcule les INSERT (entite, valeurs, dimensions) et la reecriture de la liste
 #        d ordre du groupe 10071. Le self-test joue le plan COMPLET sur une cible
 #        SYNTHETIQUE SQLite : creation des 3 entites, ordre du groupe, relecture valeur
 #        par valeur et dimension par dimension, puis l INVERSE (trois gardes : Json du
-#        groupe, entite presente, valeur/attribut/content type/dimension) joue et compare
-#        a l instantane d avant (egalite, pas une longueur egale). Il eprouve aussi le
-#        comparateur d etats qui sert de preuve de ROLLBACK (un caractere change a
-#        longueur egale est vu ; le comparateur naif est CONSTRUIT et doit diverger).
+#        groupe, entite presente, valeur/attribut/content type/dimension). L inverse joue
+#        est l inverse GENERE, tel quel -- le texte .sql que web2 gardera, lu ligne par
+#        ligne, jamais une seconde lecture ecrite en Python -- et compare a l instantane
+#        d avant (egalite, pas une longueur egale). Chaque CONDITION de chaque garde a un
+#        etat qui la fait parler : valeur editee (aussi sous un joker LIKE), dimension
+#        changee, Json du groupe modifie, entite absente ou dans un autre app, attribut
+#        change ou supprime, content type renomme ou deplace, homonyme du GUID ; le refus
+#        doit NOMMER la ligne mutee et ne rien ecrire. Il eprouve aussi le comparateur
+#        d etats qui sert de preuve de ROLLBACK (un caractere change a longueur egale est
+#        vu ; le comparateur naif est CONSTRUIT et doit diverger).
 #        Chaque refus est nomme et son MESSAGE exige (ancre absente, carte deja presente,
 #        ordre introuvable, deux listes candidates, doublon, type de champ non conforme) ;
 #        4 mutants rougissent chacun leur verdict par le mecanisme attendu, un accident du
