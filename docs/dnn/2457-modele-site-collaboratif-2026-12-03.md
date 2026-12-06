@@ -1,6 +1,6 @@
 # #2457 — Le modèle du site collaboratif : deux niveaux, clés, langues, droits, chemin d'une proposition
 
-**Date** : 2026-12-03 · **Grain** : P24-77 (po-2024) · **Statut** : proposition de modèle, à contre-lire par po-2023 ; la **valeur** du seuil est arbitrée par l'owner le 2026-12-04 ; **ce que le seuil déclenche** — ouvrir une PR, ou fusionner — **reste à trancher par l'owner** : c'est une proposition des lanes (§8, §10).
+**Date** : 2026-12-03 · **Grain** : P24-77 (po-2024) · **Statut** : proposition de modèle, à contre-lire par po-2023 ; la **valeur** du seuil est arbitrée par l'owner le 2026-12-04 ; **ce que le seuil déclenche** — ouvrir une PR, ou fusionner — est **tranché par l'owner le 2026-12-06** : le seuil **ouvre une PR**, qui suit les règles actuelles (`AGENTS.md` §6-§7) — « OK pour une PR », rapporté par ai-01 dans l'arbitrage en bloc (§8, §10).
 
 **Objet** : donner un modèle lisible du site collaboratif demandé par l'owner le 02/12/2026 ([#2457](https://github.com/ArgumentumGames/Argumentum/issues/2457)) : une page par sophisme, par vertu et par scénario, des blocs rattachés, des contributions votées qui reviennent au dépôt par des PR. Ce document est un **modèle**, pas un import : il ne modifie aucun CSV, ne crée aucun type, ne pose aucune vue. Les champs des types de 2021 arrivent avec W2-35 ; les endroits qu'ils complètent sont marqués.
 
@@ -176,7 +176,7 @@ Le schéma est **arrêté** par #136 (`c.5246556676`), à une exception près : 
 | `Author` | String / relation `Contributor` | OWNER | Pseudonyme par défaut. |
 | `CreatedAt`, `Hidden` | DateTime, Boolean | proposition | `Hidden` sert la modération : on masque, on ne supprime pas (la preuve reste). |
 | `ParentComment` | Entity (relation vers `Comment`) | proposition | Fil de discussion à un seul niveau de réponse. |
-| `Value` | Number | OWNER | Vote : `+1`/`-1`, ou 1–5 à trancher par l'owner ; l'échelle ne conditionne pas le seuil. **Un vote par (votant, cible)** : contrainte vérifiée à l'écriture, pas dérivée. La **valeur** du seuil est fixée à 5 votes (§8) ; ce que le seuil déclenche est une proposition des lanes, à trancher par l'owner (§10). |
+| `Value` | Number | OWNER | Vote : `+1`/`-1`, ou 1–5 à trancher par l'owner ; l'échelle ne conditionne pas le seuil. **Un vote par (votant, cible)** : contrainte vérifiée à l'écriture, pas dérivée. La **valeur** du seuil est fixée à 5 votes (§8) ; ce que le seuil déclenche est **tranché le 2026-12-06** — il ouvre une PR (§10). |
 
 Le type `Comment` de 2021 existe dans l'app 60 (**0 entité**) ; ses champs sont **À VENIR W2-35**. On le lit avant de le réutiliser ; s'il porte déjà `TargetKind`/`TargetKey`, le modèle ci-dessus s'y projette, sinon il le remplace.
 
@@ -231,7 +231,7 @@ Deux lignes portent la décision de gouvernance : **personne n'édite le contenu
 
 ## 8. Le chemin d'une proposition jusqu'à la PR
 
-Les six étapes ci-dessous sont le chemin que **les lanes proposent**. Une seule chose y est arbitrée : la **valeur** du seuil, à l'étape 2. Ce que le seuil déclenche ensuite — l'étape 3, donc une PR — n'est pas décidé par l'owner (*Où se place le seuil*, ci-dessous, et §10).
+Les six étapes ci-dessous sont le chemin que **les lanes proposent** ; deux choses y sont arbitrées par l'owner : la **valeur** du seuil (5 votes, le 2026-12-04, étape 2) et **ce qu'il déclenche** — l'étape 3, donc une PR —, tranché le 2026-12-06 (*Où se place le seuil*, ci-dessous, et §10).
 
 1. **Soumission** — un inscrit ouvre une `ChangeProposal` : jeu, clé, colonne, valeur actuelle (photographiée), valeur proposée, raison.
 2. **Vote** — les votes s'accumulent ; l'état passe à `threshold-reached` à **5 votes** (arbitrage owner du 2026-12-04, un seul vote par personne ; §8, *Le seuil, décidé*).
@@ -240,11 +240,11 @@ Les six étapes ci-dessous sont le chemin que **les lanes proposent**. Une seule
 5. **PR** — les quatre contrôles CI requis, une contre-relecture par une lane autre que l'auteur, la décision de l'owner pour le contenu d'une carte existante (`AGENTS.md` §7) ; fusion par ai-01.
 6. **Retour au site** — l'état de la proposition passe à `pr-open`, puis `closed`, avec le lien de la PR.
 
-**Où se place le seuil — une proposition des lanes, pas une décision de l'owner.** Les lanes proposent que le seuil **ouvre la PR et ne la fusionne pas** : il filtre le bruit et donne un mandat communautaire ; il ne remplace ni la CI, ni la relecture, ni la décision de l'owner.
+**Où se place le seuil — décidé par l'owner le 2026-12-06.** Les lanes proposaient que le seuil **ouvre la PR et ne la fusionne pas** ; l'owner a retenu cette portée (« OK pour une PR », rapporté par ai-01) : il filtre le bruit et donne un mandat communautaire ; il ne remplace ni la CI, ni la relecture, ni la décision de l'owner.
 
 **Ce n'est pas ce que l'owner a écrit.** Dans #2457, le 02/12, l'owner propose de « faire vivre les contributions sur le site, avec un système de votes et de commentaires à tous les étages, et les modifications qui passent un seuil d'approbation sont mergées ».
 
-L'exemple commenté ici vient d'ailleurs : c'est **ai-01** qui l'a écrit, dans les points ouverts du même corps, comme piste pour cette note et non comme arbitrage — « Par exemple : le seuil ouvre la PR ; un contenu ajouté (exemple, field report) se fusionne seul ; une carte existante passe par l'owner ». L'arbitrage du 04/12 (*Le seuil, décidé*, ci-dessous) porte sur la **valeur** du seuil ; il ne dit pas ce qu'il déclenche, et cette question est au registre de po-2024 (§10). Tant qu'elle n'a pas de réponse, ce paragraphe décrit l'option que les lanes recommandent, et rien n'est construit qui fusionne seul.
+L'exemple commenté ici vient d'ailleurs : c'est **ai-01** qui l'a écrit, dans les points ouverts du même corps, comme piste pour cette note et non comme arbitrage — « Par exemple : le seuil ouvre la PR ; un contenu ajouté (exemple, field report) se fusionne seul ; une carte existante passe par l'owner ». L'arbitrage du 04/12 (*Le seuil, décidé*, ci-dessous) portait sur la **valeur** du seuil ; la question de ce qu'il déclenche était au registre de po-2024 (`Q-po2024-2026-12-04-1`). **Elle a sa réponse depuis le 2026-12-06** — « OK pour une PR » — : ce paragraphe décrit donc désormais la règle retenue, et rien n'est construit qui fusionne seul.
 
 L'exemple d'ai-01 se lit ainsi :
 
@@ -252,7 +252,7 @@ L'exemple d'ai-01 se lit ainsi :
 - **Contenu d'une carte existante** (titre, description, exemple d'une carte du CSV) : proposition → seuil → PR → CI + contre-relecture + décision de l'owner. Le seuil raccourcit la file ; il ne décide pas.
 - **Typographie** (accents, guillemets, espaces) : corrigée sans demander, dans toutes les langues (`AGENTS.md` §7) — mais toujours par PR, puisque le CSV est le maître.
 
-**Le seuil, décidé.** L'owner a arbitré le 2026-12-04 : le choix **(a)**, un seuil fixe — **5 votes, un seul vote par personne sur une proposition**, la valeur que la lane recommandait dans (a) — « pour commencer », selon ses mots. Le registre po-2024 a porté la question (`Q-po2024-2026-12-03-1`). Cet arbitrage fixe la **valeur** du seuil ; il ne dit pas ce que le seuil déclenche — ouvrir une PR, ou fusionner —, qui reste ouvert (ci-dessus, et §10). Rien n'est figé : la valeur se révise sans migration, et une portée par type ne se rouvre que si l'usage la demande (§10).
+**Le seuil, décidé.** L'owner a arbitré le 2026-12-04 : le choix **(a)**, un seuil fixe — **5 votes, un seul vote par personne sur une proposition**, la valeur que la lane recommandait dans (a) — « pour commencer », selon ses mots. Le registre po-2024 a porté la question (`Q-po2024-2026-12-03-1`). Cet arbitrage fixait la **valeur** du seuil. **Ce qu'il déclenche est tranché depuis le 2026-12-06** : il **ouvre une PR**, que la CI, la contre-relecture d'une autre lane et la décision de l'owner pour le contenu existant traitent ensuite (§10). Rien n'est figé : la valeur se révise sans migration, et une portée par type ne se rouvre que si l'usage la demande (§10).
 
 Le grain P24-78 applique exactement ce chemin, hors ligne, sans écriture GitHub.
 
@@ -282,7 +282,7 @@ Deux constats mesurés à garder en tête : **un seul type est affiché** (`Game
 
 - **Les champs des types de 2021** : pas dans le dépôt. W2-35 (lecture seule en production, après la fusion de P23-69) les rend ; cette note marque chaque endroit qu'ils complètent. Le script P23-69 et sa sortie sont la seule source admise pour ces champs.
 - **La valeur du seuil d'approbation** : **fixée** à 5 votes, un seul par personne (arbitrage owner du 2026-12-04, §8) ; sur la valeur, ne reste ouverte qu'une éventuelle portée **par type**, rouverte seulement si l'usage la demande.
-- **Ce que déclenche le seuil** — ouvrir une PR, ou fusionner : **ouvert, à trancher par l'owner**. Ses mots du 02/12 dans #2457 disent « sont mergées » ; les lanes recommandent que le seuil ouvre une PR, fusionnée selon les règles actuelles (`AGENTS.md` §6-§7). La question est au registre de po-2024 (`Q-po2024-2026-12-04-1`) ; sans réponse, le §8 reste une proposition et rien n'est construit qui fusionne seul.
+- **Ce que déclenche le seuil** — ouvrir une PR, ou fusionner : **décidé le 2026-12-06 — le seuil ouvre une PR** (« OK pour une PR », rapporté par ai-01 dans l'arbitrage en bloc ; registre po-2024 `Q-po2024-2026-12-04-1`, provenance à un saut). Ses mots du 02/12 dans #2457 disent « sont mergées » : la fusion suit les règles actuelles (`AGENTS.md` §6-§7), et **aucune ligne d'exception n'y est écrite**. Rien n'est construit qui fusionne seul.
 - **Le dessin exact des relations** : deux champs typés (galerie) contre un couple (type, clé) (commentaires) est une proposition ; le prototype P23-70 et un essai sur l'app 60 trancheront ce que 2sxc 22 accepte et ce qu'il sait interroger.
 - **La contamination** : afficher ou non le texte synthétique, et l'exclure des statistiques — à trancher quand le bloc field report se construit (#136).
 - **Les données personnelles et l'anti-spam** : avant d'ouvrir les contributions au public. Hors de cette note.
