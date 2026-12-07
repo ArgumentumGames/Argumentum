@@ -515,6 +515,114 @@ permissions:
   contents: read
 
 jobs:
+# === ci-suites:begin ===
+# DEPUIS P24-97 (#458) : une suite NOUVELLE ajoute SON PROPRE job ici, pose par l'outil
+# devant l'ancre de son seau (les deux premiers chiffres hexadecimaux du SHA-256 de la cle du
+# job ; 4 slots par seau, 64 ancres) :
+#
+#   python -I tools/458-p24-97-insert.py ci-job .github/workflows/python-tools-tests.yml \
+#       --name <cle> --title "<titre>" --run <commande> [--comment "<ligne>"]...
+#
+# Deux branches qui ajoutent deux suites ecrivent donc sur deux lignes differentes et
+# fusionnent dans les deux ordres. Le contrat tools/test_458-p24-97-insert.py rougit sur un job
+# declare hors de cette section et sur un job mal pose dedans. La liste numerotee et le
+# compteur de l'en-tete decrivent les suites cablees avant P24-97 : ils ne s'etendent plus.
+# --- slots 00-03 ---
+# --- slots 04-07 ---
+# --- slots 08-0b ---
+# --- slots 0c-0f ---
+# --- slots 10-13 ---
+# --- slots 14-17 ---
+# --- slots 18-1b ---
+# --- slots 1c-1f ---
+# --- slots 20-23 ---
+# --- slots 24-27 ---
+# --- slots 28-2b ---
+# --- slots 2c-2f ---
+# --- slots 30-33 ---
+# --- slots 34-37 ---
+# --- slots 38-3b ---
+# --- slots 3c-3f ---
+# --- slots 40-43 ---
+# --- slots 44-47 ---
+# --- slots 48-4b ---
+# --- slots 4c-4f ---
+# --- slots 50-53 ---
+# --- slots 54-57 ---
+# --- slots 58-5b ---
+# --- slots 5c-5f ---
+# --- slots 60-63 ---
+# --- slots 64-67 ---
+# --- slots 68-6b ---
+# --- slots 6c-6f ---
+# --- slots 70-73 ---
+# --- slots 74-77 ---
+# --- slots 78-7b ---
+# --- slots 7c-7f ---
+# --- slots 80-83 ---
+# --- slots 84-87 ---
+# --- slots 88-8b ---
+# --- slots 8c-8f ---
+  p23-72-create-link-entities:
+    name: Link entities creation tool (#135, P23-72)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Link entities creation tool (#135, P23-72)
+        # Outil de creation des 3 cartes Link de la page Telechargements (app 33).
+        # Le self-test joue le plan complet sur une cible SYNTHETIQUE SQLite : creation,
+        # ordre du groupe 10071, relecture, inverse egal a l instantane d avant, comparateur
+        # d etats eprouve (etat identique, un caractere change a longueur egale, ordre permute,
+        # controle inverse sur la longueur seule), 7 refus nommes, 4 mutants. Aucun acces
+        # reseau, aucune base : la cible est construite en memoire depuis
+        # docs/dnn-localization/eav-content.csv, qui est suivi par git.
+        # Ne prouve NI le schema de production NI l effet servi : les lectures et la pose
+        # reviennent a web2 (aucun acces base par po-2023).
+        run: python -I tools/135-p23-72-create-link-entities.py --self-test
+
+# --- slots 90-93 ---
+# --- slots 94-97 ---
+# --- slots 98-9b ---
+# --- slots 9c-9f ---
+# --- slots a0-a3 ---
+# --- slots a4-a7 ---
+# --- slots a8-ab ---
+# --- slots ac-af ---
+# --- slots b0-b3 ---
+# --- slots b4-b7 ---
+# --- slots b8-bb ---
+# --- slots bc-bf ---
+# --- slots c0-c3 ---
+# --- slots c4-c7 ---
+# --- slots c8-cb ---
+# --- slots cc-cf ---
+# --- slots d0-d3 ---
+# --- slots d4-d7 ---
+# --- slots d8-db ---
+  p24-97-sorted-insertion:
+    name: Sorted insertion contract (#458 P24-97)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sorted insertion contract (#458 P24-97)
+        # 11 cas, dont deux branches temoins fusionnees dans les deux ordres (git merge-tree) et le temoin inverse : sans le tri, les deux branches ecrivent au meme endroit et CONFLICTENT.
+        # Std-lib seule, hors ligne, git present. Les detecteurs de liens sont ceux du contrat d'index.
+        run: python tools/test_458-p24-97-insert.py
+
+# --- slots dc-df ---
+# --- slots e0-e3 ---
+# --- slots e4-e7 ---
+# --- slots e8-eb ---
+# --- slots ec-ef ---
+# --- slots f0-f3 ---
+# --- slots f4-f7 ---
+# --- slots f8-fb ---
+# --- slots fc-ff ---
+# === ci-suites:end ===
   tree-guard-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1112,23 +1220,3 @@ jobs:
           test $rc -eq 0
           grep -q "self-test : 15 controles joues, 0 echecs" selftest.log
 
-  p23-72-create-link-entities:
-    name: Link entities creation tool (#135, P23-72)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Run the Link entities creation self-test (#135, P23-72)
-        # Outil de creation des 3 cartes Link de la page Telechargements (app 33).
-        # Le self-test joue le plan complet sur une cible SYNTHETIQUE SQLite :
-        # creation, ordre du groupe 10071, relecture, inverse egal a l instantane
-        # d avant, comparateur d etats eprouve (etat identique, un caractere change
-        # a longueur egale, ordre permute, controle inverse sur la longueur seule),
-        # 7 refus nommes, 4 mutants. Aucun acces reseau, aucune base : la cible est
-        # construite en memoire depuis docs/dnn-localization/eav-content.csv, qui est
-        # suivi par git.
-        # Ne prouve NI le schema de production NI l effet servi : les lectures et la
-        # pose reviennent a web2 (aucun acces base par po-2023).
-        run: python -I tools/135-p23-72-create-link-entities.py --self-test

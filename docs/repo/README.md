@@ -23,3 +23,28 @@ Measured 2026-11-13 on `47d70f15`. Re-measure before quoting; the issue says wha
 | [`415-feuille-decision-allowlist-2026-09-15.md`](415-feuille-decision-allowlist-2026-09-15.md) | 2026-09-15 | `historical` | The three-question decision sheet drawn from the options. Answered on 2026-09-17, as recorded on [#458](https://github.com/ArgumentumGames/Argumentum/issues/458#issuecomment-5728827430): the website export stays as it is until the site is deployed, the mind maps until the tag, then both move out (extraction or LFS); the design sources go to LFS in a quiet slot after the tag. Nothing of this is executed yet |
 | [`test-skips-inventory.md`](test-skips-inventory.md) | 2026-07-06 | `historical` | The 5 skipped tests of July, each classified (infrastructure-gated or coverage gap). The suite has moved since: re-list the skips before relying on it |
 | [`tests-nullable-cleanup-plan.md`](tests-nullable-cleanup-plan.md) | 2026-07-06 | `superseded` | Plan for the 96 nullable warnings of the test project. Done and locked by #1676; the main project is still outside the nullable context, which this plan never covered |
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

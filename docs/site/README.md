@@ -37,3 +37,28 @@ One line each: what disagrees, and which one holds.
 - **Analytics tags on two pages.** [`docs/quality/1066-cutover-runbook-2026-09-22.md`](../quality/1066-cutover-runbook-2026-09-22.md) said « gap résiduel = 2 pages »; `1066-2a-ga4-remesure-2026-10-08.md` measured both pages tagged → **the re-measure holds**, and that runbook already carries the correction (its l.38).
 - **Languages served.** `1781-mesure-site-en-anglais.md` §8 ends « Aucune de ces quatre actions n'est engagée »; §0 of the [cutover runbook](../quality/1066-cutover-runbook-2026-11-04.md) records the preprod serving 8 languages → **the cutover runbook holds**.
 - **Language of the mind-map pages.** `1781-mesure-site-en-anglais.md` §6.1 measured the deployed mind-map pages declaring `lang="en"` in every language; on master the pages now declare their own language (measured on four of them: `lang="fr"` ×3, `lang="ru"` ×1) → **the repository holds**; what is served was not re-measured.
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

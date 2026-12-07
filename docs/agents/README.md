@@ -52,3 +52,28 @@ Exit `0`: preserved. Exit `1`: a line is missing, or a declaration no longer cov
 The proof holds **at the commit of the move** — `git log --diff-filter=A --format=%H -- docs/agents/move-manifest.tsv` names it. The files evolve afterwards, as they should; a later run against the working tree will rightly list the lines edited since, and that is not a defect.
 
 What the proof does not cover: the order of the lines (the tool prints the runs it found; they are not the verdict), whether the moved text is still *true*, indentation, and markdown structure — a line found inside a code block counts as found. Short lines and pure markup (`---`, a table rule, a closing fence) are found almost anywhere, so finding them proves little: the tool counts them apart, as `FAIBLES`. A line that a destination file already carried at the base ref does not count either — only what a destination has *gained* does. The same tool serves any later move of documentation; its own contract is `tools/test_doc-move-preservation.py`.
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->
