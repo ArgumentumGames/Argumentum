@@ -30,6 +30,128 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// </summary>
 		private static readonly TimeSpan[] FastDelays = { TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(20) };
 
+		/// <summary>
+		/// #2499 (P24-105): 30 iterations of the exception-path witness below, to keep it
+		/// deterministic — the bench's own habit (50, then 30 iterations, #2555). Driven by the
+		/// test itself, never by a build-server retry.
+		/// </summary>
+		private const int ExceptionWitnessIterations = 30;
+
+		/// <summary>
+		/// P24-105 (angle mort relevé dans #2555, #458): the four tests above all reach a STATUS CODE,
+		/// so they only exercise the <c>retryIndex &lt; retryDelays.Length</c> predicate of the
+		/// status branch. No test produced an exception before 2026-12-08: on the catch branch,
+		/// <c>retryIndex &gt;= retryDelays.Length</c> was free to change to <c>&gt;</c> with the
+		/// whole class still green (replayed on this bench before these two tests existed).
+		/// The witness produces the exception WITHOUT waiting for the HttpClient timeout (30 s per
+		/// attempt): the server accepts the connection, reads the request and drops the socket
+		/// without writing a byte, so the client sees <see cref="System.Net.Http.HttpRequestException"/>
+		/// in milliseconds — measured below, bounded by <see cref="UtilityExtensions.HttpDownloadTimeout"/>
+		/// like every other test of this class.
+		/// No production code changes; the delay is injected, as the bench already does.
+		/// Measured on the mutants, 2026-12-08 (explicit build, then --no-build, DLL freshness checked):
+		/// <c>&gt;=</c> → <c>&gt;</c> is killed by the persistent-drop test below
+		/// (IndexOutOfRangeException on the last attempt), and THIS test stays green on it — a
+		/// budget consumed one attempt too early still reaches the successful third attempt here,
+		/// because the dropped connections cost no budget-visible status. One retry fewer
+		/// (<c>retryDelays.Length - 1</c>) turns THIS test red, as it must: the last authorised
+		/// attempt is then a dropped connection. This test pins the recovery (the exception branch
+		/// is retried through to a payload), not the give-up count.
+		/// <c>&gt;=</c> → <c>==</c> stays GREEN on the whole class (measured): on the drop path the
+		/// mutated predicate is true exactly when the unmutated one was. That hole is named here
+		/// rather than left to be rediscovered; closing it is not part of P24-105, whose declared
+		/// target is <c>&gt;=</c> → <c>&gt;</c>.
+		/// </summary>
+		[Fact]
+		public async Task GetDocumentPayload_RetriesDroppedConnection_AndSucceedsOnLastAuthorisedAttempt()
+		{
+			// >= → > makes the LAST authorised attempt fall into the retry branch when every attempt
+			// drops; the persistent-drop test below is the one that turns red on it (measured).
+			// An iteration outcome is recorded and asserted AFTER the loop, and an exception from
+			// the production call is itself an iteration failure: a failure that surfaces as an
+			// exception mid-loop must not leave the remaining assertions unrun and unnoticed.
+			//
+			// Behaviours are QUEUED, not derived from the absolute request number: a predicate like
+			// "n < 3" would drop two connections for the whole lifetime of the server, not two per
+			// call (measured on the same draft: the 2nd iteration made 1 request). The same queue —
+			// drop, drop, answer 200 — is replayed for each of the 30 iterations.
+			var server = new FlakyServer();
+			try
+			{
+				var worst = TimeSpan.Zero;
+				var iterations = new List<string>();
+				for (var i = 1; i <= ExceptionWitnessIterations; i++)
+				{
+					server.Replay(FlakyServer.Drop(), FlakyServer.Drop(), FlakyServer.Answer(200, "{\"name\":\"ok\"}"));
+					var requestsBefore = server.RequestCount;
+					var connectionsBefore = server.ConnectionCount;
+					var elapsed = TimeSpan.Zero;
+					DocumentPayload? payload = null;
+					Exception? failure = null;
+					try
+					{
+						(payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays));
+					}
+					catch (Exception ex)
+					{
+						failure = ex;
+					}
+					var requests = server.RequestCount - requestsBefore;
+					var connections = server.ConnectionCount - connectionsBefore;
+					if (failure is null && payload is not null && requests == 3 && connections == 3 &&
+					    Encoding.UTF8.GetString(payload.Content).Contains("\"ok\""))
+					{
+						iterations.Add(string.Empty);
+					}
+					else
+					{
+						iterations.Add(
+							$"iteration {i}: expected a payload on the 3rd (last authorised) attempt, got " +
+							$"{(failure is null ? "no exception" : failure.GetType().Name + ": " + failure.Message)}, " +
+							$"payload {(payload is null ? "null" : "non-null")}, {requests} request(s), {connections} connection(s)");
+					}
+					if (elapsed > worst)
+					{
+						worst = elapsed;
+					}
+				}
+				iterations.Where(s => s.Length > 0).Should().BeEmpty(
+					$"{ExceptionWitnessIterations} iterations of drop, drop, answer-on-the-last-authorised-attempt ({Report(server, worst)})");
+				server.RequestCount.Should().Be(3 * ExceptionWitnessIterations,
+					$"{ExceptionWitnessIterations} iterations, each exactly 3 attempts — the count is derived, not assumed ({Report(server, worst)})");
+				AssertNoAttemptExpired(worst, server);
+			}
+			finally
+			{
+				server.Dispose();
+			}
+		}
+
+		[Fact]
+		public async Task GetDocumentPayload_ReturnsNull_WhenEveryConnectionDrops()
+		{
+			// Every attempt drops: the call must return null after exactly 3 attempts, swallowing
+			// the transport exception — never throwing it. No try/catch in this test: any exception
+			// from the production code is a defect and xUnit reports it, instead of an assertion
+			// that would quietly pass on the wrong branch. Measured 2026-12-08: this is the test
+			// that turns >= → > red (IndexOutOfRangeException on the last attempt).
+			var server = new FlakyServer(_ => (503, "unavailable"), _ => true);
+			try
+			{
+				var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays));
+
+				payload.Should().BeNull("a persistent connection drop must surface as null, not as an exception");
+				server.RequestCount.Should().Be(3,
+					$"initial attempt + 2 retries, then give up ({Report(server, elapsed)})");
+				server.ConnectionCount.Should().Be(3, $"one connection per attempt ({Report(server, elapsed)})");
+				AssertNoAttemptExpired(elapsed, server);
+			}
+			finally
+			{
+				server.Dispose();
+			}
+		}
+
 		[Fact]
 		public async Task GetDocumentPayload_RetriesTransient503_AndSucceeds()
 		{
@@ -170,7 +292,9 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		{
 			private readonly TcpListener _listener;
 			private readonly Thread _acceptThread;
-			private readonly Func<int, (int Status, string Body)> _responder;
+			private readonly Func<int, (int Status, string Body)>? _responder;
+			private readonly Func<int, bool>? _dropBeforeAnswering;
+			private readonly Queue<(int Status, string Body, bool Drop)> _script = new Queue<(int Status, string Body, bool Drop)>();
 			private readonly List<Thread> _workers = new List<Thread>();
 			private int _connectionCount;
 			private int _requestCount;
@@ -182,9 +306,50 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 			public int ConnectionCount => Volatile.Read(ref _connectionCount);
 
-			public FlakyServer(Func<int, (int Status, string Body)> responder)
+			/// <summary>#2499 (P24-105): one request that is read, counted and dropped without a byte of response.</summary>
+			public static (int Status, string Body, bool Drop) Drop() => (0, string.Empty, true);
+
+			/// <summary>#2499 (P24-105): one request answered with a status and a body.</summary>
+			public static (int Status, string Body, bool Drop) Answer(int status, string body) => (status, body, false);
+
+			/// <summary>
+			/// #2499 (P24-105): replace the per-request behaviours by an explicit queue. The next
+			/// requests consume it in order, whatever their absolute number — that is what lets a
+			/// 30-iteration test replay the same "drop, drop, answer" sequence 30 times. Behaviour
+			/// is deterministic: exhausting the queue closes the connection (and the count of
+			/// requests is asserted, so an early exhaustion cannot pass unnoticed).
+			/// </summary>
+			public void Replay(params (int Status, string Body, bool Drop)[] behaviours)
+			{
+				lock (_script)
+				{
+					_script.Clear();
+					foreach (var behaviour in behaviours)
+					{
+						_script.Enqueue(behaviour);
+					}
+				}
+			}
+
+			private (int Status, string Body, bool Drop)? NextScripted()
+			{
+				lock (_script)
+				{
+					return _script.Count > 0 ? _script.Dequeue() : ((int, string, bool)?)null;
+				}
+			}
+
+			/// <param name="responder">Status and body of each request that is answered. Null: the per-request behaviours are given by <see cref="Replay"/>.</param>
+			/// <param name="dropBeforeAnswering">
+			/// #2499 (P24-105): when it returns true for a request, the request IS counted (it reached
+			/// the server and was fully read) and the connection is closed without a single byte of
+			/// response — the client then takes the catch branch of GetDocumentPayload instead of
+			/// the status branch. Existing callers keep their behaviour (null: always answer).
+			/// </param>
+			public FlakyServer(Func<int, (int Status, string Body)>? responder = null, Func<int, bool>? dropBeforeAnswering = null)
 			{
 				_responder = responder;
+				_dropBeforeAnswering = dropBeforeAnswering;
 				_listener = new TcpListener(IPAddress.Loopback, 0);
 				_listener.Start();
 				var port = ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -243,7 +408,25 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					}
 
 					var requestNumber = Interlocked.Increment(ref _requestCount);
-					var (statusCode, body) = _responder(requestNumber);
+					var scripted = NextScripted();
+					var drop = scripted?.Drop ?? (_dropBeforeAnswering?.Invoke(requestNumber) == true);
+					var (statusCode, body) = scripted.HasValue
+						? (scripted.Value.Status, scripted.Value.Body)
+						: _responder?.Invoke(requestNumber) ?? (503, "unavailable");
+					if (drop)
+					{
+						// Abort rather than Shutdown: the client sees a connection reset with an
+						// unfinished response (HttpRequestException), whatever its buffering state.
+						try
+						{
+							socket.Close(0);
+						}
+						catch (Exception)
+						{
+							// already closed by the client
+						}
+						return;
+					}
 					var payload = Encoding.UTF8.GetBytes(body);
 					var reason = statusCode == 503 ? "Service Unavailable" : statusCode == 404 ? "Not Found" : "OK";
 					var head0 = $"HTTP/1.1 {statusCode} {reason}\r\nContent-Type: application/json\r\n" +
