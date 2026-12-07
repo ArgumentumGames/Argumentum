@@ -329,6 +329,27 @@ REQUIRED_COLUMNS = {
 }
 
 
+def _bit(v):
+    """Un drapeau du transport REEL : `458-eav-content-export.py` (l.269) convertit
+    CHAQUE colonne en chaine (`[string]$reader.GetValue($i)`), donc une colonne `bit`
+    arrive ici en 'True'/'False', jamais en 1/0.
+
+    Mesure du 07/12/2026 sur la base servie : `check_schema` faisait `int('False')` et
+    levait `ValueError: invalid literal for int() with base 10: 'False'` - le `--plan`
+    ne pouvait pas lire le schema. Le banc du self-test (cible SQLite) porte des
+    entiers : il ne pouvait pas le voir, d'ou les controles C31-C33, qui prennent la
+    forme du transport et non celle du banc.
+    """
+    if isinstance(v, bool):
+        return 1 if v else 0
+    s = str(v).strip().lower()
+    if s in ("1", "true"):
+        return 1
+    if s in ("0", "false"):
+        return 0
+    raise SystemExit("drapeau illisible (attendu 0/1/True/False) : %r" % (v,))
+
+
 def check_schema(rows):
     """Colonnes requises presentes ; aucune colonne NOT NULL sans valeur fournie.
 
@@ -355,8 +376,8 @@ def check_schema(rows):
         if t not in provided:
             continue
         for name, c in cols.items():
-            if int(c["nullable"]) == 0 and int(c["has_default"]) == 0 \
-                    and int(c["is_identity"]) == 0 and name not in provided[t]:
+            if _bit(c["nullable"]) == 0 and _bit(c["has_default"]) == 0 \
+                    and _bit(c["is_identity"]) == 0 and name not in provided[t]:
                 raise SystemExit("schema: colonne NOT NULL sans defaut non fournie : %s.%s"
                                  % (t, name))
     return by_table
@@ -365,7 +386,7 @@ def check_schema(rows):
 def check_dimensions(rows):
     seen = {}
     for r in rows:
-        seen.setdefault(int(r["dimension_id"]), (r["culture"], int(r["active"])))
+        seen.setdefault(int(r["dimension_id"]), (r["culture"], _bit(r["active"])))
     for lang, dim in DIMS.items():
         if dim not in seen:
             raise SystemExit("dimension absente pour %s: %d" % (lang, dim))
@@ -1327,6 +1348,36 @@ def self_test(registry):
     killed, detail = mutant_verdict(_accident)
     check("C17 un accident du payload n'est pas compte comme mutant tue",
           killed is False and detail.startswith("accident"), detail)
+
+    # C31-C33 : la forme du transport REEL (458-eav-content-export.py, l.269 : `[string]`
+    # sur chaque colonne). Une colonne `bit` y arrive 'True'/'False'. Mesure du 07/12 sur
+    # la base servie : `int('False')` levait ValueError et le --plan ne pouvait pas lire
+    # le schema. Ces controles portent la forme du transport, pas celle du banc SQLite
+    # (colonnes entiers) - sans eux, un retour a `int()` resterait vert partout.
+    schema_transport = [
+        {"tbl": t, "col": c,
+         "nullable": "True" if c in ("Json",) else "False",
+         "has_default": "0",
+         "is_identity": "True" if c == "EntityId" else "False"}
+        for t, cols in REQUIRED_COLUMNS.items() for c in sorted(cols)]
+    msg31 = refused_message(lambda: check_schema(schema_transport))
+    check("C31 schema en forme transport (bit en texte 'False'/'True') : lu sans accident",
+          msg31 == "aucun refus", msg31[:160])
+    schema_notnull = [dict(r) for r in schema_transport]
+    schema_notnull.append({"tbl": "TsDynDataEntity", "col": "UneColonne",
+                           "nullable": "False", "has_default": "0", "is_identity": "False"})
+    refuses("C32 une colonne NOT NULL sans defaut, en forme transport, reste refusee "
+            "et NOMMEE", lambda: check_schema(schema_notnull),
+            "TsDynDataEntity.UneColonne")
+    dims_transport = [{"dimension_id": str(d), "culture": lang,
+                       "active": "False" if lang == "ru" else "True"}
+                      for lang, d in DIMS.items()]
+    refuses("C33 dimension inactive en forme transport ('False') : refus qui nomme "
+            "la langue", lambda: check_dimensions(dims_transport),
+            "dimension inactive pour ru")
+    seen33 = check_dimensions([dict(r, active="True") for r in dims_transport])
+    check("C34 toutes les dimensions en forme transport ('True') : lues, actives",
+          seen33 == {d: (lang, 1) for lang, d in DIMS.items()}, str(seen33))
 
     # C18-C19 : F3. La lecture d'APRES une repetition dont le ROLLBACK a echoue. Le stub
     # remplace la couche d'export et rend, dans l'ordre des appels de `read_live`, le
