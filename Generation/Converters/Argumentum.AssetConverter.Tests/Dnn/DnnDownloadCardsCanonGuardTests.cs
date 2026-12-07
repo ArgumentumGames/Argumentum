@@ -24,7 +24,8 @@ namespace Argumentum.AssetConverter.Tests
 	/// autres que le fr, seule la variante change ; pour le fr — décision owner du 07/12/2026,
 	/// deux jeux × deux PDF — la description du Tarot léger est le texte décidé, celle du Poker
 	/// léger le même texte avec deux substitutions, et les deux cartes du jeu complet une phrase
-	/// neutre sans nombre de pages. Une langue hors de ces deux régimes échoue (« régime non
+	/// exacte, sans nombre de pages, qui dit l'absence de sélection (P24-103) quand le allégé dit
+	/// la sienne. Une langue hors de ces deux régimes échoue (« régime non
 	/// déclaré »), et les trois cartes créées par P23-72 doivent porter le canon à la lettre.
 	/// </summary>
 	public class DnnDownloadCardsCanonGuardTests
@@ -102,12 +103,19 @@ namespace Argumentum.AssetConverter.Tests
 		// fr — régime PAR PDF (décision owner 07/12/2026 : deux jeux, allégé et complet, chacun en deux PDF).
 		// Le texte décidé de la carte P&P (6A24AE92|Description) est la description du Tarot léger,
 		// verbatim ; le Poker léger le réemploie avec EXACTEMENT deux substitutions, déclarées
-		// ici ; les deux cartes du jeu complet gardent la phrase neutre et ne portent AUCUN nombre de pages
-		// (celui du Tarot complet bouge avec la régénération P23-91). Les deux phrases de pages sont liées à
-		// la dérivation (PdfDeckCountDerivation) par Fr_Description_Page_Counts_Follow_The_Derivation.
+		// ici ; les deux cartes du jeu complet portent une phrase exacte, qui dit l'absence de sélection
+		// et AUCUN nombre de pages (celui du Tarot complet bouge avec la régénération P23-91). Les deux
+		// phrases de pages sont liées à la dérivation (PdfDeckCountDerivation) par
+		// Fr_Description_Page_Counts_Follow_The_Derivation.
 		private const string FrLightVariant = "version allégée";
 		private const string FrFullVariant = "la version complète";
-		private static readonly string FrFullDescription = "Avant de vous offrir Argumentum, téléchargez et imprimez la version complète.";
+		// P24-103 : le libellé ne promet pas plus que le PDF servi (le Tarot complet n'a pas encore
+		// les règles des 4 variantes avant P23-91) — il dit l'absence de sélection, pas un contenu.
+		private const string FrFullDescription = "Avant de vous offrir Argumentum, téléchargez et imprimez la version complète : sans sélection de cartes, au format Print and Play.";
+		// la sélection, par opposition au paquet entier : ce qui définit le jeu allégé (owner, 07/12)
+		private const string FrLightSelection = "une sélection de cartes, et non le paquet entier";
+		// et son pendant : le complet n'en fait aucune (owner, 07/12)
+		private const string FrFullAbsence = "sans sélection de cartes";
 
 		private sealed class FrLightCard
 		{
@@ -392,6 +400,9 @@ namespace Argumentum.AssetConverter.Tests
 					violations.Add("[fr] tarot léger : la description doit être le texte du registre, verbatim");
 				if (!registryDescription.Contains(FrLightVariant))
 					violations.Add($"[fr] registre : la description allégée doit parler de sa variante (« {FrLightVariant} »)");
+				// P24-103 : le allégé dit ce qui le définit — une sélection de cartes, pas le paquet entier
+				if (!registryDescription.Contains(FrLightSelection))
+					violations.Add($"[fr] registre : le jeu allégé doit dire sa sélection de cartes (« {FrLightSelection} »)");
 				if (CountOf(registryDescription, FrLight["tarot"].DeckPhrase) != 1)
 					violations.Add("[fr] registre : le paquet des arguments fallacieux doit être nommé une fois");
 				if (CountOf(registryDescription, FrLight["tarot"].PagesPhrase) != 1)
@@ -413,9 +424,11 @@ namespace Argumentum.AssetConverter.Tests
 						violations.Add($"[fr] {deck} léger : porte le nombre de pages de l'autre paquet (« {FrLight[other].PagesPhrase} »)");
 					if (lightPages != null && (!lightPages.TryGetValue(deck, out var derived) || derived != FrLight[deck].Pages))
 						violations.Add($"[fr] {deck} léger : la dérivation ne donne pas les {FrLight[deck].Pages} pages annoncées");
-					// le jeu complet : phrase neutre, aucun nombre de pages, jamais « allégée »
+					// le jeu complet : description exacte (sans sélection de cartes), aucun nombre de pages, jamais « allégée »
 					if (fullDescriptions[deck] != FrFullDescription)
-						violations.Add($"[fr] {deck} complet : phrase neutre attendue, sans nombre de pages (« {FrFullDescription} »)");
+						violations.Add($"[fr] {deck} complet : description exacte attendue, sans nombre de pages (« {FrFullDescription} »)");
+					if (!fullDescriptions[deck].Contains(FrFullAbsence))
+						violations.Add($"[fr] {deck} complet : doit dire l'absence de sélection de cartes (« {FrFullAbsence} »)");
 					if (!fullDescriptions[deck].Contains(FrFullVariant))
 						violations.Add($"[fr] {deck} complet : doit dire qu'il s'agit de la version complète (« {FrFullVariant} »)");
 					if (fullDescriptions[deck].Contains("allégée"))
@@ -493,6 +506,31 @@ namespace Argumentum.AssetConverter.Tests
 			var lightVariantGone = new Dictionary<string, string>(light) { ["poker"] = light["poker"].Replace("version allégée", "version allégée ") };
 			DescriptionViolations("fr", registry, lightVariantGone, full, pages).Should()
 				.Contain(v => v.Contains("poker léger") && v.Contains("deux substitutions"), "toute retouche du Poker léger hors des deux substitutions est refusée");
+
+			// P24-103 — la sélection, isolée : registre ET les deux descriptions allégées sont mutés
+			// ensemble, donc le « verbatim » et les deux substitutions tiennent ; seule la règle qui
+			// exige la sélection de cartes peut voir ce mutant.
+			var plainRegistry = registry.Replace(FrLightSelection, "le paquet entier");
+			var plainLight = new Dictionary<string, string>(light)
+			{
+				["tarot"] = plainRegistry,
+				["poker"] = plainRegistry
+					.Replace(FrLight["tarot"].DeckPhrase, FrLight["poker"].DeckPhrase)
+					.Replace(FrLight["tarot"].PagesPhrase, FrLight["poker"].PagesPhrase),
+			};
+			var withoutSelection = DescriptionViolations("fr", plainRegistry, plainLight, full, pages);
+			withoutSelection.Should().ContainSingle("le seul défaut est la sélection disparue")
+				.Which.Should().Contain("le jeu allégé doit dire sa sélection de cartes");
+
+			// et son pendant côté complet : la phrase exacte porte l'absence de sélection
+			var fullWithoutAbsence = new Dictionary<string, string>(full)
+			{
+				["tarot"] = FrFullDescription.Replace(FrFullAbsence, "sans filtre"),
+				["poker"] = FrFullDescription.Replace(FrFullAbsence, "sans filtre"),
+			};
+			DescriptionViolations("fr", registry, light, fullWithoutAbsence, pages).Should()
+				.Contain(v => v.Contains("complet") && v.Contains("absence de sélection"),
+					"un jeu complet qui ne dit pas l'absence de sélection est refusé");
 
 			var enRegistry = Registry("Description")["en"];
 			var enLight = LightDescriptions("en");

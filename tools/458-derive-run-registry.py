@@ -9,8 +9,10 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``3d6df1ac978c8769``,
-    depuis P24-102 (#2472) le 07/12 (typographie fr des 15 cellules de P24-95 et du canon :
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``23ac7ed059f4eeba``,
+    depuis P24-103 (#2472) le 07/12 (les quatre descriptions de la page Téléchargements
+    présentent les deux jeux Print and Play : +226 octets) ; avant : ``3d6df1ac978c8769``
+    (P24-102 (#2472) le 07/12, typographie fr des 15 cellules de P24-95 et du canon :
     69 apostrophes typographiques + 27 insécables, +165 octets) ; avant : ``08070e087e762dc2``
     (P24-95 (#2472) le 07/12 ; avant : ``b6dec79f9038268a`` (P24-95, 06/12),
     ``2f46bf9e2123e884`` (W2-52, #2471, 06/12),
@@ -28,8 +30,14 @@ Auto-checks (each one a STOP, exit non nul) :
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = c4a61bbfa16d007b5e36431e976fda03faf0c6e77ddcb335d41cd4a821b9f7de (1 085 213 octets).
+  sha256 = 7d1b4c1bcbca68ac36aef64396ea36436fb7586cdd3151af4fce20755a2c4e31 (1 085 271 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
+  - 23ac7ed0… (1 094 549 octets) : celle en tête, P24-103 (#2472, 07/12), les quatre descriptions
+    de la page Téléchargements présentent les deux jeux Print and Play (le allégé dit sa
+    sélection de cartes, le complet son absence de sélection) — une seule des cellules
+    modifiées est dans une rangée conservée (6A24AE92|Description, +58 octets) : sortie
+    1 085 213 -> 1 085 271 ; 673 -> 21 -> 652 inchangé ; contrôle :
+    tools/2495-six-pages-fr-check.py ;
   - 3d6df1ac… (1 094 323 octets) : celle en tête, P24-102 (#2472, 07/12), typographie fr des
     15 cellules de P24-95 et du canon — 2 des cellules corrigées sont dans des rangées
     conservées (6A24AE92|Description, C50AC298|Description) et une dans une rangée retirée
@@ -92,7 +100,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == '3d6df1ac978c8769', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == '23ac7ed059f4eeba', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]

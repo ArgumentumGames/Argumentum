@@ -57,9 +57,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE / "458-derive-run-registry.py"
 REGISTRY = HERE.parent / "docs" / "dnn-localization" / "eav-content.csv"
 
-OFFICIAL_IN = "3d6df1ac978c8769"
-EXPECTED_OUT_SHA = "c4a61bbfa16d007b5e36431e976fda03faf0c6e77ddcb335d41cd4a821b9f7de"
-EXPECTED_OUT_BYTES = 1085213
+OFFICIAL_IN = "23ac7ed059f4eeba"
+EXPECTED_OUT_SHA = "7d1b4c1bcbca68ac36aef64396ea36436fb7586cdd3151af4fce20755a2c4e31"
+EXPECTED_OUT_BYTES = 1085271
 
 MISSING_ENTITIES = {
     "494AB453-EC8B-4372-A6F7-A4A13A142153",
