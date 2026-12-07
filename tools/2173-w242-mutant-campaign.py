@@ -293,6 +293,60 @@ CAMPAGNE = [
         "ci": False,
         "note": "Module de preservation des droits absent accepte : File.Replace perd les droits (incident du 2026-11-29).",
     },
+    # --- W2-42 (3), 07/12 : le <system.webServer> de RACINE ---------------------
+    # Un web.config servi porte un <system.webServer> par <location> (17 dans celui de
+    # production, mesure du 06/12). Chacun de ces mutants remet UN des defauts d avant le
+    # 07/12, qui refusait ce fichier (code 2) ou composait une pose dans un <location>.
+    {
+        "id": "l1-racine-lue-par-axe-descendant",
+        "fichier": OUTIL,
+        "ancre": "\n    $webServerNodes = @($tgtDoc.SelectNodes('/*[local-name()=\"configuration\"]/*[local-name()=\"system.webServer\"]'))",
+        "mutant": "\n    $webServerNodes = @($tgtDoc.SelectNodes('//*[local-name()=\"system.webServer\"]'))",
+        "attendu": r"A8",
+        "plateforme": "toutes",
+        "ci": True,
+        "note": "Avant le 07/12 : tous les descendants lus comme racine (17 dans le fichier de production, qui etait refuse, code 2).",
+    },
+    {
+        "id": "l2-racine-relue-par-axe-descendant",
+        "fichier": OUTIL,
+        "ancre": "\n    $newWebServer = @($newDoc.SelectNodes('/*[local-name()=\"configuration\"]/*[local-name()=\"system.webServer\"]'))",
+        "mutant": "\n    $newWebServer = @($newDoc.SelectNodes('//*[local-name()=\"system.webServer\"]'))",
+        "attendu": r"A8",
+        "plateforme": "toutes",
+        "ci": True,
+        "note": "Relecture apres insertion sur l axe descendant : la pose juste est refusee en code 4 (3 elements la ou l outil en attend 1).",
+    },
+    {
+        "id": "l3-ancres-cherchees-dans-tout-le-fichier",
+        "fichier": OUTIL,
+        "ancre": "\n    $inRoot = @($lines | Where-Object { $_.Index -ge $webServerOpen[0].Index -and $_.Index -le $webServerClose[0].Index })",
+        "mutant": "\n    $inRoot = @($lines)",
+        "attendu": r"A8",
+        "plateforme": "toutes",
+        "ci": True,
+        "note": "Ancres cherchées hors de la racine : le </httpProtocol> d un <location> rend l ancre ambigue (refus) ; sur <rewrite> existant, le DERNIER </rewrite> du fichier est pris (celui d un <location>).",
+    },
+    {
+        "id": "l4-tranche-de-racine-non-verifiee",
+        "fichier": OUTIL,
+        "ancre": "\n            if ($probe.DocumentElement.OuterXml -ceq $expected) {",
+        "mutant": "\n            if ($null -ne $probe.DocumentElement) {",
+        "attendu": r"A11",
+        "plateforme": "toutes",
+        "ci": False,
+        "note": "La premiere paire bien formee est prise pour la racine : un <system.webServer> en commentaire, place avant, devient la racine.",
+    },
+    {
+        "id": "l5-racine-introuvable-acceptee",
+        "fichier": OUTIL,
+        "ancre": "\n        Fail $EXIT_REFUS 'REFUS' (\"le <system.webServer> de racine est introuvable en texte (lignes <system.webServer> : {0}, </system.webServer> : {1}) : structure inattendue.\" -f $openLineCount, $closeLineCount)",
+        "mutant": "\n        Write-Output (\"le <system.webServer> de racine est introuvable en texte (lignes <system.webServer> : {0}, </system.webServer> : {1}) : structure inattendue.\" -f $openLineCount, $closeLineCount)",
+        "attendu": r"M23",
+        "plateforme": "toutes",
+        "ci": False,
+        "note": "Refus devenu un ecrit : l outil continue sans tranche de racine.",
+    },
     # --- la sonde REELLE (P) ---------------------------------------------------
     {
         "id": "p1-schema-iis-force-absent",
