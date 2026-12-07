@@ -1599,7 +1599,10 @@ namespace Argumentum.AssetConverter.VisualTests
                 Assert.True(await rows.CountAsync() >= 1, "at least one relation row must be listed");
                 var rowText = Norm(await rows.First.EvaluateAsync<string>("el => el.textContent"));
                 _output.WriteLine($"[{lang}] first relation row = '{rowText}'");
-                Assert.Contains("→", rowText);
+                // P23-90: this row may be outgoing OR incoming relative to the open sheet, so the
+                // glyph alone says which — Cap 30 pins the sense of each case and its mutant.
+                Assert.True(rowText.Contains('→') || rowText.Contains('←'),
+                    $"a relation row must carry a direction arrow: '{rowText}'");
 
                 await rows.First.ClickAsync();
                 await page.WaitForTimeoutAsync(500);
@@ -3477,6 +3480,163 @@ namespace Argumentum.AssetConverter.VisualTests
                 // control actually exercised at this window.
                 _output.WriteLine($"[{lang}/{variant} INVERSE] red clauses: " +
                                   $"sideways={sideways} topLost={topLost} bottomLost={bottomLost} layerOnTop={layerOnTop}");
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
+
+        /// <summary>
+        /// A link both of whose endpoints carry at most 12 relations — the sheet lists
+        /// <c>links.slice(0, 12)</c>, so a busier endpoint might not display the row under test.
+        /// Returns [verb, sourcePk, sourceLabel, targetPk, targetLabel, srcCount, tgtCount],
+        /// or ["none"] when the fixture has no such link.
+        /// </summary>
+        private const string P2390PickLinkJs = @"() => {
+            const nav = window.__mmNav;
+            const count = (p) => nav.linkRecs.filter(x => x.source === p || x.target === p).length;
+            const L = nav.linkRecs.find(l => nav.byPath[l.source] && nav.byPath[l.target]
+                && l.source !== l.target && count(l.source) <= 12 && count(l.target) <= 12);
+            if (!L) return ['none'];
+            const s = nav.byPath[L.source], t = nav.byPath[L.target];
+            return [L.verbLabel, s.pk, s.label, t.pk, t.label,
+                    String(count(L.source)), String(count(L.target))];
+        }";
+
+        /// <summary>Open the sheet of <paramref name="pk"/> and read its relation rows, normalised.</summary>
+        private static async Task<string[]> RowsOfSheetAsync(IPage page, string pk)
+        {
+            await page.EvaluateAsync<string>("pk => { location.hash = 'pk=' + pk; }", pk);
+            await page.WaitForTimeoutAsync(450);
+            var rows = await page.EvaluateAsync<string[]>(
+                "() => Array.prototype.map.call(" +
+                "document.querySelectorAll('card .relations .mm-relation'), r => r.textContent)");
+            return Array.ConvertAll(rows ?? Array.Empty<string>(), Norm);
+        }
+
+        /// <summary>
+        /// Cap 30 — P23-90 (#2190). The sheet states each relation in its TRUE sense: the row of a
+        /// link that LEAVES the node reads « verbe → autre », the row of a link that ARRIVES reads
+        /// « verbe ← autre » (the arrow comes back to the sheet). Before the fix
+        /// <c>fillRelations</c> wrote « verbe → autre » in both cases, so a target sheet claimed
+        /// its source's relation — served example: « Appel à la pitié » said « exploite → Demande
+        /// d'exemption » where the corpus says the opposite. The glyph follows the document's
+        /// writing direction (<c>dir</c>), so ar/fa carry the mirrored pair.
+        ///
+        /// Measured on BOTH sides of the same link: a blanket glyph cannot satisfy the two
+        /// clauses at once — that is exactly what
+        /// <see cref="Cap30Inverse_PrefixGlyphOnTheSheet_MakesTheSenseClauseRed"/> demonstrates.
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ltr")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "rtl")]
+        [InlineData("fa", "Fallacies_fa.content.svg", "rtl")]
+        public async Task Cap30_RelationRowsStateTheTrueSense_ArrowFollowsWritingDirection(
+            string lang, string svgFileName, string expectedDir)
+        {
+            var wrapperPath = await ComposeIncludedAsync(lang, svgFileName);
+            var page = await OpenPageAsync(wrapperPath);
+            try
+            {
+                await WaitForViewportSettledAsync(page);
+
+                var dir = Norm(await page.EvaluateAsync<string>(
+                    "() => (document.documentElement.getAttribute('dir') || '').toLowerCase()")).ToLowerInvariant();
+                Assert.Equal(expectedDir, dir);
+                // La pointe suit le sens de lecture : en rtl l'objet de la phrase est a gauche.
+                var toObject = dir == "rtl" ? "←" : "→";
+                var toCard = dir == "rtl" ? "→" : "←";
+
+                var pick = await page.EvaluateAsync<string[]>(P2390PickLinkJs);
+                Assert.NotEqual("none", pick[0]);
+                var verb = pick[0];
+                var (srcPk, srcLabel, tgtPk, tgtLabel) = (pick[1], pick[2], pick[3], pick[4]);
+                _output.WriteLine($"[{lang}] link '{srcLabel}' --{verb}--> '{tgtLabel}' " +
+                                  $"(links: src {pick[5]}, tgt {pick[6]}; dir={dir})");
+
+                var outgoing = Norm(verb + " " + toObject + " " + tgtLabel); // the sheet is the source
+                var incoming = Norm(verb + " " + toCard + " " + srcLabel);   // the sheet is the target
+
+                // 1. The SOURCE's sheet: the relation leaves it.
+                var srcRows = await RowsOfSheetAsync(page, srcPk);
+                _output.WriteLine($"[{lang}] source sheet: {string.Join(" | ", srcRows)}");
+                Assert.Contains(outgoing, srcRows);
+                Assert.DoesNotContain(incoming, srcRows);
+
+                // 2. The TARGET's sheet: the relation arrives. The pre-fix text IS
+                //    « verbe → sourceLabel », so this clause is the one that reddens on it.
+                var tgtRows = await RowsOfSheetAsync(page, tgtPk);
+                _output.WriteLine($"[{lang}] target sheet: {string.Join(" | ", tgtRows)}");
+                Assert.Contains(incoming, tgtRows);
+                Assert.DoesNotContain(Norm(verb + " " + toObject + " " + srcLabel), tgtRows);
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
+
+        /// <summary>
+        /// Cap 30's inverse control — the mutant the P23-90 DoD asks for. On the TARGET's sheet,
+        /// rewrite every row with the pre-fix glyph (the exact string <c>fillRelations</c> produced
+        /// before the fix) and re-run the same clauses. The sense clause must go RED, the mutation
+        /// must be shown to have taken hold (<c>changed ≥ 1</c>), and the source sheet must still
+        /// be GREEN: a control that reddens everything would only prove the page broke.
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg")]
+        public async Task Cap30Inverse_PrefixGlyphOnTheSheet_MakesTheSenseClauseRed(
+            string lang, string svgFileName)
+        {
+            var wrapperPath = await ComposeIncludedAsync(lang, svgFileName);
+            var page = await OpenPageAsync(wrapperPath);
+            try
+            {
+                await WaitForViewportSettledAsync(page);
+                var dir = Norm(await page.EvaluateAsync<string>(
+                    "() => (document.documentElement.getAttribute('dir') || '').toLowerCase()")).ToLowerInvariant();
+                var toObject = dir == "rtl" ? "←" : "→";
+                var toCard = dir == "rtl" ? "→" : "←";
+
+                var pick = await page.EvaluateAsync<string[]>(P2390PickLinkJs);
+                Assert.NotEqual("none", pick[0]);
+                var verb = pick[0];
+                var (srcPk, srcLabel, tgtPk, tgtLabel) = (pick[1], pick[2], pick[3], pick[4]);
+                var outgoing = Norm(verb + " " + toObject + " " + tgtLabel);
+                var incoming = Norm(verb + " " + toCard + " " + srcLabel);
+                var prefixForm = Norm(verb + " " + toObject + " " + srcLabel);
+
+                // Temoin : la fiche cible porte bien la ligne entrante AVANT mutation.
+                var before = await RowsOfSheetAsync(page, tgtPk);
+                Assert.Contains(incoming, before);
+
+                // Mutant : le glyphe d'avant le correctif, applique a la fiche cible seulement.
+                var mutated = await page.EvaluateAsync<string[]>(@"(toObject) => {
+                    const from = toObject === '→' ? '←' : '→';
+                    const rows = Array.prototype.slice.call(
+                        document.querySelectorAll('card .relations .mm-relation'));
+                    let changed = 0;
+                    rows.forEach((r) => {
+                        const after = r.textContent.split(from).join(toObject);
+                        if (after !== r.textContent) { r.textContent = after; changed++; }
+                    });
+                    return [String(rows.length), String(changed)].concat(
+                        rows.map((r) => r.textContent));
+                }", toObject);
+                var rowCount = int.Parse(mutated[0]);
+                var changed = int.Parse(mutated[1]);
+                var after = Array.ConvertAll(mutated[2..], Norm);
+                _output.WriteLine($"[{lang}] INVERSE mutated {changed}/{rowCount} rows: {string.Join(" | ", after)}");
+
+                Assert.True(rowCount >= 1, "the target sheet must list relations");
+                Assert.True(changed >= 1, "the mutant never took hold — no incoming row was rewritten");
+                Assert.Contains(prefixForm, after);   // the pre-fix text is really back
+                Assert.DoesNotContain(incoming, after); // ← the sense clause, now RED
+
+                // Le cote source reste vert : le controle ne rougit pas n'importe quoi.
+                var srcRows = await RowsOfSheetAsync(page, srcPk);
+                Assert.Contains(outgoing, srcRows);
             }
             finally
             {

@@ -99,3 +99,28 @@ One line each: what disagrees, and which one holds.
 - **Blockers of the gated operations.** `RUNBOOKS-GATED-OPS.md` and `go-live-gate-runbook.md` step E list #681 as a blocker, the index also lists the skin fix as pending; #681 closed on 2026-09-13 and the gate runbook itself records the skin item resolved → **the issue states hold**.
 - **Where visual-diff results go.** `visual-diff-runbook.md` §6 posts them on #1180, closed on 2026-11-03 → **they go on #131**, the open epic that carries the go-live file (owning lane, 2026-11-13); the runbook's §6 still needs its one-line fix.
 - **The 10.4.1 plan, header against results.** Its header says « exécution sur copie non commencée », its §9 says « Étapes A→J : franchies » → **§9 holds**.
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

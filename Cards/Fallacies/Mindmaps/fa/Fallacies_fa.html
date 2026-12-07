@@ -14627,7 +14627,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(4526,7379)" stroke="rgb(255,102,235)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath89)" x2="167" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(4526,7379)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="279" class="node" family="تأثیرگذاری" subfamily="دستگاه بلاغی" subsubfamily="شعر" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    اتصال عناصر که به طور طبیعی با هم نمی‌آیند برای ایجاد اثری شگفت انگیز.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;قرض دادن با نرخ  ۱۵ درصد بهتر از قرض دادن به سردرگم است.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Zeugma_and_syllepsis" depth="5" familyclass="Influence" pk="279" path="2.1.3.4.6">
+		<g font-size="30" transform="translate(4526,7379)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="279" class="node" family="تأثیرگذاری" subfamily="دستگاه بلاغی" subsubfamily="شعر" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    اتصال عناصر که به طور طبیعی با هم نمی‌آیند برای ایجاد اثری شگفت انگیز.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;قرض دادن با نرخ ۱۵ درصد بهتر از قرض دادن به سردرگم است.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Zeugma_and_syllepsis" depth="5" familyclass="Influence" pk="279" path="2.1.3.4.6">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath89)" stroke="none">زئوقما (en)</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(4526,7333)" stroke="rgb(255,102,235)">
@@ -20356,6 +20356,12 @@
                         if (ext && ui.externalLink) ext.textContent = ui.externalLink;
                     })();
                     const verbLabels = ui.verbs;
+                    // #2190 (P23-90) — sens de lecture. Le gabarit porte <html lang="fa" dir="rtl">
+                    // (#457 T4b) : en ar et en fa la fleche doit pointer vers la gauche pour rester dans le sens de
+                    // lecture, sinon elle designe le mauvais noeud. Une regle, deux glyphes.
+                    const rtlDoc = (hostDoc.documentElement.getAttribute('dir') || '').toLowerCase() === 'rtl';
+                    const ARROW_TO_OBJECT = rtlDoc ? '\u2190' : '\u2192'; // vers l'objet (fin de la ligne logique)
+                    const ARROW_TO_CARD = rtlDoc ? '\u2192' : '\u2190';   // vers la fiche elle-meme (debut de la ligne)
 
                     const nodeEls = Array.prototype.slice.call(scope.querySelectorAll('g.node'));
                     const byPk = {}, byPath = {}, nodeIndex = [];
@@ -20483,7 +20489,7 @@
                         const srcRec = byPath[L.source], tgtRec = byPath[L.target];
                         linkBody.appendChild(mk(srcRec, L.source));
                         const v = hostDoc.createElement('span');
-                        v.textContent = ' — ' + L.verbLabel + ' → ';
+                        v.textContent = ' — ' + L.verbLabel + ' ' + ARROW_TO_OBJECT + ' ';
                         linkBody.appendChild(v);
                         linkBody.appendChild(mk(tgtRec, L.target));
                         linkPanel.classList.remove('hidden');
@@ -20566,12 +20572,21 @@
                         const links = (rec.path && linksByPath[rec.path]) || [];
                         if (!links.length) { relationsEl.classList.add('hidden'); return; }
                         links.slice(0, 12).forEach((L) => {
-                            const other = (L.source === rec.path) ? byPath[L.target] : byPath[L.source];
+                            // #2190 (P23-90) — SENS : la fiche est la source du lien quand il part d'elle, sa cible quand il
+                            // y arrive. Ecrire « verbe -> autre » dans les deux cas affirme l'inverse du corpus (fiche
+                            // « Appel a la pitie » : « exploite -> Demande d'exemption »). Entrante, la fleche revient vers
+                            // la fiche.
+                            const outgoing = (L.source === rec.path);
+                            const other = outgoing ? byPath[L.target] : byPath[L.source];
                             if (!other || other === rec) return;
                             const row = hostDoc.createElement('button');
                             row.type = 'button';
                             row.className = 'mm-relation';
-                            row.textContent = (L.verbLabel) + ' → ' + other.label;
+                            row.textContent = L.verbLabel + ' ' + (outgoing ? ARROW_TO_OBJECT : ARROW_TO_CARD) + ' ' + other.label;
+                            // Phrase complete en infobulle, dans la grammaire du panneau (« source — verbe -> cible »).
+                            row.title = outgoing
+                                ? rec.label + ' — ' + L.verbLabel + ' ' + ARROW_TO_OBJECT + ' ' + other.label
+                                : other.label + ' — ' + L.verbLabel + ' ' + ARROW_TO_OBJECT + ' ' + rec.label;
                             row.addEventListener('click', (ev) => {
                                 ev.stopPropagation();
                                 navigateTo(other);

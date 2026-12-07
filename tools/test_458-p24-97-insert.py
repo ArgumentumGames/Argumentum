@@ -1,0 +1,444 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+r"""Contrat de l'insertion triee par slot (P24-97, #458).
+
+    python tools/test_458-p24-97-insert.py
+
+POURQUOI. Mesuré par ai-01 le 06/12 : sur 9 PR prêtes, 5 seulement passent ensemble, et
+chaque conflit est une rangée ajoutee AU MEME ENDROIT d'un fichier partagé. Git refuse deux
+insertions au même point ; il fusionne sans rien dire deux insertions en deux points
+différents. L'outil `tools/458-p24-97-insert.py` écrit donc chaque ajout à la place que lui
+donne son SLOT (les deux premiers chiffres hexadecimaux du SHA-256 du nom du fichier), dans
+une section balisée du fichier partagé.
+
+CE QUI EST ÉPINGLÉ
+   1. section — chaque index de record porte exactement une section d'index, et le workflow
+      une section CI ; les deux sont bien formées (en-tête, ancres, ordre)
+   2. rangée — une rangée de la section porte le slot de son nom, et les rangées sont dans
+      l'ordre des slots (une rangée mal placée est vue)
+   3. adoption — un fichier dont le nom porte une date du 2026-12-07 ou après est indexé
+      dans la section, pas dans les tables d'avant (une rangée laissée dehors est vue)
+   4. CI — un job déclaré hors de la section et absent de la liste des anciens est vu ;
+      un job mal posé dans la section est vu
+   5. témoins — deux branches qui ajoutent chacune une fiche, une rangée d'index et une
+      suite CI fusionnent SANS CONFLIT dans les deux ordres (`git merge-tree`, sortie
+      publiée) ; l'ancienne façon (rangée ajoutée au même endroit) CONFLITTE — le
+      témoin inverse, sans quoi le « sans conflit » ne prouverait rien
+   6. limite — une section VIDE n'a qu'un intervalle : les deux premiers ajouts concurrents
+      se rencontrent. Mesuré, pas caché
+
+Les 5 et 6 sont des témoins inverses : l'instrument doit voir un conflit quand il y en a un.
+Condition d'execution : std-lib seule, `git` present, hors ligne, aucun artefact.
+"""
+import importlib.util
+import io
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+WORKFLOW = ".github/workflows/python-tools-tests.yml"
+
+# Les 26 jobs câblés AVANT P24-97 : ils restent hors de la section, la liste est fermée.
+LEGACY_JOBS = (
+    "accordion4-bs5-contract", "agent-docs-contracts", "crosslink-integrity",
+    "cutover-day-controls-p2", "dataset-byte-contract", "dnn-2173-recette-articles",
+    "dnn-i18n-offline", "eav-derive-run-registry", "eav-export-guards",
+    "eav-reinject-guards", "fallacy-explorer-contract", "fallacies-i18n-hierarchy-contract",
+    "font-coverage-probes", "mindmap-links-selftest", "page-title-articles-contract",
+    "page-witness-contract", "p23-60-import-counts", "p23-66-csp-origins",
+    "p23-69-app60-schema", "p23-70-fallacy-detail-contract", "pr-merge-gate-selftest",
+    "r-site-git-s-verdict", "served-mindmap-inventory", "tree-guard-contract",
+    "w2-42-pose-redirection-autotest", "w2-44-https-rewrite-contract",
+)
+
+_spec = importlib.util.spec_from_file_location("docs_index_contract",
+                                               os.path.join(HERE, "test_docs-index-contract.py"))
+index_contract = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(index_contract)
+
+_spec_insert = importlib.util.spec_from_file_location("p24_97_insert",
+                                                      os.path.join(HERE, "458-p24-97-insert.py"))
+ins = importlib.util.module_from_spec(_spec_insert)
+_spec_insert.loader.exec_module(ins)
+
+docs = index_contract.docs
+DATE_IN_NAME = re.compile(r"-(20\d\d-\d\d-\d\d)\.[A-Za-z0-9]+$")
+
+
+# --- les helpers du contrat ---------------------------------------------------------
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True)
+
+
+def section_range(raw):
+    """(debut, fin) de la section d'index d'un README — la leve si elle n'y est pas."""
+    lines = raw.split("\n")
+    begin, end = ins.find_section(lines, ins.INDEX_BEGIN, ins.INDEX_END)
+    return begin, end, lines
+
+
+def rows_of(root, folder):
+    """[(indice, ligne, cibles locales)] des lignes de tableau ou de liste d'un index."""
+    raw = index_contract.read(root, folder + "/README.md")
+    lines = docs.prose(raw).split("\n")
+    out = []
+    for i, line in enumerate(lines):
+        if not line.lstrip().startswith(("|", "-", "*")):
+            continue
+        targets = []
+        for target in docs.link_targets(line):
+            path = docs.local_path(target)
+            if path is None:
+                continue
+            where = path.lstrip("/") if path.startswith("/") else os.path.join(folder, path)
+            where = os.path.normpath(where).replace(os.sep, "/")
+            if docs.exists_exact(root, where):
+                targets.append(where)
+        if targets:
+            out.append((i, line, targets))
+    return out, raw
+
+
+def dated(target):
+    """La date qu'un nom de fichier porte en fin de nom, ou None."""
+    match = DATE_IN_NAME.search(os.path.basename(target))
+    return match.group(1) if match else None
+
+
+def first_file_of(folder, targets):
+    """La premiere cible qui est un fichier du dossier (pas un sous-dossier)."""
+    for where in targets:
+        if where.startswith(folder + "/") and not os.path.isdir(os.path.join(ROOT, *where.split("/"))):
+            return where
+    return None
+
+
+# --- le dépôt réel --------------------------------------------------------------------
+
+class DepotReel(unittest.TestCase):
+    """Les index du dépôt et le workflow portent une section bien formée, et la règles d'adoption."""
+
+    def test_01_every_index_carries_exactly_one_well_formed_section(self):
+        folders = index_contract.indexes(ROOT)
+        self.assertTrue(folders, "aucun index de record dans le dépôt")
+        for folder in folders:
+            raw = index_contract.read(ROOT, folder + "/README.md")
+            problems = ins.index_problems(raw)
+            self.assertEqual(problems, [], "%s : %s" % (folder, problems))
+
+    def test_02_the_ci_section_holds_its_anchors_and_its_jobs(self):
+        raw = index_contract.read(ROOT, WORKFLOW)
+        self.assertEqual(ins.ci_problems(raw, LEGACY_JOBS), [])
+        self.assertEqual(ins.ci_legacy_problems(raw, LEGACY_JOBS), [])
+
+    def test_03_a_dated_file_is_indexed_in_a_section_not_in_the_older_tables(self):
+        for folder in index_contract.indexes(ROOT):
+            rows, raw = rows_of(ROOT, folder)
+            begin, end, _ = section_range(raw)
+            for i, line, targets in rows:
+                subject = first_file_of(folder, targets)
+                stamp = dated(subject) if subject else None
+                if stamp and stamp >= ins.CUTOFF:
+                    self.assertTrue(begin <= i <= end,
+                                    "%s : la rangée de %s (%s) est hors de la section balisée"
+                                    % (folder, subject, stamp))
+
+
+# --- le mécanisme ----------------------------------------------------------------------
+
+def seeded_readme(rows=("a.md", "b.md", "c.md", "d.md", "e.md", "f.md")):
+    """Un index de témoin : trois fichiers cités, et la section deja peuplée (les
+    intervalles existent — une section VIDE n'en a qu'un, cf. le cas limite)."""
+    text = ("# Area\n\n" + index_contract.MARKER + "\n\n"
+            "| File | Status |\n|---|---|\n"
+            "| [a.md](a.md) | `current` |\n"
+            "| [b.md](b.md) | `current` |\n"
+            "| [c.md](c.md) | `current` |\n")
+    body = ""
+    for name in sorted(rows, key=lambda n: (ins.slot_of(n), n)):
+        body += ins.row_line(name, "2026-12-01", "current", "graine") + "\n"
+    return text + ins.INDEX_PROSE + "\n" + ins.INDEX_BEGIN + "\n" + "\n".join(ins.INDEX_HEADER) + \
+        "\n" + body + ins.INDEX_END + "\n"
+
+
+def seeded_workflow():
+    """Un workflow de témoin : la section CI, 64 ancres, deux jobs dedans, un ancien dehors."""
+    text = ("name: tools\n\non:\n  push:\n\njobs:\n  tree-guard-contract:\n"
+            "    runs-on: ubuntu-latest\n    steps:\n      - run: echo legacy\n")
+    text = ins.init_ci(text)
+    first, second = two_buckets()
+    for job in (first, second):
+        text = ins.insert_ci_job(text, job, "Graine", "echo graine", [], "actions/checkout@0000000")
+    return text
+
+
+def row_line_at(text, name):
+    """L'indice de ligne de la rangée de `name` après insertion."""
+    new = ins.insert_index_row(text, name, "2026-12-07", "current", "temoin")
+    for i, line in enumerate(new.split("\n")):
+        match = ins.ROW.match(line)
+        if match and match.group(2) == name:
+            return i
+    return None
+
+
+def job_line_at(text, name):
+    """L'indice de ligne du job `name` après insertion."""
+    new = ins.insert_ci_job(text, name, "Témoin", "echo temoin", [], "actions/checkout@0000000")
+    for i, line in enumerate(new.split("\n")):
+        match = ins.JOB.match(line)
+        if match and match.group(1) == name:
+            return i
+    return None
+
+
+class Mecanisme(unittest.TestCase):
+    """L'insertion triée : placement, refus, et ce qu'elle voit mal."""
+
+    def test_10_two_rows_take_two_slots_and_the_section_holds(self):
+        text = seeded_readme([])
+        one = ins.insert_index_row(text, "2600-alpha.md", "2026-12-07", "current", "un")
+        two = ins.insert_index_row(one, "2601-beta.md", "2026-12-08", "current", "deux")
+        self.assertEqual(ins.index_problems(two), [])
+        rows = ins.index_rows(two.split("\n"))
+        keys = [(slot, name) for _, slot, name, _ in rows]
+        self.assertEqual(keys, sorted(keys))
+        self.assertEqual(len(keys), 2)
+
+    def test_11_a_duplicate_is_refused_and_nothing_is_written(self):
+        text = seeded_readme([])
+        one = ins.insert_index_row(text, "2600-alpha.md", "2026-12-07", "current", "un")
+        with self.assertRaises(ValueError):
+            ins.insert_index_row(one, "2600-alpha.md", "2026-12-07", "current", "un")
+
+    def test_12_the_contract_reddens_on_a_row_misplaced(self):
+        text = seeded_readme([])
+        one = ins.insert_index_row(text, "2600-alpha.md", "2026-12-07", "current", "un")
+        two = ins.insert_index_row(one, "2601-beta.md", "2026-12-08", "current", "deux")
+        self.assertEqual(ins.index_problems(two), [])
+        # M1 : les deux rangées sont interverties
+        lines = two.split("\n")
+        first = next(i for i, l in enumerate(lines) if ins.ROW.match(l))
+        second = next(i for i, l in enumerate(lines) if i > first and ins.ROW.match(l))
+        lines[first], lines[second] = lines[second], lines[first]
+        self.assertTrue(ins.index_problems("\n".join(lines)))
+        # M2 : le slot écrit ne vaut pas le slot du nom
+        lines = two.split("\n")
+        for i, line in enumerate(lines):
+            match = ins.ROW.match(line)
+            if match:
+                lines[i] = line.replace("`%s`" % match.group(1), "`00`", 1)
+                break
+        self.assertTrue(ins.index_problems("\n".join(lines)))
+        # M3 : une rangée mal formée
+        lines = two.split("\n")
+        for i, line in enumerate(lines):
+            if ins.ROW.match(line):
+                lines[i] = "| `zz` | pas une rangée |"
+                break
+        self.assertTrue(ins.index_problems("\n".join(lines)))
+
+    def test_13_the_ci_job_lands_in_front_of_its_anchor(self):
+        text = seeded_workflow()
+        self.assertEqual(ins.ci_problems(text, LEGACY_JOBS), [])
+        new = ins.insert_ci_job(text, "p24-97-temoin", "Témoin", "echo temoin", [],
+                                "actions/checkout@0000000")
+        self.assertEqual(ins.ci_problems(new, LEGACY_JOBS), [])
+        lines = new.split("\n")
+        anchor = next(i for i, l in enumerate(lines) if l.strip() == "# --- slots %s ---"
+                      % ins.bucket_of_name("p24-97-temoin"))
+        job = next(i for i, l in enumerate(lines) if l == "  p24-97-temoin:")
+        self.assertTrue(job < anchor)
+        # M4 : le job est deplace dans un autre seau
+        other = next(i for i, l in enumerate(lines) if l.strip() == "# --- slots 00-03 ---")
+        moved = lines[:job] + lines[job + 1:other] + [lines[job]] + lines[other:]
+        self.assertTrue(ins.ci_problems("\n".join(moved), LEGACY_JOBS))
+        # M5 : un job declare hors de la section, et absent de la liste des anciens
+        outside = new + "\n  p24-97-hors-section:\n    runs-on: ubuntu-latest\n    steps:\n"
+        self.assertTrue(ins.ci_legacy_problems(outside, LEGACY_JOBS))
+        self.assertEqual(ins.ci_legacy_problems(outside, LEGACY_JOBS + ("p24-97-hors-section",)), [])
+
+    def test_14_the_tool_refuses_what_would_break_the_contract(self):
+        text = seeded_readme([])
+        with self.assertRaises(ValueError):
+            ins.insert_index_row(text, "2600-alpha.md", "2026-12-07", "current", "un `current` ici")
+        with self.assertRaises(ValueError):
+            ins.insert_index_row(text, "2600-alpha.md", "2026-12-07", "current", "un | deux")
+
+
+# --- les témoins : deux branches, les deux ordres, et l'ancienne façon -------------------
+
+CANDIDATE_FILES = ("2600-alpha.md", "2601-beta.md", "2602-gamma.md", "2603-delta.md",
+                   "2604-epsilon.md", "2605-zeta.md", "2606-eta.md", "2607-theta.md",
+                   "2608-iota.md", "2609-kappa.md", "2610-lambda.md", "2611-mu.md",
+                   "2612-nu.md", "2613-xi.md", "2614-omicron.md", "2615-pi.md",
+                   "2616-rho.md", "2617-sigma.md", "2618-tau.md", "2619-upsilon.md",
+                   "2620-phi.md", "2621-chi.md", "2622-psi.md", "2623-omega.md")
+CANDIDATE_JOBS = ("p24-97-a", "p24-97-b", "p24-97-c", "p24-97-d", "p24-97-e", "p24-97-f",
+                  "p24-97-g", "p24-97-h")
+
+
+def two_buckets():
+    """Deux cles de job dans deux seaux differents (le seau decide de la place)."""
+    for a in CANDIDATE_JOBS:
+        for b in CANDIDATE_JOBS:
+            if a < b and ins.bucket_of_name(a) != ins.bucket_of_name(b):
+                return a, b
+    raise AssertionError("aucune paire de cles dans deux seaux differents")
+
+
+class Temoins(unittest.TestCase):
+    """Deux branches témoins, dans les deux ordres — et le témoin inverse."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="p24-97-temoin-")
+        self.git("init", "-q", "-b", "main")
+        self.write("docs/area/README.md", seeded_readme())
+        for name in ("a.md", "b.md", "c.md", "d.md", "e.md", "f.md"):
+            self.write("docs/area/%s" % name, "# %s\n" % name)
+        self.write(WORKFLOW, seeded_workflow())
+        self.git("add", "-A")
+        self.commit("base")
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", self.root] + list(args), capture_output=True, text=True)
+
+    def commit(self, message):
+        out = subprocess.run(["git", "-C", self.root, "-c", "user.name=temoin",
+                              "-c", "user.email=temoin@example.invalid", "commit", "-q", "-m", message],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+
+    def write(self, rel, text):
+        full = os.path.join(self.root, *rel.split("/"))
+        if not os.path.isdir(os.path.dirname(full)):
+            os.makedirs(os.path.dirname(full))
+        with io.open(full, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+
+    def read(self, rel):
+        with io.open(os.path.join(self.root, *rel.split("/")), encoding="utf-8") as handle:
+            return handle.read()
+
+    def branch(self, name, readme, workflow):
+        self.git("checkout", "-q", "-b", name)
+        self.write("docs/area/README.md", readme)
+        self.write(WORKFLOW, workflow)
+        self.git("add", "-A")
+        self.commit(name)
+        return self.git("rev-parse", "HEAD").stdout.strip()
+
+    def pick(self):
+        """Le couple de noms dont les insertions tombent a deux endroits distincts et
+        separes par au moins une ligne deja presente."""
+        base_readme = seeded_readme()
+        base_workflow = seeded_workflow()
+        files = None
+        for a in CANDIDATE_FILES:
+            for b in CANDIDATE_FILES:
+                if a >= b:
+                    continue
+                first, second = row_line_at(base_readme, a), row_line_at(base_readme, b)
+                if first is None or second is None or first == second:
+                    continue
+                files = (a, b)
+                break
+            if files:
+                break
+        jobs = None
+        for a in CANDIDATE_JOBS:
+            for b in CANDIDATE_JOBS:
+                if a >= b:
+                    continue
+                if ins.bucket_of_name(a) == ins.bucket_of_name(b):
+                    continue
+                jobs = (a, b)
+                break
+            if jobs:
+                break
+        self.assertTrue(files and jobs, "aucun couple de noms dans deux intervalles distincts")
+        return files, jobs
+
+    def make_witness(self, name_file, name_job, other_file, other_job, old_way=False):
+        """Une branche temoin : une fiche, une rangee d'index, une suite CI."""
+        readme = self.read("docs/area/README.md")
+        workflow = self.read(WORKFLOW)
+        if old_way:
+            readme = readme.replace(ins.INDEX_BEGIN,
+                                    "| [%s](%s) | 2026-12-07 | `current` | ancien |\n%s"
+                                    % (name_file, name_file, ins.INDEX_BEGIN))
+            workflow = workflow + "\n  %s:\n    runs-on: ubuntu-latest\n    steps:\n" \
+                                   "      - run: echo ancien\n" % name_job
+        else:
+            readme = ins.insert_index_row(readme, name_file, "2026-12-07", "current", "temoin")
+            workflow = ins.insert_ci_job(workflow, name_job, "Témoin", "echo temoin", [],
+                                         "actions/checkout@0000000")
+        self.write("docs/area/%s" % name_file, "# temoin\n")
+        return readme, workflow
+
+    def test_20_two_witness_branches_merge_in_both_orders(self):
+        (file_a, file_b), (job_a, job_b) = self.pick()
+        self.git("checkout", "-q", "main")
+        readme_a, workflow_a = self.make_witness(file_a, job_a, file_b, job_b)
+        head_a = self.branch("temoin-a", readme_a, workflow_a)
+        self.git("checkout", "-q", "main")
+        readme_b, workflow_b = self.make_witness(file_b, job_b, file_a, job_a)
+        head_b = self.branch("temoin-b", readme_b, workflow_b)
+        self.git("checkout", "-q", "main")
+        for first, second in ((head_a, head_b), (head_b, head_a)):
+            out = self.git("merge-tree", "--write-tree", first, second)
+            self.assertEqual(out.returncode, 0,
+                             "merge-tree %s %s : %s" % (first[:8], second[:8], out.stdout))
+            self.assertNotIn("CONFLICT", out.stdout)
+            print("temoin : merge-tree %s %s -> sans conflit" % (first[:8], second[:8]))
+
+    def test_21_the_old_way_still_conflicts(self):
+        """Le temoin inverse : sans le tri, les deux branches ecrivent au meme endroit."""
+        (file_a, file_b), (job_a, job_b) = self.pick()
+        self.git("checkout", "-q", "main")
+        readme_a, workflow_a = self.make_witness(file_a, job_a, file_b, job_b, old_way=True)
+        head_a = self.branch("ancien-a", readme_a, workflow_a)
+        self.git("checkout", "-q", "main")
+        readme_b, workflow_b = self.make_witness(file_b, job_b, file_a, job_a, old_way=True)
+        head_b = self.branch("ancien-b", readme_b, workflow_b)
+        self.git("checkout", "-q", "main")
+        out = self.git("merge-tree", "--write-tree", head_a, head_b)
+        self.assertNotEqual(out.returncode, 0,
+                            "l'ancienne façon ne conflicte plus : le témoin ne prouve rien")
+        print("temoin inverse : merge-tree (ancienne façon) -> conflit")
+
+    def test_22_an_empty_section_still_collides_once(self):
+        """La limite mesuree : une section VIDE n'a qu'un intervalle."""
+        self.git("checkout", "-q", "main")
+        self.write("docs/area/README.md", seeded_readme([]))
+        self.git("add", "-A")
+        self.commit("base-vide")
+        base = self.git("rev-parse", "HEAD").stdout.strip()
+        heads = []
+        for name, other in (("vide-a", "2600-alpha.md"), ("vide-b", "2601-beta.md")):
+            self.git("checkout", "-q", "-b", name, base)
+            readme = ins.insert_index_row(self.read("docs/area/README.md"), other,
+                                          "2026-12-07", "current", "temoin")
+            self.write("docs/area/README.md", readme)
+            self.write("docs/area/%s" % other, "# temoin\n")
+            self.git("add", "-A")
+            self.commit(name)
+            heads.append(self.git("rev-parse", "HEAD").stdout.strip())
+        self.git("checkout", "-q", "main")
+        out = self.git("merge-tree", "--write-tree", heads[0], heads[1])
+        self.assertNotEqual(out.returncode, 0,
+                            "la limite mesuree n'a plus lieu d'etre : le tableau change de forme")
+        print("limite : deux premieres rangees dans une section vide -> conflit")
+
+
+if __name__ == "__main__":
+    unittest.main()
