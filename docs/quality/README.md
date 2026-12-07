@@ -149,4 +149,5 @@ of the tables above stay where they are.
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
 | `58` | [`458-p24-97-insertion-triee-2026-12-06.md`](458-p24-97-insertion-triee-2026-12-06.md) | 2026-12-06 | `current` | Insertion triee par slot : deux branches ajoutent une fiche et fusionnent sans conflit (temoins, temoin inverse, taux de collision mesure) |
+| `6c` | [`2499-transport-test-deterministe-2026-12-07.md`](2499-transport-test-deterministe-2026-12-07.md) | 2026-12-07 | `current` | Banc de TransportHardeningTests rendu independant de la machine (port 0, threads dedies, Connection close) : 50/50 iterations, mutant cible rouge ; mecanisme CI non etabli |
 <!-- grain-fiches:end -->
