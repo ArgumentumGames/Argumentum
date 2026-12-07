@@ -77,7 +77,7 @@ La contre-lecture pose l'alternative : « ou bien le critère est *même schéma
 | 22 | Sophisme philosophique (`5.1.3.3`) | `exploite` | Conditions conflictuelles (`5.1.3.1`) | **retirer** | frères sous `5.1.3` : rien dans « soulève des problèmes quant à l'application de la logique à la connaissance » ne repose sur « un argument qui se contredit » |
 | 27 | Glissement du quantificateur (`5.3.1.2.1`) | `est apparenté à` | Glissement du quantificateur (`4.2.2.3`) | **retirer** | même nom, même mécanisme (« modifiez le sens… en déplaçant les quantificateurs ») à deux positions : copie, pas parenté |
 | 28 | Fausse précision (`5.3.2.1.1`) | `exploite` | Fausse précision (`3.3.1.1`) | **retirer** | même nom, même mécanisme (« des données numériques qui semblent précises ») à deux positions : copie |
-| 29 | Sophisme jingle-jangle (`5.3.2.2.3`) | `exploite` | Homonymie (`5.3.2.2`) | **retirer** | frères sous `5.3.2.2` : l'homonymie est l'une des deux moitiés du jingle-jangle, pas son levier |
+| 29 | Sophisme jingle-jangle (`5.3.2.2.3`) | `exploite` | Homonymie (`5.3.2.2.2`) | **retirer** | frères sous `5.3.2.2` : l'homonymie est l'une des deux moitiés du jingle-jangle, pas son levier |
 | 30 | Changement sémantique (`5.3.2.3`) | `exploite` | Glissement lexical polysémique (`5.3.2.2`) | **retirer** | frères sous `5.3.2` : « le sens a changé au fil de l'histoire » est un cas du glissement lexical, pas ce sur quoi il s'appuie |
 | 35 | Propagande grise (`5.3.3.2`) | `exploite` | Ingénierie sociale (`2.3.1.6`) | **retirer** (inversion non établie) | l'épreuve de §3.3 échoue dans les deux sens ; le résidu « deux techniques de manipulation » est une super-catégorie, pas un mécanisme |
 | 38 | Campagne de murmures (`5.3.3.2.1`) | `exploite` | Campagne de murmures (`6.1.1.2.2.1.1`) | **retirer** | nom et définition identiques à deux positions : copie |
@@ -93,7 +93,13 @@ La contre-lecture pose l'alternative : « ou bien le critère est *même schéma
 
 ## 3. Ce qui bouge avec la couche
 
-1. **La PR CSV rougit jusqu'à la régénération** : `CrossLinkArrowCountTests` compare le compte du corpus au nombre de flèches dessinées dans les 41 SVG et les 8 wrappers livrés. Le compte passe de **581** à **568** liens déclarés ; les cartes livrées en portent 581. La régénération (FreeMind, `OverwriteExistingHtmlMaps = true`) est l'acte de po-2023 (**P24-98**, au moment du merge).
+1. **La PR CSV rougit jusqu'à la régénération — quatre organes, pas trois.**
+   - `CrossLinkArrowCountTests` (deux tests) compare le compte du corpus aux flèches dessinées dans les 41 SVG et les 8 wrappers livrés : **568** déclarés contre **581** dessinés.
+   - `OwlE2EGenerationValidationTests` compte les assertions `leverages` de l'OWL livré : **314** attendues contre **327**.
+   - Le contrat `tools/2190-crosslink-integrity.py` (job `crosslink-integrity`) compare l'ensemble des triplets du corpus à celui des annotations, sur les 8 langues et les deux surfaces. Écart mesuré le 07/12, identique sur les 8 langues : **6 triplets** du corpus absents des cartes — les cinq changements de verbe, le n° 09 compté sur ses deux cellules — et **19** dessinés que le corpus ne déclare plus — les 13 retraits et les six anciens verbes ; 568 − 6 + 19 = 581. Son résumé n'imprime que les trois premiers triplets absents par langue : il ne nomme que la paire du n° 09. Le contrat est **vert** sur `master` `982fd26c` (exit 0) et **rouge (2 cas)** sur la branche ; le second cas est le témoin positif du self-test, rouge par ricochet (la copie intacte l'est déjà).
+   - Sur les deux jobs `build (Debug)` et `build (Release)`, ce sont les tests .NET qui rougissent : trois jobs rouges, quatre organes.
+
+   La régénération (FreeMind, `OverwriteExistingHtmlMaps = true`) est l'acte de po-2023 (**P24-98**, au moment du merge), sur une branche coupée **après** la fusion de #2547 : cette PR réécrit les 34 wrappers depuis les gabarits, et une régénération coupée d'un `master` sans elle les réécrirait avec l'ancien gabarit (po-2023, 06/12 22:18Z).
 2. **`docs/ontology/argumentum.owl`** doit être régénéré sur la couche finale (`--generate-owl`).
 3. **Les productions servies** recopient leurs propres copies (web2, en fin de parcours).
 4. **Ce que la PR ne touche pas** : le gabarit `Cards/**/*.json`, le fork CardPen, les 60 liens **entrants** de la famille, les sept autres langues des liens (la lecture est française : `text_fr`, `desc_fr`), et la **confluence des nœuds homonymes** (33 groupes mesurés dans tout le corpus, dont 6 dans cette famille) — c'est un changement de taxonomie, qui appartient à l'owner.
@@ -112,6 +118,7 @@ Toutes les mesures sont rejouables sur `master` par les commandes indiquées.
 | liens de frères sous `Mirrors` / `IsRelatedTo` (règle #1247) | 0 / 0 | 0 / 0 | idem (moteur identique à `CrossLinkSiblingRedundancyTests`) |
 | champs non transverses modifiés | — | **0** | diff d'instantané champ par champ (`.tmp/p2495/snap-before.jsonl`) |
 | BOM / CRLF / LF nus | oui / 1409 / 116 | oui / 1409 / 116 | lecture octet par octet |
+| écart C1 du contrat `2190` (corpus ↔ cartes livrées) | 0 / 0 (contrat vert) | **6 absents / 19 inconnus**, identique sur 8 langues × 2 surfaces | `python tools/test_2190-crosslink-integrity.py` (résumé : 3 triplets par langue) ; écart entier avec les fonctions de l'organe : `.tmp/p2495/p2494-c1-gap.py` |
 
 ---
 
@@ -122,6 +129,22 @@ Toutes les mesures sont rejouables sur `master` par les commandes indiquées.
 - **Les liens entrants** (60) et les sept autres familles (538 liens sortants) ne sont pas relus.
 - **Le sens des huit verbes est proposé**, pas canonique : aucun document d'autorité n'existe dans le dépôt (§3 du pilote). Les arbitrages ci-dessus tombent si l'owner corrige une définition.
 - **La confluence des nœuds homonymes** n'est pas tranchée (décision de l'owner, hors de ce grain).
+
+---
+
+## 6. Contre-lecture de po-2023 (06/12, [c.7466198772](https://github.com/ArgumentumGames/Argumentum/pull/2546#issuecomment-7466198772))
+
+**Pas d'objection sur le CSV** : les 43 verdicts rejoués depuis le §5 du pilote avec un instrument séparé, conformes 43 sur 43 ; mêmes comptes (581 → 568 ; `exploite` 327 → 314 ; `reflète` 2 → 1 ; `est apparenté à` 86 → 87) ; même forme (17 enregistrements, 23 cellules, 0 champ non transverse) ; 0 lien de frères avant et après.
+
+**Trois écarts, aucun dans une cellule — corrigés le 07/12 :**
+
+1. **Un quatrième rouge non nommé dans la PR** : le job `crosslink-integrity`. Il est nommé et mesuré au §3 (écart 6 + 19).
+2. **La rangée d'index** de ce dossier disait « 17 liens, 16 enregistrements » : c'est **18 / 17**.
+3. **La ligne n° 29 du §2** imprimait la cible `5.3.2.2` — à ce chemin le CSV porte « Glissement lexical polysémique », le parent ; « Homonymie » vit en `5.3.2.2.2`. Le CSV avait retiré le bon lien ; c'est la chaîne du tableau qui était fausse.
+
+Le tableau du §2 a été relu **ligne par ligne contre le CSV d'avant** après coup : 18 lignes lues, **1 écart** (celui-ci) — chaque cible imprimée cherchée dans la cellule du verbe d'origine, à la rangée source imprimée.
+
+**Mesuré hors périmètre par la contre-lecture** — trois paires du corpus portent deux verbes symétriques différents, le cas que le §6.3 du pilote veut éviter pour le n° 09 : `1.1.2.1.3.1` / `6.2.1.1.4` (`est apparenté à` + `s'oppose à`), `2.3.1.6.1` / `2.3.1.6.2` et `6.3.3.1.4` / `6.3.3.1.6` (`inverse` + `s'oppose à`). Préexistantes, aucune touchée par ce grain ; elles sont un fait d'entrée pour la grammaire des liens (#2539).
 
 ---
 
