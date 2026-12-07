@@ -736,4 +736,5 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `fe` | [`135-p23-72-execution-reelle-2026-12-07.md`](135-p23-72-execution-reelle-2026-12-07.md) | 2026-12-07 | `current` | Grain P23-72 (#135, W2-59) : première exécution réelle de l'outil des 3 cartes `Link` — sept défauts mesurés (transport `bit` en texte, quatre colonnes d'audit manquantes, journal 2sxc, culture de dimension lue en `ExternalKey`, ordre sous `Content.*` et GUID comparés sans la casse, `Presentation` parallèle à `Content` sur 269 groupes, alias `values` mot réservé), la décision d'ai-01 du 07/12 appliquée (une ligne `TsDynDataTransaction` par lot dans la même transaction, `TargetTypeId` lu, `Version = 1`, marque d'outil `argumentum-tool:135-p23-72` pour `User` et `Owner`, audit du groupe), le banc SQLite étendu, 161 contrôles dont 22 mutants de source discriminés, `--plan` et `--rehearse` verts sur la base servie (transaction 873 annulée, journal 870 → 870) ; l'inverse porte six gardes et ne supprime la ligne de journal que si elle porte encore la marque. |
 <!-- grain-fiches:end -->
