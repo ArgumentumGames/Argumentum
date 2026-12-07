@@ -303,6 +303,110 @@ namespace Argumentum.AssetConverter.Tests
 			return PdfDeckCountDerivation.Derive(config, doc!, TestRepoRoot.Find()).ExpectedPages;
 		}
 
+		private static string FrCell(string guid, string field)
+		{
+			var key = $"{guid}|{field}";
+			var matches = RegistryRows().Where(r => r["key"] == key).ToList();
+			matches.Should().HaveCount(1, $"le registre doit porter {key}");
+			return matches[0]["fr"];
+		}
+
+		// Typographie fr (grain P24-102) : vérificateur PUR (#1046), aucun accès disque. Il opère HORS BALISE —
+		// le « : » d'un style= ou d'un href n'est pas du texte, l'apostrophe d'un attribut n'est pas une faute.
+		// La règle est française : c'est l'appel qui choisit la langue, les sept autres ne la reçoivent jamais.
+		internal static bool[] TagMask(string text)
+		{
+			var mask = new bool[text.Length];
+			var inTag = false;
+			var quote = '\0';
+			for (var i = 0; i < text.Length; i++)
+			{
+				var ch = text[i];
+				if (!inTag)
+				{
+					if (ch == '<')
+					{
+						inTag = true;
+						quote = '\0';
+						mask[i] = true;
+					}
+					continue;
+				}
+				mask[i] = true;
+				if (quote != '\0')
+				{
+					if (ch == quote) quote = '\0';
+				}
+				else if (ch == '"' || ch == '\'') quote = ch;
+				else if (ch == '>') inTag = false;
+			}
+			return mask;
+		}
+
+		// Contre-revue du 07/12 : le navigateur rend ces entités comme les guillemets, et le contrat 2495
+		// (tools/2495-six-pages-fr-check.py, règle 7) les lit désormais comme tels. Même algorithme ici :
+		// le masque de balise reste calculé sur le texte brut, seule la lecture des guillemets voit le rendu.
+		private static readonly (string Form, char Rendered)[] EntityQuotes =
+		{
+			("&laquo;", '«'),
+			("&#171;", '«'),
+			("&raquo;", '»'),
+			("&#187;", '»'),
+		};
+
+		/// <summary>Caractères rendus, avec la position brute de chacun (celle de l'entité pour un guillemet en entité).</summary>
+		internal static (List<char> Chars, List<int> Positions) TypographyView(string text)
+		{
+			var chars = new List<char>(text.Length);
+			var positions = new List<int>(text.Length);
+			var i = 0;
+			while (i < text.Length)
+			{
+				var matched = false;
+				foreach (var (form, rendered) in EntityQuotes)
+				{
+					if (i + form.Length <= text.Length && string.CompareOrdinal(text, i, form, 0, form.Length) == 0)
+					{
+						chars.Add(rendered);
+						positions.Add(i);
+						i += form.Length;
+						matched = true;
+						break;
+					}
+				}
+				if (matched) continue;
+				chars.Add(text[i]);
+				positions.Add(i);
+				i++;
+			}
+			return (chars, positions);
+		}
+
+		// Règle 7 du contrat 2495, portée ici pour le canon : aucune apostrophe droite U+0027 dans le texte,
+		// aucune espace simple devant ? ! : ;, aucune espace simple juste après « ou juste avant » — les
+		// guillemets se lisent sur le RENDU (littéraux et formes en entité &laquo; &raquo; &#171; &#187;).
+		internal static List<string> FrTypographyViolations(string subject, string text)
+		{
+			var violations = new List<string>();
+			var rawMask = TagMask(text);
+			var (chars, positions) = TypographyView(text);
+			var mask = positions.Select(p => rawMask[p]).ToArray();
+			for (var i = 0; i < chars.Count; i++)
+			{
+				if (mask[i]) continue;
+				var ch = chars[i];
+				if (ch == '\'')
+					violations.Add($"{subject} : apostrophe droite U+0027 dans le texte (position {positions[i]})");
+				else if (ch == ' ' && i + 1 < chars.Count && "?!:;".IndexOf(chars[i + 1]) >= 0 && !mask[i + 1])
+					violations.Add($"{subject} : espace simple avant « {chars[i + 1]} » (position {positions[i]})");
+				else if (ch == '«' && i + 1 < chars.Count && chars[i + 1] == ' ')
+					violations.Add($"{subject} : espace simple après « (position {positions[i + 1]})");
+				else if (ch == '»' && i > 0 && chars[i - 1] == ' ' && !mask[i - 1])
+					violations.Add($"{subject} : espace simple avant » (position {positions[i - 1]})");
+			}
+			return violations;
+		}
+
 		// Vérificateur PUR (#1046) : aucun accès disque ; les théories lui passent les valeurs lues, les
 		// témoins lui passent des copies mutées en mémoire. Une langue hors des deux régimes déclarés est
 		// refusée (« régime non déclaré »), jamais laissée passer par un défaut muet.
@@ -459,6 +563,77 @@ namespace Argumentum.AssetConverter.Tests
 			}
 			FrLight["tarot"].Pages.Should().NotBe(FrLight["poker"].Pages, "témoin : les deux jeux légers ne font pas le même nombre de pages");
 			FrFullDescription.Should().NotMatchRegex(@"\d+\s*pages", "le jeu complet ne porte aucun nombre de pages (il bouge avec la régénération P23-91)");
+		}
+
+		[Fact]
+		public void Fr_Typography_Holds_On_The_Four_Download_Cards_And_The_Canon()
+		{
+			// les 4 cartes de téléchargement : la carte P&P du registre et les 3 cartes de P23-72, tout le fr
+			var violations = new List<string>();
+			foreach (var guid in new[] { PrintAndPlayCard }.Concat(RegistryGuid.Values))
+				foreach (var field in Fields)
+					violations.AddRange(FrTypographyViolations($"{guid}|{field}", FrCell(guid, field)));
+			foreach (var row in Canon())
+				violations.AddRange(FrTypographyViolations($"canon {row["key"]}", row["fr"]));
+			violations.Should().BeEmpty("fr : apostrophe typographique, insécable devant ? ! : ; et dans « » (grain P24-102)");
+		}
+
+		[Fact]
+		public void Fr_Typography_Verifier_Sees_Its_In_Memory_Mutants()
+		{
+			var registry = Registry("Description")["fr"];
+			var canon = CanonRow("dl.tarot.light.Description")["fr"];
+			canon.Should().Be(registry, "le Tarot léger porte le texte du registre, verbatim");
+			FrTypographyViolations("registre", registry).Should().BeEmpty("état sain : aucune violation");
+			FrTypographyViolations("canon", canon).Should().BeEmpty("état sain : aucune violation");
+
+			// témoin 1 : une apostrophe droite remise DES DEUX CÔTÉS. L'égalité registre ↔ canon reste vraie ;
+			// seule la règle de typographie la voit — c'est elle, pas l'égalité, qui tient ce point.
+			var at = registry.IndexOf('’');
+			at.Should().BeGreaterThan(0, "le texte porte au moins une apostrophe typographique");
+			var straightRegistry = registry.Remove(at, 1).Insert(at, "'");
+			var straightCanon = canon.Remove(at, 1).Insert(at, "'");
+			straightCanon.Should().Be(straightRegistry, "même faute des deux côtés : l'égalité ne voit rien");
+			FrTypographyViolations("registre", straightRegistry).Should().ContainSingle(v => v.Contains("U+0027"));
+			FrTypographyViolations("canon", straightCanon).Should().ContainSingle(v => v.Contains("U+0027"));
+
+			// témoin 2 : une espace simple remise devant deux-points
+			var colon = canon.IndexOf(" :");
+			colon.Should().BeGreaterThan(0, "le texte porte au moins une insécable devant deux-points");
+			var looseColon = canon.Remove(colon, 1).Insert(colon, " ");
+			FrTypographyViolations("canon", looseColon).Should()
+				.ContainSingle(v => v.Contains("espace simple avant « : »"));
+
+			// témoin 3 : les guillemets du titre, espace simple à l'intérieur (insécables écrites en
+			// échappement, lisibles à la relecture — note de contre-revue du 07/12)
+			var title = CanonRow("dl.tarot.light.Title")["fr"];
+			FrTypographyViolations("titre", title).Should().BeEmpty("état sain : insécables intérieures aux guillemets");
+			FrTypographyViolations("titre", title.Replace("«\u00a0", "« ")).Should()
+				.ContainSingle(v => v.Contains("espace simple après «"));
+			FrTypographyViolations("titre", title.Replace("\u00a0»", " »")).Should()
+				.ContainSingle(v => v.Contains("espace simple avant »"));
+
+			// témoin 4 (contre-revue du 07/12) : le RENDU — les guillemets en entité comptent comme « et ».
+			// Mesure qui a motivé le correctif : la cellule 8A8636A4|Text portait « &laquo; presque &raquo; »
+			// et la lecture brute n'y voyait aucune faute ; le contrat restait vert sur une cellule qui ne
+			// tenait pas sa propre règle.
+			const string entityCompliant = "arguments &laquo;\u00a0presque\u00a0&raquo; bons";
+			FrTypographyViolations("entité", entityCompliant).Should().BeEmpty("état sain : insécables en entité");
+			FrTypographyViolations("entité", entityCompliant.Replace("&laquo;\u00a0", "&laquo; ")).Should()
+				.ContainSingle(v => v.Contains("espace simple après «"));
+			FrTypographyViolations("entité", entityCompliant.Replace("\u00a0&raquo;", " &raquo;")).Should()
+				.ContainSingle(v => v.Contains("espace simple avant »"));
+			FrTypographyViolations("entité", "arguments &#171;\u00a0presque\u00a0&#187; bons").Should()
+				.BeEmpty("l'autre forme d'entité se lit aussi");
+			FrTypographyViolations("entité", "arguments &#171; presque&#187; bons").Should()
+				.ContainSingle(v => v.Contains("espace simple après «"), "la forme numérique compte comme un guillemet");
+			// une entité DANS UN ATTRIBUT ne doit pas créer de frontière de balise : masquée, elle n'est pas un guillemet
+			FrTypographyViolations("entité", "<a title=\"&laquo; x\">texte</a>").Should()
+				.BeEmpty("une entité d'attribut reste dans la balise");
+
+			// la règle est française : les autres langues ne la reçoivent pas (une apostrophe droite y est légitime)
+			FrTypographyViolations("en", "the deck's rules").Should().ContainSingle(v => v.Contains("U+0027"),
+				"le vérificateur voit la forme : c'est l'appel qui choisit la langue");
 		}
 
 		[Fact]

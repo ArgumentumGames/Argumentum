@@ -25,6 +25,18 @@ CE QUI EST ÉPINGLÉ
   6. La FORME des valeurs écrites : pas de `**` (marquage markdown resté dans le HTML),
      pas de renvoi interne `§4` (le grain a retiré la référence au brouillon), balisage
      HTML équilibré.
+  7. La TYPOGRAPHIE FRANÇAISE des valeurs écrites (grain P24-102) : aucune apostrophe
+     droite U+0027 dans le texte (hors balise HTML), aucune espace simple U+0020 devant
+     `?` `!` `:` `;`, aucune espace simple juste après `«` ou juste avant `»`. La règle
+     opère HORS BALISE : le `:` de `style="font-weight: 400;"` ou d'un `href` n'est pas
+     du texte, et l'apostrophe droite d'un attribut n'est pas une faute de typographie.
+     Les GUILLEMETS s'y lisent sur le RENDU : les formes en entité `&laquo;` `&raquo;`
+     `&#171;` `&#187;` comptent comme `«` et `»` (contre-revue du 07/12 : une paire en
+     entité portait deux espaces simples que la lecture brute ne voyait pas). Le masque
+     de balise reste calculé sur le texte brut : une entité d'attribut ne peut donc pas
+     créer de frontière de balise. Limites mesurées le 07/12 dans la colonne `fr` :
+     `&apos;` / `&#39;` et `&#32;` — 0 occurrence ; non décodées, elles resteraient
+     invisibles à la règle.
 
 CE QUI N'EST PAS ÉPINGLÉ (et le reste ailleurs)
   - Le rendu de la page servie : aucune base n'est lue, aucun site n'est demandé.
@@ -45,6 +57,9 @@ serait pas nécessaire ne verrait pas la différence.
     une valeur `fr` non écrite modifiée          5 (digest)       oui
     `**` laissé dans une cellule écrite          6 (forme)        oui
     balisage HTML cassé dans une cellule écrite  6 (forme)        oui
+    une apostrophe droite remise (’ -> ')        7 (typo)         oui
+    une espace simple remise avant `:`           7 (typo)         oui
+    une espace simple derrière `&laquo;` (entité) 7 (typo)         oui
 
     le registre tel quel                        aucune           --           vert
 
@@ -71,21 +86,24 @@ LANGS = ("en", "ru", "pt", "es", "ar", "fa", "zh")
 RECORDS = 673
 
 # Les 14 cellules écrites par le grain P24-95 (colonne `fr` seulement).
+# Ré-épinglées au grain P24-102 (typographie fr, 2026-12-07) : mêmes textes, apostrophe
+# typographique et insécable avant `?!:;` appliquées. Seule `C50AC298…|Title` garde son
+# empreinte : il n'y avait rien à y corriger.
 WRITTEN = {
-    "3D017BC3-9694-4E2B-B86D-6020B293B24D|Text": "c92ea13400caf17f",
-    "5451FB78-16F8-4653-B602-8890F81439BE|Text": "84fe2eac0ab68702",
-    "22735AB5-C812-4F51-8EC6-D6D361F26562|Text": "35700ac2d425adca",
-    "89A1007F-D665-4EAE-8BF5-F46D142E1258|Text": "ceb5be060ddd2e6e",
-    "BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text": "89dbee96507fa508",
-    "6A24AE92-8177-44EF-841B-6A7C41937597|Description": "d1a92995837d8c8d",
-    "D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description": "9036d03cb8de3445",
+    "3D017BC3-9694-4E2B-B86D-6020B293B24D|Text": "a71e72d9febf7112",
+    "5451FB78-16F8-4653-B602-8890F81439BE|Text": "85ef13a1e22875e3",
+    "22735AB5-C812-4F51-8EC6-D6D361F26562|Text": "7ce62f21ae22dac1",
+    "89A1007F-D665-4EAE-8BF5-F46D142E1258|Text": "a671bb7dd26595f3",
+    "BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text": "ab793490b408c3c4",
+    "6A24AE92-8177-44EF-841B-6A7C41937597|Description": "f8c0f1cb7b034c4a",
+    "D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description": "735b86434d149fcb",
     "C50AC298-0283-46F8-A86D-72E5115F7BF5|Title": "9084a6ef920cf7e1",
-    "C50AC298-0283-46F8-A86D-72E5115F7BF5|Description": "ff1cb8e9f35d0268",
-    "C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description": "bb3951f68579fcd0",
-    "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text": "eba201382c29a0a4",
-    "F94D9E30-C4B6-4A5C-98D1-3C14F369BE50|Text": "60e74fc932d86d2a",
-    "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Summary": "579bac899f953ff2",
-    "8A8636A4-069A-4692-A139-4773B161931B|Text": "971d910539442dd7",
+    "C50AC298-0283-46F8-A86D-72E5115F7BF5|Description": "248d8bd1a4677b4d",
+    "C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description": "0abb2ee2ebe45d62",
+    "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text": "314685303a4d3397",
+    "F94D9E30-C4B6-4A5C-98D1-3C14F369BE50|Text": "193a27f94e211888",
+    "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Summary": "e72770141464550e",
+    "8A8636A4-069A-4692-A139-4773B161931B|Text": "5576c452b2d15b8a",
 }
 
 # La cellule écrite PAR SUITE, sur décision owner du 07/12/2026 (deux jeux, allégé et complet,
@@ -94,7 +112,7 @@ WRITTEN = {
 # grain (14 cellules) reste lisible ; la règle de substitution elle-même est tenue par
 # DnnDownloadCardsCanonGuardTests (C#), pas ici.
 DERIVED = {
-    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description": "7927b28d1b4e1ff1",
+    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description": "1008902dbe1e74db",
 }
 
 # Les 4 points réservés à l'owner : le grain garde ce que le site sert aujourd'hui.
@@ -108,7 +126,90 @@ KEPT = {
 DIGEST_OTHER = "85ea77f3450008df48e9ddb07a621dd792d32f407ad2e838f2c5afa1fed16908"
 DIGEST_FR_KEPT = "e528dbfed429f27ac56cd074a42c2380df57a425a61ea70ad68b1bd74faa869f"
 
+STRAIGHT_APOS = "'"
+TYPO_APOS = "’"
+SPACE = " "
+NBSP = " "
+FR_PUNCT = "?!:;"
+LAQUO, RAQUO = "«", "»"
+
+# Contre-revue du 07/12 (P24-102) : le navigateur rend ces entités comme les guillemets.
+# Les reconnaître ici ne change RIEN au texte brut ni au masque de balise (calculé sur le
+# brut) : seule la lecture de la règle 7 voit le rendu.
+ENTITY_QUOTES = (
+    ("&laquo;", LAQUO),
+    ("&#171;", LAQUO),
+    ("&raquo;", RAQUO),
+    ("&#187;", RAQUO),
+)
+
 VOID_TAGS = {"br", "img", "hr", "meta", "link", "input"}
+
+
+def tag_mask(text):
+    """True pour chaque caractère qui appartient à une balise HTML (attributs compris)."""
+    mask = [False] * len(text)
+    in_tag = False
+    quote = ""
+    for i, ch in enumerate(text):
+        if not in_tag:
+            if ch == "<":
+                in_tag = True
+                quote = ""
+                mask[i] = True
+        else:
+            mask[i] = True
+            if quote:
+                if ch == quote:
+                    quote = ""
+            elif ch in "\"'":
+                quote = ch
+            elif ch == ">":
+                in_tag = False
+    return mask
+
+
+def typography_view(text):
+    """(caractères rendus, positions brutes) : chaque entité de guillemet devient le caractère
+    qu'elle rend, à la position de son premier caractère brut. Tout le reste est inchangé."""
+    chars = []
+    positions = []
+    i = 0
+    n = len(text)
+    while i < n:
+        for form, rendered in ENTITY_QUOTES:
+            if text.startswith(form, i):
+                chars.append(rendered)
+                positions.append(i)
+                i += len(form)
+                break
+        else:
+            chars.append(text[i])
+            positions.append(i)
+            i += 1
+    return chars, positions
+
+
+def typography_problems(key, value):
+    """Règle 7 : typographie française, HORS BALISE, guillemets lus sur le RENDU (littéraux et
+    formes en entité). Liste vide = la valeur la respecte."""
+    problems = []
+    raw_mask = tag_mask(value)
+    chars, positions = typography_view(value)
+    mask = [raw_mask[p] for p in positions]
+    for i, ch in enumerate(chars):
+        if mask[i]:
+            continue
+        if ch == STRAIGHT_APOS:
+            problems.append("%s : apostrophe droite U+0027 dans le texte (position %d)" % (key, positions[i]))
+        elif ch == SPACE and i + 1 < len(chars) and chars[i + 1] in FR_PUNCT and not mask[i + 1]:
+            problems.append("%s : espace simple avant %r (position %d)" % (key, chars[i + 1], positions[i]))
+        elif ch == LAQUO and i + 1 < len(chars) and chars[i + 1] == SPACE:
+            problems.append("%s : espace simple après « (position %d)" % (key, positions[i + 1]))
+        elif ch == RAQUO and i > 0 and chars[i - 1] == SPACE and not mask[i - 1]:
+            problems.append("%s : espace simple avant » (position %d)" % (key, positions[i - 1]))
+    return problems
+
 
 
 def sha16(text):
@@ -187,7 +288,7 @@ def shape_problems(key, value):
     return problems
 
 
-def check(path, overrides=None, use_sha=True, use_shape=True):
+def check(path, overrides=None, use_sha=True, use_shape=True, use_typo=True):
     """Les défauts du registre — liste vide = il tient."""
     overrides = overrides or {}
     problems = []
@@ -226,6 +327,8 @@ def check(path, overrides=None, use_sha=True, use_shape=True):
                 problems.append("%s : empreinte %s (attendue %s)" % (key, got, want))
         if use_shape:
             problems.extend(shape_problems(key, value))
+        if use_typo:
+            problems.extend(typography_problems(key, value))
 
     for key, expected in sorted(DERIVED.items()):
         row = by_key.get(key)
@@ -240,6 +343,8 @@ def check(path, overrides=None, use_sha=True, use_shape=True):
                 problems.append("%s (dérivée) : empreinte %s (attendue %s)" % (key, got, want))
         if use_shape:
             problems.extend(shape_problems(key, value))
+        if use_typo:
+            problems.extend(typography_problems(key, value))
 
     for key, expected in sorted(KEPT.items()):
         row = by_key.get(key)
@@ -355,6 +460,34 @@ def selftest():
                 quiet = check(path, overrides=overrides, use_sha=False, use_shape=False)
                 if quiet:
                     failures.append("%s : le mutant rouge sans aucune règle (%s)" % (label, quiet[0]))
+
+    # M7/M8 — la TYPOGRAPHIE (règle 7) : une apostrophe droite remise, une espace simple remise
+    # avant `:`. Ces mutants portent une surcharge d'empreinte : seule la règle 7 peut les voir.
+    # M9 — le RENDU (contre-revue du 07/12) : une espace simple remise derrière un `&laquo;` en
+    # entité, dans la cellule qui en porte une paire — invisible à la lecture brute d'avant.
+    typo_cases = []
+    at = value.index(TYPO_APOS)
+    typo_cases.append(("apostrophe droite remise", written_key, value[:at] + STRAIGHT_APOS + value[at + 1:]))
+    at = value.index(NBSP + ":")
+    typo_cases.append(("espace simple remise avant ':'", written_key, value[:at] + SPACE + value[at + 1:]))
+    quote_key = "8A8636A4-069A-4692-A139-4773B161931B|Text"
+    quote_value = by_key[quote_key][i_fr]
+    typo_cases.append(("espace simple remise derrière &laquo; en entité", quote_key,
+                       quote_value.replace("&laquo; ", "&laquo; ", 1)))
+    for label, key, mutated_value in typo_cases:
+        if mutated_value == by_key[key][i_fr]:
+            failures.append("%s : le mutant est identique à la valeur committée (ancre absente)" % label)
+            continue
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "typo-mutant.csv"
+            path.write_bytes(write_registry(mutant_rows(rows, hdr, key, FR, mutated_value)))
+            overrides = {key: sha16(mutated_value)}
+            seen_typo = check(path, overrides=overrides, use_sha=True, use_shape=False, use_typo=True)
+            if not seen_typo:
+                failures.append("%s : la typographie seule ne voit pas le mutant" % label)
+            without_typo = check(path, overrides=overrides, use_sha=True, use_shape=True, use_typo=False)
+            if without_typo:
+                failures.append("%s : le mutant rouge sans la typographie (%s)" % (label, without_typo[0]))
 
     # Le témoin : le registre tel quel tient.
     found = check(REGISTRY)
