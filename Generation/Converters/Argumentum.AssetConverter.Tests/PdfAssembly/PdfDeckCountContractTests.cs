@@ -436,6 +436,72 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
         }
 
         // ─────────────────────────────────────────────────────────────────────────
+        // (3ter) P23-92 — LA LIGNE « MÉMO » DE L'ORGANE SE LIT DANS LES PLANS.
+        //        VisualTests imprime une ligne « MÉMO : couvert — … ». Écrite à la main, elle
+        //        résumait des lignes déjà dérivées et a survécu à #2548 : « ×5 (P&P) » alors que le
+        //        jeu complet était passé à ×7. Elle est maintenant calculée par DescribeMemoCoverage.
+        // ─────────────────────────────────────────────────────────────────────────
+
+        [Fact]
+        public void Memo_Coverage_Line_Follows_The_Plans_Not_A_Constant()
+        {
+            // Témoin : deux plans de synthèse qui ne diffèrent que par les copies du mémo. Une ligne
+            // écrite en dur — comme l'ancienne — donnerait la même phrase deux fois.
+            static DocumentPlan Plan(int copies) => new(
+                "synthetic.pdf", "PrintAndPlay",
+                new[]
+                {
+                    new CardSetPlan(KnownCardSets.FallaciesPrintAndPlay, "Fallacies", 175, 1, 175, 1, 175, true),
+                    new CardSetPlan(KnownCardSets.MemoPrintAndPlay, "Fallacies", 175, 200, 1, copies, copies, true),
+                },
+                175 + copies, 0, "synthetic");
+
+            PdfDeckCountDerivation.DescribeMemoCoverage(new[] { Plan(5) })
+                .Should().Be("1 carte × NbCopies 5 (synthetic.pdf)",
+                    "the copies are read from the plan: a game at ×5 is said ×5");
+            PdfDeckCountDerivation.DescribeMemoCoverage(new[] { Plan(7) })
+                .Should().Be("1 carte × NbCopies 7 (synthetic.pdf)",
+                    "…and a game at ×7 is said ×7 — a line still saying ×5 here is the stale figure of #2548");
+            PdfDeckCountDerivation.DescribeMemoCoverage(Array.Empty<DocumentPlan>())
+                .Should().StartWith("AUCUN",
+                    "no Memo CardSet in any plan: said, never printed as an empty coverage");
+        }
+
+        [Fact]
+        public void Memo_Coverage_Line_Lists_Every_Memo_CardSet_Of_The_Shipped_Games()
+        {
+            // Le témoin de synthèse ci-dessus ne porte que « Memo-Print&Play » : un filtre qui perdrait
+            // « Memo » (le mémo du Tarot imprimé) lui échapperait. Oracle indépendant du filtre de
+            // l'helper : l'appartenance à la famille se lit sur le PRÉFIXE du nom, dans les plans
+            // dérivés des jeux livrés — aucun chiffre écrit ici.
+            var plans = new[]
+            {
+                "Argumentum_TarotCards_fr.pdf",
+                "Argumentum_TarotCards_Print&Play_A4_fr.pdf",
+                "Argumentum_TarotCards_Print&Play_Light_A4_fr.pdf",
+            }.Select(DeriveByName).ToList();
+            var memoSets = plans
+                .SelectMany(p => p.CardSets, (p, cardSet) => (p.DocumentName, CardSet: cardSet))
+                .Where(x => x.CardSet.CardSetName.StartsWith("Memo", StringComparison.Ordinal))
+                .ToList();
+
+            memoSets.Select(x => x.CardSet.CardSetName).Distinct().Should().BeEquivalentTo(
+                new[] { KnownCardSets.Memo, KnownCardSets.MemoPrintAndPlay },
+                "les jeux livrés portent les DEUX noms de la famille : ce témoin voit chacun — sinon il ne prouve rien");
+
+            var line = PdfDeckCountDerivation.DescribeMemoCoverage(plans);
+            line.Split(" / ").Should().HaveCount(memoSets.Count,
+                "un item par CardSet Memo des plans — ni oubli, ni doublon");
+
+            foreach (var (documentName, cardSet) in memoSets)
+                line.Should().Contain($"× NbCopies {cardSet.NbCopies} ({documentName})",
+                    $"{documentName} / {cardSet.CardSetName} doit y être, avec ses copies à lui");
+
+            // Pour la lecture : la ligne telle que VisualTests l'imprime sur les jeux livrés.
+            _output.WriteLine("MÉMO (jeux livrés) : " + line);
+        }
+
+        // ─────────────────────────────────────────────────────────────────────────
         // (4) ⑪ #1502 : LE TEXTE P&P = LE TEXTE DU DECK, OCTET À OCTET, 8 LANGUES.
         //     Décision owner 23/09 (« Les règles devraient être les même en print&play ») : le
         //     P&P était une édition ANTÉRIEURE (jauge 4-8, 7 points de règle divergents) — et

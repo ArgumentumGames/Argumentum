@@ -111,7 +111,10 @@ namespace Argumentum.AssetConverter.VisualTests
             _output.WriteLine("# Attentes dérivées (config × CSV × template, invariantes par langue)");
             foreach (var (docName, plan) in expectations)
                 _output.WriteLine($"  {docName}: {plan.ExpectedPages} pages — {plan.Breakdown}");
-            _output.WriteLine("  MÉMO : couvert — 1 carte × NbCopies 7 (TarotCards) / ×5 (P&P), voir la ligne Memo de la traçabilité ci-dessus.");
+            // P23-92 : la ligne se lit dans les plans dérivés ci-dessus — l'ancienne, écrite à la main
+            // (« ×5 (P&P) »), a survécu à la décision #2548 qui a fait du jeu complet un ×7.
+            _output.WriteLine("  MÉMO : couvert — " + PdfDeckCountDerivation.DescribeMemoCoverage(expectations.Values)
+                + ", voir la ligne Memo de la traçabilité ci-dessus.");
             _output.WriteLine("  EXCLUS (déclarés) : documents Web A4/A0/Thumbnails (priorité #1187 post-BAT), TarotCards_2/_3 (désactivés).");
             _output.WriteLine("");
 
