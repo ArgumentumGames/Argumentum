@@ -14,13 +14,15 @@ n'importe qui, sans base et sans réseau.
 CE QUI EST ÉPINGLÉ
   1. Les 14 cellules écrites par le grain : l'empreinte sha256[:16] de leur valeur `fr`.
      Un accent ou une espace suffisent à la changer.
-  2. Les 4 points RÉSERVÉS à l'owner : l'empreinte de leur valeur `fr`, celle que le site
+  2. La 15e cellule écrite PAR SUITE (décision owner du 07/12/2026, deux jeux × deux PDF) :
+     la description du Poker léger, épinglée à part pour garder l'historique du grain lisible.
+  3. Les 4 points RÉSERVÉS à l'owner : l'empreinte de leur valeur `fr`, celle que le site
      sert aujourd'hui. Le grain ne les touche pas — les modifier, c'est inventer un fait ou
      un droit que l'owner n'a pas donné.
-  3. Les 7 colonnes autres que `fr`, sur les 673 enregistrements, dans un digest unique :
+  4. Les 7 colonnes autres que `fr`, sur les 673 enregistrements, dans un digest unique :
      le grain n'écrit qu'en français ; toute autre colonne qui bouge est un accident.
-  4. Les 659 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
-  5. La FORME des 14 valeurs écrites : pas de `**` (marquage markdown resté dans le HTML),
+  5. Les 658 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
+  6. La FORME des valeurs écrites : pas de `**` (marquage markdown resté dans le HTML),
      pas de renvoi interne `§4` (le grain a retiré la référence au brouillon), balisage
      HTML équilibré.
 
@@ -37,11 +39,12 @@ serait pas nécessaire ne verrait pas la différence.
     mutant                                     règle visée        neutralisée -> vert
     ---------------------------------------------------------------------------------
     une cellule écrite modifiée d'un caractère   1 (sha)          oui
-    une cellule réservée modifiée                2 (sha)          oui
-    une colonne autre que `fr` modifiée          3 (digest)       oui
-    une valeur `fr` non écrite modifiée          4 (digest)       oui
-    `**` laissé dans une cellule écrite          5 (forme)        oui
-    balisage HTML cassé dans une cellule écrite  5 (forme)        oui
+    la cellule dérivée modifiée d'un caractère   2 (sha)          oui
+    une cellule réservée modifiée                3 (sha)          oui
+    une colonne autre que `fr` modifiée          4 (digest)       oui
+    une valeur `fr` non écrite modifiée          5 (digest)       oui
+    `**` laissé dans une cellule écrite          6 (forme)        oui
+    balisage HTML cassé dans une cellule écrite  6 (forme)        oui
 
     le registre tel quel                        aucune           --           vert
 
@@ -85,6 +88,15 @@ WRITTEN = {
     "8A8636A4-069A-4692-A139-4773B161931B|Text": "971d910539442dd7",
 }
 
+# La cellule écrite PAR SUITE, sur décision owner du 07/12/2026 (deux jeux, allégé et complet,
+# chacun en deux PDF) : la description du Poker léger reçoit le texte du Tarot léger avec deux
+# substitutions mesurées (paquet, nombre de pages). Épinglée à part pour que l'historique du
+# grain (14 cellules) reste lisible ; la règle de substitution elle-même est tenue par
+# DnnDownloadCardsCanonGuardTests (C#), pas ici.
+DERIVED = {
+    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description": "7927b28d1b4e1ff1",
+}
+
 # Les 4 points réservés à l'owner : le grain garde ce que le site sert aujourd'hui.
 KEPT = {
     "CA1C2089-710E-4F85-8C6B-EDE5BDE53253|Description": "eb405a9bc293322c",
@@ -94,7 +106,7 @@ KEPT = {
 }
 
 DIGEST_OTHER = "85ea77f3450008df48e9ddb07a621dd792d32f407ad2e838f2c5afa1fed16908"
-DIGEST_FR_KEPT = "b661c8a0e6e27f124336a2d1e2d5e16f5b5de899ed800bfdc6255f37105d5066"
+DIGEST_FR_KEPT = "e528dbfed429f27ac56cd074a42c2380df57a425a61ea70ad68b1bd74faa869f"
 
 VOID_TAGS = {"br", "img", "hr", "meta", "link", "input"}
 
@@ -199,7 +211,7 @@ def check(path, overrides=None, use_sha=True, use_shape=True):
         if row[i_key] in by_key:
             problems.append("clé dupliquée : %s" % row[i_key])
         by_key[row[i_key]] = row
-    written = set(WRITTEN)
+    written = set(WRITTEN) | set(DERIVED)
 
     for key, expected in sorted(WRITTEN.items()):
         row = by_key.get(key)
@@ -212,6 +224,20 @@ def check(path, overrides=None, use_sha=True, use_shape=True):
             got = sha16(value)
             if got != want:
                 problems.append("%s : empreinte %s (attendue %s)" % (key, got, want))
+        if use_shape:
+            problems.extend(shape_problems(key, value))
+
+    for key, expected in sorted(DERIVED.items()):
+        row = by_key.get(key)
+        if row is None:
+            problems.append("cellule dérivée absente : %s" % key)
+            continue
+        value = row[i_fr]
+        if use_sha:
+            want = overrides.get(key, expected)
+            got = sha16(value)
+            if got != want:
+                problems.append("%s (dérivée) : empreinte %s (attendue %s)" % (key, got, want))
         if use_shape:
             problems.extend(shape_problems(key, value))
 
@@ -270,13 +296,18 @@ def selftest():
     kept_key = "830C93A5-68F0-423B-B385-20E72251A3CC|Description"
     other_key = "3D017BC3-9694-4E2B-B86D-6020B293B24D|Text"
     untouched_key = next(k for k in by_key
-                         if k not in WRITTEN and k not in KEPT and by_key[k][i_fr])
+                         if k not in WRITTEN and k not in DERIVED and k not in KEPT and by_key[k][i_fr])
 
     cases = []
 
     # M1 — une cellule écrite modifiée d'un caractère (règle 1).
     m1 = mutant_rows(rows, hdr, written_key, FR, by_key[written_key][i_fr] + " ")
     cases.append(("cellule écrite modifiée", m1, {}, True, True))
+
+    # M1b — la cellule dérivée (deux jeux) modifiée d'un caractère (règle 2).
+    derived_key = next(iter(DERIVED))
+    m1b = mutant_rows(rows, hdr, derived_key, FR, by_key[derived_key][i_fr] + " ")
+    cases.append(("cellule dérivée modifiée", m1b, {}, True, True))
 
     # M2 — une cellule réservée modifiée (règle 2).
     m2 = mutant_rows(rows, hdr, kept_key, FR, by_key[kept_key][i_fr] + " ")
@@ -349,8 +380,8 @@ def main():
     if found:
         print("contrat : ROUGE (%d défauts)" % len(found))
         return 1
-    print("contrat : VERT (%d cellules écrites, %d réservées, %d enregistrements)"
-          % (len(WRITTEN), len(KEPT), RECORDS))
+    print("contrat : VERT (%d cellules écrites, %d dérivée(s), %d réservées, %d enregistrements)"
+          % (len(WRITTEN), len(DERIVED), len(KEPT), RECORDS))
     return 0
 
 

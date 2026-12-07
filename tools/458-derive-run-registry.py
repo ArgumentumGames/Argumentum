@@ -9,8 +9,9 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``b6dec79f9038268a``,
-    depuis P24-95 (#2472) le 06/12 ; avant : ``2f46bf9e2123e884`` (W2-52, #2471, 06/12),
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``08070e087e762dc2``,
+    depuis P24-95 (#2472) le 07/12 ; avant : ``b6dec79f9038268a`` (P24-95, 06/12),
+    ``2f46bf9e2123e884`` (W2-52, #2471, 06/12),
     ``f912c512717169e8`` (P24-83 suite, #2472, 04/12),
     ``0b7832e9fa653ccb`` (P24-83, #2472, 03/12),
     ``339ed8cb5cb3fd49`` (P24-82, #2173, 02/12),
@@ -27,6 +28,11 @@ Auto-checks (each one a STOP, exit non nul) :
 Empreinte de sortie attendue :
   sha256 = e4db39b2466561914e940f16b0ffb35fed9953b59aa2e64d7142d3cf61e50667 (1 085 058 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
+  - 08070e08… (1 094 158 octets) : celle en tête, P24-95 suite (#2472, 07/12) après l'entrée dans
+    la colonne fr de la description du Poker léger (décision owner du 07/12 : deux jeux × deux PDF ;
+    le texte du Tarot léger avec exactement deux substitutions — paquet, nombre de pages ;
+    +274 octets) — 673 -> 21 -> 652 inchangé, et la sortie ne bouge pas : la ligne modifiée est
+    l'une des 21 retirées (8BF57CB5|Description) ; contrôle : tools/2495-six-pages-fr-check.py ;
   - b6dec79f… (1 093 884 octets) : celle en tête, P24-95 (#2472, 06/12) après l'entrée dans la
     colonne fr des textes proposés des six pages (accueil, téléchargements, règles, amis,
     argumentation) — 14 cellules, colonne fr seule, +1 458 octets ; 673 -> 21 -> 652 inchangé ;
@@ -79,7 +85,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == 'b6dec79f9038268a', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == '08070e087e762dc2', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]

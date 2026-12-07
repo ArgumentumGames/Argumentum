@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Argumentum.AssetConverter.Tests.PdfAssembly;
 using CsvHelper;
 using CsvHelper.Configuration;
 using FluentAssertions;
@@ -19,7 +20,12 @@ namespace Argumentum.AssetConverter.Tests
 	/// Les valeurs sont DÉRIVÉES au moment du test, jamais recopiées ici : le registre
 	/// de la carte P&P existante (6A24AE92) pour la description, le libellé du lien et
 	/// le nom « Print and Play », la liste Matériel des règles (Rules_02) pour le nom du
-	/// paquet. Seules les deux formes de la variante (complète / allégée) sont épinglées.
+	/// paquet. Deux régimes de description, déclarés explicitement : pour les sept langues
+	/// autres que le fr, seule la variante change ; pour le fr — décision owner du 07/12/2026,
+	/// deux jeux × deux PDF — la description du Tarot léger est le texte décidé, celle du Poker
+	/// léger le même texte avec deux substitutions, et les deux cartes du jeu complet une phrase
+	/// neutre sans nombre de pages. Une langue hors de ces deux régimes échoue (« régime non
+	/// déclaré »), et les trois cartes créées par P23-72 doivent porter le canon à la lettre.
 	/// </summary>
 	public class DnnDownloadCardsCanonGuardTests
 	{
@@ -83,12 +89,53 @@ namespace Argumentum.AssetConverter.Tests
 		// séparateurs du cadre : blanc, tiret long, apostrophe, ZWNJ et hamza suscrite de l'ezafe persan (ـهٔ)
 		private static readonly Regex FrameToken = new Regex("[^\\s—’‌ٔ]+");
 
+		// Langues 2..8 : la carte P&P (6A24AE92) reste la source littérale ; seule la variante change.
+		// fr a son propre régime (ci-dessous) : le texte décidé nomme le paquet et le nombre de pages.
 		private static readonly Dictionary<string, (string Light, string Full)> DescriptionSwap = new Dictionary<string, (string, string)>
 		{
-			["fr"] = ("une version allégée", "la version complète"), ["en"] = ("a streamlined version", "the complete version"),
+			["en"] = ("a streamlined version", "the complete version"),
 			["ru"] = ("упрощённую версию", "полную версию"), ["pt"] = ("uma versão simplificada", "a versão completa"),
 			["es"] = ("una versión simplificada", "la versión completa"), ["ar"] = ("نسخة مبسطة", "النسخة الكاملة"),
 			["fa"] = ("نسخه‌ای ساده‌شده", "نسخهٔ کامل"), ["zh"] = ("精简版", "完整版"),
+		};
+
+		// fr — régime PAR PDF (décision owner 07/12/2026 : deux jeux, allégé et complet, chacun en deux PDF).
+		// Le texte décidé de la carte P&P (6A24AE92|Description) est la description du Tarot léger,
+		// verbatim ; le Poker léger le réemploie avec EXACTEMENT deux substitutions, déclarées
+		// ici ; les deux cartes du jeu complet gardent la phrase neutre et ne portent AUCUN nombre de pages
+		// (celui du Tarot complet bouge avec la régénération P23-91). Les deux phrases de pages sont liées à
+		// la dérivation (PdfDeckCountDerivation) par Fr_Description_Page_Counts_Follow_The_Derivation.
+		private const string FrLightVariant = "version allégée";
+		private const string FrFullVariant = "la version complète";
+		private static readonly string FrFullDescription = "Avant de vous offrir Argumentum, téléchargez et imprimez la version complète.";
+
+		private sealed class FrLightCard
+		{
+			public FrLightCard(string document, string deckPhrase, string pagesPhrase, int pages, string pagesWord)
+			{
+				Document = document; DeckPhrase = deckPhrase; PagesPhrase = pagesPhrase; Pages = pages; PagesWord = pagesWord;
+			}
+			public string Document { get; }
+			public string DeckPhrase { get; }
+			public string PagesPhrase { get; }
+			public int Pages { get; }
+			public string PagesWord { get; }
+		}
+
+		private static readonly Dictionary<string, FrLightCard> FrLight = new Dictionary<string, FrLightCard>
+		{
+			["tarot"] = new FrLightCard("Argumentum_TarotCards_Print&Play_Light_A4_fr.pdf",
+				"du paquet des arguments fallacieux", "en quatorze pages", 14, "quatorze"),
+			["poker"] = new FrLightCard("Argumentum_PokerCards_Print&Play_Light_A4_fr.pdf",
+				"du paquet de cartes scénario", "en six pages", 6, "six"),
+		};
+
+		// les GUIDs des trois cartes créées par P23-72 : le canon ne vaut que s'il est le texte qu'elles portent
+		private static readonly Dictionary<(string, string), string> RegistryGuid = new Dictionary<(string, string), string>
+		{
+			[("tarot", "full")] = "AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F",
+			[("poker", "full")] = "494AB453-EC8B-4372-A6F7-A4A13A142153",
+			[("poker", "light")] = "8BF57CB5-4AC3-4E21-902C-32700B3C66BC",
 		};
 
 		// toute forme d'adresse : schéma, www, chemin de portail DNN, fichier d'asset, release GitHub
@@ -131,10 +178,16 @@ namespace Argumentum.AssetConverter.Tests
 			return matches[0];
 		}
 
+		private static List<Dictionary<string, string>>? _registryRows;
+
+		// une seule lecture du registre (1,1 Mo, 673 lignes) pour toute la classe : lectures pures seulement
+		private static List<Dictionary<string, string>> RegistryRows() =>
+			_registryRows ??= ReadCsv(RegistryCsv, out _);
+
 		private static Dictionary<string, string> Registry(string field)
 		{
 			var key = $"{PrintAndPlayCard}|{field}";
-			var matches = ReadCsv(RegistryCsv, out _).Where(r => r["key"] == key).ToList();
+			var matches = RegistryRows().Where(r => r["key"] == key).ToList();
 			matches.Should().HaveCount(1, $"le registre doit porter {key}");
 			return matches[0];
 		}
@@ -213,27 +266,225 @@ namespace Argumentum.AssetConverter.Tests
 				CanonRow($"dl.{card.Deck}.{card.Variant}.LinkText")[lang].Should().Be(want, $"{card} [{lang}] : libellé de la carte P&P");
 		}
 
-		[Theory]
-		[MemberData(nameof(LanguageCases))]
-		public void Light_Description_Is_The_PrintAndPlay_Card_Description(string lang)
+		private static int CountOf(string haystack, string needle) => Regex.Matches(haystack, Regex.Escape(needle)).Count;
+
+		private static Dictionary<string, string> LightDescriptions(string lang) => new Dictionary<string, string>
 		{
-			var want = Registry("Description")[lang];
-			want.Should().Contain(DescriptionSwap[lang].Light, $"la description P&P [{lang}] parle de la version allégée");
-			foreach (var deck in new[] { "tarot", "poker" })
-				CanonRow($"dl.{deck}.light.Description")[lang].Should().Be(want, $"{deck} léger [{lang}] : description de la carte P&P, inchangée");
+			["tarot"] = CanonRow("dl.tarot.light.Description")[lang],
+			["poker"] = CanonRow("dl.poker.light.Description")[lang],
+		};
+
+		private static Dictionary<string, string> FullDescriptions(string lang) => new Dictionary<string, string>
+		{
+			["tarot"] = CanonRow("dl.tarot.full.Description")[lang],
+			["poker"] = CanonRow("dl.poker.full.Description")[lang],
+		};
+
+		private static Dictionary<string, string> RegistryGuidRows(string lang, string field)
+		{
+			var rows = RegistryRows();
+			var byGuid = new Dictionary<string, string>(StringComparer.Ordinal);
+			foreach (var entry in RegistryGuid)
+			{
+				var key = $"{entry.Value}|{field}";
+				var matches = rows.Where(r => r["key"] == key).ToList();
+				matches.Should().HaveCount(1, $"le registre doit porter {key}");
+				byGuid[entry.Key.Item1 + "." + entry.Key.Item2] = matches[0][lang];
+			}
+			return byGuid;
+		}
+
+		private static int DerivePages(string documentName)
+		{
+			var config = new AssetConverterConfig();
+			var doc = config.WebBasedGeneratorConfig.CardSetDocuments
+				.FirstOrDefault(d => d.DocumentName == documentName && d.Enabled);
+			doc.Should().NotBeNull($"document '{documentName}' doit exister et être activé dans la config");
+			return PdfDeckCountDerivation.Derive(config, doc!, TestRepoRoot.Find()).ExpectedPages;
+		}
+
+		// Vérificateur PUR (#1046) : aucun accès disque ; les théories lui passent les valeurs lues, les
+		// témoins lui passent des copies mutées en mémoire. Une langue hors des deux régimes déclarés est
+		// refusée (« régime non déclaré »), jamais laissée passer par un défaut muet.
+		internal static List<string> DescriptionViolations(
+			string lang, string registryDescription,
+			IReadOnlyDictionary<string, string> lightDescriptions,
+			IReadOnlyDictionary<string, string> fullDescriptions,
+			IReadOnlyDictionary<string, int>? lightPages)
+		{
+			var violations = new List<string>();
+			var decks = new[] { "tarot", "poker" };
+			if (lang == "fr")
+			{
+				if (lightPages == null)
+					violations.Add("[fr] régime par PDF : les pages dérivées du jeu allégé n'ont pas été fournies");
+				// déclaration cohérente : chaque phrase de pages dit le nombre que la dérivation donne
+				foreach (var card in FrLight)
+				{
+					var want = $"en {card.Value.PagesWord} pages";
+					if (card.Value.PagesPhrase != want)
+						violations.Add($"[fr] {card.Key} léger : la phrase déclarée ne dit pas son nombre (« {want} »)");
+				}
+				// la description du Tarot léger EST le texte décidé, verbatim
+				if (lightDescriptions["tarot"] != registryDescription)
+					violations.Add("[fr] tarot léger : la description doit être le texte du registre, verbatim");
+				if (!registryDescription.Contains(FrLightVariant))
+					violations.Add($"[fr] registre : la description allégée doit parler de sa variante (« {FrLightVariant} »)");
+				if (CountOf(registryDescription, FrLight["tarot"].DeckPhrase) != 1)
+					violations.Add("[fr] registre : le paquet des arguments fallacieux doit être nommé une fois");
+				if (CountOf(registryDescription, FrLight["tarot"].PagesPhrase) != 1)
+					violations.Add("[fr] registre : la phrase de pages du Tarot doit figurer une fois");
+				// le Poker léger : exactement deux substitutions, rien d'autre
+				var swapped = registryDescription
+					.Replace(FrLight["tarot"].DeckPhrase, FrLight["poker"].DeckPhrase)
+					.Replace(FrLight["tarot"].PagesPhrase, FrLight["poker"].PagesPhrase);
+				if (lightDescriptions["poker"] != swapped)
+					violations.Add("[fr] poker léger : texte du registre avec exactement deux substitutions (paquet, pages)");
+				if (!lightDescriptions["poker"].Contains(FrLightVariant))
+					violations.Add($"[fr] poker léger : la description allégée doit parler de sa variante (« {FrLightVariant} »)");
+				foreach (var deck in decks)
+				{
+					var other = deck == "tarot" ? "poker" : "tarot";
+					if (lightDescriptions[deck].Contains(FrLight[other].DeckPhrase))
+						violations.Add($"[fr] {deck} léger : nomme l'autre paquet (« {FrLight[other].DeckPhrase} »)");
+					if (lightDescriptions[deck].Contains(FrLight[other].PagesPhrase))
+						violations.Add($"[fr] {deck} léger : porte le nombre de pages de l'autre paquet (« {FrLight[other].PagesPhrase} »)");
+					if (lightPages != null && (!lightPages.TryGetValue(deck, out var derived) || derived != FrLight[deck].Pages))
+						violations.Add($"[fr] {deck} léger : la dérivation ne donne pas les {FrLight[deck].Pages} pages annoncées");
+					// le jeu complet : phrase neutre, aucun nombre de pages, jamais « allégée »
+					if (fullDescriptions[deck] != FrFullDescription)
+						violations.Add($"[fr] {deck} complet : phrase neutre attendue, sans nombre de pages (« {FrFullDescription} »)");
+					if (!fullDescriptions[deck].Contains(FrFullVariant))
+						violations.Add($"[fr] {deck} complet : doit dire qu'il s'agit de la version complète (« {FrFullVariant} »)");
+					if (fullDescriptions[deck].Contains("allégée"))
+						violations.Add($"[fr] {deck} complet : ne doit pas se présenter comme allégé");
+					if (Regex.IsMatch(fullDescriptions[deck], @"\d+\s*pages"))
+						violations.Add($"[fr] {deck} complet : ne doit pas porter de nombre de pages");
+				}
+				return violations;
+			}
+			if (!DescriptionSwap.TryGetValue(lang, out var swap))
+			{
+				violations.Add($"[{lang}] régime non déclaré : ni « fr » (par PDF) ni dans DescriptionSwap");
+				return violations;
+			}
+			if (!registryDescription.Contains(swap.Light))
+				violations.Add($"[{lang}] la description P&P ne parle pas de la version allégée (« {swap.Light} »)");
+			var count = CountOf(registryDescription, swap.Light);
+			if (count != 1)
+				violations.Add($"[{lang}] la variante allégée figure {count} fois dans la description P&P, attendu une");
+			var wantFull = registryDescription.Replace(swap.Light, swap.Full);
+			if (wantFull == registryDescription)
+				violations.Add($"[{lang}] la substitution de la variante ne change rien");
+			foreach (var deck in decks)
+			{
+				if (lightDescriptions[deck] != registryDescription)
+					violations.Add($"[{lang}] {deck} léger : description de la carte P&P, inchangée");
+				if (fullDescriptions[deck] != wantFull)
+					violations.Add($"[{lang}] {deck} complet : description P&P, seule la variante change");
+			}
+			return violations;
+		}
+
+		private static IReadOnlyDictionary<string, int>? DerivedLightPages(string lang)
+		{
+			if (lang != "fr") return null;
+			return FrLight.ToDictionary(c => c.Key, c => DerivePages(c.Value.Document));
 		}
 
 		[Theory]
 		[MemberData(nameof(LanguageCases))]
-		public void Full_Description_Swaps_Only_The_Variant(string lang)
+		public void Descriptions_Follow_The_Declared_Regime_Of_Their_Language(string lang)
 		{
-			var registry = Registry("Description")[lang];
-			var (light, full) = DescriptionSwap[lang];
-			Regex.Matches(registry, Regex.Escape(light)).Count.Should().Be(1, $"[{lang}] la variante allégée figure une fois dans la description P&P");
-			var want = registry.Replace(light, full);
-			want.Should().NotBe(registry);
-			foreach (var deck in new[] { "tarot", "poker" })
-				CanonRow($"dl.{deck}.full.Description")[lang].Should().Be(want, $"{deck} complet [{lang}] : description P&P, seule la variante change");
+			var violations = DescriptionViolations(lang, Registry("Description")[lang],
+				LightDescriptions(lang), FullDescriptions(lang), DerivedLightPages(lang));
+			violations.Should().BeEmpty($"[{lang}] canon et registre conformes au régime déclaré");
+		}
+
+		[Fact]
+		public void Description_Verifier_Sees_Its_In_Memory_Mutants()
+		{
+			// témoins rouges d'abord (#1046) : chaque mutation doit produire une violation nommée
+			var registry = Registry("Description")["fr"];
+			var light = LightDescriptions("fr");
+			var full = FullDescriptions("fr");
+			var pages = DerivedLightPages("fr")!;
+
+			DescriptionViolations("fr", registry, light, full, pages).Should().BeEmpty("état sain : aucune violation");
+
+			var woundedFull = new Dictionary<string, string>(full) { ["tarot"] = full["tarot"] + " " + FrLight["tarot"].PagesPhrase };
+			DescriptionViolations("fr", registry, light, woundedFull, pages).Should()
+				.Contain(v => v.Contains("complet") && v.Contains("pages"), "une carte complète qui annonce un nombre de pages est refusée");
+
+			var woundedPoker = new Dictionary<string, string>(light) { ["poker"] = light["poker"].Replace(FrLight["poker"].PagesPhrase, FrLight["tarot"].PagesPhrase) };
+			DescriptionViolations("fr", registry, woundedPoker, full, pages).Should()
+				.Contain(v => v.Contains("poker léger") && v.Contains("l'autre paquet"), "le Poker léger qui reprend les pages du Tarot est refusé");
+
+			var oneChar = new Dictionary<string, string>(light) { ["tarot"] = light["tarot"].Replace("essayer", "essayez") };
+			DescriptionViolations("fr", registry, oneChar, full, pages).Should()
+				.Contain(v => v.Contains("tarot léger") && v.Contains("verbatim"), "un texte modifié d'un caractère est refusé");
+
+			var wrongPages = new Dictionary<string, int>(pages) { ["poker"] = 14 };
+			DescriptionViolations("fr", registry, light, full, wrongPages).Should()
+				.Contain(v => v.Contains("poker léger") && v.Contains("dérivation"), "une dérivation qui ne donne pas 6 pages est refusée");
+
+			var lightVariantGone = new Dictionary<string, string>(light) { ["poker"] = light["poker"].Replace("version allégée", "version allégée ") };
+			DescriptionViolations("fr", registry, lightVariantGone, full, pages).Should()
+				.Contain(v => v.Contains("poker léger") && v.Contains("deux substitutions"), "toute retouche du Poker léger hors des deux substitutions est refusée");
+
+			var enRegistry = Registry("Description")["en"];
+			var enLight = LightDescriptions("en");
+			var enFull = FullDescriptions("en");
+			DescriptionViolations("en", enRegistry, enLight, enFull, null).Should().BeEmpty("l'état sain hors fr ne produit aucune violation");
+			DescriptionViolations("en", enRegistry.Replace("a streamlined version", "the streamlined variant"), enLight, enFull, null)
+				.Should().Contain(v => v.Contains("version allégée"), "une langue dont le texte ne parle plus de la variante est refusée");
+			DescriptionViolations("it", enRegistry, enLight, enFull, null)
+				.Should().Contain(v => v.Contains("régime non déclaré"), "une langue non déclarée est refusée, jamais laissée passer");
+			DescriptionViolations("fr", registry, light, full, null)
+				.Should().Contain(v => v.Contains("pages dérivées"), "le régime fr sans dérivation de pages est refusé");
+		}
+
+		[Fact]
+		public void Fr_Description_Page_Counts_Follow_The_Derivation()
+		{
+			// les nombres écrits en toutes lettres (« quatorze », « six ») sont ceux que la chaîne config → CSV →
+			// template donne pour les DEUX documents Light : une dérive de la dérivation fait rougir ici avant toute
+			// régénération, et le texte ne peut pas annoncer un nombre que le PDF ne fait pas.
+			foreach (var card in FrLight)
+			{
+				var derived = DerivePages(card.Value.Document);
+				derived.Should().Be(card.Value.Pages, $"{card.Key} léger : la dérivation et la phrase de pages disent le même nombre");
+				CanonRow($"dl.{card.Key}.light.Description")["fr"].Should()
+					.Contain(card.Value.PagesPhrase, $"{card.Key} léger : la description porte le nombre dérivé");
+			}
+			FrLight["tarot"].Pages.Should().NotBe(FrLight["poker"].Pages, "témoin : les deux jeux légers ne font pas le même nombre de pages");
+			FrFullDescription.Should().NotMatchRegex(@"\d+\s*pages", "le jeu complet ne porte aucun nombre de pages (il bouge avec la régénération P23-91)");
+		}
+
+		[Fact]
+		public void Regimes_Are_Fully_Declared()
+		{
+			var declared = DescriptionSwap.Keys.Concat(new[] { "fr" }).ToList();
+			declared.Should().OnlyHaveUniqueItems("aucune langue ne relève des deux régimes à la fois");
+			declared.Should().BeEquivalentTo(Languages, "chaque langue a exactement un régime déclaré");
+		}
+
+		[Theory]
+		[MemberData(nameof(LanguageCases))]
+		public void The_Three_P23_72_Cards_Mirror_The_Canon(string lang)
+		{
+			// le canon n'est la source que s'il est le texte que portent les trois entités créées par P23-72 :
+			// W2-59 les pose depuis eav-content.csv, donc une divergence ici poserait un texte que le canon ignore
+			foreach (var field in Fields)
+			{
+				var rows = RegistryGuidRows(lang, field);
+				foreach (var entry in RegistryGuid)
+				{
+					var canonical = CanonRow($"dl.{entry.Key.Item1}.{entry.Key.Item2}.{field}")[lang];
+					rows[entry.Key.Item1 + "." + entry.Key.Item2].Should()
+						.Be(canonical, $"{entry.Key.Item1} {entry.Key.Item2} [{lang}] {field} : le registre doit porter le canon");
+				}
+			}
 		}
 
 		[Theory]
