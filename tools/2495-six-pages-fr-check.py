@@ -1,0 +1,389 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Contrat des six pages FR du site (#2472, grain P24-95) — std-lib, hors ligne.
+
+    python tools/2495-six-pages-fr-check.py              # le registre committé tient-il ?
+    python tools/2495-six-pages-fr-check.py --self-test  # contrôle inverse par mutants
+
+POURQUOI CE FICHIER EXISTE. Le grain P24-95 inscrit les textes français proposés des six
+pages du site dans la colonne `fr` du registre EAV (`docs/dnn-localization/eav-content.csv`).
+Ce contrat épingle le RÉSULTAT de ce geste, cellule par cellule : un texte repris,
+retouché, ou perdu plus tard rougit au lieu de passer inaperçu. Il est lisible par
+n'importe qui, sans base et sans réseau.
+
+CE QUI EST ÉPINGLÉ
+  1. Les 14 cellules écrites par le grain : l'empreinte sha256[:16] de leur valeur `fr`.
+     Un accent ou une espace suffisent à la changer.
+  2. La 15e cellule écrite PAR SUITE (décision owner du 07/12/2026, deux jeux × deux PDF) :
+     la description du Poker léger, épinglée à part pour garder l'historique du grain lisible.
+  3. Les 4 points RÉSERVÉS à l'owner : l'empreinte de leur valeur `fr`, celle que le site
+     sert aujourd'hui. Le grain ne les touche pas — les modifier, c'est inventer un fait ou
+     un droit que l'owner n'a pas donné.
+  4. Les 7 colonnes autres que `fr`, sur les 673 enregistrements, dans un digest unique :
+     le grain n'écrit qu'en français ; toute autre colonne qui bouge est un accident.
+  5. Les 658 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
+  6. La FORME des valeurs écrites : pas de `**` (marquage markdown resté dans le HTML),
+     pas de renvoi interne `§4` (le grain a retiré la référence au brouillon), balisage
+     HTML équilibré.
+
+CE QUI N'EST PAS ÉPINGLÉ (et le reste ailleurs)
+  - Le rendu de la page servie : aucune base n'est lue, aucun site n'est demandé.
+  - Les 7 autres langues des 14 cellules : elles gardent le texte d'aujourd'hui, la
+    chaîne de traduction (#2182) les reprendra. Ce n'est pas un oubli, c'est un report.
+  - Le contenu de la fiche `docs/dnn-localization/2472-p24-95-six-pages-fr-2026-12-06.md`.
+
+CONTRÔLES INVERSES (--self-test). Chaque règle est éprouvée sur un registre MUTÉ, et
+chaque mutant est rendu VERT quand la règle qu'il vise est neutralisée : une garde qui ne
+serait pas nécessaire ne verrait pas la différence.
+
+    mutant                                     règle visée        neutralisée -> vert
+    ---------------------------------------------------------------------------------
+    une cellule écrite modifiée d'un caractère   1 (sha)          oui
+    la cellule dérivée modifiée d'un caractère   2 (sha)          oui
+    une cellule réservée modifiée                3 (sha)          oui
+    une colonne autre que `fr` modifiée          4 (digest)       oui
+    une valeur `fr` non écrite modifiée          5 (digest)       oui
+    `**` laissé dans une cellule écrite          6 (forme)        oui
+    balisage HTML cassé dans une cellule écrite  6 (forme)        oui
+
+    le registre tel quel                        aucune           --           vert
+
+Condition d'exécution : std-lib seule, hors ligne, aucun artefact, aucune base.
+"""
+import argparse
+import csv
+import hashlib
+import io
+import os
+import pathlib
+import sys
+import tempfile
+from html.parser import HTMLParser
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+REGISTRY = ROOT / "docs" / "dnn-localization" / "eav-content.csv"
+
+HEADER = ["key", "app_id", "content_type", "entity_guid", "field", "field_type",
+          "value_kind", "fr", "en", "ru", "pt", "es", "ar", "fa", "zh"]
+FR = "fr"
+LANGS = ("en", "ru", "pt", "es", "ar", "fa", "zh")
+RECORDS = 673
+
+# Les 14 cellules écrites par le grain P24-95 (colonne `fr` seulement).
+WRITTEN = {
+    "3D017BC3-9694-4E2B-B86D-6020B293B24D|Text": "c92ea13400caf17f",
+    "5451FB78-16F8-4653-B602-8890F81439BE|Text": "84fe2eac0ab68702",
+    "22735AB5-C812-4F51-8EC6-D6D361F26562|Text": "35700ac2d425adca",
+    "89A1007F-D665-4EAE-8BF5-F46D142E1258|Text": "ceb5be060ddd2e6e",
+    "BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text": "89dbee96507fa508",
+    "6A24AE92-8177-44EF-841B-6A7C41937597|Description": "d1a92995837d8c8d",
+    "D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description": "9036d03cb8de3445",
+    "C50AC298-0283-46F8-A86D-72E5115F7BF5|Title": "9084a6ef920cf7e1",
+    "C50AC298-0283-46F8-A86D-72E5115F7BF5|Description": "ff1cb8e9f35d0268",
+    "C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description": "bb3951f68579fcd0",
+    "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text": "eba201382c29a0a4",
+    "F94D9E30-C4B6-4A5C-98D1-3C14F369BE50|Text": "60e74fc932d86d2a",
+    "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Summary": "579bac899f953ff2",
+    "8A8636A4-069A-4692-A139-4773B161931B|Text": "971d910539442dd7",
+}
+
+# La cellule écrite PAR SUITE, sur décision owner du 07/12/2026 (deux jeux, allégé et complet,
+# chacun en deux PDF) : la description du Poker léger reçoit le texte du Tarot léger avec deux
+# substitutions mesurées (paquet, nombre de pages). Épinglée à part pour que l'historique du
+# grain (14 cellules) reste lisible ; la règle de substitution elle-même est tenue par
+# DnnDownloadCardsCanonGuardTests (C#), pas ici.
+DERIVED = {
+    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description": "7927b28d1b4e1ff1",
+}
+
+# Les 4 points réservés à l'owner : le grain garde ce que le site sert aujourd'hui.
+KEPT = {
+    "CA1C2089-710E-4F85-8C6B-EDE5BDE53253|Description": "eb405a9bc293322c",
+    "830C93A5-68F0-423B-B385-20E72251A3CC|Description": "9160a21516944624",
+    "BB66F63A-C403-4DA7-A62D-65BBF2AA418F|Title": "3d81082cadfc399a",
+    "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Title": "51a4d8a35d69f624",
+}
+
+DIGEST_OTHER = "85ea77f3450008df48e9ddb07a621dd792d32f407ad2e838f2c5afa1fed16908"
+DIGEST_FR_KEPT = "e528dbfed429f27ac56cd074a42c2380df57a425a61ea70ad68b1bd74faa869f"
+
+VOID_TAGS = {"br", "img", "hr", "meta", "link", "input"}
+
+
+def sha16(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def digest_other(rows, hdr):
+    """Digest des 7 colonnes autres que `fr`, sur tous les enregistrements, dans l'ordre."""
+    h = hashlib.sha256()
+    others = [i for i, name in enumerate(hdr) if name != FR]
+    for row in rows:
+        for i in others:
+            h.update(("%s\x00%s\x00" % (hdr[i], row[i])).encode("utf-8"))
+    return h.hexdigest()
+
+
+def digest_fr_kept(rows, hdr, written):
+    """Digest des valeurs `fr` des enregistrements que le grain n'a pas écrits."""
+    h = hashlib.sha256()
+    i_fr = hdr.index(FR)
+    for row in rows:
+        if row[hdr.index("key")] not in written:
+            h.update(row[i_fr].encode("utf-8"))
+    return h.hexdigest()
+
+
+def read_registry(path):
+    raw = pathlib.Path(path).read_bytes()
+    rows = list(csv.reader(io.StringIO(raw.decode("utf-8"), newline="")))
+    return raw, rows
+
+
+def write_registry(rows):
+    buf = io.StringIO(newline="")
+    csv.writer(buf, lineterminator="\n").writerows(rows)
+    return buf.getvalue().encode("utf-8")
+
+
+class Balance(HTMLParser):
+    """Repère un balisage non équilibré : ouvert non fermé, fermé trop tôt."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = []
+        self.errors = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in VOID_TAGS:
+            self.stack.append(tag)
+
+    def handle_endtag(self, tag):
+        if tag in VOID_TAGS:
+            return
+        if not self.stack:
+            self.errors.append("</%s> sans ouverture" % tag)
+        elif self.stack[-1] != tag:
+            self.errors.append("</%s> alors que <%s> est ouvert" % (tag, self.stack[-1]))
+            self.stack.pop()
+        else:
+            self.stack.pop()
+
+
+def shape_problems(key, value):
+    problems = []
+    if "**" in value:
+        problems.append("%s : marquage markdown ** resté dans le HTML" % key)
+    if "§4" in value:
+        problems.append("%s : renvoi interne §4 resté dans le texte servi" % key)
+    parser = Balance()
+    parser.feed(value)
+    parser.close()
+    for err in parser.errors:
+        problems.append("%s : %s" % (key, err))
+    for tag in parser.stack:
+        problems.append("%s : <%s> jamais fermée" % (key, tag))
+    return problems
+
+
+def check(path, overrides=None, use_sha=True, use_shape=True):
+    """Les défauts du registre — liste vide = il tient."""
+    overrides = overrides or {}
+    problems = []
+    raw = pathlib.Path(path).read_bytes()
+    if raw.startswith(b"\xef\xbb\xbf"):
+        problems.append("BOM : le registre ne doit pas en porter")
+    rows = list(csv.reader(io.StringIO(raw.decode("utf-8"), newline="")))
+    if not rows:
+        return ["registre vide"]
+    hdr = rows[0]
+    if hdr != HEADER:
+        problems.append("en-tête inattendu : %r" % (hdr,))
+        return problems
+    body = rows[1:]
+    if len(body) != RECORDS:
+        problems.append("%d enregistrements (attendu %d)" % (len(body), RECORDS))
+    i_fr = hdr.index(FR)
+    i_key = hdr.index("key")
+    by_key = {}
+    for row in body:
+        if row[i_key] in by_key:
+            problems.append("clé dupliquée : %s" % row[i_key])
+        by_key[row[i_key]] = row
+    written = set(WRITTEN) | set(DERIVED)
+
+    for key, expected in sorted(WRITTEN.items()):
+        row = by_key.get(key)
+        if row is None:
+            problems.append("cellule écrite absente : %s" % key)
+            continue
+        value = row[i_fr]
+        if use_sha:
+            want = overrides.get(key, expected)
+            got = sha16(value)
+            if got != want:
+                problems.append("%s : empreinte %s (attendue %s)" % (key, got, want))
+        if use_shape:
+            problems.extend(shape_problems(key, value))
+
+    for key, expected in sorted(DERIVED.items()):
+        row = by_key.get(key)
+        if row is None:
+            problems.append("cellule dérivée absente : %s" % key)
+            continue
+        value = row[i_fr]
+        if use_sha:
+            want = overrides.get(key, expected)
+            got = sha16(value)
+            if got != want:
+                problems.append("%s (dérivée) : empreinte %s (attendue %s)" % (key, got, want))
+        if use_shape:
+            problems.extend(shape_problems(key, value))
+
+    for key, expected in sorted(KEPT.items()):
+        row = by_key.get(key)
+        if row is None:
+            problems.append("cellule réservée absente : %s" % key)
+            continue
+        if use_sha:
+            want = overrides.get(key, expected)
+            got = sha16(row[i_fr])
+            if got != want:
+                problems.append("%s (réservé) : empreinte %s (attendue %s)" % (key, got, want))
+
+    if use_sha:
+        want = overrides.get("digest_other", DIGEST_OTHER)
+        got = digest_other(body, hdr)
+        if got != want:
+            problems.append("colonnes hors fr : digest %s (attendu %s)" % (got[:16], want[:16]))
+        want = overrides.get("digest_fr_kept", DIGEST_FR_KEPT)
+        got = digest_fr_kept(body, hdr, written)
+        if got != want:
+            problems.append("fr non écrits : digest %s (attendu %s)" % (got[:16], want[:16]))
+
+    return problems
+
+
+# ------------------------------------------------------------------ auto-test
+
+def mutant_rows(rows, hdr, key, column, value):
+    out = [list(r) for r in rows]
+    i_key = hdr.index("key")
+    i_col = hdr.index(column)
+    for row in out[1:]:
+        if row[i_key] == key:
+            row[i_col] = value
+            return out
+    raise SystemExit("clé introuvable pour le mutant : %s" % key)
+
+
+def selftest():
+    """Chaque mutant doit rougir, et redevenir vert quand sa règle est neutralisée."""
+    raw, rows = read_registry(REGISTRY)
+    hdr = rows[0]
+    i_fr = hdr.index(FR)
+    by_key = {r[hdr.index("key")]: r for r in rows[1:]}
+    failures = []
+
+    # Pré-condition : la reconstruction du registre est fidèle octet pour octet.
+    # Sans cela, un mutant serait construit sur un fichier que le contrat ne lit pas.
+    if write_registry(rows) != raw:
+        failures.append("pré-condition : la réécriture du registre n'est pas fidèle (octets)")
+        return failures
+
+    written_key = "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text"
+    kept_key = "830C93A5-68F0-423B-B385-20E72251A3CC|Description"
+    other_key = "3D017BC3-9694-4E2B-B86D-6020B293B24D|Text"
+    untouched_key = next(k for k in by_key
+                         if k not in WRITTEN and k not in DERIVED and k not in KEPT and by_key[k][i_fr])
+
+    cases = []
+
+    # M1 — une cellule écrite modifiée d'un caractère (règle 1).
+    m1 = mutant_rows(rows, hdr, written_key, FR, by_key[written_key][i_fr] + " ")
+    cases.append(("cellule écrite modifiée", m1, {}, True, True))
+
+    # M1b — la cellule dérivée (deux jeux) modifiée d'un caractère (règle 2).
+    derived_key = next(iter(DERIVED))
+    m1b = mutant_rows(rows, hdr, derived_key, FR, by_key[derived_key][i_fr] + " ")
+    cases.append(("cellule dérivée modifiée", m1b, {}, True, True))
+
+    # M2 — une cellule réservée modifiée (règle 2).
+    m2 = mutant_rows(rows, hdr, kept_key, FR, by_key[kept_key][i_fr] + " ")
+    cases.append(("cellule réservée modifiée", m2, {}, True, True))
+
+    # M3 — une colonne autre que `fr` modifiée (règle 3).
+    m3 = mutant_rows(rows, hdr, other_key, "en", by_key[other_key][hdr.index("en")] + " ")
+    cases.append(("colonne hors fr modifiée", m3, {}, True, True))
+
+    # M4 — une valeur `fr` non écrite modifiée (règle 4).
+    m4 = mutant_rows(rows, hdr, untouched_key, FR, by_key[untouched_key][i_fr] + " ")
+    cases.append(("fr non écrit modifié", m4, {}, True, True))
+
+    # M5 — `**` laissé dans une valeur écrite (règle 5, la forme).
+    value = by_key[written_key][i_fr]
+    m5 = mutant_rows(rows, hdr, written_key, FR, value.replace("<strong>", "**", 1))
+    cases.append(("marquage markdown restant", m5,
+                  {written_key: sha16(value.replace("<strong>", "**", 1))}, True, True))
+
+    # M6 — balisage HTML cassé dans une valeur écrite (règle 5, la forme).
+    broken = value.replace("</p>", "", 1)
+    m6 = mutant_rows(rows, hdr, written_key, FR, broken)
+    cases.append(("balisage HTML cassé", m6, {written_key: sha16(broken)}, True, True))
+
+    with tempfile.TemporaryDirectory() as td:
+        path = pathlib.Path(td) / "mutant.csv"
+        for label, mutated, overrides, use_sha, use_shape in cases:
+            path.write_bytes(write_registry(mutated))
+            found = check(path, overrides=overrides, use_sha=use_sha, use_shape=use_shape)
+            if not found:
+                failures.append("%s : le mutant passe (aucun défaut vu)" % label)
+            # La règle visée neutralisée : le mutant doit redevenir VERT. C'est elle qui
+            # le voyait, pas une autre règle qui passerait par hasard.
+            if use_shape and label in ("marquage markdown restant", "balisage HTML cassé"):
+                # l'empreinte est neutralisée par la surcharge : la FORME est seule à voir
+                only_shape = check(path, overrides=overrides, use_sha=False, use_shape=True)
+                if not only_shape:
+                    failures.append("%s : la forme seule ne voit pas le mutant" % label)
+                # la forme neutralisée, l'empreinte surchargée : plus rien ne doit rougir
+                without_shape = check(path, overrides=overrides, use_sha=True, use_shape=False)
+                if without_shape:
+                    failures.append("%s : le mutant rouge sans la forme (%s)"
+                                    % (label, without_shape[0]))
+            elif use_sha:
+                quiet = check(path, overrides=overrides, use_sha=False, use_shape=False)
+                if quiet:
+                    failures.append("%s : le mutant rouge sans aucune règle (%s)" % (label, quiet[0]))
+
+    # Le témoin : le registre tel quel tient.
+    found = check(REGISTRY)
+    if found:
+        failures.append("témoin : le registre committé ne tient pas (%s)" % found[0])
+    return failures
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--registry", default=str(REGISTRY))
+    ap.add_argument("--self-test", action="store_true")
+    args = ap.parse_args()
+    if args.self_test:
+        failures = selftest()
+        for line in failures:
+            print("FAIL", line)
+        print("auto-test :", "VERT" if not failures else "ROUGE (%d)" % len(failures))
+        return 1 if failures else 0
+    found = check(args.registry)
+    for line in found:
+        print("FAIL", line)
+    if found:
+        print("contrat : ROUGE (%d défauts)" % len(found))
+        return 1
+    print("contrat : VERT (%d cellules écrites, %d dérivée(s), %d réservées, %d enregistrements)"
+          % (len(WRITTEN), len(DERIVED), len(KEPT), RECORDS))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
