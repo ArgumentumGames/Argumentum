@@ -125,6 +125,16 @@ comparaisons de la relecture in-transaction (`WRITER_ASSERTIONS` : marque du jou
 groupe, nombre d'entités référençant la ligne), et **C53** retire chacune du texte réel : le refus la
 nomme. Les cinq mutants de la contre-revue (M18-M22) rougissent maintenant **C49**.
 
+**La liaison est EXACTE** (contre-revue 2 de po-2023, c.7496140532) : la condition d'un bloc qui
+porte une comparaison de la liste est coupée sur ` -or ` de premier niveau, et chaque morceau
+doit **être** une comparaison de la liste. Un terme qui reste inclus dans un texte écrit
+autrement — un littéral dérivé (`-ne 1` devenu `-ne 10`), une conjonction ou une disjonction
+ajoutée, une condition inversée, un `-or` devenu `-and` — ne décide plus ce que la liste attend :
+refusé, nommé. **C88** : huit mutants de la contre-revue 2, tous refusés et nommés ; **C89** :
+le contrat par inclusion les accepte tous (témoin). Un bloc qui ne porte **aucune** comparaison
+de la liste (les refus de précondition) n'est pas lié par cette règle — dit comme limite.
+**266 contrôles, 0 échec** après cette liaison (mesuré le 08/12 sur la branche).
+
 - **Preuve de discrimination, 22 mutants de la source** (copie jetable, le plan et le banc intacts) : contrainte `NOT NULL` relâchée, comparaison `Owner` retirée, `is_tool_mark` rendu permissif, gardes `50004` et `50001`-audit retirées, writer signé d'un texte fixe, audit ignoré par le comparateur, relecture amputée d'un champ, chemin de l'ordre neutralisé, content type ramené à un seul nom, culture relue en `CultureCode`, schéma du banc idem, `Presentation` non étendue / garde retirée, `--group-key` aveugle à l'enveloppe, ancre comparée à la casse près, et les cinq assertions de la contre-revue po-2023 (M18-M22). **Les 22 rougissent** le contrôle qui les nomme (ou un refus nommé qui les nomme, quand le banc s'arrête avant le contrôle) et aucun ne laisse la suite verte.
 **Portée de C55, dite au plus juste** : c'est une garde sur le **texte** du module — elle protège
 contre une régression de l'auteur, pas contre un contournement délibéré (un SQL écrit autrement).
