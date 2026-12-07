@@ -84,10 +84,24 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				WebBasedGeneratorConfig = new WebBasedGeneratorConfig()
 			};
 
+			// Counter-review of #2555 (2026-12-07): the duration is read in a finally. The call is
+			// expected to throw here, and a duration taken only after a successful await stays at
+			// zero on this test — the one where an expiry is the most invisible (404: a single request
+			// expected, no retry count to catch it): same exception, same message, and a duration
+			// of zero handed to the guard.
 			var elapsed = TimeSpan.Zero;
 			var act = async () =>
 			{
-				(_, elapsed) = await Timed(() => cardSetInfo.GetCardSetDocument(config));
+				var stopwatch = Stopwatch.StartNew();
+				try
+				{
+					await cardSetInfo.GetCardSetDocument(config);
+				}
+				finally
+				{
+					stopwatch.Stop();
+					elapsed = stopwatch.Elapsed;
+				}
 			};
 
 			(await act.Should().ThrowAsync<InvalidOperationException>())
