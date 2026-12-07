@@ -113,10 +113,21 @@ Six gardes, **toutes avant la première écriture**, un `THROW` par ligne qui no
 ## Le banc et les contrôles
 
 - La cible synthétique porte les contraintes **mesurées** : table `TsDynDataTransaction`, `TargetTypeId`, `TransCreatedId`/`TransModifiedId` `NOT NULL` et clés étrangères, `PRAGMA foreign_keys = ON`.
-- **150 contrôles, 0 échec** (`python -I tools/135-p23-72-create-link-entities.py --self-test`).
+- **161 contrôles, 0 échec** (`python -I tools/135-p23-72-create-link-entities.py --self-test`).
 - Chaque champ du contrat est retiré un à un de l'`INSERT` du banc (`omit=`), et le contrôle nomme le champ ; `Owner` est NULLable en base, donc **seule la relecture d'audit** le voit — c'est le cas qui compte.
 - Le **texte** du writer est sous contrat (il ne peut pas être joué sur le banc) : colonnes fournies, ligne de journal, capture d'identité, audit du groupe, relecture **champ par champ**, marque liée au plan et employée partout, pas d'`IDENT_CURRENT`.
-- **Preuve de discrimination, 17 mutants de la source** (copie jetable, le plan et le banc intacts) : contrainte `NOT NULL` relâchée, comparaison `Owner` retirée, `is_tool_mark` rendu permissif, gardes `50004` et `50001`-audit retirées, writer signé d'un texte fixe, audit ignoré par le comparateur, relecture amputée d'un champ, chemin de l'ordre neutralisé, content type ramené à un seul nom, culture relue en `CultureCode`, schéma du banc idem, `Presentation` non étendue / garde retirée, `--group-key` aveugle à l'enveloppe, ancre comparée à la casse près. **Les 17 rougissent** le contrôle qui les nomme (ou un refus nommé qui les nomme, quand le banc s'arrête avant le contrôle) et aucun ne laisse la suite verte.
+
+**Les comparaisons sont contractuelles, pas seulement les lectures** (contre-revue po-2023 du 07/12,
+constat 3) : cinq assertions du writer neutralisées une à une laissaient la suite verte — le contrat
+ne regardait que la présence des colonnes relues. Il exige désormais, terme par terme, les onze
+comparaisons de la relecture in-transaction (`WRITER_ASSERTIONS` : marque du journal, `TargetTypeId`,
+`Version = 1`, `TransCreatedId`, `TransModifiedId`, `Owner`, `IsPublished`, Json du groupe, audit du
+groupe, nombre d'entités référençant la ligne), et **C53** retire chacune du texte réel : le refus la
+nomme. Les cinq mutants de la contre-revue (M18-M22) rougissent maintenant **C49**.
+
+- **Preuve de discrimination, 22 mutants de la source** (copie jetable, le plan et le banc intacts) : contrainte `NOT NULL` relâchée, comparaison `Owner` retirée, `is_tool_mark` rendu permissif, gardes `50004` et `50001`-audit retirées, writer signé d'un texte fixe, audit ignoré par le comparateur, relecture amputée d'un champ, chemin de l'ordre neutralisé, content type ramené à un seul nom, culture relue en `CultureCode`, schéma du banc idem, `Presentation` non étendue / garde retirée, `--group-key` aveugle à l'enveloppe, ancre comparée à la casse près, et les cinq assertions de la contre-revue po-2023 (M18-M22). **Les 22 rougissent** le contrôle qui les nomme (ou un refus nommé qui les nomme, quand le banc s'arrête avant le contrôle) et aucun ne laisse la suite verte.
+**Portée de C55, dite au plus juste** : c'est une garde sur le **texte** du module — elle protège
+contre une régression de l'auteur, pas contre un contournement délibéré (un SQL écrit autrement).
 
 ## Ce que cette exécution n'a pas mesuré
 

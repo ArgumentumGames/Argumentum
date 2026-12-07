@@ -1592,6 +1592,27 @@ def read_back(db, cards, ids):
     return out
 
 
+# Les COMPARAISONS que la relecture in-transaction doit porter, chacune nommee : une
+# colonne relue n'est pas une preuve, c'est la comparaison qui la donne. Contre-revue
+# po-2023 du 07/12 (06:46) : les cinq assertions du writer neutralisees une a une
+# laissaient le self-test a 133 / 0 - le contrat ne regardait que les lectures.
+WRITER_ASSERTIONS = [
+    ("if ([string]$jr.u -ne $mark)", "la marque de la ligne de journal"),
+    ("[int]$r.TargetTypeId -ne [int]$payload.audit.target_type_id", "TargetTypeId des entites"),
+    ("[int]$r.Version -ne 1", "Version = 1 des entites"),
+    ("[int]$r.TransCreatedId -ne $txId", "TransCreatedId des entites"),
+    ("[int]$r.TransModifiedId -ne $txId", "TransModifiedId des entites"),
+    ("if ([string]$r.Owner -ne $mark)", "le Owner des entites"),
+    ("if (-not [bool]$r.IsPublished)", "IsPublished des entites"),
+    ("if ([string]$g.Json -ne [string]$payload.group_new)", "le Json du groupe"),
+    ("[int]$g.TransModifiedId -ne $txId", "TransModifiedId du groupe"),
+    ("[int]$g.Version -ne ([int]$payload.audit.group_old_version + 1)",
+     "Version + 1 du groupe"),
+    ("$refs -ne ([int]$payload.entities.Count + 1)",
+     "le nombre d'entites qui referencent la ligne de journal"),
+]
+
+
 def check_writer_contract(text):
     """Le contrat du TEXTE du writer : le banc ne peut pas le jouer, alors c'est son texte
     qui est sous contrat - ici, avant la base.
@@ -1629,9 +1650,15 @@ def check_writer_contract(text):
     for c in ENTITY_FIELDS:
         if c not in relus:
             raise SystemExit("writer : la relecture in-tx ne relit pas %s" % c)
+# La marque d'abord : une relecture qui l'a perdue est refusee pour ce motif-la, pas
+# pour une comparaison manquante (C52 garde son message propre).
     if text.count("$mark") < 5:
         raise SystemExit("writer : la marque d'outil n'est pas portee par le journal, Owner et "
                          "leurs relectures (%s emplois, attendu 5 au moins)" % text.count("$mark"))
+    for needle, name in WRITER_ASSERTIONS:
+        if needle not in text:
+            raise SystemExit("writer : la relecture in-tx ne COMPARE pas %s (une colonne "
+                             "relue sans comparaison ne prouve rien)" % name)
     if "IDENT_CURRENT" in text:
         raise SystemExit("writer : lit IDENT_CURRENT - une identite n'est jamais une mesure d'etat")
 
@@ -2467,6 +2494,14 @@ def self_test(registry):
                     "SELECT " + ", ".join(c.strip() for c in RELU.split(",")
                                           if c.strip() != col), 1)),
                 "ne relit pas %s" % col)
+
+    # C53 : les COMPARAISONS, pas seulement les lectures (contre-revue po-2023 du 07/12,
+    # constat 3). Chacune retiree du texte reel : le contrat refuse en la nommant.
+    for needle, name in WRITER_ASSERTIONS:
+        refuses("C53 le writer dont la relecture ne COMPARE plus %s : refuse, et le refus "
+                "le nomme" % name,
+                lambda n=needle: check_writer_contract(WRITER_PS.replace(n, "", 1)),
+                "ne COMPARE pas %s" % name)
 
     BIND = "$mark = [string]$payload.audit.tool_user"
     few = WRITER_PS.replace(BIND, "\x00").replace("$mark", "$unused").replace("\x00", BIND)
