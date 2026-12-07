@@ -614,6 +614,56 @@ MUTATIONS = [
        '[string]$payload.expected_2181_value))) { throw "preservation #2181: valeur de '
        'base MODIFIEE (attendu identique au dry-run) - ROLLBACK" }\n')],
      "test_la_garde_est_jouee_sous_powershell"),
+    # N112-N116 : increment po-2023 sur P24-76 (#2538). V2 et V6 sont les deux mutants
+    # de la revue ai-01 (c.7457725818) qui traversaient #2537.
+    # N112 : la garde « #2181 identique » LUE. Decision morte, refus d'avant present EN
+    # COMMENTAIRE (ligne `#`). La lecture brute (`count(self.REFUS)`) le comptait pour
+    # present : VERT avant le filtre `code()` de la classe, ROUGE apres. Le harnais JOUE
+    # voyait deja cette forme (N111, sous PowerShell) ; ce mutant donne a la LECTURE son
+    # propre temoin, qui ne depend pas d'un shell.
+    ("N112 garde #2181 lue : decision morte, refus d'avant en commentaire de ligne",
+     [('    if (-not $named2181 -and ($null -eq $v2181 -or -not ([string]$v2181 -ceq '
+       '[string]$payload.expected_2181_value))) { throw "preservation #2181: valeur de '
+       'base MODIFIEE (attendu identique au dry-run) - ROLLBACK" }\n',
+       '    if (-not $named2181 -and ($false)) { }\n'
+       '    # if (-not $named2181 -and ($null -eq $v2181 -or -not ([string]$v2181 -ceq '
+       '[string]$payload.expected_2181_value))) { throw "preservation #2181: valeur de '
+       'base MODIFIEE (attendu identique au dry-run) - ROLLBACK" }\n')],
+     "test_la_garde_est_lue_dans_le_script"),
+    # N113 (V2) : le dernier gagnant n'efface plus un NULL anterieur. L'ecrivain epingle
+    # sa rangee par `ORDER BY v.ValueId DESC` : un NULL d'une rangee ANTERIEURE,
+    # recouvert par un gagnant non NULL, n'est pas la base. Sans le `discard`, le dry-run
+    # refuse (FR_NULL) une reecriture que l'apply accomplit — le defaut de P24-76 en
+    # miroir. #2537 portait le bon code sans cas qui le tienne.
+    ("N113 FR : un NULL anterieur n'est plus efface par le dernier gagnant",
+     [('            null_base.discard((a, g, row["field"], dim))\n', "            pass\n")],
+     "test_un_null_anterieur_recouvert_par_un_gagnant_non_nul_est_une_reecriture"),
+    # N114 (V6) : le motif du dry-run (FR_NULL_REASON) paraphrase, l'ecrivain inchange.
+    # Les tests de #2537 comparent la sortie du dry-run a la CONSTANTE ; le texte que
+    # leve l'ecrivain (source PowerShell) est un litteral distinct — le dry-run annoncait
+    # un motif que l'apply ne dirait pas.
+    ("N114 FR : le motif du dry-run (FR_NULL_REASON) paraphrase, l'ecrivain inchange",
+     [('FR_NULL_REASON = "la base fr est NULL (le dry-run l\'a lue comme vide) - ROLLBACK"',
+       'FR_NULL_REASON = "la base fr est NULL (le dry-run l\'a lue comme une chaine '
+       'vide) - ROLLBACK"')],
+     "test_le_motif_que_leve_l_ecrivain_est_celui_du_dry_run"),
+    # N115 : rapport FR — une base NULL refusee rendue avec une LONGUEUR. `len_base: 0`
+    # est la longueur d'une chaine VIDE : le rapport ferait revivre la confusion que le
+    # grain separe (`row["val"] or ""`).
+    ("N115 rapport FR : base NULL refusee rendue avec len_base 0",
+     [('{"key": f"{a[\'entity_guid\']}/{a[\'field\']}", "len_base": None,\n',
+       '{"key": f"{a[\'entity_guid\']}/{a[\'field\']}", "len_base": len(a["db_value"]),\n')],
+     "test_le_rapport_nomme_les_bases_null_refusees_sans_longueur"),
+    # N116 : meme forme que N112, en BLOC `<# ... #>` — la seconde clause du filtre.
+    ("N116 garde #2181 lue : decision morte, refus d'avant en bloc de commentaire",
+     [('    if (-not $named2181 -and ($null -eq $v2181 -or -not ([string]$v2181 -ceq '
+       '[string]$payload.expected_2181_value))) { throw "preservation #2181: valeur de '
+       'base MODIFIEE (attendu identique au dry-run) - ROLLBACK" }\n',
+       '    if (-not $named2181 -and ($false)) { }\n'
+       '    <# if (-not $named2181 -and ($null -eq $v2181 -or -not ([string]$v2181 -ceq '
+       '[string]$payload.expected_2181_value))) { throw "preservation #2181: valeur de '
+       'base MODIFIEE (attendu identique au dry-run) - ROLLBACK" } #>\n')],
+     "test_la_garde_est_lue_dans_le_script"),
 ]
 
 
