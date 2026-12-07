@@ -9,8 +9,11 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``3d6df1ac978c8769``,
-    depuis P24-102 (#2472) le 07/12 (typographie fr des 15 cellules de P24-95 et du canon :
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``42598eed523daf4c``,
+    depuis P24-102 corrigé (#2472) le 07/12 (contre-revue de po-2023 : les deux insécables
+    intérieures aux guillemets de 8A8636A4-069A-4692-A139-4773B161931B|Text, +2 octets) ;
+    avant : ``3d6df1ac978c8769``
+    (P24-102 (#2472) le 07/12 (typographie fr des 15 cellules de P24-95 et du canon :
     69 apostrophes typographiques + 27 insécables, +165 octets) ; avant : ``08070e087e762dc2``
     (P24-95 (#2472) le 07/12 ; avant : ``b6dec79f9038268a`` (P24-95, 06/12),
     ``2f46bf9e2123e884`` (W2-52, #2471, 06/12),
@@ -28,13 +31,16 @@ Auto-checks (each one a STOP, exit non nul) :
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = c4a61bbfa16d007b5e36431e976fda03faf0c6e77ddcb335d41cd4a821b9f7de (1 085 213 octets).
+  sha256 = 9413b13b9dd98e08fc0a6e974bf0ff288a799b883a8f44b026c9e93e746f957f (1 085 215 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
-  - 3d6df1ac… (1 094 323 octets) : celle en tête, P24-102 (#2472, 07/12), typographie fr des
-    15 cellules de P24-95 et du canon — 2 des cellules corrigées sont dans des rangées
-    conservées (6A24AE92|Description, C50AC298|Description) et une dans une rangée retirée
-    (8BF57CB5|Description) : sortie 1 085 058 -> 1 085 213 (+155) ; 673 -> 21 -> 652 inchangé ;
-    contrôle : tools/2495-six-pages-fr-check.py ;
+  - 42598eed… (1 094 325 octets) : celle en tête, P24-102 corrigé (#2472, 07/12), contre-revue de
+    po-2023 — 2 insécables ajoutées dans 8A8636A4|Text, rangée CONSERVÉE : sortie
+    1 085 213 -> 1 085 215 (+2) ; 673 -> 21 -> 652 inchangé ;
+  - 3d6df1ac… (1 094 323 octets) : P24-102 (#2472, 07/12), typographie fr des
+    15 cellules de P24-95 et du canon — sur les 14 cellules corrigées, 13 sont dans des
+    rangées conservées et 1 dans une rangée retirée (8BF57CB5|Description, +10) : sortie
+    1 085 058 -> 1 085 213 (+155, dont +10 pour la rangée retirée) ; 673 -> 21 -> 652
+    inchangé ; contrôle : tools/2495-six-pages-fr-check.py ;
   - 08070e08… (1 094 158 octets) : celle en tête, P24-95 suite (#2472, 07/12) après l'entrée dans
     la colonne fr de la description du Poker léger (décision owner du 07/12 : deux jeux × deux PDF ;
     le texte du Tarot léger avec exactement deux substitutions — paquet, nombre de pages ;
@@ -92,7 +98,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == '3d6df1ac978c8769', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == '42598eed523daf4c', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
