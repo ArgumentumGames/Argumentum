@@ -11670,7 +11670,7 @@
 			<rect x="0" y="0" clip-path="url(#clipPath1044)" width="282" rx="5" ry="5" height="55" stroke="none" />
 			<rect stroke-linecap="square" x="0" y="0" clip-path="url(#clipPath1044)" fill="none" width="282" rx="5" ry="5" height="55" stroke="rgb(8,175,147)" />
 		</g>
-		<g text-rendering="optimizeSpeed" font-size="40" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(2076,2294)" id="644" class="node" family="خطأ رياضي" subfamily="سوء التفسير" subsubfamily="احتمالات مشوهة" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    تستخدمون الاحتمالات بشكل خاطئ لدعم حجتكم، مما يشوه استنتاجكم المنطقي.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;الحمض النووي الذي تركه مرتكب هذه الجريمة يحتوي على صفة موجودة لدى المتهم لا توجد إلا لدى عشرة بالمائة من السكان؛ لذلك يمكننا التأكيد بنسبة تسعين بالمائة أن هذا الرجل مذنب.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://ar.wikipedia.org/wiki/%D9%85%D8%BA%D8%A7%D9%84%D8%B7%D8%A9_%D8%A7%D9%84%D9%85%D9%82%D8%A7%D9%85%D8%B1" depth="3" familyclass="Erreurmathématique" pk="644" path="3.2.2">
+		<g text-rendering="optimizeSpeed" font-size="40" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(2076,2294)" id="644" class="node" family="خطأ رياضي" subfamily="سوء التفسير" subsubfamily="احتمالات مشوهة" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    تستخدمون الاحتمالات بشكل خاطئ لدعم حجتكم، مما يشوه استنتاجكم المنطقي.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;الحمض النووي الذي تركه مرتكب هذه الجريمة يحتوي على صفة موجودة لدى المتهم لا توجد إلا لدى 10٪ من السكان؛ لذلك يمكننا التأكيد بنسبة 90٪ أن هذا الرجل مذنب.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://ar.wikipedia.org/wiki/%D9%85%D8%BA%D8%A7%D9%84%D8%B7%D8%A9_%D8%A7%D9%84%D9%85%D9%82%D8%A7%D9%85%D8%B1" depth="3" familyclass="Erreurmathématique" pk="644" path="3.2.2">
 			<text text-rendering="geometricPrecision" x="8" xml:space="preserve" y="43" clip-path="url(#clipPath1044)" stroke="none">احتمالات مشوهة</text>
 		</g>
 		<g font-size="30" transform="translate(1801,2508)" fill="rgb(8,175,147)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(8,175,147)" font-weight="bold">
@@ -20341,6 +20341,12 @@
                         if (ext && ui.externalLink) ext.textContent = ui.externalLink;
                     })();
                     const verbLabels = ui.verbs;
+                    // #2190 (P23-90) — sens de lecture. Le gabarit porte <html lang="ar" dir="rtl">
+                    // (#457 T4b) : en ar et en fa la fleche doit pointer vers la gauche pour rester dans le sens de
+                    // lecture, sinon elle designe le mauvais noeud. Une regle, deux glyphes.
+                    const rtlDoc = (hostDoc.documentElement.getAttribute('dir') || '').toLowerCase() === 'rtl';
+                    const ARROW_TO_OBJECT = rtlDoc ? '\u2190' : '\u2192'; // vers l'objet (fin de la ligne logique)
+                    const ARROW_TO_CARD = rtlDoc ? '\u2192' : '\u2190';   // vers la fiche elle-meme (debut de la ligne)
 
                     const nodeEls = Array.prototype.slice.call(scope.querySelectorAll('g.node'));
                     const byPk = {}, byPath = {}, nodeIndex = [];
@@ -20468,7 +20474,7 @@
                         const srcRec = byPath[L.source], tgtRec = byPath[L.target];
                         linkBody.appendChild(mk(srcRec, L.source));
                         const v = hostDoc.createElement('span');
-                        v.textContent = ' — ' + L.verbLabel + ' → ';
+                        v.textContent = ' — ' + L.verbLabel + ' ' + ARROW_TO_OBJECT + ' ';
                         linkBody.appendChild(v);
                         linkBody.appendChild(mk(tgtRec, L.target));
                         linkPanel.classList.remove('hidden');
@@ -20551,12 +20557,21 @@
                         const links = (rec.path && linksByPath[rec.path]) || [];
                         if (!links.length) { relationsEl.classList.add('hidden'); return; }
                         links.slice(0, 12).forEach((L) => {
-                            const other = (L.source === rec.path) ? byPath[L.target] : byPath[L.source];
+                            // #2190 (P23-90) — SENS : la fiche est la source du lien quand il part d'elle, sa cible quand il
+                            // y arrive. Ecrire « verbe -> autre » dans les deux cas affirme l'inverse du corpus (fiche
+                            // « Appel a la pitie » : « exploite -> Demande d'exemption »). Entrante, la fleche revient vers
+                            // la fiche.
+                            const outgoing = (L.source === rec.path);
+                            const other = outgoing ? byPath[L.target] : byPath[L.source];
                             if (!other || other === rec) return;
                             const row = hostDoc.createElement('button');
                             row.type = 'button';
                             row.className = 'mm-relation';
-                            row.textContent = (L.verbLabel) + ' → ' + other.label;
+                            row.textContent = L.verbLabel + ' ' + (outgoing ? ARROW_TO_OBJECT : ARROW_TO_CARD) + ' ' + other.label;
+                            // Phrase complete en infobulle, dans la grammaire du panneau (« source — verbe -> cible »).
+                            row.title = outgoing
+                                ? rec.label + ' — ' + L.verbLabel + ' ' + ARROW_TO_OBJECT + ' ' + other.label
+                                : other.label + ' — ' + L.verbLabel + ' ' + ARROW_TO_OBJECT + ' ' + rec.label;
                             row.addEventListener('click', (ev) => {
                                 ev.stopPropagation();
                                 navigateTo(other);
