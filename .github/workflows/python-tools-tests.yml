@@ -20,7 +20,9 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (26), avec la condition qui les autorise ici :
+#   CABLES A CE JOUR (30 reels, numeros 1 a 29 et 31 : le 27 est devenu reel avec
+#   #2516, le 30 est reserve a la PR #2528),
+#   avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
@@ -447,6 +449,35 @@
 #        site est docs/dnn/136-compilation-vue-hors-ligne.ps1, hors CI.
 #        Cable par P23-70 (#2457).
 #        Condition d'execution documentee dans la docstring du fichier.
+#
+#    31. tools/135-p23-72-create-link-entities.py --self-test -- std-lib + `sqlite3`,
+#        OFFLINE, 55 controles, ~0,1 s. Outil de creation des 3 cartes Link absentes de la
+#        page Telechargements app 33 (#135, P23-72) : il lit le registre EAV du depot
+#        (docs/dnn-localization/eav-content.csv), resout le schema des tables 2sxc,
+#        calcule les INSERT (entite, valeurs, dimensions) et la reecriture de la liste
+#        d ordre du groupe 10071. Le self-test joue le plan COMPLET sur une cible
+#        SYNTHETIQUE SQLite : creation des 3 entites, ordre du groupe, relecture valeur
+#        par valeur et dimension par dimension, puis l INVERSE (trois gardes : Json du
+#        groupe, entite presente, valeur/attribut/content type/dimension). L inverse joue
+#        est l inverse GENERE, tel quel -- le texte .sql que web2 gardera, lu ligne par
+#        ligne, jamais une seconde lecture ecrite en Python -- et compare a l instantane
+#        d avant (egalite, pas une longueur egale). Chaque CONDITION de chaque garde a un
+#        etat qui la fait parler : valeur editee (aussi sous un joker LIKE), dimension
+#        changee, Json du groupe modifie, entite absente ou dans un autre app, attribut
+#        change ou supprime, content type renomme ou deplace, homonyme du GUID ; le refus
+#        doit NOMMER la ligne mutee et ne rien ecrire. Il eprouve aussi le comparateur
+#        d etats qui sert de preuve de ROLLBACK (un caractere change a longueur egale est
+#        vu ; le comparateur naif est CONSTRUIT et doit diverger).
+#        Chaque refus est nomme et son MESSAGE exige (ancre absente, carte deja presente,
+#        ordre introuvable, deux listes candidates, doublon, type de champ non conforme) ;
+#        4 mutants rougissent chacun leur verdict par le mecanisme attendu, un accident du
+#        payload n est pas compte comme mutant tue, et l inverse refuse sans rien ecrire
+#        quand une garde tombe.
+#        Ce que ce job NE prouve PAS : le schema de PRODUCTION (aucun acces base ici ;
+#        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
+#        Cable par P23-72 (#135). Mode isole (`-I`).
+#        Condition d execution documentee dans la docstring du fichier.
+#
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
 #   - push sur master / pull_request : déclenchés, y compris les changements du
@@ -1080,3 +1111,24 @@ jobs:
           tail -3 selftest.log
           test $rc -eq 0
           grep -q "self-test : 15 controles joues, 0 echecs" selftest.log
+
+  p23-72-create-link-entities:
+    name: Link entities creation tool (#135, P23-72)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the Link entities creation self-test (#135, P23-72)
+        # Outil de creation des 3 cartes Link de la page Telechargements (app 33).
+        # Le self-test joue le plan complet sur une cible SYNTHETIQUE SQLite :
+        # creation, ordre du groupe 10071, relecture, inverse egal a l instantane
+        # d avant, comparateur d etats eprouve (etat identique, un caractere change
+        # a longueur egale, ordre permute, controle inverse sur la longueur seule),
+        # 7 refus nommes, 4 mutants. Aucun acces reseau, aucune base : la cible est
+        # construite en memoire depuis docs/dnn-localization/eav-content.csv, qui est
+        # suivi par git.
+        # Ne prouve NI le schema de production NI l effet servi : les lectures et la
+        # pose reviennent a web2 (aucun acces base par po-2023).
+        run: python -I tools/135-p23-72-create-link-entities.py --self-test
