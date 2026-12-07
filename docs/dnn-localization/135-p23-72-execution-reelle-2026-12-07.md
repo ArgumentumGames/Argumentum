@@ -1,4 +1,4 @@
-# P23-72 (#135) — première exécution réelle de l'outil des 3 cartes `Link` : trois défauts mesurés, la décision d'ai-01 appliquée au writer et au banc
+# P23-72 (#135) — première exécution réelle de l'outil des 3 cartes `Link` : sept défauts mesurés, la décision d'ai-01 appliquée au writer et au banc ; `--plan` et `--rehearse` verts
 
 **Date :** 2026-12-07 · **Grain :** P23-72 / W2-59 du pool #458 · **Lane :** web2 (exécutant prévu de `--plan`, `--rehearse`, `--apply` sur feu vert d'ai-01)
 **Instrument :** `tools/135-p23-72-create-link-entities.py`, lancé avec `python -I`, `--config` = `web.config` servi (`staging-1041`). Self-test : **133 contrôles**.
@@ -48,6 +48,55 @@ Mesures du 07/12 (lecture seule, base servie), qui fondent le choix :
 1. **`Owner` = la marque.** La convention mesurée (11 501 / 11 514) fait de `Owner` le `User` de la transaction de création ; le writer pose donc la marque, ce que la relecture d'audit exige.
 2. **Le groupe reçoit son audit** : `TransModifiedId` = la transaction du lot, `Version + 1` — ce que fait 2sxc à chaque enregistrement. L'inverse rend ces deux champs avec le Json.
 
+## Défaut 4 — la culture d'une dimension n'est pas `CultureCode` (corrigé)
+
+Le premier `--plan` réel est mort sur `Invalid column name 'CultureCode'`. La table servie
+`TsDynDataDimension` porte **sept** colonnes, mesurées en lecture seule : `DimensionId`, `Parent`,
+`Name`, `SystemKey`, `ExternalKey`, `Active` (`bit`, défaut 1), `ZoneId`. **Pas de `CultureCode`** :
+c'est la colonne du dessin 2021 que P23-86 avait déjà relevée comme piège ; la culture est dans
+**`ExternalKey`**, et les sept dimensions de langue y valent `en-US`, `ru-RU`, `pt-BR`, `es-ES`,
+`ar-SA`, `fa-IR`, `zh-CN`.
+
+L'outil lit donc `ExternalKey AS culture`, exige `TsDynDataDimension {DimensionId, ExternalKey,
+Active}` dans le relevé de schéma, et refuse nommément une dimension dont l'`ExternalKey` est vide.
+Contrôles **C71-C74** ; mutants **M11** (la requête) et **M12** (le schéma du banc) : le banc porte
+la même forme, sans quoi la cible synthétique validerait une requête que la base servie rejette.
+
+## Défaut 5 — l'ordre vit sous `Content.*`, et les GUID se comparent sans la casse (corrigé)
+
+Le `--plan` suivant a refusé : « le Json du groupe porte 2 liste(s) de GUID », puis, le chemin
+corrigé, « ancre absente de l'ordre courant ». Deux mesures :
+
+- chaque attribut de l'enveloppe est un **objet à la clé `*`** : `Content = {"*": [6 GUID]}`,
+  `Presentation = {"*": [null × 6]}`, `Template = {"*": [1 GUID]}`. Le chemin de l'ordre finit donc
+  par `*` — `Entity.Attributes.Entity.Content.*` ;
+- la base sert les GUID **en minuscules** (`6a24ae92-…`), le registre et `--after` les écrivent en
+  majuscules. L'ancre est désormais comparée **sans la casse** (contrôles **R19-R20**, mutant
+  **M17**), et l'ordre existant **garde sa graphie** : seules les trois cartes ajoutées portent
+  celle du registre.
+
+## Défaut 6 — `Content` et `Presentation` sont parallèles, et le restent (corrigé)
+
+Mesure du 07/12 sur **269** entités de groupe de l'app 33 : la longueur de `Presentation` est celle
+de `Content` dans **tous** les groupes lisibles — **0 écart**. La liste ne vaut pas que des `null`
+(le groupe 10071 en porte six, mais d'autres groupes portent des GUID de présentation).
+
+Une pose qui n'écrirait que `Content` (6 → 9) laisserait donc un document qu'**aucun** groupe servi
+ne porte. Le writer étend les deux listes ensemble : chaque GUID ajouté reçoit un emplacement à la
+**même position**, `null` ; les existants gardent le leur. Refus nommés si `Presentation` est absente
+ou de longueur différente (**R17-R18**), et la croissance est dite **dans le plan** avant toute
+écriture. Contrôle **R16**, mutants **M13-M15**.
+
+## Défaut 7 — `AS values` est un mot réservé T-SQL (corrigé)
+
+Le premier `--rehearse` a écrit, relu, puis est mort sur la **première** lecture d'après :
+`Incorrect syntax near the keyword 'values'`. `read_counts` aliasait `(SELECT COUNT(*) FROM
+TsDynDataValue) AS values` — mot réservé. Les deux alias sont passés en `AS [values]`, et un
+instrument nouveau (**C79**) refuse tout alias de colonne pris dans une courte liste de mots réservés,
+sur les neuf requêtes de l'outil et sur le texte du writer ; **C79b** prouve que l'instrument voit un
+alias quand il y en a un (l'alias de la sonde est **construit**, sinon un remplacement global le
+corrigerait et la sonde ne prouverait plus rien).
+
 ## Ce que le writer écrit maintenant
 
 1. **Une** ligne de journal (`User` = marque, `Timestamp` prend son défaut), identité capturée.
@@ -64,14 +113,14 @@ Six gardes, **toutes avant la première écriture**, un `THROW` par ligne qui no
 ## Le banc et les contrôles
 
 - La cible synthétique porte les contraintes **mesurées** : table `TsDynDataTransaction`, `TargetTypeId`, `TransCreatedId`/`TransModifiedId` `NOT NULL` et clés étrangères, `PRAGMA foreign_keys = ON`.
-- **133 contrôles, 0 échec** (`python -I tools/135-p23-72-create-link-entities.py --self-test`).
+- **150 contrôles, 0 échec** (`python -I tools/135-p23-72-create-link-entities.py --self-test`).
 - Chaque champ du contrat est retiré un à un de l'`INSERT` du banc (`omit=`), et le contrôle nomme le champ ; `Owner` est NULLable en base, donc **seule la relecture d'audit** le voit — c'est le cas qui compte.
 - Le **texte** du writer est sous contrat (il ne peut pas être joué sur le banc) : colonnes fournies, ligne de journal, capture d'identité, audit du groupe, relecture **champ par champ**, marque liée au plan et employée partout, pas d'`IDENT_CURRENT`.
-- **Preuve de discrimination, 8 mutants de la source** (copie jetable, le plan et le banc intacts) : contrainte `NOT NULL` relâchée, comparaison `Owner` retirée, `is_tool_mark` rendu permissif, gardes `50004` et `50001`-audit retirées, writer signé d'un texte fixe, audit ignoré par le comparateur, relecture amputée d'un champ. **Les 8 rougissent le contrôle qui les nomme** et aucun ne laisse la suite verte.
+- **Preuve de discrimination, 17 mutants de la source** (copie jetable, le plan et le banc intacts) : contrainte `NOT NULL` relâchée, comparaison `Owner` retirée, `is_tool_mark` rendu permissif, gardes `50004` et `50001`-audit retirées, writer signé d'un texte fixe, audit ignoré par le comparateur, relecture amputée d'un champ, chemin de l'ordre neutralisé, content type ramené à un seul nom, culture relue en `CultureCode`, schéma du banc idem, `Presentation` non étendue / garde retirée, `--group-key` aveugle à l'enveloppe, ancre comparée à la casse près. **Les 17 rougissent** le contrôle qui les nomme (ou un refus nommé qui les nomme, quand le banc s'arrête avant le contrôle) et aucun ne laisse la suite verte.
 
 ## Ce que cette exécution n'a pas mesuré
 
-- Le writer lui-même **sur SQL Server** : son texte est sous contrat, et c'est `--rehearse` qui le prouvera, ligne à ligne. Ce document ne l'annonce pas comme joué.
+- ~~Le writer lui-même sur SQL Server~~ : **joué le 07/12 à 06:52 UTC par `--rehearse`**, transaction **873**, sur la base servie — 102 valeurs écrites et relues, ordre et audit relus, `ROLLBACK` ; journal **870 → 870** identique ligne à ligne, comptes des quatre tables identiques, **0** ligne restante sur les identités consommées, verdict « répétition conforme ». Le `COMMIT` (`--apply`), lui, n'a pas été joué : il attend la lecture d'ai-01.
 - Le classement de la base dans l'inverse : d'après la documentation SQL Server, une comparaison de texte y ignore la casse et les espaces de fin — **non mesuré ici** — alors que le rejeu compare octet par octet : la garde de production est **moins stricte** que son rejeu sur ces deux écarts.
 - L'effet servi après la pose (cache 2sxc, recyclage du pool) et le rendu visuel de la page Téléchargements.
 

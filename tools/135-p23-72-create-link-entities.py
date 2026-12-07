@@ -102,6 +102,23 @@ DEFAULT_ANCHOR = "6A24AE92-8177-44EF-841B-6A7C41937597"  # Print and Play allege
 APP = 33
 CT_NAME = "Link"
 GROUP_CT_NAME = "2SexyContent-ContentGroup"
+
+# Mesure du 07/12/2026 (lecture seule, base servie) : le groupe 10071 porte le content type
+# 1, `Default (built in)` ; l'app 33 ne porte AUCUN type nomme `2SexyContent-ContentGroup`
+# (ses types proches sont `Content`, 29 entites, et `ContentListHeader`, 9 - autres choses).
+# Le nom du type ne distingue donc pas le groupe : ce qui le distingue est la FORME de son
+# Json, l'enveloppe 2sxc de l'onglet Content, mesuree ainsi (633 caracteres) :
+#   {"_": {"V": 1}, "Entity": {"Id": ..., "Version": 7, "Guid": "...",
+#     "Type": {"Name": "Default (built in)", "Id": "1"},
+#     "Attributes": {"Entity": {
+#       "Content": {"*": [6 GUID]}, "ListContent": {"*": []},
+#       "Presentation": {"*": [null x 6]}, "ListPresentation": {"*": []},
+#       "Template": {"*": [1 GUID]}}}, "Owner": "..."}}
+# Chaque attribut est un OBJET a la cle `*` (mesure du 07/12) : c'est pourquoi le
+# chemin de l'ordre finit par `*`, et pourquoi `Content` et `Presentation` sont
+# paralleles (269 groupes lus, 0 ecart de longueur).
+GROUP_CT_NAMES = ("2SexyContent-ContentGroup", "Default (built in)")
+GROUP_ORDER_PATH = ["Entity", "Attributes", "Entity", "Content", "*"]
 GROUP_ENTITY = 10071
 
 # La marque d'outil que le writer pose dans le journal 2sxc (decision d'ai-01 du
@@ -187,15 +204,20 @@ def build_ops(cards, order, anchor, current_guids):
     `order` = les GUIDs a creer, dans l'ordre voulu ; `anchor` = le GUID existant apres
     lequel ils s'inserent ; `current_guids` = la liste courante du groupe.
     """
-    if anchor not in current_guids:
+    # Les GUID se comparent SANS LA CASSE : la base sert `6a24ae92-...` en minuscules,
+    # le registre et la ligne de commande ecrivent `6A24AE92-...` (mesure du 07/12 :
+    # le premier `--plan` reel refusait l'ancre par la seule casse). L'ordre existant
+    # garde SA graphie ; seules les cartes ajoutees portent celle du registre.
+    up = {g.upper() for g in current_guids}
+    if anchor.upper() not in up:
         raise SystemExit("ancre absente de l'ordre courant: %s" % anchor)
     for g in order:
-        if g in current_guids:
+        if g.upper() in up:
             raise SystemExit("carte deja presente dans le groupe: %s" % g)
     new_list = list(current_guids)
-    at = new_list.index(anchor) + 1
+    at = [g.upper() for g in new_list].index(anchor.upper()) + 1
     for i, g in enumerate(order):
-        if g in new_list:
+        if g.upper() in {x.upper() for x in new_list}:
             raise SystemExit("doublon dans l'ordre demande: %s" % g)
         new_list.insert(at + i, g)
     ops = []
@@ -277,18 +299,51 @@ def rewrite_group_json(text, current_guids, new_guids):
         raise SystemExit("l'ordre des cartes existantes a change")
     if added == 0:
         raise SystemExit("aucune carte ajoutee a l'ordre")
+    # La liste PRESENTATION est parallele a l'ordre : les existants gardent leur
+    # emplacement, chaque GUID ajoute en recoit un a la meme position, a None.
+    pres_path, pres = parallel_presentation_list(data, path)
+    if len(pres) != len(node):
+        raise SystemExit("Presentation porte %d emplacement(s) pour %d carte(s) : les deux "
+                         "listes ne sont plus paralleles - rien n'est ecrit"
+                         % (len(pres), len(node)))
+    index = {g.upper(): i for i, g in enumerate(node)}
+    new_pres = [pres[index[g.upper()]] if g.upper() in index else None for g in new_guids]
     node[:] = list(new_guids)
+    pres[:] = new_pres
     new_text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     # Postcondition : le nouveau texte porte exactement le nouvel ordre, et tout le
     # reste du document se relit a l'identique.
     check = locate_order(new_text, new_guids)
     if check != path:
         raise SystemExit("postcondition: la liste reecrite n'est pas celle lue")
-    a, _ = _strip_at(json.loads(text), path)
-    b, _ = _strip_at(json.loads(new_text), path)
+    a, _ = _strip_at(_strip_at(json.loads(text), path)[0], pres_path)
+    b, _ = _strip_at(_strip_at(json.loads(new_text), path)[0], pres_path)
     if a != b:
         raise SystemExit("postcondition: le reste du Json a change")
     return new_text
+
+
+def parallel_presentation_list(doc, order_path):
+    """Le chemin et la liste `Presentation` paralleles a l'ordre, ou un refus NOMME.
+
+    Mesure du 07/12/2026 sur la base servie (app 33) : 269 groupes lus, aucun ecart de
+    longueur entre `Content` et `Presentation` ; les 6 emplacements de 10071 valent
+    `None` (aucune presentation par item). Un GUID ajoute a l'ordre prend donc un
+    emplacement a la MEME position, `None` : laisser les deux listes de longueurs
+    differentes produirait un document qu'aucun groupe servi ne porte.
+    """
+    if not order_path or order_path[-1] != "*" or len(order_path) < 3:
+        raise SystemExit("chemin d'ordre inattendu (attendu ...<cle>.*) : %s"
+                         % ".".join(str(x) for x in order_path))
+    parent_path = order_path[:-2]
+    node = doc
+    for step in parent_path:
+        node = node[step]
+    sibling = node.get("Presentation") if isinstance(node, dict) else None
+    if not isinstance(sibling, dict) or not isinstance(sibling.get("*"), list):
+        raise SystemExit("le groupe n'a pas de liste Presentation au parent de l'ordre "
+                         "(absente ou de forme inattendue) - rien n'est ecrit")
+    return parent_path + ["Presentation", "*"], sibling["*"]
 
 
 def _strip_at(data, path):
@@ -344,9 +399,13 @@ FROM TsDynDataEntity
 WHERE CONVERT(nvarchar(64), EntityGuid) IN (%s);
 """
 
+# Defaut 4 (mesure du 07/12/2026, premier `--plan` reel) : la requete demandait
+# `CultureCode`, colonne qui n'existe pas dans le schema servi (2sxc 22). La culture
+# d'une dimension se lit dans `ExternalKey` (P23-86) ; une dimension sans ExternalKey
+# est refusee avant toute ecriture.
 DIM_SQL = """
 SET NOCOUNT ON;
-SELECT DimensionId AS dimension_id, CultureCode AS culture, Active AS active
+SELECT DimensionId AS dimension_id, ExternalKey AS culture, Active AS active
 FROM TsDynDataDimension WHERE DimensionId IN (%s);
 """
 
@@ -357,6 +416,10 @@ REQUIRED_COLUMNS = {
     "TsDynDataTargetType": {"TargetTypeId", "Name"},
     "TsDynDataValue": {"EntityId", "AttributeId", "Value"},
     "TsDynDataValueDimension": {"ValueId", "DimensionId"},
+    # La culture d'une dimension se lit dans ExternalKey : la table 2sxc 22 n'a pas de
+    # CultureCode (dessin 2021, P23-86). Mesure du 07/12 : 7 colonnes, ExternalKey =
+    # 'en-US'..'zh-CN' pour 31..37.
+    "TsDynDataDimension": {"DimensionId", "ExternalKey", "Active"},
 }
 
 
@@ -420,6 +483,31 @@ def check_schema(rows):
     return by_table
 
 
+SQL_RESERVED_ALIASES = frozenset("""
+values value key order group user table select from where insert update delete
+as on to in is not and or null default desc asc top percent rows row rank
+""".split())
+
+
+def check_sql_aliases(named_texts):
+    """Refus NOMME sur un alias de colonne qui est un mot reserve T-SQL.
+
+    Mesure du 07/12/2026 : le `--rehearse` est mort sur `(SELECT COUNT(*)) AS [values]`, la
+    PREMIERE lecture apres le plan (Incorrect syntax near the keyword values). Les alias
+    entre crochets (`AS [values]`) ne matchent pas et sont donc admis : c est la forme
+    correcte.
+    """
+    bad = []
+    for name, text in named_texts:
+        for m in re.finditer(r"\bAS\s+([A-Za-z_][A-Za-z0-9_]*)", text):
+            if m.group(1).lower() in SQL_RESERVED_ALIASES:
+                bad.append("%s:%s" % (name, m.group(1)))
+    if bad:
+        raise SystemExit("alias de colonne en mot reserve T-SQL (mettre entre crochets) : "
+                         "%s" % ", ".join(bad))
+
+
+
 def is_tool_mark(s):
     """Une marque d'outil, jamais un nom de compte : `argumentum-tool:<issue>-<grain>`.
 
@@ -469,6 +557,9 @@ def check_dimensions(rows):
         if dim not in seen:
             raise SystemExit("dimension absente pour %s: %d" % (lang, dim))
         culture, active = seen[dim]
+        if not culture:
+            raise SystemExit("dimension %d (%s) : culture illisible (ExternalKey vide) - "
+                             "rien n'est ecrit" % (dim, lang))
         if not active:
             raise SystemExit("dimension inactive pour %s: %d (%s)" % (lang, dim, culture))
         if not culture.lower().startswith(lang):
@@ -504,8 +595,7 @@ def read_live(cs, cards_guids, group_key="", preconditions=True):
     g = group[0]
     if int(g["app"]) != APP:
         raise SystemExit("le groupe %d est dans l'app %s, pas %d" % (GROUP_ENTITY, g["app"], APP))
-    if g["ct_name"] != GROUP_CT_NAME:
-        raise SystemExit("content type du groupe inattendu: %s" % g["ct_name"])
+    check_group_ct(g["ct_name"])
     if not g["json"]:
         raise SystemExit("le Json du groupe est vide : rien a ordonner")
     attrs = exp.run_query(cs, ATTR_SQL % (CT_NAME, APP))
@@ -580,11 +670,14 @@ SELECT TransactionId AS id,
 FROM TsDynDataTransaction;
 """
 
+# `[values]` est entre crochets : `values` est un mot reserve T-SQL, et le `--rehearse`
+# du 07/12/2026 est mort la, sur la PREMIERE lecture apres le plan (Incorrect syntax
+# near the keyword values). Le controle C79 refuse desormais un alias reserve.
 COUNTS_SQL = """
 SET NOCOUNT ON;
 SELECT (SELECT COUNT(*) FROM TsDynDataTransaction) AS journal,
        (SELECT COUNT(*) FROM TsDynDataEntity) AS entities,
-       (SELECT COUNT(*) FROM TsDynDataValue) AS values,
+       (SELECT COUNT(*) FROM TsDynDataValue) AS [values],
        (SELECT COUNT(*) FROM TsDynDataValueDimension) AS dimensions;
 """
 
@@ -594,7 +687,7 @@ LEFTOVER_SQL = """
 SET NOCOUNT ON;
 SELECT (SELECT COUNT(*) FROM TsDynDataTransaction WHERE TransactionId = %d) AS journal,
        (SELECT COUNT(*) FROM TsDynDataEntity WHERE EntityId IN (%s)) AS entities,
-       (SELECT COUNT(*) FROM TsDynDataValue WHERE ValueId BETWEEN %d AND %d) AS values,
+       (SELECT COUNT(*) FROM TsDynDataValue WHERE ValueId BETWEEN %d AND %d) AS [values],
        (SELECT COUNT(*) FROM TsDynDataValueDimension WHERE ValueId BETWEEN %d AND %d) AS dimensions,
        (SELECT COUNT(*) FROM TsDynDataEntity WHERE CONVERT(nvarchar(64), EntityGuid) IN (%s)) AS cartes;
 """
@@ -815,6 +908,18 @@ def apply_verdict(live, after, payload, ids, audit, journal_after):
     return (ok_json and ok_order and ok_audit and ok_entities and ok_journal), lines
 
 
+def check_group_ct(name):
+    """Le content type du groupe, parmi les noms MESURES (refus qui le nomme sinon).
+
+    Mesure du 07/12/2026 sur la base servie : le groupe 10071 est du type 1,
+    `Default (built in)`, et l'app 33 ne porte aucun `2SexyContent-ContentGroup`. Le nom
+    n'est donc qu'un pre-requis grossier ; c'est `_current_order` qui exige la forme.
+    """
+    if name not in GROUP_CT_NAMES:
+        raise SystemExit("content type du groupe inattendu: %s (connus : %s)"
+                         % (name, ", ".join(GROUP_CT_NAMES)))
+
+
 def _current_order(text, key=""):
     """L'ordre courant : la liste du Json qui porte toutes les cartes existantes.
 
@@ -822,13 +927,39 @@ def _current_order(text, key=""):
     moins 2 elements (une liste vide n'est pas un ordre). Quand le Json en porte
     plusieurs (une liste de presentations, par exemple), `key` nomme celle a lire : on
     ne devine pas. Sans `key`, le refus NOMME les candidates (chemin et longueur).
+
+    UNE exception, mesuree le 07/12 sur la base servie : le Json du groupe est l'enveloppe
+    2sxc de l'onglet Content, et sa liste d'ordre est `Entity.Attributes.Entity.Content` ;
+    elle porte 6 GUID, tandis que `Template` en porte 1. Ce chemin, quand il existe, est
+    l'ordre - pas une devinette : c'est la forme du document. Les autres listes restent
+    soumises a la regle ci-dessus.
     """
     lists = guids_in_json(text)
     if key:
-        lists = [x for x in lists if x[0] and x[0][-1] == key]
+        def _named(path):
+            # `key` nomme l'ATTRIBUT ; sa liste vit soit a la cle elle-meme, soit sous
+            # le `*` de l'objet attribut (forme mesuree du 07/12).
+            return bool(path) and (path[-1] == key or
+                                   (len(path) > 1 and path[-2] == key))
+        lists = [x for x in lists if _named(x[0])]
         if len(lists) != 1:
             raise SystemExit("le Json du groupe ne porte %d liste(s) nommee(s) %r"
                              % (len(lists), key))
+    else:
+        # Le chemin mesure, lu SUR LE DOCUMENT : une liste vide n'est pas une liste
+        # candidate pour `guids_in_json`, et sans cette lecture l'ordre vide laisserait
+        # `Template` (1 GUID) passer pour l'ordre.
+        node = json.loads(text)
+        for step in GROUP_ORDER_PATH:
+            node = node[step] if isinstance(node, dict) and step in node else None
+            if node is None:
+                break
+        if isinstance(node, list):
+            bad = [x for x in node if not (isinstance(x, str) and _is_guid(x))]
+            if bad:
+                raise SystemExit("la liste d'ordre %s porte %d element(s) qui ne sont pas "
+                                 "des GUID" % (".".join(GROUP_ORDER_PATH), len(bad)))
+            lists = [(GROUP_ORDER_PATH, node)]
     if len(lists) != 1:
         raise SystemExit("le Json du groupe porte %d liste(s) de GUID, une seule attendue"
                          " (nommer avec --group-key) : %s"
@@ -859,6 +990,16 @@ def format_plan(ops, cards, current_guids, new_guids, dims, live):
                      % (guid, label, canon, n, base, n - base))
     lines.append("  ordre courant : %d -> %d" % (len(current_guids), len(new_guids)))
     lines.append("  " + " , ".join(new_guids))
+    # La liste Presentation est parallele a l'ordre : le plan dit de combien elle grandit,
+    # sinon l'operateur decouvrirait apres coup une ecriture qu'il n'a pas lue.
+    try:
+        _, pres = parallel_presentation_list(json.loads(live["json"]), GROUP_ORDER_PATH)
+        lines.append("  presentation : %d -> %d emplacement(s), parallele a l'ordre ; les "
+                     "ajouts valent null, les existants gardent le leur"
+                     % (len(pres), len(pres) + len(new_guids) - len(current_guids)))
+    except (SystemExit, KeyError):
+        lines.append("  presentation : non lue (le groupe sera refuse avant toute "
+                     "ecriture s'il n'en porte pas)")
     tt = live["target_type"]
     ga = live["group_audit"]
     lines.append("  journal : 1 ligne TsDynDataTransaction pour le lot ; colonne User = marque "
@@ -1222,7 +1363,7 @@ CREATE TABLE TsDynDataValue (ValueId INTEGER PRIMARY KEY AUTOINCREMENT,
                              Value TEXT NOT NULL);
 CREATE TABLE TsDynDataValueDimension (ValueId INTEGER NOT NULL REFERENCES TsDynDataValue(ValueId),
                                       DimensionId INTEGER NOT NULL);
-CREATE TABLE TsDynDataDimension (DimensionId INTEGER PRIMARY KEY, CultureCode TEXT, Active INTEGER);
+CREATE TABLE TsDynDataDimension (DimensionId INTEGER PRIMARY KEY, ExternalKey TEXT, Active INTEGER);
 """
 
 # Le groupe du banc a deja ete enregistre : cree par la transaction 7, modifie par la 9,
@@ -1238,6 +1379,32 @@ FIXTURE_EXISTING = [
     "C0CAF546-0000-0000-0000-000000000005",
     "830C93A5-68F0-423B-B385-20E72251A3CC",
 ]
+
+
+# Les presentations du banc : une par carte existante, TOUTES distinctes, pour que
+# " les emplacements existants gardent le leur " soit mesurable (une liste de None
+# ne distinguerait pas une preservation d'une reconstruction).
+FIXTURE_PRESENTATION = ["f0e00000-0000-0000-0000-%012d" % i
+                      for i in range(len(FIXTURE_EXISTING))]
+
+def fixture_group_json():
+    """Le Json du groupe de la cible synthetique, dans la FORME MESUREE le 07/12 sur la
+    base servie : l'enveloppe 2sxc de l'onglet Content. Sa liste d'ordre est
+    `Entity.Attributes.Entity.Content.*` ; `Template` en porte une de 1 GUID, et c'est ce
+    qui oblige `_current_order` a ne pas se tromper de liste."""
+    return json.dumps({
+        "_": {"V": 1},
+        "Entity": {
+            "Id": GROUP_ENTITY, "Version": FIXTURE_GROUP["version"],
+            "Guid": "4F78B707-0000-0000-0000-000000000001",
+            "Type": {"Name": "Default (built in)", "Id": "1"},
+            "Attributes": {"Entity": {
+                "Content": {"*": list(FIXTURE_EXISTING)},
+                "ListContent": {"*": []},
+                "Presentation": {"*": FIXTURE_PRESENTATION},
+                "ListPresentation": {"*": []},
+                "Template": {"*": ["feae2860-0000-0000-0000-000000000001"]}}},
+            "Owner": FIXTURE_USER}})
 
 
 def bench_live(json_text):
@@ -1274,8 +1441,7 @@ def build_fixture():
                "Version) VALUES (10071,?,200,33,1,?,?,1,?,?,?)",
                ("4F78B707-0000-0000-0000-000000000001", FIXTURE_GROUP["created_id"],
                 FIXTURE_GROUP["modified_id"], FIXTURE_USER,
-                json.dumps({"Template": "feae2860-0000-0000-0000-000000000001",
-                            "Content": FIXTURE_EXISTING}), FIXTURE_GROUP["version"]))
+                fixture_group_json(), FIXTURE_GROUP["version"]))
     for i, g in enumerate(FIXTURE_EXISTING):
         db.execute("INSERT INTO TsDynDataEntity (EntityId, EntityGuid, ContentTypeId, AppId, "
                    "TargetTypeId, TransCreatedId, TransModifiedId, IsPublished, [Owner], Json, "
@@ -1657,8 +1823,13 @@ def self_test(registry):
     check("R8 les 3 nouvelles cartes suivent l'ancre dans l'ordre demande",
           _current_order(db.execute("SELECT Json FROM TsDynDataEntity WHERE EntityId = 10071")
                          .fetchone()[0])[1:4] == guids)
-    check("R9 le reste du Json (template) est intact",
-          json.loads(group_new)["Template"] == json.loads(live_json)["Template"])
+    check("R9 le reste du Json (hors la liste d'ordre et sa Presentation parallele) est "
+          "intact, enveloppe comprise",
+          _strip_at(_strip_at(json.loads(group_new), GROUP_ORDER_PATH)[0],
+                    GROUP_ORDER_PATH[:-2] + ["Presentation", "*"])[0]
+          == _strip_at(_strip_at(json.loads(live_json), GROUP_ORDER_PATH)[0],
+                       GROUP_ORDER_PATH[:-2] + ["Presentation", "*"])[0])
+
     # R10 : l'inverse GENERE, joue tel quel sur un etat sain, rend l'etat d'avant. Une
     # garde qui refuserait toujours (un Json compare a un autre texte, par exemple) rouge
     # ici : le rejeu ne passe pas par une lecture parallele ecrite en Python.
@@ -1691,6 +1862,90 @@ def self_test(registry):
     def refuses(name, fn, motif):
         msg = refused_message(fn)
         check(name, motif in msg, "message %r (attendu %r)" % (msg[:160], motif))
+
+    # R11-R15 : la FORME du Json du groupe, mesuree le 07/12 sur la base servie - l'enveloppe
+    # 2sxc de l'onglet Content. Deux listes de GUID y vivent (`Content`, 6 ; `Template`, 1) :
+    # sans le chemin mesure, `_current_order` refuserait, ou lirait le template pour l'ordre.
+    env = json.loads(live_json)
+    try:
+        ok11 = (_current_order(live_json) == FIXTURE_EXISTING
+                and locate_order(live_json, FIXTURE_EXISTING) == GROUP_ORDER_PATH)
+        d11 = ""
+    except SystemExit as exc:
+        ok11, d11 = False, str(exc)
+    check("R11 l'ordre est la liste `Entity.Attributes.Entity.Content.*`, malgre une seconde "
+          "liste de GUID (`Template`)", ok11, d11[:160])
+    try:
+        ok12 = _current_order(live_json, "Content") == FIXTURE_EXISTING
+        d12 = ""
+    except SystemExit as exc:
+        ok12, d12 = False, str(exc)
+    check("R12 `--group-key Content` designe la meme liste que la forme mesuree",
+          ok12, d12[:160])
+    empty_env = copy.deepcopy(env)
+    empty_env["Entity"]["Attributes"]["Entity"]["Content"]["*"] = []
+    refuses("R13 enveloppe dont la liste d'ordre est vide : refus qui dit sa longueur "
+            "(et non le template pris pour l'ordre)",
+            lambda: _current_order(json.dumps(empty_env)), "liste d'ordre trop courte: 0")
+    junk_env = copy.deepcopy(env)
+    junk_env["Entity"]["Attributes"]["Entity"]["Content"]["*"] = ["pas-un-guid"]
+    refuses("R13b enveloppe dont la liste d'ordre porte autre chose que des GUID : refuse, "
+            "en nommant le chemin",
+            lambda: _current_order(json.dumps(junk_env)),
+            "la liste d'ordre Entity.Attributes.Entity.Content")
+    # R16-R18 : la liste PRESENTATION est parallele a l'ordre (mesure du 07/12 : 269
+    # groupes servis lus, 0 ecart de longueur). Une pose qui n'etend pas les deux listes
+    # ensemble produit un document qu'aucun groupe servi ne porte.
+    def _pres_of(jtext):
+        return json.loads(jtext)["Entity"]["Attributes"]["Entity"]["Presentation"]["*"]
+    # Le Json de la pose, PAS celui de `db` : a ce point le banc a rejoue l'inverse (R10)
+    # et se trouve revenu a l'etat d'avant - le relire ici mesurerait l'avant.
+    want_pres = [FIXTURE_PRESENTATION[0]] + [None] * len(guids) + FIXTURE_PRESENTATION[1:]
+    check("R16 apres pose : Presentation reste parallele a l'ordre (9 emplacements)," 
+          " les existants gardent le leur, les nouveaux valent None",
+          _pres_of(group_new) == want_pres, str(_pres_of(group_new))[:400])
+
+    def _with_pres(jtext, pres):
+        d = json.loads(jtext)
+        d["Entity"]["Attributes"]["Entity"]["Presentation"] = {"*": list(pres)}
+        return json.dumps(d)
+    refuses("R17 Presentation de longueur differente de l'ordre : refus qui dit les deux "
+            "longueurs, avant toute ecriture",
+            lambda: rewrite_group_json(_with_pres(live_json, FIXTURE_PRESENTATION[:-1]),
+                                       FIXTURE_EXISTING, new_list),
+            "ne sont plus paralleles")
+    def _no_pres(jtext):
+        d = json.loads(jtext)
+        del d["Entity"]["Attributes"]["Entity"]["Presentation"]
+        return json.dumps(d)
+    refuses("R18 Presentation absente : refus qui la nomme, avant toute ecriture",
+            lambda: rewrite_group_json(_no_pres(live_json), FIXTURE_EXISTING, new_list),
+            "pas de liste Presentation")
+    # R19-R20 : la casse des GUID. La base sert l'ordre en minuscules, le registre et
+    # `--after` en majuscules ; le premier `--plan` reel du 07/12 refusait l'ancre pour
+    # cette seule raison.
+    lc = [g.lower() for g in FIXTURE_EXISTING]
+    try:
+        o19, n19 = build_ops(cards, guids, DEFAULT_ANCHOR, lc)
+        ok19 = n19 == [lc[0]] + list(guids) + lc[1:]
+        d19 = str(n19)[:160]
+    except SystemExit as exc:
+        ok19, d19 = False, str(exc)
+    check("R19 ancre comparee sans la casse, et l'ordre existant garde SA graphie",
+          ok19 and n19[0] == lc[0], d19)
+    refuses("R20 ancre absente meme sans la casse : refus qui la nomme",
+            lambda: build_ops(cards, guids, "00000000-0000-0000-0000-000000000000", lc),
+            "ancre absente de l'ordre courant")
+    refuses("R14 un groupe d'un autre content type est refuse, et le refus nomme le type",
+            lambda: check_group_ct("Link"), "content type du groupe inattendu: Link")
+    try:
+        ok15 = (check_group_ct("2SexyContent-ContentGroup") is None
+                and check_group_ct("Default (built in)") is None)
+        d15 = ""
+    except SystemExit as exc:
+        ok15, d15 = False, str(exc)
+    check("R15 les deux noms de content type mesures pour le groupe sont acceptes",
+          ok15, d15[:160])
 
     refuses("C1 ancre absente de l'ordre", lambda: build_ops(
         cards, guids, "00000000-0000-0000-0000-000000000000", current),
@@ -2340,6 +2595,46 @@ def self_test(registry):
     seen33 = check_dimensions([dict(r, active="True") for r in dims_transport])
     check("C34 toutes les dimensions en forme transport ('True') : lues, actives",
           seen33 == {d: (lang, 1) for lang, d in DIMS.items()}, str(seen33))
+    # C71-C74 : defaut 4, mesure du 07/12/2026 par le premier `--plan` reel. La requete
+    # des dimensions demandait `CultureCode`, colonne du dessin 2021 qui n'existe pas
+    # dans le schema servi (2sxc 22, 7 colonnes mesurees : DimensionId, Parent, Name,
+    # SystemKey, ExternalKey, Active, ZoneId). La culture est dans `ExternalKey` (P23-86).
+    # Les deux formes sont epinglees : la requete ET le schema du banc - sans quoi la
+    # cible synthetique validerait une requete que la base servie rejette.
+    check("C71 DIM_SQL lit la culture dans ExternalKey, aucune colonne du dessin 2021",
+          "ExternalKey AS culture" in DIM_SQL and "CultureCode" not in DIM_SQL,
+          " ".join(DIM_SQL.split())[:160])
+    check("C72 le schema du banc porte ExternalKey pour la dimension, pas CultureCode",
+          "ExternalKey TEXT" in FIXTURE_SQL and "CultureCode" not in FIXTURE_SQL, "")
+    # C79 : un alias de colonne en mot reserve T-SQL. Le `--rehearse` du 07/12 est mort
+    # sur `AS [values]` ; la liste est courte et VOLONTAIREMENT limitee a ce qui a mordu.
+    _sql_named = [("COUNTS_SQL", COUNTS_SQL), ("LEFTOVER_SQL", LEFTOVER_SQL),
+                  ("AUDIT_SQL", AUDIT_SQL), ("GROUP_SQL", GROUP_SQL),
+                  ("ATTR_SQL", ATTR_SQL), ("EXISTS_SQL", EXISTS_SQL),
+                  ("DIM_SQL", DIM_SQL), ("SCHEMA_SQL", SCHEMA_SQL),
+                  ("TARGET_TYPE_SQL", TARGET_TYPE_SQL), ("WRITER_PS", WRITER_PS)]
+    try:
+        check_sql_aliases(_sql_named)
+        ok79 = "aucun alias reserve"
+    except SystemExit as exc:
+        ok79 = str(exc)
+    check("C79 aucun alias de colonne en mot reserve T-SQL (les alias entre crochets "
+          "sont admis)", ok79 == "aucun alias reserve", ok79[:160])
+    refuses("C79b l'instrument voit un alias reserve quand il y en a un",
+            # L'alias est CONSTRUIT : ecrit nu dans une fiche, il serait corrige par
+            # un remplacement global (c'est arrive) et la sonde ne prouverait plus rien.
+            lambda: check_sql_aliases([("sonde", "(SELECT 1) AS " + "values")]),
+            "sonde:values")
+    refuses("C73 dimension sans ExternalKey : refus qui nomme ExternalKey",
+            lambda: check_dimensions([{"dimension_id": d, "culture": "" if lang == "ru"
+                                       else lang + "-XX", "active": "True"}
+                                      for lang, d in DIMS.items()]),
+            "ExternalKey vide")
+    refuses("C74 schema sans TsDynDataDimension.ExternalKey : refus qui nomme la colonne",
+            lambda: check_schema([r for r in _schema_rows()
+                                  if not (r["tbl"] == "TsDynDataDimension"
+                                          and r["col"] == "ExternalKey")]),
+            "TsDynDataDimension : ExternalKey")
 
     # C18-C19 : F3. La lecture d'APRES une repetition dont le ROLLBACK a echoue. Le stub
     # remplace la couche d'export et rend, dans l'ordre des appels de `read_live`, le
@@ -2348,7 +2643,7 @@ def self_test(registry):
     def stub_live():
         q = []
         q.append(_schema_rows())
-        q.append([{"app": APP, "ct_name": GROUP_CT_NAME, "json": live_json,
+        q.append([{"app": APP, "ct_name": "Default (built in)", "json": live_json,
                    "version": FIXTURE_GROUP["version"],
                    "created_id": FIXTURE_GROUP["created_id"],
                    "modified_id": FIXTURE_GROUP["modified_id"]}])
