@@ -148,6 +148,12 @@ namespace Argumentum.AssetConverter
 		public static readonly string FallaciesPrintAndPlay = "Fallacies-Print&Play";
 		public static readonly string ScenariiPrintAndPlay = "Scenarii-Print&Play";
 		public static readonly string RulesPrintAndPlay = "Rules-Print&Play";
+		// #2548 (décision owner 07/12/2026) — jeu Print&Play COMPLET : les 15 règles du deck imprimeur
+		// (jeu de base + 4 variantes, « Argumentum Rules - Cards.csv »), là où `RulesPrintAndPlay` ne
+		// porte que les 6 du jeu de base. Nom distinct obligatoire : la config est globale par nom, et
+		// le Tarot imprimé (`Rules`) doit rester SANS dos (379 pages, règles recto seul) alors que le
+		// Print&Play reçoit le dos du deck (décision (i) #2045).
+		public static readonly string RulesPrintAndPlayFull = "Rules-Print&Play-Full";
 		public static readonly string MemoPrintAndPlay = "Memo-Print&Play";
 		// #645 — Print&Play "Light" (historical sample, print_and_play=1) vs "Standard" (all cards, free digital game).
 		// FallaciesPrintAndPlayLight = the 35 Feb-2022 demo fallacies (filter print_and_play=1), vs FallaciesPrintAndPlay = all 175 real cards (post-#1288).

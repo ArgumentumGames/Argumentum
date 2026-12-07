@@ -65,23 +65,31 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 		[Fact]
 		public void RulesPrintAndPlay_Declares_The_Deck_Back()
 		{
-			var back = CardSet(KnownCardSets.RulesPrintAndPlay).BackCardSetInfo;
+			// #2548 — DEUX CardSets de règles Print&Play portent le dos du deck : le jeu de base
+			// (`RulesPrintAndPlay`, 6 règles, document Light) et le jeu complet
+			// (`RulesPrintAndPlayFull`, 15 règles, document complet). Le contrôle porte sur les deux :
+			// n'en vérifier qu'un laisserait l'autre revenir à une page de dos blanche sans que rien
+			// ne rougisse, et le PDF complet ouvrirait sur un dos vide.
+			foreach (var name in new[] { KnownCardSets.RulesPrintAndPlay, KnownCardSets.RulesPrintAndPlayFull })
+			{
+				var back = CardSet(name).BackCardSetInfo;
 
-			// Précondition, pas discriminant : CardSetConfig initialise BackCardSetInfo à une info vide,
-			// donc « non null » est vrai même sans dos déclaré. Ce qui compte est le gabarit ci-dessous.
-			back.Should().NotBeNull("l'info de dos est toujours instanciée par CardSetConfig (défaut vide)");
+				// Précondition, pas discriminant : CardSetConfig initialise BackCardSetInfo à une info vide,
+				// donc « non null » est vrai même sans dos déclaré. Ce qui compte est le gabarit ci-dessous.
+				back.Should().NotBeNull("l'info de dos est toujours instanciée par CardSetConfig (défaut vide)");
 
-			back.JsonFilePathDebug.Should().NotBeNullOrEmpty(
-				"sans chemin Debug, GetCardSetDocument rend null et le chunk Rules émet une page de dos vide : " +
-				"c'est l'état d'avant la décision (i) du pool #458");
-			back.JsonFilePathDebug.Should().EndWith(DeckBackTemplate,
-				"le seul dos existant dans le deck est celui des sophismes (mesuré au pixel) : " +
-				"il n'existe aucun gabarit de dos propre aux Rules");
+				back.JsonFilePathDebug.Should().NotBeNullOrEmpty(
+					$"{name} : sans chemin Debug, GetCardSetDocument rend null et le chunk Rules émet une page " +
+					"de dos vide — c'est l'état d'avant la décision (i) du pool #458");
+				back.JsonFilePathDebug.Should().EndWith(DeckBackTemplate,
+					"le seul dos existant dans le deck est celui des sophismes (mesuré au pixel) : " +
+					"il n'existe aucun gabarit de dos propre aux Rules");
 
-			back.JsonFilePathRelease.Should().NotBeNullOrEmpty(
-				"sans chemin Release, la régénération — qui est le mode de production — n'aurait pas de dos");
-			back.JsonFilePathRelease.Should().EndWith(DeckBackTemplate,
-				"Debug et Release doivent désigner le même dos, sinon la relecture et la régénération divergent");
+				back.JsonFilePathRelease.Should().NotBeNullOrEmpty(
+					$"{name} : sans chemin Release, la régénération — qui est le mode de production — n'aurait pas de dos");
+				back.JsonFilePathRelease.Should().EndWith(DeckBackTemplate,
+					"Debug et Release doivent désigner le même dos, sinon la relecture et la régénération divergent");
+			}
 		}
 
 		[Fact]
@@ -143,7 +151,7 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 		}
 
 		[Fact]
-		public void Both_Tarot_PrintAndPlay_Documents_Consume_The_Rules_CardSet()
+		public void Both_Tarot_PrintAndPlay_Documents_Consume_A_Rules_CardSet_That_Carries_The_Deck_Back()
 		{
 			var docs = Config().CardSetDocuments
 				.Where(d => d.DocumentName.Contains("TarotCards_Print&Play"))
@@ -152,12 +160,24 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 			docs.Should().HaveCount(2,
 				"la décision (i) porte sur les DEUX documents Tarot Print&Play (complet et allégé)");
 
+			var config = Config();
 			foreach (var doc in docs)
 			{
-				doc.CardSets.Should().Contain(
-					cs => cs.CardSetName == KnownCardSets.RulesPrintAndPlay,
-					$"{doc.DocumentName} doit consommer le CardSet dont le dos vient d'être déclaré, " +
-					"sinon la correction ne s'applique à aucun PDF");
+				// #2548 — le prédicat n'est plus « le MÊME nom dans les deux documents » : le Light garde
+				// les 6 règles du jeu de base (`RulesPrintAndPlay`), le complet prend les 15 du deck
+				// (`RulesPrintAndPlayFull`). Ce qui doit rester vrai, c'est ce qui produit le PDF :
+				// le CardSet de règles consommé déclare le gabarit de dos du deck.
+				var rulesNames = doc.CardSets
+					.Select(cs => cs.CardSetName)
+					.Where(n => n.StartsWith("Rules-Print&Play", System.StringComparison.Ordinal))
+					.ToList();
+				rulesNames.Should().ContainSingle(
+					$"{doc.DocumentName} doit consommer exactement un CardSet de règles Print&Play " +
+					"(zéro : les règles ne seraient plus dans ce PDF ; deux : la composition est ambiguë)");
+
+				var rules = config.CardSets.Single(cs => cs.Name == rulesNames[0]);
+				rules.BackCardSetInfo.JsonFilePathDebug.Should().EndWith(DeckBackTemplate,
+					$"{doc.DocumentName} tire ses règles de {rulesNames[0]}, qui doit déclarer le dos du deck");
 			}
 		}
 	}

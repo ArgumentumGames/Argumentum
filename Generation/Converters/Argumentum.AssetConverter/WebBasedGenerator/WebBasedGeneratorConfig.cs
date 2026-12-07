@@ -258,6 +258,30 @@ namespace Argumentum.AssetConverter
 						Dpi = 300
 					},
 				},
+				// #2548 (décision owner 07/12/2026) — le jeu Print&Play COMPLET porte les 15 règles du
+				// deck imprimeur (jeu de base + 4 variantes), là où `RulesPrintAndPlay` n'en porte que 6.
+				// CardSet distinct, et non réutilisation de `Rules` : la config est globale par nom, et
+				// le Tarot IMPRIMÉ déclare `Rules` SANS dos (379 pages, règles recto seul — Fact 2 de
+				// RulesPrintAndPlayBackContractTests), alors que le Print&Play reçoit LE dos du deck
+				// (décision (i) #2045). Même gabarit, même moteur : seule la SOURCE change.
+				new CardSetConfig(){
+					Name =KnownCardSets.RulesPrintAndPlayFull,
+					FaceCardSetInfo = new CardSetInfo()
+					{
+						DataSet = KnownDataSets.Rules,
+						JsonFilePathRelease = "https://raw.githubusercontent.com/ArgumentumGames/Argumentum/master/Cards/Rules/Argumentum_Rules_fr.json",
+						JsonFilePathDebug = @"..\..\..\..\..\..\Cards\Rules\Argumentum_Rules_fr.json",
+						SkipDataUpdate = false,
+						Dpi = 300
+					},
+					BackCardSetInfo = new CardSetInfo()
+					{
+						DataSet = KnownDataSets.None,
+						JsonFilePathRelease = "https://raw.githubusercontent.com/ArgumentumGames/Argumentum/master/Cards/Fallacies/Argumentum_Fallacies_Back_fr.json",
+						JsonFilePathDebug = @"..\..\..\..\..\..\Cards\Fallacies\Argumentum_Fallacies_Back_fr.json",
+						Dpi = 300
+					},
+				},
 				new CardSetConfig(){
 					Name =KnownCardSets.FallaciesPrintAndPlay,
 					FaceCardSetInfo = new CardSetInfo()
@@ -633,7 +657,7 @@ namespace Argumentum.AssetConverter
 					{
 						new DocumentCardSet()
 						{
-							CardSetName = KnownCardSets.RulesPrintAndPlay,
+							CardSetName = KnownCardSets.RulesPrintAndPlayFull,
 							NbCopies = 1,
 							SaveOriginalImage = false,
 							FrontCards = new DocumentCard()
@@ -688,7 +712,7 @@ namespace Argumentum.AssetConverter
 						new DocumentCardSet()
 						{
 							CardSetName = KnownCardSets.MemoPrintAndPlay,
-							NbCopies = 5,
+							NbCopies = 7,
 							SaveOriginalImage = false,
 							FrontCards = new DocumentCard()
 							{
