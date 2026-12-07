@@ -563,6 +563,25 @@ jobs:
 # --- slots 84-87 ---
 # --- slots 88-8b ---
 # --- slots 8c-8f ---
+  p23-72-create-link-entities:
+    name: Link entities creation tool (#135, P23-72)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Link entities creation tool (#135, P23-72)
+        # Outil de creation des 3 cartes Link de la page Telechargements (app 33).
+        # Le self-test joue le plan complet sur une cible SYNTHETIQUE SQLite : creation,
+        # ordre du groupe 10071, relecture, inverse egal a l instantane d avant, comparateur
+        # d etats eprouve (etat identique, un caractere change a longueur egale, ordre permute,
+        # controle inverse sur la longueur seule), 7 refus nommes, 4 mutants. Aucun acces
+        # reseau, aucune base : la cible est construite en memoire depuis
+        # docs/dnn-localization/eav-content.csv, qui est suivi par git.
+        # Ne prouve NI le schema de production NI l effet servi : les lectures et la pose
+        # reviennent a web2 (aucun acces base par po-2023).
+        run: python -I tools/135-p23-72-create-link-entities.py --self-test
+
 # --- slots 90-93 ---
 # --- slots 94-97 ---
 # --- slots 98-9b ---
@@ -1201,23 +1220,3 @@ jobs:
           test $rc -eq 0
           grep -q "self-test : 15 controles joues, 0 echecs" selftest.log
 
-  p23-72-create-link-entities:
-    name: Link entities creation tool (#135, P23-72)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Run the Link entities creation self-test (#135, P23-72)
-        # Outil de creation des 3 cartes Link de la page Telechargements (app 33).
-        # Le self-test joue le plan complet sur une cible SYNTHETIQUE SQLite :
-        # creation, ordre du groupe 10071, relecture, inverse egal a l instantane
-        # d avant, comparateur d etats eprouve (etat identique, un caractere change
-        # a longueur egale, ordre permute, controle inverse sur la longueur seule),
-        # 7 refus nommes, 4 mutants. Aucun acces reseau, aucune base : la cible est
-        # construite en memoire depuis docs/dnn-localization/eav-content.csv, qui est
-        # suivi par git.
-        # Ne prouve NI le schema de production NI l effet servi : les lectures et la
-        # pose reviennent a web2 (aucun acces base par po-2023).
-        run: python -I tools/135-p23-72-create-link-entities.py --self-test
