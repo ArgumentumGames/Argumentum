@@ -127,4 +127,5 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `26` | [`2173-p24-93-harnais-perimetre-2026-12-08.md`](2173-p24-93-harnais-perimetre-2026-12-08.md) | 2026-12-08 | `current` | Le perimetre de la campagne de mutants ne se deduit plus d un tiret cadratin : lecture decomposee, refus avant tout classement, suite de 15 cas eprouvee contre l ancien harnais |
 <!-- grain-fiches:end -->
