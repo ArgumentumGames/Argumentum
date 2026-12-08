@@ -492,7 +492,7 @@
 #        Condition d execution documentee dans la docstring du fichier.
 #
 #    31. tools/135-p23-72-create-link-entities.py --self-test -- std-lib + `sqlite3`,
-#        OFFLINE, 247 controles, ~0,7 s (mesure web2 du 07/12, self-test seul sous
+#        OFFLINE, 266 controles, ~0,8 s (mesure web2 du 08/12, self-test seul sous
 #        Windows). Outil de creation des 3 cartes Link absentes de la
 #        page Telechargements app 33 (#135, P23-72) : il lit le registre EAV du depot
 #        (docs/dnn-localization/eav-content.csv), resout le schema des tables 2sxc,
@@ -520,6 +520,10 @@
 #        du `throw` qu il declenche, dans le meme bloc, lus hors commentaires (PR #2549,
 #        puis W2-61) ; quatre mutants par entree, et les dix de la contre-revue po-2023
 #        du 07/12, qui laissaient la suite verte.
+#        La liaison est EXACTE (contre-revue 2 du 07/12, option (a)) : la condition d un
+#        bloc est coupee sur ` -or ` de premier niveau, et chaque morceau doit ETRE une
+#        comparaison de la liste ; huit mutants refuses et nommes, et le temoin par
+#        inclusion qui les accepte tous les huit.
 #        Ce que ce job NE prouve PAS : le schema de PRODUCTION (aucun acces base ici ;
 #        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
 #        Cable par P23-72 (#135). Mode isole (`-I`).
