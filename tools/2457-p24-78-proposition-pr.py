@@ -1,0 +1,788 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Proposition -> PR : l'outil hors ligne du chemin d'une proposition (#2457, grain P24-78).
+
+    python tools/2457-p24-78-proposition-pr.py --proposals p.jsonl              # essai à blanc
+    python tools/2457-p24-78-proposition-pr.py --proposals p.jsonl --apply --body-out body.md
+    python tools/2457-p24-78-proposition-pr.py --list-columns                   # la liste FERMEE
+
+POURQUOI CE FICHIER EXISTE. Le modele du site collaboratif (P24-77,
+`docs/dnn/2457-modele-site-collaboratif-2026-12-03.md` §4.5 et §8) fait revenir au depot
+toute modification d'une carte proposee sur le site : la proposition franchit le seuil de
+votes, s'exporte, et devient une PR. Cet outil est l'etape 4 de ce chemin — il ne parle ni
+au site ni a GitHub, il ecrit le CSV et redige le corps de la PR.
+
+CE QU'IL GARANTIT, ET COMMENT
+  1. UNE SEULE CELLULE par proposition. Le fichier est relu en OCTETS et decoupe en
+     enregistrements (le terminateur CRLF de l'enregistrement n'est pas celui d'une cellule :
+     les CSV du corpus portent des LF nus DANS les cellules entre guillemets). Seul le span
+     du champ vise est remplace ; le BOM, les CRLF, les LF nus et tous les autres octets sont
+     laisses tels quels.
+  2. LA VALEUR ACTUELLE. `current_value` est une PHOTOGRAPHIE prise a la soumission. Si le CSV
+     ne porte plus exactement cette valeur, la proposition est refusee par son nom : ecrire
+     par-dessus une valeur qui a bouge effacerait la correction de quelqu'un d'autre.
+  3. UNE COLONNE DE LA LISTE FERMEE. Seuls les champs de contenu y figurent ; une cle, un
+     chemin, une famille, un lien, un champ de rendu ou d'impression est refuse avec sa raison
+     (renommer une famille casse les cartes ; un lien a ses propres gardes).
+  4. TOUT OU RIEN. Une seule proposition refusee et rien n'est ecrit, pour aucun jeu de
+     donnees : un demi-ensemble applique est plus difficile a relire qu'un refus.
+  5. LE COMPTE DE LIGNES. `git diff --numstat` doit rendre exactement les lignes physiques des
+     enregistrements touches. L'outil le PREDIT par les spans, le MESURE par une diff de lignes
+     du fichier entier, et refuse de conclure si les deux divergent.
+
+CE QU'IL NE FAIT PAS
+  - Aucune ecriture GitHub, aucun `git` obligatoire (le numstat est imprime s'il est
+    disponible, jamais invoque pour decider).
+  - Il ne fusionne rien et ne juge pas le seuil : il verifie que la proposition l'a franchi.
+  - Le fichier `… Rules - Cards Print and Play.csv` n'est pas une cible : l'enumeration du
+    modele est `Fallacies | Virtues | Scenarii | Rules`, et une proposition vise UN jeu.
+  - `Scenarii` se cle sur `ScenarioGuid`, colonne que le corpus ne porte pas encore (elle est
+    frappee au premier import, plan P23-60) : tant qu'elle manque, ce jeu est refuse par son
+    nom, avec la raison.
+
+Usage :
+  --proposals F     propositions, une par ligne (JSONL) ; voir FIELDS ci-dessous
+  --apply           ecrit ; sans ce drapeau, essai a blanc (rien n'est touche)
+  --body-out F      ecrit le corps de la PR (francais) dans F
+  --open-prs F      JSON {"open": ["Fallacies", ...]} : refuse un jeu qui a deja une PR ouverte
+  --min-votes N     seuil (defaut 5 : arbitrage owner du 2026-12-04)
+  --repo P          racine du depot (defaut : deduite de l'emplacement de ce fichier)
+  --list-columns    imprime la liste fermee des colonnes ecrivables, et sort
+  --self-test       rejoue les controles internes sur une fixture jetable, et sort
+
+Codes de sortie : 0 = rien a refuser (ecrit si --apply) ; 2 = refus nomme, rien ecrit ;
+1 = panne d'instrument (entree illisible, verification interne en echec).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import difflib
+
+BOM = b"\xef\xbb\xbf"
+
+# ---------------------------------------------------------------- jeux de donnees
+# Le chemin est relatif a la racine du depot. `key` est la cle de jointure du modele (§5).
+DATASETS = {
+    "Fallacies": {
+        "path": "Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv",
+        "key": "PK",
+    },
+    "Virtues": {
+        "path": "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv",
+        "key": "pk",
+    },
+    "Scenarii": {
+        "path": "Cards/Scenarii/Argumentum Scenarii - Cards.csv",
+        "key": "ScenarioGuid",
+    },
+    "Rules": {
+        "path": "Cards/Rules/Argumentum Rules - Cards.csv",
+        "key": "pk",
+    },
+}
+
+LATIN = ("fr", "en", "ru", "pt", "ar", "es", "zh", "fa")
+
+# Liste FERMEE des colonnes ecrivables (§4.5 : « l'outil refuse tout nom hors liste »).
+# Elle se construit ici, en clair : elle ne se deduit JAMAIS de l'en-tete du fichier, sinon
+# une colonne ajoutee plus tard entrerait dans le perimetre sans que personne le decide.
+EDITABLE = {
+    "Fallacies": tuple(
+        [f"text_{l}" for l in LATIN]
+        + [f"desc_{l}" for l in LATIN]
+        + [f"example_{l}" for l in LATIN]
+        + [
+            "example_en_bis",
+            "nom_vulgarisé",
+            "Latin",
+            "Simple_name_en",
+            "proverbe",
+            "exemple politique",
+            "political_example_en",
+        ]
+    ),
+    "Virtues": tuple(
+        [f"title_{l}" for l in LATIN]
+        + [f"description_{l}" for l in LATIN]
+        + [f"remark_{l}" for l in LATIN]
+    ),
+    "Scenarii": tuple(
+        [
+            # fr : les colonnes nues du fichier
+            "titre",
+            "baratineur",
+            "piocheur",
+            "contexte",
+            "enjeu",
+            "suggestion",
+            # en : colonnes nues aussi (titre/contexte/issue sans suffixe)
+            "title",
+            "smoothTalker",
+            "drawer",
+            "context",
+            "issue",
+            "suggestion_en",
+        ]
+        + [f"{base}_{l}" for l in ("ru", "pt", "ar", "es", "zh", "fa")
+           for base in ("title", "smoothTalker", "drawer", "context", "issue", "suggestion")]
+    ),
+    "Rules": tuple(["Text"] + [f"Text_{l}" for l in LATIN if l != "fr"]),
+}
+
+# Colonnes refusees, avec leur raison. Elles existent dans les en-tetes ; les nommer evite
+# qu'un refus se lise comme « colonne inconnue » alors qu'elle est connue et hors perimetre.
+STRUCTURAL = {
+    "PK": "cle de jointure",
+    "pk": "cle de jointure",
+    "ScenarioGuid": "cle de jointure",
+    "path": "chemin positionnel : une insertion decale tout",
+    "decimal_path": "chemin derive",
+    "decimal_path_padded": "chemin derive",
+    "depth": "profondeur derivee",
+    "depth_max4": "profondeur derivee",
+    "carte": "appartenance au paquet : structurel",
+    "card": "appartenance au paquet : structurel",
+    "état": "etat editorial de la taxonomie",
+    "update": "estampille d'edition",
+    "locked": "verrou d'edition",
+    "KIDZ": "selection d'edition",
+    "coordonnées": "position sur la planche imprimee",
+    "CCby": "licence",
+    "print_and_play": "selection d'impression",
+    "print_&_play_fevrier_2022": "selection d'impression",
+    "edition_fevrier_2022": "selection d'impression",
+    "édition février 2022": "selection d'impression",
+    "variant_class": "selection de variante",
+    "image": "rendu",
+    "shape": "rendu",
+    "svg_color": "rendu",
+    "svg_illustration": "rendu",
+    "+liens transverses": "liens transverses : graphe du corpus",
+    "type lien transverse": "liens transverses : graphe du corpus",
+}
+
+
+def structural_reason(column: str) -> str | None:
+    """Raison du refus structurel, ou None si la colonne n'est pas connue comme structurelle."""
+    if column in STRUCTURAL:
+        return STRUCTURAL[column]
+    if column.startswith("crossLink_"):
+        return "lien transverse : graphe du corpus, jamais une cellule de texte"
+    if column.startswith("AIF_"):
+        return "annotation AIF : graphe du corpus"
+    if column.startswith(("link_", "link")):
+        if column in ("link_fr", "link_en", "link_ru", "link_pt", "link_ar", "link_es", "link_zh", "link_fa"):
+            return "lien : URL servie, avec ses propres gardes"
+    if column.startswith(("family_", "subfamily_", "subsubfamily_")):
+        return "structure de famille : un renommage casse les gabarits et les cartes"
+    if column in ("Famille", "Famille_camelCase", "Sous-Famille", "Soussousfamille",
+                  "Family", "Subfamily", "Subsubfamily", "family_fr_camelcase",
+                  "catégorie", "sous-catégorie", "category", "subcategory"):
+        return "structure de famille : un renommage casse les gabarits et les cartes"
+    return None
+
+
+# ---------------------------------------------------------------- CSV en octets
+class Record:
+    """Un enregistrement : ses bornes, son terminateur, et les spans de ses cellules."""
+
+    __slots__ = ("start", "end", "term_len", "cells")
+
+    def __init__(self, start, end, term_len, cells):
+        self.start = start
+        self.end = end
+        self.term_len = term_len
+        self.cells = cells
+
+
+def scan(raw: bytes) -> list[Record]:
+    """Decoupe en enregistrements et en spans de cellules, sans decoder le contenu.
+
+    Le guillemet n'ouvre une cellule qu'en DEBUT de cellule : un guillemet isole au milieu
+    d'un champ nu reste un octet de contenu (et le fichier n'en porte pas — la garde de
+    forme le verifie plus bas). Dans une cellule entre guillemets, une virgule et un saut
+    de ligne sont du CONTENU : c'est ce qui distingue ce corpus d'un CSV « plat ».
+    """
+    records: list[Record] = []
+    i = 0
+    n = len(raw)
+    rec_start = 0
+    cell_start = 0
+    cells: list[tuple[int, int]] = []
+    in_quotes = False
+    while i < n:
+        b = raw[i]
+        if in_quotes:
+            if b == 0x22:  # "
+                if i + 1 < n and raw[i + 1] == 0x22:  # "" -> guillemet echappe
+                    i += 2
+                    continue
+                in_quotes = False
+                i += 1
+                continue
+            i += 1
+            continue
+        if b == 0x22 and i == cell_start:
+            in_quotes = True
+            i += 1
+            continue
+        if b == 0x2C:  # ,
+            cells.append((cell_start, i))
+            cell_start = i + 1
+            i += 1
+            continue
+        if b == 0x0D and i + 1 < n and raw[i + 1] == 0x0A:
+            cells.append((cell_start, i))
+            records.append(Record(rec_start, i, 2, cells))
+            i += 2
+            rec_start = i
+            cell_start = i
+            cells = []
+            continue
+        if b == 0x0A:
+            cells.append((cell_start, i))
+            records.append(Record(rec_start, i, 1, cells))
+            i += 1
+            rec_start = i
+            cell_start = i
+            cells = []
+            continue
+        i += 1
+    if rec_start < n:
+        cells.append((cell_start, n))
+        records.append(Record(rec_start, n, 0, cells))
+    if in_quotes:
+        raise ValueError("guillemet non ferme : le fichier n'est pas lisible en toute securite")
+    return records
+
+
+def decode_cell(raw: bytes, span: tuple[int, int]) -> str:
+    s, e = span
+    chunk = raw[s:e]
+    if len(chunk) >= 2 and chunk[0] == 0x22 and chunk[-1] == 0x22:
+        chunk = chunk[1:-1].replace(b'""', b'"')
+    return chunk.decode("utf-8")
+
+
+def encode_cell(value: str) -> bytes:
+    b = value.encode("utf-8")
+    if any(ch in b for ch in (b",", b'"', b"\r", b"\n")):
+        return b'"' + b.replace(b'"', b'""') + b'"'
+    return b
+
+
+def physical_line_index(raw: bytes) -> list[int]:
+    """Pour chaque enregistrement, le numero de sa PREMIERE ligne physique (0-indexe)."""
+    out = []
+    line = 0
+    pos = 0
+    for rec in scan(raw):
+        out.append(line)
+        segment = raw[rec.start:rec.end]
+        line += segment.count(b"\n") + (1 if rec.term_len == 2 else 0) + (1 if rec.term_len == 1 else 0)
+        # un CRLF compte pour un seul saut ; segment.count(b"\n") compte deja son LF
+        if rec.term_len == 2:
+            line -= 1
+        pos = rec.end + rec.term_len
+    return out
+
+
+# ---------------------------------------------------------------- propositions
+REQUIRED = ("dataset", "pk", "column", "current_value", "proposed_value", "reason")
+
+
+class Refus(Exception):
+    """Un refus nomme : la proposition, et la raison. Rien n'est ecrit."""
+
+
+def load_proposals(path: str) -> list[dict]:
+    props = []
+    with open(path, "r", encoding="utf-8") as fh:
+        for lineno, line in enumerate(fh, 1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{lineno} : JSON invalide ({exc.msg})")
+            if not isinstance(obj, dict):
+                raise ValueError(f"{path}:{lineno} : une proposition doit etre un objet")
+            missing = [f for f in REQUIRED if f not in obj]
+            if missing:
+                raise ValueError(f"{path}:{lineno} : champs manquants {', '.join(missing)}")
+            obj["_line"] = lineno
+            props.append(obj)
+    return props
+
+
+def label(p: dict) -> str:
+    return f"{p.get('dataset', '?')} pk={p.get('pk', '?')} colonne={p.get('column', '?')}"
+
+
+# ---------------------------------------------------------------- plan
+def plan(props: list[dict], repo: str, min_votes: int, open_prs: set[str]):
+    """Verifie chaque proposition contre les octets du CSV. Ne rien ecrire ici."""
+    refus: list[str] = []
+    by_dataset: dict[str, list[dict]] = {}
+    for p in props:
+        ds = p["dataset"]
+        if ds not in DATASETS:
+            refus.append(f"REFUS {label(p)} : jeu inconnu (connus : {', '.join(DATASETS)})")
+            continue
+        votes = p.get("votes", 0)
+        if not isinstance(votes, int):
+            refus.append(f"REFUS {label(p)} : « votes » doit etre un entier")
+            continue
+        if votes < min_votes:
+            refus.append(f"REFUS {label(p)} : {votes} vote(s), seuil {min_votes} non franchi")
+            continue
+        if p.get("state") not in (None, "threshold-reached", "open"):
+            refus.append(f"REFUS {label(p)} : etat « {p.get('state')} » inattendu")
+            continue
+        if ds in open_prs:
+            refus.append(f"REFUS {label(p)} : une PR CSV est deja ouverte sur {ds} "
+                         f"(une seule a la fois, AGENTS.md §4)")
+            continue
+        if p["column"] in EDITABLE[ds]:
+            by_dataset.setdefault(ds, []).append(p)
+            continue
+        reason = structural_reason(p["column"])
+        if reason:
+            refus.append(f"REFUS {label(p)} : colonne hors perimetre ({reason})")
+        else:
+            refus.append(f"REFUS {label(p)} : colonne inconnue de la liste fermee "
+                         f"(voir --list-columns {ds})")
+    if refus:
+        raise Refus("\n".join(refus))
+
+    # le meme triplet ne peut porter qu'une proposition ouverte (§5)
+    seen: dict[tuple[str, str, str], dict] = {}
+    for ds, items in by_dataset.items():
+        for p in items:
+            triplet = (ds, str(p["pk"]), p["column"])
+            if triplet in seen:
+                refus.append(f"REFUS {label(p)} : deux propositions sur la meme cellule "
+                             f"(ligne {seen[triplet]['_line']} et ligne {p['_line']})")
+                continue
+            seen[triplet] = p
+    if refus:
+        raise Refus("\n".join(refus))
+
+    plans = []
+    for ds, items in by_dataset.items():
+        path = os.path.join(repo, DATASETS[ds]["path"])
+        raw = open(path, "rb").read()
+        bom = raw.startswith(BOM)
+        body = raw[len(BOM):] if bom else raw
+        records = scan(body)
+        header = [decode_cell(body, c) for c in records[0].cells]
+        key_col = DATASETS[ds]["key"]
+        if key_col not in header:
+            raise Refus(f"REFUS {ds} : la cle « {key_col} » n'est pas dans l'en-tete du fichier "
+                        f"— le jeu n'est pas joignable tant qu'elle manque")
+        ki = header.index(key_col)
+        keys_at: dict[str, int] = {}
+        for ridx in range(1, len(records)):
+            rec = records[ridx]
+            if ki >= len(rec.cells):
+                continue
+            keys_at.setdefault(decode_cell(body, rec.cells[ki]), ridx)
+        changes: list[dict] = []
+        for p in items:
+            col = p["column"]
+            if col not in header:
+                refus.append(f"REFUS {label(p)} : colonne absente de l'en-tete")
+                continue
+            ci = header.index(col)
+            ridx = keys_at.get(str(p["pk"]))
+            if ridx is None:
+                refus.append(f"REFUS {label(p)} : cle absente du CSV")
+                continue
+            rec = records[ridx]
+            if ci >= len(rec.cells):
+                refus.append(f"REFUS {label(p)} : enregistrement trop court pour cette colonne "
+                             f"({len(rec.cells)} cellules)")
+                continue
+            span = rec.cells[ci]
+            actual = decode_cell(body, span)
+            if actual != p["current_value"]:
+                refus.append(f"REFUS {label(p)} : la valeur actuelle n'est plus celle de la "
+                             f"proposition (CSV {len(actual)} car., proposition "
+                             f"{len(p['current_value'])} car.)")
+                continue
+            if p["proposed_value"] == actual:
+                refus.append(f"REFUS {label(p)} : valeur proposee identique a l'actuelle")
+                continue
+            changes.append({"p": p, "ridx": ridx, "ci": ci, "span": span, "actual": actual})
+        if refus:
+            continue
+        plans.append({"dataset": ds, "path": path, "raw": raw, "bom": bom, "body": body,
+                      "records": records, "header": header, "changes": changes})
+    if refus:
+        raise Refus("\n".join(refus))
+    return plans
+
+
+def apply_plan(pl: dict) -> tuple[bytes, dict]:
+    """Applique les changements par span, du plus lointain au plus proche. Rend (octets, plan)."""
+    body = pl["body"]
+    changes = pl["changes"]
+    expected = {(c["ridx"], c["ci"]): c["p"]["proposed_value"] for c in changes}
+    ops = [(c["span"][0], c["span"][1], encode_cell(c["p"]["proposed_value"]), c) for c in changes]
+    ops.sort(key=lambda o: o[0], reverse=True)
+    out = body
+    for s, e, new, _c in ops:
+        out = out[:s] + new + out[e:]
+    after = (BOM if pl["bom"] else b"") + out
+    verify(pl["raw"], after, expected, expected_bom=pl["bom"])
+    return after, expected
+
+
+def verify(before: bytes, after: bytes, expected: dict, expected_bom: bool) -> None:
+    """Verificateur INDEPENDANT de l'ecriture : relit les deux fichiers en octets.
+
+    Il ne sait rien de la facon dont `after` a ete produit. Il exige : le meme BOM, le meme
+    nombre d'enregistrements, le meme nombre de cellules par enregistrement, les memes
+    terminateurs, et EXACTEMENT les cellules attendues differentes.
+    """
+    bom_before = before.startswith(BOM)
+    bom_after = after.startswith(BOM)
+    if bom_after != bom_before or bom_after != expected_bom:
+        raise AssertionError("le BOM a change")
+    bb = before[len(BOM):] if bom_before else before
+    ba = after[len(BOM):] if bom_after else after
+    rb = scan(bb)
+    ra = scan(ba)
+    if len(rb) != len(ra):
+        raise AssertionError(f"nombre d'enregistrements : {len(rb)} -> {len(ra)}")
+    diffs = 0
+    for i, (x, y) in enumerate(zip(rb, ra)):
+        if x.term_len != y.term_len:
+            raise AssertionError(f"enregistrement {i} : terminateur {x.term_len} -> {y.term_len}")
+        if len(x.cells) != len(y.cells):
+            raise AssertionError(f"enregistrement {i} : {len(x.cells)} -> {len(y.cells)} cellules")
+        for j, (cx, cy) in enumerate(zip(x.cells, y.cells)):
+            vx = decode_cell(bb, cx)
+            vy = decode_cell(ba, cy)
+            if vx == vy:
+                continue
+            diffs += 1
+            if expected.get((i, j)) != vy:
+                raise AssertionError(f"cellule ({i},{j}) modifiee hors plan : {vy[:40]!r}")
+    if diffs != len(expected):
+        raise AssertionError(f"{diffs} cellule(s) modifiee(s) pour {len(expected)} attendue(s)")
+
+
+def line_account(pl: dict, after: bytes) -> dict:
+    """Predit les lignes physiques touchees, puis les mesure sur le fichier entier.
+
+    La prediction vient des spans (les enregistrements dont une cellule a change) ; la mesure
+    vient d'une diff de LIGNES du fichier entier, qui ne sait rien des spans. Les deux doivent
+    tomber juste — c'est ce qui autorise a publier « `git diff --numstat` rend N/M ».
+    """
+    before = pl["raw"]
+    bom_b = before.startswith(BOM)
+    bom_a = after.startswith(BOM)
+    body_b = before[len(BOM):] if bom_b else before
+    body_a = after[len(BOM):] if bom_a else after
+    records_before = scan(body_b)
+    records_after = scan(body_a)
+    touched = sorted({c["ridx"] for c in pl["changes"]})
+    removed = sum(_phys_lines(body_b, records_before[r]) for r in touched)
+    added = sum(_phys_lines(body_a, records_after[r]) for r in touched)
+    lb = before.splitlines(keepends=True)
+    la = after.splitlines(keepends=True)
+    m_removed = m_added = 0
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, lb, la, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        m_removed += i2 - i1
+        m_added += j2 - j1
+    if (removed, added) != (m_removed, m_added):
+        raise AssertionError(f"compte de lignes : spans {removed}/{added}, diff du fichier "
+                             f"{m_removed}/{m_added}")
+    return {"removed": removed, "added": added, "records": len(touched)}
+
+
+def _phys_lines(body: bytes, rec: Record) -> int:
+    """Lignes physiques occupees par un enregistrement, terminateur compris.
+
+    Un LF nu DANS une cellule entre guillemets est du contenu, mais git le compte comme une
+    ligne : c'est pour cela que le compte de lignes ne se deduit pas du nombre d'enregistrements.
+    """
+    chunk = body[rec.start:rec.end + rec.term_len]
+    return max(1, chunk.count(b"\n"))
+
+
+# ---------------------------------------------------------------- corps de PR
+def pr_body(plans: list[dict], line_accounts: dict, applied: bool) -> str:
+    total = sum(len(p["changes"]) for p in plans)
+    out = ["## Proposition -> PR : %d modification(s) votee(s) sur %d jeu(x) de donnees"
+           % (total, len(plans)), ""]
+    out.append("Outil `tools/2457-p24-78-proposition-pr.py` (grain P24-78), etape 4 du chemin "
+               "d'une proposition (`docs/dnn/2457-modele-site-collaboratif-2026-12-03.md` §8). "
+               "Chaque cellule a ete ecrite **par span**, et la valeur actuelle du CSV a ete "
+               "verifiee avant ecriture. Aucune ecriture n'a ete faite sur le site ni sur GitHub.")
+    out.append("")
+    for pl in plans:
+        ds = pl["dataset"]
+        acct = line_accounts[ds]
+        out.append(f"### {ds} — `{DATASETS[ds]['path']}`")
+        out.append("")
+        out.append("| `%s` | colonne | avant | apres | votes | raison |" % DATASETS[ds]["key"])
+        out.append("|---|---|---|---|---|---|")
+        for c in pl["changes"]:
+            p = c["p"]
+            out.append("| `%s` | `%s` | %d car. | %d car. | %s | %s |" % (
+                p["pk"], p["column"], len(c["actual"]), len(p["proposed_value"]),
+                p.get("votes", 0), _cell(p["reason"])))
+        out.append("")
+        out.append("`git diff --numstat` attendu : `%d %d` (%d enregistrement(s) touche(s))."
+                   % (acct["added"], acct["removed"], acct["records"]))
+        out.append("")
+    out.append("### Ce qui n'est pas verifie")
+    out.append("")
+    out.append("- Aucune relecture de la qualite editoriale des valeurs proposees : l'outil "
+               "applique ce que le seuil a retenu.")
+    out.append("- Le contenu des autres jeux de donnees n'est pas relu.")
+    out.append("- Aucun rendu : le pipeline et ses PDF ne sont pas rejoues par ce grain.")
+    out.append("")
+    out.append("_%s_" % ("Ecrit par l'outil P24-78, en attente d'une contre-relecture par une "
+                         "autre lane." if applied else "Essai a blanc : rien n'a ete ecrit."))
+    return "\n".join(out) + "\n"
+
+
+def _cell(text: str) -> str:
+    return " ".join(str(text).replace("|", "/").split())
+
+
+# ---------------------------------------------------------------- CLI
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Proposition -> PR (#2457, P24-78).")
+    ap.add_argument("--proposals")
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--body-out")
+    ap.add_argument("--open-prs")
+    ap.add_argument("--min-votes", type=int, default=5)
+    ap.add_argument("--repo", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    ap.add_argument("--list-columns", nargs="?", const="*", metavar="DATASET")
+    ap.add_argument("--self-test", action="store_true")
+    args = ap.parse_args(argv)
+
+    if args.list_columns:
+        names = list(DATASETS) if args.list_columns == "*" else [args.list_columns]
+        for ds in names:
+            if ds not in DATASETS:
+                print(f"jeu inconnu : {ds}", file=sys.stderr)
+                return 1
+            print(f"== {ds} (cle : {DATASETS[ds]['key']})")
+            for col in EDITABLE[ds]:
+                print(f"  {col}")
+        return 0
+
+    if args.self_test:
+        return self_test()
+
+    if not args.proposals:
+        ap.error("--proposals est requis (ou --list-columns / --self-test)")
+
+    try:
+        props = load_proposals(args.proposals)
+    except (OSError, ValueError) as exc:
+        print(f"ERREUR entree : {exc}", file=sys.stderr)
+        return 1
+    if not props:
+        print("aucune proposition dans le fichier : rien a faire", file=sys.stderr)
+        return 1
+
+    open_prs = set()
+    if args.open_prs:
+        try:
+            data = json.load(open(args.open_prs, "r", encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"ERREUR --open-prs : {exc}", file=sys.stderr)
+            return 1
+        raw = data.get("open", data) if isinstance(data, dict) else data
+        open_prs = {str(x) for x in raw}
+
+    try:
+        plans = plan(props, args.repo, args.min_votes, open_prs)
+    except Refus as exc:
+        print(str(exc), file=sys.stderr)
+        print("rien n'a ete ecrit.", file=sys.stderr)
+        return 2
+    except (OSError, ValueError, AssertionError) as exc:
+        print(f"ERREUR instrument : {exc}", file=sys.stderr)
+        return 1
+
+    accounts = {}
+    try:
+        for pl in plans:
+            after, _expected = apply_plan(pl)
+            accounts[pl["dataset"]] = line_account(pl, after)
+    except AssertionError as exc:
+        print(f"ERREUR verification interne, rien n'a ete ecrit : {exc}", file=sys.stderr)
+        return 1
+
+    for pl in plans:
+        acct = accounts[pl["dataset"]]
+        print(f"{pl['dataset']} : {len(pl['changes'])} cellule(s), enregistrement(s) touche(s) "
+              f"{acct['records']}, numstat attendu {acct['added']}/{acct['removed']}")
+        for c in pl["changes"]:
+            p = c["p"]
+            print(f"  pk={p['pk']} {p['column']} : {len(c['actual'])} -> "
+                  f"{len(p['proposed_value'])} car. ({p.get('votes', 0)} votes)")
+
+    if args.body_out:
+        with open(args.body_out, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(pr_body(plans, accounts, args.apply))
+        print(f"corps de PR ecrit : {args.body_out}")
+
+    if not args.apply:
+        print("essai a blanc : aucun fichier modifie (--apply pour ecrire).")
+        return 0
+
+    for pl in plans:
+        after, _e = apply_plan(pl)
+        with open(pl["path"], "wb") as fh:
+            fh.write(after)
+        print(f"ecrit : {pl['path']}")
+    return 0
+
+
+# ---------------------------------------------------------------- auto-test
+FIXTURE = (
+    BOM
+    + "PK,path,text_fr,text_en\r\n".encode()
+    + '1,/a,"texte, avec virgule","dit ""bonjour"""\r\n'.encode()
+    + '2,/b,"deux\r\nlignes","plain"\r\n'.encode()
+    + '3,/c,"",""\r\n'.encode()
+)
+
+
+def self_test() -> int:
+    """Controles internes sur une fixture jetable : spans, refus, verification, lignes."""
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, DATASETS["Fallacies"]["path"])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "wb").write(FIXTURE)
+
+        def run(props, **kw):
+            pfile = os.path.join(td, "p.jsonl")
+            with open(pfile, "w", encoding="utf-8") as fh:
+                for p in props:
+                    fh.write(json.dumps(p) + "\n")
+            argv = ["--proposals", pfile, "--repo", td, "--min-votes", "0", "--apply"]
+            if kw.get("open_prs"):
+                argv += ["--open-prs", kw["open_prs"]]
+            return main(argv)
+
+        # 1. lecture : BOM, CRLF, LF nu dans une cellule
+        body = FIXTURE[len(BOM):]
+        recs = scan(body)
+        assert len(recs) == 4, len(recs)
+        assert [len(r.cells) for r in recs] == [4, 4, 4, 4]
+        assert decode_cell(body, recs[2].cells[2]) == "deux\r\nlignes"
+        assert decode_cell(body, recs[1].cells[2]) == "texte, avec virgule"
+        print("1 lecture des spans : OK")
+
+        # 2. valeur a guillemets : encode puis decode rend la meme chaine
+        for v in ['a,b', 'a"b', 'a\r\nb', 'a\nb', 'plain']:
+            enc = encode_cell(v)
+            assert decode_cell(enc, (0, len(enc))) == v, v
+        print("2 encodage des cellules : OK")
+
+        # 3. refus : valeur actuelle perimee -> exit 2, fichier intact
+        bad = {"dataset": "Fallacies", "pk": "1", "column": "text_fr",
+               "current_value": "perimee", "proposed_value": "x", "reason": "r"}
+        before = open(path, "rb").read()
+        rc = run([bad])
+        assert rc == 2, rc
+        assert open(path, "rb").read() == before
+        print("3 refus valeur perimee : OK (exit 2, fichier intact)")
+
+        # 4. refus : colonne structurelle, cle inconnue, colonne inconnue
+        for prop, expect in [
+            ({"dataset": "Fallacies", "pk": "1", "column": "path",
+              "current_value": "/a", "proposed_value": "/z", "reason": "r"}, "structurelle"),
+            ({"dataset": "Fallacies", "pk": "99", "column": "text_fr",
+              "current_value": "", "proposed_value": "x", "reason": "r"}, "cle"),
+            ({"dataset": "Fallacies", "pk": "1", "column": "nawak",
+              "current_value": "", "proposed_value": "x", "reason": "r"}, "inconnue"),
+        ]:
+            rc = run([prop])
+            assert rc == 2, (prop["column"], rc)
+        assert open(path, "rb").read() == before
+        print("4 refus nommes (structurelle, cle, inconnue) : OK")
+
+        # 5. refus : deux propositions sur la meme cellule
+        dup = dict(bad, current_value="texte, avec virgule", proposed_value="x")
+        rc = run([dup, dict(dup, proposed_value="y")])
+        assert rc == 2, rc
+        print("5 deux propositions sur une cellule : OK")
+
+        # 6. ecriture : une cellule, octets ailleurs identiques
+        good = dict(bad, current_value="texte, avec virgule", proposed_value="nouveau, texte")
+        rc = run([good])
+        assert rc == 0, rc
+        after = open(path, "rb").read()
+        assert after.startswith(BOM)
+        assert after.count(b"\r\n") == before.count(b"\r\n")
+        body_b = before[len(BOM):]
+        body_a = after[len(BOM):]
+        rec_b = scan(body_b)[1]
+        rec_a = scan(body_a)[1]
+        assert decode_cell(body_a, rec_a.cells[2]) == "nouveau, texte"
+        # prologue et epilogue identiques, a l'octet : rien d'autre n'a bouge
+        s, e = rec_b.cells[2]
+        new = encode_cell("nouveau, texte")
+        delta = len(after) - len(before)
+        prefix_b = before[:len(BOM) + s]
+        suffix_b = before[len(BOM) + e:]
+        assert after.startswith(prefix_b), "le prologue du fichier a change"
+        assert after.endswith(suffix_b), "l'epilogue du fichier a change"
+        assert after[len(BOM) + s:len(BOM) + s + len(new)] == new
+        assert delta == len(new) - (e - s), (delta, len(new), e - s)
+        print("6 ecriture d'une cellule : OK")
+
+        # 7. self-test du verificateur : une mutation hors plan est vue
+        assert _probe_verify_fails()
+        print("7 verificateur : mutation hors plan vue : OK")
+
+        # 8. compte de lignes : un enregistrement a LF interne compte ses lignes
+        open(path, "wb").write(FIXTURE)
+        two = {"dataset": "Fallacies", "pk": "2", "column": "text_fr",
+               "current_value": "deux\r\nlignes", "proposed_value": "une ligne",
+               "reason": "r"}
+        pl = plan([two], td, 0, set())[0]
+        after, _ = apply_plan(pl)
+        acct = line_account(pl, after)
+        assert acct == {"removed": 2, "added": 1, "records": 1}, acct
+        print("8 compte de lignes physiques : OK", acct)
+
+    print("auto-test : VERT")
+    return 0
+
+
+def _probe_verify_fails() -> bool:
+    body = FIXTURE[len(BOM):]
+    recs = scan(body)
+    # mutation hors plan : changer la cellule 1 de l'enregistrement 0
+    s, e = recs[0].cells[1]
+    mutated = body[:s] + b"/zzz" + body[e:]
+    try:
+        verify(FIXTURE, BOM + mutated, {(0, 2): "x"}, expected_bom=True)
+    except AssertionError:
+        return True
+    return False
+
+
+if __name__ == "__main__":
+    sys.exit(main())

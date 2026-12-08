@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Suite de l'outil « proposition -> PR » (#2457, grain P24-78) — std-lib, hors ligne.
+
+    python tools/test_2457-p24-78-proposition-pr.py
+
+CE QUE CETTE SUITE GARDE, ET POURQUOI ELLE EST SEPAREE DE L'AUTO-TEST.
+`tools/2457-p24-78-proposition-pr.py --self-test` verifie ses fonctions internes sur une
+fixture qu'il construit lui-meme. Cette suite-ci prend l'outil par la LIGNE DE COMMANDE et
+ne lit que ce qu'un utilisateur lirait : le code de sortie, les octets des fichiers, la
+sortie standard. Un outil qui se tromperait dans les deux sens (mauvaise ecriture ET
+mauvaise verification) passerait son auto-test ; il ne passe pas celui-ci, qui compare aux
+octets d'une fixture ecrite a la main.
+
+LES TROIS CHOSES QUI ONT COUTE DES DEFAUTS DANS CE DEPOT, ET QU'ELLE MESURE
+  1. Les fins de ligne : un CSV du corpus porte un BOM, des CRLF d'enregistrement et des LF
+     NUS dans les cellules entre guillemets. Une reecriture naive de tout le fichier les
+     ecrase sans rien signaler — le diff devient enorme et illisible.
+  2. La valeur actuelle : ecrire par-dessus une valeur qui a bouge efface la correction de
+     quelqu'un d'autre. Le refus doit etre nomme et le fichier intact.
+  3. Le compte de lignes : `git diff --numstat` doit rendre les lignes physiques touchees,
+     pas le nombre d'enregistrements — un enregistrement a LF interne en occupe deux.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                    "2457-p24-78-proposition-pr.py")
+BOM = b"\xef\xbb\xbf"
+
+FALLACIES = (
+    BOM
+    + "PK,path,text_fr,text_en,nom_vulgarisé\r\n".encode()
+    + '1,/a,"Titre un, avec virgule","title one",Le chien\r\n'.encode()
+    + '2,/b,"Deux\r\nlignes","two",Le chat\r\n'.encode()
+    + '3,/c,"","",\r\n'.encode()
+)
+RULES = (
+    BOM
+    + "pk,Text,Text_en,Text_fr\r\n".encode()
+    + 'r1,"Règle un","rule one","règle un"\r\n'.encode()
+    + 'r2,"Règle deux","rule two","règle deux"\r\n'.encode()
+)
+PATHS = {
+    "Fallacies": "Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv",
+    "Virtues": "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv",
+    "Scenarii": "Cards/Scenarii/Argumentum Scenarii - Cards.csv",
+    "Rules": "Cards/Rules/Argumentum Rules - Cards.csv",
+}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="t2478-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.write("Fallacies", FALLACIES)
+        self.write("Rules", RULES)
+
+    def write(self, dataset, blob):
+        path = os.path.join(self.dir, PATHS[dataset])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(blob)
+        return path
+
+    def read(self, dataset):
+        with open(os.path.join(self.dir, PATHS[dataset]), "rb") as fh:
+            return fh.read()
+
+    def run_tool(self, props, extra=()):
+        pf = os.path.join(self.dir, "p.jsonl")
+        with open(pf, "w", encoding="utf-8") as fh:
+            for p in props:
+                fh.write(json.dumps(p, ensure_ascii=False) + "\n")
+        cmd = [sys.executable, "-I", TOOL, "--proposals", pf, "--repo", self.dir] + list(extra)
+        return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+
+    @staticmethod
+    def prop(dataset="Fallacies", pk="1", column="text_fr", current="", proposed="x",
+             reason="r", votes=6, **kw):
+        p = {"dataset": dataset, "pk": pk, "column": column, "current_value": current,
+             "proposed_value": proposed, "reason": reason, "votes": votes}
+        p.update(kw)
+        return p
+
+
+class LectureEtEcriture(Base):
+    def test_une_cellule_et_rien_d_autre(self):
+        before = self.read("Fallacies")
+        r = self.run_tool([self.prop(current="Titre un, avec virgule",
+                                     proposed="Nouveau, texte")], ["--apply"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        after = self.read("Fallacies")
+        self.assertTrue(after.startswith(BOM))
+        self.assertEqual(before.count(b"\r\n"), after.count(b"\r\n"))
+        self.assertEqual(before.count(b"\n"), after.count(b"\n"))
+        old = "Titre un, avec virgule".encode()
+        new = b'"Nouveau, texte"'
+        s = before.index(old) - 1          # le guillemet ouvrant
+        e = s + 1 + len(old) + 1           # + le guillemet fermant
+        self.assertEqual(after, before[:s] + new + before[e:])
+
+    def test_valeur_a_guillemets_virgule_et_saut_de_ligne(self):
+        before = self.read("Fallacies")
+        value = 'Essai, avec "guillemets"\net un saut'
+        r = self.run_tool([self.prop(column="nom_vulgarisé", current="Le chien",
+                                     proposed=value)], ["--apply"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        after = self.read("Fallacies")
+        row = after.split(b"\r\n")[1]
+        self.assertIn(b'"Essai, avec ""guillemets""', row)
+        # la valeur se relit telle quelle
+        r2 = self.run_tool([self.prop(column="nom_vulgarisé", current=value,
+                                      proposed="Retour")], ["--apply"])
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        self.assertIn(b"Retour", self.read("Fallacies"))
+
+    def test_deux_cellules_du_meme_enregistrement(self):
+        r = self.run_tool([
+            self.prop(column="text_fr", current="Titre un, avec virgule", proposed="T1"),
+            self.prop(column="text_en", current="title one", proposed="t1"),
+        ], ["--apply"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("enregistrement(s) touche(s) 1, numstat attendu 1/1", r.stdout)
+        after = self.read("Fallacies")
+        self.assertIn(b"T1", after)
+        self.assertIn(b"t1", after)
+
+    def test_enregistrement_a_lf_interne_compte_deux_lignes(self):
+        r = self.run_tool([self.prop(pk="2", current="Deux\r\nlignes", proposed="Une ligne")],
+                          ["--apply"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("numstat attendu 1/2", r.stdout)
+
+    def test_deux_jeux_de_donnees_groupes(self):
+        r = self.run_tool([
+            self.prop(current="Titre un, avec virgule", proposed="T"),
+            self.prop(dataset="Rules", pk="r1", column="Text", current="Règle un",
+                      proposed="Règle 1"),
+        ], ["--apply"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(b"T", self.read("Fallacies"))
+        self.assertIn("Règle 1".encode(), self.read("Rules"))
+
+
+class Refus(Base):
+    def assert_refus(self, props, extra=(), needle=None):
+        before = {ds: self.read(ds) for ds in ("Fallacies", "Rules")}
+        r = self.run_tool(props, list(extra) + ["--apply"])
+        self.assertEqual(r.returncode, 2, (r.returncode, r.stdout, r.stderr))
+        for ds, blob in before.items():
+            self.assertEqual(self.read(ds), blob, f"{ds} a ete modifie malgre le refus")
+        self.assertIn("rien n'a ete ecrit", r.stderr)
+        if needle:
+            self.assertIn(needle, r.stderr)
+        return r
+
+    def test_valeur_actuelle_perimee(self):
+        self.assert_refus([self.prop(current="une autre valeur", proposed="x")],
+                          needle="la valeur actuelle n'est plus celle de la proposition")
+
+    def test_cle_absente(self):
+        self.assert_refus([self.prop(pk="zzz", current="Titre un, avec virgule")],
+                          needle="cle absente du CSV")
+
+    def test_colonne_inconnue(self):
+        self.assert_refus([self.prop(column="nawak")], needle="colonne inconnue")
+
+    def test_colonne_structurelle(self):
+        self.assert_refus([self.prop(column="path", current="/a", proposed="/z")],
+                          needle="colonne hors perimetre")
+
+    def test_famille_structurelle(self):
+        self.assert_refus([self.prop(column="Famille", current="", proposed="x")],
+                          needle="structure de famille")
+
+    def test_lien_transverse_structurel(self):
+        self.assert_refus([self.prop(column="crossLink_Leverages", current="", proposed="x")],
+                          needle="lien transverse")
+
+    def test_deux_propositions_sur_la_meme_cellule(self):
+        self.assert_refus([
+            self.prop(current="Titre un, avec virgule", proposed="a"),
+            self.prop(current="Titre un, avec virgule", proposed="b"),
+        ], needle="deux propositions sur la meme cellule")
+
+    def test_seuil_non_franchi(self):
+        self.assert_refus([self.prop(current="Titre un, avec virgule", proposed="x", votes=4)],
+                          needle="seuil 5 non franchi")
+
+    def test_valeur_proposee_identique(self):
+        self.assert_refus([self.prop(current="Titre un, avec virgule",
+                                     proposed="Titre un, avec virgule")],
+                          needle="identique a l'actuelle")
+
+    def test_jeu_inconnu(self):
+        self.assert_refus([self.prop(dataset="Albums")], needle="jeu inconnu")
+
+    def test_pr_deja_ouverte_sur_le_jeu(self):
+        prs = os.path.join(self.dir, "open.json")
+        with open(prs, "w", encoding="utf-8") as fh:
+            json.dump({"open": ["Fallacies"]}, fh)
+        self.assert_refus([self.prop(current="Titre un, avec virgule", proposed="x")],
+                          extra=["--open-prs", prs], needle="PR CSV est deja ouverte")
+
+    def test_scenarii_sans_colonne_de_cle(self):
+        self.write("Scenarii", (BOM + "path,titre\r\n/s1,Un\r\n".encode()))
+        self.assert_refus([self.prop(dataset="Scenarii", pk="x", column="titre",
+                                     current="", proposed="y")],
+                          needle="ScenarioGuid")
+
+    def test_une_seule_refusee_bloque_tout(self):
+        self.assert_refus([
+            self.prop(current="Titre un, avec virgule", proposed="valide"),
+            self.prop(pk="2", column="text_fr", current="perimee", proposed="x"),
+        ])
+
+
+class Formes(Base):
+    def test_essai_a_blanc_n_ecrit_rien(self):
+        before = self.read("Fallacies")
+        r = self.run_tool([self.prop(current="Titre un, avec virgule", proposed="x")])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.read("Fallacies"), before)
+        self.assertIn("essai a blanc", r.stdout)
+
+    def test_corps_de_pr(self):
+        out = os.path.join(self.dir, "body.md")
+        r = self.run_tool([self.prop(current="Titre un, avec virgule", proposed="x",
+                                     reason="parce que | la raison")],
+                          ["--apply", "--body-out", out])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        body = open(out, encoding="utf-8").read()
+        self.assertIn(PATHS["Fallacies"], body)
+        self.assertIn("`git diff --numstat` attendu", body)
+        self.assertIn("Ce qui n'est pas verifie", body)
+        self.assertIn("parce que / la raison", body)   # le `|` ne casse pas le tableau
+        self.assertNotIn("\r", body)
+
+    def test_auto_test_de_l_outil_est_vert(self):
+        """L'auto-test de l'outil est un contrat visible : la suite l'exige vert.
+
+        Sans ce cas, une garde interne (le verificateur independant) peut etre neutralisee
+        sans qu'aucun test ne rougisse : la suite, elle, compare aux octets et voit la meme
+        chose. L'auto-test porte les cas qui n'existent QUE la (mutation hors plan vue,
+        encodage, spans) : le laisser muet, c'est perdre ce filet sans le dire.
+        """
+        r = subprocess.run([sys.executable, "-I", TOOL, "--self-test"],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("auto-test : VERT", r.stdout)
+
+    def test_liste_fermee(self):
+        r = subprocess.run([sys.executable, "-I", TOOL, "--list-columns"], capture_output=True,
+                           text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for col in ("text_fr", "desc_zh", "example_fa", "nom_vulgarisé"):
+            self.assertIn(col, r.stdout)
+        for col in ("path", "crossLink_Leverages", "print_and_play", "svg_color"):
+            self.assertNotIn(col, r.stdout)
+
+    def test_aucune_proposition_lue(self):
+        r = self.run_tool([])
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("aucune proposition", r.stderr)
+
+    def test_json_invalide(self):
+        pf = os.path.join(self.dir, "bad.jsonl")
+        with open(pf, "w", encoding="utf-8") as fh:
+            fh.write("{pas du json}\n")
+        r = subprocess.run([sys.executable, "-I", TOOL, "--proposals", pf, "--repo", self.dir],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("JSON invalide", r.stderr)
+
+    def test_champ_manquant(self):
+        pf = os.path.join(self.dir, "bad.jsonl")
+        open(pf, "w", encoding="utf-8").write('{"dataset": "Fallacies"}\n')
+        r = subprocess.run([sys.executable, "-I", TOOL, "--proposals", pf, "--repo", self.dir],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("champs manquants", r.stderr)
+
+
+MUTANTS = [
+    # (nom, ancre, remplacement) — l'ancre doit etre unique, sinon la batterie avorte.
+    ("m1-controle-de-la-valeur-actuelle-desactive",
+     'if actual != p["current_value"]:', 'if False:'),
+    ("m2-fin-de-lignes-reecrites",
+     'after = (BOM if pl["bom"] else b"") + out',
+     'after = (BOM if pl["bom"] else b"") + out.replace(b"\\r\\n", b"\\n")'),
+    ("m3-numstat-compte-les-enregistrements",
+     'return max(1, chunk.count(b"\\n"))', 'return 1'),
+    ("m4-liste-fermee-ignoree",
+     'if p["column"] in EDITABLE[ds]:', 'if True:'),
+    ("m5-bom-perdu",
+     'after = (BOM if pl["bom"] else b"") + out', 'after = out'),
+    ("m6-cellule-jamais-echappee",
+     'if any(ch in b for ch in (b",", b\'"\', b"\\r", b"\\n")):', 'if False:'),
+    ("m7-verificateur-muet",
+     '    bb = before[len(BOM):] if bom_before else before',
+     '    return\n    bb = before[len(BOM):] if bom_before else before'),
+]
+
+SELF = os.path.abspath(__file__)
+
+
+def mutants() -> int:
+    """Batterie de mutants : chacun doit ALLUMER cette suite, sur une copie jetable.
+
+    L'outil et la suite sont copies HORS de tout depot ; la mutation est appliquee a la
+    copie de l'outil, puis la copie de la suite est jouee. Un mutant qui survit (exit 0)
+    sort en 1 : c'est un trou du banc, pas un detail.
+    """
+    survivants = []
+    for name, old, new in MUTANTS:
+        tmp = tempfile.mkdtemp(prefix="mut2478-")
+        try:
+            tool = os.path.join(tmp, os.path.basename(TOOL))
+            test = os.path.join(tmp, os.path.basename(SELF))
+            shutil.copy(TOOL, tool)
+            shutil.copy(SELF, test)
+            src = open(tool, encoding="utf-8").read()
+            mutated, n = re.subn(re.escape(old), lambda m: new, src, count=1)
+            if n != 1:
+                print(f"{name} : ANCRE INTROUVABLE ({old[:50]!r})")
+                survivants.append(name)
+                continue
+            with open(tool, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(mutated)
+            r = subprocess.run([sys.executable, "-I", test], capture_output=True, text=True,
+                               encoding="utf-8", cwd=tmp)
+            fails = [l for l in r.stdout.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
+            verdict = "TUE" if r.returncode != 0 else "SURVIVANT"
+            print(f"{name} : {verdict} (exit {r.returncode})")
+            if fails:
+                print("  " + "\n  ".join(fails[:4]))
+            if r.returncode == 0:
+                survivants.append(name)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    print()
+    if survivants:
+        print(f"MUTANTS SURVIVANTS : {len(survivants)} / {len(MUTANTS)} -> {survivants}")
+        return 1
+    print(f"BATTERIE : {len(MUTANTS)} mutants joues, {len(MUTANTS)} tues")
+    return 0
+
+
+if __name__ == "__main__":
+    if "--mutants" in sys.argv[1:]:
+        sys.exit(mutants())
+    unittest.main(verbosity=2)

@@ -20,7 +20,7 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (31 reels, numeros 1 a 31 : le 27 est devenu reel avec
+#   CABLES A CE JOUR (32 reels, numeros 1 a 32 : le 27 est devenu reel avec
 #   #2516),
 #   avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
@@ -533,6 +533,31 @@
 #        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
 #        Cable par P23-72 (#135). Mode isole (`-I`).
 #        Condition d execution documentee dans la docstring du fichier.
+#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 25 cas + 7 mutants,
+#        aucun artefact. Prend l outil « proposition -> PR » (#2457, P24-78,
+#        tools/2457-p24-78-proposition-pr.py) par la LIGNE DE COMMANDE : code de sortie,
+#        octets des fichiers, sortie standard. La suite est SEPAREE de l auto-test de
+#        l outil, qui verifie ses fonctions internes sur une fixture qu il construit : un
+#        outil qui se tromperait a la fois en ecrivant et en verifiant passerait son
+#        auto-test, pas cette suite, qui compare aux octets d une fixture ecrite a la main
+#        (BOM, CRLF d enregistrement, LF NUS dans une cellule entre guillemets).
+#        Elle mesure les trois choses qui ont deja coute des defauts ici : la forme des
+#        octets (une reecriture complete ecrase les fins de ligne sans rien signaler), la
+#        valeur actuelle (ecrire par-dessus une valeur qui a bouge efface la correction d un
+#        autre : refus nomme, fichier intact, tout ou rien), et le compte de lignes
+#        (`git diff --numstat` doit rendre les lignes PHYSIQUES touchees -- un enregistrement
+#        a LF interne en occupe deux). Le refus est eprouve par famille : valeur perimee, cle
+#        absente, colonne inconnue, colonne structurelle (chemin, famille, lien transverse),
+#        doublon de triplet, seuil non franchi, valeur identique, PR deja ouverte sur le jeu,
+#        et Scenarii tant que `ScenarioGuid` n est pas dans le CSV. L etape `--mutants`
+#        applique sept mutants a une COPIE de l outil HORS de tout depot et rejoue la suite :
+#        controle de la valeur actuelle desactive, fins de ligne reecrites, BOM perdu, liste
+#        fermee ignoree, compte par enregistrement, cellule jamais echappee, verificateur
+#        muet. Le dernier mutant n est tue QUE parce que la suite exige l auto-test de
+#        l outil vert : sans ce cas, une garde interne se neutralise sans que rien ne
+#        rougisse. Aucun CSV de donnees n est ecrit : les cas travaillent sur des copies
+#        jetables, et le grain n ecrit aucun CSV du depot.
+#        Cable par P24-78 (#2457). Mode isole (`-I`).
 #
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -610,6 +635,32 @@ jobs:
 # --- slots 2c-2f ---
 # --- slots 30-33 ---
 # --- slots 34-37 ---
+  p24-78-proposition-pr:
+    name: Proposition -> PR contract (#2457, P24-78)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Proposition -> PR contract (#2457, P24-78)
+        # 25 cas std-lib, hors ligne ; 7 mutants joues par --mutants (etape suivante). Aucun CSV de donnees n'est ecrit : la suite travaille sur des copies jetables.
+        run: python -I tools/test_2457-p24-78-proposition-pr.py
+
+      - name: Inverse control (#2457, P24-78) - sept mutants, chacun doit allumer la suite
+        # Chaque mutant est applique a une COPIE de l'outil, hors de tout depot, puis la
+        # suite est rejouee : controle de la valeur actuelle desactive, fins de ligne
+        # reecrites, BOM perdu, liste fermee ignoree, compte de lignes par enregistrement,
+        # cellule jamais echappee, verificateur muet. Le compte final est epingle ICI, hors
+        # de l'outil : un mutant ajoute ou retire rougit ce pas, et la ligne s'update dans le
+        # meme commit.
+        shell: bash
+        run: |
+          python -I tools/test_2457-p24-78-proposition-pr.py --mutants > mutants.log 2>&1
+          rc=$?
+          tail -3 mutants.log
+          test $rc -eq 0
+          grep -q "BATTERIE : 7 mutants joues, 7 tues" mutants.log
+
 # --- slots 38-3b ---
 # --- slots 3c-3f ---
 # --- slots 40-43 ---
