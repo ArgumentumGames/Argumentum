@@ -19,8 +19,11 @@
   que si le meme instrument sait dire oui.
 
   Groupes de cas :
-    A   positifs (essai a blanc, pose, idempotence, encodages, descripteur) ;
-    M   REFUS — un cas par refus de l'outil (M1 a M22) ;
+    A   positifs (essai a blanc, pose, idempotence, encodages, descripteur) ; A8 a A11 :
+        les <location> (W2-42 (3), 07/12) -- un web.config servi porte un <system.webServer>
+        par <location>, la regle se pose dans celui de RACINE ;
+    M   REFUS — un cas par refus de l'outil (M1 a M25 ; M23 a M25 : la racine introuvable,
+        double, ou absente derriere un <location>) ;
     P   la sonde REELLE du module (`-ModuleProbe auto`), sur un dossier Windows et une
         ruche de registre FACTICES (variables du processus, remises ensuite) ; P5 refuse
         une pose pendant que le seam d'auto-test est defini et que la sonde conclut
@@ -149,6 +152,22 @@ function Get-TextBlock {
     }
     if ($openIndex -lt 0 -or $closeIndex -lt 0) { return $null }
     return (($lines[$openIndex..$closeIndex]) -join $NewLine)
+}
+
+# Numero (base 1) de la n-ieme ligne du corps dont le texte ramene est EXACTEMENT $Trimmed.
+# Sert aux cas A8 a A11 a nommer, AVANT l appel, la ligne qui doit servir d ancre : un numero
+# attendu calcule par le cas ne peut pas etre recopie de la sortie de l outil.
+function Get-LineNumber {
+    param([string]$Body, [string]$Trimmed, [int]$Nth = 1)
+    $seen = 0
+    $all = $Body -split "`r?`n"
+    for ($i = 0; $i -lt $all.Count; $i++) {
+        if ($all[$i].Trim() -ceq $Trimmed) {
+            $seen++
+            if ($seen -eq $Nth) { return $i + 1 }
+        }
+    }
+    return -1
 }
 
 function Get-Sha {
@@ -292,6 +311,188 @@ $BrokenXmlBody = @'
   <system.webServer>
     <httpProtocol>
   </system.webServer>
+'@
+
+# --- W2-42 (3), 07/12 : un web.config SERVI porte d autres <system.webServer> -------------
+# Forme du fichier de production (mesure web2 du 06/12) : UN <system.webServer> de racine,
+# puis des <location> qui portent chacun le leur. Chaque fixture met un PIEGE dans un
+# <location> -- un </httpProtocol>, un </rewrite> ou un </rules> -- pour prouver que les
+# ancres se cherchent dans la racine SEULE. Deux defauts sont ainsi visees : l axe
+# descendant, qui lisait 17 elements dans le fichier de production et le refusait, et une
+# recherche d ancre « dans tout le fichier », qui prend le premier (ou le dernier) venu.
+$LocationBody = @'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <system.web>
+    <compilation debug="false" />
+  </system.web>
+  <system.webServer>
+    <defaultDocument>
+      <files>
+        <clear />
+        <add value="Default.aspx" />
+      </files>
+    </defaultDocument>
+    <httpProtocol>
+      <customHeaders>
+        <add name="X-Frame-Options" value="SAMEORIGIN" />
+      </customHeaders>
+    </httpProtocol>
+    <modules runAllManagedModulesForAllRequests="true" />
+  </system.webServer>
+  <location path="admin">
+    <system.webServer>
+      <httpProtocol>
+        <customHeaders>
+          <add name="X-Frame-Options" value="DENY" />
+        </customHeaders>
+      </httpProtocol>
+      <handlers>
+        <add name="AdminHandler" path="admin" verb="*" type="Sample" />
+      </handlers>
+    </system.webServer>
+  </location>
+  <location path="api">
+    <system.webServer>
+      <rewrite>
+        <rules>
+          <rule name="Location Rule" stopProcessing="true">
+            <match url="^api/(.*)$" />
+            <action type="Rewrite" url="Default.aspx" />
+          </rule>
+        </rules>
+      </rewrite>
+      <security>
+        <authentication>
+          <anonymousAuthentication enabled="false" />
+        </authentication>
+      </security>
+    </system.webServer>
+  </location>
+</configuration>
+'@
+
+$LocationRewriteBody = @'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <location path="before">
+    <system.webServer>
+      <rewrite>
+        <rules>
+          <rule name="Before Rule" stopProcessing="true">
+            <match url="^before/(.*)$" />
+            <action type="Rewrite" url="Default.aspx" />
+          </rule>
+        </rules>
+      </rewrite>
+    </system.webServer>
+  </location>
+  <system.webServer>
+    <httpProtocol>
+      <customHeaders />
+    </httpProtocol>
+    <rewrite>
+      <rules>
+        <rule name="DNN Other" stopProcessing="false">
+          <match url="^portail/(.*)$" />
+          <action type="Rewrite" url="Default.aspx" />
+        </rule>
+      </rules>
+    </rewrite>
+  </system.webServer>
+  <location path="after">
+    <system.webServer>
+      <rewrite>
+        <rules>
+          <rule name="After Rule" stopProcessing="true">
+            <match url="^after/(.*)$" />
+            <action type="Rewrite" url="Default.aspx" />
+          </rule>
+        </rules>
+      </rewrite>
+    </system.webServer>
+  </location>
+</configuration>
+'@
+
+$LocationSameNameBody = @'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <system.webServer>
+    <httpProtocol>
+      <customHeaders />
+    </httpProtocol>
+  </system.webServer>
+  <location path="shop">
+    <system.webServer>
+      <rewrite>
+        <rules>
+          <rule name="HTTP to HTTPS" stopProcessing="true">
+            <match url="shop/(.*)" />
+            <action type="Redirect" url="https://{HTTP_HOST}/{R:1}" redirectType="Found" />
+          </rule>
+        </rules>
+      </rewrite>
+    </system.webServer>
+  </location>
+</configuration>
+'@
+
+$CommentedServerBody = @'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <!--
+  <system.webServer>
+    <httpProtocol><customHeaders /></httpProtocol>
+  </system.webServer>
+  -->
+  <system.webServer>
+    <httpProtocol>
+      <customHeaders />
+    </httpProtocol>
+  </system.webServer>
+</configuration>
+'@
+
+$InlineServerBody = @'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <system.web>
+    <compilation debug="false" />
+  </system.web>
+  <system.webServer><httpProtocol><customHeaders /></httpProtocol></system.webServer>
+</configuration>
+'@
+
+$TwoRootServerBody = @'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <system.webServer>
+    <httpProtocol><customHeaders /></httpProtocol>
+  </system.webServer>
+  <location path="admin">
+    <system.webServer>
+      <handlers />
+    </system.webServer>
+  </location>
+  <system.webServer>
+    <modules runAllManagedModulesForAllRequests="true" />
+  </system.webServer>
+</configuration>
+'@
+
+$LocationOnlyBody = @'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <system.web>
+    <compilation debug="false" />
+  </system.web>
+  <location path="admin">
+    <system.webServer>
+      <handlers />
+    </system.webServer>
+  </location>
+</configuration>
 '@
 
 # --- montage ---------------------------------------------------------------
@@ -478,6 +679,164 @@ $bytes = [IO.File]::ReadAllBytes($c.Config)
 Assert-That ($bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) 'A7 BOM UTF-16LE preserve'
 $decoded = [IO.File]::ReadAllText($c.Config, [Text.Encoding]::Unicode)
 Assert-That ($decoded -match '<rule name="HTTP to HTTPS"') 'A7 regle lisible en UTF-16'
+
+# --- W2-42 (3), 07/12 : les <location> --------------------------------------
+# Un web.config servi porte UN <system.webServer> de racine et d'autres, un par <location>.
+# La regle se pose dans celui de RACINE : c est ce que disent les cas A8 a A11, chacun avec
+# son piege. Les numeros de lignes attendus sont CALCULES sur la fixture avant l appel -- un
+# numero recopie de la sortie de l outil ne prouverait rien.
+
+# Sur un fichier POSE dont la racine n avait pas de <rewrite> : le bloc du gabarit est insere
+# dans le <system.webServer> de RACINE. Dans les fixtures, l element de racine est la ligne a
+# DEUX espaces d indentation ; ceux des <location> en ont quatre. Le document apose est rendu
+# par [ref], jamais par le pipeline : un [ROUGE] emis dans la fonction serait alors CAPTURE
+# par l appelant au lieu d etre imprime (mesure du 07/12 : le cas plantait sans dire pourquoi).
+# $OutDoc.Value reste $null si le fichier apose n est pas bien forme.
+function Assert-BlockPosedInRoot {
+    param([string]$Label, $Case, [string]$BeforeText, [ref]$OutDoc)
+    # Nommage : les variables PowerShell sont insensibles a la casse -- un parametre [ref]$Doc
+    # et une locale $doc n en font qu une (mesure du 07/12 : le cas rougissait sur XML valide).
+    $OutDoc.Value = $null
+    $afterText = [IO.File]::ReadAllText($Case.Config, [Text.Encoding]::UTF8)
+    $doc = $null
+    try { $doc = New-Object System.Xml.XmlDocument; $doc.LoadXml($afterText); $xmlOk = $true } catch { $xmlOk = $false }
+    Assert-That $xmlOk ('{0} XML valide' -f $Label)
+    $OutDoc.Value = $doc
+    $afterBlock = Get-TextBlock $afterText '<rewrite>' '</rewrite>' "`r`n"
+    Assert-That ($null -ne $afterBlock) ('{0} le bloc <rewrite> est present' -f $Label)
+    if ($null -eq $afterBlock) { return }
+    Assert-That ($afterBlock -ceq $templateBlock) ('{0} bloc insere IDENTIQUE a la tranche du gabarit (octet pour octet)' -f $Label)
+    $pos = $afterText.IndexOf($afterBlock)
+    $rebuilt = if ($pos -gt 0) { $afterText.Remove($pos, $afterBlock.Length + 2) } else { '' }
+    Assert-That ($rebuilt -ceq $BeforeText) ('{0} retirer l insertion redonne le fichier d origine (les <location> compris)' -f $Label)
+    # Derniere ligne a deux espaces, pas la premiere : un commentaire peut en porter une copie.
+    $rootOpenPos = $afterText.LastIndexOf("`r`n  <system.webServer>`r`n", [StringComparison]::Ordinal)
+    $rootClosePos = $afterText.LastIndexOf("`r`n  </system.webServer>`r`n", [StringComparison]::Ordinal)
+    Assert-That ($pos -gt $rootOpenPos -and $pos -lt $rootClosePos) ('{0} bloc insere DANS le <system.webServer> de racine' -f $Label)
+}
+
+Write-Output '== A8 : servi a <location> -- la regle se pose en RACINE ==============='
+# Piege : le </httpProtocol> du <location> « admin » (2e ligne </httpProtocol> du fichier).
+# L axe descendant lisait 3 <system.webServer> ici (17 dans le fichier de production) et
+# refusait ce fichier sain.
+$rootHttpLine = Get-LineNumber $LocationBody '</httpProtocol>' 1
+$rootOpenLine = Get-LineNumber $LocationBody '<system.webServer>' 1
+$rootCloseLine = Get-LineNumber $LocationBody '</system.webServer>' 1
+Assert-That (([regex]::Matches($LocationBody, '(?m)^\s*<system\.webServer>\s*$')).Count -eq 3 -and (Get-LineNumber $LocationBody '</httpProtocol>' 2) -gt $rootHttpLine -and (Get-LineNumber $LocationBody '</system.webServer>' 3) -gt $rootCloseLine) 'A8 fixture : 3 <system.webServer> (racine, puis un par <location>), 2 lignes </httpProtocol>'
+$c = New-Case 'a8-location-dryrun' $LocationBody
+$shaBefore = Get-Sha $c.Config
+$r = Invoke-Tool @('-Root', $c.Served, '-ModuleProbe', 'present')
+Assert-ExitCode $r 0 'A8 essai a blanc'
+Assert-Contains $r ('position : ligne {0}, juste apres </httpProtocol>' -f $rootHttpLine) 'A8 ancre = le </httpProtocol> de RACINE'
+Assert-Contains $r ('<system.webServer> de racine : lignes {0} a {1}' -f $rootOpenLine, $rootCloseLine) 'A8 nomme la tranche de racine'
+Assert-Contains $r '2 autre\(s\), non enfants directs de <configuration> : ignores' 'A8 DIT combien d autres <system.webServer> sont lus et ignores'
+Assert-Contains $r '0 section\(s\) <rewrite>' 'A8 le <rewrite> du <location> n est pas compte en racine'
+Assert-That ((Get-Sha $c.Config) -ceq $shaBefore) 'A8 fichier inchange'
+Assert-That (@(Get-ChildItem $c.Backups -Force).Count -eq 0) 'A8 aucune sauvegarde creee'
+$c = New-Case 'a8-location-apply' $LocationBody
+$beforeText = [IO.File]::ReadAllText($c.Config, [Text.Encoding]::UTF8)
+$r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present')
+Assert-ExitCode $r 0 'A8 pose'
+Assert-Contains $r 'regle «HTTP to HTTPS» posee' 'A8 annonce la pose'
+$doc = $null
+Assert-BlockPosedInRoot 'A8' $c $beforeText ([ref]$doc)
+if ($null -ne $doc) {
+    $rootRules = @($doc.SelectNodes('/configuration/system.webServer/rewrite/rules/rule'))
+    Assert-That ($rootRules.Count -eq 1 -and $rootRules[0].GetAttribute('name') -ceq 'HTTP to HTTPS') 'A8 la racine porte la regle posee, elle seule'
+    $locationRules = @($doc.SelectNodes('/configuration/location/system.webServer/rewrite/rules/rule'))
+    Assert-That ($locationRules.Count -eq 1 -and $locationRules[0].GetAttribute('name') -ceq 'Location Rule') 'A8 la regle du <location> est intacte'
+    Assert-That (@($doc.SelectNodes('/configuration/location/system.webServer')).Count -eq 2) 'A8 les deux <system.webServer> de <location> sont toujours la'
+}
+$shaPosed = Get-Sha $c.Config
+$r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present')
+Assert-ExitCode $r 0 'A8 rejeu'
+Assert-Contains $r 'DEJA POSEE' 'A8 rejeu = deja posee'
+Assert-That ((Get-Sha $c.Config) -ceq $shaPosed) 'A8 rejeu sans ecriture'
+
+Write-Output '== A9 : <rewrite> en racine, un <location> avant et un apres ========='
+# Pieges : les </rules> des deux <location> (1re et 3e lignes </rules> du fichier). Un outil
+# qui prend le DERNIER </rewrite> du fichier compose une pose dans « after ».
+$beforeRulesLine = Get-LineNumber $LocationRewriteBody '</rules>' 1
+$rootRulesLine = Get-LineNumber $LocationRewriteBody '</rules>' 2
+Assert-That ($beforeRulesLine -gt 0 -and $rootRulesLine -gt $beforeRulesLine -and (Get-LineNumber $LocationRewriteBody '</rules>' 3) -gt $rootRulesLine) 'A9 fixture : trois lignes </rules>, celle de la racine est la deuxieme'
+$c = New-Case 'a9-location-rewrite' $LocationRewriteBody
+$beforeText = [IO.File]::ReadAllText($c.Config, [Text.Encoding]::UTF8)
+$r = Invoke-Tool @('-Root', $c.Served, '-ModuleProbe', 'present')
+Assert-ExitCode $r 0 'A9 essai a blanc'
+Assert-Contains $r ('position : ligne {0}, a la fin du <rules> existant' -f $rootRulesLine) 'A9 ancre = le </rules> de RACINE'
+$r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present')
+Assert-ExitCode $r 0 'A9 pose'
+$afterText = [IO.File]::ReadAllText($c.Config, [Text.Encoding]::UTF8)
+$doc = $null
+try { $doc = New-Object System.Xml.XmlDocument; $doc.LoadXml($afterText); $xmlOk = $true } catch { $xmlOk = $false }
+Assert-That $xmlOk 'A9 XML valide'
+if ($null -ne $doc) {
+    $rootRules = @($doc.SelectNodes('/configuration/system.webServer/rewrite/rules/rule'))
+    Assert-That ($rootRules.Count -eq 2) 'A9 deux regles en racine'
+    $names = ($rootRules | ForEach-Object { $_.GetAttribute('name') }) -join '|'
+    Assert-That ($names -ceq 'DNN Other|HTTP to HTTPS') 'A9 la regle existante precede, la notre suit -- en RACINE'
+    $locationNames = (@($doc.SelectNodes('/configuration/location/system.webServer/rewrite/rules/rule')) | ForEach-Object { $_.GetAttribute('name') }) -join '|'
+    Assert-That ($locationNames -ceq 'Before Rule|After Rule') 'A9 les regles des <location> sont intactes'
+}
+$afterRule = Get-TextBlock $afterText '<rule name="HTTP to HTTPS" stopProcessing="true">' '</rule>' "`r`n"
+Assert-That ($null -ne $afterRule) 'A9 la regle inseree est presente'
+if ($null -ne $afterRule) {
+    Assert-That ($afterRule -ceq $templateRule) 'A9 regle inseree IDENTIQUE a la tranche <rule> du gabarit'
+    $posRule = $afterText.IndexOf($afterRule)
+    $rebuilt = if ($posRule -gt 0) { $afterText.Remove($posRule, $afterRule.Length + 2) } else { '' }
+    Assert-That ($rebuilt -ceq $beforeText) 'A9 retirer l insertion redonne le fichier d origine'
+    # Derniere ligne a deux espaces : les <location> en ont quatre, mais un commentaire
+    # pourrait porter une copie de la racine.
+    $rootOpenPos = $afterText.LastIndexOf("`r`n  <system.webServer>`r`n", [StringComparison]::Ordinal)
+    $rootClosePos = $afterText.LastIndexOf("`r`n  </system.webServer>`r`n", [StringComparison]::Ordinal)
+    Assert-That ($rootOpenPos -gt 0 -and $posRule -gt $rootOpenPos -and $posRule -lt $rootClosePos) 'A9 regle inseree DANS le <system.webServer> de racine'
+}
+
+Write-Output '== A10 : regle de meme nom dans un <location> seulement =============='
+# Le nom « HTTP to HTTPS » existe deja -- dans un <location>, avec un AUTRE contenu. Ce n est
+# ni un conflit (la racine ne portait pas cette regle) ni « deja posee » : la regle se pose en
+# racine, et celle du <location> n est pas touchee.
+$c = New-Case 'a10-location-samename' $LocationSameNameBody
+$beforeText = [IO.File]::ReadAllText($c.Config, [Text.Encoding]::UTF8)
+$r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present')
+Assert-ExitCode $r 0 'A10 pose (ni conflit, ni deja posee)'
+Assert-Contains $r 'regle «HTTP to HTTPS» posee' 'A10 annonce la pose'
+Assert-That ($r.Output -notmatch 'CONFLIT') 'A10 pas de conflit : la racine ne portait pas cette regle'
+$doc = $null
+Assert-BlockPosedInRoot 'A10' $c $beforeText ([ref]$doc)
+if ($null -ne $doc) {
+    $rootRules = @($doc.SelectNodes('/configuration/system.webServer/rewrite/rules/rule'))
+    Assert-That ($rootRules.Count -eq 1 -and $rootRules[0].GetAttribute('name') -ceq 'HTTP to HTTPS') 'A10 la racine porte UNE regle, « HTTP to HTTPS » (celle du gabarit : bloc identique ci-dessus)'
+    $locationRules = @($doc.SelectNodes('/configuration/location/system.webServer/rewrite/rules/rule'))
+    Assert-That ($locationRules.Count -eq 1 -and $locationRules[0].SelectSingleNode('match').GetAttribute('url') -ceq 'shop/(.*)') 'A10 la regle du <location> est intacte'
+}
+$shaPosed = Get-Sha $c.Config
+$r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present')
+Assert-ExitCode $r 0 'A10 rejeu'
+Assert-Contains $r 'DEJA POSEE' 'A10 rejeu = deja posee (relue en RACINE)'
+Assert-That ((Get-Sha $c.Config) -ceq $shaPosed) 'A10 rejeu sans ecriture'
+
+Write-Output '== A11 : <system.webServer> en commentaire AVANT la racine ==========='
+# Les lignes <system.webServer> et </system.webServer> du commentaire sont deux candidats de
+# plus. La racine n est retenue que si sa tranche, analysee seule, est l element que le XML
+# a trouve : l insertion tombe dans la vraie racine, apres la fin du commentaire.
+$commentEndLine = Get-LineNumber $CommentedServerBody '-->' 1
+$realHttpLine = Get-LineNumber $CommentedServerBody '</httpProtocol>' 1
+Assert-That ($commentEndLine -gt 0 -and $realHttpLine -gt $commentEndLine -and (Get-LineNumber $CommentedServerBody '<system.webServer>' 2) -gt $commentEndLine) 'A11 fixture : un <system.webServer> en commentaire, puis la racine'
+$c = New-Case 'a11-commented-server' $CommentedServerBody
+$r = Invoke-Tool @('-Root', $c.Served, '-ModuleProbe', 'present')
+Assert-ExitCode $r 0 'A11 essai a blanc'
+Assert-Contains $r ('position : ligne {0}, juste apres </httpProtocol>' -f $realHttpLine) 'A11 ancre = le </httpProtocol> de la vraie racine'
+Assert-Contains $r ('<system.webServer> de racine : lignes {0} a {1}' -f (Get-LineNumber $CommentedServerBody '<system.webServer>' 2), (Get-LineNumber $CommentedServerBody '</system.webServer>' 2)) 'A11 tranche de racine identifiee : la 2e paire, pas le commentaire'
+$c = New-Case 'a11-commented-server-apply' $CommentedServerBody
+$beforeText = [IO.File]::ReadAllText($c.Config, [Text.Encoding]::UTF8)
+$r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present')
+Assert-ExitCode $r 0 'A11 pose'
+$doc = $null
+Assert-BlockPosedInRoot 'A11' $c $beforeText ([ref]$doc)
+if ($null -ne $doc) {
+    Assert-That (@($doc.SelectNodes('/configuration/system.webServer/rewrite/rules/rule')).Count -eq 1) 'A11 la vraie racine porte la regle'
+}
 
 Write-Output '== M1 : module URL Rewrite ABSENT (mutant exige) ======================'
 $c = New-Case 'm1-nomodule' $BaseBody
@@ -721,6 +1080,37 @@ Assert-That $xmlOk 'M21 fixture : decode avec perte, le fichier reste du XML VAL
 $shaBefore = Get-Sha $c.Config
 $r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present')
 Assert-Refused 'M21' $r 2 "ne se relit pas a l'identique" $c $shaBefore
+
+Write-Output '== M23 : <system.webServer> de racine pas seul sur sa ligne ==========='
+# W2-42 (3). L element de racine est lisible en XML (l axe de racine le trouve) et
+# introuvable en LIGNE : l outil n ecrit pas a un endroit qu il ne sait pas nommer.
+try { $doc = New-Object System.Xml.XmlDocument; $doc.LoadXml(($InlineServerBody -replace "`r?`n", "`r`n")); $xmlOk = $true } catch { $xmlOk = $false }
+Assert-That $xmlOk 'M23 fixture : XML VALIDE (ce n est donc pas l analyse XML qui refuse)'
+$c = New-Case 'm23-inline-server' $InlineServerBody
+$shaBefore = Get-Sha $c.Config
+$r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present')
+Assert-Refused 'M23' $r 2 'de racine est introuvable en texte \(lignes <system.webServer> : 0, </system.webServer> : 0\)' $c $shaBefore
+
+Write-Output '== M24 : deux <system.webServer> enfants directs de <configuration> ====='
+# Ambigu en RACINE : refus, et le <system.webServer> du <location> est compte a part.
+try { $doc = New-Object System.Xml.XmlDocument; $doc.LoadXml(($TwoRootServerBody -replace "`r?`n", "`r`n")); $xmlOk = $true } catch { $xmlOk = $false }
+Assert-That $xmlOk 'M24 fixture : XML VALIDE (ce n est donc pas l analyse XML qui refuse)'
+$c = New-Case 'm24-two-root-server' $TwoRootServerBody
+$shaBefore = Get-Sha $c.Config
+$r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present')
+Assert-Refused 'M24' $r 2 'on attend exactement un <system.webServer> \(trouve 2\)' $c $shaBefore
+Assert-Contains $r '1 <system.webServer> sans etre enfant direct de <configuration>' 'M24 nomme le <system.webServer> du <location>, compte a part'
+
+Write-Output '== M25 : <system.webServer> seulement sous <location> ================='
+# Aucune racine : refus. L axe descendant, lui, en lisait UN -- celui du <location> -- et
+# prenait un <location> pour la racine.
+try { $doc = New-Object System.Xml.XmlDocument; $doc.LoadXml(($LocationOnlyBody -replace "`r?`n", "`r`n")); $xmlOk = $true } catch { $xmlOk = $false }
+Assert-That $xmlOk 'M25 fixture : XML VALIDE (ce n est donc pas l analyse XML qui refuse)'
+$c = New-Case 'm25-location-only' $LocationOnlyBody
+$shaBefore = Get-Sha $c.Config
+$r = Invoke-Tool @('-Root', $c.Served, '-BackupDir', $c.Backups, '-Apply', '-ModuleProbe', 'present')
+Assert-Refused 'M25' $r 2 'on attend exactement un <system.webServer> \(trouve 0\)' $c $shaBefore
+Assert-Contains $r '1 <system.webServer> sans etre enfant direct de <configuration>' 'M25 nomme le <system.webServer> du <location> (il n est pas la racine)'
 
 # ===========================================================================
 # --- P : la sonde REELLE du module (-ModuleProbe auto) ----------------------
@@ -1126,11 +1516,13 @@ else { Assert-That $true 'M22 non applicable (module de droits : Windows seuleme
 # s'executer -- une condition devenue fausse, une plateforme qui saute un bloc -- laisserait
 # la CI VERTE en comptant moins. Ce controle ne compte pas dans le total : il PORTE sur le
 # total, et il rougit le banc si le compte tombe sous le plancher.
-# Deux planchers, deux mesures : Windows en joue 250 (243 sous Windows PowerShell 5.1), la CI
-# ubuntu 196 (DERIVE : 185 mesures + les 11 controles de P5 ; le bloc descripteur -- A2, M22,
-# P4, R1 a R6 -- est declare non applicable la-bas). Un plancher unique de 200 rougissait la
-# CI sur un banc SAIN : mesure 2026-12-06, run 47594772661, 175/175 verts.
-$script:Floor = $(if ($script:OnWindows) { 200 } else { 160 })
+# Deux planchers, deux mesures : Windows en joue 324 (317 sous Windows PowerShell 5.1), la CI
+# ubuntu 270 (DERIVE : 196 + les 74 controles de A8 a A11 et M23 a M25, sans partie reservee
+# a Windows ; le bloc descripteur -- A2, M22, P4, R1 a R6 -- est declare non applicable la-bas).
+# Mesures du 07/12 (W2-42 (3)) : 324 et 317 joues sur le siege ; avant, 250 et 243.
+# Un plancher unique de 200 rougissait la CI sur un banc SAIN : mesure 2026-12-06, run
+# 47594772661, 175/175 verts.
+$script:Floor = $(if ($script:OnWindows) { 274 } else { 234 })
 if ($script:Checks -lt $script:Floor) {
     $script:Failures.Add(('plancher anti-effondrement : {0} controles joues, {1} attendus au moins' -f $script:Checks, $script:Floor))
     Write-Output ('  [ROUGE] plancher anti-effondrement : {0} controles joues, {1} attendus au moins' -f $script:Checks, $script:Floor)

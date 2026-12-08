@@ -33,8 +33,8 @@ La pose à la main est une famille d'incidents connue :
 | Fichier | Rôle |
 |---|---|
 | [`2173-w242-pose-redirection-https.ps1`](2173-w242-pose-redirection-https.ps1) | **l'outil de pose** — essai à blanc par défaut, `-Apply` écrit |
-| [`2173-w242-pose-redirection-https-autotest.ps1`](2173-w242-pose-redirection-https-autotest.ps1) | le banc : **43 fixtures jetables**, **250 contrôles** sous PowerShell 7 (243 sous 5.1 : le cas P3 y est déclaré non applicable, voir §8) |
-| [`tools/2173-w242-mutant-campaign.py`](../../tools/2173-w242-mutant-campaign.py) | **la campagne de mutants** : chaque mutant porte son ancre unique, sa forme mutante et le cas du banc qui doit le tuer. C'est elle qui rend le compte de §7 **rejouable** par une commande |
+| [`2173-w242-pose-redirection-https-autotest.ps1`](2173-w242-pose-redirection-https-autotest.ps1) | le banc : **52 fixtures jetables**, **324 contrôles** sous PowerShell 7 (317 sous 5.1 : le cas P3 y est déclaré non applicable, voir §8) — depuis le 07/12 (§10) ; à la livraison du 05/12 : 43 / 250 et 42 / 243 |
+| [`tools/2173-w242-mutant-campaign.py`](../../tools/2173-w242-mutant-campaign.py) | **la campagne de mutants** : **43 mutants** (38 à la livraison, 5 ajoutés le 07/12 — §10.4) ; chaque mutant porte son ancre unique, sa forme mutante et le cas du banc qui doit le tuer. C'est elle qui rend le compte de §7 **rejouable** par une commande |
 | [`2398-acl-preserve.ps1`](2398-acl-preserve.ps1) | le module de descripteur, **réutilisé** (une seule implémentation, déjà éprouvée) |
 
 Le gabarit lu est `DNNPlatform/web.config.example` ; la règle écrite est **la tranche de ce
@@ -60,8 +60,9 @@ gabarit**, indentation comprise — l'outil ne reformate rien.
 3. **Idempotence.** Règle déjà présente **au contenu du gabarit** → code 0, aucune écriture.
    Règle du même nom **au contenu différent** → refus (code 3) avec le **diff champ par champ**.
 4. **Garde d'identité.** Après insertion, retirer l'insertion redonne **exactement** le texte
-   d'origine (comparaison ordinale) ; puis relecture XML, unicité de `<system.webServer>`,
-   `<rewrite>`, `<rules>`, et sémantique de la règle lue égale à celle du gabarit. La garde
+   d'origine (comparaison ordinale) ; puis relecture XML, unicité du `<system.webServer>` **de
+   racine** (enfant direct de `<configuration>` — les `<location>` en portent d'autres, ignorés :
+   §10), unicité de `<rewrite>`, `<rules>`, et sémantique de la règle lue égale à celle du gabarit. La garde
    d'encodage compare des **octets**, pas des chaînes : décoder puis ré-encoder peut rendre la
    même chaîne en ayant perdu un octet (U+FFFD), et une garde écrite sur les chaînes ne pouvait
    donc **jamais** refuser — mesuré le 2026-12-06, cf. §7.
@@ -140,13 +141,15 @@ La seconde ligne **est** le contrôle : chaque sauvegarde est vérifiée par emp
 
 **250 contrôles sur 43 fixtures jetables**, PASS sur **PowerShell 7.6.10** et sur **Windows
 PowerShell 5.1.26100.9818** (**243 / 42** sous 5.1 : le cas P3 y est déclaré non applicable).
+*Mesure du 2026-12-06, à la livraison du banc.* Depuis le 07/12 (§10) : **324 / 52** sous
+PowerShell 7.7.0 et **317 / 51** sous Windows PowerShell 5.1.26100.33822.
 Chaque refus est **doublé d'un cas positif du même instrument** : un refus ne prouve rien si
 l'instrument ne sait pas dire oui.
 
 | Groupe | Fixtures | Ce qu'il éprouve |
 |---|---|---|
-| **A** | 6 | cas positifs : essai à blanc sans écriture, pose octet pour octet, idempotence et descripteur inchangé (rejoués sur la fixture d'A2), `<rewrite>` préexistant, ancre de repli sans `</httpProtocol>`, fichier sans BOM, fichier UTF-16LE, BOM UTF-8 reproduit |
-| **M** | 22 | **un refus par garde** : M1 module absent (500.19) · M2 conflit de nom (code 3) · M3 exemption ACME en **deux** formes · M4 sauvegarde dans l'arbre servi · M5 XML cassé · M6 deux `<rewrite>` · M7 fins de ligne · M8 sonde indéterminée · M9 `web.config` absent · M10 règle déjà posée sans module · M11 `-Apply` sans `-BackupDir` · M12 dossier de sauvegarde inexistant · M13 gabarit introuvable · M14 racine absente · M15 gabarit à deux `<rewrite>` · M16 sans `<system.webServer>` · M17 sans `<rules>` · M18 deux règles de même nom · M19 fins de ligne mixtes · M20 ancre ambiguë · M21 octets non décodables · M22 module de droits absent |
+| **A** | 6 (12 depuis le 07/12) | cas positifs : essai à blanc sans écriture, pose octet pour octet, idempotence et descripteur inchangé (rejoués sur la fixture d'A2), `<rewrite>` préexistant, ancre de repli sans `</httpProtocol>`, fichier sans BOM, fichier UTF-16LE, BOM UTF-8 reproduit ; depuis le 07/12, **A8 à A11 : la règle se pose dans le `<system.webServer>` de racine d'un fichier servi qui en porte un par `<location>`** (§10.3) |
+| **M** | 22 (25 depuis le 07/12) | **un refus par garde** : M1 module absent (500.19) · M2 conflit de nom (code 3) · M3 exemption ACME en **deux** formes · M4 sauvegarde dans l'arbre servi · M5 XML cassé · M6 deux `<rewrite>` · M7 fins de ligne · M8 sonde indéterminée · M9 `web.config` absent · M10 règle déjà posée sans module · M11 `-Apply` sans `-BackupDir` · M12 dossier de sauvegarde inexistant · M13 gabarit introuvable · M14 racine absente · M15 gabarit à deux `<rewrite>` · M16 sans `<system.webServer>` · M17 sans `<rules>` · M18 deux règles de même nom · M19 fins de ligne mixtes · M20 ancre ambiguë · M21 octets non décodables · M22 module de droits absent · depuis le 07/12, **M23 racine pas seule sur sa ligne · M24 deux `<system.webServer>` de racine · M25 `<system.webServer>` seulement sous `<location>`** (§10.3) |
 | **P** | 6 | la sonde **réelle** (`-ModuleProbe auto`) sur un dossier Windows et une ruche de registre **factices** : schéma présent, rien du tout, ni `windir`, clé de registre seule, et **P5 le seam d'auto-test défini pendant une POSE** (refus), doublé de son contrôle positif — sans la variable, la même pose passe |
 | **G** | 3 | la garde « `web.config` suivi par git » : dépôt réel (refus), `git` **absent du PATH** (non évaluable, imprimé, pas de refus), `.git` **fichier** pointant vers un gitdir absent |
 | **R** | 6 | le retour arrière, par un module de droits **factice** : R1 remplacement fait puis échec · R2 refus **avant** écriture · R3 droits non remissables · R4 octets dérivés · **R5 droits perdus SILENCIEUSEMENT** (la remise ne fait rien et ne lève pas : seule la relecture peut le dire) · **R6 le module rend la main SANS lever** (aucun signal ne vient de lui : seul le descripteur **relu par l'outil** peut le dire) |
@@ -156,11 +159,12 @@ le plancher — une condition devenue fausse, une plateforme qui saute un bloc �
 au lieu de compter moins en silence. Il ne s'ajoute pas au total : il **porte** sur lui. Deux
 planchers, deux mesures : **200 sur Windows** (250 joués), **160 sur la CI ubuntu** (196 joués,
 **mesurés** au run 47671489255 du 2026-12-06 — voir §9 — le bloc descripteur, A2/M22/P4/R1–R6, y
-est déclaré non applicable). Un
+est déclaré non applicable). Depuis le 07/12 (§10.5) : **274 sur Windows** (324 et 317 joués),
+**234 sur la CI** (270 attendus, dérivés jusqu'à la mesure de la PR). Un
 plancher unique de 200 rougissait la CI sur un banc **sain** : mesuré le 2026-12-06 (run
 47594772661, 175/175 verts, seul le plancher rouge) — c'est le plancher qui était faux, pas le banc.
 
-### Les mutants d'implémentation — **38 mutants, rejouables par une commande** (mesure 2026-12-06)
+### Les mutants d'implémentation — **43 mutants, rejouables par une commande** (38 mesurés le 2026-12-06, 5 ajoutés le 2026-12-07)
 
 La fiche annonçait « 37 joués, 37 tués » sans dire **comment** on recompte ce chiffre : aucun
 fichier du dépôt ne portait l'ancre de chaque mutant, sa forme mutante, ni le cas qui doit le
@@ -171,6 +175,7 @@ python -I tools/2173-w242-mutant-campaign.py                    # la campagne co
 python -I tools/2173-w242-mutant-campaign.py --shell powershell  # sous Windows PowerShell 5.1
 python -I tools/2173-w242-mutant-campaign.py --profil ci        # le sous-ensemble rejoué en CI
 python -I tools/2173-w242-mutant-campaign.py --ids x1-relecture-descripteur-desactivee
+python -I tools/2173-w242-mutant-campaign.py --profil tous      # tout, y compris ce que le harnais déclare hors périmètre (§10.5)
 ```
 
 Le dépôt n'est **jamais** touché : l'outil, le banc, le module de droits et le gabarit sont
@@ -231,6 +236,11 @@ déclaré non applicable sous 5.1.*
 | `tranche-ecrite-sans-son-saut-de-ligne` | outil | La tranche ecrite perd son saut de ligne final | `A2\|A6` | toutes |
 | `bom-perdu-a-l-ecriture` | outil | Le BOM du fichier servi est perdu a l ecriture | `A2` | toutes |
 | `rejeu-traite-comme-conflit` | outil | Le rejeu est traite comme un conflit : l idempotence est cassee | `A3\|A5` | toutes |
+| `l1-racine-lue-par-axe-descendant` | outil | Avant le 07/12 : tous les descendants lus comme racine (17 dans le fichier de production, refuse en code 2) | `A8` | toutes (CI) |
+| `l2-racine-relue-par-axe-descendant` | outil | Relecture apres insertion sur l axe descendant : la pose juste est refusee en code 4 | `A8` | toutes (CI) |
+| `l3-ancres-cherchees-dans-tout-le-fichier` | outil | Ancres cherchees hors de la racine : ancre ambigue, ou DERNIER `</rewrite>` du fichier pris (celui d un `<location>`) | `A8` | toutes (CI) |
+| `l4-tranche-de-racine-non-verifiee` | outil | La premiere paire bien formee est prise pour la racine : un `<system.webServer>` en commentaire devient la racine | `A11` | toutes |
+| `l5-racine-introuvable-acceptee` | outil | Refus devenu un ecrit : l outil continue sans tranche de racine | `M23` | toutes |
 
 Trois mutations ont dû être **écrites autrement** pour pouvoir rougir, et c'est une mesure en
 soi : le mutant qui **supprime** le `Fail` d'un garde laisse le message imprimé et un garde
@@ -360,3 +370,138 @@ po-2024 du 2026-12-06, branche `fix/2173-banc-g4-r6`) :
 | Banc exécuté | **250 contrôles / 43 fixtures** verts sous PowerShell 7.6.10, **243 / 42** sous Windows PowerShell 5.1 (mesuré le 2026-12-06 après P5 et R6 : +19 contrôles, +3 fixtures par rapport à 231 / 40) ; la campagne de mutants se rejoue par `python -I tools/2173-w242-mutant-campaign.py`, compte en §7 |
 | Ce que la CI garde, et ce qu'elle ne garde pas | le job `w2-42-pose-redirection-autotest` rejoue le banc sous **pwsh sur ubuntu**, où **196 contrôles** s'exécutent (**mesuré** au run 47671489255 du 2026-12-06 : `AUTOTEST: PASS (196 controles, 35 fixtures)`, témoin vert de la campagne inclus ; avant ce run, le chiffre était **dérivé** — 185 mesurés dans le log du job de la tête du 2026-12-06, run 47619055723, + les 11 contrôles de P5, qui ne dépendent pas de la plateforme) : il ne voit **ni** la moitié descripteur (A2, M22, R1 à R6 : Windows seulement), **ni** Windows PowerShell 5.1. Les chiffres ci-dessus sont une **mesure du siège**, pas ce que la CI rejoue. Un **plancher anti-effondrement** (200 sur Windows, 160 sur la CI) empêche en revanche une CI verte qui compterait moins. La CI rejoue en outre **deux mutants de la campagne** (le motif git insensible à la casse et le refus de poser sur un verdict fabriqué) — mesurés sur ubuntu au même run : `CAMPAGNE: PASS (2 mutants joues, 2 tues, 0 hors perimetre)` ; la campagne complète reste une commande locale : elle est lente |
 | Pose en production | **non faite** — geste de web2, après essai à blanc |
+| Révision du 07/12 — W2-42 (3) | le `<system.webServer>` de **racine** : outil (trois sites), banc (+9 fixtures, +74 contrôles), campagne (+5 mutants) — branche `fix/2173-w242-pose-racine-system-webserver` (web2), contre-revue po-2024 ; détail §10 |
+| Banc exécuté (07/12) | **324 contrôles / 52 fixtures** sous PowerShell 7.7.0 et **317 / 51** sous Windows PowerShell 5.1.26100.33822, mesurés sur le siège web2 ; la CI attend **270 / 44** (**dérivés**, §10.5) |
+| Épingles du fichier servi (07/12, lecture seule) | 75 733 o ; `<system.webServer>` de racine L80–143 ; `</httpProtocol>` L142 ; seize `<location>` (L982 à L1092) ; essai à blanc de l'outil corrigé : code 0, `position : ligne 142, juste apres </httpProtocol>`, 640 caractères, et « 16 autre(s), non enfants directs de <configuration> : ignores » — §10.6 |
+
+## 10. Addendum du 2026-12-07 — W2-42 (3) : le `<system.webServer>` de **racine**
+
+**Grain web2**, sur la décision d'ai-01 du 07/12 (#458, ligne W2-42 (3)) : web2 corrige les XPath de
+l'outil — le `system.webServer` **enfant direct de `<configuration>`** — et ajoute dans la même PR
+le cas de banc (`system.webServer` sous `<location>`) et le mutant qui tue la régression ;
+contre-revue po-2024, propriétaire du banc. **Rien n'est posé** : l'outil corrigé doit être fusionné
+avant la pose (§5).
+
+### 10.1 Le défaut, mesuré
+
+L'essai à blanc du 06/12 sur le fichier servi a rendu `[REFUS] on attend exactement un
+<system.webServer> (trouve 17). RESULTAT: 2`. Ce fichier porte **un** `<system.webServer>` enfant
+direct de `<configuration>` et **seize** autres, un par `<location>` : une forme saine, que le banc
+ne connaissait pas — toutes ses fixtures n'en avaient qu'un.
+
+### 10.2 Trois sites, pas deux
+
+La décision nomme deux lignes, les deux XPath. Le code en comptait **trois** : corrigés les deux
+premiers, le troisième aurait refusé juste après, sur le fichier servi (dix-sept lignes
+`<system.webServer>`, dix-sept lignes `</system.webServer>`).
+
+| Site | Avant le 07/12 | Depuis le 07/12 |
+|---|---|---|
+| Lecture (XPath) | `//*[local-name()="system.webServer"]` — tous les descendants : 17 sur le fichier servi | `/*[local-name()="configuration"]/*[local-name()="system.webServer"]` — l'enfant direct. Les autres sont comptés à part et nommés par une ligne `[INFO]` quand le compte de racine est mauvais |
+| Plan d'insertion (texte) | une seule ligne `<system.webServer>` et une seule `</system.webServer>` dans **tout** le fichier, refus sinon ; ancres `</httpProtocol>`, `</rewrite>`, `</rules>` cherchées dans **tout** le fichier | la tranche de racine est **identifiée** — chaque paire (ouvrante, fermante) est essayée, une paire n'est retenue que si sa tranche, analysée seule, est exactement l'élément que le XML a trouvé ; les ancres se cherchent dans cette tranche seule |
+| Relecture après insertion (XPath) | même axe descendant | même axe qu'à la lecture |
+
+Deux conséquences, l'une et l'autre visées par un cas de banc. Avec le seul XPath de lecture
+corrigé, un fichier servi portant un `</httpProtocol>` **dans un `<location>`** aurait été refusé
+(ancre ambiguë) ; portant un `<rewrite>` dans un `<location>` placé **après** la racine, la règle
+aurait été composée **dans ce `<location>`** — le plan prenait le dernier `</rewrite>` du fichier —,
+ce que la relecture refusait en code 4.
+
+Un refus est **nouveau** : le `<system.webServer>` de racine introuvable en texte — pas seul sur sa
+ligne —, code 2, cause nommée (M23). Deux refus **disparaissent** (« ouvrant introuvable ou
+multiple », « fermant introuvable ou multiple ») : ils n'avaient ni cas ni mutant, et refusaient
+précisément le fichier de production.
+
+**Limite, dite.** Si un commentaire porte une copie **octet pour octet** de l'élément de racine,
+placée avant lui, la copie est retenue pour la racine ; la relecture après insertion refuse alors la
+pose (code 4, aucune écriture) : l'outil se trompe du côté **fermé**. Aucune fixture ne fabrique ce
+cas.
+
+### 10.3 Cas de banc ajoutés — 9 fixtures, 74 contrôles
+
+| Cas | Fixture | Ce qu'il éprouve |
+|---|---|---|
+| **A8** | racine sans `<rewrite>` ; un `<location>` portant un `</httpProtocol>`, un autre un `<rewrite>` | essai à blanc, pose, rejeu : la règle est dans la **racine**, à la ligne du `</httpProtocol>` de racine — numéro **calculé sur la fixture avant l'appel** ; retirer l'insertion redonne l'original, `<location>` compris ; les règles des `<location>` sont intactes |
+| **A9** | `<rewrite>` en racine ; un `<location>` **avant** et un **après**, tous deux avec des règles | la règle est ajoutée au `<rules>` de **racine** (le deuxième `</rules>` du fichier) ; celles des `<location>` sont intactes |
+| **A10** | règle de même nom **dans un `<location>` seulement** | ni conflit ni « déjà posée » : la règle se pose en racine, celle du `<location>` n'est pas touchée, le rejeu dit « déjà posée » |
+| **A11** | `<system.webServer>` **en commentaire avant** la racine | la racine identifiée est la vraie (deuxième paire) ; l'insertion tombe après la fin du commentaire |
+| **M23** | racine pas seule sur sa ligne | refus, cause nommée |
+| **M24** | deux `<system.webServer>` enfants directs | refus « (trouvé 2) » ; celui du `<location>` est compté à part |
+| **M25** | `<system.webServer>` **seulement** sous `<location>` | refus « (trouvé 0) » — avant, l'axe descendant en lisait un et prenait un `<location>` pour la racine |
+
+Deux défauts de **l'instrument**, trouvés et corrigés en écrivant ces cas (ils sont dans les
+commentaires du banc) : un assistant qui rend une valeur **par le pipeline** capture les `[ROUGE]`
+de ses propres assertions — le cas plantait sans dire pourquoi ; et les variables PowerShell étant
+insensibles à la casse, un paramètre `[ref]$Doc` et une locale `$doc` n'en font qu'une — le cas
+rougissait sur « XML valide » alors que le fichier l'était.
+
+### 10.4 Mutants ajoutés — 5, la campagne en compte 43
+
+| Mutant | Ce qu'il remet | Doit rougir sur | Mesuré le 07/12 (PowerShell 7.7.0) |
+|---|---|---|---|
+| `l1-racine-lue-par-axe-descendant` | l'axe descendant à la lecture — **le défaut d'origine** | `A8` | tué : `A8 essai a blanc : sortie 2, attendue 0` |
+| `l2-racine-relue-par-axe-descendant` | l'axe descendant à la relecture | `A8` | tué : `A8 essai a blanc : sortie 4, attendue 0` |
+| `l3-ancres-cherchees-dans-tout-le-fichier` | les ancres cherchées dans tout le fichier | `A8` | tué : `A8 essai a blanc : sortie 2, attendue 0` |
+| `l4-tranche-de-racine-non-verifiee` | la première paire bien formée prise pour la racine | `A11` | tué : `A11 essai a blanc : sortie 4, attendue 0` |
+| `l5-racine-introuvable-acceptee` | le refus devenu un écrit | `M23` | tué : `M23 : refus : sortie -1, attendue 2` |
+
+Mesure du 07/12 sur le siège web2 (PowerShell 7.7.0), sur la version finale, en deux passages :
+
+- la campagne complète (`python -X utf8 -I tools/2173-w242-mutant-campaign.py`, 20:46:54 → 21:02:10 UTC) :
+  `CAMPAGNE: PASS (37 mutants joues, 37 tues, 6 hors perimetre)`, témoin vert (**324 contrôles, 52 fixtures**). Les
+  cinq mutants `l` sont tués, avec les libellés du tableau ; les six écartés sont les mutants à cas tueur Windows
+  seulement, que le harnais n'a pas joués sur ce siège (§10.5) ;
+- ces six, rejoués à part (`--profil tous --ids x1-relecture-descripteur-desactivee,m22-module-de-droits-absent-accepte,`
+  `p4-registre-ignore,r12-remise-du-descripteur-jamais-tentee,r13-octets-de-la-sauvegarde-jamais-rendus,`
+  `r5-droits-annonces-sans-relecture`, 21:09:41 → 21:12:31 UTC) : `CAMPAGNE: PASS (6 mutants joues, 6 tues,`
+  `0 hors perimetre)`.
+
+Soit **43 mutants joués, 43 tués**, mesurés en deux passages sur ce siège. `l1`, `l2` et `l3` portent `ci: True` :
+le sous-ensemble rejoué en CI passe de deux mutants à cinq.
+
+### 10.5 Comptes
+
+| Mesure | Livraison (05/12–06/12) | 07/12, siège web2 |
+|---|---|---|
+| Banc, PowerShell 7 | 250 contrôles / 43 fixtures (7.6.10) | **324 / 52** (7.7.0), mesuré |
+| Banc, Windows PowerShell 5.1 | 243 / 42 | **317 / 51** (5.1.26100.33822), mesuré |
+| Banc, CI ubuntu | 196 / 35, mesuré | 270 / 44, **dérivés** : +74 contrôles et +9 fixtures, aucune partie réservée à Windows — la mesure de la PR fait foi |
+| Plancher anti-effondrement | 200 (Windows) / 160 (CI) | **274 / 234** |
+| Campagne | 38 mutants | **43 mutants** ; 43 joués, 43 tués sur le siège web2 (37 + 6, §10.4) |
+
+À recompter : `pwsh -NoProfile -File docs/dnn/2173-w242-pose-redirection-https-autotest.ps1` (ligne
+`AUTOTEST:` finale), `powershell.exe -NoProfile -File` pour 5.1, puis la campagne (§7).
+
+**Trouvé en mesurant, hors de ce grain — signalé à po-2024 (propriétaire du harnais, P24-93).** Sur le siège
+web2, le harnais lit la plateforme comme `PowerShell None, None` et **ne joue pas** les six mutants à cas tueur
+Windows seulement — sur une machine Windows : mesuré sur la campagne complète ci-dessus (`6 hors perimetre`), et
+isolément (`--ids m22-module-de-droits-absent-accepte` : `HORS PERIMETRE`, puis `CAMPAGNE: PASS (0 mutants joues,
+0 tues, 1 hors perimetre)`). **Cause mesurée** (les octets de la ligne de bilan du banc, 07/12) : la source du banc
+imprime `— PowerShell` (tiret cadratin) ; la sortie émise par `pwsh` comme par `powershell.exe` ne contient **aucun
+octet au-dessus de 127** et porte `fixtures) - PowerShell 7.7.0, Windows`. PowerShell transcode sa sortie dans la page
+de code de la console (ici `GetOEMCP` = 437, où le tiret cadratin n'existe pas : il devient un tiret ASCII), alors que
+`plateforme_de()` exige le cadratin. Cela ne dépend pas de l'option `-X utf8` de Python (mesuré dans les deux cas).
+Deux remèdes, à la main du propriétaire de la campagne : lire la ligne de bilan **sans dépendre de ce caractère**, et
+**refuser** une plateforme illisible au lieu de déclarer les mutants Windows hors périmètre. D'ici là, `--profil tous`
+les joue.
+
+### 10.6 Épingles re-mesurées sur le fichier servi (lecture seule, 07/12, 20:33–20:34 UTC)
+
+Faits de structure seulement — ni valeur, ni contenu, ni empreinte. Instrument : lecture binaire,
+puis l'essai à blanc de l'outil corrigé **sans `-Apply`** ; le fichier servi est relu après et
+comparé octet pour octet (identique).
+
+| Épingle | Mesure |
+|---|---|
+| Taille | 75 733 octets (l'épingle 1105), BOM UTF-8, CRLF, 1 094 lignes |
+| `<system.webServer>` de racine | ouvrant L80, fermant L143 |
+| Autres `<system.webServer>` | 16, un par `<location>` (L983 à L1088) |
+| `</httpProtocol>` | une seule ligne, **L142** ; aucun `<rewrite>` ni `<rules>` dans le fichier |
+| Outil corrigé, essai à blanc | code 0 — `[INFO] servi : <system.webServer> de racine : lignes 80 a 143 ; 16 autre(s), non enfants directs de <configuration> : ignores`, `[INFO] position : ligne 142, juste apres </httpProtocol>`, `[INFO] insere : 640 caracteres`, `[INFO] module URL Rewrite : present` (sonde réelle : registre, schéma IIS, `appcmd`), `[OK] essai a blanc concluant` |
+| Après la pose — **dérivé**, à re-mesurer | 76 373 octets (75 733 + 640, la tranche insérée est ASCII), 1 107 lignes (+13) ; la racine ferme L156 ; les `<location>` commencent à L995 |
+
+La pose reste un geste de fenêtre de web2, **après** la fusion de l'outil corrigé : sauvegarde hors
+de l'arbre servi, module contrôlé **avant** le geste (procédure du gel #972), `http://` → `301`
+vers `https://`, `/.well-known/acme-challenge/` non redirigé. Effet de bord annoncé : la taille
+servie change, l'épingle 1105 (`75733`) est à mettre à jour **après** la pose, et la sonde
+`tools/2173-http-https-probe.py` change de verdict.
