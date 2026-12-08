@@ -46,8 +46,8 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// The witness produces the exception WITHOUT waiting for the HttpClient timeout (30 s per
 		/// attempt): the server accepts the connection, reads the request and drops the socket
 		/// without writing a byte, so the client sees <see cref="System.Net.Http.HttpRequestException"/>
-		/// in milliseconds — measured below, bounded by <see cref="UtilityExtensions.HttpDownloadTimeout"/>
-		/// like every other test of this class.
+		/// in milliseconds — measured below. The guard is the same in every test of this class since
+		/// P24-106: it counts what the server answered, never how long the call took.
 		/// No production code changes; the delay is injected, as the bench already does.
 		/// Measured on the mutants, 2026-12-08 (explicit build, then --no-build, DLL freshness checked):
 		/// <c>&gt;=</c> → <c>&gt;</c> is killed by the persistent-drop test below
@@ -119,7 +119,8 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					$"{ExceptionWitnessIterations} iterations of drop, drop, answer-on-the-last-authorised-attempt ({Report(server, worst)})");
 				server.RequestCount.Should().Be(3 * ExceptionWitnessIterations,
 					$"{ExceptionWitnessIterations} iterations, each exactly 3 attempts — the count is derived, not assumed ({Report(server, worst)})");
-				AssertNoAttemptExpired(worst, server);
+				// One answer per iteration: the last authorised attempt is the only one that is answered.
+				AssertNoAttemptLeftUnanswered(ExceptionWitnessIterations, server, worst);
 			}
 			finally
 			{
@@ -144,7 +145,9 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				server.RequestCount.Should().Be(3,
 					$"initial attempt + 2 retries, then give up ({Report(server, elapsed)})");
 				server.ConnectionCount.Should().Be(3, $"one connection per attempt ({Report(server, elapsed)})");
-				AssertNoAttemptExpired(elapsed, server);
+				// No answer at all: every attempt is dropped by design. A count of 1 or more here would
+				// mean the drop path answered something — a different bench, not this contract.
+				AssertNoAttemptLeftUnanswered(0, server, elapsed);
 			}
 			finally
 			{
@@ -162,7 +165,8 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			payload.Should().NotBeNull($"the third attempt succeeds — it is the last one the budget authorises ({Report(server, elapsed)})");
 			Encoding.UTF8.GetString(payload.Content).Should().Contain("\"ok\"");
 			server.RequestCount.Should().Be(3, $"the transient 503s are retried through ({Report(server, elapsed)})");
-			AssertNoAttemptExpired(elapsed, server);
+			// Three attempts read, three committed answers — 503, 503, 200.
+			AssertNoAttemptLeftUnanswered(3, server, elapsed);
 		}
 
 		[Fact]
@@ -175,7 +179,10 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			payload.Should().BeNull("a persistent failure must surface as null, not as an exception");
 			server.RequestCount.Should().Be(3,
 				$"initial attempt + 2 retries, then give up — {Report(server, elapsed)} (a request on a connection that never arrived means the client timed out before reaching the server)");
-			AssertNoAttemptExpired(elapsed, server);
+			// The C1 witness, now load-independent: three 503s answered. If the third attempt had been
+			// read and left unanswered, the payload would still be null and RequestCount still 3 — only
+			// this count separates the give-up branch from an expiry.
+			AssertNoAttemptLeftUnanswered(3, server, elapsed);
 		}
 
 		[Fact]
@@ -187,7 +194,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 			payload.Should().BeNull();
 			server.RequestCount.Should().Be(1, $"404 is permanent — a retry would only add a 30 s delay before the same verdict ({Report(server, elapsed)})");
-			AssertNoAttemptExpired(elapsed, server);
+			AssertNoAttemptLeftUnanswered(1, server, elapsed);
 		}
 
 		[Fact]
@@ -228,24 +235,40 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 			(await act.Should().ThrowAsync<InvalidOperationException>())
 				.WithMessage($"*{KnownCardSets.Scenarii}*{server.Url}template.json*");
-			AssertNoAttemptExpired(elapsed, server);
+			AssertNoAttemptLeftUnanswered(1, server, elapsed);
 		}
 
 		/// <summary>
-		/// #2499 (counter-review of #2555, C1): "N requests on M connections" is blind to time.
-		/// Measured 2026-12-07: a third attempt that REACHES the server and is never answered
-		/// leaves RequestCount = 3 and a null payload once the HttpClient timeout has run out —
-		/// the persistent-503 test stayed green, 30 s later. An attempt that expires cannot
-		/// return before that timeout (the release of the download slot adds 100 ms behind it),
-		/// so the elapsed time of the call says which one happened. The bound is the production
-		/// constant itself, not a tighter figure: measured on the CI runners, these four tests
-		/// pass in 1 s to 22 s on a loaded agent where they take ~0.2 s on a workstation.
+		/// #2499 (counter-review of #2555, C1, then P24-106): "N requests on M connections" is blind
+		/// to an attempt the server reads and never answers. Measured 2026-12-07: a third attempt
+		/// that REACHES the server and is never answered leaves RequestCount = 3 and a null payload
+		/// once the HttpClient timeout has run out — the persistent-503 test stayed green, 30 s later.
+		/// P24-106 — the first discriminant was the CALL DURATION ("an attempt that expires costs the
+		/// whole timeout, so a call where none does returns after its retries only"). Counter-review of
+		/// #2568, then re-measured at the source: in run 47996378089 (attempt 1, Debug leg) the test
+		/// that went red is the 30-iteration witness below, in 54 s, and ONE of its calls lasted
+		/// 32.142 s with NO attempt expired — 90 requests on 90 connections, 60 failed attempts all
+		/// HttpRequestException, not one TaskCanceledException in the job log, the first attempt of
+		/// that call returning 27.659 s after the call began (derived from the logger's clock); the
+		/// two 503 tests passed (5 s and 232 ms). The guard was red while its premise — "the call is
+		/// long because an attempt expired" — was false. Duration is a property of the runner; it
+		/// cannot witness a property of the code. The discriminant is now a SERVER-SIDE FACT — how many
+		/// requests the server committed to answering — so the assertion reads the same on an idle
+		/// workstation and on a slow agent.
+		/// What the count does NOT see, and why that is wanted: a request the bench had to DROP and
+		/// closes late lets the client take one expiry; production retries through and the count keeps
+		/// its expected value (counter-review M3, measured by the reviewer: one expiry, test green).
+		/// The guard judges the bench, not the runner's speed.
+		/// <paramref name="elapsed"/> is carried for the failure MESSAGE only and is never asserted:
+		/// that is the whole point of P24-106.
 		/// </summary>
-		private static void AssertNoAttemptExpired(TimeSpan elapsed, FlakyServer server)
+		private static void AssertNoAttemptLeftUnanswered(int expectedAnswers, FlakyServer server, TimeSpan elapsed)
 		{
-			elapsed.Should().BeLessThan(UtilityExtensions.HttpDownloadTimeout,
-				$"{Report(server, elapsed)}: an attempt that expires costs the whole HttpClient timeout " +
-				$"({UtilityExtensions.HttpDownloadTimeout.TotalSeconds:F0} s), a call where none does returns after its retries only");
+			server.AnsweredCount.Should().Be(expectedAnswers,
+				$"{Report(server, elapsed)}: every request the bench had to ANSWER was answered — a request " +
+				$"the server reads and never answers is invisible to the request count and makes the client " +
+				$"wait for the whole HttpClient timeout; the count is a server-side fact, not a duration, " +
+				$"so a slow machine cannot make this assertion fail");
 		}
 
 		/// <summary>Wall-clock time of one download call, to carry it into the failure messages.</summary>
@@ -298,6 +321,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			private readonly List<Thread> _workers = new List<Thread>();
 			private int _connectionCount;
 			private int _requestCount;
+			private int _answeredCount;
 			private volatile bool _stopping;
 
 			public string Url { get; }
@@ -305,6 +329,23 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			public int RequestCount => Volatile.Read(ref _requestCount);
 
 			public int ConnectionCount => Volatile.Read(ref _connectionCount);
+
+			/// <summary>
+			/// P24-106: requests the server has committed to answering (the count is taken BEFORE the
+			/// response is written). It is the load-independent witness that replaced the call duration:
+			/// a request the server read and had to answer, and never answered, leaves this count one
+			/// short of <see cref="RequestCount"/>, whatever the machine's load, whereas the duration
+			/// said the same thing only when the runner was idle. A request the bench had to DROP is not
+			/// counted here by design: closed late, it costs the client one expiry and production
+			/// retries through, so the count keeps its expected value and the test stays green
+			/// (counter-review M3). Counting at commitment rather than after the
+			/// write removes a race the other order would introduce: the client holds its response as
+			/// soon as the bytes are in its socket, and a counter incremented after <c>Send</c> can lag
+			/// that return by a scheduler slice — the very class of race #2499 removed from this bench.
+			/// The residual window (a committed answer whose write then throws) is covered by the
+			/// assertions on the payload and on the request count, which the same failure moves.
+			/// </summary>
+			public int AnsweredCount => Volatile.Read(ref _answeredCount);
 
 			/// <summary>#2499 (P24-105): one request that is read, counted and dropped without a byte of response.</summary>
 			public static (int Status, string Body, bool Drop) Drop() => (0, string.Empty, true);
@@ -431,6 +472,8 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					var reason = statusCode == 503 ? "Service Unavailable" : statusCode == 404 ? "Not Found" : "OK";
 					var head0 = $"HTTP/1.1 {statusCode} {reason}\r\nContent-Type: application/json\r\n" +
 					            $"Content-Length: {payload.Length}\r\nConnection: close\r\n\r\n";
+					// P24-106: counted BEFORE the first byte goes out — see AnsweredCount.
+					Interlocked.Increment(ref _answeredCount);
 					socket.Send(Encoding.ASCII.GetBytes(head0));
 					socket.Send(payload);
 					socket.Shutdown(SocketShutdown.Send);
