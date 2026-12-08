@@ -52,6 +52,7 @@ serait pas nécessaire ne verrait pas la différence.
     ---------------------------------------------------------------------------------
     une cellule écrite modifiée d'un caractère   1 (sha)          oui
     la cellule dérivée modifiée d'un caractère   2 (sha)          oui
+    une description du jeu complet modifiée     1 (sha)          oui
     une cellule réservée modifiée                3 (sha)          oui
     une colonne autre que `fr` modifiée          4 (digest)       oui
     une valeur `fr` non écrite modifiée          5 (digest)       oui
@@ -85,17 +86,21 @@ FR = "fr"
 LANGS = ("en", "ru", "pt", "es", "ar", "fa", "zh")
 RECORDS = 673
 
-# Les 14 cellules écrites par le grain P24-95 (colonne `fr` seulement).
+# Les 14 cellules écrites par le grain P24-95 (colonne `fr` seulement), plus les deux
+# descriptions du jeu complet écrites par P24-103 (les quatre descriptions présentent
+# désormais les deux jeux Print and Play : le allégé dit sa sélection de cartes, le complet
+# son absence de sélection).
 # Ré-épinglées au grain P24-102 (typographie fr, 2026-12-07) : mêmes textes, apostrophe
 # typographique et insécable avant `?!:;` appliquées. Seule `C50AC298…|Title` garde son
 # empreinte : il n'y avait rien à y corriger.
+# Ré-épinglées au grain P24-103 (libellés des deux jeux, 2026-12-07).
 WRITTEN = {
     "3D017BC3-9694-4E2B-B86D-6020B293B24D|Text": "a71e72d9febf7112",
     "5451FB78-16F8-4653-B602-8890F81439BE|Text": "85ef13a1e22875e3",
     "22735AB5-C812-4F51-8EC6-D6D361F26562|Text": "7ce62f21ae22dac1",
     "89A1007F-D665-4EAE-8BF5-F46D142E1258|Text": "a671bb7dd26595f3",
     "BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text": "ab793490b408c3c4",
-    "6A24AE92-8177-44EF-841B-6A7C41937597|Description": "f8c0f1cb7b034c4a",
+    "6A24AE92-8177-44EF-841B-6A7C41937597|Description": "f8b1370fe201d48c",
     "D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description": "735b86434d149fcb",
     "C50AC298-0283-46F8-A86D-72E5115F7BF5|Title": "9084a6ef920cf7e1",
     "C50AC298-0283-46F8-A86D-72E5115F7BF5|Description": "248d8bd1a4677b4d",
@@ -104,6 +109,8 @@ WRITTEN = {
     "F94D9E30-C4B6-4A5C-98D1-3C14F369BE50|Text": "193a27f94e211888",
     "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Summary": "e72770141464550e",
     "8A8636A4-069A-4692-A139-4773B161931B|Text": "5576c452b2d15b8a",
+    "AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description": "00f2616244357f20",
+    "494AB453-EC8B-4372-A6F7-A4A13A142153|Description": "00f2616244357f20",
 }
 
 # La cellule écrite PAR SUITE, sur décision owner du 07/12/2026 (deux jeux, allégé et complet,
@@ -112,7 +119,7 @@ WRITTEN = {
 # grain (14 cellules) reste lisible ; la règle de substitution elle-même est tenue par
 # DnnDownloadCardsCanonGuardTests (C#), pas ici.
 DERIVED = {
-    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description": "1008902dbe1e74db",
+    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description": "d592cdbbaec20da7",
 }
 
 # Les 4 points réservés à l'owner : le grain garde ce que le site sert aujourd'hui.
@@ -124,7 +131,7 @@ KEPT = {
 }
 
 DIGEST_OTHER = "85ea77f3450008df48e9ddb07a621dd792d32f407ad2e838f2c5afa1fed16908"
-DIGEST_FR_KEPT = "e528dbfed429f27ac56cd074a42c2380df57a425a61ea70ad68b1bd74faa869f"
+DIGEST_FR_KEPT = "070c29e7fcfdfc9855872352bcda7a6565244a70e10eeb37f8242ce902b7eea9"
 
 STRAIGHT_APOS = "'"
 TYPO_APOS = "’"
@@ -413,6 +420,12 @@ def selftest():
     derived_key = next(iter(DERIVED))
     m1b = mutant_rows(rows, hdr, derived_key, FR, by_key[derived_key][i_fr] + " ")
     cases.append(("cellule dérivée modifiée", m1b, {}, True, True))
+
+    # M1c — une description du jeu complet écrite par P24-103, modifiée d'un caractère
+    # (règle 1) : les deux clés ajoutées sont réellement tenues, pas seulement présentes.
+    full_key = "494AB453-EC8B-4372-A6F7-A4A13A142153|Description"
+    m1c = mutant_rows(rows, hdr, full_key, FR, by_key[full_key][i_fr] + " ")
+    cases.append(("description du jeu complet modifiée", m1c, {}, True, True))
 
     # M2 — une cellule réservée modifiée (règle 2).
     m2 = mutant_rows(rows, hdr, kept_key, FR, by_key[kept_key][i_fr] + " ")
