@@ -22,6 +22,10 @@ CE QUI EST ÉPINGLÉ
   4. Les 7 colonnes autres que `fr`, sur les 673 enregistrements, dans un digest unique :
      le grain n'écrit qu'en français ; toute autre colonne qui bouge est un accident.
   5. Les 655 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
+     673 enregistrements − 17 écrites − 1 dérivée. Sur le registre d'avant P24-107, le même
+     décompte donnait 656 (673 − 16 − 1) : le « 658 » que cette ligne portait était une broche
+     périmée, pas un état du registre. Une cellule de moins dans ce digest n'est pas une valeur
+     disparue : c'est une cellule désormais épinglée une à une (`WRITTEN`).
   6. La FORME des valeurs écrites : pas de `**` (marquage markdown resté dans le HTML),
      pas de renvoi interne `§4` (le grain a retiré la référence au brouillon), balisage
      HTML équilibré.

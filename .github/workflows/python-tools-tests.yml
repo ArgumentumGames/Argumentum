@@ -170,7 +170,7 @@
 #    14. tools/test_458-derive-run-registry.py -- std-lib, offline, 6 cas, ~0.4 s.
 #        Execute tools/458-derive-run-registry.py (copie d'execution du registre,
 #        arbitrage ai-01 22/11 option iii) sur le registre officiel COMMITTE :
-#        empreinte de sortie epinglee, 22 retirees / 651 conservees, la carte
+#        empreinte de sortie epinglee, 21 retirees / 652 conservees, la carte
 #        existante garde ses champs hors Link, aucun -review survivant, et controle
 #        inverse (entree mutee d'un octet refusee). Aucune connexion, aucune base :
 #        la CI est le cas NOMINAL du rejouage du geste. Condition d'execution
@@ -829,11 +829,13 @@ jobs:
         run: python tools/test_458-derive-run-registry.py
 
       - name: Run the six-pages-fr contract (#2472 P24-95)
-        # 7 controles, std-lib, offline : le registre officiel relu par le contrat qui
-        # suit celui du deriveur (14 bis en tete de fichier). Les 14 cellules fr ecrites
-        # par le grain P24-95, les 4 points reserves a l'owner, les deux digests (colonnes
-        # hors fr, fr non ecrits) et la forme des valeurs ; six mutants, chacun vert quand
-        # la regle qu'il vise est neutralisee, le registre tel quel pour temoin.
+        # 13 mutants, std-lib, offline : le registre officiel relu par le contrat qui
+        # suit celui du deriveur (14 bis en tete de fichier). Les 17 cellules fr ecrites
+        # et la cellule derivee, epinglees par empreinte, les 4 points reserves a l'owner,
+        # les deux digests (colonnes hors fr, fr non ecrits), la typographie de toute la
+        # colonne fr, l'appariement des deux entites de la page d'accueil et la forme des
+        # valeurs ecrites ; chacun vert quand la regle qu'il vise est neutralisee, le
+        # registre tel quel pour temoin.
         run: python tools/2495-six-pages-fr-check.py --self-test
 
       - name: Run the cascade-drift round-trip contract (#458 P24-42)

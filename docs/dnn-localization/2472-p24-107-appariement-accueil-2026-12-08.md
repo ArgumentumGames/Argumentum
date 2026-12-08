@@ -15,8 +15,8 @@ celle-là n'était épinglée nulle part.
 
 | Cellule (`fr`) | Caractères | Octets | sha256[:16] |
 |---|---:|---:|---|
-| `22735AB5-…|Text` | 500 | 506 | `7ce62f21ae22dac1` |
-| `39622E28-…|Text` | 642 | 642 | `cae833483fcebf29` |
+| `22735AB5-…\|Text` | 500 | 506 | `7ce62f21ae22dac1` |
+| `39622E28-…\|Text` | 642 | 642 | `cae833483fcebf29` |
 
 Les deux rangées ne sont **pas** un doublon à l'octet près : à la mesure du 08/12, les **huit** colonnes de
 langue diffèrent — `en` 559 / 554, `ru` 547 / 557, `pt` 544 / 545, `es` 601 / 597, `ar` 412 / 418,
@@ -35,7 +35,7 @@ CSV doublés).
 |---|---:|---:|
 | Octets du registre | 1 094 736 | 1 094 600 (−136) |
 | CRLF | 216 | 216 |
-| LF (dont fins de ligne internes aux cellules) | 5 335 | 5 335 |
+| Sauts de ligne `\n` — tous : les 216 des paires CRLF ci-dessus et les fins de ligne internes aux cellules compris (5 119 LF nus) | 5 335 | 5 335 |
 | BOM | absent | absent |
 | `git diff --numstat` | — | **1 / 1** (une seule ligne physique) |
 
@@ -75,8 +75,9 @@ Contrôles :
 | Sortie `sha256` | `e96671d6…` (1 085 458 o) | `1ab5d009…` (1 085 322 o) |
 
 La sortie est dérivée **deux fois** (registre d'avant, registre d'après) et comparée cellule à cellule :
-**une** cellule change, `39622E28-…|Text` colonne `fr` ; aucune autre ; delta −136 octets ; CRLF 869 et LF
-5 314 inchangés dans la dérivée. `tools/test_458-derive-run-registry.py` : 6/6 verts après ré-épinglage.
+**une** cellule change, `39622E28-…|Text` colonne `fr` ; aucune autre ; delta −136 octets ; CRLF 869 et sauts
+de ligne 5 314 (tous, les 869 des paires CRLF compris — 4 445 LF nus) inchangés dans la dérivée.
+`tools/test_458-derive-run-registry.py` : 6/6 verts après ré-épinglage.
 
 ## 6. Ce qui n'est pas fait
 
