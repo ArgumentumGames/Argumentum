@@ -9,12 +9,13 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``4c1a35e4ad140a3e``,
-    état fusionné du 07/12 (#2552) : P24-103 (#2472) ajoute les quatre descriptions des deux
-    jeux Print and Play (+226 octets) par-dessus P24-102 corrigé (+2 octets, contre-revue de
-    po-2023 : les deux insécables intérieures aux guillemets de
-    8A8636A4-069A-4692-A139-4773B161931B|Text) ; avant : ``42598eed523daf4c``, et avant lui
-    ``3d6df1ac978c8769``
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``38ac3d526acc67f3``,
+    état du 08/12 : P24-104 (#2472) applique la typographie fr au RESTE de la colonne `fr`
+    (55 cellules : 130 apostrophes typographiques + 31 insécables devant `?!:;` + 16 insécables
+    dans les guillemets, +307 octets) et retire la phrase qui pendait de 2538A3F0|Text
+    (-122 octets) : net +185 octets ; les 55 cellules sont toutes en rangée conservée, la sortie
+    suit de +185 ; avant : ``4c1a35e4ad140a3e`` (état fusionné du 07/12, #2552),
+    ``42598eed523daf4c``, ``3d6df1ac978c8769``
     (P24-102 (#2472) le 07/12 (typographie fr des 15 cellules de P24-95 et du canon :
     69 apostrophes typographiques + 29 insécables, +167 octets) ; avant : ``08070e087e762dc2``
     (P24-95 (#2472) le 07/12 ; avant : ``b6dec79f9038268a`` (P24-95, 06/12),
@@ -33,8 +34,12 @@ Auto-checks (each one a STOP, exit non nul) :
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = ec9bbed27c7ed17660ade6cf5bf9f24c172b4dd8553c052ec66bbc5866938a8f (1 085 273 octets).
+  sha256 = e96671d6881a10962baf8e9ec0710e34d2e50b3d83d41273783ec033a13db536 (1 085 458 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
+  - 38ac3d52… (1 094 736 octets) : celle en tête, P24-104 (#2472, 08/12) — typographie fr du
+    reste de la colonne (55 cellules, +307 octets) et retrait de la phrase de 2538A3F0|Text
+    (-122 octets) ; les 55 cellules sont toutes en rangée CONSERVÉE : sortie 1 085 273 ->
+    1 085 458 (+185) ; 673 -> 21 -> 652 inchangé ; contrôle : tools/2495-six-pages-fr-check.py ;
   - 4c1a35e4… (1 094 551 octets) : celle en tête, état fusionné du 07/12 (#2552) — P24-103
     par-dessus la correction de contre-revue : une seule des cellules modifiées est dans une
     rangée conservée (6A24AE92|Description, +58 octets) : sortie 1 085 215 -> 1 085 273 (+58) ;
@@ -104,7 +109,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == '4c1a35e4ad140a3e', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == '38ac3d526acc67f3', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]

@@ -94,6 +94,11 @@ RECORDS = 673
 # typographique et insécable avant `?!:;` appliquées. Seule `C50AC298…|Title` garde son
 # empreinte : il n'y avait rien à y corriger.
 # Ré-épinglées au grain P24-103 (libellés des deux jeux, 2026-12-07).
+# Ré-épinglée au grain P24-104 (2026-12-08) : `2538A3F0…|Text` perd la phrase qui pendait
+# (« Pour savoir lequel choisir, le guide ci-dessous dit à qui s'adresse chaque jeu et combien
+# de joueurs il demande. ») — renvoi à un guide qui n'existe plus sous ce texte ; première
+# phrase conservée. Le grain P24-104 applique aussi la typographie fr au RESTE de la colonne
+# (55 cellules, règle 7), digest `DIGEST_FR_KEPT` ré-épinglé en conséquence.
 WRITTEN = {
     "3D017BC3-9694-4E2B-B86D-6020B293B24D|Text": "a71e72d9febf7112",
     "5451FB78-16F8-4653-B602-8890F81439BE|Text": "85ef13a1e22875e3",
@@ -105,7 +110,7 @@ WRITTEN = {
     "C50AC298-0283-46F8-A86D-72E5115F7BF5|Title": "9084a6ef920cf7e1",
     "C50AC298-0283-46F8-A86D-72E5115F7BF5|Description": "248d8bd1a4677b4d",
     "C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description": "0abb2ee2ebe45d62",
-    "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text": "314685303a4d3397",
+    "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text": "5d78ae37141b09b3",
     "F94D9E30-C4B6-4A5C-98D1-3C14F369BE50|Text": "193a27f94e211888",
     "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Summary": "e72770141464550e",
     "8A8636A4-069A-4692-A139-4773B161931B|Text": "5576c452b2d15b8a",
@@ -131,7 +136,7 @@ KEPT = {
 }
 
 DIGEST_OTHER = "85ea77f3450008df48e9ddb07a621dd792d32f407ad2e838f2c5afa1fed16908"
-DIGEST_FR_KEPT = "070c29e7fcfdfc9855872352bcda7a6565244a70e10eeb37f8242ce902b7eea9"
+DIGEST_FR_KEPT = "5c1efa7454b169c441d9d8c37a377a96a6eabd1a6323c3435db2a511af2d3283"
 
 STRAIGHT_APOS = "'"
 TYPO_APOS = "’"
@@ -374,6 +379,20 @@ def check(path, overrides=None, use_sha=True, use_shape=True, use_typo=True):
         if got != want:
             problems.append("fr non écrits : digest %s (attendu %s)" % (got[:16], want[:16]))
 
+    # Règle 7 étendue au RESTE de la colonne `fr` (grain P24-104, 2026-12-08) : la typographie
+    # française tient sur TOUTE la colonne, pas seulement sur les cellules écrites. Seules les
+    # 4 cellules réservées à l'owner (KEPT) en sont exemptées — l'owner n'a pas donné de texte à
+    # y retoucher, elles gardent leurs 6 apostrophes droites mesurées. Toute apostrophe droite,
+    # espace simple devant `?!:;` ou dans `« »` ailleurs rougit ici.
+    if use_typo:
+        for row in body:
+            key = row[i_key]
+            if key in KEPT:
+                continue
+            value = row[i_fr]
+            if value:
+                problems.extend(typography_problems(key, value))
+
     return problems
 
 
@@ -501,6 +520,29 @@ def selftest():
             without_typo = check(path, overrides=overrides, use_sha=True, use_shape=True, use_typo=False)
             if without_typo:
                 failures.append("%s : le mutant rouge sans la typographie (%s)" % (label, without_typo[0]))
+
+    # M10 (P24-104) — la règle 7 ÉTENDUE au reste de la colonne : une apostrophe droite remise
+    # dans une cellule NON écrite et NON réservée. Le sha et le digest `fr_kept` sont surchargés
+    # pour absorber la mutation : seule la règle 7 étendue peut voir ce défaut. Sans elle, une
+    # apostrophe droite n'importe où hors des cellules écrites passerait inaperçue.
+    rest_key = next(k for k in by_key
+                    if k not in WRITTEN and k not in DERIVED and k not in KEPT
+                    and TYPO_APOS in by_key[k][i_fr])
+    rest_value = by_key[rest_key][i_fr]
+    at = rest_value.index(TYPO_APOS)
+    rest_mutated = rest_value[:at] + STRAIGHT_APOS + rest_value[at + 1:]
+    with tempfile.TemporaryDirectory() as td:
+        path = pathlib.Path(td) / "rest-typo-mutant.csv"
+        mrows = mutant_rows(rows, hdr, rest_key, FR, rest_mutated)
+        path.write_bytes(write_registry(mrows))
+        # Surcharge du digest fr_kept : la mutation est absorbée, seule la règle 7 peut parler.
+        overrides = {"digest_fr_kept": digest_fr_kept(mrows[1:], hdr, set(WRITTEN) | set(DERIVED))}
+        seen = check(path, overrides=overrides, use_sha=True, use_shape=False, use_typo=True)
+        if not any(rest_key in p and "apostrophe droite" in p for p in seen):
+            failures.append("apostrophe droite dans une cellule non écrite : la règle 7 étendue ne la voit pas")
+        quiet = check(path, overrides=overrides, use_sha=True, use_shape=True, use_typo=False)
+        if quiet:
+            failures.append("apostrophe droite non écrite : rouge sans la typographie (%s)" % quiet[0])
 
     # Le témoin : le registre tel quel tient.
     found = check(REGISTRY)
