@@ -1596,21 +1596,141 @@ def read_back(db, cards, ids):
 # colonne relue n'est pas une preuve, c'est la comparaison qui la donne. Contre-revue
 # po-2023 du 07/12 (06:46) : les cinq assertions du writer neutralisees une a une
 # laissaient le self-test a 133 / 0 - le contrat ne regardait que les lectures.
+# Couche dessous (meme relecture, 10:37 ; decision d'ai-01 du 07/12 12:24, W2-61) : un
+# terme de comparaison ECRIT ne prouve rien s'il ne PRODUIT pas un refus - le `throw`
+# retire, sept comparaisons restaient vertes ; un terme laisse dans un commentaire
+# passait pour ecrit ; deux comparaisons de la relecture n'etaient dans aucune liste.
+# Chaque entree est donc un couple : le terme de comparaison, son nom, et un fragment du
+# message du `throw` que ce terme doit declencher. Le contrat exige les deux DANS LE MEME
+# bloc `if (<comparaison>) { throw "<message>" }`, sans lire les commentaires.
 WRITER_ASSERTIONS = [
-    ("if ([string]$jr.u -ne $mark)", "la marque de la ligne de journal"),
-    ("[int]$r.TargetTypeId -ne [int]$payload.audit.target_type_id", "TargetTypeId des entites"),
-    ("[int]$r.Version -ne 1", "Version = 1 des entites"),
-    ("[int]$r.TransCreatedId -ne $txId", "TransCreatedId des entites"),
-    ("[int]$r.TransModifiedId -ne $txId", "TransModifiedId des entites"),
-    ("if ([string]$r.Owner -ne $mark)", "le Owner des entites"),
-    ("if (-not [bool]$r.IsPublished)", "IsPublished des entites"),
-    ("if ([string]$g.Json -ne [string]$payload.group_new)", "le Json du groupe"),
-    ("[int]$g.TransModifiedId -ne $txId", "TransModifiedId du groupe"),
+    ("[string]$jr.u -ne $mark", "la marque de la ligne de journal",
+     "la ligne de journal ne porte pas la marque d'outil"),
+    ("[int]$r.TargetTypeId -ne [int]$payload.audit.target_type_id", "TargetTypeId des entites",
+     "porte un champ d'audit different du plan"),
+    ("[int]$r.Version -ne 1", "Version = 1 des entites",
+     "porte un champ d'audit different du plan"),
+    ("[int]$r.TransCreatedId -ne $txId", "TransCreatedId des entites",
+     "porte un champ d'audit different du plan"),
+    ("[int]$r.TransModifiedId -ne $txId", "TransModifiedId des entites",
+     "porte un champ d'audit different du plan"),
+    ("[string]$r.Owner -ne $mark", "le Owner des entites",
+     "n'est pas la marque d'outil"),
+    ("-not [bool]$r.IsPublished", "IsPublished des entites", "n'est pas publiee"),
+    ("[string]$g.Json -ne [string]$payload.group_new", "le Json du groupe",
+     "le Json du groupe relu differe du plan"),
+    ("[int]$g.TransModifiedId -ne $txId", "TransModifiedId du groupe",
+     "l'audit du groupe differe du plan"),
     ("[int]$g.Version -ne ([int]$payload.audit.group_old_version + 1)",
-     "Version + 1 du groupe"),
+     "Version + 1 du groupe", "l'audit du groupe differe du plan"),
     ("$refs -ne ([int]$payload.entities.Count + 1)",
-     "le nombre d'entites qui referencent la ligne de journal"),
+     "le nombre d'entites qui referencent la ligne de journal",
+     "referencent la ligne de journal"),
+    ("$n -ne 1", "le nombre de lignes touchees par l'UPDATE du groupe",
+     "rangee(s) touchee(s), attendu 1"),
+    ("($all - $dims) -ne [int]$e.base_count",
+     "le nombre de valeurs sans dimension de chaque entite (base_count)",
+     "valeur(s) dont $dims dimensionnee(s)"),
+    ("$dims -ne [int]$e.dim_count",
+     "le nombre de valeurs dimensionnees de chaque entite (dim_count)",
+     "valeur(s) dont $dims dimensionnee(s)"),
 ]
+
+# Un bloc qui REFUSE : `if (<comparaison>) { throw "<message>" }` - le `throw` est le
+# premier etat du bloc, le message est entre guillemets doubles. Le moule du writer est
+# fixe ; une autre forme ne compte pas : elle est refusee, nommee.
+_RE_REFUSAL = re.compile(r'(?<![\w$])if \(([^{}]*?)\)\s*\{\s*throw "((?:[^"`]|`.)*)"')
+
+
+def ps_without_comments(text):
+    """Le texte PowerShell SANS ses commentaires : de `#` jusqu'a la fin de la ligne, et
+    les blocs `<# ... #>`. Memes lignes, memes numeros - un commentaire devient du blanc.
+    Une chaine reste telle quelle (un `#` entre guillemets n'ouvre pas un commentaire) ;
+    un here-string n'est pas du code : ses lignes deviennent blanches, jusqu'a son
+    terminateur.
+    """
+    out = []
+    block = False   # un commentaire de bloc <# ... #> est ouvert
+    here = ""       # un here-string est ouvert : `here` est son terminateur ("@ ou '@)
+    for line in text.split("\n"):
+        if here:
+            body = line.lstrip()
+            if not body.startswith(here):
+                out.append("")
+                continue
+            line = " " * (len(line) - len(body) + len(here)) + body[len(here):]
+            here = ""
+        kept = []
+        quote = ""   # le guillemet de la chaine ouverte sur cette ligne
+        i, n = 0, len(line)
+        while i < n:
+            if block:
+                end = line.find("#>", i)
+                if end < 0:
+                    break
+                block = False
+                i = end + 2
+                continue
+            ch = line[i]
+            if quote == '"' and ch == "`" and i + 1 < n:
+                kept.append(line[i:i + 2])
+                i += 2
+                continue
+            if quote and ch == quote:
+                if quote == "'" and line[i + 1:i + 2] == "'":
+                    kept.append("''")
+                    i += 2
+                    continue
+                quote = ""
+            elif not quote and ch in "\"'":
+                # `@"` ou `@'` en fin de ligne ouvre un here-string.
+                if line[i - 1:i] == "@" and not line[i + 1:].strip():
+                    kept.append(ch)
+                    here = ch + "@"
+                    break
+                quote = ch
+            elif not quote and line[i:i + 2] == "<#":
+                block = True
+                i += 2
+                continue
+            elif not quote and ch == "#":
+                break
+            kept.append(ch)
+            i += 1
+        out.append("".join(kept))
+    return "\n".join(out)
+
+
+
+def _morceaux(condition):
+    """Les morceaux d'une condition de refus, coupes sur ` -or ` de PREMIER niveau : une
+    parenthese ouverte ne compte pas, une chaine non plus. Raccourcis et bornes aux deux
+    bouts. La condition d'aucun bloc du writer reel ne porte de `-and` ni de `-xor` de
+    premier niveau : un morceau qui en porte un n'est pas une comparaison de la liste,
+    et c'est le contrat qui le refuse."""
+    morceaux, profondeur, quote, debut, i, n = [], 0, "", 0, 0, len(condition)
+    while i < n:
+        ch = condition[i]
+        if quote:
+            if quote == '"' and ch == "`":
+                i += 2
+                continue
+            if ch == quote:
+                quote = ""
+        elif ch in (chr(34), chr(39)):
+            quote = ch
+        elif ch == "(":
+            profondeur += 1
+        elif ch == ")":
+            profondeur -= 1
+        elif profondeur == 0 and condition.startswith(" -or ", i):
+            morceaux.append(condition[debut:i])
+            i += len(" -or ")
+            debut = i
+            continue
+        i += 1
+    morceaux.append(condition[debut:])
+    return [m.strip() for m in morceaux]
 
 
 def check_writer_contract(text):
@@ -1625,6 +1745,25 @@ def check_writer_contract(text):
 
     Ce que le contrat ne voit pas : une VALEUR fausse derriere une colonne presente. Ce
     sont la relecture in-tx du writer et `audit_back` qui la voient.
+
+    Les COMPARAISONS de la relecture in-tx sont sous contrat par COUPLE (W2-61) : le
+    terme de comparaison ET le fragment du message du `throw` qu'il declenche, dans le
+    meme bloc `if (...) { throw ... }`, lus hors commentaires. Un terme sans son refus
+    est refuse comme tel ; un terme seulement commente est refuse comme absent. Seule
+    cette forme compte : le contrat protege d'une regression du texte (comparaison
+    retiree, bloc vide), ce n'est pas une lecture du PowerShell - un texte ecrit
+    autrement est refuse, nomme, jamais suppose equivalent.
+    La liaison est EXACTE (contre-revue 2 de po-2023 du 07/12, 21:06Z) : la condition
+    d'un bloc qui porte une comparaison de la liste est coupee sur ` -or ` de premier
+    niveau, et chaque morceau doit ETRE une comparaison de la liste. Un terme qui reste
+    inclus dans un texte ecrit autrement - un litteral derive (`-ne 1` devenu `-ne 10`),
+    une conjonction ou une disjonction ajoutee, une condition inversee, un `-or` devenu
+    `-and` - ne decide plus ce que la liste attend : refuse, nomme. Un bloc qui ne porte
+    AUCUNE comparaison de la liste (les refus de precondition) n'est pas lie par cette
+    regle ; une sortie anticipee qui rend un bloc inatteignable reste hors de portee.
+    Les aiguilles ci-dessous
+    (colonnes, INSERT du journal, capture d'identite, audit du groupe, marque,
+    IDENT_CURRENT) sont encore cherchees dans le texte brut, commentaires compris.
     """
     m = re.search(r"INSERT INTO TsDynDataEntity \(([^)]*)\)", text)
     if not m:
@@ -1655,10 +1794,49 @@ def check_writer_contract(text):
     if text.count("$mark") < 5:
         raise SystemExit("writer : la marque d'outil n'est pas portee par le journal, Owner et "
                          "leurs relectures (%s emplois, attendu 5 au moins)" % text.count("$mark"))
-    for needle, name in WRITER_ASSERTIONS:
-        if needle not in text:
-            raise SystemExit("writer : la relecture in-tx ne COMPARE pas %s (une colonne "
-                             "relue sans comparaison ne prouve rien)" % name)
+    # Le couple, hors commentaires : chaque terme dans la condition d'un bloc dont le
+    # `throw` dit ce que son entree attend - et par liaison EXACTE : la condition d'un
+    # bloc qui porte une comparaison de la liste est coupee sur ` -or ` de premier
+    # niveau, et chaque morceau doit ETRE une comparaison de la liste. Un bloc qui ne
+    # porte AUCUNE comparaison de la liste - les refus de precondition - n'est pas lie.
+    code = ps_without_comments(text)
+    blocs = _RE_REFUSAL.findall(code)
+    decoupes = [_morceaux(cond) for cond, _ in blocs]
+    termes = {t for t, _, _ in WRITER_ASSERTIONS}
+    silent, deaf, detournes = [], [], []
+    for pieces in decoupes:
+        if (any(t in p for t in termes for p in pieces)
+                and not all(p in termes for p in pieces)):
+            detournes.append(pieces)
+    for term, name, fragment in WRITER_ASSERTIONS:
+        if term not in code:
+            silent.append(name)
+        elif not any(term in pieces and fragment in msg
+                     for pieces, (_, msg) in zip(decoupes, blocs)):
+            deaf.append((name, fragment))
+    if silent:
+        raise SystemExit("writer : %s (une colonne relue sans comparaison ne prouve rien)"
+                         % " ; ".join("la relecture in-tx ne COMPARE pas %s" % n
+                                      for n in silent))
+    if detournes:
+        msgs = []
+        for pieces in detournes:
+            noms = [n for t, n, _ in WRITER_ASSERTIONS if any(t in p for p in pieces)]
+            if not noms:
+                noms = ["(bloc sans comparaison de la liste)"]
+            for piece in pieces:
+                if piece not in termes:
+                    msgs.append("la comparaison %s est ecrite autrement : `%s`" % (
+                        " ; ".join(noms), piece))
+        raise SystemExit(
+            "writer : %s (une comparaison ecrite autrement ne decide pas ce que la "
+            "liste attend)" % " ; ".join(msgs))
+    if deaf:
+        raise SystemExit(
+            "writer : %s (un terme ecrit sans son `throw` ne prouve rien)"
+            % " ; ".join("la comparaison %s ne produit AUCUN refus - attendu : le terme "
+                         "dans la condition d'un bloc dont le `throw` dit '%s'" % (n, f)
+                         for n, f in deaf))
     if "IDENT_CURRENT" in text:
         raise SystemExit("writer : lit IDENT_CURRENT - une identite n'est jamais une mesure d'etat")
 
@@ -2497,11 +2675,239 @@ def self_test(registry):
 
     # C53 : les COMPARAISONS, pas seulement les lectures (contre-revue po-2023 du 07/12,
     # constat 3). Chacune retiree du texte reel : le contrat refuse en la nommant.
-    for needle, name in WRITER_ASSERTIONS:
+    for needle, name, _fragment in WRITER_ASSERTIONS:
         refuses("C53 le writer dont la relecture ne COMPARE plus %s : refuse, et le refus "
                 "le nomme" % name,
                 lambda n=needle: check_writer_contract(WRITER_PS.replace(n, "", 1)),
                 "ne COMPARE pas %s" % name)
+
+    # C80 : l'oeil du contrat ne lit pas les commentaires (W2-61). La fonction qui les
+    # retire est eprouvee sur un texte fabrique, ligne par ligne : si elle ne retirait
+    # plus un commentaire, le mutant D1 passerait pour une comparaison ecrite.
+    sample = ps_without_comments("\n".join([
+        "# [string]$jr.u -ne $mark",
+        "$a = 1 # [int]$r.Version -ne 1",
+        '$s = "x # y"',
+        '$t = \'x # y\' + "z `# w"',
+        "<# un bloc de commentaire",
+        "[int]$r.Owner -ne $mark",
+        "#>",
+        '$h = @"',
+        "[int]$r.TransCreatedId -ne $txId",
+        '"@',
+        "if ($true) { }"]))
+    lignes = sample.split("\n")
+    check("C80 ps_without_comments : un commentaire de ligne et un de fin de ligne "
+          "disparaissent", lignes[0] == "" and lignes[1] == "$a = 1 ", repr(lignes[:2]))
+    check("C80b ps_without_comments : un # entre guillemets reste (une chaine n'est pas un "
+          "commentaire)",
+          lignes[2] == '$s = "x # y"' and lignes[3] == '$t = \'x # y\' + "z `# w"',
+          repr(lignes[2:4]))
+    check("C80c ps_without_comments : un commentaire de bloc <# ... #> disparait",
+          lignes[4] == "" and lignes[5] == "" and lignes[6] == "", repr(lignes[4:7]))
+    check("C80d ps_without_comments : le here-string ouvre bien un here-string (sa ligne "
+          "d apres n est pas lue comme du code)",
+          lignes[7] == '$h = @"' and lignes[8] == "" and lignes[10] == "if ($true) { }",
+          repr(lignes[7:]))
+    check("C80e ps_without_comments : autant de lignes qu avant, et aucun des quatre termes "
+          "retires au commentaire ou au here-string n est dans le code",
+          len(lignes) == 11 and not any(t in sample for t in (
+              "[string]$jr.u -ne $mark", "[int]$r.Version -ne 1", "[int]$r.Owner -ne $mark",
+              "[int]$r.TransCreatedId -ne $txId")), repr(sample))
+
+    # C81 : la liste elle-meme. Chaque entree est un couple trouve dans UN bloc du writer
+    # reel ; les termes sont deux a deux distincts ; les deux comparaisons qui manquaient
+    # a la liste (comptes de valeurs, lignes touchees par l UPDATE du groupe) y sont.
+    reels = _RE_REFUSAL.findall(ps_without_comments(WRITER_PS))
+    lies = [any(t in c and f in m for c, m in reels) for t, _, f in WRITER_ASSERTIONS]
+    check("C81 WRITER_ASSERTIONS : %d comparaisons, chacune liee a son refus dans le "
+          "writer reel, termes deux a deux distincts" % len(WRITER_ASSERTIONS),
+          all(lies) and len({t for t, _, _ in WRITER_ASSERTIONS}) == len(WRITER_ASSERTIONS),
+          str([n for (_, n, _), oui in zip(WRITER_ASSERTIONS, lies) if not oui]))
+    check("C81b les deux comparaisons qui manquaient a la liste y sont (comptes de valeurs, "
+          "lignes touchees par l UPDATE du groupe)",
+          {"$n -ne 1", "($all - $dims) -ne [int]$e.base_count",
+           "$dims -ne [int]$e.dim_count"} <= {t for t, _, _ in WRITER_ASSERTIONS})
+
+    # C82-C85 : le couple, entree par entree, sur le texte reel du writer. Un refus doit
+    # tomber ET nommer l'entree.
+    def _bloc(text, term):
+        """Le bloc `if (...) { throw "..." }` de `text` dont la condition porte `term`."""
+        for m in _RE_REFUSAL.finditer(text):
+            if term in m.group(1):
+                return m
+        return None
+
+    def _avec_corps(term, body):
+        """Le writer reel : le bloc de `term` garde sa condition, et `body` remplace son
+        `throw`."""
+        m = _bloc(WRITER_PS, term)
+        return WRITER_PS[:m.start()] + "if (" + m.group(1) + ") {" + body + WRITER_PS[m.end():]
+
+    def _avec_condition(term, cond):
+        """Le writer reel : la condition du bloc de `term` est remplacee, son `throw`
+        reste."""
+        m = _bloc(WRITER_PS, term)
+        return WRITER_PS[:m.start(1)] + cond + WRITER_PS[m.end(1):]
+
+    def _terme_en_commentaire(term):
+        """Le writer reel : `term` retire de sa condition et laisse dans un commentaire
+        au-dessus de son bloc (le mutant D1 de po-2023)."""
+        m = _bloc(WRITER_PS, term)
+        i = m.start(1) + m.group(1).index(term)
+        debut = WRITER_PS.rfind("\n", 0, m.start()) + 1
+        return (WRITER_PS[:m.start()] + "# " + term + "\n" + WRITER_PS[debut:i]
+                + WRITER_PS[i + len(term):])
+
+    def _noms_du_bloc(term):
+        m = _bloc(WRITER_PS, term)
+        return [n for t, n, _ in WRITER_ASSERTIONS if t in m.group(1)]
+
+    def refuse_et_nomme(name, fn, motif, nomme):
+        msg = refused_message(fn)
+        check(name, motif in msg and all(n in msg for n in nomme),
+              "message %r (attendu %r et %r)" % (msg[:240], motif, nomme))
+
+    for term, name, fragment in WRITER_ASSERTIONS:
+        refuse_et_nomme(
+            "C82 %s : le throw retire, la comparaison restant en place : refuse, et le "
+            "refus le nomme" % name,
+            lambda t=term: check_writer_contract(_avec_corps(t, "")),
+            "ne produit AUCUN refus", [name])
+        refuse_et_nomme(
+            "C83 %s : la comparaison retiree, le terme laisse dans un commentaire : refuse, "
+            "et le refus le nomme" % name,
+            lambda t=term: check_writer_contract(_terme_en_commentaire(t)),
+            "ne COMPARE pas %s" % name, [name])
+        refuse_et_nomme(
+            "C84 %s : le message du throw laisse sans throw : refuse, et le refus le nomme"
+            % name,
+            lambda t=term, f=fragment: check_writer_contract(_avec_corps(t, ' "' + f + '" ')),
+            "ne produit AUCUN refus", [name])
+        refuse_et_nomme(
+            "C85 %s : le terme et son throw dans deux blocs differents : refuse, et le refus "
+            "le nomme" % name,
+            lambda t=term, f=fragment: check_writer_contract(
+                _avec_corps(t, " ") + '\nif ($false) { throw "' + f + '" }\n'),
+            "ne produit AUCUN refus", [name])
+
+    # C86 : les dix mutants de la contre-revue po-2023 du 07/12 (10:37), tels qu'ils
+    # laissaient le self-test vert a 161 / 0 - le jeu de discrimination decide par ai-01
+    # (W2-61). B : le `throw` d un bloc, la comparaison restant en place ; D1 : une
+    # comparaison retiree, son terme laisse dans un commentaire ; C : une comparaison
+    # retiree de sa condition, le `throw` restant en place.
+    dix = [
+        ("B1", "[string]$jr.u -ne $mark", "throw", "journal : la marque"),
+        ("B2", "[string]$r.Owner -ne $mark", "throw", "Owner"),
+        ("B3", "-not [bool]$r.IsPublished", "throw", "IsPublished"),
+        ("B4", "[string]$g.Json -ne [string]$payload.group_new", "throw", "Json du groupe"),
+        ("B5", "$refs -ne ([int]$payload.entities.Count + 1)", "throw",
+         "nombre de references"),
+        ("B6", "[int]$g.TransModifiedId -ne $txId", "throw", "audit du groupe"),
+        ("B7", "[int]$r.TargetTypeId -ne [int]$payload.audit.target_type_id", "throw",
+         "audit de l entite"),
+        ("D1", "[int]$r.TransModifiedId -ne $txId", "commentaire", "TransModifiedId"),
+        ("C1", "($all - $dims) -ne [int]$e.base_count", "comparaison", "comptes de valeurs"),
+        ("C2", "$n -ne 1", "comparaison", "lignes touchees"),
+    ]
+    textes_dix = {}
+    for tag, term, famille, libelle in dix:
+        nommes = _noms_du_bloc(term)
+        if famille == "throw":
+            texte, motif = _avec_corps(term, ""), "ne produit AUCUN refus"
+        elif famille == "commentaire":
+            texte, motif = _terme_en_commentaire(term), "ne COMPARE pas"
+            nommes = [n for t, n, _ in WRITER_ASSERTIONS if t == term]
+        else:
+            texte, motif = _avec_condition(term, "$false"), "ne COMPARE pas"
+        textes_dix[tag] = texte
+        msg = refused_message(lambda: check_writer_contract(texte))
+        check("C86 %s (%s : %s) : refuse, et le refus nomme %s"
+              % (tag, famille, libelle,
+                 "sa comparaison" if len(nommes) == 1 else
+                 "ses %d comparaisons (%s)" % (len(nommes), ", ".join(nommes))),
+              motif in msg and all(n in msg for n in nommes), "message %r" % msg[:240])
+
+    # C87 : le temoin. Le contrat NAIF - les onze termes d'origine (PR #2549 : les onze
+    # premieres entrees de la liste) cherches dans le texte brut, avec ou sans leur
+    # `throw` - est ce qu'etait le contrat avant W2-61 : il ne voit AUCUN des dix
+    # mutants. Sans ce temoin, un C86 vert ne dirait pas que c'est le couple qui refuse.
+    for tag, term, famille, libelle in dix:
+        texte = textes_dix[tag]
+        naif = all(t in texte for t, _, _ in WRITER_ASSERTIONS[:11])
+        msg = refused_message(lambda: check_writer_contract(texte))
+        check("C87 %s (%s : %s) : le contrat naif ne voit pas le mutant, le contrat du "
+              "writer le refuse" % (tag, famille, libelle),
+              naif and msg != "aucun refus",
+              "naif %r (attendu True) | message %r" % (naif, msg[:160]))
+
+
+    # C88 : la liaison EXACTE (contre-revue 2 de po-2023 du 07/12, 21:06Z). Le contrat
+    # d'avant liait par inclusion - le terme quelque part DANS la condition : huit textes
+    # du writer qui contiennent encore le terme, sans decider ce que la liste attend,
+    # passaient, suite verte. Chacun : refuse, et le refus nomme la comparaison.
+    def _condition_du_bloc(term):
+        return _bloc(WRITER_PS, term).group(1)
+
+    _v, _n = "[int]$r.Version -ne 1", "$n -ne 1"
+    _ta = "[int]$r.TargetTypeId -ne [int]$payload.audit.target_type_id"
+    _td = "$dims -ne [int]$e.dim_count"
+    _lignes = "le nombre de lignes touchees par l'UPDATE du groupe"
+    huit = [
+        ("A1", WRITER_PS.replace(_v, "[int]$r.Version -ne 10", 1),
+         "un litteral derive (`-ne 1` devenu `-ne 10`)", ["Version = 1 des entites"]),
+        ("A2", WRITER_PS.replace("if ($n -ne 1)", "if ($n -ne 10)", 1),
+         "un litteral derive (`-ne 1` devenu `-ne 10`)", [_lignes]),
+        ("B1", _avec_condition(_v, _condition_du_bloc(_v) + " -and $false"),
+         "une conjonction ajoutee : ne refuse jamais", ["Version = 1 des entites", "TransModifiedId des entites"]),
+        ("B2", _avec_condition(_v, _condition_du_bloc(_v) + " -or $true"),
+         "une disjonction ajoutee : refuse toujours", ["Version = 1 des entites", "TransModifiedId des entites"]),
+        ("B3", WRITER_PS.replace("if ($n -ne 1)", "if ($n -ne 1 -and $false)", 1),
+         "une conjonction ajoutee", [_lignes]),
+        ("B4", _avec_condition(_ta, "-not (" + _condition_du_bloc(_ta) + ")"),
+         "la condition inversee", ["TargetTypeId des entites", "Version = 1 des entites"]),
+        ("G1", _avec_condition(_v, _condition_du_bloc(_v).replace(" -or ", " -and ", 1)),
+         "un `-or` devenu `-and`", ["Version = 1 des entites"]),
+        ("G2", _avec_condition(_td, _condition_du_bloc(_td).replace(" -or ", " -xor ", 1)),
+         "un `-or` devenu `-xor`", ["(dim_count)"]),
+    ]
+    for tag, texte, quoi, nommes in huit:
+        assert texte != WRITER_PS, tag
+        refuse_et_nomme(
+            "C88 %s : %s : refuse, et le refus nomme la comparaison" % (tag, quoi),
+            lambda texte=texte: check_writer_contract(texte),
+            "est ecrite autrement", nommes)
+    # C89 : le temoin. Le contrat par inclusion - chaque terme quelque part dans la
+    # condition d'un bloc dont le `throw` dit son fragment - accepte les huit. Sans ce
+    # temoin, un C88 vert ne dirait pas que c'est la liaison exacte qui refuse.
+    for tag, texte, quoi, nommes in huit:
+        _b = _RE_REFUSAL.findall(ps_without_comments(texte))
+        inclusion = all(any(t in c and f in m for c, m in _b) for t, _, f in WRITER_ASSERTIONS)
+        check("C89 %s : le contrat par inclusion ne voit pas le mutant, la liaison exacte "
+              "le refuse" % tag,
+              inclusion and refused_message(
+                  lambda texte=texte: check_writer_contract(texte)) != "aucun refus",
+              "inclusion %r (attendu True)" % inclusion)
+    check("C90 _morceaux coupe sur ` -or ` de premier niveau seulement : une parenthese "
+          "ouverte ne compte pas",
+          _morceaux("($a - $b) -ne 1 -or $c -ne (2 + 1)") == ["($a - $b) -ne 1", "$c -ne (2 + 1)"]
+          and _morceaux("-not ($a -ne 1 -or $b -ne 2)") == ["-not ($a -ne 1 -or $b -ne 2)"]
+          and _morceaux("$a -ne 1") == ["$a -ne 1"],
+          repr([_morceaux("($a - $b) -ne 1 -or $c -ne (2 + 1)"),
+                _morceaux("-not ($a -ne 1 -or $b -ne 2)")]))
+    _termes = {t for t, _, _ in WRITER_ASSERTIONS}
+    _lies = [p for p in (_morceaux(c) for c, _ in reels) if any(t in m for t in _termes for m in p)]
+    check("C90b le writer reel : chaque bloc qui porte une comparaison de la liste n'en "
+          "porte QUE de la liste (%d blocs lies, %d morceaux, %d comparaisons)"
+          % (len(_lies), sum(len(p) for p in _lies), len(WRITER_ASSERTIONS)),
+          all(m in _termes for p in _lies for m in p)
+          and {m for p in _lies for m in p} == _termes, repr(_lies))
+    check("C90c un bloc de refus qui ne porte AUCUNE comparaison de la liste n'est pas "
+          "lie (limite dite) : il passe",
+          refused_message(lambda: check_writer_contract(
+              WRITER_PS + '\nif ($autre -gt 3) { throw "hors liste" }\n')) == "aucun refus",
+          refused_message(lambda: check_writer_contract(
+              WRITER_PS + '\nif ($autre -gt 3) { throw "hors liste" }\n'))[:160])
 
     BIND = "$mark = [string]$payload.audit.tool_user"
     few = WRITER_PS.replace(BIND, "\x00").replace("$mark", "$unused").replace("\x00", BIND)

@@ -125,6 +125,16 @@ comparaisons de la relecture in-transaction (`WRITER_ASSERTIONS` : marque du jou
 groupe, nombre d'entités référençant la ligne), et **C53** retire chacune du texte réel : le refus la
 nomme. Les cinq mutants de la contre-revue (M18-M22) rougissent maintenant **C49**.
 
+**La liaison est EXACTE** (contre-revue 2 de po-2023, c.7496140532) : la condition d'un bloc qui
+porte une comparaison de la liste est coupée sur ` -or ` de premier niveau, et chaque morceau
+doit **être** une comparaison de la liste. Un terme qui reste inclus dans un texte écrit
+autrement — un littéral dérivé (`-ne 1` devenu `-ne 10`), une conjonction ou une disjonction
+ajoutée, une condition inversée, un `-or` devenu `-and` — ne décide plus ce que la liste attend :
+refusé, nommé. **C88** : huit mutants de la contre-revue 2, tous refusés et nommés ; **C89** :
+le contrat par inclusion les accepte tous (témoin). Un bloc qui ne porte **aucune** comparaison
+de la liste (les refus de précondition) n'est pas lié par cette règle — dit comme limite.
+**266 contrôles, 0 échec** après cette liaison (mesuré le 08/12 sur la branche).
+
 - **Preuve de discrimination, 22 mutants de la source** (copie jetable, le plan et le banc intacts) : contrainte `NOT NULL` relâchée, comparaison `Owner` retirée, `is_tool_mark` rendu permissif, gardes `50004` et `50001`-audit retirées, writer signé d'un texte fixe, audit ignoré par le comparateur, relecture amputée d'un champ, chemin de l'ordre neutralisé, content type ramené à un seul nom, culture relue en `CultureCode`, schéma du banc idem, `Presentation` non étendue / garde retirée, `--group-key` aveugle à l'enveloppe, ancre comparée à la casse près, et les cinq assertions de la contre-revue po-2023 (M18-M22). **Les 22 rougissent** le contrôle qui les nomme (ou un refus nommé qui les nomme, quand le banc s'arrête avant le contrôle) et aucun ne laisse la suite verte.
 **Portée de C55, dite au plus juste** : c'est une garde sur le **texte** du module — elle protège
 contre une régression de l'auteur, pas contre un contournement délibéré (un SQL écrit autrement).
@@ -134,6 +144,18 @@ contre une régression de l'auteur, pas contre un contournement délibéré (un 
 - ~~Le writer lui-même sur SQL Server~~ : **joué le 07/12 à 06:52 UTC par `--rehearse`**, transaction **873**, sur la base servie — 102 valeurs écrites et relues, ordre et audit relus, `ROLLBACK` ; journal **870 → 870** identique ligne à ligne, comptes des quatre tables identiques, **0** ligne restante sur les identités consommées, verdict « répétition conforme ». Le `COMMIT` (`--apply`), lui, n'a pas été joué : il attend la lecture d'ai-01.
 - Le classement de la base dans l'inverse : d'après la documentation SQL Server, une comparaison de texte y ignore la casse et les espaces de fin — **non mesuré ici** — alors que le rejeu compare octet par octet : la garde de production est **moins stricte** que son rejeu sur ces deux écarts.
 - L'effet servi après la pose (cache 2sxc, recyclage du pool) et le rendu visuel de la page Téléchargements.
+
+## Addendum W2-61 (07/12, 17:25 UTC) — le contrat du writer par couple
+
+Décision d'ai-01 du 07/12 (PR #2549, commentaire de 12:24 UTC) : la couche trouvée par po-2023 en relisant `bec5f597` (10:37 UTC) — **dix mutants verts à 161 / 0** : le contrat exige le terme de comparaison *écrit*, pas qu'il *produise* un refus, et deux comparaisons ne sont dans aucune liste — part en suivi, une PR, contre-revue po-2023. Ce que la PR change dans l'outil (mesuré, fonction par fonction : le texte du writer est **identique**, 9 893 octets ; 47 fonctions inchangées, dont `main`, `run_writer`, `inverse_sql`, `read_live` ; une ajoutée, deux modifiées) :
+
+- **14 termes en couple** dans `WRITER_ASSERTIONS` : les onze d'origine, le **nombre de lignes touchées** par l'`UPDATE` du groupe, et les **comptes de valeurs** (deux termes : sans dimension `base_count`, dimensionnées `dim_count`). Chaque entrée porte le terme de comparaison et un fragment du message du `throw` qu'il déclenche.
+- **Les deux, dans le même bloc** `if (<comparaison>) { throw "<message>" }`, **lus hors commentaires** (de ligne, de fin de ligne, de bloc ; le contenu d'un here-string n'est pas du code). Un terme écrit sans son `throw` est refusé comme tel ; un terme seulement commenté, comme absent. Seule cette forme compte : le contrat protège d'une régression du texte, il n'est pas une lecture du PowerShell.
+- **Self-test : 247 contrôles, 0 échec** (`python -I tools/135-p23-72-create-link-entities.py --self-test` ; 161 avant). Les dix mutants de po-2023 sont refusés et nommés (**C86**) ; **C87** est le témoin — le contrat naïf (les onze termes cherchés dans le texte brut) ne voit **aucun** des dix ; quatre mutants par entrée (**C82–C85**) ; la lecture hors commentaires éprouvée sur un texte fabriqué (**C80**).
+- **Liaison au-delà de la lettre** : po-2023 écrivait « exiger les deux » ; exiger le terme et le fragment *chacun de leur côté* laisserait passer deux mutants par entrée — le message laissé sans `throw`, le `throw` déplacé dans un autre bloc. C'est pour eux que le couple est lié (**C84**, **C85**).
+- **`--rehearse` rejoué** sur la base servie à 17:25 UTC avec l'outil durci : **refus nommé**, « carte(s) déjà présente(s) dans la base » (les trois cartes, app 33), sortie 1 — attendu, elles sont posées depuis 13:31 UTC ; **aucune transaction ouverte**. Le contrat, vérifié avant tout accès à la base, a donc accepté le writer réel.
+
+**Non vérifié :** le writer n'a pas été rejoué en transaction sur la base servie *par la version durcie* (la garde « cartes présentes » arrête avant ; tout autre usage de l'outil attend la fusion). Les autres aiguilles du contrat (colonnes, `INSERT` du journal, capture d'identité, audit du groupe, marque, `IDENT_CURRENT`) sont encore cherchées dans le texte brut, commentaires compris — hors du remède décidé, dit dans la docstring. Les harnais locaux de web2 (suite nouvelle sous l'ancien contrat : 75 contrôles rouges sur 247 ; six mutants de l'outil lui-même, tous vus) ne sont pas rejouables depuis le dépôt : **RAPPORTÉS**.
 
 ## Commandes
 
