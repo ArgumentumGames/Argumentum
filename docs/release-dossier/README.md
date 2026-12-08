@@ -2,7 +2,7 @@
 
 <!-- index-of-record -->
 
-Ce dossier rassemble les pièces du dossier de release v2.0.0 (#134) et les feuilles de décision que les grains du pool #458 y ont déposées de juin à septembre 2026. Rien ne s'y supprime : chaque fichier est une pièce. Ce README **est** l'index de record du dossier depuis le 24/11/2026 : il cite les **31 fichiers** suivis (lui-même non compris), conformément à [`docs/agents/consolidation.md`](../agents/consolidation.md), et la marque d'index a été posée en dernier. À partir de maintenant la CI tient la complétude : `python -I tools/test_docs-index-contract.py` rougit un fichier ajouté au dossier sans ligne d'index, un lien mort, ou une ligne citante sans statut.
+Ce dossier rassemble les pièces du dossier de release v2.0.0 (#134) et les feuilles de décision que les grains du pool #458 y ont déposées de juin à septembre 2026. Rien ne s'y supprime : chaque fichier est une pièce. Ce README **est** l'index de record du dossier depuis le 24/11/2026 : il cite les **32 fichiers** suivis (lui-même non compris), conformément à [`docs/agents/consolidation.md`](../agents/consolidation.md), et la marque d'index a été posée en dernier. À partir de maintenant la CI tient la complétude : `python -I tools/test_docs-index-contract.py` rougit un fichier ajouté au dossier sans ligne d'index, un lien mort, ou une ligne citante sans statut.
 
 **L'index ne change aucun constat.** Aucune pièce n'est modifiée, déplacée ni corrigée ici.
 
@@ -16,7 +16,7 @@ Indexé sur master `48dc101b`. [#134](https://github.com/ArgumentumGames/Argumen
 
 | Statut | Sens | Pièces |
 |---|---|---|
-| `current` | Gouverne encore un geste à venir. Relu contre master le 24/11 : un chiffre qu'il cite se re-mesure avant d'être répété | 3 |
+| `current` | Gouverne encore un geste à venir. Relu contre master le 24/11 : un chiffre qu'il cite se re-mesure avant d'être répété | 4 |
 | `superseded` | Remplacé : la ligne nomme ce qui le remplace | 0 |
 | `historical` | Pièce d'un travail clos : vraie à sa date, à ne pas exécuter ni corriger | 28 |
 
@@ -297,4 +297,5 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `80` | [`1369-sortie-de-repli-2026-12-08.md`](1369-sortie-de-repli-2026-12-08.md) | 2026-12-08 | `current` | Sortie de repli si aucun style d'illustration n'est valide au tag : patch exact, preuves mesurees, 8 PDF de Tarot a regenerer, trois objets de livraison, rollback. Portee par la PR #2560, preparee et non fusionnee. |
 <!-- grain-fiches:end -->
