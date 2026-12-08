@@ -1,14 +1,18 @@
-# DNN Localization & Upgrade Arc — Index of record (tranches 1–3/4, measured 2026-11-25)
+# DNN Localization & Upgrade Arc — Index of record (tranches 1–4/4, measured 2026-11-25)
+
+<!-- index-of-record -->
 
 > **Entry point for the `#131` / `#132` / `#457` DNN documentation arc.**
-> The folder holds **217 tracked files** (`git ls-files docs/dnn-localization`, measured 2026-11-24). This
-> README is being rebuilt as an **index of record, by tranches**: tranche 1 indexes the **49 root files
-> whose name is not `458-*`** — the 48 documents of §1–§6 plus this README — and the two subfolders;
-> tranche 2 (§8) indexes the **first 49 of the 134 `458-*` files**, tranche 3 (§9) the **next 50**;
-> tranche 4 indexes the **35 that remain**.
-> ⚠️ The
-> `<!-- index-of-record -->` mark is posed at the **last** tranche: this file does not carry it yet, and
-> the contract `tools/test_docs-index-contract.py` holds only a marked README to completeness.
+> The folder holds **229 tracked files** (`git ls-tree -r --name-only HEAD docs/dnn-localization | wc -l`,
+> measured 2026-12-07 on this PR's tree; it was 228 on `cdfbe691`, the `135-p23-72-*` note landing there
+> without a recount, and 223 on 2026-12-02). This
+> README is an **index of record, in four tranches**: tranche 1 (§1–§7) indexes the **61 root files whose
+> name is not `458-*`** — the 60 documents plus this README — and the two subfolders; tranche 2 (§8) the
+> **first 49 of the 134 `458-*` files**, tranche 3 (§9) the **next 50**, tranche 4 (§10) the **35 that
+> remain**. All 134 are indexed.
+> ⚠️ The mark above submits this file to `python tools/test_docs-index-contract.py` — completeness, one
+> status per row, no dead link (§12). Until tranche 4 this file was a navigation index that happened to
+> carry statuses; it is now a contract.
 
 **Status vocabulary** (`docs/agents/consolidation.md`): `current` = says today's state, or governs a
 gesture still to come — re-read against master on 2026-11-24; `superseded` = a later document replaces it
@@ -71,6 +75,8 @@ spine planned is the one that went live on 24/11 (§0).
 | [457-t3-globalresources-arbitrage-dossier-2026-10-10.md](457-t3-globalresources-arbitrage-dossier-2026-10-10.md) | 2026-10-10 | `historical` | Arbitration dossier for `GlobalResources.<culture>.resx`: composition, real surface, upstream. Reco: upstream es+pt installs are a lane gesture on preprod; production needs the owner GO. |
 | [457-t3-ui-labels-measured.md](457-t3-ui-labels-measured.md) | 2026-10-10 | `historical` | T3 measure-only: which UI labels are done, which are a no-op, which remain. Erratum of 10/10 after counter-review. |
 | [457-p24-01-residu-visible-traductions-2026-11-14.md](457-p24-01-residu-visible-traductions-2026-11-14.md) | 2026-11-14 | `historical` | P24-01: the visible part of the langpack residue, translated. |
+| [2181-perimetre-borne-only-cell-2026-11-27.md](2181-perimetre-borne-only-cell-2026-11-27.md) | 2026-11-27 | `current` | `--only-cell`: the bounded dry-run of `tools/458-eav-reinject.py` that W2-09/W2-14 needs — write plan bounded to the named cells, app map / target read / preservation still on the full registry; the block's fr base is shown at dry-run and refused at apply. |
+| [2181-levier-nomme-base-fr-bloc-2026-11-28.md](2181-levier-nomme-base-fr-bloc-2026-11-28.md) | 2026-11-28 | `current` | `--fr-force GUID:CHAMP`: the named lever that lifts the `FR_EXCLUDED` exclusion of the block's fr base — with the value before saved first, the row pinned under lock, and the guard "the #2181 base is unchanged" accepting it only for that name; without the lever, master behaves identically. Since P24-81 (02/12, #135 c.7345303588): a closed list of names — the block's base, the `Link` field of the two download cards, and (since P24-87, 03/12, #2173 c.7378251852) the two fr bases of W2-40, five in all — each citing its decision; any other name is refused before any read (§8, §9). |
 
 ---
 
@@ -98,7 +104,7 @@ Everything else is the record that led to it.
 
 ---
 
-## §4 — Measurements and records (#136 / #1180 / #1502 / #1781 / #2182)
+## §4 — Measurements and records (#136 / #1180 / #1502 / #1781 / #2182 / #2173)
 
 | File | Date | Status | What it is |
 |---|---|---|---|
@@ -113,6 +119,14 @@ Everything else is the record that led to it.
 | [1781-i3-en-regles-en-2026-10-11.md](1781-i3-en-regles-en-2026-10-11.md) | 2026-10-11 | `historical` | 27 en-US values written for the 5 Rules sheets. |
 | [2182-articles-actus-et-liens-mindmap-2026-11-09.md](2182-articles-actus-et-liens-mindmap-2026-11-09.md) | 2026-11-09 | `historical` | 7 Actus articles and 7 mind-map links, measured in the window of 09/11. |
 | [2182-plan-injection-147-cellules-2026-11-11.md](2182-plan-injection-147-cellules-2026-11-11.md) | 2026-11-11 | `current` | Injection plan for the 147 cells, replayable from the repo. Source = the `eav-content.csv` registry; the apply is still to come (option (c) at the apply). |
+| [2173-recette-production-articles-2026-11-29.md](2173-recette-production-articles-2026-11-29.md) | 2026-11-29 | `historical` | Grain P23-50: read-only recette of the 7 Actus articles (#2174–2180) on both environments, GET only — 401 constats per side, instrument code 0 on preproduction. The 56 detail pages are conformant on both sides; **one ECHEC, production only** — the `/fa/Actus` list serves 5 detail links, **0 of the 7 new articles**, and no page 2, where the seven other cultures list 7/7. 57 cosmetic ECARTs per side (`<title>` glued to the page label; `/fr/Actus` answering 404 while French is served unprefixed). Confirmed the same day by a probe sharing nothing with the PR's instrument (counter-review of PR #2432, comment c.7258593198), which also bounded it to the production `fa` list and nothing else. The correction is web2's; the cause (module version vs dimension) is outside this record. |
+| [2173-liens-http-2026-12-02.md](2173-liens-http-2026-12-02.md) | 2026-12-02 | `current` | Grain P24-82: the five `http://` addresses of W2-38, each with where it lives (8 `GlobalResources*.resx`, 9 cells of the `eav-content.csv` registry, `Argumentum.side`, or the DNN menu — in the database), the proposed `https://` target and the measured status, size and sha256 on both sides (anonymous GET, 2026-12-02). Repository-side corrections made; the ontology IRI does not change; the site apply (9 cells, menu entry) is still to come and is web2's. |
+| [2173-w240b-resx-https-2026-12-03.md](2173-w240b-resx-https-2026-12-03.md) | 2026-12-03 | `current` | Grain W2-40 (b) of #2173: the tool, its bench and the plan for the `http` → `https` substitution of the CNIL link in the 8 served `App_GlobalResources/GlobalResources*.resx` — byte-level substitution, +1 byte per file, BOM and line endings kept (they are not homogeneous from one file to the next); the state measured before the pose, the plan per file and what remains to be verified. The gesture itself has not been run |
+| [2471-w252-repin-epingles-servies-2026-12-06.md](2471-w252-repin-epingles-servies-2026-12-06.md) | 2026-12-06 | `current` | Grain W2-52 of #2471: the 63 served image links re-pinned from `981e5233` — a commit **no remote branch carries** any more, so the links hold only by GitHub's orphan-object retention — to `1c426377` (an ancestor of `master`). Measured: 14 registry rows, 63 cells (`fr` 14, seven per other language), **7/7 identical blobs** between the two commits, so the pose changes no image; 14/14 URLs 200 on both commits. The registry, byte-surgical (1 092 426 bytes unchanged, 63/63 lines), and the deriver/test re-pin are PR #2523; the DB apply is a separate gesture, its dry run published first. |
+| [2472-p24-95-six-pages-fr-2026-12-06.md](2472-p24-95-six-pages-fr-2026-12-06.md) | 2026-12-06 | `current` | Grain P24-95 of #2472: the French texts proposed for the six site pages (accueil, téléchargements, règles, amis, argumentation) enter the `eav-content.csv` registry in the `fr` column — **14 cells**, `fr` only, extracted from `docs/publication/pages/*.fr.md` rather than retyped; the five owner-reserved points (licence, printable rules, friends to add, shop sheet, McCandless vignettes) keep the text served today, so the issue's closure criterion stays open by decision; the registry is re-pinned (`b6dec79f…`, derived `e4db39b2…`, 673 → 21 → 652 unchanged) and the grain's contract `tools/2495-six-pages-fr-check.py` pins the 14 written cells, the 4 reserved ones and the two digests. **§8 (2026-12-07)** adds the owner's two-games decision (light, complete — each in two PDFs): one more `fr` cell (`8BF57CB5\|Description`, 77 → 345, the decided Tarot-light text with exactly two measured substitutions), the two complete cards keep a neutral sentence **without any page count**, and `DnnDownloadCardsCanonGuardTests` now carries two declared description regimes (seven languages by variant swap; `fr` per PDF, its page phrases bound to `PdfDeckCountDerivation` — 14 and 6), fail-closed on an undeclared language, plus a rule that the three P23-72 cards mirror the canon. Measured: 1 094 158 bytes, input sha `08070e08…`, derived output `e4db39b2…` unchanged (the row is one of the 21 dropped), 49/49 guard tests green. No database write, no rendering. |
+| [2181-base-fr-null-vs-vide-2026-12-06.md](2181-base-fr-null-vs-vide-2026-12-06.md) | 2026-12-06 | `current` | Grain P24-76 of #2181: a NULL fr base is not an empty one. The reader folds SQL NULL into `""`, so `compute_fr_actions` classified it `FR_DRIFT` and the dry run announced a rewrite the apply refuses (`FR_UPDATE`: "la base fr est NULL"); the fix adds `FR_NULL`, refused at dry run with the apply's own wording, while an **empty** (non-NULL) base stays `FR_DRIFT` and is written. Part (2), corrected by the po-2023 increment (#2538): the **suite** was never blind — the played harness catches the commented-refusal mutant — but the **reading alone** counted the refusal in the raw text, so a commented copy satisfied it; `Garde2181Levier.code()` now strips line and `<# … #>` comments and the reading is a witness on its own (mutants N112 and N116). The increment also pins V2 and V6 (a NULL base covered by a non-NULL winner stays a rewrite; the writer's own refusal wording must equal the dry run's) and names the refused bases in the report (`null_base_refused`, `len_base` null, never 0). Measured on the increment: 225 guard cases, 0 skipped; the battery now holds **115 mutants** (numbers 1 to 116 — there is no N89), **115/115 seen by their case**, witness rc=0 on 225 cases. No database, no apply. |
+| [2173-liens-fr-prefix-2026-12-06.md](2173-liens-fr-prefix-2026-12-06.md) | 2026-12-06 | `current` | Grain P24-75 of #2173: every `href` served on the 8 languages × the 5 routes of the bilan, the `/Actus` list and one detail article per language (56 pages per environment), plus the language selector and the `hreflang` alternates, anonymous GET on production and preproduction, 2026-12-06. Measured: **0 served links toward `/fr/…`** on both sides (4 232 and 4 216 hrefs read; 0 on the 8 error pages; 0 among the 18 sitemap addresses), while the 7 `/fr/…` twins still answer 404 — so the issue's `/fr/Actus` 404 line is proposed to be requalified as information (no visitor reaches it by a served link; bookmarks, external links and search-engine references not measured). En route and out of scope: the 8 article pages carry no alternates, so do preproduction's `/Règles` and `/Téléchargements`, and the site's error page is always `en-US`. Instrument and its 41-mutant offline contract in `tools/`. No write. |
+| [135-p23-72-outil-creation-cartes-link-2026-12-06.md](135-p23-72-outil-creation-cartes-link-2026-12-06.md) | 2026-12-06 | `current` | Grain P23-72 of #135: `tools/135-p23-72-create-link-entities.py`, the tool that creates the three `Link` entities missing from the Téléchargements page (app 33, content group 10071) and inserts them **in the group's order** — 34 values per card, 7 fields, read from `eav-content.csv` and type-checked, never assumed. Three modes (`--plan` SELECTs only, `--rehearse` one transaction then ROLLBACK, `--apply` with the inverse written **before** the pose and carrying **three guards** — group Json, entity present, each value's attribute/content type/dimension — all raised before the first write). The self-test plays the whole plan on a **synthetic SQLite target** (creation, order, read-back value and dimension, the **generated** inverse — the `.sql` web2 will keep — replayed as written and equal to the snapshot before, **every condition of every guard** made to speak by a mutated state that must be refused by naming the mutated line and without a single write, a state comparator proven on a one-character change **at equal length** with the naive comparator **built** and required to diverge, 7 named refusals whose **message** is asserted, 4 mutants each red through the expected mechanism, an accident that is not counted as a killed mutant, and the post-rehearsal read on a "cards already present" state), 55 controls, 0.14 s, wired in `python-tools-tests.yml` (job `p23-72-create-link-entities`, entry 31 — the 30 is #2528's, same lane). All four findings of po-2024's contre-revue (F1–F4, 06/12) are closed here, each with its inverse control, and so are the two of its delta review (N1, N2): the generated guards had no control on their conditions — 16 mutants on them are now each killed by a named control. Declares what it does not prove: the production schema, the T-SQL semantics and collation of the inverse, the served effect, the pose itself — **web2 executes, no DB access by po-2023**. |
 
 ---
 
@@ -123,6 +137,13 @@ Everything else is the record that led to it.
 | [dnn-ui-strings.csv](dnn-ui-strings.csv) | 2026-10-26 | `current` | The 11-row UI-strings artifact of #490 (2 `ui.*` + 9 `res.*`), 8 languages. ⛔ Never touch — see §7. |
 | [eav-content.csv](eav-content.csv) | 2026-11-19 | `current` | The **injection registry** (2sxc EAV pivot, 8 language columns). Read by the 147-cell plan and by `tools/458-eav-content-export.py verify`. |
 | [download-cards-canon.csv](download-cards-canon.csv) | 2026-10-28 | `historical` | Canonical download labels (Tarot/Poker, full/light) in 8 languages. No wired consumer measured on 2026-11-24 (no reference in `.md`/`.py`/`.cs`/`.json`). |
+
+### §5.1 — Instrument
+
+| File | Date | Status | What it is |
+|---|---|---|---|
+| [dnn-page-witness.py](dnn-page-witness.py) | 2026-11-26 | `current` | The **read-only recette witness** of #2398 / #2397 / #2181: anonymous GETs in the 8 cultures on both environments — the 2sxc error marker on 7 public journeys (list **and** detail), the FR menu link followed in the same session, and the presence of the **old French text** in the main body of `/xx/Argumentation`. Three guards precede any OK: the page read must be served in the expected culture (else `ERREUR`, never a verdict), the news detail must be the first link **under that culture's Actus path** with its destination verified, and a main body must exist (`dnn_ContentPane`, ≥ 400 chars). No line ever disappears: each culture always yields 7 constats (FR) or 9 (70 in all). Stdlib only; `--self-test` is the inverse control; the end-to-end fixtures (fake `fetch`, the three false greens of counter-review c.7202541558, one healthy site) are [`tools/test_2398-page-witness.py`](../../tools/test_2398-page-witness.py), wired in `python-tools-tests.yml`. Measured 2026-11-26 with the guards open: **production 22 failures** (8 `Amis` markers — every culture incl. FR, 7 old-FR bodies of 5070–6136 chars, 7 FR hrefs equal to the current URL), **preproduction 0** (70/70 judged, bodies 1417–4755 chars, FR link followed to `/` in `fr-FR` from each departure culture), 0 instrument errors. It **measures, it does not fix**. |
+| [2173-recette-articles-production.py](2173-recette-articles-production.py) | 2026-11-29 | `current` | Read-only recette of the 7 Actus articles (#2174–2180, epic #2173): GET only — no login, no cookie, no form, no write — 56 detail pages in the 8 cultures plus the 16 list pages, judged on **structural markers, never on a translated label**: the list cites each article by its served `<liste>/details/<slug>`, the detail answers 200 without redirection, `<html lang>` carries the expected culture, the body exists and is written in the expected script — and, for Latin languages, **differs from the French body of the same article** (an equal body is an FR fallback) — the illustration URL is served as `image/*`, and the set of `<owner>/<repo>/blob/<ref>/` Sources links is the same in the 8 languages of an article, the ref being read as written — a hex commit **or a branch name** (the #2402 convention points at `main`; a `tree/` link is not a source; branch refs are read since 2026-12-03, #2471 — before that the recette was blind to them) — and no repository is presupposed (articles 3–6 cite other repositories). An OK is rendered only when the constat could be made — an unread page, a missing block or a network error give ERREUR, never OK; the inverse control runs on every pass (a nonexistent slug must answer 404, else exit code 2). Exit codes 0 / 1 / 2. Offline contract: [`tools/test_2173-recette-articles-production.py`](../../tools/test_2173-recette-articles-production.py), 22 cases on a synthetic site with `fetch` replaced, no DNS; wired in `python-tools-tests.yml` since #2485 (job `dnn-2173-recette-articles`: the 22 cases, then the instrument's own `--self-test`). |
 
 ---
 
@@ -402,22 +423,177 @@ the guards' closed lists cannot see it. Both are leads for the pool; this index 
 
 ---
 
-## §10 — Remaining tranches
+## §10 — `458-*` records, tranche 4/4 (35 files)
 
-Tranche 1 covers the 49 root files that are not `458-*`, plus the two subfolders; tranche 2 (§8) covers
-the **first 49 `458-*` files**; tranche 3 (§9) the **next 50**. Tranche 4 indexes the **35 that remain** —
-cut on the same `git ls-files` order, one PR, branched from master **after** this one merged — never
-stacked (a chain on the same README re-conflicts at every squash, measured 23/11). The
-`<!-- index-of-record -->` mark is posed at **that** tranche, and the DoD mutant — "a row of a file
-cited only once removed, contract red and named" — is played on **that** PR, not on this one. Until then
-this file is a navigation index that happens to carry statuses, not a contract.
+This tranche takes the **35 that remain** after the 50 of §9, cut the same mechanical way on `git ls-files`
+order: from `458-item9bis-fa-IR.translations.json` to `458-tier3-mobius5-brevo-2026-10-25.md`. It is
+**29 `.md`, 3 data files** (the two fa-IR / zh-CN translation fragments and the CLDR table) **and 3 `.py`**
+(the two pack builders and the module-level measure instrument). With it the **134 `458-*` files are all
+indexed** — §8 49, §9 50, §10 35 — and §1–§6 carry the 48 root documents that are not `458-*`.
 
-The former navigation index is kept **byte for byte** at the end of this file, under *Archive*. It is not
-indexed row by row: it is part of this file. It sits in a fenced block on purpose: the contract holds
-every table row that links to a file of this folder to a status, and the rows of the former index carry
-none — fenced, the record stays exact and the contract stays readable.
+The row conventions of §8 apply unchanged. Three families of figures were re-measured for this index on
+**2026-11-25**, on master `64a81a5d`, with no base replayed. The **two translation fragments against the
+packs they fed**: 966 keys each, **965 byte-identical, 1 differs** in each — the same key,
+`GlobalResources::EMAIL_PASSWORD_REMINDER_USER_ISNOT_APPROVED_BODY.Text`, re-translated after them by the
+§8.2 grain (`d4b2ac3f`) — **0 absent**, while the pack holds **32 keys the fragment never had** (the 30 of
+the 10.4.1 lot plus the two arbitrated legal values of §9.1). The **CLDR table against the three committed
+`List_Country` packs**: 256 values per culture, **0 differing, 0 absent on either side**. And every guard
+or instrument a row names was found on master — the **eleven** test classes and the one instrument
+(`DnnPersianScriptMarkers`).
 
-*po-2023 — pool #458, P23-34, tranches 1–3 · 25/11/2026.*
+Unlike §9's fragments, **four files of this tranche are named outside the folder** — in the doc comment of
+a test class or the header of a tool, and **none of them read at run time by the citation that names them**
+(the CLDR table is read by its builder, which no test runs — its own row says why it still counts):
+`458-item9bis-list-country-cldr-47.json` and `458-item9bis-list-country-build.py` at
+`DnnListCountryLocalizationGuardTests.cs:19-20` (the reproducible source of truth and its byte-exact
+constructor), `458-langpack-residu-visible-2026-11-05.md` at
+`DnnVisibleResidualLangpackGuardTests.cs:13` and `tools/457-p24-01-langpack-residu-visible.py:5` (the
+measure the tool's gestures derive from), and `458-newsletter-store-chain-2026-10-26.md` at
+`tools/458-eav-content-export.py:114` (where the export's attribution comes from). A `.md` is dated by its own
+date; a data file or a builder by the last commit that touched it; the two pack notes with neither a date
+in their name nor in their header (`458-item9bis-fa-ir-pack.md`, `458-item9bis-zh-cn-pack.md`) are dated by
+the commit that carried them.
+
+Statuses of this tranche: **3 `current`**, **2 `superseded`**, **30 `historical`**.
+
+### §10.1 — The AGR core family: the fa-IR and zh-CN packs, and the `List_Country` grain (11 files)
+
+**Where it stands on 2026-11-25.** The core family is complete in the three cultures of the grain (ar-SA in
+§8.2 and §9.1, fa-IR and zh-CN here): `SharedResources` 610, `GlobalResources` 202, `Exceptions` 132,
+`WebControls` 50, `FileUpload` 4 — **998 keys**, the AGR core of the 1 254-key denominator §9.1 measured
+on `6b101880`, which adds the 256 of `List_Country`. The two translation fragments in this list are the
+inputs of the two packs, not copies of their output: each holds the 966 keys of its date, and the packs
+have moved by 32 keys since (measured above). `List_Country` is the separate CLDR grain: three packs of
+256 keys each, byte-identical to the table below, which the guard names as its source of truth — that is
+why the table is the one `current` data file of the pair.
+
+| File | Date | Status | What it is |
+|---|---|---|---|
+| [458-item9bis-fa-IR.translations.json](458-item9bis-fa-IR.translations.json) | 2026-10-30 | `historical` | Source fragment of the fa-IR core packs — 5 files, **966 keys** (FileUpload 4, WebControls 50, Exceptions 132, GlobalResources 170, SharedResources 610). Against master 2026-11-25: **965 byte-identical, 1 differs** (`GlobalResources::EMAIL_PASSWORD_REMINDER_USER_ISNOT_APPROVED_BODY.Text`, re-translated by the §8.2 grain `d4b2ac3f`), 0 absent, and 32 pack keys that post-date it. Fed `458-item9bis-langpack-build.py`; carried by the squashed commit of #2067–#2070 (`efb82ae0`). |
+| [458-item9bis-fa-ir-pack.md](458-item9bis-fa-ir-pack.md) | 2026-10-30 | `historical` | The fa-IR pack note (Tier 2, lot 3): the **same perimeter** as lots 1–2, the key set identical to zh-CN and ar-SA (measured at merge: the same 356 translated keys). Dated by the commit that carried it — no date in its name or header (#2067–#2070). |
+| [458-item9bis-langpack-build.py](458-item9bis-langpack-build.py) | 2026-10-31 | `historical` | Builder of the AGR core packs: reads the neutral, writes `<family>.<culture>.resx` in `utf-8-sig`, `{0}`/`{1}` placeholders pinned. A one-shot authoring instrument — executed by no test, cited by no code; the guards read the `.resx` (#2067–#2070). |
+| [458-item9bis-zh-CN.translations.json](458-item9bis-zh-CN.translations.json) | 2026-10-30 | `historical` | Source fragment of the zh-CN core packs — the same 5 files, **966 keys**; against master 2026-11-25 **965 byte-identical, 1 differs** (the same key as the fa-IR fragment), 0 absent, 32 pack keys post-dating it (#2067–#2070). |
+| [458-item9bis-zh-cn-pack.md](458-item9bis-zh-cn-pack.md) | 2026-10-30 | `historical` | The zh-CN pack note: DNN resource files for the `App_GlobalResources` chrome — buttons, messages, validation, authentication mails: **static admin/portal content, no impact on the game cards or the PDFs**. Dated by the commit that carried it (#2067–#2070). |
+| [458-item9bis-sharedresources-zh-2026-10-30.md](458-item9bis-sharedresources-zh-2026-10-30.md) | 2026-10-30 | `historical` | `SharedResources` zh-CN — the **first complete** pack of the family. Its errata of 30/10 (NanoClaw review): the UTF-8 **BOM is re-emitted on write**, not "preserved" — the builder reads the neutral in `utf-8-sig` and writes in `utf-8-sig` (#2079). |
+| [458-item9bis-sharedresources-ar-2026-10-30.md](458-item9bis-sharedresources-ar-2026-10-30.md) | 2026-10-30 | `historical` | `SharedResources` ar-SA, the **second complete** pack: **3 keys → 610**; branch stacked on the zh-CN one (§6 of the report) (#2080). |
+| [458-item9bis-sharedresources-fa-2026-10-30.md](458-item9bis-sharedresources-fa-2026-10-30.md) | 2026-10-30 | `historical` | `SharedResources` fa-IR, the **third complete** pack, with its errata: the BOM is re-emitted (§3), and the un-reproducible key figure of §5.1.3 is replaced by the measured count delivered at the guard's closure (2 297) and after merge (2 904) (#2081). |
+| [458-item9bis-list-country-ar-fa-zh-2026-10-30.md](458-item9bis-list-country-ar-fa-zh-2026-10-30.md) | 2026-10-30 | `historical` | `List_Country` ar-SA / fa-IR / zh-CN: **3 × 256 keys from CLDR release-47**; the entry measure was 256 keys to produce per language with **no file for ar/fa/zh** (#2082). |
+| [458-item9bis-list-country-build.py](458-item9bis-list-country-build.py) | 2026-10-30 | `current` | The **byte-exact constructor** of the three packs, from the neutral plus the CLDR table. Still load-bearing: `DnnListCountryLocalizationGuardTests.cs:20` names it as the reference constructor whose output the guard pins — deleting it breaks what "reproducible source of truth" means, even though no test executes it (#2082). |
+| [458-item9bis-list-country-cldr-47.json](458-item9bis-list-country-cldr-47.json) | 2026-10-30 | `current` | The CLDR release-47 table: a `provenance` block (source, download date, version check against the ru-RU precedent, the regional-locale note) plus **256 values per culture** for ar-SA / fa-IR / zh-CN. **Still consumed** — the reproducible source of truth of the three committed packs, named at `DnnListCountryLocalizationGuardTests.cs:19`; re-measured 2026-11-25: **256/256 identical per culture**, 0 absent either way (#2082). |
+
+### §10.2 — The `module-level` family: measure, residual perimeter and the guards' socle (7 files)
+
+**Where it stands on 2026-11-25.** Every guard this family named exists on master and runs: the two fa-IR
+`Controls`/`Admin` classes, the four zh-CN ones (`Controls`, `Admin`, `DtmAdmin`, `DtmModules`), and the
+`DnnPersianScriptMarkers` instrument that keeps a Persian pack from passing the Arabic guards. The residual
+perimeter's **v3** is the one that stands: **99 files / 5 664 keys** for ar-SA and fa-IR, with the state
+after the lot 4a delivery (`623f8fd8`) recorded in the same report. The socle report leaves one declared
+follow-up, a one-line conversion of the 15th hand-copied read-helper after the merge of #2111.
+
+| File | Date | Status | What it is |
+|---|---|---|---|
+| [458-item9bis-modulelevel-extract.py](458-item9bis-modulelevel-extract.py) | 2026-10-30 | `historical` | Read-only measure of the **MODULE-LEVEL** family (`App_LocalResources`): how many files, how many keys, and what is missing for ar-SA / fa-IR / zh-CN — the measure that gave **96 files, 2 355 keys per language** (#2072). |
+| [458-item9bis-modulelevel-mesure-2026-10-30.md](458-item9bis-modulelevel-mesure-2026-10-30.md) | 2026-10-30 | `historical` | The real measure of the module-level family for the three cultures — 96 files, 2 355 keys per language — taken on the dispatch of ai-01 of 29/10 (§5 and §7 of #458) (#2072). |
+| [458-item9bis-fa-ar-distinction-2026-10-31.md](458-item9bis-fa-ar-distinction-2026-10-31.md) | 2026-10-31 | `historical` | Distinguishing **Persian from Arabic** in the fa-IR guards (4 tests): `DnnModuleLevelControlsFaResxGuardTests`, `DnnModuleLevelAdminFaResxGuardTests`, plus the new `DnnPersianScriptMarkers` instrument — **0 `.resx` touched**. Born of the question « would a full copy of ar-SA pass the fa guards at 100 % ? » (NanoClaw review of #2097, item 6 of the po-2023 pool) (#2101). |
+| [458-item9bis-zh-script-2026-10-31.md](458-item9bis-zh-script-2026-10-31.md) | 2026-10-31 | `historical` | Chinese-script control on the **three** zh-CN guards (**60 tests**): `DnnModuleLevelControlsZhResxGuardTests`, `DnnModuleLevelAdminZhResxGuardTests`, `DnnModuleLevelDtmAdminZhResxGuardTests` — 3 test files, 0 `.resx` touched (#2098). |
+| [458-item9bis-zh-script-dtm-modules-2026-10-31.md](458-item9bis-zh-script-dtm-modules-2026-10-31.md) | 2026-10-31 | `historical` | The same control on the **fourth** zh-CN guard (**28 tests**): `DnnModuleLevelDtmModulesZhResxGuardTests`, unblocked by the merge of #2098 (#2105). |
+| [458-item9bis-guard-socle-2026-11-01.md](458-item9bis-guard-socle-2026-11-01.md) | 2026-11-01 | `historical` | The guards' **socle**: the `CommittedBlob` primitive written once (`Dnn/DnnResxGuardSocle.cs`, with 4 facts that measure the socle itself) and **14 guards migrated** to a one-line delegation — −298 / +14 lines, no caller touched. Its error paths made explicit: a timeout that kills the process tree and names the command, a non-zero exit that says « commit **before** measuring », git absent from the PATH, an empty path refused before calling git. Plus the two 🟡 notes of #2105; one declared follow-up — converting the 15th copy after the merge of #2111 (#2112). |
+| [458-item9bis-residual-perimeter-2026-11-01.md](458-item9bis-residual-perimeter-2026-11-01.md) | 2026-11-01 | `historical` | The **residual perimeter** ar-SA / fa-IR, v3: **99 files / 5 664 keys**. Its section on the 7 files of the « Reste » bucket names the fifth and costliest of five instrument errors — each time the *definition of the object* was wrong, never the tool applying it; a later section records the state after the lot 4a delivery (`623f8fd8`). Completed on 02/11 (#2113). |
+
+### §10.3 — The langpack residual, two measures of 2026-11-05 (2 files)
+
+**Where it stands on 2026-11-25.** The residual is carried by three families — NBrightBuy ×25, the admin
+console, and pt-BR 105 families — and the dry measure's §4 holds a table of three go-live decisions with a
+recommended answer each. That table is a **record of the recommendations**, not a live checklist: the swap
+happened on 24/11 (§0). The *visible* measure is the one still replayed — it is the source of the measure of
+`tools/457-p24-01-langpack-residu-visible.py` and was cited at the birth of
+`DnnVisibleResidualLangpackGuardTests` (#2154), which is why it, and not its dry twin, carries `current`.
+
+| File | Date | Status | What it is |
+|---|---|---|---|
+| [458-langpack-residu-2026-11-05.md](458-langpack-residu-2026-11-05.md) | 2026-11-05 | `historical` | The residual, dry: per-culture counts, the three families carrying almost all of it, what it is **not**, and §4's table of the three decisions to take before go-live with a recommended answer each. Cross-check: es-ES "suivies" = **192** here and "master resx: 192" in the build (#2148). |
+| [458-langpack-residu-visible-2026-11-05.md](458-langpack-residu-visible-2026-11-05.md) | 2026-11-05 | `current` | The **visible** part of the residual, measured *served* on preprod (7 pack cultures × 6 visitor surfaces, 05/11 ≈15:20Z; a hit = the exact English value of a residual neutral family present in the served body). Still the source of the measure cited — **not** replayed — by `tools/457-p24-01-langpack-residu-visible.py:5` and by `DnnVisibleResidualLangpackGuardTests.cs:13` (#2154). |
+
+### §10.4 — pt-BR and the fa-IR lot 4a base (4 files)
+
+**Where it stands on 2026-11-25.** The three gestures this group measured are guarded on master:
+`DnnPtBrContinentalResxGuardTests`, `DnnSecurityDeadKeysPtBrGuardTests` (the 13 dead keys),
+`DnnSecurityPtBrAuditScannerGuardTests` (the 66 cells and 10 created keys). The lot 4a base note is the
+arithmetic that closed the fa-IR perimeter **before** any guard was written — 37 neutral files with an ar-SA
+sibling and no fa-IR sibling, "37, and not one more", measured on blobs rather than on disk.
+
+| File | Date | Status | What it is |
+|---|---|---|---|
+| [458-lot4a-fa-ir-base-arithmetique-2026-11-03.md](458-lot4a-fa-ir-base-arithmetique-2026-11-03.md) | 2026-11-03 | `historical` | The **arithmetic of the fa-IR base**, closed before any guard: the perimeter is **37** neutral `DesktopModules/**/*.resx` files with an ar-SA sibling and **no fa-IR** sibling — derived in §2, measured on **blobs** in §3, confirmed against the pool in §4; §5 names the two figures that do not reproduce and what was set aside; §7 states what the note authorizes — the whole lot, since the guard requires it whole (#2131). |
+| [458-ptbr-pt-continental-measure-2026-11-02.md](458-ptbr-pt-continental-measure-2026-11-02.md) | 2026-11-02 | `historical` | The pt-PT → pt-BR grain: **the nominative list first** — 13 cells in 2 forms over 140 `*.pt-BR.resx` files, with two instrument traps paid and named (an unaccented class inventing 136 defects; a one-eyed plural marker returning 0 by blindness); §6 the guard `DnnPtBrContinentalResxGuardTests` with its red measured, not asserted (#2126). |
+| [458-ptbr-security-13-cles-mortes-2026-11-02.md](458-ptbr-security-13-cles-mortes-2026-11-02.md) | 2026-11-02 | `historical` | `security.pt-BR.resx`: **the 13 dead keys**, named and pinned by `DnnSecurityDeadKeysPtBrGuardTests.cs` (#2118). |
+| [458-ptbr-security-audit-scanner-2026-11-02.md](458-ptbr-security-audit-scanner-2026-11-02.md) | 2026-11-02 | `historical` | `security.pt-BR.resx`, Audit/Scanner volet: **66 cells rewritten + 10 keys created**, pinned by `DnnSecurityPtBrAuditScannerGuardTests.cs` (#2125). |
+
+### §10.5 — Site surfaces, measured on preprod (11 files)
+
+**Where it stands on 2026-11-25.** These are preprod measures of surfaces — footer, sitemap lever, login
+link, `/terms` `/privacy`, the newsletter chain, the Tier 3 forms, site→cards, and the two RuleMemo
+injections. The RuleMemo gestures were **preprod content injections only** (4 then 22 cells), which §0 now
+records as part of the state the swap carried. The newsletter group is a chain of three measures of the same
+day: the third one corrects both of its predecessors on a **named point each** (which app renders the
+newsletter), so the two earlier ones are `superseded` and the third survives — it is the attribution
+`tools/458-eav-content-export.py:114` relies on for the app 48 export.
+
+| File | Date | Status | What it is |
+|---|---|---|---|
+| [458-site-vs-cards-exhaustivite-2026-10-12.md](458-site-vs-cards-exhaustivite-2026-10-12.md) | 2026-10-12 | `historical` | Site → cards exhaustiveness: the **8 site-only sections classified, 0 missing rule**; classification, 0 write; instrument `docs/corpus/rules-site-vs-cards.py`, replayed from its committed location (#1868). |
+| [458-tier3-mobius5-brevo-2026-10-25.md](458-tier3-mobius5-brevo-2026-10-25.md) | 2026-10-25 | `historical` | Tier 3 measures, read-only: the **Mobius5 contact form** and the **Brevo newsletter** — no DB write, no code, no deployment; preprod `dnn.argumentum.myia.io`, master `10aeb190` served (#1983). |
+| [458-landingpage-footer-2026-10-25.md](458-landingpage-footer-2026-10-25.md) | 2026-10-25 | `historical` | The `Landingpage.ascx` footer: **no page selects it**; the 8/8 served `href` measured under each label; the label/target inversion is **real in the file and not served**. The correctif is in the repository and takes effect the day a page selects the template, or on a skin-pack reinstall (#1984). |
+| [458-loginlink-attribution-2026-10-25.md](458-loginlink-attribution-2026-10-25.md) | 2026-10-25 | `historical` | The core login link (`dnn_DnnLogin_loginLink`, 5/8): the resx named, the missing cultures named, and the finding that it is **already covered** by the chrome Tier 1 file of po-2024 (#1993). |
+| [458-sitemap-cl-lever-2026-10-25.md](458-sitemap-cl-lever-2026-10-25.md) | 2026-10-25 | `historical` | Empty preprod sitemap: the lever is the portal row **`ContentLocalizationEnabled`**, measured both ways and restored; §3 the culture servitude does **not** depend on the portal flag; §4 the measured interaction — a populated sitemap **XOR** the skin's `hreflang`; §5 the instrument traps met (#1991). |
+| [458-terms-privacy-attribution-2026-10-25.md](458-terms-privacy-attribution-2026-10-25.md) | 2026-10-25 | `historical` | `/terms` `/privacy`: the text lives in `GlobalResources.<culture>.resx`, keys `MESSAGE_PORTAL_*.Text`; the state per culture, and §3 the grain handed to po-2024 — an **attribution, not an execution** (#1992). |
+| [458-newsletter-form-unserved-translations-2026-10-26.md](458-newsletter-form-unserved-translations-2026-10-26.md) | 2026-10-26 | `superseded` by [458-newsletter-store-chain-2026-10-26.md](458-newsletter-store-chain-2026-10-26.md) | The morning measure: the form is translated but not served — its §3 attributed the rendering to **app 33 / entity 10176**, which has no consumer. What the successor keeps as true: §1 (the served text identical on the 8 cultures) and §2 (the app 48 `HtmlFragment` lead — **the right one**) (#2014). |
+| [458-newsletter-rendered-store-identified-2026-10-26.md](458-newsletter-rendered-store-identified-2026-10-26.md) | 2026-10-26 | `superseded` by [458-newsletter-store-chain-2026-10-26.md](458-newsletter-store-chain-2026-10-26.md) | The afternoon measure: it identified the rendered store as **app 50 MobiusForms5** — that is the **contact form's** store, not the newsletter's. Corrected by the successor, whose §4 names the cause (an instrument reading the wrong table). What it keeps as true: the measure on 10176 (no consumer) and the elimination of the shared flag (#2014). |
+| [458-newsletter-store-chain-2026-10-26.md](458-newsletter-store-chain-2026-10-26.md) | 2026-10-26 | `historical` | The chain, measured end to end: the served newsletter is the **Sendinblue HTML fragment of app 48** (E10181, `Html`, 13 314 characters, **no dimension row**), reached by `item 10172 → ContentGroupReference 10179 → app 48`; `_SnippetInject.cshtml` does `@Html.Raw(Content.Html)`, and `Content` resolves dimensions — so dims 7–13 on E10181 **would** be served: that is the path of a correctif, none posed. This is the surviving attribution, used at `tools/458-eav-content-export.py:114` (#2014). |
+| [458-rulememo-injection-2026-10-25.md](458-rulememo-injection-2026-10-25.md) | 2026-10-25 | `historical` | Injection of the rule card-name prefix (`RuleMemoCardFileNamePrefix`): **4 cells**, preprod only, pure addition; base `dc42437c`, gate = the translation of #1979 (#1988). |
+| [458-rulememo-harmonisation-injection-2026-10-26.md](458-rulememo-harmonisation-injection-2026-10-26.md) | 2026-10-26 | `historical` | The **harmonised** RuleMemo set injected: **22 UPDATE cells**, preprod only, gap 51 → 29; gate = the merge of #2011 (`7e53347b`); direct successor of the 4-cell note above (#2015). |
+
+---
+
+## §11 — How to read this folder
+
+These are **dated measures**, not living references. A number quoted here is the number of its date: the
+history of this folder is full of counts that were true when written and are not today (key totals, file
+perimeters, families of residuals). Before quoting one in an issue or a devis, re-measure it against the
+tree — and prefer the latest report of the same subject, not the most detailed one. `current` means the
+file was re-read against master on the date of this index; `historical` means it is evidence of a closed
+work; `superseded` means a named successor replaces it. For a **data file or a builder**, `current` says
+it is still consumed (by a guard, a tool, or a pack whose content it defines) — not that its numbers are
+today's.
+
+## §12 — The contract, from this tranche on
+
+This README carries the `<!-- index-of-record -->` mark since tranche 4. `python tools/test_docs-index-contract.py`
+holds it to three things: every tracked file of `docs/dnn-localization` is cited, directly or through a
+folder link; every row that links a file of this folder carries **exactly one** status in backticks; no link
+is dead, case included. A file added under this folder without its row turns the pull request red, naming
+the file. The counts this file accounts for move when a file is added — `git ls-files docs/dnn-localization`
+is the instrument, and the figures above are dated: **219 tracked files** = 134 `458-*` + 51 root files
+(50 documents and this README) + 34 files behind the two folder links of §6.
+
+A subfolder row links the **folder** (`name/`), never its `README.md`: a link to a subfolder's README covers
+only that README, and the other files of the subfolder would read as uncited. That is why the rows of §6
+use `name/`.
+
+The mark was posed with the proofs the DoD asks for, and the rule born of #2380 was applied in the same
+pull request: `docs/dnn-localization` joined `REQUIRED_INDEXES` in `tools/test_docs-index-contract.py`, so
+losing the mark now reddens `test_02` and names the folder instead of silently leaving the contract. Two
+mutants were played on a copy of this branch: a row of a file cited only once removed ⇒ `test_01` red,
+naming the file; the mark line removed ⇒ `test_02` red, naming `['docs/dnn-localization']`, with the
+inverse control — the same mutant tree against master's list — clean, which is what proves the new entry
+is the cause. Both were restored by `cp` and verified at `sha256`.
+
+The former navigation index is kept **byte for byte** at the end of this file, under *Archive*. It is part
+of this file, not indexed row by row: it sits in a fenced block on purpose — the contract holds every table
+row that links to a file of this folder to a status, and the rows of the former index carry none. Fenced,
+the record stays exact and the contract stays readable.
+
+*po-2023 — pool #458, P23-34, tranches 1–4 · 25/11/2026.*
 
 ---
 
@@ -536,3 +712,31 @@ The `release-validation/` subfolder has its **own** [README](release-validation/
 - **NEVER touch** `dnn-ui-strings.csv` (merged via #490; gpt-5.5 only).
 - **Worker signals, does not declare PASS** — visual site verdict = jsboige/ai-01. DNN prod go-live = jsboige ops task.
 ````
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+| `6b` | [`2472-p24-102-typographie-fr-2026-12-07.md`](2472-p24-102-typographie-fr-2026-12-07.md) | 2026-12-07 | `current` | Grain P24-102 of #2472: French typography of the 15 fr cells written by P24-95, plus the canon's two light descriptions — typographic apostrophe U+2019 instead of the straight one, U+00A0 before ? ! : ; and inside « », outside HTML tags only. The convention was measured first in the served fr column (499 non-empty cells: 289 typographic vs 154 straight apostrophes, 135 vs 19 before a colon, zero U+202F), with two points declared rather than smoothed: the question mark has no served majority (2 literal + 2 entity insécables vs 5 plain spaces) and the entity forms already present are left as they are, same mark, same rendering. Written: 98 single-character substitutions over 14 registry cells (69 apostrophes + 29 insécables, 1 094 158 → 1 094 325 bytes, sha after this grain 42598eed…) and 12 over the canon (7 893 → 7 913 bytes), proven by a verifier independent of the writing tool on five properties (physical lines, cells, character-by-character diffs outside tags, BOM/CRLF/LF unchanged, zero remaining). Contract 2495 re-pinned (14 cells and the derived one; both digests unchanged) with a new typography rule — quote marks read on the rendered text, entity forms decoded outside tags only — and its three mutants; DnnDownloadCardsCanonGuardTests gets a pure fr typography verifier with the same algorithm plus an entity witness (51/51 green, and it shows the registry-canon equality alone cannot see a fault put back on both sides); deriver re-pinned (input 42598eed…, output 9413b13b…, 1 085 215 bytes). The 07/12 counter-review found one pair of entity quote marks whose two plain spaces the raw reading could not see: corrected here (+2 bytes), with the rule, the witness and the mutant that now see it. No database write, no rendering, no cell touched outside fr. |
+| `df` | [`2472-p24-103-libelles-deux-jeux-2026-12-07.md`](2472-p24-103-libelles-deux-jeux-2026-12-07.md) | 2026-12-07 | `current` | Grain P24-103 of #2472 and #135: the four French descriptions of the Downloads page now present the two Print and Play games, from the owner's 07/12 words — the light game says its selection of cards (« une sélection de cartes, et non le paquet entier »), the complete game its absence of selection (« sans sélection de cartes, au format Print and Play »). Written: 4 registry fr cells and 4 canon fr cells, derived from the current values by a unique anchor so P24-102's typography survives character for character (1 094 325 → 1 094 551 bytes over the merged branch, sha 4c1a35e4…; canon 7 913 → 8 243 bytes); three canon notes follow the text. Two deviations declared before delivery: the owner's « avec toutes les cartes » and « comme les decks imprimeurs » are not written, because the served Tarot complet still lacks nine rule cards and two memos until P23-91 — the label states no selection, not a content parity; titles are untouched (the title frame admits no extra word), and the display order is not carriable by the cells (the Links SortOrder is outside the export, so W2-54 owns it). Contract 2495 re-pinned (16 written cells, one more mutant); DnnDownloadCardsCanonGuardTests pins the exact complete sentence plus two content rules with in-memory witnesses, one of them isolated (51/51 green); deriver re-pinned on the merged branch (input 4c1a35e4…, output ec9bbed2…, 1 085 273 bytes). No database write, no rendering. |
+| `fe` | [`135-p23-72-execution-reelle-2026-12-07.md`](135-p23-72-execution-reelle-2026-12-07.md) | 2026-12-07 | `current` | Grain P23-72 (#135, W2-59) : première exécution réelle de l'outil des 3 cartes `Link` — sept défauts mesurés (transport `bit` en texte, quatre colonnes d'audit manquantes, journal 2sxc, culture de dimension lue en `ExternalKey`, ordre sous `Content.*` et GUID comparés sans la casse, `Presentation` parallèle à `Content` sur 269 groupes, alias `values` mot réservé), la décision d'ai-01 du 07/12 appliquée (une ligne `TsDynDataTransaction` par lot dans la même transaction, `TargetTypeId` lu, `Version = 1`, marque d'outil `argumentum-tool:135-p23-72` pour `User` et `Owner`, audit du groupe), le banc SQLite étendu, 161 contrôles dont 22 mutants de source discriminés, `--plan` et `--rehearse` verts sur la base servie (transaction 873 annulée, journal 870 → 870) ; l'inverse porte six gardes et ne supprime la ligne de journal que si elle porte encore la marque. |
+<!-- grain-fiches:end -->

@@ -3,41 +3,131 @@
 
 Arbitrage ai-01 du 22/11 21:40Z (option iii, ``ai01-arbitrage-missing-pp-20261122``) :
 aucune URL de pré-release n'atteint le site ; le registre officiel du dépôt reste intact.
-Drops: every row of the 3 P&P Link entities absent from prod (MISSING), and the
-Link row of the existing card 6A24AE92 — the 4 cells carrying a pre-release URL.
+Drops: every row of the 3 P&P Link entities absent from prod (MISSING).
+P24-81 (#135 c.7345303588) conserves 6A24AE92|Link and permits only the exact
+pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``caab704810924fb0``,
-    depuis P23-36 le 25/11 ; avant : ``fc23b9a748ce3758`` (P24-32), ``277aac83e0b71e64``) ;
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``4c1a35e4ad140a3e``,
+    état fusionné du 07/12 (#2552) : P24-103 (#2472) ajoute les quatre descriptions des deux
+    jeux Print and Play (+226 octets) par-dessus P24-102 corrigé (+2 octets, contre-revue de
+    po-2023 : les deux insécables intérieures aux guillemets de
+    8A8636A4-069A-4692-A139-4773B161931B|Text) ; avant : ``42598eed523daf4c``, et avant lui
+    ``3d6df1ac978c8769``
+    (P24-102 (#2472) le 07/12 (typographie fr des 15 cellules de P24-95 et du canon :
+    69 apostrophes typographiques + 29 insécables, +167 octets) ; avant : ``08070e087e762dc2``
+    (P24-95 (#2472) le 07/12 ; avant : ``b6dec79f9038268a`` (P24-95, 06/12),
+    ``2f46bf9e2123e884`` (W2-52, #2471, 06/12),
+    ``f912c512717169e8`` (P24-83 suite, #2472, 04/12),
+    ``0b7832e9fa653ccb`` (P24-83, #2472, 03/12),
+    ``339ed8cb5cb3fd49`` (P24-82, #2173, 02/12),
+    ``f6e002faf4897bc8`` (P24-81, 02/12),
+    ``69299b1e3ea8359b`` (P24-73),
+    ``2f1794e5ca586301`` (P24-65, 29/11),
+    ``7f1fb16617e1ec53`` (#2399, 26/11),
+    ``caab704810924fb0`` (P23-36, 25/11), ``fc23b9a748ce3758`` (P24-32), ``277aac83e0b71e64``) ;
   - pas de BOM ;
-  - 673 lignes de corps -> 22 retirées -> 651 conservées ;
-  - aucune chaîne ``-review`` ne survit dans ce qui reste ;
+  - 673 lignes de corps -> 21 retirées -> 652 conservées ;
+  - seules les URL exactes des deux cartes peuvent contenir ``-review`` ;
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = ef3eaa6a8ca08f46394654fcd759fc21ced09d19897d4d5886f40204848258b4 (1 187 696 octets).
-Calculée par ai-01 sur le blob master pour l'empreinte 92bf1e06… (1 166 864 octets) ; re-mesurée
-par po-2024 (P24-32, 24/11) pour fc23b9a7… (1 166 868 octets) ; re-mesurée par po-2023 (P23-36,
-25/11) après l'append des 8 versions du bloc « Argumentation » (+20 828 octets), 673 -> 22 -> 651
-inchangé — contrôle cellule à cellule de la dérivée : 8 cellules différentes, les 8 du grain.
+  sha256 = ec9bbed27c7ed17660ade6cf5bf9f24c172b4dd8553c052ec66bbc5866938a8f (1 085 273 octets).
+Historique, une empreinte de sortie par empreinte d'entrée :
+  - 4c1a35e4… (1 094 551 octets) : celle en tête, état fusionné du 07/12 (#2552) — P24-103
+    par-dessus la correction de contre-revue : une seule des cellules modifiées est dans une
+    rangée conservée (6A24AE92|Description, +58 octets) : sortie 1 085 215 -> 1 085 273 (+58) ;
+    673 -> 21 -> 652 inchangé ; contrôle : tools/2495-six-pages-fr-check.py ;
+  - 42598eed… (1 094 325 octets) : celle en tête, P24-102 corrigé (#2472, 07/12), contre-revue de
+    po-2023 — 2 insécables ajoutées dans 8A8636A4|Text, rangée CONSERVÉE : sortie
+    1 085 213 -> 1 085 215 (+2) ; 673 -> 21 -> 652 inchangé ;
+  - 3d6df1ac… (1 094 323 octets) : P24-102 (#2472, 07/12), typographie fr des
+    15 cellules de P24-95 et du canon — sur les 14 cellules corrigées, 13 sont dans des
+    rangées conservées et 1 dans une rangée retirée (8BF57CB5|Description, +10) : sortie
+    1 085 058 -> 1 085 213 (+155, dont +10 pour la rangée retirée) ; 673 -> 21 -> 652
+    inchangé ; contrôle : tools/2495-six-pages-fr-check.py ;
+  - 08070e08… (1 094 158 octets) : celle en tête, P24-95 suite (#2472, 07/12) après l'entrée dans
+    la colonne fr de la description du Poker léger (décision owner du 07/12 : deux jeux × deux PDF ;
+    le texte du Tarot léger avec exactement deux substitutions — paquet, nombre de pages ;
+    +274 octets) — 673 -> 21 -> 652 inchangé, et la sortie ne bouge pas : la ligne modifiée est
+    l'une des 21 retirées (8BF57CB5|Description) ; contrôle : tools/2495-six-pages-fr-check.py ;
+  - b6dec79f… (1 093 884 octets) : celle en tête, P24-95 (#2472, 06/12) après l'entrée dans la
+    colonne fr des textes proposés des six pages (accueil, téléchargements, règles, amis,
+    argumentation) — 14 cellules, colonne fr seule, +1 458 octets ; 673 -> 21 -> 652 inchangé ;
+    contrôle cellule à cellule de la dérivée contre celle de l'entrée 2f46bf9e… : 14 cellules,
+    les 14 du grain, colonne fr seule (+1 435 octets) ; contrat du grain :
+    tools/2495-six-pages-fr-check.py ;
+  - 2f46bf9e… (1 092 426 octets) : la précédente, W2-52 (#2471, 06/12) après le ré-épinglage
+    des 63 liens d'images servis de ``981e5233`` (commit qu'aucune branche distante ne porte)
+    vers ``1c426377`` (ancêtre de master ; blobs identiques 7/7) — 14 lignes, 63 cellules
+    (fr 14 ; en/ru/pt/es/ar/fa/zh 7 chacune), 0 octet de différence de longueur ;
+    673 -> 21 -> 652 inchangé ;
+  - f912c512… (1 092 426 octets) : la précédente, P24-83 suite (#2472, 04/12) après la correction
+    typographique du texte resté HORS de sa balise dans les 7 profils de l'accueil (app 33 ;
+    0 octet — même longueur d'octets) : 35 cellules, une par profil et par langue
+    (en 7, ru 7, pt 7, es 7, zh 7 ; ar et fa sans occurrence) — le geste corrige le défaut
+    dans les 5 autres langues, pas seulement en français — 673 -> 21 -> 652 inchangé ;
+    contrôle cellule à cellule de la dérivée : 35 cellules, les 35 du grain, champ Text seul ;
+  - 0b7832e9… (1 092 426 octets) : 6e30b8c4129140676ed112ed9d7fa0a871af0ff49b6fca10dd3fcbd7a2acaddb
+    (1 083 600 octets), P24-83 (#2472, 03/12) après la correction
+    typographique du « V » hors balise dans les 7 profils de l'accueil (app 33 ; 0 octet —
+    même longueur d'octets, une cellule par profil, colonne fr seule) — 673 -> 21 -> 652 inchangé ;
+  - 339ed8cb… (1 092 426 octets) : 9f13c45b9b1f0df085bcda182b9d4d9e3afe796e2efd892029c1d437d4550108
+    (1 083 600 octets), P24-82 (#2173, 02/12) après le passage en https
+    de 17 adresses réparties sur 9 cellules (le vestige argumentum.myia.org vers le domaine
+    canonique, 1 cellule ; les deux liens des remerciements, 8 cellules × 2 ; +18 octets) —
+    673 -> 21 -> 652 inchangé, contrôle cellule à cellule de la dérivée : 9 cellules, les 9 du grain ;
+  - f6e002fa… (1 092 408 octets) : 0890b5f5… (1 083 582 octets), P24-81 (#135, 02/12) ;
+  - 69299b1e… (1 091 631 octets) : d920e65d… (1 081 676 octets), P24-73 ;
+  - 92bf1e06… (1 166 864 octets) : calculée par ai-01 sur le blob master ;
+  - fc23b9a7… (1 166 868 octets) : re-mesurée par po-2024 (P24-32, 24/11) ;
+  - caab7048… (1 197 651 octets) : ef3eaa6a… (1 187 696 octets), re-mesurée par po-2023
+    (P23-36, 25/11) après l'append des 8 versions du bloc « Argumentation » (+20 828 octets) —
+    673 -> 22 -> 651 inchangé, contrôle cellule à cellule de la dérivée : 8 cellules, les 8 du grain ;
+  - 7f1fb166… (1 197 107 octets) : 03bb92ae… (1 187 152 octets), re-mesurée par po-2024 (#2399, 26/11)
+    après la bascule des 72 liens de lecture des neuf carnets CoursIA de l'épingle 7eea21ebefe vers main
+    (arbitrage ai-01 c.7202556397 : les six autres liens de lecture restent épinglés) —
+    673 -> 22 -> 651 inchangé, contrôle cellule à cellule de la dérivée : 16 cellules, les 16 du
+    grain (2 articles × 8 langues) ;
+  - 2f1794e5… (1 091 631 octets) : celle en tête, re-mesurée par po-2024 (P24-65, #2421, 29/11) après
+    le remplacement des 8 cellules FB8362B1-…|Html par l'iframe du formulaire hébergé (option A,
+    arbitrage ai-01 c.7245429996 ; -105 476 octets) — 673 -> 22 -> 651 inchangé, contrôle cellule à
+    cellule de la dérivée : 8 cellules, les 8 du grain ;
+  - 2f1794e5… (1 091 631 octets) : 2d8eb368… (1 081 676 octets), re-mesurée par po-2024 (P24-73, #2421, 01/12)
+    après le passage de la hauteur de l'iframe Brevo de 305 à 800 px dans les 16 cellules des deux rangées
+    qui la portent (FB8362B1-…|Html et 1D949D90-…|Text ; 0 octet) — 673 -> 22 -> 651 inchangé, contrôle
+    cellule à cellule de la dérivée : 16 cellules, les 16 du grain.
 Toute autre valeur : STOP, et poster les deux sorties.
 """
 import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == 'caab704810924fb0', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == '4c1a35e4ad140a3e', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
 ki, gi, fi = hdr.index('key'), hdr.index('entity_guid'), hdr.index('field')
 MISSING = {'494AB453-EC8B-4372-A6F7-A4A13A142153', '8BF57CB5-4AC3-4E21-902C-32700B3C66BC', 'AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F'}
-drop = lambda r: r[gi].upper() in MISSING or r[ki] == '6A24AE92-8177-44EF-841B-6A7C41937597|Link'
+drop = lambda r: r[gi].upper() in MISSING
 kept = [r for r in body if not drop(r)]
 gone = [r[ki] for r in body if drop(r)]
-assert len(body) == 673 and len(gone) == 22 and len(kept) == 651, (len(body), len(gone), len(kept))
-assert not any('-review' in c for r in kept for c in r), 'STOP: a pre-release URL survived'
+assert len(body) == 673 and len(gone) == 21 and len(kept) == 652, (len(body), len(gone), len(kept))
+# P24-81 (#135 c.7345303588) : les seules cellules -review admises sont les URL
+# exactes de ces deux cartes, chacune dans la colonne de sa langue.
+langs = ('fr', 'en', 'ru', 'pt', 'es', 'ar', 'fa', 'zh')
+base = 'https://github.com/ArgumentumGames/Argumentum/releases/download/v2.1.0-review/'
+allowed = {
+    '6A24AE92-8177-44EF-841B-6A7C41937597|Link': 'Argumentum_TarotCards_Print.Play_Light_A4_',
+    'C50AC298-0283-46F8-A86D-72E5115F7BF5|Link': 'Argumentum_Fallacies_Web_A0_',
+}
+for r in kept:
+    for index, cell in enumerate(r):
+        if '-review' in cell:
+            lang = hdr[index]
+            assert (r[ki] in allowed and lang in langs and
+                    cell == base + allowed[r[ki]] + lang + '.pdf'), 'STOP: unauthorized -review cell'
 buf = io.StringIO(newline='')
 csv.writer(buf, lineterminator='\r\n').writerows([hdr] + kept)
 out = buf.getvalue().encode('utf-8')

@@ -1,5 +1,7 @@
 # `docs/release/` — préparer le verdict visuel et la communication aux associés
 
+<!-- index-of-record -->
+
 Ce dossier porte les **deux livrables de sortie du run de régénération** : le comparateur de paquets
 (ce que le verdict visuel doit regarder) et le brouillon « quoi de neuf » (ce que les associés lisent).
 Les **deux outils existaient déjà** au dépôt ; ce qui manquait, c'était cette documentation — l'item
@@ -9,6 +11,10 @@ demandait explicitement « **Docs plus script**, en PR ».
 (`SELF-TEST PASS`, sortie 0). Rien à construire — à **faire tourner au bon moment**.
 ⚠️ Pour `what-changed-associates.py`, ce self-test **ne couvre pas le chemin de production** —
 voir le §5.
+
+**Relu le 2026-12-05** (`cadde6b2`) : les deux `--self-test` passent toujours (sorties 0, `SELF-TEST PASS`,
+6 contrôles et 15 assertions). Le §5 reste **ouvert** tel quel — rien dans ce dossier n'a été corrigé
+par cette relecture.
 
 ---
 
@@ -152,7 +158,39 @@ chemin de production**. Aucun effet sur les chiffres de ce dossier, tous mesuré
 l'assertion s'inverse), soit c'est `diff_deck` qui doit changer — le commentaire **l.141-142**
 tranche aujourd'hui en faveur de « les cellules se comptent sur les rangées cartes **uniquement** ».
 
+## Les fichiers de ce dossier
+
+| Fichier | Daté | Statut | Ce que c'est |
+|---|---|---|---|
+| [`quoi-de-neuf-associes-2026-10-08.md`](quoi-de-neuf-associes-2026-10-08.md) | 2026-10-09 | `historical` | Le « quoi de neuf » rendu le 08/10 pour les associés : un instantané du census à cette date. Se **re-génère** à la tête du run (`what-changed-associates.py`), ne se corrige pas |
+| [`p23-71-plan-memoire-16gio-2026-12-05.md`](p23-71-plan-memoire-16gio-2026-12-05.md) | 2026-12-05 | `current` | Le plan mémoire du créneau de régénération v2.0.0 : où sont chargés les Gio du siège de passe (tranche CI CoursIA 8,72 Gio dont 8,37 de cache, 14 conteneurs non essentiels 8,00 Gio), ce qu'il faut demander à leurs lanes avant la passe, et l'arithmétique du seuil de 16 Gio. Mesures du 05/12, **à re-mesurer dans la fenêtre** — jamais recopiées |
+
 ---
 
 *po-2023 (worker lane, `myia-po-2023`). Outils des grains 2 et 3 du pool c.5993735448 ; cette
 documentation est le volet manquant, écrite le 2026-10-08.*
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

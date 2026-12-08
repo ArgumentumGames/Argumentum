@@ -9,9 +9,9 @@ Ce README est un **index of record** : chaque fichier suivi du dossier est cité
 | Artefact | Namespace IRI | Size | Subjects | Statut |
 |---|---|---|---:|---|
 | [`argumentum.owl`](argumentum.owl) | `https://www.argumentum.games/argumentum_fallacies.owl#` | 6 019 161 B (mesurés 2026-11-19) | 1408 fallacies | `current` |
-| [`argumentum_virtues.owl`](argumentum_virtues.owl) | `https://www.argumentum.games/argumentum_virtues.owl#` | 1 094 832 B (mesurés 2026-11-19) | 223 virtues | `current` |
+| [`argumentum_virtues.owl`](argumentum_virtues.owl) | `https://www.argumentum.games/argumentum_virtues.owl#` | 1 088 889 B (mesurés 2026-11-24) | 223 virtues | `current` |
 
-L'OWL Vertus est **gelé** (décision [#133](https://github.com/ArgumentumGames/Argumentum/issues/133) du 17/11, révisée le 21/11 ; le remède d'épinglage des IRI (P24-34) est **implémenté** — §6.1 — le gel sur l'artefact committé tient jusqu'à la décision de régénérer) : sa régénération portait une rupture d'IRI mesurée dans [`133-owl-virtues-peremption-mesuree-2026-10-09.md`](133-owl-virtues-peremption-mesuree-2026-10-09.md) ; l'OWL Fallacies, lui, a été régénéré le 17/11 (#2295).
+L'OWL Vertus a été **régénéré le 24/11** (P24-37) : le gel institué le 17/11 (révisé le 21/11) tombe parce que son motif a disparu — le remède d'épinglage des IRI (P24-34, §6.1) tient sur le corpus réel, la régénération ne déplace **aucune** IRI servie (224 → 224 classes, 0 perdue) et ses 114 clés changées sont toutes rattachées à un changement du CSV, `seeAlso` compris (78 retirés / 61 ajoutés, solde −17) — constat [`133-owl-virtues-regen-2026-11-24.md`](133-owl-virtues-regen-2026-11-24.md), empreinte `884be0f3…` ; la prédiction inverse (rupture d'IRI) reste lisible dans [`133-owl-virtues-peremption-mesuree-2026-10-09.md`](133-owl-virtues-peremption-mesuree-2026-10-09.md). L'OWL Fallacies avait été régénéré le 17/11 (#2295).
 
 **Version:** 1.0.0 · **License:** CC BY-SA 4.0 (see root [`LICENSE-CONTENT.md`](../../LICENSE-CONTENT.md) §1 — derived artefacts of the CC BY-SA taxonomies, decision Q-15a 2026-09-24; the C# generator itself remains LGPL-3.0) · **Format:** OWL/XML.
 
@@ -146,6 +146,29 @@ step: regenerating the OWL, committing it and merging republishes it.
 
 CardPen keeps its position at the artifact **root**, so its served URLs are unchanged.
 
+**The `v1.0.0/` snapshot is served too, and it declares the same `ontologyIRI`.** `static.yml` mounts
+all of `docs/ontology/`, so `…/docs/ontology/v1.0.0/argumentum.owl` and `…/argumentum_virtues.owl`
+answer as well — measured 2026-11-28: `200`, `application/rdf+xml`, body byte-identical to the
+committed blobs (sha256 `e6da4eb8…` / `d4099c79…`, 6 019 161 and 1 094 832 bytes). Both declare the
+`ontologyIRI` of their canonical counterpart (`https://www.argumentum.games/argumentum_fallacies.owl#`
+/ `…_virtues.owl#`). **Accepted** (ai-01 arbitration, 2026-11-27): these are the bytes the site served
+until the 24/11 Virtues regeneration, and a readable versioned snapshot is normal use — the canonical
+path serves the **latest** generation and the version lives in `owl:versionInfo` (§6.1). The snapshot
+is frozen: [`tools/test_133-owl-snapshot-pin.py`](../../tools/test_133-owl-snapshot-pin.py) pins its two
+oids (`6ae37077…` / `a9f5b7ec…`) and the shared `ontologyIRI`, so one changed byte reddens the CI.
+
+A readable page sits at the entry of the folder: [`index.html`](index.html) is the human-readable
+index of what is served here — which file, under which namespace IRI, at which version, with which
+bytes (sha256). It is **generated** from the files of the folder by
+[`tools/133-ontology-index-page.py`](../../tools/133-ontology-index-page.py) — every figure on it is
+read from the `.owl` headers or computed on the bytes, never copied from a document. It carries **no
+date**, so replaying the script yields the same bytes: `python tools/133-ontology-index-page.py --check`
+exits 0 only while the page still matches the files it describes, and the contract
+[`tools/test_133-ontology-index-page.py`](../../tools/test_133-ontology-index-page.py) runs that check in
+CI, so one changed byte in an `.owl` reddens the pull request. The folder being mounted as a whole by
+`static.yml`, the page is served at `…/docs/ontology/index.html` — **derived** from the mount, not
+measured (the served URLs of the artefacts are the ones measured above).
+
 ### Post-merge smoke
 
 ```bash
@@ -214,8 +237,9 @@ The first version of the decision held the freeze « until this recipe is in pla
 a `v{semver}/` snapshot carries the **same IRIs** as the canonical file, the canonical path serves
 the **latest** generation, and the version served today is copied nowhere, so the renaming breaks
 what the canonical URL serves whatever the snapshot. The freeze now holds until the **IRI-pinning
-remedy** (grain P24-34, #458). Recommended, non-blocking: copy the frozen artefacts to `v1.0.0/`
-before any regeneration, so the pre-rename generation stays retrievable.
+remedy** (grain P24-34, #458). **Fait le 2026-11-24 (P24-37)** : les artefacts gelés ont été copiés
+dans [`v1.0.0/`](v1.0.0/) avant la régénération — à l'octet les blobs committés, eux-mêmes les
+octets que le site servait (mesuré) — la génération d'avant reste donc récupérable.
 
 **Structural remedy = grain P24-34** (17/11, root cause of the same measure; numbered in #458 by the
 revised decision): the IRI is minted from the English label (`GetId(TextEn)`), so **any** label
@@ -233,10 +257,12 @@ the label never mints a served IRI). Measured on the branch regen (`--generate-o
 IRI disappears** (Fallacies 1445/1445 fragments, Virtues 227/227), both regenerated artefacts
 carry `owl:versionInfo` 1.0.0, and the two renamed titles (pk 128/176) keep their served IRIs —
 pinned by `OwlIriPinningContractTests` (8 facts; 5 mutation controls redden per generator, call
-site included). The regeneration of the committed artefacts remains a **separate decision**
-(ai-01/owner): with the remedy in place it is no longer IRI-breaking, and the pre-rename
-generation is still reachable in git history — the `v1.0.0/` copy recommendation stays valid until
-that decision.
+site included). **Exécutée le 2026-11-24 (P24-37)** : la régénération des artefacts committés
+était une **décision séparée** (ai-01/owner), ouverte par le dispatch ai-01 du 24/11 ; le remède
+étant en place, elle ne rompt plus rien — **0 IRI servie disparaît** sur le corpus réel (224 → 224 ;
+les deux titres renommés ci-dessus gardent leur IRI), et l'instantané `v1.0.0/` porte désormais la
+génération d'avant — mesures et rejeu dans
+[`133-owl-virtues-regen-2026-11-24.md`](133-owl-virtues-regen-2026-11-24.md).
 
 ### Rollback
 
@@ -257,27 +283,36 @@ portal / LOV remain follow-ups.
 - **Generated by:** `Argumentum.AssetConverter` — `Ontology/OwlGeneratorConfig.cs` (Fallacies) and `Ontology/VirtueOwlGeneratorConfig.cs` (Virtues), using the [OWLSharp](https://github.com/mdesalvo/owlsharp) serializer.
 - **Source data:** `Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv` (1408 rows × 104 cols) and `Cards/Fallacies/Argumentum Virtues - Taxonomy.csv` (223 rows × 81 cols).
 - **Methodology:** AIF reconciliation tier-par-confiance documented in [`docs/taxonomy/498-reconciliation-p1-closure.md`](../taxonomy/498-reconciliation-p1-closure.md) (P1 skos-only back-fill, 7 tranches, 0 token fabricated, deterministic ASPIC+ node map #707 §4).
-- **Last change to the artefacts** (re-mesuré 2026-11-19) : `argumentum.owl` 2026-11-17 (`7a39d9ad`,
+- **Last change to the artefacts** (re-mesuré 2026-11-24) : `argumentum.owl` 2026-11-17 (`7a39d9ad`,
   #2295 — régénération : schéma imité (a) + questions critiques (c) + `seeAlso`, contrôle « 0 IRI
   disparue ») ; avant cela 2026-09-15 (`2b572787`, #1379 — PK 511 IRI `nonverbalCommunication`,
-  PK 598 `hastyInduction`). `argumentum_virtues.owl` 2026-09-30 (`c1491de9`, #1681 — reconcile après
-  regen mindmaps x8) ; **gelé** par décision [#133](https://github.com/ArgumentumGames/Argumentum/issues/133)
-  (17/11). The layer counts in §2/§3 are the older 2026-07-12 snapshot — see the freshness note in §1.
+  PK 598 `hastyInduction`). `argumentum_virtues.owl` **2026-11-24 (P24-37 — régénération sur corpus
+  à jour : 0 IRI perdue, 114 clés changées toutes rattachées au CSV, `884be0f3…`, 1 088 889 o ;
+  constat [`133-owl-virtues-regen-2026-11-24.md`](133-owl-virtues-regen-2026-11-24.md))** ; avant
+  cela 2026-09-30 (`c1491de9`, #1681 — reconcile après regen mindmaps x8). Le layer counts in
+  §2/§3 are the older 2026-07-12 snapshot — see the freshness note in §1.
 
 ---
 
 ## 8. Index of record — les fichiers du dossier
 
-Mesuré le 2026-11-19 sur master `8cfc2adf`. Le dossier compte 21 fichiers suivis
-(`git ls-files docs/ontology | wc -l`) : les deux artefacts (table ci-dessus), ce README, huit
-constats datés et le sous-dossier [`aif-export/`](aif-export/) (10 fichiers couverts par leur
-ligne ci-dessous — son propre README ne porte pas la marque, il n'engage que lui).
+Mesuré le 2026-11-24 sur master `0543ab69`. Le dossier comptait alors **24 fichiers suivis**
+(`git ls-files docs/ontology | wc -l`) : les deux artefacts (table ci-dessus), ce README, les
+constats datés, le sous-dossier [`aif-export/`](aif-export/) (10 fichiers couverts par leur
+ligne ci-dessous — son propre README ne porte pas la marque, il n'engage que lui) et le
+sous-dossier [`v1.0.0/`](v1.0.0/) (2 fichiers, couverts par leur ligne ci-dessous).
+
+**Le compte courant ne se récite pas, il se re-mesure** : même commande (`git ls-files
+docs/ontology | wc -l`). Chaque fichier ajouté depuis porte sa ligne au tableau des fichiers
+ci-dessous, et c'est ce tableau qui fait foi — un total écrit ici serait faux au fichier suivant.
 
 ### Où en sont les deux sujets
 
 - **Publication #133 (ouvert).** Re-mesuré le 19/11 : les deux URL répondent 200 et le corps servi
   est à l'octet près le blob committé (smoke [`tools/133-pages-owl-smoke.sh`](../../tools/133-pages-owl-smoke.sh) —
-  sha256 `e6da4eb8…` / `d4099c79…`). Anomalie concomitante : le témoin mort (chemin absent) reçoit
+  sha256 `e6da4eb8…` / `d4099c79…`). **P24-37 (24/11) change le blob Vertus en `884be0f3…` : au
+  merge, Pages republie et le sha servi doit suivre — le smoke est la mesure, à rejouer après le
+  merge.** Anomalie concomitante : le témoin mort (chemin absent) reçoit
   **503** au lieu de 404, deux exécutions de suite — comportement de l'hôte, sans effet sur
   l'identité des artefacts, à re-vérifier avant de citer un « 404 propre » n'importe où. L'état
   vivant (bump `versionInfo` v2.0.0, snapshots `v{semver}/`, pont IRI↔endpoint) vit sur
@@ -290,12 +325,41 @@ ligne ci-dessous — son propre README ne porte pas la marque, il n'engage que l
 
 | Fichier | Daté | Statut | Ce que c'est |
 |---|---|---|---|
+| [`index.html`](index.html) | 2026-11-28 | `current` | Page d'accueil lisible du dossier (P24-46) : quel fichier, sous quel IRI d'espace de noms, en quelle version, avec quels octets (sha256). Elle est **générée** par [`tools/133-ontology-index-page.py`](../../tools/133-ontology-index-page.py) à partir des fichiers eux-mêmes, porte **aucune date** (rejeu ⇒ octets identiques) et son contrôle `--check` échoue dès qu'un `.owl` du dossier change — garde [`tools/test_133-ontology-index-page.py`](../../tools/test_133-ontology-index-page.py) |
 | [`133-etat-servi-2026-11-05.md`](133-etat-servi-2026-11-05.md) | 2026-11-05 | `historical` | Mesure HTTP lecture-seule de l'état servi, canal par canal (05/11) — l'état courant de la publication vit sur [#133](https://github.com/ArgumentumGames/Argumentum/issues/133) et dans le smoke ci-dessus |
 | [`133-owl-publication-certificate.md`](133-owl-publication-certificate.md) | 2026-07-12 | `historical` | Certificat « publication-safe » de l'artefact de juillet — l'OWL a été régénéré depuis (15/09 puis 17/11) sans nouveau certificat |
 | [`133-owl-virtues-peremption-mesuree-2026-10-09.md`](133-owl-virtues-peremption-mesuree-2026-10-09.md) | 2026-10-09 | `historical` | Péremption mesurée de l'OWL Vertus et coût caché d'une régénération (rupture d'IRI) — la décision vive est le gel, pris le 17/11 sur [#133](https://github.com/ArgumentumGames/Argumentum/issues/133) |
+| [`133-owl-virtues-regen-2026-11-24.md`](133-owl-virtues-regen-2026-11-24.md) | 2026-11-24 | `current` | Régénération de l'OWL Vertus (P24-37) : 0 IRI perdue, 114 clés changées toutes rattachées au CSV, `seeAlso` 78 retirés / 61 ajoutés, empreinte `884be0f3…` — la mesure vive, rejouable par [`tools/133-owl-regen-delta.py`](../../tools/133-owl-regen-delta.py) |
+| [`133-owl-note-de-version-brouillon-2026-11-28.md`](133-owl-note-de-version-brouillon-2026-11-28.md) | 2026-11-28 | `current` | **Brouillon** de note de version de l'ontologie (P24-47, reprend CL-06) : les changements de sens entre le blob servi (`v1.0.0/`) et le blob de master, **classés par IRI**, chaque changement rattaché au commit qui a changé la cellule CSV responsable. Généré par [`tools/133-owl-release-note.py`](../../tools/133-owl-release-note.py) à partir du delta de [`tools/133-owl-regen-delta.py`](../../tools/133-owl-regen-delta.py) ; son contrôle `--check` relit l'historique du CSV (câblage CI à faire). **Rien n'est publié** par ce document |
+| [`v1.0.0/`](v1.0.0/) | 2026-11-24 | `superseded` | Instantané de la génération **servie avant** la régénération P24-37 (2 fichiers, blobs `e6da4eb8…` / `d4099c79…` — les octets que le site servait, mesuré) — recours de comparaison ; le successeur est la génération canonique courante, décidée sur [#133](https://github.com/ArgumentumGames/Argumentum/issues/133) |
 | [`498-cadrage-exceptions-schemes-2026-09-21.md`](498-cadrage-exceptions-schemes-2026-09-21.md) | 2026-09-21 | `historical` | Cadrage « sophismes comme exceptions à des schemes » — **ses chiffres d'héritage sont retirés depuis le 06/11** (avertissement en tête du fichier : l'instrument découpait `decimal_path` aux virgules) ; pièce à citer, jamais chiffre à reprendre |
 | [`498-instrument-path-2026-11-06.md`](498-instrument-path-2026-11-06.md) | 2026-11-06 | `historical` | Correctif d'instrument : la hiérarchie se lit dans `path`, pas `decimal_path` — l'instrument corrigé ([`tools/498-aif-cadrage-measure.py`](../../tools/498-aif-cadrage-measure.py)) reste en usage |
 | [`498-grain9-cadrage-scheme-imite-2026-11-10.md`](498-grain9-cadrage-scheme-imite-2026-11-10.md) | 2026-11-10 | `historical` | Cadrage du schéma imité (a) pour les 7 groupes restants — a préparé les tranches P3 mergées du 14 au 16/11 ; #498 clos le 17/11 |
 | [`498-grain10-mappingtype-mesure-2026-11-10.md`](498-grain10-mappingtype-mesure-2026-11-10.md) | 2026-11-10 | `historical` | Verdicts du DoD 2 sur les 116 correspondances (partition 60 inchangées + 56 reclassées, revue ai-01 du 11/11) |
 | [`argumentum-owl-validation-2026-07-12.md`](argumentum-owl-validation-2026-07-12.md) | 2026-07-12 | `historical` | Validation layer-par-layer de l'OWL de juillet — c'est le snapshot que reproduisent les tables §2/§3 (voir l'avertissement de fraîcheur en §1) |
 | [`aif-export/`](aif-export/) | 2026-10-22 | `current` | Exports CSV consommables (10 fichiers, README compris) — la couche attaque est inchangée par la regen du 17/11 (#2295 : ajouts seulement) ; la ligne de provenance du README interne cite encore l'OWL de septembre |
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

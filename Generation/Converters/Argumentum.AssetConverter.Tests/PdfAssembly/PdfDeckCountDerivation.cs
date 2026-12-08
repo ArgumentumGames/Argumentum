@@ -149,6 +149,26 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
             return new DocumentPlan(doc.DocumentName, format, plans, instanceHasBack.Count, expectedPages, breakdown);
         }
 
+        /// <summary>
+        /// The Memo coverage sentence of the #1187 organ (P23-92, #2548): one item per document
+        /// carrying a Memo CardSet — its card count and its copies read from the derivation.
+        /// The line VisualTests prints used to summarise them by hand ("×5 (P&amp;P)") and outlived
+        /// the decision that made the complete game ×7: a hand-written summary of derived lines is
+        /// a figure that can only go stale.
+        /// </summary>
+        public static string DescribeMemoCoverage(IEnumerable<DocumentPlan> plans)
+        {
+            var items = plans
+                .SelectMany(p => p.CardSets, (p, cardSet) => (p.DocumentName, CardSet: cardSet))
+                .Where(x => x.CardSet.CardSetName == KnownCardSets.Memo
+                            || x.CardSet.CardSetName == KnownCardSets.MemoPrintAndPlay)
+                .Select(x => $"{x.CardSet.Cards} carte × NbCopies {x.CardSet.NbCopies} ({x.DocumentName})")
+                .ToList();
+            return items.Count > 0
+                ? string.Join(" / ", items)
+                : "AUCUN — aucun document dérivé ne porte de CardSet Memo";
+        }
+
         /// <summary>Resolves a named QuestPDF page size to its (Width, Height) in points, the way
         /// <c>PrintAndPlayDocument.Compose</c> does (reflection over
         /// <c>QuestPDF.Helpers.PageSizes</c> by property name).</summary>

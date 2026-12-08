@@ -1,5 +1,7 @@
 # Argumentum v0.9.0 — Relecture visuelle complète (Thomas & Adeline)
 
+<!-- index-of-record -->
+
 > **⚠️ MISE À JOUR CHIFFRES — 2026-09-13 (po-2023, dispatch ai-01).** Le paquet de relecture compte
 > **80 PDF = 8 langues × 10 types**, et non 64 (= 8 × 8). Les occurrences de « 64 » ci-dessous sont
 > **barrées et datées, pas supprimées**. Source du chiffre vivant :
@@ -150,13 +152,19 @@ correct dans une écriture qu'on ne lit pas). Repères :
 ## 7. Comment nous remonter vos retours
 
 - **Idéal** : commentez directement sur l'**[issue #802](https://github.com/ArgumentumGames/Argumentum/issues/802)**.
-  Un tableau à cocher (langue × type de document) est fourni : voir [`CHECKLIST.md`](CHECKLIST.md).
+  Un tableau à cocher (langue × type de document) est fourni : voir `CHECKLIST.md`.
 - **Sinon** : envoyez vos remarques à jsboige (WhatsApp), on les reporte pour vous.
 
 **Format utile** : *langue + type de document + page + ce qui cloche* (une phrase suffit).
 Exemple : « ZH — TarotCards p51 — le titre déborde en bas du cadre » ou « A0 EN — case "Ad Hominem" déborde ».
 
 ---
+
+## Le fichier de ce dossier
+
+| Fichier | Daté | Statut | Ce que c'est |
+|---|---|---|---|
+| [`CHECKLIST.md`](CHECKLIST.md) | 2026-07-15 | `historical` | Le tableau à cocher langue × type que les relecteurs remplissaient en commentant #802. Pièce du round de relecture v0.9.0 — l'issue #802 est close (mesuré 2026-12-05) ; on ne le rejoue pas |
 
 ## 8. Ce qui est déjà validé en interne (pour info)
 
@@ -166,3 +174,28 @@ Exemple : « ZH — TarotCards p51 — le titre déborde en bas du cadre » ou �
 - ✅ **Mindmaps** : contenu localisé par langue (rendus distincts, pas de clone du FR).
 
 Votre relecture = le **dernier regard humain** sur l'ensemble du paquet avant le tag. Merci encore 🎴✨
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

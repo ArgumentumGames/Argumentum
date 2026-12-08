@@ -36,12 +36,157 @@ Verdict = worst level. BLOCK > HOLD > INFO.
 | R7 | lane signature | | last body line is not a literal `*lane*` |
 | R8 | counter-review | | none on the head, when the PR is from the merger's lane or `--require-counter-review`. Formal reviews keep their rule (attached to the head commit); a **comment** counts only when posted after the head, declaring itself counter-review (`contre-revue` / `counter-review`, case-insensitive) **and** naming the head (first 8 hex chars of its SHA). When R8 finds nothing, it names the post-head comments it saw and excluded, and any counter-review another lane declared on a **previous** head (the stacked-PR case after a base merge): it does not count, and the message says what to compare |
 | R9 | closing keywords | | body, title or a commit message will close an issue: keyword + `#N`, `owner/repo#N`, `GH-N` or an issue/PR URL |
-| R10 | diff hygiene (added lines) | token and private-key formats | secret-like assignment, profile path, mention of the `.keys` directory; any file the scan could not fully read |
-| R11 | protected paths | printed reference (`Cards/*/Archive`, CardPen `examples`, the directories themselves included), env files (`.env`, `.env.*`, `.env-*`, `.envrc`), `.keys` directory, `*.pfx` | workflows, `.claude`, `AGENTS.md`, `CLAUDE.md`, `scripts/gates`, `web.config`, env models (`.env.example`, `.sample`, `.template`, `.dist`) |
+| R10 | diff hygiene (added lines) | token and private-key formats | secret-like assignment, profile path, mention of the `.keys` directory; any file the scan could not fully read (the count comes from git, not from the API's announcement — see below) |
+| R11 | protected paths | printed reference (`Cards/*/Archive`, CardPen `examples`, the directories themselves included), env files (`.env`, `.env.*`, `.env-*`, `.envrc`), `.keys` directory, `*.pfx` | workflows, `.claude`, `AGENTS.md`, `CLAUDE.md`, `scripts/gates`, `web.config`, env models (`.env.example`, `.sample`, `.template`, `.dist`), `tools/test_docs-index-contract.py` (the contract R13 re-executes — a pull request that weakens it would be replayed with its own weakened instrument) |
 | R12 | taxonomy CSV | another open PR touches the taxonomy CSV | (any CSV under `Cards/`: INFO, re-parse reminder) |
+| R13 | docs index of record | | `tools/test_docs-index-contract.py` returns **red** when replayed on the PR's **merged tree** (`git merge-tree` → `commit-tree` → a detached worktree → `python -B … DocsIndexContract`). The message quotes the contract's own `AssertionError`, never a re-read of it. A replay that cannot see (no local repo or no `origin`, an `origin` that names another repository, base that cannot be refreshed, head missing, merge conflict, contract absent from the tree, unrecognised output) is **blind**: exit 1, never a PASS. A replay worktree that could not be removed is **named** (path + removal command) in the R13 line — the verdict stays the contract's |
+| R14 | stacked pull requests | | an **open** pull request takes the judged PR's head branch as its base, in the same repository — merging with the branch deletion closes it (see below) |
 
 Required CI contexts are read live from the branch ruleset; if that read fails
 the gate falls back to a named list and **says so** in its output.
+
+### R10 counts with git, not with the API's announcement
+
+The API `pulls/N/files` announces, for every file, how many lines it adds. Past
+a diff budget it **truncates that announcement**: the last files come announced
+`additions: 0`, `changes: 0`, and without a `patch` — while the unified diff,
+downloaded separately, carries their lines. **Measured** on #2403 (2026-11-28):
+the API announces 0 for four files whose `git diff --numstat` counts 278, 278,
+1512 and 4 added lines; the unified diff carries all 38 files, and the number
+of lines the gate reads matches `--numstat` on the 38 (0 discrepancy).
+
+Taking the announcement as the reference therefore produced a false HOLD —
+"scan AVEUGLE on 4 files", for files that had been read in full. The reference
+is now **git's count**:
+
+```bash
+git fetch --quiet --no-tags origin +refs/heads/<base_ref>:refs/remotes/origin/<base_ref>
+git fetch --quiet --no-tags origin refs/pull/<N>/head
+git diff --numstat -z <merge-base> <head>
+```
+
+Git is asked only when its answer can change the verdict: a file read with a
+count different from the announcement, or a file announced 0 without a `patch`.
+Where the announcement and the lines read agree, git is not asked and the gate
+behaves exactly as before — the cross-check never invents a HOLD.
+
+A file whose **read** count differs from git's count stays blind: HOLD. A file
+read in full whose announcement git contradicts is reported (INFO) — the file is
+named, the announcement is named, the verdict does not change. A cross-check
+that cannot read (no local repository, an `origin` naming another repository, a
+base that cannot be refreshed, a head that is absent) never lifts anything: the
+HOLD stays and names the failure.
+
+The reads happen in the local clone of the pull request's own repository, like
+R13's replay: the origin's URL is checked against it, and the only writes are
+the ones a `git fetch` makes.
+
+### R13 replays the contract, it does not re-read the indexes
+
+`tools/test_docs-index-contract.py` is the source of truth for "an index of
+record cites every tracked file of its folder". R13 runs **that file**, on the
+tree the squash will produce:
+
+```bash
+git fetch --quiet --no-tags origin +refs/heads/<base_ref>:refs/remotes/origin/<base_ref>
+git merge-tree --write-tree refs/remotes/origin/<base_ref> <head>   # merged tree
+git commit-tree <tree> -p <base> -p <head> -m gate-docs-replay  # identified
+git worktree add --detach <tmp> <commit>
+python -B <tmp>/tools/test_docs-index-contract.py DocsIndexContract
+git worktree remove <tmp>
+```
+
+`<base_ref>` is the pull request's own base branch, read from GitHub — it is
+**not** `master` in general: the example above writes `master` because the
+pull request it describes targets `master`, and the code takes the base the
+pull request declares.
+
+The base is **refreshed first**, never presumed current. **Measured** on
+2026-11-27: on a clone whose `origin/master` is behind, the replay said green
+where the squash is red. `master` creates an index of record above a folder
+already tracked (the #2252/#2263 form); a pull request branched before adds a
+file under it — covered by the old base's folder link, owed to the new index
+after the squash. The old base plus the head is not the tree the squash will
+produce, so reading it is reading the wrong thing. A fetch that fails (no
+`origin`, unreachable, no such branch) is blind: exit 1.
+
+The writes in the local clone are the ones a `git fetch` makes — the
+remote-tracking ref **and** `FETCH_HEAD` — plus the **temporary registration**
+of the replay worktree under `.git/worktrees/`, which `git worktree remove`
+takes back. Nothing else is written: the replay reads a tree, it does not
+publish it.
+
+**The replay runs in the local clone of the pull request's own repository.**
+The origin's URL is checked against the repository the pull request belongs to;
+if the local `origin` names another repository, the replay goes **blind** (exit
+1) rather than replaying a contract against the wrong tree.
+
+**A merge conflict is blind too.** `git merge-tree --write-tree` cannot compute
+the merged tree of a base and a head that touch the same lines; the replay says
+so and exits 1. It never renders a verdict about a tree it could not build.
+
+**A worktree that could not be removed is named, not hidden.** If
+`git worktree remove` fails, the checkout stays on disk and its registration
+stays under `.git/worktrees/`. The R13 line then carries the path and the
+removal command (`git worktree remove <path>`), and the verdict stays the
+contract's own — the leak is reported, the verdict is not invented.
+
+The contract stops at the **first** failing index (`assertEqual` inside its
+loop), so does the message: it names that index's defects, and a second failing
+index shows on the next run.
+
+The quoted message is the assertion's own first lines — cut at the blank line
+(the diff), at unittest's separator, or at 300 characters — so the bilan is
+never reported as a defect. **Measured** on 2026-11-27: the contract's floor
+(`aucun README.md ne porte la marque`) had its rule and `Ran 2 tests … FAILED`
+pulled into the quoted defect before this cut.
+
+The class is run because the contract's inverse controls belong to its own CI
+job (`agent-docs-contracts`); `-B` keeps the worktree free of `__pycache__` so it
+removes without `--force`.
+
+The replay checks out the **whole** merged tree, and that is what it costs.
+**Measured** on 2026-11-27 on one worker machine shared with other lanes, nine
+passes of `_docs_replay(2410, "master", b99aa59a)` before the base fetch was
+added (16 s to 37 s per replay) and three after (19.9 s, 23.7 s, 35.6 s): the
+fetch 1.0 s to 1.6 s, the checkout 11 s to 17 s, its removal 3 s to 8 s, the
+contract itself 2 s to 12 s. The spread between two passes is attributed to
+load on that machine, not isolated. The cost on another machine, and on a CI
+runner, was not measured.
+
+A sparse checkout is not a shortcut. **Measured** the same day:
+`sparse-checkout set docs tools` makes the contract red where the full tree is
+green — `lien mort : ../../.github/workflows/static.yml`, on the merged tree and
+on the pull request's head alike — because an index of `docs/` links a file
+outside `docs/`, and the contract reads the filesystem. For the same reason the
+gate does not skip the replay when a pull request touches neither `docs/` nor
+`tools/`: **derived** from that mechanism, deleting the linked file would break
+an index without touching either.
+
+A locally re-implemented reader came first and was wrong where it mattered: on
+the ten index forms measured in po-2023's counter-review (2026-11-27), two
+agreed with the contract; six passed where the contract refuses — an index the
+pull request creates above an already-tracked file, a rename, a copy, a `./`
+link, a link to the parent folder, a citing line inside a code block; two held
+where it does not — a sub-index cited by `sub/README.md`, a `%20` target.
+Replaying the contract also settles the form the reader could not see: an index
+**created** above an already-tracked file (#2252 created the three indexes and
+omitted `articles/README.md`, #2263 having added it four minutes earlier).
+
+A `git archive` extract was the first form tried, and it cannot see in either
+placement — **measured** on 2026-11-27. Outside any repository, the contract
+raises `RuntimeError: git ls-files a échoué` (`FAILED (errors=1)`): the gate
+reads a blind instrument, exit 1. Nested inside the enclosing repository,
+`git ls-files` lists nothing under the ignored extract, the contract's floor
+fires (`aucun README.md ne porte la marque`) and the gate reads a **red** — about
+the extract, not about the pull request. The merged tree is therefore replayed
+as a detached worktree of the local repository, where `git ls-files` answers
+about the merged tree itself.
+
+Green means the two real assertions ran and passed on the merged tree: a
+`Ran 1 test … OK` is not a green, it is an instrument that did not see
+everything. A traceback or a `RuntimeError: git ls-files a échoué` is the
+contract saying it cannot see — a blind instrument, not a defect.
 
 R11 matches protected paths **whatever their case**: the repository tracks both
 `Web.config` and `web.config`, and a case-exact rule let the first one through.
@@ -51,6 +196,77 @@ holds or blocks, the cause is in view and R3 only notes it. When none does, the
 cause is somewhere the gate does not look (an approval rule of the ruleset, a
 state not yet recomputed): a PASS there would print a command GitHub refuses, so
 R3 holds.
+
+### R14 sees the stacks
+
+A pull request can be **stacked**: another open pull request takes the judged
+PR's head branch as its base. Deleting that branch at merge time closes the
+stacked PR — GitHub closes a pull request whose base branch disappears.
+
+**Measured** on 2026-11-28, PR #2416 (events read from the API):
+
+| time (UTC) | event |
+|---|---|
+| 04:25:44 | #2416 cross-references #2413 — the stack |
+| 04:26:31 | #2413 merged (squash) |
+| 04:26:34 | `base_ref_deleted` on **#2416** — the branch removed with `--delete-branch` |
+| 04:26:35 | **#2416 closed** |
+| 04:27:09 | #2416 reopened |
+| 04:27:12 | #2416 re-targeted (`base_ref_changed`) |
+
+Three seconds separate the merge from the closure, and the deleted base branch
+is the only thing between them: **the deletion is the cause**. The pull
+request was reopened and re-targeted by hand 34 and 37 seconds later.
+
+R14 therefore reads the open pull requests — one listing (`pulls?state=open`),
+already read for R12 — and, when one of them takes the judged PR's head branch
+as its base **in the same repository**, holds the merge and names the stacked
+pull request.
+
+The printed merge command then **loses `--delete-branch`**: the branch a stack
+sits on must outlive its base. The command is safe by construction, even if R14
+is disabled or bypassed — the flag is dropped by the very fact that holds the
+verdict. On that HOLD the gate prints that variant, labelled as such: the
+verdict stays HOLD, the merge stays the merger's decision.
+
+Two things R14 does **not** see: a stack whose base branch lives in another
+repository (deleting a branch here does not touch it), and a stack opened
+**after** the collection — the gate reads what is open at the moment it reads.
+
+Since the open-PR listing is what R14 needs, it is read **unconditionally**: a
+gate that cannot read the open pull requests cannot say a word about the
+stacks, so it renders no verdict at all (exit 1), like every other unreadable
+source.
+
+### The M6 guard: a file only the second trigger can see
+
+The collector has a **fallback**: when the API refuses the unified diff
+(`Accept: application/vnd.github.v3.diff` -> 406), the added lines are read
+from the per-file `patch` field instead. A file announced with `additions: 0`
+and **no** `patch` is then read by **no channel at all** — the unified diff is
+unavailable and there is no patch to parse.
+
+`_needs_crosscheck` has two triggers, and only the second one sees that file:
+
+- the first compares the API's announcement with the lines actually read — here
+  both are 0, so it stays quiet;
+- the second (`no patch` + `announced 0`) fires.
+
+If the second trigger is removed (mutation **M6**), the crosscheck never runs:
+the file is never vouched for by git, it lands in the "not confirmed by git"
+INFO, and the gate renders **PASS** on a file it never read. Nothing in the
+suite caught it: every truncation case kept the unified diff, where the first
+trigger fires.
+
+The guard is therefore two cases, both of which go red under M6:
+
+| case | what it pins |
+|---|---|
+| `_needs_crosscheck(...) is True` on a fallback snapshot (no unified diff, one file announced 0 without patch) | the second trigger fires on the file no channel reads |
+| an end-to-end collection: the diff endpoint fails, git says the file carries 3 lines | the crosscheck **runs** (the numstat is called once) and the verdict is **HOLD**, naming git's count — under M6 the crosscheck never runs, the file lands in INFO and the verdict is PASS |
+
+One inverse control is kept: the fallback alone, every patch present, must not
+trigger the crosscheck.
 
 ### Acknowledgements
 

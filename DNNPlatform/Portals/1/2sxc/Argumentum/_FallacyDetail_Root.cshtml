@@ -1,0 +1,373 @@
+@inherits Custom.Hybrid.Razor14
+@using System.Linq
+@using System.Collections.Generic
+@using ToSic.Eav.Data
+@*
+  #2457 - P23-70 : PROTOTYPE de la page d'un sophisme. Rien n'est pose par ce fichier.
+  Le contrat est tools/test_2457-p23-70-fallacy-detail.py : il EXECUTE FallacyDetail.Build
+  sur des entites fictives (fr, ar RTL, fa) en compilant le bloc @functions ci-dessous tel
+  qu'il est ecrit ; il n'execute PAS le balisage Razor qui suit (voir la fiche
+  docs/dnn/2457-p23-70-page-sophisme-2026-12-05.md, section « ce qui n'est pas prouve »).
+
+  Ce que la page lit : les entites de l'application (App.Data["Fallacy"]), la meme cascade
+  de langue que _FallacyExplorer_Root.cshtml (langue demandee, puis anglais, puis valeur
+  sans langue), la garde de lien de #136/P23-68 (http:// ou https:// seulement), l'arbre
+  Parent/descendants, et le lien profond #pk=<n> de la carte mentale servie.
+
+  Piege, mesure le 05/12/2026 dans ToSic.Eav.Data.xml (doc de la DLL installee) : 2sxc nomme
+  « enfant » ce que MON champ designe (Children(field)) et « parent » une entite dont le
+  champ designe le mien (Parents(type, field)). Dans la taxonomie, le parent d'un sophisme
+  est donc entity.Children(field: "Parent") et ses descendants entity.Parents(field: "Parent").
+  Le contrat garde ce sens par un mutant qui inverse les deux appels.
+
+  Deux attributs manquent au type mesure le 30/11/2026 : Link (absent par dessein) et Pk
+  (propose par le modele du site, docs/dnn/2457-modele-site-collaboratif-2026-12-03.md §3.1).
+  La page ne les invente pas : sans Link elle ne rend aucun lien, sans Pk elle prend
+  l'EntityId comme cle et le DIT (data-key-kind="id"), jusqu'a ce que le type porte Pk.
+*@
+@functions {
+
+  public sealed class FallacyLink
+  {
+    public string Key;
+    public string Name;
+    public string Url;
+  }
+
+  public sealed class FallacyLabels
+  {
+    public string Example;
+    public string Parent;
+    public string Children;
+    public string MindMap;
+    public string NotFound;
+  }
+
+  public sealed class FallacyPage
+  {
+    public bool Found;
+    public int Id;
+    public string Key;
+    public string KeyKind;
+    public string RequestedCulture;
+    public string Lang;
+    public string Dir;
+    public string Name;
+    public string Description;
+    public string Example;
+    public string Link;
+    public string LinkState;
+    public FallacyLink Parent;
+    public List<FallacyLink> Children = new List<FallacyLink>();
+    public string MindMapUrl;
+    public FallacyLabels Labels;
+    public IEntity Entity;
+  }
+
+  public static class FallacyDetail
+  {
+    // Les 8 langues du site : meme ensemble que _FallacyExplorer_Root.cshtml.
+    public static readonly HashSet<string> Supported = new HashSet<string> { "fr", "en", "ru", "pt", "es", "ar", "fa", "zh" };
+
+    // Nom propose de la page, le MEME dans les 8 langues : c'est la forme que le site sert
+    // (mesure 05/12/2026 17:11Z, 12 GET en lecture seule sur www.argumentum.games : /Actus,
+    // /en/Actus, /ar/Actus, /zh/Actus, /ru/Actus, /Regles et /en/Regles = 200 ; /en/Rules et
+    // /fr/Actus = 404 ; /Sophismes et /en/Sophismes = 404, le nom est libre). Un nom localise
+    // par langue serait une demande supplementaire a DNN, qu'aucune page mesuree ne pratique.
+    public const string PageName = "Sophismes";
+
+    // Libelle du lien externe : IDENTIQUE au dictionnaire de _FallacyExplorer_Root.cshtml
+    // (le contrat compare les deux textes, entree par entree).
+    public static readonly Dictionary<string, string> FindOutMore = new Dictionary<string, string> {
+      { "fr", "en savoir plus" }, { "en", "find out more" }, { "ru", "узнать больше" },
+      { "pt", "saber mais" }, { "es", "saber más" }, { "ar", "اعرف المزيد" },
+      { "fa", "بیشتر بدانید" }, { "zh", "了解更多" }
+    };
+
+    public static readonly Dictionary<string, string> LabelExample = new Dictionary<string, string> {
+      { "fr", "Exemple" }, { "en", "Example" }, { "ru", "Пример" }, { "pt", "Exemplo" },
+      { "es", "Ejemplo" }, { "ar", "مثال" }, { "fa", "مثال" }, { "zh", "示例" }
+    };
+
+    public static readonly Dictionary<string, string> LabelParent = new Dictionary<string, string> {
+      { "fr", "Rattaché à" }, { "en", "Part of" }, { "ru", "Относится к" }, { "pt", "Faz parte de" },
+      { "es", "Forma parte de" }, { "ar", "ينتمي إلى" }, { "fa", "بخشی از" }, { "zh", "所属" }
+    };
+
+    public static readonly Dictionary<string, string> LabelChildren = new Dictionary<string, string> {
+      { "fr", "Thèmes dérivés" }, { "en", "Sub-topics" }, { "ru", "Подтемы" }, { "pt", "Subtemas" },
+      { "es", "Subtemas" }, { "ar", "مواضيع فرعية" }, { "fa", "زیرموضوع‌ها" }, { "zh", "子主题" }
+    };
+
+    public static readonly Dictionary<string, string> LabelMindMap = new Dictionary<string, string> {
+      { "fr", "Voir sur la carte mentale" }, { "en", "See on the mind map" }, { "ru", "Посмотреть на карте ума" },
+      { "pt", "Ver no mapa mental" }, { "es", "Ver en el mapa mental" }, { "ar", "انظر إلى الخريطة الذهنية" },
+      { "fa", "دیدن روی نقشه ذهنی" }, { "zh", "在思维导图上查看" }
+    };
+
+    public static readonly Dictionary<string, string> LabelNotFound = new Dictionary<string, string> {
+      { "fr", "Sophisme introuvable" }, { "en", "Fallacy not found" }, { "ru", "Софизм не найден" },
+      { "pt", "Sofisma não encontrado" }, { "es", "Sofisma no encontrado" }, { "ar", "المغالطة غير موجودة" },
+      { "fa", "این مغالطه یافت نشد" }, { "zh", "未找到谬误" }
+    };
+
+    public static string NormalizeLanguage(string cultureCode)
+    {
+      var requested = (cultureCode ?? "fr-fr").ToLowerInvariant();
+      var lang = requested.Split('-')[0];
+      if (!Supported.Contains(lang)) { lang = "fr"; }
+      return lang;
+    }
+
+    public static bool IsRightToLeft(string lang)
+    {
+      return lang == "ar" || lang == "fa";
+    }
+
+    // Garde de #136 / P23-68 : seuls http:// et https:// passent. Tout le reste (javascript:,
+    // data:, mailto:, une chaine vide) ne rend aucun href. Le texte rendu est celui de la
+    // valeur, jamais une valeur transformee.
+    public static bool IsSafeHttpLink(string link)
+    {
+      return !string.IsNullOrWhiteSpace(link)
+        && (link.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+         || link.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // Meme cascade que _FallacyExplorer_Root.cshtml : langue demandee, puis anglais.
+    public static string[] Cascade(string lang)
+    {
+      var cascade = new[] { lang, "en" };
+      return cascade;
+    }
+
+    // Corps IDENTIQUE a la lambda `loc` de _FallacyExplorer_Root.cshtml : le contrat compare
+    // ces lignes dans les deux vues (meme cascade, meme lecture des dimensions).
+    public static string Localize(IEntity entity, string field, string[] cascade)
+    {
+      IAttribute attribute;
+      if (entity == null || field == null || !entity.Attributes.TryGetValue(field, out attribute) || attribute == null) { return null; }
+      foreach (var prefix in cascade) {
+        foreach (var value in attribute.Values) {
+          var languages = value.Languages;
+          if (languages != null && languages.Any(l => l != null && l.Key != null && l.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))) {
+            return value.ObjectContents as string;
+          }
+        }
+      }
+      foreach (var value in attribute.Values) {
+        var languages = value.Languages;
+        if (languages == null || !languages.Any()) { return value.ObjectContents as string; }
+      }
+      return null;
+    }
+
+    public static FallacyLabels LabelsFor(string lang)
+    {
+      var labels = new FallacyLabels();
+      labels.Example = LabelExample.ContainsKey(lang) ? LabelExample[lang] : LabelExample["fr"];
+      labels.Parent = LabelParent.ContainsKey(lang) ? LabelParent[lang] : LabelParent["fr"];
+      labels.Children = LabelChildren.ContainsKey(lang) ? LabelChildren[lang] : LabelChildren["fr"];
+      labels.MindMap = LabelMindMap.ContainsKey(lang) ? LabelMindMap[lang] : LabelMindMap["fr"];
+      labels.NotFound = LabelNotFound.ContainsKey(lang) ? LabelNotFound[lang] : LabelNotFound["fr"];
+      return labels;
+    }
+
+    // La cle du modele (docs/dnn/2457-modele-site-collaboratif-2026-12-03.md §3.1) est Pk.
+    // Tant que le type ne porte pas Pk, la page prend l'EntityId et le declare (kind = "id").
+    public static int? KeyValue(IEntity entity, string field)
+    {
+      var text = Localize(entity, field, new[] { "en" });
+      if (text == null) { return null; }
+      var trimmed = text.Trim();
+      int value;
+      if (!int.TryParse(trimmed, out value)) { return null; }
+      return value;
+    }
+
+    public static string KeyOf(IEntity entity, string kind)
+    {
+      if (entity == null) { return null; }
+      if (kind == "pk") {
+        var pk = KeyValue(entity, "Pk");
+        if (pk == null) { return null; }
+        return pk.Value.ToString();
+      }
+      return entity.EntityId.ToString();
+    }
+
+    public static IEntity Find(IEnumerable<IEntity> all, int key)
+    {
+      var list = all.ToList();
+      if (key < 0) { return null; }
+      var hasPk = list.Any(e => KeyValue(e, "Pk") != null);
+      if (hasPk) {
+        return list.Where(e => KeyValue(e, "Pk") == key).FirstOrDefault();
+      }
+      return list.Where(e => e.EntityId == key).FirstOrDefault();
+    }
+
+    public static string KeyKind(IEnumerable<IEntity> all)
+    {
+      return all.Any(e => KeyValue(e, "Pk") != null) ? "pk" : "id";
+    }
+
+    // Schema d'URL propose (voir la fiche, section « schema d'URL et ce qu'il demande a DNN »).
+    // La langue par defaut n'a pas de prefixe (mesure : /fr/Actus rend 404, /Actus est servi).
+    public static string DetailUrl(string lang, string key)
+    {
+      if (key == null) { return null; }
+      var prefix = lang == "fr" ? "/" : "/" + lang + "/";
+      return prefix + Uri.EscapeDataString(PageName) + "/details/" + key;
+    }
+
+    // Carte mentale servie a la racine du site sous /fallacies_<lang>.html (mesure 2026-11-09,
+    // 8/8 en 200, docs/dnn-localization/2182-articles-actus-et-liens-mindmap-2026-11-09.md).
+    // Le lien profond #pk=<n> est celui que le gabarit resout (motif ^#pk=(\d+)$).
+    public static string MindMapUrl(string lang, string key)
+    {
+      var url = "/fallacies_" + lang + ".html";
+      return string.IsNullOrEmpty(key) ? url : url + "#pk=" + key;
+    }
+
+    public static FallacyLink LinkFor(IEntity entity, string lang, string kind)
+    {
+      if (entity == null) { return null; }
+      var link = new FallacyLink();
+      link.Key = KeyOf(entity, kind);
+      link.Name = Localize(entity, "Name", Cascade(lang));
+      link.Url = link.Key == null ? null : DetailUrl(lang, link.Key);
+      return link;
+    }
+
+    public static int CompareLinks(FallacyLink left, FallacyLink right)
+    {
+      var byName = string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase);
+      if (byName != 0) { return byName; }
+      return string.Compare(left.Key, right.Key, StringComparison.Ordinal);
+    }
+
+    public static FallacyPage Build(string cultureCode, string requestedKey, IEnumerable<IEntity> all)
+    {
+      var lang = NormalizeLanguage(cultureCode);
+      var page = new FallacyPage();
+      page.RequestedCulture = cultureCode;
+      page.Lang = lang;
+      page.Dir = IsRightToLeft(lang) ? "rtl" : "ltr";
+      page.Labels = LabelsFor(lang);
+      page.Key = requestedKey;
+      page.KeyKind = KeyKind(all);
+
+      var wanted = 0;
+      var parsed = requestedKey != null && int.TryParse(requestedKey.Trim(), out wanted);
+      var entity = parsed ? Find(all, wanted) : null;
+      if (entity == null) {
+        page.Found = false;
+        page.Key = requestedKey;
+        return page;
+      }
+
+      var cascade = Cascade(lang);
+      page.Found = true;
+      page.Entity = entity;
+      page.Id = entity.EntityId;
+      page.Key = KeyOf(entity, page.KeyKind);
+      page.Name = Localize(entity, "Name", cascade);
+      page.Description = Localize(entity, "Description", cascade);
+      page.Example = Localize(entity, "Example", cascade);
+
+      var rawLink = Localize(entity, "Link", cascade);
+      if (string.IsNullOrWhiteSpace(rawLink)) {
+        page.LinkState = "none";
+      } else if (IsSafeHttpLink(rawLink)) {
+        page.Link = rawLink;
+        page.LinkState = "safe";
+      } else {
+        page.LinkState = "dropped";
+      }
+
+      page.MindMapUrl = MindMapUrl(lang, page.KeyKind == "pk" ? page.Key : null);
+
+      // Sens 2sxc (ToSic.Eav.Data.xml) : Children(field) = ce que MON champ designe, donc le
+      // parent de taxonomie ; Parents(field) = les entites dont le champ designe le mien, donc
+      // les descendants. Children peut contenir des cases vides (null) : elles sont ignorees.
+      // Un parent ou un descendant sans nom dans la cascade du visiteur n'est pas rendu, ni un
+      // qui n'a pas de cle (entite creee sans Pk alors que d'autres en ont une) : jamais un lien
+      // sans libelle, jamais un lien sans cible. Un tel nœud n'a pas de page a lui.
+      var parent = entity.Children(field: "Parent").FirstOrDefault();
+      if (parent != null) {
+        var parentLink = LinkFor(parent, lang, page.KeyKind);
+        if (parentLink.Name != null && parentLink.Url != null) { page.Parent = parentLink; }
+      }
+
+      var children = new List<FallacyLink>();
+      foreach (var child in entity.Parents(field: "Parent")) {
+        var link = LinkFor(child, lang, page.KeyKind);
+        if (link == null || link.Name == null || link.Url == null) { continue; }
+        children.Add(link);
+      }
+      children.Sort(CompareLinks);
+      page.Children = children;
+
+      return page;
+    }
+  }
+}
+@{
+  var fallacies = AsList(App.Data["Fallacy"]).Cast<IEntity>();
+  var requestedKey = CmsContext.Page.Parameters.Get("details");
+  if (string.IsNullOrEmpty(requestedKey)) {
+    requestedKey = System.Web.HttpContext.Current.Request.QueryString["details"];
+  }
+  var detail = FallacyDetail.Build(CmsContext.Culture.CurrentCode, requestedKey, fallacies);
+  if (!detail.Found) {
+    GetService<ToSic.Sxc.Web.IPageService>().SetHttpStatus(404);
+  }
+}
+<link rel="stylesheet" href="@App.Path/src/styles/argumentum.css" data-enableoptimizations="150" />
+@if (!detail.Found) {
+  <div class="fallacy-detail fallacy-detail-notfound" lang="@detail.Lang" dir="@detail.Dir">
+    <h1>@detail.Labels.NotFound</h1>
+  </div>
+} else {
+  <div class="fallacy-detail" @Edit.TagToolbar(detail.Entity) lang="@detail.Lang" dir="@detail.Dir"
+       data-key-kind="@detail.KeyKind" data-key="@detail.Key" data-link="@detail.LinkState">
+    <section class="fallacy-card">
+      <h1>@detail.Name</h1>
+      @if (!string.IsNullOrWhiteSpace(detail.Description)) {
+        <p class="fallacy-description">@detail.Description</p>
+      }
+      @if (!string.IsNullOrWhiteSpace(detail.Example)) {
+        <div class="fallacy-example">
+          <h2>@detail.Labels.Example</h2>
+          <p>@detail.Example</p>
+        </div>
+      }
+      @if (detail.Link != null) {
+        <a href="@detail.Link" target="_blank" rel="noopener">@FallacyDetail.FindOutMore[detail.Lang]</a>
+      }
+    </section>
+    <nav class="fallacy-tree">
+      @if (detail.Parent != null) {
+        <p class="fallacy-parent">
+          <span>@detail.Labels.Parent</span>
+          <a href="@detail.Parent.Url">@detail.Parent.Name</a>
+        </p>
+      }
+      @if (detail.Children.Count > 0) {
+        <h2>@detail.Labels.Children</h2>
+        <ul class="fallacy-children">
+          @foreach (var child in detail.Children) {
+            <li><a href="@child.Url">@child.Name</a></li>
+          }
+        </ul>
+      }
+    </nav>
+    <p class="fallacy-mindmap">
+      <a href="@detail.MindMapUrl">@detail.Labels.MindMap</a>
+    </p>
+    @* Place reservee des blocs de #2457 (commentaires, votes, proposition de modification) :
+       le conteneur est rendu VIDE tant que ces types n'existent pas. *@
+    <section id="fallacy-blocks" class="fallacy-blocks" data-reserved="2457"></section>
+  </div>
+}

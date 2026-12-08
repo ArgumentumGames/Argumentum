@@ -1,0 +1,1112 @@
+#!/usr/bin/env python3
+"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 30 cases, std-lib only.
+
+Run without argument: the 30 cases. Run with --self-test: the file turns
+against the tool with 15 mutants (scope widened to deleted entities or types,
+dimensions of another zone counted, every dimension row taken for a language,
+publication forced, the publication state ignored on the GUID key, a name key
+that reads like another, derived GUIDs read in the other byte order, the
+SELECT-only guard blinded, the missing-column guard blinded, a lenient reader of the export, a blind comparison).
+Each mutant must be caught by its detector, and
+each detector must pass first on the healthy tool. Exit 0 when all are caught,
+1 when one survives. The environment variable P2360_SELF_TEST_BLIND=1 blinds
+one detector, so that the 1 is exercised too.
+
+Execution condition: no artefact, no database server, no network, no connection
+string. The statements are played on an in-memory SQLite database built here,
+with the same text as for SQL Server except two scalar expressions (DIALECTS in
+the tool). The T-SQL syntax itself is NOT executed by this test: no SQL Server
+is reachable offline, and the lane that wrote the tool opens no connection. The
+names of tables and columns are anchored on the 2sxc source of the installed
+version (docs/dnn/136-p23-60-import-plan.md, section "Instrument").
+
+Every expected number below is written by hand from the fixture, never computed
+by the code under test.
+
+FIXTURE. Application 60, zone 3. Sixteen live entities of the live type Fallacy:
+
+    id  guid  pub  unqualified Name
+    1   0001  1    Meme
+    2   0002  1    Doublon
+    3   0003  1    Doublon                two entities, one name
+    4   0004  1    Ancien                 one GUID carried by a published
+    5   0004  0    Ancien (brouillon)     entity and a draft
+    6   0006  1    none: the name is in en-US only
+    7   0007  1    Sept a, Sept b         two unqualified names
+    8   0008  1    "  Espaces  "
+    10  000a  1    none
+    11  000b  1    Onze
+    12  000c  1    Pendu                  and a second name on a dimension row
+                                       that does not exist
+    13  000d  0    Brouillon              draft; a value on a deleted attribute
+    14  000e  1    Ambigu                 one GUID, two published entities
+    15  000e  1    Ambigu
+    16  000f  1    ""                     empty name
+    17  0010  1    L'homme de paille  double (curly apostrophe, two spaces)
+
+Left out on purpose: id 9 (deleted entity), id 18 (entity of a deleted content
+type still named Fallacy), id 30 (type Rule), id 31 (Fallacy of application 61).
+
+EXPORT (synthetic, same elements as the committed one): eight GUIDs.
+    0001 Meme, 0004 Renomme, 0005 Meme, 0006 Six, 000b Onze,
+    0021 pendu (lower case), 0022 l'homme de paille double, 0023 Nouveau.
+"""
+import collections
+import contextlib
+import hashlib
+import io
+import itertools
+import json
+import os
+import pathlib
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+import uuid
+import xml.etree.ElementTree as ET
+from unittest import mock
+
+TOOL = pathlib.Path(__file__).with_name('136-p23-60-counts.py')
+PLAN = pathlib.Path(__file__).resolve().parent.parent / 'docs/dnn/136-p23-60-import-plan.md'
+import importlib.util  # noqa: E402
+
+spec = importlib.util.spec_from_file_location('counts136', TOOL)
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+
+FORMAT = '00000000-0000-0000-0000-00000000%s'
+assert len(FORMAT % '0000') == 36, 'the fixture must build 36-character GUIDs'
+DIMENSIONS = {'fr-FR': 6, 'en-US': 7, 'ru-RU': 8, 'pt-BR': 9, 'es-ES': 10,
+              'ar-SA': 11, 'fa-IR': 12, 'zh-CN': 13}
+SPARSE = ('Author', 'Card', 'Date', 'Difficulty', 'Family', 'Licence', 'Original',
+          'Subfamily', 'SubsubFamily')
+EXPORT = collections.OrderedDict([
+    ('0001', 'Même'), ('0004', 'Renommé'), ('0005', 'Même'), ('0006', 'Six'),
+    ('000b', 'Onze'), ('0021', 'pendu'), ('0022', "l'homme de paille double"), ('0023', 'Nouveau')])
+EIGHT = ['ar-SA', 'en-US', 'es-ES', 'fa-IR', 'fr-FR', 'pt-BR', 'ru-RU', 'zh-CN']
+KEY = lambda stats: (stats['keys'], stats['colliding_keys'], stats['entities_in_excess'])  # noqa: E731
+
+
+def guid(tail):
+    return FORMAT % tail
+
+
+def plan_table(text, heading):
+    """The Markdown table immediately after a named section, split on the exact delimiters."""
+    at = text.index(heading)
+    rest = text[at + len(heading):]
+    header_at = rest.index('\n| ')
+    lines = []
+    for line in rest[header_at + 1:].splitlines():
+        if not line.startswith('|') or not line.endswith('|'):
+            break
+        cells = [cell.strip() for cell in line[1:-1].split('|')]
+        if lines and set(cells) <= {'---', '---:'}:
+            lines.append(cells)
+            continue
+        if len(lines) == 1:
+            break
+        lines.append(cells)
+    assert len(lines) >= 2 and set(lines[1]) <= {'---', '---:'}, (heading, lines[:2])
+    return lines[0], lines[2:]
+
+
+def plan_number(cell):
+    assert re.fullmatch(r'\d{1,3}(?: \d{3})*|\d+', cell), 'not a printed count: %r' % cell
+    return int(cell.replace(' ', ''))
+
+
+def build_db(inactive=('de-DE',), extra_active=(), type_static_name='Fallacy'):
+    """The fixture. One parameter per language state the plan has to tell apart.
+
+    `type_static_name` reproduces the installed 2sxc, where a content type created through
+    the administration carries a GUID in StaticName and its name in Name."""
+    db = sqlite3.connect(':memory:')
+    db.row_factory = sqlite3.Row
+    db.executescript('''
+    CREATE TABLE TsDynDataApp (AppId INTEGER PRIMARY KEY, ZoneId INTEGER NOT NULL, Name TEXT NOT NULL);
+    CREATE TABLE TsDynDataDimension (DimensionId INTEGER PRIMARY KEY, Parent INTEGER, Name TEXT NOT NULL,
+        SystemKey TEXT, ExternalKey TEXT, Active INTEGER NOT NULL, ZoneId INTEGER NOT NULL);
+    CREATE TABLE TsDynDataContentType (ContentTypeId INTEGER PRIMARY KEY, StaticName TEXT NOT NULL,
+        Name TEXT NOT NULL, AppId INTEGER NOT NULL, TransDeletedId INTEGER);
+    CREATE TABLE TsDynDataAttribute (AttributeId INTEGER PRIMARY KEY, StaticName TEXT NOT NULL,
+        Type TEXT NOT NULL, ContentTypeId INTEGER NOT NULL, SortOrder INTEGER NOT NULL,
+        IsTitle INTEGER NOT NULL, TransDeletedId INTEGER);
+    CREATE TABLE TsDynDataEntity (EntityId INTEGER PRIMARY KEY, EntityGuid TEXT NOT NULL,
+        ContentTypeId INTEGER NOT NULL, IsPublished INTEGER NOT NULL, AppId INTEGER NOT NULL,
+        TransDeletedId INTEGER);
+    CREATE TABLE TsDynDataValue (ValueId INTEGER PRIMARY KEY, EntityId INTEGER NOT NULL,
+        AttributeId INTEGER NOT NULL, Value TEXT);
+    CREATE TABLE TsDynDataValueDimension (ValueId INTEGER NOT NULL, DimensionId INTEGER NOT NULL);
+    ''')
+    db.executemany('INSERT INTO TsDynDataApp VALUES (?,?,?)', [(60, 3, 'Fallacies'), (61, 3, 'Other')])
+    # 2sxc keeps the languages of a zone under one row that carries no key, the
+    # culture root. Row 50 is a dimension that is no language, row 51 hangs under
+    # row 50: both carry keys, neither is a language.
+    dimension = ('INSERT INTO TsDynDataDimension (DimensionId, Parent, Name, SystemKey, ExternalKey, Active, ZoneId) '
+                 'VALUES (?,?,?,?,?,?,?)')
+    db.executemany(dimension, [
+        (1, None, 'Culture Root', 'Culture', None, 1, 3),
+        (41, None, 'Culture Root', 'Culture', None, 1, 2),
+        (50, None, 'User', 'user', 'user-5', 1, 3),
+        (51, 50, 'Under the user', 'user', 'child', 1, 3),
+        (40, 41, 'it-IT', None, 'it-IT', 1, 2)])            # another zone
+    for language, dimension_id in DIMENSIONS.items():
+        db.execute(dimension, (dimension_id, 1, language, None, language, 1, 3))
+    for index, language in enumerate(inactive):
+        db.execute(dimension, (20 + index, 1, language, None, language, 0, 3))
+    for index, language in enumerate(extra_active):
+        db.execute(dimension, (30 + index, 1, language, None, language, 1, 3))
+    db.executemany('INSERT INTO TsDynDataContentType VALUES (?,?,?,?,?)', [
+        (1, type_static_name, 'Fallacy', 60, None), (2, 'Rule', 'Rule', 60, None),
+        (3, 'Fallacy', 'Fallacy', 61, None), (4, 'Memo', 'Memo', 60, None),
+        (5, type_static_name, 'Fallacy', 60, 7)])
+    db.executemany('INSERT INTO TsDynDataAttribute VALUES (?,?,?,?,0,?,?)', [
+        (10, 'Name', 'String', 1, 1, None), (11, 'Description', 'String', 1, 0, None),
+        (12, 'Parent', 'String', 1, 0, None), (13, 'Order', 'Number', 1, 0, None),
+        (14, 'Card', 'Boolean', 1, 0, None), (15, 'Link', 'String', 1, 0, 99),
+        (20, 'Name', 'String', 2, 1, None), (30, 'Name', 'String', 3, 1, None)])
+    counter = itertools.count(1)
+
+    def value(entity_id, attribute_id, text, dimension_id=None):
+        value_id = next(counter)
+        db.execute('INSERT INTO TsDynDataValue VALUES (?,?,?,?)', (value_id, entity_id, attribute_id, text))
+        if dimension_id is not None:
+            db.execute('INSERT INTO TsDynDataValueDimension VALUES (?,?)', (value_id, dimension_id))
+
+    def entity(entity_id, tail, published=1, deleted=None, content_type=1, app=60):
+        db.execute('INSERT INTO TsDynDataEntity VALUES (?,?,?,?,?,?)',
+                   (entity_id, guid(tail), content_type, published, app, deleted))
+        value(entity_id, 11, 'texte %d' % entity_id)
+
+    for entity_id, tail in ((1, '0001'), (2, '0002'), (3, '0003'), (4, '0004'), (6, '0006'), (7, '0007'),
+                            (8, '0008'), (10, '000a'), (11, '000b'), (12, '000c'), (14, '000e'), (15, '000e'),
+                            (16, '000f'), (17, '0010'), (5, '0004'), (13, '000d')):
+        entity(entity_id, tail, published=0 if entity_id in (5, 13) else 1)
+    names = {1: ['Même'], 2: ['Doublon'], 3: ['Doublon'], 4: ['Ancien'],
+             5: ['Ancien (brouillon)'], 7: ['Sept a', 'Sept b'], 8: ['  Espaces  '],
+             11: ['Onze'], 12: ['Pendu'], 13: ['Brouillon'], 14: ['Ambigu'], 15: ['Ambigu'], 16: [''],
+             17: ['L’homme de paille  double']}
+    for entity_id, values in names.items():
+        for text in values:
+            value(entity_id, 10, text)
+    value(6, 10, 'Six', 7)
+    value(12, 10, 'Pendu, dimension perdue', 999)
+    value(13, 15, 'http://example.invalid/13')
+    entity(9, '0009', deleted=3)
+    value(9, 10, 'Supprimé')
+    entity(18, '0011', content_type=5)
+    value(18, 10, 'Type supprimé')
+    entity(30, '0102', content_type=2)
+    value(30, 20, 'Règle')
+    entity(31, '0103', content_type=3, app=61)
+    value(31, 30, 'Hors app')
+    return db
+
+
+def rows_from(db):
+    rows = collections.OrderedDict()
+    for name, statement in m.queries('sqlite').items():
+        rows[name] = [dict(row) for row in db.execute(statement)]
+    return rows
+
+
+def export_xml():
+    parts = ['<?xml version="1.0" encoding="utf-8"?>', '<SexyContentData>']
+    for tail, name in EXPORT.items():
+        for language in m.LANGS:
+            parts.append('<Entity Type="Fallacy"><Guid>%s</Guid><Language>%s</Language><Name>%s</Name>'
+                         '<Description>texte</Description><Example>exemple</Example>' % (
+                             guid(tail), language, name))
+            parts.append('<Parent>%s</Parent>' % ('' if tail == '0001' else guid('0001')))
+            if tail == '0001' and language in ('fr-FR', 'en-US'):
+                for tag in SPARSE:
+                    parts.append('<%s></%s>' % (tag, tag))
+            parts.append('</Entity>')
+    parts.append('</SexyContentData>')
+    return ''.join(parts)
+
+
+def run(*args):
+    return subprocess.run([sys.executable, str(TOOL)] + [str(arg) for arg in args],
+                          capture_output=True, text=True, encoding='utf-8')
+
+
+STATE = {}
+
+
+class Shared:
+    """A temporary directory holding the synthetic export and the six rowsets.
+    Each subclass gets its own (the compare tests append to theirs)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        tmp = pathlib.Path(cls._tmp.name)
+        STATE['xml'] = tmp / 'export.xml'
+        STATE['xml'].write_text(export_xml(), encoding='utf-8')
+        STATE['rows'] = tmp / 'rows'
+        with database() as db:
+            write_rows(STATE['rows'], db)
+        STATE['items'] = m.read_export(STATE['xml'])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+
+def write_rows(directory, db, skip=()):
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, rows in rows_from(db).items():
+        if name in skip:
+            continue
+        with open(directory / (name + '.jsonl'), 'w', encoding='utf-8') as handle:
+            for row in rows:
+                handle.write(json.dumps(row, ensure_ascii=False) + '\n')
+
+
+@contextlib.contextmanager
+def database(**kwargs):
+    """The fixture, closed on exit: an unclosed connection would surface later as a warning."""
+    db = build_db(**kwargs)
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def fixture(**kwargs):
+    with database(**kwargs) as db:
+        return rows_from(db)
+
+
+def report(rows=None, **kwargs):
+    return m.build_report(STATE['items'], rows or fixture(), **kwargs)
+
+
+def cells(report_out):
+    return {(row['attribute'], row['kind'], row['dimension'], row['attribute_deleted'])
+            for row in report_out['attribute_dimensions']}
+
+
+def variant(report_out, name):
+    block = report_out['name_key']['variants'][name]
+    return (KEY(block['db']), KEY(block['export']), block['shared_keys'],
+            block['db_entities_sharing_a_key'], block['export_entities_sharing_a_key'],
+            block['unique_pairs'], block['db_keys_only'], block['export_keys_only'])
+
+
+class Guard(unittest.TestCase):
+    def test_01_statements_pass_the_guard(self):
+        for dialect in m.DIALECTS:
+            for statement in m.queries(dialect).values():
+                self.assertEqual(m.assert_select(statement), statement.strip())
+
+    def test_02_dialects_differ_by_two_expressions_only(self):
+        tsql, sqlite = m.queries('tsql'), m.queries('sqlite')
+        self.assertEqual(list(tsql), list(m.REQUIRED_COLUMNS))
+        for name in tsql:
+            same = tsql[name].replace(m.DIALECTS['tsql']['guid'], m.DIALECTS['sqlite']['guid'])
+            same = same.replace(m.DIALECTS['tsql']['value'], m.DIALECTS['sqlite']['value'])
+            self.assertEqual(same, sqlite[name], name)
+
+    def test_03_guard_refuses_mutants(self):
+        for sql in ['', 'SELECT', 'WITH x AS (SELECT 1) SELECT * FROM x', 'SELECT 1; DELETE FROM TsDynDataEntity',
+                    'SELECT * FROM TsDynDataEntity; --', "SELECT * FROM t WHERE n = 'a'; DROP TABLE t; --",
+                    'SELECT * FROM TsDynDataEntity WITH (NOLOCK)', 'SELECT 1 INTO t', 'SELECT 1 AS [update]',
+                    'SELECT 1 /* delete */', 'select @@version; exec xp_cmdshell whoami',
+                    'UPDATE TsDynDataEntity SET Name = 1', "SELECT 'backup'", 'SELECT 1 AS into',
+                    'SELECT * FROM openrowset(x)', 'SELECT 1;\n']:
+            with self.subTest(sql=sql):
+                with self.assertRaises(ValueError):
+                    m.assert_select(sql)
+        self.assertEqual(m.assert_select('SELECT 1'), 'SELECT 1')
+        self.assertEqual(m.assert_select('select AppId FROM TsDynDataApp WHERE Name = \'Fallacy\''),
+                         'select AppId FROM TsDynDataApp WHERE Name = \'Fallacy\'')
+
+    def test_04_blinded_guard_lets_the_mutants_through(self):
+        never = re.compile(r'(?!)')
+        for sql in ('SELECT 1 AS [update]', "SELECT 'backup'", 'SELECT 1 AS into'):
+            with self.subTest(sql=sql), mock.patch.object(m, 'FORBIDDEN', never):
+                self.assertEqual(m.assert_select(sql), sql)  # the guard is what refuses them
+
+    def test_05_each_keyword_refused_at_three_positions(self):
+        pattern = m.FORBIDDEN.pattern
+        words = pattern[pattern.index('(') + 1:pattern.rindex(')')].split('|')
+        self.assertEqual(len(words), 25)
+        self.assertEqual(words[:2], ['insert', 'update'])
+        statement = list(m.queries('tsql').values())[0]
+        for word in words:
+            for mutant in (word + ' ' + statement,
+                           statement.replace('SELECT', "SELECT 'a', " + word + ',', 1),
+                           statement + ' ' + word):
+                self.assertNotEqual(mutant, statement)
+                with self.subTest(word=word):
+                    with self.assertRaises(ValueError):
+                        m.assert_select(mutant)
+
+    def test_06_names_embedded_in_sql_are_checked(self):
+        self.assertEqual(m.sql_text('Fallacy'), 'Fallacy')
+        for bad in ("Fallacy'; DROP TABLE a; --", 'Fallacy AND 1=1', 'a\nb', '', None):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    m.sql_text(bad)
+        with self.assertRaises(ValueError):
+            m.queries('tsql', type_name="Fallacy' OR '1'='1")
+        with self.assertRaises(ValueError):
+            m.queries('pgsql')
+
+
+class Scope(unittest.TestCase):
+    def test_07_scope_excludes_what_must_stay_out(self):
+        rows = fixture()
+        self.assertEqual([row['app_id'] for row in rows['app']], [60])
+        self.assertEqual(rows['app'][0]['zone_id'], 3)
+        self.assertEqual(sorted(row['entity_id'] for row in rows['entities']),
+                         [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17])
+        self.assertNotIn(9, [row['entity_id'] for row in rows['entities']])       # deleted entity
+        self.assertNotIn(18, [row['entity_id'] for row in rows['entities']])      # deleted type
+        self.assertEqual(len(rows['names']), 17)   # 15 unqualified, 1 in en-US, 1 on a lost dimension
+        self.assertFalse({30, 31, 9, 18} & {row['entity_id'] for row in rows['names']})
+        self.assertFalse({30, 31, 9, 18} & {row['entity_id'] for row in rows['values']})
+        self.assertEqual(sorted({row['content_type_id'] for row in rows['attributes']}), [1, 2, 4, 5])
+        deleted_type = [row for row in rows['attributes'] if row['content_type_id'] == 5]
+        self.assertTrue(deleted_type and all(row['type_deleted_id'] == 7 for row in deleted_type))
+        link = [row for row in rows['attributes'] if row['attribute_id'] == 15]
+        self.assertEqual(link[0]['attribute_deleted_id'], 99)
+        self.assertEqual(sorted(row['dimension_id'] for row in rows['dimensions']),
+                         [1, 6, 7, 8, 9, 10, 11, 12, 13, 20, 40, 41, 50, 51])
+        self.assertEqual([row['parent_key'] for row in rows['dimensions'] if row['dimension_id'] == 1], [None])
+        self.assertEqual([row['parent_key'] for row in rows['dimensions'] if row['dimension_id'] == 13], ['Culture'])
+
+
+class Report(Shared, unittest.TestCase):
+    def test_08_entity_counts_and_guid_key(self):
+        out, _lists = report()
+        self.assertEqual(out['entities'], {
+            'count': 16, 'published': 14, 'unpublished': 2, 'distinct_guids': 14,
+            'guids_on_several_entities': 2, 'guids_without_one_published_entity': 1})
+        guid_key = {key: value for key, value in out['guid_key'].items() if key != 'basis'}
+        self.assertEqual(guid_key, {
+            'export_guids': 8, 'common': 4, 'entities_to_update': 5, 'entities_to_create': 4,
+            'unpublished_entities_with_a_guid_in_the_export': 1,   # id 5, the draft of GUID 0004
+            'db_guids_not_in_export': 10, 'db_entities_that_clear_all_would_delete': 11})
+
+    def test_09_languages_of_the_zone(self):
+        out, _lists = report()
+        languages = out['languages']
+        self.assertEqual(languages['active_in_zone'], EIGHT)
+        self.assertEqual(languages['inactive_in_zone'], ['de-DE'])
+        self.assertEqual(languages['other_dimension_rows_in_zone'], 3)   # the culture root, rows 50 and 51
+        self.assertEqual(languages['export_languages_not_active'], [])
+        self.assertEqual(languages['active_languages_not_in_export'], [])
+        self.assertEqual(languages['import_would_be_refused_because'], [])
+        self.assertFalse([text for text in out['warnings'] if 'carry no ExternalKey' in text])   # the root is no anomaly
+
+    def test_10b_a_language_is_a_row_under_the_culture_root(self):
+        # 2sxc knows a language of the zone only under the culture root (EfcZoneLoaderService):
+        # a row that keeps its key and its Active flag elsewhere is no language any more.
+        with database() as db:
+            db.execute('UPDATE TsDynDataDimension SET Parent = NULL WHERE DimensionId = 13')
+            out, _lists = report(rows_from(db))
+        self.assertEqual(out['languages']['export_languages_not_active'], ['zh-CN'])
+        self.assertNotIn('zh-CN', out['languages']['active_in_zone'])
+        self.assertEqual(len(out['languages']['import_would_be_refused_because']), 1)
+        self.assertIn('InvalidLanguage', out['languages']['import_would_be_refused_because'][0])
+        # A row under the root without a key names no language: said, not counted.
+        with database() as db:
+            db.execute('UPDATE TsDynDataDimension SET Parent = 1, ExternalKey = NULL WHERE DimensionId = 50')
+            out, _lists = report(rows_from(db))
+        self.assertEqual(out['languages']['active_in_zone'], EIGHT)
+        self.assertEqual(out['languages']['other_dimension_rows_in_zone'], 2)
+        self.assertEqual(sum('carry no ExternalKey' in text for text in out['warnings']), 1)
+
+    def test_10_refusal_reasons_are_named(self):
+        with database(inactive=(), extra_active=('de-DE',)) as db:
+            db.execute('UPDATE TsDynDataDimension SET Active = 0 WHERE DimensionId = 13')
+            out, _lists = report(rows_from(db))
+        languages = out['languages']
+        self.assertEqual(languages['export_languages_not_active'], ['zh-CN'])
+        self.assertEqual(languages['active_languages_not_in_export'], ['de-DE'])
+        self.assertEqual(len(languages['import_would_be_refused_because']), 2)
+        self.assertIn('InvalidLanguage', languages['import_would_be_refused_because'][0])
+        self.assertIn('MissingElementLanguage', languages['import_would_be_refused_because'][1])
+
+    def test_11_content_type(self):
+        out, _lists = report()
+        content_type = out['content_type']
+        self.assertEqual((content_type['id'], content_type['static_name'], content_type['type_name']),
+                         (1, 'Fallacy', 'Fallacy'))
+        self.assertEqual([(row['name'], row['type'], row['is_title']) for row in content_type['attributes']],
+                         [('Card', 'Boolean', False), ('Description', 'String', False), ('Name', 'String', True),
+                          ('Order', 'Number', False), ('Parent', 'String', False)])
+        self.assertEqual(content_type['deleted_attributes'], ['Link'])
+        self.assertEqual(content_type['type_attributes_absent_from_export'], ['Order'])   # Card is in the export
+        self.assertEqual(content_type['export_elements_absent_from_type'],
+                         sorted((set(SPARSE) - {'Card'}) | {'Example'}))
+        self.assertTrue(any('deleted content type' in text for text in out['warnings']))
+
+    def test_27_type_named_in_the_name_column(self):
+        """The installed 2sxc carries a GUID in StaticName and the name in Name:
+        the report must find the type all the same, and say which column carried it."""
+        guid_static = 'ce2041a3-622e-428c-809a-9e0cff5648a2'
+        out, _lists = report(rows=fixture(type_static_name=guid_static))
+        content_type = out['content_type']
+        self.assertEqual((content_type['id'], content_type['static_name'], content_type['type_name'],
+                          content_type['matched_by']),
+                         (1, guid_static, 'Fallacy', 'Name'))
+        self.assertEqual(out['entities']['count'], 16)
+        self.assertEqual(out['guid_key']['entities_to_update'], 5)
+        classic, _lists = report()
+        self.assertEqual(classic['content_type']['matched_by'], 'StaticName')
+
+    def test_12_values_per_attribute_and_dimension(self):
+        out, _lists = report()
+        self.assertEqual(cells(out), {
+            ('Description', 'none', None, False), ('Link', 'none', None, True),
+            ('Name', 'dangling', None, False), ('Name', 'language', 'en-US', False), ('Name', 'none', None, False)})
+        counts = {(row['attribute'], row['kind']): (row['entities'], row['values'])
+                  for row in out['attribute_dimensions']}
+        self.assertEqual(counts[('Description', 'none')], (16, 16))
+        self.assertEqual(counts[('Name', 'none')], (14, 15))   # id 7 carries two names
+        self.assertEqual(counts[('Name', 'language')], (1, 1))
+        self.assertEqual(counts[('Name', 'dangling')], (1, 1))
+        self.assertEqual(counts[('Link', 'none')], (1, 1))
+        self.assertEqual(out['value_summary'], {
+            'entities_without_any_value': 0, 'values_on_a_deleted_attribute': 1,
+            'values_on_a_dangling_dimension': 1})
+
+    def test_13_three_name_keys_pair_different_things(self):
+        out, _lists = report()
+        self.assertEqual(variant(out, 'exact'), ((8, 1, 1), (7, 1, 1), 2, 2, 3, 1, 6, 5))
+        self.assertEqual(variant(out, 'casefold'), ((8, 1, 1), (7, 1, 1), 3, 3, 4, 2, 5, 4))
+        self.assertEqual(variant(out, 'loose'), ((8, 1, 1), (7, 1, 1), 4, 4, 5, 3, 4, 3))
+        shared = [out['name_key']['variants'][name]['shared_keys'] for name in m.VARIANTS]
+        self.assertEqual(shared, [2, 3, 4])   # a key that saw nothing would read 0, 0, 0
+
+    def test_14_name_key_db_side(self):
+        out, _lists = report()
+        db = out['name_key']['db']
+        self.assertEqual(db['entities_with_the_key'], 10)
+        self.assertEqual(db['entities_without_an_unqualified_value'], 3)   # ids 6, 10, and the ambiguous GUID
+        self.assertEqual(db['entities_with_several_unqualified_values'], 1)
+        self.assertEqual(db['values_by_dimension'], {'en-US': 1})
+        self.assertEqual(db['values_on_a_dangling_dimension'], 1)
+        self.assertEqual(db['entities_whose_key_is_on_an_unpublished_entity'], 1)
+        self.assertEqual(db['entities_whose_stored_name_differs_from_its_key'], 1)
+        for name in m.VARIANTS:
+            block = out['name_key']['variants'][name]
+            self.assertEqual(block['db_entities_with_an_empty_name'], 1)
+            self.assertEqual(block['export_entities_with_an_empty_name'], 0)
+        self.assertTrue(any('unpublished' in text for text in out['warnings']))
+        self.assertTrue(any('dangling' in text or 'no dimension' in text for text in out['warnings']))
+
+    def test_15_lists(self):
+        _out, lists = report()
+        lines = lambda name: lists[name][1:]
+        update = lines('01-to-update-by-guid.txt')
+        self.assertEqual([line.split('\t')[0] for line in update], ['1', '4', '5', '6', '11'])
+        self.assertEqual(update[0], '1\t%s\tMême' % guid('0001'))
+        self.assertEqual(update[1], '4\t%s\tRenommé' % guid('0004'))
+        self.assertEqual([line.split('\t')[0][-4:] for line in lines('02-to-create.txt')],
+                         ['0005', '0021', '0022', '0023'])   # sorted as GUID text
+        self.assertEqual([line.split('\t')[0] for line in lines('03-old-not-in-export.txt')],
+                         ['2', '3', '7', '8', '10', '12', '13', '14', '15', '16', '17'])
+        self.assertEqual(lines('03-old-not-in-export.txt')[1], '3\t%s\t1\tDoublon' % guid('0003'))
+        self.assertEqual(lines('04-name-pairs-exact.txt'),
+                         ['%s\tOnze\t11\t%s' % (guid('000b'), guid('000b'))])
+        self.assertEqual([line.split('\t')[1] for line in lines('04-name-pairs-casefold.txt')],
+                         ['Onze', 'Pendu'])
+        self.assertEqual([line.split('\t')[0][-4:] for line in lines('04-name-pairs-loose.txt')],
+                         ['0022', '000b', '0021'])
+        self.assertEqual(lines('05-shared-colliding-names-exact.txt'), ['Même\t1\t2'])
+        # Every value row of the entities of list 01, and nothing else: id 12 (a
+        # name on a lost dimension) and id 13 (a value on a deleted attribute) are
+        # not among them and stay out.
+        self.assertEqual(lines('06-values-of-entities-to-update.txt'), [
+            '1\tDescription\tnone\t1\t0', '1\tName\tnone\t1\t0',
+            '4\tDescription\tnone\t1\t0', '4\tName\tnone\t1\t0',
+            '5\tDescription\tnone\t1\t0', '5\tName\tnone\t1\t0',
+            '6\tDescription\tnone\t1\t0', '6\tName\ten-US\t1\t0',
+            '11\tDescription\tnone\t1\t0', '11\tName\tnone\t1\t0'])
+
+    def test_15b_replaced_values_name_the_lost_and_the_deleted_ones(self):
+        with database() as db:
+            db.execute("INSERT INTO TsDynDataValue VALUES (900,1,15,'ancien lien')")        # deleted attribute
+            db.execute("INSERT INTO TsDynDataValue VALUES (901,1,11,'texte perdu')")
+            db.execute('INSERT INTO TsDynDataValueDimension VALUES (901,999)')              # lost dimension
+            _out, lists = report(rows_from(db))
+        lines = lists['06-values-of-entities-to-update.txt'][1:]
+        self.assertEqual([line for line in lines if line.startswith('1\t')], [
+            '1\tDescription\tdangling\t1\t0', '1\tDescription\tnone\t1\t0',
+            '1\tLink\tnone\t1\t1', '1\tName\tnone\t1\t0'])
+
+    def test_25_title_absent_from_the_type_is_not_fatal(self):
+        out, lists = report(title='Absent')
+        self.assertEqual(out['name_key']['measurable'], False)
+        self.assertIn('no alive attribute Absent', out['name_key']['reason'])
+        self.assertEqual(out['entities']['count'], 16)       # the GUID key is still measured
+        self.assertFalse([name for name in lists if name.startswith(('04', '05'))])
+        self.assertEqual(len(lists['03-old-not-in-export.txt']), 12)
+
+
+class ExitCodes(Shared, unittest.TestCase):
+    def in_process(self, argv):
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            code = m.main(argv)
+        return code, errors.getvalue()
+
+    def test_16_report_exit_0_and_json(self):
+        done = run('report', '--rows', STATE['rows'], '--xml', STATE['xml'])
+        self.assertEqual((done.returncode, done.stderr), (0, ''))
+        out = json.loads(done.stdout)
+        self.assertEqual(out['entities']['count'], 16)
+        self.assertEqual(out['guid_key']['common'], 4)
+
+    def test_17_exit_2_nothing_measured(self):
+        for argument in (['--type-name', 'Nope'],):   # another application is an inconsistent rowset: exit 1
+            with self.subTest(argument=argument):
+                done = run('report', '--rows', STATE['rows'], *argument)
+                self.assertEqual(done.returncode, 2)
+                self.assertTrue(done.stderr.startswith('NOTHING MEASURED:'), done.stderr)
+                self.assertEqual(done.stdout, '')
+        code, errors = self.in_process(['report', '--rows', str(STATE['rows']), '--type-name', 'Nope'])
+        self.assertEqual((code, errors.startswith('NOTHING MEASURED: ')), (2, True), errors)
+        self.assertIn('Fallacy', errors)       # the message names what it did find
+
+    def test_18_exit_1_inconsistent_rowsets(self):
+        good = fixture()
+        base = STATE['rows'].parent / 'broken'
+        cases = {}
+        with database() as db:
+            write_rows(base / 'missing', db, skip=('names',))
+        cases['a missing rowset'] = base / 'missing'
+        bad = json.loads(json.dumps(good))
+        bad['entities'].append(dict(bad['entities'][0]))
+        cases['one entity on two lines'] = bad
+        bad = json.loads(json.dumps(good))
+        bad['app'].append({'app_id': 60, 'zone_id': 4})
+        cases['two rows for the application'] = bad
+        bad = json.loads(json.dumps(good))
+        bad['app'][0]['app_id'] = 61
+        cases['rowset of another application'] = bad
+        bad = json.loads(json.dumps(good))
+        bad['values'].append({'entity_id': 999, 'attribute_name': 'Name', 'dimension_id': None,
+                              'dimension': None, 'value_count': 1, 'attribute_deleted_id': None})
+        cases['a value on an entity outside the rowsets'] = bad
+        bad = json.loads(json.dumps(good))
+        bad['values'][0]['value_count'] = 0
+        cases['a count of zero values'] = bad
+        bad = json.loads(json.dumps(good))
+        del bad['names'][0]['dimension']
+        cases['a missing column'] = bad
+        bad = json.loads(json.dumps(good))
+        for column in m.REQUIRED_COLUMNS['app']:
+            del bad['app'][0][column]
+        cases['all columns of the only application row missing'] = bad
+        bad = json.loads(json.dumps(good))
+        del bad['dimensions'][0]['parent_key']
+        del bad['dimensions'][1]['active']
+        cases['two dimension columns missing on different rows'] = bad
+        bad = json.loads(json.dumps(good))
+        del bad['attributes'][0]['static_name']
+        cases['an attribute name column missing'] = bad
+        bad = json.loads(json.dumps(good))
+        del bad['entities'][0]['is_published']
+        cases['a publication column missing'] = bad
+        bad = json.loads(json.dumps(good))
+        del bad['values'][0]['value_count']
+        cases['a value count column missing'] = bad
+        bad = json.loads(json.dumps(good))
+        bad['entities'][0]['entity_guid'] = 'not-a-guid'
+        cases['an invalid GUID'] = bad
+        bad = json.loads(json.dumps(good))
+        bad['entities'][0]['is_published'] = 'maybe'
+        cases['a publication flag that is neither true nor false'] = bad
+        bad = json.loads(json.dumps(good))
+        bad['names'].append(dict(bad['names'][0], entity_id=999))
+        cases['a name on an entity outside the rowsets'] = bad
+        bad = json.loads(json.dumps(good))
+        bad['values'] = []
+        cases['an empty values rowset'] = bad
+        bad = json.loads(json.dumps(good))
+        bad['dimensions'] = []
+        cases['an empty dimensions rowset'] = bad
+        for index, (label, rows) in enumerate(cases.items()):
+            if isinstance(rows, dict):
+                directory = base / ('case%d' % index)
+                directory.mkdir(parents=True, exist_ok=True)
+                for name, rowset in rows.items():
+                    with open(directory / (name + '.jsonl'), 'w', encoding='utf-8') as handle:
+                        for row in rowset:
+                            handle.write(json.dumps(row, ensure_ascii=False) + '\n')
+            else:
+                directory = rows
+            with self.subTest(label):
+                code, errors = self.in_process(['report', '--rows', str(directory)])
+                self.assertEqual((code, errors[:7]), (1, 'ERROR: '), errors)
+                if 'column' in label:
+                    self.assertIn('missing column(s)', errors)
+        self.assertEqual(len(cases), 17, 'each refusal case must be executed, not silently skipped')
+        broken = base / 'malformed'
+        with database() as db:
+            write_rows(broken, db)
+        with open(broken / 'app.jsonl', 'w', encoding='utf-8') as handle:
+            handle.write('{"app_id": 60, "zone_id": ')
+        done = run('report', '--rows', broken)
+        self.assertEqual((done.returncode, done.stderr[:7]), (1, 'ERROR: '))
+        self.assertEqual(run('report', '--rows', STATE['rows'].parent / 'nowhere').returncode, 1)
+
+    def test_18b_missing_column_is_refused_by_name(self):
+        """The guard itself, row by row: a missing required column names the rowset, the row and the column."""
+        for name, columns in m.REQUIRED_COLUMNS.items():
+            healthy = dict.fromkeys(columns)
+            m.check_columns(name, [healthy])            # the witness: a complete row is accepted
+            for column in columns:
+                row = dict.fromkeys(columns)
+                del row[column]
+                with self.subTest(rowset=name, column=column):
+                    with self.assertRaises(ValueError) as caught:
+                        m.check_columns(name, [healthy, row])
+                    self.assertEqual(str(caught.exception),
+                                     '%s, row 2: missing column(s) %s' % (name, column))
+
+    def test_19_compare_sees_a_changed_row(self):
+        before = fixture()
+        after = fixture()
+        identical, result = m.compare_rows(before, after)
+        self.assertTrue(identical)
+        self.assertTrue(all(row['identical'] for row in result.values()))
+        after['names'].append(dict(after['names'][0], entity_id=17, name='Nouveau nom'))
+        del after['values'][3]
+        identical, result = m.compare_rows(before, after)
+        self.assertFalse(identical)
+        self.assertEqual((result['names']['rows_only_after'], result['names']['rows_only_before']), (1, 0))
+        self.assertEqual((result['values']['rows_only_before'], result['values']['rows_only_after']), (1, 0))
+        self.assertTrue(result['entities']['identical'])
+        self.assertIn('Nouveau nom', result['names']['samples_only_after'][0])
+
+    def test_20_compare_exit_codes(self):
+        other = STATE['rows'].parent / 'after'
+        with database() as db:
+            write_rows(other, db)
+        same = run('compare', '--before', STATE['rows'], '--after', other)
+        self.assertEqual((same.returncode, json.loads(same.stdout)['identical']), (0, True))
+        with open(other / 'entities.jsonl', 'a', encoding='utf-8') as handle:
+            handle.write(json.dumps(fixture()['entities'][0], ensure_ascii=False) + '\n')
+        changed = run('compare', '--before', STATE['rows'], '--after', other)
+        self.assertEqual(changed.returncode, 3)
+        out = json.loads(changed.stdout)
+        self.assertEqual((out['identical'], out['rowsets']['entities']['rows_only_after']), (False, 1))
+        self.assertEqual(run('compare', '--before', STATE['rows'], '--after', STATE['xml']).returncode, 1)
+
+    def test_21_sql_command_writes_six_guarded_files(self):
+        out_dir = STATE['rows'].parent / 'sql'
+        done = run('sql', '--out-dir', out_dir)
+        self.assertEqual((done.returncode, done.stderr), (0, ''))
+        files = sorted(path.name for path in out_dir.iterdir())
+        self.assertEqual(files, sorted(name + '.sql' for name in m.REQUIRED_COLUMNS))
+        for path in out_dir.iterdir():
+            text = path.read_text(encoding='ascii')
+            self.assertTrue(text.endswith(';\n'))
+            m.assert_select(text[:-2])
+        single = run('sql', 'names')
+        self.assertEqual(single.returncode, 0)
+        self.assertIn('CAST(v.Value AS nvarchar(max)) AS name', single.stdout)
+        printed = run('sql')
+        self.assertEqual(printed.stdout.count(';'), 6)
+        self.assertEqual(run('sql', 'nope').returncode, 2)   # argparse: unknown statement name
+
+
+class Export(Shared, unittest.TestCase):
+    def test_22_keys_of_the_synthetic_export(self):
+        out = m.export_report(m.read_export(STATE['xml']))
+        self.assertEqual((out['blocks'], out['entities'], out['languages']), (64, 8, EIGHT))
+        for tag in SPARSE:
+            self.assertEqual(dict(out['elements'][tag]), {'element_empty': 2, 'element_absent': 62}, tag)
+        self.assertEqual(dict(out['elements']['Parent']), {'value': 56, 'element_empty': 8})
+        self.assertEqual(out['elements_absent_from_export'], ['Link', 'Order', 'path', 'pk'])
+        self.assertEqual(out['parent'], {
+            'entities_with_a_parent': 7, 'roots': [guid('0001')],
+            'entities_whose_parent_differs_across_languages': 0,
+            'references_to_a_guid_absent_from_the_export': 0})
+        self.assertEqual(out['name_fr_quality'], {
+            'entities_without_a_name': 0, 'names_not_nfc': 0, 'names_with_edge_whitespace': 0,
+            'names_with_a_tab_or_a_newline': 0})
+        self.assertEqual(KEY(out['keys']['guid']), (8, 0, 0))
+        for name in m.VARIANTS:
+            keys = out['keys'][name]
+            self.assertEqual((KEY(keys['name_fr']), KEY(keys['parent_and_name_fr']),
+                              KEY(keys['parent_and_name_en']), KEY(keys['name_fr_and_name_en'])),
+                             ((7, 1, 1), (8, 0, 0), (8, 0, 0), (7, 1, 1)), name)
+        # The synthetic GUIDs were invented by this file: neither origin can explain one.
+        self.assertEqual(dict(out['guid_origin'], guids_of_neither_origin=len(out['guid_origin']['guids_of_neither_origin'])),
+                         {'fixture_blocks': 6, 'fixture_guids': 3, 'guids_kept_from_the_fixture': [],
+                          'csv_paths': 1408, 'guids_derived_from_a_csv_path': 0, 'guids_of_neither_origin': 8})
+
+    def test_23_read_export_is_strict(self):
+        xml = export_xml()
+        self.assertEqual(len(m.read_export(STATE['xml'])), 8)
+        block = ('<Entity Type="Fallacy"><Guid>%s</Guid><Language>ru-RU</Language><Name>Six</Name>'
+                 '<Description>texte</Description><Example>exemple</Example><Parent>%s</Parent></Entity>'
+                 % (guid('0006'), guid('0001')))
+        self.assertIn(block, xml)
+        mutations = {
+            'another root': xml.replace('SexyContentData', 'ContentData'),
+            'a truncated file': xml[:len(xml) // 2],
+            'another type': xml.replace('<Entity Type="Fallacy">', '<Entity Type="Rule">', 1),
+            'the same block twice': xml.replace(
+                '</Entity>', '</Entity><Entity Type="Fallacy"><Guid>%s</Guid><Language>fr-FR</Language>'
+                '<Name>Onze</Name></Entity>' % guid('000b'), 1),
+            'a block missing, seven languages for one entity': xml.replace(block, '', 1),
+            'an unknown language': xml.replace('<Language>ru-RU</Language>', '<Language>xx-XX</Language>', 1),
+            'an invalid GUID': xml.replace(guid('0023'), 'not-a-guid', 1),
+            'an empty export': '<SexyContentData />',
+        }
+        directory = pathlib.Path(tempfile.mkdtemp())
+        for label, text in mutations.items():
+            self.assertNotEqual(text, xml, label)
+            path = directory / (re.sub(r'\W+', '_', label) + '.xml')
+            path.write_text(text, encoding='utf-8')
+            with self.subTest(label):
+                with self.assertRaises((ValueError, ET.ParseError)):   # both mean exit 1 for the command
+                    m.read_export(path)
+        for label in ('another root', 'a truncated file', 'an empty export'):
+            self.assertEqual(run('keys', '--xml', directory / (re.sub(r'\W+', '_', label) + '.xml')).returncode, 1,
+                             label)
+
+    def test_24_figures_of_the_committed_export(self):
+        """The numbers the plan publishes. They move if the export is regenerated:
+        the plan must then be measured again, which is why they are pinned here."""
+        self.assertTrue(m.XML.is_file())
+        out = m.export_report(m.read_export(m.XML))
+        self.assertEqual((out['blocks'], out['entities'], out['languages']), (11264, 1408, EIGHT))
+        self.assertEqual(out['elements_absent_from_export'], ['Link', 'Order', 'path', 'pk'])
+        for tag in ('Author', 'Date', 'Difficulty', 'Family', 'Licence', 'Original', 'Subfamily', 'SubsubFamily'):
+            self.assertEqual(dict(out['elements'][tag]), {'element_empty': 6, 'element_absent': 11258}, tag)
+        self.assertEqual(dict(out['elements']['Card']), {'element_empty': 5, 'element_absent': 11258, 'value': 1})
+        self.assertEqual(dict(out['elements']['Example']), {'value': 11208, 'element_empty': 56})
+        self.assertEqual(dict(out['elements']['Parent']), {'value': 11256, 'element_empty': 8})
+        self.assertEqual(dict(out['elements']['Description']), {'value': 11264})
+        self.assertEqual(out['parent'], {
+            'entities_with_a_parent': 1407,
+            'roots': ['6b62b0ad-9f21-4caf-a886-62d525a4c06b'],
+            'entities_whose_parent_differs_across_languages': 0,
+            'references_to_a_guid_absent_from_the_export': 0})
+        self.assertEqual(KEY(out['keys']['guid']), (1408, 0, 0))
+        self.assertEqual(KEY(out['keys']['exact']['name_fr']), (1316, 85, 92))
+        for name in m.VARIANTS:
+            keys = out['keys'][name]
+            self.assertEqual((KEY(keys['name_fr']), KEY(keys['parent_and_name_fr']),
+                              KEY(keys['parent_and_name_en']), KEY(keys['name_fr_and_name_en'])),
+                             ((1316, 85, 92), (1408, 0, 0), (1408, 0, 0), (1324, 78, 84)), name)
+        # Only three GUIDs of the export existed before it: the ones kept from the 2021 import
+        # file. The three are written here from the fixture file, not from the tool.
+        origin = out['guid_origin']
+        self.assertEqual(origin, {
+            'fixture_blocks': 6, 'fixture_guids': 3,
+            'guids_kept_from_the_fixture': sorted([
+                '6b62b0ad-9f21-4caf-a886-62d525a4c06b',      # Argument fallacieux / Fallacy
+                'a98b9317-3541-45dc-9b75-0cd48e440c8b',      # Insuffisance / Insufficiency
+                '68cec9b8-b301-4f7b-877f-108be7bbf339']),    # Argument bâclé / Sloppy argument
+            'csv_paths': 1408, 'guids_derived_from_a_csv_path': 1405, 'guids_of_neither_origin': []})
+
+
+    def test_24b_the_plan_publishes_the_measured_figures(self):
+        """The document, not only the output of the tool: its tables are compared with `keys`."""
+        text = PLAN.read_text(encoding='utf-8')
+        out = m.export_report(m.read_export(m.XML))
+        spaced = lambda value: format(value, ',').replace(',', ' ')
+
+        def line_with(fragment):
+            found = [line for line in text.splitlines() if fragment in line]
+            self.assertEqual(len(found), 1, (fragment, found))
+            return found[0]
+
+        self.assertIn('Racine `SexyContentData`. %s blocs enfants' % spaced(out['blocks']),
+                      line_with('blocs enfants'))
+        self.assertIn('**%s entités × %s langues**' % (spaced(out['entities']), len(out['languages'])),
+                      line_with('entités ×'))
+        header, rows = plan_table(text, '## 4. Ce que contient le fichier (MESURÉ)')
+        self.assertEqual(header, ['Élément', 'Blocs avec une valeur', 'Blocs avec un élément vide', 'Blocs sans l\'élément'])
+        counts = lambda tag: [out['elements'][tag].get(kind, 0) for kind in
+                              ('value', 'element_empty', 'element_absent')]
+        self.assertEqual({row[0]: [plan_number(cell) for cell in row[1:]] for row in rows}, {
+            '`Guid`, `Language`, `Name`, `Description`': counts('Guid'),
+            '`Example`': counts('Example'), '`Parent`': counts('Parent'), '`Card`': counts('Card'),
+            '`Author`, `Date`, `Difficulty`, `Family`, `Licence`, `Original`, `Subfamily`, `SubsubFamily`':
+                counts('Author')})
+        absent = ', '.join('`%s`' % tag for tag in out['elements_absent_from_export'])
+        self.assertIn('Absents du fichier : %s.' % absent, line_with('Absents du fichier'))
+
+        header, rows = plan_table(text, '### 5.2. Les comptes côté export (MESURÉ, `keys`)')
+        self.assertEqual(header, ['Clé', 'Clés distinctes', 'Clés en collision', 'Entités en trop'])
+        keys = out['keys']
+        self.assertEqual([(row[0], [plan_number(cell.strip('*')) for cell in row[1:]]) for row in rows], [
+            ('**GUID**', list(KEY(keys['guid']))),
+            ('Nom français exact', list(KEY(keys['exact']['name_fr']))),
+            ('(Parent, nom français)', list(KEY(keys['exact']['parent_and_name_fr']))),
+            ('(Parent, nom anglais)', list(KEY(keys['exact']['parent_and_name_en']))),
+            ('(Nom français, nom anglais)', list(KEY(keys['exact']['name_fr_and_name_en'])))])
+        for variant in ('casefold', 'loose'):     # the sentence below the table says these are equal
+            for name in ('name_fr', 'parent_and_name_fr', 'parent_and_name_en', 'name_fr_and_name_en'):
+                self.assertEqual(KEY(keys[variant][name]), KEY(keys['exact'][name]), (variant, name))
+        origin = out['guid_origin']
+        self.assertIn('%s GUID sur %s valent' % (spaced(origin['guids_derived_from_a_csv_path']),
+                                                 spaced(out['entities'])), line_with('valent `MD5'))
+        self.assertIn('Les %d autres sont ceux de 2021' % len(origin['guids_kept_from_the_fixture']),
+                      line_with('Les %d autres' % len(origin['guids_kept_from_the_fixture'])))
+        self.assertIn('aucun élément `Link`', line_with('0 bloc sur %s' % spaced(out['blocks'])))
+
+        header, rows = plan_table(text, '**L\'essai à blanc est le juge.**')
+        self.assertEqual(header, ['Aperçu 2sxc', 'Instrument', 'Attendu'])
+        self.assertEqual({row[0]: row[2] for row in rows}, {
+            '`AmountOfEntitiesCreated`': spaced(origin['guids_derived_from_a_csv_path']),
+            '`AmountOfEntitiesUpdated`': str(len(origin['guids_kept_from_the_fixture'])),
+            '`AmountOfEntitiesDeleted`': '1 010, et seulement avec `ClearEntities = All`',
+            '`DocumentElementsCount`': spaced(out['blocks']),
+            '`LanguagesInDocumentCount`': str(len(out['languages'])),
+            '`AttributeNamesNotImported`': "`['Order']`"})
+        # The application counts are REPORTED (1 013 entities, 3 GUIDs in common), not measured
+        # here: only their arithmetic is checked, never presented as a measurement of production.
+        self.assertEqual(1013 - len(origin['guids_kept_from_the_fixture']), 1010)
+
+    def test_26_self_test_exit_codes(self):
+        """The process itself: 0 when every mutant is killed, 1 when one survives."""
+        def self_test_process(environment):
+            return subprocess.run([sys.executable, __file__, '--self-test'], capture_output=True, text=True,
+                                  encoding='utf-8', env=environment)
+
+        healthy = self_test_process(dict(os.environ))
+        self.assertEqual((healthy.returncode, healthy.stderr), (0, ''), healthy.stdout)
+        self.assertIn('%d/%d mutants killed' % (len(MUTANTS), len(MUTANTS)), healthy.stdout)
+        blinded = self_test_process(dict(os.environ, P2360_SELF_TEST_BLIND='1'))
+        self.assertEqual((blinded.returncode, blinded.stdout.count('SURVIVED')), (1, 1), blinded.stdout)
+
+
+# ---------------------------------------------------------------- self-test: the mutants
+
+def sql_mutant(old, new):
+    """Change the statements the tool emits, everywhere the test and the tool read them."""
+    original = m.queries
+
+    def mutated(*args, **kwargs):
+        out = original(*args, **kwargs)
+        changed = collections.OrderedDict((name, text.replace(old, new)) for name, text in out.items())
+        assert any(changed[name] != out[name] for name in out), 'this mutant changes no statement'
+        return changed
+    return mock.patch.object(m, 'queries', mutated)
+
+
+def key_mutant(forced):
+    """A name key that reads like another one."""
+    original = m.name_key
+
+    def mutated(value, variant):
+        return original(value, forced if variant != 'exact' else variant)
+    return mock.patch.object(m, 'name_key', mutated)
+
+
+def lenient_reader():
+    """A reader of the export that answers an empty dictionary instead of refusing."""
+    original = m.read_export
+
+    def mutated(path):
+        try:
+            return original(path)
+        except ValueError:
+            return {}
+    return mock.patch.object(m, 'read_export', mutated)
+
+
+def blind_compare():
+    """A comparison that always says identical."""
+    original = m.compare_rows
+
+    def mutated(before, after):
+        identical, result = original(before, after)
+        return True, result
+    return mock.patch.object(m, 'compare_rows', mutated)
+
+
+def check_scope():
+    rows = fixture()
+    assert sorted(row['entity_id'] for row in rows['entities']) == list(range(1, 9)) + [10, 11, 12, 13, 14, 15, 16, 17]
+
+
+def check_type_lookup():
+    """The installed 2sxc carries the name of the type in Name, not in StaticName:
+    the tool must find the type all the same, in the statements and in the report."""
+    out, _lists = report(rows=fixture(type_static_name='ce2041a3-622e-428c-809a-9e0cff5648a2'))
+    assert out['content_type']['type_name'] == 'Fallacy', out['content_type']
+    assert out['content_type']['matched_by'] == 'Name', out['content_type']
+    assert out['entities']['count'] == 16, out['entities']
+
+
+def check_languages():
+    out, _lists = report()
+    assert out['languages']['active_languages_not_in_export'] == [], out['languages']
+    assert out['languages']['active_in_zone'] == EIGHT
+    assert out['languages']['other_dimension_rows_in_zone'] == 3, out['languages']
+
+
+def check_detached_language():
+    """The fixture with zh-CN moved out from under the culture root: the tool must
+    stop counting it as a language of the zone, as 2sxc does."""
+    with database() as db:
+        db.execute('UPDATE TsDynDataDimension SET Parent = NULL WHERE DimensionId = 13')
+        out, _lists = report(rows_from(db))
+    assert out['languages']['export_languages_not_active'] == ['zh-CN'], out['languages']
+
+
+def check_publication():
+    out, _lists = report()
+    assert out['entities']['published'] == 14 and out['entities']['unpublished'] == 2
+    assert out['entities']['guids_without_one_published_entity'] == 1
+    assert out['guid_key']['unpublished_entities_with_a_guid_in_the_export'] == 1, out['guid_key']
+
+
+def check_keys():
+    out, _lists = report()
+    assert [out['name_key']['variants'][name]['shared_keys'] for name in m.VARIANTS] == [2, 3, 4]
+
+
+def check_origin():
+    """Read on the committed export: the derived GUIDs are only found with the byte order
+    of a .NET Guid, so a GUID read the other way explains none of them."""
+    out = m.export_report(m.read_export(m.XML))
+    origin = out['guid_origin']
+    assert (len(origin['guids_kept_from_the_fixture']), origin['guids_derived_from_a_csv_path'],
+            origin['guids_of_neither_origin']) == (3, 1405, []), origin
+
+
+def guid_read_big_endian():
+    """A derived GUID read as a big-endian integer, the way a raw MD5 is usually printed."""
+
+    def mutated(type_name, path):
+        digest = hashlib.md5(('Dnn2sxc|%s|%s' % (type_name, path)).encode('utf-8')).digest()
+        return str(uuid.UUID(bytes=digest))
+    return mock.patch.object(m, 'deterministic_guid', mutated)
+
+
+def check_guard():
+    try:
+        m.assert_select('SELECT 1 AS [update]')
+    except ValueError:
+        return
+    raise AssertionError('the guard let a keyword through')
+
+
+def check_strict_reader():
+    path = STATE['rows'].parent / 'twice.xml'
+    path.write_text(export_xml().replace(
+        '</Entity>', '</Entity><Entity Type="Fallacy"><Guid>%s</Guid><Language>fr-FR</Language>'
+        '<Name>Onze</Name></Entity>' % guid('000b'), 1), encoding='utf-8')
+    try:
+        m.read_export(path)
+    except ValueError:
+        return
+    raise AssertionError('the reader accepted one block twice')
+
+
+def check_compare():
+    before, after = fixture(), fixture()
+    after['names'].append(dict(after['names'][0], name='Autre nom'))
+    identical, _result = m.compare_rows(before, after)
+    assert identical is False, 'the comparison called two different rowsets identical'
+
+
+def check_missing_columns():
+    """A required column absent from a row must be refused by name, not only fail later."""
+    rows = fixture()
+    row = dict.fromkeys(m.REQUIRED_COLUMNS['names'], 'synthetic')
+    del row['dimension']
+    rows['names'] = [row]
+    try:
+        m.check_columns('names', rows['names'])
+    except ValueError as exc:
+        assert str(exc) == 'names, row 1: missing column(s) dimension', str(exc)
+        return
+    raise AssertionError('the missing dimension column was accepted')
+
+
+def nothing():
+    pass
+
+
+MUTANTS = [
+    ('deleted entities kept in the scope', lambda: sql_mutant(' AND e.TransDeletedId IS NULL', ''), check_scope),
+    ('deleted content types kept in the scope', lambda: sql_mutant(' AND ct.TransDeletedId IS NULL', ''),
+     check_scope),
+    ('application filter dropped', lambda: sql_mutant('ct.AppId = 60 AND ', ''), check_scope),
+    ('dimensions of another zone counted',
+     lambda: sql_mutant('ZoneId AS zone_id,', '0 AS zone_id,'), check_languages),
+    ('every dimension row taken for a language',
+     lambda: sql_mutant('p.SystemKey AS parent_key', "'Culture' AS parent_key"), check_detached_language),
+    ('every entity read as published', lambda: sql_mutant('e.IsPublished AS is_published', '1 AS is_published'),
+     check_publication),
+    ('publication state ignored on the GUID key',
+     lambda: mock.patch.object(m, 'unpublished_among', lambda by_guid, guids: 0), check_publication),
+    ('case folding ignored by the casefold key', lambda: key_mutant('exact'), check_keys),
+    ('apostrophes and spaces not unified by the loose key', lambda: key_mutant('casefold'), check_keys),
+    ('export names dropped', lambda: mock.patch.object(m, 'fr_names', lambda items: dict.fromkeys(items, '')),
+     check_keys),
+    ('derived GUIDs read in the other byte order', guid_read_big_endian, check_origin),
+    ('SELECT-only guard blinded', lambda: mock.patch.object(m, 'FORBIDDEN', re.compile(r'(?!)')), check_guard),
+    ('missing-column guard blinded',
+     lambda: mock.patch.object(m, 'check_columns', lambda name, rows: None), check_missing_columns),
+    ('export reader made lenient', lenient_reader, check_strict_reader),
+    ('comparison made blind', blind_compare, check_compare),
+    ('the type looked for by StaticName only',
+     lambda: mock.patch.object(m, 'type_matches',
+                                lambda entry, name: entry['static_name'].casefold() == name.casefold()),
+     check_type_lookup),
+    ('the Name column not read in the SQL', lambda: sql_mutant(" OR ct.Name = 'Fallacy'", ''),
+     check_type_lookup),
+]
+
+
+def self_test():
+    """Every mutant must be killed by its detector. Every detector must pass first on the
+    healthy tool (a detector that never passes would kill anything and prove nothing)."""
+    class Holder(Shared, unittest.TestCase):
+        pass
+
+    Holder.setUpClass()
+    blind = os.environ.get('P2360_SELF_TEST_BLIND')
+    try:
+        survived, broken = [], []
+        for label, make, detector in MUTANTS:
+            if blind and detector is check_guard:
+                detector = nothing            # the process must then exit 1
+            try:
+                detector()                   # witness, on the healthy tool
+            except Exception as exc:         # the detector itself is broken
+                broken.append((label, repr(exc)))
+                continue
+            patcher = make()
+            with patcher if hasattr(patcher, '__enter__') else contextlib.nullcontext():
+                try:
+                    detector()
+                except Exception:
+                    continue
+                survived.append(label)
+        for label, exc in broken:
+            print('DETECTOR BROKEN: %s: %s' % (label, exc))
+        for label in survived:
+            print('SURVIVED: %s' % label)
+        killed = len(MUTANTS) - len(survived) - len(broken)
+        print('%d/%d mutants killed' % (killed, len(MUTANTS)))
+        return 0 if not survived and not broken else 1
+    finally:
+        Holder.tearDownClass()
+
+
+if __name__ == '__main__':
+    if '--self-test' in sys.argv:
+        sys.exit(self_test())
+    unittest.main(verbosity=2)

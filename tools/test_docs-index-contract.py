@@ -94,15 +94,27 @@ def indexes(root):
 # Les dossiers qui DOIVENT rester des index of record. La marque est ce qui soumet un README
 # au contrat : la retirer ne déconsolide rien, cela sort le dossier du contrat sans bruit.
 # Triée, un dossier par ligne. Plancher, pas plafond : un index qui n'y figure pas est tenu
-# par test_01 dès qu'il porte la marque.
+# par test_01 dès qu'il porte la marque. La PR qui pose une marque y ajoute son dossier.
 REQUIRED_INDEXES = (
+    "docs",
+    "docs/agents",
     "docs/corpus",
+    "docs/design",
+    "docs/distribution",
     "docs/dnn",
+    "docs/dnn-localization",
+    "docs/fabrication",
     "docs/investigations",
+    "docs/issues",
+    "docs/licensing",
     "docs/ontology",
     "docs/publication",
+    "docs/quality",
+    "docs/release",
     "docs/release-dossier",
+    "docs/release-review-v0.9.0",
     "docs/repo",
+    "docs/sddd",
     "docs/site",
     "docs/taxonomy",
     "docs/translation",

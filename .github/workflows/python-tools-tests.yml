@@ -1,6 +1,7 @@
 # Tests Python offline std-lib : garde d'arbre #1460 + suite DNN i18n #457 + gardes export EAV #458 (charpente #1460)
 # + auto-test du gate de merge (scripts/gates) + contrat d'octets des CSV de donnees + contrats de la documentation pour agents + contrat des index de reference + outil du bloc de cloture des issues + garde des liens transverses des mindmaps #2190.
 # + contrat Node du bundle BS5 Accordion4 #2317 (job separe, aucun npm install).
+# + temoins des sondes de polices #1485 (cle de cache, glyphe nul, famille vide).
 #
 # POURQUOI UN WORKFLOW DISTINCT DE build.yml
 #   build.yml est le pipeline dotnet principal : il fait tourner 1129 tests .NET a
@@ -19,7 +20,9 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (16), avec la condition qui les autorise ici :
+#   CABLES A CE JOUR (31 reels, numeros 1 a 31 : le 27 est devenu reel avec
+#   #2516),
+#   avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
@@ -67,8 +70,9 @@
 #        10 cas. Le cas 1 lit les index du depot reel (tout README.md sous docs/ ou
 #        tools/ qui porte la marque `<!-- index-of-record -->`) : chaque fichier
 #        suivi du dossier y est cite avec un statut, aucun lien mort. Le cas 2
-#        exige que les neuf dossiers consolides (REQUIRED_INDEXES) gardent leur
-#        marque. Les cas 6-13 eprouvent les detecteurs sur des depots `git init`
+#        exige que les dossiers consolides (REQUIRED_INDEXES) gardent leur
+#        marque ; la PR qui pose une marque y ajoute son dossier. Les cas 6-13
+#        eprouvent les detecteurs sur des depots `git init`
 #        jetables. Methode :
 #        docs/agents/consolidation.md.
 #     9. tools/test_issue-closing-block.py -- std-lib, offline, 18 cas. Le `gh` de
@@ -97,7 +101,7 @@
 #    12. tools/test_2190-served-mindmap-inventory.py -- std-lib + git, OFFLINE : le
 #        serveur HTTP est local et jetable, aucune préprod ni réseau externe. Témoin
 #        identique au blob, mutation d'octets et route absente doivent être distingués.
-#    13. tools/test_458-eav-reinject-guards.py -- std-lib, offline, 16 cas. Charge
+#    13. tools/test_458-eav-reinject-guards.py -- std-lib, offline, 124 cas. Charge
 #        tools/458-eav-reinject.py SANS se connecter (EXP.run_query remplace par un
 #        faux qui sert des rangees synthetiques) et eprouve les gardes de refus
 #        G1-G3 de la re-injection EAV (#2326, revue c.7053569313) : chaque garde
@@ -107,6 +111,59 @@
 #        c.7057778259) : carte d'apps imprimee avant fetch_target, EntityId listes
 #        par le refus G1 (et refus maintenu si la liste echoue), garde de source
 #        contre la formulation « rangee servie = ValueId MAX » refutee par M1/M3.
+#        Depuis P23-38, les deux reserves de la contre-revue #2362
+#        (c.7131327983) : le fragment FROM..WHERE de g1_entity_ids est le meme que
+#        celui du comptage, compare sur les SQL captures a l'execution avec une
+#        mutation par cote (R4) — l'ancre est FROM depuis la contre-revue po-2024
+#        de #2362 : un JOIN ajoute a la seule liste a sa mutation, et un controle
+#        inverse laisse verte une divergence hors FROM..WHERE ; et l'avertissement
+#        « la base a bouge entre les deux lectures » a son cas court, son cas long,
+#        son temoin muet et sa mutation (R5).
+#        Depuis l'ecrasement nomme (--force, #2181) : seule la cellule NOMMEE sort
+#        du CONFLIT, un nom qui ne designe rien est refuse avant toute lecture, et
+#        la branche FORCE du script writer est LUE (comparaison ordinale, rangee
+#        epinglee par ValueId, sous verrou) avec sa mutation. Le script writer
+#        n'est jamais execute ici : seule la lane qui sert la base l'execute.
+#        Depuis #2181 (W2-09/W2-14), le mode borne `--only-cell GUID:CHAMP:LANGUE` :
+#        il resserre l'ECRITURE sur les cellules nommees et laisse la carte d'apps,
+#        la lecture de la cible (G1) et la preservation sur le registre COMPLET (une
+#        carte mesuree sur un registre tranche perdrait sa marge, G2). Cas : le
+#        conflit d'une autre entite ne bloque plus un lot sain, la cible reste lue
+#        en entier, un nom inconnu ou mal forme est refuse avant toute connexion,
+#        une cellule nommee qu'un reglage ecarte est refusee (SKIP du bloc sans son
+#        drapeau, reference file:NNN), et la politique de base fr (bloc #2181) est
+#        MONTREE a blanc puis REFUSEE a l'apply. Un cas rejoue la passe « 11
+#        cellules (dont le francais) » de W2-09 sur une cible synthetique.
+#        Les deux validateurs de nom (--force, --only-cell) sont le MEME
+#        (FORCE_GUID_RE) : un seul analyseur pour une seule forme de cle.
+#        Depuis P24-54 (#2181), le levier NOMME de la base fr du bloc,
+#        `--fr-force GUID:CHAMP` : il n'accepte qu'un seul nom (la base fr du bloc
+#        « L'argumentation », champ Text, GUID complet) ; sans lui la base reste
+#        FR_EXCLUDED comme sur master, et le rapport ne porte aucune section du
+#        levier. La branche FR_FORCE du script writer est LUE (comparaison
+#        ordinale de la valeur d'avant, rangee epinglee par ValueId, sous verrou),
+#        et les lignes de DECISION de la garde « #2181 identique » sont JOUEES
+#        sous chaque PowerShell disponible (`powershell` 5.1, `pwsh` 7) sur un
+#        payload factice, contre six mutants. Sans shell, ce cas est saute sur un
+#        poste et ROUGE en CI : un contrat aveugle ne doit pas etre vert.
+#        Depuis P24-67 (#2421, arbitrage ai-01 c.7256010935), la carte d'apps
+#        NOMMEE, `--app-map APP_REGISTRE:APP_CIBLE` : une app du registre qui n'a
+#        qu'UNE cellule de base fr est irresolvable par G2 des que cette cellule
+#        change (mesure web2 W2-19) ; le nom designe sa cible, sous deux gardes
+#        neuves (G4 candidate et GUID commun, G5 pas d'egalite de GUID communs) et
+#        G3 inchangee. Sans le levier, la sortie est celle d'avant, octet pour octet.
+#        Les rouges de cette classe sont des ASSERTIONS : son banc rend l'issue d'un
+#        appel (carte, refus, plantage nomme) au lieu de laisser sortir une exception
+#        — sous mutation, un plantage ne se lit jamais comme un refus.
+#        Deux instruments de ce grain se lancent A LA MAIN, hors CI (ils rejouent
+#        des suites entieres) : tools/2181-reinject-mutations.py (81 mutations de
+#        l'outil — N1-N13 l'ecrasement nomme, N14-N34 le mode borne, N35-N59 le
+#        levier de la base fr, N60-N64 les gardes de cible manquante et la ligne §5,
+#        N65-N66 une ligne PAR traduction nommee et le refus d'apply AVANT tout
+#        appel du writer (reserves A et B de la contre-revue po-2024
+#        c.7254313361), N67-N81 la carte d'apps NOMMEE `--app-map` — temoin 124/124)
+#        et tools/2181-reinject-rehearsal.py (repetition du
+#        plan entre deux registres, aucune base).
 #        Le faux run_query refuse tout SQL non attendu : une derive des
 #        requetes fait echouer le test bruyamment, jamais passer des rangees
 #        fausses. Condition d'execution documentee dans la docstring du fichier.
@@ -118,6 +175,20 @@
 #        inverse (entree mutee d'un octet refusee). Aucune connexion, aucune base :
 #        la CI est le cas NOMINAL du rejouage du geste. Condition d'execution
 #        documentee dans la docstring du fichier.
+#    14 bis. tools/2495-six-pages-fr-check.py --self-test -- std-lib, offline, 8 controles,
+#        ~0,1 s. Contrat du grain P24-95 (#2472), place ici parce qu'il lit le meme
+#        registre que le contrat 14 et complete son epinglage : les 14 cellules de la
+#        colonne fr ecrites par les textes des six pages du site sont epinglees par
+#        empreinte, plus la 15e (description du Poker leger, decision owner du 07/12 :
+#        deux jeux x deux PDF) epinglee a part, les 4 points reserves a l'owner gardent
+#        le texte servi, les 7 colonnes hors fr et les 658 valeurs fr non ecrites sont
+#        epinglees par digest,
+#        et la forme des valeurs ecrites est controlee (pas de marquage markdown, pas
+#        de renvoi au brouillon, balisage HTML equilibre). Sept mutants, chacun vert
+#        quand la regle qu'il vise est neutralisee ; le registre tel quel est le
+#        temoin. Aucune base, aucun site demande : la pose en production (W2-54) est
+#        un autre geste. Cable par P24-95 (#2472).
+#        Condition d'execution documentee dans la docstring du fichier.
 #    15. tools/test_458-cascade-drift-roundtrip.py -- std-lib + `git` (present sur le
 #        runner), offline, 3 cas, ~25 s. Construit un depot `git init` jetable de trois
 #        commits et eprouve tools/458-cascade-drift-scan.py sur la forme mesuree au
@@ -131,15 +202,335 @@
 #        `actions/checkout` clone en `fetch-depth: 1` — mesure sur un corpus tronque,
 #        il ne verrait aucun candidat et un vert a compte nul ne serait pas une mesure.
 #        Condition d'execution documentee dans la docstring du fichier.
-#    16. tools/test_1105-home-render-p2.py -- std-lib, offline, 25 cas, ~0.1 s. Charge
+#    16. tools/test_1105-home-render-p2.py -- std-lib, offline, 34 cas, ~0.1 s. Charge
 #        tools/1105-cutover-day-controls.py et eprouve sa sonde P2 (section 6 du
 #        rapport : dir="rtl" en ar et fa seulement, meta description non vide,
 #        selecteur de langue a 7 liens, marqueur d'audience) sur du HTML
 #        SYNTHETIQUE, dans la forme mesuree sur le servi le 24/11. Le cas bout-en-bout
 #        execute main() avec un `fetch` FAUX : aucun curl, aucun reseau, le site servi
 #        n'est jamais demande. Il epingle aussi la discipline du runbook : un ecart de
-#        cette sonde laisse le code de sortie a 0, une route rouge sort 1.
+#        cette sonde laisse le code de sortie a 0, une route rouge sort 1. Depuis
+#        P24-50, il eprouve le REVEIL du site endormi : transport a demarrage a froid
+#        et horloge SIMULES (un serveur qui ne repond qu'apres la borne de passe passe
+#        grace a l'eveil ; le meme sans eveil rougit a l'ancienne borne), un serveur
+#        muet sort 1 sans faire tourner la passe, un 503 a l'eveil n'est pas un site
+#        muet, et les bornes 60 / 240 sont epinglees en litteraux.
 #        Condition d'execution documentee dans la docstring du fichier.
+#    17. tools/test_2398-page-witness.py -- std-lib, offline, 19 cas, ~0.1 s. Charge
+#        docs/dnn-localization/dnn-page-witness.py (le temoin HTTP des trois defauts
+#        servis en prod : marqueur 2sxc, bouton FR, ancien texte FR) et execute son
+#        run() EN ENTIER avec un `fetch` FAUX : aucun reseau, les deux environnements
+#        servis ne sont jamais demandes. Un site synthetique sain rend 70 constats OK ;
+#        chaque defaut injecte rougit SON constat et lui seul, et aucune ligne ne
+#        saute. Les trois faux verts de la contre-revue c.7202541558 (reponses toutes
+#        en fr-FR, Argumentation sans corps, lien /legal/details avant l'article) y
+#        sont des cas ; contre l'ancien blob d956ab0d, le meme fichier rougit 15 cas
+#        sur 19. Condition d'execution documentee dans la docstring du fichier.
+#    18. tools/fonts/test_font-coverage.py -- std-lib + `git`, OFFLINE, 8 cas,
+#        ~1,5 s. `urlopen` est remplace par un faux qui REFUSE toute URL non
+#        attendue, les polices sont synthetiques (sfnt nu de trois tables) ; le
+#        corpus est lu dans le checkout (`--ref HEAD`). Eprouve
+#        tools/fonts/font-coverage.py (#1485) apres la contre-revue c.7191872553 :
+#        la cle du cache est l'URL (deux URL sous une meme etiquette = deux
+#        telechargements ; une meme URL reutilisee = un), le premier point d'un
+#        groupe format 12 de glyph id 0 n'est pas couvert (singleton compris), et
+#        une famille qui se deplie en rien donne une ligne ERREUR -- chacun avec
+#        son controle sain. Les memes assertions sur le fichier d'avant
+#        (4af6ccae) donnent 5 rouges sur 8. Condition d'execution documentee
+#        dans la docstring du fichier.
+#    19. tools/test_133-owl-snapshot-pin.py -- std-lib + `git`, OFFLINE, 4 cas,
+#        ~1,6 s. Epingle l'instantane docs/ontology/v1.0.0/ (P24-57) : les deux oids
+#        des blobs committes (`git rev-parse HEAD:<chemin>`, pas un hachage du
+#        fichier de travail), l'ensemble exact des deux fichiers, et l'ontologyIRI
+#        que l'instantane partage avec son canonique (la phrase du §6 du README).
+#        Controles inverses : un octet retourne dans les octets du blob rend un oid
+#        DIFFERENT, et les octets intacts rendent l'oid epingle. `git` et `HEAD`
+#        doivent etre lisibles ; sinon les cas echouent, jamais un saut (un contrat
+#        aveugle ne doit pas etre vert). Condition d'execution documentee dans la
+#        docstring du fichier.
+#    20. tools/test_133-ontology-index-page.py -- std-lib, OFFLINE, 13 cas, ~0,1 s.
+#        Epingle la page d'accueil lisible du dossier docs/ontology/ (P24-46) :
+#        le script relu sur l'arbre regenere docs/ontology/index.html OCTET POUR
+#        OCTET (le DoD « script rejoue => diff 0 »). Les cas 2 a 10, 12 et 13
+#        travaillent sur un jeu d'essai minuscule construit dans un dossier
+#        temporaire ; ils eprouvent que le controle `--check` VOIT une page
+#        perimee (un octet change dans un .owl, une page modifiee a la main, un
+#        .owl ajoute au dossier) et que la generation est deterministe (deux
+#        generations, les memes octets). Une annotation absente de l'en-tete n'est
+#        pas inventee : la ligne n'apparait pas sur la page. Condition
+#        d'execution documentee dans la docstring du fichier.
+#    21. tools/test_1502-r-site-git-s-verdict.py -- std-lib, offline, 9 cas. Charge
+#        docs/corpus/rules-site-vs-cards.py (module) SANS appeler son main() : aucune
+#        page telechargee, aucun depot git requis, aucun artefact. Eprouve le verdict
+#        CALCULE de l'historique `git -S` (#1502) : la legende « (0 = jamais existé) »
+#        etait collee au compte quelle que soit sa valeur et a ete lue comme un
+#        resultat dans deux rapports publies sur #1502 (c.6858054471, c.7000640223).
+#        Condition d'execution documentee dans la docstring du fichier.
+#        Le meme job joue en outre l'auto-test de l'instrument
+#        (`python docs/corpus/rules-site-vs-cards.py --self-test`) : hors ligne,
+#        mutants sur un jeu d'essai en memoire, code de sortie 2 si un defaut
+#        n'est pas vu. Cable par P23-77.
+#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 28 cas + --self-test
+#        (14 mutants), ~3 s. Charge tools/136-p23-60-counts.py SANS connexion :
+#        les six SELECT sont joues sur une base SQLite fictive (16 entites de
+#        l'app 60 : brouillon sous un GUID partage, dimension pendante, attribut
+#        et type supprimes, autre application, racine des cultures et ligne qui
+#        n'est pas une langue) ; le texte T-SQL lui-meme n'est
+#        PAS execute ici. Attendues ecrites a la main, jamais par l'outil. Epingle
+#        les chiffres de l'export Fallacies commite que publie le plan P23-60
+#        (docs/dnn/136-p23-60-import-plan.md), l'origine de ses GUID comprise.
+#        Condition d'execution documentee dans la docstring du fichier.
+#    23. tools/test_2173-recette-articles-production.py -- std-lib, OFFLINE. Charge
+#        docs/dnn-localization/2173-recette-articles-production.py (la recette des 7
+#        articles d'Actus, #2173) et execute son run() EN ENTIER avec un `fetch` FAUX :
+#        aucun DNS, aucun reseau, le site servi n'est jamais demande. Le site
+#        synthetique porte la forme SERVIE des listes (conteneur
+#        `app-news5-details-link`, ancre `link-overlay` sans texte, href ABSOLU --
+#        mesure du 03/12/2026 sur les 8 pages de liste) : un motif de liens qui ne
+#        verrait plus les href absolux rougit ici. Un second pas rejoue le self-test
+#        de l'instrument (--self-test : chaque detecteur doit voir le defaut fabrique).
+#        Cable par P23-62, suite de la contre-revue de #2432 (c.7258593198).
+#        Condition d'execution documentee dans la docstring du fichier.
+#    24. tools/test_2173-titre-page-articles.py -- std-lib, OFFLINE, 3 regles + 3
+#        mutants + --self-test (6 controles). Eprouve le TEXTE des trois vues de
+#        detail de l'app News5 (bs3, bs4, bs5) et EVALUE l'expression passee a
+#        `page.SetTitle` pour recomposer le titre final : le skin compose
+#        "Actus | Argumentum", 2sxc y prepend sa valeur, et la jonction doit porter
+#        un separateur " | " (mesure du 04/12/2026 : le titre servi collait l'onglet
+#        au titre de l'article). Aucune page demandee, aucun depot, aucune base.
+#        Cable par P23-64 (#2489).
+#        Condition d'execution documentee dans la docstring du fichier.
+#    25. tools/test_131-p23-66-origines-csp.py -- std-lib, OFFLINE, 26 cas, ~0,1 s.
+#        Charge tools/131-p23-66-origines-csp.py (l'inventaire des origines CSP
+#        reellement chargees en production, #131 P23-66) SANS navigateur et SANS
+#        reseau : Playwright n'est importe que par measure_with_browser, jamais au
+#        chargement du module. Eprouve la DERIVATION de la valeur
+#        `Content-Security-Policy-Report-Only` : origin_of garde l'hote ET le port et
+#        n'invente pas d'origine pour `data:` ou une URL relative ; classify range
+#        chaque type de ressource dans SA case ; merge_measurements fait l'UNION des
+#        origines ; build_csp met 'self' en tete, porte 'unsafe-inline' quand le
+#        site ecrit en ligne, ne met `data:` que si l'URI a ete observee, garde
+#        `'self'` dans `frame-src` meme sans cadre mesure (une directive n'est pas
+#        plus stricte que le `default-src` qu'elle remplace), et derive
+#        `object-src` du bucket `objet` lu dans le DOM — `'none'` sans objet
+#        mesure, `'self'` sinon ; build_urls place les statiques a la racine, sans
+#        prefixe de langue. Le test rejoue aussi l'auto-test de l'instrument : ses
+#        6 mutants doivent etre tues.
+#        LA MESURE REELLE (88 URL, un vrai navigateur) N'EST PAS cablee ici : elle
+#        demande le reseau vers le site public. Ce job eprouve la derivation, pas la
+#        mesure ; la valeur mesuree est datee et nommee dans le document de
+#        reference (docs/dnn/131-p23-66-origines-csp-2026-12-04.md).
+#        Condition d'execution documentee dans la docstring du fichier.
+#    26. tools/test_2173-w244-https-rewrite.py -- std-lib, OFFLINE, 5 tests + 14
+#        mutants, ~0,1 s. Eprouve le GABARIT DNNPlatform/web.config.example (le
+#        seul porteur versionne de la configuration IIS du site : #972 / #1049,
+#        DNNPlatform/web.config n'est jamais suivi) comme une DONNEE. Forme
+#        R1-R5 : le gabarit est suivi et le fichier vivant ne l'est pas ; une
+#        seule regle ; stopProcessing ; action 301 en https sur le meme hote,
+#        requete conservee ; trois conditions ETees -- {HTTPS} eteint, hote
+#        servi en clair, chemin hors de l'exemption ACME. Semantique R6 : 17
+#        vecteurs joues dans un petit modele des semantiques publiees du module
+#        URL Rewrite, qui suit la regle telle qu'elle est ecrite -- jamais ce
+#        qu'IIS fera. Les 14 mutants sont construits EN MEMOIRE sur l'arbre
+#        reel (le depot n'est jamais modifie) et chacun doit etre vu par la
+#        forme, et par la semantique quand elle peut le voir.
+#        Ce que ce job NE prouve PAS : que le module URL Rewrite est installe
+#        sur la machine cible (sans lui, IIS refuse le fichier entier, 500.19),
+#        ni qu'une reponse servie obeit a la regle (sondes du jour J, W2-42
+#        etape 3). Rouge = le gabarit a derive (exemption ACME retiree ou
+#        inversee, cible restee en http, requete perdue, borne d'hote perdue).
+#        Un seul appel externe : `git ls-files` (invariant #1049) ; si git
+#        manque, le test ECHOUE au lieu de se sauter.
+#        Cable par W2-46 (#2173). Mode isole (`-I`) : l'invocation ecrite
+#        dans la docstring du fichier.
+#        Condition d'execution documentee dans la docstring du fichier.
+#    27. docs/dnn/2173-w242-pose-redirection-https-autotest.ps1 -- PowerShell (pwsh
+#        ou powershell), OFFLINE, 324 controles / 52 fixtures sous PowerShell 7 sur le
+#        siege -- **270 controles / 44 fixtures dans la CI** (MESURE par le run
+#        47923939654 du 2026-12-07 ; avant ce run, le chiffre etait DERIVE de 196
+#        / 35 mesures au run 47671489255 du 2026-12-06 + 74 controles et 9 fixtures
+#        de A8 a A11 et M23 a M25 (W2-42 (3), 07/12), jouables partout ; les deux
+#        chiffres du siege ci-dessus sont mesures), ou le bloc
+#        descripteur est declare non applicable -- (317 / 51 sous Windows PowerShell
+#        5.1 : le cas P3 y est declare non applicable), ~1 min. Le meme job rejoue le
+#        sous-ensemble CI de la campagne de mutants :
+#        tools/2173-w242-mutant-campaign.py --profil ci (temoin + 5 mutants, 38 s mesures
+#        sur ubuntu). Eprouve l'OUTIL DE POSE de la regle W2-44 dans un
+#        web.config SERVI (grain P23-83, pour W2-42 etape 3). Chaque fixture est une
+#        arborescence jetable sous le repertoire temporaire ; aucun web.config du
+#        depot n'est lu en ecriture.
+#        Groupes de cas : A positifs (essai a blanc sans ecriture, pose octet pour
+#        octet, idempotence, <rewrite> preexistant, ancre de repli sans
+#        </httpProtocol>, fichier sans BOM, UTF-16LE, descripteur inchange ; A8 a A11 :
+#        <system.webServer> sous <location>, regle de meme nom, paire commentee) ;
+#        M un cas par REFUS de l'outil, M1 a M25 (module URL Rewrite absent,
+#        regle de meme nom au contenu different, exemption ACME perdue en DEUX
+#        formes, XML casse, deux sections <rewrite>, fins de ligne differentes,
+#        sauvegarde dans l'arbre servi, sonde indeterminee, octets non decodables,
+#        M23 a M25 : racine pas seule sur sa ligne, deux racines, <location> seule ;
+#        ...) ; P la sonde REELLE du module (-ModuleProbe auto) sur un dossier
+#        Windows et une ruche de registre FACTICES, dont P5 : le seam d auto-test
+#        (ARGUMENTUM_W242_REGISTRY_ROOT) defini pendant une POSE est REFUSE (code 2),
+#        une ruche factice pouvant FABRIQUER un « module present » ; G la garde
+#        "web.config suivi par git" (depot reel, git absent, .git sans depot) ; R le
+#        RETOUR ARRIERE, par un module de droits factice (-AclModule) qui echoue au
+#        bon endroit, dont R5 ou la remise des droits ne fait RIEN et ne leve pas :
+#        le message doit alors dire "DROITS NON REMIS", relu et non annonce ; et R6
+#        ou le module REND LA MAIN sans lever, droits non remis : seul le
+#        descripteur RELU par l outil peut le voir.
+#        Chaque refus est DOUBLE d'un cas positif du meme instrument : un refus ne
+#        prouve que si l'instrument sait dire oui. Chaque garde a son MUTANT ROUGE :
+#        la campagne complete est REJOUABLE par une commande locale
+#        (tools/2173-w242-mutant-campaign.py ; compte mesure dans la fiche du
+#        2026-12-05, section 7), et le sous-ensemble CI est rejoue par ce job.
+#        Ce que ce job NE prouve PAS : que le module est installe sur la cible (la
+#        sonde reelle lit registre / schema / appcmd ; les modes present / absent /
+#        broken sont INJECTES ici, et la sonde auto n'y voit que des dossiers et
+#        ruches factices), ni qu'un site sert en HTTPS apres la pose (sondes HTTP du
+#        jour J). ubuntu-latest ne voit PAS le descripteur de securite (A2), M22,
+#        P4 ni R1 a R6 -- Windows seulement, "non applicable" ailleurs -- et il ne
+#        voit pas Windows PowerShell 5.1 : ces cas sont mesures sur la machine, sur
+#        les deux interpreters. La ligne finale du banc dit sous lequel il a tourne.
+#        Cable par P23-83 (#2173). Mode isole (`-I`) : l'invocation ecrite
+#        dans la docstring du fichier.
+#        Condition d'execution documentee dans la docstring du fichier.
+#        Rouge = l'outil ecrit autre chose que la tranche du gabarit, accepte un
+#        module absent, ecrase un reglage different, perd l'exemption ACME, ou
+#        annonce un retour arriere sans avoir relu ce qu'il a remis.
+#    28. tools/2457-p23-69-app60-schema.py --self-test -- std-lib, OFFLINE,
+#        45 controles, ~0,8 s (mesure : master en porte 44, le banc de P24-92
+#        en ajoute un de plus ; les deux mesurees sont relevees sur l arbre
+#        fusionne). Le numero 27 est tenu par la PR #2516 (P23-83,
+#        banc PowerShell de l'outil de pose W2-44) : si elle n'est pas encore
+#        fusionnee a la lecture de ce registre, le trou est voulu.
+#        Charge le lecteur de schema des types 2sxc de l'app 60 (#2457 P23-69)
+#        SANS connexion : les SELECT sont joues sur une base SQLite fictive
+#        (trois types vivants, un type supprime, un type d'une autre
+#        application, un champ supprime, une relation, un champ traduit sur une
+#        dimension) ; le texte T-SQL n'est PAS execute. Le point eprouve est LA
+#        PORTE : les requetes ne sont emises qu'a partir des colonnes VUES dans
+#        INFORMATION_SCHEMA.COLUMNS, et `TsDynDataAttribute.ContentTypeId`
+#        renomme en `AttributeSetId` (nommage EAV historique) est un refus qui
+#        nomme la colonne, code 2 -- jamais une jointure a zero lue comme
+#        « aucun champ ». Six mutants de DONNEES sont JOUES par l'auto-test
+#        (attache par AttributeSetId, type supprime compte, relation jointe sur
+#        EntityId, dimensions ignorees, colonne renommee, `Name` lu comme code
+#        de culture).
+#        Depuis P23-86, la CULTURE D'UNE DIMENSION : la requete `dimensions`
+#        lit `ExternalKey` (propriete `EnvironmentKey` du modele EAV, la seule
+#        que `DimensionDefinition.Matches` compare et que l'ecriture d'une
+#        langue pose), et non `CultureCode` -- colonne qui n'existe pas et que
+#        la porte refuse desormais en nommant les deux (W2-35 l'a mesuree en
+#        production : « invalid column name »).
+#        Depuis P23-85, la GARDE DES INSTRUCTIONS : une requete n'est emise que
+#        si elle est UN SELECT, lu en LEXEMES et non en prefixe (« SELECT 1;
+#        UPDATE t ... » commence par SELECT) ; refuses : `;`, commentaire,
+#        en-tete hors SELECT, caractere hors grammaire, mot-cle reserve T-SQL
+#        hors READ_KEYWORDS (liste Microsoft du 2026-09-21 : 184 mots, plus
+#        `GO`, separateur de lot des clients). Six batteries de refus (27 cas),
+#        cinq textes sains et 20 temoins de mots autorises l'eprouvent, et un
+#        controle rejoue le m3 du merger de #2519 (`;` + `UPDATE` derriere le
+#        SELECT de `dimensions`) AU POINT D'EMISSION. La relecture de
+#        l'impression a son controle NEGATIF : un bloc sans terminateur et un
+#        bloc a deux instructions sont nommes chacun par son motif.
+#        Les DIX mutations de l'OUTIL lui-meme (porte desactivee, filtre des
+#        supprimes retire, jointure sur EntityId, UPDATE derriere un SELECT,
+#        garde aveuglee, garde debranchee a l'emission, crochets gourmands,
+#        litteral gourmand, relecture aveuglee dans ses deux directions) sont
+#        jouees EN CI par tools/test_2457-p23-85-schema-mutations.py (~8 s) :
+#        chaque copie mutee
+#        doit rougir sur les SEULS controles ecrits a la main pour elle (R2 de
+#        NanoClaw sur #2519 : la preuve vivante d'une garde est une CI, pas un
+#        tableau dans un document). La garde et les mutations sont cablees par
+#        P23-85 ; les trois angles morts a9-a11 de #2524 sont couverts par le
+#        grain P24-92.
+#        Ce que ce job NE prouve PAS : le schema REEL de la base de production
+#        (W2-35 joue les SELECT la-bas), ni que la valeur d'une relation est le
+#        GUID de l'entite visee -- le rapport dit « jointure a zero » et sort
+#        en 1 si elle ne l'est pas ; il ne conclut pas une absence. La garde des
+#        instructions lit des lexemes : elle ne prouve pas la grammaire T-SQL.
+#        Cable par P23-69 (#2457). Mode isole (`-I`).
+#        Condition d'execution documentee dans la docstring du fichier.
+#    29. tools/test_2457-p23-70-fallacy-detail.py -- std-lib + `dotnet`, OFFLINE, 8 regles
+#        textuelles, 9 mutants de texte, 7 mutants d'execution, 28 scenarios (172 attendus
+#        ecrits a la main), --self-test (15 controles), ~2 min. Eprouve la vue de detail d'un
+#        sophisme (#2457, grain P23-70) : source App.Data["Fallacy"], cascade de langue de
+#        l'explorateur (comparee LIGNE A LIGNE a sa lambda loc), garde http(s) de P23-68,
+#        404 par IPageService, parent et descendants dans le sens DOCUMENTE de 2sxc
+#        (Children = ce que mon champ designe), reserve des blocs de #2457, et un seul nom
+#        de page pour les 8 langues. Le bloc @functions de la vue est compile VERBATIM
+#        (niveau C# 5) et EXECUTE sur des entites fictives (fr, ar RTL, fa) : le balisage
+#        n'est pas execute. `dotnet` absent = code 1, jamais un saut ; le SDK .NET 9 est
+#        installe par le job (global.json latestFeature). La compilation par le moteur du
+#        site est docs/dnn/136-compilation-vue-hors-ligne.ps1, hors CI.
+#        Cable par P23-70 (#2457).
+#        Condition d'execution documentee dans la docstring du fichier.
+#    30. tools/test_2173-pagination-finie.py --self-test -- std-lib, OFFLINE, 6 regles
+#        + 21 mutants + 38 controles, ~1 s. Contrat de la pagination finie de l app
+#        News5 (#2173, P23-74) : le pager partage
+#        DNNPlatform/Portals/1/2sxc/News5/shared/_List Paging.cshtml, inclus par les
+#        8 vues de liste (bs4 et bs5). Le contrat lit le TEXTE de la vue et EVALUE
+#        ses quatre decisions (beyondLast, shown, hasPrevious, hasNext) sur 28 cas
+#        (page demandee x nombre de pages), telles qu elles sont ecrites. Defaut
+#        mesure sur la preprod le 06/12/2026 : lien suivant vers la page 3 sur la
+#        derniere page, et /actus?page=3 rendu VIDE en 200 avec un lien vers la
+#        page 4. Decision : au-dela de la derniere page la vue pose 404 (et demande
+#        a ne pas etre remplacee par la page d erreur du serveur) ; son pager ne
+#        montre alors que les liens de la derniere page. Temoin EMBARQUE : la vue
+#        d origine (blob 09c6e126, empreinte verifiee) rougit sur 4 regles. Les 21
+#        mutants sont construits EN MEMOIRE ; chacun doit violer SA regle et aucune
+#        autre ; chaque regle aveuglee doit laisser survivre ses mutants. La branche
+#        sans lien de chaque bouton se lit sur ce qu elle REND : un commentaire Razor
+#        ou HTML n est pas une ancre, une branche vide est un refus nomme, et la classe
+#        `disabled` de l item est lue dans sa forme, collee a son `@if` ; 5 variantes
+#        saines (un commentaire portant une ancre ; un `@if` imbrique) ne rougissent
+#        sous aucune regle.
+#        Ce que ce job NE prouve PAS : que la vue compile (le banc PowerShell
+#        docs/dnn/2173-p23-74-rendu-pagination-hors-ligne.ps1 la compile et
+#        l execute hors ligne, sous Windows seulement -- non cable ici), ni le
+#        statut HTTP reel sous DNN et IIS, ni que la production est posee (la
+#        pose revient a web2). Rouge = une decision a derive.
+#        Cable par P23-74 (#2173). Mode isole (`-I`).
+#        Condition d execution documentee dans la docstring du fichier.
+#
+#    31. tools/135-p23-72-create-link-entities.py --self-test -- std-lib + `sqlite3`,
+#        OFFLINE, 266 controles, ~0,8 s (mesure web2 du 08/12, self-test seul sous
+#        Windows). Outil de creation des 3 cartes Link absentes de la
+#        page Telechargements app 33 (#135, P23-72) : il lit le registre EAV du depot
+#        (docs/dnn-localization/eav-content.csv), resout le schema des tables 2sxc,
+#        calcule les INSERT (entite, valeurs, dimensions) et la reecriture de la liste
+#        d ordre du groupe 10071. Le self-test joue le plan COMPLET sur une cible
+#        SYNTHETIQUE SQLite : creation des 3 entites, ordre du groupe, relecture valeur
+#        par valeur et dimension par dimension, puis l INVERSE (trois gardes : Json du
+#        groupe, entite presente, valeur/attribut/content type/dimension). L inverse joue
+#        est l inverse GENERE, tel quel -- le texte .sql que web2 gardera, lu ligne par
+#        ligne, jamais une seconde lecture ecrite en Python -- et compare a l instantane
+#        d avant (egalite, pas une longueur egale). Chaque CONDITION de chaque garde a un
+#        etat qui la fait parler : valeur editee (aussi sous un joker LIKE), dimension
+#        changee, Json du groupe modifie, entite absente ou dans un autre app, attribut
+#        change ou supprime, content type renomme ou deplace, homonyme du GUID ; le refus
+#        doit NOMMER la ligne mutee et ne rien ecrire. Il eprouve aussi le comparateur
+#        d etats qui sert de preuve de ROLLBACK (un caractere change a longueur egale est
+#        vu ; le comparateur naif est CONSTRUIT et doit diverger).
+#        Chaque refus est nomme et son MESSAGE exige (ancre absente, carte deja presente,
+#        ordre introuvable, deux listes candidates, doublon, type de champ non conforme) ;
+#        4 mutants rougissent chacun leur verdict par le mecanisme attendu, un accident du
+#        payload n est pas compte comme mutant tue, et l inverse refuse sans rien ecrire
+#        quand une garde tombe.
+#        Le TEXTE du writer est aussi sous contrat (il ne peut pas etre joue ici) : ses
+#        lectures, puis ses COMPARAISONS par COUPLE - le terme et le fragment du message
+#        du `throw` qu il declenche, dans le meme bloc, lus hors commentaires (PR #2549,
+#        puis W2-61) ; quatre mutants par entree, et les dix de la contre-revue po-2023
+#        du 07/12, qui laissaient la suite verte.
+#        La liaison est EXACTE (contre-revue 2 du 07/12, option (a)) : la condition d un
+#        bloc est coupee sur ` -or ` de premier niveau, et chaque morceau doit ETRE une
+#        comparaison de la liste ; huit mutants refuses et nommes, et le temoin par
+#        inclusion qui les accepte tous les huit.
+#        Ce que ce job NE prouve PAS : le schema de PRODUCTION (aucun acces base ici ;
+#        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
+#        Cable par P23-72 (#135). Mode isole (`-I`).
+#        Condition d execution documentee dans la docstring du fichier.
+#
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
 #   - push sur master / pull_request : déclenchés, y compris les changements du
@@ -177,6 +568,141 @@ permissions:
   contents: read
 
 jobs:
+# === ci-suites:begin ===
+# DEPUIS P24-97 (#458) : une suite NOUVELLE ajoute SON PROPRE job ici, pose par l'outil
+# devant l'ancre de son seau (les deux premiers chiffres hexadecimaux du SHA-256 de la cle du
+# job ; 4 slots par seau, 64 ancres) :
+#
+#   python -I tools/458-p24-97-insert.py ci-job .github/workflows/python-tools-tests.yml \
+#       --name <cle> --title "<titre>" --run <commande> [--comment "<ligne>"]...
+#
+# Deux branches qui ajoutent deux suites ecrivent donc sur deux lignes differentes et
+# fusionnent dans les deux ordres. Le contrat tools/test_458-p24-97-insert.py rougit sur un job
+# declare hors de cette section et sur un job mal pose dedans. La liste numerotee et le
+# compteur de l'en-tete decrivent les suites cablees avant P24-97 : ils ne s'etendent plus.
+# --- slots 00-03 ---
+# --- slots 04-07 ---
+# --- slots 08-0b ---
+# --- slots 0c-0f ---
+# --- slots 10-13 ---
+# --- slots 14-17 ---
+# --- slots 18-1b ---
+# --- slots 1c-1f ---
+# --- slots 20-23 ---
+# --- slots 24-27 ---
+# --- slots 28-2b ---
+# --- slots 2c-2f ---
+# --- slots 30-33 ---
+# --- slots 34-37 ---
+# --- slots 38-3b ---
+# --- slots 3c-3f ---
+# --- slots 40-43 ---
+# --- slots 44-47 ---
+# --- slots 48-4b ---
+# --- slots 4c-4f ---
+# --- slots 50-53 ---
+# --- slots 54-57 ---
+# --- slots 58-5b ---
+# --- slots 5c-5f ---
+# --- slots 60-63 ---
+# --- slots 64-67 ---
+# --- slots 68-6b ---
+# --- slots 6c-6f ---
+# --- slots 70-73 ---
+# --- slots 74-77 ---
+# --- slots 78-7b ---
+# --- slots 7c-7f ---
+# --- slots 80-83 ---
+# --- slots 84-87 ---
+# --- slots 88-8b ---
+# --- slots 8c-8f ---
+  p23-72-create-link-entities:
+    name: Link entities creation tool (#135, P23-72)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Link entities creation tool (#135, P23-72)
+        # Outil de creation des 3 cartes Link de la page Telechargements (app 33).
+        # Le self-test joue le plan complet sur une cible SYNTHETIQUE SQLite : creation,
+        # ordre du groupe 10071, relecture, inverse egal a l instantane d avant, comparateur
+        # d etats eprouve (etat identique, un caractere change a longueur egale, ordre permute,
+        # controle inverse sur la longueur seule), 7 refus nommes, 4 mutants. Aucun acces
+        # reseau, aucune base : la cible est construite en memoire depuis
+        # docs/dnn-localization/eav-content.csv, qui est suivi par git.
+        # Ne prouve NI le schema de production NI l effet servi : les lectures et la pose
+        # reviennent a web2 (aucun acces base par po-2023).
+        run: python -I tools/135-p23-72-create-link-entities.py --self-test
+
+# --- slots 90-93 ---
+# --- slots 94-97 ---
+# --- slots 98-9b ---
+# --- slots 9c-9f ---
+# --- slots a0-a3 ---
+# --- slots a4-a7 ---
+# --- slots a8-ab ---
+# --- slots ac-af ---
+# --- slots b0-b3 ---
+# --- slots b4-b7 ---
+# --- slots b8-bb ---
+# --- slots bc-bf ---
+# --- slots c0-c3 ---
+# --- slots c4-c7 ---
+# --- slots c8-cb ---
+  p23-74-pagination-finie:
+    name: Finite pagination contract (#2173, P23-74)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Finite pagination contract (#2173, P23-74)
+        # 6 regles + 21 mutants + 38 controles, std-lib, OFFLINE, ~1 s. Contrat du
+        # pager partage de l app News5 (shared/_List Paging.cshtml, inclus par les
+        # 8 vues de liste bs4 et bs5). Lit le TEXTE de la vue et EVALUE ses quatre
+        # decisions sur 28 cas (page demandee x nombre de pages). Defaut mesure sur
+        # la preprod le 06/12/2026 : lien suivant vers la page 3 sur la derniere
+        # page, /actus?page=3 rendu VIDE en 200 avec un lien vers la page 4.
+        # Decision : au-dela de la derniere page la vue pose 404 ; son pager ne
+        # montre alors que les liens de la derniere page. Temoin embarque : la vue
+        # d origine (blob 09c6e126, empreinte verifiee) rougit sur 4 regles.
+        # Les 21 mutants sont construits EN MEMOIRE ; chacun doit violer SA regle
+        # et aucune autre. La branche sans lien de chaque bouton se lit sur ce
+        # qu elle REND : un commentaire Razor ou HTML n est pas une ancre, une
+        # branche vide est un refus nomme, et la classe `disabled` de l item est
+        # lue dans sa forme, collee a son `@if` ; 5 variantes saines (un commentaire
+        # portant une ancre ; un `@if` imbrique) ne rougissent sous aucune regle.
+        # Ne prouve ni que la vue compile (banc PowerShell, Windows seulement),
+        # ni le statut HTTP reel sous DNN et IIS, ni que la production est posee.
+        run: python -I tools/test_2173-pagination-finie.py --self-test
+
+# --- slots cc-cf ---
+# --- slots d0-d3 ---
+# --- slots d4-d7 ---
+# --- slots d8-db ---
+  p24-97-sorted-insertion:
+    name: Sorted insertion contract (#458 P24-97)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sorted insertion contract (#458 P24-97)
+        # 11 cas, dont deux branches temoins fusionnees dans les deux ordres (git merge-tree) et le temoin inverse : sans le tri, les deux branches ecrivent au meme endroit et CONFLICTENT.
+        # Std-lib seule, hors ligne, git present. Les detecteurs de liens sont ceux du contrat d'index.
+        run: python tools/test_458-p24-97-insert.py
+
+# --- slots dc-df ---
+# --- slots e0-e3 ---
+# --- slots e4-e7 ---
+# --- slots e8-eb ---
+# --- slots ec-ef ---
+# --- slots f0-f3 ---
+# --- slots f4-f7 ---
+# --- slots f8-fb ---
+# --- slots fc-ff ---
+# === ci-suites:end ===
   tree-guard-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -226,15 +752,50 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Run the EAV reinject guard contract (#458 P23-24 G1-G3, P23-27 R1-R3)
-        # 16 cas, std-lib, offline : aucune connexion, aucun web.config. Les gardes
+      - name: Ensure a PowerShell shell is present (the #2181 guard is played under it)
+        # Le cas « la garde « #2181 identique » est jouee sous powershell » ne peut pas
+        # se sauter en CI : un contrat aveugle ne doit pas etre vert. L'image
+        # ubuntu-latest en porte un ; si elle change, cette etape l'installe plutot
+        # que de laisser le contrat se taire en silence.
+        run: |
+          if ! command -v pwsh >/dev/null 2>&1 && ! command -v powershell >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y powershell
+          fi
+          command -v pwsh || command -v powershell
+
+      - name: Run the EAV reinject guard contract (#458 P23-24 G1-G3, P23-27 R1-R3, P23-38 R4-R5, #2181 --force, --only-cell, --fr-force, --app-map)
+        # 124 cas, std-lib, offline : aucune connexion, aucun web.config. Les gardes
         # de refus G1-G3 (paire (app, guid) multi-entites, vainqueur de carte sans
         # marge, carte non injective) sont eprouvees chacune par un temoin sain et
         # une MUTATION : la garde neutralisee dans le source doit laisser passer
         # le defaut — le test epingle la garde, pas un effet de bord. Les retouches
         # P23-27 (carte imprimee avant fetch_target, EntityId listes dans le refus
         # G1, source sans la formulation refutee par M1/M3) ont leur propre cas et
-        # leur propre mutation.
+        # leur propre mutation. Les reserves #2362 (c.7131327983) ajoutent le
+        # fragment FROM..WHERE compare sur les SQL captures (R4, ancre FROM depuis
+        # la contre-revue po-2024 : mutation JOIN vue, divergence hors fragment
+        # verte) et l'avertissement « la base a bouge entre les deux lectures » (R5).
+        # Depuis #2181 : --force, --only-cell, puis --fr-force (P24-54), le levier
+        # nomme de la base fr du bloc — la garde « #2181 identique » du script
+        # writer est jouee sous les PowerShell disponibles du runner.
+        # Depuis P24-63 (contre-revue po-2023 c.6093174887 §3.4 et §5) : les deux
+        # gardes de CIBLE MANQUANTE (MISSING_ENTITY_OR_FIELD, FR_MISSING) sont
+        # eprouvees au dry-run ET a l'apply — elles etaient anterieures a #2405 et
+        # aucun cas ne les eprouait — et la base fr hors perimetre est signalee PAR
+        # TRADUCTION, une ligne par traduction nommee dont la base n'est pas nommee.
+        # Deux reserves de la contre-revue po-2024 (c.7254313361) sont prises ici :
+        # le cas §5 nomme DEUX traductions sans leur base et exige deux lignes (une
+        # seule ne distinguait pas « une ligne par traduction » de « la premiere ») ;
+        # et le capteur du writer MEMORISE ses appels — les deux cas d'apply
+        # exigent ZERO appel, ce qu'un capteur muet ne tenait pas.
+        # Depuis P24-67 (#2421, arbitrage ai-01 c.7256010935) : la carte d'apps
+        # NOMMEE, `--app-map APP_REGISTRE:APP_CIBLE` — le cas W2-19 (app 48, une
+        # seule cellule de base fr, REFUS (G2) mesure par web2) passe avec le nom,
+        # sous G4 (candidate, GUID commun), G5 (pas d'egalite de GUID communs) et
+        # G3 ; chaque garde a son mutant — les deux motifs de G4 a part, la
+        # comparaison de G5, les trois refus de la ligne de commande — et sans le
+        # levier la sortie est celle d'avant (preuve et evidence, cle par cle).
         run: python tools/test_458-eav-reinject-guards.py
 
   eav-derive-run-registry:
@@ -245,17 +806,19 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run the derive-run-registry contract (#458 P23-30, arbitrage option iii)
-        # 5 cas, std-lib, offline, ~0.4 s : execute tools/458-derive-run-registry.py
-        # sur le registre officiel COMMITTE (toujours present : aucun artefact) et
-        # epingle la copie d'execution de l'arbitrage ai-01 du 22/11 : empreinte de
-        # sortie ef3eaa6a... (1 187 696 octets ; a130a663... / 1 166 868 avant
-        # l'append P23-36 du 25/11, 92bf1e06... / 1 166 864 avant la correction
-        # typographique P24-32), 673 -> 22 retirees -> 651 conservees,
-        # la carte 6A24AE92 garde ses autres champs, aucun marqueur -review survivant,
-        # et controle inverse : un registre mute d'un octet est refuse (exit non nul,
-        # aucune sortie ecrite). Toute derive LEGITIME du registre officiel rougit
-        # ici AVANT d'atteindre le staging — c'est le role de l'epinglage.
+        # 6 cas, std-lib, offline : epingle la copie d'execution du registre officiel.
+        # P24-81 : 673 -> 21 retirees -> 652 conservees ; les deux liens de cartes
+        # autorisent leurs 16 URL -review exactes, tout autre -review est refuse.
+        # Les controles inverses eprouvent l'empreinte et la garde des URL.
         run: python tools/test_458-derive-run-registry.py
+
+      - name: Run the six-pages-fr contract (#2472 P24-95)
+        # 7 controles, std-lib, offline : le registre officiel relu par le contrat qui
+        # suit celui du deriveur (14 bis en tete de fichier). Les 14 cellules fr ecrites
+        # par le grain P24-95, les 4 points reserves a l'owner, les deux digests (colonnes
+        # hors fr, fr non ecrits) et la forme des valeurs ; six mutants, chacun vert quand
+        # la regle qu'il vise est neutralisee, le registre tel quel pour temoin.
+        run: python tools/2495-six-pages-fr-check.py --self-test
 
       - name: Run the cascade-drift round-trip contract (#458 P24-42)
         # 3 cas, std-lib + git, offline, ~25 s : construit un depot git jetable (trois
@@ -350,8 +913,23 @@ jobs:
         # 10 cas, std-lib + `git ls-files`. Tout README.md qui porte la marque
         # `<!-- index-of-record -->` doit citer chaque fichier suivi de son dossier,
         # avec un statut : un fichier ajoute sans sa ligne d'index rougit la PR.
-        # Les neuf dossiers de REQUIRED_INDEXES ne peuvent pas perdre la marque.
+        # Aucun dossier de REQUIRED_INDEXES ne peut perdre la marque ; la PR
+        # qui pose une marque y ajoute son dossier.
         run: python tools/test_docs-index-contract.py
+
+      - name: Run the ontology snapshot pin (docs/ontology/v1.0.0/)
+        # 4 cas, std-lib + `git` : les deux oids de l'instantane, son ensemble de
+        # fichiers, l'ontologyIRI partage avec le canonique, et deux controles
+        # inverses (un octet retourne => oid different ; octets intacts => oid epingle).
+        run: python tools/test_133-owl-snapshot-pin.py
+
+      - name: Run the ontology index page contract (docs/ontology/index.html)
+        # 13 cas, std-lib, offline : le script relu regenere la page OCTET POUR OCTET
+        # (le DoD « script rejoue => diff 0 »), et le controle `--check` voit une page
+        # perimee : un octet change dans un .owl, une page modifiee a la main, un .owl
+        # ajoute au dossier. La generation est deterministe : deux generations, les
+        # memes octets.
+        run: python tools/test_133-ontology-index-page.py
 
       - name: Run the issue closing-block contract
         # 18 cas, std-lib, `gh` simule : le texte d'origine d'une issue ne change jamais.
@@ -393,3 +971,346 @@ jobs:
       - name: Run the served mindmap inventory contract (#2190)
         # Std-lib + git, serveur HTTP LOCAL jetable : jamais la préprod en CI.
         run: python tools/test_2190-served-mindmap-inventory.py
+
+  page-witness-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the HTTP page witness contract (#2398 #2397 #2181)
+        # 19 cas, std-lib, offline, ~0.1 s : run() du temoin est execute avec un
+        # `fetch` FAUX sur un site synthetique — aucun site servi, aucun reseau. Le
+        # site sain rend 70 constats OK ; chaque defaut injecte (tout en fr-FR, corps
+        # absent, lien de detail hors Actus, atterrissage hors racine...) rougit SON
+        # constat et lui seul, et aucune ligne ne saute.
+        run: python tools/test_2398-page-witness.py
+
+  font-coverage-probes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the font coverage probes contract (#1485)
+        # 8 cas, std-lib + git, OFFLINE : `urlopen` est remplace par un faux qui
+        # refuse toute URL non attendue, les polices sont synthetiques, le corpus
+        # est lu dans le checkout (`--ref HEAD`). La cle du cache est l'URL, le
+        # premier point d'un groupe format 12 de glyph id 0 n'est pas couvert,
+        # une famille qui se deplie en rien donne une ligne ERREUR.
+        run: python tools/fonts/test_font-coverage.py
+
+  r-site-git-s-verdict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the R-site git -S verdict contract (#1502)
+        # 9 cas, std-lib, OFFLINE : le module docs/corpus/rules-site-vs-cards.py est
+        # charge pour ses fonctions pures, son main() n'est jamais appele — aucune
+        # page telechargee, aucun depot git requis. Epingle le verdict CALCULE de
+        # l'historique `git -S` : seul 0 commit se lit « jamais existé », et la
+        # legende collee au compte (lue comme un resultat deux fois sur #1502) ne
+        # revient pas dans la source.
+        run: python tools/test_1502-r-site-git-s-verdict.py
+
+      - name: Run the R-site instrument self-test (#1502, mutants)
+        # Hors ligne : aucune requete, aucun depot git, aucun artefact. L'auto-test
+        # joue des mutants sur un jeu d'essai en memoire ; un defaut non vu fait
+        # echouer le job (code de sortie 2). Cable par P23-77.
+        run: python docs/corpus/rules-site-vs-cards.py --self-test
+
+  fallacy-explorer-contract:
+    name: Fallacy explorer contract (#136)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the fallacy explorer view contract (#136)
+        # 5 regles, 5 mutants, std-lib, OFFLINE. Eprouve le TEXTE de la vue
+        # _FallacyExplorer_Root.cshtml : source App.Data, attributs lus, ordre de la
+        # cascade, 8 langues, garde de nullite du lien. Ne prouve ni compilation
+        # ni affichage : la compilation a blanc est docs/dnn/136-compilation-vue-hors-ligne.ps1.
+        run: python tools/test_136-fallacy-explorer-contract.py
+
+      - name: Inverse control of the contract (#136) - a blinded rule must exit 1
+        # controle inverse : une regle aveuglee doit laisser le mutant survivre AVEC code 1
+        run: python tools/test_136-fallacy-explorer-contract.py --self-test
+
+      - name: Exit code of the contract (#136) - the process itself must exit 1 on a broken view
+        # HORS du contrat : il eprouve le code de sortie du processus et le compte de controles
+        # joues par --self-test (deux mutants qui survivent a un self-test interne).
+        run: python tools/test_136-contract-exit.py
+
+  p23-60-import-counts:
+    name: P23-60 import counts (#136)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the counts witnesses (#136, P23-60)
+        # 28 cas, std-lib, OFFLINE. Les six SELECT sont joues sur une base SQLite
+        # fictive (deux expressions scalaires changent, DIALECTS) ; le texte T-SQL
+        # n'est PAS execute ici. Attendues ecrites a la main, jamais par l'outil.
+        run: python tools/test_136-p23-60-counts.py
+
+      - name: Inverse control (#136, P23-60) - every mutant must be caught
+        # controle inverse : 14 mutants de l'outil, chacun doit etre pris par son
+        # detecteur, et chaque detecteur doit d'abord passer sur l'outil sain.
+        # Un mutant qui survit sort avec 1.
+        run: python tools/test_136-p23-60-counts.py --self-test
+
+  mindmap-links-selftest:
+    name: Mind-map link instrument self-test (#131 W2-38)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the instrument self-test (#131 W2-38, W2-41)
+        # std-lib, OFFLINE, aucune requete, aucun artefact : la table de decision du
+        # lecteur (16 cas), cinq decoupes d'adresses (dont un espace qui ne separe rien),
+        # deux identites canonical() (fragment retire) et six cas des gardes de
+        # l'agregateur sur une fixture temporaire -- dont « option omise + hote faux
+        # => exit 2 » et son controle. Un exit 2 est une garde rouge, pas une panne.
+        run: python tools/131-w238-mindmap-links.py --selftest
+
+  dnn-2173-recette-articles:
+    name: "Recette of the 7 Actus articles (#2173)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Run the offline contract of the recette (#2173)"
+        # std-lib, OFFLINE : la recette docs/dnn-localization/2173-recette-articles-production.py
+        # est chargee et son run() execute EN ENTIER avec un `fetch` FAUX -- aucun DNS,
+        # aucun reseau, le site servi n'est jamais demande. Le site synthetique porte la
+        # forme SERVIE des listes (conteneur `app-news5-details-link`, ancre
+        # `link-overlay` sans texte, href ABSOLU -- mesure du 03/12/2026 sur les 8 pages
+        # de liste) : un motif de liens qui ne verrait plus les href absolux rougit ici.
+        run: python tools/test_2173-recette-articles-production.py
+
+      - name: "Inverse control of the instrument (#2173) - every detector must see its fabricated defect"
+        # controle inverse EMBARQUE de la recette : chaque detecteur est eprouve sur un
+        # defaut fabrique ; un detecteur aveugle sort avec 2. Joux a chaque passage en
+        # production, il ne l'etait pas en CI.
+        run: python docs/dnn-localization/2173-recette-articles-production.py --self-test
+
+  page-title-articles-contract:
+    name: Article page title contract (#2173, P23-64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the article page title contract (#2173, P23-64)
+        # 3 regles, 3 mutants, std-lib, OFFLINE. Eprouve le TEXTE des trois vues de
+        # detail de l'app News5 (bs3, bs4, bs5) et EVALUE l'expression passee a
+        # `page.SetTitle` pour recomposer le titre final : le skin compose
+        # "Actus | Argumentum", 2sxc y prepend sa valeur, et la jonction doit porter
+        # un separateur " | " (mesure du 04/12/2026 : le titre servi collait l'onglet
+        # au titre de l'article). Ne prouve ni compilation ni depot.
+        run: python tools/test_2173-titre-page-articles.py
+
+      - name: Inverse control of the contract (#2173, P23-64) - a blinded rule must exit 1
+        # controle inverse : une regle aveuglee doit laisser le mutant survivre AVEC code 1
+        run: python tools/test_2173-titre-page-articles.py --self-test
+
+  p23-66-csp-origins:
+    name: CSP origin inventory derivation (#131 P23-66)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the CSP origin derivation contract (#131 P23-66)
+        # 26 cas, std-lib, OFFLINE : le module est charge SANS navigateur et SANS
+        # reseau (Playwright n'est importe que par measure_with_browser). Eprouve la
+        # DERIVATION de la valeur Content-Security-Policy-Report-Only, pas la mesure :
+        # la mesure reelle (88 URL) demande le reseau vers le site public et n'est
+        # pas cablee ici. Rouge = une derivation qui ne tient plus (origine du port
+        # perdue, type range dans la mauvaise case, union remplacée par la derniere
+        # mesure, en ligne ignore, `frame-src` sans 'self', `object-src` 'none'
+        # malgre un objet mesure, statique sous le prefixe de langue).
+        run: python tools/test_131-p23-66-origines-csp.py
+
+      - name: Inverse control of the instrument (#131 P23-66) - every mutant must die
+        # controle inverse : les 6 mutants de l'instrument doivent etre tues, et
+        # chacun par le controle qui DOIT le voir (un mutant attrape par un autre
+        # controle est un mutant attrape par accident).
+        run: python tools/131-p23-66-origines-csp.py --self-test
+
+  w2-44-https-rewrite-contract:
+    name: HTTP to HTTPS rewrite contract (#2173, W2-44)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the HTTP to HTTPS rewrite contract (#2173, W2-44)
+        # 5 tests + 14 mutants, std-lib, OFFLINE. Eprouve le GABARIT
+        # DNNPlatform/web.config.example (le seul porteur versionne de la
+        # configuration IIS du site ; le fichier vivant n'est jamais suivi, #1049)
+        # comme une DONNEE : forme R1-R5 puis semantique R6, evaluees par un
+        # modele des semantiques publiees du module URL Rewrite (17 vecteurs,
+        # dont l'exemption ACME et ses voisins). Les 14 mutants sont construits
+        # EN MEMOIRE sur l'arbre reel : le depot n'est jamais modifie.
+        # Rouge = le gabarit a derive : exemption ACME retiree ou inversee,
+        # cible restee en http, requete perdue, borne d'hote perdue.
+        # Ne prouve ni que le module URL Rewrite est installe sur la cible
+        # (sans lui : 500.19), ni qu'une reponse servie obeit a la regle.
+        # Un seul appel externe : `git ls-files` ; si git manque, le test
+        # ECHOUE au lieu de se sauter. Le controle inverse est EMBARQUE dans la
+        # meme commande (test_mutants_tous_vus) : le contrat n'a pas de
+        # --self-test separe.
+        run: python -I tools/test_2173-w244-https-rewrite.py
+
+  w2-42-pose-redirection-autotest:
+    name: W2-42 pose tool autotest (#2173, P23-83)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Ensure a PowerShell shell is present (the pose tool runs on the server under 5.1)
+        run: |
+          if ! command -v pwsh >/dev/null 2>&1 && ! command -v powershell >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y powershell
+          fi
+          command -v pwsh || command -v powershell
+
+      - name: Run the W2-42 pose autotest (#2173, P23-83)
+        # 270 controles / 44 fixtures attendus ici (MESURE par le run 47923939654 du
+        # 2026-12-07 ; avant ce run, DERIVE de 196 / 35 mesures au run 47671489255 du
+        # 2026-12-06 + 74 controles et 9 fixtures de A8 a A11 et M23 a M25 ; le bloc
+        # descripteur, Windows seulement, est declare non applicable : 324 / 52 sur
+        # le siege). OFFLINE, ~1 min. Eprouve
+        # l'OUTIL DE POSE de la regle W2-44 dans un web.config SERVI (W2-42 etape 3).
+        # Un cas par refus de l'outil (M1 a M25), la sonde REELLE du module sur un
+        # dossier Windows et une ruche de registre factices (P), la garde "web.config
+        # suivi par git" (G), et le retour arriere par un module de droits factice
+        # (R). Chaque refus est double d'un cas positif du meme instrument : un refus
+        # ne prouve que si l'instrument sait dire oui. Ne prouve ni l'installation du
+        # module sur la cible (sonde INJECTEE), ni qu'un site sert en HTTPS apres la
+        # pose (sondes HTTP du jour J). Ne voit pas le descripteur de securite, M22,
+        # P4 ni R1 a R6 (Windows seulement), ni Windows PowerShell 5.1 : mesures sur
+        # la machine. Ne touche aucun web.config du depot : toutes les cibles sont
+        # des fixtures.
+        # Rouge = l'outil ecrit autre chose que la tranche du gabarit, accepte un
+        # module absent, ecrase un reglage different, perd l'exemption ACME, pose sur
+        # un verdict de sonde FABRIQUE par le seam d auto-test, ou annonce un retour
+        # arriere sans avoir relu ce qu'il a remis.
+        run: |
+          if command -v pwsh >/dev/null 2>&1; then
+            pwsh -NoProfile -File docs/dnn/2173-w242-pose-redirection-https-autotest.ps1
+          else
+            powershell -NoProfile -File docs/dnn/2173-w242-pose-redirection-https-autotest.ps1
+          fi
+        shell: bash
+
+      - name: Replay the CI subset of the mutant campaign (#2173, P24-93)
+        # Les cinq mutants de la campagne que cette CI ubuntu peut VOIR : le motif git
+        # insensible a la casse (G4) et le refus de poser sur un verdict fabrique
+        # (P5), et l1 a l3 (W2-42 (3), 07/12) : l'axe descendant a la lecture et a la
+        # relecture du <system.webServer> de RACINE, les ancres cherchees dans tout le
+        # fichier. Chaque ancre est verifiee avant mutation (exactement une occurrence) ;
+        # un temoin non mute doit etre vert d'abord ; un mutant est TUE seulement si
+        # le banc sort en code non nul ET qu'un libelle rouge porte le cas attendu.
+        # Le depot n'est jamais touche : la campagne copie l'outil et le banc dans un
+        # temporaire hors de tout depot git. La campagne complete est une commande
+        # locale (43 mutants ; fiche du 2026-12-05, sections 7 et 10.4). OFFLINE, ~6 min.
+        # Sur un siege ou PowerShell transcode le tiret cadratin de la ligne de bilan, le
+        # harnais ne lit pas la plateforme et ecarte les 6 mutants a cas tueur Windows :
+        # --profil tous les joue (fiche, section 10.5).
+        run: python -I tools/2173-w242-mutant-campaign.py --profil ci
+        shell: bash
+
+  p23-69-app60-schema:
+    name: App 60 schema reader self-test (#2457, P23-69)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Play the ten source mutations of the reader, then the harness's own control (#2457, P23-85/P24-92)
+        # Chaque mutation copie l'outil, applique UN changement textuel (ancre
+        # exactement une fois) et exige que le banc de la copie rougisse sur les
+        # SEULS controles ecrits a la main pour elle ; un mutant qui survit, qui
+        # rougit ailleurs, ou dont l'ancre a disparu, fait echouer l'etape. Le
+        # second passage juge les verdicts du harnais sur des litteraux (banc vert
+        # = survivant, rouge manquant = rouge ailleurs, plantage = sans bilan,
+        # ancre absente = instrument casse) et, devant l'outil SAIN, lit les dix
+        # mutants VERT : sans lui, un harnais qui imprimerait ROUGE a tout coup
+        # passerait pour une preuve.
+        run: |
+          python -I tools/test_2457-p23-85-schema-mutations.py
+          python -I tools/test_2457-p23-85-schema-mutations.py --self-test
+
+      - name: Run the app 60 schema reader self-test (#2457, P23-69/P23-85)
+        # 45 controles, std-lib, OFFLINE, ~0,8 s. Les SELECT du lecteur de schema
+        # (tools/2457-p23-69-app60-schema.py) sont joues sur une base SQLite
+        # fictive : le texte T-SQL n'est PAS execute ici. Attendues ecrites a la
+        # main. Deux gardes : la PORTE des colonnes (renommer ContentTypeId en
+        # AttributeSetId est un refus code 2 qui nomme la colonne, jamais une
+        # jointure a zero) et la GARDE DES INSTRUCTIONS (un seul SELECT, lu en
+        # lexemes : « SELECT 1; UPDATE ... » est refuse). Ne prouve pas le schema
+        # reel de la base (W2-35 le joue en production), ni que la valeur d'une
+        # relation est le GUID vise (le rapport sort en 1 « jointure a zero »).
+        # Depuis P23-86 la porte tient aussi les dimensions : `CultureCode` (colonne
+        # du dessin 2021, absente de la table) est refusee en nommant `ExternalKey`,
+        # qui porte la culture ; `SystemKey` ne marque que la racine 'Culture', et
+        # la requete ne s'en sert pas.
+        run: python -I tools/2457-p23-69-app60-schema.py --self-test
+
+  p23-70-fallacy-detail-contract:
+    name: Fallacy detail page contract (#2457, P23-70)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET SDK 9 (the bank compiles the view's block with it)
+        # The test writes a global.json pinning major.minor 9.0 with latestFeature.
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Run the fallacy detail contract (#2457, P23-70)
+        # 8 regles, 9 mutants de texte, 7 mutants d'execution, 28 scenarios / 172 attendus,
+        # OFFLINE : aucune page demandee, aucun reseau. Le bloc @functions de la vue est
+        # compile par `dotnet` et execute sur des entites fictives ; le balisage n'est pas
+        # execute (la compilation par le moteur du site est
+        # docs/dnn/136-compilation-vue-hors-ligne.ps1, hors CI). Un mutant qui survit sort en 1.
+        run: python -I tools/test_2457-p23-70-fallacy-detail.py
+
+      - name: Inverse control (#2457, P23-70) - blinded rule, broken input, played counts
+        # Chaque regle aveuglee laisse survivre son mutant ; moteur absent, bloc retire et
+        # vue cassee sortent en 1 ; les comptes joues sont compares a des constantes. Le
+        # compte final est epingle HORS de l'outil, ici : un controle ajoute ou retire
+        # rougit ce pas, et la ligne s'update dans le meme commit.
+        shell: bash
+        run: |
+          python -I tools/test_2457-p23-70-fallacy-detail.py --self-test > selftest.log 2>&1
+          rc=$?
+          tail -3 selftest.log
+          test $rc -eq 0
+          grep -q "self-test : 15 controles joues, 0 echecs" selftest.log
+

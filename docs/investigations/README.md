@@ -197,6 +197,10 @@ pass are delivered. The two 2sxc reports measure the **preprod base of 30/10**, 
 2026-11-24 — read them as the record of that date, with §0 of
 [`../dnn-localization/README.md`](../dnn-localization/README.md) for today's state.
 
+**Extended on 2026-12-06.** The last row below breaks the section's date range on purpose: it is the
+first `current` document of December, and it governs a gesture still to come (the relaunch threshold
+of the v2.0.0 pass).
+
 | File | Date | Status | What it is |
 |---|---|---|---|
 | [2026-08-23-mindmap-golden-master-instrument.md](2026-08-23-mindmap-golden-master-instrument.md) | 2026-08-23 | `historical` | #830: the design of the mindmap verdict instrument — a behavioural barème for the HTML wrappers, to be re-checked at every regen. Delivered as `MindmapWrapperCapabilitiesTests`; #830 is **closed completed**. |
@@ -205,6 +209,7 @@ pass are delivered. The two 2sxc reports measure the **preprod base of 30/10**, 
 | [2026-10-30-sxc-data-surface-measured.md](2026-10-30-sxc-data-surface-measured.md) | 2026-10-30 | `historical` | Measured 2sxc data surface on the preprod site (read-only, PR #2073). ⚠️ Its announcement that the Rules content was already in 2sxc in 8 languages is **inexact** — a confusion of granularity (game-level `Game Rule` ×5, not the CSV-line `Rule` type); the correction is in [2026-10-30-sxc-rules-import-state.md](2026-10-30-sxc-rules-import-state.md). |
 | [2026-10-30-sxc-rules-import-state.md](2026-10-30-sxc-rules-import-state.md) | 2026-10-30 | `historical` | State of the Rules import into 2sxc and of its gate (pool #458, item ②): the payload is ready and its DoD already automated; the row-level `Rule` content was not in the base on 30/10. Completes and corrects the data-surface report of the same day. |
 | [2026-11-05-2138-instrument-diagnostic-timeout.md](2026-11-05-2138-instrument-diagnostic-timeout.md) | 2026-11-05 | `historical` | #2138, condition 1: an instrument that says, at a `git cat-file` timeout, whether the exchange had started and where it stood. #2138 is **closed completed**. |
+| [2026-12-06-mesure-memoire-passe-regen-v200.md](2026-12-06-mesure-memoire-passe-regen-v200.md) | 2026-12-06 | `current` | P23-71: what the v2.0.0 regeneration pass **actually takes** in memory, measured by running it three times under guard. Run 1: host free memory fell 12.17 → 1.53 GiB in 3 min 25 during harvest, **nothing published**. Run 2, instrumented: the pipeline tree **never exceeded 2.32 GiB** while host free memory fell 4.40 GiB — **half of that drop is a neighbour**. Run 3, decisive: during the **Fallacies harvest** the tree reached **8.09 GiB WorkingSet (7.39 GiB private) in 60 s** with 10 `chrome.exe`, and was **still climbing** when the guard stopped it on 3 consecutive samples — the footprint is therefore **stage-dependent** (assembly ~2 GiB, harvest ≥8 GiB), and a 8 GiB departure with a 6 GiB stop cannot cross a harvest. **Nothing published** in any run. Instrument: [`scripts/2026-12-06-garde-memoire-passe.ps1`](scripts/2026-12-06-garde-memoire-passe.ps1) (15 s sampling, tree WorkingSet/private/pagefile, stop on 3 consecutive samples, wait for the departure threshold instead of lowering it). |
 
 ---
 
@@ -254,3 +259,28 @@ count this file accounts for moves when a file is added — `git ls-files docs/i
 instrument, and the figure above is dated.
 
 *po-2023 — pool #458, P23-35, tranches 1–2 · 24/11/2026.*
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

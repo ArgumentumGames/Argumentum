@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Xunit;
 
 namespace Argumentum.AssetConverter.Tests
@@ -26,6 +28,9 @@ namespace Argumentum.AssetConverter.Tests
 	{
 		private static readonly string SkinFile = Path.Combine(
 			TestRepoRoot.Find(), "DNNPlatform", "Portals", "_default", "Skins", "2shineBS5", "controls", "theme-body.ascx");
+
+		private static readonly string AliasChoiceBenchFile = Path.Combine(
+			TestRepoRoot.Find(), "docs", "dnn", "2435-alias-choice-harness.ps1");
 
 		private const string EmitterStart = "private void EmitLanguageAlternates()";
 		private const string EmitterEnd = "protected string ResourceFilePath";
@@ -105,9 +110,24 @@ namespace Argumentum.AssetConverter.Tests
 			block.Contains("string.Equals(normalizedRequestPath, normalizedCurrentUrl, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal);
 
 		private static bool NormalizesOneOptionalTrailingSlash(string block) =>
-			block.Contains("var normalizedRequestPath = requestPath.TrimEnd('/');", StringComparison.Ordinal)
+			block.Contains("DecodedForComparison(requestPath.TrimEnd('/'))", StringComparison.Ordinal)
 			&& block.Contains("currentUrl.TrimEnd('/')", StringComparison.Ordinal)
 			&& block.Contains("var canonicalUrl = bareView ? currentUrl : requestPath;", StringComparison.Ordinal);
+
+		/// <summary>
+		/// #131 (P23-56): both sides of the bare-view equality are DECODED before they are
+		/// compared. IIS hands the request path decoded ("/Règles") while <c>Uri.AbsolutePath</c>
+		/// percent-encodes it ("/R%C3%A8gles") — measured 2026-11-30 on .NET Framework and .NET 8 —
+		/// so the plain comparison withheld the alternates of every accented tab. The decoded form
+		/// is used for the comparison ONLY: the helper is called on the two normalised strings and
+		/// nowhere else, so no decoded text is ever written to the page as a URL.
+		/// </summary>
+		private static bool DecodesBothSidesBeforeComparing(string block) =>
+			block.Contains("private static string DecodedForComparison(string value)", StringComparison.Ordinal)
+			&& block.Contains("return Uri.UnescapeDataString(value).Normalize();", StringComparison.Ordinal)
+			&& block.Contains("DecodedForComparison(requestPath.TrimEnd('/'))", StringComparison.Ordinal)
+			&& block.Contains("DecodedForComparison(currentUrl.TrimEnd('/'))", StringComparison.Ordinal)
+			&& block.Split(new[] { "DecodedForComparison(" }, StringSplitOptions.None).Length == 4;
 
 		/// <summary>
 		/// Per-culture URLs are composed from the portal's CULTURAL ALIAS ROWS — never from
@@ -123,6 +143,45 @@ namespace Argumentum.AssetConverter.Tests
 			&& block.Contains("alias.HTTPAlias", StringComparison.Ordinal)
 			&& block.Contains("defaultLanguage, new string[0]", StringComparison.Ordinal)
 			&& !block.Contains("ContentLocalizationEnabled", StringComparison.Ordinal);
+
+		/// <summary>
+		/// #2435: several alias rows may carry ONE culture. Measured on the served production base
+		/// (W2-26, 2026-11-29): fr-FR sits on the primary alias AND on a dev-host row added on
+		/// 2026-11-20, and the former "last row wins" assignment let the dev row take fr-FR and
+		/// x-default — 7 alternates out of 8 announced a host that does not resolve from outside.
+		/// Among the rows of one culture the emitter must now rank: the request's host first, then
+		/// the primary alias, then the first encountered. Every operand of that choice is named
+		/// here; a source predicate cannot execute the emitter (it is a WebForms skin), so the
+		/// behavioural proof is the bench of docs/dnn/2435-alias-choice-harness.ps1 — the emitter's
+		/// own text, cut out and compiled by the framework compiler, replayed on the production
+		/// table — and, on the served site, the HTML. This pins that the rule cannot be removed silently.
+		/// </summary>
+		private static bool AliasChoiceRanksRowsOfOneCulture(string block) =>
+			block.Contains("var requestAuthority = Request.Url.Authority;", StringComparison.Ordinal)
+			&& block.Contains("var rank = AliasRank(alias, requestAuthority);", StringComparison.Ordinal)
+			&& block.Contains("if (!aliasRankByCulture.TryGetValue(alias.CultureCode, out held) || rank < held)", StringComparison.Ordinal)
+			&& block.Contains("private static int AliasRank(", StringComparison.Ordinal)
+			&& block.Contains("AliasAuthority(alias.HTTPAlias), requestAuthority, StringComparison.OrdinalIgnoreCase", StringComparison.Ordinal)
+			&& block.Contains("return alias.IsPrimary ? tier : tier + 1;", StringComparison.Ordinal);
+
+		/// <summary>
+		/// The request's host outranks the PRIMARY flag, and the primary flag outranks an unrelated
+		/// row — the order of the 29/11 coordination decision (ai-01). Read on the rank's own text:
+		/// "not on the request's host" is the wider tier (2), and the primary flag only lowers a row
+		/// by one inside its tier. An emitter that ranked "primary" first would re-create the defect
+		/// for every request that arrives on a non-primary host.
+		/// The newline is normalised before matching: the working tree carries CRLF on Windows
+		/// (core.autocrlf) and LF on the Linux runner, and a predicate that matched only one of the
+		/// two would be green on one machine and red on the other for the same file.
+		/// </summary>
+		private static bool RequestHostOutranksThePrimaryFlag(string block)
+		{
+			var normalized = block.Replace("\r\n", "\n");
+			var tiers = System.Text.RegularExpressions.Regex.IsMatch(normalized, @"OrdinalIgnoreCase\)\s*\?\s*0\s*:\s*2;");
+			var primaryLowersInsideItsTier =
+				System.Text.RegularExpressions.Regex.IsMatch(normalized, @"return alias\.IsPrimary \? tier : tier \+ 1;");
+			return tiers && primaryLowersInsideItsTier;
+		}
 
 		/// <summary>
 		/// The canonical target is a value computed at request time. A literal would name one fixed
@@ -300,13 +359,60 @@ namespace Argumentum.AssetConverter.Tests
 			// Measured 2026-10-26 on preprod: /en emitted 0 alternates while /en/ emitted 9.
 			// Removing either normalization must break this predicate, not merely change a comment.
 			var withoutRequestNormalization = Mutate(EmitterBlock(),
-				"var normalizedRequestPath = requestPath.TrimEnd('/');", "var normalizedRequestPath = requestPath;");
+				"DecodedForComparison(requestPath.TrimEnd('/'))", "DecodedForComparison(requestPath)");
 			Assert.False(NormalizesOneOptionalTrailingSlash(withoutRequestNormalization),
 				"the slash check passed without request-path normalization — it is vacuous");
 			var withoutCurrentNormalization = Mutate(EmitterBlock(),
 				"currentUrl.TrimEnd('/')", "currentUrl");
 			Assert.False(NormalizesOneOptionalTrailingSlash(withoutCurrentNormalization),
 				"the slash check passed without current-URL normalization — it is vacuous");
+		}
+
+		/// <summary>
+		/// #131 (P23-56). The source predicates pin the shape; this pins the BEHAVIOUR on the
+		/// text of the emitter itself: an accented tab (/Règles, /Téléchargements) is read as a
+		/// bare view, in the decoded and in the percent-encoded request form, and the comparison
+		/// that shipped before must reproduce the reported defect — 0 alternate.
+		/// </summary>
+		[Fact]
+		public void TheAccentedTabsAreReadAsBareViewsOnTheFrameworkCompiler()
+		{
+			Assert.True(DecodesBothSidesBeforeComparing(EmitterBlock()), "the emitter does not decode both sides");
+			var (exit, output) = RunAliasChoiceBench(SkinFile);
+			Assert.Equal(0, exit);
+			Assert.Contains("RESULT|OK", output, StringComparison.Ordinal);
+			Assert.Contains("ACCENT|cases=9|failures=0", output, StringComparison.Ordinal);
+			Assert.Contains("ACCENT-OLD|old_bare=false|new_bare=true", output, StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// The mutant keeps every call site: it only makes the helper return its argument. The
+		/// shape is intact, the behaviour is the defect — only the behavioural bench can see it.
+		/// </summary>
+		[Fact]
+		public void WithTheDecodingBlindTheAccentedTabsLoseTheirAlternates()
+		{
+			var mutant = Mutate(File.ReadAllText(SkinFile),
+				"return Uri.UnescapeDataString(value).Normalize();", "return value;");
+			var path = Path.Combine(Path.GetTempPath(),
+				"p2356-mutant-" + Guid.NewGuid().ToString("N") + ".ascx");
+			File.WriteAllText(path, mutant);
+			try
+			{
+				var (exit, output) = RunAliasChoiceBench(path);
+				Assert.NotEqual(0, exit);
+				Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+				Assert.Contains("RESULT|FAIL|accent|", output, StringComparison.Ordinal);
+				Assert.Contains("failures=4", output, StringComparison.Ordinal);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+			// And the source predicate sees the same mutant on the emitter block.
+			Assert.False(DecodesBothSidesBeforeComparing(
+				mutant.Substring(mutant.IndexOf(EmitterStart, StringComparison.Ordinal))),
+				"the decoding check passed on a helper that decodes nothing");
 		}
 
 		[Fact]
@@ -337,6 +443,189 @@ namespace Argumentum.AssetConverter.Tests
 				"GetPortalAliasesByPortalId(", "ContentLocalizationEnabled ? GetPortalAliasesByPortalId(");
 			Assert.False(AlternatesAreComposedFromCulturalAliasRows(mutated),
 				"the flag-independence check passed on a flag-reading emitter — it is vacuous");
+		}
+
+		// --- inverse controls for the #2435 alias ranking (several rows may carry ONE culture) ---
+
+		[Fact]
+		public void TheAliasChoiceIsRankedAndDoesNotDependOnTheEnumerationOrder()
+		{
+			// W2-26 measured the production table on 2026-11-29: fr-FR sits on the primary alias
+			// (id 8, www.argumentum.games) AND on a dev-host row added on 2026-11-20 (id 12). The
+			// shape before this grain — "last row wins" — let the dev row take fr-FR and x-default,
+			// and 7 alternates out of 8 announced a host that does not resolve from outside.
+			var block = EmitterBlock();
+			Assert.True(AliasChoiceRanksRowsOfOneCulture(block),
+				"among the rows that carry one culture the emitter must RANK (request host, then primary, "
+				+ "then first encountered) — an assignment that keeps the last row wins hands fr-FR to the "
+				+ "dev-host row and re-creates #2435");
+			Assert.True(RequestHostOutranksThePrimaryFlag(block),
+				"the request's host must outrank the primary flag, and the primary flag an unrelated row "
+				+ "(the 29/11 coordination decision)");
+		}
+
+		[Fact]
+		public void WithLastRowWinsTheAliasRankingCheckFails()
+		{
+			var mutated = Mutate(EmitterBlock(),
+				"if (!aliasRankByCulture.TryGetValue(alias.CultureCode, out held) || rank < held)",
+				"if (!aliasRankByCulture.TryGetValue(alias.CultureCode, out held) || true)");
+			Assert.False(AliasChoiceRanksRowsOfOneCulture(mutated),
+				"the ranking check passed on an unconditional assignment — every row overwrote the previous "
+				+ "one, which is the #2435 defect, so the check would be vacuous");
+		}
+
+		[Fact]
+		public void WithAConstantRankTheAliasRankingCheckFails()
+		{
+			var mutated = Mutate(EmitterBlock(),
+				"var rank = AliasRank(alias, requestAuthority);", "var rank = 0;");
+			Assert.False(AliasChoiceRanksRowsOfOneCulture(mutated),
+				"the ranking check passed with a constant rank — the request's host no longer takes part in "
+				+ "the choice, so the check would be vacuous");
+		}
+
+		[Fact]
+		public void WithThePrimaryFlagDroppedTheRankOrderCheckFails()
+		{
+			var mutated = Mutate(EmitterBlock(),
+				"return alias.IsPrimary ? tier : tier + 1;", "return tier;");
+			Assert.False(RequestHostOutranksThePrimaryFlag(mutated),
+				"the order check passed with the primary flag dropped — a culture's primary row would then "
+				+ "tie with any unrelated row of the same tier, so the check would be vacuous");
+		}
+
+		[Fact]
+		public void WithTheTiersSwappedTheRankOrderCheckFails()
+		{
+			// the order that re-creates the defect for every request arriving on a non-primary host
+			var swapped = Mutate(Mutate(EmitterBlock(), "? 0", "? 2"), ": 2;", ": 0;");
+			Assert.False(RequestHostOutranksThePrimaryFlag(swapped),
+				"the order check passed with the tiers swapped — primary-elsewhere would outrank the "
+				+ "request's own host, so the check would be vacuous");
+		}
+		/// <summary>
+		/// The behavioural contract of #2435: the emitter's own selection loop and its two helpers
+		/// are cut OUT of the skin, verbatim, compiled by the .NET Framework compiler -- the C# 5
+		/// one a skin falls back to when the served web.config carries no &lt;system.codedom&gt; node
+		/// (#2398) -- and replayed on the production alias table read on 2026-11-29 (W2-26).
+		///
+		/// A source predicate cannot EXECUTE the emitter (theme-body.ascx is a WebForms inline
+		/// &lt;script runat="server"&gt; control the test project cannot compile), so the predicates
+		/// above pin the SHAPE of the rule while this bench pins its BEHAVIOUR: a request on
+		/// www.argumentum.games must take fr-FR = id 8, a request on the dev host id 12, and the
+		/// choice must not depend on the enumeration order.
+		///
+		/// The bench lives in docs/dnn/2435-alias-choice-harness.ps1, beside the #2398 instruments it
+		/// shares its compiler with.
+		/// </summary>
+		[Fact]
+		public void TheVerbatimAliasChoiceReplaysTheW226TableOnTheFrameworkCompiler()
+		{
+			var (exit, output) = RunAliasChoiceBench(SkinFile);
+			Assert.Equal(0, exit);
+			Assert.Contains("RESULT|OK", output, StringComparison.Ordinal);
+			Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+			// The compiler oracle: the very same source plus ONE C# 6 construct must be refused, so
+			// "compiled" says something about the language level and not only about the syntax.
+			Assert.Contains("CS5_ORACLE|OK", output, StringComparison.Ordinal);
+			// The contract case of the coordination decision: the W2-26 rows, in BOTH enumeration
+			// orders, for a request on the production host and on the dev host. The WHOLE choice is
+			// compared (8 cultures), not only fr-FR.
+			Assert.Contains(
+				"ar-SA=14,en-US=13,es-ES=15,fa-IR=16,fr-FR=8,pt-BR=17,ru-RU=18,zh-CN=19|OK",
+				output, StringComparison.Ordinal);
+			Assert.Contains(
+				"ar-SA=14,en-US=13,es-ES=15,fa-IR=16,fr-FR=12,pt-BR=17,ru-RU=18,zh-CN=19|OK",
+				output, StringComparison.Ordinal);
+			Assert.DoesNotContain("UNEXPECTED", output, StringComparison.Ordinal);
+			Assert.Contains("failures=0", output, StringComparison.Ordinal);
+			// The rule must agree with the 3-step rule of the decision on every table of the
+			// exhaustive domain, and must not depend on the enumeration order.
+			Assert.Contains("mismatch_reading=0", output, StringComparison.Ordinal);
+			// Every divergence from the LITERAL reading of the decision must have the on-host-tie
+			// form: two equal counts would also be given by two different sets of the same size.
+			Assert.Contains("literal_set_equal=true", output, StringComparison.Ordinal);
+			Assert.Contains("order_dependent=0", output, StringComparison.Ordinal);
+			// And the rule BEFORE the fix must reproduce the reported defect, otherwise this bench
+			// would be telling a wrong story about it.
+			Assert.Contains("MASTER-MODEL|reported|", output, StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// The bench must be able to SEE a broken skin. This mutant leaves every source predicate
+		/// GREEN -- the call site of the helper is unchanged -- and breaks the choice: the helper
+		/// returns the raw alias, path included, where it must return the authority, so the dev row
+		/// stops matching the request's host and a request on the dev host takes the primary row
+		/// (id 8) instead of id 12. Only a behavioural bench can see it.
+		/// </summary>
+		[Fact]
+		public void WithTheAuthorityHelperBlindTheBehaviouralBenchSeesIt()
+		{
+			var mutant = Mutate(File.ReadAllText(SkinFile),
+				"return slashAt >= 0 ? value.Substring(0, slashAt) : value;",
+				"return httpAlias;");
+			var path = Path.Combine(Path.GetTempPath(),
+				"p2435-mutant-" + Guid.NewGuid().ToString("N") + ".ascx");
+			File.WriteAllText(path, mutant);
+			try
+			{
+				var (exit, output) = RunAliasChoiceBench(path);
+				Assert.NotEqual(0, exit);
+				Assert.Contains("RESULT|FAIL", output, StringComparison.Ordinal);
+				// The failure must be the BEHAVIOUR, not an accident of the bench (a missing marker,
+				// a compile error): the mutant compiles, and the bench must say it chose the wrong row.
+				Assert.Contains("UNEXPECTED", output, StringComparison.Ordinal);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		/// <summary>
+		/// Runs the behavioural bench on a skin file. Windows PowerShell 5.1 is named EXPLICITLY:
+		/// PowerShell 7 compiles with Roslyn, which accepts C# 6 and would silently void the C# 5
+		/// oracle the bench asserts (#2398) -- the bench would then prove nothing about the level.
+		/// </summary>
+		private static (int exit, string output) RunAliasChoiceBench(string ascxPath)
+		{
+			var psi = new ProcessStartInfo
+			{
+				FileName = "powershell.exe",
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				UseShellExecute = false,
+				CreateNoWindow = true,
+				WorkingDirectory = TestRepoRoot.Find(),
+			};
+			// The bench prints ASCII only. Decoded as ASCII, a stray non-ASCII byte becomes '?'
+			// instead of shifting the rest of the line.
+			psi.StandardOutputEncoding = Encoding.ASCII;
+			psi.StandardErrorEncoding = Encoding.ASCII;
+			psi.ArgumentList.Add("-NoProfile");
+			psi.ArgumentList.Add("-ExecutionPolicy");
+			psi.ArgumentList.Add("Bypass");
+			psi.ArgumentList.Add("-File");
+			psi.ArgumentList.Add(AliasChoiceBenchFile);
+			psi.ArgumentList.Add("-Ascx");
+			psi.ArgumentList.Add(ascxPath);
+
+			using var process = Process.Start(psi);
+			if (process is null)
+			{
+				throw new InvalidOperationException(
+					"could not start powershell.exe for the #2435 alias-choice bench");
+			}
+			var stdout = process.StandardOutput.ReadToEnd();
+			var stderr = process.StandardError.ReadToEnd();
+			if (!process.WaitForExit(TimeSpan.FromSeconds(180)))
+			{
+				process.Kill();
+				throw new TimeoutException(
+					"the #2435 alias-choice bench timed out (180s) -- stdout='" + stdout + "' stderr='" + stderr + "'");
+			}
+			return (process.ExitCode, stdout + stderr);
 		}
 	}
 }

@@ -61,4 +61,10 @@
   <data name="SkipLink.MainContent" xml:space="preserve">
     <value>跳转到主要内容</value>
   </data>
+  <!-- #2472 P23-81: title of the back-to-top anchor (controls/theme-body.ascx,
+       Landingpage.ascx) — the skin served its German label hard-coded, in every
+       language (measured 2026-12-04). -->
+  <data name="ToTop.Text" xml:space="preserve">
+    <value>返回顶部</value>
+  </data>
 </root>

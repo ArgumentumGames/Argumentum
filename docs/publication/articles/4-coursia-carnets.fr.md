@@ -1,8 +1,8 @@
 # Des carnets de cours lisent le jeu : Argumentum dans CoursIA
 
-![Les cinq carnets CoursIA, leur dossier et leur commit](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/981e5233/docs/publication/articles/illustrations/4a-cinq-carnets.png)
+![Les cinq carnets CoursIA, leur dossier et leur commit](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/1c426377/docs/publication/articles/illustrations/4a-cinq-carnets.png)
 
-*Illustration : `docs/publication/articles/illustrations/4a-cinq-carnets.png`, dépôt Argumentum, commit `981e5233` — montage typographique d’après le dépôt CoursIA au commit `7eea21ebefe` : les cinq carnets qui consomment le corpus, dans leur dossier réel, avec l’épingle du sous-module.*
+*Illustration : `docs/publication/articles/illustrations/4a-cinq-carnets.png`, dépôt Argumentum, commit `1c426377` — montage typographique d’après le dépôt CoursIA au commit `7eea21ebefe` : les cinq carnets qui consomment le corpus, dans leur dossier réel, avec l’épingle du sous-module.*
 
 CoursIA, un dépôt public de supports de cours en intelligence artificielle, consacre une série de carnets à l’analyse argumentative. Cinq d’entre eux prennent le corpus d’Argumentum pour terrain — taxonomie, ontologie, liens transverses, vertus — sur une version du dépôt du jeu expressément figée pour eux.
 
@@ -20,11 +20,11 @@ Argumentum y entre comme sous-module : une référence inscrite dans le dépôt
 
 Cinq carnets consomment le corpus directement :
 
-- [**La détection**](https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/Argumentation-02-Fallacies-Detection-Python.ipynb) — la taxonomie des sophismes sert de référence au détecteur : chaque étiquette connue est un nœud de l’arbre.
-- [**Les cartes**](https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/Argumentation-02b-Argumentum-Cards-Python.ipynb) — le deck du jeu se dérive de la taxonomie : du nœud de l’arbre à la carte jouable, en passant par les illustrations.
-- [**L’ontologie des sophismes**](https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/Argumentation-Onto-01-AIF-OWL2-Python.ipynb) — il lit `argumentum_fallacies.owl`, l’export formel de la taxonomie. Les bibliothèques de lecture standard, rdflib et owlready2, échouent sur ce format : le carnet construit donc son propre parseur tolérant, et documente cette fragilité comme celle du pont, pas du fichier.
-- [**Les liens transverses**](https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/Argumentation-Onto-02-CrossLinks-CSV-Python.ipynb) — lui lit le CSV canonique, avec ses huit colonnes de relations entre sophismes et ses alignements vers les schèmes d’argumentation de Walton, une typologie classique des raisonnements présomptifs. Il recense 116 alignements, et mesure la concordance entre CSV et ontologie à l’épingle : sur 145 relations d’attaque et 116 alignements, elle est totale.
-- [**Les vertus**](https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/Argumentation-Onto-03-Vertus-SKOS-Python.ipynb) — lui ouvre `argumentum_virtues.owl`, le pôle positif du jeu, comme un thésaurus SKOS, un vocabulaire standard pour publier des classifications : 2 897 triplets, racine « Argument valable ».
+- [**La détection**](https://github.com/jsboige/CoursIA/blob/main/MyIA.AI.Notebooks/SymbolicAI/ArgumentAnalysis/Argumentation-02-Fallacies-Detection-Python.ipynb) — la taxonomie des sophismes sert de référence au détecteur : chaque étiquette connue est un nœud de l’arbre.
+- [**Les cartes**](https://github.com/jsboige/CoursIA/blob/main/MyIA.AI.Notebooks/SymbolicAI/ArgumentAnalysis/Argumentation-02b-Argumentum-Cards-Python.ipynb) — le deck du jeu se dérive de la taxonomie : du nœud de l’arbre à la carte jouable, en passant par les illustrations.
+- [**L’ontologie des sophismes**](https://github.com/jsboige/CoursIA/blob/main/MyIA.AI.Notebooks/SymbolicAI/ArgumentAnalysis/Argumentation-Onto-01-AIF-OWL2-Python.ipynb) — il lit `argumentum_fallacies.owl`, l’export formel de la taxonomie. Les bibliothèques de lecture standard, rdflib et owlready2, échouent sur ce format : le carnet construit donc son propre parseur tolérant, et documente cette fragilité comme celle du pont, pas du fichier.
+- [**Les liens transverses**](https://github.com/jsboige/CoursIA/blob/main/MyIA.AI.Notebooks/SymbolicAI/ArgumentAnalysis/Argumentation-Onto-02-CrossLinks-CSV-Python.ipynb) — lui lit le CSV canonique, avec ses huit colonnes de relations entre sophismes et ses alignements vers les schèmes d’argumentation de Walton, une typologie classique des raisonnements présomptifs. Il recense 116 alignements, et mesure la concordance entre CSV et ontologie à l’épingle : sur 145 relations d’attaque et 116 alignements, elle est totale.
+- [**Les vertus**](https://github.com/jsboige/CoursIA/blob/main/MyIA.AI.Notebooks/SymbolicAI/ArgumentAnalysis/Argumentation-Onto-03-Vertus-SKOS-Python.ipynb) — lui ouvre `argumentum_virtues.owl`, le pôle positif du jeu, comme un thésaurus SKOS, un vocabulaire standard pour publier des classifications : 2 897 triplets, racine « Argument valable ».
 
 ## Ce que la lecture révèle
 

@@ -5,9 +5,10 @@
 Ce dossier ne fait que grossir : chaque chantier y dépose ses rapports datés, ses
 annotations CSV et ses scripts compagnons. Rien ne s'y supprime — chaque fichier
 est une pièce. Ce README **est** l'index de record du dossier depuis le 23/11/2026 :
-il cite les **168 fichiers** suivis, à travers les tranches **#498** (65), **#141**
+il cite les **171 fichiers** suivis, à travers les tranches **#498** (65), **#141**
 (21), **#499** (37), **#847** (15), **#202**, **#299**, **#986** et les cinq
-documents non numérotés (8), puis **#192** (8), **#497** (9) et **#600** (5). La
+documents non numérotés (9), puis **#192** (8), **#497** (9), **#600** (5) et
+**#2438** (1). La
 marque d'index a été posée avec la **dernière** tranche, conformément à
 [`docs/agents/consolidation.md`](../agents/consolidation.md) (§ *Procedure* :
 « Add the marker last »). À partir de maintenant **la CI tient la complétude** :
@@ -354,13 +355,13 @@ indexé plus bas avec les fichiers non numérotés ; le chantier porteur est #49
 - Le marqueur `<!-- index-of-record -->` n'était pas encore posé à cette tranche
   (il l'est avec la dernière) : la complétude ci-dessus est celle de sa PR.
 
-## Les tranches d'un fichier (#202, #299, #986) et les cinq documents non numérotés — 8 fichiers
+## Les tranches d'un fichier (#202, #299, #986) et les cinq documents non numérotés — 9 fichiers
 
 Compte établi par
 `git ls-files docs/taxonomy | grep -E '^docs/taxonomy/(202|299|986)-|^docs/taxonomy/(aif-structural-audit-method|family-gap-inventory|i18n-hierarchy-apply-spec|subsubfamily-gap-inventory|taxonomy-coherence-scan)\.md$' | wc -l`
-→ 8.
+→ 9.
 
-Ce lot rassemble deux familles que rien ne rapprochait jusqu'ici : **trois tranches
+Ce lot rassemble deux familles que rien ne rapprochait jusqu'ici : **quatre tranches
 d'un seul fichier** (#202, #299, #986), et **cinq documents non numérotés** qui
 n'appartiennent à aucun chantier — le dossier de méthode de l'audit #847, deux
 inventaires de qualité de données et leur spec d'application consolidée, et une
@@ -391,13 +392,14 @@ documents sont des pièces datées, pas un travail en attente.
 > Ce que cette mesure n'établit pas : elle ne dit pas *quand* ni par quelle PR les
 > 144 cellules ont été remplies. Elle établit l'état, pas l'historique.
 
-### Les trois tranches d'un fichier
+### Les quatre tranches d'un fichier
 
 | Fichier | Daté | Statut | Ce que c'est |
 |---|---|---|---|
 | [`202-bulk-en-scoping.md`](202-bulk-en-scoping.md) | 2026-07-01 | `historical` | Recensement **read-only** du « bulk EN » de #202 (master `18b4d023`) — conclusion : c'est un **dispatch périmé**. Les items de la phase 2 sont faits ou ne sont pas des trous de traduction (`Simple_name_en` 61/1408 remplis contre 40 sources FR : la source est vide, pas la traduction ; Scenarii 167/167 ; Virtues 8 langues ; Rules PT corrigé). #202 est **CLOSED/COMPLETED** |
 | [`299-llm-quality-delta-investigation.md`](299-llm-quality-delta-investigation.md) | 2026-07-23 | `historical` | Investigation **read-only** du **delta** entre le banc #299 (clos le 17/05) et l'état de juillet (pivot gpt-5.5, chemin `/v1/responses` de #852 câblé mais dormant) — **0 run live** (`DatasetUpdater.Enabled=false` sur les 48 configs, gel T&A). Entrée de la décision d'activation post-T&A. #299 est **CLOSED/COMPLETED** |
-| [`986-c1-note-cadrage-pre-draft-3-postures.md`](986-c1-note-cadrage-pre-draft-3-postures.md) | 2026-09-21 | `current` | **Pré-draft** du principe générateur du deck Vertus : la mesure (les titres des 131 cartes, le miroir qui atteint 33 % du deck Sophismes sans orphelin) puis **trois postures** — dispositions (A), standards (B), deux couches déclarées (C) — et un test d'inclusion applicable aux trois. ⚠️ **Aucune posture n'y est retenue** : #986 est **OPEN**, et son dernier commentaire (ai-01, 08/11) demande l'avis de Thomas. Ce statut dit « seule pièce écrite de la question, rien ne la remplace » — **pas** « décision prise » |
+| [`986-c1-note-cadrage-pre-draft-3-postures.md`](986-c1-note-cadrage-pre-draft-3-postures.md) | 2026-09-21 | `superseded` | **Pré-draft** du principe générateur du deck Vertus : la mesure (les titres des 131 cartes, le miroir qui atteint 33 % du deck Sophismes sans orphelin) puis **trois postures** — dispositions (A), standards (B), deux couches déclarées (C) — et un test d'inclusion applicable aux trois. Aucune posture n'y est retenue : remplacé le 2026-12-03 par la [note de cadrage](986-cadrage-paquet-vertus-2026-12-02.md), qui retient le principe des dispositions pour le paquet. Se lit comme la mesure d'origine et l'inventaire des postures |
+| [`986-cadrage-paquet-vertus-2026-12-02.md`](986-cadrage-paquet-vertus-2026-12-02.md) | 2026-12-03 | `current` | **Note de cadrage #986** : le paquet Vertus décrit la personne qui argumente — principe, critère d'entrée (trois conditions), bilan par famille, table des 131 cartes (`card == "1"` sur 223 nœuds, recomptés sur `master` `5f3c61d6`) avec classe, sort et motif, sort des 5 négations, devenir des 37 Repères, option « Raisonnement jalonné » (93 cartes / 36 Repères), séquencement (aucune cellule du CSV avant le tag `v2.0.0`). Établie d'après la proposition c.7340933357, dont la validation par l'owner est **rapportée** par le coordinateur (c.7341510607). Recomptable par `python -I tools/986-virtues-cadrage-recount.py` |
 
 ### Le dossier de méthode de l'audit AIF
 
@@ -423,8 +425,10 @@ documents sont des pièces datées, pas un travail en attente.
 
 - **Quand** les cellules du gap des 48 rangées ont été remplies, et par quelle PR :
   la mesure ci-dessus établit l'état, pas l'historique.
-- Le contenu des trois postures de #986 au-delà de leur existence : l'index les
-  nomme, il ne les arbitre pas — c'est l'objet de #986, qui attend un humain.
+- L'application du cadrage #986 : un principe et un sort par carte sont retenus dans
+  la tranche ci-dessus, mais **aucune cellule du CSV n'a changé** — la colonne ne
+  bouge qu'après le tag `v2.0.0`, et les retouches des cartes relues sont soumises à
+  l'owner une par une.
 
 ## La dernière tranche — #192 (8), #497 (9) et #600 (5) : 22 fichiers
 
@@ -434,10 +438,17 @@ Trois chantiers, **tous clos** : #192 et #600 forment la **piste `link_*`** (mes
 la couverture → résoudre les URL candidates → harnais d'application), #497 est la
 **couche relationnelle transverse** entre grappes. Aucune de leurs pièces n'est
 `current` : les trois issues sont CLOSED/MERGED, et aucun de leurs scripts n'est
-appelé par la CI ni importé par un outil (`git grep` de chaque nom hors
-`docs/taxonomy` : seul `192-link-coverage-langlinks-probe` est **cité**, dans la
-docstring de `tools/link-langlinks-resolve.py`, qui étend sa mesure en résolution —
-vérifié sur la **forme** : cet outil n'importe que la std-lib).
+appelé par la CI ni importé par un outil (`git grep -F` de chaque **nom de fichier**
+hors `docs/taxonomy`, quatre lignes distinctes en quatre fichiers : seul
+`192-link-coverage-langlinks-probe.py` est **cité par un outil** — la docstring de
+`tools/link-langlinks-resolve.py` et sa notice `tools/link-langlinks-resolve.md` ;
+cet outil étend sa mesure en résolution — vérifié sur la **forme** : il n'importe que
+la std-lib ; trois autres pièces n'y sont citées que par des documents —
+`192-native-ratification-checklist.md` et `192-terminology-glossary-register.md`
+dans `docs/release-dossier/458-grain9-sweep-references-2026-09-15.md`,
+`497-pilot-crosslinks.csv` dans `tools/validate_taxonomy_annotations.md` ; les tiges
+sans extension ne reparaissent dehors que dans des documents et dans des noms de
+branche du relevé `docs/quality/415-refs-pre-phase2-2026-09-21.txt`).
 
 ### #192 — couverture de traduction et terminologie (juin 2026)
 
@@ -484,6 +495,16 @@ Issue **MERGED** (27/06).
 | [`600-link-apply-report.md`](600-link-apply-report.md) | 2026-07-01 | `historical` | L'audit **DRY-RUN** du harnais d'application — `0 write under Cards/` (gel pré-tag) |
 | [`600-link-apply.py`](600-link-apply.py) | 2026-07-01 | `historical` | Le **harnais** — dry-run par défaut, `#595` drift-free ; applique le sidecar #618 (**2 934** URL `link_<lang>` candidates) à Fallacies et Virtues |
 
+### #2438 — la requalification des liens transverses (décembre 2026)
+
+Issue **OPEN** : le pilote est une proposition. L'owner valide la grille des huit
+verbes avant toute correction du CSV ; la couche elle-même n'est pas modifiée par
+la pièce ci-dessous.
+
+| Fichier | Daté | Statut | Ce que c'est |
+|---|---|---|---|
+| [`2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md`](2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md) | 2026-12-05 | `current` | Le **pilote** de la requalification : sens proposé des huit verbes (exemple et contre-exemple réels, direction et symétrie mesurées dans le code), **43** verdicts motivés sur la famille « Abus de langage », la lacune « inverser le sens » — lecture seule, aucune cellule modifiée. **§9 (contre-lecture po-2023, 06/12)** : 40 accords dont 2 réserves, **3 désaccords** (n° 16, 20, 35), corpus du §2/§6 reproduit au chiffre près |
+
 ### Non établi
 
 - **Le harnais #600 a-t-il été exécuté ?** L'index ne l'établit pas : la pièce est
@@ -493,3 +514,28 @@ Issue **MERGED** (27/06).
 - Le **rendu** de la couche relationnelle après la clôture de #497 : l'issue le dit
   nul (« 0 flèche sur 41 SVG, OWL non publié ») ; c'est un état lu dans l'issue,
   pas une mesure refaite par cet index.
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

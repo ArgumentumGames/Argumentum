@@ -84,7 +84,7 @@ toujours prescrit pour le contrôle #1502. Aucun script n'est exécuté par cett
 
 | Fichier | Daté | Statut | Ce que c'est |
 |---|---|---|---|
-| [`rules-site-vs-cards.py`](rules-site-vs-cards.py) | 2026-09-23 → 10-10 | `current` | Instrument #1502 de comparaison des six pages Règles aux 15 cartes ; son en-tête prévoit encore le rejeu préprod P23-03. Lecture seule HTTP, contrôle inverse par copie mutée. Relecture faite le 20/11 ; écarts site↔cartes = résultats, non échecs |
+| [`rules-site-vs-cards.py`](rules-site-vs-cards.py) | 2026-09-23 → 12-04 | `current` | Instrument #1502 de comparaison des pages Règles aux 15 cartes ; son en-tête prévoit encore le rejeu préprod P23-03. Lecture seule HTTP, contrôle inverse par copie mutée ; `--self-test` joue les mutants hors ligne. Depuis le 04/12 : compteurs joueurs des **8 langues × 5 variantes** (40 lignes, appariement par titre) + contrôle « par rang » calculé. Relecture faite le 20/11 ; écarts site↔cartes = résultats, non échecs |
 
 ### Quatre constats épars (4)
 
@@ -184,3 +184,28 @@ toujours prescrit pour le contrôle #1502. Aucun script n'est exécuté par cett
 | [`458-instrument-regles-2026-10-04.md`](458-instrument-regles-2026-10-04.md) | 2026-10-04 | `historical` | Cinq défauts de mesure de l'instrument Règles réparés ou nommés (0 écriture) |
 | [`458-pt-continental-mesure-2026-10-10.md`](458-pt-continental-mesure-2026-10-10.md) | 2026-10-10 | `historical` | Marqueurs du portugais continental par corpus — diagnostic demandé par l'owner (grain ②.3) |
 | [`458-scenarii-huit-cartes-2026-10-01.md`](458-scenarii-huit-cartes-2026-10-01.md) | 2026-10-01 | `historical` | Les 8 cartes « non tranchées » de G5 sont 8 survies déplacées (dossier 0-écriture) |
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

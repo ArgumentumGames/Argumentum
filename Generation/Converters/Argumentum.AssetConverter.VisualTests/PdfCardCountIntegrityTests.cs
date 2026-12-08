@@ -25,8 +25,8 @@ namespace Argumentum.AssetConverter.VisualTests
     /// comment ton organe traite Memo côté PDF — soit tu le couvres, soit tu déclares le trou ») :
     /// cet organe COUVRE Memo au niveau PDF. Memo n'a pas de PDF autonome — il vit DANS
     /// Argumentum_TarotCards (1 carte = ceil(175 lignes taxonomy / rscount 200) × NbCopies=7 →
-    /// 14 des 379 pages) et dans le P&amp;P (×5 → 5 des 317 instances) — comptes post-#1288
-    /// (176→175 cartes, 381→379 pages, 318→317 instances). Le trou de l'organe CSV
+    /// 14 des 379 pages) et dans le P&amp;P (×7 → 7 des 328 instances depuis #2548 ; ×5 → 5 des 317
+    /// avant) — comptes post-#1288 (176→175 cartes, 381→379 pages, 318→317 instances). Le trou de l'organe CSV
     /// (#1212, Skip honnête « template-internal ») est donc fermé ICI : si le rscount du template
     /// Memo, le filtre carte∈{1,2} ou le NbCopies du document dérive, la dérivation change et ce
     /// test échoue en nommant la ligne Memo de la traçabilité. Pas de silence, pas de trou.
@@ -111,7 +111,10 @@ namespace Argumentum.AssetConverter.VisualTests
             _output.WriteLine("# Attentes dérivées (config × CSV × template, invariantes par langue)");
             foreach (var (docName, plan) in expectations)
                 _output.WriteLine($"  {docName}: {plan.ExpectedPages} pages — {plan.Breakdown}");
-            _output.WriteLine("  MÉMO : couvert — 1 carte × NbCopies 7 (TarotCards) / ×5 (P&P), voir la ligne Memo de la traçabilité ci-dessus.");
+            // P23-92 : la ligne se lit dans les plans dérivés ci-dessus — l'ancienne, écrite à la main
+            // (« ×5 (P&P) »), a survécu à la décision #2548 qui a fait du jeu complet un ×7.
+            _output.WriteLine("  MÉMO : couvert — " + PdfDeckCountDerivation.DescribeMemoCoverage(expectations.Values)
+                + ", voir la ligne Memo de la traçabilité ci-dessus.");
             _output.WriteLine("  EXCLUS (déclarés) : documents Web A4/A0/Thumbnails (priorité #1187 post-BAT), TarotCards_2/_3 (désactivés).");
             _output.WriteLine("");
 

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Bank of the fallacy detail view (#2457, P23-70).
+    Not a project of the solution: tools/test_2457-p23-70-fallacy-detail.py copies these
+    three sources plus the view's @functions block into a temporary directory and builds
+    them there, with a global.json pinning the .NET 9 SDK (the version of the CI job).
+    No package reference: nothing is downloaded.
+
+    LangVersion 5: this pins the LANGUAGE LEVEL OF THE VIEW'S BLOCK ALONE - it must not rely
+    on a syntax newer than C# 5. It is NOT the language level of the site. The site compiles
+    its views with Roslyn, through the CodeDom provider of the served web.config (#2398: the
+    framework's in-box C# 5 compiler cannot face the 2sxc 22 API at all), and that compiler
+    is exercised by docs/dnn/136-compilation-vue-hors-ligne.ps1, not by this bank.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>5</LangVersion>
+    <AssemblyName>Harness</AssemblyName>
+    <RootNamespace>Harness</RootNamespace>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>CS0649;CS0169;CS8981</NoWarn>
+  </PropertyGroup>
+</Project>

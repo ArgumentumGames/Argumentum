@@ -121,7 +121,7 @@
   <%
   }
   %>
-  <a id="to-shine-to-top" href="#" title="Nach oben" rel="nofollow">
+  <a id="to-shine-to-top" href="#" title="<%= LocalizeString("ToTop.Text") %>" rel="nofollow">
     <svg xmlns="http://www.w3.org/2000/svg" width="19.032" height="20.034" viewBox="0 0 19.032 20.034">
       <g id="Group_2" data-name="Group 2" transform="translate(-1055.984 -551.276)">
         <path id="Path_2" data-name="Path 2" d="M8.1,16.2,0,8.1,8.1,0" transform="translate(1073.602 552.69) rotate(90)" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="2"/>
@@ -314,16 +314,33 @@
 
       var defaultLanguage = portal.DefaultLanguage;
 
-      // cultural alias rows only: the root/primary/dev aliases carry no CultureCode and never
-      // define a culture-specific URL (measured on portal 1: 8 culture rows + root fr-FR).
+      // cultural alias rows only: a row with no CultureCode never defines a culture-specific URL.
+      // #2435: SEVERAL rows may carry ONE culture — measured on the served production base (W2-26,
+      // 29/11): fr-FR sits on the primary alias AND on a dev-host row added on 2026-11-20. The
+      // former "last row wins" assignment let the dev row take fr-FR and x-default, so 7 alternates
+      // out of 8 announced a host that does not resolve from outside. The choice no longer depends
+      // on the enumeration order (which is NOT established — the core source is not in this
+      // repository): among the rows of one culture, prefer the one on the REQUEST'S host, then the
+      // primary alias, then the first encountered. A request on the dev host keeps the dev row for
+      // its own culture (derived contract case of W2-26) — the dev row is neither removed nor
+      // special-cased.
       var aliases = DotNetNuke.Entities.Portals.PortalAliasController.Instance
         .GetPortalAliasesByPortalId(portal.PortalId);
+      var requestAuthority = Request.Url.Authority;
       var aliasByCulture = new System.Collections.Generic.Dictionary<string, DotNetNuke.Entities.Portals.PortalAliasInfo>(
+        StringComparer.OrdinalIgnoreCase);
+      var aliasRankByCulture = new System.Collections.Generic.Dictionary<string, int>(
         StringComparer.OrdinalIgnoreCase);
       foreach (var alias in aliases)
       {
         if (string.IsNullOrWhiteSpace(alias.CultureCode)) { continue; }
-        aliasByCulture[alias.CultureCode] = alias;
+        var rank = AliasRank(alias, requestAuthority);
+        int held;
+        if (!aliasRankByCulture.TryGetValue(alias.CultureCode, out held) || rank < held)
+        {
+          aliasRankByCulture[alias.CultureCode] = rank;
+          aliasByCulture[alias.CultureCode] = alias;
+        }
       }
 
       // the neutral tab path, anchored on the default culture's URL (see comment above); on any
@@ -366,8 +383,15 @@
       // paths differ: request-path canonical only. NB: TrimEnd strips a root "/" too ("/".TrimEnd('/')
       // == "") - equality at the root holds because both sides are full URLs (authority + path),
       // never a lone path.
-      var normalizedRequestPath = requestPath.TrimEnd('/');
-      var normalizedCurrentUrl = currentUrl == null ? null : currentUrl.TrimEnd('/');
+      // #131 (P23-56): BOTH SIDES ARE DECODED before they are compared. IIS hands the request path
+      // decoded (served canonical of /Règles: "/Règles"), while Uri.AbsolutePath percent-encodes
+      // every non-ASCII character ("/Règles" -> "/R%C3%A8gles"; measured 2026-11-30 on .NET
+      // Framework and on .NET 8). The equality therefore failed on each accented tab: /Règles and
+      // /Téléchargements, the only two, served 0 alternate in the 8 languages while the 14 other
+      // pages served 9. Decoding both sides keeps the comparison true whatever form either
+      // side arrives in.
+      var normalizedRequestPath = DecodedForComparison(requestPath.TrimEnd('/'));
+      var normalizedCurrentUrl = currentUrl == null ? null : DecodedForComparison(currentUrl.TrimEnd('/'));
       var bareView = normalizedCurrentUrl != null
         && string.Equals(normalizedRequestPath, normalizedCurrentUrl, StringComparison.OrdinalIgnoreCase);
       var canonicalUrl = bareView ? currentUrl : requestPath;
@@ -391,6 +415,41 @@
       head.Controls.Add(new LiteralControl(marker.ToString()));
     }
     catch { /* SEO only: never break the page on it */ }
+  }
+
+  // #2435: rank of an alias row among the rows that carry the SAME culture — lower wins, and an
+  // equal rank keeps the row already chosen (the first encountered). Two tiers crossed with the
+  // primary flag: 0 = on the request's host and primary, 1 = on the request's host, 2 = primary
+  // elsewhere, 3 = anything else. A rank, not a flag: "on the request's host" outranks "primary",
+  // but "primary" outranks an unrelated row — the order of the 29/11 coordination decision.
+  private static int AliasRank(DotNetNuke.Entities.Portals.PortalAliasInfo alias, string requestAuthority)
+  {
+    var tier = string.Equals(AliasAuthority(alias.HTTPAlias), requestAuthority, StringComparison.OrdinalIgnoreCase)
+      ? 0
+      : 2;
+    return alias.IsPrimary ? tier : tier + 1;
+  }
+
+  // #131 (P23-56): one path, one form, for the bare-view comparison only -- never for a URL that is
+  // written to the page. Percent-escapes are decoded once ("/R%C3%A8gles" and "/Règles" are the same
+  // path), then the text is put in the composed Unicode form (a browser sends composed characters;
+  // a tab name pasted elsewhere may be stored decomposed -- SUPPOSED, not measured: it costs
+  // nothing and guards the same equality).
+  private static string DecodedForComparison(string value)
+  {
+    return Uri.UnescapeDataString(value).Normalize();
+  }
+
+  // host[:port] of an alias row. DNN stores HTTPAlias without a scheme, optionally followed by a
+  // path for a culture-scoped row ("www.example.org/en", W2-26) — the path is not the host.
+  private static string AliasAuthority(string httpAlias)
+  {
+    if (string.IsNullOrWhiteSpace(httpAlias)) { return ""; }
+    var value = httpAlias.Trim();
+    var schemeAt = value.IndexOf("://", StringComparison.Ordinal);
+    if (schemeAt >= 0) { value = value.Substring(schemeAt + 3); }
+    var slashAt = value.IndexOf('/');
+    return slashAt >= 0 ? value.Substring(0, slashAt) : value;
   }
   // #458: the breadcrumb's node label is DNN's page name — Tabs.TabName, i.e. the internal FRENCH
   // name — served as-is in every culture (measured 2026-11-03 on preprod: 4/32 nodes matched their
