@@ -330,8 +330,9 @@ def reorder_group_json(text, current_guids, new_guids):
     n'accepte QUE des permutations : le nouvel ordre doit contenir exactement les memes
     GUID que l'ordre courant (ni ajout, ni retrait, ni doublon). La liste `Presentation`
     est deplacee EN PARALLELE : chaque emplacement suit SON guid, a la meme position.
-    Le reste du document est byte-identique (postconditions via `locate_order` +
-    `_strip_at`).
+    Le reste du document est identique APRES PARSING (postconditions via `locate_order` +
+    `_strip_at`, qui comparent des structures relues, pas des octets) : la re-serialisation
+    compacte peut changer la mise en forme, jamais le contenu des autres noeuds.
     """
     data = json.loads(text)
     path = locate_order(text, current_guids)
@@ -3222,16 +3223,26 @@ def self_test(registry):
     _stripped_b, _ = _strip_at(_strip_at(_d91,
                                          ["Entity", "Attributes", "Entity", "Content", "*"])[0],
                                ["Entity", "Attributes", "Entity", "Presentation", "*"])
-    check("C93 reorder : le reste du Json est byte-identique", _stripped_a == _stripped_b, "")
-    # C94 : un ajout est refuse (ensemble different).
+    check("C93 reorder : le reste du Json est identique apres parsing", _stripped_a == _stripped_b, "")
+    # C94 : un ajout est refuse -- par la garde de LONGUEUR (7 pour 6). Le motif nomme
+    # cette garde-la : une phrase commune aux deux gardes ne dirait pas laquelle a parle.
     refuses("C94 reorder refuse un AJOUT (GUID absent de l'ordre courant)",
             lambda: reorder_group_json(_txt91, _cur91,
                                        _cur91 + ["00000000-0000-0000-0000-000000000099"]),
-            "seule une PERMUTATION est admise")
-    # C95 : un retrait est refuse.
+            "le nouvel ordre porte 7 GUID pour 6 existants")
+    # C95 : un retrait est refuse, par la meme garde de longueur.
     refuses("C95 reorder refuse un RETRAIT (moins de GUID que le courant)",
             lambda: reorder_group_json(_txt91, _cur91, _cur91[1:]),
-            "seule une PERMUTATION est admise")
+            "le nouvel ordre porte %d GUID pour %d existants" % (len(_cur91) - 1, len(_cur91)))
+    # C95b : une SUBSTITUTION (meme longueur, meme nombre de GUID, un GUID remplace) n'est
+    # vue NI par la garde de longueur NI par celle des doublons : seule la garde d'ENSEMBLE
+    # la refuse. Sans ce temoin, retirer la garde d'ensemble laissait l'auto-test vert et
+    # la substitution tombait en KeyError sur `index[g.upper()]` -- avant toute ecriture.
+    _sub95 = list(_cur91)
+    _sub95[-1] = "00000000-0000-0000-0000-000000000099"
+    refuses("C95b reorder refuse une SUBSTITUTION (meme longueur, GUID remplace)",
+            lambda: reorder_group_json(_txt91, _cur91, _sub95),
+            "l'ensemble des GUID differe de l'ensemble present")
     # C96 : un doublon est refuse.
     refuses("C96 reorder refuse un DOUBLON dans le nouvel ordre",
             lambda: reorder_group_json(_txt91, _cur91,
@@ -3270,12 +3281,13 @@ def self_test(registry):
           _order100[11] == FIXTURE_GROUP["version"] + 1
           and _order100[6] != FIXTURE_GROUP["modified_id"],
           "Version=%s modified=%s" % (_order100[11], _order100[6]))
-    # C102 : l'inverse GENERE, rejoue tel quel, rend l'etat d'avant.
+    # C102-C107 : l'inverse GENERE. Le banc ne rejoue PAS le T-SQL : ces cas verifient la
+    # FORME du script produit (tx lu depuis le groupe, pas de NOT IN vide, gardes presentes,
+    # DELETE du journal en dernier, aucun DELETE d'entite). Le RETOUR d'etat, lui, se
+    # verifie par C108 (permutation inverse rejouee sur le banc).
     _inv100 = inverse_sql([], _pl100, "20990101T000000Z")
     _b102 = snapshot(_db100)
-    # Le banc ne rejoue pas le T-SQL : on verifie la FORME de l'inverse (gardes presentes,
-    # tx lu depuis le groupe, pas de NOT IN vide, DELETE du journal en dernier).
-    check("C102 inverse reorder : @tx lu depuis TransModifiedId du groupe (pas MIN(TransCreatedId))",
+    check("C102 inverse reorder : FORME -- @tx lu depuis TransModifiedId du groupe (pas MIN(TransCreatedId))",
           "SELECT e.TransModifiedId FROM TsDynDataEntity e" in _inv100
           and "MIN(e.TransCreatedId)" not in _inv100, "")
     check("C103 inverse reorder : pas de 'NOT IN ()' (SQL invalide sans entites)",
@@ -3375,6 +3387,14 @@ def main(argv=None):
         except SystemExit as exc:
             print("REFUS : %s" % exc)
             return 1
+        # W2-64 : la pose re-serialise le Json. Dire si l'etat LU est deja sous forme
+        # compacte, avec les deux longueurs : si oui, seul l'ordre de la liste change dans
+        # le document ; sinon la pose reecrit aussi la mise en forme de tout le groupe.
+        _compact = json.dumps(json.loads(live["json"]), ensure_ascii=False,
+                              separators=(",", ":"))
+        print("Json lu : %d caracteres ; re-serialisation compacte : %d caracteres ; "
+              "deja compact : %s" % (len(live["json"]), len(_compact),
+                                     "oui" if _compact == live["json"] else "non"))
         print("PLAN (reorder) : 0 entite a creer, 0 valeur a ecrire, 1 ordre du groupe, "
               "1 ligne de journal")
         print("  ordre courant (%d) :" % len(current))
