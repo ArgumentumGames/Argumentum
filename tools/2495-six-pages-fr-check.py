@@ -21,7 +21,11 @@ CE QUI EST ÉPINGLÉ
      un droit que l'owner n'a pas donné.
   4. Les 7 colonnes autres que `fr`, sur les 673 enregistrements, dans un digest unique :
      le grain n'écrit qu'en français ; toute autre colonne qui bouge est un accident.
-  5. Les 658 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
+  5. Les 655 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
+     673 enregistrements − 17 écrites − 1 dérivée. Sur le registre d'avant P24-107, le même
+     décompte donnait 656 (673 − 16 − 1) : le « 658 » que cette ligne portait était une broche
+     périmée, pas un état du registre. Une cellule de moins dans ce digest n'est pas une valeur
+     disparue : c'est une cellule désormais épinglée une à une (`WRITTEN`).
   6. La FORME des valeurs écrites : pas de `**` (marquage markdown resté dans le HTML),
      pas de renvoi interne `§4` (le grain a retiré la référence au brouillon), balisage
      HTML équilibré.
@@ -37,6 +41,13 @@ CE QUI EST ÉPINGLÉ
      créer de frontière de balise. Limites mesurées le 07/12 dans la colonne `fr` :
      `&apos;` / `&#39;` et `&#32;` — 0 occurrence ; non décodées, elles resteraient
      invisibles à la règle.
+  8. L'APPARIEMENT des deux entités de la page d'accueil (`PAIRS`, grain P24-107) : `22735AB5…`
+     et `39622E28…` portent le même champ `Text` — P24-95 avait noté la seconde comme le
+     « doublon exact non servi ». Mesuré le 08/12, l'exactitude était déjà entamée : les huit
+     colonnes de langue différaient (dont `fr`, 500 contre 642 octets). Ce grain ferme l'écart
+     du `fr` ; les sept autres langues restent en report, comme celles de P24-95. La règle
+     porte sur `fr` seule, et c'est un contrôle À PART des empreintes : deux empreintes justes
+     peuvent s'écarter si l'une est ré-épinglée sans l'autre, et c'est ce qui s'était produit.
 
 CE QUI N'EST PAS ÉPINGLÉ (et le reste ailleurs)
   - Le rendu de la page servie : aucune base n'est lue, aucun site n'est demandé.
@@ -61,6 +72,7 @@ serait pas nécessaire ne verrait pas la différence.
     une apostrophe droite remise (’ -> ')        7 (typo)         oui
     une espace simple remise avant `:`           7 (typo)         oui
     une espace simple derrière `&laquo;` (entité) 7 (typo)         oui
+    les deux cellules de l'accueil divergent      8 (appariement)  oui
 
     le registre tel quel                        aucune           --           vert
 
@@ -99,6 +111,11 @@ RECORDS = 673
 # de joueurs il demande. ») — renvoi à un guide qui n'existe plus sous ce texte ; première
 # phrase conservée. Le grain P24-104 applique aussi la typographie fr au RESTE de la colonne
 # (55 cellules, règle 7), digest `DIGEST_FR_KEPT` ré-épinglé en conséquence.
+# Ajoutée au grain P24-107 (2026-12-08) : `39622E28…|Text` reçoit, à l'octet près, la valeur
+# `fr` de `22735AB5…|Text`. P24-95 avait noté la première comme le « doublon exact non servi » ;
+# mesuré le 08/12, les huit colonnes de langue différaient déjà. Ce grain ferme l'écart du `fr` :
+# même valeur, même empreinte. Ce qui est nouveau n'est pas l'empreinte mais l'APPARIEMENT
+# (PAIRS), qui interdit aux deux `fr` de diverger de nouveau.
 WRITTEN = {
     "3D017BC3-9694-4E2B-B86D-6020B293B24D|Text": "a71e72d9febf7112",
     "5451FB78-16F8-4653-B602-8890F81439BE|Text": "85ef13a1e22875e3",
@@ -110,6 +127,7 @@ WRITTEN = {
     "C50AC298-0283-46F8-A86D-72E5115F7BF5|Title": "9084a6ef920cf7e1",
     "C50AC298-0283-46F8-A86D-72E5115F7BF5|Description": "248d8bd1a4677b4d",
     "C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description": "0abb2ee2ebe45d62",
+    "39622E28-FD7B-4262-8FC8-0AD395C5B203|Text": "7ce62f21ae22dac1",
     "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text": "5d78ae37141b09b3",
     "F94D9E30-C4B6-4A5C-98D1-3C14F369BE50|Text": "193a27f94e211888",
     "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Summary": "e72770141464550e",
@@ -136,7 +154,19 @@ KEPT = {
 }
 
 DIGEST_OTHER = "85ea77f3450008df48e9ddb07a621dd792d32f407ad2e838f2c5afa1fed16908"
-DIGEST_FR_KEPT = "5c1efa7454b169c441d9d8c37a377a96a6eabd1a6323c3435db2a511af2d3283"
+DIGEST_FR_KEPT = "9e8d89f37020dea60835b419c29251846f48d0d4b03c5fc988df79ddc4f591a7"
+
+# PAIRES : deux clés dont la valeur `fr` doit rester IDENTIQUE (P24-107, 2026-12-08).
+# La page d'accueil du site est portée par deux entités — `22735AB5…` et `39622E28…` — qui
+# portent le même champ `Text` dans chaque langue. Les empreintes de WRITTEN disent quelles
+# valeurs sont attendues ; elles ne disent PAS que les deux doivent être égales : deux
+# empreintes peuvent rester justes l'une et l'autre tout en s'écartant, si l'une est
+# ré-épinglée sans l'autre. C'est exactement le défaut observé — `fr` était resté à 642 octets
+# d'un côté et 500 de l'autre, et rien ne le voyait puisque la cellule n'était épinglée nulle
+# part. La paire est donc un contrôle à part, avec son propre mutant (M11).
+PAIRS = (
+    ("22735AB5-C812-4F51-8EC6-D6D361F26562|Text", "39622E28-FD7B-4262-8FC8-0AD395C5B203|Text"),
+)
 
 STRAIGHT_APOS = "'"
 TYPO_APOS = "’"
@@ -300,7 +330,7 @@ def shape_problems(key, value):
     return problems
 
 
-def check(path, overrides=None, use_sha=True, use_shape=True, use_typo=True):
+def check(path, overrides=None, use_sha=True, use_shape=True, use_typo=True, use_pairs=True):
     """Les défauts du registre — liste vide = il tient."""
     overrides = overrides or {}
     problems = []
@@ -368,6 +398,18 @@ def check(path, overrides=None, use_sha=True, use_shape=True, use_typo=True):
             got = sha16(row[i_fr])
             if got != want:
                 problems.append("%s (réservé) : empreinte %s (attendue %s)" % (key, got, want))
+
+    # Règle d'appariement (P24-107) : deux entités portent la même page, leur `fr` doit rester
+    # identique. Indépendante de `use_sha` : même avec toutes les empreintes surchargées, deux
+    # valeurs qui divergent restent un défaut.
+    if use_pairs:
+        for left, right in PAIRS:
+            if left not in by_key or right not in by_key:
+                problems.append("paire incomplète : %s / %s" % (left, right))
+                continue
+            if by_key[left][i_fr] != by_key[right][i_fr]:
+                problems.append("%s et %s divergent (deux entités de la même page, valeurs différentes)"
+                                % (left, right))
 
     if use_sha:
         want = overrides.get("digest_other", DIGEST_OTHER)
@@ -543,6 +585,27 @@ def selftest():
         quiet = check(path, overrides=overrides, use_sha=True, use_shape=True, use_typo=False)
         if quiet:
             failures.append("apostrophe droite non écrite : rouge sans la typographie (%s)" % quiet[0])
+
+    # M11 (P24-107) — l'APPARIEMENT : la valeur `fr` de `39622E28…|Text` s'écarte d'un caractère
+    # de celle de `22735AB5…|Text`, alors que les deux servent la même page. Son empreinte est
+    # surchargée : le sha ne peut pas le voir. Le digest `fr_kept` non plus, la clé étant
+    # désormais épinglée. Seule la paire rougit — et neutralisée (`use_pairs=False`), tout
+    # redevient vert : c'est bien elle qui tenait la ligne.
+    left_key, right_key = PAIRS[0]
+    right_value = by_key[right_key][i_fr]
+    assert right_value == by_key[left_key][i_fr], "pré-condition : la paire committée doit être égale"
+    pair_mutated = right_value + " "
+    with tempfile.TemporaryDirectory() as td:
+        path = pathlib.Path(td) / "pair-mutant.csv"
+        path.write_bytes(write_registry(mutant_rows(rows, hdr, right_key, FR, pair_mutated)))
+        overrides = {right_key: sha16(pair_mutated)}
+        seen_pair = check(path, overrides=overrides, use_sha=True, use_shape=True, use_typo=True)
+        if not any(right_key in p and left_key in p for p in seen_pair):
+            failures.append("paire divergente : l'appariement ne la voit pas (%r)" % (seen_pair,))
+        quiet = check(path, overrides=overrides, use_sha=True, use_shape=True, use_typo=True,
+                      use_pairs=False)
+        if quiet:
+            failures.append("paire divergente : rouge sans l'appariement (%s)" % quiet[0])
 
     # Le témoin : le registre tel quel tient.
     found = check(REGISTRY)

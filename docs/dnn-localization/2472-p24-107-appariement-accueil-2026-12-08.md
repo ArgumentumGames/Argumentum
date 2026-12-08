@@ -1,0 +1,93 @@
+# P24-107 — les deux entités de la page d'accueil portent le même `fr` (#2472)
+
+**Date :** 2026-12-08 · **Lane :** po-2024 · **Grain :** P24-107 (pool #458) · **Registre :**
+`docs/dnn-localization/eav-content.csv`
+
+## 1. Symptôme
+
+La page d'accueil est portée par deux entités du registre EAV : `22735AB5-C812-4F51-8EC6-D6D361F26562`
+et `39622E28-FD7B-4262-8FC8-0AD395C5B203`, toutes deux sur le champ `Text`. Après les grains P24-95 et
+P24-104, seule la première avait reçu le texte réécrit ; la seconde était restée sur la version d'avant.
+Rien ne le signalait : le contrat `tools/2495-six-pages-fr-check.py` épingle les cellules qu'il nomme, et
+celle-là n'était épinglée nulle part.
+
+## 2. Ce qui a été mesuré, avant
+
+| Cellule (`fr`) | Caractères | Octets | sha256[:16] |
+|---|---:|---:|---|
+| `22735AB5-…\|Text` | 500 | 506 | `7ce62f21ae22dac1` |
+| `39622E28-…\|Text` | 642 | 642 | `cae833483fcebf29` |
+
+Les deux rangées ne sont **pas** un doublon à l'octet près : à la mesure du 08/12, les **huit** colonnes de
+langue diffèrent — `en` 559 / 554, `ru` 547 / 557, `pt` 544 / 545, `es` 601 / 597, `ar` 412 / 418,
+`fa` 506 / 499, `zh` de même longueur mais de contenu différent, et `fr` 642 / 500. La fiche P24-95
+(06/12) notait `39622E28` comme le « doublon exact non servi » ; c'était vrai du geste de ce jour-là, ce
+n'est plus exact de l'état du registre. Ce grain ne tranche pas laquelle des deux est servie : il ferme
+l'écart du `fr` que le pool demande.
+
+## 3. Correctif écrit
+
+Chirurgie par **span de champ** (jamais `csv.writer` sur le fichier), la machine d'état réutilisée de
+P24-104 : un seul span remplacé, `[19968, 20612)`, par 502 caractères bruts (la valeur source, guillemets
+CSV doublés).
+
+| Propriété | Avant | Après |
+|---|---:|---:|
+| Octets du registre | 1 094 736 | 1 094 600 (−136) |
+| CRLF | 216 | 216 |
+| Sauts de ligne `\n` — tous : les 216 des paires CRLF ci-dessus et les fins de ligne internes aux cellules compris (5 119 LF nus) | 5 335 | 5 335 |
+| BOM | absent | absent |
+| `git diff --numstat` | — | **1 / 1** (une seule ligne physique) |
+
+Vérifié par un lecteur **indépendant de l'outil d'écriture** : 673 enregistrements avant et après ; une
+seule clé modifiée ; une seule colonne (`fr`) ; la valeur cible est **égale octet pour octet** à la valeur
+source ; la source elle-même n'a pas bougé.
+
+## 4. Contrat 2495 — la règle qui manquait
+
+Ajouts :
+
+- `39622E28-…|Text` entre dans `WRITTEN` avec l'empreinte de la source (`7ce62f21ae22dac1`) — même valeur,
+  donc même empreinte : ce que la nouvelle entrée apporte, c'est que la cellule soit lue du tout.
+- `DIGEST_FR_KEPT` ré-épinglé `5c1efa74…` → `9e8d89f3…` (la cellule sortait du digest des « non écrits »).
+  `DIGEST_OTHER` inchangé — aucune autre colonne n'a bougé.
+- **Règle 8, `PAIRS`** : les deux `fr` doivent rester identiques. C'est un contrôle **à part des
+  empreintes** : deux empreintes justes peuvent s'écarter si l'une est ré-épinglée sans l'autre, et c'est
+  exactement l'état trouvé.
+
+Contrôles :
+
+| Contrôle | Résultat |
+|---|---|
+| Contrat sur le registre corrigé | **VERT** (17 cellules écrites, 1 dérivée, 4 réservées, 673 enregistrements) |
+| Contrat sur le registre **d'avant** le correctif | **ROUGE (2 défauts)** : empreinte de la cible, *et* la paire divergente — le contrôle échoue sans le correctif |
+| `--self-test` (M1…M11) | **VERT** |
+| Mutant M11 (paire écartée d'un espace, empreinte surchargée) | la règle 8 seule le voit ; `use_pairs=False` ⇒ vert |
+| Contrôle direct : règle 8 neutralisée dans une copie de l'outil | auto-test **ROUGE**, une seule ligne — `paire divergente : l'appariement ne la voit pas ([])` |
+
+## 5. Dérivateur ré-épinglé
+
+`tools/458-derive-run-registry.py` épingle l'empreinte du registre d'entrée et celle de sa sortie :
+
+| | Avant | Après |
+|---|---|---|
+| Entrée `sha256[:16]` | `38ac3d526acc67f3` (1 094 736 o) | `e60489f028609693` (1 094 600 o) |
+| Sortie `sha256` | `e96671d6…` (1 085 458 o) | `1ab5d009…` (1 085 322 o) |
+
+La sortie est dérivée **deux fois** (registre d'avant, registre d'après) et comparée cellule à cellule :
+**une** cellule change, `39622E28-…|Text` colonne `fr` ; aucune autre ; delta −136 octets ; CRLF 869 et sauts
+de ligne 5 314 (tous, les 869 des paires CRLF compris — 4 445 LF nus) inchangés dans la dérivée.
+`tools/test_458-derive-run-registry.py` : 6/6 verts après ré-épinglage.
+
+## 6. Ce qui n'est pas fait
+
+- **Les 7 autres langues** de la paire restent divergentes : c'est un report, comme celui que P24-95 a
+  déclaré pour les 14 cellules. La chaîne de traduction (#2182) les reprendra. La règle 8 ne porte que sur
+  `fr` — l'étendre aux huit langues demanderait de décider d'abord laquelle des deux rangées fait foi.
+- **Aucune écriture en base, aucun rendu, aucun geste IIS.** Le geste est une écriture de registre.
+- La question « laquelle des deux entités est servie » n'est pas tranchée ici.
+
+## 7. Suites
+
+`tools/2495-six-pages-fr-check.py` et `tools/test_458-derive-run-registry.py` sont câblés dans
+`.github/workflows/python-tools-tests.yml` ; les deux tournent sans base, sans réseau, sans artefact.

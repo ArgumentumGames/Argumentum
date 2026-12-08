@@ -167,24 +167,27 @@
 #        Le faux run_query refuse tout SQL non attendu : une derive des
 #        requetes fait echouer le test bruyamment, jamais passer des rangees
 #        fausses. Condition d'execution documentee dans la docstring du fichier.
-#    14. tools/test_458-derive-run-registry.py -- std-lib, offline, 5 cas, ~0.4 s.
+#    14. tools/test_458-derive-run-registry.py -- std-lib, offline, 6 cas, ~0.4 s.
 #        Execute tools/458-derive-run-registry.py (copie d'execution du registre,
 #        arbitrage ai-01 22/11 option iii) sur le registre officiel COMMITTE :
-#        empreinte de sortie epinglee, 22 retirees / 651 conservees, la carte
+#        empreinte de sortie epinglee, 21 retirees / 652 conservees, la carte
 #        existante garde ses champs hors Link, aucun -review survivant, et controle
 #        inverse (entree mutee d'un octet refusee). Aucune connexion, aucune base :
 #        la CI est le cas NOMINAL du rejouage du geste. Condition d'execution
 #        documentee dans la docstring du fichier.
-#    14 bis. tools/2495-six-pages-fr-check.py --self-test -- std-lib, offline, 8 controles,
+#    14 bis. tools/2495-six-pages-fr-check.py --self-test -- std-lib, offline, 13 mutants,
 #        ~0,1 s. Contrat du grain P24-95 (#2472), place ici parce qu'il lit le meme
-#        registre que le contrat 14 et complete son epinglage : les 14 cellules de la
+#        registre que le contrat 14 et complete son epinglage : les 17 cellules de la
 #        colonne fr ecrites par les textes des six pages du site sont epinglees par
 #        empreinte, plus la 15e (description du Poker leger, decision owner du 07/12 :
 #        deux jeux x deux PDF) epinglee a part, les 4 points reserves a l'owner gardent
-#        le texte servi, les 7 colonnes hors fr et les 658 valeurs fr non ecrites sont
-#        epinglees par digest,
+#        le texte servi, les 7 colonnes hors fr et les valeurs fr non ecrites sont
+#        epinglees par digest, la typographie fr tient sur TOUTE la colonne (P24-104),
+#        et depuis P24-107 les deux entites de la page d'accueil (22735AB5 / 39622E28)
+#        doivent garder le meme fr — l'appariement est un controle A PART des empreintes,
+#        deux empreintes justes pouvant s'ecarter si l'une est re-epinglee sans l'autre,
 #        et la forme des valeurs ecrites est controlee (pas de marquage markdown, pas
-#        de renvoi au brouillon, balisage HTML equilibre). Sept mutants, chacun vert
+#        de renvoi au brouillon, balisage HTML equilibre). Treize mutants, chacun vert
 #        quand la regle qu'il vise est neutralisee ; le registre tel quel est le
 #        temoin. Aucune base, aucun site demande : la pose en production (W2-54) est
 #        un autre geste. Cable par P24-95 (#2472).
@@ -826,11 +829,13 @@ jobs:
         run: python tools/test_458-derive-run-registry.py
 
       - name: Run the six-pages-fr contract (#2472 P24-95)
-        # 7 controles, std-lib, offline : le registre officiel relu par le contrat qui
-        # suit celui du deriveur (14 bis en tete de fichier). Les 14 cellules fr ecrites
-        # par le grain P24-95, les 4 points reserves a l'owner, les deux digests (colonnes
-        # hors fr, fr non ecrits) et la forme des valeurs ; six mutants, chacun vert quand
-        # la regle qu'il vise est neutralisee, le registre tel quel pour temoin.
+        # 13 mutants, std-lib, offline : le registre officiel relu par le contrat qui
+        # suit celui du deriveur (14 bis en tete de fichier). Les 17 cellules fr ecrites
+        # et la cellule derivee, epinglees par empreinte, les 4 points reserves a l'owner,
+        # les deux digests (colonnes hors fr, fr non ecrits), la typographie de toute la
+        # colonne fr, l'appariement des deux entites de la page d'accueil et la forme des
+        # valeurs ecrites ; chacun vert quand la regle qu'il vise est neutralisee, le
+        # registre tel quel pour temoin.
         run: python tools/2495-six-pages-fr-check.py --self-test
 
       - name: Run the cascade-drift round-trip contract (#458 P24-42)
