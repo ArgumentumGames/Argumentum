@@ -9,8 +9,12 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``38ac3d526acc67f3``,
-    état du 08/12 : P24-104 (#2472) applique la typographie fr au RESTE de la colonne `fr`
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``e60489f028609693``,
+    état du 08/12 : P24-107 (#2472) écrit dans 39622E28|Text, à l'octet près, la valeur `fr` de
+    22735AB5|Text — les deux entités servent la même page d'accueil, la seconde était restée au
+    texte d'avant la réécriture (-136 octets, une seule cellule, rangée conservée : la sortie
+    suit de -136) ; avant : ``38ac3d526acc67f3`` (P24-104 (#2472) applique la typographie fr au
+    RESTE de la colonne `fr`
     (55 cellules : 130 apostrophes typographiques + 31 insécables devant `?!:;` + 16 insécables
     dans les guillemets, +307 octets) et retire la phrase qui pendait de 2538A3F0|Text
     (-122 octets) : net +185 octets ; les 55 cellules sont toutes en rangée conservée, la sortie
@@ -34,8 +38,13 @@ Auto-checks (each one a STOP, exit non nul) :
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = e96671d6881a10962baf8e9ec0710e34d2e50b3d83d41273783ec033a13db536 (1 085 458 octets).
+  sha256 = 1ab5d009a0b7835b4d242dcea1be3f7dc0f92b7ca3cc86f6632bf4d01a978ab6 (1 085 322 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
+  - e60489f0… (1 094 600 octets) : celle en tête, P24-107 (#2472, 08/12) — 39622E28|Text reçoit
+    le texte `fr` de 22735AB5|Text (-136 octets) ; la cellule est dans une rangée CONSERVÉE :
+    sortie 1 085 458 -> 1 085 322 (-136) ; 673 -> 21 -> 652 inchangé ; contrôle cellule à
+    cellule de la dérivée : 1 cellule, aucune autre ; tools/2495-six-pages-fr-check.py apparie
+    désormais les deux cellules (PAIRS) ;
   - 38ac3d52… (1 094 736 octets) : celle en tête, P24-104 (#2472, 08/12) — typographie fr du
     reste de la colonne (55 cellules, +307 octets) et retrait de la phrase de 2538A3F0|Text
     (-122 octets) ; les 55 cellules sont toutes en rangée CONSERVÉE : sortie 1 085 273 ->
@@ -103,13 +112,18 @@ Historique, une empreinte de sortie par empreinte d'entrée :
     après le passage de la hauteur de l'iframe Brevo de 305 à 800 px dans les 16 cellules des deux rangées
     qui la portent (FB8362B1-…|Html et 1D949D90-…|Text ; 0 octet) — 673 -> 22 -> 651 inchangé, contrôle
     cellule à cellule de la dérivée : 16 cellules, les 16 du grain.
+  - e60489f0… (1 094 600 octets) : re-mesurée par po-2024 (P24-107, 08/12) après l'écriture, à
+    l'octet près, du texte `fr` de `22735AB5-…|Text` dans `39622E28-…|Text` (-136 octets) — les
+    deux entités servent la même page d'accueil ; 673 -> 21 -> 652 inchangé, contrôle cellule à
+    cellule de la dérivée entre l'avant et l'après : 1 cellule, `39622E28-…|Text` colonne `fr`,
+    aucune autre. Sortie : 1ab5d009… (1 085 322 octets).
 Toute autre valeur : STOP, et poster les deux sorties.
 """
 import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == '38ac3d526acc67f3', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == 'e60489f028609693', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
