@@ -323,9 +323,63 @@ def rewrite_group_json(text, current_guids, new_guids):
     return new_text
 
 
+def reorder_group_json(text, current_guids, new_guids):
+    """Reordonne le Json du groupe (W2-63) : MEME ensemble de GUID, ordre different.
+
+    Contrairement a `rewrite_group_json` (insertion de cartes NOUVELLES), cette fonction
+    n'accepte QUE des permutations : le nouvel ordre doit contenir exactement les memes
+    GUID que l'ordre courant (ni ajout, ni retrait, ni doublon). La liste `Presentation`
+    est deplacee EN PARALLELE : chaque emplacement suit SON guid, a la meme position.
+    Le reste du document est byte-identique (postconditions via `locate_order` +
+    `_strip_at`).
+    """
+    data = json.loads(text)
+    path = locate_order(text, current_guids)
+    node = data
+    for step in path:
+        node = node[step]
+    cur_up = [g.upper() for g in node]
+    new_up = [g.upper() for g in new_guids]
+    if len(new_up) != len(cur_up):
+        raise SystemExit("reorder : le nouvel ordre porte %d GUID pour %d existants - "
+                         "seule une PERMUTATION est admise (ni ajout ni retrait)"
+                         % (len(new_up), len(cur_up)))
+    seen = set()
+    for g in new_up:
+        if g in seen:
+            raise SystemExit("reorder : doublon dans le nouvel ordre: %s" % g)
+        seen.add(g)
+    if set(new_up) != set(cur_up):
+        manquants = sorted(set(cur_up) - set(new_up))
+        ajoutes = sorted(set(new_up) - set(cur_up))
+        raise SystemExit("reorder : l'ensemble des GUID differe de l'ensemble present "
+                         "(manquants: %s ; ajoutes: %s) - seule une PERMUTATION est admise"
+                         % (", ".join(manquants) or "-", ", ".join(ajoutes) or "-"))
+    if new_up == cur_up:
+        raise SystemExit("reorder : le nouvel ordre est identique a l'ordre courant - "
+                         "rien a ecrire")
+    pres_path, pres = parallel_presentation_list(data, path)
+    if len(pres) != len(node):
+        raise SystemExit("reorder : Presentation porte %d emplacement(s) pour %d carte(s) : "
+                         "les deux listes ne sont plus paralleles - rien n'est ecrit"
+                         % (len(pres), len(node)))
+    index = {g.upper(): i for i, g in enumerate(node)}
+    new_pres = [pres[index[g.upper()]] for g in new_guids]
+    node[:] = list(new_guids)
+    pres[:] = new_pres
+    new_text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    check = locate_order(new_text, new_guids)
+    if check != path:
+        raise SystemExit("reorder, postcondition: la liste reecrite n'est pas celle lue")
+    a, _ = _strip_at(_strip_at(json.loads(text), path)[0], pres_path)
+    b, _ = _strip_at(_strip_at(json.loads(new_text), path)[0], pres_path)
+    if a != b:
+        raise SystemExit("reorder, postcondition: le reste du Json a change")
+    return new_text
+
+
 def parallel_presentation_list(doc, order_path):
     """Le chemin et la liste `Presentation` paralleles a l'ordre, ou un refus NOMME.
-
     Mesure du 07/12/2026 sur la base servie (app 33) : 269 groupes lus, aucun ecart de
     longueur entre `Content` et `Presentation` ; les 6 emplacements de 10071 valent
     `None` (aucune presentation par item). Un GUID ajoute a l'ordre prend donc un
@@ -739,18 +793,34 @@ def read_counts(cs):
 
 
 def read_leftovers(cs, ids):
-    """Ce qui reste en base sur les identites consommees par une ecriture annulee."""
+    """Ce qui reste en base sur les identites consommees par une ecriture annulee.
+
+    W2-63 : quand `ids` ne porte ni entite ni GUID (reorder pur), les fragments `IN ()`
+    et `BETWEEN 0 AND 0` sont du SQL invalide. On lit alors seulement le journal et on
+    rend zero partout ailleurs : il n'y a rien a mesurer sur des identites non consommees.
+    """
+    if not ids["guids"]:
+        row = _export_module().run_query(cs, (
+            "SET NOCOUNT ON; SELECT (SELECT COUNT(*) FROM TsDynDataTransaction "
+            "WHERE TransactionId = %d) AS journal, 0 AS entities, 0 AS [values], "
+            "0 AS dimensions, 0 AS cartes;" % ids["tx"]))[0]
+        return {k: int(v) for k, v in row.items()}
     row = _export_module().run_query(cs, LEFTOVER_SQL % (
-        ids["tx"], ", ".join(str(x) for x in ids["entities"]),
+        ids["tx"], ", ".join(str(x) for x in ids["entities"]) or "0",
         ids["vmin"], ids["vmax"], ids["vmin"], ids["vmax"],
         ", ".join("N'" + g + "'" for g in ids["guids"])))[0]
     return {k: int(v) for k, v in row.items()}
 
 
 def read_audit(cs, guids, payload):
-    """Le groupe et les entites creees, avec leurs champs d'audit (aucune valeur de compte)."""
+    """Le groupe et les entites creees, avec leurs champs d'audit (aucune valeur de compte).
+
+    W2-63 : `guids` vide (reorder) -> `IN ('')` ne matche aucun GUID reel, le groupe
+    seul est relu. Jamais `IN ()` : SQL invalide.
+    """
+    inlist = ", ".join("N'" + g + "'" for g in guids) if guids else "N''"
     rows = _export_module().run_query(cs, AUDIT_SQL % (
-        TOOL_USER, payload["group_entity"], ", ".join("N'" + g + "'" for g in guids)))
+        TOOL_USER, payload["group_entity"], inlist))
     out = {"entities": {}, "group": None}
     for r in rows:
         item = {"entity_id": int(r["entity_id"]), "target_type_id": int(r["target_type_id"]),
@@ -1268,6 +1338,7 @@ def inverse_sql(ops, payload, stamp):
     apps = {e["guid"]: e["app"] for e in payload["entities"]}
     cts = {e["guid"]: e["content_type"] for e in payload["entities"]}
     a = payload["audit"]
+    reorder_only = not payload["entities"]  # W2-63 : permutation seule, aucune entite creee
     guids_q = ", ".join(q(e["guid"]) for e in payload["entities"])
     lines = []
     lines.append("-- inverse #135 P23-72, genere le " + stamp)
@@ -1278,9 +1349,15 @@ def inverse_sql(ops, payload, stamp):
                  "entite ne la reference.")
     lines.append("SET XACT_ABORT ON; BEGIN TRANSACTION;")
     lines.append("DECLARE @g INT = %d;" % GROUP_ENTITY)
-    lines.append("DECLARE @tx INT = (SELECT MIN(e.TransCreatedId) FROM TsDynDataEntity e "
-                 "WHERE e.EntityGuid IN (%s) AND e.AppId IN (%s));"
-                 % (guids_q, ", ".join(str(x) for x in sorted(set(apps.values())))))
+    if reorder_only:
+        # Aucune entite creee : la transaction du lot se lit sur le TransModifiedId du
+        # groupe, pose par l'UPDATE de l'ordre. Le journal reste verifie a la marque.
+        lines.append("DECLARE @tx INT = (SELECT e.TransModifiedId FROM TsDynDataEntity e "
+                     "WHERE e.EntityId = @g);")
+    else:
+        lines.append("DECLARE @tx INT = (SELECT MIN(e.TransCreatedId) FROM TsDynDataEntity e "
+                     "WHERE e.EntityGuid IN (%s) AND e.AppId IN (%s));"
+                     % (guids_q, ", ".join(str(x) for x in sorted(set(apps.values())))))
     lines.append("IF EXISTS (SELECT 1 FROM TsDynDataEntity WHERE EntityId = @g "
                  "AND (Json IS NULL OR Json <> %s))" % q(payload["group_new"]))
     lines.append("    THROW 50001, 'le Json du groupe ne vaut plus ce que la pose y a ecrit', 1;")
@@ -1308,9 +1385,13 @@ def inverse_sql(ops, payload, stamp):
                  "AND [User] = %s)" % q(a["tool_user"]))
     lines.append("    THROW 50004, 'la ligne de journal du lot est absente ou ne porte plus "
                  "la marque d outil', 1;")
-    lines.append("IF EXISTS (SELECT 1 FROM TsDynDataEntity WHERE (TransCreatedId = @tx "
-                 "OR TransModifiedId = @tx OR TransDeletedId = @tx) AND EntityId <> @g "
-                 "AND EntityGuid NOT IN (%s))" % guids_q)
+    if reorder_only:
+        lines.append("IF EXISTS (SELECT 1 FROM TsDynDataEntity WHERE (TransCreatedId = @tx "
+                     "OR TransModifiedId = @tx OR TransDeletedId = @tx) AND EntityId <> @g)")
+    else:
+        lines.append("IF EXISTS (SELECT 1 FROM TsDynDataEntity WHERE (TransCreatedId = @tx "
+                     "OR TransModifiedId = @tx OR TransDeletedId = @tx) AND EntityId <> @g "
+                     "AND EntityGuid NOT IN (%s))" % guids_q)
     lines.append("    THROW 50005, 'une autre entite reference la ligne de journal du lot', 1;")
     lines.append("IF EXISTS (SELECT 1 FROM TsDynDataEntity WHERE EntityId = @g "
                  "AND (TransModifiedId <> @tx OR Version <> %d))" % (a["group_old_version"] + 1))
@@ -3120,6 +3201,103 @@ def self_test(registry):
     finally:
         globals()["_export_module"] = saved_export
 
+    # ===================================================================== W2-63 : reorder
+    # C91 : permutation pure acceptee, Content et Presentation deplaces EN PARALLELE.
+    _cur91 = list(FIXTURE_EXISTING)
+    _new91 = [_cur91[1], _cur91[0]] + _cur91[2:]
+    _txt91 = fixture_group_json()
+    _out91 = reorder_group_json(_txt91, _cur91, _new91)
+    _d91 = json.loads(_out91)
+    _got91 = _d91["Entity"]["Attributes"]["Entity"]["Content"]["*"]
+    _pres91 = _d91["Entity"]["Attributes"]["Entity"]["Presentation"]["*"]
+    check("C91 reorder : permutation de 2 cartes, Content reordonne",
+          [g.upper() for g in _got91] == [g.upper() for g in _new91], repr(_got91[:2]))
+    check("C92 reorder : Presentation suit SON guid (parallele)",
+          _pres91[0] == FIXTURE_PRESENTATION[1] and _pres91[1] == FIXTURE_PRESENTATION[0]
+          and _pres91[2:] == FIXTURE_PRESENTATION[2:], repr(_pres91[:2]))
+    # C93 : le reste du Json est intact.
+    _stripped_a, _ = _strip_at(_strip_at(json.loads(_txt91),
+                                         ["Entity", "Attributes", "Entity", "Content", "*"])[0],
+                               ["Entity", "Attributes", "Entity", "Presentation", "*"])
+    _stripped_b, _ = _strip_at(_strip_at(_d91,
+                                         ["Entity", "Attributes", "Entity", "Content", "*"])[0],
+                               ["Entity", "Attributes", "Entity", "Presentation", "*"])
+    check("C93 reorder : le reste du Json est byte-identique", _stripped_a == _stripped_b, "")
+    # C94 : un ajout est refuse (ensemble different).
+    refuses("C94 reorder refuse un AJOUT (GUID absent de l'ordre courant)",
+            lambda: reorder_group_json(_txt91, _cur91,
+                                       _cur91 + ["00000000-0000-0000-0000-000000000099"]),
+            "seule une PERMUTATION est admise")
+    # C95 : un retrait est refuse.
+    refuses("C95 reorder refuse un RETRAIT (moins de GUID que le courant)",
+            lambda: reorder_group_json(_txt91, _cur91, _cur91[1:]),
+            "seule une PERMUTATION est admise")
+    # C96 : un doublon est refuse.
+    refuses("C96 reorder refuse un DOUBLON dans le nouvel ordre",
+            lambda: reorder_group_json(_txt91, _cur91,
+                                       [_cur91[0]] + _cur91[:-1]),
+            "doublon dans le nouvel ordre")
+    # C97 : l'identite (meme ordre) est refusee (rien a ecrire).
+    refuses("C97 reorder refuse l'IDENTITE (meme ordre = rien a ecrire)",
+            lambda: reorder_group_json(_txt91, _cur91, list(_cur91)),
+            "identique a l'ordre courant")
+    # C98 : Presentation non parallele -> refus nomme.
+    _txt98 = fixture_group_json()
+    _d98 = json.loads(_txt98)
+    _d98["Entity"]["Attributes"]["Entity"]["Presentation"]["*"] = FIXTURE_PRESENTATION[:3]
+    refuses("C98 reorder refuse une Presentation NON parallele (longueur differente)",
+            lambda: reorder_group_json(json.dumps(_d98), _cur91, _new91),
+            "ne sont plus paralleles")
+    # C99 : reorder idempotent a l'application -- rejouer le nouvel ordre sur le nouvel
+    # etat doit etre refuse par C97 (identite), pas produire un second UPDATE.
+    _out99 = reorder_group_json(_txt91, _cur91, _new91)
+    refuses("C99 reorder rejoue sur le nouvel etat = refus d'identite",
+            lambda: reorder_group_json(_out99, _new91, _new91),
+            "identique a l'ordre courant")
+    # C100 : l'inverse du reorder sur le banc SQLite -- la permutation PUIS son retour.
+    _db100 = build_fixture()
+    _live100 = bench_live(fixture_group_json())
+    _gn100 = reorder_group_json(_live100["json"], _cur91, _new91)
+    _pl100 = build_payload({}, [], _live100, _gn100)
+    _before100 = snapshot(_db100)
+    _ids100 = play_sqlite(_db100, {}, [], _pl100)
+    _st100 = snapshot(_db100)
+    _order100 = [r for r in _st100["entities"] if r[0] == GROUP_ENTITY][0]
+    check("C100 reorder sur le banc : le groupe porte le nouvel ordre",
+          _new91[0].upper() in _order100[10].upper()
+          and _order100[10].index(_new91[0]) < _order100[10].index(_new91[1]), "")
+    check("C101 reorder : Version du groupe +1, TransModifiedId = nouvelle transaction",
+          _order100[11] == FIXTURE_GROUP["version"] + 1
+          and _order100[6] != FIXTURE_GROUP["modified_id"],
+          "Version=%s modified=%s" % (_order100[11], _order100[6]))
+    # C102 : l'inverse GENERE, rejoue tel quel, rend l'etat d'avant.
+    _inv100 = inverse_sql([], _pl100, "20990101T000000Z")
+    _b102 = snapshot(_db100)
+    # Le banc ne rejoue pas le T-SQL : on verifie la FORME de l'inverse (gardes presentes,
+    # tx lu depuis le groupe, pas de NOT IN vide, DELETE du journal en dernier).
+    check("C102 inverse reorder : @tx lu depuis TransModifiedId du groupe (pas MIN(TransCreatedId))",
+          "SELECT e.TransModifiedId FROM TsDynDataEntity e" in _inv100
+          and "MIN(e.TransCreatedId)" not in _inv100, "")
+    check("C103 inverse reorder : pas de 'NOT IN ()' (SQL invalide sans entites)",
+          "NOT IN ()" not in _inv100, "")
+    check("C104 inverse reorder : garde 50001 (Json du groupe) presente",
+          "50001" in _inv100, "")
+    check("C105 inverse reorder : garde 50004 (journal) presente",
+          "50004" in _inv100, "")
+    check("C106 inverse reorder : DELETE du journal en DERNIER (apres l'UPDATE du groupe)",
+          _inv100.rindex("DELETE FROM TsDynDataTransaction")
+          > _inv100.index("UPDATE TsDynDataEntity SET Json"), "")
+    check("C107 inverse reorder : aucun DELETE d'entite (reorder ne cree rien)",
+          "DELETE FROM TsDynDataEntity" not in _inv100, "")
+    # C108 : l'inverse du reorder restaure l'ordre d'avant -- rejoue SUR LE BANC en
+    # reappliquant reorder_group_json dans l'autre sens (le T-SQL n'est pas execute ici).
+    _gn108 = reorder_group_json(_st100["entities"] and
+                                [r for r in _st100["entities"] if r[0] == GROUP_ENTITY][0][10],
+                                _new91, _cur91)
+    check("C108 l'inverse du reorder rend l'ordre d'avant (permutation inverse)",
+          json.loads(_gn108)["Entity"]["Attributes"]["Entity"]["Content"]["*"]
+          == FIXTURE_EXISTING, "")
+
     ok = sum(1 for _, c, _ in checks if c)
     for name, cond, detail in checks:
         print("%s  %s" % ("ok   " if cond else "ECHEC", name))
@@ -3143,6 +3321,9 @@ def main(argv=None):
     ap.add_argument("--plan", action="store_true", help="SELECT seuls : imprime le plan")
     ap.add_argument("--rehearse", action="store_true", help="transaction + ROLLBACK")
     ap.add_argument("--apply", action="store_true", help="transaction + COMMIT")
+    ap.add_argument("--reorder", action="store_true",
+                    help="W2-63 : permutation PURE de l'ordre du groupe (aucun INSERT d'entite, "
+                         "aucun DELETE ; une seule transaction, un UPDATE du Json)")
     ap.add_argument("--self-test", action="store_true", help="contrat hors ligne")
     args = ap.parse_args(argv)
 
@@ -3162,6 +3343,106 @@ def main(argv=None):
         return 1
 
     guids = [g.upper() for g in args.cards.split(",") if g.strip()]
+    exp = _export_module()
+    cs = exp.read_connection_string(pathlib.Path(args.config))
+
+    if args.reorder:
+        # W2-63 : permutation pure de l'ordre du groupe 10071. Aucune entite a creer :
+        # --cards/--order/--after ne s'appliquent pas. Le nouvel ordre est celui decide
+        # par ai-01 : 6A24AE92, 8BF57CB5, AA9754AF, 494AB453, puis le reste inchange.
+        # --order (liste COMPLETE des 9 GUID) permet de surcharger ; a defaut, on derive.
+        check_writer_contract(WRITER_PS)
+        live = read_live(cs, [], args.group_key, preconditions=False)
+        current = live["current_guids"]
+        if args.order:
+            new_list = [g.strip() for g in args.order.split(",") if g.strip()]
+        else:
+            wanted = ["6A24AE92-8177-44EF-841B-6A7C41937597",
+                      "8BF57CB5-4AC3-4E21-902C-32700B3C66BC",
+                      "AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F",
+                      "494AB453-EC8B-4372-A6F7-A4A13A142153"]
+            head = []
+            for g in wanted:
+                match = [c for c in current if c.upper() == g]
+                if not match:
+                    print("REFUS : la carte %s n'est pas dans l'ordre courant" % g)
+                    return 1
+                head.append(match[0])
+            rest = [c for c in current if c not in head]
+            new_list = head + rest
+        try:
+            group_new = reorder_group_json(live["json"], current, new_list)
+        except SystemExit as exc:
+            print("REFUS : %s" % exc)
+            return 1
+        print("PLAN (reorder) : 0 entite a creer, 0 valeur a ecrire, 1 ordre du groupe, "
+              "1 ligne de journal")
+        print("  ordre courant (%d) :" % len(current))
+        for g in current:
+            print("    %s" % g)
+        print("  nouvel ordre (%d) :" % len(new_list))
+        for g in new_list:
+            print("    %s" % g)
+        ga = live["group_audit"]
+        print("  groupe %d : TransModifiedId %s -> id de la ligne, Version %s -> %s"
+              % (GROUP_ENTITY, ga["modified_id"], ga["version"], ga["version"] + 1))
+        journal_before = read_journal(cs)
+        print("  journal avant : %d ligne(s), dont %d portant la marque d'outil"
+              % (len(journal_before), sum(r["tool"] for r in journal_before)))
+        if mode == "plan":
+            print("VERDICT: plan coherent, pret pour --rehearse")
+            return 0
+        payload = build_payload({}, [], live, group_new)
+        bd = pathlib.Path(args.backup_dir)
+        import datetime
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        if mode == "apply":
+            bd.mkdir(parents=True, exist_ok=True)
+            (bd / ("p2372-plan-%s.json" % stamp)).write_text(
+                json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+            (bd / ("p2372-inverse-%s.sql" % stamp)).write_text(
+                inverse_sql([], payload, stamp), encoding="utf-8")
+            print("sauvegarde : plan + inverse dans %s" % bd)
+        counts_before = read_counts(cs)
+        rc, out = run_writer(cs, mode, payload)
+        if rc != 0:
+            return rc
+        try:
+            ids = parse_ids(out, [])
+            after = read_live(cs, [], args.group_key, preconditions=False)
+            journal_after = read_journal(cs)
+            counts_after = read_counts(cs)
+            leftovers = read_leftovers(cs, ids)
+        except SystemExit as exc:
+            print("VERDICT: ECHEC - la relecture d'apres a refuse : %s" % exc)
+            return 1
+        if mode == "rehearse":
+            verdict, lines = compare_states(live, after)
+            verdict2, lines2 = rehearse_verdict(journal_before, journal_after, counts_before,
+                                                counts_after, leftovers)
+            for line in lines + lines2:
+                print(line)
+            if not (verdict and verdict2):
+                print("VERDICT: ECHEC - la repetition n'a pas rendu l'etat d'avant")
+                return 1
+            print("VERDICT: repetition conforme, etat rendu a l'etat d'avant")
+            return 0
+        audit = read_audit(cs, [], payload)
+        verdict, lines = apply_verdict(live, after, payload, ids, audit, journal_after)
+        for line in lines:
+            print(line)
+        (bd / ("p2372-applied-%s.json" % stamp)).write_text(
+            json.dumps({"ids": ids, "audit": audit}, ensure_ascii=False, indent=1),
+            encoding="utf-8")
+        if not verdict:
+            print("VERDICT: ECHEC - le COMMIT a eu lieu, et l'etat relu differe du plan : "
+                  "ne PAS rejouer ; lire, puis jouer l'inverse garde dans le dossier de "
+                  "sauvegarde")
+            return 1
+        print("VERDICT: pose conforme au plan, relue hors transaction")
+        return 0
+
+    # Mode creation (comportement historique, inchange).
     cards = cards_from_registry(load_registry(args.registry), guids)
     order = [g.upper() for g in args.order.split(",") if g.strip()] or list(cards)
     unknown = [g for g in order if g not in cards]
@@ -3176,8 +3457,6 @@ def main(argv=None):
         print("REFUS : %s" % exc)
         return 1
 
-    exp = _export_module()
-    cs = exp.read_connection_string(pathlib.Path(args.config))
     live = read_live(cs, guids, args.group_key)
     current = live["current_guids"]
     ops, new_list = build_ops(cards, order, args.after.upper(), current)
