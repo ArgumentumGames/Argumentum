@@ -4,11 +4,17 @@
 |---|---|
 | **Lot** | P23-08 (pool #458) |
 | **Lane** | `myia-po-2023:Argumentum` |
-| **Date** | 2026-11-25 |
-| **Base** | master `64a81a5d` |
-| **Statut** | PR en **brouillon** — à ne pas merger avant #2132 (porte du pool #458) |
+| **Date** | 2026-11-25 (mesures) · **mise à jour 2026-12-08** |
+| **Base** | mesures du 25/11 : master `64a81a5d` · branche **rebasée le 08/12** sur master `1c8b5bd2` (merge `2e3b60d1`, 0 conflit) |
+| **Statut** | **PR ouverte, plus en brouillon.** Repli **retenu** par ai-01 le 08/12 ([#1369 c.7506082471](https://github.com/ArgumentumGames/Argumentum/issues/1369#issuecomment-7506082471)) : il entre sur `master` **avant** P23-71. La porte #2132 ne s'applique plus à ce lot. |
 
-**Ce qui est demandé à ai-01 :** le verdict visuel. Ce siège n'a pas la vision (le proxy retire les images) : **rien n'a été regardé**, tout a été mesuré par programme. Les planches sont ici, réduites ; les PNG de contrôle en pleine résolution sont sur `G:\Mon Drive\MyIA\Argumentum\repli-1369-20261125\`.
+**Ce qui est demandé à ai-01 :** le verdict visuel — **rendu le 08/12 : « Rules_07 sans illustration : acceptable »**. Ce siège n'a pas la vision (le proxy retire les images) : **rien n'a été regardé**, tout a été mesuré par programme. Les planches sont ici, réduites ; les PNG de contrôle en pleine résolution sont sur `G:\Mon Drive\MyIA\Argumentum\repli-1369-20261125\`.
+
+**Mise à jour du 2026-12-08 — ce que la décision change dans ce document.** Trois corrections, le retrait lui-même étant inchangé (un seul chemin JSON, la clé `css` : 20 401 → 18 683 caractères, 35 autres clés identiques) :
+
+1. **Périmètre : 16 PDF, pas 8** (§3). Depuis #2548, le document **`Argumentum_TarotCards_Print&Play_A4_fr.pdf`** (activé) déclare lui aussi `KnownDataSets.Rules` **et le même gabarit** — mesuré le 08/12 sur la tête, `WebBasedGeneratorConfig.cs` l. 268-273 et l. 660. S'ajoutent donc 8 PDF Print & Play A4 complets aux 8 Tarot.
+2. **Statut : plus de brouillon, plus de porte #2132** (ci-dessus).
+3. **Verdict visuel rendu par ai-01** (ci-dessus) ; les revues de structure (NanoClaw `6235474631`, po-2024 `6238335081`) sont favorables sur le retrait, avec cette mise à jour du dossier comme seule condition avant fusion.
 
 ---
 
@@ -65,7 +71,9 @@ La règle est remplacée par une pierre tombale qui garde le mécanisme document
 
 ## 3. Périmètre : les PDF qui changeront à la prochaine régénération
 
-**Méthode** : les 12 `CardSetDocumentConfig` de `WebBasedGeneratorConfig.cs` (l. 468 et suivantes) lus en découpant les accolades — 10 activés. **Un seul** document activé déclare `KnownCardSets.Rules` : `Argumentum_TarotCards_fr.pdf`, avec 7 traductions.
+**Méthode** : les 12 `CardSetDocumentConfig` de `WebBasedGeneratorConfig.cs` (l. 468 et suivantes) lus en découpant les accolades — 10 activés. **Un seul** document activé déclare `KnownCardSets.Rules` : `Argumentum_TarotCards_fr.pdf`, avec 7 traductions. *(Mesure du 25/11, exacte à cette date.)*
+
+**Correction du 08/12 — deux documents activés, donc 16 PDF.** Depuis **#2548** (décision owner du 07/12), un second document activé porte les règles : **`Argumentum_TarotCards_Print&Play_A4_fr.pdf`** (`Enabled = true`, `DocumentFormat = PrintAndPlay`) déclare le CardSet **`RulesPrintAndPlayFull`**, lequel pointe sur `DataSet = KnownDataSets.Rules` **et sur le même gabarit** `Cards/Rules/Argumentum_Rules_fr.json` (`WebBasedGeneratorConfig.cs` l. 268-273 ; document l. 660). Le retrait frappe donc **8 Tarot + 8 Print & Play A4 = 16 PDF** — une carte Rules_07 sans bande dans les deux familles de documents, dans les 8 langues. `TarotCards_2_fr` et `TarotCards_3_fr` déclarent aussi `Rules` mais sont `Enabled = false` (l. 1022 et 1071) : hors périmètre. ⚠️ **Nature de ce chiffre** : le périmètre est **lu dans la configuration**, pas mesuré par un rendu — voir §8 point 8.
 
 | PDF publié (release `v2.0.0-review`) | Taille (o) | `updatedAt` |
 |---|---:|---|
@@ -78,9 +86,11 @@ La règle est remplacée par une pierre tombale qui garde le mécanisme document
 | `Argumentum_TarotCards_ru.pdf` | 62 732 498 | 2026-09-30T07:57:30Z |
 | `Argumentum_TarotCards_zh.pdf` | 69 390 488 | 2026-09-30T07:58:27Z |
 
+*(Table du 25/11 : les 8 Tarot. **Les 8 `Argumentum_TarotCards_Print&Play_A4_{lang}.pdf` s'y ajoutent depuis la correction du 08/12** — le document n'existait pas dans le périmètre du lot le 25/11, il vient de #2548. Leurs tailles et dates ne sont pas reportées ici : elles n'ont pas été mesurées.)*
+
 **Où** : les Rules ouvrent le deck (15 cartes), donc Rules_07 est la **page 7** de chacun. Mesuré sur le PDF `fr` publié (Ghostscript, pages 1 à 15) : la bande du pilote (88–94 % de la hauteur) mesure une luminance de **71,3 en page 7**, sous une zone blanche (255,0) ; les 13 autres pages de règles mesurent **251,2**. La couverture (page 1) a bien un pied sombre (52,2) mais **sans blanc au-dessus** (97,7) : le critère apparié « bande sombre **et** blanc juste au-dessus » la laisse hors jeu. La position en page 7 n'est pas mesurée pour les 7 autres langues (elle découle de la définition du document).
 
-**Hors périmètre, et mesuré** : `RulesPrintAndPlay` (2 documents activés ⇒ 16 PDF `…Print.Play…`) partage le même gabarit, mais son CSV (`Argumentum Rules - Cards Print and Play.csv`) **n'a pas** de colonne `variant_class`. Ses 7 images (6 faces + 1 dos) ont été rendues dans les deux passes : **7 identiques**.
+**Hors périmètre, et mesuré** : le Print & Play **allégé** — document `Argumentum_TarotCards_Print&Play_Light_A4_fr.pdf`, `Enabled = true`, 7 traductions ⇒ **8 PDF** — partage le même gabarit, mais son CSV (`Argumentum Rules - Cards Print and Play.csv`) **n'a pas** de colonne `variant_class`. Ses 7 images (6 faces + 1 dos) ont été rendues dans les deux passes : **7 identiques**. *(Précision du 08/12 : le gabarit est bien le même pour les trois CardSets `Rules`, `RulesPrintAndPlayFull` et `RulesPrintAndPlay` — l. 110, 231 et 272 — mais seule une valeur de `variant_class` peut porter la classe `cover-bingo`. Le P&P allégé n'en a aucune, donc la règle retirée ne s'y appliquait pas : c'est le CSV qui l'exclut, pas le gabarit.)*
 
 ## 4. La déclaration de police morte (commit A)
 
@@ -120,7 +130,7 @@ puis `[HARVEST-FAILURE] Card set 'Rules-Print&Play' / 'fr' failed and was skippe
 | 2 | master − `@font-face` mort | **22** | `Generation finished.` |
 | 3 | passe 2 − `card.cover-bingo safe` | **22** | `Generation finished.` |
 
-Le commit A est **indépendant** du reste : si une régénération doit avoir lieu avant la sortie de #2132, il peut être repris seul (premier commit de la branche).
+Le commit A est **indépendant** du reste : il peut être repris seul (premier commit de la branche). *(Mise à jour 08/12 : la question « faut-il le reprendre seul avant #2132 ? » est **sans objet** — la décision du 08/12 [c.7506082471](https://github.com/ArgumentumGames/Argumentum/issues/1369#issuecomment-7506082471) fait entrer les deux commits ensemble, avant P23-71, et la porte #2132 ne s'applique plus à ce lot.)*
 
 ## 5. A/B pixel — ce qui change exactement
 
@@ -183,6 +193,8 @@ python make_sheets.py <racine>          # racine = dossier des passes + pub/
 2. **Debug uniquement** ; le chemin Release n'a pas été exécuté.
 3. **Aucune image n'a été regardée** sur ce siège : le verdict visuel est à ai-01.
 4. Les quatre **DINPro restent sur `fonts.cdnfonts.com`** (200 le 25/11). Un 403 de cet hôte reproduirait l'échec du §4 — c'est le sujet de fond de #1485, pas de ce lot.
-5. **Aucun PDF n'est régénéré ici** : le lot livre le retrait et son rendu de contrôle, pas les 8 PDF.
+5. **Aucun PDF n'est régénéré ici** : le lot livre le retrait et son rendu de contrôle, pas les **16 PDF** du périmètre corrigé (8 Tarot + 8 Print & Play A4 complets, §3).
 6. L'asset **`cover-bingo.png` (1 640 150 o) reste dans le dépôt**, désormais sans aucune référence CSS. Sa suppression est une décision #1472 / owner, pas de ce lot (aucune suppression sans preuve de préservation).
 7. **La page publiée n'est pas un oracle pixel pour un rendu pipeline** — mesuré, et c'est un résultat négatif qu'il vaut mieux écrire que taire. Comparées à 300 dpi (même géométrie, 826×1417), la page du PDF publié et le PNG du pipeline diffèrent massivement **même sur une carte que rien n'a touchée** : page 6 = 314 464 px différents (dont 113 182 à ≥ 32 niveaux, max 255), page 8 = 209 619 px (10 698 forts). Le chemin couleur du PDF publié domine l'écart : cette comparaison ne mesure donc pas #1369, et elle n'établit pas non plus que « avant » égale la carte publiée. Ce qui traverse les deux chemins, et que j'utilise, est la **luminance** : bande à 249,5 sur les pages publiées 6 et 8 contre 249,4 sur les PNG du pipeline, et 71,1 sur la page 7 publiée contre 68,9 sur le rendu « avant ». C'est ce chiffre-là qui établit que la bande est bien présente dans le PDF publié.
+8. **Les 8 PDF Print & Play A4 complets sont dans le périmètre par lecture de configuration, pas par mesure** (ajouté le 08/12, réserve P3 de la contre-revue po-2024). Les trois passes du §4–§6 rendent `Rules` et le P&P **allégé** (22 images) ; le CardSet `RulesPrintAndPlayFull` n'a été rendu dans aucune. Même CSV, même gabarit ⇒ le même retrait est attendu, mais **aucun pixel ne le montre** — c'est une déduction de configuration, et le rendu de contrôle à la prochaine régénération le confirmera ou l'infirmera.
+9. **Trois jeux de chiffres pour la luminance de la bande, et un seul est joint** (ajouté le 08/12, réserve P3 de po-2024). §3 : bande **71,3**, zone blanche **251,2** (lecture Ghostscript directe sur le PDF publié) ; §6 : **71,9 / 250,7 / 250,7** sur les pages 6-7-8 (planche `pdf-publie-p06-a-p08.png`, reprise dans `controles-planches.json`) ; §8.7 : **71,1** et **249,5** (pages publiées 6 et 8). Les deux premiers sont dans une pièce jointe, **le troisième non** — c'est pourtant lui qui établit que la bande est dans la page 7 publiée. Les trois proviennent d'instruments différents (lecture directe contre planche réduite), l'écart porte sur la zone blanche (249,5 / 250,7 / 251,2) **pas sur le verdict** : la bande reste autour de 71 contre environ 250 dans les trois lectures. À re-sourcer si l'un de ces chiffres doit servir de témoin chiffré.
