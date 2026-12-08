@@ -7,10 +7,23 @@
 
 `AssertNoAttemptExpired(elapsed, server)` exigeait `elapsed < UtilityExtensions.HttpDownloadTimeout`
 (30 s). Son intention était juste — repérer une tentative que le serveur **lit et ne répond jamais**,
-seul cas où le client attend tout le timeout alors que `RequestCount` reste à 3. Son instrument ne
-l'était pas : sur un agent CI chargé, le test du 503 persistant a pris **32,142 s sans qu'aucune
-tentative n'expire** (run `47996378089`). La lenteur venait du runner, pas du code de production, et
-la garde a transformé un retard d'ordonnancement en test rouge.
+un cas que `RequestCount` ne voit pas. Son instrument ne l'était pas.
+
+Run `47996378089`, tentative 1, jambe Debug — lu dans le journal du job, puis relu à la contre-revue
+(§ 4 bis) :
+
+- le test tombé est celui des 30 itérations, `RetriesDroppedConnection_…`, en **54 s** au total ; les
+  deux tests des 503 sont passés (5 s et 232 ms) ;
+- **un seul de ses appels a duré 32,142 s, et aucune tentative n'a expiré** : 90 requêtes sur
+  90 connexions, 60 tentatives en échec, toutes `HttpRequestException`, aucun
+  `TaskCanceledException` dans tout le journal ; la première tentative de cet appel est rendue
+  27,659 s après le début de l'appel, la deuxième plus longue tentative des 29 autres appels dure
+  4,423 s (dérivées de l'horloge du logger) ;
+- la garde est donc rouge alors que sa prémisse — « l'appel est long parce qu'une tentative a
+  expiré » — est fausse. C'est le défaut de l'instrument.
+
+La cause de ces 27,659 s et la charge de l'agent à cet instant ne sont pas mesurées ; la suite est
+dans #2499 (rouvert le 2026-12-08).
 
 Formulé autrement : **une durée est une propriété de la machine ; elle ne peut pas témoigner d'une
 propriété du code.**
@@ -24,8 +37,11 @@ requêtes que le serveur s'est engagé à répondre.
   sont dans son socket ; un compteur incrémenté **après** `Send` peut retarder d'une tranche
   d'ordonnanceur sur ce retour — exactement la classe de course que #2499 avait retirée de ce banc.
   L'ordre inverse rouvrirait un test instable, dans l'autre sens ;
-- une requête lue et jamais répondue laisse donc ce compteur **un cran sous** `RequestCount`, quelle
-  que soit la charge ;
+- une requête **à répondre**, que le banc lit et ne répond pas, laisse donc ce compteur **un cran
+  sous** `RequestCount`, quelle que soit la charge. Une requête **à couper**, que le banc ferme en
+  retard, n'est pas vue par lui : le client prend une expiration, le code de production rejoue, et le
+  compteur garde sa valeur attendue (mesuré par la contre-revue, M3 au § 4 bis). C'est le
+  comportement voulu : la garde juge le banc, pas la vitesse du runner ;
 - fenêtre résiduelle déclarée dans le code : une réponse « engagée » dont l'écriture échoue ensuite.
   Elle est couverte par les assertions sur le payload et sur le nombre de requêtes, que le même
   incident déplace.
@@ -64,11 +80,31 @@ compteur au lieu d'une durée.
 Restauration par `cp` depuis une sauvegarde (jamais `git checkout --`), vérifiée par empreinte :
 `7afc641a…` avant et après, `P24106_SILENT_THIRD` : 0 occurrence.
 
+## 4 bis. Contre-revue (po-2023, 2026-12-08) — trois mutants sur une copie jetable
+
+Mesuré par la contre-reviseur, non rejoué par moi :
+
+| Mutant | Résultat |
+|---|---|
+| M1 — la 3ᵉ requête lue, jamais répondue (test des 503 persistants) | rouge : `AnsweredCount` 2 au lieu de 3 ; `RequestCount` = 3 et payload nul passent |
+| M2 — le chemin de coupure ignoré (les six tests) | 2 échecs, 4 réussites (164 ms et 196 ms : l'ancienne garde les aurait laissés verts) |
+| M3 — une requête **à couper** que le banc ferme 31 s plus tard (test des 30 itérations) | une expiration `HttpClient.Timeout`, rejeu réussi en 3ᵉ tentative, test **vert** : `AnsweredCount` = 30, `RequestCount` = 90 |
+
+M3 est la forme de l'incident CI — même test, « 90 request(s) on 90 connection(s) », un appel au-dessus
+de 30 s — **avec** une expiration cette fois. L'ancienne garde y aurait rougi ; la nouvelle est verte
+parce que le code de production a rejoué jusqu'au payload. Le correctif couvre donc aussi la classe où
+une tentative expire : c'est l'argument le plus fort de cette fiche, et il ne dépend pas de l'absence
+d'expiration du §1.
+
 ## 5. Ce qui n'est pas démontré ici
 
 - **L'indépendance à la charge n'est pas reproduite localement** : je ne sais pas fabriquer un runner
   affamé. L'argument est structurel (la garde ne lit plus d'horloge) et s'appuie sur la mesure du
-  08/12 (32,142 s sans expiration). Le contrôle ci-dessus prouve l'autre moitié : la dent est intacte.
+  08/12 (un appel à 32,142 s sans expiration, §1). Le contrôle ci-dessus prouve l'autre moitié : la
+  dent est intacte.
+- **La cause de l'appel à 32,142 s n'est pas établie** : le journal dit qu'aucune tentative n'a
+  expiré, pas pourquoi la première a mis 27,659 s. La charge de l'agent n'est pas mesurée. Les deux
+  sont suivies dans #2499.
 - Aucun changement de code de production ; le correctif est dans le banc.
 
 ## 6. Suites

@@ -244,22 +244,31 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// that REACHES the server and is never answered leaves RequestCount = 3 and a null payload
 		/// once the HttpClient timeout has run out — the persistent-503 test stayed green, 30 s later.
 		/// P24-106 — the first discriminant was the CALL DURATION ("an attempt that expires costs the
-		/// whole timeout, so a call where none does returns after its retries only"). On a loaded CI
-		/// agent the persistent-503 test took 32.142 s with NO attempt expired (run 47996378089): the
-		/// machine, not the production code, had been slow, and the guard turned a scheduling delay
-		/// into a red test. Duration is a property of the runner; it cannot witness a property of the
-		/// code. The discriminant is now a SERVER-SIDE FACT — how many requests the server committed to
-		/// answering — so the assertion is the same on an idle workstation and on a starved agent.
+		/// whole timeout, so a call where none does returns after its retries only"). Counter-review of
+		/// #2568, then re-measured at the source: in run 47996378089 (attempt 1, Debug leg) the test
+		/// that went red is the 30-iteration witness below, in 54 s, and ONE of its calls lasted
+		/// 32.142 s with NO attempt expired — 90 requests on 90 connections, 60 failed attempts all
+		/// HttpRequestException, not one TaskCanceledException in the job log, the first attempt of
+		/// that call returning 27.659 s after the call began (derived from the logger's clock); the
+		/// two 503 tests passed (5 s and 232 ms). The guard was red while its premise — "the call is
+		/// long because an attempt expired" — was false. Duration is a property of the runner; it
+		/// cannot witness a property of the code. The discriminant is now a SERVER-SIDE FACT — how many
+		/// requests the server committed to answering — so the assertion reads the same on an idle
+		/// workstation and on a slow agent.
+		/// What the count does NOT see, and why that is wanted: a request the bench had to DROP and
+		/// closes late lets the client take one expiry; production retries through and the count keeps
+		/// its expected value (counter-review M3, measured by the reviewer: one expiry, test green).
+		/// The guard judges the bench, not the runner's speed.
 		/// <paramref name="elapsed"/> is carried for the failure MESSAGE only and is never asserted:
 		/// that is the whole point of P24-106.
 		/// </summary>
 		private static void AssertNoAttemptLeftUnanswered(int expectedAnswers, FlakyServer server, TimeSpan elapsed)
 		{
 			server.AnsweredCount.Should().Be(expectedAnswers,
-				$"{Report(server, elapsed)}: every attempt the server read must have been answered — an attempt " +
-				$"that expires leaves its request read and unanswered, which is the only way the client " +
-				$"waits for the whole HttpClient timeout; the count is a server-side fact, not a duration, " +
-				$"so a loaded machine cannot make it fail");
+				$"{Report(server, elapsed)}: every request the bench had to ANSWER was answered — a request " +
+				$"the server reads and never answers is invisible to the request count and makes the client " +
+				$"wait for the whole HttpClient timeout; the count is a server-side fact, not a duration, " +
+				$"so a slow machine cannot make this assertion fail");
 		}
 
 		/// <summary>Wall-clock time of one download call, to carry it into the failure messages.</summary>
@@ -324,9 +333,12 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			/// <summary>
 			/// P24-106: requests the server has committed to answering (the count is taken BEFORE the
 			/// response is written). It is the load-independent witness that replaced the call duration:
-			/// a request the server read and never answered leaves this count one short of
-			/// <see cref="RequestCount"/>, whatever the machine's load, whereas the duration said the
-			/// same thing only when the runner was idle. Counting at commitment rather than after the
+			/// a request the server read and had to answer, and never answered, leaves this count one
+			/// short of <see cref="RequestCount"/>, whatever the machine's load, whereas the duration
+			/// said the same thing only when the runner was idle. A request the bench had to DROP is not
+			/// counted here by design: closed late, it costs the client one expiry and production
+			/// retries through, so the count keeps its expected value and the test stays green
+			/// (counter-review M3). Counting at commitment rather than after the
 			/// write removes a race the other order would introduce: the client holds its response as
 			/// soon as the bytes are in its socket, and a counter incremented after <c>Send</c> can lag
 			/// that return by a scheduler slice — the very class of race #2499 removed from this bench.
