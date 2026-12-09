@@ -127,5 +127,6 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `18` | [`2457-p24-78-proposition-pr-2026-12-08.md`](2457-p24-78-proposition-pr-2026-12-08.md) | 2026-12-08 | `current` | Proposition -> PR : l'outil hors ligne (35 cas, 16 mutants, numstat 3/2 sur le corpus reel) ; refus motives sur les 4 en-tetes (0 sans raison), pas de premier gagnant, votes booleen refuse |
 | `26` | [`2173-p24-93-harnais-perimetre-2026-12-08.md`](2173-p24-93-harnais-perimetre-2026-12-08.md) | 2026-12-08 | `current` | Le perimetre de la campagne de mutants ne se deduit plus d un tiret cadratin : lecture decomposee, refus avant tout classement, suite de 15 cas eprouvee contre l ancien harnais ; passe dediee (section 8) : campagne complete jouee et tuee sur ce siege, 43 sur 43 sous PowerShell 7, 42 sur 42 sous 5.1 (un ecarte pour une raison nommee), et defaut rejoue sur ligne reelle sous page de codes 850 forcee |
 <!-- grain-fiches:end -->
