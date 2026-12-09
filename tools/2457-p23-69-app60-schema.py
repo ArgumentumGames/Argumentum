@@ -699,6 +699,13 @@ REFUSED_CASES = (
      'SELECT 1;', 'point-virgule'),
     ('point-virgule', 'deux instructions en minuscules',
      'select 1; update t set x = null', 'point-virgule'),
+    # The two blind angles of #2524 (a10, a11): a token class made greedy swallows the
+    # `;` into a bracket identifier or a literal, and the `;` never reaches the lexer.
+    # Both texts are refused today; what was missing is a case that says so.
+    ('point-virgule', 'un identifiant entre crochets ne doit pas avaler le point-virgule (a10)',
+     'SELECT [a] FROM t; UPDATE t SET [b] = 1', 'point-virgule'),
+    ('point-virgule', 'un litteral ne doit pas avaler le point-virgule (a11)',
+     "SELECT 'a' AS x; UPDATE t SET y = 'b'", 'point-virgule'),
     ('commentaire', 'un commentaire de ligne', 'SELECT 1 -- rien', 'commentaire'),
     ('commentaire', 'un commentaire de bloc', 'SELECT /* ; */ 1', 'commentaire'),
     ('commentaire', 'un commentaire de bloc non ferme', 'SELECT 1 /*', 'commentaire'),
@@ -1057,6 +1064,18 @@ def self_test():
         blocks, bad_blocks = printed_statements(out)
         check('CLI sql --columns-json : code 0, 6 blocs qui passent la garde',
               rc == 0 and len(blocks) == 6 and not bad_blocks, (rc, bad_blocks or len(blocks)))
+
+        # The read of the PRINTED text must NAME what is wrong, not only stay silent on a
+        # clean output: the three checks above assert "no bad block", which a read that
+        # reports nothing at all satisfies too. That is the a9 blind angle of #2524.
+        out_bad = ('-- sans-terminateur\nSELECT 1\n'
+                   '-- deux-instructions\nSELECT 1; UPDATE t SET x = 1;\n')
+        blocks_bad, why_bad = printed_statements(out_bad)
+        check("relecture de l'impression : un bloc sans terminateur et un bloc a deux instructions sont nommes",
+              [n for n, _body in blocks_bad] == ['deux-instructions']
+              and [b.split(' : ')[0] for b in why_bad] == ['sans-terminateur', 'deux-instructions']
+              and 'pas de terminateur' in why_bad[0] and 'point-virgule' in why_bad[1],
+              why_bad)
 
         rc, out, err = run_cli('sql', '--columns-json', str(tdir / 'columns-bad.jsonl'))
         check('CLI colonnes renommees : code 2, refus nomme ContentTypeId et AttributeSetId',

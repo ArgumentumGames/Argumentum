@@ -1,0 +1,640 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Contrat des six pages FR du site (#2472, grain P24-95) — std-lib, hors ligne.
+
+    python tools/2495-six-pages-fr-check.py              # le registre committé tient-il ?
+    python tools/2495-six-pages-fr-check.py --self-test  # contrôle inverse par mutants
+
+POURQUOI CE FICHIER EXISTE. Le grain P24-95 inscrit les textes français proposés des six
+pages du site dans la colonne `fr` du registre EAV (`docs/dnn-localization/eav-content.csv`).
+Ce contrat épingle le RÉSULTAT de ce geste, cellule par cellule : un texte repris,
+retouché, ou perdu plus tard rougit au lieu de passer inaperçu. Il est lisible par
+n'importe qui, sans base et sans réseau.
+
+CE QUI EST ÉPINGLÉ
+  1. Les 14 cellules écrites par le grain : l'empreinte sha256[:16] de leur valeur `fr`.
+     Un accent ou une espace suffisent à la changer.
+  2. La 15e cellule écrite PAR SUITE (décision owner du 07/12/2026, deux jeux × deux PDF) :
+     la description du Poker léger, épinglée à part pour garder l'historique du grain lisible.
+  3. Les 4 points RÉSERVÉS à l'owner : l'empreinte de leur valeur `fr`, celle que le site
+     sert aujourd'hui. Le grain ne les touche pas — les modifier, c'est inventer un fait ou
+     un droit que l'owner n'a pas donné.
+  4. Les 7 colonnes autres que `fr`, sur les 673 enregistrements, dans un digest unique :
+     le grain n'écrit qu'en français ; toute autre colonne qui bouge est un accident.
+  5. Les 655 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
+     673 enregistrements − 17 écrites − 1 dérivée. Sur le registre d'avant P24-107, le même
+     décompte donnait 656 (673 − 16 − 1) : le « 658 » que cette ligne portait était une broche
+     périmée, pas un état du registre. Une cellule de moins dans ce digest n'est pas une valeur
+     disparue : c'est une cellule désormais épinglée une à une (`WRITTEN`).
+  6. La FORME des valeurs écrites : pas de `**` (marquage markdown resté dans le HTML),
+     pas de renvoi interne `§4` (le grain a retiré la référence au brouillon), balisage
+     HTML équilibré.
+  7. La TYPOGRAPHIE FRANÇAISE des valeurs écrites (grain P24-102) : aucune apostrophe
+     droite U+0027 dans le texte (hors balise HTML), aucune espace simple U+0020 devant
+     `?` `!` `:` `;`, aucune espace simple juste après `«` ou juste avant `»`. La règle
+     opère HORS BALISE : le `:` de `style="font-weight: 400;"` ou d'un `href` n'est pas
+     du texte, et l'apostrophe droite d'un attribut n'est pas une faute de typographie.
+     Les GUILLEMETS s'y lisent sur le RENDU : les formes en entité `&laquo;` `&raquo;`
+     `&#171;` `&#187;` comptent comme `«` et `»` (contre-revue du 07/12 : une paire en
+     entité portait deux espaces simples que la lecture brute ne voyait pas). Le masque
+     de balise reste calculé sur le texte brut : une entité d'attribut ne peut donc pas
+     créer de frontière de balise. Limites mesurées le 07/12 dans la colonne `fr` :
+     `&apos;` / `&#39;` et `&#32;` — 0 occurrence ; non décodées, elles resteraient
+     invisibles à la règle.
+  8. L'APPARIEMENT des deux entités de la page d'accueil (`PAIRS`, grain P24-107) : `22735AB5…`
+     et `39622E28…` portent le même champ `Text` — P24-95 avait noté la seconde comme le
+     « doublon exact non servi ». Mesuré le 08/12, l'exactitude était déjà entamée : les huit
+     colonnes de langue différaient (dont `fr`, 500 contre 642 octets). Ce grain ferme l'écart
+     du `fr` ; les sept autres langues restent en report, comme celles de P24-95. La règle
+     porte sur `fr` seule, et c'est un contrôle À PART des empreintes : deux empreintes justes
+     peuvent s'écarter si l'une est ré-épinglée sans l'autre, et c'est ce qui s'était produit.
+
+CE QUI N'EST PAS ÉPINGLÉ (et le reste ailleurs)
+  - Le rendu de la page servie : aucune base n'est lue, aucun site n'est demandé.
+  - Les 7 autres langues des 14 cellules : elles gardent le texte d'aujourd'hui, la
+    chaîne de traduction (#2182) les reprendra. Ce n'est pas un oubli, c'est un report.
+  - Le contenu de la fiche `docs/dnn-localization/2472-p24-95-six-pages-fr-2026-12-06.md`.
+
+CONTRÔLES INVERSES (--self-test). Chaque règle est éprouvée sur un registre MUTÉ, et
+chaque mutant est rendu VERT quand la règle qu'il vise est neutralisée : une garde qui ne
+serait pas nécessaire ne verrait pas la différence.
+
+    mutant                                     règle visée        neutralisée -> vert
+    ---------------------------------------------------------------------------------
+    une cellule écrite modifiée d'un caractère   1 (sha)          oui
+    la cellule dérivée modifiée d'un caractère   2 (sha)          oui
+    une description du jeu complet modifiée     1 (sha)          oui
+    une cellule réservée modifiée                3 (sha)          oui
+    une colonne autre que `fr` modifiée          4 (digest)       oui
+    une valeur `fr` non écrite modifiée          5 (digest)       oui
+    `**` laissé dans une cellule écrite          6 (forme)        oui
+    balisage HTML cassé dans une cellule écrite  6 (forme)        oui
+    une apostrophe droite remise (’ -> ')        7 (typo)         oui
+    une espace simple remise avant `:`           7 (typo)         oui
+    une espace simple derrière `&laquo;` (entité) 7 (typo)         oui
+    les deux cellules de l'accueil divergent      8 (appariement)  oui
+
+    le registre tel quel                        aucune           --           vert
+
+Condition d'exécution : std-lib seule, hors ligne, aucun artefact, aucune base.
+"""
+import argparse
+import csv
+import hashlib
+import io
+import os
+import pathlib
+import sys
+import tempfile
+from html.parser import HTMLParser
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+REGISTRY = ROOT / "docs" / "dnn-localization" / "eav-content.csv"
+
+HEADER = ["key", "app_id", "content_type", "entity_guid", "field", "field_type",
+          "value_kind", "fr", "en", "ru", "pt", "es", "ar", "fa", "zh"]
+FR = "fr"
+LANGS = ("en", "ru", "pt", "es", "ar", "fa", "zh")
+RECORDS = 673
+
+# Les 14 cellules écrites par le grain P24-95 (colonne `fr` seulement), plus les deux
+# descriptions du jeu complet écrites par P24-103 (les quatre descriptions présentent
+# désormais les deux jeux Print and Play : le allégé dit sa sélection de cartes, le complet
+# son absence de sélection).
+# Ré-épinglées au grain P24-102 (typographie fr, 2026-12-07) : mêmes textes, apostrophe
+# typographique et insécable avant `?!:;` appliquées. Seule `C50AC298…|Title` garde son
+# empreinte : il n'y avait rien à y corriger.
+# Ré-épinglées au grain P24-103 (libellés des deux jeux, 2026-12-07).
+# Ré-épinglée au grain P24-104 (2026-12-08) : `2538A3F0…|Text` perd la phrase qui pendait
+# (« Pour savoir lequel choisir, le guide ci-dessous dit à qui s'adresse chaque jeu et combien
+# de joueurs il demande. ») — renvoi à un guide qui n'existe plus sous ce texte ; première
+# phrase conservée. Le grain P24-104 applique aussi la typographie fr au RESTE de la colonne
+# (55 cellules, règle 7), digest `DIGEST_FR_KEPT` ré-épinglé en conséquence.
+# Ajoutée au grain P24-107 (2026-12-08) : `39622E28…|Text` reçoit, à l'octet près, la valeur
+# `fr` de `22735AB5…|Text`. P24-95 avait noté la première comme le « doublon exact non servi » ;
+# mesuré le 08/12, les huit colonnes de langue différaient déjà. Ce grain ferme l'écart du `fr` :
+# même valeur, même empreinte. Ce qui est nouveau n'est pas l'empreinte mais l'APPARIEMENT
+# (PAIRS), qui interdit aux deux `fr` de diverger de nouveau.
+WRITTEN = {
+    "3D017BC3-9694-4E2B-B86D-6020B293B24D|Text": "a71e72d9febf7112",
+    "5451FB78-16F8-4653-B602-8890F81439BE|Text": "85ef13a1e22875e3",
+    "22735AB5-C812-4F51-8EC6-D6D361F26562|Text": "7ce62f21ae22dac1",
+    "89A1007F-D665-4EAE-8BF5-F46D142E1258|Text": "a671bb7dd26595f3",
+    "BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text": "ab793490b408c3c4",
+    "6A24AE92-8177-44EF-841B-6A7C41937597|Description": "f8b1370fe201d48c",
+    "D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description": "735b86434d149fcb",
+    "C50AC298-0283-46F8-A86D-72E5115F7BF5|Title": "9084a6ef920cf7e1",
+    "C50AC298-0283-46F8-A86D-72E5115F7BF5|Description": "248d8bd1a4677b4d",
+    "C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description": "0abb2ee2ebe45d62",
+    "39622E28-FD7B-4262-8FC8-0AD395C5B203|Text": "7ce62f21ae22dac1",
+    "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text": "5d78ae37141b09b3",
+    "F94D9E30-C4B6-4A5C-98D1-3C14F369BE50|Text": "193a27f94e211888",
+    "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Summary": "e72770141464550e",
+    "8A8636A4-069A-4692-A139-4773B161931B|Text": "5576c452b2d15b8a",
+    "AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description": "00f2616244357f20",
+    "494AB453-EC8B-4372-A6F7-A4A13A142153|Description": "00f2616244357f20",
+}
+
+# La cellule écrite PAR SUITE, sur décision owner du 07/12/2026 (deux jeux, allégé et complet,
+# chacun en deux PDF) : la description du Poker léger reçoit le texte du Tarot léger avec deux
+# substitutions mesurées (paquet, nombre de pages). Épinglée à part pour que l'historique du
+# grain (14 cellules) reste lisible ; la règle de substitution elle-même est tenue par
+# DnnDownloadCardsCanonGuardTests (C#), pas ici.
+DERIVED = {
+    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description": "d592cdbbaec20da7",
+}
+
+# Les 4 points réservés à l'owner : le grain garde ce que le site sert aujourd'hui.
+KEPT = {
+    "CA1C2089-710E-4F85-8C6B-EDE5BDE53253|Description": "eb405a9bc293322c",
+    "830C93A5-68F0-423B-B385-20E72251A3CC|Description": "9160a21516944624",
+    "BB66F63A-C403-4DA7-A62D-65BBF2AA418F|Title": "3d81082cadfc399a",
+    "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Title": "51a4d8a35d69f624",
+}
+
+DIGEST_OTHER = "85ea77f3450008df48e9ddb07a621dd792d32f407ad2e838f2c5afa1fed16908"
+DIGEST_FR_KEPT = "9e8d89f37020dea60835b419c29251846f48d0d4b03c5fc988df79ddc4f591a7"
+
+# PAIRES : deux clés dont la valeur `fr` doit rester IDENTIQUE (P24-107, 2026-12-08).
+# La page d'accueil du site est portée par deux entités — `22735AB5…` et `39622E28…` — qui
+# portent le même champ `Text` dans chaque langue. Les empreintes de WRITTEN disent quelles
+# valeurs sont attendues ; elles ne disent PAS que les deux doivent être égales : deux
+# empreintes peuvent rester justes l'une et l'autre tout en s'écartant, si l'une est
+# ré-épinglée sans l'autre. C'est exactement le défaut observé — `fr` était resté à 642 octets
+# d'un côté et 500 de l'autre, et rien ne le voyait puisque la cellule n'était épinglée nulle
+# part. La paire est donc un contrôle à part, avec son propre mutant (M11).
+PAIRS = (
+    ("22735AB5-C812-4F51-8EC6-D6D361F26562|Text", "39622E28-FD7B-4262-8FC8-0AD395C5B203|Text"),
+)
+
+STRAIGHT_APOS = "'"
+TYPO_APOS = "’"
+SPACE = " "
+NBSP = " "
+FR_PUNCT = "?!:;"
+LAQUO, RAQUO = "«", "»"
+
+# Contre-revue du 07/12 (P24-102) : le navigateur rend ces entités comme les guillemets.
+# Les reconnaître ici ne change RIEN au texte brut ni au masque de balise (calculé sur le
+# brut) : seule la lecture de la règle 7 voit le rendu.
+ENTITY_QUOTES = (
+    ("&laquo;", LAQUO),
+    ("&#171;", LAQUO),
+    ("&raquo;", RAQUO),
+    ("&#187;", RAQUO),
+)
+
+VOID_TAGS = {"br", "img", "hr", "meta", "link", "input"}
+
+
+def tag_mask(text):
+    """True pour chaque caractère qui appartient à une balise HTML (attributs compris)."""
+    mask = [False] * len(text)
+    in_tag = False
+    quote = ""
+    for i, ch in enumerate(text):
+        if not in_tag:
+            if ch == "<":
+                in_tag = True
+                quote = ""
+                mask[i] = True
+        else:
+            mask[i] = True
+            if quote:
+                if ch == quote:
+                    quote = ""
+            elif ch in "\"'":
+                quote = ch
+            elif ch == ">":
+                in_tag = False
+    return mask
+
+
+def typography_view(text):
+    """(caractères rendus, positions brutes) : chaque entité de guillemet devient le caractère
+    qu'elle rend, à la position de son premier caractère brut. Tout le reste est inchangé."""
+    chars = []
+    positions = []
+    i = 0
+    n = len(text)
+    while i < n:
+        for form, rendered in ENTITY_QUOTES:
+            if text.startswith(form, i):
+                chars.append(rendered)
+                positions.append(i)
+                i += len(form)
+                break
+        else:
+            chars.append(text[i])
+            positions.append(i)
+            i += 1
+    return chars, positions
+
+
+def typography_problems(key, value):
+    """Règle 7 : typographie française, HORS BALISE, guillemets lus sur le RENDU (littéraux et
+    formes en entité). Liste vide = la valeur la respecte."""
+    problems = []
+    raw_mask = tag_mask(value)
+    chars, positions = typography_view(value)
+    mask = [raw_mask[p] for p in positions]
+    for i, ch in enumerate(chars):
+        if mask[i]:
+            continue
+        if ch == STRAIGHT_APOS:
+            problems.append("%s : apostrophe droite U+0027 dans le texte (position %d)" % (key, positions[i]))
+        elif ch == SPACE and i + 1 < len(chars) and chars[i + 1] in FR_PUNCT and not mask[i + 1]:
+            problems.append("%s : espace simple avant %r (position %d)" % (key, chars[i + 1], positions[i]))
+        elif ch == LAQUO and i + 1 < len(chars) and chars[i + 1] == SPACE:
+            problems.append("%s : espace simple après « (position %d)" % (key, positions[i + 1]))
+        elif ch == RAQUO and i > 0 and chars[i - 1] == SPACE and not mask[i - 1]:
+            problems.append("%s : espace simple avant » (position %d)" % (key, positions[i - 1]))
+    return problems
+
+
+
+def sha16(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def digest_other(rows, hdr):
+    """Digest des 7 colonnes autres que `fr`, sur tous les enregistrements, dans l'ordre."""
+    h = hashlib.sha256()
+    others = [i for i, name in enumerate(hdr) if name != FR]
+    for row in rows:
+        for i in others:
+            h.update(("%s\x00%s\x00" % (hdr[i], row[i])).encode("utf-8"))
+    return h.hexdigest()
+
+
+def digest_fr_kept(rows, hdr, written):
+    """Digest des valeurs `fr` des enregistrements que le grain n'a pas écrits."""
+    h = hashlib.sha256()
+    i_fr = hdr.index(FR)
+    for row in rows:
+        if row[hdr.index("key")] not in written:
+            h.update(row[i_fr].encode("utf-8"))
+    return h.hexdigest()
+
+
+def read_registry(path):
+    raw = pathlib.Path(path).read_bytes()
+    rows = list(csv.reader(io.StringIO(raw.decode("utf-8"), newline="")))
+    return raw, rows
+
+
+def write_registry(rows):
+    buf = io.StringIO(newline="")
+    csv.writer(buf, lineterminator="\n").writerows(rows)
+    return buf.getvalue().encode("utf-8")
+
+
+class Balance(HTMLParser):
+    """Repère un balisage non équilibré : ouvert non fermé, fermé trop tôt."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = []
+        self.errors = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in VOID_TAGS:
+            self.stack.append(tag)
+
+    def handle_endtag(self, tag):
+        if tag in VOID_TAGS:
+            return
+        if not self.stack:
+            self.errors.append("</%s> sans ouverture" % tag)
+        elif self.stack[-1] != tag:
+            self.errors.append("</%s> alors que <%s> est ouvert" % (tag, self.stack[-1]))
+            self.stack.pop()
+        else:
+            self.stack.pop()
+
+
+def shape_problems(key, value):
+    problems = []
+    if "**" in value:
+        problems.append("%s : marquage markdown ** resté dans le HTML" % key)
+    if "§4" in value:
+        problems.append("%s : renvoi interne §4 resté dans le texte servi" % key)
+    parser = Balance()
+    parser.feed(value)
+    parser.close()
+    for err in parser.errors:
+        problems.append("%s : %s" % (key, err))
+    for tag in parser.stack:
+        problems.append("%s : <%s> jamais fermée" % (key, tag))
+    return problems
+
+
+def check(path, overrides=None, use_sha=True, use_shape=True, use_typo=True, use_pairs=True):
+    """Les défauts du registre — liste vide = il tient."""
+    overrides = overrides or {}
+    problems = []
+    raw = pathlib.Path(path).read_bytes()
+    if raw.startswith(b"\xef\xbb\xbf"):
+        problems.append("BOM : le registre ne doit pas en porter")
+    rows = list(csv.reader(io.StringIO(raw.decode("utf-8"), newline="")))
+    if not rows:
+        return ["registre vide"]
+    hdr = rows[0]
+    if hdr != HEADER:
+        problems.append("en-tête inattendu : %r" % (hdr,))
+        return problems
+    body = rows[1:]
+    if len(body) != RECORDS:
+        problems.append("%d enregistrements (attendu %d)" % (len(body), RECORDS))
+    i_fr = hdr.index(FR)
+    i_key = hdr.index("key")
+    by_key = {}
+    for row in body:
+        if row[i_key] in by_key:
+            problems.append("clé dupliquée : %s" % row[i_key])
+        by_key[row[i_key]] = row
+    written = set(WRITTEN) | set(DERIVED)
+
+    for key, expected in sorted(WRITTEN.items()):
+        row = by_key.get(key)
+        if row is None:
+            problems.append("cellule écrite absente : %s" % key)
+            continue
+        value = row[i_fr]
+        if use_sha:
+            want = overrides.get(key, expected)
+            got = sha16(value)
+            if got != want:
+                problems.append("%s : empreinte %s (attendue %s)" % (key, got, want))
+        if use_shape:
+            problems.extend(shape_problems(key, value))
+        if use_typo:
+            problems.extend(typography_problems(key, value))
+
+    for key, expected in sorted(DERIVED.items()):
+        row = by_key.get(key)
+        if row is None:
+            problems.append("cellule dérivée absente : %s" % key)
+            continue
+        value = row[i_fr]
+        if use_sha:
+            want = overrides.get(key, expected)
+            got = sha16(value)
+            if got != want:
+                problems.append("%s (dérivée) : empreinte %s (attendue %s)" % (key, got, want))
+        if use_shape:
+            problems.extend(shape_problems(key, value))
+        if use_typo:
+            problems.extend(typography_problems(key, value))
+
+    for key, expected in sorted(KEPT.items()):
+        row = by_key.get(key)
+        if row is None:
+            problems.append("cellule réservée absente : %s" % key)
+            continue
+        if use_sha:
+            want = overrides.get(key, expected)
+            got = sha16(row[i_fr])
+            if got != want:
+                problems.append("%s (réservé) : empreinte %s (attendue %s)" % (key, got, want))
+
+    # Règle d'appariement (P24-107) : deux entités portent la même page, leur `fr` doit rester
+    # identique. Indépendante de `use_sha` : même avec toutes les empreintes surchargées, deux
+    # valeurs qui divergent restent un défaut.
+    if use_pairs:
+        for left, right in PAIRS:
+            if left not in by_key or right not in by_key:
+                problems.append("paire incomplète : %s / %s" % (left, right))
+                continue
+            if by_key[left][i_fr] != by_key[right][i_fr]:
+                problems.append("%s et %s divergent (deux entités de la même page, valeurs différentes)"
+                                % (left, right))
+
+    if use_sha:
+        want = overrides.get("digest_other", DIGEST_OTHER)
+        got = digest_other(body, hdr)
+        if got != want:
+            problems.append("colonnes hors fr : digest %s (attendu %s)" % (got[:16], want[:16]))
+        want = overrides.get("digest_fr_kept", DIGEST_FR_KEPT)
+        got = digest_fr_kept(body, hdr, written)
+        if got != want:
+            problems.append("fr non écrits : digest %s (attendu %s)" % (got[:16], want[:16]))
+
+    # Règle 7 étendue au RESTE de la colonne `fr` (grain P24-104, 2026-12-08) : la typographie
+    # française tient sur TOUTE la colonne, pas seulement sur les cellules écrites. Seules les
+    # 4 cellules réservées à l'owner (KEPT) en sont exemptées — l'owner n'a pas donné de texte à
+    # y retoucher, elles gardent leurs 6 apostrophes droites mesurées. Toute apostrophe droite,
+    # espace simple devant `?!:;` ou dans `« »` ailleurs rougit ici.
+    if use_typo:
+        for row in body:
+            key = row[i_key]
+            if key in KEPT:
+                continue
+            value = row[i_fr]
+            if value:
+                problems.extend(typography_problems(key, value))
+
+    return problems
+
+
+# ------------------------------------------------------------------ auto-test
+
+def mutant_rows(rows, hdr, key, column, value):
+    out = [list(r) for r in rows]
+    i_key = hdr.index("key")
+    i_col = hdr.index(column)
+    for row in out[1:]:
+        if row[i_key] == key:
+            row[i_col] = value
+            return out
+    raise SystemExit("clé introuvable pour le mutant : %s" % key)
+
+
+def selftest():
+    """Chaque mutant doit rougir, et redevenir vert quand sa règle est neutralisée."""
+    raw, rows = read_registry(REGISTRY)
+    hdr = rows[0]
+    i_fr = hdr.index(FR)
+    by_key = {r[hdr.index("key")]: r for r in rows[1:]}
+    failures = []
+
+    # Pré-condition : la reconstruction du registre est fidèle octet pour octet.
+    # Sans cela, un mutant serait construit sur un fichier que le contrat ne lit pas.
+    if write_registry(rows) != raw:
+        failures.append("pré-condition : la réécriture du registre n'est pas fidèle (octets)")
+        return failures
+
+    written_key = "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text"
+    kept_key = "830C93A5-68F0-423B-B385-20E72251A3CC|Description"
+    other_key = "3D017BC3-9694-4E2B-B86D-6020B293B24D|Text"
+    untouched_key = next(k for k in by_key
+                         if k not in WRITTEN and k not in DERIVED and k not in KEPT and by_key[k][i_fr])
+
+    cases = []
+
+    # M1 — une cellule écrite modifiée d'un caractère (règle 1).
+    m1 = mutant_rows(rows, hdr, written_key, FR, by_key[written_key][i_fr] + " ")
+    cases.append(("cellule écrite modifiée", m1, {}, True, True))
+
+    # M1b — la cellule dérivée (deux jeux) modifiée d'un caractère (règle 2).
+    derived_key = next(iter(DERIVED))
+    m1b = mutant_rows(rows, hdr, derived_key, FR, by_key[derived_key][i_fr] + " ")
+    cases.append(("cellule dérivée modifiée", m1b, {}, True, True))
+
+    # M1c — une description du jeu complet écrite par P24-103, modifiée d'un caractère
+    # (règle 1) : les deux clés ajoutées sont réellement tenues, pas seulement présentes.
+    full_key = "494AB453-EC8B-4372-A6F7-A4A13A142153|Description"
+    m1c = mutant_rows(rows, hdr, full_key, FR, by_key[full_key][i_fr] + " ")
+    cases.append(("description du jeu complet modifiée", m1c, {}, True, True))
+
+    # M2 — une cellule réservée modifiée (règle 2).
+    m2 = mutant_rows(rows, hdr, kept_key, FR, by_key[kept_key][i_fr] + " ")
+    cases.append(("cellule réservée modifiée", m2, {}, True, True))
+
+    # M3 — une colonne autre que `fr` modifiée (règle 3).
+    m3 = mutant_rows(rows, hdr, other_key, "en", by_key[other_key][hdr.index("en")] + " ")
+    cases.append(("colonne hors fr modifiée", m3, {}, True, True))
+
+    # M4 — une valeur `fr` non écrite modifiée (règle 4).
+    m4 = mutant_rows(rows, hdr, untouched_key, FR, by_key[untouched_key][i_fr] + " ")
+    cases.append(("fr non écrit modifié", m4, {}, True, True))
+
+    # M5 — `**` laissé dans une valeur écrite (règle 5, la forme).
+    value = by_key[written_key][i_fr]
+    m5 = mutant_rows(rows, hdr, written_key, FR, value.replace("<strong>", "**", 1))
+    cases.append(("marquage markdown restant", m5,
+                  {written_key: sha16(value.replace("<strong>", "**", 1))}, True, True))
+
+    # M6 — balisage HTML cassé dans une valeur écrite (règle 5, la forme).
+    broken = value.replace("</p>", "", 1)
+    m6 = mutant_rows(rows, hdr, written_key, FR, broken)
+    cases.append(("balisage HTML cassé", m6, {written_key: sha16(broken)}, True, True))
+
+    with tempfile.TemporaryDirectory() as td:
+        path = pathlib.Path(td) / "mutant.csv"
+        for label, mutated, overrides, use_sha, use_shape in cases:
+            path.write_bytes(write_registry(mutated))
+            found = check(path, overrides=overrides, use_sha=use_sha, use_shape=use_shape)
+            if not found:
+                failures.append("%s : le mutant passe (aucun défaut vu)" % label)
+            # La règle visée neutralisée : le mutant doit redevenir VERT. C'est elle qui
+            # le voyait, pas une autre règle qui passerait par hasard.
+            if use_shape and label in ("marquage markdown restant", "balisage HTML cassé"):
+                # l'empreinte est neutralisée par la surcharge : la FORME est seule à voir
+                only_shape = check(path, overrides=overrides, use_sha=False, use_shape=True)
+                if not only_shape:
+                    failures.append("%s : la forme seule ne voit pas le mutant" % label)
+                # la forme neutralisée, l'empreinte surchargée : plus rien ne doit rougir
+                without_shape = check(path, overrides=overrides, use_sha=True, use_shape=False)
+                if without_shape:
+                    failures.append("%s : le mutant rouge sans la forme (%s)"
+                                    % (label, without_shape[0]))
+            elif use_sha:
+                quiet = check(path, overrides=overrides, use_sha=False, use_shape=False)
+                if quiet:
+                    failures.append("%s : le mutant rouge sans aucune règle (%s)" % (label, quiet[0]))
+
+    # M7/M8 — la TYPOGRAPHIE (règle 7) : une apostrophe droite remise, une espace simple remise
+    # avant `:`. Ces mutants portent une surcharge d'empreinte : seule la règle 7 peut les voir.
+    # M9 — le RENDU (contre-revue du 07/12) : une espace simple remise derrière un `&laquo;` en
+    # entité, dans la cellule qui en porte une paire — invisible à la lecture brute d'avant.
+    typo_cases = []
+    at = value.index(TYPO_APOS)
+    typo_cases.append(("apostrophe droite remise", written_key, value[:at] + STRAIGHT_APOS + value[at + 1:]))
+    at = value.index(NBSP + ":")
+    typo_cases.append(("espace simple remise avant ':'", written_key, value[:at] + SPACE + value[at + 1:]))
+    quote_key = "8A8636A4-069A-4692-A139-4773B161931B|Text"
+    quote_value = by_key[quote_key][i_fr]
+    typo_cases.append(("espace simple remise derrière &laquo; en entité", quote_key,
+                       quote_value.replace("&laquo; ", "&laquo; ", 1)))
+    for label, key, mutated_value in typo_cases:
+        if mutated_value == by_key[key][i_fr]:
+            failures.append("%s : le mutant est identique à la valeur committée (ancre absente)" % label)
+            continue
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "typo-mutant.csv"
+            path.write_bytes(write_registry(mutant_rows(rows, hdr, key, FR, mutated_value)))
+            overrides = {key: sha16(mutated_value)}
+            seen_typo = check(path, overrides=overrides, use_sha=True, use_shape=False, use_typo=True)
+            if not seen_typo:
+                failures.append("%s : la typographie seule ne voit pas le mutant" % label)
+            without_typo = check(path, overrides=overrides, use_sha=True, use_shape=True, use_typo=False)
+            if without_typo:
+                failures.append("%s : le mutant rouge sans la typographie (%s)" % (label, without_typo[0]))
+
+    # M10 (P24-104) — la règle 7 ÉTENDUE au reste de la colonne : une apostrophe droite remise
+    # dans une cellule NON écrite et NON réservée. Le sha et le digest `fr_kept` sont surchargés
+    # pour absorber la mutation : seule la règle 7 étendue peut voir ce défaut. Sans elle, une
+    # apostrophe droite n'importe où hors des cellules écrites passerait inaperçue.
+    rest_key = next(k for k in by_key
+                    if k not in WRITTEN and k not in DERIVED and k not in KEPT
+                    and TYPO_APOS in by_key[k][i_fr])
+    rest_value = by_key[rest_key][i_fr]
+    at = rest_value.index(TYPO_APOS)
+    rest_mutated = rest_value[:at] + STRAIGHT_APOS + rest_value[at + 1:]
+    with tempfile.TemporaryDirectory() as td:
+        path = pathlib.Path(td) / "rest-typo-mutant.csv"
+        mrows = mutant_rows(rows, hdr, rest_key, FR, rest_mutated)
+        path.write_bytes(write_registry(mrows))
+        # Surcharge du digest fr_kept : la mutation est absorbée, seule la règle 7 peut parler.
+        overrides = {"digest_fr_kept": digest_fr_kept(mrows[1:], hdr, set(WRITTEN) | set(DERIVED))}
+        seen = check(path, overrides=overrides, use_sha=True, use_shape=False, use_typo=True)
+        if not any(rest_key in p and "apostrophe droite" in p for p in seen):
+            failures.append("apostrophe droite dans une cellule non écrite : la règle 7 étendue ne la voit pas")
+        quiet = check(path, overrides=overrides, use_sha=True, use_shape=True, use_typo=False)
+        if quiet:
+            failures.append("apostrophe droite non écrite : rouge sans la typographie (%s)" % quiet[0])
+
+    # M11 (P24-107) — l'APPARIEMENT : la valeur `fr` de `39622E28…|Text` s'écarte d'un caractère
+    # de celle de `22735AB5…|Text`, alors que les deux servent la même page. Son empreinte est
+    # surchargée : le sha ne peut pas le voir. Le digest `fr_kept` non plus, la clé étant
+    # désormais épinglée. Seule la paire rougit — et neutralisée (`use_pairs=False`), tout
+    # redevient vert : c'est bien elle qui tenait la ligne.
+    left_key, right_key = PAIRS[0]
+    right_value = by_key[right_key][i_fr]
+    assert right_value == by_key[left_key][i_fr], "pré-condition : la paire committée doit être égale"
+    pair_mutated = right_value + " "
+    with tempfile.TemporaryDirectory() as td:
+        path = pathlib.Path(td) / "pair-mutant.csv"
+        path.write_bytes(write_registry(mutant_rows(rows, hdr, right_key, FR, pair_mutated)))
+        overrides = {right_key: sha16(pair_mutated)}
+        seen_pair = check(path, overrides=overrides, use_sha=True, use_shape=True, use_typo=True)
+        if not any(right_key in p and left_key in p for p in seen_pair):
+            failures.append("paire divergente : l'appariement ne la voit pas (%r)" % (seen_pair,))
+        quiet = check(path, overrides=overrides, use_sha=True, use_shape=True, use_typo=True,
+                      use_pairs=False)
+        if quiet:
+            failures.append("paire divergente : rouge sans l'appariement (%s)" % quiet[0])
+
+    # Le témoin : le registre tel quel tient.
+    found = check(REGISTRY)
+    if found:
+        failures.append("témoin : le registre committé ne tient pas (%s)" % found[0])
+    return failures
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--registry", default=str(REGISTRY))
+    ap.add_argument("--self-test", action="store_true")
+    args = ap.parse_args()
+    if args.self_test:
+        failures = selftest()
+        for line in failures:
+            print("FAIL", line)
+        print("auto-test :", "VERT" if not failures else "ROUGE (%d)" % len(failures))
+        return 1 if failures else 0
+    found = check(args.registry)
+    for line in found:
+        print("FAIL", line)
+    if found:
+        print("contrat : ROUGE (%d défauts)" % len(found))
+        return 1
+    print("contrat : VERT (%d cellules écrites, %d dérivée(s), %d réservées, %d enregistrements)"
+          % (len(WRITTEN), len(DERIVED), len(KEPT), RECORDS))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

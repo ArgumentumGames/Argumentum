@@ -20,7 +20,9 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (26), avec la condition qui les autorise ici :
+#   CABLES A CE JOUR (31 reels, numeros 1 a 31 : le 27 est devenu reel avec
+#   #2516),
+#   avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
@@ -165,14 +167,31 @@
 #        Le faux run_query refuse tout SQL non attendu : une derive des
 #        requetes fait echouer le test bruyamment, jamais passer des rangees
 #        fausses. Condition d'execution documentee dans la docstring du fichier.
-#    14. tools/test_458-derive-run-registry.py -- std-lib, offline, 5 cas, ~0.4 s.
+#    14. tools/test_458-derive-run-registry.py -- std-lib, offline, 6 cas, ~0.4 s.
 #        Execute tools/458-derive-run-registry.py (copie d'execution du registre,
 #        arbitrage ai-01 22/11 option iii) sur le registre officiel COMMITTE :
-#        empreinte de sortie epinglee, 22 retirees / 651 conservees, la carte
+#        empreinte de sortie epinglee, 21 retirees / 652 conservees, la carte
 #        existante garde ses champs hors Link, aucun -review survivant, et controle
 #        inverse (entree mutee d'un octet refusee). Aucune connexion, aucune base :
 #        la CI est le cas NOMINAL du rejouage du geste. Condition d'execution
 #        documentee dans la docstring du fichier.
+#    14 bis. tools/2495-six-pages-fr-check.py --self-test -- std-lib, offline, 13 mutants,
+#        ~0,1 s. Contrat du grain P24-95 (#2472), place ici parce qu'il lit le meme
+#        registre que le contrat 14 et complete son epinglage : les 17 cellules de la
+#        colonne fr ecrites par les textes des six pages du site sont epinglees par
+#        empreinte, plus la 15e (description du Poker leger, decision owner du 07/12 :
+#        deux jeux x deux PDF) epinglee a part, les 4 points reserves a l'owner gardent
+#        le texte servi, les 7 colonnes hors fr et les valeurs fr non ecrites sont
+#        epinglees par digest, la typographie fr tient sur TOUTE la colonne (P24-104),
+#        et depuis P24-107 les deux entites de la page d'accueil (22735AB5 / 39622E28)
+#        doivent garder le meme fr — l'appariement est un controle A PART des empreintes,
+#        deux empreintes justes pouvant s'ecarter si l'une est re-epinglee sans l'autre,
+#        et la forme des valeurs ecrites est controlee (pas de marquage markdown, pas
+#        de renvoi au brouillon, balisage HTML equilibre). Treize mutants, chacun vert
+#        quand la regle qu'il vise est neutralisee ; le registre tel quel est le
+#        temoin. Aucune base, aucun site demande : la pose en production (W2-54) est
+#        un autre geste. Cable par P24-95 (#2472).
+#        Condition d'execution documentee dans la docstring du fichier.
 #    15. tools/test_458-cascade-drift-roundtrip.py -- std-lib + `git` (present sur le
 #        runner), offline, 3 cas, ~25 s. Construit un depot `git init` jetable de trois
 #        commits et eprouve tools/458-cascade-drift-scan.py sur la forme mesuree au
@@ -329,27 +348,29 @@
 #        dans la docstring du fichier.
 #        Condition d'execution documentee dans la docstring du fichier.
 #    27. docs/dnn/2173-w242-pose-redirection-https-autotest.ps1 -- PowerShell (pwsh
-#        ou powershell), OFFLINE, 250 controles / 43 fixtures sous PowerShell 7 sur le
-#        siege -- **196 controles / 35 fixtures dans la CI** (MESURE par le run
-#        47671489255 du 2026-12-06 : la ligne finale du banc en CI dit le compte
-#        mesure ; avant ce run, le chiffre etait DERIVE de 185 / 33 mesures au run
-#        47619055723 + les 11 controles et 2 fixtures du cas P5, qui tourne
-#        partout), ou le bloc
-#        descripteur est declare non applicable -- (243 / 42 sous Windows PowerShell
+#        ou powershell), OFFLINE, 324 controles / 52 fixtures sous PowerShell 7 sur le
+#        siege -- **270 controles / 44 fixtures dans la CI** (MESURE par le run
+#        47923939654 du 2026-12-07 ; avant ce run, le chiffre etait DERIVE de 196
+#        / 35 mesures au run 47671489255 du 2026-12-06 + 74 controles et 9 fixtures
+#        de A8 a A11 et M23 a M25 (W2-42 (3), 07/12), jouables partout ; les deux
+#        chiffres du siege ci-dessus sont mesures), ou le bloc
+#        descripteur est declare non applicable -- (317 / 51 sous Windows PowerShell
 #        5.1 : le cas P3 y est declare non applicable), ~1 min. Le meme job rejoue le
 #        sous-ensemble CI de la campagne de mutants :
-#        tools/2173-w242-mutant-campaign.py --profil ci (temoin + 2 mutants, ~3 min
+#        tools/2173-w242-mutant-campaign.py --profil ci (temoin + 5 mutants, 38 s mesures
 #        sur ubuntu). Eprouve l'OUTIL DE POSE de la regle W2-44 dans un
 #        web.config SERVI (grain P23-83, pour W2-42 etape 3). Chaque fixture est une
 #        arborescence jetable sous le repertoire temporaire ; aucun web.config du
 #        depot n'est lu en ecriture.
 #        Groupes de cas : A positifs (essai a blanc sans ecriture, pose octet pour
 #        octet, idempotence, <rewrite> preexistant, ancre de repli sans
-#        </httpProtocol>, fichier sans BOM, UTF-16LE, descripteur inchange) ;
-#        M un cas par REFUS de l'outil, M1 a M22 (module URL Rewrite absent,
+#        </httpProtocol>, fichier sans BOM, UTF-16LE, descripteur inchange ; A8 a A11 :
+#        <system.webServer> sous <location>, regle de meme nom, paire commentee) ;
+#        M un cas par REFUS de l'outil, M1 a M25 (module URL Rewrite absent,
 #        regle de meme nom au contenu different, exemption ACME perdue en DEUX
 #        formes, XML casse, deux sections <rewrite>, fins de ligne differentes,
 #        sauvegarde dans l'arbre servi, sonde indeterminee, octets non decodables,
+#        M23 a M25 : racine pas seule sur sa ligne, deux racines, <location> seule ;
 #        ...) ; P la sonde REELLE du module (-ModuleProbe auto) sur un dossier
 #        Windows et une ruche de registre FACTICES, dont P5 : le seam d auto-test
 #        (ARGUMENTUM_W242_REGISTRY_ROOT) defini pendant une POSE est REFUSE (code 2),
@@ -380,7 +401,9 @@
 #        module absent, ecrase un reglage different, perd l'exemption ACME, ou
 #        annonce un retour arriere sans avoir relu ce qu'il a remis.
 #    28. tools/2457-p23-69-app60-schema.py --self-test -- std-lib, OFFLINE,
-#        44 controles, ~0,8 s. Le numero 27 est tenu par la PR #2516 (P23-83,
+#        45 controles, ~0,8 s (mesure : master en porte 44, le banc de P24-92
+#        en ajoute un de plus ; les deux mesurees sont relevees sur l arbre
+#        fusionne). Le numero 27 est tenu par la PR #2516 (P23-83,
 #        banc PowerShell de l'outil de pose W2-44) : si elle n'est pas encore
 #        fusionnee a la lecture de ce registre, le trou est voulu.
 #        Charge le lecteur de schema des types 2sxc de l'app 60 (#2457 P23-69)
@@ -407,18 +430,23 @@
 #        UPDATE t ... » commence par SELECT) ; refuses : `;`, commentaire,
 #        en-tete hors SELECT, caractere hors grammaire, mot-cle reserve T-SQL
 #        hors READ_KEYWORDS (liste Microsoft du 2026-09-21 : 184 mots, plus
-#        `GO`, separateur de lot des clients). Six batteries de refus (25 cas),
+#        `GO`, separateur de lot des clients). Six batteries de refus (27 cas),
 #        cinq textes sains et 20 temoins de mots autorises l'eprouvent, et un
 #        controle rejoue le m3 du merger de #2519 (`;` + `UPDATE` derriere le
-#        SELECT de `dimensions`) AU POINT D'EMISSION.
-#        Les SIX mutations de l'OUTIL lui-meme (porte desactivee, filtre des
+#        SELECT de `dimensions`) AU POINT D'EMISSION. La relecture de
+#        l'impression a son controle NEGATIF : un bloc sans terminateur et un
+#        bloc a deux instructions sont nommes chacun par son motif.
+#        Les DIX mutations de l'OUTIL lui-meme (porte desactivee, filtre des
 #        supprimes retire, jointure sur EntityId, UPDATE derriere un SELECT,
-#        garde aveuglee, garde debranchee a l'emission) sont jouees EN CI par
-#        tools/test_2457-p23-85-schema-mutations.py (~6 s) : chaque copie mutee
+#        garde aveuglee, garde debranchee a l'emission, crochets gourmands,
+#        litteral gourmand, relecture aveuglee dans ses deux directions) sont
+#        jouees EN CI par tools/test_2457-p23-85-schema-mutations.py (~8 s) :
+#        chaque copie mutee
 #        doit rougir sur les SEULS controles ecrits a la main pour elle (R2 de
 #        NanoClaw sur #2519 : la preuve vivante d'une garde est une CI, pas un
 #        tableau dans un document). La garde et les mutations sont cablees par
-#        P23-85.
+#        P23-85 ; les trois angles morts a9-a11 de #2524 sont couverts par le
+#        grain P24-92.
 #        Ce que ce job NE prouve PAS : le schema REEL de la base de production
 #        (W2-35 joue les SELECT la-bas), ni que la valeur d'une relation est le
 #        GUID de l'entite visee -- le rapport dit « jointure a zero » et sort
@@ -440,6 +468,72 @@
 #        site est docs/dnn/136-compilation-vue-hors-ligne.ps1, hors CI.
 #        Cable par P23-70 (#2457).
 #        Condition d'execution documentee dans la docstring du fichier.
+#    30. tools/test_2173-pagination-finie.py --self-test -- std-lib, OFFLINE, 6 regles
+#        + 21 mutants + 38 controles, ~1 s. Contrat de la pagination finie de l app
+#        News5 (#2173, P23-74) : le pager partage
+#        DNNPlatform/Portals/1/2sxc/News5/shared/_List Paging.cshtml, inclus par les
+#        8 vues de liste (bs4 et bs5). Le contrat lit le TEXTE de la vue et EVALUE
+#        ses quatre decisions (beyondLast, shown, hasPrevious, hasNext) sur 28 cas
+#        (page demandee x nombre de pages), telles qu elles sont ecrites. Defaut
+#        mesure sur la preprod le 06/12/2026 : lien suivant vers la page 3 sur la
+#        derniere page, et /actus?page=3 rendu VIDE en 200 avec un lien vers la
+#        page 4. Decision : au-dela de la derniere page la vue pose 404 (et demande
+#        a ne pas etre remplacee par la page d erreur du serveur) ; son pager ne
+#        montre alors que les liens de la derniere page. Temoin EMBARQUE : la vue
+#        d origine (blob 09c6e126, empreinte verifiee) rougit sur 4 regles. Les 21
+#        mutants sont construits EN MEMOIRE ; chacun doit violer SA regle et aucune
+#        autre ; chaque regle aveuglee doit laisser survivre ses mutants. La branche
+#        sans lien de chaque bouton se lit sur ce qu elle REND : un commentaire Razor
+#        ou HTML n est pas une ancre, une branche vide est un refus nomme, et la classe
+#        `disabled` de l item est lue dans sa forme, collee a son `@if` ; 5 variantes
+#        saines (un commentaire portant une ancre ; un `@if` imbrique) ne rougissent
+#        sous aucune regle.
+#        Ce que ce job NE prouve PAS : que la vue compile (le banc PowerShell
+#        docs/dnn/2173-p23-74-rendu-pagination-hors-ligne.ps1 la compile et
+#        l execute hors ligne, sous Windows seulement -- non cable ici), ni le
+#        statut HTTP reel sous DNN et IIS, ni que la production est posee (la
+#        pose revient a web2). Rouge = une decision a derive.
+#        Cable par P23-74 (#2173). Mode isole (`-I`).
+#        Condition d execution documentee dans la docstring du fichier.
+#
+#    31. tools/135-p23-72-create-link-entities.py --self-test -- std-lib + `sqlite3`,
+#        OFFLINE, 266 controles, ~0,8 s (mesure web2 du 08/12, self-test seul sous
+#        Windows). Outil de creation des 3 cartes Link absentes de la
+#        page Telechargements app 33 (#135, P23-72) : il lit le registre EAV du depot
+#        (docs/dnn-localization/eav-content.csv), resout le schema des tables 2sxc,
+#        calcule les INSERT (entite, valeurs, dimensions) et la reecriture de la liste
+#        d ordre du groupe 10071. Le self-test joue le plan COMPLET sur une cible
+#        SYNTHETIQUE SQLite : creation des 3 entites, ordre du groupe, relecture valeur
+#        par valeur et dimension par dimension, puis l INVERSE (trois gardes : Json du
+#        groupe, entite presente, valeur/attribut/content type/dimension). L inverse joue
+#        est l inverse GENERE, tel quel -- le texte .sql que web2 gardera, lu ligne par
+#        ligne, jamais une seconde lecture ecrite en Python -- et compare a l instantane
+#        d avant (egalite, pas une longueur egale). Chaque CONDITION de chaque garde a un
+#        etat qui la fait parler : valeur editee (aussi sous un joker LIKE), dimension
+#        changee, Json du groupe modifie, entite absente ou dans un autre app, attribut
+#        change ou supprime, content type renomme ou deplace, homonyme du GUID ; le refus
+#        doit NOMMER la ligne mutee et ne rien ecrire. Il eprouve aussi le comparateur
+#        d etats qui sert de preuve de ROLLBACK (un caractere change a longueur egale est
+#        vu ; le comparateur naif est CONSTRUIT et doit diverger).
+#        Chaque refus est nomme et son MESSAGE exige (ancre absente, carte deja presente,
+#        ordre introuvable, deux listes candidates, doublon, type de champ non conforme) ;
+#        4 mutants rougissent chacun leur verdict par le mecanisme attendu, un accident du
+#        payload n est pas compte comme mutant tue, et l inverse refuse sans rien ecrire
+#        quand une garde tombe.
+#        Le TEXTE du writer est aussi sous contrat (il ne peut pas etre joue ici) : ses
+#        lectures, puis ses COMPARAISONS par COUPLE - le terme et le fragment du message
+#        du `throw` qu il declenche, dans le meme bloc, lus hors commentaires (PR #2549,
+#        puis W2-61) ; quatre mutants par entree, et les dix de la contre-revue po-2023
+#        du 07/12, qui laissaient la suite verte.
+#        La liaison est EXACTE (contre-revue 2 du 07/12, option (a)) : la condition d un
+#        bloc est coupee sur ` -or ` de premier niveau, et chaque morceau doit ETRE une
+#        comparaison de la liste ; huit mutants refuses et nommes, et le temoin par
+#        inclusion qui les accepte tous les huit.
+#        Ce que ce job NE prouve PAS : le schema de PRODUCTION (aucun acces base ici ;
+#        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
+#        Cable par P23-72 (#135). Mode isole (`-I`).
+#        Condition d execution documentee dans la docstring du fichier.
+#
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
 #   - push sur master / pull_request : déclenchés, y compris les changements du
@@ -477,6 +571,154 @@ permissions:
   contents: read
 
 jobs:
+# === ci-suites:begin ===
+# DEPUIS P24-97 (#458) : une suite NOUVELLE ajoute SON PROPRE job ici, pose par l'outil
+# devant l'ancre de son seau (les deux premiers chiffres hexadecimaux du SHA-256 de la cle du
+# job ; 4 slots par seau, 64 ancres) :
+#
+#   python -I tools/458-p24-97-insert.py ci-job .github/workflows/python-tools-tests.yml \
+#       --name <cle> --title "<titre>" --run <commande> [--comment "<ligne>"]...
+#
+# Deux branches qui ajoutent deux suites ecrivent donc sur deux lignes differentes et
+# fusionnent dans les deux ordres. Le contrat tools/test_458-p24-97-insert.py rougit sur un job
+# declare hors de cette section et sur un job mal pose dedans. La liste numerotee et le
+# compteur de l'en-tete decrivent les suites cablees avant P24-97 : ils ne s'etendent plus.
+# --- slots 00-03 ---
+  w242-mutant-campaign-harness:
+    name: Mutant-campaign harness perimeter (#2173 P24-93)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Mutant-campaign harness perimeter (#2173 P24-93)
+        # 15 cas, std-lib, offline, AUCUN PowerShell : le banc et le miroir sont remplaces, seule la CLASSIFICATION est mesuree.
+        # Defaut P24-93 : la ligne de bilan etait lue avec le tiret cadratin, qu une console cp437 transcode en ? -- les six mutants Windows-only partaient en HORS PERIMETRE avec un PASS.
+        # Les deux sens sont joues : sur Windows les six sont JOUES, sur autre OS ils sont ecartes, et une ligne illisible REFUSE la campagne avant tout classement.
+        run: python tools/test_2173-w242-mutant-campaign.py
+
+# --- slots 04-07 ---
+# --- slots 08-0b ---
+# --- slots 0c-0f ---
+# --- slots 10-13 ---
+# --- slots 14-17 ---
+# --- slots 18-1b ---
+# --- slots 1c-1f ---
+# --- slots 20-23 ---
+# --- slots 24-27 ---
+# --- slots 28-2b ---
+# --- slots 2c-2f ---
+# --- slots 30-33 ---
+# --- slots 34-37 ---
+# --- slots 38-3b ---
+# --- slots 3c-3f ---
+# --- slots 40-43 ---
+# --- slots 44-47 ---
+# --- slots 48-4b ---
+# --- slots 4c-4f ---
+# --- slots 50-53 ---
+# --- slots 54-57 ---
+# --- slots 58-5b ---
+# --- slots 5c-5f ---
+# --- slots 60-63 ---
+# --- slots 64-67 ---
+# --- slots 68-6b ---
+# --- slots 6c-6f ---
+# --- slots 70-73 ---
+# --- slots 74-77 ---
+# --- slots 78-7b ---
+# --- slots 7c-7f ---
+# --- slots 80-83 ---
+# --- slots 84-87 ---
+# --- slots 88-8b ---
+# --- slots 8c-8f ---
+  p23-72-create-link-entities:
+    name: Link entities creation tool (#135, P23-72)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Link entities creation tool (#135, P23-72)
+        # Outil de creation des 3 cartes Link de la page Telechargements (app 33).
+        # Le self-test joue le plan complet sur une cible SYNTHETIQUE SQLite : creation,
+        # ordre du groupe 10071, relecture, inverse egal a l instantane d avant, comparateur
+        # d etats eprouve (etat identique, un caractere change a longueur egale, ordre permute,
+        # controle inverse sur la longueur seule), 7 refus nommes, 4 mutants. Aucun acces
+        # reseau, aucune base : la cible est construite en memoire depuis
+        # docs/dnn-localization/eav-content.csv, qui est suivi par git.
+        # Ne prouve NI le schema de production NI l effet servi : les lectures et la pose
+        # reviennent a web2 (aucun acces base par po-2023).
+        run: python -I tools/135-p23-72-create-link-entities.py --self-test
+
+# --- slots 90-93 ---
+# --- slots 94-97 ---
+# --- slots 98-9b ---
+# --- slots 9c-9f ---
+# --- slots a0-a3 ---
+# --- slots a4-a7 ---
+# --- slots a8-ab ---
+# --- slots ac-af ---
+# --- slots b0-b3 ---
+# --- slots b4-b7 ---
+# --- slots b8-bb ---
+# --- slots bc-bf ---
+# --- slots c0-c3 ---
+# --- slots c4-c7 ---
+# --- slots c8-cb ---
+  p23-74-pagination-finie:
+    name: Finite pagination contract (#2173, P23-74)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Finite pagination contract (#2173, P23-74)
+        # 6 regles + 21 mutants + 38 controles, std-lib, OFFLINE, ~1 s. Contrat du
+        # pager partage de l app News5 (shared/_List Paging.cshtml, inclus par les
+        # 8 vues de liste bs4 et bs5). Lit le TEXTE de la vue et EVALUE ses quatre
+        # decisions sur 28 cas (page demandee x nombre de pages). Defaut mesure sur
+        # la preprod le 06/12/2026 : lien suivant vers la page 3 sur la derniere
+        # page, /actus?page=3 rendu VIDE en 200 avec un lien vers la page 4.
+        # Decision : au-dela de la derniere page la vue pose 404 ; son pager ne
+        # montre alors que les liens de la derniere page. Temoin embarque : la vue
+        # d origine (blob 09c6e126, empreinte verifiee) rougit sur 4 regles.
+        # Les 21 mutants sont construits EN MEMOIRE ; chacun doit violer SA regle
+        # et aucune autre. La branche sans lien de chaque bouton se lit sur ce
+        # qu elle REND : un commentaire Razor ou HTML n est pas une ancre, une
+        # branche vide est un refus nomme, et la classe `disabled` de l item est
+        # lue dans sa forme, collee a son `@if` ; 5 variantes saines (un commentaire
+        # portant une ancre ; un `@if` imbrique) ne rougissent sous aucune regle.
+        # Ne prouve ni que la vue compile (banc PowerShell, Windows seulement),
+        # ni le statut HTTP reel sous DNN et IIS, ni que la production est posee.
+        run: python -I tools/test_2173-pagination-finie.py --self-test
+
+# --- slots cc-cf ---
+# --- slots d0-d3 ---
+# --- slots d4-d7 ---
+# --- slots d8-db ---
+  p24-97-sorted-insertion:
+    name: Sorted insertion contract (#458 P24-97)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sorted insertion contract (#458 P24-97)
+        # 11 cas, dont deux branches temoins fusionnees dans les deux ordres (git merge-tree) et le temoin inverse : sans le tri, les deux branches ecrivent au meme endroit et CONFLICTENT.
+        # Std-lib seule, hors ligne, git present. Les detecteurs de liens sont ceux du contrat d'index.
+        run: python tools/test_458-p24-97-insert.py
+
+# --- slots dc-df ---
+# --- slots e0-e3 ---
+# --- slots e4-e7 ---
+# --- slots e8-eb ---
+# --- slots ec-ef ---
+# --- slots f0-f3 ---
+# --- slots f4-f7 ---
+# --- slots f8-fb ---
+# --- slots fc-ff ---
+# === ci-suites:end ===
   tree-guard-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -585,6 +827,16 @@ jobs:
         # autorisent leurs 16 URL -review exactes, tout autre -review est refuse.
         # Les controles inverses eprouvent l'empreinte et la garde des URL.
         run: python tools/test_458-derive-run-registry.py
+
+      - name: Run the six-pages-fr contract (#2472 P24-95)
+        # 13 mutants, std-lib, offline : le registre officiel relu par le contrat qui
+        # suit celui du deriveur (14 bis en tete de fichier). Les 17 cellules fr ecrites
+        # et la cellule derivee, epinglees par empreinte, les 4 points reserves a l'owner,
+        # les deux digests (colonnes hors fr, fr non ecrits), la typographie de toute la
+        # colonne fr, l'appariement des deux entites de la page d'accueil et la forme des
+        # valeurs ecrites ; chacun vert quand la regle qu'il vise est neutralisee, le
+        # registre tel quel pour temoin.
+        run: python tools/2495-six-pages-fr-check.py --self-test
 
       - name: Run the cascade-drift round-trip contract (#458 P24-42)
         # 3 cas, std-lib + git, offline, ~25 s : construit un depot git jetable (trois
@@ -962,12 +1214,13 @@ jobs:
           command -v pwsh || command -v powershell
 
       - name: Run the W2-42 pose autotest (#2173, P23-83)
-        # 196 controles / 35 fixtures attendus ici (MESURE par le run 47671489255 du
-        # 2026-12-06 ; avant ce run, DERIVE de 185 / 33 mesures au run 47619055723
-        # + le cas P5 ; le bloc descripteur, Windows seulement, est declare
-        # non applicable : 250 / 43 sur le siege). OFFLINE, ~1 min. Eprouve
+        # 270 controles / 44 fixtures attendus ici (MESURE par le run 47923939654 du
+        # 2026-12-07 ; avant ce run, DERIVE de 196 / 35 mesures au run 47671489255 du
+        # 2026-12-06 + 74 controles et 9 fixtures de A8 a A11 et M23 a M25 ; le bloc
+        # descripteur, Windows seulement, est declare non applicable : 324 / 52 sur
+        # le siege). OFFLINE, ~1 min. Eprouve
         # l'OUTIL DE POSE de la regle W2-44 dans un web.config SERVI (W2-42 etape 3).
-        # Un cas par refus de l'outil (M1 a M22), la sonde REELLE du module sur un
+        # Un cas par refus de l'outil (M1 a M25), la sonde REELLE du module sur un
         # dossier Windows et une ruche de registre factices (P), la garde "web.config
         # suivi par git" (G), et le retour arriere par un module de droits factice
         # (R). Chaque refus est double d'un cas positif du meme instrument : un refus
@@ -990,14 +1243,19 @@ jobs:
         shell: bash
 
       - name: Replay the CI subset of the mutant campaign (#2173, P24-93)
-        # Les deux mutants de la campagne que cette CI ubuntu peut VOIR : le motif git
+        # Les cinq mutants de la campagne que cette CI ubuntu peut VOIR : le motif git
         # insensible a la casse (G4) et le refus de poser sur un verdict fabrique
-        # (P5). Chaque ancre est verifiee avant mutation (exactement une occurrence) ;
+        # (P5), et l1 a l3 (W2-42 (3), 07/12) : l'axe descendant a la lecture et a la
+        # relecture du <system.webServer> de RACINE, les ancres cherchees dans tout le
+        # fichier. Chaque ancre est verifiee avant mutation (exactement une occurrence) ;
         # un temoin non mute doit etre vert d'abord ; un mutant est TUE seulement si
         # le banc sort en code non nul ET qu'un libelle rouge porte le cas attendu.
         # Le depot n'est jamais touche : la campagne copie l'outil et le banc dans un
         # temporaire hors de tout depot git. La campagne complete est une commande
-        # locale (38 mutants ; fiche du 2026-12-05, section 7). OFFLINE, ~3 min.
+        # locale (43 mutants ; fiche du 2026-12-05, sections 7 et 10.4). OFFLINE, ~6 min.
+        # Sur un siege ou PowerShell transcode le tiret cadratin de la ligne de bilan, le
+        # harnais ne lit pas la plateforme et ecarte les 6 mutants a cas tueur Windows :
+        # --profil tous les joue (fiche, section 10.5).
         run: python -I tools/2173-w242-mutant-campaign.py --profil ci
         shell: bash
 
@@ -1009,14 +1267,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Play the six source mutations of the reader, then the harness's own control (#2457, P23-85)
+      - name: Play the ten source mutations of the reader, then the harness's own control (#2457, P23-85/P24-92)
         # Chaque mutation copie l'outil, applique UN changement textuel (ancre
         # exactement une fois) et exige que le banc de la copie rougisse sur les
         # SEULS controles ecrits a la main pour elle ; un mutant qui survit, qui
         # rougit ailleurs, ou dont l'ancre a disparu, fait echouer l'etape. Le
         # second passage juge les verdicts du harnais sur des litteraux (banc vert
         # = survivant, rouge manquant = rouge ailleurs, plantage = sans bilan,
-        # ancre absente = instrument casse) et, devant l'outil SAIN, lit les six
+        # ancre absente = instrument casse) et, devant l'outil SAIN, lit les dix
         # mutants VERT : sans lui, un harnais qui imprimerait ROUGE a tout coup
         # passerait pour une preuve.
         run: |
@@ -1024,7 +1282,7 @@ jobs:
           python -I tools/test_2457-p23-85-schema-mutations.py --self-test
 
       - name: Run the app 60 schema reader self-test (#2457, P23-69/P23-85)
-        # 44 controles, std-lib, OFFLINE, ~0,8 s. Les SELECT du lecteur de schema
+        # 45 controles, std-lib, OFFLINE, ~0,8 s. Les SELECT du lecteur de schema
         # (tools/2457-p23-69-app60-schema.py) sont joues sur une base SQLite
         # fictive : le texte T-SQL n'est PAS execute ici. Attendues ecrites a la
         # main. Deux gardes : la PORTE des colonnes (renommer ContentTypeId en
@@ -1073,3 +1331,4 @@ jobs:
           tail -3 selftest.log
           test $rc -eq 0
           grep -q "self-test : 15 controles joues, 0 echecs" selftest.log
+

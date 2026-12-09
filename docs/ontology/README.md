@@ -338,3 +338,28 @@ ci-dessous, et c'est ce tableau qui fait foi — un total écrit ici serait faux
 | [`498-grain10-mappingtype-mesure-2026-11-10.md`](498-grain10-mappingtype-mesure-2026-11-10.md) | 2026-11-10 | `historical` | Verdicts du DoD 2 sur les 116 correspondances (partition 60 inchangées + 56 reclassées, revue ai-01 du 11/11) |
 | [`argumentum-owl-validation-2026-07-12.md`](argumentum-owl-validation-2026-07-12.md) | 2026-07-12 | `historical` | Validation layer-par-layer de l'OWL de juillet — c'est le snapshot que reproduisent les tables §2/§3 (voir l'avertissement de fraîcheur en §1) |
 | [`aif-export/`](aif-export/) | 2026-10-22 | `current` | Exports CSV consommables (10 fichiers, README compris) — la couche attaque est inchangée par la regen du 17/11 (#2295 : ajouts seulement) ; la ligne de provenance du README interne cite encore l'OWL de septembre |
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

@@ -44,7 +44,10 @@ Commande
     python -I tools/2173-w242-mutant-campaign.py --shell powershell   # Windows PowerShell 5.1
 
 Codes de sortie : 0 = campagne verte (tous les mutants joues sont tues) ; 1 = au moins
-un mutant a survecu, une ancre est fausse, ou le temoin n'est pas vert.
+un mutant a survecu, une ancre est fausse, ou le temoin n'est pas vert ; 2 = REFUS (le
+banc n'a pas rendu de bilan, ou sa ligne de bilan ne porte pas la plateforme ou la
+version de PowerShell — le perimetre des mutants ne se deduit pas d'une lecture
+absente : la campagne s'arrete avant de classer quoi que ce soit).
 """
 
 from __future__ import annotations
@@ -292,6 +295,60 @@ CAMPAGNE = [
         "plateforme": "windows",
         "ci": False,
         "note": "Module de preservation des droits absent accepte : File.Replace perd les droits (incident du 2026-11-29).",
+    },
+    # --- W2-42 (3), 07/12 : le <system.webServer> de RACINE ---------------------
+    # Un web.config servi porte un <system.webServer> par <location> (17 dans celui de
+    # production, mesure du 06/12). Chacun de ces mutants remet UN des defauts d avant le
+    # 07/12, qui refusait ce fichier (code 2) ou composait une pose dans un <location>.
+    {
+        "id": "l1-racine-lue-par-axe-descendant",
+        "fichier": OUTIL,
+        "ancre": "\n    $webServerNodes = @($tgtDoc.SelectNodes('/*[local-name()=\"configuration\"]/*[local-name()=\"system.webServer\"]'))",
+        "mutant": "\n    $webServerNodes = @($tgtDoc.SelectNodes('//*[local-name()=\"system.webServer\"]'))",
+        "attendu": r"A8",
+        "plateforme": "toutes",
+        "ci": True,
+        "note": "Avant le 07/12 : tous les descendants lus comme racine (17 dans le fichier de production, qui etait refuse, code 2).",
+    },
+    {
+        "id": "l2-racine-relue-par-axe-descendant",
+        "fichier": OUTIL,
+        "ancre": "\n    $newWebServer = @($newDoc.SelectNodes('/*[local-name()=\"configuration\"]/*[local-name()=\"system.webServer\"]'))",
+        "mutant": "\n    $newWebServer = @($newDoc.SelectNodes('//*[local-name()=\"system.webServer\"]'))",
+        "attendu": r"A8",
+        "plateforme": "toutes",
+        "ci": True,
+        "note": "Relecture apres insertion sur l axe descendant : la pose juste est refusee en code 4 (3 elements la ou l outil en attend 1).",
+    },
+    {
+        "id": "l3-ancres-cherchees-dans-tout-le-fichier",
+        "fichier": OUTIL,
+        "ancre": "\n    $inRoot = @($lines | Where-Object { $_.Index -ge $webServerOpen[0].Index -and $_.Index -le $webServerClose[0].Index })",
+        "mutant": "\n    $inRoot = @($lines)",
+        "attendu": r"A8",
+        "plateforme": "toutes",
+        "ci": True,
+        "note": "Ancres cherchées hors de la racine : le </httpProtocol> d un <location> rend l ancre ambigue (refus) ; sur <rewrite> existant, le DERNIER </rewrite> du fichier est pris (celui d un <location>).",
+    },
+    {
+        "id": "l4-tranche-de-racine-non-verifiee",
+        "fichier": OUTIL,
+        "ancre": "\n            if ($probe.DocumentElement.OuterXml -ceq $expected) {",
+        "mutant": "\n            if ($null -ne $probe.DocumentElement) {",
+        "attendu": r"A11",
+        "plateforme": "toutes",
+        "ci": False,
+        "note": "La premiere paire bien formee est prise pour la racine : un <system.webServer> en commentaire, place avant, devient la racine.",
+    },
+    {
+        "id": "l5-racine-introuvable-acceptee",
+        "fichier": OUTIL,
+        "ancre": "\n        Fail $EXIT_REFUS 'REFUS' (\"le <system.webServer> de racine est introuvable en texte (lignes <system.webServer> : {0}, </system.webServer> : {1}) : structure inattendue.\" -f $openLineCount, $closeLineCount)",
+        "mutant": "\n        Write-Output (\"le <system.webServer> de racine est introuvable en texte (lignes <system.webServer> : {0}, </system.webServer> : {1}) : structure inattendue.\" -f $openLineCount, $closeLineCount)",
+        "attendu": r"M23",
+        "plateforme": "toutes",
+        "ci": False,
+        "note": "Refus devenu un ecrit : l outil continue sans tranche de racine.",
     },
     # --- la sonde REELLE (P) ---------------------------------------------------
     {
@@ -547,19 +604,51 @@ def banc_verdict(output):
 
 
 def plateforme_de(output):
-    """('Windows'|'autre OS', version majeure de PowerShell) lus sur la ligne de bilan."""
-    match = re.search(r"— PowerShell (\d+)\.\d+[^,]*, (Windows|autre OS)", output)
-    if not match:
+    """('Windows'|'autre OS', version majeure de PowerShell) lus sur la ligne de bilan.
+
+    La ligne du banc est « AUTOTEST: PASS (n controles, m fixtures) — PowerShell 7.4.6,
+    Windows ». Le TIRET CADRATIN n'est pas une ancre : une console en page de code 437 ou
+    850 (celle de Windows PowerShell 5.1 en France) ne sait pas le representer et le
+    transcode en `?` ou `-`. Lire la version et la plateforme chacune de son cote rend la
+    lecture insensible a ce transcodage ; les deux valeurs cherchees sont ASCII et
+    survivent.
+
+    Une lecture partielle est rendue TELLE QUELLE ((None, 7) si seule la plateforme
+    manque) : l'appelant refuse en nommant ce qui manque, au lieu de deduire un perimetre
+    d'un `None` (defaut mesure en P24-93 : `None != "Windows"` excluait six mutants
+    Windows-only avec un PASS).
+    """
+    lignes = [ligne for ligne in output.splitlines() if "AUTOTEST:" in ligne]
+    if not lignes:
         return None, None
-    return match.group(2), int(match.group(1))
+    ligne = lignes[-1]
+    version = re.search(r"PowerShell\s+(\d+)\.\d+", ligne)
+    plateforme = re.search(r"\b(Windows|autre OS)\b", ligne)
+    return (
+        plateforme.group(1) if plateforme else None,
+        int(version.group(1)) if version else None,
+    )
 
 
 def hors_perimetre(entry, plateforme, version):
+    """None = jouable ici ; sinon la raison nommee de l'exclusion.
+
+    Une lecture qui manque LEVE, elle n'exclut pas : une plateforme inconnue comparee a
+    "Windows" rend « different », ce qui ecarte un mutant Windows-only sans l'avoir joue.
+    C'est le defaut mesure en P24-93 ; la campagne affichait alors PASS avec 6 mutants
+    hors perimetre que rien n'avait mesures.
+    """
+    if plateforme is None:
+        raise Echec("plateforme inconnue : un mutant ne s exclut pas d une lecture absente")
     if entry.get("plateforme") == "windows" and plateforme != "Windows":
         return "cas tueur Windows seulement (descripteur de securite)"
     minimum = entry.get("pwsh_min")
-    if minimum and version is not None and version < minimum:
-        return "cas tueur declare non applicable sous PowerShell %d" % (minimum - 1)
+    if minimum:
+        if version is None:
+            raise Echec("version de PowerShell inconnue : le mutant %s declare un pwsh_min"
+                        % entry.get("id"))
+        if version < minimum:
+            return "cas tueur declare non applicable sous PowerShell %d" % (minimum - 1)
     return None
 
 
@@ -596,6 +685,18 @@ def main(argv=None):
         if vert is None:
             raise Echec("le banc n a pas rendu de bilan (ligne AUTOTEST absente)")
         plateforme, version = plateforme_de(sortie)
+        # Refus AVANT toute classification : le perimetre d'un mutant se deduit de cette
+        # ligne, et une lecture absente ne classe RIEN. Sans ce refus, `None` comparait
+        # different de "Windows" et les six mutants Windows-only partaient en HORS
+        # PERIMETRE pendant que la campagne annoncait PASS (P24-93).
+        manquants = [nom for nom, valeur in (("la plateforme", plateforme),
+                                            ("la version de PowerShell", version))
+                     if valeur is None]
+        if manquants:
+            raise Echec(
+                "la ligne de bilan du banc ne porte pas %s : le perimetre des mutants ne se "
+                "deduit pas d une lecture absente (aucun mutant n a ete joue)" % " ni ".join(manquants)
+            )
         log("CAMPAGNE: temoin = %s (%d controles, %d fixtures) — PowerShell %s, %s"
             % ("VERT" if vert else "ROUGE", controles, fixtures, version, plateforme))
         if not vert:

@@ -244,6 +244,10 @@ namespace Argumentum.AssetConverter
 					{
 						KnownCardSets.Rules,
 						KnownCardSets.RulesPrintAndPlay,
+						// #2548 — le P&P complet lit le MÊME CSV que le deck (15 règles, colonnes Text_<lang>) :
+						// l'oublier ici rendrait les 15 règles en français dans les 7 autres langues (#1141),
+						// et CardSetLocalizationCoverageTests refuse un CardSet orphelin.
+						KnownCardSets.RulesPrintAndPlayFull,
 					}),
 					FrontFieldConversions = new List<(string sourceFieldName, List<(string Language, string destFieldName)> fieldConversions)>(new []{
 						("Text", new List<(string Language, string destFieldName)>(new []{("en", "Text_en"), ("ru", "Text_ru"), ("pt", "Text_pt"), ("es", "Text_es"), ("ar", "Text_ar"), ("fa", "Text_fa"), ("zh", "Text_zh") }) ),

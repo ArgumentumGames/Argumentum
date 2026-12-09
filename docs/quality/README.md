@@ -124,3 +124,31 @@ Several files are cited **by path** from guard tests, workflows and other indexe
 | [`192-link-i18n-scoping.md`](192-link-i18n-scoping.md) | 2026-07-13 | `historical` | July 2026: the `link_*` URL coverage gap isolated as the only material residue of the drift audit. Read-only. #192 closed |
 | [`multilingual-drift-audit-2026-07.md`](multilingual-drift-audit-2026-07.md) | 2026-07-12 | `historical` | The July drift audit across the 4 CSV × 7 languages ("real translatable content is clean"), with a 15/09 erratum voiding its IP-name examples |
 | [`1548-memo-title-div-cascade.py`](1548-memo-title-div-cascade.py) | 2026-09-25 | `historical` | Evidence script: measures without the pipeline which `font-family` rule wins the cascade on the four MEMO letters under ar/fa/zh. #1548 closed |
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+| `58` | [`458-p24-97-insertion-triee-2026-12-06.md`](458-p24-97-insertion-triee-2026-12-06.md) | 2026-12-06 | `current` | Insertion triee par slot : deux branches ajoutent une fiche et fusionnent sans conflit (temoins, temoin inverse, taux de collision mesure) |
+| `6c` | [`2499-transport-test-deterministe-2026-12-07.md`](2499-transport-test-deterministe-2026-12-07.md) | 2026-12-07 | `current` | Banc de TransportHardeningTests rendu independant de la machine (port 0, threads dedies, Connection close) : 50/50 iterations, mutant cible rouge ; mecanisme CI non etabli |
+| `91` | [`2499-p24-106-discriminant-charge-2026-12-08.md`](2499-p24-106-discriminant-charge-2026-12-08.md) | 2026-12-08 | `current` | Grain P24-106 of #2499: the duration discriminant of TransportHardeningTests gives way to a server-side fact. AssertNoAttemptExpired required elapsed < UtilityExtensions.HttpDownloadTimeout (30 s) to catch the one case 'N requests on M connections' cannot see - an attempt the server reads and never answers. The intent was right, the instrument was not: in run 47996378089 (attempt 1, Debug leg) the test that went red was the 30-iteration witness, and ONE of its calls lasted 32.142 s with no attempt expired (90 requests on 90 connections, 60 failed attempts all HttpRequestException, no TaskCanceledException in the job log), so the guard reddened while its premise was false. A duration is a property of the runner; it cannot witness a property of the code. Replaced by FlakyServer.AnsweredCount - requests the server committed to answering, incremented BEFORE the first byte goes out, because a counter incremented after Send can lag the client's return by a scheduler slice (the class of race #2499 removed here). The count sees a request the bench had to ANSWER and never answered; a request the bench had to DROP and closes late is not seen by it (one client expiry, production retries, count unchanged: counter-review M3, measured by the reviewer). Called AssertNoAttemptLeftUnanswered(expected, server, elapsed) at the six call sites with derived expectations: 30 iterations -> ExceptionWitnessIterations answers, all-drop -> 0, transient 503 -> 3, persistent 503 -> 3, 404 -> 1, missing CardSet -> 1; elapsed is carried for the failure message only and is never asserted. UtilityExtensions.HttpDownloadTimeout no longer appears in the file. The witness keeps its teeth, measured: an env-gated temporary switch (never committed) makes the server read the third request and sleep 45 s, the client times out at 30 s, and the guard reddens with 'Expected server.AnsweredCount to be 3 ... but found 2' while RequestCount stays 3 and the null payload lets the two older assertions pass. Restored by cp from a backup, fingerprints 7afc641a before and after, 0 occurrences of the switch. Not demonstrated: load independence itself, which is structural plus the 08/12 record; no runner can be starved on demand here. Not measured either: the load of the agent during that call, and the cause of its 27.659 s first attempt (followed in #2499). No production change. Class 6/6 in Debug. |
+<!-- grain-fiches:end -->

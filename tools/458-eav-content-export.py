@@ -69,8 +69,15 @@ DEFAULT_CONFIG = REPO_ROOT / "DNNPlatform" / "web.config"
 # ---------------------------------------------------------------------------
 # Language dimensions. The site's primary culture is fr-FR (Portals.DefaultLanguage),
 # so the FRENCH source is the value stored with NO dimension row; translations
-# live in the culture dimensions below. Measured 2026-10-20: inside the whitelist
-# scope only dims 7-13 carry values (no fr-FR overlay), so "no dimension" == fr.
+# live in the culture dimensions below. Measured 2026-12-06 on the served base
+# (W2-53, #2540 -- docs/dnn/2457-w253-rejeu-dimensions-2026-12-06.md): 13
+# dimensions in 3 zones; the three roots carry no code, zone 2 holds en-US and
+# fr-FR (ids 3 and 4), zone 3 holds the eight languages (ids 30 to 37, fr-FR =
+# 30). The French default still carries no dimension row (0 in app 60), so
+# "no dimension" == fr. The dimension IDS differ from one installation to
+# another ("ids differ across installs"): the 2026-10-20 figure ("dims 7-13")
+# no longer describes this base. The query resolves the cultures by
+# ExternalKey, so the ids do not concern it.
 # ---------------------------------------------------------------------------
 LANGS = ["en", "ru", "pt", "es", "ar", "fa", "zh"]
 DIM_EXTERNAL_KEY = {

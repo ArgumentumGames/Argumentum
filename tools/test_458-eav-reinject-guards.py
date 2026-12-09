@@ -2517,15 +2517,34 @@ class Garde2181Levier(unittest.TestCase):
         self.assertEqual(garde[i + 2], "if ($named2181) {")
         return garde
 
+    def code(self, text):
+        """Le texte SANS ses commentaires : lignes `#` et blocs `<# ... #>`.
+
+        La LECTURE cherchait le refus d'avant dans le texte BRUT (`count(self.REFUS)`) :
+        une COPIE commentee le satisfait — la ligne de decision pouvait etre MORTE sans
+        que la lecture la voie (mesure du 06/12, rejeu po-2023 sur une copie du trio
+        hors depot : VERT avant ce filtre, ROUGE apres). Ce filtre ne PROUVE pas qu'une
+        decision est vivante ; il empeche seulement un commentaire d'en tenir lieu.
+        Ce qui est JOUE (le harnais PowerShell) reste l'autre cote, et c'est lui qui
+        juge de la decision.
+        """
+        texte = re.sub(r"<#.*?#>", "", text, flags=re.S)
+        return "\n".join(l for l in texte.split("\n") if not l.lstrip().startswith("#"))
+
     def check_source(self, text, mod):
-        self.assertEqual(text.count(self.REFUS), 1, "le refus d'avant, une fois, inchange")
-        self.assertIn("$ff.Count -eq 1 -and ", text)                  # UNE fois, pas « au moins »
+        # La LECTURE porte sur le CODE : un commentaire ne peut pas tenir lieu de
+        # decision (mesure 06/12 : la lecture brute acceptait une copie commentee).
+        code = self.code(text)
+        self.assertEqual(code.count(self.REFUS), 1,
+                         "le refus d'avant, une fois, inchange — dans le CODE, pas en commentaire")
+        self.assertIn("$ff.Count -eq 1 -and ", code)                  # UNE fois, pas « au moins »
         # Le nom est ecrit en LITTERAL dans le script, pas recu du payload — et ce
         # litteral est celui de la constante de l'outil (les deux ne doivent pas diverger).
-        self.assertIn(f'-ieq "{mod.PRESERVED_2181_GUID}"', text)
-        self.assertIn(f'-ceq "{mod.PRESERVED_2181_FIELD}"', text)
-        self.assertIn("if ($vidfr -ne [int]$payload.expected_2181_vid) { throw", text)
-        self.assertIn("[string]$v2181 -ceq [string]$ff[0].value", text)
+        self.assertIn(f'-ieq "{mod.PRESERVED_2181_GUID}"', code)
+        self.assertIn(f'-ceq "{mod.PRESERVED_2181_FIELD}"', code)
+        self.assertIn("if ($vidfr -ne [int]$payload.expected_2181_vid) { throw", code)
+        self.assertIn("[string]$v2181 -ceq [string]$ff[0].value", code)
+        # La STRUCTURE est lue sur le texte brut : c'est elle que le harnais joue.
         self.decision(text)
         # Apres la relecture in-tx, avant le COMMIT.
         self.assertLess(text.index("RELECTURE FR ECHEC"), text.index(self.START))
@@ -2564,6 +2583,43 @@ class Garde2181Levier(unittest.TestCase):
             "")]))
         with self.assertRaises(AssertionError):
             self.check_source(ns["WRITER_PS"], load_tool())
+
+    def test_mutation_le_refus_d_avant_n_existe_qu_en_commentaire_rougit(self):
+        """La DECISION est morte ; le refus d'avant n'existe plus qu'EN COMMENTAIRE.
+
+        Mesure du 06/12 (rejeu po-2023, copie du trio hors depot) : la lecture BRUTE
+        comptait le refus d'avant dans le TEXTE — une copie precedee de `#` suffisait, et
+        la lecture restait VERTE sur une decision morte. Le filtre `code()` fait rougir
+        cette forme : la LECTURE devient un temoin a elle seule, sans dependre d'un
+        PowerShell. (Le harnais JOUE voyait deja cette forme — N111 ; les deux cotes se
+        tiennent, celui-ci ne dépend plus d'un shell.)
+        """
+        ns = load_source(mutated_source([(self.REFUS + "\n",
+                                          "if (-not $named2181 -and ($false)) { }\n"
+                                          "    # " + self.REFUS + "\n")]))
+        with self.assertRaises(AssertionError):
+            self.check_source(ns["WRITER_PS"], load_tool())
+
+    def test_mutation_le_refus_d_avant_dans_un_bloc_commente_rougit(self):
+        """Meme forme, en BLOC `<# ... #>` : le filtre le retire aussi."""
+        ns = load_source(mutated_source([(self.REFUS + "\n",
+                                          "if (-not $named2181 -and ($false)) { }\n"
+                                          "    <# " + self.REFUS + " #>\n")]))
+        with self.assertRaises(AssertionError):
+            self.check_source(ns["WRITER_PS"], load_tool())
+
+    def test_un_commentaire_sans_decision_ne_rougit_pas(self):
+        """Controle inverse : commenter autre chose que la decision ne change rien.
+
+        Sans ce cas, un filtre qui retiring TOUT (le code compris) passerait les deux
+        cas precedents : ils ne verraient plus rien.
+        """
+        mod = load_tool()
+        texte = mod.WRITER_PS.replace(
+            self.START,
+            "    # relecture du 06/12 : rien a voir avec la decision de la garde\n" + self.START,
+            1)
+        self.check_source(texte, mod)
 
     # -- ce qui est JOUE --------------------------------------------------------------
     def cas(self, g, f):
@@ -3147,6 +3203,134 @@ class BaseFrNulle(GardesCiblesManquantes):
         self.assertIn("FR_DRIFT: 1", out)
         self.assertNotIn("FR_NULL", out)
         self.assertIn("+ 1 REECRITURE(S) de base fr", out)
+
+
+class BaseFrNulleDernierGagnant(BaseFrNulle):
+    """Increment po-2023 sur P24-76 (#2538) : les deux clauses que les mutants de la
+    revue ai-01 (c.7457725818) ont traversees, et le nom des bases refusees au rapport.
+
+    **V2 — « le dernier gagnant n'efface plus un NULL anterieur ».** L'ECRIVAIN epingle
+    sa rangee par `ORDER BY v.ValueId DESC` (`FR_UPDATE` comme `FR_FORCE`) : c'est la
+    rangee du ValueId MAX qui est la base, pas la premiere rencontree. Le LECTEUR suit
+    le meme ordre (tri `vid`, dernier-gagnant). Les deux doivent donc dire la meme chose
+    d'une meme cle : un NULL d'une rangee ANTERIEURE, recouvert par un gagnant non NULL,
+    n'est PAS la base. Le classer `FR_NULL` ferait refuser au dry-run une reecriture que
+    l'apply accomplit — le defaut de P24-76, en miroir. Le mutant qui retire
+    `null_base.discard` traversait #2537 ; le premier cas le tue.
+
+    **V6 — « FR_NULL_REASON paraphrase ».** Les tests de #2537 comparent la sortie du
+    dry-run a la CONSTANTE ; le texte que leve l'ECRIVAIN (source PowerShell) est un
+    litteral distinct. Une paraphrase de l'une sans l'autre laissait le dry-run
+    annoncer un motif que l'apply ne dirait pas. Le troisieme cas compare les deux
+    textes **observes** : le motif que le dry-run **imprime** (releve dans sa sortie)
+    et le litteral que l'ecrivain **leve** — sans passer par la constante, qu'une
+    paraphrase rendrait fausse des deux cotes.
+
+    **Rapport.** `null_base_refused` nomme les bases refusees, avec `len_base` a `null`
+    et JAMAIS `0` : une longueur nulle est celle d'une chaine VIDE — le rapport
+    ferait revivre la confusion que le grain vient de separer.
+
+    Meme cible synthetique que `BaseFrNulle`, plus deux cles portees par DEUX rangees
+    dim-0 (une NULL puis une valeur, l'une inversee) — le lecteur les recoit dans
+    l'ordre du tri, le dernier est le gagnant.
+    """
+
+    ANTERIEUR_NULL = "12121212-0000-0000-0000-0000000000A1"
+    ANTERIEUR_VALEUR = "23232323-0000-0000-0000-0000000000A2"
+
+    class TargetLog(BaseFrNulle.TargetLog):
+        def rows(self):
+            return super().rows() + [
+                # Le gagnant est la rangee de ValueId MAX : ici la 704, non NULL.
+                {"app": 33, "entity_guid": BaseFrNulleDernierGagnant.ANTERIEUR_NULL,
+                 "entity_id": 15004, "field": "Title", "dimension_id": None,
+                 "vid": 703, "val": None},
+                {"app": 33, "entity_guid": BaseFrNulleDernierGagnant.ANTERIEUR_NULL,
+                 "entity_id": 15004, "field": "Title", "dimension_id": None,
+                 "vid": 704, "val": "Ancienne valeur"},
+                # Ici le gagnant est la 706, NULL : elle est la base, malgre la 705.
+                {"app": 33, "entity_guid": BaseFrNulleDernierGagnant.ANTERIEUR_VALEUR,
+                 "entity_id": 15005, "field": "Title", "dimension_id": None,
+                 "vid": 705, "val": "Ancienne valeur"},
+                {"app": 33, "entity_guid": BaseFrNulleDernierGagnant.ANTERIEUR_VALEUR,
+                 "entity_id": 15005, "field": "Title", "dimension_id": None,
+                 "vid": 706, "val": None},
+            ]
+
+    def test_un_null_anterieur_recouvert_par_un_gagnant_non_nul_est_une_reecriture(self):
+        """V2 : le gagnant vaut « Ancienne valeur » — la base n'est PAS NULL.
+
+        La base lue fait 15 caracteres : c'est la valeur du gagnant, pas la chaine vide
+        que le repli `row["val"] or ""` produirait pour un NULL.
+        """
+        self.write_registry([
+            self.registre_sain(),
+            (self.ANTERIEUR_NULL, "Title", {"fr": "Base du registre"}),
+        ])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("FR_DRIFT: 1", out)
+        self.assertNotIn("FR_NULL", out)
+        self.assertIn("+ 1 REECRITURE(S) de base fr", out)
+        self.assertIn("base=15c", out)
+
+    def test_un_gagnant_nul_est_refuse_malgre_une_valeur_anterieure(self):
+        """Controle inverse : le gagnant est NULL — c'est LUI la base, refus ecrite."""
+        self.write_registry([
+            self.registre_sain(),
+            (self.ANTERIEUR_VALEUR, "Title", {"fr": "Base du registre"}),
+        ])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("FR_NULL: 1", out)
+        self.assertIn(self.mod.FR_NULL_REASON, out)
+        self.assertIn("DRY-RUN: 0 ecriture(s)", out)
+        self.assertIn("+ 0 REECRITURE(S) de base fr", out)
+
+    def test_le_motif_que_leve_l_ecrivain_est_celui_du_dry_run(self):
+        """V6 : le motif que le dry-run IMPRIME est celui que l'ecrivain LEVE.
+
+        Comparaison des deux textes **observes** — le motif imprime par le dry-run,
+        releve dans sa sortie, et le litteral que l'ecrivain leve dans son `throw` —
+        et **non** la constante `FR_NULL_REASON` : comparer a la constante laisserait
+        passer une paraphrase du cote du dry-run (mutant N114).
+
+        L'ecrivain leve quatre `throw "FR_UPDATE ..."` (rangee absente, valeur changee,
+        base NULL, compte de rangees) : c'est celui de la base NULL qui doit porter le
+        motif du dry-run, mot pour mot.
+        """
+        motifs = re.findall(r'throw "FR_UPDATE \$guid\.\$field : ([^"]+)"', self.mod.WRITER_PS)
+        nul = [m for m in motifs if "NULL" in m]
+        self.assertEqual(len(nul), 1, "UN throw FR_UPDATE porte le motif de la base NULL")
+        motif_ecrivain = nul[0]
+
+        # Le dry-run, joue : son motif imprime (texte observe, pas la constante).
+        self.write_registry([
+            self.registre_sain(),
+            (self.NULLE, "Title", {"fr": "Base E du registre"}),
+        ])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        lignes = [l for l in out.split("\n")
+                  if "base(s) fr NULL en base" in l and "refusee(s) : " in l]
+        self.assertEqual(len(lignes), 1, out[-900:])
+        motif_imprime = lignes[0].split("refusee(s) : ", 1)[-1].strip()
+        self.assertEqual(motif_imprime, motif_ecrivain,
+                         "le motif que le dry-run imprime n'est pas celui que l'ecrivain leve")
+
+    def test_le_rapport_nomme_les_bases_null_refusees_sans_longueur(self):
+        """`null_base_refused` : la cle, `len_base` a `null` — jamais 0 (chaine VIDE)."""
+        self.write_registry([
+            self.registre_sain(),
+            (self.NULLE, "Title", {"fr": "Base E du registre"}),
+        ])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        payload = json.loads(self.fr_report.read_text(encoding="utf-8"))
+        self.assertIn("null_base_refused", payload)
+        self.assertEqual(payload["null_base_refused"],
+                         [{"key": f"{self.NULLE}/Title", "len_base": None,
+                           "len_registre": len("Base E du registre")}])
 
 
 class CarteNommeeAppMap(unittest.TestCase):

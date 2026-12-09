@@ -32,8 +32,11 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
 	/// </remarks>
 	public class PrintAndPlayRectoVersoParityContractTests
 	{
-		// 317 instances = le compte réel du Tarot P&P (6 Rules + 175 Fallacies + 131 Virtues + 5 MemoPP,
-		// #1288). Le premier lot est forcé SANS dos : forme synthétique depuis #2045, voir les remarks.
+		// 317 instances (6 + 311) : un deck SYNTHÉTIQUE — voir les remarks. Il a décrit le Tarot P&P
+		// réel jusqu'à #2045 ; le 07/12 encore, le commentaire d'ici le donnait comme « le compte réel »
+		// alors que #2548 avait déjà changé celui du jeu complet (P23-92). Le compte d'un jeu livré ne
+		// s'écrit pas ici : il est DÉRIVÉ (config × CSV × gabarit) et épinglé par
+		// PdfDeckCountContractTests — lui seul fait autorité sur ce chiffre.
 		private static readonly bool[] TarotLikeDeck =
 			Enumerable.Repeat(false, 6).Concat(Enumerable.Repeat(true, 311)).ToArray();
 

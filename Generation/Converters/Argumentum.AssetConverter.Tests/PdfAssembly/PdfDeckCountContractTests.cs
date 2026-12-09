@@ -34,6 +34,13 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
     /// « lot sans dos » n'est plus éprouvé que par la forme synthétique de
     /// <c>PrintAndPlayRectoVersoParityContractTests</c>.
     ///
+    /// ⚠ <b>#2548 (07/12/2026) — la baseline TarotCards_P&amp;P_A4 est passée de 106 à 110 pages</b> (et de
+    /// 317 à 328 instances). Décision owner : le jeu Print&amp;Play <b>complet</b> doit porter toutes les
+    /// cartes du deck imprimeur ⇒ les règles passent de 6 (`RulesPrintAndPlay`) à 15
+    /// (`RulesPrintAndPlayFull`, le CSV du deck) et le mémo de ×5 à ×7. 328 instances sur la grille 3×2
+    /// = 55 planches ⇒ 55 dos + 55 faces = 110, pair. Le document <b>Light</b> ne bouge pas (règles 6,
+    /// mémo ×1) : son compte reste dérivé et épinglé à 14.
+    ///
     /// ⚠ <b>#1288 (05/09/2026) — la baseline TarotCards est passée de 381 à 379 pages.</b> Décision
     /// owner : PK 96 sort du deck (vrai doublon de PK 108) ⇒ Fallacies 176 → <b>175</b> cartes,
     /// instances 198 → 197, pages 381 → 379. C'est le seul cas où un nombre de ce fichier bouge
@@ -169,12 +176,14 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
         public void Witness_Pnp_Parity_Passes_On_Even_Page_Counts()
         {
             // Contrôle inverse : les 4 documents P&P aux attentes dérivées mesurées
-            // (Tarot A4 106 · Poker A4 38 · Tarot Light 14 · Poker Light 6 — dérivées de la config
+            // (Tarot A4 110 · Poker A4 38 · Tarot Light 14 · Poker Light 6 — dérivées de la config
             // × CSV × template, cf. PdfCardCountIntegrityTests côté VisualTests) sont tous PAIRS :
-            // aucun échec de parité.
+            // aucun échec de parité. (#2548 : le Tarot A4 est passé de 106 à 110 — même prédicat,
+            // la valeur suit le document qu'elle nomme ; un témoin qui garderait 106 décrirait un
+            // document qui n'existe plus.)
             var failures = PdfCardCountIntegrity.CheckPnpRectoVersoParity(new[]
             {
-                ("Argumentum_TarotCards_Print&Play_A4", "fr", 106),
+                ("Argumentum_TarotCards_Print&Play_A4", "fr", 110),
                 ("Argumentum_PokerCards_Print&Play_A4", "fr", 38),
                 ("Argumentum_TarotCards_Print&Play_Light_A4", "fr", 14),
                 ("Argumentum_PokerCards_Print&Play_Light_A4", "en", 6),
@@ -230,16 +239,16 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
         }
 
         [Fact]
-        public void TarotCards_PrintAndPlay_A4_Derives_106_Pages()
+        public void TarotCards_PrintAndPlay_A4_Derives_110_Pages()
         {
             var plan = DeriveByName("Argumentum_TarotCards_Print&Play_A4_fr.pdf");
             _output.WriteLine(plan.Breakdown);
-            plan.ExpectedPages.Should().Be(106,
-                "#1536 : 317 instances (RulesPP 6 + Fallacies 175 + Virtues 131 + MemoPP 1×5) sur grille 3×2 = 53 planches ; "
-                + "le document A des dos → CHAQUE planche émet sa page de dos ⇒ 53 dos + 53 faces = 106, pair. "
-                + "Depuis la décision (i) du pool #458, la planche 0 (RulesPP) est ENCRÉE du dos du deck au lieu d'être blanche : "
-                + "elle était déjà émise, le compte ne bouge pas. "
-                + "La baseline mesurée 105 (#1176) portait le défaut #1536 (page 1 = faces seules, pairs décalés d'une page)");
+            plan.ExpectedPages.Should().Be(110,
+                "#2548 : 328 instances (RulesPrintAndPlayFull 15 + Fallacies 175 + Virtues 131 + MemoPP 1×7) sur grille 3×2 = 55 planches ; "
+                + "le document A des dos → CHAQUE planche émet sa page de dos ⇒ 55 dos + 55 faces = 110, pair. "
+                + "Avant #2548 : 317 instances (règles 6 + mémo ×5) = 53 planches = 106 — le ×6 de règles et les 2 mémos manquants sont "
+                + "exactement la décision owner du 07/12 (« jeu complet = toutes les cartes du deck imprimeur »). "
+                + "#1536 : la planche 0 était blanche et le compte 105 ; depuis #2045 elle est encrée du dos du deck, ce qui n'ajoute aucune page.");
         }
 
         // ─────────────────────────────────────────────────────────────────────────
@@ -276,7 +285,12 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
         [Fact]
         public void RulesPrintAndPlay_Is_Derived_From_Its_Own_Six_Row_Csv()
         {
-            var plan = DeriveByName("Argumentum_TarotCards_Print&Play_A4_fr.pdf");
+            // #2548 — ce CardSet n'est plus dans le document COMPLET (qui porte RulesPrintAndPlayFull,
+            // 15 règles) : son seul consommateur restant est le document LIGHT. Le contrôle n'est pas
+            // déplacé par commodité, c'est le seul PDF dont la source est encore
+            // « Argumentum Rules - Cards Print and Play.csv » ; l'éprouver sur le complet lèverait
+            // désormais (Single sans correspondance).
+            var plan = DeriveByName("Argumentum_TarotCards_Print&Play_Light_A4_fr.pdf");
             var rules = plan.CardSets.Single(c => c.CardSetName == KnownCardSets.RulesPrintAndPlay);
             rules.SourceRows.Should().Be(6,
                 "« Argumentum Rules - Cards Print and Play.csv » = 6 règles — PAS les 15 du Rules standard : deux DataSets distincts, deux comptes distincts");
@@ -324,6 +338,14 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
             _output.WriteLine($"Tarot Light: {tarot.ExpectedPages} pages — {tarot.Breakdown}");
             _output.WriteLine($"Poker Light: {poker.ExpectedPages} pages — {poker.Breakdown}");
 
+            // #2548 — épinglés ici, et pas seulement affichés : le Light est ce qui NE bouge pas quand
+            // le complet passe à toutes les cartes. Sans ces deux nombres, une dérive du filtre
+            // print_and_play ou du NbCopies Light resterait visible seulement dans un log de CI.
+            tarot.ExpectedPages.Should().Be(14,
+                "42 instances (RulesPrintAndPlay 6 + FallaciesPrintAndPlayLight 35 + MemoPrintAndPlay 1×1) sur grille 3×2 = 7 planches × 2 pages");
+            poker.ExpectedPages.Should().Be(6,
+                "27 scénarios du filtre print_and_play sur grille 3×3 = 3 planches × 2 pages");
+
             // #1501 (décision owner 22/09, verdict RX11 : « les vertues sont un autre sujet à
             // garder séparé ») : le document Tarot Light n'agrège PLUS VirtuesPrintAndPlayLight.
             // L'attendu n'est PAS la valeur observée recopiée : c'est l'ABSENCE elle-même qu'on
@@ -341,6 +363,142 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
                 .Any(cs => cs.Name == KnownCardSets.VirtuesPrintAndPlayLight);
             cardSetStillDefined.Should().BeTrue(
                 "#1501 : le CardSet VirtuesPrintAndPlayLight reste défini (capacité conservée, agrégation seule retirée)");
+        }
+
+        // ─────────────────────────────────────────────────────────────────────────
+        // (3bis) #2548 — LE JEU COMPLET PORTE TOUTES LES CARTES DU DECK IMPRIMEUR.
+        //        Décision owner du 07/12 : « un jeu light […] et un jeu complet, avec toutes les
+        //        cartes dans chacun des pdfs » / « sans sélection, comme les decks imprimeurs ».
+        //        L'organe ci-dessus n'épingle qu'un TOTAL de pages : ces trois Facts nomment les
+        //        FAMILLES, pour qu'un retour en arrière dise laquelle a reculé.
+        // ─────────────────────────────────────────────────────────────────────────
+
+        [Fact]
+        public void Complete_PrintAndPlay_Rules_Carry_The_Printer_Deck_Fifteen_And_The_Deck_Back()
+        {
+            var plan = DeriveByName("Argumentum_TarotCards_Print&Play_A4_fr.pdf");
+            _output.WriteLine(plan.Breakdown);
+
+            plan.CardSets.Should().NotContain(c => c.CardSetName == KnownCardSets.RulesPrintAndPlay,
+                "#2548 : le COMPLET ne doit plus consommer les 6 règles du jeu de base — c'est le Light qui les garde");
+
+            var rules = plan.CardSets.Single(c => c.CardSetName == KnownCardSets.RulesPrintAndPlayFull);
+            rules.SourceRows.Should().Be(15,
+                "« Argumentum Rules - Cards.csv » = 15 règles (jeu de base + 4 variantes) — mesuré au csv.DictReader, "
+                + "pas recopié de l'issue");
+            rules.Cards.Should().Be(15, "rscount du gabarit Rules = 1 : une ligne = une carte");
+            rules.HasBack.Should().BeTrue(
+                "décision (i) #2045 : le Print&Play reçoit LE dos du deck (le Tarot imprimé, lui, reste sans dos)");
+        }
+
+        [Fact]
+        public void Complete_PrintAndPlay_Memo_Carries_Seven_Copies_And_Light_Keeps_One()
+        {
+            var complete = DeriveByName("Argumentum_TarotCards_Print&Play_A4_fr.pdf");
+            var memo = complete.CardSets.Single(c => c.CardSetName == KnownCardSets.MemoPrintAndPlay);
+            memo.NbCopies.Should().Be(7,
+                "#2548 : le deck imprimeur porte le mémo ×7 (décision #1187) — le jeu complet doit en faire autant");
+            memo.Instances.Should().Be(7, "1 carte de mémo (175 lignes taxonomy / rscount 200) × 7 copies");
+
+            var light = DeriveByName("Argumentum_TarotCards_Print&Play_Light_A4_fr.pdf");
+            light.CardSets.Single(c => c.CardSetName == KnownCardSets.MemoPrintAndPlay).NbCopies.Should().Be(1,
+                "#2548 : le Light ne bouge pas — il reste à ×1");
+        }
+
+        [Fact]
+        public void Complete_PrintAndPlay_Matches_The_Printer_Deck_Family_By_Family()
+        {
+            // L'égalité porte sur les SOURCES et sur les copies, pas sur les pages : le deck imprimeur
+            // émet face+dos en alternance, le P&amp;P compose des planches 3×2. Les Vertus n'ont pas de
+            // CardSet dans le Tarot imprimé (document à part, TarotCards_Virtues) — comparées à part.
+            var complete = DeriveByName("Argumentum_TarotCards_Print&Play_A4_fr.pdf");
+            var printed = DeriveByName("Argumentum_TarotCards_fr.pdf");
+
+            foreach (var (pnpName, deckName) in new[]
+            {
+                (KnownCardSets.RulesPrintAndPlayFull, KnownCardSets.Rules),
+                (KnownCardSets.FallaciesPrintAndPlay, KnownCardSets.Fallacies),
+                (KnownCardSets.MemoPrintAndPlay, KnownCardSets.Memo),
+            })
+            {
+                var pnp = complete.CardSets.Single(c => c.CardSetName == pnpName);
+                var deck = printed.CardSets.Single(c => c.CardSetName == deckName);
+                pnp.SourceRows.Should().Be(deck.SourceRows,
+                    $"{pnpName} doit lire la même source que {deckName} — c'est la définition du « jeu complet » (#2548)");
+                pnp.Cards.Should().Be(deck.Cards, $"{pnpName} doit produire autant de cartes que {deckName}");
+                pnp.NbCopies.Should().Be(deck.NbCopies, $"{pnpName} doit imprimer autant d'exemplaires que {deckName}");
+            }
+
+            var virtues = DeriveByName("Argumentum_TarotCards_Virtues_fr.pdf")
+                .CardSets.Single(c => c.CardSetName == KnownCardSets.Virtues);
+            complete.CardSets.Single(c => c.CardSetName == KnownCardSets.Virtues).Cards
+                .Should().Be(virtues.Cards, "les Vertus du P&P complet sont les 131 du document Virtues (card=1)");
+        }
+
+        // ─────────────────────────────────────────────────────────────────────────
+        // (3ter) P23-92 — LA LIGNE « MÉMO » DE L'ORGANE SE LIT DANS LES PLANS.
+        //        VisualTests imprime une ligne « MÉMO : couvert — … ». Écrite à la main, elle
+        //        résumait des lignes déjà dérivées et a survécu à #2548 : « ×5 (P&P) » alors que le
+        //        jeu complet était passé à ×7. Elle est maintenant calculée par DescribeMemoCoverage.
+        // ─────────────────────────────────────────────────────────────────────────
+
+        [Fact]
+        public void Memo_Coverage_Line_Follows_The_Plans_Not_A_Constant()
+        {
+            // Témoin : deux plans de synthèse qui ne diffèrent que par les copies du mémo. Une ligne
+            // écrite en dur — comme l'ancienne — donnerait la même phrase deux fois.
+            static DocumentPlan Plan(int copies) => new(
+                "synthetic.pdf", "PrintAndPlay",
+                new[]
+                {
+                    new CardSetPlan(KnownCardSets.FallaciesPrintAndPlay, "Fallacies", 175, 1, 175, 1, 175, true),
+                    new CardSetPlan(KnownCardSets.MemoPrintAndPlay, "Fallacies", 175, 200, 1, copies, copies, true),
+                },
+                175 + copies, 0, "synthetic");
+
+            PdfDeckCountDerivation.DescribeMemoCoverage(new[] { Plan(5) })
+                .Should().Be("1 carte × NbCopies 5 (synthetic.pdf)",
+                    "the copies are read from the plan: a game at ×5 is said ×5");
+            PdfDeckCountDerivation.DescribeMemoCoverage(new[] { Plan(7) })
+                .Should().Be("1 carte × NbCopies 7 (synthetic.pdf)",
+                    "…and a game at ×7 is said ×7 — a line still saying ×5 here is the stale figure of #2548");
+            PdfDeckCountDerivation.DescribeMemoCoverage(Array.Empty<DocumentPlan>())
+                .Should().StartWith("AUCUN",
+                    "no Memo CardSet in any plan: said, never printed as an empty coverage");
+        }
+
+        [Fact]
+        public void Memo_Coverage_Line_Lists_Every_Memo_CardSet_Of_The_Shipped_Games()
+        {
+            // Le témoin de synthèse ci-dessus ne porte que « Memo-Print&Play » : un filtre qui perdrait
+            // « Memo » (le mémo du Tarot imprimé) lui échapperait. Oracle indépendant du filtre de
+            // l'helper : l'appartenance à la famille se lit sur le PRÉFIXE du nom, dans les plans
+            // dérivés des jeux livrés — aucun chiffre écrit ici.
+            var plans = new[]
+            {
+                "Argumentum_TarotCards_fr.pdf",
+                "Argumentum_TarotCards_Print&Play_A4_fr.pdf",
+                "Argumentum_TarotCards_Print&Play_Light_A4_fr.pdf",
+            }.Select(DeriveByName).ToList();
+            var memoSets = plans
+                .SelectMany(p => p.CardSets, (p, cardSet) => (p.DocumentName, CardSet: cardSet))
+                .Where(x => x.CardSet.CardSetName.StartsWith("Memo", StringComparison.Ordinal))
+                .ToList();
+
+            memoSets.Select(x => x.CardSet.CardSetName).Distinct().Should().BeEquivalentTo(
+                new[] { KnownCardSets.Memo, KnownCardSets.MemoPrintAndPlay },
+                "les jeux livrés portent les DEUX noms de la famille : ce témoin voit chacun — sinon il ne prouve rien");
+
+            var line = PdfDeckCountDerivation.DescribeMemoCoverage(plans);
+            line.Split(" / ").Should().HaveCount(memoSets.Count,
+                "un item par CardSet Memo des plans — ni oubli, ni doublon");
+
+            foreach (var (documentName, cardSet) in memoSets)
+                line.Should().Contain($"× NbCopies {cardSet.NbCopies} ({documentName})",
+                    $"{documentName} / {cardSet.CardSetName} doit y être, avec ses copies à lui");
+
+            // Pour la lecture : la ligne telle que VisualTests l'imprime sur les jeux livrés.
+            _output.WriteLine("MÉMO (jeux livrés) : " + line);
         }
 
         // ─────────────────────────────────────────────────────────────────────────

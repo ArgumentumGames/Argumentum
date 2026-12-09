@@ -9,8 +9,22 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``2f46bf9e2123e884``,
-    depuis W2-52 (#2471) le 06/12 ; avant : ``f912c512717169e8`` (P24-83 suite, #2472, 04/12),
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``e60489f028609693``,
+    état du 08/12 : P24-107 (#2472) écrit dans 39622E28|Text, à l'octet près, la valeur `fr` de
+    22735AB5|Text — les deux entités servent la même page d'accueil, la seconde était restée au
+    texte d'avant la réécriture (-136 octets, une seule cellule, rangée conservée : la sortie
+    suit de -136) ; avant : ``38ac3d526acc67f3`` (P24-104 (#2472) applique la typographie fr au
+    RESTE de la colonne `fr`
+    (55 cellules : 130 apostrophes typographiques + 31 insécables devant `?!:;` + 16 insécables
+    dans les guillemets, +307 octets) et retire la phrase qui pendait de 2538A3F0|Text
+    (-122 octets) : net +185 octets ; les 55 cellules sont toutes en rangée conservée, la sortie
+    suit de +185 ; avant : ``4c1a35e4ad140a3e`` (état fusionné du 07/12, #2552),
+    ``42598eed523daf4c``, ``3d6df1ac978c8769``
+    (P24-102 (#2472) le 07/12 (typographie fr des 15 cellules de P24-95 et du canon :
+    69 apostrophes typographiques + 29 insécables, +167 octets) ; avant : ``08070e087e762dc2``
+    (P24-95 (#2472) le 07/12 ; avant : ``b6dec79f9038268a`` (P24-95, 06/12),
+    ``2f46bf9e2123e884`` (W2-52, #2471, 06/12),
+    ``f912c512717169e8`` (P24-83 suite, #2472, 04/12),
     ``0b7832e9fa653ccb`` (P24-83, #2472, 03/12),
     ``339ed8cb5cb3fd49`` (P24-82, #2173, 02/12),
     ``f6e002faf4897bc8`` (P24-81, 02/12),
@@ -24,9 +38,41 @@ Auto-checks (each one a STOP, exit non nul) :
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue :
-  sha256 = f22e43ca4197f0af06bc33f25c61524684e6c187b064ca31c2c1a260be0c6c75 (1 083 600 octets).
+  sha256 = 1ab5d009a0b7835b4d242dcea1be3f7dc0f92b7ca3cc86f6632bf4d01a978ab6 (1 085 322 octets).
 Historique, une empreinte de sortie par empreinte d'entrée :
-  - 2f46bf9e… (1 092 426 octets) : celle en tête, W2-52 (#2471, 06/12) après le ré-épinglage
+  - e60489f0… (1 094 600 octets) : celle en tête, P24-107 (#2472, 08/12) — 39622E28|Text reçoit
+    le texte `fr` de 22735AB5|Text (-136 octets) ; la cellule est dans une rangée CONSERVÉE :
+    sortie 1 085 458 -> 1 085 322 (-136) ; 673 -> 21 -> 652 inchangé ; contrôle cellule à
+    cellule de la dérivée : 1 cellule, aucune autre ; tools/2495-six-pages-fr-check.py apparie
+    désormais les deux cellules (PAIRS) ;
+  - 38ac3d52… (1 094 736 octets) : celle en tête, P24-104 (#2472, 08/12) — typographie fr du
+    reste de la colonne (55 cellules, +307 octets) et retrait de la phrase de 2538A3F0|Text
+    (-122 octets) ; les 55 cellules sont toutes en rangée CONSERVÉE : sortie 1 085 273 ->
+    1 085 458 (+185) ; 673 -> 21 -> 652 inchangé ; contrôle : tools/2495-six-pages-fr-check.py ;
+  - 4c1a35e4… (1 094 551 octets) : celle en tête, état fusionné du 07/12 (#2552) — P24-103
+    par-dessus la correction de contre-revue : une seule des cellules modifiées est dans une
+    rangée conservée (6A24AE92|Description, +58 octets) : sortie 1 085 215 -> 1 085 273 (+58) ;
+    673 -> 21 -> 652 inchangé ; contrôle : tools/2495-six-pages-fr-check.py ;
+  - 42598eed… (1 094 325 octets) : celle en tête, P24-102 corrigé (#2472, 07/12), contre-revue de
+    po-2023 — 2 insécables ajoutées dans 8A8636A4|Text, rangée CONSERVÉE : sortie
+    1 085 213 -> 1 085 215 (+2) ; 673 -> 21 -> 652 inchangé ;
+  - 3d6df1ac… (1 094 323 octets) : P24-102 (#2472, 07/12), typographie fr des
+    15 cellules de P24-95 et du canon — sur les 14 cellules corrigées, 13 sont dans des
+    rangées conservées et 1 dans une rangée retirée (8BF57CB5|Description, +10) : sortie
+    1 085 058 -> 1 085 213 (+155, dont +10 pour la rangée retirée) ; 673 -> 21 -> 652
+    inchangé ; contrôle : tools/2495-six-pages-fr-check.py ;
+  - 08070e08… (1 094 158 octets) : celle en tête, P24-95 suite (#2472, 07/12) après l'entrée dans
+    la colonne fr de la description du Poker léger (décision owner du 07/12 : deux jeux × deux PDF ;
+    le texte du Tarot léger avec exactement deux substitutions — paquet, nombre de pages ;
+    +274 octets) — 673 -> 21 -> 652 inchangé, et la sortie ne bouge pas : la ligne modifiée est
+    l'une des 21 retirées (8BF57CB5|Description) ; contrôle : tools/2495-six-pages-fr-check.py ;
+  - b6dec79f… (1 093 884 octets) : celle en tête, P24-95 (#2472, 06/12) après l'entrée dans la
+    colonne fr des textes proposés des six pages (accueil, téléchargements, règles, amis,
+    argumentation) — 14 cellules, colonne fr seule, +1 458 octets ; 673 -> 21 -> 652 inchangé ;
+    contrôle cellule à cellule de la dérivée contre celle de l'entrée 2f46bf9e… : 14 cellules,
+    les 14 du grain, colonne fr seule (+1 435 octets) ; contrat du grain :
+    tools/2495-six-pages-fr-check.py ;
+  - 2f46bf9e… (1 092 426 octets) : la précédente, W2-52 (#2471, 06/12) après le ré-épinglage
     des 63 liens d'images servis de ``981e5233`` (commit qu'aucune branche distante ne porte)
     vers ``1c426377`` (ancêtre de master ; blobs identiques 7/7) — 14 lignes, 63 cellules
     (fr 14 ; en/ru/pt/es/ar/fa/zh 7 chacune), 0 octet de différence de longueur ;
@@ -66,13 +112,18 @@ Historique, une empreinte de sortie par empreinte d'entrée :
     après le passage de la hauteur de l'iframe Brevo de 305 à 800 px dans les 16 cellules des deux rangées
     qui la portent (FB8362B1-…|Html et 1D949D90-…|Text ; 0 octet) — 673 -> 22 -> 651 inchangé, contrôle
     cellule à cellule de la dérivée : 16 cellules, les 16 du grain.
+  - e60489f0… (1 094 600 octets) : re-mesurée par po-2024 (P24-107, 08/12) après l'écriture, à
+    l'octet près, du texte `fr` de `22735AB5-…|Text` dans `39622E28-…|Text` (-136 octets) — les
+    deux entités servent la même page d'accueil ; 673 -> 21 -> 652 inchangé, contrôle cellule à
+    cellule de la dérivée entre l'avant et l'après : 1 cellule, `39622E28-…|Text` colonne `fr`,
+    aucune autre. Sortie : 1ab5d009… (1 085 322 octets).
 Toute autre valeur : STOP, et poster les deux sorties.
 """
 import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == '2f46bf9e2123e884', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == 'e60489f028609693', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]

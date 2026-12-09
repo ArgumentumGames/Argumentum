@@ -26,6 +26,11 @@
       redonne le fichier d'origine` (comparaison ordinale du texte entier).
     - FINS DE LIGNE : refus si le fichier servi est en style different du gabarit
       (evite un fichier a fins de ligne mixtes).
+    - RACINE : la regle se pose dans le <system.webServer> ENFANT DIRECT de
+      <configuration>. Un web.config servi en porte d'autres, un par <location>, avec
+      leurs propres </httpProtocol> ou </rewrite> : ils sont lus a part, ignores, et la
+      tranche texte de la racine est IDENTIFIEE (sa tranche, analyse seule, est l'element
+      que le XML a trouve), jamais devinee. Racine pas seule sur sa ligne : refus.
     - SAUVEGARDE HORS DE L'ARBRE SERVI, meme volume, verifiee par empreinte, puis
       remplacement atomique. Le retour arriere est IMPRIME avec son empreinte.
     - VERIFICATION APRES ECRITURE : octets attendus, XML bien forme, regle lisible ;
@@ -413,6 +418,33 @@ function Get-TemplateSpans {
     }
 }
 
+function Find-RootSystemWebServerLines {
+    # W2-42 (3), 07/12. Lignes TEXTUELLES du <system.webServer> de racine, c'est-a-dire de
+    # l'element que le XML a trouve ($Root). L insertion se fait dans les OCTETS du fichier :
+    # il faut donc ses lignes, pas seulement son noeud. Un web.config servi porte d'autres
+    # <system.webServer>, un par <location>, et une ligne « <system.webServer> » peut aussi
+    # etre dans un commentaire : la premiere trouvee en texte n est donc PAS la racine. On ne
+    # devine pas. Chaque paire (ouvrante, fermante) est essayee, et une paire n est retenue
+    # que si sa tranche, analysee SEULE, est exactement l element de racine (meme XML).
+    # Aucune ne l est : $null, et l appelant refuse.
+    param([string]$Text, $Lines, $Root)
+    $openers = @($Lines | Where-Object { $_.Trimmed -ceq '<system.webServer>' })
+    $closers = @($Lines | Where-Object { $_.Trimmed -ceq '</system.webServer>' })
+    $expected = $Root.OuterXml
+    foreach ($open in $openers) {
+        foreach ($close in $closers) {
+            if ($close.Start -lt $open.End) { continue }
+            $probe = New-Object System.Xml.XmlDocument
+            $probe.PreserveWhitespace = $true
+            try { $probe.LoadXml($Text.Substring($open.Start, $close.End - $open.Start)) } catch { continue }
+            if ($probe.DocumentElement.OuterXml -ceq $expected) {
+                return [pscustomobject]@{ Open = $open; Close = $close }
+            }
+        }
+    }
+    return $null
+}
+
 function Test-UrlRewriteModule {
     param([string]$Mode)
     $evidence = New-Object System.Collections.Generic.List[string]
@@ -651,8 +683,17 @@ function Invoke-Main {
         Fail $EXIT_REFUS 'REFUS' ("le web.config servi n'est pas du XML valide : {0}. Refus (on ne pose pas dans un fichier deja casse)." -f $_.Exception.Message)
     }
 
-    $webServerNodes = @($tgtDoc.SelectNodes('//*[local-name()="system.webServer"]'))
+    # RACINE (W2-42 (3), 07/12) : l enfant DIRECT de <configuration>, pas « tous les
+    # descendants ». Un web.config servi porte un autre <system.webServer> par <location> ;
+    # lus par l axe descendant, ils rendent le compte different de 1 et le fichier de
+    # production etait refuse. Ils sont comptes a part, NOMMES dans la sortie, et ignores :
+    # un outil qui en lit dix-sept pour en utiliser un le dit.
+    $webServerNodes = @($tgtDoc.SelectNodes('/*[local-name()="configuration"]/*[local-name()="system.webServer"]'))
+    $nestedCount = @($tgtDoc.SelectNodes('//*[local-name()="system.webServer"]')).Count - $webServerNodes.Count
     if ($webServerNodes.Count -ne 1) {
+        if ($nestedCount -gt 0) {
+            Write-Output ('[INFO] servi    : {0} <system.webServer> sans etre enfant direct de <configuration> (dans des <location>, d ordinaire) : la regle ne se pose pas dans ceux-la' -f $nestedCount)
+        }
         Fail $EXIT_REFUS 'REFUS' ("on attend exactement un <system.webServer> (trouve {0})." -f $webServerNodes.Count)
     }
     $webServer = $webServerNodes[0]
@@ -712,16 +753,26 @@ function Invoke-Main {
 
     # --- plan d'insertion ---------------------------------------------------
     $lines = Get-Lines $tgt.Text $nl
+    # Les ancres se cherchent dans la SEULE tranche du <system.webServer> de RACINE : les
+    # <system.webServer> des <location> ont leurs propres </httpProtocol> et </rewrite>.
+    $rootSpan = Find-RootSystemWebServerLines $tgt.Text $lines $webServer
+    if ($null -eq $rootSpan) {
+        $openLineCount = @($lines | Where-Object { $_.Trimmed -ceq '<system.webServer>' }).Count
+        $closeLineCount = @($lines | Where-Object { $_.Trimmed -ceq '</system.webServer>' }).Count
+        Fail $EXIT_REFUS 'REFUS' ("le <system.webServer> de racine est introuvable en texte (lignes <system.webServer> : {0}, </system.webServer> : {1}) : structure inattendue." -f $openLineCount, $closeLineCount)
+    }
+    $webServerOpen = @($rootSpan.Open)
+    $webServerClose = @($rootSpan.Close)
+    $inRoot = @($lines | Where-Object { $_.Index -ge $webServerOpen[0].Index -and $_.Index -le $webServerClose[0].Index })
+    $nestedNote = ''
+    if ($nestedCount -gt 0) { $nestedNote = (' ; {0} autre(s), non enfants directs de <configuration> : ignores' -f $nestedCount) }
+    Write-Output ('[INFO] servi    : <system.webServer> de racine : lignes {0} a {1}{2}' -f ($webServerOpen[0].Index + 1), ($webServerClose[0].Index + 1), $nestedNote)
     $insertText = $null
     $insertPos = -1
     $where = $null
 
     if ($rewriteNodes.Count -eq 0) {
-        $httpClose = @($lines | Where-Object { $_.Trimmed -ceq '</httpProtocol>' })
-        $webServerOpen = @($lines | Where-Object { $_.Trimmed -ceq '<system.webServer>' })
-        $webServerClose = @($lines | Where-Object { $_.Trimmed -ceq '</system.webServer>' })
-        if ($webServerOpen.Count -ne 1) { Fail $EXIT_REFUS 'REFUS' ("<system.webServer> ouvrant introuvable ou multiple ({0}) : structure inattendue." -f $webServerOpen.Count) }
-        if ($webServerClose.Count -ne 1) { Fail $EXIT_REFUS 'REFUS' ("</system.webServer> introuvable ou multiple ({0}) : structure inattendue." -f $webServerClose.Count) }
+        $httpClose = @($inRoot | Where-Object { $_.Trimmed -ceq '</httpProtocol>' })
         if ($httpClose.Count -eq 1) {
             $anchor = $httpClose[0]
             $insertPos = $anchor.End + $nl.Length
@@ -743,10 +794,10 @@ function Invoke-Main {
     }
     else {
         $rewriteLine = $null
-        foreach ($line in $lines) { if ($line.Trimmed -ceq '</rewrite>') { $rewriteLine = $line } }
+        foreach ($line in $inRoot) { if ($line.Trimmed -ceq '</rewrite>') { $rewriteLine = $line } }
         if ($null -eq $rewriteLine) { Fail $EXIT_REFUS 'REFUS' 'section <rewrite> lisible en XML mais </rewrite> introuvable en texte : structure inattendue.' }
         $rulesClose = $null
-        foreach ($line in $lines) { if ($line.Index -lt $rewriteLine.Index -and $line.Trimmed -ceq '</rules>') { $rulesClose = $line } }
+        foreach ($line in $inRoot) { if ($line.Index -lt $rewriteLine.Index -and $line.Trimmed -ceq '</rules>') { $rulesClose = $line } }
         if ($null -eq $rulesClose) { Fail $EXIT_REFUS 'REFUS' '</rules> introuvable avant </rewrite> : structure inattendue.' }
         $insertPos = $rulesClose.Start
         $insertText = $spans.RuleBlock + $nl
@@ -767,8 +818,9 @@ function Invoke-Main {
     catch {
         Fail $EXIT_ERREUR 'ERREUR' ("le fichier compose n'est pas du XML valide : {0}. Aucune ecriture." -f $_.Exception.Message)
     }
-    $newWebServer = @($newDoc.SelectNodes('//*[local-name()="system.webServer"]'))
-    if ($newWebServer.Count -ne 1) { Fail $EXIT_ERREUR 'ERREUR' ("apres insertion : {0} <system.webServer> (1 attendu). Aucune ecriture." -f $newWebServer.Count) }
+    # Meme axe qu a la lecture : l enfant direct de <configuration> (W2-42 (3)).
+    $newWebServer = @($newDoc.SelectNodes('/*[local-name()="configuration"]/*[local-name()="system.webServer"]'))
+    if ($newWebServer.Count -ne 1) { Fail $EXIT_ERREUR 'ERREUR' ("apres insertion : {0} <system.webServer> de racine (1 attendu). Aucune ecriture." -f $newWebServer.Count) }
     $newWebServer = $newWebServer[0]
     $newRewrite = @(Get-ChildElements $newWebServer 'rewrite')
     if ($newRewrite.Count -ne 1) { Fail $EXIT_ERREUR 'ERREUR' ("apres insertion : {0} <rewrite> sous <system.webServer> (1 attendu). L insertion n a pas atteint sa place. Aucune ecriture." -f $newRewrite.Count) }

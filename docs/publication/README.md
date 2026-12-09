@@ -91,3 +91,28 @@ One line each: what disagrees, and which one holds.
 - **Publication gates — resolved for the article 2026-12-03.** The news-article drafts used to say publication waits on #132 « prod deployment » and on #131 « DNN 10.3.2 live »; #132 closed on 2026-06-18, and the [cutover runbook](../quality/1066-cutover-runbook-2026-11-04.md) targets 10.4.1 and places #135 at its step 12. P24-80 dropped #132 from the article's gates (it now names #134 and #131); the Downloads drafts still name it → **the cutover runbook holds**, and the article is aligned with it.
 - **Which article draft is current.** `README.fr.md` and `README.en.md` §3 list the v0.9.0 article as the draft; that draft declares itself « Superseded 15/09/2026 » → **the v2.0.0 articles hold**.
 - **The final tag.** The drafts announce a tag `v2.0.0`; the public preview is `v2.1.0-review`, and the [cutover runbook](../quality/1066-cutover-runbook-2026-11-04.md) says the final release is created from it without naming its tag → **the tag follows #134** (owning lane, 2026-11-13): it is cut when #134 closes; the drafts that write `v2.0.0` as given are ahead of the facts.
+
+---
+
+## Files added from 2026-12-07 on — inserted by slot
+
+From 2026-12-07 on, a file whose name carries a date is indexed **here**, not in the tables
+above: the contract `tools/test_458-p24-97-insert.py` goes red otherwise. The row is placed at
+the rank of its **slot** — the first two hexadecimal digits of the SHA-256 of its file name —
+so that two branches adding two files write to two different lines and merge in either order:
+
+```
+python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
+```
+
+The first column carries the slot, so the order of the table can be checked by eye. **The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+of the tables above stay where they are.
+
+<!-- grain-fiches:begin -->
+| Slot | File | Date | Status | What it is |
+|---|---|---|---|---|
+<!-- grain-fiches:end -->

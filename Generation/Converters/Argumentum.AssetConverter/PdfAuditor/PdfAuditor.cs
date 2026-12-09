@@ -27,7 +27,11 @@ namespace Argumentum.AssetConverter.PdfAuditor
             		return result;
             	}
          
-            	var isBooklet = docConfig.CardSets.Any(cs => cs.CardSetName == KnownCardSets.RulesPrintAndPlay);
+            	// #2548 : le P&P complet porte `RulesPrintAndPlayFull` — même forme de livret que
+            	// `RulesPrintAndPlay` (planches recto-verso), donc même saut d'audit. Oublier ce nom
+            	// ferait comparer 328 instances à la géométrie 2-pages-par-planche.
+            	var isBooklet = docConfig.CardSets.Any(cs => cs.CardSetName == KnownCardSets.RulesPrintAndPlay
+            		|| cs.CardSetName == KnownCardSets.RulesPrintAndPlayFull);
             	if (isBooklet)
             	{
             		result.Messages.Add("Skipping PDF audit for booklet type as it is not yet implemented.");
