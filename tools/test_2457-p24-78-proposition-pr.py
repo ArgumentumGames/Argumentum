@@ -48,6 +48,29 @@ RULES = (
     + 'r1,"Règle un","rule one","règle un"\r\n'.encode()
     + 'r2,"Règle deux","rule two","règle deux"\r\n'.encode()
 )
+# Deux enregistrements portent la meme cle : la cle visee est ambigue.
+FALLACIES_CLE_DOUBLE = (
+    BOM
+    + "PK,path,text_fr,text_en\r\n".encode()
+    + '1,/a,"Titre un, avec virgule","title one"\r\n'.encode()
+    + '2,/b,"Deux\r\nlignes","two"\r\n'.encode()
+    + '2,/b2,"Deux aussi","two too"\r\n'.encode()
+    + '3,/c,"",""\r\n'.encode()
+)
+# L'en-tete porte deux fois `text_fr` : la cellule visee est ambigue.
+FALLACIES_COLONNE_DOUBLE = (
+    BOM
+    + "PK,path,text_fr,text_fr\r\n".encode()
+    + '1,/a,"Titre un, avec virgule","titre bis"\r\n'.encode()
+    + '2,/b,"Deux lignes","deux bis"\r\n'.encode()
+)
+# L'en-tete porte deux fois la colonne de cle : la jointure est ambigue.
+FALLACIES_CLE_EN_TETE_DOUBLE = (
+    BOM
+    + "PK,path,PK,text_fr\r\n".encode()
+    + '1,/a,1,"Titre un, avec virgule"\r\n'.encode()
+    + '2,/b,2,"Deux lignes"\r\n'.encode()
+)
 PATHS = {
     "Fallacies": "Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv",
     "Virtues": "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv",
@@ -222,6 +245,80 @@ class Refus(Base):
             self.prop(pk="2", column="text_fr", current="perimee", proposed="x"),
         ])
 
+    def test_famille_capitalisee_structurelle(self):
+        """La casse REELLE des en-tetes : `Family_ru` est la meme structure que `family_ru`.
+
+        Sans la regle lue sans sa casse, une colonne de famille tombe dans « colonne inconnue »,
+        le message que le dictionnaire des raisons existe pour eviter.
+        """
+        for col in ("Family_ru", "Subfamily_pt", "Subsubfamily_fa"):
+            r = self.assert_refus([self.prop(column=col)], needle="structure de famille")
+            self.assertNotIn("colonne inconnue", r.stderr)
+
+    def test_categorie_traduite_structurelle(self):
+        """`category_ru` est une structure de famille ; le refus tombe avant toute lecture du CSV."""
+        for col in ("category_ru", "subcategory_fa"):
+            r = self.assert_refus([self.prop(dataset="Scenarii", column=col)],
+                                  needle="structure de famille")
+            self.assertNotIn("colonne inconnue", r.stderr)
+
+    def test_colonne_de_travail_refusee_avec_sa_raison(self):
+        for col in ("Remarques", "latin1", "niveau"):
+            r = self.assert_refus([self.prop(column=col)], needle="colonne de travail")
+            self.assertNotIn("colonne inconnue", r.stderr)
+
+    def test_compteur_de_longueur_refuse_avec_sa_raison(self):
+        for col in ("LTfr", "Lfr115", "Lxfr145", "LTen", "Len115", "Lxen145"):
+            r = self.assert_refus([self.prop(column=col)], needle="compteur de longueur")
+            self.assertNotIn("colonne inconnue", r.stderr)
+
+    def test_votes_booleen_refuse(self):
+        """`True` est un `int` en Python : sans la garde, `"votes": true` vaut 1 vote.
+
+        Le seuil est pose a 1 pour que la garde CHANGE le comportement, pas seulement le
+        message : sans elle, `true` franchit le seuil et le fichier est ecrit.
+        """
+        for votes in (True, False):
+            self.assert_refus([self.prop(current="Titre un, avec virgule", proposed="x",
+                                         votes=votes)],
+                              extra=["--min-votes", "1"], needle="« votes » doit etre un entier")
+
+    def test_cle_portee_par_deux_enregistrements(self):
+        """Un doublon de cle ne va pas en silence au premier enregistrement."""
+        self.write("Fallacies", FALLACIES_CLE_DOUBLE)
+        r = self.assert_refus([self.prop(pk="2", current="Deux\r\nlignes", proposed="Une")],
+                              needle="cle dupliquee dans le CSV")
+        self.assertIn("2 enregistrements", r.stderr)
+        self.assertNotIn("absente", r.stderr)
+
+    def test_doublon_de_cle_non_vise_ne_bloque_pas(self):
+        """Le refus porte sur la cle VISEE : un doublon ailleurs ne rend pas sa cellule ambigue.
+
+        Ce cas epingle une limite CHOISIE, dit dans la fiche : il doit rougir si un jour le
+        refus s'elargit a tout doublon du fichier.
+        """
+        self.write("Fallacies", FALLACIES_CLE_DOUBLE)
+        r = self.run_tool([self.prop(pk="1", current="Titre un, avec virgule", proposed="T")],
+                          ["--apply"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # Octet pour octet : la seule difference est la cellule visee (`T` s'ecrit nu).
+        want = FALLACIES_CLE_DOUBLE.replace(
+            b'1,/a,"Titre un, avec virgule","title one"\r\n', b'1,/a,T,"title one"\r\n')
+        self.assertNotEqual(want, FALLACIES_CLE_DOUBLE)  # le temoin est bien present
+        self.assertEqual(self.read("Fallacies"), want)
+
+    def test_colonne_deux_fois_dans_l_en_tete(self):
+        self.write("Fallacies", FALLACIES_COLONNE_DOUBLE)
+        r = self.assert_refus([self.prop(current="Titre un, avec virgule", proposed="x")],
+                              needle="colonne dupliquee dans l'en-tete")
+        self.assertIn("2 occurrences", r.stderr)
+
+    def test_colonne_de_cle_deux_fois_dans_l_en_tete(self):
+        self.write("Fallacies", FALLACIES_CLE_EN_TETE_DOUBLE)
+        self.assert_refus([self.prop(column="text_fr", current="Titre un, avec virgule",
+                                     proposed="x")],
+                          needle="la colonne de cle")
+
 
 class Formes(Base):
     def test_essai_a_blanc_n_ecrit_rien(self):
@@ -266,6 +363,28 @@ class Formes(Base):
         for col in ("path", "crossLink_Leverages", "print_and_play", "svg_color"):
             self.assertNotIn(col, r.stdout)
 
+    def test_liste_avec_raisons(self):
+        """`--list-columns --reasons` rend le compte d'un en-tete REEL : par statut, puis par raison.
+
+        C'est l'instrument du compte « refusées avec leur raison / sans raison » que publie la
+        fiche ; un compte qui ne saurait pas voir un 1 ne vaut rien.
+        """
+        cmd = [sys.executable, "-I", TOOL, "--list-columns", "Fallacies", "--reasons",
+               "--repo", self.dir]
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("en-tete : 5 colonnes | ecrivables 3 | refusees avec leur raison 2 | "
+                      "sans raison 0", r.stdout)
+        self.assertIn("cle de jointure", r.stdout)
+        self.assertNotIn("SANS RAISON", r.stdout)
+        # une colonne que rien ne nomme est comptee ET nommee : le trou ne peut pas etre muet
+        self.write("Fallacies", BOM + "PK,path,text_fr,text_en,colonne_sans_raison\r\n".encode()
+                   + '1,/a,"T","t",x\r\n'.encode())
+        r2 = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        self.assertIn("ecrivables 2 | refusees avec leur raison 2 | sans raison 1", r2.stdout)
+        self.assertIn("SANS RAISON (1) : colonne_sans_raison", r2.stdout)
+
     def test_aucune_proposition_lue(self):
         r = self.run_tool([])
         self.assertEqual(r.returncode, 1)
@@ -307,6 +426,28 @@ MUTANTS = [
     ("m7-verificateur-muet",
      '    bb = before[len(BOM):] if bom_before else before',
      '    return\n    bb = before[len(BOM):] if bom_before else before'),
+    # --- ajoutes le 2026-12-09 (points 2 et 3 de la lecture du merger) : une garde, un cas,
+    # --- un mutant. Chaque ancre est une ligne de garde de l'outil, lue exactement une fois.
+    ("m8-cle-dupliquee-premier-gagnant",
+     "if len(hits) > 1:", "if False:"),
+    ("m9-colonne-dupliquee-premier-gagnant",
+     "if header.count(col) > 1:", "if False:"),
+    ("m10-colonne-de-cle-dupliquee-premier-gagnant",
+     "if header.count(key_col) > 1:", "if False:"),
+    ("m11-votes-booleen-compte",
+     "if isinstance(votes, bool) or not isinstance(votes, int):",
+     "if not isinstance(votes, int):"),
+    ("m12-famille-casse-sensitive",
+     'column.lower().startswith(("family_", "subfamily_", "subsubfamily_",',
+     'column.startswith(("family_", "subfamily_", "subsubfamily_",'),
+    ("m13-colonnes-de-travail-sans-raison",
+     "for c in WORK_COLUMNS})", "for c in ()})"),
+    ("m14-compteurs-sans-raison",
+     "for c in COUNTER_COLUMNS})", "for c in ()})"),
+    ("m15-categorie-traduite-sans-raison",
+     '"category_", "subcategory_")):', '"category_x", "subcategory_x")):'),
+    ("m16-liste-sans-raison-muette",
+     "unreasoned.append(col)", "pass"),
 ]
 
 SELF = os.path.abspath(__file__)
@@ -328,9 +469,14 @@ def mutants() -> int:
             shutil.copy(TOOL, tool)
             shutil.copy(SELF, test)
             src = open(tool, encoding="utf-8").read()
-            mutated, n = re.subn(re.escape(old), lambda m: new, src, count=1)
+            # L'ancre doit etre lue EXACTEMENT une fois : introuvable, le mutant ne dit rien ;
+            # presente deux fois, une mutation au seul premier exemplaire prouverait moins que
+            # ce qu'il annonce. Dans les deux cas le mutant n'est pas joue, et la batterie le
+            # compte comme un trou (sortie 1).
+            mutated, n = re.subn(re.escape(old), lambda m: new, src)
             if n != 1:
-                print(f"{name} : ANCRE INTROUVABLE ({old[:50]!r})")
+                print(f"{name} : ANCRE LUE {n} FOIS (attendu 1, attendu unique) "
+                      f"-- MUTANT NON JOUE ({old[:50]!r})")
                 survivants.append(name)
                 continue
             with open(tool, "w", encoding="utf-8", newline="\n") as fh:

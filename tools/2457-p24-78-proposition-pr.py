@@ -29,6 +29,14 @@ CE QU'IL GARANTIT, ET COMMENT
   5. LE COMPTE DE LIGNES. `git diff --numstat` doit rendre exactement les lignes physiques des
      enregistrements touches. L'outil le PREDIT par les spans, le MESURE par une diff de lignes
      du fichier entier, et refuse de conclure si les deux divergent.
+  6. UN REFUS DIT SA RAISON. Chaque colonne d'un en-tete reel est soit ecrivable, soit
+     refusee avec sa raison (cle, structure, rendu, compteur de longueur, colonne de
+     travail), quelle que soit sa casse : `--list-columns --reasons` imprime le compte,
+     raison par raison, et nomme toute colonne restee sans raison.
+  7. PAS DE « PREMIER GAGNANT ». Une cle portee par plusieurs enregistrements, ou une
+     colonne qui apparait plusieurs fois dans l'en-tete, rend la cellule visee ambigue :
+     refus nomme. Un doublon NON vise ne bloque pas — il ne rend aucune cellule visee
+     ambigue. Et `votes` est un entier : un booleen est refuse (en Python, `True` vaut 1).
 
 CE QU'IL NE FAIT PAS
   - Aucune ecriture GitHub, aucun `git` obligatoire (le numstat est imprime s'il est
@@ -48,6 +56,7 @@ Usage :
   --min-votes N     seuil (defaut 5 : arbitrage owner du 2026-12-04)
   --repo P          racine du depot (defaut : deduite de l'emplacement de ce fichier)
   --list-columns    imprime la liste fermee des colonnes ecrivables, et sort
+  --reasons         avec --list-columns : le statut des colonnes de l'en-tete REEL
   --self-test       rejoue les controles internes sur une fixture jetable, et sort
 
 Codes de sortie : 0 = rien a refuser (ecrit si --apply) ; 2 = refus nomme, rien ecrit ;
@@ -167,6 +176,22 @@ STRUCTURAL = {
     "type lien transverse": "liens transverses : graphe du corpus",
 }
 
+# Colonnes connues, hors perimetre, qui ne sont ni cle, ni structure, ni rendu. Les nommer
+# evite le refus « colonne inconnue » pour une colonne que le fichier porte depuis toujours.
+# - travail : notes et annotations d'edition, lues par aucun gabarit. Decision de
+#   coordination du 2026-12-09 pour `Remarques` et `latin1` ; `niveau` est de meme nature.
+# - compteurs : formules `= int(len(<colonne de texte>))` du tableur d'origine, valeurs
+#   figees dans le CSV (docs/investigations/2026-05-01-formulas-per-spreadsheet.md).
+WORK_REASON = "colonne de travail, hors du contenu publie"
+COUNTER_REASON = "compteur de longueur, derive d'une colonne de texte"
+WORK_COLUMNS = ("niveau", "Remarques", "latin1")
+COUNTER_COLUMNS = ("LTfr", "Lfr115", "Lxfr145", "LTen", "Len115", "Lxen145")
+STRUCTURAL.update({c: WORK_REASON for c in WORK_COLUMNS})
+STRUCTURAL.update({c: COUNTER_REASON for c in COUNTER_COLUMNS})
+
+
+FAMILY_REASON = "structure de famille : un renommage casse les gabarits et les cartes"
+
 
 def structural_reason(column: str) -> str | None:
     """Raison du refus structurel, ou None si la colonne n'est pas connue comme structurelle."""
@@ -179,12 +204,16 @@ def structural_reason(column: str) -> str | None:
     if column.startswith(("link_", "link")):
         if column in ("link_fr", "link_en", "link_ru", "link_pt", "link_ar", "link_es", "link_zh", "link_fa"):
             return "lien : URL servie, avec ses propres gardes"
-    if column.startswith(("family_", "subfamily_", "subsubfamily_")):
-        return "structure de famille : un renommage casse les gabarits et les cartes"
+    # La casse des en-tetes n'est pas uniforme : `family_fr_camelcase` et `Family_ru` sont
+    # la meme structure. La regle lit donc le nom SANS sa casse — sinon une colonne de
+    # famille tombe dans « colonne inconnue », le message que ce dictionnaire evite.
+    if column.lower().startswith(("family_", "subfamily_", "subsubfamily_",
+                                 "category_", "subcategory_")):
+        return FAMILY_REASON
     if column in ("Famille", "Famille_camelCase", "Sous-Famille", "Soussousfamille",
                   "Family", "Subfamily", "Subsubfamily", "family_fr_camelcase",
                   "catégorie", "sous-catégorie", "category", "subcategory"):
-        return "structure de famille : un renommage casse les gabarits et les cartes"
+        return FAMILY_REASON
     return None
 
 
@@ -337,7 +366,8 @@ def plan(props: list[dict], repo: str, min_votes: int, open_prs: set[str]):
             refus.append(f"REFUS {label(p)} : jeu inconnu (connus : {', '.join(DATASETS)})")
             continue
         votes = p.get("votes", 0)
-        if not isinstance(votes, int):
+        # `bool` est une sous-classe d'int : sans ce cas, `true` vaudrait 1 vote.
+        if isinstance(votes, bool) or not isinstance(votes, int):
             refus.append(f"REFUS {label(p)} : « votes » doit etre un entier")
             continue
         if votes < min_votes:
@@ -387,24 +417,41 @@ def plan(props: list[dict], repo: str, min_votes: int, open_prs: set[str]):
         if key_col not in header:
             raise Refus(f"REFUS {ds} : la cle « {key_col} » n'est pas dans l'en-tete du fichier "
                         f"— le jeu n'est pas joignable tant qu'elle manque")
+        if header.count(key_col) > 1:
+            raise Refus(f"REFUS {ds} : la colonne de cle « {key_col} » apparait "
+                        f"{header.count(key_col)} fois dans l'en-tete — la jointure "
+                        f"est ambigue")
         ki = header.index(key_col)
-        keys_at: dict[str, int] = {}
+        # TOUTES les occurrences de chaque cle : une cle portee par deux enregistrements
+        # ne doit pas aller en silence au premier.
+        keys_at: dict[str, list[int]] = {}
         for ridx in range(1, len(records)):
             rec = records[ridx]
             if ki >= len(rec.cells):
                 continue
-            keys_at.setdefault(decode_cell(body, rec.cells[ki]), ridx)
+            keys_at.setdefault(decode_cell(body, rec.cells[ki]), []).append(ridx)
         changes: list[dict] = []
         for p in items:
             col = p["column"]
+            if header.count(col) > 1:
+                refus.append(f"REFUS {label(p)} : colonne dupliquee dans l'en-tete "
+                             f"({header.count(col)} occurrences) — la cellule visee est "
+                             f"ambigue")
+                continue
             if col not in header:
                 refus.append(f"REFUS {label(p)} : colonne absente de l'en-tete")
                 continue
             ci = header.index(col)
-            ridx = keys_at.get(str(p["pk"]))
-            if ridx is None:
+            hits = keys_at.get(str(p["pk"]), [])
+            if len(hits) > 1:
+                refus.append(f"REFUS {label(p)} : cle dupliquee dans le CSV ({len(hits)} "
+                             f"enregistrements la portent) — l'enregistrement vise est "
+                             f"ambigu")
+                continue
+            if not hits:
                 refus.append(f"REFUS {label(p)} : cle absente du CSV")
                 continue
+            ridx = hits[0]
             rec = records[ridx]
             if ci >= len(rec.cells):
                 refus.append(f"REFUS {label(p)} : enregistrement trop court pour cette colonne "
@@ -521,6 +568,49 @@ def _phys_lines(body: bytes, rec: Record) -> int:
     return max(1, chunk.count(b"\n"))
 
 
+# ---------------------------------------------------------------- liste des raisons
+def header_account(ds: str, repo: str) -> dict | None:
+    """Statut de chaque colonne de l'EN-TETE REEL d'un jeu. Rend None si le fichier manque.
+
+    Trois statuts, et aucun autre : ecrivable (dans la liste fermee), refusee AVEC sa raison,
+    sans raison. Le troisieme est un trou a fermer : il est compte et imprime nom par nom.
+    """
+    try:
+        raw = open(os.path.join(repo, DATASETS[ds]["path"]), "rb").read()
+    except OSError:
+        return None
+    body = raw[len(BOM):] if raw.startswith(BOM) else raw
+    header = [decode_cell(body, c) for c in scan(body)[0].cells]
+    editable = [c for c in header if c in EDITABLE[ds]]
+    refused: dict[str, list[str]] = {}
+    unreasoned: list[str] = []
+    for col in header:
+        if col in editable:
+            continue
+        reason = structural_reason(col)
+        if reason:
+            refused.setdefault(reason, []).append(col)
+        else:
+            unreasoned.append(col)
+    return {"header": len(header), "editable": len(editable), "refused": refused,
+            "unreasoned": unreasoned}
+
+
+def print_reasons(ds: str, repo: str) -> None:
+    """Imprime le compte d'un en-tete reel : par statut, puis par raison."""
+    acct = header_account(ds, repo)
+    if acct is None:
+        print("en-tete : fichier absent, jeu non joignable")
+        return
+    n_refused = sum(len(cols) for cols in acct["refused"].values())
+    print(f"en-tete : {acct['header']} colonnes | ecrivables {acct['editable']} | "
+          f"refusees avec leur raison {n_refused} | sans raison {len(acct['unreasoned'])}")
+    for reason, cols in sorted(acct["refused"].items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        print(f"  refusees x{len(cols)} ({reason}) : {', '.join(cols)}")
+    if acct["unreasoned"]:
+        print(f"  SANS RAISON ({len(acct['unreasoned'])}) : {', '.join(acct['unreasoned'])}")
+
+
 # ---------------------------------------------------------------- corps de PR
 def pr_body(plans: list[dict], line_accounts: dict, applied: bool) -> str:
     total = sum(len(p["changes"]) for p in plans)
@@ -573,6 +663,8 @@ def main(argv=None) -> int:
     ap.add_argument("--min-votes", type=int, default=5)
     ap.add_argument("--repo", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument("--list-columns", nargs="?", const="*", metavar="DATASET")
+    ap.add_argument("--reasons", action="store_true",
+                    help="avec --list-columns : statut des colonnes de l'en-tete REEL")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
 
@@ -585,6 +677,8 @@ def main(argv=None) -> int:
             print(f"== {ds} (cle : {DATASETS[ds]['key']})")
             for col in EDITABLE[ds]:
                 print(f"  {col}")
+            if args.reasons:
+                print_reasons(ds, args.repo)
         return 0
 
     if args.self_test:
