@@ -128,4 +128,5 @@ of the tables above stay where they are.
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
 | `26` | [`2173-p24-93-harnais-perimetre-2026-12-08.md`](2173-p24-93-harnais-perimetre-2026-12-08.md) | 2026-12-08 | `current` | Le perimetre de la campagne de mutants ne se deduit plus d un tiret cadratin : lecture decomposee, refus avant tout classement, suite de 15 cas eprouvee contre l ancien harnais ; passe dediee (section 8) : campagne complete jouee et tuee sur ce siege, 43 sur 43 sous PowerShell 7, 42 sur 42 sous 5.1 (un ecarte pour une raison nommee), et defaut rejoue sur ligne reelle sous page de codes 850 forcee |
+| `26` | [`2471-p24-100-article-6-registre-2026-12-09.md`](2471-p24-100-article-6-registre-2026-12-09.md) | 2026-12-09 | `current` | Les 16 cellules de l'article 6 entrent dans le registre EAV : +19 222 octets, 673 enregistrements, deriveur et contrat 2495 re-epingles, 19 cellules ecrites |
 <!-- grain-fiches:end -->
