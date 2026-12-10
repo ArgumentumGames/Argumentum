@@ -20,7 +20,7 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (32 reels, numeros 1 a 32 : le 27 est devenu reel avec
+#   CABLES A CE JOUR (33 reels, numeros 1 a 33 : le 27 est devenu reel avec
 #   #2516),
 #   avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
@@ -577,6 +577,43 @@
 #        pas joue, il compte comme un trou). Aucun CSV de donnees n est ecrit : les cas
 #        travaillent sur des copies jetables, et le grain n ecrit aucun CSV du depot.
 #        Cable par P24-78 (#2457). Mode isole (`-I`).
+#    33. tools/test_2572-p24-111-typo-portal.py -- std-lib, OFFLINE, 30 cas + 28 mutants,
+#        aucun artefact, aucun réseau, le dépôt réel est lu en lecture seule. Prend l'outil
+#        « typo/orthographe du portail » (#2572, P24-111,
+#        tools/2572-p24-111-typo-portal.py) par la LIGNE DE COMMANDE : code de sortie,
+#        octets des 8 fichiers resx, sortie standard. La suite est SÉPARÉE de l'auto-test
+#        de l'outil, et les COMPTES SONT ÉCRITS DEUX FOIS (7 transitions, 57 apostrophes
+#        droites, 2 « &apos; », 1 « quand à », 8 apostrophes déjà typographiques dans
+#        /privacy, 129 dans /terms, 1 date) : une suite qui recopierait les compteurs de
+#        l'outil ne garderait rien. Elle mesure les quatre choses qui ont déjà coûté des
+#        défauts ici : les octets HORS des deux <value> (une re-sérialisation reformate tout
+#        le fichier), les fins de ligne (BOM, CRLF/LF, le fichier LF n'en gagne pas), la
+#        date (« 30/01/2005 » -> « 11/12/2026 », une fois par langue ; le libellé tronqué
+#        du fr est réparé, les 7 autres libellés ne bougent pas), et le texte AFFICHÉ
+#        (balises retirées APRÈS décodage : les balises sont stockées échappées, les retirer
+#        avant le décodage ne les voit pas). Les refus sont éprouvés par famille : clé
+#        dupliquée, <li> de plus (l'écart nomme la valeur mesurée), apostrophe droite DANS
+#        une balise, valeur corrigée à moitié. Le contrôle rougit sans la correction.
+#        LE REJEU, BLOB À BLOB (défaut relevé par ai-01 sur #2572 : 23 cas verts, 1 rouge
+#        sur un poste `core.autocrlf=true`). L'arbre de travail y porte des CRLF là où les
+#        blobs portent des LF : un cas qui comparait un blob à un fichier de l'arbre de
+#        travail rougissait, et ne rejouait plus rien une fois la correction commitée
+#        (`fetch-depth: 1`). Le cas de reproductibilité rejoue maintenant l'outil EN
+#        MÉMOIRE (`corrige_fichier`, le chemin de `run()` sans les E/S) sur les octets
+#        d'AVANT — les 8 blobs de master 159410de, EMBARQUÉS dans
+#        tools/2572-p24-111-avant.tar.gz (un `git archive` de ce commit, 171 Ko) et
+#        épinglés dans la suite par leur oid et leur sha256 — et les compare, octet à octet
+#        et sans normalisation, aux blobs DÉPOSÉS (`HEAD:<chemin>`, lus par `git cat-file`).
+#        Jamais l'arbre de travail. Les objets de 159410de ne sont pas dans un clone de
+#        profondeur 1 : le cas qui les recoupe avec l'archive se SAUTE, nommé (c'est le
+#        « skipped=1 » attendu de ce job) ; le rejeu lui-même se JOUE, sur l'archive dont
+#        l'empreinte est vérifiée. L'étape « Le rejeu blob a blob a ete JOUE » exige la
+#        ligne de bilan : un rejeu sauté laisse la suite verte, pas le job.
+#        L'étape `--mutants` applique vingt-huit mutants à une COPIE de l'outil HORS de tout
+#        dépôt (l'archive est copiée avec) et rejoue la suite : chaque garde de l'outil a
+#        son mutant, chaque mutant est tué par un cas qui n'exige PAS le dépôt réel.
+#        Le compte final est épinglé ICI (28/28). Câblé par P24-111 (#2572).
+#        Mode isolé (`-I`). Aucun fichier resx du dépôt n'est écrit.
 #
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -642,6 +679,54 @@ jobs:
         run: python tools/test_2173-w242-mutant-campaign.py
 
 # --- slots 04-07 ---
+  p24-111-typo-portal:
+    name: Typo portal contract (#2572, P24-111)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Typo portal contract (#2572, P24-111)
+        # 30 cas std-lib, hors ligne ; 28 mutants joues par --mutants (derniere etape).
+        # Le depot reel est lu en lecture seule ; les 8 fichiers resx ne sont pas ecrits.
+        # Le rejeu blob a blob lit l'archive embarquee des octets d'avant
+        # (tools/2572-p24-111-avant.tar.gz) et les blobs de HEAD : jamais l'arbre de
+        # travail, dont les fins de ligne dependent du poste (core.autocrlf).
+        run: |
+          python -I tools/test_2572-p24-111-typo-portal.py > suite.log 2>&1 && rc=0 || rc=$?
+          cat suite.log
+          test $rc -eq 0
+
+      - name: Le rejeu blob a blob a ete JOUE (#2572, P24-111), pas saute
+        # Le cas de reproductibilite doit S'EXECUTER en CI. Un saut (archive absente, git
+        # muet, blob de HEAD illisible) laisse la suite verte. Cette ligne ne s'imprime
+        # que quand les 8 fichiers ont ete rejoues et compares aux blobs deposes.
+        # Scalaire de bloc : la ligne epinglee porte « : «, qu'un `run:` nu lit comme un mapping.
+        run: |
+          grep -q "REJEU : JOUE, 8/8 fichiers" suite.log
+
+      - name: Inverse control (#2572, P24-111) - vingt-huit mutants, chacun doit allumer la suite
+        # Chaque mutant est applique a une COPIE de l'outil, hors de tout depot, puis la
+        # suite est rejouee : cle ambigue livree au premier gagnant, octets hors <value>
+        # non verifies, texte affiche non verifie, sequence de balises non verifiee, BOM
+        # perdu, fins de ligne reecrites, XML mal forme non vu, texte interieur du
+        # marqueur Word jete, fermetures </li> non posees, apostrophes de /terms non
+        # converties, « quand a » non corrige, « d'ouvre » non corrige, apostrophe dans
+        # une balise ignoree, etat « avant »/« apres » toujours vrai, ecarts de comptes
+        # ignores, un seul fichier ecrit, epingle des transitions deplacee, apostrophes
+        # de /privacy non converties ; date non remplacee, libelle tronque du fr non
+        # repare, date et libelle absents de la seconde route, epingles de date et de
+        # libelle deplacees, rejeu sur une seule cle, rejeu sans seconde route.
+        # Le compte final est epingle ICI, hors de l'outil : un mutant ajoute ou retire
+        # rougit ce pas, et la ligne s'update dans le meme commit.
+        shell: bash
+        run: |
+          python -I tools/test_2572-p24-111-typo-portal.py --mutants > mutants.log 2>&1
+          rc=$?
+          tail -3 mutants.log
+          test $rc -eq 0
+          grep -q "BATTERIE : 28 mutants joues, 28 tues" mutants.log
+
 # --- slots 08-0b ---
 # --- slots 0c-0f ---
 # --- slots 10-13 ---
