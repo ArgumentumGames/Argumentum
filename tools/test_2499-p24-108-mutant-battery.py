@@ -34,6 +34,17 @@ CE QUI EST EPINGLE (std-lib, hors ligne, aucun artefact, aucun .NET) :
   7. Le miroir est hors de tout dépôt git : la fonction qui le vérifie le dit sur un
      chemin réel (et la raison est celle du fait : une copie sous un `.git` réveille les
      cas qui cherchent la racine du dépôt).
+  8. Le compte d'une ancre est INSENSIBLE aux fins de ligne : l'ancre M4 est la seule
+     multi-lignes de la campagne, et un `bytes.count` brut la perdait dès la première
+     ligne CRLF — la campagne refusait (exit 2) avant tout build, pour une raison
+     étrangère au code sous test. Défaut mesuré le 2026-12-09 (contre-revue po-2023
+     sur la PR #2573) : le blob commité de `DownloadTrace.cs` est en LF, un checkout
+     `core.autocrlf=true` le matérialise en CRLF.
+  9. Le mutant remplace la region OCTET-EXACTE de l'origine et PREND ses fins de
+     ligne : le fichier muté reste dans la convention de fins de ligne du dépôt.
+ 10. L'arbre de travail doit être celui de l'état commité : le miroir est copié
+     depuis l'arbre de travail, donc un écart y ferait jouer des octets qui ne sont
+     pas ceux qui seront mergés. La campagne refuse (exit 2) quand elle le voit.
 
 Lecontract ne joue JAMAIS un mutant : la classification est testée sur des verdicts
 factices, la restauration sur un fichier temporaire hors dépôt. Aucun .NET n'est requis,
@@ -46,6 +57,7 @@ import contextlib
 import importlib.util
 import io
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -189,7 +201,7 @@ class TestAncres(unittest.TestCase):
             chemin = batterie.SOURCES / batterie.FICHIERS[m["fichier"]]
             data = chemin.read_bytes()
             self.assertEqual(
-                data.count(m["ancre"]), 1,
+                len(batterie.regions_ancre(data, m["ancre"])), 1,
                 "%s : l'ancre doit apparaitre exactement une fois dans %s" % (m["id"], chemin.name),
             )
 
@@ -200,6 +212,99 @@ class TestAncres(unittest.TestCase):
             self.assertFalse(batterie.sous_un_depot(chemin))
             (chemin / ".git").mkdir()
             self.assertTrue(batterie.sous_un_depot(chemin))
+
+
+class TestFinsDeLigne(unittest.TestCase):
+    """L'ancre M4 est la SEULE multi-lignes : elle ne doit pas dependre du checkout.
+
+    Le blob commitE de `DownloadTrace.cs` est en LF ; un checkout
+    `core.autocrlf=true` (le defaut du cluster) le materialise en CRLF. Un
+    `bytes.count` brut y trouvait ZERO occurrence et la campagne refusait avant
+    tout build (defaut mesure le 2026-12-09, contre-revue po-2023 sur la PR #2573).
+    """
+
+    ANCRE = b"ligne une\n\tligne deux"
+    MUTANT = b"ligne UN\n\tligne deux"
+
+    def test_1_le_compte_ignore_la_convention_de_fins_de_ligne(self):
+        for eol in (b"\n", b"\r\n", b"\r"):
+            data = self.ANCRE.replace(b"\n", eol)
+            self.assertEqual(
+                len(batterie.regions_ancre(data, self.ANCRE)), 1,
+                "l'ancre doit etre trouvee une fois en %r" % eol,
+            )
+
+    def test_2_une_ancre_absente_reste_absente_en_crlf(self):
+        data = b"rien ici\r\n"
+        self.assertEqual(len(batterie.regions_ancre(data, self.ANCRE)), 0)
+
+    def test_3_une_ancre_dupliquee_reste_dupliquee_en_crlf(self):
+        data = self.ANCRE.replace(b"\n", b"\r\n") * 2
+        self.assertEqual(len(batterie.regions_ancre(data, self.ANCRE)), 2)
+
+    def test_4_le_mutant_herite_des_fins_de_ligne_de_la_region(self):
+        data = self.ANCRE.replace(b"\n", b"\r\n")
+        debut, fin = batterie.regions_ancre(data, self.ANCRE)[0]
+        mutant = batterie.aligner(self.MUTANT, data[debut:fin])
+        self.assertEqual(mutant, b"ligne UN\r\n\tligne deux")
+
+    def test_5_la_region_designee_est_elle_meme_en_lf_et_en_crlf(self):
+        # La meme ancre, dans le meme fichier selon les deux conventions : les
+        # REGIONS doivent designer le meme texte.
+        lf = self.ANCRE + b"\nsuite\n"
+        crlf = lf.replace(b"\n", b"\r\n")
+        d1, f1 = batterie.regions_ancre(lf, self.ANCRE)[0]
+        d2, f2 = batterie.regions_ancre(crlf, self.ANCRE)[0]
+        self.assertEqual(lf[d1:f1], self.ANCRE)
+        self.assertEqual(crlf[d2:f2], self.ANCRE.replace(b"\n", b"\r\n"))
+
+    def test_6_le_mutant_pose_dans_un_fichier_crlf_reste_crlf(self):
+        sain = b"avant\n" + self.ANCRE.replace(b"\n", b"\r\n") + b"apres\n"
+        debut, fin = batterie.regions_ancre(sain, self.ANCRE)[0]
+        mutant = batterie.aligner(self.MUTANT, sain[debut:fin])
+        resultat = sain[:debut] + mutant + sain[fin:]
+        self.assertIn(b"ligne UN\r\n\tligne deux", resultat)
+        self.assertNotIn(b"ligne UN\n", resultat)
+
+    def test_7_la_normalisation_ne_touche_pas_au_contenu(self):
+        data = b"a\r\nb\nc\rd"
+        self.assertEqual(batterie.normaliser(data), b"a\nb\nc\nd")
+
+
+class TestEcartArbreDeTravail(unittest.TestCase):
+    """Le miroir est copie depuis l'ARBRE DE TRAVAIL : un ecart y fait jouer des
+    octets qui ne sont pas ceux qui seront merges."""
+
+    def test_1_un_arbre_propre_ne_rend_aucun_ecart(self):
+        # Les chemins sont relatifs a la RACINE du depot, pas au miroir (le miroir
+        # y copie l'arbre de travail) : un chemin mal prefixe rend une liste vide
+        # pour un chemin inexistant, et le cas ne mesurerait rien. Le fichier doit
+        # EXISTER, sinon le vide rendu n'est pas une mesure.
+        chemin = "Generation/Converters/" + batterie.FICHIERS["prod"]
+        self.assertTrue((batterie.REPO / chemin).exists(),
+                        "le chemin garde doit exister : %s" % chemin)
+        ecarts = batterie.ecarts_commites(batterie.REPO, (chemin,))
+        if ecarts is None:
+            self.skipTest("git indisponible")
+        self.assertEqual(ecarts, [])
+
+    def test_2_un_fichier_modifie_rend_un_ecart_nomme(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            depot = pathlib.Path(dossier)
+            (depot / "a.txt").write_text("x\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=depot, check=True)
+            subprocess.run(["git", "-C", str(depot), "config", "user.email", "t@t"],
+                           check=True)
+            subprocess.run(["git", "-C", str(depot), "config", "user.name", "t"],
+                           check=True)
+            subprocess.run(["git", "-C", str(depot), "add", "a.txt"], check=True)
+            subprocess.run(["git", "-C", str(depot), "commit", "-qm", "init"], check=True)
+            ecarts = batterie.ecarts_commites(depot, ("a.txt",))
+            self.assertEqual(ecarts, [])
+            (depot / "a.txt").write_text("y\n", encoding="utf-8")
+            ecarts = batterie.ecarts_commites(depot, ("a.txt",))
+            self.assertEqual(len(ecarts), 1)
+            self.assertIn("a.txt", ecarts[0])
 
 
 class TestAncresNombres(unittest.TestCase):

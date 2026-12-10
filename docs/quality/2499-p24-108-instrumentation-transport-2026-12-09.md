@@ -115,10 +115,11 @@ octet-exacte, vérifiée unique avant l'écriture.
 
 Le harnais est **versionné** : [`tools/2499-p24-108-mutant-battery.py`](../../tools/2499-p24-108-mutant-battery.py),
 avec son contrat [`tools/test_2499-p24-108-mutant-battery.py`](../../tools/test_2499-p24-108-mutant-battery.py)
-(23 cas, std-lib, hors ligne, **sans .NET**). Même motif que #2173 W2-44 : un compte annoncé
+(32 cas, std-lib, hors ligne, **sans .NET**). Même motif que #2173 W2-44 : un compte annoncé
 dans une fiche sans l'outil qui le recalcule n'est vérifiable par personne.
 
-Le **contrat** du harnais (23 cas) est jouable partout ; la **campagne** elle-même exige le SDK
+Le **contrat** du harnais (32 cas) est jouable partout et **câblé dans le workflow Python**
+depuis le 2026-12-10 ; la **campagne** elle-même exige le SDK
 .NET 9 et n'est donc pas branchée dans le workflow Python (voir §8).
 
 **Le dépôt n'est jamais touché.** Les deux projets sont copiés dans un temporaire hors de
@@ -168,6 +169,57 @@ Le harnais refuse (code 2) — et ne classe aucun mutant — quand :
 Un **build de mutant en échec** n'est pas une mise à mort : c'est le compilateur qui a
 tué, pas le contrôle. Il est classé « build en échec » et la campagne rend 1.
 
+### 5 quater. Un quatrième défaut du harnais, mesuré par la contre-revue (2026-12-10)
+
+La contre-revue po-2023 sur la PR #2573 a rejoué la campagne et a trouvé un refus :
+`REFUS — M4 : l'ancre apparaît 0 fois dans le fichier sain`. Le compte était **le bon
+compte, sur les mauvais octets**.
+
+**Cause mesurée.** Le harnais compare l'ancre aux octets du **miroir**, et le miroir est
+copié depuis l'**arbre de travail** — pas depuis les octets commités. `verifier_ancres`
+faisait un `bytes.count` brut. Or :
+
+| Fichier joué | Blob commité | Fin de ligne de l'ancre | Ancre |
+|---|---|---|---|
+| `UtilityExtensions.cs` | CRLF (397 CRLF / 0 LF) | mono-ligne | M1, M2, M3, M5 |
+| `DownloadTrace.cs` | **LF** (0 CRLF / 264 LF) | **multi-ligne** | **M4**, M7 |
+| `TransportHardeningTests.cs` | LF | mono-ligne | M6 |
+
+M4 est la **seule** ancre multi-lignes de la campagne, et la seule qui traverse une fin de
+ligne. Les six autres sont insensibles à la convention : c'est pourquoi **seule M4** a
+rompu, et pourquoi le défaut était invisible sur le poste de l'auteur.
+
+Le blob commité de `DownloadTrace.cs` est en LF ; `git check-attr text eol` ne renvoie
+`unspecified` pour aucun des trois fichiers (aucune règle `.gitattributes`). Sur un poste
+en `core.autocrlf=true` — **le défaut du cluster** — le checkout matérialise ce blob en
+**CRLF**, et l'ancre M4, écrite en LF, ne se trouvait alors plus dans le fichier : le
+`bytes.count` rendait 0 et la campagne refusait **avant tout build**, pour une raison
+étrangère au code sous test.
+
+**Preuve inverse, jouée sur les deux conventions** (mesurée, le 2026-12-10) :
+
+| Compte | LF | CRLF |
+|---|---:|---:|
+| ancien — `bytes.count` brut | 1 | **0** ← le refus de la contre-revue |
+| nouveau — `regions_ancre` (normalisation LF) | 1 | 1 |
+
+**Le correctif.** Le compte d'une ancre se fait désormais sur une version **normalisée**
+(CRLF et CR nus ramenés à LF), et la mutation remplace la **région octet-exacte** de
+l'origine — le mutant y prend les fins de ligne de la région remplacée, donc le fichier
+muté reste dans la convention du dépôt. Compter seul n'aurait suffi à rien : l'ancre
+passerait le compte, la substitution brute ne trouverait rien.
+
+**Une seconde garde, de la même famille.** Le miroir étant copié depuis l'arbre de travail,
+la campagne **refuse** maintenant (exit 2) si l'arbre de travail diffère de l'état commité
+sur l'un des trois fichiers joués : sans elle, elle jouerait des octets qui ne sont pas
+ceux qui seront mergés. L'écart est mesuré par `git status --porcelain` sur ces trois
+chemins ; si git est absent ou échoue, la campagne **le dit** et continue — un instrument
+incapable de mesurer n'invente pas de refus.
+
+Le contrat est passé de **23 à 32 cas** : sept cas d'insensibilité aux fins de ligne
+(compte, duplicata, absence, région désignée, héritage des fins de ligne, mutant posé
+dans un fichier CRLF) et deux cas d'écart arbre de travail / état commité.
+
 ## 6. Aucune assertion affaiblie, aucun échauffement
 
 Comparaison mécanique, `origin/master` contre la branche, test par test : les lignes
@@ -211,8 +263,10 @@ des 30 itérations existe déjà dans le master ; elle n'est ni ajoutée ni acc�
   campagne de mutants n'est pas rejouée en CI** — elle demande un SDK .NET et ~2 min 40 s,
   et son coût n'a pas sa place dans le workflow Python (qui n'exécute que du std-lib sans
   artefact). Elle est **versionnée** et rejouable par la contre-revue :
-  `python -I tools/2499-p24-108-mutant-battery.py`. Son **contrat** (23 cas, std-lib,
-  hors ligne, aucun .NET) est, lui, jouable partout.
+  `python -I tools/2499-p24-108-mutant-battery.py`. Son **contrat** (32 cas, std-lib,
+  hors ligne, aucun .NET) est, lui, **câblé dans le workflow Python** depuis le 2026-12-10
+  (job « Mutant campaign contract (#2499, P24-108) ») : le défaut de la §5 quater était
+  justement invisible parce que rien ne rejouait ce harnais automatiquement.
 - Le harnais fait confiance à `dotnet` et à la présence du SDK .NET 9 : sur une machine
   sans SDK, la campagne **refuse** (le témoin ne rend pas de TRX) au lieu d'annoncer un
   compte.
@@ -245,6 +299,10 @@ des 30 itérations existe déjà dans le master ; elle n'est ni ajoutée ni acc�
 | compilation | 0 avertissement, 0 erreur | mesuré | `dotnet build Generation/Converters/Argumentum.AssetConverter.Tests/Argumentum.AssetConverter.Tests.csproj` |
 | campagne de mutants | **7 mutants, 7 tués** par le contrôle nommé, 156 s | mesuré | `python -I tools/2499-p24-108-mutant-battery.py` |
 | contrat de la campagne | **23 tests** verts (1 s) | mesuré | `python -I tools/test_2499-p24-108-mutant-battery.py` |
+| contrat de la campagne (après le correctif EOL du 2026-12-10) | **32 tests** verts (1 s) | mesuré | `python -I tools/test_2499-p24-108-mutant-battery.py` |
+| campagne rejouée après le correctif EOL | **7 mutants, 7 tués**, témoin 10/10, 163 s, exit 0 | mesuré | `python -I tools/2499-p24-108-mutant-battery.py` |
+| compte de l'ancre M4 selon la convention | LF : 1 · CRLF : 1 (l'ancien compte brut : LF 1, **CRLF 0**) | mesuré | `python -I` — `regions_ancre` contre `bytes.count` sur `DownloadTrace.cs` |
+| contrat du workflow (job CI inséré) | 11 tests OK | mesuré | `python -I tools/test_458-p24-97-insert.py` |
 | contrat d'index des fiches | 10 tests OK | mesuré | `python -I tools/test_docs-index-contract.py` |
 | indentation des cinq fichiers C# de la branche | 0 anomalie (le master en a 0 aussi) | mesuré | `python -I` sur les fichiers de la branche et `origin/master:` |
 

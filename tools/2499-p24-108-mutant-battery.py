@@ -36,25 +36,38 @@ COMMENT ÇA JOUE
    verdict.
 3. Toutes les ancres sont vérifiées AVANT le premier build : chacune doit apparaître
    EXACTEMENT une fois dans le fichier sain du miroir. Une ancre fausse avorte la
-   campagne plutôt que de muter le mauvais endroit.
-4. Témoin : la copie NON mutée est construite et jouée. Le TRX doit porter exactement les
+   campagne plutôt que de muter le mauvais endroit. Le compte se fait sur une version
+   NORMALISÉE des fins de ligne : l'ancre M4 est la seule multi-lignes de la campagne,
+   et un compte brut la perdait dès la première ligne CRLF — le miroir étant copié
+   depuis l'ARBRE DE TRAVAIL, un checkout `core.autocrlf=true` (le défaut du cluster)
+   matérialisait le blob commité en LF de `DownloadTrace.cs` avec des CRLF, et la
+   campagne refusait (exit 2) avant tout build, pour une raison étrangère au code
+   sous test. Défaut mesuré le 2026-12-09 (contre-revue po-2023 sur la PR #2573).
+4. L'arbre de travail doit être celui de l'état commité sur les trois fichiers joués :
+   le miroir en est une copie, donc un écart y ferait jouer des octets qui ne sont pas
+   ceux qui seront mergés. La campagne refuse (exit 2) quand elle le voit ; si git est
+   absent ou échoue, elle le dit et continue — un instrument incapable de mesurer
+   n'invente pas de refus.
+5. Témoin : la copie NON mutée est construite et jouée. Le TRX doit porter exactement les
    dix tests que la batterie connaît par leur nom — un test inconnu, un test attendu
    absent, ou un seul rouge, et la campagne s'arrête. Un banc rouge ne prouve rien.
-5. Chaque mutant est un remplacement d'octets exact. Après son build, la DLL qui PORTE le
-   mutant doit être plus récente que la source mutée, sinon le mutant n'a jamais quitté
-   le fichier source.
-6. Un mutant est TUÉ quand le contrôle nommé est rouge ET qu'aucun test préexistant ne
+6. Chaque mutant est un remplacement d'octets exact : il remplace la RÉGION octet-exacte
+   de l'origine désignée par l'ancre, et prend les fins de ligne de cette région. Après
+   son build, la DLL qui PORTE le mutant doit être plus récente que la source mutée,
+   sinon le mutant n'a jamais quitté le fichier source.
+7. Un mutant est TUÉ quand le contrôle nommé est rouge ET qu'aucun test préexistant ne
    l'est. Un build de mutant en échec n'est pas une mise à mort : c'est le compilateur qui
    a tué, pas le contrôle.
-7. La restauration réécrit les octets sains entre chaque mutant et revérifie l'empreinte
+8. La restauration réécrit les octets sains entre chaque mutant et revérifie l'empreinte
    à la fin de la campagne : un mutant ne fuit jamais dans le suivant.
 
 CODES DE SORTIE
 ---------------
 0 = campagne verte (témoin vert, tous les mutants joués tués par leur contrôle nommé) ;
 1 = un mutant joué n'est pas tué (survécu, ou build en échec) ;
-2 = REFUS — identifiant inconnu, ancre fausse, témoin rouge ou banc muet : le périmètre
-    d'un mutant ne se déduit pas d'une lecture absente, la campagne ne classe rien.
+2 = REFUS — identifiant inconnu, ancre fausse, arbre de travail divergent de l'état
+    commité, témoin rouge ou banc muet : le périmètre d'un mutant ne se déduit pas
+    d'une lecture absente, la campagne ne classe rien.
 
 CONDITION D'EXÉCUTION
 ---------------------
@@ -62,12 +75,18 @@ Locale, SDK .NET 9 requis. Durée mesurée : ~4 min (témoin + sept mutants, un 
 incrémental et un passage de la classe chacun). Non câblée en CI : le workflow Python
 n'exécute que du std-lib sans artefact, et `build.yml` joue déjà la classe non mutée à
 chaque PR — la campagne complète est une commande locale, comme #2173 W2-44.
+
+Son CONTRAT (32 cas, std-lib, hors ligne, aucun .NET) est câblé en CI depuis le
+2026-12-10 : c'est lui qui rejoue le compte des ancres, la restauration et le refus sur
+écart — le défaut qu'il corrige (l'ancre M4 perdue sur un checkout CRLF) était
+justement invisible parce que rien ne rejouait ce harnais automatiquement.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -159,9 +178,114 @@ def empreinte(donnees: bytes) -> str:
     return hashlib.sha256(donnees).hexdigest()
 
 
+def normaliser(donnees: bytes) -> bytes:
+    """Toute fin de ligne devient LF : CRLF et CR nus compris.
+
+    Le compte d'une ancre ne doit pas dependre de la maniere dont le CHECKOUT a
+    materialise les fins de ligne. L'ancre M4 est la SEULE multi-lignes de la
+    campagne : un `bytes.count` brut la perdait des la premiere ligne CRLF, et
+    la campagne refusait (exit 2) avant tout build, pour une raison etrangere
+    au code sous test. Defaut mesure le 2026-12-09 (contre-revue po-2023 sur la
+    PR #2573) : le blob commitE de `DownloadTrace.cs` est en LF, un checkout
+    `core.autocrlf=true` le materialise en CRLF.
+    """
+    return donnees.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
+def _origines(donnees: bytes) -> list:
+    """Pour chaque offset de la version normalisee, l'offset ORIGINAL correspondant.
+
+    Le couple (version normalisee, origines) permet de retrouver la region
+    d'ORIGINE d'une ancre trouvee dans la version normalisee : c'est cette
+    region, en octets d'origine, que le mutant remplace.
+    """
+    origines = []
+    i = 0
+    while i < len(donnees):
+        origines.append(i)
+        if donnees[i:i + 2] == b"\r\n":
+            i += 2
+        elif donnees[i] == b"\r":
+            i += 1
+        else:
+            i += 1
+    origines.append(len(donnees))
+    return origines
+
+
+def regions_ancre(donnees: bytes, ancre: bytes) -> list:
+    """Les regions de `donnees` ou l'ancre apparait, en octets ORIGINAUX.
+
+    La recherche se fait sur la version normalisee (insensible aux fins de
+    ligne) ; chaque trouvaille est rendue comme la region d'origine
+    [(debut, fin), ...] que le mutant doit remplacer exactement.
+    """
+    norm = normaliser(donnees)
+    ancre_norm = normaliser(ancre)
+    if not ancre_norm:
+        raise Refus("l'ancre est vide")
+    origines = _origines(donnees)
+    regions = []
+    depart = 0
+    while True:
+        trouve = norm.find(ancre_norm, depart)
+        if trouve < 0:
+            break
+        fin = trouve + len(ancre_norm)
+        regions.append((origines[trouve], origines[fin]))
+        depart = trouve + 1
+    return regions
+
+
+def aligner(mutant: bytes, region: bytes) -> bytes:
+    """Le mutant prend les fins de ligne de la region qu'il remplace.
+
+    Les ancres et les mutants sont ecrits en LF ; la region peut etre en CRLF.
+    On reconcilie les deux : le texte du mutant garde ses mots, ses fins de
+    ligne deviennent celles de la region remplacee.
+    """
+    morceaux_mutant = re.split(rb"(\r\n|\r|\n)", mutant)
+    morceaux_region = re.split(rb"(\r\n|\r|\n)", region)
+    textes_mutant = morceaux_mutant[0::2]
+    fins_region = morceaux_region[1::2]
+    if len(textes_mutant) != len(morceaux_region[0::2]):
+        raise Refus(
+            "le mutant et la region remplacee n'ont pas le meme nombre de lignes "
+            "(%d contre %d)" % (len(textes_mutant), len(morceaux_region[0::2]))
+        )
+    sortie = bytearray()
+    for index, texte in enumerate(textes_mutant):
+        sortie += texte
+        if index < len(fins_region):
+            sortie += fins_region[index]
+    return bytes(sortie)
+
+
 def sous_un_depot(chemin: Path) -> bool:
     """Vrai si un `.git` (dossier OU fichier de worktree) siège dans un ancêtre."""
     return any((p / ".git").exists() for p in (chemin, *chemin.parents))
+
+
+def ecarts_commites(repo: Path, chemins: tuple) -> list:
+    """Les ecarts entre l'arbre de travail et l'etat commite, sous `chemins`.
+
+    Rend None si git est absent ou s'il echoue : un instrument incapable de
+    mesurer n'invente pas de verdict, la campagne continue et le dit. Une
+    liste vide = l'arbre de travail EST celui de l'etat commite.
+
+    Le miroir est copie depuis l'ARBRE DE TRAVAIL : sans cette garde, la
+    campagne jouerait des octets qui ne sont pas ceux qui seront merges
+    (defaut mesure le 2026-12-09, contre-revue po-2023 sur la PR #2573).
+    """
+    commande = ["git", "-C", str(repo), "status", "--porcelain", "--"] + list(chemins)
+    try:
+        resultat = subprocess.run(commande, capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if resultat.returncode != 0:
+        return None
+    texte = resultat.stdout.decode("utf-8", "replace")
+    return [ligne for ligne in texte.splitlines() if ligne.strip()]
 
 
 def construire_miroir(miroir: Path) -> None:
@@ -237,9 +361,13 @@ def verifier_ancres(sains: dict, joues: list) -> None:
 
     Zéro ou deux fois : le fichier a bougé depuis la mesure, et le remplacement
     muterait le mauvais endroit. La campagne refuse (aucun mutant n'est joué).
+
+    La recherche est INSENSIBLE aux fins de ligne (voir `normaliser`) : ce qui
+    compte est que l'ancre nomme UN point du fichier, pas la manière dont le
+    checkout a materialise les CRLF.
     """
     for m in joues:
-        vues = sains[m["fichier"]].count(m["ancre"])
+        vues = len(regions_ancre(sains[m["fichier"]], m["ancre"]))
         if vues != 1:
             raise Refus(
                 "%s : l'ancre apparaît %d fois dans le fichier sain (attendu 1) — le fichier "
@@ -271,7 +399,17 @@ def jouer_mutant(m: dict, miroir: Path, sains: dict) -> dict:
     try:
         if empreinte(chemin.read_bytes()) != empreinte(sains[m["fichier"]]):
             raise Refus("%s : le fichier n'est pas sain avant la mutation" % m["id"])
-        chemin.write_bytes(sains[m["fichier"]].replace(m["ancre"], m["mutant"]))
+        sain = sains[m["fichier"]]
+        regions = regions_ancre(sain, m["ancre"])
+        if len(regions) != 1:
+            raise Refus(
+                "%s : l'ancre apparaît %d fois dans le fichier sain (attendu 1) — le "
+                "mutant ne peut pas être posé (aucun mutant n'est joué)"
+                % (m["id"], len(regions))
+            )
+        debut, fin = regions[0]
+        mutant = aligner(m["mutant"], sain[debut:fin])
+        chemin.write_bytes(sain[:debut] + mutant + sain[fin:])
 
         if lancer(["dotnet", "build", PROJ_BANC, "-v", "q", "--nologo"],
                   miroir, miroir / (m["id"] + ".build.out")) != 0:
@@ -321,6 +459,27 @@ def campagne(argv=None) -> int:
     print("BATTERIE: miroir = %s" % miroir, flush=True)
     if sous_un_depot(miroir):
         raise Refus("le miroir est sous un dépôt git : %s" % miroir)
+
+    # Le miroir est copie depuis l'ARBRE DE TRAVAIL. Si l'arbre de travail
+    # differe de l'etat commite, la campagne jouerait des octets qui ne sont
+    # pas ceux qui seront merges : elle le dit et s'arrete (aucun mutant joue).
+    ecarts = ecarts_commites(
+        REPO, tuple("Generation/Converters/" + rel for rel in FICHIERS.values())
+    )
+    if ecarts is None:
+        print(
+            "BATTERIE: AVERTISSEMENT — git n'a pas pu mesurer l'ecart entre l'arbre de "
+            "travail et l'etat commite ; la campagne joue l'arbre de travail tel quel",
+            flush=True,
+        )
+    elif ecarts:
+        raise Refus(
+            "l'arbre de travail differe de l'etat commite sur %d fichier(s) joue(s) :\n  %s\n"
+            "la campagne jouerait des octets qui ne sont pas ceux qui seront merges "
+            "(aucun mutant n'est joue)"
+            % (len(ecarts), "\n  ".join(ecarts))
+        )
+
     construire_miroir(miroir)
 
     sains = {cle: (miroir / rel).read_bytes() for cle, rel in FICHIERS.items()}
