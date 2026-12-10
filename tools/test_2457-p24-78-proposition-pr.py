@@ -80,6 +80,16 @@ FALLACIES_CLE_VIDE = (
     + '1,/a,"Titre un, avec virgule","title one"\r\n'.encode()
     + ',/b,"Sans cle","no key"\r\n'.encode()
 )
+# Un enregistrement porte une cle faite d'ESPACES (deux), et du texte. L'appariement des cles
+# est exact : une proposition dont la cle est faite des MEMES espaces trouve cet enregistrement.
+# Sans le `.strip()` de la garde, elle y ecrit (lecture du merger de #2575, c.7575111767 : le
+# mutant « .strip() retire » survivait -- aucune cle d'espaces n'avait de temoin).
+FALLACIES_CLE_ESPACES = (
+    BOM
+    + "PK,path,text_fr,text_en\r\n".encode()
+    + '1,/a,"Titre un, avec virgule","title one"\r\n'.encode()
+    + '  ,/b,"Sans cle, espaces","no key"\r\n'.encode()
+)
 PATHS = {
     "Fallacies": "Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv",
     "Virtues": "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv",
@@ -340,7 +350,10 @@ class Refus(Base):
         for etat in ("rejected", "closed", "pr-open"):
             r = self.assert_refus([self.prop(current="Titre un, avec virgule", proposed="x",
                                              state=etat)])
-            self.assertIn(f"etat « {etat} »", r.stderr)
+            # Le libelle dit « non proposable » (P24-115) : ce sont des etats prevus par le
+            # modele ; « inattendu » laissait croire a une valeur hors modele.
+            self.assertIn(f"etat « {etat} » non proposable", r.stderr)
+            self.assertNotIn("inattendu", r.stderr)
         for etat in ("open", "threshold-reached"):
             self.write("Fallacies", FALLACIES)
             r = self.run_tool([self.prop(current="Titre un, avec virgule", proposed="T",
@@ -365,6 +378,26 @@ class Refus(Base):
                           ["--apply"])
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn(b'1,/a,T,"title one"', self.read("Fallacies"))
+
+    def test_cle_faite_d_espaces_refusee(self):
+        """Une cle faite d'espaces n'ecrit pas dans l'enregistrement a la cle faite d'espaces.
+
+        Lecture du merger de #2575 (2026-12-10, c.7575111767) : le `.strip()` retire de la
+        garde de cle vide SURVIVAIT -- une cle faite seulement d'espaces n'avait aucun temoin.
+        L'appariement des cles est exact : une telle cle ne trouve qu'un enregistrement dont
+        la cellule de cle est faite des MEMES espaces. Le cas a donc besoin de cet
+        enregistrement : sans lui, le refus viendrait d'ailleurs (« cle absente du CSV ») et
+        le defaut resterait invisible. Defaut rejoue avant le temoin : sortie 0, la cellule
+        ecrite. Controle positif dans le meme cas, sur le MEME fichier.
+        """
+        self.write("Fallacies", FALLACIES_CLE_ESPACES)
+        self.assert_refus([self.prop(pk="  ", current="Sans cle, espaces",
+                                     proposed="ecrit quand meme")], needle="cle vide")
+        r = self.run_tool([self.prop(pk="1", current="Titre un, avec virgule", proposed="T")],
+                          ["--apply"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(b'1,/a,T,"title one"', self.read("Fallacies"))
+        self.assertIn(b'  ,/b,"Sans cle, espaces","no key"', self.read("Fallacies"))
 
 
 class Formes(Base):
@@ -502,6 +535,14 @@ MUTANTS = [
      'if p.get("state") not in (None, "threshold-reached", "open"):', "if False:"),
     ("m18-garde-de-cle-vide-neutralisee",
      'if not str(p["pk"]).strip():', "if False:"),
+    # --- ajoutes le 2026-12-10 (grain P24-115), deux restes de la lecture du merger de
+    # --- #2575 (c.7575111767) : le `.strip()` de la garde de cle vide n'avait pas de temoin
+    # --- (retire, il survivait), et le refus d'etat doit dire « non proposable ».
+    ("m19-strip-retire-de-la-garde-de-cle-vide",
+     'if not str(p["pk"]).strip():', 'if not str(p["pk"]):'),
+    # » = le guillemet fermant du libelle de l'outil.
+    ("m20-libelle-du-refus-d-etat-retabli-a-inattendu",
+     '» non proposable "', '» inattendu ("'),
 ]
 
 SELF = os.path.abspath(__file__)

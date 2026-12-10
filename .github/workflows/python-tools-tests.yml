@@ -533,7 +533,7 @@
 #        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
 #        Cable par P23-72 (#135). Mode isole (`-I`).
 #        Condition d execution documentee dans la docstring du fichier.
-#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 38 cas + 18 mutants,
+#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 39 cas + 20 mutants,
 #        aucun artefact. Prend l outil « proposition -> PR » (#2457, P24-78,
 #        tools/2457-p24-78-proposition-pr.py) par la LIGNE DE COMMANDE : code de sortie,
 #        octets des fichiers, sortie standard. La suite est SEPAREE de l auto-test de
@@ -561,16 +561,23 @@
 #        elle ecrivait l enregistrement dont la cellule de cle est vide) et l etat non
 #        proposable est refuse (`closed`, `pr-open` : proposees, elles n ont plus a etre
 #        ecrites) -- chacune avec son cas rouge ET son controle positif dans le meme cas.
+#        Deux restes de la lecture du merger de #2575, fermes par P24-115 : la cle faite
+#        d ESPACES a son temoin (le `.strip()` de la garde de cle vide, retire, survivait ;
+#        l appariement des cles est exact, donc le cas a besoin d un enregistrement dont la
+#        cellule de cle est faite des memes espaces) et le refus d etat dit desormais
+#        « non proposable » au lieu de « inattendu » (etats prevus par le modele, pas des
+#        valeurs hors modele).
 #        Un cas joue un mutant REEL par le chemin de la batterie : le nom du cas rouge
 #        doit etre imprime, sinon le detail est muet (constat 8.1 de la contre-revue).
-#        L etape `--mutants` applique dix-huit mutants a une COPIE de l outil HORS de tout depot
+#        L etape `--mutants` applique vingt mutants a une COPIE de l outil HORS de tout depot
 #        et rejoue la suite : controle de la valeur actuelle desactive, fins de ligne
 #        reecrites, BOM perdu, liste fermee ignoree, compte par enregistrement, cellule
 #        jamais echappee, verificateur muet, cle dupliquee en premier gagnant, colonne
 #        dupliquee en premier gagnant, colonne de cle dupliquee, votes booleen compte,
 #        famille sensible a la casse, colonnes de travail sans raison, compteurs sans
 #        raison, categorie traduite sans raison, liste --reasons muette sur SANS RAISON,
-#        garde d etat neutralisee, garde de cle vide neutralisee. Le
+#        garde d etat neutralisee, garde de cle vide neutralisee, `.strip()` retire de la
+#        garde de cle vide, libelle du refus d etat retabli a « inattendu ». Le
 #        septieme mutant n est tue QUE parce que la suite exige l auto-test de l outil
 #        vert : sans ce cas, une garde interne se neutralise sans que rien ne rougisse.
 #        Chaque ancre est EXIGEE LUE UNE SEULE FOIS (un mutant dont l ancre a bouge n est
@@ -747,10 +754,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Proposition -> PR contract (#2457, P24-78)
-        # 38 cas std-lib, hors ligne ; 18 mutants joues par --mutants (etape suivante). Aucun CSV de donnees n'est ecrit : la suite travaille sur des copies jetables.
+        # 39 cas std-lib, hors ligne ; 20 mutants joues par --mutants (etape suivante). Aucun CSV de donnees n'est ecrit : la suite travaille sur des copies jetables.
         run: python -I tools/test_2457-p24-78-proposition-pr.py
 
-      - name: Inverse control (#2457, P24-78) - dix-huit mutants, chacun doit allumer la suite
+      - name: Inverse control (#2457, P24-78) - vingt mutants, chacun doit allumer la suite
         # Chaque mutant est applique a une COPIE de l'outil, hors de tout depot, puis la
         # suite est rejouee : controle de la valeur actuelle desactive, fins de ligne
         # reecrites, BOM perdu, liste fermee ignoree, compte de lignes par enregistrement,
@@ -758,7 +765,8 @@ jobs:
         # dupliquee livree au premier gagnant, votes booleen compte, famille sensible a la
         # casse, colonnes de travail et compteurs sans raison, categorie traduite sans
         # raison, --reasons muette sur SANS RAISON, garde d etat neutralisee, garde de
-        # cle vide neutralisee. Le compte final est epingle ICI, hors de l'outil : un
+        # cle vide neutralisee, .strip() retire de la garde de cle vide, libelle du refus
+        # d'etat retabli a « inattendu ». Le compte final est epingle ICI, hors de l'outil : un
         # mutant ajoute ou retire rougit ce pas, et la ligne s'update dans le meme commit.
         shell: bash
         run: |
@@ -766,11 +774,11 @@ jobs:
           rc=$?
           tail -3 mutants.log
           test $rc -eq 0
-          grep -q "BATTERIE : 18 mutants joues, 18 tues" mutants.log
+          grep -q "BATTERIE : 20 mutants joues, 20 tues" mutants.log
           # Le detail n'est pas muet (constat 8.1, P24-110) : la batterie imprime, pour
           # chaque mutant tue, le nom du cas qui l'a tue -- unittest l'ecrit sur l'erreur
           # standard. Au moins une ligne de cas rouge par mutant tue.
-          test "$(grep -c '^  FAIL:' mutants.log)" -ge 18
+          test "$(grep -c '^  FAIL:' mutants.log)" -ge 20
 
 # --- slots 38-3b ---
 # --- slots 3c-3f ---

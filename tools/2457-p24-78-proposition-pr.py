@@ -387,8 +387,12 @@ def plan(props: list[dict], repo: str, min_votes: int, open_prs: set[str]):
         if votes < min_votes:
             refus.append(f"REFUS {label(p)} : {votes} vote(s), seuil {min_votes} non franchi")
             continue
+        # Un etat PREVU par le modele, mais ou la proposition n'a plus a s'ecrire (close,
+        # rejetee, PR deja ouverte), se dit « non proposable » : « inattendu » laissait croire
+        # a une valeur hors modele (P24-115, lecture du merger de #2575, c.7575111767).
         if p.get("state") not in (None, "threshold-reached", "open"):
-            refus.append(f"REFUS {label(p)} : etat « {p.get('state')} » inattendu")
+            refus.append(f"REFUS {label(p)} : etat « {p.get('state')} » non proposable "
+                         f"(acceptes : open, threshold-reached, sans etat)")
             continue
         if ds in open_prs:
             refus.append(f"REFUS {label(p)} : une PR CSV est deja ouverte sur {ds} "
