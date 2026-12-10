@@ -3,7 +3,12 @@
 
 Arbitrage ai-01 du 22/11 21:40Z (option iii, ``ai01-arbitrage-missing-pp-20261122``) :
 aucune URL de pré-release n'atteint le site ; le registre officiel du dépôt reste intact.
-Drops: every row of the 3 P&P Link entities absent from prod (MISSING).
+Drops : depuis P24-109 (#458 l.123, 10/12), les 3 rangées ``|Link`` des 3 entités de lien
+Print and Play — et rien d'autre. Le 22/11 ces entités manquaient en production et la
+dérivation retirait leurs 21 rangées ; servies depuis W2-59 (#135 c.7498323959 : 3/3 sur
+chacune des 8 pages), leurs 18 rangées de texte (6 champs chacune) restent désormais dans la
+copie. Leurs URL de pré-release n'y entrent pas (« sans y faire entrer les liens d'avant la
+release ») : elles reviennent avec P24-101, à la publication de ``v2.0.0``.
 P24-81 (#135 c.7345303588) conserves 6A24AE92|Link and permits only the exact
 pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
@@ -33,13 +38,28 @@ Auto-checks (each one a STOP, exit non nul) :
     ``7f1fb16617e1ec53`` (#2399, 26/11),
     ``caab704810924fb0`` (P23-36, 25/11), ``fc23b9a748ce3758`` (P24-32), ``277aac83e0b71e64``) ;
   - pas de BOM ;
-  - 673 lignes de corps -> 21 retirées -> 652 conservées ;
-  - seules les URL exactes des deux cartes peuvent contenir ``-review`` ;
+  - 673 lignes de corps -> 3 retirées (les ``|Link`` des 3 entités P&P) -> 670 conservées ;
+  - les 3 ``|Description`` des 3 entités P&P sont dans la copie (l'auto-check épingle leur
+    présence ; l'identité au registre est une conséquence du filtrage par rangée — l'outil ne
+    transforme jamais une cellule — et c'est la suite qui l'épingle, tests 2 et 3) ;
+  - seules les URL exactes des deux cartes peuvent contenir ``-review`` (16 cellules) : cette
+    garde est ce qui refuse les liens de pré-release des 3 entités si leur ``|Link`` entrait ;
   - l'aller-retour du parse est identique.
 
-Empreinte de sortie attendue :
-  sha256 = 1ab5d009a0b7835b4d242dcea1be3f7dc0f92b7ca3cc86f6632bf4d01a978ab6 (1 085 322 octets).
-Historique, une empreinte de sortie par empreinte d'entrée :
+Empreinte de sortie attendue (P24-109, 10/12) :
+  sha256 = 6d61f7c84a33d0ee1a5aca0fa3a14e8d36fb5d81d617a0ed2a7a7383f1699fbb (1 091 983 octets),
+  673 -> 3 -> 670. L'empreinte d'ENTRÉE ne bouge pas : le grain ne touche aucun octet du
+  registre officiel, seule la dérivation change.
+Historique, une empreinte de sortie par empreinte d'entrée — et, depuis P24-109, par version de
+l'outil. Les entrées qui suivent la première ont été mesurées avec l'outil de leur époque, qui
+retirait les 21 rangées des 3 entités P&P : rejoué aujourd'hui, le même registre d'entrée donne
+une autre sortie.
+  - e60489f0… (1 094 600 octets) : P24-109 (#458 l.123, 10/12) — les 18 rangées de texte des
+    3 entités de lien Print and Play restent dans la dérivation (servies depuis W2-59,
+    #135 c.7498323959), leurs 3 rangées ``|Link`` restent retirées : sortie 1 085 322 ->
+    1 091 983 (+6 661) ; 673 -> 21 -> 652 devient 673 -> 3 -> 670 ; diff des deux dérivées :
+    18 rangées ajoutées, 0 retirée, 0 modifiée, 652 communes identiques ; les 16 cellules
+    ``-review`` autorisées sont inchangées (2 clés) ;
   - e60489f0… (1 094 600 octets) : celle en tête, P24-107 (#2472, 08/12) — 39622E28|Text reçoit
     le texte `fr` de 22735AB5|Text (-136 octets) ; la cellule est dans une rangée CONSERVÉE :
     sortie 1 085 458 -> 1 085 322 (-136) ; 673 -> 21 -> 652 inchangé ; contrôle cellule à
@@ -128,13 +148,22 @@ assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
 ki, gi, fi = hdr.index('key'), hdr.index('entity_guid'), hdr.index('field')
-MISSING = {'494AB453-EC8B-4372-A6F7-A4A13A142153', '8BF57CB5-4AC3-4E21-902C-32700B3C66BC', 'AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F'}
-drop = lambda r: r[gi].upper() in MISSING
+# P24-109 (#458 l.123) : les 3 entités de lien Print and Play, servies en production depuis
+# W2-59 (#135 c.7498323959). Le motif du 22/11 — absentes de prod — est périmé pour leurs
+# textes : leurs 18 rangées de texte (6 champs chacune) restent dans la copie.
+ENTITES_PP = {'494AB453-EC8B-4372-A6F7-A4A13A142153', '8BF57CB5-4AC3-4E21-902C-32700B3C66BC', 'AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F'}
+CHAMP_LIEN = 'Link'
+# Seule la rangée du lien reste retirée : elle porte l'URL de pré-release, qui n'entre pas
+# dans la copie (« sans y faire entrer les liens d'avant la release »). C'est la forme que
+# l'outil avait jusqu'à P24-73 pour la seule ligne 6A24AE92|Link.
+drop = lambda r: r[gi].upper() in ENTITES_PP and r[fi] == CHAMP_LIEN
 kept = [r for r in body if not drop(r)]
 gone = [r[ki] for r in body if drop(r)]
-assert len(body) == 673 and len(gone) == 21 and len(kept) == 652, (len(body), len(gone), len(kept))
+assert len(body) == 673 and len(gone) == 3 and len(kept) == 670, (len(body), len(gone), len(kept))
+assert sum(1 for r in kept if r[gi].upper() in ENTITES_PP and r[fi] == 'Description') == 3
 # P24-81 (#135 c.7345303588) : les seules cellules -review admises sont les URL
 # exactes de ces deux cartes, chacune dans la colonne de sa langue.
+# C'est aussi elle qui refuse les URL de pré-release des 3 entités P&P si leur rangée |Link entrait.
 langs = ('fr', 'en', 'ru', 'pt', 'es', 'ar', 'fa', 'zh')
 base = 'https://github.com/ArgumentumGames/Argumentum/releases/download/v2.1.0-review/'
 allowed = {
