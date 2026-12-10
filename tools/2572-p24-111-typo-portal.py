@@ -9,7 +9,7 @@
 
 PORTÉE (décision ai-01 #2572 c.7564710768, 09/12 20:30Z — « ce qui change, et rien d'autre ») :
 les valeurs MESSAGE_PORTAL_TERMS.Text et MESSAGE_PORTAL_PRIVACY.Text des 8
-GlobalResources*.resx, et rien d'autre. Quatre corrections, chacune épinglée par un compte
+GlobalResources*.resx, et rien d'autre. Cinq corrections, chacune épinglée par un compte
 mesuré sur master 159410de (10/12/2026, .tmp/p24-111/) :
 
   1. Apostrophes droites du fr (2 dans /terms, 57 dans /privacy) -> apostrophe typographique
@@ -22,13 +22,20 @@ mesuré sur master 159410de (10/12/2026, .tmp/p24-111/) :
   4. Marqueur Word <st1:personname> retiré en gardant son texte intérieur, dans chaque langue
      (le fr stocke les attributs sous forme &quot;, les autres sous forme " : les deux
      formes sont lues).
+  5. La date de dernière mise, « 30/01/2005 » -> « 11/12/2026 » : UNE fois par langue, dans
+     /privacy (décision de l'owner, Q-2026-12-09-2 -> reco (a) ; ordre ai-01 #2572
+     c.7575062048). La date est celle de la fenêtre web2 qui suit la fusion : si la fusion
+     glisse, elle se règle ICI et dans la suite AVANT la fusion, jamais après. Dans le fr,
+     le libellé est TRONQUÉ : « Date de dernière mise » devient « Date de dernière mise à
+     jour ».
 
-NE BOUGE PAS : la ligne « Date de dernière mise : le 30/01/2005 » (question ouverte de
-l'owner, Q-2026-12-09-2), tout blanc, tout octet hors des deux <value>, les fins de ligne
-telles que trouvées (le dépôt est mélangé : CRLF dans le neutre, LF ailleurs), la liste de
-/terms (8 <li>, 8 </li>, déjà fermée). Les cas douteux se listent, ne se corrigent pas :
-l'accent de « l'Economie », la 8e fermeture </li> de /privacy (le dernier <li> avant
-</ul>), les 12 entités &amp;#8217; déjà typographiques de /privacy.
+NE BOUGE PAS : tout blanc, tout octet hors des deux <value>, les fins de ligne telles que
+trouvées (le dépôt est mélangé : CRLF dans le neutre, LF ailleurs), la liste de /terms
+(8 <li>, 8 </li>, déjà fermée), et autour de la date : le libellé des 7 autres langues, le
+« : » pleine chasse du zh, l'espace insécable du fr devant les deux-points. Les cas douteux
+se listent, ne se corrigent pas : l'accent de « l'Economie », la 8e fermeture </li> de
+/privacy (le dernier <li> avant </ul>), les 12 entités &amp;#8217; déjà typographiques de
+/privacy.
 
 MÉCANIQUE. Écriture sur les OCTETS bruts des deux <value> (jamais une ré-sérialisation XML),
 remplacements à compte épinglé : un état mesuré différent de l'état attendu est un REFUS
@@ -36,6 +43,11 @@ nommé, et rien n'est écrit (tout ou rien sur les 8 fichiers). La vérification
 SECONDE ROUTE : elle décode les valeurs et exige que le texte affiché (balises retirées) ne
 diffère du texte d'avant QUE par les corrections de caractères, et que la séquence de
 balises ne diffère QUE par les 2 balises st1 retirées et les 7 </li> ajoutées.
+
+REJEU. `corrige_fichier` est le correctif d'UN fichier, en mémoire et dans les deux routes :
+le chemin de `run()` sans les E/S. La suite de tests la rejoue sur les octets d'AVANT (les
+blobs de 159410de) et les compare aux blobs DÉPOSÉS, lus dans git — jamais dans l'arbre de
+travail, qui porte les fins de ligne du poste (core.autocrlf).
 """
 
 import argparse
@@ -63,31 +75,44 @@ LI_OPEN = b"&lt;li&gt;"
 LI_CLOSE = b"&lt;/li&gt;"
 DEFECT_LI = b"&lt;/a&gt;&lt;li&gt;"
 FIXED_LI = b"&lt;/a&gt;&lt;/li&gt;&lt;li&gt;"
-DATE = b"30/01/2005"
+DATE_ANCIENNE = b"30/01/2005"
+DATE_NOUVELLE = b"11/12/2026"
+# Le libellé de la date, dans le fr : tronqué (« Date de dernière mise »). Les épingles
+# d'état ancrent la balise fermante, car la forme longue CONTIENT la forme tronquée.
+LIBELLE_FR_AVANT = "Date de dernière mise&lt;/b&gt;".encode("utf-8")
+LIBELLE_FR_APRES = "Date de dernière mise à jour&lt;/b&gt;".encode("utf-8")
+TEXTE_FR_AVANT = "Date de dernière mise".encode("utf-8")       # la partie texte, seule
+TEXTE_FR_APRES = "Date de dernière mise à jour".encode("utf-8")
+INSECABLE = " "             # devant les deux-points de la date, dans le fr
 
 # --- états attendus, mesurés sur master 159410de (10/12/2026, .tmp/p24-111/) -----------
 # /terms porte SA liste (8 <li>, 8 </li>, fermée) : elle ne bouge pas, elle est épinglée.
 PRE = {
     TERMS: {"st1_paires": 1, "st1_fermantes": 1, "autres_prefixes": 0,
-            "li_adjacents": 0, "li_ouvrants": 8, "li_fermants": 8, "li_corriges": 0},
+            "li_adjacents": 0, "li_ouvrants": 8, "li_fermants": 8, "li_corriges": 0,
+            "date_ancienne": 0, "date_nouvelle": 0},
     PRIVACY: {"st1_paires": 0, "li_adjacents": 7, "li_ouvrants": 10, "li_fermants": 2,
-              "li_corriges": 1, "date": 1},
+              "li_corriges": 1, "date_ancienne": 1, "date_nouvelle": 0},
 }
 PRE_FR = {
     TERMS: {"apos_entite": 2, "apos_lit": 0, "quand_a": 1, "quant_a": 1, "ouvre_d": 1,
-            "oeuvre_derivee": 0},
-    PRIVACY: {"apos_lit": 57, "apos_entite": 0, "quand_a": 0},
+            "oeuvre_derivee": 0, "libelle_tronque": 0, "libelle_repare": 0},
+    PRIVACY: {"apos_lit": 57, "apos_entite": 0, "quand_a": 0,
+              "libelle_tronque": 1, "libelle_repare": 0},
 }
 POST = {
     TERMS: {"st1_paires": 0, "st1_fermantes": 0, "autres_prefixes": 0,
-            "li_adjacents": 0, "li_ouvrants": 8, "li_fermants": 8, "li_corriges": 0},
+            "li_adjacents": 0, "li_ouvrants": 8, "li_fermants": 8, "li_corriges": 0,
+            "date_ancienne": 0, "date_nouvelle": 0},
     PRIVACY: {"st1_paires": 0, "li_adjacents": 0, "li_ouvrants": 10, "li_fermants": 9,
-              "li_corriges": 8, "date": 1},
+              "li_corriges": 8, "date_ancienne": 0, "date_nouvelle": 1},
 }
 POST_FR = {
     TERMS: {"apos_entite": 0, "apos_lit": 0, "quand_a": 0, "quant_a": 2,
-            "oeuvre_derivee": 1, "ouvre_d": 0, "curly": 131},
-    PRIVACY: {"apos_lit": 0, "apos_entite": 0, "curly": 65},
+            "oeuvre_derivee": 1, "ouvre_d": 0, "curly": 131,
+            "libelle_tronque": 0, "libelle_repare": 0},
+    PRIVACY: {"apos_lit": 0, "apos_entite": 0, "curly": 65,
+              "libelle_tronque": 0, "libelle_repare": 1},
 }
 
 
@@ -125,7 +150,7 @@ def compteurs_bruts(span, key, est_fr):
          "autres_prefixes": len(tag_prefixes(span) - {"st1"}),
          "li_adjacents": span.count(DEFECT_LI), "li_ouvrants": span.count(LI_OPEN),
          "li_fermants": span.count(LI_CLOSE), "li_corriges": span.count(FIXED_LI),
-         "date": span.count(DATE)}
+         "date_ancienne": span.count(DATE_ANCIENNE), "date_nouvelle": span.count(DATE_NOUVELLE)}
     if est_fr:
         c["apos_entite"] = span.count(b"&apos;")
         c["apos_lit"] = span.count(b"'")
@@ -134,6 +159,8 @@ def compteurs_bruts(span, key, est_fr):
         c["ouvre_d"] = span.count("ouvre d".encode())
         c["oeuvre_derivee"] = span.count("d’œuvre dérivée".encode())
         c["curly"] = span.count(CURLY.encode())
+        c["libelle_tronque"] = span.count(LIBELLE_FR_AVANT)
+        c["libelle_repare"] = span.count(LIBELLE_FR_APRES)
     return c
 
 
@@ -223,6 +250,13 @@ def transforme(span, key, est_fr):
                                 % (n, PRE[PRIVACY]["li_adjacents"]))
         apres = apres.replace(DEFECT_LI, FIXED_LI)
         rapport.append("7 </li> insérés aux transitions </a><li>")
+        apres, hors, dans = remplace_hors_balises(apres, DATE_ANCIENNE, DATE_NOUVELLE)
+        if dans:
+            raise EtatInattendu("%d date(s) DANS une balise : hors périmètre" % dans)
+        if hors != PRE[PRIVACY]["date_ancienne"]:
+            raise EtatInattendu("date « 30/01/2005 » hors balise : %d (attendu %d)"
+                                % (hors, PRE[PRIVACY]["date_ancienne"]))
+        rapport.append("date 30/01/2005 -> 11/12/2026")
     if est_fr:
         if key == TERMS:
             apres, hors, dans = remplace_hors_balises(apres, b"&apos;", CURLY.encode())
@@ -254,6 +288,14 @@ def transforme(span, key, est_fr):
                 raise EtatInattendu("apostrophes droites hors balise : %d (attendu %d)"
                                     % (hors, PRE_FR[PRIVACY]["apos_lit"]))
             rapport.append("57 « ' » -> ’ (apostrophe typographique)")
+            apres, hors, dans = remplace_hors_balises(apres, TEXTE_FR_AVANT, TEXTE_FR_APRES)
+            if dans:
+                raise EtatInattendu("libellé de la date DANS une balise : hors périmètre")
+            if hors != PRE_FR[PRIVACY]["libelle_tronque"]:
+                raise EtatInattendu("libellé tronqué « Date de dernière mise » : %d (attendu %d)"
+                                    % (hors, PRE_FR[PRIVACY]["libelle_tronque"]))
+            rapport.append("libellé tronqué réparé : « Date de dernière mise » -> "
+                           "« Date de dernière mise à jour »")
     return apres, rapport
 
 
@@ -264,6 +306,13 @@ def decode(span):
 
 def fixe_texte(texte, key, est_fr):
     """Les corrections de CARACTÈRES, appliquées au texte affiché (route indépendante)."""
+    if key == PRIVACY:
+        if est_fr:
+            # Dans le texte affiché, plus aucune balise ne s'intercale entre le libellé et
+            # l'espace insécable : c'est l'ancre de la forme tronquée.
+            texte = texte.replace(TEXTE_FR_AVANT.decode() + INSECABLE,
+                                  TEXTE_FR_APRES.decode() + INSECABLE)
+        texte = texte.replace(DATE_ANCIENNE.decode(), DATE_NOUVELLE.decode())
     if not est_fr:
         return texte
     if key == TERMS:
@@ -337,6 +386,49 @@ def verifie(before_raw, after_raw, key, est_fr):
     return manques
 
 
+# --- le correctif d'UN fichier, en mémoire ------------------------------------------------
+class Refus(Exception):
+    """`corrige_fichier` ne rend pas d'octets : un compte diffère de l'épingle, ou la seconde
+    route voit un écart. Le motif est nommé."""
+
+
+def transforme_fichier(raw, est_fr, cles):
+    """UNE écriture par fichier : les corrections des clés `cles` sont posées séquentiellement,
+    le span de la seconde étant relocalisé sur les octets déjà corrigés (la taille du
+    premier span a pu bouger). Rend (octets, refus) — chaque refus est (clé, motif)."""
+    courant, refus = raw, []
+    for key in cles:
+        s, e = value_span(courant, key)
+        try:
+            apres, _ = transforme(courant[s:e], key, est_fr)
+        except EtatInattendu as err:
+            refus.append((key, str(err)))
+            continue
+        courant = courant[:s] + apres + courant[e:]
+    return courant, refus
+
+
+def verifie_fichier(before, after, est_fr, cles):
+    """Les écarts de la seconde route pour les clés `cles` : [(clé, motif)], vide = conforme."""
+    return [(key, m) for key in cles for m in verifie(before, after, key, est_fr)]
+
+
+def corrige_fichier(raw, est_fr, cles=KEYS):
+    """Le correctif d'UN fichier, EN MÉMOIRE et dans les deux routes : les octets corrigés.
+
+    C'est le chemin de `run()` (plan, apply) sans les E/S : `run()` écrit ce que cette
+    fonction rend. Lève `Refus` (motif nommé) si un compte mesuré diffère de l'épingle ou si
+    la seconde route voit un écart. La suite la rejoue sur des octets lus dans git.
+    """
+    courant, refus = transforme_fichier(raw, est_fr, cles)
+    if refus:
+        raise Refus(" ; ".join("%s : %s" % r for r in refus))
+    manques = verifie_fichier(raw, courant, est_fr, cles)
+    if manques:
+        raise Refus(" ; ".join("%s : %s" % r for r in manques))
+    return courant
+
+
 # --- plan / apply ---------------------------------------------------------------------
 def parcourir(repo):
     etats = {}
@@ -371,21 +463,9 @@ def run(repo, mode):
                 problemes.append("%s %s : %s" % (f, key, " ; ".join(st[key])))
         if not a_corriger or problemes or mode not in ("plan", "apply"):
             continue
-        # UNE écriture par fichier : les corrections des deux clés sont posées
-        # séquentiellement, le span de la seconde étant relocalisé sur les octets
-        # déjà corrigés (la taille du premier span a pu bouger).
-        courant, echecs = raw, []
-        for key in KEYS:
-            if key not in a_corriger:
-                continue
-            s, e = value_span(courant, key)
-            try:
-                apres, _ = transforme(courant[s:e], key, f == FR)
-            except EtatInattendu as err:
-                echecs.append("%s %s : %s" % (f, key, err))
-                continue
-            courant = courant[:s] + apres + courant[e:]
-        problemes += echecs
+        # UNE écriture par fichier, posée par `transforme_fichier` (le chemin du rejeu).
+        courant, echecs = transforme_fichier(raw, f == FR, a_corriger)
+        problemes += ["%s %s : %s" % (f, key, err) for key, err in echecs]
         if not echecs:
             a_ecrire.append((f, courant, raw, tuple(a_corriger)))
     if problemes:
@@ -409,8 +489,8 @@ def run(repo, mode):
     # apply : tout ou rien, et la vérification indépendante passe AVANT la première écriture
     verifs = []
     for f, apres, raw, cles in a_ecrire:
-        for key in cles:
-            verifs += ["%s %s : %s" % (f, key, m) for m in verifie(raw, apres, key, f == FR)]
+        verifs += ["%s %s : %s" % (f, key, m)
+                   for key, m in verifie_fichier(raw, apres, f == FR, cles)]
     if verifs:
         print("REFUS : la vérification indépendante a échoué — rien n'a été écrit.")
         for v in verifs:
@@ -441,7 +521,8 @@ def fixture(est_fr):
     (le cas douteux). /terms : SA liste fermée, 8 <li> et 8 </li>, elle ne bouge pas.
     fr : 57 apostrophes droites hors balise et 0 dedans, 2 « &apos; », 1 « quant à »
     légitime, 1 « quand à », 1 « ouvre dérivée », 1 paire st1 aux attributs &quot; (le
-    non-fr les porte en guillemets droits, comme le dépôt). CRLF hors valeur."""
+    non-fr les porte en guillemets droits, comme le dépôt). La ligne de la date porte le
+    libellé TRONQUÉ et l'espace insécable du fr. CRLF hors valeur."""
     corps = ['&lt;p align=&quot;left"&gt;&lt;a href="#A%d"&gt;&lt;font size="2"&gt;'
              'titre %d&lt;/font&gt;&lt;/a&gt;' % (i, i) for i in range(1, 11)]
     seps = {1: "&lt;/li&gt; &lt;li&gt;",   # fermée, un blanc après : non adjacente
@@ -450,8 +531,10 @@ def fixture(est_fr):
     priv = "&lt;ul&gt;&lt;li&gt;"
     for i, corps_i in enumerate(corps, start=1):
         priv += corps_i + seps.get(i, "&lt;li&gt;")
-    priv += " le 30/01/2005 " + ("l'info " * 57 if est_fr
-                                  else "information of a third party ") + "&lt;/ul&gt;"
+    date = ("&lt;b&gt;" + TEXTE_FR_AVANT.decode() + "&lt;/b&gt;&lt;/a&gt;" + INSECABLE + ": le "
+            if est_fr else "&lt;b&gt;Date of last update&lt;/b&gt;&lt;/a&gt;: ")
+    priv += date + DATE_ANCIENNE.decode() + " " + (
+        "l'info " * 57 if est_fr else "information of a third party ") + "&lt;/ul&gt;"
     terms = "&lt;ul&gt;" + "".join("&lt;li&gt;t%d&lt;/li&gt;" % i for i in range(8)) + "&lt;/ul&gt;"
     if est_fr:
         terms += "&lt;p align=&quot;justify&quot;&gt;Confiance dans l&apos;Economie Numérique. "
@@ -497,16 +580,20 @@ def self_test():
         for f in FILES:
             apres = read(os.path.join(d, DIR, f))
             assert apres != originaux[f], "%s : rien écrit" % f
+            # ce que --apply a écrit est ce que le rejeu en mémoire rend
+            assert corrige_fichier(originaux[f], f == FR) == apres, "%s : rejeu ≠ écriture" % f
             assert apres[:3] == BOM, "%s : BOM perdu" % f
             assert apres.count(b"\r\n") == originaux[f].count(b"\r\n"), "%s : CRLF réécrit" % f
             assert apres.count(b"\n") == originaux[f].count(b"\n"), "%s : LF réécrit" % f
             assert apres.count(DEFECT_LI) == 0 and apres.count(FIXED_LI) == 8, f
             assert apres.count(b"st1:") == 0, f
+            assert apres.count(DATE_ANCIENNE) == 0 and apres.count(DATE_NOUVELLE) == 1, f
             if f == FR:
                 assert apres.count(b"&apos;") == 0 and apres.count("d’œuvre dérivée".encode()) == 1
                 assert apres.count("quand à".encode()) == 0
                 assert apres.count("quant à".encode()) == 2
                 assert apres.count(b"'") == 0, "apostrophe droite restante"
+                assert apres.count(LIBELLE_FR_AVANT) == 0 and apres.count(LIBELLE_FR_APRES) == 1
         # 2. rejouer apply : déjà corrigé, rien à faire, sortie 0
         rc2 = run(d, "apply")
         assert rc2 == 0, "apply sur état corrigé -> 0 attendu, reçu %s" % rc2
@@ -540,7 +627,18 @@ def self_test():
                                               b"&gt;&lt;/st1:personname&gt;")
         m = verifie(originaux[FR], originaux[FR][:s] + span_mut + originaux[FR][e:], TERMS, True)
         assert m and any("texte affiché" in x for x in m), m
-        print("auto-test : VERT (double route, hors-balise, refus sur compte, mutant vu)")
+        # 7. la date changée à la main, ou le libellé réparé sans elle : état inconnu, refus
+        #    nommé, rien d'écrit (la correction est tout ou rien, elle ne se complète pas)
+        for nom, casse2 in (("date", BOM + fixture(True).replace(DATE_ANCIENNE, b"12/12/2026")),
+                            ("libellé", BOM + fixture(True).replace(TEXTE_FR_AVANT, TEXTE_FR_APRES))):
+            assert casse2 != BOM + fixture(True), nom
+            with open(os.path.join(d, DIR, FR), "wb") as fh:
+                fh.write(casse2)
+            rc7 = run(d, "apply")
+            assert rc7 == 2, "%s changé seul -> refus attendu, reçu %s" % (nom, rc7)
+            assert read(os.path.join(d, DIR, FR)) == casse2, "fichier modifié malgré le refus"
+        print("auto-test : VERT (double route, hors-balise, refus sur compte, mutant vu, "
+              "date et libellé épinglés)")
         return 0
     finally:
         for k, v in garde.items():

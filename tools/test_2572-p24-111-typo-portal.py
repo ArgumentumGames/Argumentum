@@ -24,21 +24,46 @@ LES QUATRE CHOSES QUI ONT COUTE DES DEFAUTS DANS CE DEPOT, ET QU'ELLE MESURE
      reformate tout le fichier — un diff enorme qui masque la correction.
   2. Les fins de ligne : le depot est melange (CRLF dans le neutre, LF ailleurs) et un
      octet de fin de ligne reecrit passe inapercu dans un diff de valeurs HTML.
-  3. La date « 30/01/2005 » : elle est sous la question ouverte de l'owner, elle ne bouge
-     pas, et personne ne doit la corriger « en passant ».
+  3. La date : « 30/01/2005 » devient « 11/12/2026 », UNE fois par langue, dans /privacy
+     seulement (decision de l owner, Q-2026-12-09-2 -> reco (a)) ; le libelle TRONQUE du fr
+     est repare (« Date de dernière mise à jour »), les 7 autres libelles, le « : » pleine
+     chasse du zh et l espace insecable du fr ne bougent pas.
   4. Le texte AFFICHE : retirer la balise Word <st1:personname> doit garder son texte
      interieur ; inserer un </li> doit refermer le bon item. La suite relit le texte
      decode (balises retirees) et le compare octet a octet.
+
+LE REJEU, BLOB A BLOB (defaut releve par ai-01 sur #2572 : 23 cas verts, 1 rouge — et un
+cas qui ne rejouait plus rien)
+  Sur un poste `core.autocrlf=true`, l arbre de travail porte des CRLF la ou les blobs
+  portent des LF : comparer un blob a un fichier de l arbre de travail y rougit toujours.
+  Et une fois la correction commitee, `HEAD:` ne porte plus les octets d avant. Le cas de
+  reproductibilite rejoue donc l outil — par import, `corrige_fichier`, le chemin de
+  `run()` sans les E/S — sur les octets d AVANT, et compare le resultat aux octets DEPOSES :
+    - les octets d avant : les 8 blobs de master 159410de, EMBARQUES dans l archive
+      `tools/2572-p24-111-avant.tar.gz` (un `git archive` de ce commit) et epingles ICI par
+      leur identite (oid du blob, sha256 des octets) — ecrits deux fois : les donnees dans
+      l archive, les empreintes dans ce fichier ;
+    - les octets deposes : les blobs de `HEAD:<chemin>`, lus par `git cat-file`.
+  Ni les uns ni les autres ne sont lus dans l arbre de travail. L archive rend le rejeu
+  jouable partout, y compris sur un clone `fetch-depth: 1` (la CI) et hors depot (la
+  batterie de mutants). Quand un objet git manque, le cas qui le lit le DIT (saut nomme) :
+  la CI exige la ligne « REJEU : JOUE, 8/8 fichiers ». Le controle inverse est dans la
+  suite : chaque ecart qu on introduit dans les octets deposes (un </li> defait, une fin
+  de ligne reecrite, l ancienne date revenue, le libelle du fr non repare, un octet hors
+  <value>) est nomme par la comparaison.
 """
 
+import hashlib
 import html
 import importlib.util
+import io
 import os
 import py_compile
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -56,9 +81,13 @@ BOM = b"\xef\xbb\xbf"
 DEFECT_LI = "&lt;/a&gt;&lt;li&gt;"
 FIXED_LI = "&lt;/a&gt;&lt;/li&gt;&lt;li&gt;"
 DATE = "30/01/2005"
+NOUVELLE_DATE = "11/12/2026"
+LIBELLE_FR_AVANT = "Date de dernière mise"            # libellé TRONQUÉ
+LIBELLE_FR_APRES = "Date de dernière mise à jour"
+INSECABLE = " "                                  # devant les deux-points de la date, dans le fr
 CURLY = "’"
 
-# Le texte interieur du marqueur Word, langue par langue (mesure sur master 159410de).
+# Le texte intérieur du marqueur Word, langue par langue (mesure sur master 159410de).
 ST1_INTERIEUR = {
     "GlobalResources.resx": "LOSS OF",
     "GlobalResources.fr-FR.resx": "LA PERTE DE",
@@ -68,6 +97,60 @@ ST1_INTERIEUR = {
     "GlobalResources.zh-CN.resx": "丧失",
     "GlobalResources.ar-SA.resx": "خسارة",
     "GlobalResources.fa-IR.resx": "از دست رفتن",
+}
+
+# La ligne de la date, langue par langue : (libellé entre <b> et </b>, séparateur entre
+# </a> et la date) — mesure sur les BLOBS de master 159410de, texte affiché. Le libellé du
+# fr est tronqué ; le zh porte un « : » pleine chasse (U+FF1A) ; le fa un ZWNJ (U+200C).
+LIBELLE_DATE = {
+    "GlobalResources.resx": ("Date of last update", ": "),
+    "GlobalResources.fr-FR.resx": (LIBELLE_FR_AVANT, INSECABLE + ": le "),
+    "GlobalResources.es-ES.resx": ("Fecha de última actualización", ": "),
+    "GlobalResources.pt-BR.resx": ("Data da última atualização", ": "),
+    "GlobalResources.ru-RU.resx": ("Дата последнего обновления", ": "),
+    "GlobalResources.zh-CN.resx": ("最后更新日期", "："),
+    "GlobalResources.ar-SA.resx": ("تاريخ آخر تحديث", ": "),
+    "GlobalResources.fa-IR.resx": ("تاریخ آخرین به‌روزرسانی", ": "),
+}
+
+# --- les octets d'AVANT : embarqués, et épinglés par leur identité ----------------------
+# ARCHIVE est la sortie, telle quelle, de :
+#   git archive --format=tar.gz 159410de -- DNNPlatform/App_GlobalResources/GlobalResources.resx
+#       (… les 8 chemins de FILES)            # 171 265 octets, mesure du 10/12/2026
+# Son en-tête pax global porte l'identité du commit ; chaque membre régulier s'appelle par
+# son chemin dans le dépôt. L'archive porte les DONNÉES, AVANT porte les EMPREINTES :
+# fichier -> (oid du blob à AVANT_COMMIT, sha256 de ses octets), mesurés par
+#   git rev-parse 159410de:DNNPlatform/App_GlobalResources/<fichier>
+#   git cat-file blob <oid> | sha256sum
+# Les deux se vérifient l'un l'autre, et — quand git a les objets — contre git.
+ARCHIVE = os.path.join(ICI, "2572-p24-111-avant.tar.gz")
+ARCHIVE_SHA256 = "73f1d55fad021c6dffa2e32accea4d8b8f5a31f0253febcd46a7a907af1da738"
+AVANT_COMMIT = "159410de17bcc394276153b42be0a5bba903cff1"
+AVANT = {
+    "GlobalResources.resx": (
+        "e1f7e65c3fcf8e70007ceb283796a590fdb05407",
+        "80d064cf5d2e3e7bd182b2eb304d2a07811b2dd472039ae2024fb05dbddda5af"),
+    "GlobalResources.fr-FR.resx": (
+        "51f988d45153b307d91758bdfb767ad0ca158597",
+        "810be67b6189922cf21e95707fd32f8542515320d1f2fe0b85db33791b884577"),
+    "GlobalResources.es-ES.resx": (
+        "80f638313a787871871d25afba684b633b174de7",
+        "87ccfb260aeba8685f7e1f1eebc7fe177e214034e5dedaaa61b1bca159d290f4"),
+    "GlobalResources.pt-BR.resx": (
+        "2b77e222a2fa6008180e555f03beda124cbc106d",
+        "6514f9fa486ce17f18b546b1eead375102722da9913e986afc1ae5109d21ef05"),
+    "GlobalResources.ru-RU.resx": (
+        "1ed1a0ebd900b8b744abc47c90aab3d2e1450e28",
+        "2fa4a32187e8cc3bbd55a302e0fce2e2c7494c6087731fe3e881004f7339f810"),
+    "GlobalResources.zh-CN.resx": (
+        "2678cbf584ded488d61b7d6f7ccaf950d3dd067f",
+        "6f6ba66b49577b7fda688c64ce72f14881fafc79c92e942e36f916d5c8b21eea"),
+    "GlobalResources.ar-SA.resx": (
+        "75c3b623a2f0feb3a27aa129551c33d8af59e7f8",
+        "6d4054c9d1738c5dc34573c13cf4fe226ecaf4ffbaae76979bd910c7395d5d11"),
+    "GlobalResources.fa-IR.resx": (
+        "0f6f8ceb5a0a2e72b410118d2b00d0e42067b056",
+        "253359db4a3682e194c87efb799b46e41ddbb07741c57422cf02208474fd6483"),
 }
 
 
@@ -111,14 +194,18 @@ def _terms(fr, interieur):
     return corps
 
 
-def _privacy(fr):
-    """La valeur /privacy : la table des matieres + la date + le texte.
+def _privacy(f):
+    """La valeur /privacy : la table des matieres + la ligne de la date + le texte.
+    La ligne de la date a la forme mesuree sur master 159410de, langue par langue
+    (LIBELLE_DATE) : dans le fr, le libelle est TRONQUE et l'espace insecable precede les
+    deux-points ; le zh porte un « : » pleine chasse.
     fr : 57 apostrophes droites, 8 apostrophes deja typographiques, 1 date. Les autres
     langues : ni apostrophe droite ni apostrophe typographique."""
+    fr = (f == FR)
     quote = "&quot;" if fr else '"'
-    tete = ("&lt;p align={q}left{q}&gt;Date de dernière mise : le {d}&lt;/p&gt;"
-            ).format(q=quote, d=DATE) if fr else (
-        '&lt;p align="left"&gt;Date of last update: {d}&lt;/p&gt;'.format(d=DATE))
+    libelle, sep = LIBELLE_DATE[f]
+    tete = "&lt;p align={q}left{q}&gt;&lt;b&gt;{l}&lt;/b&gt;&lt;/a&gt;{s}{d}&lt;/p&gt;".format(
+        q=quote, l=libelle, s=sep, d=DATE)
     if fr:
         return _toc(quote) + tete + "l'information " * 57 + "l’information " * 8
     return _toc(quote) + tete + "the personal data of a third party "
@@ -138,8 +225,7 @@ def _fichier(terms, privacy, eol="\r\n"):
 
 
 def _fixture(f, eol="\r\n"):
-    fr = (f == FR)
-    return _fichier(_terms(fr, ST1_INTERIEUR[f]), _privacy(fr), eol)
+    return _fichier(_terms(f == FR, ST1_INTERIEUR[f]), _privacy(f), eol)
 
 
 def _outil():
@@ -182,12 +268,96 @@ def _texte_affiche(valeur):
     return re.sub(r"<[^>]+>", "", html.unescape(valeur))
 
 
-def _contexte_date(blob):
-    """Le contexte de la date : 40 octets avant et 12 apres, RELATIFS a la date (la
-    position absolue de la date bouge : les corrections sont posees avant elle)."""
-    i = blob.find(DATE.encode())
+def _apres_date(blob, n):
+    """Les n octets qui suivent la date (l'ancienne ou la nouvelle : même longueur)."""
+    i = max(blob.find(DATE.encode()), blob.find(NOUVELLE_DATE.encode()))
     assert i > 0, "date absente"
-    return blob[i - 40:i + 12]
+    return blob[i + 10:i + 10 + n]
+
+
+def _avant_date(blob, n):
+    """Les n octets qui precedent la date — le libelle et son separateur compris."""
+    i = max(blob.find(DATE.encode()), blob.find(NOUVELLE_DATE.encode()))
+    assert i > 0, "date absente"
+    return blob[i - n:i]
+
+
+def _ecarts_rejeu(f, rejoue, depose):
+    """Les ecarts entre les octets REJOUES et les octets DEPOSES (liste vide = identiques).
+
+    Comparaison OCTET a octet : aucune normalisation — ni fin de ligne, ni blanc, ni
+    codage. C'est la comparaison d'un poste `autocrlf=false` qui rougit sur le defaut
+    releve par ai-01, et elle doit rougir aussi.
+    """
+    if rejoue == depose:
+        return []
+    n = min(len(rejoue), len(depose))
+    i = 0
+    while i < n and rejoue[i] == depose[i]:
+        i += 1
+    return ["%s : %d octets rejoues, %d deposes ; premier octet different en position %d "
+            "(rejoue %r, depose %r)" % (f, len(rejoue), len(depose), i,
+                                        rejoue[i:i + 10], depose[i:i + 10])]
+
+
+def _git(*args):
+    """La sortie d'une commande `git` lancee a la racine du depot, ou None si elle echoue
+    (git absent, pas de depot, objet absent). Aucun reseau : un clone partiel n'ira pas
+    chercher un objet manquant (GIT_NO_LAZY_FETCH)."""
+    try:
+        r = subprocess.run(["git"] + list(args), capture_output=True, cwd=REPO, timeout=120,
+                           env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _octets_avant():
+    """Les octets d'AVANT, lus dans l'archive embarquee : {fichier: octets}.
+
+    L'identite est verifiee avant tout rejeu : l'archive elle-meme (son empreinte), le
+    commit qu'elle declare, ses membres (les 8 fichiers du depot, et rien d'autre) et
+    l'empreinte de chacun. Un ecart leve AssertionError : on ne rejoue pas sur des octets
+    dont l'identite n'est pas etablie.
+    """
+    with open(ARCHIVE, "rb") as fh:
+        brut = fh.read()
+    assert hashlib.sha256(brut).hexdigest() == ARCHIVE_SHA256, (
+        "l'archive embarquee lue n'est pas celle commitee (%d octets lus) : fins de ligne "
+        "converties a l'extraction ?" % len(brut))
+    membres = {}
+    with tarfile.open(fileobj=io.BytesIO(brut), mode="r:gz") as t:
+        assert t.pax_headers.get("comment") == AVANT_COMMIT, dict(t.pax_headers)
+        for m in t.getmembers():
+            if m.isreg():
+                membres[m.name] = t.extractfile(m).read()
+    assert sorted(membres) == sorted(DIR + "/" + f for f in FILES), sorted(membres)
+    for f in FILES:
+        assert hashlib.sha256(membres[DIR + "/" + f]).hexdigest() == AVANT[f][1], f
+    return {f: membres[DIR + "/" + f] for f in FILES}
+
+
+def _est_corrigee(f, blob):
+    """La mesure de la suite : le fichier porte-t-il les corrections ? (compte independant
+    de l'outil, ecrit ici.)"""
+    termes = _valeur(blob, TERMS)
+    priv = _valeur(blob, PRIVACY)
+    if "st1:personname" in termes or DEFECT_LI in priv:
+        return False
+    if priv.count(FIXED_LI) != 8:
+        return False
+    if DATE in priv or priv.count(NOUVELLE_DATE) != 1:
+        return False
+    if f == FR:
+        if "&apos;" in termes or "quand à" in termes:
+            return False
+        if termes.count("quant à") != 2 or termes.count("d’œuvre dérivée") != 1:
+            return False
+        if "'" in _texte_affiche(priv):
+            return False
+        if LIBELLE_FR_APRES + INSECABLE not in _texte_affiche(priv):
+            return False
+    return True
 
 
 class Base(unittest.TestCase):
@@ -294,14 +464,38 @@ class Formes(Base):
             self.assertEqual(_hors_valeurs(avant[f]), _hors_valeurs(self.lire(f)),
                              "%s : des octets hors <value> ont bouge" % f)
 
-    def test_la_date_ne_bouge_pas(self):
-        """La date est sous la question ouverte de l'owner : elle ne bouge pas, et le
-        contexte qui l'entoure non plus (compare RELATIF a la date)."""
+    def test_la_date_change_une_fois_et_rien_autour(self):
+        """« 30/01/2005 » devient « 11/12/2026 » : UNE fois par langue, dans /privacy
+        seulement. Ce qui suit la date est identique, et ce qui la précède aussi hors du fr :
+        le libellé et son séparateur (le « : » pleine chasse du zh, l'insécable du fr)
+        ne bougent pas. L'instrument voit la date d'avant (compte 1) avant de conclure 0."""
         avant = {f: self.lire(f) for f in FILES}
         self.assertEqual(self.outil(["--apply"]).returncode, 0)
         for f in FILES:
-            self.assertEqual(_contexte_date(avant[f]), _contexte_date(self.lire(f)),
-                             "%s : la ligne de date a bouge" % f)
+            a, b = avant[f], self.lire(f)
+            self.assertEqual(a.count(DATE.encode()), 1, "%s : la date d'avant, compte" % f)
+            self.assertEqual(a.count(NOUVELLE_DATE.encode()), 0, f)
+            self.assertEqual(b.count(DATE.encode()), 0, "%s : l'ancienne date reste" % f)
+            self.assertEqual(b.count(NOUVELLE_DATE.encode()), 1, "%s : la nouvelle date, compte" % f)
+            self.assertEqual(_valeur(b, TERMS).count(NOUVELLE_DATE), 0, "%s : /terms touché" % f)
+            self.assertEqual(_apres_date(b, 8), _apres_date(a, 8), "%s : après la date" % f)
+            if f != FR:
+                self.assertEqual(_avant_date(b, 80), _avant_date(a, 80), "%s : libellé bougé" % f)
+                self.assertNotIn("à jour", _valeur(b, PRIVACY), f)
+
+    def test_le_libelle_tronque_du_fr_est_repare(self):
+        """fr : « Date de dernière mise » (libellé tronqué) devient « Date de dernière mise
+        à jour » — dans les octets bruts comme dans le texte affiché — et l'espace insécable
+        qui précède les deux-points est gardé."""
+        avant = self.lire(FR)
+        self.assertEqual(avant.count((LIBELLE_FR_AVANT + "&lt;/b&gt;").encode()), 1)
+        self.assertEqual(self.outil(["--apply"]).returncode, 0)
+        apres = self.lire(FR)
+        self.assertNotIn((LIBELLE_FR_AVANT + "&lt;/b&gt;").encode(), apres)
+        self.assertEqual(apres.count((LIBELLE_FR_APRES + "&lt;/b&gt;").encode()), 1)
+        texte = _texte_affiche(_valeur(apres, PRIVACY))
+        self.assertIn(LIBELLE_FR_APRES + INSECABLE + ": le " + NOUVELLE_DATE, texte)
+        self.assertNotIn(LIBELLE_FR_AVANT + INSECABLE, texte)   # la forme tronquée, seule
 
     def test_le_texte_interieur_du_marqueur_word_est_conserve(self):
         """<st1:personname> disparait, son texte reste — dans CHAQUE langue."""
@@ -333,18 +527,23 @@ class Formes(Base):
 
     def test_le_texte_affiche_ne_difie_que_par_les_corrections(self):
         """La route decodee : le texte affiche ne change que par les corrections
-        annoncees — 59 apostrophes, « quand »->« quant », « d'ouvre »->« d'oeuvre »."""
+        annoncees — 59 apostrophes, « quand »->« quant », « d'ouvre »->« d'oeuvre », la
+        date dans les 8 langues, le libelle du fr."""
         attendu_terms = (_texte_affiche(_valeur(self.lire(FR), TERMS))
                           .replace("'", CURLY)
                           .replace("quand à", "quant à")
                           .replace("d’ouvre dérivée", "d’œuvre dérivée"))
-        attendu_priv = _texte_affiche(_valeur(self.lire(FR), PRIVACY)).replace("'", CURLY)
+        attendu_priv = (_texte_affiche(_valeur(self.lire(FR), PRIVACY)).replace("'", CURLY)
+                        .replace(LIBELLE_FR_AVANT + INSECABLE, LIBELLE_FR_APRES + INSECABLE)
+                        .replace(DATE, NOUVELLE_DATE))
         autres = {f: (_texte_affiche(_valeur(self.lire(f), TERMS)),
-                       _texte_affiche(_valeur(self.lire(f), PRIVACY))) for f in FILES if f != FR}
+                      _texte_affiche(_valeur(self.lire(f), PRIVACY)).replace(DATE, NOUVELLE_DATE))
+                  for f in FILES if f != FR}
         self.assertEqual(self.outil(["--apply"]).returncode, 0)
         self.assertEqual(_texte_affiche(_valeur(self.lire(FR), TERMS)), attendu_terms)
         self.assertEqual(_texte_affiche(_valeur(self.lire(FR), PRIVACY)), attendu_priv)
-        # les autres langues : le texte affiche est IDENTIQUE (seules les balises changent)
+        # les autres langues : le texte affiché ne diffère QUE par la date (seules les
+        # balises changent ailleurs)
         for f, (t, p) in autres.items():
             self.assertEqual(_texte_affiche(_valeur(self.lire(f), TERMS)), t, f)
             self.assertEqual(_texte_affiche(_valeur(self.lire(f), PRIVACY)), p, f)
@@ -458,8 +657,9 @@ class Verification(Base):
 
 
 class Depot(unittest.TestCase):
-    """Le depot reel : l'outil doit le voir juste, et la correction doit etre
-    reproductible a partir des octets d'avant."""
+    """Le depot reel, VU PAR L OUTIL : son code de sortie doit dire « avant » ou « apres »,
+    jamais « refuse ». (Ce cas lit l arbre de travail des deux cotes, l outil et la suite :
+    meme sur un poste `autocrlf=true`, les deux lisent les memes octets.)"""
 
     def setUp(self):
         if not os.path.isdir(os.path.join(REPO, DIR)):
@@ -469,63 +669,155 @@ class Depot(unittest.TestCase):
             with open(os.path.join(REPO, DIR, f), "rb") as fh:
                 self.avant[f] = fh.read()
 
-    def _corrige(self, f, blob):
-        """La mesure de la suite : le fichier porte-t-il les corrections ? (compte
-        independant de l'outil)"""
-        termes = _valeur(blob, TERMS)
-        priv = _valeur(blob, PRIVACY)
-        if "st1:personname" in termes or DEFECT_LI in priv:
-            return False
-        if priv.count(FIXED_LI) != 8:
-            return False
-        if f == FR:
-            if "&apos;" in termes or "quand à" in termes:
-                return False
-            if termes.count("quant à") != 2 or termes.count("d’œuvre dérivée") != 1:
-                return False
-            if "'" in _texte_affiche(priv):
-                return False
-        return True
-
     def test_le_depot_est_dans_un_etat_connu(self):
         """Le code de sortie dit « avant » ou « apres », jamais « refuse » : un depot
         dans un etat inconnu (un compte qui ne colle plus) doit le dire."""
         r = subprocess.run([sys.executable, "-I", TOOL, "--repo", REPO],
                            capture_output=True, text=True, encoding="utf-8")
         self.assertIn(r.returncode, (0, 1), "depot dans un etat inconnu :\n" + r.stdout)
-        corrige = all(self._corrige(f, self.avant[f]) for f in FILES)
+        corrige = all(_est_corrigee(f, self.avant[f]) for f in FILES)
         if corrige:
             self.assertEqual(r.returncode, 0, "depot corrige mais loutil ne le voit pas :\n" + r.stdout)
         else:
             self.assertEqual(r.returncode, 1, "depot non corrige mais loutil le croit corrige :\n"
                              + r.stdout)
 
-    def test_le_correctif_depose_est_reproductible(self):
-        """Rejouer l'outil sur les octets d'AVANT la correction redonne exactement les
-        octets deposes : la correction publiee n'est pas un coup de main."""
-        r = subprocess.run([sys.executable, "-I", TOOL, "--repo", REPO],
-                           capture_output=True, text=True, encoding="utf-8")
-        if r.returncode != 0:
-            self.skipTest("depot non corrige : la reproductibilite ne se mesure pas")
+
+class Rejeu(unittest.TestCase):
+    """Le correctif depose est REPRODUCTIBLE, et le rejeu VOIT un ecart.
+
+    Les octets d avant viennent de l archive embarquee (identite verifiee par ses
+    empreintes), les octets deposes des blobs de `HEAD:` — jamais de l arbre de travail,
+    qui porte les fins de ligne du poste (le defaut releve par ai-01 : 1 cas rouge sur 24
+    sur un poste `core.autocrlf=true`).
+    """
+
+    def setUp(self):
+        if not os.path.isfile(ARCHIVE):
+            self.skipTest("archive embarquee absente : %s" % os.path.basename(ARCHIVE))
+        self.avant = _octets_avant()      # identité vérifiée, sinon AssertionError
+
+    def _depose(self):
+        """Les octets DEPOSES ({fichier: octets}), lus dans les blobs de HEAD. Rend (octets,
+        None), ou (None, raison) quand ils ne sont pas lisibles : la raison nomme le saut."""
+        if not os.path.isdir(os.path.join(REPO, DIR)):
+            return None, "dépôt réel absent (suite jouée hors dépôt)"
+        tete = _git("rev-parse", "--verify", "HEAD")
+        if not tete:
+            return None, "pas de commit lu à la racine %s (git absent, pas de dépôt)" % REPO
+        lus = {f: _git("cat-file", "blob", "HEAD:" + DIR + "/" + f) for f in FILES}
+        manquants = [f for f in FILES if not lus[f]]
+        if manquants:
+            return None, "%d fichier(s) non lisible(s) dans HEAD (%s)" % (len(manquants), manquants[0])
+        return lus, None
+
+    def test_l_archive_embarquee_porte_les_huit_blobs_epingles(self):
+        """L archive est un `git archive` d AVANT_COMMIT : elle porte les 8 fichiers du
+        depot, et rien d autre, et chaque membre vaut l empreinte ecrite ICI (c est
+        `_octets_avant`, en amont de chaque cas de cette classe : un ecart serait une
+        AssertionError, pas un saut). Ici on nomme ce que cet identite garantit."""
+        self.assertEqual(sorted(self.avant), sorted(FILES))
+        self.assertEqual(len(set(self.avant.values())), len(FILES))     # 8 fichiers distincts
         for f in FILES:
-            rel = (DIR + "/" + f).replace("\\", "/")
-            avant = subprocess.run(["git", "show", "HEAD:" + rel],
-                                   capture_output=True, cwd=REPO).stdout
-            if not avant:
-                self.skipTest("pas de version d'avant dans HEAD (le depot est-il committe ?)")
-            tmp = tempfile.mkdtemp(prefix="repro2572-")
-            try:
-                shutil.copytree(os.path.join(REPO, DIR), os.path.join(tmp, DIR))
-                with open(os.path.join(tmp, DIR, f), "wb") as fh:
-                    fh.write(avant)
-                rr = subprocess.run([sys.executable, "-I", TOOL, "--repo", tmp, "--apply"],
-                                    capture_output=True, text=True, encoding="utf-8")
-                self.assertEqual(rr.returncode, 0, rr.stdout)
-                with open(os.path.join(tmp, DIR, f), "rb") as fh:
-                    rejoue = fh.read()
-                self.assertEqual(rejoue, self.avant[f], "%s : octets non reproductibles" % f)
-            finally:
-                shutil.rmtree(tmp, ignore_errors=True)
+            self.assertTrue(self.avant[f].startswith(BOM), "%s : BOM absent des octets d'avant" % f)
+            self.assertIn(b"30/01/2005", self.avant[f], f)
+
+    def test_les_blobs_d_avant_sont_ceux_de_git(self):
+        """Provenance : chaque membre de l archive est OCTET POUR OCTET le blob d
+        AVANT_COMMIT dans git (oid epingle). Objets absents — clone superficiel
+        (`fetch-depth: 1`, la CI), suite jouee hors depot — : saut NOMME."""
+        lus = {f: _git("cat-file", "blob", AVANT[f][0]) for f in FILES}
+        manquants = [f for f in FILES if lus[f] is None]
+        if manquants:
+            self.skipTest("%d objet(s) d'avant absent(s) du dépôt local (%s…) : clone superficiel "
+                          "(fetch-depth: 1) ou suite hors dépôt — l'identité des octets d'avant "
+                          "est alors portée par les empreintes de l'archive embarquée"
+                          % (len(manquants), manquants[0]))
+        for f in FILES:
+            self.assertEqual(lus[f], self.avant[f], "%s : l'archive n'est pas le blob de git" % f)
+
+    def test_les_octets_d_avant_reels_passent_les_deux_routes(self):
+        """Sur les VRAIS octets d avant (pas la fixture) : l outil ne refuse rien, voit
+        l etat « avant » en entrée et « après » en sortie pour les deux clés, et la mesure
+        independante de la suite voit la correction."""
+        outil = _outil()
+        for f in FILES:
+            for key in KEYS:
+                self.assertEqual(outil.etat_fichier(self.avant[f], key, f == FR), "pre", (f, key))
+            rejoue = outil.corrige_fichier(self.avant[f], f == FR)
+            self.assertNotEqual(rejoue, self.avant[f], f)
+            for key in KEYS:
+                self.assertEqual(outil.etat_fichier(rejoue, key, f == FR), "post", (f, key))
+            self.assertTrue(_est_corrigee(f, rejoue), f)
+            self.assertEqual(_ecarts_rejeu(f, rejoue, rejoue), [])
+
+    def test_le_correctif_depose_est_reproductible(self):
+        """Rejouer l outil sur les octets d AVANT (les 8 blobs de 159410de, embarques) redonne,
+        octet pour octet, les octets DEPOSES (les blobs de HEAD) : la correction publiee n est
+        pas un coup de main. Hors depot : saut nomme, jamais un vert a vide — la CI exige
+        la ligne « REJEU : JOUE, 8/8 fichiers »."""
+        depose, raison = self._depose()
+        if depose is None:
+            self.skipTest("reproductibilité non mesurée : %s" % raison)
+        outil = _outil()
+        ecarts = []
+        for f in FILES:
+            for key in KEYS:
+                self.assertEqual(outil.etat_fichier(depose[f], key, f == FR), "post",
+                                 "%s : le dépôt n'est pas dans l'état « après » (%s)" % (f, key))
+            self.assertTrue(_est_corrigee(f, depose[f]), "%s : dépôt non corrigé (mesure de la suite)" % f)
+            rejoue = outil.corrige_fichier(self.avant[f], f == FR)
+            ecarts += _ecarts_rejeu(f, rejoue, depose[f])
+        self.assertEqual(ecarts, [])
+        print("\nREJEU : JOUE, %d/%d fichiers - l'outil rejoue sur les blobs d'avant (%s) redonne "
+              "les blobs de HEAD, octet pour octet" % (len(FILES), len(FILES), AVANT_COMMIT[:8]))
+
+    def test_un_ecart_des_octets_deposes_est_vu(self):
+        """Contrôle inverse : la comparaison du rejeu rougit sur CHAQUE écart entre les
+        octets rejoués et les octets déposés — un </li> défait, une fin de ligne réécrite,
+        l'ancienne date revenue, un octet hors <value> changé, et dans le fr une apostrophe
+        droite revenue ou le libellé non réparé. L'écart est NOMMÉ (fichier, position)."""
+        outil = _outil()
+        vus = 0
+        for f in FILES:
+            depose = outil.corrige_fichier(self.avant[f], f == FR)       # témoin : la sortie exacte
+            self.assertEqual(_ecarts_rejeu(f, depose, depose), [], "%s : témoin" % f)
+            s, e = _span(depose, PRIVACY)
+            cas = {
+                "un </li> défait": (depose[:s]
+                                    + depose[s:e].replace(FIXED_LI.encode(), DEFECT_LI.encode(), 1)
+                                    + depose[e:]),
+                "l'ancienne date revenue": depose.replace(NOUVELLE_DATE.encode(), DATE.encode()),
+                "une fin de ligne réécrite": (depose.replace(b"\r\n", b"\n", 1) if b"\r\n" in depose
+                                              else depose.replace(b"\n", b"\r\n", 1)),
+                "un octet hors <value> changé": depose.replace(b"</root>", b"< /root>", 1),
+                "un octet de plus": depose + b" ",
+                "un octet de moins": depose[:-1],
+            }
+            if f == FR:
+                i = depose.find(CURLY.encode(), s)
+                self.assertTrue(s < i < e, "pas d'apostrophe typographique dans /privacy du fr")
+                cas["une apostrophe droite revenue"] = depose[:i] + b"'" + depose[i + 3:]
+                cas["le libellé non réparé"] = depose.replace(LIBELLE_FR_APRES.encode(),
+                                                              LIBELLE_FR_AVANT.encode(), 1)
+            for nom, alt in sorted(cas.items()):
+                self.assertNotEqual(alt, depose, (f, nom, "l'aiguille n'existe pas dans ces octets"))
+                ecarts = _ecarts_rejeu(f, depose, alt)
+                self.assertEqual(len(ecarts), 1, (f, nom, ecarts))
+                self.assertTrue(ecarts[0].startswith(f + " : "), (f, nom, ecarts))
+                vus += 1
+        self.assertEqual(vus, 6 * len(FILES) + 2)
+
+    def test_corrige_fichier_passe_par_la_seconde_route(self):
+        """`corrige_fichier` — la porte du rejeu — vérifie sa sortie : une seconde route qui
+        parle doit le faire refuser. La garde est essayée là où la première est muette (des
+        octets d'avant CONFORMES : l'écriture ne refuse rien)."""
+        outil = _outil()
+        garde = outil.verifie
+        self.addCleanup(setattr, outil, "verifie", garde)
+        outil.verifie = lambda *a, **k: ["écart factice"]
+        with self.assertRaises(outil.Refus, msg="un écart de la seconde route a été accepté"):
+            outil.corrige_fichier(self.avant["GlobalResources.resx"], False)
 
 
 MUTANTS = [
@@ -583,6 +875,35 @@ MUTANTS = [
     ("m19-apostrophes-droites-privees-non-converties",
      '            apres, hors, dans = remplace_hors_balises(apres, b"\'", CURLY.encode())',
      '            apres, hors, dans = remplace_hors_balises(apres, b"\'", b"\'")'),
+    # --- la date, le libellé du fr, et le rejeu (delta du 10/12, ordre ai-01 #2572) ---------
+    ("m20-date-non-remplacee",
+     "        apres, hors, dans = remplace_hors_balises(apres, DATE_ANCIENNE, DATE_NOUVELLE)",
+     "        apres, hors, dans = remplace_hors_balises(apres, DATE_ANCIENNE, DATE_ANCIENNE)"),
+    ("m21-libelle-tronque-du-fr-non-repare",
+     "            apres, hors, dans = remplace_hors_balises(apres, TEXTE_FR_AVANT, TEXTE_FR_APRES)",
+     "            apres, hors, dans = remplace_hors_balises(apres, TEXTE_FR_AVANT, TEXTE_FR_AVANT)"),
+    ("m22-date-absente-de-la-seconde-route",
+     "        texte = texte.replace(DATE_ANCIENNE.decode(), DATE_NOUVELLE.decode())",
+     "        texte = texte.replace(DATE_ANCIENNE.decode(), DATE_ANCIENNE.decode())"),
+    ("m23-libelle-absent-de-la-seconde-route",
+     "            texte = texte.replace(TEXTE_FR_AVANT.decode() + INSECABLE,\n"
+     "                                  TEXTE_FR_APRES.decode() + INSECABLE)",
+     "            texte = texte"),
+    ("m24-epingle-de-date-apres-deplacee",
+     '              "li_corriges": 8, "date_ancienne": 0, "date_nouvelle": 1},',
+     '              "li_corriges": 8, "date_ancienne": 0, "date_nouvelle": 0},'),
+    ("m25-epingle-de-date-avant-deplacee",
+     '              "li_corriges": 1, "date_ancienne": 1, "date_nouvelle": 0},',
+     '              "li_corriges": 1, "date_ancienne": 0, "date_nouvelle": 0},'),
+    ("m26-rejeu-une-seule-cle",
+     "    for key in cles:\n        s, e = value_span(courant, key)",
+     "    for key in cles[:1]:\n        s, e = value_span(courant, key)"),
+    ("m27-rejeu-sans-seconde-route",
+     "    manques = verifie_fichier(raw, courant, est_fr, cles)\n    if manques:",
+     "    manques = []\n    if manques:"),
+    ("m28-epingle-du-libelle-apres-deplacee",
+     '"curly": 65,\n              "libelle_tronque": 0, "libelle_repare": 1},',
+     '"curly": 65,\n              "libelle_tronque": 0, "libelle_repare": 0},'),
 ]
 
 SELF = os.path.abspath(__file__)
@@ -591,9 +912,9 @@ SELF = os.path.abspath(__file__)
 def mutants() -> int:
     """Batterie de mutants : chacun doit ALLUMER cette suite, sur une copie jetable.
 
-    L'outil et la suite sont copies HORS de tout depot ; la mutation est appliquee a la
-    copie de l'outil, puis la copie de la suite est jouee. Un mutant qui survit (exit 0)
-    sort en 1 : c'est un trou du banc, pas un detail.
+    L'outil, la suite et l'archive des octets d'avant sont copiés HORS de tout dépôt ; la
+    mutation est appliquée à la copie de l'outil, puis la copie de la suite est jouée. Un
+    mutant qui survit (exit 0) sort en 1 : c'est un trou du banc, pas un détail.
     """
     survivants = []
     for name, old, new in MUTANTS:
@@ -603,6 +924,7 @@ def mutants() -> int:
             test = os.path.join(tmp, os.path.basename(SELF))
             shutil.copy(TOOL, tool)
             shutil.copy(SELF, test)
+            shutil.copy(ARCHIVE, os.path.join(tmp, os.path.basename(ARCHIVE)))
             src = open(tool, encoding="utf-8").read()
             # L'ancre doit etre lue EXACTEMENT une fois : introuvable, le mutant ne dit rien ;
             # presente deux fois, une mutation au seul premier exemplaire prouverait moins que
