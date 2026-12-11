@@ -76,7 +76,7 @@ LI_CLOSE = b"&lt;/li&gt;"
 DEFECT_LI = b"&lt;/a&gt;&lt;li&gt;"
 FIXED_LI = b"&lt;/a&gt;&lt;/li&gt;&lt;li&gt;"
 DATE_ANCIENNE = b"30/01/2005"
-DATE_NOUVELLE = b"11/12/2026"
+DATE_NOUVELLE = b"12/12/2026"
 # Le libellé de la date, dans le fr : tronqué (« Date de dernière mise »). Les épingles
 # d'état ancrent la balise fermante, car la forme longue CONTIENT la forme tronquée.
 LIBELLE_FR_AVANT = "Date de dernière mise&lt;/b&gt;".encode("utf-8")
