@@ -252,6 +252,15 @@ namespace Argumentum.AssetConverter
 					FrontFieldConversions = new List<(string sourceFieldName, List<(string Language, string destFieldName)> fieldConversions)>(new []{
 						("Text", new List<(string Language, string destFieldName)>(new []{("en", "Text_en"), ("ru", "Text_ru"), ("pt", "Text_pt"), ("es", "Text_es"), ("ar", "Text_ar"), ("fa", "Text_fa"), ("zh", "Text_zh") }) ),
 					}),
+					// #134 (P24-118) — Rules-Print&Play and Rules-Print&Play-Full carry the FALLACIES deck
+					// back (Argumentum_Fallacies_Back_fr.json, mustache {{tagline_fr}}, the #2045 decision
+					// pinned by RulesPrintAndPlayBackContractTests). The Rules group had NO
+					// BackFieldConversions, so every non-FR Rules P&P back rendered the FRENCH tagline —
+					// same defect family as #1141 (Virtues, fixed by the block copied below). This entry is
+					// that block, verbatim (l. 302-304).
+					BackFieldConversions = new List<(string sourceFieldName, List<(string Language, string destFieldName)> fieldConversions)>(new []{
+						("tagline_fr", new List<(string Language, string destFieldName)>(new []{("en", "tagline_en"), ("ru", "tagline_ru"), ("pt", "tagline_pt"), ("es", "tagline_es"), ("ar", "tagline_ar"), ("fa", "tagline_fa"), ("zh", "tagline_zh") }) ),
+					}),
 					// #1132 — cf ARGU_LANG_MARKER. Rules porte le marqueur sur 4 conteneurs (variantHeader,
 					// texte, colorPalette, pageNumber), en guillemets simples dans ce gabarit.
 					StaticConversions = new List<(string sourceText, List<(string Language, string destText)> textConversions)>(new[]{
