@@ -584,7 +584,7 @@
 #        pas joue, il compte comme un trou). Aucun CSV de donnees n est ecrit : les cas
 #        travaillent sur des copies jetables, et le grain n ecrit aucun CSV du depot.
 #        Cable par P24-78 (#2457). Mode isole (`-I`).
-#    33. tools/test_2572-p24-111-typo-portal.py -- std-lib, OFFLINE, 30 cas + 28 mutants,
+#    33. tools/test_2572-p24-111-typo-portal.py -- std-lib, OFFLINE, 31 cas + 29 mutants,
 #        aucun artefact, aucun réseau, le dépôt réel est lu en lecture seule. Prend l'outil
 #        « typo/orthographe du portail » (#2572, P24-111,
 #        tools/2572-p24-111-typo-portal.py) par la LIGNE DE COMMANDE : code de sortie,
@@ -619,7 +619,7 @@
 #        L'étape `--mutants` applique vingt-huit mutants à une COPIE de l'outil HORS de tout
 #        dépôt (l'archive est copiée avec) et rejoue la suite : chaque garde de l'outil a
 #        son mutant, chaque mutant est tué par un cas qui n'exige PAS le dépôt réel.
-#        Le compte final est épinglé ICI (28/28). Câblé par P24-111 (#2572).
+#        Le compte final est épinglé ICI (29/29). Câblé par P24-111 (#2572).
 #        Mode isolé (`-I`). Aucun fichier resx du dépôt n'est écrit.
 #
 #
@@ -712,7 +712,7 @@ jobs:
         run: |
           grep -q "REJEU : JOUE, 8/8 fichiers" suite.log
 
-      - name: Inverse control (#2572, P24-111) - vingt-huit mutants, chacun doit allumer la suite
+      - name: Inverse control (#2572, P24-111) - vingt-neuf mutants, chacun doit allumer la suite
         # Chaque mutant est applique a une COPIE de l'outil, hors de tout depot, puis la
         # suite est rejouee : cle ambigue livree au premier gagnant, octets hors <value>
         # non verifies, texte affiche non verifie, sequence de balises non verifiee, BOM
@@ -723,7 +723,8 @@ jobs:
         # ignores, un seul fichier ecrit, epingle des transitions deplacee, apostrophes
         # de /privacy non converties ; date non remplacee, libelle tronque du fr non
         # repare, date et libelle absents de la seconde route, epingles de date et de
-        # libelle deplacees, rejeu sur une seule cle, rejeu sans seconde route.
+        # libelle deplacees, rejeu sur une seule cle, rejeu sans seconde route,
+        # ligne de rapport de la date cassee.
         # Le compte final est epingle ICI, hors de l'outil : un mutant ajoute ou retire
         # rougit ce pas, et la ligne s'update dans le meme commit.
         shell: bash
@@ -732,7 +733,7 @@ jobs:
           rc=$?
           tail -3 mutants.log
           test $rc -eq 0
-          grep -q "BATTERIE : 28 mutants joues, 28 tues" mutants.log
+          grep -q "BATTERIE : 29 mutants joues, 29 tues" mutants.log
 
 # --- slots 08-0b ---
 # --- slots 0c-0f ---

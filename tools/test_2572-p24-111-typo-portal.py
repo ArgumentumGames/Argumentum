@@ -819,6 +819,21 @@ class Rejeu(unittest.TestCase):
         with self.assertRaises(outil.Refus, msg="un écart de la seconde route a été accepté"):
             outil.corrige_fichier(self.avant["GlobalResources.resx"], False)
 
+    def test_le_rapport_de_la_date_porte_la_nouvelle_date(self):
+        """La ligne de RAPPORT de la date est lue depuis la constante : elle dit
+        « date 30/01/2005 -> 12/12/2026 ». Aucun autre cas de cette suite ne la
+        voyait (le rapport est rendu par `transforme`, jamais relu) : une regression
+        sur cette ligne laisserait la suite verte. Le mutant m29 la casse, et c'est
+        ce cas qui le tue."""
+        outil = _outil()
+        blob = self.avant["GlobalResources.resx"]
+        s, e = _span(blob, outil.PRIVACY)
+        _apres, rapport = outil.transforme(blob[s:e], outil.PRIVACY, False)
+        lignes = [l for l in rapport if l.startswith("date ")]
+        self.assertEqual(lignes, ["date 30/01/2005 -> 12/12/2026"],
+                         "le rapport de la date : %r" % (lignes,))
+        self.assertNotIn("-> 30/01/2005", lignes[0], "le rapport garde l'ancienne date")
+
 
 MUTANTS = [
     # (nom, ancre, remplacement) — l'ancre doit etre unique, sinon la batterie avorte.
@@ -904,6 +919,9 @@ MUTANTS = [
     ("m28-epingle-du-libelle-apres-deplacee",
      '"curly": 65,\n              "libelle_tronque": 0, "libelle_repare": 1},',
      '"curly": 65,\n              "libelle_tronque": 0, "libelle_repare": 0},'),
+    ("m29-ligne-de-rapport-de-la-date-cassee",
+     '        rapport.append("date 30/01/2005 -> %s" % DATE_NOUVELLE.decode())',
+     '        rapport.append("date 30/01/2005 -> %s" % DATE_ANCIENNE.decode())'),
 ]
 
 SELF = os.path.abspath(__file__)
