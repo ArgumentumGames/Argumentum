@@ -24,7 +24,7 @@ LES QUATRE CHOSES QUI ONT COUTE DES DEFAUTS DANS CE DEPOT, ET QU'ELLE MESURE
      reformate tout le fichier — un diff enorme qui masque la correction.
   2. Les fins de ligne : le depot est melange (CRLF dans le neutre, LF ailleurs) et un
      octet de fin de ligne reecrit passe inapercu dans un diff de valeurs HTML.
-  3. La date : « 30/01/2005 » devient « 11/12/2026 », UNE fois par langue, dans /privacy
+  3. La date : « 30/01/2005 » devient « 12/12/2026 », UNE fois par langue, dans /privacy
      seulement (decision de l owner, Q-2026-12-09-2 -> reco (a)) ; le libelle TRONQUE du fr
      est repare (« Date de dernière mise à jour »), les 7 autres libelles, le « : » pleine
      chasse du zh et l espace insecable du fr ne bougent pas.
@@ -465,7 +465,7 @@ class Formes(Base):
                              "%s : des octets hors <value> ont bouge" % f)
 
     def test_la_date_change_une_fois_et_rien_autour(self):
-        """« 30/01/2005 » devient « 11/12/2026 » : UNE fois par langue, dans /privacy
+        """« 30/01/2005 » devient « 12/12/2026 » : UNE fois par langue, dans /privacy
         seulement. Ce qui suit la date est identique, et ce qui la précède aussi hors du fr :
         le libellé et son séparateur (le « : » pleine chasse du zh, l'insécable du fr)
         ne bougent pas. L'instrument voit la date d'avant (compte 1) avant de conclure 0."""

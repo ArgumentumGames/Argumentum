@@ -22,7 +22,7 @@ mesuré sur master 159410de (10/12/2026, .tmp/p24-111/) :
   4. Marqueur Word <st1:personname> retiré en gardant son texte intérieur, dans chaque langue
      (le fr stocke les attributs sous forme &quot;, les autres sous forme " : les deux
      formes sont lues).
-  5. La date de dernière mise, « 30/01/2005 » -> « 11/12/2026 » : UNE fois par langue, dans
+  5. La date de dernière mise, « 30/01/2005 » -> « 12/12/2026 » : UNE fois par langue, dans
      /privacy (décision de l'owner, Q-2026-12-09-2 -> reco (a) ; ordre ai-01 #2572
      c.7575062048). La date est celle de la fenêtre web2 qui suit la fusion : si la fusion
      glisse, elle se règle ICI et dans la suite AVANT la fusion, jamais après. Dans le fr,
@@ -256,7 +256,7 @@ def transforme(span, key, est_fr):
         if hors != PRE[PRIVACY]["date_ancienne"]:
             raise EtatInattendu("date « 30/01/2005 » hors balise : %d (attendu %d)"
                                 % (hors, PRE[PRIVACY]["date_ancienne"]))
-        rapport.append("date 30/01/2005 -> 11/12/2026")
+        rapport.append("date 30/01/2005 -> %s" % DATE_NOUVELLE.decode())
     if est_fr:
         if key == TERMS:
             apres, hors, dans = remplace_hors_balises(apres, b"&apos;", CURLY.encode())
