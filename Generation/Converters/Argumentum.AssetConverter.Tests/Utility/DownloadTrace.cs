@@ -261,4 +261,27 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		private static string Utc(DateTimeOffset instant) =>
 			instant.UtcDateTime.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + "Z";
 	}
+
+	/// <summary>
+	/// #2499 (P24-108, suite) — a connection the bench ACCEPTED and closed without ever reading a request:
+	/// the client was still writing on it when the bench gave up. Such a connection left no trace
+	/// at all before this record existed — it is neither a request nor an acceptance — so the
+	/// CI occurrence of 2026-12-12 could only be named by reading the client-side clock against
+	/// the server's, several minutes after the fact.
+	/// </summary>
+	internal sealed class ExpiryRecord
+	{
+		public int ConnectionNumber { get; set; }
+		public DateTimeOffset AcceptedAtUtc { get; set; }
+		public DateTimeOffset ExpiredAtUtc { get; set; }
+
+		public TimeSpan WaitedFor => ExpiredAtUtc - AcceptedAtUtc;
+
+		public string Describe() =>
+			$"connection #{ConnectionNumber} accepted {Utc(AcceptedAtUtc)} expired {Utc(ExpiredAtUtc)} " +
+			$"after {WaitedFor.TotalMilliseconds:F0} ms without a request";
+
+		private static string Utc(DateTimeOffset instant) =>
+			instant.UtcDateTime.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + "Z";
+	}
 }

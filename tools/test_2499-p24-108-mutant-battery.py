@@ -88,7 +88,7 @@ def _remplace(**attributs):
 
 
 def verdicts(**remplacements):
-    """Un TRX factice : les dix tests connus, tous verts sauf ceux nommes."""
+    """Un TRX factice : les douze tests connus, tous verts sauf ceux nommes."""
     base = {nom: "Passed" for nom in batterie.ATTENDUS}
     base.update(remplacements)
     return base
@@ -96,7 +96,7 @@ def verdicts(**remplacements):
 
 class TestPerimetre(unittest.TestCase):
     def test_1_un_test_inconnu_refuse_avant_tout_classement(self):
-        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 10)  # les dix sont là : passe
+        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 12)  # les douze sont là : passe
         etranger = verdicts()
         etranger["UnTestQueLaBatterieNeConnaitPas"] = "Passed"
         with self.assertRaises(batterie.Refus) as cm:
@@ -111,7 +111,7 @@ class TestPerimetre(unittest.TestCase):
         self.assertIn("absent", str(cm.exception))
 
     def test_3_un_perimetre_exact_passe(self):
-        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 10)
+        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 12)
 
 
 class TestClassification(unittest.TestCase):
@@ -308,9 +308,9 @@ class TestEcartArbreDeTravail(unittest.TestCase):
 
 
 class TestAncresNombres(unittest.TestCase):
-    def test_1_les_sept_mutants_sont_nommes(self):
-        self.assertEqual(len(batterie.MUTANTS), 7)
-        self.assertEqual(len({m["id"] for m in batterie.MUTANTS}), 7)
+    def test_1_les_neuf_mutants_sont_nommes(self):
+        self.assertEqual(len(batterie.MUTANTS), 9)
+        self.assertEqual(len({m["id"] for m in batterie.MUTANTS}), 9)
 
     def test_2_chaque_mutant_nomme_un_controle_connu(self):
         for m in batterie.MUTANTS:

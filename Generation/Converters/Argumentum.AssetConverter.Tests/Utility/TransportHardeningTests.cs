@@ -66,6 +66,20 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		private const int PendingFloorAtEnd = 8;
 
 		/// <summary>
+		/// #2499 (P24-108, suite): how long the bench waits for the head of a request on an accepted
+		/// connection before giving that connection up. The server must OUTLIVE the client's own
+		/// budget: the client abandons an attempt after <c>UtilityExtensions.HttpDownloadTimeout</c>
+		/// (30 s), so a server that gives up earlier closes a connection the client is still writing
+		/// on. The request is then never read, the scripted queue is not consumed, and every later
+		/// attempt lands on the wrong entry — measured on CI on 2026-12-12 (run 48994990627, Release
+		/// leg, head 843c473c): 5 688 ms of silence on an accepted connection, then two drops where
+		/// a drop and an answer were scripted, and the iteration red on a null payload. The bench's
+		/// previous 5 s was BELOW that window; the margin covers the scheduling delay between the
+		/// client's write and the server's read.
+		/// </summary>
+		private static readonly TimeSpan ServerPatience = UtilityExtensions.HttpDownloadTimeout + TimeSpan.FromSeconds(5);
+
+		/// <summary>
 		/// P24-105 (angle mort relevé dans #2555, #458): the four tests above all reach a STATUS CODE,
 		/// so they only exercise the <c>retryIndex &lt; retryDelays.Length</c> predicate of the
 		/// status branch. No test produced an exception before 2026-12-08: on the catch branch,
@@ -163,6 +177,150 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			{
 				server.Dispose();
 			}
+		}
+
+		/// <summary>
+		/// #2499 (P24-108, suite): the WITNESS of the CI occurrence of 2026-12-12 — a request that arrives
+		/// on an accepted connection long after the bench used to give up.
+		/// The bench's scripted queue is indexed on the requests it READS. A request the bench never
+		/// reads therefore consumes nothing, and every later attempt lands one entry too early: the
+		/// attempt that should have been answered is dropped instead. Measured on CI: two drops
+		/// where a drop and an answer were scripted, and the iteration red on a null payload.
+		/// The witness drives that mechanism with a raw socket — the production client always writes
+		/// its request immediately, so it cannot produce a late request by itself.
+		/// RED without the fix (the bench gives up at 5 s: the late request is never read, the queue
+		/// shifts, the third attempt gets a drop), GREEN with it (the bench waits out the client's
+		/// budget, the queue stays aligned, the third attempt gets the scripted answer).
+		/// The three waits are what makes the ORDER deterministic: each request is written only
+		/// after the bench has read the previous one, whatever the machine's speed.
+		/// </summary>
+		[Fact]
+		public void FlakyServer_ReadsARequestThatArrivesLate_AndKeepsTheScriptAligned()
+		{
+			var server = new FlakyServer();
+			server.Replay(FlakyServer.Drop(), FlakyServer.Drop(), FlakyServer.Answer(200, "{\"name\":\"ok\"}"));
+			try
+			{
+				// 1. A client that connects now and writes its request later — the CI shape.
+				var late = OpenRawConnection(server.Port);
+				Thread.Sleep(TimeSpan.FromSeconds(6));
+				var lateWritten = TryWriteRequest(late, server.Port);
+				WaitUntil(() => server.RequestCount >= 1, TimeSpan.FromSeconds(10)).Should().BeTrue(
+					$"a request written 6 s after the connection was accepted is read like any other " +
+					$"({server.Describe()}; written on the wire: {lateWritten})");
+
+				// 2. The two attempts that follow, written at once.
+				var second = OpenRawConnection(server.Port);
+				TryWriteRequest(second, server.Port);
+				WaitUntil(() => server.RequestCount >= 2, TimeSpan.FromSeconds(10)).Should().BeTrue(
+					$"the second request is read ({server.Describe()})");
+				var third = OpenRawConnection(server.Port);
+				TryWriteRequest(third, server.Port);
+				WaitUntil(() => server.RequestCount >= 3, TimeSpan.FromSeconds(10)).Should().BeTrue(
+					$"the third request is read ({server.Describe()})");
+				var thirdResponse = ReadRawResponse(third);
+
+				server.RequestCount.Should().Be(3,
+					$"the late request counts like any other — the queue is indexed on the requests READ, " +
+					$"so a request the bench never reads shifts every later attempt ({server.Describe()})");
+				server.AnsweredCount.Should().Be(1,
+					$"only the third scripted entry is an answer ({server.Describe()})");
+				thirdResponse.Should().Contain("200 OK",
+					$"the third attempt gets the scripted answer, not a drop — the queue did not shift ({server.Describe()})");
+			}
+			finally
+			{
+				server.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// #2499 (P24-108, suite): the CONTROL of the expiry record. An instrument that reports "no
+		/// connection expired" says nothing unless something can make one expire: the bench's
+		/// patience is shortened to provoke exactly that, and the record must name the connection
+		/// and the wait that preceded it.
+		/// </summary>
+		[Fact]
+		public void FlakyServer_RecordsAConnectionThatExpiresBeforeAnyRequest()
+		{
+			var server = new FlakyServer { ReceiveTimeout = TimeSpan.FromSeconds(1) };
+			try
+			{
+				var idle = OpenRawConnection(server.Port);
+				Thread.Sleep(TimeSpan.FromSeconds(3));
+
+				server.ExpiredConnectionCount.Should().Be(1,
+					$"a connection accepted and never written on is closed by the bench, and the record says so ({server.Describe()})");
+				server.Expiries.Should().HaveCount(1, "one connection expired, one record");
+				var expiry = server.Expiries[0];
+				expiry.ConnectionNumber.Should().Be(1, "the first connection accepted is the one that expired");
+				expiry.WaitedFor.Should().BeGreaterThanOrEqualTo(TimeSpan.FromSeconds(1),
+					"the bench waited its whole patience before giving the connection up");
+				idle.Dispose();
+			}
+			finally
+			{
+				server.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// #2499 (P24-108, suite): a raw client, so a request can be written LATE. The production client
+		/// always writes its request immediately, which is why the CI occurrence could not be
+		/// reproduced by it.
+		/// </summary>
+		private static TcpClient OpenRawConnection(int port)
+		{
+			var client = new TcpClient();
+			client.Connect(IPAddress.Loopback, port);
+			client.ReceiveTimeout = 5000;
+			client.SendTimeout = 5000;
+			return client;
+		}
+
+		/// <summary>
+		/// #2499 (P24-108, suite): writes one request; false when the bench had already closed the
+		/// connection — that is the failure the witness reproduces, not an error of the witness.
+		/// </summary>
+		private static bool TryWriteRequest(TcpClient client, int port)
+		{
+			try
+			{
+				var request = Encoding.ASCII.GetBytes(
+					$"GET / HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
+				var stream = client.GetStream();
+				stream.Write(request, 0, request.Length);
+				stream.Flush();
+				return true;
+			}
+			catch (Exception)
+			{
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// #2499 (P24-108, suite): reads whatever the bench answered; empty when the connection was reset
+		/// (the attempt was dropped) — the assertions read that difference.
+		/// </summary>
+		private static string ReadRawResponse(TcpClient client)
+		{
+			var buffer = new byte[4096];
+			var response = new StringBuilder();
+			try
+			{
+				var stream = client.GetStream();
+				int read;
+				while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+				{
+					response.Append(Encoding.ASCII.GetString(buffer, 0, read));
+				}
+			}
+			catch (Exception)
+			{
+				// a reset connection: the attempt was dropped
+			}
+			return response.ToString();
 		}
 
 		[Fact]
@@ -692,7 +850,8 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 		private static string Report(FlakyServer server, TimeSpan elapsed, DownloadTrace? trace = null) =>
 			$"{server.Describe()}, {elapsed.TotalMilliseconds:F0} ms" +
-			(trace == null ? string.Empty : $"{Environment.NewLine}  client: {trace.Describe()}{Environment.NewLine}  server: {server.DescribeAcceptances()}");
+			(trace == null ? string.Empty : $"{Environment.NewLine}  client: {trace.Describe()}{Environment.NewLine}  server: {server.DescribeAcceptances()}") +
+			(server.ExpiredConnectionCount > 0 ? $"{Environment.NewLine}  expired: {server.DescribeExpiries()}" : string.Empty);
 
 
 		/// <summary>
@@ -731,9 +890,11 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			private readonly Queue<(int Status, string Body, bool Drop)> _script = new Queue<(int Status, string Body, bool Drop)>();
 			private readonly List<Thread> _workers = new List<Thread>();
 			private readonly List<AcceptanceRecord> _acceptances = new List<AcceptanceRecord>();
+			private readonly List<ExpiryRecord> _expiries = new List<ExpiryRecord>();
 			private int _connectionCount;
 			private int _requestCount;
 			private int _answeredCount;
+			private int _expiredConnectionCount;
 			private volatile bool _stopping;
 
 			public string Url { get; }
@@ -749,6 +910,35 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			public int RequestCount => Volatile.Read(ref _requestCount);
 
 			public int ConnectionCount => Volatile.Read(ref _connectionCount);
+
+			/// <summary>
+			/// #2499 (P24-108, suite): how long the bench waits for the head of a request on an accepted
+			/// connection before giving that connection up. The default is the CLIENT's own budget
+			/// plus a margin — the server must not give up before the client does, or the request is
+			/// never read and the scripted queue shifts (see <see cref="ServerPatience"/>). A control
+			/// shortens it to provoke an expiry, which is the only way to see the expiry record.
+			/// </summary>
+			public TimeSpan ReceiveTimeout { get; set; } = ServerPatience;
+
+			/// <summary>The port the listener actually bound — the bench binds port 0.</summary>
+			public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+			/// <summary>
+			/// #2499 (P24-108, suite): connections accepted and closed WITHOUT any request read — the bench
+			/// gave up while the client was still writing. Before this counter existed, such a
+			/// connection left no trace at all.
+			/// </summary>
+			public int ExpiredConnectionCount => Volatile.Read(ref _expiredConnectionCount);
+
+			/// <summary>
+			/// #2499 (P24-108, suite): one record per expired connection — accepted, then closed without a
+			/// request. The wait that preceded the expiry is carried, so the reader can tell a
+			/// patience too short from a patience never reached.
+			/// </summary>
+			public IReadOnlyList<ExpiryRecord> Expiries
+			{
+				get { lock (_expiries) { return _expiries.ToArray(); } }
+			}
 
 			/// <summary>
 			/// P24-106: requests the server has committed to answering (the count is taken BEFORE the
@@ -825,7 +1015,10 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			}
 
 			public string Describe() =>
-				$"{RequestCount} request(s) on {ConnectionCount} connection(s) to {Url}";
+				$"{RequestCount} request(s) on {ConnectionCount} connection(s) to {Url}" +
+				(ExpiredConnectionCount > 0
+					? $", {ExpiredConnectionCount} connection(s) expired before any request"
+					: string.Empty);
 
 
 			/// <summary>
@@ -845,6 +1038,17 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					: string.Join(", ", acceptances.Select(a => a.Describe()));
 			}
 
+			/// <summary>
+			/// #2499 (P24-108, suite): the expired connections, in the order they expired.
+			/// </summary>
+			public string DescribeExpiries()
+			{
+				var expiries = Expiries;
+				return expiries.Count == 0
+					? "no connection expired"
+					: string.Join(", ", expiries.Select(e => e.Describe()));
+			}
+
 			private void RecordAcceptance(int requestNumber, DateTimeOffset readAtUtc, DateTimeOffset? answeredAtUtc)
 			{
 				lock (_acceptances)
@@ -854,6 +1058,24 @@ namespace Argumentum.AssetConverter.Tests.Utility
 						RequestNumber = requestNumber,
 						ReadAtUtc = readAtUtc,
 						AnsweredAtUtc = answeredAtUtc
+					});
+				}
+			}
+
+			/// <summary>
+			/// #2499 (P24-108, suite): a connection accepted and closed without any request read. The count
+			/// is taken first, so a reader that sees the count also sees the record.
+			/// </summary>
+			private void RecordExpiry(int connectionNumber, DateTimeOffset acceptedAtUtc)
+			{
+				Interlocked.Increment(ref _expiredConnectionCount);
+				lock (_expiries)
+				{
+					_expiries.Add(new ExpiryRecord
+					{
+						ConnectionNumber = connectionNumber,
+						AcceptedAtUtc = acceptedAtUtc,
+						ExpiredAtUtc = DateTimeOffset.UtcNow
 					});
 				}
 			}
@@ -873,8 +1095,9 @@ namespace Argumentum.AssetConverter.Tests.Utility
 						return;
 					}
 
-					Interlocked.Increment(ref _connectionCount);
-					var worker = new Thread(() => Serve(socket)) { IsBackground = true, Name = "FlakyServer-serve" };
+					var acceptedAtUtc = DateTimeOffset.UtcNow;
+					var connectionNumber = Interlocked.Increment(ref _connectionCount);
+					var worker = new Thread(() => Serve(socket, connectionNumber, acceptedAtUtc)) { IsBackground = true, Name = "FlakyServer-serve" };
 					lock (_workers)
 					{
 						_workers.Add(worker);
@@ -883,11 +1106,11 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				}
 			}
 
-			private void Serve(Socket socket)
+			private void Serve(Socket socket, int connectionNumber, DateTimeOffset acceptedAtUtc)
 			{
 				try
 				{
-					socket.ReceiveTimeout = 5000;
+					socket.ReceiveTimeout = (int)ReceiveTimeout.TotalMilliseconds;
 					var head = new StringBuilder();
 					var buffer = new byte[4096];
 					while (!head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
@@ -951,6 +1174,13 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					socket.Send(Encoding.ASCII.GetBytes(head0));
 					socket.Send(payload);
 					socket.Shutdown(SocketShutdown.Send);
+				}
+				catch (SocketException ex) when (ex.SocketErrorCode == SocketError.TimedOut)
+				{
+					// #2499 (P24-108, suite): the bench gave up on a connection the client had not finished
+					// writing on. No request was read, so nothing is counted and the scripted queue
+					// does not move — the record is what makes that visible.
+					RecordExpiry(connectionNumber, acceptedAtUtc);
 				}
 				catch (Exception)
 				{
