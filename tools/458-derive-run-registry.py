@@ -62,10 +62,10 @@ une autre sortie.
     l'outil d'alors (21 rangées retirées) : sortie 1 085 322 -> 1 104 544 (+19 222),
     673 -> 21 -> 652, contrôle cellule à cellule des deux dérivées : 16 cellules, les 16 du
     grain. Rejouée avec l'outil P24-109 sur CETTE entrée : 1 104 544 -> 1 111 205 (+6 661),
-    673 -> 21 -> 652 devient 673 -> 3 -> 670 ; diff des deux dérivées (celle d master's règle
-    d'alors contre celle d'ici, sur la même entrée) : 18 rangées ajoutées, 0 retirée, 0
-    modifiée, 652 communes identiques, les 16 cellules ``-review`` autorisées inchangées
-    (2 clés) ;
+    673 -> 21 -> 652 devient 673 -> 3 -> 670 ; diff des deux dérivées (celle de ``master``
+    à ``c18dd522``, règle d'alors, contre celle d'ici, sur la même entrée) : 18 rangées
+    ajoutées, 0 retirée, 0 modifiée, 652 communes identiques, les 16 cellules ``-review``
+    autorisées inchangées (2 clés) ;
   - e60489f0… (1 094 600 octets) : P24-109 (#458 l.123, 10/12) sur l'entrée de P24-107 — les
     18 rangées de texte des 3 entités de lien Print and Play restent dans la dérivation
     (servies depuis W2-59, #135 c.7498323959), leurs 3 rangées ``|Link`` restent retirées :

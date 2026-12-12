@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Contrat de la copie d'exécution du registre EAV (#458, P23-30, P24-109) - stdlib, hors ligne.
 
-    python tools/test_458-derive-run-registry.py
+    python -I tools/test_458-derive-run-registry.py
 
 POURQUOI CE FICHIER EXISTE. L'arbitrage ai-01 du 22/11 (option iii) interdit qu'une
 URL de pré-release atteigne le site : l'apply du staging se fait sur une COPIE

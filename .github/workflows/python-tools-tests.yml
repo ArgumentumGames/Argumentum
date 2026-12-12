@@ -999,7 +999,7 @@ jobs:
         # P24-81 : les deux liens de cartes autorisent leurs 16 URL -review exactes,
         # tout autre -review est refuse.
         # Les controles inverses eprouvent l'empreinte et la garde des URL.
-        run: python tools/test_458-derive-run-registry.py
+        run: python -I tools/test_458-derive-run-registry.py
 
       - name: Run the six-pages-fr contract (#2472 P24-95)
         # 13 mutants, std-lib, offline : le registre officiel relu par le contrat qui

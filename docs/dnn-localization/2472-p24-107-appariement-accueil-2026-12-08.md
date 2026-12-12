@@ -90,6 +90,18 @@ de ligne 5 314 (tous, les 869 des paires CRLF compris — 4 445 LF nus) inchang�
 > [`2472-p24-109-derivation-rangees-pp-2026-12-10.md`](2472-p24-109-derivation-rangees-pp-2026-12-10.md).
 > La ligne ci-dessus n'est pas mutée : elle décrit l'état du 08/12.
 
+> **Addendum du 12/12 (réconciliation de P24-109).** L'erratum du 10/12 reste exact pour
+> l'instantané qu'il décrit — registre `e60489f028609693` / 1 094 600 o, sortie `6d61f7c8…` /
+> 1 091 983 o. Mais le registre officiel a bougé depuis, par un **autre** grain : P24-100 (#2571,
+> fusionnée `c18dd522` le 11/12) a réécrit les 16 cellules de l'article 6. Sur le registre
+> **courant** (`60364f183bcd4dff` / 1 113 822 o), la dérivation est
+> **`6fa7a1e8e464601474e69d82f81a970a42f17c5d1899a9b86d452c5ce915a198`** / **1 111 205 o**, périmètre
+> `673 -> 3 -> 670`. L'empreinte d'entrée `e60489f028609693` / 1 094 600 o n'est donc plus celle
+> d'aujourd'hui — elle n'a pas bougé par P24-109 (qui ne touche aucun octet du registre), mais par
+> #2571. Fiche et commandes de rejeu :
+> [`2472-p24-109-derivation-rangees-pp-2026-12-10.md`](2472-p24-109-derivation-rangees-pp-2026-12-10.md)
+> (§4 et §9).
+
 ## 6. Ce qui n'est pas fait
 
 - **Les 7 autres langues** de la paire restent divergentes : c'est un report, comme celui que P24-95 a
