@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 r"""Batterie de mutants de l'instrumentation transport (P24-108, #2499).
 
-    python -I tools/2499-p24-108-mutant-battery.py                # les sept mutants
+    python -I tools/2499-p24-108-mutant-battery.py                # les neuf mutants
     python -I tools/2499-p24-108-mutant-battery.py --ids M1,M4    # une sélection
 
 CE QUE C'EST
@@ -18,6 +18,16 @@ déclaration, ils ne peuvent pas changer le téléchargement sous test.
 Un compte annoncé sans l'outil qui le recalcule est un compte que personne ne peut
 vérifier (même motif que `tools/2173-w242-mutant-campaign.py`, #2173 W2-44). Ce script
 est le harnais de ce compte.
+
+EXTENSION DU 2026-12-12 (suite de P24-108, #2499)
+------------------------------------------------
+La campagne liste la classe PAR NOM : un test qu'elle ne connaît pas la fait refuser. La
+suite du grain lui ajoute donc ses deux tests et ses deux mutants, plutôt que de la
+laisser refuser sur `master`. M8 ramène la patience du banc à ses 5 s d'avant le
+correctif — tué par C5, le témoin d'une requête écrite en retard ; M9 ne prend pas
+l'enregistrement d'une connexion expirée — tué par C6, le contrôle de cet
+enregistrement. Les six tests préexistants restent six ; les dix tests deviennent douze
+et les sept mutants neuf.
 
 COMMENT ÇA JOUE
 ---------------
@@ -49,7 +59,7 @@ COMMENT ÇA JOUE
    absent ou échoue, elle le dit et continue — un instrument incapable de mesurer
    n'invente pas de refus.
 5. Témoin : la copie NON mutée est construite et jouée. Le TRX doit porter exactement les
-   dix tests que la batterie connaît par leur nom — un test inconnu, un test attendu
+   douze tests que la batterie connaît par leur nom — un test inconnu, un test attendu
    absent, ou un seul rouge, et la campagne s'arrête. Un banc rouge ne prouve rien.
 6. Chaque mutant est un remplacement d'octets exact : il remplace la RÉGION octet-exacte
    de l'origine désignée par l'ancre, et prend les fins de ligne de cette région. Après
@@ -71,7 +81,7 @@ CODES DE SORTIE
 
 CONDITION D'EXÉCUTION
 ---------------------
-Locale, SDK .NET 9 requis. Durée mesurée : ~4 min (témoin + sept mutants, un build
+Locale, SDK .NET 9 requis. Durée mesurée : ~5 min (témoin + neuf mutants, un build
 incrémental et un passage de la classe chacun). Non câblée en CI : le workflow Python
 n'exécute que du std-lib sans artefact, et `build.yml` joue déjà la classe non mutée à
 chaque PR — la campagne complète est une commande locale, comme #2173 W2-44.
@@ -121,12 +131,15 @@ PREEXISTANTS = {
     "GetCardSetDocument_FailedDownload_ThrowsNamingCardSetAndUrl",
 }
 
-# Les quatre contrôles provoqués de P24-108, sous l'étiquette que la fiche leur donne.
+# Les quatre contrôles provoqués de P24-108, sous l'étiquette que la fiche leur donne,
+# plus les deux de sa suite du 2026-12-12 (C5, C6 — voir l'extension en tête de fichier).
 CONTROLES = {
     "DownloadTrace_ProvokedHold_ShowsWhereTheTimeWent": "C1",
     "DownloadTrace_ProvokedFailures_CarryTheInnerException": "C2",
     "DownloadTrace_ProvokedSlotContention_ShowsTheWaitForTheSlot": "C3",
     "DownloadTrace_ProvokedPoolSaturation_IsReadAtTheEndOfTheAttempt": "C4",
+    "FlakyServer_ReadsARequestThatArrivesLate_AndKeepsTheScriptAligned": "C5",
+    "FlakyServer_RecordsAConnectionThatExpiresBeforeAnyRequest": "C6",
 }
 
 ATTENDUS = PREEXISTANTS | set(CONTROLES)
@@ -163,6 +176,15 @@ MUTANTS = [
      "mensonge": "la pire tentative est la première, pas la plus longue",
      "ancre": b"return _attempts.Count == 0 ? null : _attempts.OrderByDescending(a => a.Duration).First();",
      "mutant": b"return _attempts.Count == 0 ? null : _attempts[0];"},
+    # --- suite du 2026-12-12 : la patience du banc (C5) et l'enregistrement d'expiration (C6).
+    {"id": "M8", "fichier": "banc", "controle": "C5",
+     "mensonge": "le banc renonce à une connexion avant le budget du client",
+     "ancre": b"private static readonly TimeSpan ServerPatience = UtilityExtensions.HttpDownloadTimeout + TimeSpan.FromSeconds(5);",
+     "mutant": b"private static readonly TimeSpan ServerPatience = TimeSpan.FromSeconds(5); // M8"},
+    {"id": "M9", "fichier": "banc", "controle": "C6",
+     "mensonge": "une connexion fermée sans requête ne laisse aucune trace",
+     "ancre": b"RecordExpiry(connectionNumber, acceptedAtUtc);",
+     "mutant": b"_ = (connectionNumber, acceptedAtUtc); // M9: the expiry is not recorded"},
 ]
 
 
@@ -340,7 +362,7 @@ def jouer_classe(miroir: Path, etiquette: str) -> dict:
 
 
 def perimetre(verdicts: dict, etiquette: str) -> dict:
-    """Réconcilie le TRX avec les dix tests que la batterie connaît, un à un."""
+    """Réconcilie le TRX avec les douze tests que la batterie connaît, un à un."""
     inconnus = sorted(set(verdicts) - ATTENDUS)
     absents = sorted(ATTENDUS - set(verdicts))
     if inconnus or absents:
