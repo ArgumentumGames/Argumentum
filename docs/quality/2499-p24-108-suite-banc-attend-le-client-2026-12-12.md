@@ -26,7 +26,9 @@ Cette fiche porte le correctif, son témoin et ses mesures.
   **1 min 35 s**, à `TransportHardeningTests.cs:line 155`. Totaux du job : 4 930 tests,
   **4 923 réussis, 1 échec**, 6 ignorés. Même tête, jambe `build (Debug)` verte.
 - **Les deux jambes ont tourné en parallèle** (Debug 16:01:54Z → 16:07:45Z, Release
-  16:01:51Z → 16:06:19Z). Relance du job rouge sans push : verte (16:33:13Z → 16:37:48Z) —
+  16:01:51Z → 16:06:19Z), **sur deux runners distincts** — `1000031611` et `1000031612`
+  (mesuré le 12/12 à 19:30Z sur `actions/runs/48994990627/attempts/1/jobs`, colonne
+  `runner_name`). Relance du job rouge sans push : verte (16:33:13Z → 16:37:48Z) —
   vert après relance ne dit rien de la stabilité.
 
 Message d'assertion, extrait verbatim :
@@ -184,10 +186,19 @@ La reproduction est celle de C5, déterministe.
 ## 8. Ce que ce correctif ne traite pas
 
 - **La lenteur du client.** Pourquoi le client met 3,3 s, 5,7 s ou 16,1 s à écrire ou à lire
-  n'est **pas établi**. Éléments relevés sans lien de causalité démontré : 11 à 13 éléments en
-  attente dans le pool pendant les fenêtres lentes ; les deux jambes de la CI en parallèle —
-  le motif observé localement le 07/12 à 23:31Z (suite Release rouge pendant que la suite Debug
-  tournait).
+  n'est **pas établi**. Élément relevé sans lien de causalité démontré : 11 à 13 éléments en
+  attente dans le pool pendant les fenêtres lentes. **Écarté depuis** : la compétition des
+  deux jambes de la CI sur un même poste — elles tournent sur deux runners distincts (§ 2),
+  et le motif observé localement le 07/12 à 23:31Z (suite Release rouge pendant que la suite
+  Debug tournait sur le même poste) ne lui correspond pas.
+- **Le mode « jamais acceptée », mesuré depuis sur la CI de cette PR.** Occurrence du 12/12 à
+  18:21Z (run `49009034308`, tentative 1, job `build (Debug)` `150743434161`, première
+  exécution de cette PR) : première tentative de l'itération 12 de **30 839 ms**, close par
+  le délai de 30 s du client ; **35 requêtes pour 35 connexions** en fin d'itération, 89 pour
+  89 en fin de test, aucune expiration — la connexion n'a pas atteint l'écoute du banc.
+  Pendant les 30 s, l'hôte de test écrivait (47 à 246 lignes par tranche de 5 s). Relevé,
+  lecture et proposition sur #2499 (c.7658562705). Relance du job sans push : verte
+  (19:26Z → 19:32Z).
 - **Le mode « expiration ».** L'occurrence du 08/12 à 17:56Z (tentative de 46,959 s, délai de
   30 s dépassé, connexion jamais acceptée) reste rouge avec ce correctif : la requête n'arrive
   jamais, la patience du banc n'y peut rien.
