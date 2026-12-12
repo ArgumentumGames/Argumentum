@@ -201,12 +201,12 @@
  "distinct_bytes": 250504,
  "licences": {
   "vazirmatn": {
-   "file": "OFL-vazirmatn.txt",
+   "file": "OFL-Vazirmatn.txt",
    "bytes": 4391,
    "sha256": "17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31"
   },
   "noto-naskh-arabic": {
-   "file": "OFL-noto-naskh-arabic.txt",
+   "file": "OFL-Noto-Naskh-Arabic.txt",
    "bytes": 4382,
    "sha256": "a7a5a25eb188bf1cd96982030d53e23c33485c69b1044a562254226857ee13af"
   }

@@ -32,6 +32,11 @@ Usage
     python tools/pin-arabic-fonts.py --check    # verify the template matches the binaries (exit 1 on drift)
     python tools/pin-arabic-fonts.py --write    # rewrite the template from the binaries
 
+Both modes verify the licences the manifest announces BEFORE touching anything: the
+file must exist under that EXACT name (a name that only resolves on a case-insensitive
+file system is a latent defect -- green on a Windows workstation, broken on the Linux
+CI), and it must carry the announced content.
+
 Files
 -----
     Generation/CardPen/fonts/manifest.json         provenance (Google CSS, sha256, licences)
@@ -55,6 +60,33 @@ TEMPLATES = [
 ]
 BEGIN = "/* P23-95 pinned Arabic faces: begin */"
 END = "/* P23-95 pinned Arabic faces: end */"
+
+
+def verify_licences(manifest):
+    """The licences the manifest announces must exist under that EXACT name, and carry
+    the announced content.
+
+    `os.path.isfile` is not enough: on a case-insensitive file system it resolves a name
+    whose case differs from the committed one, so the defect stays invisible on a Windows
+    workstation and breaks on the Linux CI.  The directory listing gives the real names, so
+    the comparison is on the case too.
+
+    The content is compared on the LF-normalised bytes: the committed blobs are LF, and a
+    Windows checkout may hold CRLF -- the sha256 of a working-tree file is a property of
+    the machine that checked it out (AGENTS.md, "Measuring")."""
+    entries = set(os.listdir(FONT_DIR))
+    for key, licence in sorted(manifest.get("licences", {}).items()):
+        name = licence["file"]
+        if name not in entries:
+            raise SystemExit(
+                f"REFUSED: licence {key} '{name}' does not exist under that exact name in "
+                f"{os.path.relpath(FONT_DIR, REPO)}")
+        with io.open(os.path.join(FONT_DIR, name), "rb") as f:
+            data = f.read()
+        digest = hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+        if digest != licence["sha256"]:
+            raise SystemExit(
+                f"REFUSED: licence {key} '{name}' sha256 {digest} != manifest {licence['sha256']}")
 
 
 def build_block(manifest):
@@ -206,6 +238,7 @@ def main():
         ap.error("choose exactly one of --check / --write")
 
     manifest = json.load(io.open(MANIFEST, encoding="utf-8"))
+    verify_licences(manifest)
     block = build_block(manifest)
     status = 0
     for path in TEMPLATES:
