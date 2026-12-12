@@ -595,7 +595,7 @@
 #        l'outil ne garderait rien. Elle mesure les quatre choses qui ont déjà coûté des
 #        défauts ici : les octets HORS des deux <value> (une re-sérialisation reformate tout
 #        le fichier), les fins de ligne (BOM, CRLF/LF, le fichier LF n'en gagne pas), la
-#        date (« 30/01/2005 » -> « 11/12/2026 », une fois par langue ; le libellé tronqué
+#        date (« 30/01/2005 » -> « 12/12/2026 », une fois par langue ; le libellé tronqué
 #        du fr est réparé, les 7 autres libellés ne bougent pas), et le texte AFFICHÉ
 #        (balises retirées APRÈS décodage : les balises sont stockées échappées, les retirer
 #        avant le décodage ne les voit pas). Les refus sont éprouvés par famille : clé
