@@ -14,8 +14,11 @@ contre le registre committé, sans toucher à la base.
 CE QUI EST ÉPINGLÉ :
   1. Le registre officiel committé passe : 673 corps -> 3 retirées -> 670
      conservées, et l'empreinte de sortie est EXACTEMENT celle mesurée sur le
-     registre committé (``6d61f7c8…``, 1 091 983 octets depuis P24-109 (#458
-     l.123) le 10/12 ; avant ``1ab5d009…``, 1 085 322 octets (P24-107, 08/12) ;
+     registre committé (``6fa7a1e8…``, 1 111 205 octets depuis P24-109 (#458
+     l.123) le 10/12 sur l'entrée de P24-100 ; avant ``bf261cc0…``, 1 104 544
+     octets (P24-100, #2471, 09/12, règle d'alors : 21 rangées retirées) ;
+     ``6d61f7c8…``, 1 091 983 (P24-109, 10/12, sur l'entrée de P24-107) ;
+     ``1ab5d009…``, 1 085 322 (P24-107, 08/12) ;
      ``e96671d6…``, 1 085 458 (P24-104) ; ``e4db39b2…``, 1 085 058 (P24-95) ;
      ``f22e43ca…``, 1 083 600 (W2-52) ; ``8b6e9136…`` (P24-83 suite) ;
      ``6e30b8c4…`` (P24-83) ; ``9f13c45b…`` (P24-82) ; ``0890b5f5…``, 1 083 582
@@ -23,8 +26,9 @@ CE QUI EST ÉPINGLÉ :
      ``03bb92ae…``, 1 187 152 (#2399) ; ``ef3eaa6a…``, 1 187 696 ;
      ``a130a663…``, 1 166 868 (P23-36) ; ``92bf1e06…``, 1 166 864 (P24-32)) -
      toute dérive du registre officiel rougit ici AVANT d'atteindre le staging.
-     L'empreinte d'ENTRÉE ne bouge pas de grain en grain tant que le registre
-     n'est pas réécrit : P24-109 change la dérivation, pas le registre.
+     L'empreinte d'ENTRÉE ne bouge que si le registre est réécrit (c'est arrivé
+     le 09/12 : P24-100, #2571, 16 cellules de l'article 6) ; P24-109, lui,
+     change la dérivation, pas le registre.
   2. Les 3 clés retirées sont nommées : les ``|Link`` des 3 entités Print and
      Play - les seules rangées qui, pour ces cartes, portent une URL de
      pré-release. Historique : 21 (les 3 entités entières, 7 champs chacune) de
@@ -36,8 +40,8 @@ CE QUI EST ÉPINGLÉ :
   4. P24-109 : aucune autre rangée ne change. La dérivée est le registre officiel
      moins exactement ces 3 rangées ; contre la dérivée d'avant (reconstruite
      ici sans l'outil, et dont l'empreinte retrouve l'ancienne épingle
-     ``1ab5d009…``) : 18 rangées ajoutées, 0 retirée, 652 communes identiques,
-     dans le même ordre.
+     ``bf261cc0…``, la sortie de master sur ce même registre) : 18 rangées
+     ajoutées, 0 retirée, 652 communes identiques, dans le même ordre.
   5. P24-109 : les liens d'avant la release n'entrent PAS. Un mutant qui garde
      les ``|Link`` des 3 entités (ou qui ne retire rien) est refusé par la garde
      des URL - STOP nommé, aucune sortie écrite ; la même mutation, garde
@@ -45,6 +49,10 @@ CE QUI EST ÉPINGLÉ :
      règle 6, seule, qui le voit.
   6. Seules les 16 URL autorisées des deux cartes de téléchargement contiennent
      ``-review`` dans la sortie - chacune exacte, dans la colonne de sa langue.
+     La carte 6A24AE92 garde TOUS ses champs, ``Link`` compris depuis P24-81 :
+     la décision de coordination du 02/12 (#135 c.7345303588) prévoit le passage
+     de la page sur la pré-version v2.1.0-review ; ce test ne réalise aucun
+     déploiement.
   7. Contrôle inverse : une entrée qui n'est pas le registre officiel (un octet
      muté) est refusée par l'épinglage d'empreinte d'entrée - exit non nul, jamais
      une copie dérivée d'un faux registre.
@@ -91,13 +99,14 @@ HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE / "458-derive-run-registry.py"
 REGISTRY = HERE.parent / "docs" / "dnn-localization" / "eav-content.csv"
 
-OFFICIAL_IN = "e60489f028609693"
-EXPECTED_OUT_SHA = "6d61f7c84a33d0ee1a5aca0fa3a14e8d36fb5d81d617a0ed2a7a7383f1699fbb"
-EXPECTED_OUT_BYTES = 1091983
+OFFICIAL_IN = "60364f183bcd4dff"
+EXPECTED_OUT_SHA = "6fa7a1e8e464601474e69d82f81a970a42f17c5d1899a9b86d452c5ce915a198"
+EXPECTED_OUT_BYTES = 1111205
 # La dérivée d'avant P24-109, reconstruite dans ce test sans passer par l'outil :
 # elle doit retrouver cette épingle - le témoin qui valide la reconstruction.
-PREVIOUS_OUT_SHA = "1ab5d009a0b7835b4d242dcea1be3f7dc0f92b7ca3cc86f6632bf4d01a978ab6"
-PREVIOUS_OUT_BYTES = 1085322
+# C'est la sortie de master sur CE registre (règle d'alors : 21 rangées retirées).
+PREVIOUS_OUT_SHA = "bf261cc03328b2b8bffb2cfbd50e75f768be3bf23133eccaf6a1295b3f84cfcb"
+PREVIOUS_OUT_BYTES = 1104544
 
 PP_ENTITIES = (
     "494AB453-EC8B-4372-A6F7-A4A13A142153",   # cartes scénario, P&P complète

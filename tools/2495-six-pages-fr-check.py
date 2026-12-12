@@ -44,8 +44,9 @@ CE QUI EST ÉPINGLÉ
   8. L'APPARIEMENT des deux entités de la page d'accueil (`PAIRS`, grain P24-107) : `22735AB5…`
      et `39622E28…` portent le même champ `Text` — P24-95 avait noté la seconde comme le
      « doublon exact non servi ». Mesuré le 08/12, l'exactitude était déjà entamée : les huit
-     colonnes de langue différaient (dont `fr`, 500 contre 642 octets). Ce grain ferme l'écart
-     du `fr` ; les sept autres langues restent en report, comme celles de P24-95. La règle
+     colonnes de langue différaient (dont `fr` : 642 caractères d'un côté, 500 de l'autre —
+     506 octets). Ce grain ferme l'écart du `fr` ; les sept autres langues restent en report,
+     comme celles de P24-95. La règle
      porte sur `fr` seule, et c'est un contrôle À PART des empreintes : deux empreintes justes
      peuvent s'écarter si l'une est ré-épinglée sans l'autre, et c'est ce qui s'était produit.
 
@@ -72,6 +73,7 @@ serait pas nécessaire ne verrait pas la différence.
     une apostrophe droite remise (’ -> ')        7 (typo)         oui
     une espace simple remise avant `:`           7 (typo)         oui
     une espace simple derrière `&laquo;` (entité) 7 (typo)         oui
+    une apostrophe droite dans une cellule NON écrite 7 (typo, étendue) oui
     les deux cellules de l'accueil divergent      8 (appariement)  oui
 
     le registre tel quel                        aucune           --           vert
@@ -134,6 +136,13 @@ WRITTEN = {
     "8A8636A4-069A-4692-A139-4773B161931B|Text": "5576c452b2d15b8a",
     "AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description": "00f2616244357f20",
     "494AB453-EC8B-4372-A6F7-A4A13A142153|Description": "00f2616244357f20",
+    # Ajoutées au grain P24-100 (#2471, 2026-12-09) : les deux cellules de l'article 6 que le
+    # grain réécrit dans la colonne `fr` — `Teaser` (396 -> 414 caractères) et `Content`
+    # (6 350 -> 8 437). Elles n'étaient épinglées nulle part : le digest `fr_kept` les couvrait
+    # comme « le reste de la colonne », donc une dérive y aurait été absorbée à la première
+    # ré-épingle. Les voici nommées, avec leur empreinte.
+    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Teaser": "906b50ea90ae60dd",
+    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Content": "20738620c8c55a30",
 }
 
 # La cellule écrite PAR SUITE, sur décision owner du 07/12/2026 (deux jeux, allégé et complet,
@@ -153,16 +162,23 @@ KEPT = {
     "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Title": "51a4d8a35d69f624",
 }
 
-DIGEST_OTHER = "85ea77f3450008df48e9ddb07a621dd792d32f407ad2e838f2c5afa1fed16908"
-DIGEST_FR_KEPT = "9e8d89f37020dea60835b419c29251846f48d0d4b03c5fc988df79ddc4f591a7"
+# Ré-épinglés au grain P24-100 (#2471, 2026-12-09). Un digest qui bouge est un fait à dire,
+# pas une valeur à recopier : `DIGEST_OTHER` couvre les 7 colonnes de langue autres que `fr`,
+# et 14 traductions de l'article 6 y sont entrées par décision ; `DIGEST_FR_KEPT` couvre le
+# `fr` des enregistrements que le grain n'écrit pas, et les deux cellules de cet article y
+# vivaient. Les deux sont désormais dans `WRITTEN` : le digest a été RECALCULÉ APRÈS leur
+# entrée dans l'ensemble exclu, pas avant — sinon épingler une cellule ne la retirerait pas
+# du « reste » et deux contrôles se recouvriraient.
+DIGEST_OTHER = "2ecc87e3443c404bb7c4579fcccc49b45cb351c4045be441daba0836c94e4825"
+DIGEST_FR_KEPT = "56b459e596f058c066b44dd33c5a90385f2f716fc3204bb457fcb0c090a26780"
 
 # PAIRES : deux clés dont la valeur `fr` doit rester IDENTIQUE (P24-107, 2026-12-08).
 # La page d'accueil du site est portée par deux entités — `22735AB5…` et `39622E28…` — qui
 # portent le même champ `Text` dans chaque langue. Les empreintes de WRITTEN disent quelles
 # valeurs sont attendues ; elles ne disent PAS que les deux doivent être égales : deux
 # empreintes peuvent rester justes l'une et l'autre tout en s'écartant, si l'une est
-# ré-épinglée sans l'autre. C'est exactement le défaut observé — `fr` était resté à 642 octets
-# d'un côté et 500 de l'autre, et rien ne le voyait puisque la cellule n'était épinglée nulle
+# ré-épinglée sans l'autre. C'est exactement le défaut observé — `fr` était resté à 642 caractères
+# d'un côté et 500 de l'autre (506 octets), et rien ne le voyait puisque la cellule n'était épinglée nulle
 # part. La paire est donc un contrôle à part, avec son propre mutant (M11).
 PAIRS = (
     ("22735AB5-C812-4F51-8EC6-D6D361F26562|Text", "39622E28-FD7B-4262-8FC8-0AD395C5B203|Text"),

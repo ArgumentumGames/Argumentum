@@ -71,6 +71,25 @@ FALLACIES_CLE_EN_TETE_DOUBLE = (
     + '1,/a,1,"Titre un, avec virgule"\r\n'.encode()
     + '2,/b,2,"Deux lignes"\r\n'.encode()
 )
+# Un enregistrement n'a PAS de cle, et porte du texte : une proposition a cle vide ne doit
+# pas pouvoir l'ecrire. Sans la garde, elle le trouve par accident et ecrit dedans (constat
+# 8.2 de la contre-revue po-2023 du 2026-12-09, c.7549338376).
+FALLACIES_CLE_VIDE = (
+    BOM
+    + "PK,path,text_fr,text_en\r\n".encode()
+    + '1,/a,"Titre un, avec virgule","title one"\r\n'.encode()
+    + ',/b,"Sans cle","no key"\r\n'.encode()
+)
+# Un enregistrement porte une cle faite d'ESPACES (deux), et du texte. L'appariement des cles
+# est exact : une proposition dont la cle est faite des MEMES espaces trouve cet enregistrement.
+# Sans le `.strip()` de la garde, elle y ecrit (lecture du merger de #2575, c.7575111767 : le
+# mutant « .strip() retire » survivait -- aucune cle d'espaces n'avait de temoin).
+FALLACIES_CLE_ESPACES = (
+    BOM
+    + "PK,path,text_fr,text_en\r\n".encode()
+    + '1,/a,"Titre un, avec virgule","title one"\r\n'.encode()
+    + '  ,/b,"Sans cle, espaces","no key"\r\n'.encode()
+)
 PATHS = {
     "Fallacies": "Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv",
     "Virtues": "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv",
@@ -319,6 +338,67 @@ class Refus(Base):
                                      proposed="x")],
                           needle="la colonne de cle")
 
+    def test_etat_non_proposable_refuse(self):
+        """La garde d'etat avait un defaut sans temoin : neutralisee, la suite restait verte.
+
+        Lecture du merger du 2026-12-09 (#2570 c.7550928226) : des quatre gardes neutralisees
+        une a une, trois allumaient chacune un cas, celle-ci aucun. Une proposition close, ou
+        dont la PR est deja ouverte, n'a plus a etre ecrite ; `pr-open` et `closed` sont des
+        etats prevus par le modele, pas des valeurs absurdes. Le controle positif est dans le
+        meme cas : sans lui, une garde qui refuserait TOUT passerait pour un temoin.
+        """
+        for etat in ("rejected", "closed", "pr-open"):
+            r = self.assert_refus([self.prop(current="Titre un, avec virgule", proposed="x",
+                                             state=etat)])
+            # Le libelle dit « non proposable » (P24-115) : ce sont des etats prevus par le
+            # modele ; « inattendu » laissait croire a une valeur hors modele.
+            self.assertIn(f"etat « {etat} » non proposable", r.stderr)
+            self.assertNotIn("inattendu", r.stderr)
+        for etat in ("open", "threshold-reached"):
+            self.write("Fallacies", FALLACIES)
+            r = self.run_tool([self.prop(current="Titre un, avec virgule", proposed="T",
+                                         state=etat)], ["--apply"])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(b'T,"title one"', self.read("Fallacies"))
+
+    def test_cle_vide_refusee(self):
+        """Une proposition sans cle n'ecrit pas dans l'enregistrement qui n'en a pas.
+
+        Constat 8.2 de la contre-revue po-2023 (#2570 c.7549338376) : sur un fichier dont un
+        enregistrement a la cle vide, « pk: "" » ecrivait sa cellule et sortait 0. Le corpus
+        reel porte 0 cle vide (mesure du 2026-12-10) : le defaut etait prevenu par accident,
+        pas par une garde. Le controle positif est dans le meme cas : sur le MEME fichier,
+        une cle qui designe quelqu'un ecrit — sans quoi un refus de tout passerait pour un
+        temoin.
+        """
+        self.write("Fallacies", FALLACIES_CLE_VIDE)
+        self.assert_refus([self.prop(pk="", current="Sans cle", proposed="ecrit quand meme")],
+                          needle="cle vide")
+        r = self.run_tool([self.prop(pk="1", current="Titre un, avec virgule", proposed="T")],
+                          ["--apply"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(b'1,/a,T,"title one"', self.read("Fallacies"))
+
+    def test_cle_faite_d_espaces_refusee(self):
+        """Une cle faite d'espaces n'ecrit pas dans l'enregistrement a la cle faite d'espaces.
+
+        Lecture du merger de #2575 (2026-12-10, c.7575111767) : le `.strip()` retire de la
+        garde de cle vide SURVIVAIT -- une cle faite seulement d'espaces n'avait aucun temoin.
+        L'appariement des cles est exact : une telle cle ne trouve qu'un enregistrement dont
+        la cellule de cle est faite des MEMES espaces. Le cas a donc besoin de cet
+        enregistrement : sans lui, le refus viendrait d'ailleurs (« cle absente du CSV ») et
+        le defaut resterait invisible. Defaut rejoue avant le temoin : sortie 0, la cellule
+        ecrite. Controle positif dans le meme cas, sur le MEME fichier.
+        """
+        self.write("Fallacies", FALLACIES_CLE_ESPACES)
+        self.assert_refus([self.prop(pk="  ", current="Sans cle, espaces",
+                                     proposed="ecrit quand meme")], needle="cle vide")
+        r = self.run_tool([self.prop(pk="1", current="Titre un, avec virgule", proposed="T")],
+                          ["--apply"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(b'1,/a,T,"title one"', self.read("Fallacies"))
+        self.assertIn(b'  ,/b,"Sans cle, espaces","no key"', self.read("Fallacies"))
+
 
 class Formes(Base):
     def test_essai_a_blanc_n_ecrit_rien(self):
@@ -448,20 +528,62 @@ MUTANTS = [
      '"category_", "subcategory_")):', '"category_x", "subcategory_x")):'),
     ("m16-liste-sans-raison-muette",
      "unreasoned.append(col)", "pass"),
+    # --- ajoutes le 2026-12-10 (grain P24-110) : la garde d'etat n'avait pas de temoin
+    # --- (mutant 4 de la lecture du merger, c.7550928226) et la cle vide n'avait pas de garde
+    # --- (constat 8.2, c.7549338376).
+    ("m17-garde-d-etat-neutralisee",
+     'if p.get("state") not in (None, "threshold-reached", "open"):', "if False:"),
+    ("m18-garde-de-cle-vide-neutralisee",
+     'if not str(p["pk"]).strip():', "if False:"),
+    # --- ajoutes le 2026-12-10 (grain P24-115), deux restes de la lecture du merger de
+    # --- #2575 (c.7575111767) : le `.strip()` de la garde de cle vide n'avait pas de temoin
+    # --- (retire, il survivait), et le refus d'etat doit dire « non proposable ».
+    ("m19-strip-retire-de-la-garde-de-cle-vide",
+     'if not str(p["pk"]).strip():', 'if not str(p["pk"]):'),
+    # » = le guillemet fermant du libelle de l'outil.
+    ("m20-libelle-du-refus-d-etat-retabli-a-inattendu",
+     '» non proposable "', '» inattendu ("'),
 ]
 
 SELF = os.path.abspath(__file__)
+# Posee dans l'environnement d'une suite rejouee par la batterie : le cas qui joue la
+# batterie s'y saute lui-meme, sinon batterie -> suite -> batterie -> ... ne s'arrete pas.
+ENFANT = "P2478_BATTERIE_ENFANT"
 
 
-def mutants() -> int:
+def lignes_rouges(resultat) -> list:
+    """Les lignes `FAIL:` et `ERROR:` d'une suite rejouee, lues sur les DEUX flux.
+
+    `unittest` ecrit ses verdicts sur l'erreur standard ; la sortie standard ne porte rien
+    de lui. La batterie ne lisait que la sortie standard : le detail qu'elle promettait etait
+    muet depuis son premier commit (constat 8.1 de la contre-revue po-2023 du 2026-12-09,
+    c.7549338376) — le verdict (code de sortie) tenait, le nom du cas rouge manquait.
+    """
+    lignes = []
+    for flux in (resultat.stdout, resultat.stderr):
+        lignes += [l for l in flux.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
+    return lignes
+
+
+def mutants(noms=None) -> int:
     """Batterie de mutants : chacun doit ALLUMER cette suite, sur une copie jetable.
 
     L'outil et la suite sont copies HORS de tout depot ; la mutation est appliquee a la
     copie de l'outil, puis la copie de la suite est jouee. Un mutant qui survit (exit 0)
     sort en 1 : c'est un trou du banc, pas un detail.
+
+    `noms` restreint la batterie aux mutants nommes — le cas de la suite qui joue un mutant
+    reel par ce chemin s'en sert. Un nom inconnu sort en 1 : une batterie vide qui dirait
+    « 0 joue, 0 tue » se lirait comme un succes.
     """
+    connus = [m[0] for m in MUTANTS]
+    inconnus = [n for n in (noms or ()) if n not in connus]
+    if inconnus:
+        print(f"MUTANT INCONNU : {inconnus} -- rien joue")
+        return 1
+    retenus = [m for m in MUTANTS if noms is None or m[0] in noms]
     survivants = []
-    for name, old, new in MUTANTS:
+    for name, old, new in retenus:
         tmp = tempfile.mkdtemp(prefix="mut2478-")
         try:
             tool = os.path.join(tmp, os.path.basename(TOOL))
@@ -482,8 +604,8 @@ def mutants() -> int:
             with open(tool, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(mutated)
             r = subprocess.run([sys.executable, "-I", test], capture_output=True, text=True,
-                               encoding="utf-8", cwd=tmp)
-            fails = [l for l in r.stdout.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
+                               encoding="utf-8", cwd=tmp, env=dict(os.environ, **{ENFANT: "1"}))
+            fails = lignes_rouges(r)
             verdict = "TUE" if r.returncode != 0 else "SURVIVANT"
             print(f"{name} : {verdict} (exit {r.returncode})")
             if fails:
@@ -494,13 +616,41 @@ def mutants() -> int:
             shutil.rmtree(tmp, ignore_errors=True)
     print()
     if survivants:
-        print(f"MUTANTS SURVIVANTS : {len(survivants)} / {len(MUTANTS)} -> {survivants}")
+        print(f"MUTANTS SURVIVANTS : {len(survivants)} / {len(retenus)} -> {survivants}")
         return 1
-    print(f"BATTERIE : {len(MUTANTS)} mutants joues, {len(MUTANTS)} tues")
+    print(f"BATTERIE : {len(retenus)} mutants joues, {len(retenus)} tues")
     return 0
 
 
+class Batterie(unittest.TestCase):
+    """La batterie de mutants est un harnais : ce qu'elle promet de montrer doit se voir."""
+
+    def test_le_nom_du_cas_rouge_est_imprime(self):
+        """Un mutant tue imprime le nom du cas qui l'a tue.
+
+        Ce cas joue un mutant reel par le vrai chemin (batterie -> copie de la suite -> cas
+        rouge). Sans la lecture des deux flux, la ligne `  FAIL:` manque : le cas rougit. Il
+        ne fabrique pas un faux resultat pour interroger `lignes_rouges` — il regarde ce que
+        la batterie imprime reellement (constat 8.1, c.7549338376).
+        """
+        if os.environ.get(ENFANT):
+            self.skipTest("suite jouee par la batterie : pas de recursion")
+        tmp = tempfile.mkdtemp(prefix="e2478-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        shutil.copy(TOOL, os.path.join(tmp, os.path.basename(TOOL)))
+        test = os.path.join(tmp, os.path.basename(SELF))
+        shutil.copy(SELF, test)
+        r = subprocess.run([sys.executable, "-I", test, "--mutants", MUTANTS[0][0]],
+                           capture_output=True, text=True, encoding="utf-8", cwd=tmp,
+                           env=dict(os.environ, **{ENFANT: "1"}))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("BATTERIE : 1 mutants joues, 1 tues", r.stdout)
+        self.assertIn("\n  FAIL: test_", r.stdout)
+
+
 if __name__ == "__main__":
-    if "--mutants" in sys.argv[1:]:
-        sys.exit(mutants())
+    argv = sys.argv[1:]
+    if "--mutants" in argv:
+        apres = argv[argv.index("--mutants") + 1:]
+        sys.exit(mutants(apres or None))
     unittest.main(verbosity=2)

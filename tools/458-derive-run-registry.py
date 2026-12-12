@@ -14,8 +14,11 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``e60489f028609693``,
-    état du 08/12 : P24-107 (#2472) écrit dans 39622E28|Text, à l'octet près, la valeur `fr` de
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``60364f183bcd4dff``,
+    état du 09/12 : P24-100 (#2471) écrit les 16 cellules de l'article 6 — `Teaser` et
+    `Content` de 8EC968E1, colonne `fr` et 7 traductions (+19 222 octets sur le registre ;
+    les deux rangées sont CONSERVÉES, la sortie suit de +19 222) ; avant : ``e60489f028609693``
+    (P24-107 (#2472) écrit dans 39622E28|Text, à l'octet près, la valeur `fr` de
     22735AB5|Text — les deux entités servent la même page d'accueil, la seconde était restée au
     texte d'avant la réécriture (-136 octets, une seule cellule, rangée conservée : la sortie
     suit de -136) ; avant : ``38ac3d526acc67f3`` (P24-104 (#2472) applique la typographie fr au
@@ -47,19 +50,28 @@ Auto-checks (each one a STOP, exit non nul) :
   - l'aller-retour du parse est identique.
 
 Empreinte de sortie attendue (P24-109, 10/12) :
-  sha256 = 6d61f7c84a33d0ee1a5aca0fa3a14e8d36fb5d81d617a0ed2a7a7383f1699fbb (1 091 983 octets),
-  673 -> 3 -> 670. L'empreinte d'ENTRÉE ne bouge pas : le grain ne touche aucun octet du
-  registre officiel, seule la dérivation change.
+  sha256 = 6fa7a1e8e464601474e69d82f81a970a42f17c5d1899a9b86d452c5ce915a198 (1 111 205 octets),
+  673 -> 3 -> 670, sur l'entrée ``60364f18…`` (1 113 822 octets — l'entrée a bougé le 09/12
+  par P24-100, #2571 : les 16 cellules de l'article 6 ; P24-109 ne touche, lui, aucun octet du
+  registre officiel, seule la dérivation change).
 Historique, une empreinte de sortie par empreinte d'entrée — et, depuis P24-109, par version de
 l'outil. Les entrées qui suivent la première ont été mesurées avec l'outil de leur époque, qui
 retirait les 21 rangées des 3 entités P&P : rejoué aujourd'hui, le même registre d'entrée donne
 une autre sortie.
-  - e60489f0… (1 094 600 octets) : P24-109 (#458 l.123, 10/12) — les 18 rangées de texte des
-    3 entités de lien Print and Play restent dans la dérivation (servies depuis W2-59,
-    #135 c.7498323959), leurs 3 rangées ``|Link`` restent retirées : sortie 1 085 322 ->
-    1 091 983 (+6 661) ; 673 -> 21 -> 652 devient 673 -> 3 -> 670 ; diff des deux dérivées :
-    18 rangées ajoutées, 0 retirée, 0 modifiée, 652 communes identiques ; les 16 cellules
-    ``-review`` autorisées sont inchangées (2 clés) ;
+  - 60364f18… (1 113 822 octets) : P24-100 (#2471, 09/12), l'entrée en tête. Mesurée avec
+    l'outil d'alors (21 rangées retirées) : sortie 1 085 322 -> 1 104 544 (+19 222),
+    673 -> 21 -> 652, contrôle cellule à cellule des deux dérivées : 16 cellules, les 16 du
+    grain. Rejouée avec l'outil P24-109 sur CETTE entrée : 1 104 544 -> 1 111 205 (+6 661),
+    673 -> 21 -> 652 devient 673 -> 3 -> 670 ; diff des deux dérivées (celle d master's règle
+    d'alors contre celle d'ici, sur la même entrée) : 18 rangées ajoutées, 0 retirée, 0
+    modifiée, 652 communes identiques, les 16 cellules ``-review`` autorisées inchangées
+    (2 clés) ;
+  - e60489f0… (1 094 600 octets) : P24-109 (#458 l.123, 10/12) sur l'entrée de P24-107 — les
+    18 rangées de texte des 3 entités de lien Print and Play restent dans la dérivation
+    (servies depuis W2-59, #135 c.7498323959), leurs 3 rangées ``|Link`` restent retirées :
+    sortie 1 085 322 -> 1 091 983 (+6 661) ; 673 -> 21 -> 652 devient 673 -> 3 -> 670 ; diff
+    des deux dérivées : 18 rangées ajoutées, 0 retirée, 0 modifiée, 652 communes identiques ;
+    les 16 cellules ``-review`` autorisées sont inchangées (2 clés) ;
   - e60489f0… (1 094 600 octets) : celle en tête, P24-107 (#2472, 08/12) — 39622E28|Text reçoit
     le texte `fr` de 22735AB5|Text (-136 octets) ; la cellule est dans une rangée CONSERVÉE :
     sortie 1 085 458 -> 1 085 322 (-136) ; 673 -> 21 -> 652 inchangé ; contrôle cellule à
@@ -132,6 +144,11 @@ une autre sortie.
     après le passage de la hauteur de l'iframe Brevo de 305 à 800 px dans les 16 cellules des deux rangées
     qui la portent (FB8362B1-…|Html et 1D949D90-…|Text ; 0 octet) — 673 -> 22 -> 651 inchangé, contrôle
     cellule à cellule de la dérivée : 16 cellules, les 16 du grain.
+  - 60364f18… (1 113 822 octets) : re-mesurée par po-2024 (P24-100, #2471, 09/12) après
+    l'écriture des 16 cellules de l'article 6 (`Teaser` et `Content` de 8EC968E1-…, colonne
+    `fr` et 7 traductions ; +19 222 octets) — les deux rangées sont CONSERVÉES ; 673 -> 21 ->
+    652 inchangé, contrôle cellule à cellule des deux dérivées (entrée d'avant vs d'après) :
+    16 cellules, les 16 du grain, aucune autre. Sortie : bf261cc0… (1 104 544 octets).
   - e60489f0… (1 094 600 octets) : re-mesurée par po-2024 (P24-107, 08/12) après l'écriture, à
     l'octet près, du texte `fr` de `22735AB5-…|Text` dans `39622E28-…|Text` (-136 octets) — les
     deux entités servent la même page d'accueil ; 673 -> 21 -> 652 inchangé, contrôle cellule à
@@ -143,7 +160,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == 'e60489f028609693', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == '60364f183bcd4dff', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]

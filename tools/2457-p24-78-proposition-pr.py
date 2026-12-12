@@ -37,6 +37,13 @@ CE QU'IL GARANTIT, ET COMMENT
      colonne qui apparait plusieurs fois dans l'en-tete, rend la cellule visee ambigue :
      refus nomme. Un doublon NON vise ne bloque pas — il ne rend aucune cellule visee
      ambigue. Et `votes` est un entier : un booleen est refuse (en Python, `True` vaut 1).
+  8. LA CLE ET L'ETAT, AVANT TOUTE LECTURE DU CSV. Une proposition sans cle (`pk` vide)
+     est refusee par son nom : elle ecrirait dans l'enregistrement qui n'a PAS de cle,
+     sans que personne l'ait designe. Une proposition dont l'etat n'est ni absent, ni
+     « threshold-reached », ni « open » est refusee : une proposition close, ou dont la
+     PR est deja ouverte, n'a plus a etre ecrite. Les deux gardes ont chacune leur cas
+     et leur mutant dans la suite (P24-110, 2026-12-10 : l'une n'avait pas de temoin,
+     l'autre n'existait pas).
 
 CE QU'IL NE FAIT PAS
   - Aucune ecriture GitHub, aucun `git` obligatoire (le numstat est imprime s'il est
@@ -365,6 +372,13 @@ def plan(props: list[dict], repo: str, min_votes: int, open_prs: set[str]):
         if ds not in DATASETS:
             refus.append(f"REFUS {label(p)} : jeu inconnu (connus : {', '.join(DATASETS)})")
             continue
+        # Une cle vide ne designe personne. Sans ce refus, elle trouve par accident
+        # l'enregistrement dont la cellule de cle est vide, et ecrit dedans (constat 8.2
+        # de la contre-revue po-2023 du 2026-12-09, c.7549338376).
+        if not str(p["pk"]).strip():
+            refus.append(f"REFUS {label(p)} : cle vide — la proposition ne designe "
+                         f"aucun enregistrement")
+            continue
         votes = p.get("votes", 0)
         # `bool` est une sous-classe d'int : sans ce cas, `true` vaudrait 1 vote.
         if isinstance(votes, bool) or not isinstance(votes, int):
@@ -373,8 +387,12 @@ def plan(props: list[dict], repo: str, min_votes: int, open_prs: set[str]):
         if votes < min_votes:
             refus.append(f"REFUS {label(p)} : {votes} vote(s), seuil {min_votes} non franchi")
             continue
+        # Un etat PREVU par le modele, mais ou la proposition n'a plus a s'ecrire (close,
+        # rejetee, PR deja ouverte), se dit « non proposable » : « inattendu » laissait croire
+        # a une valeur hors modele (P24-115, lecture du merger de #2575, c.7575111767).
         if p.get("state") not in (None, "threshold-reached", "open"):
-            refus.append(f"REFUS {label(p)} : etat « {p.get('state')} » inattendu")
+            refus.append(f"REFUS {label(p)} : etat « {p.get('state')} » non proposable "
+                         f"(acceptes : open, threshold-reached, sans etat)")
             continue
         if ds in open_prs:
             refus.append(f"REFUS {label(p)} : une PR CSV est deja ouverte sur {ds} "
