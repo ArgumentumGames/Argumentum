@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Contrat de la copie d'exécution du registre EAV (#458, P23-30) - stdlib, hors ligne.
+"""Contrat de la copie d'exécution du registre EAV (#458, P23-30, P24-109) - stdlib, hors ligne.
 
-    python tools/test_458-derive-run-registry.py
+    python -I tools/test_458-derive-run-registry.py
 
 POURQUOI CE FICHIER EXISTE. L'arbitrage ai-01 du 22/11 (option iii) interdit qu'une
 URL de pré-release atteigne le site : l'apply du staging se fait sur une COPIE
@@ -12,41 +12,79 @@ sur le registre intact. Ce test éprouve l'outil ``458-derive-run-registry.py``
 contre le registre committé, sans toucher à la base.
 
 CE QUI EST ÉPINGLÉ :
-  1. Le registre officiel committé passe : 673 corps -> 21 retirées -> 652
+  1. Le registre officiel committé passe : 673 corps -> 3 retirées -> 670
      conservées, et l'empreinte de sortie est EXACTEMENT celle mesurée sur le
-     registre committé (``bf261cc0…``, 1 104 544 octets depuis P24-100 (#2471) le 09/12 —
-     16 cellules de l'article 6, +19 222 octets, les deux rangées conservées ;
-     avant ``1ab5d009…``, 1 085 322 octets (P24-107 (#2472) le 08/12) ;
-     avant ``e96671d6…``, 1 085 458 octets (P24-104) ; ``e4db39b2…``, 1 085 058 octets
-     depuis P24-95 (#2472) le 06/12 ;
-     avant ``f22e43ca…``, 1 083 600 octets (W2-52, #2471, 06/12) ;
-     ``8b6e9136…``, 1 083 600 octets (P24-83 suite, #2472, 04/12) ;
-     ``6e30b8c4…``, 1 083 600 octets (P24-83, #2472, 03/12) ;
-     ``9f13c45b…``, 1 083 600 octets (P24-82, #2173, 02/12) ;
-     ``0890b5f5…``, 1 083 582 octets (P24-81, 02/12) ; ``d920e65d…``, 1 081 676 octets (P24-73, 01/12) ;
-     ``2d8eb368…`` (P24-65, 29/11) ;
-     ``03bb92ae…``, 1 187 152 octets depuis #2399 le 26/11 ;
-     ``ef3eaa6a…``, 1 187 696 octets ; ``a130a663…``, 1 166 868 octets avant
-     l'append P23-36 du 25/11 ; ``92bf1e06…``, 1 166 864 octets avant la correction
-     typographique P24-32 du 24/11) - toute dérive du registre officiel rougit ici
-     AVANT d'atteindre le staging.
-  2. Les 21 clés retirées sont nommées : les 3 entités P&P absentes de prod
-     (7 champs chacune). Jusqu'à P24-73 : 22, avec la ligne ``6A24AE92-…|Link``.
-  3. La carte 6A24AE92 garde TOUS ses champs, ``Link`` compris depuis P24-81 : la
-     décision de coordination du 02/12 (#135 c.7345303588) prévoit le passage de la
-     page sur la pré-version v2.1.0-review ; ce test ne réalise aucun déploiement.
-  4. Seules les 16 URL autorisées des deux cartes de téléchargement contiennent
+     registre committé (``6fa7a1e8…``, 1 111 205 octets depuis P24-109 (#458
+     l.123) le 10/12 sur l'entrée de P24-100 ; avant ``bf261cc0…``, 1 104 544
+     octets (P24-100, #2471, 09/12, règle d'alors : 21 rangées retirées) ;
+     ``6d61f7c8…``, 1 091 983 (P24-109, 10/12, sur l'entrée de P24-107) ;
+     ``1ab5d009…``, 1 085 322 (P24-107, 08/12) ;
+     ``e96671d6…``, 1 085 458 (P24-104) ; ``e4db39b2…``, 1 085 058 (P24-95) ;
+     ``f22e43ca…``, 1 083 600 (W2-52) ; ``8b6e9136…`` (P24-83 suite) ;
+     ``6e30b8c4…`` (P24-83) ; ``9f13c45b…`` (P24-82) ; ``0890b5f5…``, 1 083 582
+     (P24-81) ; ``d920e65d…``, 1 081 676 (P24-73) ; ``2d8eb368…`` (P24-65) ;
+     ``03bb92ae…``, 1 187 152 (#2399) ; ``ef3eaa6a…``, 1 187 696 ;
+     ``a130a663…``, 1 166 868 (P23-36) ; ``92bf1e06…``, 1 166 864 (P24-32)) -
+     toute dérive du registre officiel rougit ici AVANT d'atteindre le staging.
+     L'empreinte d'ENTRÉE ne bouge que si le registre est réécrit (c'est arrivé
+     le 09/12 : P24-100, #2571, 16 cellules de l'article 6) ; P24-109, lui,
+     change la dérivation, pas le registre.
+  2. Les 3 clés retirées sont nommées : les ``|Link`` des 3 entités Print and
+     Play - les seules rangées qui, pour ces cartes, portent une URL de
+     pré-release. Historique : 21 (les 3 entités entières, 7 champs chacune) de
+     P24-73 à P24-107 ; 22 avant, avec la ligne ``6A24AE92-…|Link``.
+  3. P24-109 : la dérivée CONTIENT les 3 ``|Description`` des 3 entités, dans
+     leurs 8 langues, identiques au registre officiel (mêmes empreintes fr que
+     la fiche P24-103 et ``tools/2495-six-pages-fr-check.py``). Un mutant qui
+     les retire rougit - les trois ensemble, et chacune prise seule.
+  4. P24-109 : aucune autre rangée ne change. La dérivée est le registre officiel
+     moins exactement ces 3 rangées ; contre la dérivée d'avant (reconstruite
+     ici sans l'outil, et dont l'empreinte retrouve l'ancienne épingle
+     ``bf261cc0…``, la sortie de master sur ce même registre) : 18 rangées
+     ajoutées, 0 retirée, 652 communes identiques, dans le même ordre.
+  5. P24-109 : les liens d'avant la release n'entrent PAS. Un mutant qui garde
+     les ``|Link`` des 3 entités (ou qui ne retire rien) est refusé par la garde
+     des URL - STOP nommé, aucune sortie écrite ; la même mutation, garde
+     neutralisée, dérive une copie à 40 cellules ``-review``, et c'est alors la
+     règle 6, seule, qui le voit.
+  6. Seules les 16 URL autorisées des deux cartes de téléchargement contiennent
      ``-review`` dans la sortie - chacune exacte, dans la colonne de sa langue.
-  5. Contrôle inverse : une entrée qui n'est pas le registre officiel (un octet
+     La carte 6A24AE92 garde TOUS ses champs, ``Link`` compris depuis P24-81 :
+     la décision de coordination du 02/12 (#135 c.7345303588) prévoit le passage
+     de la page sur la pré-version v2.1.0-review ; ce test ne réalise aucun
+     déploiement.
+  7. Contrôle inverse : une entrée qui n'est pas le registre officiel (un octet
      muté) est refusée par l'épinglage d'empreinte d'entrée - exit non nul, jamais
      une copie dérivée d'un faux registre.
-  6. Une URL ``-review`` non autorisée est un STOP nommé : sur une autre ligne
-     conservée ; sur les deux cartes, l'URL de l'autre carte, celle d'une autre
-     langue, l'URL exacte plus un espace ; ``-review`` hors colonne de langue.
-     Contrôle inverse : la MÊME mutation, la garde neutralisée dans une copie du
-     dérivateur, dérive - le refus vient bien de cette garde. L'empreinte d'entrée
-     de la copie est réépinglée sur le registre muté : sans cela, le STOP viendrait
-     de l'empreinte d'entrée et n'éprouverait pas la garde des URL.
+  8. Une URL ``-review`` non autorisée est un STOP nommé : sur une autre ligne
+     conservée, y compris une rangée de texte des 3 entités - rangées que la
+     garde ne voyait pas avant P24-109 ; sur les deux cartes, l'URL de l'autre
+     carte, celle d'une autre langue, l'URL exacte plus un espace ; ``-review``
+     hors colonne de langue. Contrôle inverse : la MÊME mutation, la garde
+     neutralisée dans une copie du dérivateur, dérive - le refus vient bien de
+     cette garde. L'empreinte d'entrée de la copie est réépinglée sur le registre
+     muté : sans cela, le STOP viendrait de l'empreinte d'entrée et n'éprouverait
+     pas la garde des URL.
+  9. Une cellule d'une rangée RETIRÉE n'entre pas dans la copie, même mutée :
+     l'URL d'un ``|Link`` des 3 entités remplacée par une autre, la sortie est
+     identique à l'octet à celle du registre officiel - garde active ou
+     neutralisée.
+  10. Les épingles INTERNES du dérivateur ont leur pouvoir, elles aussi : un
+     prédicat qui retire une ``|Description`` de plus que ne le disent ses
+     épingles est arrêté par l'outil lui-même, et l'arrêt nomme l'épingle qui a
+     parlé (présence, périmètre). Contrôle : la même forme de mutant sur une
+     rangée ``|Title`` passe les épingles internes - c'est la règle 4 qui la voit.
+
+LES MUTANTS RÉÉPINGLENT L'OUTIL - SAUF LE TÉMOIN DES ÉPINGLES. Qui change le
+prédicat de retrait change, dans le même commit, les épingles internes du
+dérivateur (P24-109 l'a fait : le périmètre et la présence des
+``|Description``). Une copie mutante des règles 5 et 6 réépingle donc ces
+épingles sur SON périmètre : sans cela, le refus viendrait d'elles, et le rouge
+n'éprouverait aucune règle de ce contrat. La règle 10 fait l'inverse, et ne les
+touche pas : c'est le témoin de ces épingles, sans lequel on pourrait les
+retirer de l'outil sans que rien ne rougisse. Les règles 3, 4, 5 et 6 sont des
+fonctions de ce fichier, appliquées à la sortie saine (aucune violation) et à
+chaque sortie mutante (les violations nommées).
 """
 import csv
 import hashlib
@@ -62,24 +100,102 @@ TOOL = HERE / "458-derive-run-registry.py"
 REGISTRY = HERE.parent / "docs" / "dnn-localization" / "eav-content.csv"
 
 OFFICIAL_IN = "60364f183bcd4dff"
-EXPECTED_OUT_SHA = "bf261cc03328b2b8bffb2cfbd50e75f768be3bf23133eccaf6a1295b3f84cfcb"
-EXPECTED_OUT_BYTES = 1104544
+EXPECTED_OUT_SHA = "6fa7a1e8e464601474e69d82f81a970a42f17c5d1899a9b86d452c5ce915a198"
+EXPECTED_OUT_BYTES = 1111205
+# La dérivée d'avant P24-109, reconstruite dans ce test sans passer par l'outil :
+# elle doit retrouver cette épingle - le témoin qui valide la reconstruction.
+# C'est la sortie de master sur CE registre (règle d'alors : 21 rangées retirées).
+PREVIOUS_OUT_SHA = "bf261cc03328b2b8bffb2cfbd50e75f768be3bf23133eccaf6a1295b3f84cfcb"
+PREVIOUS_OUT_BYTES = 1104544
 
-MISSING_ENTITIES = {
-    "494AB453-EC8B-4372-A6F7-A4A13A142153",
-    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC",
-    "AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F",
+PP_ENTITIES = (
+    "494AB453-EC8B-4372-A6F7-A4A13A142153",   # cartes scénario, P&P complète
+    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC",   # cartes scénario, P&P allégée
+    "AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F",   # cartes d'arguments fallacieux, P&P complète
+)
+PP_LINK_KEYS = frozenset(g + "|Link" for g in PP_ENTITIES)
+PP_TEXT_FIELDS = ("Description", "Icon", "Image", "LinkText", "Title", "Window")
+# sha256[:16] du texte `fr`, longueur en caractères, longueur en octets UTF-8.
+# Mêmes épingles que docs/dnn-localization/2472-p24-103-libelles-deux-jeux-2026-12-07.md
+# (§ 4, DIGEST_FR_KEPT) et tools/2495-six-pages-fr-check.py.
+DESCRIPTION_FR = {
+    "494AB453-EC8B-4372-A6F7-A4A13A142153": ("00f2616244357f20", 130, 135),
+    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC": ("d592cdbbaec20da7", 398, 423),
+    "AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F": ("00f2616244357f20", 130, 135),
 }
+LANGS = ("fr", "en", "ru", "pt", "es", "ar", "fa", "zh")
+
 EXISTING_CARD = "6A24AE92-8177-44EF-841B-6A7C41937597"
 A0_CARD = "C50AC298-0283-46F8-A86D-72E5115F7BF5"
-LANGS = ("fr", "en", "ru", "pt", "es", "ar", "fa", "zh")
 BASE = "https://github.com/ArgumentumGames/Argumentum/releases/download/v2.1.0-review/"
 URL = {"Light": BASE + "Argumentum_TarotCards_Print.Play_Light_A4_",
        "A0": BASE + "Argumentum_Fallacies_Web_A0_"}
+URL_PREFIX = {f"{EXISTING_CARD}|Link": "Argumentum_TarotCards_Print.Play_Light_A4_",
+              f"{A0_CARD}|Link": "Argumentum_Fallacies_Web_A0_"}
+EXPECTED_URLS = {(k, lang): BASE + URL_PREFIX[k] + lang + ".pdf"
+                 for k in URL_PREFIX for lang in LANGS}
 STOP_URL = "STOP: unauthorized -review cell"
-# La ligne de garde du dérivateur, et sa forme neutralisée (mutant).
+
+# Ancres du dérivateur, repérées par le DÉBUT de leur ligne - pas par leur texte
+# entier : l'outil peut être reformulé sans casser le contrat. Une ancre absente
+# n'est pas une erreur de plomberie : la règle qu'elle servait rougira d'elle-même.
+L_DROP = "drop = lambda r:"
+L_PERIMETER = "assert len(body) == 673"
+L_DESCRIPTION = "assert sum(1 for r in kept if r[gi].upper() in ENTITES_PP"
 GUARD_HEAD = "assert (r[ki] in allowed and lang in langs and"
 GUARD_HEAD_OFF = "assert (True or r[ki] in allowed and lang in langs and"
+
+OFFICIAL = list(csv.reader(io.StringIO(REGISTRY.read_bytes().decode("utf-8"), newline="")))
+HDR, BODY = OFFICIAL[0], OFFICIAL[1:]
+KI = HDR.index("key")
+GI = HDR.index("entity_guid")
+FI = HDR.index("field")
+BY_KEY = {r[KI]: r for r in BODY}
+assert len(BODY) == 673
+
+
+def serialize(rows):
+    buf = io.StringIO(newline="")
+    csv.writer(buf, lineterminator="\r\n").writerows(rows)
+    return buf.getvalue().encode("utf-8")
+
+
+def violations_descriptions(rows):
+    """Règle 3 : les 3 |Description des 3 entités P&P, présentes et identiques au registre."""
+    present = {r[rows[0].index("key")]: r for r in rows[1:]}
+    out = []
+    for guid in PP_ENTITIES:
+        k = guid + "|Description"
+        if k not in present:
+            out.append("absente : " + k)
+        elif present[k] != BY_KEY[k]:
+            out.append("différente du registre : " + k)
+    return out
+
+
+def violations_perimeter(rows):
+    """Règle 4 : la dérivée est le registre officiel moins EXACTEMENT les 3 |Link P&P."""
+    attendu = [HDR] + [r for r in BODY if r[KI] not in PP_LINK_KEYS]
+    return [] if rows == attendu else \
+        ["la dérivée n'est pas le registre officiel moins exactement les 3 |Link P&P"]
+
+
+def violations_liens_pp(rows):
+    """Règle 5 : les |Link des 3 entités P&P ne sont pas dans la copie."""
+    present = {r[rows[0].index("key")] for r in rows[1:]}
+    return sorted(k for k in present if k in PP_LINK_KEYS)
+
+
+def violations_review(rows):
+    """Règle 6 : seules les 16 URL exactes des deux cartes contiennent -review."""
+    hdr, body = rows[0], rows[1:]
+    seen = {(r[hdr.index("key")], hdr[i]): c for r in body for i, c in enumerate(r) if "-review" in c}
+    extra = sorted(k for k in seen if k not in EXPECTED_URLS)
+    missing = sorted(k for k in EXPECTED_URLS if k not in seen)
+    wrong = sorted(k for k in seen if k in EXPECTED_URLS and seen[k] != EXPECTED_URLS[k])
+    return ([f"URL -review en trop : {k[0]}|{k[1]}" for k in extra]
+            + [f"URL autorisée manquante : {k[0]}|{k[1]}" for k in missing]
+            + [f"URL autorisée altérée : {k[0]}|{k[1]}" for k in wrong])
 
 
 def run_tool(src, dst, tool=TOOL):
@@ -94,10 +210,70 @@ def read_rows(raw):
 
 
 def write_registry(path, rows):
-    buf = io.StringIO(newline="")
-    csv.writer(buf, lineterminator="\r\n").writerows(rows)
-    path.write_bytes(buf.getvalue().encode("utf-8"))
-    return buf.getvalue().encode("utf-8")
+    path.write_bytes(serialize(rows))
+    return path.read_bytes()
+
+
+def derive_tool(tool_src):
+    """Joue une COPIE du dérivateur sur le registre officiel (l'empreinte d'entrée est la sienne)."""
+    with tempfile.TemporaryDirectory() as td:
+        td = pathlib.Path(td)
+        tool, dst = td / "derive.py", td / "out.csv"
+        tool.write_text(tool_src, encoding="utf-8", newline="")
+        proc = run_tool(REGISTRY, dst, tool)
+        return proc, (dst.read_bytes() if dst.exists() else b"")
+
+
+def remplace_ligne(src, prefixe, texte):
+    """Remplace, dans la copie, LA ligne qui commence par ``prefixe``.
+
+    Zéro ligne trouvée : la copie reste telle quelle - c'est alors une RÈGLE du
+    contrat qui rougira, jamais la plomberie du test. Plus d'une ligne : STOP
+    (l'ambiguïté est un défaut). L'indentation de la ligne est conservée.
+    """
+    lignes = src.split("\n")
+    hits = [i for i, l in enumerate(lignes) if l.lstrip().startswith(prefixe)]
+    assert len(hits) <= 1, (prefixe, len(hits))
+    if hits:
+        l = lignes[hits[0]]
+        lignes[hits[0]] = l[:len(l) - len(l.lstrip())] + texte
+    return "\n".join(lignes)
+
+
+def ligne_de(src, prefixe):
+    """Numéro (à partir de 1) de la ligne qui commence par ``prefixe``, ``None`` si absente."""
+    lignes = src.split("\n")
+    hits = [i for i, l in enumerate(lignes) if l.lstrip().startswith(prefixe)]
+    assert len(hits) <= 1, (prefixe, len(hits))
+    return hits[0] + 1 if hits else None
+
+
+def mutant_tool(drop=None, gone=None, description_pin=None, guard_on=True):
+    """Une copie du dérivateur, son PRÉDICAT DE RETRAIT et/ou ses épingles remplacés.
+
+    Un argument resté ``None`` laisse la ligne correspondante de l'outil telle quelle.
+
+    Les épingles internes (périmètre, présence des |Description) peuvent être
+    réépinglées sur le périmètre DU MUTANT : qui change le prédicat change
+    l'épingle dans le même commit (P24-109 l'a fait) ; sans les réépingler, le
+    refus viendrait d'elles, et le rouge n'éprouverait aucune règle du contrat.
+    Avec ``guard_on=False``, la garde des URL est neutralisée (contrôle inverse).
+    Renvoie la source de la copie, à jouer avec ``derive_tool``.
+    """
+    src = TOOL.read_text(encoding="utf-8")
+    if drop is not None:
+        src = remplace_ligne(src, L_DROP, drop)
+    if gone is not None:
+        src = remplace_ligne(src, L_PERIMETER,
+                             "assert len(body) == 673 and len(gone) == %d and len(kept) == %d"
+                             % (gone, 673 - gone))
+    if description_pin is not None:
+        src = remplace_ligne(src, L_DESCRIPTION,
+                             "assert sum(1 for r in kept if r[gi].upper() in ENTITES_PP "
+                             "and r[fi] == 'Description') == %d" % description_pin)
+    if not guard_on:
+        src = remplace_ligne(src, GUARD_HEAD, GUARD_HEAD_OFF)
+    return src
 
 
 def derive_mutated(mutate_cell, guard_on):
@@ -109,27 +285,24 @@ def derive_mutated(mutate_cell, guard_on):
 
     Renvoie (proc, octets de sortie — vides si rien n'a été écrit).
     """
-    raw = REGISTRY.read_bytes()
-    rows = read_rows(raw)
-    hdr, body = rows[0], rows[1:]
-    key_i = {k: i for i, k in enumerate(hdr)}
-    hits = [i for i, r in enumerate(body) if r[hdr.index("key")] == mutate_cell[0]]
+    rows = [r[:] for r in OFFICIAL]
+    key_i = {k: i for i, k in enumerate(HDR)}
+    hits = [i for i, r in enumerate(rows[1:]) if r[KI] == mutate_cell[0]]
     assert len(hits) == 1, (mutate_cell[0], len(hits))
-    row = body[hits[0]]
+    row = rows[1 + hits[0]]
     before = row[key_i[mutate_cell[1]]]
     row[key_i[mutate_cell[1]]] = mutate_cell[2]
     assert row[key_i[mutate_cell[1]]] != before
     tool_src = TOOL.read_text(encoding="utf-8")
-    assert tool_src.count("== '%s'" % OFFICIAL_IN) == 1
-    assert tool_src.count(GUARD_HEAD) == 1
     with tempfile.TemporaryDirectory() as td:
         td = pathlib.Path(td)
         src, dst, tool = td / "mutated.csv", td / "out.csv", td / "derive.py"
         mutated = write_registry(src, rows)
         pinned = hashlib.sha256(mutated).hexdigest()[:16]
-        tool_src = tool_src.replace("== '%s'" % OFFICIAL_IN, "== '%s'" % pinned)
+        if tool_src.count("== '%s'" % OFFICIAL_IN) == 1:
+            tool_src = tool_src.replace("== '%s'" % OFFICIAL_IN, "== '%s'" % pinned)
         if not guard_on:
-            tool_src = tool_src.replace(GUARD_HEAD, GUARD_HEAD_OFF)
+            tool_src = remplace_ligne(tool_src, GUARD_HEAD, GUARD_HEAD_OFF)
         tool.write_text(tool_src, encoding="utf-8", newline="")
         proc = run_tool(src, dst, tool)
         return proc, (dst.read_bytes() if dst.exists() else b"")
@@ -143,6 +316,7 @@ class DeriveRunRegistryContract(unittest.TestCase):
         cls.out = pathlib.Path(cls._tmp.name) / "run.csv"
         cls.proc = run_tool(REGISTRY, cls.out)
         cls.out_bytes = cls.out.read_bytes() if cls.out.exists() else b""
+        cls.rows = read_rows(cls.out_bytes) if cls.out_bytes else []
 
     @classmethod
     def tearDownClass(cls):
@@ -154,39 +328,119 @@ class DeriveRunRegistryContract(unittest.TestCase):
         self.assertIn(f"output sha256 {EXPECTED_OUT_SHA}", self.proc.stdout)
         self.assertEqual(len(self.out_bytes), EXPECTED_OUT_BYTES)
         self.assertEqual(hashlib.sha256(self.out_bytes).hexdigest(), EXPECTED_OUT_SHA)
+        # l'empreinte d'ENTRÉE n'a pas bougé : le grain change la dérivation, pas le registre.
+        self.assertIn("removed 3", self.proc.stdout)
+        self.assertIn("kept rows 670", self.proc.stdout)
 
-    def test_2_exactly_21_rows_dropped_and_652_kept(self):
-        self.assertIn("removed 21", self.proc.stdout)
-        self.assertIn("kept rows 652", self.proc.stdout)
-        rows = list(csv.reader(io.StringIO(self.out_bytes.decode("utf-8"), newline="")))
-        body = rows[1:]
-        self.assertEqual(len(body), 652)
-        keys = {r[rows[0].index("key")] for r in body}
-        for guid in MISSING_ENTITIES:
-            self.assertFalse(any(k.startswith(guid) for k in keys), guid)
-        # P24-81 : la ligne Link de la carte existante est conservée.
+    def test_2_exactly_the_3_link_rows_are_dropped_and_670_kept(self):
+        self.assertEqual(len(self.rows) - 1, 670)
+        keys = {r[KI] for r in self.rows[1:]}
+        for k in PP_LINK_KEYS:
+            self.assertNotIn(k, keys, k)
+            self.assertIn(f"  - {k}", self.proc.stdout)
+        for guid in PP_ENTITIES:
+            kept_fields = sorted(k.split("|")[1] for k in keys if k.startswith(guid))
+            self.assertEqual(kept_fields, sorted(PP_TEXT_FIELDS), guid)
+        # P24-81 : la carte existante et la carte A0 gardent leurs Link.
         self.assertIn(f"{EXISTING_CARD}|Link", keys)
         self.assertIn(f"{A0_CARD}|Link", keys)
 
-    def test_3_existing_card_keeps_all_its_fields(self):
-        rows = list(csv.reader(io.StringIO(self.out_bytes.decode("utf-8"), newline="")))
-        keys = {r[rows[0].index("key")] for r in rows[1:]}
-        kept_fields = sorted(k.split("|")[1] for k in keys if k.startswith(EXISTING_CARD))
-        self.assertIn("LinkText", kept_fields)
-        # P24-81 : le lien lui-même est conservé pour le passage prévu à la pré-version.
-        self.assertIn("Link", kept_fields)
+    def test_3_the_3_descriptions_are_in_the_copy_identical_to_the_registry(self):
+        # contrôle : la règle ne rougit pas sur la sortie saine.
+        self.assertEqual(violations_descriptions(self.rows), [])
+        hdr = self.rows[0]
+        for guid, (sha16, chars, nbytes) in DESCRIPTION_FR.items():
+            k = guid + "|Description"
+            self.assertIn(k, BY_KEY, f"{k} absente du registre officiel ?")
+            r = next(r for r in self.rows[1:] if r[hdr.index("key")] == k)
+            self.assertEqual(r, BY_KEY[k], k)
+            v = r[hdr.index("fr")]
+            self.assertEqual(hashlib.sha256(v.encode("utf-8")).hexdigest()[:16], sha16, k)
+            self.assertEqual(len(v), chars, k)
+            self.assertEqual(len(v.encode("utf-8")), nbytes, k)
+            for lang in LANGS:
+                self.assertTrue(r[hdr.index(lang)], (k, lang))
 
-    def test_4_only_the_16_authorized_prerelease_urls_survive(self):
-        rows = list(csv.reader(io.StringIO(self.out_bytes.decode("utf-8"), newline="")))
-        hdr, body = rows[0], rows[1:]
+    def test_4_nothing_else_changes_official_minus_exactly_3_rows(self):
+        self.assertEqual(violations_perimeter(self.rows), [])
+        # la dérivée d'avant P24-109, reconstruite sans l'outil : registre moins
+        # les 21 rangées des 3 entités. Le témoin : elle retrouve son épingle.
+        prev = [HDR] + [r for r in BODY if r[GI].upper() not in PP_ENTITIES]
+        prev_bytes = serialize(prev)
+        self.assertEqual(hashlib.sha256(prev_bytes).hexdigest(), PREVIOUS_OUT_SHA)
+        self.assertEqual(len(prev_bytes), PREVIOUS_OUT_BYTES)
+        old_body = [tuple(r) for r in prev[1:]]
+        new_body = [tuple(r) for r in self.rows[1:]]
+        added = [r for r in new_body if r not in set(old_body)]
+        removed = [r for r in old_body if r not in set(new_body)]
+        common = [r for r in old_body if r in set(new_body)]
+        self.assertEqual((len(added), len(removed), len(common)), (18, 0, 652))
+        self.assertEqual([r for r in new_body if r in set(old_body)], old_body)
+        champs = {}
+        for r in added:
+            champs[r[FI]] = champs.get(r[FI], 0) + 1
+        self.assertEqual(champs, {f: 3 for f in PP_TEXT_FIELDS})
+        # les 18 ajoutées sont identiques, cellule à cellule, au registre officiel.
+        for r in added:
+            self.assertEqual(tuple(BY_KEY[r[KI]]), r, r[KI])
+
+    def test_5_links_cannot_enter_the_url_guard_refuses_them(self):
+        mutants = [
+            # garde les |Link des 3 entités, retire leurs 18 rangées de texte.
+            ("M_LIENS_SEULS",
+             "drop = lambda r: r[gi].upper() in ENTITES_PP and r[fi] != CHAMP_LIEN", 18, 0),
+            # ne retire rien du tout : tout entre, liens compris.
+            ("M_RIEN_RETIREE", "drop = lambda r: False", 0, 3),
+        ]
+        for name, drop, gone, pin in mutants:
+            with self.subTest(mutant=name):
+                proc, out = derive_tool(mutant_tool(drop, gone, pin))
+                self.assertNotEqual(proc.returncode, 0, name)
+                self.assertIn(STOP_URL, proc.stderr)
+                self.assertEqual(out, b"")
+                # contrôle inverse : la garde neutralisée, ça dérive - et les
+                # règles du contrat seules le voient (24 cellules en trop).
+                proc, out = derive_tool(mutant_tool(drop, gone, pin, guard_on=False))
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                rows = read_rows(out)
+                self.assertEqual(violations_liens_pp(rows), sorted(PP_LINK_KEYS))
+                self.assertEqual(len(violations_review(rows)), 24)
+                self.assertNotEqual(hashlib.sha256(out).hexdigest(), EXPECTED_OUT_SHA)
+
+    def test_6_mutant_removing_the_descriptions_goes_red(self):
+        # le mutant du grain d'avant : toutes les rangées des 3 entités.
+        proc, out = derive_tool(mutant_tool("drop = lambda r: r[gi].upper() in ENTITES_PP", 21, 0))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        rows = read_rows(out)
+        v = violations_descriptions(rows)
+        self.assertEqual(len(v), 3)
+        self.assertTrue(all(x.startswith("absente") for x in v), v)
+        self.assertNotEqual(violations_perimeter(rows), [])
+        self.assertEqual(violations_liens_pp(rows), [])
+        self.assertEqual(violations_review(rows), [])
+        self.assertNotEqual(hashlib.sha256(out).hexdigest(), EXPECTED_OUT_SHA)
+        # une seule |Description retirée : une seule violation, et elle est nommée.
+        for guid in PP_ENTITIES:
+            drop = ("drop = lambda r: r[ki] == '%s|Description' or "
+                    "(r[gi].upper() in ENTITES_PP and r[fi] == CHAMP_LIEN)" % guid)
+            with self.subTest(mutant=f"M_UNE_DESCRIPTION_RETIREE:{guid[:8]}"):
+                proc, out = derive_tool(mutant_tool(drop, 4, 2))
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                rows = read_rows(out)
+                v = violations_descriptions(rows)
+                self.assertEqual(len(v), 1)
+                self.assertIn(guid + "|Description", v[0])
+                self.assertNotEqual(violations_perimeter(rows), [])
+                self.assertNotEqual(hashlib.sha256(out).hexdigest(), EXPECTED_OUT_SHA)
+
+    def test_7_only_the_16_authorized_prerelease_urls_survive(self):
+        self.assertEqual(violations_review(self.rows), [])
+        hdr, body = self.rows[0], self.rows[1:]
         seen = {(r[hdr.index("key")], hdr[i]): c for r in body for i, c in enumerate(r) if "-review" in c}
-        prefixes = {f"{EXISTING_CARD}|Link": "Argumentum_TarotCards_Print.Play_Light_A4_",
-                    f"{A0_CARD}|Link": "Argumentum_Fallacies_Web_A0_"}
-        expected = {(k, lang): BASE + prefixes[k] + lang + ".pdf"
-                    for k in prefixes for lang in LANGS}
-        self.assertEqual(seen, expected)
+        self.assertEqual(len(seen), 16)
+        self.assertEqual({k[0] for k in seen}, set(URL_PREFIX))
 
-    def test_5_inverse_control_mutated_input_is_refused(self):
+    def test_8_inverse_control_mutated_input_is_refused(self):
         raw = REGISTRY.read_bytes()
         # Un octet muté dans une cellule conservée (ajout d'un espace en fin de
         # dernière ligne) : ce n'est plus le registre officiel -> STOP, exit non nul.
@@ -200,26 +454,73 @@ class DeriveRunRegistryContract(unittest.TestCase):
             self.assertIn("STOP", proc.stderr)
             self.assertFalse(dst.exists(), "aucune sortie ne doit être écrite")
 
-    def test_6_review_non_autorise_est_refuse_et_la_garde_est_necessaire(self):
-        rows = read_rows(REGISTRY.read_bytes())
-        hdr, body = rows[0], rows[1:]
-        key, guid = hdr.index('key'), hdr.index('entity_guid')
-        other = next(r[key] for r in body if r[guid].upper() not in MISSING_ENTITIES
-                     and r[key] not in (f'{EXISTING_CARD}|Link', f'{A0_CARD}|Link'))
-        cases = [(other, 'en', URL['A0'] + 'en.pdf'),
-                 (f'{A0_CARD}|Link', 'fr', URL['Light'] + 'fr.pdf'),
-                 (f'{A0_CARD}|Link', 'en', URL['A0'] + 'fr.pdf'),
-                 (f'{A0_CARD}|Link', 'fr', URL['A0'] + 'fr.pdf '),
-                 (f'{EXISTING_CARD}|Link', 'field_type', 'Hyperlink-review')]
+    def test_9_review_non_autorise_est_refuse_et_la_garde_est_necessaire(self):
+        other = next(r[KI] for r in BODY if r[GI].upper() not in PP_ENTITIES
+                     and r[KI] not in (f"{EXISTING_CARD}|Link", f"{A0_CARD}|Link"))
+        cases = [(other, "en", URL["A0"] + "en.pdf"),
+                 # P24-109 : une rangée de texte des 3 entités, que la garde ne
+                 # voyait pas avant (elle était retirée avant la garde).
+                 (PP_ENTITIES[0] + "|Description", "en", URL["A0"] + "en.pdf"),
+                 (f"{A0_CARD}|Link", "fr", URL["Light"] + "fr.pdf"),
+                 (f"{A0_CARD}|Link", "en", URL["A0"] + "fr.pdf"),
+                 (f"{A0_CARD}|Link", "fr", URL["A0"] + "fr.pdf "),
+                 (f"{EXISTING_CARD}|Link", "field_type", "Hyperlink-review")]
         for case in cases:
             with self.subTest(case=case):
                 proc, out = derive_mutated(case, guard_on=True)
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertIn(STOP_URL, proc.stderr)
-                self.assertEqual(out, b'')
+                self.assertEqual(out, b"")
                 proc, out = derive_mutated(case, guard_on=False)
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 self.assertTrue(out)
+
+    def test_10_a_mutated_cell_in_a_dropped_row_never_enters(self):
+        case = (PP_ENTITIES[0] + "|Link", "en", "https://example.invalid/anything-review.pdf")
+        for guard_on in (True, False):
+            with self.subTest(guard_on=guard_on):
+                proc, out = derive_mutated(case, guard_on=guard_on)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(hashlib.sha256(out).hexdigest(), EXPECTED_OUT_SHA)
+                self.assertEqual(len(out), EXPECTED_OUT_BYTES)
+
+    def test_11_the_tool_s_own_pins_stop_a_predicate_that_drops_a_description(self):
+        """Témoin des épingles INTERNES du dérivateur (règle 10).
+
+        Les tests 5 et 6 réépinglent ces épingles, pour que leur rouge vienne des
+        règles du contrat. Ici on ne les touche pas, ou une seule : l'outil doit
+        s'arrêter tout seul, et la trace doit nommer l'épingle qui a parlé.
+        """
+        une_description = ("drop = lambda r: r[ki] == '%s|Description' or "
+                           "(r[gi].upper() in ENTITES_PP and r[fi] == CHAMP_LIEN)" % PP_ENTITIES[0])
+        # (i) périmètre réépinglé sur le mutant, épingle de présence intacte :
+        #     c'est ELLE qui parle (la trace la nomme si la ligne existe encore).
+        src = mutant_tool(drop=une_description, gone=4)
+        proc, out = derive_tool(src)
+        self.assertNotEqual(proc.returncode, 0, "l'épingle de présence a laissé passer")
+        self.assertEqual(out, b"")
+        n = ligne_de(src, L_DESCRIPTION)
+        if n is not None:
+            self.assertIn(f"line {n},", proc.stderr)
+        # (ii) rien de réépinglé : c'est le périmètre qui parle, avec ses comptes.
+        src = mutant_tool(drop=une_description)
+        proc, out = derive_tool(src)
+        self.assertNotEqual(proc.returncode, 0, "l'épingle de périmètre a laissé passer")
+        self.assertEqual(out, b"")
+        self.assertIn("(673, 4, 669)", proc.stderr)
+        n = ligne_de(src, L_PERIMETER)
+        if n is not None:
+            self.assertIn(f"line {n},", proc.stderr)
+        # (iii) contrôle : une rangée |Title en plus, périmètre réépinglé - les
+        #       épingles internes ne voient rien (les 3 Description sont là) ;
+        #       c'est la règle 4 du contrat qui la voit.
+        un_titre = ("drop = lambda r: r[ki] == '%s|Title' or "
+                    "(r[gi].upper() in ENTITES_PP and r[fi] == CHAMP_LIEN)" % PP_ENTITIES[0])
+        proc, out = derive_tool(mutant_tool(drop=un_titre, gone=4))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        rows = read_rows(out)
+        self.assertEqual(violations_descriptions(rows), [])
+        self.assertNotEqual(violations_perimeter(rows), [])
 
 
 if __name__ == "__main__":
