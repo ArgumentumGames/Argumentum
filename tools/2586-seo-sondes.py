@@ -19,19 +19,38 @@ POURQUOI. Un « MESURÉ » qui n'est pas rejouable n'est pas une preuve. Les son
 contrôle inverse (elles voient les 9 alternates des accueils) ; elles ne relèvent ni la
 `meta description`, ni les pages d'articles. Cette sonde complète ce périmètre : pour
 chaque route donnée et chaque langue, elle relève la `meta description` (attribut
-`name="description"`, repli sur `og:description`) et le nombre de `<link rel="alternate">`.
+`name="description"`, repli sur `og:description`) et le nombre d'alternates de langue.
 
 CE QUE CELA FAIT (et ne fait pas)
     - Interroge le site public, en lecture seule : GET, `Accept-Encoding: identity`,
       aucune écriture, aucun envoi de donnée, aucun secret, aucun cookie.
-    - Par route et par langue : code HTTP, `meta description`, nombre d'alternates.
+    - Par route et par langue : code HTTP, URL finale et nombre de sauts, `meta
+      description`, nombre d'alternates de LANGUE (`hreflang`), nombre de `rel="alternate"`
+      tous genres (flux compris).
     - N'écrit rien dans le dépôt : la sortie est sur stdout, ou dans le fichier `--json`.
 
 CONDITION D'EXECUTION. Réseau vers le site public. `--self-test` est hors réseau : il
-éprouve l'extraction sur du HTML synthétique (description, alternates, repli og, et le
-piège « la chaîne `description` dans un <script> ne compte pas »).
+éprouve l'extraction sur du HTML synthétique (description, alternates de langue, flux RSS
+qui ne compte pas, repli og, et le piège « la chaîne `description` dans un <script> ne
+compte pas ») et le verdict de la passe.
 
-SORTIE. `0` : tout ce qui a été demandé l'a été. `1` : erreur d'argument.
+SORTIE. `0` : tout ce qui a été demandé l'a été, et chaque ligne a une mesure.
+`1` : une route a été refusée (chemin de fichiers) ou une ligne n'a pas de mesure
+(`status -1` — réseau, TLS, délai) : la passe n'a PAS mesuré, et le dit (`RESULT|ERREUR`).
+`2` : erreur d'argument (argparse : `--routes` absent, option inconnue).
+
+LIMITES MESURÉES (contre-revue structurelle du 12/12 — ce que la sonde ne voit pas)
+    - Le parseur est une REGEX, pas `html.parser` : un `content` contenant `>` rend
+      None, un `<meta>` commenté l'emporte sur l'`og:` en service, `data-name=` ou un
+      `data-content=` placé avant `content` rendent une fausse valeur, et un `<meta>`
+      écrit dans un `<script>` est lu. Aucune de ces formes n'a été cherchée sur le site.
+    - Le décodage est UTF-8 à remplacement fixe : le `charset` de la réponse n'est pas
+      respecté, et le nombre de caractères de remplacement n'est pas compté.
+    - Aucune pause ni réessai entre requêtes : la passe émet ses 64 requêtes d'affilée.
+    - L'User-Agent maquille un navigateur ; ce que le site sert à un autre UA n'est pas
+      mesuré.
+    - Le suivi de redirection est celui de `urllib` : `url_finale` est l'URL d'arrivée et
+      `sauts` le nombre de redirections suivies, pas la chaîne complète des sauts.
 """
 import argparse
 import io
@@ -50,18 +69,25 @@ CTX = ssl.create_default_context()
 
 
 def get(url, timeout=45):
-    """GET public, lecture seule. Rend (status, final_url, body)."""
+    """GET public, lecture seule. Rend (status, final_url, body, sauts).
+
+    `final_url` est l'URL APRÈS redirection : une route qui redirige vers l'accueil
+    serait sinon indiscernable d'une page propre (mesuré le 12/12 : `/en/Regles`
+    répond 302 vers `/en`, et la ligne relevée disait `status 200` avec la description
+    de l'accueil, sans trace du saut). `sauts` compte les redirections suivies.
+    """
     req = urllib.request.Request(url, headers={
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) sonde-2586",
         "Accept-Encoding": "identity",
     })
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=CTX) as r:
-            return r.status, r.geturl(), r.read().decode("utf-8", "replace")
+            sauts = len(getattr(r, "redirect_dict", {}) or {})
+            return r.status, r.geturl(), r.read().decode("utf-8", "replace"), sauts
     except urllib.error.HTTPError as e:
-        return e.code, url, e.read().decode("utf-8", "replace")
+        return e.code, url, e.read().decode("utf-8", "replace"), 0
     except Exception as e:  # pragma: no cover - reseau
-        return -1, url, "ERR %s" % e
+        return -1, url, "ERR %s" % e, 0
 
 
 def meta_description(body):
@@ -82,9 +108,59 @@ def meta_description(body):
     return None
 
 
+def _link_tags(body):
+    """Les balises `<link ...>` du document."""
+    return re.findall(r"<link\b[^>]*>", body, re.I)
+
+
+def _est_alternate(tag):
+    """Vrai si la balise porte un VRAI attribut `rel="alternate"`.
+
+    `data-rel="alternate"` et `rel="alternates"` ne sont pas un `rel="alternate"` : le
+    trait d'union et le pluriel ne doivent pas passer (mesuré le 12/12).
+    """
+    return re.search(r"(?<![\w-])rel\s*=\s*[\"']?alternate[\"'\s/>]", tag, re.I) is not None
+
+
+def _a_hreflang(tag):
+    """Vrai si la balise porte un attribut `hreflang`."""
+    return re.search(r"(?<![\w-])hreflang\s*=", tag, re.I) is not None
+
+
+def alternate_count(body):
+    """Nombre de `<link ... rel="alternate">` — TOUS genres, flux RSS compris.
+
+    C'est le compte que la re-mesure publiée énonçait (« 9 sur un accueil ») ; il est
+    gardé pour rester comparable avec les sondes #131.
+    """
+    return sum(1 for t in _link_tags(body) if _est_alternate(t))
+
+
 def hreflang_count(body):
-    """Nombre de `<link ... rel="alternate" ...>` réels (pas la chaîne `hreflang`)."""
-    return len(re.findall(r"<link[^>]*\brel=[\"']?alternate", body, re.I))
+    """Nombre de `<link ... rel="alternate" ... hreflang=...>` : les alternates de LANGUE.
+
+    Le lien doit PORTER `hreflang=` : un `rel="alternate"` qui ne le porte pas (un flux
+    `application/rss+xml`, par exemple) n'est pas un alternate de langue — le compter
+    ferait monter le total d'un point dès qu'un gabarit ajoute un flux (mesuré le 12/12
+    sur le site : 9 `rel="alternate"`, dont 8 alternates de langue et 1 flux).
+    """
+    return sum(1 for t in _link_tags(body) if _est_alternate(t) and _a_hreflang(t))
+
+
+def verdict(rows):
+    """(ok, motif) — le verdict de la passe : une ligne sans mesure n'est pas une mesure.
+
+    `status == -1` veut dire « la requête n'a pas abouti » (réseau, TLS, délai). Si
+    l'une des lignes est dans cet état, la passe n'a PAS mesuré : elle le dit, et sort
+    en 1. Sans cette règle, un port fermé rendait 8 lignes `status -1` puis
+    `RESULT|OK` et le code 0 (mesuré le 12/12) — un échec réseau total ressemblait à
+    une mesure réussie.
+    """
+    en_echec = [r for r in rows if r.get("status") == -1]
+    if not en_echec:
+        return True, ""
+    noms = ", ".join("%s%s" % (r.get("lang", "?"), r.get("route", "?")) for r in en_echec[:4])
+    return False, "%d ligne(s) sans mesure (status -1) : %s" % (len(en_echec), noms)
 
 
 def assert_site_routes(routes):
@@ -111,7 +187,8 @@ def self_test():
             '<script>var d = "description";</script>'
             '</head><body>corps</body></html>')
     assert meta_description(page) == "La page de règle : 42 mots.", "description extraite"
-    assert hreflang_count(page) == 2, "2 alternates attendus"
+    assert hreflang_count(page) == 2, "2 alternates de langue attendus"
+    assert alternate_count(page) == 2, "2 rel=alternate attendus"
 
     # le piège : la chaîne `description` dans un <script>, sans balise <meta>
     trap = "<html><head><script>document.title='description'</script></head><body></body></html>"
@@ -121,6 +198,20 @@ def self_test():
     # la chaîne `hreflang` hors <link rel=alternate> ne compte pas
     trap2 = "<html><head><script>var h='hreflang';</script></head></html>"
     assert hreflang_count(trap2) == 0, "hreflang hors <link rel=alternate> : pas compté"
+
+    # un FLUX (rel=alternate sans hreflang) n'est pas un alternate de langue
+    flux = ('<html><head>'
+            '<link rel="alternate" hreflang="fr" href="/fr/">'
+            '<link rel="alternate" type="application/rss+xml" href="/rss">'
+            '</head></html>')
+    assert hreflang_count(flux) == 1, "1 alternate de langue attendu"
+    assert alternate_count(flux) == 2, "2 rel=alternate attendus"
+
+    # `data-rel` et `rel="alternates"` ne sont pas un rel=alternate
+    faux = ('<html><head><link data-rel="alternate" hreflang="fr" href="/fr/">'
+            '<link rel="alternates" hreflang="en" href="/en/"></head></html>')
+    assert alternate_count(faux) == 0, "data-rel / alternates : pas comptés"
+    assert hreflang_count(faux) == 0, "data-rel / alternates : pas comptés"
 
     # repli og:description quand name=description est absent
     og = '<html><head><meta property="og:description" content="OG desc"></head></html>'
@@ -142,6 +233,12 @@ def self_test():
     # name=twitter:description ne doit PAS matcher name=description
     twitter = '<meta name="twitter:description" content="tweet">'
     assert meta_description(twitter) is None, "twitter:description : pas la description"
+
+    # le verdict : une ligne sans mesure n'est pas une mesure
+    assert verdict([{"status": 200, "lang": "fr", "route": "/"}])[0] is True
+    ok, motif = verdict([{"status": 200, "lang": "fr", "route": "/"},
+                          {"status": -1, "lang": "en", "route": "/"}])
+    assert ok is False and "sans mesure" in motif, "une ligne status -1 doit casser le verdict"
 
     # garde MSYS : une route / passe, un chemin Windows est refusé nommée
     assert_site_routes(["/", "/Règles", "/actus/details/x"])
@@ -175,18 +272,25 @@ def main(argv=None):
         for lang in LANGS:
             prefix = "" if lang == "fr" else "/" + lang
             url = args.base + prefix + urllib.parse.quote(route, safe="/")
-            st, final, body = get(url)
+            st, final, body, sauts = get(url)
             desc = meta_description(body)
-            alt = hreflang_count(body)
+            href = hreflang_count(body)
+            alt = alternate_count(body)
             rows.append({"route": route, "lang": lang, "status": st,
-                         "hreflang": alt, "description": desc})
+                         "url_finale": final, "sauts": sauts,
+                         "hreflang": href, "alternates": alt, "description": desc})
             dshow = desc if desc is None else (desc[:60] + ("…" if len(desc) > 60 else ""))
-            print("%-3s %-30s %4s  alt=%-2d  desc=%s"
-                  % (lang, route, st, alt, dshow))
+            print("%-3s %-30s %4s  hreflang=%-2d alt=%-2d sauts=%-2d  url_finale=%s  desc=%s"
+                  % (lang, route, st, href, alt, sauts, final, dshow))
+    ok, motif = verdict(rows)
     if args.json_path:
         with io.open(args.json_path, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump({"mesures": rows}, fh, ensure_ascii=False, indent=1)
+            json.dump({"verdict": "OK" if ok else "ERREUR", "motif": motif,
+                       "mesures": rows}, fh, ensure_ascii=False, indent=1)
         print("écrit : %s" % args.json_path)
+    if not ok:
+        print("RESULT|ERREUR : %s" % motif)
+        return 1
     print("RESULT|OK")
     return 0
 
