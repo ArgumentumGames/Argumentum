@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -870,6 +871,67 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				$"the bench accepted nothing: its accept thread waits at the gate ({probe.Describe()})");
 			probe.Describe().Should().Contain("Established",
 				$"the failure message names the state of the connection ({probe.Describe()})");
+		}
+
+		/// <summary>
+		/// #2499 (P24-119), provoked control — a CLOSING connection is not a live one. The bench
+		/// answers a first request and closes the connection: its port then carries a TIME_WAIT row
+		/// for minutes. The probe must not count it: a socket that is already over says nothing
+		/// about the attempt in flight, and a probe that counted it would name a connection where
+		/// there is none.
+		/// <para>
+		/// Measured on this platform (Windows, 2026-12-12): <c>GetActiveTcpConnections()</c> DOES
+		/// expose TIME_WAIT rows (123 of them on the machine at that instant) — but it exposes
+		/// NO <c>Listen</c> row at all: a listening socket is not an active connection, so the
+		/// probe's exclusion of <c>Listen</c> is a no-op here (it protects the platforms whose
+		/// table does list listeners). The witness below makes the control non-vacuous: the
+		/// TIME_WAIT row must really be there, otherwise "no TimeWait counted" would prove
+		/// nothing.
+		/// </para>
+		/// </summary>
+		[Fact]
+		public async Task AttemptProbe_DoesNotCount_AClosingConnection_AsALiveOne()
+		{
+			using var server = new FlakyServer(_ => (200, "{\"name\":\"ok\"}"));
+
+			// the first download: the bench answers, then closes — its port carries a TIME_WAIT row
+			var first = await server.Url.GetDocumentPayload(Array.Empty<TimeSpan>());
+			first.Should().NotBeNull("the bench answers the first request");
+
+			// the witness: the row is really there, on the bench's port
+			var witness = WaitUntil(() => CountRawRows(server.Port, TcpState.TimeWait) > 0, TimeSpan.FromSeconds(10));
+			witness.Should().BeTrue(
+				"the closed connection must leave a TIME_WAIT row on the bench's port, otherwise the control " +
+				"below would prove nothing (nothing to count)");
+
+			// the second attempt lasts long enough for the probe to sample it
+			server.HoldBeforeAnswering = _ => TimeSpan.FromSeconds(3);
+			var trace = new DownloadTrace();
+			using var probe = new AttemptProbe(server.AcceptThreadStatus, () => server.ConnectionCount);
+			trace.AttachProbe(probe);
+
+			var download = server.Url.GetDocumentPayload(Array.Empty<TimeSpan>(), trace);
+			var arrived = await WaitUntilAsync(() => probe.Readings.Count > 0, TimeSpan.FromSeconds(20));
+			var payload = await download;
+
+			arrived.Should().BeTrue($"the probe samples the attempt while it is in flight ({probe.Describe()})");
+			payload.Should().NotBeNull($"the bench answers the second request ({probe.Describe()}; {trace.Describe()})");
+			probe.Readings.Should().OnlyContain(r => !r.TcpStates.Contains("TimeWait"),
+				$"a closing connection is not a live one ({probe.Describe()})");
+			probe.Readings.Should().OnlyContain(r => !r.TcpDetail.Contains("TimeWait"),
+				$"the failure message must not name a socket that is already over ({probe.Describe()})");
+		}
+
+		/// <summary>
+		/// #2499 (P24-119): the rows of the machine's TCP table that concern the given port and
+		/// are in the given state — WITHOUT the probe's filter. It is the witness of the control
+		/// above: it shows what the table really holds, not what the probe kept.
+		/// </summary>
+		private static int CountRawRows(int port, TcpState state)
+		{
+			var table = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpConnections();
+			return table.Count(c =>
+				(c.LocalEndPoint.Port == port || c.RemoteEndPoint.Port == port) && c.State == state);
 		}
 
 		/// <summary>

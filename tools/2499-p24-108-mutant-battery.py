@@ -37,10 +37,18 @@ M10 ramène la patience du banc à 7 s — sous le budget du client (30 s) — e
 par le SEUL garde `FlakyServer_PatienceOutlivesTheClientBudget` (C7) : il laisse tous les
 autres tests de la classe verts, c'est ce que la contre-revue d'ai-01 a mesuré sur
 `9ff40f54` ; M11 fait regarder la sonde ailleurs (`Where(c => false)`) — tué par C9, le
-contrôle du portillon, qui exige une connexion `Established` ; M12 compte l'écoute du
-banc lui-même comme une connexion — tué par C8, le contrôle de la retenue, qui exige
-ZÉRO connexion tant que le client est retenu. Les quinze tests de la classe sont connus
-de la campagne, et les mutants douze.
+contrôle du portillon, qui exige une connexion `Established` ; M13 compte une connexion
+qui se ferme comme une connexion vivante — tué par C10, le contrôle de la fermeture, qui
+exige qu'aucune ligne `TIME_WAIT` ne soit comptée pendant la tentative.
+
+M12 (compter l'écoute du banc) a été RETIRÉ après mesure : sur la plateforme des tests
+(Windows, 2026-12-12), `GetActiveTcpConnections()` n'expose AUCUNE ligne `Listen` — un
+socket qui écoute n'est pas une connexion active (mesuré : 0 ligne pour le port d'un
+listener, états présents = CloseWait, Established, FinWait2, SynSent, TimeWait). La
+mutation était donc ÉQUIVALENTE ici : aucun contrôle ne pouvait la tuer, et la campagne
+l'a correctamente classée « PAS TUÉ ». La clause `Listen` reste dans la sonde : elle
+protège les plateformes dont la table liste les listeners ; elle n'est pas testable ici.
+Les seize tests de la classe sont connus de la campagne, et les mutants douze.
 
 COMMENT ÇA JOUE
 ---------------
@@ -148,7 +156,7 @@ PREEXISTANTS = {
 
 # Les quatre contrôles provoqués de P24-108, sous l'étiquette que la fiche leur donne,
 # plus les deux de sa suite du 2026-12-12 (C5, C6 — voir l'extension en tête de fichier),
-# plus les trois de P24-119 (C7 le garde de la patience, C8 et C9 les contrôles de la sonde).
+# plus les trois de P24-119 (C7 le garde de la patience, C8, C9 et C10 les contrôles de la sonde).
 CONTROLES = {
     "DownloadTrace_ProvokedHold_ShowsWhereTheTimeWent": "C1",
     "DownloadTrace_ProvokedFailures_CarryTheInnerException": "C2",
@@ -159,6 +167,7 @@ CONTROLES = {
     "FlakyServer_PatienceOutlivesTheClientBudget": "C7",
     "AttemptProbe_ProvokedObserverHold_SeesNoConnectionInTheTcpTable": "C8",
     "AttemptProbe_ProvokedAcceptGate_SeesAnEstablishedButUnacceptedConnection": "C9",
+    "AttemptProbe_DoesNotCount_AClosingConnection_AsALiveOne": "C10",
 }
 
 ATTENDUS = PREEXISTANTS | set(CONTROLES)
@@ -213,10 +222,10 @@ MUTANTS = [
      "mensonge": "la sonde ne regarde aucune connexion",
      "ancre": b".Where(c => c.LocalEndPoint.Port == port || c.RemoteEndPoint.Port == port)",
      "mutant": b".Where(c => false) // M11: the probe looks nowhere"},
-    {"id": "M12", "fichier": "sonde", "controle": "C8",
-     "mensonge": "l'ecoute du banc compte comme une connexion",
-     "ancre": b"c.State != TcpState.Listen && c.State != TcpState.Closed &&",
-     "mutant": b"c.State != TcpState.Closed && // M12: the bench's own listener counts as a connection"},
+    {"id": "M13", "fichier": "sonde", "controle": "C10",
+     "mensonge": "une connexion qui se ferme compte comme une connexion vivante",
+     "ancre": b"c.State != TcpState.TimeWait && c.State != TcpState.DeleteTcb)",
+     "mutant": b"c.State != TcpState.DeleteTcb) // M13: a closing connection counts as a live one"},
 ]
 
 
