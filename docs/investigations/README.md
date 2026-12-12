@@ -3,12 +3,12 @@
 <!-- index-of-record -->
 
 > **Entry point for `docs/investigations`.**
-> The folder holds **156 tracked files** (`git ls-files docs/investigations`, re-measured 2026-11-25 on
-> `5e02dfae` plus the nine files of PR #2388): **83 root files**, **this README**, **72 files in ten subfolders**. It is the index of record,
+> The folder holds **178 tracked files** (`git ls-files docs/investigations`, re-measured 2026-11-26 on this
+> branch: `5e02dfae` plus the nine files of PR #2388 and the twenty-two of PR #2394): **83 root files**, **this README**, **94 files in eleven subfolders**. It is the index of record,
 > written in two tranches. Tranche 1 (PR #2364) indexed the **49 root files of the 2025-10 → 2026-06 era** and
-> the **nine subfolders**; tranche 2 indexes the **34 remaining root files (2026-07 → 2026-11)**; a later
-> addition indexes the `2026-11-25-1369-sortie-de-repli/` subfolder (§11). Coverage:
-> **83/83 root files**, **10/10 subfolders**, the subfolders by folder link.
+> the **nine subfolders**; tranche 2 indexes the **34 remaining root files (2026-07 → 2026-11)**; later
+> additions index the `2026-11-25-1369-sortie-de-repli/` and `2026-11-26-1485-polices-avant-apres/` subfolders (§11). Coverage:
+> **83/83 root files**, **11/11 subfolders**, the subfolders by folder link.
 > The `<!-- index-of-record -->` mark is posed since tranche 2: `tools/test_docs-index-contract.py` holds this
 > file to completeness, one status per row, and no dead link (see §13).
 
@@ -223,12 +223,13 @@ of the v2.0.0 pass).
 | [2026-10-22-gcc-scenarii-footer-dollar/](2026-10-22-gcc-scenarii-footer-dollar/) | 5 | `historical` | Grain #458 G-CC: removal of the `$` pictogram from the Scenarii card footer, with its escape. |
 | [2026-10-22-news5-mobile-overflow/](2026-10-22-news5-mobile-overflow/) | 3 | `historical` | Mobile horizontal overflow of the News5 overlay (grain #458 G-CC-bis): `scrollWidth` 539 for `clientWidth` 375 at 390 px, before deferred vignettes load. |
 | [2026-11-25-1369-sortie-de-repli/](2026-11-25-1369-sortie-de-repli/) | 9 | `current` | Grain #1369 (P23-08): the Rules_07 pilot illustration removed, with its A/B pixel comparison. Visual verdict given by ai-01 (2026-12-08): acceptable. Scope corrected to 16 PDFs (8 Tarot + 8 full Print & Play A4, per #2548); the #2132 gate no longer applies — decision c.7506082471. |
+| [2026-11-26-1485-polices-avant-apres/](2026-11-26-1485-polices-avant-apres/) | 22 | `current` | Grain #1485 (P23-09): the eleven card fonts embedded in the harvest payload and the ten card templates moved from DINPro to Barlow/Rubik, with before/after renders of eleven faces in `fr` and `ru` and the injection artefact isolated on the Memo face; the visual verdict is ai-01's and the merge waits for #2132. Changes no data. |
 | [archeologie-git/](archeologie-git/) | 21 | `historical` | Git archaeology: reference copies of the functional config plus ~15 historical versions for comparison. |
 | [diffs-git/](diffs-git/) | 3 | `historical` | Six-month diffs of `AssetConverterConfig`, `CardSetDocument` and `WebBasedGeneratorConfig`. |
 | [pdf-validation/](pdf-validation/) | 3 | `historical` | Node harness that validated the generated PDFs (`package.json` + `validate-pdfs.js`). |
 | [scripts/](scripts/) | 3 | `historical` | One-off diagnostic scripts: git-status analysis, translation scan, mindmap interactive session. |
 
-The ten rows link the **folder**: a link to a subfolder's `README.md` covers only that README, and the other files would read as uncited (§13).
+The eleven rows link the **folder**: a link to a subfolder's `README.md` covers only that README, and the other files would read as uncited (§13).
 
 ---
 
@@ -250,7 +251,7 @@ link; every row that links a file of this folder carries **exactly one** status 
 case included. A file added under this folder without its row turns the pull request red, naming the file.
 
 A subfolder row links the **folder** (`name/`), never its `README.md`: a link to a subfolder's README covers
-only that README, and the other files of the subfolder would read as uncited. That is why the ten rows of §11
+only that README, and the other files of the subfolder would read as uncited. That is why the eleven rows of §11
 use `name/`.
 
 The mark was posed with the proof the DoD asks for: one row of a file cited only once was removed from a copy
