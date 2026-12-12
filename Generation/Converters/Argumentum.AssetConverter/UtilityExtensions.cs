@@ -233,7 +233,18 @@ namespace Argumentum.AssetConverter
 			return code == 408 || code == 429 || code >= 500;
 		}
 
-		public static async Task<DocumentPayload> GetDocumentPayload(this string docPath, TimeSpan[] retryDelays = null)
+		public static Task<DocumentPayload> GetDocumentPayload(this string docPath, TimeSpan[] retryDelays = null)
+		{
+			// #2499 (P24-108): the same download, plus the diagnostics observer of #2499 — null for
+			// every existing caller; the public signature is unchanged, the body moved below as-is.
+			return GetDocumentPayload(docPath, retryDelays, null);
+		}
+
+		/// <summary>
+		/// #2499 (P24-108): instrumented twin of the method above. The observer is null in production;
+		/// every callback only reports, so the download is byte-identical with and without one.
+		/// </summary>
+		internal static async Task<DocumentPayload> GetDocumentPayload(this string docPath, TimeSpan[] retryDelays, IDownloadObserver observer)
 		{
 			byte[] content;
 			string fileName;
@@ -243,7 +254,12 @@ namespace Argumentum.AssetConverter
 				var urlFile = new Uri(docPath);
 
 				SemaphoreSlim semaphore = _semaphores.GetOrAdd(urlFile.Host, _ => new SemaphoreSlim(1, 1));
-				if (!await semaphore.WaitAsync(HttpSemaphoreAcquireTimeout))
+				// #2499 (P24-108): the slot wait is NOT covered by the HttpClient timeout, so it is
+				// measured and reported on its own — a 10-min wait would look like a slow attempt otherwise.
+				var slotWaitStartedAtUtc = DateTimeOffset.UtcNow;
+				var slotAcquired = await semaphore.WaitAsync(HttpSemaphoreAcquireTimeout);
+				observer?.OnSlotWaitEnded(urlFile.Host, slotWaitStartedAtUtc, DateTimeOffset.UtcNow, slotAcquired);
+				if (!slotAcquired)
 				{
 					Logger.LogWarning($"Failed to download document {docPath}: timed out after {HttpSemaphoreAcquireTimeout.TotalMinutes:F0} min " +
 					                  $"waiting for the per-host download slot of '{urlFile.Host}' (another download of the same host is stuck)");
@@ -258,9 +274,15 @@ namespace Argumentum.AssetConverter
 					for (var attempt = 1; ; attempt++)
 					{
 						var retryIndex = attempt - 1;
+						var attemptStartedAtUtc = DateTimeOffset.UtcNow;
+						observer?.OnAttemptStarted(attempt, docPath, attemptStartedAtUtc);
 						try
 						{
 							using var response = await client.GetAsync(urlFile);
+							// #2499 (P24-108): the attempt ends when the client holds the response — the
+							// content read and the retry delay below are outside the attempt, so a slow
+							// read shows up as the gap to the next attempt, not inside this one.
+							observer?.OnAttemptEnded(attempt, docPath, attemptStartedAtUtc, DateTimeOffset.UtcNow, (int)response.StatusCode, null);
 							if (response.IsSuccessStatusCode)
 							{
 								fileName = response.Content.Headers.ContentDisposition?.FileName ??
@@ -287,6 +309,9 @@ namespace Argumentum.AssetConverter
 						}
 						catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
 						{
+							// #2499 (P24-108): the caught object as-is, inner exceptions included — the log
+							// below prints the outer type and message only, which is the gap this closes.
+							observer?.OnAttemptEnded(attempt, docPath, attemptStartedAtUtc, DateTimeOffset.UtcNow, null, ex);
 							// TaskCanceledException here is the HttpClient timeout firing
 							// (no CancellationToken is ever passed to GetAsync in this code path).
 							if (retryIndex >= retryDelays.Length)

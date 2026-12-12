@@ -793,6 +793,18 @@ jobs:
 # --- slots 60-63 ---
 # --- slots 64-67 ---
 # --- slots 68-6b ---
+  p24-108-mutant-battery-contract:
+    name: Mutant campaign contract (#2499, P24-108)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Mutant campaign contract (#2499, P24-108)
+        # 32 cas, std-lib, offline, aucun .NET, aucun artefact : le contrat du harnais de la campagne de mutants de l instrumentation transport.
+        # Defaut corrige le 2026-12-10 (contre-revue po-2023, PR #2573) : l ancre M4, seule multi-lignes, etait perdue sur un checkout CRLF (blob LF materialise par core.autocrlf=true, defaut du cluster) ; le compte se fait desormais sur les octets normalises et la mutation remplace la region octet-exacte. La campagne refuse aussi un arbre de travail divergent de l etat commite sur les fichiers joues.
+        run: python -I tools/test_2499-p24-108-mutant-battery.py
+
 # --- slots 6c-6f ---
 # --- slots 70-73 ---
 # --- slots 74-77 ---

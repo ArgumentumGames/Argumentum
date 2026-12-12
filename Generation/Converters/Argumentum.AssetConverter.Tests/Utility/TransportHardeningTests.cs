@@ -36,6 +36,34 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// test itself, never by a build-server retry.
 		/// </summary>
 		private const int ExceptionWitnessIterations = 30;
+		/// <summary>
+		/// P24-108: the hold the server places between reading a request and committing to answer
+		/// it, in the provoked controls below. A FLOOR, never a ceiling: a control asserts that a
+		/// reading is at least this long, and nothing about how much longer it may be — that part
+		/// belongs to the runner (P24-106).
+		/// </summary>
+		private static readonly TimeSpan ServerHold = TimeSpan.FromMilliseconds(300);
+
+		/// <summary>
+		/// P24-108: how long the provoked control of the slot wait keeps the slot held AFTER the
+		/// observed call has begun to wait for it. Same nature as <see cref="ServerHold"/>.
+		/// </summary>
+		private static readonly TimeSpan SlotHold = TimeSpan.FromMilliseconds(300);
+
+		/// <summary>
+		/// P24-108: blockers queued on the thread pool BEYOND its thread count, in the provoked
+		/// control of the pool reading. The pool runs one blocker per thread and the gate is closed,
+		/// so this many stay queued — whatever the runner's speed — until the control opens the
+		/// gate. Only threads the pool injects meanwhile can start them, one blocker per thread.
+		/// </summary>
+		private const int BlockersBeyondCapacity = 32;
+
+		/// <summary>
+		/// P24-108: the pending-work reading the control asserts at the end of the attempt — a
+		/// quarter of <see cref="BlockersBeyondCapacity"/>: the floor breaks if the pool starts 24
+		/// of the 32 extra blockers before the reading is taken.
+		/// </summary>
+		private const int PendingFloorAtEnd = 8;
 
 		/// <summary>
 		/// P24-105 (angle mort relevé dans #2555, #458): the four tests above all reach a STATUS CODE,
@@ -46,8 +74,10 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// The witness produces the exception WITHOUT waiting for the HttpClient timeout (30 s per
 		/// attempt): the server accepts the connection, reads the request and drops the socket
 		/// without writing a byte, so the client sees <see cref="System.Net.Http.HttpRequestException"/>
-		/// in milliseconds — measured below. The guard is the same in every test of this class since
-		/// P24-106: it counts what the server answered, never how long the call took.
+		/// in milliseconds — no assertion measures that duration any more: P24-106 replaced it with a
+		/// server-side count, and the P24-108 trace carries the fact into the failure message. The
+		/// guard is the same in every test of this class since P24-106: it counts what the server
+		/// answered, never how long the call took.
 		/// No production code changes; the delay is injected, as the bench already does.
 		/// Measured on the mutants, 2026-12-08 (explicit build, then --no-build, DLL freshness checked):
 		/// <c>&gt;=</c> → <c>&gt;</c> is killed by the persistent-drop test below
@@ -79,6 +109,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			try
 			{
 				var worst = TimeSpan.Zero;
+				DownloadTrace? worstTrace = null;
 				var iterations = new List<string>();
 				for (var i = 1; i <= ExceptionWitnessIterations; i++)
 				{
@@ -88,9 +119,13 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					var elapsed = TimeSpan.Zero;
 					DocumentPayload? payload = null;
 					Exception? failure = null;
+					// #2499 (P24-108): one trace per call. NOT a warm-up call: the bench's sequence is
+					// unchanged, the trace only listens — and the first iteration is the one the two CI
+					// occurrences hit, so it must carry the instrument from the very first attempt.
+					var trace = new DownloadTrace();
 					try
 					{
-						(payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays));
+						(payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays, trace));
 					}
 					catch (Exception ex)
 					{
@@ -108,19 +143,21 @@ namespace Argumentum.AssetConverter.Tests.Utility
 						iterations.Add(
 							$"iteration {i}: expected a payload on the 3rd (last authorised) attempt, got " +
 							$"{(failure is null ? "no exception" : failure.GetType().Name + ": " + failure.Message)}, " +
-							$"payload {(payload is null ? "null" : "non-null")}, {requests} request(s), {connections} connection(s)");
+							$"payload {(payload is null ? "null" : "non-null")}, {requests} request(s), {connections} connection(s) " +
+							$"({Report(server, elapsed, trace)})");
 					}
 					if (elapsed > worst)
 					{
 						worst = elapsed;
+						worstTrace = trace;
 					}
 				}
 				iterations.Where(s => s.Length > 0).Should().BeEmpty(
-					$"{ExceptionWitnessIterations} iterations of drop, drop, answer-on-the-last-authorised-attempt ({Report(server, worst)})");
+					$"{ExceptionWitnessIterations} iterations of drop, drop, answer-on-the-last-authorised-attempt ({Report(server, worst, worstTrace)})");
 				server.RequestCount.Should().Be(3 * ExceptionWitnessIterations,
-					$"{ExceptionWitnessIterations} iterations, each exactly 3 attempts — the count is derived, not assumed ({Report(server, worst)})");
+					$"{ExceptionWitnessIterations} iterations, each exactly 3 attempts — the count is derived, not assumed ({Report(server, worst, worstTrace)})");
 				// One answer per iteration: the last authorised attempt is the only one that is answered.
-				AssertNoAttemptLeftUnanswered(ExceptionWitnessIterations, server, worst);
+				AssertNoAttemptLeftUnanswered(ExceptionWitnessIterations, server, worst, worstTrace);
 			}
 			finally
 			{
@@ -139,15 +176,16 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			var server = new FlakyServer(_ => (503, "unavailable"), _ => true);
 			try
 			{
-				var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays));
+				var trace = new DownloadTrace();
+				var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays, trace));
 
 				payload.Should().BeNull("a persistent connection drop must surface as null, not as an exception");
 				server.RequestCount.Should().Be(3,
-					$"initial attempt + 2 retries, then give up ({Report(server, elapsed)})");
-				server.ConnectionCount.Should().Be(3, $"one connection per attempt ({Report(server, elapsed)})");
+					$"initial attempt + 2 retries, then give up ({Report(server, elapsed, trace)})");
+				server.ConnectionCount.Should().Be(3, $"one connection per attempt ({Report(server, elapsed, trace)})");
 				// No answer at all: every attempt is dropped by design. A count of 1 or more here would
 				// mean the drop path answered something — a different bench, not this contract.
-				AssertNoAttemptLeftUnanswered(0, server, elapsed);
+				AssertNoAttemptLeftUnanswered(0, server, elapsed, trace);
 			}
 			finally
 			{
@@ -160,13 +198,14 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		{
 			using var server = new FlakyServer(n => n < 3 ? (503, "unavailable") : (200, "{\"name\":\"ok\"}"));
 
-			var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays));
+			var trace = new DownloadTrace();
+			var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays, trace));
 
-			payload.Should().NotBeNull($"the third attempt succeeds — it is the last one the budget authorises ({Report(server, elapsed)})");
+			payload.Should().NotBeNull($"the third attempt succeeds — it is the last one the budget authorises ({Report(server, elapsed, trace)})");
 			Encoding.UTF8.GetString(payload.Content).Should().Contain("\"ok\"");
-			server.RequestCount.Should().Be(3, $"the transient 503s are retried through ({Report(server, elapsed)})");
+			server.RequestCount.Should().Be(3, $"the transient 503s are retried through ({Report(server, elapsed, trace)})");
 			// Three attempts read, three committed answers — 503, 503, 200.
-			AssertNoAttemptLeftUnanswered(3, server, elapsed);
+			AssertNoAttemptLeftUnanswered(3, server, elapsed, trace);
 		}
 
 		[Fact]
@@ -174,15 +213,16 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		{
 			using var server = new FlakyServer(_ => (503, "unavailable"));
 
-			var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays));
+			var trace = new DownloadTrace();
+			var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays, trace));
 
 			payload.Should().BeNull("a persistent failure must surface as null, not as an exception");
 			server.RequestCount.Should().Be(3,
-				$"initial attempt + 2 retries, then give up — {Report(server, elapsed)} (a request on a connection that never arrived means the client timed out before reaching the server)");
+				$"initial attempt + 2 retries, then give up — {Report(server, elapsed, trace)} (a request on a connection that never arrived means the client timed out before reaching the server)");
 			// The C1 witness, now load-independent: three 503s answered. If the third attempt had been
 			// read and left unanswered, the payload would still be null and RequestCount still 3 — only
 			// this count separates the give-up branch from an expiry.
-			AssertNoAttemptLeftUnanswered(3, server, elapsed);
+			AssertNoAttemptLeftUnanswered(3, server, elapsed, trace);
 		}
 
 		[Fact]
@@ -190,21 +230,26 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		{
 			using var server = new FlakyServer(_ => (404, "not found"));
 
-			var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(new[] { TimeSpan.FromSeconds(30) }));
+			var trace = new DownloadTrace();
+			var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(new[] { TimeSpan.FromSeconds(30) }, trace));
 
 			payload.Should().BeNull();
-			server.RequestCount.Should().Be(1, $"404 is permanent — a retry would only add a 30 s delay before the same verdict ({Report(server, elapsed)})");
-			AssertNoAttemptLeftUnanswered(1, server, elapsed);
+			server.RequestCount.Should().Be(1, $"404 is permanent — a retry would only add a 30 s delay before the same verdict ({Report(server, elapsed, trace)})");
+			AssertNoAttemptLeftUnanswered(1, server, elapsed, trace);
 		}
 
 		[Fact]
 		public async Task GetCardSetDocument_FailedDownload_ThrowsNamingCardSetAndUrl()
 		{
 			using var server = new FlakyServer(_ => (404, "not found"));
+			// P24-108: GetCardSetDocument has no observer parameter — its signature is public and
+			// unchanged — so the trace reaches the download through the internal property.
+			var trace = new DownloadTrace();
 			var cardSetInfo = new CardSetInfo
 			{
 				DataSet = KnownCardSets.Scenarii,
 				JsonFilePathDebug = server.Url + "template.json",
+					DownloadObserver = trace,
 				JsonFilePathRelease = server.Url + "template.json"
 			};
 			var config = new AssetConverterConfig
@@ -235,8 +280,369 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 			(await act.Should().ThrowAsync<InvalidOperationException>())
 				.WithMessage($"*{KnownCardSets.Scenarii}*{server.Url}template.json*");
-			AssertNoAttemptLeftUnanswered(1, server, elapsed);
+			AssertNoAttemptLeftUnanswered(1, server, elapsed, trace);
 		}
+
+		// ─────────────────────────────────────────────────────────────────────────────────────
+		// #2499 (P24-108) — the provoked controls of the trace. The trace is carried in the failure
+		// message of every other test of this class, so there it is read only once something went
+		// wrong. These controls prove, by provoking each fact the trace names, that the instrument
+		// sees what it names. Each asserts only what its provocation FORCES — a lower bound, or an
+		// order between two instants of one exchange read on one clock — or what is pure logic over
+		// the trace's own records; never a duration the runner decides (P24-106). None of them warms
+		// anything up for the other tests: the order inside a class is not guaranteed, and each
+		// control runs against its own server.
+		// ─────────────────────────────────────────────────────────────────────────────────────
+		/// <summary>
+		/// #2499 (P24-108), provoked control — the attempt boundaries and the server-side acceptance
+		/// hours. The server answers request #1 at once with a 503 (the call retries) and HOLDS
+		/// request #2 for <see cref="ServerHold"/> between the moment it reads it and the moment it
+		/// commits to answer it. What the provocation forces:
+		/// <list type="bullet">
+		/// <item>the second attempt lasts at least the hold — its duration is read where it claims to
+		/// be: from before the request leaves to after the response is held;</item>
+		/// <item>on the server's own record, request #2 is answered at least the hold after it was
+		/// read;</item>
+		/// <item>the two clocks tell one story. Each inequality is an order of cause and effect: no
+		/// request is read before the client began its attempt, none is answered after the client
+		/// ended it, and request #2 reaches the server only after request #1 was answered. Client and
+		/// server read the same system clock; a backwards step of that clock during the exchange is
+		/// the one thing that would break the order, and it would break nothing else in this
+		/// suite;</item>
+		/// <item>the "worst moment" is the longest attempt — here the held one, not the first.</item>
+		/// </list>
+		/// No upper bound anywhere: how long the exchange takes beyond the hold is the runner's
+		/// business (P24-106).
+		/// </summary>
+		[Fact]
+		public async Task DownloadTrace_ProvokedHold_ShowsWhereTheTimeWent()
+		{
+			var holds = 0;
+			using var server = new FlakyServer(n => n == 1 ? (503, "unavailable") : (200, "{\"name\":\"ok\"}"))
+			{
+				HoldBeforeAnswering = n =>
+				{
+					if (n != 2)
+					{
+						return TimeSpan.Zero;
+					}
+					holds++;
+					return ServerHold;
+				}
+			};
+
+			var trace = new DownloadTrace();
+			var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays, trace));
+
+			holds.Should().Be(1, $"the provocation ran exactly once, on request #2 ({Report(server, elapsed, trace)})");
+			payload.Should().NotBeNull($"the second attempt is answered ({Report(server, elapsed, trace)})");
+			var attempts = trace.Attempts;
+			attempts.Select(a => a.Attempt).Should().Equal(new[] { 1, 2 }, $"two attempts ({Report(server, elapsed, trace)})");
+			attempts.Select(a => a.StatusCode).Should().Equal(new int?[] { 503, 200 }, $"a 503, then a 200 ({Report(server, elapsed, trace)})");
+			var acceptances = server.Acceptances;
+			acceptances.Select(a => a.RequestNumber).Should().Equal(new[] { 1, 2 },
+				$"two requests read, in order ({Report(server, elapsed, trace)})");
+			acceptances.Should().OnlyContain(a => a.AnsweredAtUtc.HasValue, $"both were answered ({Report(server, elapsed, trace)})");
+			var first = attempts[0];
+			var second = attempts[1];
+			var firstAcceptance = acceptances[0];
+			var secondAcceptance = acceptances[1];
+
+			// 1. The duration of the held attempt is read where it claims to be.
+			second.Duration.Should().BeGreaterThanOrEqualTo(ServerHold,
+				$"attempt #2 contains the hold the server placed in it ({Report(server, elapsed, trace)})");
+			(secondAcceptance.AnsweredAtUtc - secondAcceptance.ReadAtUtc).GetValueOrDefault().Should().BeGreaterThanOrEqualTo(ServerHold,
+				$"on the server's record too, request #2 is answered at least the hold after it was read ({Report(server, elapsed, trace)})");
+
+			// 2. One clock, one story.
+			first.StartedAtUtc.Should().BeOnOrBefore(first.EndedAtUtc, $"attempt #1 ({Report(server, elapsed, trace)})");
+			second.StartedAtUtc.Should().BeOnOrAfter(first.EndedAtUtc,
+				$"the client begins attempt #2 only once it holds the response of attempt #1 ({Report(server, elapsed, trace)})");
+			firstAcceptance.ReadAtUtc.Should().BeOnOrAfter(first.StartedAtUtc,
+				$"the server cannot read a request the client has not sent ({Report(server, elapsed, trace)})");
+			firstAcceptance.AnsweredAtUtc!.Value.Should().BeOnOrBefore(first.EndedAtUtc,
+				$"the client cannot hold a response before the server committed to send it ({Report(server, elapsed, trace)})");
+			secondAcceptance.ReadAtUtc.Should().BeOnOrAfter(second.StartedAtUtc,
+				$"the server cannot read a request the client has not sent ({Report(server, elapsed, trace)})");
+			secondAcceptance.ReadAtUtc.Should().BeOnOrAfter(firstAcceptance.AnsweredAtUtc!.Value,
+				$"request #2 reaches the server only after request #1 was answered ({Report(server, elapsed, trace)})");
+			secondAcceptance.AnsweredAtUtc!.Value.Should().BeOnOrBefore(second.EndedAtUtc,
+				$"the client cannot hold a response before the server committed to send it ({Report(server, elapsed, trace)})");
+
+			// 3. "The worst moment" is the longest attempt — here the held one, not the first.
+			trace.WorstAttempt.Should().BeSameAs(attempts.OrderByDescending(a => a.Duration).First(),
+				$"the trace names the LONGEST attempt as the worst moment ({Report(server, elapsed, trace)})");
+			trace.Describe().Should().Contain($"({second.Duration.TotalMilliseconds:F0} ms)",
+				$"the failure message prints the duration of the held attempt ({Report(server, elapsed, trace)})");
+		}
+
+		/// <summary>
+		/// #2499 (P24-108), provoked control — the inner exception. Two provocations, each with one
+		/// shape measured on 2026-12-09 with a standalone probe, then through this bench: a REFUSED
+		/// connection (a port whose listener has just been closed) surfaces as a
+		/// <see cref="System.Net.Http.HttpRequestException"/> over a <see cref="SocketException"/>; a
+		/// DROPPED connection (accepted, read, closed without a byte of response) as the same outer
+		/// type over an <see cref="IOException"/> and a <see cref="SocketException"/>. The production
+		/// log prints the outer type and message only, where the two failures read the same. The
+		/// control asserts what is forced on both — the outer type, and the INNERMOST type — and that
+		/// the failure message prints what the log does not. The depth is reported, not asserted: it
+		/// is the runtime's doing, not the instrument's.
+		/// </summary>
+		[Fact]
+		public async Task DownloadTrace_ProvokedFailures_CarryTheInnerException()
+		{
+			// The window in which another process could bind the port between the two lines below is
+			// tiny, and not zero: that is the one way this control can turn red on a correct instrument.
+			var listener = new TcpListener(IPAddress.Loopback, 0);
+			listener.Start();
+			var refusedPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+			listener.Stop();
+
+			var refused = new DownloadTrace();
+			var refusedPayload = await $"http://127.0.0.1:{refusedPort}/".GetDocumentPayload(Array.Empty<TimeSpan>(), refused);
+
+			// the bench's own path — the one the 30-iteration witness replays
+			using var server = new FlakyServer(_ => (503, "unavailable"), _ => true);
+			var dropped = new DownloadTrace();
+			var droppedPayload = await server.Url.GetDocumentPayload(Array.Empty<TimeSpan>(), dropped);
+
+			refusedPayload.Should().BeNull("a refused connection surfaces as null, not as an exception");
+			droppedPayload.Should().BeNull("a dropped connection surfaces as null, not as an exception");
+			AssertInnermostIsSocketException(refused, "refused connection");
+			AssertInnermostIsSocketException(dropped, "dropped connection");
+		}
+
+		private static void AssertInnermostIsSocketException(DownloadTrace trace, string provocation)
+		{
+			var attempt = trace.Attempts.Should().ContainSingle($"{provocation}: one attempt, no retry budget ({trace.Describe()})").Subject;
+			attempt.StatusCode.Should().BeNull($"{provocation}: the catch branch fired ({trace.Describe()})");
+			var exception = attempt.Exception.Should().BeOfType<System.Net.Http.HttpRequestException>(
+				$"{provocation}: the outer type is the one the production log prints ({trace.Describe()})").Subject;
+			var innermost = InnermostOf(exception);
+			(innermost != exception).Should().BeTrue(
+				$"{provocation}: the chain has at least one inner level — what the production log does not print ({trace.Describe()})");
+			innermost.Should().BeOfType<SocketException>(
+				$"{provocation}: the innermost exception is the socket's own ({trace.Describe()})");
+			exception.Message.Should().NotContain(nameof(SocketException),
+				$"{provocation}: the log line '{{type}}: {{message}}' does not name the inner type — the trace adds it");
+			trace.Describe().Should().Contain($"{innermost.GetType().Name}: {innermost.Message}",
+				$"{provocation}: the failure message prints the inner type and its message ({trace.Describe()})");
+		}
+
+		private static Exception InnermostOf(Exception exception)
+		{
+			while (exception.InnerException != null)
+			{
+				exception = exception.InnerException;
+			}
+			return exception;
+		}
+
+		/// <summary>
+		/// #2499 (P24-108), provoked control — the wait for the per-host download slot. The slot is
+		/// keyed on the HOST, and every server of this bench listens on 127.0.0.1 (measured: no other
+		/// test of the assembly downloads over an http loopback URL, so nothing else takes that key;
+		/// the tests of one class run one at a time). A first download is kept in flight on one server
+		/// — with the slot in hand — while a second one, the observed call, starts on another server;
+		/// the slot is released only once <see cref="SlotHold"/> has passed. What the provocation
+		/// forces:
+		/// <list type="bullet">
+		/// <item>the reported wait is at least <see cref="SlotHold"/>, and it is the difference of the
+		/// two instants the trace reports;</item>
+		/// <item>the wait is where it claims to be on the timeline: it ends before the first attempt
+		/// begins, and the observed server reads its request only after the wait ended — a request is
+		/// sent with the slot in hand;</item>
+		/// <item>the wait is part of the call, not beside it.</item>
+		/// </list>
+		/// That wait is not covered by the HttpClient timeout (10 minutes at most): read as one more
+		/// attempt, a long wait would look like a slow download.
+		/// </summary>
+		[Fact]
+		public async Task DownloadTrace_ProvokedSlotContention_ShowsTheWaitForTheSlot()
+		{
+			using var slotGate = new ManualResetEventSlim(false);
+			using var holder = new FlakyServer(_ => { slotGate.Wait(TimeSpan.FromSeconds(10)); return (200, "{}"); });
+			using var observed = new FlakyServer(_ => (200, "{\"name\":\"ok\"}"));
+			try
+			{
+				// The holder answers nothing until the gate opens, so its download stays in flight. A
+				// request is sent only with the slot in hand: once the holder's server has READ its
+				// request, the slot is held.
+				var holding = holder.Url.GetDocumentPayload(Array.Empty<TimeSpan>());
+				(await WaitUntilAsync(() => holder.RequestCount >= 1, TimeSpan.FromSeconds(10))).Should().BeTrue(
+					"the holder's request must be read before the observed call starts: that is the proof the slot is held");
+
+				var trace = new DownloadTrace();
+				var stopwatch = Stopwatch.StartNew();
+				var waiting = observed.Url.GetDocumentPayload(FastDelays, trace);
+				// The observed call is now waiting for the slot. The provocation keeps the slot held
+				// for at least SlotHold after that instant: Task.Delay is a floor under load, never a ceiling.
+				await Task.Delay(SlotHold);
+				var heldForAtLeast = stopwatch.Elapsed;
+				slotGate.Set();
+
+				var payload = await waiting;
+				stopwatch.Stop();
+				var holderPayload = await holding;
+
+				payload.Should().NotBeNull(
+					$"the observed download succeeds once it has the slot ({Report(observed, stopwatch.Elapsed, trace)})");
+				holderPayload.Should().NotBeNull("the holder's download succeeds — it is what held the slot");
+				AssertNoAttemptLeftUnanswered(1, observed, stopwatch.Elapsed, trace);
+				trace.SlotHost.Should().Be("127.0.0.1", $"the slot is per HOST ({trace.Describe()})");
+				trace.SlotAcquired.Should().BeTrue($"the slot was acquired in the end ({trace.Describe()})");
+				trace.SlotWait.Should().BeGreaterThanOrEqualTo(SlotHold,
+					$"the slot was held at least {SlotHold.TotalMilliseconds:F0} ms after the observed call began to wait for it — " +
+					$"held for at least {heldForAtLeast.TotalMilliseconds:F0} ms by the test's own clock ({Report(observed, stopwatch.Elapsed, trace)})");
+				trace.SlotWait.Should().Be((trace.SlotWaitEndedAtUtc - trace.SlotWaitStartedAtUtc).GetValueOrDefault(),
+					$"the reported wait is the difference of the two instants the trace reports ({trace.Describe()})");
+				var attempt = trace.Attempts.Should().ContainSingle($"one attempt ({trace.Describe()})").Subject;
+				trace.SlotWaitStartedAtUtc!.Value.Should().BeOnOrBefore(trace.SlotWaitEndedAtUtc!.Value,
+					$"the wait begins before it ends ({trace.Describe()})");
+				trace.SlotWaitEndedAtUtc!.Value.Should().BeOnOrBefore(attempt.StartedAtUtc,
+					$"the first attempt begins only once the slot is acquired ({trace.Describe()})");
+				var acceptance = observed.Acceptances.Should()
+					.ContainSingle($"one request read ({Report(observed, stopwatch.Elapsed, trace)})").Subject;
+				acceptance.ReadAtUtc.Should().BeOnOrAfter(trace.SlotWaitEndedAtUtc!.Value,
+					$"the observed server reads its request only after the wait ended — a request is sent with the slot in hand " +
+					$"({Report(observed, stopwatch.Elapsed, trace)})");
+				trace.SlotWait.Should().BeLessThanOrEqualTo(stopwatch.Elapsed,
+					$"the wait is part of the call, not beside it ({trace.Describe()})");
+				trace.Describe().Should().Contain($"acquired after {trace.SlotWait.TotalMilliseconds:F0} ms on host '127.0.0.1'",
+					$"the failure message prints the wait for the slot ({trace.Describe()})");
+			}
+			finally
+			{
+				// bounded and self-released: whatever happened above, the holder's server answers
+				slotGate.Set();
+			}
+		}
+
+		/// <summary>
+		/// #2499 (P24-108), provoked control — the thread pool state at the end of the longest
+		/// attempt. The server, once it has READ the request — so strictly after the attempt began,
+		/// and after the reading the trace takes at its start — queues blockers on the thread pool:
+		/// one per thread the pool had when the call began, plus
+		/// <see cref="BlockersBeyondCapacity"/>. The pool runs one blocker per thread and the gate
+		/// is closed, so the extra ones stay queued. The reading at the END of the attempt must see
+		/// them: it is taken when the client holds the response, which happens while the gate is
+		/// still closed — the test opens it only once that reading has arrived. What the provocation
+		/// forces:
+		/// <list type="bullet">
+		/// <item>the pending-work reading at the end of the attempt is at least
+		/// <see cref="PendingFloorAtEnd"/>: only threads the pool injects meanwhile can start the
+		/// extra blockers, and the floor breaks if (<see cref="BlockersBeyondCapacity"/> −
+		/// <see cref="PendingFloorAtEnd"/>) of them are started before the reading is taken;</item>
+		/// <item>the reading is taken at the END: no blocker exists when the attempt starts, so a
+		/// trace that would copy its start reading into its end reports the pool as it was before
+		/// the provocation — and fails here, unless 8 foreign work items were already pending at
+		/// that instant, which a parallel run cannot rule out. That is the one control of this
+		/// class whose power to kill depends on the runner; on a correct instrument it turns red
+		/// only if the runner stalls for the 10 s the test waits for the reading.</item>
+		/// </list>
+		/// The blockers are counted on the thread count, not on the pool's maximum: a thread the pool
+		/// will never have starts no blocker. The thread count is read on the same site as the
+		/// pending count and printed beside it; it has no floor of its own. The saturation is
+		/// bounded and self-released, as in <c>DnnResxGuardSocleTests</c>: the blockers hold 20 s
+		/// at most, and the gate is opened and everything joined in the <c>finally</c>.
+		/// </summary>
+		#pragma warning disable xUnit1031 // the bounded blocking waits ARE the mechanism: a synchronous test must not depend on the pool it saturates
+		[Fact]
+		public void DownloadTrace_ProvokedPoolSaturation_IsReadAtTheEndOfTheAttempt()
+		{
+			ThreadPool.GetMaxThreads(out var maxWorkerThreads, out _);
+			ThreadPool.GetMinThreads(out var minWorkerThreads, out _);
+			// Read before the call, on the test thread. Below its minimum the pool creates threads
+			// on demand, at once: that minimum — or the thread count, if higher — is the number of
+			// blockers it can start without delay.
+			var poolThreads = Math.Max(ThreadPool.ThreadCount, minWorkerThreads);
+			var blockers = new Task[poolThreads + BlockersBeyondCapacity];
+
+			using var poolGate = new ManualResetEventSlim(false);
+			using var server = new FlakyServer(n =>
+			{
+				if (n == 1)
+				{
+					// The request is read: the attempt has begun and its start reading is taken.
+
+					for (var i = 0; i < blockers.Length; i++)
+					{
+						blockers[i] = Task.Run(() => poolGate.Wait(TimeSpan.FromSeconds(20)));
+					}
+
+				}
+				return (200, "{\"name\":\"ok\"}");
+			});
+
+			var trace = new DownloadTrace();
+			// The reading at the START of attempt #1 is taken on this thread, inside the call: no
+			// blocker exists at that instant.
+			var download = server.Url.GetDocumentPayload(FastDelays, trace);
+			try
+			{
+				// The reading at the END is taken when the client holds the response. The test waits
+				// for it here, with the gate still closed.
+				var endedUnderSaturation = WaitUntil(() => trace.Attempts.Count == 1, TimeSpan.FromSeconds(10));
+				var pendingWhenRead = ThreadPool.PendingWorkItemCount;
+
+				poolGate.Set();
+				Task.WhenAll(blockers).Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("the blockers are released and joined");
+				download.Wait(TimeSpan.FromSeconds(30)).Should().BeTrue(
+					$"the download completes once the pool is released ({trace.Describe()})");
+
+
+				endedUnderSaturation.Should().BeTrue(
+					"the reading at the end of the attempt must arrive while the gate is still closed — the test opens it only " +
+					$"afterwards ({trace.Describe()})");
+				download.Result.Should().NotBeNull($"the attempt is answered ({trace.Describe()})");
+				var attempt = trace.Attempts.Should().ContainSingle($"one attempt ({trace.Describe()})").Subject;
+				attempt.PoolPendingAtEnd.Should().BeGreaterThanOrEqualTo(PendingFloorAtEnd,
+					$"the reading at the end of the attempt sees the {BlockersBeyondCapacity} blockers queued beyond the pool's " +
+					$"{poolThreads} thread(s) — the pool cannot start them while the gate is closed ({trace.Describe()}; " +
+					$"{pendingWhenRead} pending work item(s) when the test read the pool, gate closed)");
+				trace.Describe().Should().Contain($"{attempt.PoolPendingAtEnd} pending work item(s)",
+					$"the failure message prints the pending-work reading of the worst attempt ({trace.Describe()})");
+			}
+			finally
+			{
+				poolGate.Set();
+				if (Array.TrueForAll(blockers, t => t != null))
+				{
+					Task.WhenAll(blockers).Wait(TimeSpan.FromSeconds(10));
+				}
+			}
+		}
+		#pragma warning restore xUnit1031
+
+		/// <summary>Polls the bench's own state; false when the timeout ran out.</summary>
+		private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
+		{
+			var stopwatch = Stopwatch.StartNew();
+			while (!condition())
+			{
+				if (stopwatch.Elapsed >= timeout)
+				{
+					return false;
+				}
+				Thread.Sleep(1);
+			}
+			return true;
+		}
+
+		private static async Task<bool> WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+		{
+			var stopwatch = Stopwatch.StartNew();
+			while (!condition())
+			{
+				if (stopwatch.Elapsed >= timeout)
+				{
+					return false;
+				}
+				await Task.Delay(1);
+			}
+			return true;
+		}
+
 
 		/// <summary>
 		/// #2499 (counter-review of #2555, C1, then P24-106): "N requests on M connections" is blind
@@ -261,11 +667,15 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// The guard judges the bench, not the runner's speed.
 		/// <paramref name="elapsed"/> is carried for the failure MESSAGE only and is never asserted:
 		/// that is the whole point of P24-106.
+		/// <param name="trace">P24-108: the trace of the call, carried for the failure MESSAGE only —
+		/// it names the boundary of each attempt, the inner exception, the wait for the per-host
+		/// slot and the pool state at the worst moment. It is never asserted: an assertion on it
+		/// would be an assertion on the machine, which is what P24-106 removed.
 		/// </summary>
-		private static void AssertNoAttemptLeftUnanswered(int expectedAnswers, FlakyServer server, TimeSpan elapsed)
+		private static void AssertNoAttemptLeftUnanswered(int expectedAnswers, FlakyServer server, TimeSpan elapsed, DownloadTrace? trace = null)
 		{
 			server.AnsweredCount.Should().Be(expectedAnswers,
-				$"{Report(server, elapsed)}: every request the bench had to ANSWER was answered — a request " +
+				$"{Report(server, elapsed, trace)}: every request the bench had to ANSWER was answered — a request " +
 				$"the server reads and never answers is invisible to the request count and makes the client " +
 				$"wait for the whole HttpClient timeout; the count is a server-side fact, not a duration, " +
 				$"so a slow machine cannot make this assertion fail");
@@ -280,8 +690,9 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			return (value, stopwatch.Elapsed);
 		}
 
-		private static string Report(FlakyServer server, TimeSpan elapsed) =>
-			$"{server.Describe()}, {elapsed.TotalMilliseconds:F0} ms";
+		private static string Report(FlakyServer server, TimeSpan elapsed, DownloadTrace? trace = null) =>
+			$"{server.Describe()}, {elapsed.TotalMilliseconds:F0} ms" +
+			(trace == null ? string.Empty : $"{Environment.NewLine}  client: {trace.Describe()}{Environment.NewLine}  server: {server.DescribeAcceptances()}");
 
 
 		/// <summary>
@@ -319,12 +730,21 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			private readonly Func<int, bool>? _dropBeforeAnswering;
 			private readonly Queue<(int Status, string Body, bool Drop)> _script = new Queue<(int Status, string Body, bool Drop)>();
 			private readonly List<Thread> _workers = new List<Thread>();
+			private readonly List<AcceptanceRecord> _acceptances = new List<AcceptanceRecord>();
 			private int _connectionCount;
 			private int _requestCount;
 			private int _answeredCount;
 			private volatile bool _stopping;
 
 			public string Url { get; }
+
+
+			/// <summary>
+			/// P24-108: how long the server HOLDS request number n between reading it and committing to
+			/// answer it (null or zero: no hold). The hold sits exactly between the two instants of that
+			/// request's acceptance record, so a provoked hold shows there and nowhere else.
+			/// </summary>
+			public Func<int, TimeSpan>? HoldBeforeAnswering { get; set; }
 
 			public int RequestCount => Volatile.Read(ref _requestCount);
 
@@ -343,7 +763,12 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			/// soon as the bytes are in its socket, and a counter incremented after <c>Send</c> can lag
 			/// that return by a scheduler slice — the very class of race #2499 removed from this bench.
 			/// The residual window (a committed answer whose write then throws) is covered by the
-			/// assertions on the payload and on the request count, which the same failure moves.
+			/// assertions on the payload and on the request count, which the same failure moves — on
+			/// five of the six tests of this class. NOT on
+			/// <see cref="GetDocumentPayload_ReturnsNull_WhenTransientFailurePersistsAfterAllRetries"/>:
+			/// there a null payload and three requests are the two expected values and the third attempt
+			/// is the last authorised one, so no replay can move a counter — a write that fails after
+			/// the commitment passes.
 			/// </summary>
 			public int AnsweredCount => Volatile.Read(ref _answeredCount);
 
@@ -402,6 +827,37 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			public string Describe() =>
 				$"{RequestCount} request(s) on {ConnectionCount} connection(s) to {Url}";
 
+
+			/// <summary>
+			/// P24-108: the server-side clock of every request read so far, in the order they were read
+			/// — one record per request, numbered the way <see cref="RequestCount"/> counts them.
+			/// </summary>
+			public IReadOnlyList<AcceptanceRecord> Acceptances
+			{
+				get { lock (_acceptances) { return _acceptances.ToArray(); } }
+			}
+
+			public string DescribeAcceptances()
+			{
+				var acceptances = Acceptances;
+				return acceptances.Count == 0
+					? "no request read"
+					: string.Join(", ", acceptances.Select(a => a.Describe()));
+			}
+
+			private void RecordAcceptance(int requestNumber, DateTimeOffset readAtUtc, DateTimeOffset? answeredAtUtc)
+			{
+				lock (_acceptances)
+				{
+					_acceptances.Add(new AcceptanceRecord
+					{
+						RequestNumber = requestNumber,
+						ReadAtUtc = readAtUtc,
+						AnsweredAtUtc = answeredAtUtc
+					});
+				}
+			}
+
 			private void AcceptLoop()
 			{
 				while (!_stopping)
@@ -448,6 +904,12 @@ namespace Argumentum.AssetConverter.Tests.Utility
 						}
 					}
 
+					// P24-108: the server-side clock of THIS request — sampled the moment its head is fully
+					// read. The commitment to answer is sampled below, at the count P24-106 asserts. Read
+					// against the client-side boundaries of the trace, the two clocks say where a long attempt
+					// spent its time: before the request reached the server, between the read and the
+					// commitment, or after it.
+					var readAtUtc = DateTimeOffset.UtcNow;
 					var requestNumber = Interlocked.Increment(ref _requestCount);
 					var scripted = NextScripted();
 					var drop = scripted?.Drop ?? (_dropBeforeAnswering?.Invoke(requestNumber) == true);
@@ -456,6 +918,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 						: _responder?.Invoke(requestNumber) ?? (503, "unavailable");
 					if (drop)
 					{
+						RecordAcceptance(requestNumber, readAtUtc, null);
 						// Abort rather than Shutdown: the client sees a connection reset with an
 						// unfinished response (HttpRequestException), whatever its buffering state.
 						try
@@ -472,7 +935,18 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					var reason = statusCode == 503 ? "Service Unavailable" : statusCode == 404 ? "Not Found" : "OK";
 					var head0 = $"HTTP/1.1 {statusCode} {reason}\r\nContent-Type: application/json\r\n" +
 					            $"Content-Length: {payload.Length}\r\nConnection: close\r\n\r\n";
-					// P24-106: counted BEFORE the first byte goes out — see AnsweredCount.
+					// P24-108: the provoked hold of the controls — between the read and the commitment.
+					var hold = HoldBeforeAnswering?.Invoke(requestNumber) ?? TimeSpan.Zero;
+					if (hold > TimeSpan.Zero)
+					{
+						// a dedicated thread, never a pool one: the hold blocks it and nothing else
+						Thread.Sleep(hold);
+					}
+					// P24-106: counted BEFORE the first byte goes out — see AnsweredCount. P24-108: the same
+					// instant is the "answered at" of the acceptance record, so the two readings of one
+					// commitment cannot disagree.
+					var committedAtUtc = DateTimeOffset.UtcNow;
+					RecordAcceptance(requestNumber, readAtUtc, committedAtUtc);
 					Interlocked.Increment(ref _answeredCount);
 					socket.Send(Encoding.ASCII.GetBytes(head0));
 					socket.Send(payload);

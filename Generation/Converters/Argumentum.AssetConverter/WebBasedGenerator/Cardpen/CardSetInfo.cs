@@ -41,6 +41,15 @@ namespace Argumentum.AssetConverter
 		public string JsonFilePathRelease { get; set; }
 		public string JsonFilePathDebug { get; set; }
 
+		/// <summary>
+		/// #2499 (P24-108) — the diagnostics observer of the template download. Null in
+		/// production; a test that needs the trace of a failed download hands one in, so the
+		/// failure message names the attempts, their boundaries and the inner exception. The
+		/// property is INTERNAL on purpose: the observer is an internal contract of the
+		/// production assembly, and a public member of internal type does not exist.
+		/// </summary>
+		internal IDownloadObserver DownloadObserver { get; set; }
+
 		public List<(string sourceFieldName, List<(string Language, string destFieldName)> fieldConversions)> FieldsLocalization { get; set; }
 			= new List<(string sourceFieldName, List<(string Language, string destFieldName)> fieldConversions)>();
 
@@ -58,7 +67,7 @@ namespace Argumentum.AssetConverter
 			{
 				return null;
 			}
-			var docPayload = await jsonFilePath.GetDocumentPayload();
+			var docPayload = await jsonFilePath.GetDocumentPayload(null, DownloadObserver);
 			if (docPayload == null)
 			{
 				// #1296: a failed template download used to surface as a NullReferenceException
