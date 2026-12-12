@@ -45,6 +45,11 @@ requêtes que le serveur s'est engagé à répondre.
 - fenêtre résiduelle déclarée dans le code : une réponse « engagée » dont l'écriture échoue ensuite.
   Elle est couverte par les assertions sur le payload et sur le nombre de requêtes, que le même
   incident déplace.
+> **Erratum du 2026-12-09 (P24-108, revue de #2568).** Cette phrase est juste sur cinq des six sites,
+> inexacte sur le sixième : dans `ReturnsNull_WhenTransientFailurePersistsAfterAllRetries`, un
+> payload nul et trois requêtes sont les valeurs **attendues** — une écriture qui échoue après
+> engagement y passe. La correction vit dans le code du banc (la doc de `AnsweredCount` la détaille
+> depuis P24-108), pas dans cette mesure figée du 2026-12-08.
 
 `elapsed` reste passé à la garde **pour le message d'échec seulement** ; il n'est plus asserté.
 `UtilityExtensions.HttpDownloadTimeout` ne figure plus dans le fichier.
