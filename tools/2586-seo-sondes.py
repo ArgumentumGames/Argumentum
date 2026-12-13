@@ -74,10 +74,12 @@ DURCISSEMENTS (même contre-revue)
       la boucle (lignes affichées, JSON, compteurs de la ligne `LIGNES`, code de sortie).
 
 LIMITES MESURÉES (contre-revue structurelle du 12/12 — ce que la sonde ne voit pas)
-    - Le parseur est une REGEX, pas `html.parser` : un `content` contenant `>` rend
-      None, un `<meta>` commenté l'emporte sur l'`og:` en service, `data-name=` ou un
-      `data-content=` placé avant `content` rendent une fausse valeur, et un `<meta>`
-      écrit dans un `<script>` est lu. Aucune de ces formes n'a été cherchée sur le site.
+    - Le parseur est une REGEX, pas `html.parser` : un `content` contenant `>` fait
+      écarter la balise (aucune description rendue, jamais une valeur tronquée) ; un
+      `<meta>` commenté l'emporte sur l'`og:` en service ; `data-name=` et
+      `data-content=` ne sont pas lus comme `name`/`content` (le regard arrière les
+      écarte) ; un `<meta>` écrit dans un `<script>` est lu. Aucune de ces formes n'a
+      été cherchée sur le site.
     - Le décodage est UTF-8 à remplacement fixe : le `charset` de la réponse n'est pas
       respecté ; le nombre de caractères de remplacement (U+FFFD) EST compté par ligne,
       et une ligne qui en porte casse le verdict (mesure douteuse).
@@ -182,8 +184,12 @@ def _attribut(tag, nom):
     Guillemets doubles, simples, ou valeur nue ; la première occurrence gagne.
     `data-name=` et `data-content=` ne sont PAS des attributs `name`/`content` : le
     regard arrière `(?<![\\w-])` les écarte.
+
+    Une valeur nue qui COMMENCE par un guillemet est refusée (`(?![\\"'])`) : quand un
+    `>` a coupé la balise au milieu d'un `content="…`, la valeur tronquée (`"a`) ne se
+    lit pas comme une description — l'absence reste visible (contre-revue po-2024, R1).
     """
-    m = re.search(r"(?<![\w-])%s\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)" % re.escape(nom),
+    m = re.search(r"(?<![\w-])%s\s*=\s*(\"[^\"]*\"|'[^']*'|(?![\"'])[^\s>]+)" % re.escape(nom),
                   tag, re.I)
     if not m:
         return None
@@ -517,6 +523,16 @@ def self_test():
     assert liste[0]["id"] == "MetaDescription", "id de la balise releve"
     assert liste[1]["content"] == "propre a l article", "2e description relevee"
     assert meta_description(deux) == "generique", "la 1re description est la principale"
+
+    # un `>` dans un attribut coupe la balise : elle est ECARTEE (absence visible),
+    # jamais rendue comme une valeur tronquee qui se lirait comme une description
+    # (contre-revue po-2024, R1 ; les trois formes mesurees par la contre-revue)
+    assert meta_descriptions('<meta name="description" content="a > b">') == [], \
+        "content coupe par > : aucune description"
+    assert meta_descriptions('<meta id="m" name="description" content="a > b">') == [], \
+        "content coupe par > avec id : aucune description"
+    assert meta_descriptions("<meta name='description' content='a > b'>") == [], \
+        "content coupe par > en guillemets simples : aucune description"
 
     # x-default se compte à part des valeurs régionalisées : 9 liens = 8 + 1
     regionalisees = ("ar-SA", "en-US", "es-ES", "fa-IR", "fr-FR", "pt-BR", "ru-RU",
