@@ -616,7 +616,7 @@
 #        « skipped=1 » attendu de ce job) ; le rejeu lui-même se JOUE, sur l'archive dont
 #        l'empreinte est vérifiée. L'étape « Le rejeu blob a blob a ete JOUE » exige la
 #        ligne de bilan : un rejeu sauté laisse la suite verte, pas le job.
-#        L'étape `--mutants` applique vingt-huit mutants à une COPIE de l'outil HORS de tout
+#        L'étape `--mutants` applique vingt-neuf mutants à une COPIE de l'outil HORS de tout
 #        dépôt (l'archive est copiée avec) et rejoue la suite : chaque garde de l'outil a
 #        son mutant, chaque mutant est tué par un cas qui n'exige PAS le dépôt réel.
 #        Le compte final est épinglé ICI (29/29). Câblé par P24-111 (#2572).
@@ -694,7 +694,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Typo portal contract (#2572, P24-111)
-        # 30 cas std-lib, hors ligne ; 28 mutants joues par --mutants (derniere etape).
+        # 31 cas std-lib, hors ligne ; 29 mutants joues par --mutants (derniere etape).
         # Le depot reel est lu en lecture seule ; les 8 fichiers resx ne sont pas ecrits.
         # Le rejeu blob a blob lit l'archive embarquee des octets d'avant
         # (tools/2572-p24-111-avant.tar.gz) et les blobs de HEAD : jamais l'arbre de
