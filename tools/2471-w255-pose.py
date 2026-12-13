@@ -1,0 +1,817 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""W2-55 (#2471) -- lanceur borne de la pose de l'article 6 par l'outil de reinjection (#2181).
+
+La pose ecrit 16 cellules de l'entite 8EC968E1 dans la base servie : les 7 traductions de
+`Teaser` et les 7 de `Content` (ecrasements nommes, `--force`) et les 2 bases `fr` qu'elles
+suivent (`FR_DRIFT`). Ce lanceur ne decide rien et n'ecrit jamais lui-meme : il REFUSE tant
+qu'une porte n'est pas mesuree OK ; l'outil ecrit, seul, en une transaction, apres avoir
+sauvegarde les valeurs d'avant.
+
+  check     lecture seule -- les portes mesurables, rien d'autre
+  blanc     check + l'essai a blanc de l'outil (--only-cell x16, --force x14, sans --apply)
+  apply     toutes les portes, l'essai a blanc, puis --apply ; exige --go, --autorisation et
+            --webconfig-size ; journalise ; une seule pose par dossier de journal
+  apres     lecture seule -- garde, essai a blanc, sauvegardes, temoin HTTP
+  selftest  hors ligne -- un simulacre exerce chaque porte et le chemin d'ecriture
+
+Le lanceur verifie la FORME du feu vert (deux commentaires qui existent, signes par la lane
+attendue, qui nomment le grain, de moins de 48 h) ; la lane lit le FOND. La chaine de
+connexion n'est jamais lue ici : l'outil et la garde la lisent dans le web.config servi.
+Chaque sortie est balayee avant d'etre conservee ; seuls comptes, longueurs et empreintes
+s'impriment.
+
+usage : 2471-w255-pose.py <check|blanc|apply|apres> --config <web.config servi>
+        --hors-depot <dossier de journal> --lane <myia-web2> [--webconfig-size N]
+        [--autorisation <json> --backup-dir <dossier> --go]
+        2471-w255-pose.py selftest
+"""
+import argparse
+import contextlib
+import datetime as dt
+import hashlib
+import json
+import os
+import pathlib
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import types
+
+GUID6 = "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF"
+LANGS = ["fr", "en", "ru", "pt", "es", "ar", "fa", "zh"]
+ONLY = [f"{GUID6}:{champ}:{lang}" for lang in LANGS for champ in ("Teaser", "Content")]
+FORCE = [cle for cle in ONLY if not cle.endswith(":fr")]
+OUTIL = "tools/458-eav-reinject.py"
+DERIVE = "tools/458-derive-run-registry.py"
+EXPORT = "tools/458-eav-content-export.py"
+REG_REL = "docs/dnn-localization/eav-content.csv"
+GARDE, HTTP, MOI = "2471-w255-garde.py", "2471-w255-http.py", "2471-w255-pose.py"
+FAMILLE = (GARDE, HTTP, MOI)
+PREFIXES = ("reinject-force-prior-", "reinject-fr-prior-", "reinject-plan-",
+            "reinject-payload-", "reinject-result-")
+ATTENDU = {"AVANT": {"FORCE": 14, "FR_DRIFT": 2}, "POSEE": {"SKIP_SAME": 14, "FR_SAME": 2}}
+COMPTES_POSE = {"INSERT": 0, "UPDATE": 0, "FORCE": 14, "FR_UPDATE": 2}
+FENETRE = (0, 5)             # heures UTC, borne finale exclue
+AGE_MIN_CONFIG_H = 2         # le web.config n'a pas ete touche dans ce tick
+AGE_MAX_FEU_VERT_H = 48
+SECRET = re.compile(r"(?i)password|pwd\s*=|user id\s*=|uid\s*=|data source|machineKey")
+COMPTES = re.compile(r"^\s+(SKIP_SAME|FR_SAME|FR_DRIFT|FORCE|INSERT|UPDATE|CONFLICT): (\d+)", re.M)
+VERDICT = re.compile(r"^VERDICT: (.+)$", re.M)
+URL_COMMENTAIRE = re.compile(
+    r"^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(?:issues|pull)/\d+#issuecomment-(\d+)$")
+BLOQUANTES = {
+    "check": ("hote", "dossier", "fichiers", "registre", "garde"),
+    "blanc": ("hote", "dossier", "fichiers", "registre", "garde", "blanc"),
+    "apply": ("go", "hote", "dossier", "fenetre", "autorisation", "journal", "fichiers",
+              "versionnement", "registre", "webconfig", "garde", "temoin", "blanc",
+              "garde_apres", "blanc_apres", "sauvegardes"),
+    "apres": ("hote", "dossier", "fichiers", "registre", "garde", "blanc", "sauvegardes"),
+}
+# Empreintes des BLOBS (git show HEAD:<chemin>) et du registre de course derive, lues sur
+# fbae47ec le 2026-12-13. Un outil, un registre ou une derivation qui change est un nouveau
+# plan : la porte refuse, l'essai a blanc se republie.
+REFERENCE = {
+    "fichiers": (
+        ("outil", OUTIL, {"sha16": "dedc48d5d48e8c46", "octets": 108740}),
+        ("derive", DERIVE, {"sha16": "04c827e499431c3d", "octets": 15966}),
+        ("export", EXPORT, {"sha16": "1719ac7c02f968bc", "octets": 36317}),
+        ("officiel", REG_REL, {"sha16": "60364f183bcd4dff", "octets": 1113822}),
+    ),
+    "course": {"sha16": "6fa7a1e8e4646014", "octets": 1111205, "lignes": 670},
+}
+
+
+# ------------------------------------------------------------------ communs
+
+def sha256(brut):
+    return hashlib.sha256(brut).hexdigest()
+
+
+def normalise(brut):
+    return brut.replace(b"\r\n", b"\n")
+
+
+def conforme(brut, pin):
+    """Vrai si empreinte ET taille valent l'epingle, octets bruts ou retour a la ligne pres."""
+    return any(sha256(b)[:16] == pin["sha16"] and len(b) == pin["octets"]
+               for b in (brut, normalise(brut)))
+
+
+def sous(chemin, racine):
+    """Vrai quand `chemin` est dans `racine` -- ou ne peut pas etre resolu : on ne sait pas."""
+    try:
+        pathlib.Path(chemin).resolve().relative_to(pathlib.Path(racine).resolve())
+    except ValueError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def ecrire(chemin, texte):
+    """En deux temps : un echec apres l'ouverture ne laisse pas un fichier vide."""
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    tmp = chemin.with_name(chemin.name + ".tmp")
+    with open(tmp, "wb") as f:
+        f.write(texte.encode("utf-8"))
+    os.replace(tmp, chemin)
+
+
+def verdict_de(texte):
+    m = VERDICT.search(texte)
+    return m.group(1).strip() if m else ""
+
+
+def args_outil(ctx):
+    """La ligne EXACTE de l'outil : config, registre derive, 16 noms, 14 forces. Rien d'autre."""
+    args = [sys.executable, "-X", "utf8", "-I", str(ctx.racine / OUTIL),
+            "--config", str(ctx.config), "--registry", str(ctx.registre)]
+    for cle in ONLY:
+        args += ["--only-cell", cle]
+    for cle in FORCE:
+        args += ["--force", cle]
+    return args
+
+
+# ------------------------------------------------------------------ portes : (etat, mesure)
+
+def porte_hote(ctx):
+    ok = ctx.hote.lower() == ctx.lane.lower()
+    return ("OK" if ok else "ECHEC"), "hote=%s lane=%s" % (ctx.hote.lower(), ctx.lane.lower())
+
+
+def porte_go(ctx):
+    return ("OK" if ctx.go else "ECHEC"), ("--go present" if ctx.go else "sans --go : rien ne sera lance")
+
+
+def porte_dossier(ctx, strict):
+    motifs = []
+    if str(ctx.dossier).startswith("\\\\"):
+        motifs.append("chemin reseau")
+    if sous(ctx.dossier, ctx.config.parent):
+        motifs.append("dans l'arbre servi")
+    if strict and sous(ctx.dossier, ctx.racine):
+        motifs.append("dans le depot")
+    return ("ECHEC" if motifs else "OK"), ", ".join(motifs) if motifs else "hors arbre servi"
+
+
+def porte_fenetre(ctx):
+    heure = ctx.maintenant.astimezone(dt.timezone.utc).hour
+    ok = FENETRE[0] <= heure < FENETRE[1]
+    return ("OK" if ok else "ECHEC"), "%s, fenetre %02dh-%02dh UTC" % (
+        ctx.maintenant.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), FENETRE[0], FENETRE[1])
+
+
+def porte_fichiers(ctx, lancer):
+    lus, ecarts = [], 0
+    for nom, rel, pin in ctx.reference["fichiers"]:
+        brut = (ctx.racine / rel).read_bytes()
+        bon = conforme(brut, pin)
+        ecarts += int(not bon)
+        lus.append("%s=%s" % (nom, "OK" if bon else "ECART %s/%d" % (sha256(brut)[:16], len(brut))))
+    return ("ECHEC" if ecarts else "OK"), " ".join(lus)
+
+
+def porte_versionnement(ctx, lancer):
+    """Les trois fichiers de la famille valent HEAD, retour a la ligne pres."""
+    lus, ecarts = [], 0
+    for nom in FAMILLE:
+        rc, texte = lancer(["git", "-C", str(ctx.racine), "show", "HEAD:tools/" + nom])
+        fichier = normalise((ctx.instruments / nom).read_bytes())
+        if rc != 0:
+            etat, ecarts = "ABSENT_DE_HEAD", ecarts + 1
+        elif fichier != normalise(texte.encode("utf-8")):
+            etat, ecarts = "MODIFIE", ecarts + 1
+        else:
+            etat = "OK"
+        lus.append("%s=%s" % (nom, etat))
+    return ("ECHEC" if ecarts else "OK"), " ".join(lus)
+
+
+def porte_registre(ctx, lancer, sortie):
+    """Le registre de course derive A L'INSTANT vaut l'epingle : lignes, taille, empreinte."""
+    pin = ctx.reference["course"]
+    rc, texte = lancer([sys.executable, "-I", str(ctx.racine / DERIVE), str(ctx.racine / REG_REL), str(sortie)])
+    m = re.search(r"^kept rows (\d+) \| output sha256 ([0-9a-f]{64}) bytes (\d+)\s*$", texte, re.M)
+    brut = sortie.read_bytes() if sortie.is_file() else b""
+    ok = (rc == 0 and m is not None and int(m.group(1)) == pin["lignes"]
+          and m.group(2)[:16] == pin["sha16"] and conforme(brut, pin))
+    return ("OK" if ok else "ECHEC"), "lignes=%s octets=%d/%d sha256=%s exit=%d" % (
+        m.group(1) if m else "?", len(brut), pin["octets"], sha256(brut)[:16] if brut else "-", rc)
+
+
+def porte_webconfig(ctx):
+    st = ctx.config.stat()
+    sha = sha256(ctx.config.read_bytes())[:16]
+    mtime = dt.datetime.fromtimestamp(st.st_mtime, dt.timezone.utc)
+    age_h = (ctx.maintenant - mtime).total_seconds() / 3600
+    mesure = "octets=%d/%s sha256=%s mtime=%s age_h=%.1f" % (
+        st.st_size, ctx.webconfig_size, sha, mtime.strftime("%Y-%m-%dT%H:%M:%SZ"), age_h)
+    if ctx.webconfig_size is None:
+        return "NON MESURE", "--webconfig-size absent | " + mesure
+    ok = st.st_size == ctx.webconfig_size and age_h >= AGE_MIN_CONFIG_H
+    return ("OK" if ok else "ECHEC"), mesure
+
+
+def porte_garde(ctx, lancer, attendu):
+    """attendu : AVANT (GARDE OK, 16 + 11) ou POSEE (DEJA POSEE, 27)."""
+    rc, texte = lancer([sys.executable, "-X", "utf8", "-I", str(ctx.instruments / GARDE),
+                        str(ctx.racine), str(ctx.config)])
+    tete = verdict_de(texte).split(" --")[0]
+    r = re.search(r"^RESUME: (\{[^}]*\}) \| cellules examinees: (\d+)", texte, re.M)
+    veut = {"AVANT": ("GARDE OK", 16, 11), "POSEE": ("DEJA POSEE", 0, 27)}[attendu]
+    comptes = {}
+    if r:
+        for cle in ("GARDE_OK", "IDENTIQUE", "HORS_GARDE", "ABSENT_BASE", "NULL_BASE", "HORS_REGISTRE"):
+            m = re.search(r"'%s': (\d+)" % cle, r.group(1))
+            if m:
+                comptes[cle] = int(m.group(1))
+    ok = (rc == 0 and tete == veut[0] and r is not None and r.group(2) == "27"
+          and comptes.get("GARDE_OK", 0) == veut[1] and comptes.get("IDENTIQUE", 0) == veut[2]
+          and sum(comptes.values()) == 27)
+    return ("OK" if ok else "ECHEC"), "%s | %s sur %s cellules | exit=%d" % (
+        tete or "sans verdict", r.group(1) if r else "sans resume", r.group(2) if r else "?", rc)
+
+
+def porte_temoin(ctx, lancer, sortie):
+    rc, texte = lancer([sys.executable, "-X", "utf8", "-I", str(ctx.instruments / HTTP),
+                        str(ctx.racine), str(sortie)])
+    m = re.search(r"^TEMOIN : (\w+)", texte, re.M)
+    tete = m.group(1) if m else "absent"
+    return ("OK" if rc == 0 and tete == "AVANT" else "ECHEC"), "%s | exit=%d" % (tete, rc)
+
+
+def porte_blanc(ctx, lancer, attendu):
+    """L'essai a blanc de l'outil sur le perimetre EXACT (SELECT seulement)."""
+    rc, texte = lancer(args_outil(ctx), cwd=ctx.dossier)
+    lus = {k: int(v) for k, v in COMPTES.findall(texte)}
+    verdict = verdict_de(texte)
+    ok = (rc == 0 and all(lus.get(k, 0) == n for k, n in ATTENDU[attendu].items())
+          and sum(lus.values()) == sum(ATTENDU[attendu].values()))
+    if attendu == "AVANT":
+        ok = ok and verdict == "plan coherent, pret pour --apply"
+    return ("OK" if ok else "ECHEC"), "comptes=%s | verdict=%s | exit=%d" % (lus, verdict[:48], rc)
+
+
+def porte_autorisation(ctx, lancer):
+    """FORME du feu vert ; le fond se lit. Un echec de gh n'est pas un accord."""
+    if ctx.autorisation is None:
+        return "NON MESURE", "--autorisation absent"
+    try:
+        a = json.loads(ctx.autorisation.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return "NON MESURE", "fichier illisible (%s)" % type(e).__name__
+    if str(a.get("lane", "")).lower() != ctx.lane.lower():
+        return "ECHEC", "lane de l'autorisation = %r, attendu %s" % (a.get("lane"), ctx.lane)
+    signe = "*" + str(a.get("par", "")).strip().strip("*").lower() + "*"
+    lus, vus = [], {}
+    for role in ("feu_vert", "ordre"):
+        u = URL_COMMENTAIRE.match(str(a.get(role, "")))
+        if not u:
+            return "ECHEC", "%s : URL de commentaire attendue" % role
+        depot, identifiant = u.group(1), u.group(2)
+        if identifiant not in vus:
+            rc, texte = lancer(["gh", "api", "repos/%s/issues/comments/%s" % (depot, identifiant)])
+            if rc != 0:
+                return "NON MESURE", "%s : gh exit %d -- un echec n'est pas un accord" % (role, rc)
+            try:
+                c = json.loads(texte)
+            except ValueError:
+                return "NON MESURE", "%s : sortie gh non JSON" % role
+            corps = str(c.get("body") or "")
+            lignes = [l.strip() for l in corps.splitlines() if l.strip()]
+            vus[identifiant] = {"corps": corps.lower(), "signature": lignes[-1].lower() if lignes else "",
+                                "cree": str(c.get("created_at") or "")}
+        c = vus[identifiant]
+        try:
+            age_h = (ctx.maintenant - dt.datetime.fromisoformat(c["cree"].replace("Z", "+00:00"))).total_seconds() / 3600
+        except ValueError:
+            return "NON MESURE", "%s : date de creation illisible" % role
+        ok = c["signature"] == signe and "w2-55" in c["corps"] and 0 <= age_h <= AGE_MAX_FEU_VERT_H
+        lus.append("%s=%s#%s (%s, %.1fh)" % (role, "OK" if ok else "REFUSE", identifiant,
+                                             c["signature"] or "sans signature", age_h))
+        if not ok:
+            return "ECHEC", " ; ".join(lus)
+    return "OK", " ; ".join(lus)
+
+
+def porte_journal(ctx):
+    deja = sorted(p.name for p in ctx.dossier.glob("journal-apply-*.json"))
+    return ("ECHEC" if deja else "OK"), ("pose deja journalisee : %s -- ne pas rejouer" % ", ".join(deja)
+                                         if deja else "aucune pose journalisee ici")
+
+
+def inventaire(dossier):
+    """Ce que l'outil a laisse dans --backup-dir ; les valeurs d'avant ne sont jamais lues ici."""
+    inv = {"fichiers": [], "presents": [], "force_prior": 0, "fr_prior": 0, "preservation_intact": None}
+    for p in sorted(dossier.glob("*.json")):
+        brut = p.read_bytes()
+        inv["fichiers"].append("%s %do %s" % (p.name, len(brut), sha256(brut)[:16]))
+        inv["presents"] += [prefixe for prefixe in PREFIXES if p.name.startswith(prefixe)]
+        try:
+            data = json.loads(brut.decode("utf-8"))
+        except ValueError:
+            continue
+        if isinstance(data, list) and p.name.startswith("reinject-force-prior-"):
+            inv["force_prior"] = sum(1 for e in data if e.get("prior_value") and e.get("new_value"))
+        if isinstance(data, list) and p.name.startswith("reinject-fr-prior-"):
+            inv["fr_prior"] = sum(1 for e in data if e.get("prior_value") and e.get("new_value"))
+        if isinstance(data, dict) and p.name.startswith("reinject-result-"):
+            inv["preservation_intact"] = data.get("preservation_intact")
+    inv["ok"] = (sorted(set(inv["presents"])) == sorted(PREFIXES) and inv["force_prior"] == 14
+                 and inv["fr_prior"] == 2 and inv["preservation_intact"] is True)
+    return inv
+
+
+def porte_sauvegardes(dossier):
+    inv = inventaire(dossier)
+    absents = sorted(set(PREFIXES) - set(inv["presents"]))
+    return ("OK" if inv["ok"] else "ECHEC"), \
+        "fichiers=%d | valeurs d'avant : force=%d/14, fr=%d/2 | preservation_intact=%s | absents=%s" % (
+            len(inv["fichiers"]), inv["force_prior"], inv["fr_prior"], inv["preservation_intact"], absents)
+
+
+# ------------------------------------------------------------------ course
+
+def courir(ctx, mode, lancer):
+    """Rend (code, journal, lignes). 0 : conforme ; 1 : non conforme (rien a ecrire) ;
+    2 : refus, rien n'ecrit ; 3 : --apply lance, issue a qualifier -- ne rien rejouer."""
+    stamp = ctx.maintenant.strftime("%Y%m%dT%H%M%SZ")
+    J = {"mode": mode, "horloge": ctx.maintenant.isoformat(timespec="seconds"),
+         "hote": ctx.hote.lower(), "lane": ctx.lane.lower(), "portes": []}
+    lignes = []
+
+    def porte(nom, resultat):
+        etat, mesure = resultat
+        J["portes"].append({"porte": nom, "etat": etat, "mesure": mesure})
+        lignes.append("PORTE|%s|%s|%s" % (nom, etat, mesure))
+
+    def faibles():
+        return [p["porte"] for p in J["portes"] if p["etat"] != "OK" and p["porte"] in BLOQUANTES[mode]]
+
+    def fin(code, verdict, nature):
+        J["appels"] = list(getattr(ctx, "appels", []))
+        J["verdict"] = verdict + (" ; une sortie portait un motif secret : non conservee" if ctx.secret_vu else "")
+        chemin = ctx.dossier / ("journal-%s-%s.json" % (nature, stamp))
+        ecrire(chemin, json.dumps(J, ensure_ascii=False, indent=1))
+        lignes.append("VERDICT: " + J["verdict"])
+        lignes.append("JOURNAL : " + str(chemin))
+        return code, J, lignes
+
+    porte("hote", porte_hote(ctx))
+    porte("dossier", porte_dossier(ctx, mode == "apply"))
+    if "dossier" in faibles():
+        J["verdict"] = "REFUS -- rien n'ecrit (%s) ; pas de journal : dossier refuse" % ", ".join(faibles())
+        lignes.append("VERDICT: " + J["verdict"])
+        return 2, J, lignes
+    ctx.dossier.mkdir(parents=True, exist_ok=True)
+    if mode == "apply":
+        porte("go", porte_go(ctx))
+        porte("fenetre", porte_fenetre(ctx))
+        porte("autorisation", porte_autorisation(ctx, lancer))
+        porte("journal", porte_journal(ctx))
+    rc, texte = lancer(["git", "-C", str(ctx.racine), "rev-parse", "HEAD"])
+    J["tete"] = texte.strip()[:40] if rc == 0 else None
+    J["empreintes"] = {nom: sha256(normalise((ctx.instruments / nom).read_bytes()))[:16] for nom in FAMILLE}
+    porte("fichiers", porte_fichiers(ctx, lancer))
+    porte("versionnement", porte_versionnement(ctx, lancer))
+    ctx.registre = ctx.dossier / ("registre-course-%s.csv" % stamp)
+    porte("registre", porte_registre(ctx, lancer, ctx.registre))
+    porte("webconfig", porte_webconfig(ctx))
+    porte("garde", porte_garde(ctx, lancer, "POSEE" if mode == "apres" else "AVANT"))
+    porte("temoin", porte_temoin(ctx, lancer, ctx.dossier / ("temoin-http-%s.json" % stamp)))
+    porte("blanc", porte_blanc(ctx, lancer, "POSEE" if mode == "apres" else "AVANT"))
+    if mode == "apres" and ctx.backup_dir is not None:
+        J["sauvegardes"] = inventaire(ctx.backup_dir)
+        porte("sauvegardes", porte_sauvegardes(ctx.backup_dir))
+
+    if faibles():
+        motif = ", ".join(faibles())
+        if mode == "apply":
+            return fin(2, "REFUS -- rien n'ecrit (%s)" % motif, "refus")
+        return fin(1, "NON CONFORME (%s) -- rien n'ecrit" % motif, mode)
+    if mode == "check":
+        return fin(0, "CHECK OK -- portes mesurables OK, rien n'ecrit", "check")
+    if mode == "blanc":
+        return fin(0, "BLANC OK -- plan coherent, pret pour --apply ; rien n'ecrit", "blanc")
+    if mode == "apres":
+        return fin(0, "APRES OK -- garde DEJA POSEE, plus rien a ecrire ; rien n'ecrit", "apres")
+
+    # apply : toutes les portes sont OK, l'outil est appele une fois, seul.
+    sauvegardes = ctx.dossier / ("sauvegardes-" + stamp)
+    sauvegardes.mkdir(parents=True, exist_ok=True)
+    J["pose"] = {"sauvegardes": str(sauvegardes), "etat": "ENTAME"}
+    journal_pose = ctx.dossier / ("journal-apply-%s.json" % stamp)
+    ecrire(journal_pose, json.dumps(J | {"appels": list(getattr(ctx, "appels", []))}, ensure_ascii=False, indent=1))
+    rc, texte = lancer(args_outil(ctx) + ["--apply", "--backup-dir", str(sauvegardes)], cwd=sauvegardes)
+    m = re.search(r"COMMIT OK: INSERT=(\d+) UPDATE=(\d+) FORCE=(\d+) FR_UPDATE=(\d+)", texte)
+    preservation = re.search(r"^preservation APRES identique a AVANT: (True|False)\s*$", texte, re.M)
+    verdict = re.search(r"^VERDICT: apply termine — (.+)$", texte, re.M)
+    J["pose"].update({
+        "etat": "APPELE", "exit": rc,
+        "comptes": dict(zip(("INSERT", "UPDATE", "FORCE", "FR_UPDATE"), (int(x) for x in m.groups()))) if m else None,
+        "preservation": preservation.group(1) if preservation else None,
+        "verdict": verdict.group(1).strip() if verdict else None,
+        "rollback": "ROLLBACK" in texte})
+    J["pose"]["conforme"] = (rc == 0 and J["pose"]["comptes"] == COMPTES_POSE
+                             and J["pose"]["preservation"] == "True"
+                             and J["pose"]["verdict"] == "preservation OK" and not J["pose"]["rollback"])
+    if not J["pose"]["conforme"]:
+        return fin(3, "POSE NON CONFORME -- ne rien rejouer : lire le journal", "apply")
+    porte("garde_apres", porte_garde(ctx, lancer, "POSEE"))
+    porte("blanc_apres", porte_blanc(ctx, lancer, "POSEE"))
+    J["sauvegardes"] = inventaire(sauvegardes)
+    porte("sauvegardes", porte_sauvegardes(sauvegardes))
+    if faibles():
+        return fin(3, "POSE COMMITEE, CONTROLE APRES NON CONFORME (%s) -- ne rien rejouer : lire le journal"
+                     % ", ".join(faibles()), "apply")
+    return fin(0, "POSE OK -- COMMIT OK 0/0/14/2, preservation intacte, valeurs d'avant 14 + 2, garde DEJA POSEE", "apply")
+
+
+def faire_lancer(ctx):
+    """Le lanceur reel : chaque sortie est balayee AVANT d'etre conservee."""
+    n = [0]
+    ctx.appels = []
+
+    def lancer(args, cwd=None):
+        n[0] += 1
+        p = subprocess.run([str(a) for a in args], cwd=None if cwd is None else str(cwd), capture_output=True)
+        texte = (p.stdout + b"\n" + p.stderr).decode("utf-8", "replace")
+        motifs = sorted({m.lower() for m in SECRET.findall(texte)})
+        sain = texte if not motifs else "<sortie non conservee : %d motif(s) secret>" % len(motifs)
+        if motifs:
+            ctx.secret_vu = True
+        ctx.appels.append({"n": n[0], "argv": [str(a) for a in args], "exit": p.returncode, "octets": len(texte),
+                           "motifs_secret": motifs, "sha256": sha256(sain.encode("utf-8"))[:16]})
+        ecrire(ctx.dossier / ("%s-%02d-%s.log" % (ctx.maintenant.strftime("%Y%m%dT%H%M%SZ"), n[0],
+                                                  pathlib.Path(str(args[0])).name)), sain)
+        return p.returncode, texte
+    return lancer
+
+
+def main(argv=None):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
+    ap = argparse.ArgumentParser(
+        description="W2-55 (#2471) : lanceur borne de la pose de l'article 6. Aucune porte, aucune ecriture.",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("mode", choices=("check", "blanc", "apply", "apres", "selftest"))
+    ap.add_argument("--config", help="web.config servi : l'outil et la garde y lisent la chaine de connexion")
+    ap.add_argument("--hors-depot", dest="hors_depot",
+                    help="dossier du journal, du registre derive et des sauvegardes ; jamais dans l'arbre servi")
+    ap.add_argument("--lane", help="lane attendue sur ce siege")
+    ap.add_argument("--webconfig-size", dest="webconfig_size", type=int,
+                    help="taille attendue du web.config servi, en octets (apply)")
+    ap.add_argument("--autorisation", help="JSON : lane, feu_vert, ordre, par (apply)")
+    ap.add_argument("--backup-dir", dest="backup_dir", help="dossier laisse par apply (apres)")
+    ap.add_argument("--go", action="store_true", help="autorise le lanceur a appeler --apply (apply)")
+    ap.add_argument("--racine", help="racine du depot (defaut : le parent de tools/)")
+    ap.add_argument("--instruments", help="dossier des instruments 2471-w255-*.py (defaut : celui de ce fichier)")
+    a = ap.parse_args(argv)
+    if a.mode == "selftest":
+        return selftest()
+    manques = [nom for nom, valeur in (("--config", a.config), ("--hors-depot", a.hors_depot), ("--lane", a.lane))
+               if not valeur]
+    if manques:
+        ap.error("arguments requis : " + ", ".join(manques))
+    ici = pathlib.Path(__file__).resolve().parent
+    ctx = types.SimpleNamespace(
+        racine=pathlib.Path(a.racine).resolve() if a.racine else ici.parent,
+        instruments=pathlib.Path(a.instruments).resolve() if a.instruments else ici,
+        config=pathlib.Path(a.config).resolve(),
+        dossier=pathlib.Path(a.hors_depot).resolve(),
+        lane=a.lane, webconfig_size=a.webconfig_size,
+        autorisation=pathlib.Path(a.autorisation).resolve() if a.autorisation else None,
+        backup_dir=pathlib.Path(a.backup_dir).resolve() if a.backup_dir else None,
+        reference=REFERENCE, hote=socket.gethostname(),
+        maintenant=dt.datetime.now(dt.timezone.utc), secret_vu=False, go=a.go, registre=None)
+    if not ctx.config.is_file():
+        print("PORTE|config|ECHEC|introuvable : %s" % ctx.config)
+        return 2
+    code, _, lignes = courir(ctx, a.mode, faire_lancer(ctx))
+    print("\n".join(lignes))
+    print("exit=%d" % code)
+    return code
+
+
+# ------------------------------------------------------------------ auto-test (simulacre)
+
+def selftest():
+    ok, total = [0], [0]
+
+    def attendu(nom, cond):
+        total[0] += 1
+        ok[0] += int(bool(cond))
+        print(("  OK    " if cond else "  ECHEC ") + nom)
+
+    def h(heure, minute=0):
+        return dt.datetime(2026, 12, 14, heure, minute, tzinfo=dt.timezone.utc)
+
+    def epingle(brut):
+        return {"sha16": sha256(brut)[:16], "octets": len(brut)}
+
+    BASE = {"outil": b"outil", "derive": b"derive", "export": b"export",
+            "officiel": b"officiel", "course": b"course" * 7}
+    URL_F = "https://github.com/Exemple/depot/issues/2471#issuecomment-111"
+    URL_O = "https://github.com/Exemple/depot/issues/458#issuecomment-222"
+    RESUMES = {"AVANT": "{'GARDE_OK': 16, 'IDENTIQUE': 11}", "POSEE": "{'IDENTIQUE': 27}"}
+    TETES = {"AVANT": "GARDE OK -- la base vaut le registre d'avant",
+             "POSEE": "DEJA POSEE -- les 27 cellule(s) valent le registre actuel"}
+    BLANC_AVANT = (
+        "registre: 670 lignes\n  FORCE: 14\n  FR_DRIFT: 2\nperimetre (--only-cell): 16 cellule(s)\n"
+        "\nDRY-RUN: 14 ecriture(s) dimensionnees prevues (0 INSERT + 0 UPDATE + 14 ECRASEMENT(S) NOMME(S))"
+        " + 2 REECRITURE(S) de base fr (FR_DRIFT non exclues). Aucune ecriture effectuee.\n"
+        "VERDICT: plan coherent, pret pour --apply\n")
+    BLANC_POSEE = (
+        "  SKIP_SAME: 14\n  FR_SAME: 2\n\nNOTE: 14 cellule(s) nommee(s) par --force ne sont PAS en conflit"
+        " (SKIP_SAME)\n\nDRY-RUN: 0 ecriture(s) dimensionnees prevues (0 INSERT + 0 UPDATE) + 0 REECRITURE(S)"
+        " de base fr (FR_DRIFT non exclues). Aucune ecriture effectuee.\n"
+        "VERDICT: plan coherent, pret pour --apply\n")
+    POSE_OK = ("COMMIT OK: INSERT=0 UPDATE=0 FORCE=14 FR_UPDATE=2 ; relecture in-tx conforme ; #2181 intact ; #2182=7/7\n"
+               "preservation APRES identique a AVANT: True\nVERDICT: apply termine — preservation OK\n")
+    TEMOIN = {"AVANT": (0, "TEMOIN : AVANT (les 8 pages de detail servent le texte d'avant P24-100, aucun texte nouveau)\n"),
+              "APRES": (0, "TEMOIN : APRES (les 8 pages de detail servent le texte de P24-100, aucun texte ancien)\n"),
+              "INCONCLU": (1, "TEMOIN : INCONCLU -- instrument a corriger ou etat mixte : rien n'est etabli\n")}
+
+    def garde(phase):
+        if phase == "ECHEC":
+            return 1, ("RESUME: {'GARDE_OK': 15, 'IDENTIQUE': 11, 'HORS_GARDE': 1} | cellules examinees: 27\n"
+                       "VERDICT: GARDE EN ECHEC -- ne pas poser\n")
+        return 0, "RESUME: %s | cellules examinees: 27 | changees par P24-100: 16\nVERDICT: %s\n" % (
+            RESUMES[phase], TETES[phase])
+
+    def gh_corps(**changements):
+        d = {"created_at": "2026-12-14T00:30:00Z", "body": "W2-55 : accord\n\n*ai-01*"}
+        d.update(changements)
+
+        def gh(args):
+            return 0, json.dumps(dict({"user": {"login": "compte-partage"}}, **d))
+        return gh
+
+    def gh_nominal(args):
+        return 0, json.dumps({"user": {"login": "compte-partage"}, "created_at": "2026-12-14T00:30:00Z",
+                              "body": "W2-55 : accord %s\n\n*ai-01*" % args[-1]})
+
+    @contextlib.contextmanager
+    def monde(etal=None, gh=None):
+        e = {"phase": "AVANT", "http": TEMOIN["AVANT"], "apply": (0, POSE_OK), "pose_reussie": True,
+             "sauvegardes": True, "config_age_h": 3.0, "famille_modifiee": False, "journal_apply": False,
+             "autr": {"lane": "myia-web2", "feu_vert": URL_F, "ordre": URL_O, "par": "ai-01"},
+             "gh": gh or gh_nominal, "garde": garde,
+             "blanc_avant": (0, BLANC_AVANT), "blanc_posee": (0, BLANC_POSEE)}
+        e.update(etal or {})
+        with tempfile.TemporaryDirectory(prefix="w255-simulacre-") as tmp:
+            r = pathlib.Path(tmp)
+            racine = r / "depot"
+            (racine / "tools").mkdir(parents=True)
+            (racine / "docs" / "dnn-localization").mkdir(parents=True)
+            for cle, rel in (("outil", OUTIL), ("derive", DERIVE), ("export", EXPORT), ("officiel", REG_REL)):
+                (racine / rel).write_bytes(e.get(cle + "_fichier", BASE[cle]))
+            instruments = r / "instruments"
+            instruments.mkdir()
+            for nom in FAMILLE:
+                brut = b"modifie" if (nom == MOI and e["famille_modifiee"]) else b"famille " + nom.encode("ascii")
+                (instruments / nom).write_bytes(brut)
+            config = r / "servi" / "DNNPlatform" / "web.config"
+            config.parent.mkdir(parents=True)
+            config.write_bytes(b"x" * 76373)
+            vieux = (h(1) - dt.timedelta(hours=e["config_age_h"])).timestamp()
+            os.utime(config, (vieux, vieux))
+            dossier = r / "hors-depot"
+            if e["journal_apply"]:
+                dossier.mkdir()
+                (dossier / "journal-apply-20260101T000000Z.json").write_text("{}", encoding="utf-8")
+            autr = r / "autorisation.json"
+            autr.write_text(json.dumps(e["autr"]), encoding="utf-8")
+            reference = {
+                "fichiers": tuple((cle, rel, epingle(BASE[cle])) for cle, rel in
+                                  (("outil", OUTIL), ("derive", DERIVE), ("export", EXPORT), ("officiel", REG_REL))),
+                "course": dict(epingle(BASE["course"]), lignes=670)}
+            ctx = types.SimpleNamespace(
+                racine=racine, instruments=instruments, config=config, dossier=dossier, lane="myia-web2",
+                webconfig_size=76373, autorisation=autr, backup_dir=None, reference=reference,
+                hote="myia-web2", maintenant=h(1), secret_vu=False, go=True, registre=None)
+            yield ctx, e, []
+
+    def faux_lancer(e, appels):
+        def lancer(args, cwd=None):
+            args = [str(x) for x in args]
+            appels.append(args)
+            prog = pathlib.Path(args[0]).name
+            noms = {pathlib.Path(x).name for x in args[1:]}
+            if prog == "git":
+                if "rev-parse" in args:
+                    return 0, "0123456789abcdef0123456789abcdef01234567\n"
+                nom = args[-1].rsplit("/", 1)[-1]
+                return (0, (b"famille " + nom.encode("ascii")).decode("ascii")) if nom in FAMILLE else (128, "")
+            if prog == "gh":
+                return e["gh"](args)
+            if pathlib.Path(DERIVE).name in noms:
+                sortie = pathlib.Path(args[-1])
+                sortie.write_bytes(e.get("course_fichier", BASE["course"]))
+                brut = sortie.read_bytes()
+                return 0, "kept rows %d | output sha256 %s bytes %d\n" % (
+                    e.get("course_lignes", 670), sha256(brut), len(brut))
+            if GARDE in noms:
+                return e["garde"](e["phase"])
+            if HTTP in noms:
+                return e["http"]
+            if pathlib.Path(OUTIL).name in noms:
+                if "--apply" not in args:
+                    return e["blanc_avant"] if e["phase"] == "AVANT" else e["blanc_posee"]
+                d = pathlib.Path(args[args.index("--backup-dir") + 1])
+                if e["sauvegardes"]:
+                    d.mkdir(parents=True, exist_ok=True)
+                    couple = [{"prior_value": "a", "new_value": "b"}]
+                    (d / "reinject-force-prior-s.json").write_text(json.dumps(couple * 14), encoding="utf-8")
+                    (d / "reinject-fr-prior-s.json").write_text(json.dumps(couple * 2), encoding="utf-8")
+                    for nom in ("plan", "payload"):
+                        (d / ("reinject-%s-s.json" % nom)).write_text("{}", encoding="utf-8")
+                    (d / "reinject-result-s.json").write_text(json.dumps({"preservation_intact": True}), encoding="utf-8")
+                rc, texte = e["apply"]
+                if e["pose_reussie"]:
+                    e["phase"] = "POSEE"
+                return rc, texte
+            return 1, "programme inconnu : " + prog
+        return lancer
+
+    def ecritures(appels):
+        return [x for x in appels if pathlib.Path(OUTIL).name in {pathlib.Path(a).name for a in x[1:]}
+                and "--apply" in x]
+
+    def une_pose(etal=None, muter=None, gh=None):
+        with monde(etal, gh) as (ctx, e, appels):
+            if muter:
+                muter(ctx)
+            code, J, _ = courir(ctx, "apply", faux_lancer(e, appels))
+            # Lu ICI : le dossier du simulacre disparait a la sortie du contexte.
+            J["journaux_apply"] = [
+                json.loads(p.read_text(encoding="utf-8")).get("verdict")
+                for p in sorted(ctx.dossier.glob("journal-apply-*.json"))] if ctx.dossier.is_dir() else []
+            return code, J, ecritures(appels), ctx
+
+    print("selftest 2471-w255-pose.py -- simulacre hors ligne : aucun depot, aucune base, aucun reseau")
+    attendu("perimetre : 16 cellules nommees, 14 forcees, les 14 parmi les 16, aucune fr forcee, aucun doublon",
+           len(ONLY) == 16 and len(FORCE) == 14 and len(set(ONLY)) == 16 and set(FORCE) <= set(ONLY)
+           and all(k.endswith(":fr") == (k not in FORCE) for k in ONLY)
+           and all(re.fullmatch(r"[0-9A-F-]{36}:(Teaser|Content):[a-z]{2}", k) for k in ONLY))
+
+    code, J, ecrits, ctx = une_pose()
+    attendu("pose nominale : exit 0, POSE OK", code == 0 and J["verdict"].startswith("POSE OK"))
+    attendu("... l'outil est appele une seule fois avec --apply", len(ecrits) == 1)
+    if ecrits:
+        a = ecrits[0]
+        attendu("... argv exact : 16 noms et 14 forces dans l'ordre, --apply et --backup-dir en fin, aucun autre levier",
+                [a[i + 1] for i, x in enumerate(a) if x == "--only-cell"] == ONLY
+                and [a[i + 1] for i, x in enumerate(a) if x == "--force"] == FORCE
+                and a[a.index("--config") + 1] == str(ctx.config)
+                and a[a.index("--registry") + 1].startswith(str(ctx.dossier))
+                and a[-3] == "--apply" and a[-2] == "--backup-dir")
+    attendu("... la ligne de commande se termine par --apply <backup-dir du journal>",
+           bool(ecrits) and ecrits[0][-3] == "--apply" and ecrits[0][-2] == "--backup-dir"
+           and ecrits[0][-1].startswith(str(ctx.dossier)))
+    attendu("... aucun levier non prevu (--fr-force, --fr-exclude, --include-preserved-2181, --report-dir, --app-map)",
+           bool(ecrits) and not set(ecrits[0]) & {"--fr-force", "--fr-exclude", "--include-preserved-2181",
+                                                  "--report-dir", "--app-map"})
+    attendu("... journal : comptes 0/0/14/2, preservation True, verdict preservation OK",
+           J["pose"]["comptes"] == COMPTES_POSE and J["pose"]["preservation"] == "True"
+           and J["pose"]["verdict"] == "preservation OK" and J["pose"]["rollback"] is False)
+    attendu("... sauvegardes : 14 valeurs d'avant nommees + 2 bases fr, preservation_intact True",
+           J["sauvegardes"]["force_prior"] == 14 and J["sauvegardes"]["fr_prior"] == 2
+           and J["sauvegardes"]["preservation_intact"] is True and J["sauvegardes"]["ok"])
+    etats = {p["porte"]: p["etat"] for p in J["portes"]}
+    attendu("... controles d'apres : garde DEJA POSEE et essai a blanc SKIP_SAME 14 / FR_SAME 2",
+           etats.get("garde_apres") == "OK" and etats.get("blanc_apres") == "OK" and etats.get("sauvegardes") == "OK")
+    attendu("... journal ecrit sur disque (journal-apply-*.json) et relu avec son verdict",
+           len(J["journaux_apply"]) == 1 and str(J["journaux_apply"][0]).startswith("POSE OK"))
+
+    with monde() as (ctx, e, appels):
+        faux = faux_lancer(e, appels)
+        c1, J1, _ = courir(ctx, "apply", faux)
+        n1 = len(ecritures(appels))
+        c2, J2, _ = courir(ctx, "apply", faux)
+        n2 = len(ecritures(appels))
+        faibles2 = [p["porte"] for p in J2["portes"] if p["etat"] != "OK"]
+        attendu("une seconde pose dans le meme dossier est refusee AVANT tout appel (journal de la premiere)",
+               c1 == 0 and c2 == 2 and n1 == 1 and n2 == 1 and "journal" in faibles2
+               and J2["verdict"].startswith("REFUS"))
+
+    with monde() as (ctx, e, appels):
+        faux = faux_lancer(e, appels)
+        c3, J3, _ = courir(ctx, "blanc", faux)
+        attendu("blanc seul : exit 0, BLANC OK, aucun appel de l'outil en ecriture",
+               c3 == 0 and J3["verdict"].startswith("BLANC OK") and not ecritures(appels))
+        c4, J4, _ = courir(ctx, "check", faux)
+        attendu("check seul : exit 0, CHECK OK, l'outil n'est pas appele du tout",
+               c4 == 0 and J4["verdict"].startswith("CHECK OK")
+               and not [x for x in appels if pathlib.Path(x[0]).name == pathlib.Path(OUTIL).name])
+
+    for nom, etal, muter, porte_attendue, gh in (
+        ("sans --go", None, lambda c: setattr(c, "go", False), "go", None),
+        ("hote different", None, lambda c: setattr(c, "hote", "autre-siege"), "hote", None),
+        ("dossier dans le depot", None, lambda c: setattr(c, "dossier", c.racine / ".tmp" / "journal"), "dossier", None),
+        ("dossier dans l'arbre servi", None, lambda c: setattr(c, "dossier", c.config.parent / "journal"), "dossier", None),
+        ("hors fenetre, 05:00Z", None, lambda c: setattr(c, "maintenant", h(5)), "fenetre", None),
+        ("hors fenetre, 23:59Z", None, lambda c: setattr(c, "maintenant", h(23, 59)), "fenetre", None),
+        ("autorisation absente", None, lambda c: setattr(c, "autorisation", None), "autorisation", None),
+        ("autorisation d'une autre lane", {"autr": {"lane": "autre", "feu_vert": URL_F, "ordre": URL_O, "par": "ai-01"}},
+         None, "autorisation", None),
+        ("feu vert sans URL de commentaire", {"autr": {"lane": "myia-web2", "feu_vert": "oui", "ordre": URL_O, "par": "ai-01"}},
+         None, "autorisation", None),
+        ("gh en echec : refuse ferme", None, None, "autorisation", lambda args: (1, "gh: quota")),
+        ("gh sans JSON", None, None, "autorisation", lambda args: (0, "pas du json")),
+        ("commentaire non signe par la lane attendue", None, None, "autorisation", gh_corps(body="W2-55 : accord\n\n*autre*")),
+        ("commentaire qui ne nomme pas le grain", None, None, "autorisation", gh_corps(body="Accord\n\n*ai-01*")),
+        ("feu vert de plus de 48 h", None, None, "autorisation", gh_corps(created_at="2026-12-10T00:30:00Z")),
+        ("feu vert date dans le futur (horloges discordantes)", None, None, "autorisation",
+         gh_corps(created_at="2026-12-14T03:00:00Z")),
+        ("pose deja journalisee", {"journal_apply": True}, None, "journal", None),
+        ("outil de reinjection modifie", {"outil_fichier": b"autre"}, None, "fichiers", None),
+        ("registre officiel modifie", {"officiel_fichier": b"autre"}, None, "fichiers", None),
+        ("registre derive different", {"course_fichier": b"autre course"}, None, "registre", None),
+        ("famille modifiee depuis HEAD", {"famille_modifiee": True}, None, "versionnement", None),
+        ("web.config : autre taille", None, lambda c: setattr(c, "webconfig_size", 76372), "webconfig", None),
+        ("web.config : taille non fournie", None, lambda c: setattr(c, "webconfig_size", None), "webconfig", None),
+        ("web.config touche il y a 10 minutes", {"config_age_h": 1 / 6}, None, "webconfig", None),
+        ("garde en echec", {"phase": "ECHEC"}, None, "garde", None),
+        ("garde : deja posee", {"phase": "POSEE"}, None, "garde", None),
+        ("garde : exit 1", {"garde": lambda phase: (1, garde(phase)[1])}, None, "garde", None),
+        ("temoin HTTP INCONCLU", {"http": TEMOIN["INCONCLU"]}, None, "temoin", None),
+        ("temoin HTTP APRES", {"http": TEMOIN["APRES"]}, None, "temoin", None),
+        ("blanc : 13 ecrasements", {"blanc_avant": (0, BLANC_AVANT.replace("FORCE: 14", "FORCE: 13"))}, None, "blanc", None),
+        ("blanc : un conflit non arbitre", {"blanc_avant": (0, BLANC_AVANT.replace("FORCE: 14", "FORCE: 13\n  CONFLICT: 1"))},
+         None, "blanc", None),
+        ("blanc : verdict ECHEC", {"blanc_avant": (1, BLANC_AVANT.replace("plan coherent, pret pour --apply",
+                                                                          "ECHEC (conflits ou cibles manquantes a arbitrer)"))},
+         None, "blanc", None),
+        ("blanc : la base fr ne derive plus", {"blanc_avant": (0, BLANC_AVANT.replace("FR_DRIFT: 2", "FR_DRIFT: 1"))},
+         None, "blanc", None),
+    ):
+        code, J, ecrits, _ = une_pose(etal, muter, gh)
+        faibles = [p["porte"] for p in J["portes"] if p["etat"] != "OK"]
+        attendu("refuse sans ecrire : " + nom,
+               code == 2 and porte_attendue in faibles and not ecrits and J["verdict"].startswith("REFUS"))
+
+    with monde() as (ctx, e, appels):
+        ctx.dossier = ctx.config.parent / "journal"
+        code, J, _ = courir(ctx, "check", faux_lancer(e, appels))
+        attendu("check refuse d'ecrire dans l'arbre servi : exit 2 et rien de cree",
+               code == 2 and not ctx.dossier.exists() and J["verdict"].startswith("REFUS"))
+
+    for heure, minute in ((0, 0), (4, 59)):
+        code, J, ecrits, _ = une_pose(muter=lambda c: setattr(c, "maintenant", h(heure, minute)),
+                                      gh=gh_corps(created_at="2026-12-13T22:00:00Z"))
+        attendu("dans la fenetre (%02d:%02dZ) la pose passe" % (heure, minute), code == 0 and len(ecrits) == 1)
+    code, J, ecrits, _ = une_pose(gh=gh_corps(created_at="2026-12-12T02:00:00Z"))
+    attendu("feu vert de 47 h : accepte (borne 48 h)", code == 0 and len(ecrits) == 1)
+
+    for nom, sortie, pose_reussie in (
+        ("COMMIT OK avec FORCE=13", (0, POSE_OK.replace("FORCE=14", "FORCE=13")), True),
+        ("ligne COMMIT OK absente", (0, "VERDICT: apply termine — preservation OK\n"), False),
+        ("ROLLBACK", (1, "VERDICT: ECHEC apply (ROLLBACK)\n"), False),
+        ("preservation non intacte", (0, POSE_OK.replace(": True", ": False")), True),
+        ("verdict a qualifier", (0, POSE_OK.replace("preservation OK", "PRESERVATION A QUALIFIER")), True),
+        ("exit 1 avec ligne COMMIT OK", (1, POSE_OK), True),
+    ):
+        code, J, ecrits, _ = une_pose({"apply": sortie, "pose_reussie": pose_reussie})
+        attendu("pose lancee, issue non conforme, jamais rejouee : " + nom,
+               code == 3 and len(ecrits) == 1 and J["verdict"].startswith("POSE NON CONFORME"))
+
+    code, J, ecrits, _ = une_pose({"sauvegardes": False})
+    attendu("COMMIT OK mais sauvegardes absentes : pose COMMITEE, controle apres non conforme, exit 3",
+           code == 3 and len(ecrits) == 1 and J["verdict"].startswith("POSE COMMITEE"))
+
+    with monde() as (ctx, e, appels):
+        e["phase"] = "POSEE"
+        code, J, _ = courir(ctx, "apres", faux_lancer(e, appels))
+        attendu("apres, pose en place : exit 0, APRES OK, aucun --apply",
+               code == 0 and J["verdict"].startswith("APRES OK") and not ecritures(appels))
+    with monde() as (ctx, e, appels):
+        code, J, _ = courir(ctx, "apres", faux_lancer(e, appels))
+        attendu("apres, rien pose : exit 1, NON CONFORME (garde)",
+               code == 1 and J["verdict"].startswith("NON CONFORME") and "garde" in J["verdict"])
+    with monde() as (ctx, e, appels):
+        e["phase"] = "POSEE"
+        code, J, _ = courir(ctx, "check", faux_lancer(e, appels))
+        attendu("check : une garde deja posee n'est pas la garde attendue avant pose (exit 1)",
+               code == 1 and "garde" in J["verdict"])
+
+    with monde() as (ctx, e, appels):
+        ctx.appels = []
+        lancer = faire_lancer(ctx)
+        rc, texte = lancer([sys.executable, "-c", "print('Password=zut')"])
+        journaux = " ".join(p.read_text(encoding="utf-8") for p in ctx.dossier.glob("*.log"))
+        attendu("balayage : une sortie qui porte un secret n'est pas conservee (motif signale, lane avertie)",
+               ctx.secret_vu and "zut" not in journaux and ctx.appels[0]["motifs_secret"] == ["password"] and rc == 0)
+
+    print("SELFTEST: %d/%d OK" % (ok[0], total[0]))
+    return 0 if ok[0] == total[0] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
