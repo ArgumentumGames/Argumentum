@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -122,6 +123,11 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			var server = new FlakyServer();
 			try
 			{
+				// #2499 (P24-119): the probe reads the machine while an attempt is in flight — the
+				// TCP table of the bench's port, the bench's accept thread, the thread that issued
+				// the connect and the pool. It is an INSTRUMENT: no assertion of this test changes,
+				// and the readings land in the failure message.
+				using var probe = new AttemptProbe(server.AcceptThreadStatus, () => server.ConnectionCount);
 				var worst = TimeSpan.Zero;
 				DownloadTrace? worstTrace = null;
 				var iterations = new List<string>();
@@ -137,6 +143,9 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					// unchanged, the trace only listens — and the first iteration is the one the two CI
 					// occurrences hit, so it must carry the instrument from the very first attempt.
 					var trace = new DownloadTrace();
+					// #2499 (P24-119): the trace carries the probe — every reading of this test
+					// lands in the failure message, next to the client-side clock.
+					trace.AttachProbe(probe);
 					try
 					{
 						(payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays, trace));
@@ -772,6 +781,202 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		}
 		#pragma warning restore xUnit1031
 
+		// ─────────────────────────────────────────────────────────────────────────────────────
+		// #2499 (P24-119) — the probe of the transport, its two provoked controls, and the guard
+		// of the bench's patience. The probe is an INSTRUMENT: it reads the machine while an
+		// attempt is in flight and writes its readings into the failure message; no assertion of
+		// this class changes because of it. A control proves the probe sees what it names — it
+		// must be able to say "nothing in the table" when the client is held before the network,
+		// and "established, not accepted" when the bench's accept thread waits at its gate.
+		// The guard pins the bench's patience above the client's own budget: mutant M10 (7 s)
+		// leaves every other test of this class green.
+		// ─────────────────────────────────────────────────────────────────────────────────────
+		/// <summary>
+		/// #2499 (P24-119): the guard of the bench's patience. The client abandons an attempt after
+		/// <c>UtilityExtensions.HttpDownloadTimeout</c> (30 s); a bench that gives up earlier closes a
+		/// connection the client is still writing on, the request is never read, and every later
+		/// attempt lands on the wrong entry of the scripted queue. Mutant M10 (patience 7 s) leaves
+		/// the twelve tests of this class green — measured by ai-01 in the counter-review of #2594 —
+		/// so this defect is only visible through this fact.
+		/// </summary>
+		[Fact]
+		public void FlakyServer_PatienceOutlivesTheClientBudget()
+		{
+			using var server = new FlakyServer();
+			server.ReceiveTimeout.Should().BeGreaterThan(UtilityExtensions.HttpDownloadTimeout,
+				"the bench must wait out the client's own budget: a shorter patience closes a connection " +
+				"the client is still writing on, the request is never read, and every later attempt lands " +
+				"on the wrong entry of the scripted queue");
+		}
+
+		/// <summary>
+		/// #2499 (P24-119), provoked control — the probe says "nothing in the table". The observer
+		/// holds the client 6 s BEFORE it reaches the network: the production code calls the observer
+		/// and then connects, so the hold sits between the two. While the client is held, no socket of
+		/// the bench's port exists — and the probe must SAY so: a probe that stays silent is
+		/// indistinguishable from a probe that looked nowhere.
+		/// </summary>
+		[Fact]
+		public async Task AttemptProbe_ProvokedObserverHold_SeesNoConnectionInTheTcpTable()
+		{
+			using var server = new FlakyServer(_ => (200, "{\"name\":\"ok\"}"));
+			var trace = new DownloadTrace();
+			HoldingObserver? observer = null;
+			using var probe = new AttemptProbe(server.AcceptThreadStatus, () => server.ConnectionCount,
+				() => observer?.IsHolding ?? false);
+			trace.AttachProbe(probe);
+			observer = new HoldingObserver(trace, TimeSpan.FromSeconds(6));
+
+			var payload = await server.Url.GetDocumentPayload(Array.Empty<TimeSpan>(), observer);
+
+			payload.Should().NotBeNull($"the attempt is answered once the client is released ({probe.Describe()}; {trace.Describe()})");
+			var readings = probe.Readings;
+			readings.Should().NotBeEmpty($"an attempt of 6 s must be sampled ({probe.Describe()})");
+			var held = readings.Where(r => r.ClientHeld).ToArray();
+			held.Should().NotBeEmpty($"a reading must fall while the client is held ({probe.Describe()})");
+			held.Should().OnlyContain(r => r.ActiveConnections == 0,
+				$"while the client is held, no connection to the bench's port exists ({probe.Describe()})");
+			held.Should().OnlyContain(r => r.TcpDetail.Contains("no connection"),
+				$"the probe SAYS 'no connection' — an absence that is read, not a missing reading ({probe.Describe()})");
+		}
+
+		/// <summary>
+		/// #2499 (P24-119), provoked control — the probe says "established, not accepted". The bench's
+		/// accept thread waits at its gate: the kernel completes the handshake whatever the
+		/// application does, so the connection is ESTABLISHED in the TCP table while the bench has
+		/// accepted nothing. That is one of the two seats of the CI occurrence of 2026-12-12, and the
+		/// probe must be able to name it.
+		/// </summary>
+		[Fact]
+		public async Task AttemptProbe_ProvokedAcceptGate_SeesAnEstablishedButUnacceptedConnection()
+		{
+			using var server = new FlakyServer(_ => (200, "{\"name\":\"ok\"}"), holdAccepts: true);
+			var trace = new DownloadTrace();
+			using var probe = new AttemptProbe(server.AcceptThreadStatus, () => server.ConnectionCount);
+			trace.AttachProbe(probe);
+
+			var download = server.Url.GetDocumentPayload(FastDelays, trace);
+			var arrived = await WaitUntilAsync(() => probe.Readings.Count > 0, TimeSpan.FromSeconds(20));
+			server.AcceptGate.Set();
+			var payload = await download;
+
+			arrived.Should().BeTrue($"the probe samples the attempt while it is in flight ({probe.Describe()})");
+			payload.Should().NotBeNull($"the bench answers once its accept thread is let through ({probe.Describe()}; {trace.Describe()})");
+			var reading = probe.Readings.First();
+			reading.ActiveConnections.Should().BeGreaterThan(0,
+				$"the connection is in the TCP table while the bench's accept thread waits at its gate ({probe.Describe()})");
+			reading.TcpStates.Should().Contain("Established",
+				$"the connection is ESTABLISHED — the kernel completed the handshake although the bench accepted nothing ({probe.Describe()})");
+			reading.BenchAccepted.Should().Be(0,
+				$"the bench accepted nothing: its accept thread waits at the gate ({probe.Describe()})");
+			probe.Describe().Should().Contain("Established",
+				$"the failure message names the state of the connection ({probe.Describe()})");
+		}
+
+		/// <summary>
+		/// #2499 (P24-119), provoked control — a CLOSING connection is not a live one. The bench
+		/// answers a first request and closes the connection: its port then carries a TIME_WAIT row
+		/// for minutes. The probe must not count it: a socket that is already over says nothing
+		/// about the attempt in flight, and a probe that counted it would name a connection where
+		/// there is none.
+		/// <para>
+		/// Measured on this platform (Windows, 2026-12-12): <c>GetActiveTcpConnections()</c> DOES
+		/// expose TIME_WAIT rows (123 of them on the machine at that instant) — but it exposes
+		/// NO <c>Listen</c> row at all: a listening socket is not an active connection, so the
+		/// probe's exclusion of <c>Listen</c> is a no-op here (it protects the platforms whose
+		/// table does list listeners). The witness below makes the control non-vacuous: the
+		/// TIME_WAIT row must really be there, otherwise "no TimeWait counted" would prove
+		/// nothing.
+		/// </para>
+		/// </summary>
+		[Fact]
+		public async Task AttemptProbe_DoesNotCount_AClosingConnection_AsALiveOne()
+		{
+			using var server = new FlakyServer(_ => (200, "{\"name\":\"ok\"}"));
+
+			// the first download: the bench answers, then closes — its port carries a TIME_WAIT row
+			var first = await server.Url.GetDocumentPayload(Array.Empty<TimeSpan>());
+			first.Should().NotBeNull("the bench answers the first request");
+
+			// the witness: the row is really there, on the bench's port
+			var witness = WaitUntil(() => CountRawRows(server.Port, TcpState.TimeWait) > 0, TimeSpan.FromSeconds(10));
+			witness.Should().BeTrue(
+				"the closed connection must leave a TIME_WAIT row on the bench's port, otherwise the control " +
+				"below would prove nothing (nothing to count)");
+
+			// the second attempt lasts long enough for the probe to sample it
+			server.HoldBeforeAnswering = _ => TimeSpan.FromSeconds(3);
+			var trace = new DownloadTrace();
+			using var probe = new AttemptProbe(server.AcceptThreadStatus, () => server.ConnectionCount);
+			trace.AttachProbe(probe);
+
+			var download = server.Url.GetDocumentPayload(Array.Empty<TimeSpan>(), trace);
+			var arrived = await WaitUntilAsync(() => probe.Readings.Count > 0, TimeSpan.FromSeconds(20));
+			var payload = await download;
+
+			arrived.Should().BeTrue($"the probe samples the attempt while it is in flight ({probe.Describe()})");
+			payload.Should().NotBeNull($"the bench answers the second request ({probe.Describe()}; {trace.Describe()})");
+			probe.Readings.Should().OnlyContain(r => !r.TcpStates.Contains("TimeWait"),
+				$"a closing connection is not a live one ({probe.Describe()})");
+			probe.Readings.Should().OnlyContain(r => !r.TcpDetail.Contains("TimeWait"),
+				$"the failure message must not name a socket that is already over ({probe.Describe()})");
+		}
+
+		/// <summary>
+		/// #2499 (P24-119): the rows of the machine's TCP table that concern the given port and
+		/// are in the given state — WITHOUT the probe's filter. It is the witness of the control
+		/// above: it shows what the table really holds, not what the probe kept.
+		/// </summary>
+		private static int CountRawRows(int port, TcpState state)
+		{
+			var table = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpConnections();
+			return table.Count(c =>
+				(c.LocalEndPoint.Port == port || c.RemoteEndPoint.Port == port) && c.State == state);
+		}
+
+		/// <summary>
+		/// #2499 (P24-119): an observer that HOLDS the client before it reaches the network. The
+		/// production code calls the observer and then connects, so a hold inside
+		/// <see cref="OnAttemptStarted"/> sits between the two: while the hold lasts, the client has
+		/// issued no connect at all.
+		/// </summary>
+		private sealed class HoldingObserver : IDownloadObserver
+		{
+			private readonly IDownloadObserver _inner;
+			private readonly TimeSpan _hold;
+			private int _holding;
+
+			public bool IsHolding => Volatile.Read(ref _holding) == 1;
+
+			public HoldingObserver(IDownloadObserver inner, TimeSpan hold)
+			{
+				_inner = inner;
+				_hold = hold;
+			}
+
+			public void OnSlotWaitEnded(string host, DateTimeOffset startedAtUtc, DateTimeOffset endedAtUtc, bool acquired) =>
+				_inner.OnSlotWaitEnded(host, startedAtUtc, endedAtUtc, acquired);
+
+			public void OnAttemptStarted(int attempt, string url, DateTimeOffset startedAtUtc)
+			{
+				// The inner observer FIRST: the probe must arm before the hold, so that its offsets
+				// are counted from the attempt's own start.
+				_inner.OnAttemptStarted(attempt, url, startedAtUtc);
+				Volatile.Write(ref _holding, 1);
+				try
+				{
+					Thread.Sleep(_hold);
+				}
+				finally
+				{
+					Volatile.Write(ref _holding, 0);
+				}
+			}
+
+			public void OnAttemptEnded(int attempt, string url, DateTimeOffset startedAtUtc, DateTimeOffset endedAtUtc, int? statusCode, Exception exception) =>
+				_inner.OnAttemptEnded(attempt, url, startedAtUtc, endedAtUtc, statusCode, exception);
+		}
+
 		/// <summary>Polls the bench's own state; false when the timeout ran out.</summary>
 		private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
 		{
@@ -896,6 +1101,12 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			private int _answeredCount;
 			private int _expiredConnectionCount;
 			private volatile bool _stopping;
+			// #2499 (P24-119): the gate of the accept thread — the bench's accept thread waits here
+			// before it dequeues a connection. The kernel completes the handshake whatever the
+			// application does, so a connection held at the gate is ESTABLISHED in the TCP table
+			// and accepted by nobody: that is the reading the probe's second control needs.
+			private readonly ManualResetEventSlim _acceptGate = new ManualResetEventSlim(true);
+			private volatile string _acceptPhase = "starting";
 
 			public string Url { get; }
 
@@ -922,6 +1133,20 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 			/// <summary>The port the listener actually bound — the bench binds port 0.</summary>
 			public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+			/// <summary>
+			/// #2499 (P24-119): the gate of the accept thread. Closed, it holds the bench's accept
+			/// thread BEFORE it dequeues a connection — the connection is then established by the
+			/// kernel and accepted by nobody. Opened, it lets the accept thread through.
+			/// </summary>
+			public ManualResetEventSlim AcceptGate => _acceptGate;
+
+			/// <summary>
+			/// #2499 (P24-119): where the bench's accept thread stands, as a sentence — the seat the
+			/// probe reads when a connection is established but nobody answered it.
+			/// </summary>
+			public string AcceptThreadStatus() =>
+				$"{_acceptPhase}; accept thread {_acceptThread?.ThreadState.ToString() ?? "?"}; {ConnectionCount} connection(s) accepted";
 
 			/// <summary>
 			/// #2499 (P24-108, suite): connections accepted and closed WITHOUT any request read — the bench
@@ -1002,7 +1227,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			/// response — the client then takes the catch branch of GetDocumentPayload instead of
 			/// the status branch. Existing callers keep their behaviour (null: always answer).
 			/// </param>
-			public FlakyServer(Func<int, (int Status, string Body)>? responder = null, Func<int, bool>? dropBeforeAnswering = null)
+			public FlakyServer(Func<int, (int Status, string Body)>? responder = null, Func<int, bool>? dropBeforeAnswering = null, bool holdAccepts = false)
 			{
 				_responder = responder;
 				_dropBeforeAnswering = dropBeforeAnswering;
@@ -1010,6 +1235,13 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				_listener.Start();
 				var port = ((IPEndPoint)_listener.LocalEndpoint).Port;
 				Url = $"http://127.0.0.1:{port}/";
+				// #2499 (P24-119): the gate is closed BEFORE the accept thread starts, so the thread
+				// waits at it from its very first moment — it dequeues nothing the test did not ask
+				// it to.
+				if (holdAccepts)
+				{
+					_acceptGate.Reset();
+				}
 				_acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "FlakyServer-accept" };
 				_acceptThread.Start();
 			}
@@ -1087,6 +1319,10 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					Socket socket;
 					try
 					{
+						// #2499 (P24-119): the gate — held, this thread dequeues no connection at all.
+						_acceptPhase = "waiting at the accept gate";
+						_acceptGate.Wait();
+						_acceptPhase = "waiting in AcceptSocket";
 						socket = _listener.AcceptSocket();
 					}
 					catch (Exception)
@@ -1097,6 +1333,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 					var acceptedAtUtc = DateTimeOffset.UtcNow;
 					var connectionNumber = Interlocked.Increment(ref _connectionCount);
+					_acceptPhase = $"accepted connection #{connectionNumber}";
 					var worker = new Thread(() => Serve(socket, connectionNumber, acceptedAtUtc)) { IsBackground = true, Name = "FlakyServer-serve" };
 					lock (_workers)
 					{
@@ -1201,6 +1438,9 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 			public void Dispose()
 			{
+				// #2499 (P24-119): the accept thread may be waiting at the gate — let it through
+				// before the listener stops, so it never blocks on a gate nobody will open.
+				_acceptGate.Set();
 				_stopping = true;
 				try
 				{

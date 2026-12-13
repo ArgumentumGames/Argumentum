@@ -24,6 +24,15 @@ CE QUI EST EPINGLE (std-lib, hors ligne, aucun artefact, aucun .NET) :
      tests préexistants ne l'est. Les deux sens sont testés : contrôle nommé vert ->
      PAS TUÉ ; contrôle nommé rouge mais test préexistant rouge -> PAS TUÉ aussi (le
      mutant a cassé le banc, il n'a pas été tué par le contrôle).
+  2b. Le mutant de la PATIENCE du banc (M10) doit porter sur la patience elle-même :
+     un mutant qui coupe ailleurs tuerait le garde pour la mauvaise raison, et le
+     compte « le mutant de la patience » deviendrait faux.
+  2c. Un mutant ÉQUIVALENT sur la plateforme des tests ne peut pas être tué, et son
+     « PAS TUÉ » est alors un fait, pas une faiblesse du contrôle. Mesuré le
+     2026-12-12 : la table TCP de Windows n'expose aucune ligne `Listen`, donc le
+     mutant qui.countait l'écoute du banc était équivalent ici ; il a été remplacé
+     par le mutant de l'exclusion `TIME_WAIT` (M13), que la table EXPOSE. Le contrat
+     refuse qu'un mutant rejoue l'exclusion `Listen` : il serait mort-né.
   3. La restauration est inconditionnelle : une exception levée au milieu du mutant
      laisse le fichier SAIN (le défaut mesuré du 3e point ci-dessus).
   4. L'ancre doit apparaître EXACTEMENT une fois dans le fichier sain ; zéro ou deux
@@ -88,7 +97,7 @@ def _remplace(**attributs):
 
 
 def verdicts(**remplacements):
-    """Un TRX factice : les douze tests connus, tous verts sauf ceux nommes."""
+    """Un TRX factice : les seize tests connus, tous verts sauf ceux nommes."""
     base = {nom: "Passed" for nom in batterie.ATTENDUS}
     base.update(remplacements)
     return base
@@ -96,7 +105,7 @@ def verdicts(**remplacements):
 
 class TestPerimetre(unittest.TestCase):
     def test_1_un_test_inconnu_refuse_avant_tout_classement(self):
-        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 12)  # les douze sont là : passe
+        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 16)  # les seize sont là : passe
         etranger = verdicts()
         etranger["UnTestQueLaBatterieNeConnaitPas"] = "Passed"
         with self.assertRaises(batterie.Refus) as cm:
@@ -111,7 +120,7 @@ class TestPerimetre(unittest.TestCase):
         self.assertIn("absent", str(cm.exception))
 
     def test_3_un_perimetre_exact_passe(self):
-        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 12)
+        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 16)
 
 
 class TestClassification(unittest.TestCase):
@@ -308,9 +317,9 @@ class TestEcartArbreDeTravail(unittest.TestCase):
 
 
 class TestAncresNombres(unittest.TestCase):
-    def test_1_les_neuf_mutants_sont_nommes(self):
-        self.assertEqual(len(batterie.MUTANTS), 9)
-        self.assertEqual(len({m["id"] for m in batterie.MUTANTS}), 9)
+    def test_1_les_douze_mutants_sont_nommes(self):
+        self.assertEqual(len(batterie.MUTANTS), 12)
+        self.assertEqual(len({m["id"] for m in batterie.MUTANTS}), 12)
 
     def test_2_chaque_mutant_nomme_un_controle_connu(self):
         for m in batterie.MUTANTS:
@@ -319,6 +328,36 @@ class TestAncresNombres(unittest.TestCase):
     def test_3_les_six_tests_preexistants_sont_connus(self):
         self.assertEqual(len(batterie.PREEXISTANTS), 6)
         self.assertTrue(batterie.PREEXISTANTS.isdisjoint(set(batterie.CONTROLES)))
+
+    def test_4_les_seize_tests_de_la_classe_sont_connus(self):
+        # La campagne refuse un test qu'elle ne connait pas (exit 2) : les seize noms
+        # doivent y etre, sinon la campagne refuse sur `master` au lieu de classer.
+        self.assertEqual(len(batterie.ATTENDUS), 16)
+        self.assertEqual(len(set(batterie.ATTENDUS)), 16)
+
+    def test_5_le_mutant_de_la_patience_est_bien_celui_du_banc(self):
+        # M10 (patience 7 s) doit porter sur la PATIENCE, pas sur une autre constante :
+        # un mutant qui coupe ailleurs tuerait le garde C7 pour la mauvaise raison.
+        m10 = [m for m in batterie.MUTANTS if m["id"] == "M10"]
+        self.assertEqual(len(m10), 1)
+        self.assertIn(b"ServerPatience", m10[0]["ancre"])
+        self.assertIn(b"FromSeconds(7)", m10[0]["mutant"])
+        self.assertEqual(m10[0]["controle"], "C7")
+
+    def test_6_le_mutant_de_la_connexion_qui_se_ferme_est_bien_celui_du_time_wait(self):
+        # M13 doit porter sur l'exclusion de TIME_WAIT, l'etat que la table EXPOSE sur la
+        # plateforme des tests. Un mutant qui coupe ailleurs tuerait C10 pour la mauvaise
+        # raison ; un mutant sur `Listen` serait equivalent ici (mesure du 2026-12-12 : la
+        # table Windows n'expose aucune ligne `Listen`), donc jamais tuable.
+        m13 = [m for m in batterie.MUTANTS if m["id"] == "M13"]
+        self.assertEqual(len(m13), 1)
+        self.assertIn(b"TcpState.TimeWait", m13[0]["ancre"])
+        self.assertNotIn(b"TcpState.TimeWait", m13[0]["mutant"])
+        self.assertEqual(m13[0]["controle"], "C10")
+        for m in batterie.MUTANTS:
+            self.assertNotIn(b"TcpState.Listen", m["ancre"],
+                             "l'exclusion de Listen est equivalente sur la plateforme des tests : "
+                             "aucun controle ne pourrait tuer ce mutant.")
 
 
 class TestRefusSurErreur(unittest.TestCase):

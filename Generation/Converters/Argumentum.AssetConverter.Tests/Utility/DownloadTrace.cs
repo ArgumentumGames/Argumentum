@@ -29,6 +29,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		private DateTimeOffset? _slotWaitEndedAtUtc;
 		private int _poolThreadsAtStart;
 		private long _poolPendingAtStart;
+		private AttemptProbe? _probe;
 
 		/// <summary>The host whose per-host download slot was waited for; null when nothing was reported.</summary>
 		public string? SlotHost
@@ -82,6 +83,18 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			}
 		}
 
+		/// <summary>
+		/// #2499 (P24-119): the probe that reads the machine while an attempt is in flight. It is
+		/// optional — a trace without one behaves exactly as before.
+		/// </summary>
+		public void AttachProbe(AttemptProbe probe)
+		{
+			lock (_lock)
+			{
+				_probe = probe;
+			}
+		}
+
 		public void OnSlotWaitEnded(string host, DateTimeOffset startedAtUtc, DateTimeOffset endedAtUtc, bool acquired)
 		{
 			lock (_lock)
@@ -101,6 +114,10 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			// start without an end (a call cut short) shows up as a missing record.
 			var poolThreads = ThreadPool.ThreadCount;
 			var poolPending = ThreadPool.PendingWorkItemCount;
+			// #2499 (P24-119): the probe arms itself HERE — the production code stamps the start of
+			// the attempt and calls the observer on the very thread that is about to connect, so
+			// the thread handed to the probe is the one that issues the connect.
+			_probe?.Start(attempt, url, startedAtUtc, Thread.CurrentThread);
 			lock (_lock)
 			{
 				_poolThreadsAtStart = poolThreads;
@@ -114,6 +131,8 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			// call is the moment its longest attempt ends.
 			var poolThreads = ThreadPool.ThreadCount;
 			var poolPending = ThreadPool.PendingWorkItemCount;
+			// #2499 (P24-119): the attempt is over — the probe stops reading against it.
+			_probe?.Stop(attempt);
 			lock (_lock)
 			{
 				_attempts.Add(new AttemptRecord
@@ -144,7 +163,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			{
 				if (_attempts.Count == 0 && _slotHost == null)
 				{
-					return "no attempt was observed";
+					return _probe == null ? "no attempt was observed" : $"no attempt was observed; probe: {_probe.Describe()}";
 				}
 				var builder = new StringBuilder();
 				builder.Append("slot wait: ");
@@ -188,6 +207,13 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					}
 					builder.Append($" [pool {attempt.PoolThreadsAtStart} thread(s), {attempt.PoolPendingAtStart} pending -> " +
 					               $"{attempt.PoolThreadsAtEnd} thread(s), {attempt.PoolPendingAtEnd} pending]");
+				}
+				// #2499 (P24-119): the readings of the probe — the TCP table, the bench's accept
+				// thread, the client thread and the pool, taken while the attempt was in flight.
+				if (_probe != null)
+				{
+					builder.AppendLine();
+					builder.Append("  probe: ").Append(_probe.Describe());
 				}
 				return builder.ToString();
 			}

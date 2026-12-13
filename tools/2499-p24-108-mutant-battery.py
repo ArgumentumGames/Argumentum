@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 r"""Batterie de mutants de l'instrumentation transport (P24-108, #2499).
 
-    python -I tools/2499-p24-108-mutant-battery.py                # les neuf mutants
+    python -I tools/2499-p24-108-mutant-battery.py                # les douze mutants
     python -I tools/2499-p24-108-mutant-battery.py --ids M1,M4    # une sélection
 
 CE QUE C'EST
@@ -28,6 +28,27 @@ correctif — tué par C5, le témoin d'une requête écrite en retard ; M9 ne p
 l'enregistrement d'une connexion expirée — tué par C6, le contrôle de cet
 enregistrement. Les six tests préexistants restent six ; les dix tests deviennent douze
 et les sept mutants neuf.
+
+EXTENSION DU 2026-12-12 (P24-119, #2499 — la sonde)
+---------------------------------------------------
+La sonde lit la table TCP du poste pendant qu'une tentative est en vol, et deux contrôles
+provoqués prouvent qu'elle voit ce qu'elle nomme. Trois mutants s'y ajoutent :
+M10 ramène la patience du banc à 7 s — sous le budget du client (30 s) — et doit être tué
+par le SEUL garde `FlakyServer_PatienceOutlivesTheClientBudget` (C7) : il laisse tous les
+autres tests de la classe verts, c'est ce que la contre-revue d'ai-01 a mesuré sur
+`9ff40f54` ; M11 fait regarder la sonde ailleurs (`Where(c => false)`) — tué par C9, le
+contrôle du portillon, qui exige une connexion `Established` ; M13 compte une connexion
+qui se ferme comme une connexion vivante — tué par C10, le contrôle de la fermeture, qui
+exige qu'aucune ligne `TIME_WAIT` ne soit comptée pendant la tentative.
+
+M12 (compter l'écoute du banc) a été RETIRÉ après mesure : sur la plateforme des tests
+(Windows, 2026-12-12), `GetActiveTcpConnections()` n'expose AUCUNE ligne `Listen` — un
+socket qui écoute n'est pas une connexion active (mesuré : 0 ligne pour le port d'un
+listener, états présents = CloseWait, Established, FinWait2, SynSent, TimeWait). La
+mutation était donc ÉQUIVALENTE ici : aucun contrôle ne pouvait la tuer, et la campagne
+l'a correctamente classée « PAS TUÉ ». La clause `Listen` reste dans la sonde : elle
+protège les plateformes dont la table liste les listeners ; elle n'est pas testable ici.
+Les seize tests de la classe sont connus de la campagne, et les mutants douze.
 
 COMMENT ÇA JOUE
 ---------------
@@ -59,7 +80,7 @@ COMMENT ÇA JOUE
    absent ou échoue, elle le dit et continue — un instrument incapable de mesurer
    n'invente pas de refus.
 5. Témoin : la copie NON mutée est construite et jouée. Le TRX doit porter exactement les
-   douze tests que la batterie connaît par leur nom — un test inconnu, un test attendu
+   quinze tests que la batterie connaît par leur nom — un test inconnu, un test attendu
    absent, ou un seul rouge, et la campagne s'arrête. Un banc rouge ne prouve rien.
 6. Chaque mutant est un remplacement d'octets exact : il remplace la RÉGION octet-exacte
    de l'origine désignée par l'ancre, et prend les fins de ligne de cette région. Après
@@ -81,7 +102,7 @@ CODES DE SORTIE
 
 CONDITION D'EXÉCUTION
 ---------------------
-Locale, SDK .NET 9 requis. Durée mesurée : ~5 min (témoin + neuf mutants, un build
+Locale, SDK .NET 9 requis. Durée mesurée : ~9 min (témoin + douze mutants, un build
 incrémental et un passage de la classe chacun). Non câblée en CI : le workflow Python
 n'exécute que du std-lib sans artefact, et `build.yml` joue déjà la classe non mutée à
 chaque PR — la campagne complète est une commande locale, comme #2173 W2-44.
@@ -114,11 +135,13 @@ FILTRE = "FullyQualifiedName~TransportHardeningTests"
 BIN_BANC = BANC + "/bin/Debug/net9.0-windows"
 DELAI = 900  # secondes, par build et par passage
 
-# Chemins des trois fichiers joues, RELATIFS AU MIROIR (le miroir est la racine).
+# Chemins des fichiers joues, RELATIFS AU MIROIR (le miroir est la racine).
 FICHIERS = {
     "prod": CONVERTISSEUR + "/UtilityExtensions.cs",
     "trace": BANC + "/Utility/DownloadTrace.cs",
     "banc": BANC + "/Utility/TransportHardeningTests.cs",
+    # P24-119 : la sonde — l'instrument qui lit la table TCP pendant la tentative.
+    "sonde": BANC + "/Utility/AttemptProbe.cs",
 }
 
 # Les six tests que la branche n'a pas écrits : ils doivent rester verts sur chaque mutant.
@@ -132,7 +155,8 @@ PREEXISTANTS = {
 }
 
 # Les quatre contrôles provoqués de P24-108, sous l'étiquette que la fiche leur donne,
-# plus les deux de sa suite du 2026-12-12 (C5, C6 — voir l'extension en tête de fichier).
+# plus les deux de sa suite du 2026-12-12 (C5, C6 — voir l'extension en tête de fichier),
+# plus les trois de P24-119 (C7 le garde de la patience, C8, C9 et C10 les contrôles de la sonde).
 CONTROLES = {
     "DownloadTrace_ProvokedHold_ShowsWhereTheTimeWent": "C1",
     "DownloadTrace_ProvokedFailures_CarryTheInnerException": "C2",
@@ -140,6 +164,10 @@ CONTROLES = {
     "DownloadTrace_ProvokedPoolSaturation_IsReadAtTheEndOfTheAttempt": "C4",
     "FlakyServer_ReadsARequestThatArrivesLate_AndKeepsTheScriptAligned": "C5",
     "FlakyServer_RecordsAConnectionThatExpiresBeforeAnyRequest": "C6",
+    "FlakyServer_PatienceOutlivesTheClientBudget": "C7",
+    "AttemptProbe_ProvokedObserverHold_SeesNoConnectionInTheTcpTable": "C8",
+    "AttemptProbe_ProvokedAcceptGate_SeesAnEstablishedButUnacceptedConnection": "C9",
+    "AttemptProbe_DoesNotCount_AClosingConnection_AsALiveOne": "C10",
 }
 
 ATTENDUS = PREEXISTANTS | set(CONTROLES)
@@ -185,6 +213,19 @@ MUTANTS = [
      "mensonge": "une connexion fermée sans requête ne laisse aucune trace",
      "ancre": b"RecordExpiry(connectionNumber, acceptedAtUtc);",
      "mutant": b"_ = (connectionNumber, acceptedAtUtc); // M9: the expiry is not recorded"},
+    # --- P24-119 : la sonde (P24-119) et le garde de la patience.
+    {"id": "M10", "fichier": "banc", "controle": "C7",
+     "mensonge": "le banc renonce a une connexion avant le budget du client (7 s)",
+     "ancre": b"private static readonly TimeSpan ServerPatience = UtilityExtensions.HttpDownloadTimeout + TimeSpan.FromSeconds(5);",
+     "mutant": b"private static readonly TimeSpan ServerPatience = TimeSpan.FromSeconds(7); // M10"},
+    {"id": "M11", "fichier": "sonde", "controle": "C9",
+     "mensonge": "la sonde ne regarde aucune connexion",
+     "ancre": b".Where(c => c.LocalEndPoint.Port == port || c.RemoteEndPoint.Port == port)",
+     "mutant": b".Where(c => false) // M11: the probe looks nowhere"},
+    {"id": "M13", "fichier": "sonde", "controle": "C10",
+     "mensonge": "une connexion qui se ferme compte comme une connexion vivante",
+     "ancre": b"c.State != TcpState.TimeWait && c.State != TcpState.DeleteTcb)",
+     "mutant": b"c.State != TcpState.DeleteTcb) // M13: a closing connection counts as a live one"},
 ]
 
 
