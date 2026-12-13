@@ -132,7 +132,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			var poolThreads = ThreadPool.ThreadCount;
 			var poolPending = ThreadPool.PendingWorkItemCount;
 			// #2499 (P24-119): the attempt is over — the probe stops reading against it.
-			_probe?.Stop(attempt);
+			_probe?.Stop();
 			lock (_lock)
 			{
 				_attempts.Add(new AttemptRecord
