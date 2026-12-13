@@ -701,7 +701,12 @@
 
         function getAndEncode(url) {
             const TIMEOUT = 30000;
-            var _url = url.split('?')[0];
+            // The cache key is the WHOLE url: two resources served under the same path
+            // with different parameters are two resources and must not share one entry.
+            // Hardening shipped with the pinned Arabic faces (P23-95); it was validated
+            // together with them, not isolated, and it is NOT shown to be the cause of
+            // the defect of 10/12.
+            var _url = url;
             var _obj = cacheForResponses.find(function (el) {
                 return el.url === _url;
             });
