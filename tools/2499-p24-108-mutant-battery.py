@@ -130,6 +130,14 @@ COMMENT ÇA JOUE
    inconnue est un REFUS : une famille mal orthographiée ferait la règle la plus lâche.
 8. La restauration réécrit les octets sains entre chaque mutant et revérifie l'empreinte
    à la fin de la campagne : un mutant ne fuit jamais dans le suivant.
+9. Le miroir ne survit pas à la campagne : ~843 Mo une fois bâti, ~71 Mo copié. Il est
+   RETIRÉ quand la campagne est verte, et quand elle s'arrête avant d'avoir rien bâti
+   (identifiant inconnu, arbre de travail divergent, ancre fausse). Il se CONSERVE quand
+   elle échoue après avoir bâti — sa sortie de build et ses TRX sont le diagnostic — et
+   sur `--garder-miroir`. Un miroir qu'on ne parvient pas à retirer est DIT, jamais passé
+   sous silence. Défaut mesuré le 2026-12-13 : 123 dossiers `p24-108-batterie-*` dans le
+   répertoire temporaire du poste (91 vides, 23 copiés, 9 bâtis), laissés par chaque
+   campagne et par chaque lancement du contrat.
 
 CODES DE SORTIE
 ---------------
@@ -141,12 +149,13 @@ CODES DE SORTIE
 
 CONDITION D'EXÉCUTION
 ---------------------
-Locale, SDK .NET 9 requis. Durée mesurée : ~9 min (témoin + douze mutants, un build
-incrémental et un passage de la classe chacun). Non câblée en CI : le workflow Python
+Locale, SDK .NET 9 requis. Durée mesurée : ~19 min (1 140 s le 2026-12-13 : témoin +
+vingt-deux mutants, un build incrémental et un passage de la classe chacun, mesure prise
+avant que la campagne ne retire son miroir). Non câblée en CI : le workflow Python
 n'exécute que du std-lib sans artefact, et `build.yml` joue déjà la classe non mutée à
 chaque PR — la campagne complète est une commande locale, comme #2173 W2-44.
 
-Son CONTRAT (57 cas, std-lib, hors ligne, aucun .NET) est câblé en CI depuis le
+Son CONTRAT (65 cas, std-lib, hors ligne, aucun .NET) est câblé en CI depuis le
 2026-12-10 : c'est lui qui rejoue le compte des ancres, la restauration et le refus sur
 écart — le défaut qu'il corrige (l'ancre M4 perdue sur un checkout CRLF) était
 justement invisible parce que rien ne rejouait ce harnais automatiquement.
@@ -156,8 +165,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -659,9 +670,42 @@ def jouer_mutant(m: dict, miroir: Path, sains: dict) -> dict:
         chemin.write_bytes(sains[m["fichier"]])
 
 
+def quelque_chose_a_lire(miroir: Path) -> bool:
+    """Vrai quand le miroir porte de quoi lire un échec : une sortie de build ou un TRX."""
+    return any(miroir.glob("*.build.out")) or (miroir / "resultats").is_dir()
+
+
+def retirer_miroir(miroir: Path) -> bool:
+    """Retire le miroir ; rend FAUX s'il en reste quelque chose (dit, jamais tu).
+
+    Une seconde passe réouvre en écriture ce qui était en lecture seule — des sorties
+    d'outils le sont parfois. `rmtree(ignore_errors=True)` rendrait « retiré » sur un
+    dossier à moitié là.
+    """
+    try:
+        shutil.rmtree(miroir)
+    except OSError:
+        for racine, dossiers, fichiers in os.walk(miroir):
+            for nom in dossiers + fichiers:
+                chemin = os.path.join(racine, nom)
+                try:
+                    os.chmod(chemin, os.stat(chemin).st_mode | stat.S_IWRITE)
+                except OSError:
+                    pass
+        try:
+            shutil.rmtree(miroir)
+        except OSError:
+            pass
+    return not miroir.exists()
+
+
 def campagne(argv=None) -> int:
     parseur = argparse.ArgumentParser(description="Batterie de mutants P24-108 (#2499).")
     parseur.add_argument("--ids", default="", help="identifiants séparés par des virgules (défaut : tous)")
+    parseur.add_argument(
+        "--garder-miroir", action="store_true",
+        help="conserve le miroir d'une campagne verte (ses TRX restent lisibles)",
+    )
     arguments = parseur.parse_args(argv)
 
     demandes = [i.strip() for i in arguments.ids.split(",") if i.strip()]
@@ -674,6 +718,28 @@ def campagne(argv=None) -> int:
 
     miroir = Path(tempfile.mkdtemp(prefix="p24-108-batterie-"))
     print("BATTERIE: miroir = %s" % miroir, flush=True)
+    reussie = False
+    try:
+        code = jouer_sur_miroir(miroir, joues)
+        reussie = code == 0
+        return code
+    finally:
+        # En tête de fichier, point 9 : le miroir pèse, il ne se garde que s'il porte de
+        # quoi lire un échec, ou sur demande explicite.
+        if arguments.garder_miroir:
+            print("BATTERIE: miroir conservé (--garder-miroir) = %s" % miroir, flush=True)
+        elif not reussie and quelque_chose_a_lire(miroir):
+            print("BATTERIE: miroir conservé (la campagne n'a pas réussi : ses sorties de "
+                  "build et ses TRX y sont) = %s" % miroir, flush=True)
+        elif retirer_miroir(miroir):
+            print("BATTERIE: miroir retiré = %s" % miroir, flush=True)
+        else:
+            print("BATTERIE: miroir NON retiré, des fichiers y sont restés = %s" % miroir,
+                  file=sys.stderr, flush=True)
+
+
+def jouer_sur_miroir(miroir: Path, joues: list) -> int:
+    """La campagne proprement dite, sur un miroir déjà créé : 0 si tout est tué, 1 sinon."""
     if sous_un_depot(miroir):
         raise Refus("le miroir est sous un dépôt git : %s" % miroir)
 

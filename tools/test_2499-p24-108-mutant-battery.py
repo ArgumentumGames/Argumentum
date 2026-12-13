@@ -72,6 +72,14 @@ CE QUI EST EPINGLE (std-lib, hors ligne, aucun artefact, aucun .NET) :
      source du banc — le contrat la RECOMPOSE depuis cette source.
  12. Le message d'échec se lit dans le TRX (`lire_trx`) : un test rouge sans message
      ne porte aucune marque, un test vert n'en a pas.
+ 13. (extension du 2026-12-13) Le miroir ne survit pas à la campagne : une campagne verte
+     RETIRE son miroir (~843 Mo une fois bâti), un arrêt avant tout build n'en laisse
+     aucun, un échec après build le CONSERVE — ses sorties de build et ses TRX sont le
+     diagnostic —, `--garder-miroir` le conserve toujours. Un retrait impossible est
+     DIT, jamais passé sous silence. Mesuré ce jour-là : 123 dossiers `p24-108-batterie-*`
+     dans le TEMP du poste, et chaque lancement de CE contrat en laissait deux. Aussi le
+     contrat naît-il tout entier sous UN dossier temporaire par exécution, retiré à la
+     sortie : il ne laisse rien derrière lui, quoi que fasse la batterie.
 
 Le contrat ne joue JAMAIS un mutant : la classification est testée sur des verdicts
 factices, la restauration sur un fichier temporaire hors dépôt. Aucun .NET n'est requis,
@@ -80,11 +88,14 @@ donc ce contrat est jouable en CI ubuntu.
 
 from __future__ import annotations
 
+import atexit
 import contextlib
 import importlib.util
 import io
+import os
 import pathlib
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -101,6 +112,12 @@ def charger():
 
 
 batterie = charger()
+
+# Tout ce que le contrat crée dans le répertoire temporaire — les miroirs qu'une campagne
+# réelle copie et bâtit — naît sous UN dossier par exécution, retiré à la sortie (point 13).
+_ACCUEIL = tempfile.TemporaryDirectory(prefix="p24-108-contrat-")
+tempfile.tempdir = _ACCUEIL.name
+atexit.register(_ACCUEIL.cleanup)
 
 
 @contextlib.contextmanager
@@ -120,6 +137,49 @@ def verdicts(**remplacements):
     base = {nom: "Passed" for nom in batterie.ATTENDUS}
     base.update(remplacements)
     return base
+
+
+def _campagne_factice(arguments, mutant, temoin_rouge=False, tue=True, ecarts=(), sortie=None):
+    """`campagne()` jouée sans .NET et sans copie de dépôt (point 13 du contrat).
+
+    Les quatre sources sont écrites en mémoire dans le miroir ; le build et les
+    passages de la classe sont des fictions qui laissent LES MÊMES traces qu'une
+    vraie campagne : un fichier de sortie de build par build, un dossier `resultats`
+    par passage — c'est sur ces traces que se décide la vie du miroir. Rend (code de
+    sortie, texte imprimé) ; un REFUS est levé tel quel (passer `sortie` pour lire le
+    texte imprimé jusqu'à l'exception).
+    """
+    def _sources(miroir):
+        for cle, rel in batterie.FICHIERS.items():
+            chemin = miroir / rel
+            chemin.parent.mkdir(parents=True, exist_ok=True)
+            chemin.write_bytes(b"x = 1;\n" if cle == "prod" else b"rien ici\n")
+
+    def _lancer(commande, miroir, sortie_build):
+        sortie_build.write_bytes(b"build factice\n")  # comme le vrai : le fichier existe dès l'appel
+        return 0
+
+    def _jouer_classe(miroir, etiquette):
+        (miroir / "resultats").mkdir(exist_ok=True)  # comme le vrai : les TRX s'y écrivent
+        if etiquette == "temoin" and temoin_rouge:
+            return verdicts(**{batterie.NOM_CONTROLE["C1"]: "Failed"}), {}
+        return verdicts(), {}
+
+    def _jouer_mutant(m, miroir, sains):
+        _lancer([], miroir, miroir / (m["id"] + ".build.out"))
+        (miroir / "resultats").mkdir(exist_ok=True)
+        return {"id": m["id"], "mensonge": m["mensonge"], "controle": m["controle"],
+                "famille": batterie.INSTRUMENT, "etiquettes": ["C1"] if tue else [],
+                "preexistants": [], "marque": None, "marque_vue": False, "message": "",
+                "tue": tue, "build": True}
+
+    texte = io.StringIO() if sortie is None else sortie
+    with _remplace(MUTANTS=[mutant], construire_miroir=_sources,
+                   ecarts_commites=lambda repo, chemins: list(ecarts),
+                   lancer=_lancer, jouer_classe=_jouer_classe, jouer_mutant=_jouer_mutant):
+        with contextlib.redirect_stdout(texte):
+            code = batterie.campagne(arguments)
+    return code, texte.getvalue()
 
 
 class TestPerimetre(unittest.TestCase):
@@ -706,6 +766,92 @@ class TestAncreFausseEtTemoinRouge(unittest.TestCase):
 
     def test_4_un_temoin_vert_passe(self):
         batterie.verifier_temoin(verdicts())
+
+
+class TestDureeDeVieDuMiroir(unittest.TestCase):
+    """Le miroir ne survit pas à la campagne (point 13) : ~843 Mo une fois bâti."""
+
+    MUTANT_FACTICE = {"id": "MX", "fichier": "prod", "controle": "C1",
+                      "mensonge": "mensonge de test", "ancre": b"x = 1;", "mutant": b"x = 2;"}
+
+    def _dans_un_temporaire(self):
+        """Redirige le répertoire temporaire : les miroirs de CE cas naissent sous un
+        dossier vide avant lui, donc tout ce qui reste après est de CE cas."""
+        dossier = tempfile.TemporaryDirectory()
+        ancien = tempfile.tempdir
+        tempfile.tempdir = dossier.name
+        self.addCleanup(lambda: setattr(tempfile, "tempdir", ancien))
+        self.addCleanup(dossier.cleanup)
+        return pathlib.Path(dossier.name)
+
+    def test_1_une_campagne_verte_retire_son_miroir(self):
+        dossier = self._dans_un_temporaire()
+        code, texte = _campagne_factice([], self.MUTANT_FACTICE)
+        self.assertEqual(code, 0)
+        self.assertEqual(list(dossier.iterdir()), [])
+        self.assertIn("miroir retiré", texte)
+
+    def test_2_un_refus_avant_tout_build_ne_laisse_aucun_miroir(self):
+        dossier = self._dans_un_temporaire()
+        with self.assertRaises(batterie.Refus) as cm:
+            _campagne_factice([], self.MUTANT_FACTICE, ecarts=(" M Generation/a.cs",))
+        self.assertIn("l'arbre de travail diff", str(cm.exception))
+        self.assertEqual(list(dossier.iterdir()), [])
+
+    def test_3_garder_miroir_conserve_le_miroir_d_une_campagne_verte(self):
+        dossier = self._dans_un_temporaire()
+        code, texte = _campagne_factice(["--garder-miroir"], self.MUTANT_FACTICE)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(list(dossier.iterdir())), 1)
+        self.assertIn("miroir conservé", texte)
+
+    def test_4_un_temoin_rouge_garde_le_miroir_qui_porte_son_echec(self):
+        dossier = self._dans_un_temporaire()
+        imprime = io.StringIO()
+        with self.assertRaises(batterie.Refus) as cm:
+            _campagne_factice([], self.MUTANT_FACTICE, temoin_rouge=True, sortie=imprime)
+        self.assertIn("témoin", str(cm.exception))
+        restes = list(dossier.iterdir())
+        self.assertEqual(len(restes), 1)
+        self.assertTrue((restes[0] / "temoin.build.out").exists())
+        self.assertIn("miroir conservé", imprime.getvalue())
+
+    def test_5_un_mutant_qui_survit_garde_le_miroir(self):
+        dossier = self._dans_un_temporaire()
+        code, texte = _campagne_factice([], self.MUTANT_FACTICE, tue=False)
+        self.assertEqual(code, 1)
+        self.assertEqual(len(list(dossier.iterdir())), 1)
+        self.assertIn("miroir conservé", texte)
+
+    def test_6_un_identifiant_inconnu_ne_cree_aucun_miroir(self):
+        dossier = self._dans_un_temporaire()
+        with self.assertRaises(batterie.Refus):
+            batterie.campagne(["--ids", "M99"])
+        self.assertEqual(list(dossier.iterdir()), [])
+
+    def test_7_le_retrait_emporte_un_fichier_en_lecture_seule(self):
+        with tempfile.TemporaryDirectory() as brut:
+            cible = pathlib.Path(brut) / "miroir"
+            (cible / "sous").mkdir(parents=True)
+            verrouille = cible / "sous" / "lecture-seule.out"
+            verrouille.write_bytes(b"x")
+            os.chmod(verrouille, stat.S_IREAD)
+            self.assertTrue(batterie.retirer_miroir(cible))
+            self.assertFalse(cible.exists())
+
+    @unittest.skipUnless(os.name == "nt", "seul Windows refuse d'effacer un fichier ouvert")
+    def test_8_un_retrait_impossible_est_dit_non_retire(self):
+        with tempfile.TemporaryDirectory() as brut:
+            cible = pathlib.Path(brut) / "miroir"
+            cible.mkdir()
+            verrouille = cible / "ouvert.out"
+            with open(verrouille, "wb") as poignee:
+                poignee.write(b"x")
+                poignee.flush()
+                self.assertFalse(batterie.retirer_miroir(cible))
+                self.assertTrue(cible.exists())
+            self.assertTrue(batterie.retirer_miroir(cible))
+            self.assertFalse(cible.exists())
 
 
 if __name__ == "__main__":

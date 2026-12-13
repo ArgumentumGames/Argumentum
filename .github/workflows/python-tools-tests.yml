@@ -801,8 +801,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Mutant campaign contract (#2499, P24-108)
-        # 32 cas, std-lib, offline, aucun .NET, aucun artefact : le contrat du harnais de la campagne de mutants de l instrumentation transport.
+        # 65 cas, std-lib, offline, aucun .NET, aucun artefact : le contrat du harnais de la campagne de mutants de l instrumentation transport.
         # Defaut corrige le 2026-12-10 (contre-revue po-2023, PR #2573) : l ancre M4, seule multi-lignes, etait perdue sur un checkout CRLF (blob LF materialise par core.autocrlf=true, defaut du cluster) ; le compte se fait desormais sur les octets normalises et la mutation remplace la region octet-exacte. La campagne refuse aussi un arbre de travail divergent de l etat commite sur les fichiers joues.
+        # Extension du 2026-12-13 (correctif a) : le miroir ne survit plus a la campagne (une campagne verte le retire, un echec apres build le garde) ; 8 cas nouveaux, dont le retrait-impossible, eprouvable seulement sur Windows, saute sur ubuntu.
         run: python -I tools/test_2499-p24-108-mutant-battery.py
 
 # --- slots 6c-6f ---
