@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 r"""Batterie de mutants de l'instrumentation transport (P24-108, #2499).
 
-    python -I tools/2499-p24-108-mutant-battery.py                # les douze mutants
+    python -I tools/2499-p24-108-mutant-battery.py                # les vingt-deux mutants
     python -I tools/2499-p24-108-mutant-battery.py --ids M1,M4    # une sélection
 
 CE QUE C'EST
@@ -48,7 +48,36 @@ listener, états présents = CloseWait, Established, FinWait2, SynSent, TimeWait
 mutation était donc ÉQUIVALENTE ici : aucun contrôle ne pouvait la tuer, et la campagne
 l'a correctamente classée « PAS TUÉ ». La clause `Listen` reste dans la sonde : elle
 protège les plateformes dont la table liste les listeners ; elle n'est pas testable ici.
-Les seize tests de la classe sont connus de la campagne, et les mutants douze.
+À l'issue de cette extension, la campagne connaissait seize tests de la classe et douze
+mutants.
+
+EXTENSION DU 2026-12-13 (correctif a, #2499 — le script par tentative)
+---------------------------------------------------------------------
+Le témoin des 30 itérations ne lit plus ses comportements dans l'ordre des requêtes : le
+banc les joue par NUMÉRO DE TENTATIVE, celui que le client annonce avant de se connecter.
+Une tentative qui n'arrive pas est ABSENTE — nommée, avec le relevé de la sonde — et le
+témoin tolère au plus une absence par exécution (le plafond). Quatre contrôles provoqués en
+portent la preuve : C11, une tentative jouée absente, nommée avec la lecture de la sonde ;
+C12, le plafond, qui tolère une absence et nomme la seconde ; C13, le corps du témoin lancé
+sous une absence provoquée à chaque appel — c'est le TÉMOIN qui refuse, pas seulement la
+fonction du plafond ; C14, une requête lue en retard est jouée sur l'entrée de la tentative
+de SA connexion, pas sur celle de la tentative en vol au moment de la lecture. Dix mutants
+s'y ajoutent, en deux familles nouvelles :
+  - LOGIQUE (le téléchargement sous test) : M14, la première tentative n'est jamais émise —
+    tué par le plafond du témoin des 30 itérations (E2), et la campagne exige la MARQUE du
+    plafond dans le message du témoin ; M15, `>=` → `>` sur la branche des exceptions — tué
+    par le test des connexions toutes coupées (E1) ; M16, une reprise de moins — tué par E2.
+    Ici un test préexistant rouge EST la mise à mort : le mutant change le code sous test.
+  - GRAND-LIVRE (la logique propre du témoin) : M17, le plafond repoussé — tué par C12 ;
+    M18, le banc déclare absentes les tentatives qu'il a lues ; M19, le script est de nouveau
+    joué dans l'ordre des lectures ; M20, aucune tentative n'est annoncée au banc ; M21, une
+    absence n'est pas nommée — tués par C11. M22, le témoin n'appelle plus le plafond — tué
+    par C13 ; M23, une connexion est estampillée au moment de la LECTURE de sa requête, non
+    de son acceptation — tué par C14. Le témoin LIT le grand-livre : son rouge est attendu.
+Les mutants d'INSTRUMENT (M1 à M13) gardent leur règle entière — contrôle nommé rouge ET
+aucun test préexistant rouge —, et la campagne la rejoue sur chacun : le témoin ne doit pas
+avoir appris à dépendre d'un instrument pour son verdict. La campagne compte vingt tests
+et vingt-deux mutants.
 
 COMMENT ÇA JOUE
 ---------------
@@ -74,23 +103,41 @@ COMMENT ÇA JOUE
    matérialisait le blob commité en LF de `DownloadTrace.cs` avec des CRLF, et la
    campagne refusait (exit 2) avant tout build, pour une raison étrangère au code
    sous test. Défaut mesuré le 2026-12-09 (contre-revue po-2023 sur la PR #2573).
-4. L'arbre de travail doit être celui de l'état commité sur les trois fichiers joués :
+4. L'arbre de travail doit être celui de l'état commité sur les quatre fichiers joués :
    le miroir en est une copie, donc un écart y ferait jouer des octets qui ne sont pas
    ceux qui seront mergés. La campagne refuse (exit 2) quand elle le voit ; si git est
    absent ou échoue, elle le dit et continue — un instrument incapable de mesurer
    n'invente pas de refus.
 5. Témoin : la copie NON mutée est construite et jouée. Le TRX doit porter exactement les
-   quinze tests que la batterie connaît par leur nom — un test inconnu, un test attendu
+   vingt tests que la batterie connaît par leur nom — un test inconnu, un test attendu
    absent, ou un seul rouge, et la campagne s'arrête. Un banc rouge ne prouve rien.
 6. Chaque mutant est un remplacement d'octets exact : il remplace la RÉGION octet-exacte
    de l'origine désignée par l'ancre, et prend les fins de ligne de cette région. Après
    son build, la DLL qui PORTE le mutant doit être plus récente que la source mutée,
    sinon le mutant n'a jamais quitté le fichier source.
-7. Un mutant est TUÉ quand le contrôle nommé est rouge ET qu'aucun test préexistant ne
-   l'est. Un build de mutant en échec n'est pas une mise à mort : c'est le compilateur qui
-   a tué, pas le contrôle.
+7. Un mutant est TUÉ quand le test nommé est rouge, et :
+     - INSTRUMENT (M1 à M13) : quand aucun test préexistant ne l'est — les rappels de
+       l'observateur sont de la déclaration, ils ne peuvent pas changer le téléchargement
+       sous test ;
+     - LOGIQUE (M14 à M16) : le test nommé est un test préexistant, son rouge EST la mise
+       à mort — le mutant change le code sous test ;
+     - GRAND-LIVRE (M17 à M23) : le contrôle nommé est rouge — le témoin lit le grand-livre,
+       son rouge est attendu.
+   Un mutant qui déclare une MARQUE (`marque`) ne meurt que si le message d'échec du test
+   nommé la porte : rouge pour une autre raison n'est pas la mise à mort demandée (M14 doit
+   mourir du plafond, pas d'une charge utile manquante). Un build de mutant en échec n'est
+   pas une mise à mort : c'est le compilateur qui a tué, pas le contrôle. Une `famille`
+   inconnue est un REFUS : une famille mal orthographiée ferait la règle la plus lâche.
 8. La restauration réécrit les octets sains entre chaque mutant et revérifie l'empreinte
    à la fin de la campagne : un mutant ne fuit jamais dans le suivant.
+9. Le miroir ne survit pas à la campagne : ~843 Mo une fois bâti, ~71 Mo copié. Il est
+   RETIRÉ quand la campagne est verte, et quand elle s'arrête avant d'avoir rien bâti
+   (identifiant inconnu, arbre de travail divergent, ancre fausse). Il se CONSERVE quand
+   elle échoue après avoir bâti — sa sortie de build et ses TRX sont le diagnostic — et
+   sur `--garder-miroir`. Un miroir qu'on ne parvient pas à retirer est DIT, jamais passé
+   sous silence. Défaut mesuré le 2026-12-13 : 123 dossiers `p24-108-batterie-*` dans le
+   répertoire temporaire du poste (91 vides, 23 copiés, 9 bâtis), laissés par chaque
+   campagne et par chaque lancement du contrat.
 
 CODES DE SORTIE
 ---------------
@@ -102,12 +149,13 @@ CODES DE SORTIE
 
 CONDITION D'EXÉCUTION
 ---------------------
-Locale, SDK .NET 9 requis. Durée mesurée : ~9 min (témoin + douze mutants, un build
-incrémental et un passage de la classe chacun). Non câblée en CI : le workflow Python
+Locale, SDK .NET 9 requis. Durée mesurée : ~19 min (1 140 s le 2026-12-13 : témoin +
+vingt-deux mutants, un build incrémental et un passage de la classe chacun, mesure prise
+avant que la campagne ne retire son miroir). Non câblée en CI : le workflow Python
 n'exécute que du std-lib sans artefact, et `build.yml` joue déjà la classe non mutée à
 chaque PR — la campagne complète est une commande locale, comme #2173 W2-44.
 
-Son CONTRAT (32 cas, std-lib, hors ligne, aucun .NET) est câblé en CI depuis le
+Son CONTRAT (65 cas, std-lib, hors ligne, aucun .NET) est câblé en CI depuis le
 2026-12-10 : c'est lui qui rejoue le compte des ancres, la restauration et le refus sur
 écart — le défaut qu'il corrige (l'ancre M4 perdue sur un checkout CRLF) était
 justement invisible parce que rien ne rejouait ce harnais automatiquement.
@@ -117,8 +165,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -144,7 +194,9 @@ FICHIERS = {
     "sonde": BANC + "/Utility/AttemptProbe.cs",
 }
 
-# Les six tests que la branche n'a pas écrits : ils doivent rester verts sur chaque mutant.
+# Les six tests que la branche n'a pas écrits : ils doivent rester verts sur chaque mutant
+# D'INSTRUMENT. Un mutant de LOGIQUE les fait rougir, c'est sa mise à mort ; un mutant du
+# GRAND-LIVRE peut faire rougir le témoin, qui le lit.
 PREEXISTANTS = {
     "GetDocumentPayload_RetriesDroppedConnection_AndSucceedsOnLastAuthorisedAttempt",
     "GetDocumentPayload_ReturnsNull_WhenEveryConnectionDrops",
@@ -156,7 +208,9 @@ PREEXISTANTS = {
 
 # Les quatre contrôles provoqués de P24-108, sous l'étiquette que la fiche leur donne,
 # plus les deux de sa suite du 2026-12-12 (C5, C6 — voir l'extension en tête de fichier),
-# plus les trois de P24-119 (C7 le garde de la patience, C8, C9 et C10 les contrôles de la sonde).
+# plus les trois de P24-119 (C7 le garde de la patience, C8, C9 et C10 les contrôles de la sonde),
+# plus les quatre du correctif a (C11 la tentative absente nommée, C12 le plafond, C13 le témoin
+# qui applique le plafond, C14 la requête lue en retard jouée sur l'entrée de sa tentative).
 CONTROLES = {
     "DownloadTrace_ProvokedHold_ShowsWhereTheTimeWent": "C1",
     "DownloadTrace_ProvokedFailures_CarryTheInnerException": "C2",
@@ -168,10 +222,28 @@ CONTROLES = {
     "AttemptProbe_ProvokedObserverHold_SeesNoConnectionInTheTcpTable": "C8",
     "AttemptProbe_ProvokedAcceptGate_SeesAnEstablishedButUnacceptedConnection": "C9",
     "AttemptProbe_DoesNotCount_AClosingConnection_AsALiveOne": "C10",
+    "FlakyServer_ScriptedByAttempt_NamesAnAttemptTheBenchNeverRead": "C11",
+    "AbsentAttemptCeiling_ToleratesOneAbsence_AndNamesTheSecondAsBeyondIt": "C12",
+    "DroppedConnectionWitness_RefusesASecondAttemptAbsentInTheSameRun": "C13",
+    "FlakyServer_BooksARequestToTheAttemptItsConnectionWasAcceptedFor": "C14",
+}
+
+# Les tests préexistants qui TUENT, sous l'étiquette que la fiche du correctif a leur donne.
+EXISTANTS_TUEURS = {
+    "GetDocumentPayload_ReturnsNull_WhenEveryConnectionDrops": "E1",
+    "GetDocumentPayload_RetriesDroppedConnection_AndSucceedsOnLastAuthorisedAttempt": "E2",
 }
 
 ATTENDUS = PREEXISTANTS | set(CONTROLES)
 NOM_CONTROLE = {etiquette: nom for nom, etiquette in CONTROLES.items()}
+NOM_TUEUR = {etiquette: nom for nom, etiquette in {**CONTROLES, **EXISTANTS_TUEURS}.items()}
+
+# Les trois familles de mutants — la règle de mise à mort de chacune est dans `tuer_ou_pas`,
+# qui REFUSE toute autre valeur.
+INSTRUMENT = "instrument"   # l'instrument ment ; défaut d'un mutant sans `famille`
+LOGIQUE = "logique"         # le téléchargement sous test change
+GRAND_LIVRE = "grand-livre"  # la logique propre du témoin change
+FAMILLES = (INSTRUMENT, LOGIQUE, GRAND_LIVRE)
 
 # Chaque mutant : un remplacement d'octets exact, le contrôle qui NOMME le mensonge,
 # et le mensonge lui-même (la fiche cite ce texte tel quel).
@@ -226,6 +298,54 @@ MUTANTS = [
      "mensonge": "une connexion qui se ferme compte comme une connexion vivante",
      "ancre": b"c.State != TcpState.TimeWait && c.State != TcpState.DeleteTcb)",
      "mutant": b"c.State != TcpState.DeleteTcb) // M13: a closing connection counts as a live one"},
+    # --- correctif a : la LOGIQUE DE REPRISE, tuée par des tests préexistants (E1, E2).
+    # M14 est le mutant demandé par l'arbitrage d'ai-01 sur #2499 : sans plafond, il passerait
+    # VERT — le client épuiserait son budget puis réussirait sur les tentatives suivantes. La
+    # marque dit qu'il meurt DU PLAFOND : le message du témoin doit le nommer.
+    {"id": "M14", "fichier": "prod", "controle": "E2", "famille": LOGIQUE,
+     "mensonge": "la première tentative n'est jamais émise",
+     "ancre": b"using var response = await client.GetAsync(urlFile);",
+     "mutant": b'if (attempt == 1) throw new HttpRequestException("M14: the first attempt is never sent"); using var response = await client.GetAsync(urlFile);',
+     "marque": "at most 1 attempt(s) absent from the bench per run"},
+    {"id": "M15", "fichier": "prod", "controle": "E1", "famille": LOGIQUE,
+     "mensonge": "la branche des exceptions renonce un essai trop tard (>= devient >)",
+     "ancre": b"if (retryIndex >= retryDelays.Length)",
+     "mutant": b"if (retryIndex > retryDelays.Length) // M15"},
+    {"id": "M16", "fichier": "prod", "controle": "E2", "famille": LOGIQUE,
+     "mensonge": "le client a une reprise de moins",
+     "ancre": b"if (retryIndex >= retryDelays.Length)",
+     "mutant": b"if (retryIndex >= retryDelays.Length - 1) // M16",
+     "marque": "2 attempt(s) announced by the client, expected 3"},
+    # --- correctif a : le GRAND-LIVRE du banc et le plafond, tués par les contrôles C11 et C12.
+    {"id": "M17", "fichier": "banc", "controle": "C12", "famille": GRAND_LIVRE,
+     "mensonge": "le plafond des tentatives absentes est repoussé d'une",
+     "ancre": b"private const int AbsentAttemptCeiling = 1;",
+     "mutant": b"private const int AbsentAttemptCeiling = 2; // M17"},
+    {"id": "M18", "fichier": "banc", "controle": "C11", "famille": GRAND_LIVRE,
+     "mensonge": "le banc déclare absentes les tentatives qu'il a lues",
+     "ancre": b"public IReadOnlyList<int> Absent => Announced.Where(a => !ReadAttempts.Contains(a)).ToArray();",
+     "mutant": b"public IReadOnlyList<int> Absent => Announced.Where(a => ReadAttempts.Contains(a)).ToArray(); // M18"},
+    {"id": "M19", "fichier": "banc", "controle": "C11", "famille": GRAND_LIVRE,
+     "mensonge": "le script est de nouveau joué dans l'ordre des lectures",
+     "ancre": b"scripted = _scriptByAttempt[announcedAttempt - 1];",
+     "mutant": b"scripted = _scriptByAttempt[Math.Min(_readAttempts.Count, _scriptByAttempt.Length) - 1]; // M19: read order again"},
+    {"id": "M20", "fichier": "banc", "controle": "C11", "famille": GRAND_LIVRE,
+     "mensonge": "aucune tentative n'est annoncée au banc",
+     "ancre": b"_bench.AttemptAnnounced(attempt);",
+     "mutant": b"_ = attempt; // M20: the attempt is never announced to the bench"},
+    {"id": "M21", "fichier": "banc", "controle": "C11", "famille": GRAND_LIVRE,
+     "mensonge": "une tentative absente du banc n'est pas nommée",
+     "ancre": b"foreach (var attempt in ledger.Absent)",
+     "mutant": b"foreach (var attempt in Enumerable.Empty<int>()) // M21: an absent attempt is not named"},
+    {"id": "M22", "fichier": "banc", "controle": "C13", "famille": GRAND_LIVRE,
+     "mensonge": "le témoin n'applique plus le plafond",
+     "ancre": b'AbsentAttemptsBeyondCeiling(absent, $"{iterations} iterations ({report})").Should().BeNull();',
+     "mutant": b"// M22: the witness no longer applies the ceiling"},
+    {"id": "M23", "fichier": "banc", "controle": "C14", "famille": GRAND_LIVRE,
+     "mensonge": "une connexion est estampillée à la lecture de sa requête, pas à son acceptation",
+     "ancre": b"if (_scriptByAttempt.Length > 0)",
+     "mutant": b"if ((announcedAttempt = _announcedAttempt) >= 0 && _scriptByAttempt.Length > 0) "
+               b"// M23: stamped when the request is read, not when the connection was accepted"},
 ]
 
 
@@ -367,8 +487,27 @@ def lancer(commande, miroir: Path, sortie: Path) -> int:
         ).returncode
 
 
-def jouer_classe(miroir: Path, etiquette: str) -> dict:
-    """Joue la classe sans reconstruire ; rend {nom de test court: outcome}.
+def lire_trx(trx: Path) -> tuple:
+    """D'un TRX : ({nom de test court: outcome}, {nom de test court: message d'échec}).
+
+    Le message d'échec est vide pour un test vert. C'est lui qui porte la MARQUE qu'un
+    mutant peut exiger du test qui le nomme (voir `tuer_ou_pas`) : un test rouge ne dit
+    pas, à lui seul, POURQUOI il est rouge.
+    """
+    ns = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
+    verdicts = {}
+    messages = {}
+    for r in ET.parse(trx).getroot().findall("t:Results/t:UnitTestResult", ns):
+        nom_long = r.get("testName") or ""
+        court = nom_long.split(".")[-1] if "." in nom_long else nom_long
+        verdicts[court] = r.get("outcome") or ""
+        noeud = r.find("t:Output/t:ErrorInfo/t:Message", ns)
+        messages[court] = "" if noeud is None or noeud.text is None else noeud.text
+    return verdicts, messages
+
+
+def jouer_classe(miroir: Path, etiquette: str) -> tuple:
+    """Joue la classe sans reconstruire ; rend ce que `lire_trx` lit de son TRX.
 
     Le TRX est la seule source du verdict : la sortie console est en français sur ce
     poste et en anglais ailleurs, et le bruit de découverte des classes qui cherchent la
@@ -393,17 +532,11 @@ def jouer_classe(miroir: Path, etiquette: str) -> dict:
             "%s : le banc n'a pas rendu de bilan TRX (code %d) — voir %s"
             % (etiquette, code, resultats / (etiquette + ".out"))
         )
-    ns = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
-    verdicts = {}
-    for r in ET.parse(trx).getroot().findall("t:Results/t:UnitTestResult", ns):
-        nom_long = r.get("testName") or ""
-        court = nom_long.split(".")[-1] if "." in nom_long else nom_long
-        verdicts[court] = r.get("outcome") or ""
-    return verdicts
+    return lire_trx(trx)
 
 
 def perimetre(verdicts: dict, etiquette: str) -> dict:
-    """Réconcilie le TRX avec les douze tests que la batterie connaît, un à un."""
+    """Réconcilie le TRX avec les vingt tests que la batterie connaît, un à un."""
     inconnus = sorted(set(verdicts) - ATTENDUS)
     absents = sorted(ATTENDUS - set(verdicts))
     if inconnus or absents:
@@ -446,9 +579,34 @@ def verifier_temoin(verdicts_temoin: dict) -> None:
                     % ", ".join(rouges(verdicts_temoin)))
 
 
-def tuer_ou_pas(m: dict, rouges_mesures: list) -> bool:
-    nom = NOM_CONTROLE[m["controle"]]
-    return nom in rouges_mesures and not any(r in PREEXISTANTS for r in rouges_mesures)
+def tuer_ou_pas(m: dict, rouges_mesures: list, messages: dict | None = None) -> bool:
+    """Vrai quand le mutant est TUÉ par le test qui le nomme.
+
+    Trois familles, une règle chacune (en tête de fichier, point 7) :
+      - INSTRUMENT (défaut d'un mutant sans `famille`) : le contrôle nommé est rouge ET aucun
+        test préexistant ne l'est ;
+      - LOGIQUE : le téléchargement sous test a changé — le test nommé est rouge ;
+      - GRAND_LIVRE : la logique propre du témoin a changé — le contrôle nommé est rouge.
+    Dans les trois, un mutant qui déclare une MARQUE ne meurt que si le message d'échec du
+    test nommé la porte. Sans message (None), une marque déclarée n'est jamais vue : un
+    instrument incapable de lire ne dit pas « vu ». Une famille inconnue est un REFUS : la
+    lecture se fait AVANT tout classement, même quand le test nommé est vert.
+    """
+    famille = m.get("famille", INSTRUMENT)
+    if famille not in FAMILLES:
+        raise Refus(
+            "%s : famille « %s » inconnue (connues : %s) — la règle de mise à mort ne se déduit pas"
+            % (m.get("id", "?"), famille, ", ".join(FAMILLES))
+        )
+    nom = NOM_TUEUR[m["controle"]]
+    if nom not in rouges_mesures:
+        return False
+    marque = m.get("marque")
+    if marque and marque not in (messages or {}).get(nom, ""):
+        return False
+    if famille == INSTRUMENT:
+        return not any(r in PREEXISTANTS for r in rouges_mesures)
+    return True
 
 
 def jouer_mutant(m: dict, miroir: Path, sains: dict) -> dict:
@@ -479,7 +637,9 @@ def jouer_mutant(m: dict, miroir: Path, sains: dict) -> dict:
             # Un build en échec n'est pas une mise à mort : c'est le compilateur qui a
             # tué, pas le contrôle nommé.
             return {"id": m["id"], "mensonge": m["mensonge"], "controle": m["controle"],
-                    "etiquettes": [], "preexistants": [], "tue": False, "build": False}
+                    "famille": m.get("famille", INSTRUMENT), "etiquettes": [], "preexistants": [],
+                    "marque": m.get("marque"), "marque_vue": False, "message": "",
+                    "tue": False, "build": False}
 
         porteur = (miroir / BIN_BANC /
                    ((CONVERTISSEUR + ".dll") if m["fichier"] == "prod" else (BANC + ".dll")))
@@ -489,14 +649,19 @@ def jouer_mutant(m: dict, miroir: Path, sains: dict) -> dict:
                 % (m["id"], porteur.name)
             )
 
-        rouges_mesures = rouges(perimetre(jouer_classe(miroir, m["id"]), m["id"]))
+        verdicts, messages = jouer_classe(miroir, m["id"])
+        rouges_mesures = rouges(perimetre(verdicts, m["id"]))
         return {
             "id": m["id"],
             "mensonge": m["mensonge"],
             "controle": m["controle"],
+            "famille": m.get("famille", INSTRUMENT),
             "etiquettes": sorted(CONTROLES[nom] for nom in rouges_mesures if nom in CONTROLES),
             "preexistants": [nom for nom in rouges_mesures if nom in PREEXISTANTS],
-            "tue": tuer_ou_pas(m, rouges_mesures),
+            "marque": m.get("marque"),
+            "marque_vue": bool(m.get("marque")) and m["marque"] in messages.get(NOM_TUEUR[m["controle"]], ""),
+            "message": " ".join(messages.get(NOM_TUEUR[m["controle"]], "").split()),
+            "tue": tuer_ou_pas(m, rouges_mesures, messages),
             "build": True,
         }
     finally:
@@ -505,9 +670,42 @@ def jouer_mutant(m: dict, miroir: Path, sains: dict) -> dict:
         chemin.write_bytes(sains[m["fichier"]])
 
 
+def quelque_chose_a_lire(miroir: Path) -> bool:
+    """Vrai quand le miroir porte de quoi lire un échec : une sortie de build ou un TRX."""
+    return any(miroir.glob("*.build.out")) or (miroir / "resultats").is_dir()
+
+
+def retirer_miroir(miroir: Path) -> bool:
+    """Retire le miroir ; rend FAUX s'il en reste quelque chose (dit, jamais tu).
+
+    Une seconde passe réouvre en écriture ce qui était en lecture seule — des sorties
+    d'outils le sont parfois. `rmtree(ignore_errors=True)` rendrait « retiré » sur un
+    dossier à moitié là.
+    """
+    try:
+        shutil.rmtree(miroir)
+    except OSError:
+        for racine, dossiers, fichiers in os.walk(miroir):
+            for nom in dossiers + fichiers:
+                chemin = os.path.join(racine, nom)
+                try:
+                    os.chmod(chemin, os.stat(chemin).st_mode | stat.S_IWRITE)
+                except OSError:
+                    pass
+        try:
+            shutil.rmtree(miroir)
+        except OSError:
+            pass
+    return not miroir.exists()
+
+
 def campagne(argv=None) -> int:
     parseur = argparse.ArgumentParser(description="Batterie de mutants P24-108 (#2499).")
     parseur.add_argument("--ids", default="", help="identifiants séparés par des virgules (défaut : tous)")
+    parseur.add_argument(
+        "--garder-miroir", action="store_true",
+        help="conserve le miroir d'une campagne verte (ses TRX restent lisibles)",
+    )
     arguments = parseur.parse_args(argv)
 
     demandes = [i.strip() for i in arguments.ids.split(",") if i.strip()]
@@ -520,6 +718,28 @@ def campagne(argv=None) -> int:
 
     miroir = Path(tempfile.mkdtemp(prefix="p24-108-batterie-"))
     print("BATTERIE: miroir = %s" % miroir, flush=True)
+    reussie = False
+    try:
+        code = jouer_sur_miroir(miroir, joues)
+        reussie = code == 0
+        return code
+    finally:
+        # En tête de fichier, point 9 : le miroir pèse, il ne se garde que s'il porte de
+        # quoi lire un échec, ou sur demande explicite.
+        if arguments.garder_miroir:
+            print("BATTERIE: miroir conservé (--garder-miroir) = %s" % miroir, flush=True)
+        elif not reussie and quelque_chose_a_lire(miroir):
+            print("BATTERIE: miroir conservé (la campagne n'a pas réussi : ses sorties de "
+                  "build et ses TRX y sont) = %s" % miroir, flush=True)
+        elif retirer_miroir(miroir):
+            print("BATTERIE: miroir retiré = %s" % miroir, flush=True)
+        else:
+            print("BATTERIE: miroir NON retiré, des fichiers y sont restés = %s" % miroir,
+                  file=sys.stderr, flush=True)
+
+
+def jouer_sur_miroir(miroir: Path, joues: list) -> int:
+    """La campagne proprement dite, sur un miroir déjà créé : 0 si tout est tué, 1 sinon."""
     if sous_un_depot(miroir):
         raise Refus("le miroir est sous un dépôt git : %s" % miroir)
 
@@ -554,34 +774,40 @@ def campagne(argv=None) -> int:
     # --- témoin : la copie NON mutée doit être verte -------------------------
     if lancer(["dotnet", "build", PROJ_BANC, "-v", "q", "--nologo"], miroir, miroir / "temoin.build.out") != 0:
         raise Refus("le build du témoin a échoué — voir %s" % (miroir / "temoin.build.out"))
-    temoin = perimetre(jouer_classe(miroir, "temoin"), "témoin")
+    temoin, _ = jouer_classe(miroir, "temoin")
     print("BATTERIE: témoin = %d tests, %d rouge(s)" % (len(temoin), len(rouges(temoin))), flush=True)
     verifier_temoin(temoin)
 
     # --- les mutants, un par un ----------------------------------------------
     lignes = [
-        "| mutant | le mensonge | contrôle nommé | contrôles rouges | préexistants rouges | verdict |",
-        "|---|---|---|---|---|---|",
+        "| mutant | famille | le mensonge | test nommé | contrôles rouges | préexistants rouges | marque | verdict |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     vert = True
     for m in joues:
         v = jouer_mutant(m, miroir, sains)
         vert = vert and v["tue"]
+        marque = "—" if v["marque"] is None else ("vue" if v["marque_vue"] else "ABSENTE")
         if not v["build"]:
             print("%s [%s] -> BUILD EN ÉCHEC (un mutant cassé, pas une mise à mort)"
                   % (v["id"], v["mensonge"]), flush=True)
-            lignes.append("| %s | %s | %s | — | — | build en échec |"
-                          % (v["id"], v["mensonge"], v["controle"]))
+            lignes.append("| %s | %s | %s | %s | — | — | %s | build en échec |"
+                          % (v["id"], v["famille"], v["mensonge"], v["controle"], marque))
             continue
-        print("%s [%s] contrôle=%s rouges=%s préexistants-rouges=%s -> %s"
-              % (v["id"], v["mensonge"], v["controle"],
+        print("%s [%s] test=%s famille=%s rouges=%s préexistants-rouges=%s marque=%s -> %s"
+              % (v["id"], v["mensonge"], v["controle"], v["famille"],
                  ", ".join(v["etiquettes"]) or "—",
                  ", ".join(v["preexistants"]) or "—",
+                 marque,
                  "TUÉ" if v["tue"] else "PAS TUÉ"), flush=True)
-        lignes.append("| %s | %s | %s | %s | %s | %s |"
-                      % (v["id"], v["mensonge"], v["controle"],
+        if v["message"]:
+            # Le début du message du test nommé : la raison du rouge se lit, elle ne se déduit pas.
+            print("  message de %s : %s" % (v["controle"], v["message"][:600]), flush=True)
+        lignes.append("| %s | %s | %s | %s | %s | %s | %s | %s |"
+                      % (v["id"], v["famille"], v["mensonge"], v["controle"],
                          ", ".join(v["etiquettes"]) or "—",
                          ", ".join(v["preexistants"]) or "—",
+                         marque,
                          "tué" if v["tue"] else "PAS TUÉ"))
 
     for cle, rel in sorted(FICHIERS.items()):

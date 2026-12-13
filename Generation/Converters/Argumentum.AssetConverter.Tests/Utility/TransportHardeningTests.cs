@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Argumentum.AssetConverter.Tests.Utility
 {
@@ -23,6 +24,19 @@ namespace Argumentum.AssetConverter.Tests.Utility
 	/// </summary>
 	public class TransportHardeningTests
 	{
+		/// <summary>
+		/// #2499 (correctif a): where an attempt ABSENT from the bench is named when the run stays
+		/// GREEN — the test's own output, read in a TRX or with
+		/// <c>dotnet test --logger "console;verbosity=detailed"</c>. A failure message carries the
+		/// name as well; a green test has no failure message.
+		/// </summary>
+		private readonly ITestOutputHelper _output;
+
+		public TransportHardeningTests(ITestOutputHelper output)
+		{
+			_output = output;
+		}
+
 		/// <summary>
 		/// #2499 (counter-review of #2555, C2): two delays — exactly the budget the persistent-503
 		/// test allows. The recovering test then succeeds on its LAST authorised attempt (initial
@@ -81,6 +95,23 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		private static readonly TimeSpan ServerPatience = UtilityExtensions.HttpDownloadTimeout + TimeSpan.FromSeconds(5);
 
 		/// <summary>
+		/// #2499 (correctif a): how many attempts ABSENT from the bench one run tolerates — at most
+		/// ONE, over the 30 iterations of the exception-path witness. An absent attempt is one the
+		/// client announced and of which the bench read no request: the client (the runner) stalled,
+		/// the transport did what it is for. The ceiling is what keeps a production defect visible:
+		/// without it, a defect that keeps the FIRST attempt from the network on every call would pass
+		/// green, the client waiting out its 30 s budget and succeeding on the following attempts.
+		/// One absence is a rare stall of the runner; two in one run is no longer a stall.
+		/// </summary>
+		private const int AbsentAttemptCeiling = 1;
+
+		/// <summary>
+		/// #2499 (correctif a): the attempts a call against a per-attempt script must announce — the
+		/// initial attempt and the two retries <see cref="FastDelays"/> allows.
+		/// </summary>
+		private static readonly int[] ExpectedAttempts = { 1, 2, 3 };
+
+		/// <summary>
 		/// P24-105 (angle mort relevé dans #2555, #458): the four tests above all reach a STATUS CODE,
 		/// so they only exercise the <c>retryIndex &lt; retryDelays.Length</c> predicate of the
 		/// status branch. No test produced an exception before 2026-12-08: on the catch branch,
@@ -106,9 +137,44 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// mutated predicate is true exactly when the unmutated one was. That hole is named here
 		/// rather than left to be rediscovered; closing it is not part of P24-105, whose declared
 		/// target is <c>&gt;=</c> → <c>&gt;</c>.
+		/// <para>
+		/// #2499 (correctif a, 2026-12-13): the script is indexed on the ATTEMPT NUMBER the client
+		/// announces, no longer on the order in which the bench reads requests. Four occurrences on
+		/// CI (2026-12-08 05:42Z and 17:56Z, 2026-12-12 16:05Z and 18:21Z) share one shape: the
+		/// runner stalls, one attempt reaches the bench late or never, the read-order script shifts
+		/// by one entry, and the attempt that should have been answered is dropped. The production
+		/// client announces every attempt before it connects (the observer's
+		/// <c>OnAttemptStarted</c>), so the bench now plays entry n for attempt n: an attempt that
+		/// does not arrive consumes nothing. The iteration affirms THREE attempts announced by the
+		/// client and a payload on the last one. An attempt the bench never read is ABSENT: it is
+		/// named with the readings of the probe, and at most <see cref="AbsentAttemptCeiling"/> is
+		/// tolerated per run. What changed in the assertions: <c>requests == 3</c> no longer holds
+		/// when an attempt is absent, so the count is read from the bench's ledger of the call, and
+		/// the total is reconciled with the raw counter after the loop.
+		/// </para>
 		/// </summary>
 		[Fact]
 		public async Task GetDocumentPayload_RetriesDroppedConnection_AndSucceedsOnLastAuthorisedAttempt()
+		{
+			var server = new FlakyServer();
+			try
+			{
+				await RunDroppedConnectionWitness(server, ExceptionWitnessIterations);
+			}
+			finally
+			{
+				server.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// #2499 (correctif a): the BODY of the witness above — its loop and its assertions, run against
+		/// the bench it is given. The witness calls it with <see cref="ExceptionWitnessIterations"/>
+		/// calls and no provocation; the control below calls it with three calls and one provoked
+		/// absence per call, which is how the ceiling is seen to be applied by the RUN, not only by
+		/// the helper it calls. The bench is the caller's: a provocation is set on it beforehand.
+		/// </summary>
+		private async Task RunDroppedConnectionWitness(FlakyServer server, int iterations)
 		{
 			// >= → > makes the LAST authorised attempt fall into the retry branch when every attempt
 			// drops; the persistent-drop test below is the one that turns red on it (measured).
@@ -116,76 +182,184 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			// the production call is itself an iteration failure: a failure that surfaces as an
 			// exception mid-loop must not leave the remaining assertions unrun and unnoticed.
 			//
-			// Behaviours are QUEUED, not derived from the absolute request number: a predicate like
-			// "n < 3" would drop two connections for the whole lifetime of the server, not two per
-			// call (measured on the same draft: the 2nd iteration made 1 request). The same queue —
-			// drop, drop, answer 200 — is replayed for each of the 30 iterations.
-			var server = new FlakyServer();
+			// Behaviours are indexed on the ATTEMPT NUMBER the client announces — not on the order in
+			// which the bench reads requests, and not on the absolute request number: a predicate
+			// like "n < 3" would drop two connections for the whole lifetime of the server, not two
+			// per call (measured on the same draft: the 2nd iteration made 1 request), and a
+			// read-order queue shifts by one entry as soon as an attempt reaches the bench late or
+			// never (four occurrences on CI, #2499). The same script — attempts 1 and 2 dropped,
+			// attempt 3 answered 200 — is replayed for each call.
+			var worst = TimeSpan.Zero;
+			DownloadTrace? worstTrace = null;
+			var verdicts = new List<string?>();
+			// #2499 (correctif a): every attempt ABSENT from the bench, named — the ceiling after
+			// the loop reads this list, and a failure message quotes it.
+			var absent = new List<string>();
+			var reads = 0;
+			for (var i = 1; i <= iterations; i++)
+			{
+				server.ReplayPerAttempt(FlakyServer.Drop(), FlakyServer.Drop(), FlakyServer.Answer(200, "{\"name\":\"ok\"}"));
+				var elapsed = TimeSpan.Zero;
+				DocumentPayload? payload = null;
+				Exception? failure = null;
+				// #2499 (P24-108): one trace per call. NOT a warm-up call: the bench's sequence is
+				// unchanged, the trace only listens — and the first iteration is the one the two CI
+				// occurrences hit, so it must carry the instrument from the very first attempt.
+				var trace = new DownloadTrace();
+				// #2499 (P24-119): the trace carries the probe — every reading of this test
+				// lands in the failure message, next to the client-side clock. One probe per call
+				// (correctif a): an absent attempt is named with the readings of its own call.
+				using var probe = new AttemptProbe(server.AcceptThreadStatus, () => server.ConnectionCount);
+				trace.AttachProbe(probe);
+				try
+				{
+					(payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays, new AnnouncingObserver(trace, server)));
+				}
+				catch (Exception ex)
+				{
+					failure = ex;
+				}
+				var ledger = server.Ledger;
+				var probeText = probe.Describe();
+				reads += ledger.ReadAttempts.Count;
+				var verdict = JudgeCall($"iteration {i}", ledger, payload, failure, server, elapsed, trace, probeText, absent);
+				verdicts.Add(verdict);
+				if (elapsed > worst)
+				{
+					worst = elapsed;
+					worstTrace = trace;
+				}
+			}
+			if (absent.Count > 0)
+			{
+				// A tolerated absence leaves the run green: this is where its name can still be read.
+				_output.WriteLine(string.Join(Environment.NewLine, absent));
+			}
+			var report = Report(server, worst, worstTrace);
+			verdicts.Where(v => v is not null).Should().BeEmpty(
+				$"{iterations} iterations of drop, drop, answer-on-the-last-authorised-attempt, each judged on the " +
+				$"attempts the CLIENT announced ({report})");
+			// #2499 (correctif a): the ceiling. Absent from the bench: nothing to tolerate here.
+			AbsentAttemptsBeyondCeiling(absent, $"{iterations} iterations ({report})").Should().BeNull();
+			server.RequestCount.Should().Be(reads + server.LateReads + server.UnscriptedReads,
+				$"{iterations} iterations; every request the bench read was booked to an attempt of its call — " +
+				$"{reads} booked, {server.LateReads} read after their call ended, {server.UnscriptedReads} read for an attempt that " +
+				$"already had its request — the raw counter and the ledger tell the same story ({report})");
+			// One answer per iteration: the last authorised attempt is the only one that is answered.
+			AssertNoAttemptLeftUnanswered(iterations, server, worst, worstTrace);
+		}
+
+		/// <summary>
+		/// #2499 (correctif a), provoked control — the WITNESS applies the ceiling, not only the helper.
+		/// The control below reads the ceiling's sentence from the helper, on a list it built itself;
+		/// this one runs the body of the 30-iteration witness under a provoked absence on every call:
+		/// three calls, three attempts absent, each call as expected on its own — and the run must
+		/// refuse them. A witness that stopped calling the ceiling would stay green here, and let a
+		/// defect that keeps the first attempt from the network on EVERY call pass green with it.
+		/// The hold is a millisecond and no probe is attached: the absence is provoked, not found.
+		/// The figures are literals, for the reason the control below gives.
+		/// </summary>
+		[Fact]
+		public async Task DroppedConnectionWitness_RefusesASecondAttemptAbsentInTheSameRun()
+		{
+			var server = new FlakyServer { HoldUnread = attempt => attempt == 1 ? TimeSpan.FromMilliseconds(1) : TimeSpan.Zero };
 			try
 			{
-				// #2499 (P24-119): the probe reads the machine while an attempt is in flight — the
-				// TCP table of the bench's port, the bench's accept thread, the thread that issued
-				// the connect and the pool. It is an INSTRUMENT: no assertion of this test changes,
-				// and the readings land in the failure message.
-				using var probe = new AttemptProbe(server.AcceptThreadStatus, () => server.ConnectionCount);
-				var worst = TimeSpan.Zero;
-				DownloadTrace? worstTrace = null;
-				var iterations = new List<string>();
-				for (var i = 1; i <= ExceptionWitnessIterations; i++)
-				{
-					server.Replay(FlakyServer.Drop(), FlakyServer.Drop(), FlakyServer.Answer(200, "{\"name\":\"ok\"}"));
-					var requestsBefore = server.RequestCount;
-					var connectionsBefore = server.ConnectionCount;
-					var elapsed = TimeSpan.Zero;
-					DocumentPayload? payload = null;
-					Exception? failure = null;
-					// #2499 (P24-108): one trace per call. NOT a warm-up call: the bench's sequence is
-					// unchanged, the trace only listens — and the first iteration is the one the two CI
-					// occurrences hit, so it must carry the instrument from the very first attempt.
-					var trace = new DownloadTrace();
-					// #2499 (P24-119): the trace carries the probe — every reading of this test
-					// lands in the failure message, next to the client-side clock.
-					trace.AttachProbe(probe);
-					try
-					{
-						(payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays, trace));
-					}
-					catch (Exception ex)
-					{
-						failure = ex;
-					}
-					var requests = server.RequestCount - requestsBefore;
-					var connections = server.ConnectionCount - connectionsBefore;
-					if (failure is null && payload is not null && requests == 3 && connections == 3 &&
-					    Encoding.UTF8.GetString(payload.Content).Contains("\"ok\""))
-					{
-						iterations.Add(string.Empty);
-					}
-					else
-					{
-						iterations.Add(
-							$"iteration {i}: expected a payload on the 3rd (last authorised) attempt, got " +
-							$"{(failure is null ? "no exception" : failure.GetType().Name + ": " + failure.Message)}, " +
-							$"payload {(payload is null ? "null" : "non-null")}, {requests} request(s), {connections} connection(s) " +
-							$"({Report(server, elapsed, trace)})");
-					}
-					if (elapsed > worst)
-					{
-						worst = elapsed;
-						worstTrace = trace;
-					}
-				}
-				iterations.Where(s => s.Length > 0).Should().BeEmpty(
-					$"{ExceptionWitnessIterations} iterations of drop, drop, answer-on-the-last-authorised-attempt ({Report(server, worst, worstTrace)})");
-				server.RequestCount.Should().Be(3 * ExceptionWitnessIterations,
-					$"{ExceptionWitnessIterations} iterations, each exactly 3 attempts — the count is derived, not assumed ({Report(server, worst, worstTrace)})");
-				// One answer per iteration: the last authorised attempt is the only one that is answered.
-				AssertNoAttemptLeftUnanswered(ExceptionWitnessIterations, server, worst, worstTrace);
+				Func<Task> run = () => RunDroppedConnectionWitness(server, 3);
+				var refusal = await run.Should().ThrowAsync<Xunit.Sdk.XunitException>()
+					.WithMessage("*at most 1 attempt(s) absent from the bench per run*");
+				refusal.Which.Message.Should().Contain("iteration 1, attempt #1 absent from the bench")
+					.And.Contain("iteration 2, attempt #1 absent from the bench")
+					.And.Contain("iteration 3, attempt #1 absent from the bench");
+				server.PlayedAbsent.Should().Be(3, "the provocation ran once per call, on attempt #1");
 			}
 			finally
 			{
 				server.Dispose();
 			}
+		}
+
+		/// <summary>
+		/// #2499 (correctif a): the judgement of ONE call against a per-attempt script. Null when the
+		/// call is as expected; otherwise the sentence that says what was not.
+		/// What the judgement reads:
+		/// <list type="bullet">
+		/// <item>the attempts the CLIENT announced (the observer's OnAttemptStarted) — the transport's
+		/// own count of what it did, independent of what the bench saw;</item>
+		/// <item>the attempts whose request the BENCH read, in the order it read them — the script is
+		/// played against them, so an attempt that never arrived consumes nothing;</item>
+		/// <item>the payload — it must carry the answer on the last authorised attempt.</item>
+		/// </list>
+		/// Every attempt the client announced and the bench never read is ABSENT: it is named here,
+		/// with the readings of the probe, whatever the verdict of the call.
+		/// </summary>
+		private static string? JudgeCall(
+			string label,
+			CallLedger ledger,
+			DocumentPayload? payload,
+			Exception? failure,
+			FlakyServer server,
+			TimeSpan elapsed,
+			DownloadTrace trace,
+			string probeText,
+			List<string> absent)
+		{
+			var announced = string.Join(", ", ledger.Announced);
+			var read = ledger.ReadAttempts.Count == 0 ? "none" : string.Join(", ", ledger.ReadAttempts);
+			string Sentence(string what) =>
+				$"{label}: {what} (announced by the client: [{announced}]; read by the bench, in order: [{read}]; " +
+				$"absent: [{string.Join(", ", ledger.Absent)}]; {Report(server, elapsed, trace)}; probe: {probeText})";
+			foreach (var attempt in ledger.Absent)
+			{
+				absent.Add(
+					$"{label}, attempt #{attempt} absent from the bench — announced by the client, of which the bench read no request " +
+					$"while it was in flight ({trace.Describe()}; probe: {probeText})");
+			}
+			if (failure is not null)
+			{
+				return Sentence($"the production call threw {failure.GetType().Name}: {failure.Message}");
+			}
+			if (!ledger.Announced.SequenceEqual(ExpectedAttempts))
+			{
+				return Sentence($"{ledger.Announced.Count} attempt(s) announced by the client, expected 3 — the initial attempt and 2 retries");
+			}
+			if (payload is null || !Encoding.UTF8.GetString(payload.Content).Contains("\"ok\""))
+			{
+				return Sentence(
+					$"expected a payload on the 3rd (last authorised) attempt, got payload {(payload is null ? "null" : "non-null")}" +
+					(ledger.Absent.Count == 0 ? string.Empty : $"; absent from the bench: [{string.Join(", ", ledger.Absent)}]"));
+			}
+			if (ledger.Absent.Contains(3))
+			{
+				return Sentence("attempt #3 is absent from the bench, yet a payload came back — the ledger and the client disagree");
+			}
+			var expectedReads = ExpectedAttempts.Where(a => !ledger.Absent.Contains(a)).ToArray();
+			if (!ledger.ReadAttempts.SequenceEqual(expectedReads))
+			{
+				return Sentence($"the bench read attempts [{read}], expected [{string.Join(", ", expectedReads)}]");
+			}
+			return null;
+		}
+
+		/// <summary>
+		/// #2499 (correctif a): the CEILING, as a sentence — null while at most
+		/// <see cref="AbsentAttemptCeiling"/> attempt(s) were absent from the bench in one run, the
+		/// sentence beyond it otherwise.
+		/// The ceiling is what keeps a production defect visible. Without it, a defect that keeps the
+		/// FIRST attempt from the network on every call would pass green: the client waits out its
+		/// 30 s budget and succeeds on the following attempts, and the script — indexed on the attempt
+		/// number — plays the answer to the attempt that did arrive. One absence is a stall of the
+		/// runner; two in one run is not a stall.
+		/// </summary>
+		private static string? AbsentAttemptsBeyondCeiling(IReadOnlyList<string> absent, string context)
+		{
+			if (absent.Count <= AbsentAttemptCeiling)
+			{
+				return null;
+			}
+			return $"at most {AbsentAttemptCeiling} attempt(s) absent from the bench per run — more is a failure to reach the network " +
+			       $"that stays visible ({context}); absent from the bench:{Environment.NewLine}  " +
+			       string.Join($"{Environment.NewLine}  ", absent);
 		}
 
 		/// <summary>
@@ -202,6 +376,13 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// budget, the queue stays aligned, the third attempt gets the scripted answer).
 		/// The three waits are what makes the ORDER deterministic: each request is written only
 		/// after the bench has read the previous one, whatever the machine's speed.
+		/// <para>
+		/// #2499 (correctif a): this witness keeps the read-order queue (<see cref="FlakyServer.Replay"/>),
+		/// because a raw socket announces no attempt. The tests that drive the production client now
+		/// script by attempt number (<see cref="FlakyServer.ReplayPerAttempt"/>): there a request the
+		/// bench never reads consumes nothing and shifts no later entry — the witness of the
+		/// occurrence of 2026-12-12 remains the record of what the read-order queue did on CI.
+		/// </para>
 		/// </summary>
 		[Fact]
 		public void FlakyServer_ReadsARequestThatArrivesLate_AndKeepsTheScriptAligned()
@@ -923,6 +1104,154 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		}
 
 		/// <summary>
+		/// #2499 (correctif a), provoked control — the bench names an attempt it never read. The
+		/// provocation: the bench accepts the connection of attempt #1, HOLDS it 3 s without reading
+		/// a byte, then closes it — the seat of the CI occurrence of 2026-12-12 16:05Z (a connection
+		/// accepted, a request never read). The ledger must say that attempt #1 is absent, the name
+		/// must carry the probe's reading of that very attempt, and the script must NOT shift:
+		/// attempt #2 is dropped and attempt #3 answered, as scripted for THEM.
+		/// The hold is why the probe has a reading to carry: an absence that lasts milliseconds is
+		/// sampled by nothing, and "named with the reading" would then be vacuous.
+		/// </summary>
+		[Fact]
+		public async Task FlakyServer_ScriptedByAttempt_NamesAnAttemptTheBenchNeverRead()
+		{
+			var server = new FlakyServer { HoldUnread = attempt => attempt == 1 ? TimeSpan.FromSeconds(3) : TimeSpan.Zero };
+			try
+			{
+				server.ReplayPerAttempt(FlakyServer.Drop(), FlakyServer.Drop(), FlakyServer.Answer(200, "{\"name\":\"ok\"}"));
+				var trace = new DownloadTrace();
+				using var probe = new AttemptProbe(server.AcceptThreadStatus, () => server.ConnectionCount);
+				trace.AttachProbe(probe);
+
+				var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays, new AnnouncingObserver(trace, server)));
+
+				var ledger = server.Ledger;
+				var probeText = probe.Describe();
+				var absent = new List<string>();
+				var verdict = JudgeCall("the provoked call", ledger, payload, null, server, elapsed, trace, probeText, absent);
+
+				server.PlayedAbsent.Should().Be(1, $"the provocation ran exactly once, on attempt #1 ({Report(server, elapsed, trace)})");
+				verdict.Should().BeNull(
+					$"an attempt absent on a rank other than the last is tolerated — the call is as expected ({Report(server, elapsed, trace)})");
+				absent.Should().ContainSingle($"one absent attempt, one name ({Report(server, elapsed, trace)})");
+				absent[0].Should().Contain("the provoked call, attempt #1 absent from the bench",
+					"the name says which call and which attempt");
+				absent[0].Should().Contain("call #1 attempt #1 at +2 s",
+					$"the name carries the probe's reading of the absent attempt itself ({absent[0]})");
+				probe.Readings.Should().OnlyContain(r => r.Attempt == 1 && r.BenchAccepted == 1,
+					$"the seat the control provokes is the one it names: a connection the bench ACCEPTED and did not read ({probeText})");
+				payload.Should().NotBeNull($"the attempt that is not absent is the one answered ({Report(server, elapsed, trace)})");
+				ledger.Announced.Should().Equal(ExpectedAttempts, "three attempts announced by the client");
+				ledger.ReadAttempts.Should().Equal(new[] { 2, 3 },
+					"the two attempts that reached the bench were read, in order — the script did not shift");
+				server.ConnectionCount.Should().Be(3,
+					$"the absent attempt's connection WAS accepted — the bench held it, then closed it unread ({Report(server, elapsed, trace)})");
+				server.RequestCount.Should().Be(2, "a request the bench never read is not a request read");
+				server.AnsweredCount.Should().Be(1, "only the third scripted entry is an answer");
+				AssertNoAttemptLeftUnanswered(1, server, elapsed, trace);
+				AbsentAttemptsBeyondCeiling(absent, "one provoked absence").Should().BeNull(
+					$"one absent attempt is within the ceiling ({Report(server, elapsed, trace)})");
+			}
+			finally
+			{
+				server.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// #2499 (correctif a), provoked control — the ceiling has teeth. Two calls, each with one
+		/// attempt played absent: one absence is tolerated, two are beyond
+		/// <see cref="AbsentAttemptCeiling"/> and the ceiling must SAY so, naming both.
+		/// The control drives the real path — the production client, the bench's ledger, the
+		/// judgement of a call — and asserts on the ceiling's own sentence, the one the 30-iteration
+		/// witness asserts on. The figures are literals on purpose: a control that read
+		/// <see cref="AbsentAttemptCeiling"/> would follow the constant and let a change of it pass.
+		/// </summary>
+		[Fact]
+		public async Task AbsentAttemptCeiling_ToleratesOneAbsence_AndNamesTheSecondAsBeyondIt()
+		{
+			var server = new FlakyServer { HoldUnread = attempt => attempt == 1 ? TimeSpan.FromMilliseconds(1) : TimeSpan.Zero };
+			try
+			{
+				var absent = new List<string>();
+				for (var call = 1; call <= 2; call++)
+				{
+					server.ReplayPerAttempt(FlakyServer.Drop(), FlakyServer.Drop(), FlakyServer.Answer(200, "{\"name\":\"ok\"}"));
+					var trace = new DownloadTrace();
+					var (payload, elapsed) = await Timed(() => server.Url.GetDocumentPayload(FastDelays, new AnnouncingObserver(trace, server)));
+					const string probeText = "no probe attached — the absence is provoked, not found";
+					JudgeCall($"call {call}", server.Ledger, payload, null, server, elapsed, trace, probeText, absent).Should().BeNull(
+						$"each call is as expected on its own; the ceiling is what the second absence crosses ({Report(server, elapsed, trace)})");
+				}
+
+				server.PlayedAbsent.Should().Be(2, "the provocation ran once per call");
+				absent.Should().HaveCount(2, "one absent attempt per call");
+				AbsentAttemptsBeyondCeiling(absent.Take(1).ToArray(), "the absence of the first call alone").Should().BeNull(
+					"one absent attempt is tolerated");
+				var beyond = AbsentAttemptsBeyondCeiling(absent, "the absences of both calls");
+				beyond.Should().NotBeNull("two absent attempts in one run are beyond the ceiling");
+				beyond!.Should().Contain("call 1, attempt #1 absent from the bench").And.Contain("call 2, attempt #1 absent from the bench");
+			}
+			finally
+			{
+				server.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// #2499 (correctif a), provoked control — a request is booked to the attempt its CONNECTION
+		/// was accepted for, not to the attempt in flight when the request is read. The client is
+		/// sequential, so a late request exists only once it has given its connection up: the
+		/// connection of attempt #1 is accepted, its request does not come, attempt #2 is announced —
+		/// and the request of #1 arrives THEN. Booked to #2, it would take #2's entry and leave the
+		/// request of #2 with none: the shift the per-attempt script exists to remove, rebuilt one
+		/// step later.
+		/// The bench is told the attempts the way the client tells it (<see cref="FlakyServer.AttemptAnnounced"/>),
+		/// and the requests are written on raw sockets — the only way to write one late. The waits on
+		/// the accepted-connection count are what make the stamps deterministic: the bench counts a
+		/// connection AFTER stamping it, so each connection is known to carry its attempt before the
+		/// next one is announced.
+		/// </summary>
+		[Fact]
+		public void FlakyServer_BooksARequestToTheAttemptItsConnectionWasAcceptedFor()
+		{
+			var server = new FlakyServer();
+			try
+			{
+				server.ReplayPerAttempt(FlakyServer.Answer(200, "{\"name\":\"first\"}"), FlakyServer.Answer(200, "{\"name\":\"second\"}"));
+				server.AttemptAnnounced(1);
+				using var first = OpenRawConnection(server.Port);
+				WaitUntil(() => server.ConnectionCount >= 1, TimeSpan.FromSeconds(10)).Should().BeTrue(
+					$"the bench accepts the connection of attempt #1 while #1 is the attempt in flight ({server.Describe()})");
+				server.AttemptAnnounced(2);
+				using var second = OpenRawConnection(server.Port);
+				WaitUntil(() => server.ConnectionCount >= 2, TimeSpan.FromSeconds(10)).Should().BeTrue(
+					$"the bench accepts the connection of attempt #2 while #2 is the attempt in flight ({server.Describe()})");
+
+				TryWriteRequest(first, server.Port).Should().BeTrue("the request of connection #1 is written while attempt #2 is in flight");
+				var firstResponse = ReadRawResponse(first);
+				TryWriteRequest(second, server.Port).Should().BeTrue("the request of connection #2 is written in its turn");
+				var secondResponse = ReadRawResponse(second);
+
+				var read = string.Join(", ", server.Ledger.ReadAttempts);
+				firstResponse.Should().Contain("\"name\":\"first\"",
+					$"the request of connection #1 is played entry #1 — the attempt its connection was accepted for, not the one in " +
+					$"flight when it was read ({server.Describe()}; booked to attempts [{read}])");
+				secondResponse.Should().Contain("\"name\":\"second\"",
+					$"the request of connection #2 keeps entry #2 — no entry was taken from it ({server.Describe()})");
+				server.Ledger.ReadAttempts.Should().Equal(new[] { 1, 2 }, "each request is booked to the attempt of its own connection");
+				server.LateReads.Should().Be(0, "both requests belong to the call in progress");
+				server.UnscriptedReads.Should().Be(0, "no attempt had its entry taken by another's request");
+				server.AnsweredCount.Should().Be(2, "two requests, two answers");
+			}
+			finally
+			{
+				server.Dispose();
+			}
+		}
+
+		/// <summary>
 		/// #2499 (P24-119): the rows of the machine's TCP table that concern the given port and
 		/// are in the given state — WITHOUT the probe's filter. It is the witness of the control
 		/// above: it shows what the table really holds, not what the probe kept.
@@ -975,6 +1304,52 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 			public void OnAttemptEnded(int attempt, string url, DateTimeOffset startedAtUtc, DateTimeOffset endedAtUtc, int? statusCode, Exception exception) =>
 				_inner.OnAttemptEnded(attempt, url, startedAtUtc, endedAtUtc, statusCode, exception);
+		}
+
+		/// <summary>
+		/// #2499 (correctif a): an observer that ANNOUNCES each attempt to the bench, before the client
+		/// can reach it. The production code calls <see cref="IDownloadObserver.OnAttemptStarted"/>
+		/// with the attempt number and then connects, so the announcement sits between the two: when
+		/// a connection arrives, the bench knows which attempt it belongs to.
+		/// </summary>
+		private sealed class AnnouncingObserver : IDownloadObserver
+		{
+			private readonly IDownloadObserver _inner;
+			private readonly FlakyServer _bench;
+
+			public AnnouncingObserver(IDownloadObserver inner, FlakyServer bench)
+			{
+				_inner = inner;
+				_bench = bench;
+			}
+
+			public void OnSlotWaitEnded(string host, DateTimeOffset startedAtUtc, DateTimeOffset endedAtUtc, bool acquired) =>
+				_inner.OnSlotWaitEnded(host, startedAtUtc, endedAtUtc, acquired);
+
+			public void OnAttemptStarted(int attempt, string url, DateTimeOffset startedAtUtc)
+			{
+				// The bench FIRST: it must know the attempt before the client can connect.
+				_bench.AttemptAnnounced(attempt);
+				_inner.OnAttemptStarted(attempt, url, startedAtUtc);
+			}
+
+			public void OnAttemptEnded(int attempt, string url, DateTimeOffset startedAtUtc, DateTimeOffset endedAtUtc, int? statusCode, Exception exception) =>
+				_inner.OnAttemptEnded(attempt, url, startedAtUtc, endedAtUtc, statusCode, exception);
+		}
+
+		/// <summary>
+		/// #2499 (correctif a): what the bench knows of ONE call made against a per-attempt script —
+		/// the attempts the client announced, and those whose request the bench read, in the order it
+		/// read them. The difference of the two lists is the set of attempts ABSENT from the bench.
+		/// </summary>
+		private sealed class CallLedger
+		{
+			public IReadOnlyList<int> Announced { get; init; } = Array.Empty<int>();
+
+			public IReadOnlyList<int> ReadAttempts { get; init; } = Array.Empty<int>();
+
+			/// <summary>The attempts announced by the client of which the bench read no request.</summary>
+			public IReadOnlyList<int> Absent => Announced.Where(a => !ReadAttempts.Contains(a)).ToArray();
 		}
 
 		/// <summary>Polls the bench's own state; false when the timeout ran out.</summary>
@@ -1093,6 +1468,18 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			private readonly Func<int, (int Status, string Body)>? _responder;
 			private readonly Func<int, bool>? _dropBeforeAnswering;
 			private readonly Queue<(int Status, string Body, bool Drop)> _script = new Queue<(int Status, string Body, bool Drop)>();
+			// #2499 (correctif a): the script indexed on the ATTEMPT NUMBER, and the ledger it is played
+			// against — see ReplayPerAttempt. Empty: the bench is not in per-attempt mode and nothing
+			// below behaves differently. All of it is read and written under the lock of _script.
+			private (int Status, string Body, bool Drop)[] _scriptByAttempt = Array.Empty<(int Status, string Body, bool Drop)>();
+			private int _callSequence;
+			private int _announcedAttempt;
+			private readonly List<int> _announced = new List<int>();
+			private readonly List<int> _readAttempts = new List<int>();
+			private int _lateReads;
+			private int _unscriptedReads;
+			private int _playedAbsent;
+			private volatile Func<int, TimeSpan>? _holdUnread;
 			private readonly List<Thread> _workers = new List<Thread>();
 			private readonly List<AcceptanceRecord> _acceptances = new List<AcceptanceRecord>();
 			private readonly List<ExpiryRecord> _expiries = new List<ExpiryRecord>();
@@ -1118,9 +1505,57 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			/// </summary>
 			public Func<int, TimeSpan>? HoldBeforeAnswering { get; set; }
 
+			/// <summary>
+			/// #2499 (correctif a): how long the bench HOLDS the connection of attempt n after accepting
+			/// it, WITHOUT reading a byte, before closing it (null or zero: the request is read as
+			/// usual). A non-zero hold PLAYS an attempt absent from the bench — the seat of the CI
+			/// occurrence of 2026-12-12 16:05Z. It is the provocation of the controls, never something
+			/// a test that measures the transport sets.
+			/// </summary>
+			public Func<int, TimeSpan>? HoldUnread
+			{
+				get => _holdUnread;
+				set => _holdUnread = value;
+			}
+
 			public int RequestCount => Volatile.Read(ref _requestCount);
 
 			public int ConnectionCount => Volatile.Read(ref _connectionCount);
+
+			/// <summary>
+			/// #2499 (correctif a): connections the bench held unread, then closed, because
+			/// <see cref="HoldUnread"/> said so — the count of played absences.
+			/// </summary>
+			public int PlayedAbsent => Volatile.Read(ref _playedAbsent);
+
+			/// <summary>
+			/// #2499 (correctif a): requests read on a connection the bench accepted before the call in
+			/// progress announced its first attempt — the request of an earlier call, read late. It
+			/// belongs to no attempt of the current call: it consumes no entry and is closed without
+			/// an answer.
+			/// </summary>
+			public int LateReads => Volatile.Read(ref _lateReads);
+
+			/// <summary>
+			/// #2499 (correctif a): requests read for an attempt whose request the bench had ALREADY
+			/// read — a second connection during one attempt. They never consume another attempt's
+			/// entry: closed without an answer. Every request the bench reads falls in exactly one of
+			/// three counts — booked to an attempt of its call, <see cref="LateReads"/>, or this one —
+			/// which is what lets a test reconcile the raw counter with the ledger.
+			/// </summary>
+			public int UnscriptedReads => Volatile.Read(ref _unscriptedReads);
+
+			/// <summary>#2499 (correctif a): the ledger of the call in progress — since the last <see cref="ReplayPerAttempt"/>.</summary>
+			public CallLedger Ledger
+			{
+				get
+				{
+					lock (_script)
+					{
+						return new CallLedger { Announced = _announced.ToArray(), ReadAttempts = _readAttempts.ToArray() };
+					}
+				}
+			}
 
 			/// <summary>
 			/// #2499 (P24-108, suite): how long the bench waits for the head of a request on an accepted
@@ -1179,7 +1614,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			/// that return by a scheduler slice — the very class of race #2499 removed from this bench.
 			/// The residual window (a committed answer whose write then throws) is covered by the
 			/// assertions on the payload and on the request count, which the same failure moves — on
-			/// five of the six tests of this class. NOT on
+			/// five of the six tests this class had when P24-106 was written. NOT on
 			/// <see cref="GetDocumentPayload_ReturnsNull_WhenTransientFailurePersistsAfterAllRetries"/>:
 			/// there a null payload and three requests are the two expected values and the third attempt
 			/// is the last authorised one, so no replay can move a counter — a write that fails after
@@ -1205,10 +1640,49 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				lock (_script)
 				{
 					_script.Clear();
+					_scriptByAttempt = Array.Empty<(int Status, string Body, bool Drop)>();
 					foreach (var behaviour in behaviours)
 					{
 						_script.Enqueue(behaviour);
 					}
+				}
+			}
+
+			/// <summary>
+			/// #2499 (correctif a): replace the behaviours by a script indexed on the ATTEMPT NUMBER the
+			/// client announces — entry n is played for attempt n of each call — and open the ledger of
+			/// a new call. A request the bench never reads consumes nothing: an attempt that reaches the
+			/// bench late or never no longer shifts the later ones, as the read-order queue of
+			/// <see cref="Replay"/> made them shift (four occurrences on CI, #2499). The bench must then
+			/// be told each attempt before the client connects (<see cref="AttemptAnnounced"/>, through
+			/// <see cref="AnnouncingObserver"/>). A request of an attempt with no entry left — the script
+			/// is shorter than the attempt number, or the entry was already played — is read, counted and
+			/// closed without an answer: never answered from another attempt's entry.
+			/// </summary>
+			public void ReplayPerAttempt(params (int Status, string Body, bool Drop)[] behaviours)
+			{
+				lock (_script)
+				{
+					_script.Clear();
+					_scriptByAttempt = behaviours;
+					_callSequence++;
+					_announcedAttempt = 0;
+					_announced.Clear();
+					_readAttempts.Clear();
+				}
+			}
+
+			/// <summary>
+			/// #2499 (correctif a): the client announced attempt n — it is about to connect. Every
+			/// connection the bench accepts from now on carries that number, until the next
+			/// announcement or the next call.
+			/// </summary>
+			public void AttemptAnnounced(int attempt)
+			{
+				lock (_script)
+				{
+					_announcedAttempt = attempt;
+					_announced.Add(attempt);
 				}
 			}
 
@@ -1332,9 +1806,20 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					}
 
 					var acceptedAtUtc = DateTimeOffset.UtcNow;
+					// #2499 (correctif a): the connection carries the call and the attempt that were in
+					// progress when the bench accepted it — the request it will hold belongs to them,
+					// whenever it is read. The stamp is taken BEFORE the connection is counted, so a
+					// reader that sees the count also sees a stamped connection.
+					int callSequence;
+					int announcedAttempt;
+					lock (_script)
+					{
+						callSequence = _callSequence;
+						announcedAttempt = _announcedAttempt;
+					}
 					var connectionNumber = Interlocked.Increment(ref _connectionCount);
 					_acceptPhase = $"accepted connection #{connectionNumber}";
-					var worker = new Thread(() => Serve(socket, connectionNumber, acceptedAtUtc)) { IsBackground = true, Name = "FlakyServer-serve" };
+					var worker = new Thread(() => Serve(socket, connectionNumber, acceptedAtUtc, callSequence, announcedAttempt)) { IsBackground = true, Name = "FlakyServer-serve" };
 					lock (_workers)
 					{
 						_workers.Add(worker);
@@ -1343,11 +1828,28 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				}
 			}
 
-			private void Serve(Socket socket, int connectionNumber, DateTimeOffset acceptedAtUtc)
+			private void Serve(Socket socket, int connectionNumber, DateTimeOffset acceptedAtUtc, int callSequence, int announcedAttempt)
 			{
 				try
 				{
 					socket.ReceiveTimeout = (int)ReceiveTimeout.TotalMilliseconds;
+					// #2499 (correctif a): the played absence — accepted, held without a byte read, then
+					// closed. A dedicated thread, never a pool one: the hold blocks it and nothing else.
+					var unreadHold = _holdUnread?.Invoke(announcedAttempt) ?? TimeSpan.Zero;
+					if (unreadHold > TimeSpan.Zero)
+					{
+						Interlocked.Increment(ref _playedAbsent);
+						Thread.Sleep(unreadHold);
+						try
+						{
+							socket.Close(0);
+						}
+						catch (Exception)
+						{
+							// already closed by the client
+						}
+						return;
+					}
 					var head = new StringBuilder();
 					var buffer = new byte[4096];
 					while (!head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
@@ -1371,8 +1873,48 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					// commitment, or after it.
 					var readAtUtc = DateTimeOffset.UtcNow;
 					var requestNumber = Interlocked.Increment(ref _requestCount);
-					var scripted = NextScripted();
-					var drop = scripted?.Drop ?? (_dropBeforeAnswering?.Invoke(requestNumber) == true);
+					(int Status, string Body, bool Drop)? scripted;
+					var closeWithoutAnswer = false;
+					lock (_script)
+					{
+						if (_scriptByAttempt.Length > 0)
+						{
+							// #2499 (correctif a): the request is booked to the attempt its connection
+							// carries, and the script is played by that number — never by the order in
+							// which requests are read.
+							if (callSequence != _callSequence || announcedAttempt == 0)
+							{
+								_lateReads++;
+								closeWithoutAnswer = true;
+								scripted = null;
+							}
+							else if (_readAttempts.Contains(announcedAttempt))
+							{
+								_unscriptedReads++;
+								closeWithoutAnswer = true;
+								scripted = null;
+							}
+							else if (announcedAttempt > _scriptByAttempt.Length)
+							{
+								// Read and booked — it is a request of an attempt of this call — but the script
+								// has no entry for that attempt. Counted ONCE, here: the raw counter and the
+								// ledger reconcile on it.
+								_readAttempts.Add(announcedAttempt);
+								closeWithoutAnswer = true;
+								scripted = null;
+							}
+							else
+							{
+								_readAttempts.Add(announcedAttempt);
+								scripted = _scriptByAttempt[announcedAttempt - 1];
+							}
+						}
+						else
+						{
+							scripted = NextScripted();
+						}
+					}
+					var drop = closeWithoutAnswer || (scripted?.Drop ?? (_dropBeforeAnswering?.Invoke(requestNumber) == true));
 					var (statusCode, body) = scripted.HasValue
 						? (scripted.Value.Status, scripted.Value.Body)
 						: _responder?.Invoke(requestNumber) ?? (503, "unavailable");

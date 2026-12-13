@@ -91,11 +91,11 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		}
 
 		/// <summary>
-		/// The attempt ended: the sampler stops reading against it. The attempt NUMBER is not used
-		/// to find the state — it restarts at 1 on every call, so it does not identify an attempt
-		/// across calls; the state in flight is the one to close, and there is only one.
+		/// The attempt ended: the sampler stops reading against it. The method takes no attempt
+		/// NUMBER, on purpose: the number restarts at 1 on every call, so it does not identify an
+		/// attempt across calls; the state in flight is the one to close, and there is only one.
 		/// </summary>
-		public void Stop(int attempt)
+		public void Stop()
 		{
 			lock (_lock)
 			{
