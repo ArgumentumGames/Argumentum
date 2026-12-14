@@ -3,6 +3,7 @@
 **Grain :** W2-71 (#2471), lecture seule. **Relevé de référence :** 2026-12-13T22:18:08Z, sur la base servie.
 **Instrument :** `tools/2471-w271-news-anatomy.py` (ce dépôt), mode `releve`.
 **Destinataire :** P23-97 — dessiner la création de l'entité `News` de l'article 8 en reproduisant cette forme.
+**Complément du 2026-12-14 :** essai à blanc de l'outil P23-97 sur cette même base (§10).
 
 Ce document est **une mesure**, pas une documentation de 2sxc : chaque chiffre vient du relevé cité, et la
 commande qui le reproduit est en §9. Les titres d'article sont recopiés (contenu public) ; les contenus longs
@@ -43,7 +44,11 @@ valeurs exactes par l'instrument si P23-97 doit les reproduire, elles ne sont pa
 d'historique et de la marque d'outil au journal — non prouvé comme comportement de l'interface).
 
 **Contexte du type dans l'app :** 16 lignes `News` dans l'app 52, **toutes `IsPublished=True`**, pour
-**15 GUID distincts** (un GUID y porte deux lignes) — dont celle de l'article 6.
+**15 GUID distincts** (un GUID y porte deux lignes) — dont celle de l'article 6. **Précision du 2026-12-14
+(§10) :** de ces 16 lignes, **12 sont vivantes** (32 valeurs chacune) et **4 sont supprimées logiquement**
+(`TransDeletedId` renseigné, 0 valeur : `EntityId` 9383, 9411, 9412, 10079). Le GUID doublé porte une ligne
+supprimée (10079) et une vivante (10080). `IsPublished` reste à `True` sur une ligne supprimée : il ne
+distingue pas une actualité vivante d'une supprimée.
 
 ## 2. Le type `News` (content type 325)
 
@@ -193,3 +198,79 @@ la base — 14 cas d'auto-test), et le lecteur ouvre une transaction `READ UNCOM
 (`finally`), jamais commitée. Le contrôle par mutation (28 mutations sur copies, 28 rouges attendus) couvre
 garde, lecteur, réduction, porte de sortie et résolution de tables. La porte `--out` refuse un chemin réseau,
 l'arbre servi et le dépôt — le relevé ne s'écrit jamais là où il pourrait être publié par accident.
+
+## 10. Essai à blanc de l'outil P23-97 sur cette base (2026-12-14)
+
+**Grain :** l'item 2 du §10 de `2471-p23-97-creation-news-article-8-2026-12-13.md` (PR #2602) — « web2 : essai à
+blanc `inventaire` (puis `plan`) sur la base servie, avec le `web.config` de celle-ci ». **Mesures :**
+2026-12-14T00:29:59Z → 00:50:18Z, sur la base servie, avec son `web.config` (76 373 o, sha256[:16]
+`0fdc38098c36e958`, mtime `2026-12-10T00:09:18Z`, inchangés d'un bout à l'autre). **Outil essayé :** blob
+`92ca5d7d17099a033d3352791a169aca5f044e8c` (tête `46f465bc` de la PR #2602 ; octets contrôlés par
+`git hash-object` sur une copie, la PR n'étant pas fusionnée). Aucune écriture, aucun geste sur le site.
+
+### 10.1 Ce que l'outil rend
+
+| Commande | Sortie | Code |
+| --- | --- | ---: |
+| `inventaire` | 16 lignes `News` / 15 GUID ; 6 catégories | 0 |
+| `plan --guid <GUID neuf>` | `REGISTRE INCOMPLET` : les six cellules absentes sont nommées (`Title`, `Teaser`, `Content`, `Image`, `CropAnchor`, `UrlKey`) | 1 |
+| `plan --guid <GUID de l'article 6>` | `GUID DEJA PRESENT` | 1 |
+
+Les deux refus sont ceux que le doc §8 de P23-97 annonce. Le refus `REGISTRE INCOMPLET` n'arrive qu'après les
+lectures de l'état des lieux et de la catégorie : un lot en échec aurait rendu `LECTURE ECHOUEE` à la place.
+
+**Recoupement avec un second instrument.** L'inventaire de l'outil et l'instrument W2-71 rendent le **même
+ensemble d'identités** pour les 16 lignes `News`, et les **mêmes triplets** (`EntityId`, `UrlKey`, nombre de
+news) pour les 6 catégories. L'état que le mode `plan` lit sans erreur est, mesuré par l'instrument W2-71 : type
+325 en zone 3 ; 17 attributs, dont les **12** que le plan écrit ou relie sont tous présents (`Title` 1738, `Date`
+1739, `Categories` 1740, `Image` 1742, `CropAnchor` 1743, `Lightbox` 1744, `Teaser` 1746, `ShowTeaserInDetail`
+1747, `Content` 1748, `ShowFrom` 1751, `ShowTo` 1752, `UrlKey` 1754) ; dimensions 30 `fr-FR` à 37 `zh-CN` (§4) ;
+catégorie `evolution` = 11896, 7 news (§5).
+
+**L'inventaire compte aussi les lignes supprimées.** Des 16 lignes `News`, **12 sont vivantes** (32 valeurs
+chacune) et **4 supprimées logiquement** (`TransDeletedId` 511, 510, 509, 551 ; 0 valeur) ; des 6 catégories,
+**5 vivantes** et **1 supprimée** (9503, `TransDeletedId` 523 ; 0 valeur). Un décompte lu comme « nombre
+d'actualités » doit retirer ces lignes.
+
+### 10.2 Rien n'a bougé — témoin indépendant
+
+Six instantanés (T0 à T5) pris par l'instrument W2-71 (`select_seul` + `run_query`, §9) avant et après chaque
+commande, **tous identiques** : pour 6 tables, le nombre de lignes, l'identité max et l'empreinte du
+multiensemble des `BINARY_CHECKSUM(*)` ; pour le quartier `News` de l'app 52 (16 lignes d'entité, 384 valeurs,
+252 dimensions, 16 relations, toutes colonnes hachées) ; l'état de 10.1 ; la fiche du `web.config`.
+
+| Table | Lignes | Identité max |
+| --- | ---: | ---: |
+| `TsDynDataEntity` | 11 587 | 12 041 |
+| `TsDynDataValue` | 16 297 | 30 400 |
+| `TsDynDataValueDimension` | 7 030 | 30 399 |
+| `TsDynDataRelationship` | 2 403 | 12 026 |
+| `TsDynDataTransaction` | 872 | 879 |
+| `TsDynDataHistory` | 12 299 | 36 847 |
+
+Ils diffèrent de la préproduction de po-2023 (`[11550, 16257, 6987, 2403, 866]`, doc §5 de P23-97) : deux bases,
+deux comptes — un compteur copié de l'une ne vaut pas pour l'autre. Chaque ligne se re-mesure par un `SELECT`
+seul : `SELECT <identité> AS id, BINARY_CHECKSUM(*) AS ck FROM <table>`, l'identité étant `EntityId`, `ValueId`,
+`ValueId`, `ParentEntityId`, `TransactionId`, `HistoryId`.
+
+Ce que le témoin a été exercé à voir : un instantané falsifié d'une ligne est déclaré `ECART` (code 1), et la
+somme de contrôle SQL rend deux valeurs différentes pour `'x'` et `'y'` (`SELECT` de constantes). Ce qu'il n'a
+pas été exercé à voir : une ligne **modifiée** sur cette base — aucune écriture n'y est autorisée ; la détection
+d'une modification repose sur `BINARY_CHECKSUM`, elle n'a pas été répétée ici.
+
+### 10.3 Garde structurelle de l'outil (hors ligne, sur le texte source)
+
+Sur ce blob : le lecteur ne contient aucun `Commit(`, annule dans `finally`, ouvre en `ReadUncommitted` ;
+`run_select` appelle `verifie_select_seuls` avant de lancer le lecteur ; les modes `inventaire` et `plan`
+rendent la main sans appeler `run_ecriture`, et aucun appel de leur fermeture transitive n'y atteint. **7
+mutations posées, 7 vues** (Commit à la place de Rollback, garde retirée, `run_ecriture` injectée dans `plan`
+puis dans l'état des lieux, `DELETE` retiré des mots refusés, `plan` qui tombe dans `repetition`, un lot non
+`SELECT` accepté). **L'auto-test de l'outil lui reste à 26/26 sous trois de ces mutations** (Commit, garde
+retirée, chute dans `repetition`) : hors ligne par construction, il ne couvre pas le contrat « lecture seule ».
+C'est une remarque de revue passée sur la PR #2602 — aucun défaut constaté de ce chef sur ce blob.
+
+### 10.4 Non fait
+
+`plan --remplissage`, `repetition` et `retour-arriere` sur la base servie : non assignés, et le doc §8 de P23-97
+réserve `--remplissage` à la répétition. Le plan complet (11 + 21 valeurs sur les identités de cette base) reste
+à produire quand P24-120 fournit le GUID de l'article 8 et sa ligne de registre.
