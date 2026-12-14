@@ -69,6 +69,27 @@ public class HarvestManager : IAsyncDisposable
 		return _browser;
 	}
 
+	/// <summary>
+	/// Parallel options of the card-set loop of <c>HarvestImages</c> (#134, grain P23-89). The degree
+	/// is read through <see cref="HarvestParallelismArgument.EffectiveDegrees"/> — the function the
+	/// run also logs — so a <c>--harvest-parallelism</c> argument reaches the loop, and
+	/// <c>EnableParallelism=false</c> still forces 1. A fresh instance per loop, as the inline form
+	/// it replaces. Seam precedent: <c>RetryAsync</c>, <c>ComputeExpectedImageCount</c>.
+	/// </summary>
+	internal ParallelOptions BuildCardSetParallelOptions()
+	{
+		return new ParallelOptions { MaxDegreeOfParallelism = HarvestParallelismArgument.EffectiveDegrees(Config).cardSets };
+	}
+
+	/// <summary>
+	/// Parallel options of the per-card-set language loop of <c>HarvestImages</c> (#134, grain
+	/// P23-89) — same rule as <see cref="BuildCardSetParallelOptions"/>, second degree.
+	/// </summary>
+	internal ParallelOptions BuildCardSetLanguageParallelOptions()
+	{
+		return new ParallelOptions { MaxDegreeOfParallelism = HarvestParallelismArgument.EffectiveDegrees(Config).languages };
+	}
+
 	public async Task<ConcurrentDictionary<(string cardsetName, string language), Func<CardSetHarvest>>> HarvestImages()
 	{
 		Log("Harvesting Cardpen Images");
@@ -87,11 +108,11 @@ public class HarvestManager : IAsyncDisposable
 		// attempted and persisted; a single aggregate error is raised at the end if any failed.
 		var failedSets = new ConcurrentBag<(string cardSet, string language, string error)>();
 
-		var parallelOptionsCardset = new ParallelOptions { MaxDegreeOfParallelism = Config.EnableParallelism? Config.MaxDegreeOfParallelismCardpen : 1 };
+		var parallelOptionsCardset = BuildCardSetParallelOptions();
 		await Parallel.ForEachAsync(targetCardSets, parallelOptionsCardset, async (configCardSet, token) =>
 		{
 			var targetLanguages = AssetConverterConfig.LocalizationConfig.BuildLanguageList(configCardSet.Translations);
-			var parallelOptionsCardsetLanguage = new ParallelOptions { MaxDegreeOfParallelism = Config.EnableParallelism?  Config.MaxDegreeOfParallelismCardpenTranslations : 1 };
+			var parallelOptionsCardsetLanguage = BuildCardSetLanguageParallelOptions();
 			await Parallel.ForEachAsync(targetLanguages, parallelOptionsCardsetLanguage, async (currentLanguage, newToken) =>
 			{
 				try
