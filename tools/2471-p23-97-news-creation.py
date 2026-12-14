@@ -19,15 +19,18 @@ SELECT seuls, verifie AVANT la base ; la connexion ouvre une transaction READ
 UNCOMMITTED toujours annulee ; la chaine de connexion n'est jamais imprimee ni ecrite.
 
 ECRITURE (modes repetition et retour-arriere) : UN lot parametre, UNE transaction,
-`ROLLBACK` par defaut. Aucune valeur du registre n'est interpolee dans du SQL : tout
-passe par des parametres (auto-test : une valeur piegee reste dans un parametre, et le
-SQL du lot ne la contient pas).
+`ROLLBACK` par defaut. Les valeurs ECRITES passent toutes par des parametres (auto-test :
+une valeur piegee reste dans un parametre, et le SQL du lot ne la contient pas). Le seul
+cas de valeur interpolee est l'UrlKey fr, dans le lot de LECTURE de `etat_des_lieux` :
+elle est refusee par `_RE_URLKEY` des son chargement (`charger_registre`), et `--guid` /
+`--source-guid` par `_RE_GUID`, avant toute connexion (revue web2 du 2026-12-14, #2602).
 
 CE QUE CET OUTIL NE PROUVE PAS : la semantique 2sxc des lignes (un nom de colonne
 n'est pas un comportement) ; le rendu servi (releve HTTP a part) ; qu'une creation par
 l'interface ecrive les memes lignes.
 """
 import argparse
+import ast
 import csv
 import datetime
 import hashlib
@@ -261,7 +264,17 @@ def charger_registre(chemin, guid, remplissage=False):
                                  "944376ea/docs/publication/articles/illustrations-candidats/8c-clic.png"}
         champs["CropAnchor"] = {"fr": "middlecenter"}
         champs["UrlKey"] = {"fr": "repetition-p23-97-" + guid[:8].lower()}
+    valide_urlkey(champs, guid)
     return champs
+
+
+def valide_urlkey(champs, guid):
+    """L'UrlKey fr est la seule valeur du registre interpolee dans un lot de lecture
+    (`etat_des_lieux`) : elle est refusee ICI, avant toute construction de SQL. Une
+    UrlKey absente ne dit rien (le registre incomplet se declare ailleurs)."""
+    urlkey = champs.get("UrlKey", {}).get("fr", "")
+    if urlkey and not _RE_URLKEY.match(urlkey):
+        raise SystemExit("UrlKey non conforme pour %s: %r" % (guid, urlkey))
 
 
 def valide_registre(champs, guid):
@@ -281,6 +294,16 @@ def valide_registre(champs, guid):
         problemes.append("UrlKey non conforme: %r" % urlkey)
     if problemes:
         raise SystemExit("REGISTRE INCOMPLET:\n  - " + "\n  - ".join(problemes))
+
+
+def valide_identifiants(guid, source_guid):
+    """Les deux GUID finissent interpoles dans des lots de lecture : refuses AVANT
+    toute connexion (revue web2 du 2026-12-14, #2602 -- `--source-guid` n'etait pas
+    verifie du tout)."""
+    if guid is not None and not _RE_GUID.match(guid):
+        raise SystemExit("GUID invalide: %r" % guid)
+    if source_guid is not None and not _RE_GUID.match(source_guid):
+        raise SystemExit("--source-guid invalide: %r" % source_guid)
 
 
 def empreinte(v):
@@ -500,9 +523,19 @@ def resout_categorie(cs, urlkey):
     return int(exact[0]["EntityId"]), exact[0]["EntityGuid"]
 
 
+def compte_vivantes(lignes):
+    """Rend (vivantes, supprimees logiquement). `TransDeletedId` non NULL = supprimee :
+    les compter parmi les vivantes ferait lire 15 la ou la base en sert 12 (revue web2
+    du 2026-12-14, #2602). Une colonne absente est une panne d'instrument, pas un zero."""
+    if lignes and "TransDeletedId" not in lignes[0]:
+        raise SystemExit("compte_vivantes: colonne TransDeletedId absente du lot")
+    vivantes = sum(1 for r in lignes if not r.get("TransDeletedId"))
+    return vivantes, len(lignes) - vivantes
+
+
 def inventaire(cs):
     news = run_select(cs, (
-        "SELECT e.EntityId, e.EntityGuid, e.IsPublished, "
+        "SELECT e.EntityId, e.EntityGuid, e.IsPublished, e.TransDeletedId, "
         "(SELECT TOP 1 v.Value FROM TsDynDataValue v WHERE v.EntityId = e.EntityId AND "
         "v.AttributeId = (SELECT AttributeId FROM TsDynDataAttribute WHERE ContentTypeId = "
         "e.ContentTypeId AND StaticName = 'Title') AND NOT EXISTS (SELECT 1 FROM "
@@ -514,7 +547,7 @@ def inventaire(cs):
         "FROM TsDynDataContentType WHERE AppId = %d AND Name = '%s') "
         "ORDER BY e.EntityId;" % (APP_ID, APP_ID, CT_NEWS)))[0]
     cats = run_select(cs, (
-        "SELECT e.EntityId, e.EntityGuid, "
+        "SELECT e.EntityId, e.EntityGuid, e.TransDeletedId, "
         "(SELECT TOP 1 v.Value FROM TsDynDataValue v WHERE v.EntityId = e.EntityId AND "
         "v.AttributeId = (SELECT AttributeId FROM TsDynDataAttribute WHERE ContentTypeId = "
         "e.ContentTypeId AND StaticName = 'Name') AND NOT EXISTS (SELECT 1 FROM "
@@ -632,6 +665,83 @@ def selftest():
         verifie_select_seuls("SELECT 1; SELECT 2")
         check("garde : deux SELECT acceptes", True)
         check("URLKey du registre conforme", _RE_URLKEY.match(champs["UrlKey"]["fr"]) is not None)
+        # --- revue web2 du 2026-12-14 (#2602) : UrlKey et GUID verifies avant tout SQL
+        def refuse(fn):
+            try:
+                fn()
+            except SystemExit:
+                return True
+            return False
+
+        arbre = ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8"))
+
+        def fonction(nom):
+            for n in arbre.body:
+                if isinstance(n, ast.FunctionDef) and n.name == nom:
+                    return n
+            return None
+
+        def nom_appele(appel):
+            f = appel.func
+            return f.id if isinstance(f, ast.Name) else None
+
+        def appelle(nom_fonction, cible):
+            fn = fonction(nom_fonction)
+            return fn is not None and any(
+                isinstance(n, ast.Call) and nom_appele(n) == cible for n in ast.walk(fn))
+
+        check("URLKey non conforme refusee au chargement",
+              refuse(lambda: valide_urlkey({"UrlKey": {"fr": "x'; SELECT 1 AS injection --"}}, guid)))
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
+            f.write(fixture.replace("les-liens-transverses", "x'; SELECT 1 AS injection --"))
+            chemin_piege = f.name
+        try:
+            check("charger_registre refuse une UrlKey en injection",
+                  refuse(lambda: charger_registre(chemin_piege, guid)))
+        finally:
+            os.unlink(chemin_piege)
+        check("URLKey conforme acceptee", not refuse(lambda: valide_urlkey(champs, guid)))
+        check("charger_registre appelle valide_urlkey", appelle("charger_registre", "valide_urlkey"))
+        check("source-guid en injection refuse",
+              refuse(lambda: valide_identifiants(guid, "x' OR 1=1 --")))
+        check("source-guid par defaut accepte",
+              not refuse(lambda: valide_identifiants(guid, GUID_ARTICLE_6)))
+        check("main appelle valide_identifiants", appelle("main", "valide_identifiants"))
+        # --- remarque 1 : l'inventaire ne compte plus les lignes supprimees
+        check("vivantes : une supprimee ecartee",
+              compte_vivantes([{"TransDeletedId": None}, {"TransDeletedId": "9383"}]) == (1, 1))
+        check("vivantes : aucune supprimee",
+              compte_vivantes([{"TransDeletedId": None}] * 3) == (3, 0))
+        check("vivantes : colonne absente refusee",
+              refuse(lambda: compte_vivantes([{"EntityId": 1}])))
+        consts_inventaire = [c for c in inventaire.__code__.co_consts if isinstance(c, str)]
+        check("inventaire : les deux SELECT demandent TransDeletedId",
+              sum("e.TransDeletedId" in c for c in consts_inventaire) == 2)
+        # --- remarque 2 : les trois mutations que l'auto-test ne voyait pas
+        fn = fonction("run_select")
+        premier = fn.body[0] if fn else None
+        check("run_select : garde en premier", isinstance(premier, ast.Expr)
+              and isinstance(premier.value, ast.Call)
+              and nom_appele(premier.value) == "verifie_select_seuls")
+        branche_plan = None
+        fn = fonction("main")
+        if fn is not None:
+            for n in ast.walk(fn):
+                if (isinstance(n, ast.If) and isinstance(n.test, ast.Compare)
+                        and isinstance(n.test.left, ast.Attribute)
+                        and n.test.left.attr == "mode"
+                        and isinstance(n.test.left.value, ast.Name)
+                        and n.test.left.value.id == "args"
+                        and isinstance(n.test.comparators[0], ast.Constant)
+                        and n.test.comparators[0].value == "plan"):
+                    branche_plan = n
+                    break
+        check("plan : branche termine par return", branche_plan is not None
+              and isinstance(branche_plan.body[-1], ast.Return))
+        check("PS_LECTEUR : ROLLBACK, jamais COMMIT",
+              ".Rollback()" in PS_LECTEUR and ".Commit(" not in PS_LECTEUR)
+        check("PS_ECRIVAIN : ROLLBACK + condition commit",
+              ".Rollback()" in PS_ECRIVAIN and '-eq "commit"' in PS_ECRIVAIN)
         # remplissage
         vide = charger_registre(None, guid, remplissage=True)
         check("remplissage : 32 valeurs possibles", len(vide["Title"]) == 8 and len(vide["Content"]) == 8)
@@ -683,21 +793,26 @@ def main(argv=None):
         if args.json:
             print(json.dumps({"news": news, "categories": cats}, ensure_ascii=False, indent=1))
         else:
-            print("NEWS (%d lignes)" % len(news))
+            viv, sup = compte_vivantes(news)
+            print("NEWS (%d ligne(s) : %d vivante(s), %d supprimee(s))" % (len(news), viv, sup))
             for n in news:
-                print("  %s | %s | pub=%s | %s | %s" % (n["EntityId"], n["EntityGuid"],
-                                                        n["IsPublished"], n["UrlKey"],
-                                                        (n["TitreFr"] or "")[:60]))
-            print("CATEGORIES (%d)" % len(cats))
+                print("  %s | %s | pub=%s%s | %s | %s" % (
+                    n["EntityId"], n["EntityGuid"], n["IsPublished"],
+                    (" | supprimee=%s" % n["TransDeletedId"]) if n["TransDeletedId"] else "",
+                    n["UrlKey"], (n["TitreFr"] or "")[:60]))
+            viv, sup = compte_vivantes(cats)
+            print("CATEGORIES (%d ligne(s) : %d vivante(s), %d supprimee(s))" % (len(cats), viv, sup))
             for c in cats:
-                print("  %s | %s | %s | news=%s" % (c["EntityId"], c["EntityGuid"], c["NomFr"], c["NbNews"]))
+                print("  %s | %s | %s%s | news=%s" % (
+                    c["EntityId"], c["EntityGuid"], c["NomFr"],
+                    (" | supprimee=%s" % c["TransDeletedId"]) if c["TransDeletedId"] else "",
+                    c["NbNews"]))
         return 0
 
     guid = args.guid
     if not guid:
         raise SystemExit("--guid est requis (P24-120 fournit le GUID de l'article 8)")
-    if not _RE_GUID.match(guid):
-        raise SystemExit("GUID invalide: %r" % guid)
+    valide_identifiants(guid, args.source_guid)
     champs = charger_registre(args.registre, guid, remplissage=args.remplissage)
     etat = etat_des_lieux(cs, guid, args.source_guid, champs.get("UrlKey", {}).get("fr", ""))
     return_arriere = (args.mode == "retour-arriere")

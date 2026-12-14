@@ -132,3 +132,18 @@ Tant que P24-120 n'a pas fourni le GUID de l'article 8 et sa ligne de registre, 
 1. **P24-120** : GUID de l'article 8, 27 cellules du registre, décision sur les 5 scalaires et sur la catégorie (§4).
 2. **web2** : essai à blanc `inventaire` (puis `plan`) sur la base servie, avec le `web.config` de celle-ci.
 3. Quand 1 et 2 sont faits : la pose elle-même, par la lane qui détient la base servie, avec le retour arrière de §7 adapté à ses identifiants — et son exécution précédée d'un `retour-arriere` à blanc sur cette base.
+
+## 11. Correctifs du 2026-12-14 (contre-revue web2, #2602)
+
+web2 a relu l'outil le 2026-12-14 et mesuré quatre défauts. Les quatre sont traités ici ; le corps de la fiche ci-dessus n'est pas réécrit (c'est un journal daté), seule la phrase de §6 qui disait « aucune valeur dans le SQL » est **qualifiée** par ce qui suit.
+
+| Remarque | Défaut mesuré par web2 | Correctif | Contrôle |
+|---|---|---|---|
+| 1 | `inventaire` comptait les lignes **supprimées logiquement** comme vivantes : base servie 12 vivantes + 4 supprimées (`9383, 9411, 9412, 10079`), 1 catégorie supprimée (`9503`) — l'inventaire aurait annoncé 16 et 6 | les deux SELECT demandent `e.TransDeletedId` ; `compte_vivantes` rend (vivantes, supprimées) et l'affichage dit les deux ; une colonne absente **lève** au lieu de rendre 0 | 3 contrôles sur `compte_vivantes` + 1 contrôle statique que les deux SELECT demandent la colonne |
+| 2 | l'auto-test restait **26/26** sous trois mutations : `Rollback`→`Commit` dans le lecteur, garde retirée de `run_select`, `return 0` de `plan` retiré | 4 contrôles de câblage par AST (`run_select` commence par `verifie_select_seuls` ; la branche `plan` de `main` finit par `return` ; `PS_LECTEUR` porte `Rollback()` et pas `Commit(` ; `PS_ECRIVAIN` porte `Rollback` et la condition `-eq "commit"`) | les trois mutations rejouées sur des copies de l'outil : **41/41 → 40/41** chacune, rougie par **le** contrôle nommé qui la vise ; la copie intacte reste 41/41 |
+| 3 | l'UrlKey `fr` était interpolée dans le lot de lecture `etat_des_lieux` (`AND v.Value = '…'`) **avant** `valide_registre` : une valeur `x'; SELECT 1 AS injection --` était acceptée (8 lots) ; même forme pour `--source-guid`, jamais vérifié | `valide_urlkey` appelée **dans** `charger_registre` (donc avant tout SQL) ; `valide_identifiants` vérifie `--guid` et `--source-guid` par `_RE_GUID` avant la connexion | UrlKey piégée refusée au chargement (unitaire **et** de bout en bout par un CSV dérivé de la fixture), source-guid piégé refusé, source-guid par défaut accepté, + 2 contrôles de câblage |
+| 4 | contrôle rouge `Sorted insertion contract` : la rangée P23-97 était dans la table historique, **hors** de la section balisée `grain-fiches` | rangée retirée de la table historique (ligne 130, 1 970 caractères) et réinsérée dans la section balisée par `458-p24-97-insert.py index-row` (slot `1d`) | `458-p24-97-insert.py check docs/dnn-localization/README.md` : **VERT** |
+
+Mesures du correctif : auto-test **41/41** (26 → 41, +15 contrôles), hors ligne, std-lib ; les trois mutations de la remarque 2 rejouées sur des copies dans le répertoire de travail (script de rejeu hors dépôt, seul le résultat est cité) ; rien n'est exécuté par la CI pour cet outil — l'auto-test reste lancé à la main, comme avant.
+
+Ce que ce correctif **ne fait pas** : il ne lance pas `inventaire` sur la base servie (son `web.config` reste chez web2, §8) ; les compteurs « vivantes / supprimées » de cette base sont donc **rapportés** par la contre-revue, pas re-mesurés ici ; il n'ajoute aucun job CI ; il ne change pas la forme du plan, du lot d'écriture ni du retour arrière.
