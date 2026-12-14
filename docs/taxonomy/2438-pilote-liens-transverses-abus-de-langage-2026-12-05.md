@@ -340,3 +340,15 @@ Le grain demandait de commencer ici (ai-01 jugeait l'inversion « interprétativ
 - Un jugement de lane reste un jugement : les trois désaccords sont des propositions, pas des corrections posées. Aucune cellule de CSV n'est modifiée par cette section.
 
 *po-2023 — contre-lecture, lecture seule.*
+
+---
+
+## 10. Arbitrage (P24-94) — 2026-12-06
+
+L'owner a validé la grille du §3 (et le septième verdict comme catégorie) le 06/12 à 15:35Z. Les **trois désaccords** du §9 sont arbitrés par cette grille dans [`2438-arbitrage-liens-abus-de-langage-2026-12-06.md`](2438-arbitrage-liens-abus-de-langage-2026-12-06.md), qui consigne aussi l'état appliqué au CSV :
+
+- **n° 16** — « garder » → **retirer** : l'épreuve de §3.3 échoue (la définition de la source ne dit rien des formules), et `est apparenté à` est **interdit entre frères** (§3.8) ;
+- **n° 20 / n° 21** — **aucun verdict ne change** : `reflète` exige une substitution qui conserve la forme de l'erreur ; elle vaut pour 21 (le schéma « X parce que X » dans le lexique et dans l'inférence), pas pour 20 (particular/générique, non substituables) ;
+- **n° 35** — « inverser le sens » → **retirer** : l'inversion n'est pas établie dans les deux sens, et le résidu « deux techniques de manipulation » est une super-catégorie, pas un mécanisme.
+
+Le §5 reste la pièce des 43 verdicts ; le §10 et le dossier d'arbitrage disent ce qui a été appliqué.
