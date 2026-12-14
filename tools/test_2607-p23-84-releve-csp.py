@@ -41,8 +41,11 @@ import contextlib
 import importlib.util
 import io
 import inspect
+import json
 import pathlib
+import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -95,7 +98,7 @@ class SelfTestContract(unittest.TestCase):
         code, sortie = jouer()
         self.assertEqual(code, 0, "auto-test de l'instrument : %r" % releve.FAILURES)
         self.assertEqual(releve.FAILURES, [])
-        self.assertIn("CONTROLES|19 joues|0 rouges", sortie)
+        self.assertIn("CONTROLES|22 joues|0 rouges", sortie)
         self.assertIn("SELF-TEST|VERT", sortie)
 
     def test_every_mutant_is_killed_by_its_own_control(self):
@@ -109,7 +112,7 @@ class SelfTestContract(unittest.TestCase):
         attendu = "MUTANTS|%d joues|%d tues par leur controle|0 vivants|0 par accident" % (
             len(releve.MUTANTS), len(releve.MUTANTS))
         self.assertIn(attendu, sortie)
-        self.assertEqual(len(releve.MUTANTS), 15)
+        self.assertEqual(len(releve.MUTANTS), 18)
 
     def test_mutant_kills_are_named(self):
         """La ligne de chaque mutant nomme le(s) controle(s) qui l'a vu rouge."""
@@ -550,6 +553,33 @@ class ExitCodeContract(unittest.TestCase):
         source = inspect.getsource(releve.main)
         self.assertIn('return 3', source, "un temoin de lecture rouge doit rendre 3")
         self.assertIn('code = 0 if v["etat"] != "INCOMPLET" else 2', source)
+
+    def test_from_json_is_executed_including_empty_and_incomplete_reports(self):
+        """Le vrai point d'entree, pas seulement son texte source (#2612 revue).
+
+        Un motif inconnu sans ressource rend INCOMPLET, code 2, et son rapport
+        n'est ni vide ni interrompu par un dictionnaire non hachable.
+        """
+        inconnu = message("autre", None)
+        inconnu.update(motif_inconnu=True)
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            entree = d / "releve.json"
+            sortie = d / "rapport.md"
+            entree.write_text(json.dumps({
+                "pages": [page(violations=[inconnu])],
+                "meta": {"base": ORIGINE, "date_utc": "X", "passes": [1],
+                         "temoin_avant": {"ok": True}, "temoin_apres": {"ok": True}}
+            }), encoding="utf-8")
+            r = subprocess.run([sys.executable, "-I", str(TOOL), "--depuis-json", str(entree),
+                                "--markdown", str(sortie)], capture_output=True, text=True,
+                               encoding="utf-8", timeout=30)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertNotEqual(sortie.stat().st_size, 0)
+            rapport = sortie.read_text(encoding="utf-8")
+            self.assertIn("INCOMPLET", rapport)
+            self.assertIn("(sans ressource)", rapport)
+            self.assertNotIn("Traceback", r.stdout + r.stderr)
 
     def test_sweep_refuses_to_conclude_when_the_witness_is_red(self):
         source = inspect.getsource(releve.releve)

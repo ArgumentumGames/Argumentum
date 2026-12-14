@@ -34,7 +34,9 @@ CE QUI EST MESURE, PAS SUPPOSE
       Report-Only arrivent dans l'evenement `console` surtout avec le type `info`,
       parfois `error`. Un filtre sur le type les perdrait : l'instrument ne filtre
       pas sur le type.
-    - Les messages sont en anglais, meme avec `locale="fr-FR"`.
+    - Les messages sont en anglais, meme avec `locale="fr-FR"`. Chromium 151 /
+      Playwright 1.62 ecrit d'autres formes (mesurees par po-2024, revue 6339522798) ;
+      elles sont epinglees hors ligne, sans faire disparaitre les témoins 136.
     - En Report-Only, un `eval` refuse n'est PAS bloque : aucune exception n'est
       levee, la page marche. Il ne se voit que dans la console.
 
@@ -144,31 +146,52 @@ RE_CIBLE_CHEVRONS = re.compile(r"«\s*([a-z][a-z0-9+.-]*:[^»]*?)\s*»", re.I)
 # La directive en cause : un nom de directive CSP suivi d'un espace, entre
 # guillemets ou entre chevrons.
 RE_DIRECTIVE = re.compile(r"[\"]([a-z]+(?:-[a-z]+)+)(?=[ \"'])")
+# Forme 151 d'un refus en ligne : la directive ET sa source sont entre une
+# paire d'apostrophes (« 'script-src 'self'' ») ; la politique citée n'est pas
+# reconstruite ici, seul le nom de la directive est lu.
+RE_DIRECTIVE_151 = re.compile(r":\s*'([a-z]+(?:-[a-z]+)+)\s+")
 RE_DIRECTIVE_CHEVRONS = re.compile(r"«\s*([a-z]+(?:-[a-z]+)+)(?=[ »])")
 # La directive qui n'etait pas explicite et dont une autre a servi de repli.
 RE_NOTE = re.compile(r"Note that '([a-z-]+)' was not explicitly set")
 
 # Nature du refus, lue sur les premiers mots du message (formes MESUREES sur
-# Chromium 136 le 2026-12-14, sauf mention). Un motif inconnu n'est jamais jete :
-# il est garde, classe `autre` et signale.
+# Chromium 136 le 2026-12-14 et Chromium 151 par po-2024, revue 6339522798).
+# Un motif inconnu n'est jamais jete : il est garde, classe `autre` et signale.
 MOTIFS = (
     (r"Refused to set the document's base URI to", "base-uri"),
+    (r"Setting the document's base URI to", "base-uri"),
     (r"Refused to apply inline style", "style-en-ligne"),
+    (r"Applying inline style", "style-en-ligne"),
     (r"Refused to load the stylesheet", "style"),
+    (r"Loading the stylesheet", "style"),
     (r"Refused to execute inline script", "script-en-ligne"),
+    (r"Executing inline script", "script-en-ligne"),
     (r"Refused to execute inline event handler", "gestionnaire-evenement-en-ligne"),
+    (r"Executing inline event handler", "gestionnaire-evenement-en-ligne"),
     (r"Refused to execute JavaScript URL", "url-javascript"),
+    (r"Executing JavaScript URL", "url-javascript"),
     (r"Refused to evaluate a string as JavaScript", "eval"),
+    (r"Evaluating a string as JavaScript", "eval"),
     (r"Refused to load the script", "script"),
+    (r"Loading the script", "script"),
     (r"Refused to load the image", "image"),
+    (r"Loading the image", "image"),
     (r"Refused to load the font", "police"),
+    (r"Loading the font", "police"),
     (r"Refused to load plugin data from", "objet"),
+    (r"Loading plugin data from", "objet"),
     (r"Refused to load the document", "document"),
+    (r"Loading the document", "document"),
     (r"Refused to frame", "cadre"),
+    (r"Framing '", "cadre"),
     (r"Refused to connect to", "connexion"),
+    (r"Connecting to", "connexion"),
     (r"Refused to create a (?:shared )?worker from", "worker"),
+    (r"Creating a (?:shared )?worker from", "worker"),
     (r"Refused to load (?:the )?manifest from", "manifest"),
+    (r"Loading (?:the )?manifest from", "manifest"),
     (r"Refused to load (?:the )?media from", "media"),
+    (r"Loading (?:the )?media from", "media"),
 )
 
 # Les natures qui designent une RESSOURCE. Les autres (en ligne, eval) n'en ont
@@ -218,6 +241,17 @@ def premiere_ressource(corps):
     return None
 
 
+def origine_repli(nature, origine=None):
+    """Le repli affichable d'une origine absente : JAMAIS le dictionnaire.
+
+    `ORIGINE_SANS_RESSOURCE` est reassignee en dictionnaire plus bas pour les
+    trois natures connues ; le repli de secours doit rester la CHAINE du meme
+    nom, pas ce dictionnaire (qui n'est pas hachable dans `par_directive`).
+    """
+    return origine or ORIGINE_SANS_RESSOURCE.get(
+        nature, "(sans ressource)")
+
+
 RE_GUILLEMETS = re.compile(r'"([^"]+)"')
 
 
@@ -263,12 +297,20 @@ def parse_message(texte):
     if texte.startswith(MARQUEUR_RO):
         mode = MODE_RO
         corps = texte[len(MARQUEUR_RO):].strip()
+    elif ("The policy is report-only" in texte
+          or "report-only Content Security Policy directive" in texte):
+        # Forme mesuree par po-2024 sous Chromium 151 / Playwright 1.62 : le
+        # prefixe a disparu, la phrase finale porte le mode.
+        mode = MODE_RO
     nature, inconnu = "autre", True
     for motif, nom in MOTIFS:
         if re.match(motif, corps):
             nature, inconnu = nom, False
             break
     directive = premiere_chaine(texte, (RE_DIRECTIVE, RE_DIRECTIVE_CHEVRONS))
+    if directive is None:
+        m151 = RE_DIRECTIVE_151.search(texte)
+        directive = m151.group(1) if m151 else None
     m = RE_NOTE.search(texte)
     non_explicite = m.group(1) if m else None
     cible = None
@@ -447,7 +489,7 @@ def par_directive(lignes):
     table = {}
     for l in lignes:
         cle = (l.get("directive") or "(sans directive)",
-               l.get("origine") or ORIGINE_SANS_RESSOURCE.get(l.get("nature"), ORIGINE_SANS_RESSOURCE),
+               _impl("origine_repli")(l.get("nature"), l.get("origine")),
                l.get("nature"))
         ligne = table.setdefault(cle, {"directive": cle[0], "origine": cle[1], "nature": cle[2],
                                        "pages": set(), "brutes": 0})
@@ -704,8 +746,8 @@ def temoin_lecture(navigateur):
     vues = set((v["nature"], v["directive"], v["cible"]) for v in a["violations"]
                if v["attribution"] == ATTRIBUTEE)
     attendues = _impl("attendues_temoins")()
-    fausses = sorted(vues - attendues)
-    manquantes = sorted(attendues - vues)
+    fausses = sorted(vues - attendues, key=repr)
+    manquantes = sorted(attendues - vues, key=repr)
     b_vues = [(v["mode"], v["nature"], v["cible"]) for v in b["violations"]]
     c_notres = [(v["nature"], v["directive"], v["document"]) for v in c["violations"]
                 if v["attribution"] == ATTRIBUTEE]
@@ -728,7 +770,7 @@ def temoin_lecture(navigateur):
         problemes.append("B : le script tiers a ete charge (%r) -- la politique temoin n'est pas bloquante" % b["sondes"].get("ext"))
     attendus_notres = sorted([("script-en-ligne", "script-src", "https://fictif.invalid/sous.html"),
                               ("image", "img-src", "https://fictif.invalid/sous.svg")])
-    if sorted(c_notres) != attendus_notres:
+    if sorted(c_notres, key=repr) != attendus_notres:
         problemes.append("C : violations des sous-documents de meme origine NON VUES telles qu'attendues : %r" % (c_notres,))
     if c_tiers != [("image", "img-src", "https://tiers.invalid/f.html")]:
         problemes.append("C : violation du sous-document tiers NON VUE telle qu'attendue : %r" % (c_tiers,))
@@ -795,7 +837,7 @@ def releve(urls, passes=2, settle_ms=3500, timeout_ms=45000):
                     emettre("VIOLATION|passe=%d|%s|%s|%s|%s|%s|%s|x%d" % (
                         passe, sans_risque(page["url"]), v["mode"], v["nature"],
                         v["directive"] or "(sans directive)",
-                        v["origine"] or ORIGINE_SANS_RESSOURCE.get(v["nature"], ORIGINE_SANS_RESSOURCE),
+                        origine_repli(v["nature"], v["origine"]),
                         sans_risque(v["document"]), v["occurrences"]))
                 if page["erreur"]:
                     emettre("ECHEC|%s : %s" % (sans_risque(url), sans_risque(page["erreur"])))
@@ -899,7 +941,7 @@ def markdown(pages, meta, base):
             ajouter("| `%s` | %s | %s | `%s` | %s | %s | `%s` | %d |" % (
                 chemin_court(l["page"], base), "+".join(str(x) for x in sorted(l["passes"])),
                 l["mode"], l["directive"] or "(sans directive)", l["nature"],
-                "`%s`" % l["origine"] if l["origine"] else ORIGINE_SANS_RESSOURCE.get(l["nature"], ORIGINE_SANS_RESSOURCE),
+                "`%s`" % origine_repli(l["nature"], l["origine"]),
                 sans_risque(l["cible"][:140]) if l["cible"] else "--", l["brutes"]))
     ajouter("")
 
@@ -914,7 +956,7 @@ def markdown(pages, meta, base):
         for l in synthese:
             ajouter("| `%s` | %s | %s | %d | %d |" % (
                 l["directive"], l["nature"],
-                "`%s`" % l["origine"] if l["origine"] != "(sans ressource)" else ORIGINE_SANS_RESSOURCE.get(l["nature"], l["origine"]),
+                "`%s`" % origine_repli(l["nature"], l["origine"]),
                 len(l["pages"]), l["brutes"]))
     ajouter("")
 
@@ -987,6 +1029,20 @@ T_CADRE = ("[Report Only] Refused to frame 'https://tiers.invalid/' because it v
            "explicitly set, so 'default-src' is used as a fallback.")
 T_BASE = ("[Report Only] Refused to set the document's base URI to 'https://tiers.invalid/' because it "
           "violates the following Content Security Policy directive: \"base-uri 'self'\".")
+
+# Formes MESUREES par po-2024 sous Chromium 151 / Playwright 1.62 (revue
+# 6339522798). Elles ne remplacent pas les témoins 136 : les deux formes restent
+# épinglées ; le témoin réel reste à rejouer sous Chromium 151.
+T151_SCRIPT = ("Loading the script 'https://tiers.invalid/x.js' violates the following Content Security "
+               "Policy directive: \"script-src 'self'\". Note that 'script-src-elem' was not explicitly set, "
+               "so 'script-src' is used as a fallback. The policy is report-only, so the violation has been "
+               "logged but no further action has been taken.")
+T151_INLINE = ("Executing inline script violates the following Content Security Policy directive: "
+               "'script-src 'self''. The action has been blocked. The policy is report-only, so the "
+               "violation has been logged but no further action has been taken.")
+T151_STYLE = ("Applying inline style violates the following Content Security Policy directive: "
+              "'style-src 'self''. The action has been blocked. The policy is report-only, so the "
+              "violation has been logged but no further action has been taken.")
 
 
 def _checks():
@@ -1249,6 +1305,48 @@ def _checks():
         if r["etat"] != "VIOLATIONS" or r["violations_attribuees"] != 1 or r["violations_document_tiers"] != 0:
             return "la violation d'un script tiers sous notre politique n'entre pas dans le verdict : %r" % (r,)
 
+    @check("Chromium 151 : mode, nature, ressource et repli sont lus")
+    def _c21():
+        v = _impl("parse_message")(T151_SCRIPT)
+        attendus = {"mode": MODE_RO, "nature": "script", "directive": "script-src",
+                    "directive_non_explicite": "script-src-elem",
+                    "cible": "https://tiers.invalid/x.js", "origine": "https://tiers.invalid",
+                    "motif_inconnu": False}
+        if not v or {k: v.get(k) for k in attendus} != attendus:
+            return "lu %r, attendu %r" % (v, attendus)
+
+    @check("Chromium 151 : directives en ligne entre apostrophes et tri ROUGE")
+    def _c22():
+        for texte, nature, directive in ((T151_INLINE, "script-en-ligne", "script-src"),
+                                         (T151_STYLE, "style-en-ligne", "style-src")):
+            v = _impl("parse_message")(texte)
+            if not v or (v["mode"], v["nature"], v["directive"], v["cible"]) != (
+                    MODE_RO, nature, directive, None):
+                return "lu %r pour %s" % (v, nature)
+        triplets = [("autre", None, None), ("script", "script-src", "https://tiers.invalid/x.js")]
+        if sorted(triplets, key=repr) != [("autre", None, None),
+                                          ("script", "script-src", "https://tiers.invalid/x.js")]:
+            return "le tri tolere les champs absents"
+
+    @check("un refus sans ressource produit un rapport, jamais un dictionnaire")
+    def _c20():
+        for nature in ("gestionnaire-evenement-en-ligne", "url-javascript", "autre"):
+            v = {"mode": MODE_RO, "nature": nature, "motif_inconnu": nature == "autre",
+                 "directive": "script-src", "directive_non_explicite": None,
+                 "cible": None, "origine": None, "texte": "construit", "type_console": "info",
+                 "document": "https://site/a", "attribution": ATTRIBUTEE, "occurrences": 1}
+            p = {"url": "https://site/a", "passe": 1, "statut": 200,
+                 "url_finale": "https://site/a", "erreur": None, "en_tete_ro": "aa:10",
+                 "en_tete_csp": None, "sous_documents": [], "sous_documents_sans_en_tete": 0,
+                 "requete_n": 1, "famille": "route", "origine_page": "https://site",
+                 "violations_brutes": 1, "violations": [v], "echec": False,
+                 "zero_structurel": False, "saine": True}
+            texte = _impl("markdown")([p], {"date_utc": "X", "passes": [1],
+                                            "temoin_avant": {"ok": True}, "temoin_apres": {"ok": True}},
+                                      "https://site")
+            if "(sans ressource)" not in texte:
+                return "origine de repli absente pour %s" % nature
+
     return checks
 
 
@@ -1261,6 +1359,30 @@ def _m_cible_naive(corps):
 
 def _m_filtre_erreur(messages):
     return [m for m in messages if m[0] == "error"]
+
+
+def _m_repli_dictionnaire(nature, origine=None):
+    """Le defaut mesure par po-2024 : le dictionnaire comme valeur de repli."""
+    return origine or ORIGINE_SANS_RESSOURCE.get(nature, ORIGINE_SANS_RESSOURCE)
+
+
+def _m_sans_forme_151(texte):
+    """Le prefixe etait la seule source du mode : le message 151 devient bloquant."""
+    v = parse_message(texte)
+    if v and "The policy is report-only" in texte and not texte.startswith(MARQUEUR_RO):
+        v["mode"] = MODE_BLOQUANT
+    return v
+
+
+def _m_sans_motifs_151(texte):
+    """Les messages 151 sans leurs motifs ne sont plus reconnus."""
+    corps = texte
+    if corps.startswith(MARQUEUR_RO):
+        corps = corps[len(MARQUEUR_RO):].strip()
+    for motif, nom in MOTIFS:
+        if motif.startswith(("Loading", "Executing", "Applying")) and re.match(motif, corps):
+            return None
+    return parse_message(texte)
 
 
 def _m_marque_ignore(texte):
@@ -1396,6 +1518,12 @@ MUTANTS = (
      "le perimetre est celui de P23-66 : 88 pages, une seule source"),
     ("le temoin de lecture n'exige plus l'eval", "attendues_temoins", _m_attendues_amputees,
      "le temoin de lecture exige onze classes de refus, ecrites a la main"),
+    ("le repli d'origine est le dictionnaire", "origine_repli", _m_repli_dictionnaire,
+     "un refus sans ressource produit un rapport, jamais un dictionnaire"),
+    ("le mode report-only de Chromium 151 n'est pas lu", "parse_message", _m_sans_forme_151,
+     "Chromium 151 : mode, nature, ressource et repli sont lus"),
+    ("les natures de Chromium 151 sont jetees", "parse_message", _m_sans_motifs_151,
+     "Chromium 151 : mode, nature, ressource et repli sont lus"),
 )
 
 
