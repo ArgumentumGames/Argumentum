@@ -10,7 +10,7 @@ forme quand il dessinera la creation de l'entite de l'article 8.
 
 Lecture seule PAR CONSTRUCTION :
   - tout SQL passe par `select_seul`, qui refuse, avant d'atteindre la base, tout lot qui
-    n'est pas un SELECT seul (auto-test : 12 refus et 2 acceptations) ;
+    n'est pas un SELECT seul (auto-test : 13 refus et 3 acceptations, l.791-807) ;
   - le lecteur ouvre UNE transaction READ UNCOMMITTED et l'annule dans un bloc `finally` :
     rien n'y est jamais commite ;
   - un seul SELECT par lot, un lot par processus ;

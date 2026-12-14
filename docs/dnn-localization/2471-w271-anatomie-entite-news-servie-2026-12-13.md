@@ -81,7 +81,7 @@ Deux pièges pour qui reproduit : `Categories` est un attribut **Entity** rempli
 
 | Champ | Valeur |
 | --- | --- |
-| `Title` | La dette d'irréversibilité du discours : une prédiction posée sur le corpus d'Argumentum (88 c.) |
+| `Title` | La dette d’irréversibilité du discours : une prédiction posée sur le corpus d’Argumentum (88 c.) |
 | `UrlKey` | `la-dette-d-irreversibilite-du-discours-une-prediction-posee-sur-le-corpus-d-argumentum` (86 c.) |
 | `Date` | 2026-11-08T00:00:00 |
 | `ShowFrom` | 2026-11-08T00:00:00 |
@@ -175,6 +175,13 @@ base en porte **32 valeurs**. Les **5 champs manquants au registre** sont `Date`
 entrefilet, pas une cellule). Une création pilotée par le seul registre produirait une entité complète en
 langues mais **sans dates ni visibilité dans le temps** — à compléter côté P24-120 ou à décider.
 
+**Le contenu, et pas seulement les champs (mesuré le 2026-12-14) :** les 16 cellules `Teaser` et `Content` du
+registre ont toutes changé au merge de P24-100 (#2571, `c18dd522`, 11/12) et n'ont pas bougé depuis ; **aucune
+n'est égale à ce que sert la base** — 15 longueurs sur 16 diffèrent (`Teaser` en garde la même, 381 c.), et les
+8 `Content` diffèrent aussi de contenu (sha256[:16] du registre ≠ celui du relevé). Pour ces 16 cellules, le
+registre et la base servent donc deux textes différents : un `plan` piloté par le registre écrira autre chose
+que ce que ce relevé mesure dans la base.
+
 ## 8. Ce que ce relevé ne prouve pas
 
 - **Le rendu** : que l'article s'affiche sur `/actus` (c'est l'affaire d'un relevé HTTP, pas de la base).
@@ -194,10 +201,12 @@ python -X utf8 -I tools/2471-w271-news-anatomy.py releve \
 ```
 
 Lecture seule par construction : tout SQL passe par la garde `select_seul` (un `SELECT` par lot, refus avant
-la base — 14 cas d'auto-test), et le lecteur ouvre une transaction `READ UNCOMMITTED` **toujours annulée**
-(`finally`), jamais commitée. Le contrôle par mutation (28 mutations sur copies, 28 rouges attendus) couvre
-garde, lecteur, réduction, porte de sortie et résolution de tables. La porte `--out` refuse un chemin réseau,
-l'arbre servi et le dépôt — le relevé ne s'écrit jamais là où il pourrait être publié par accident.
+la base — 16 cas de lots d'auto-test, 13 refus et 3 acceptations), et le lecteur ouvre une transaction
+`READ UNCOMMITTED` **toujours annulée** (`finally`), jamais commitée. Le contrôle par mutation (28 mutations
+sur copies, 28 rouges attendus) couvre garde, lecteur, réduction, porte de sortie et résolution de tables —
+banc non versionné : il n'est pas rejouable depuis le dépôt, et les 28 rouges sont la mesure de son auteur.
+La porte `--out` refuse un chemin réseau, l'arbre servi et le dépôt — le relevé ne s'écrit jamais là où il
+pourrait être publié par accident.
 
 ## 10. Essai à blanc de l'outil P23-97 sur cette base (2026-12-14)
 
