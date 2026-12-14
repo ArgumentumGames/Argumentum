@@ -49,6 +49,21 @@ gh release upload v2.0.0-review "<bundle>\<lang>\<file>.pdf" --clobber   # 244 M
 
 **The control is the byte size, not the timestamp** — the corrected and pre-fix PDFs differ by a few hundred bytes, so `gh release view --json assets` compared against the bundle is a one-call discriminator. ⭐ And the general form, which has now cost two cycles: *a validated artefact and the channel that serves it are two different objects* — the verdict is only worth what the **recipient's link** shows.
 
+### Harvest parallelism from the command line — `--harvest-parallelism` (#134, grain P23-89)
+
+The harvest runs two nested parallel loops — over the card sets, then over the languages of each set. Their degrees come from `WebBasedGeneratorConfig.MaxDegreeOfParallelismCardpen` (default **3**) and `MaxDegreeOfParallelismCardpenTranslations` (default **2**, the languages). Until grain P23-89 the only way to lower them for one pass was to edit C#: the P23-96 pass ran with a local edit (« récolte en série (parallélisme 1 / 1) »).
+
+```powershell
+dotnet run --project Generation/Converters/Argumentum.AssetConverter/Argumentum.AssetConverter.csproj -- --non-interactive --harvest-parallelism 1 1
+```
+
+- **Read by the normal pipeline run only**, at the end of `Program.Main`, before the configuration file is. The sub-commands (`--pdf-cmyk`, `--regen-*`, `--validate-*`…) return earlier: none of them harvests, none of them reads the option.
+- **Fail closed.** A missing or extra operand, a value not written in digits, a zero, a glued `--harvest-parallelism=1`, a repeated option: the run stops with exit code 1 **before any configuration file is written or any harvest starts**, and names the defect and the expected form. There is no fall-back to 3 × 2 — that fall-back would start a browser harvest the operator believed serialised. Measured 2026-12-14 on the built executable: `--non-interactive --harvest-parallelism 0 1` exits 1 in one second and leaves no `AssetConverterConfig.json` behind (trees that ran normally all hold one — 468 672 bytes — so the absence is a measurement, not a blind spot).
+- **Default unchanged.** Without the option the degrees stay 3 × 2. `EnableParallelism = false` still means a serial harvest whatever the argument says: the argument lowers degrees, it does not switch parallelism back on.
+- **Read the log line, not the exit code**: every normal run states what the harvest will use — `[harvest-parallelism] 1 x 1 (card sets x languages) — from --harvest-parallelism`, or `— defaults, no --harvest-parallelism argument`. The line is in `Logs/file_logger.log`, under the repository root when the checkout is named `Argumentum` and next to the executable otherwise (the logger walks up to a directory of that name).
+- **What it does not reach.** The harvest-loading stage keeps its own constant (4), and the image and document degrees have no command-line lever. The `ParallelismOptimizer` is a separate entry point (`--optimize-parallelism`), absent from the default `Mode`.
+- **Pinned by** `HarvestParallelismArgumentTests` — executed, without a browser: command line → configuration → both `ParallelOptions` — and `HarvestParallelismWiringContractTests` — source contracts on the two `Program.Main` hooks, which no unit test can execute.
+
 ### Local CardPen is mandatory for every regen, Debug AND Release (#629, option 3)
 
 `UseLocalCardpen` (`WebBasedGeneratorConfig.cs:84`) is a **single flag defaulting to `true` for both build modes** — it is NOT a Debug/Release pair (the table row above says so explicitly). Keep it `true`. GitHub Pages publishes **only the CardPen site**, not the repo's `/Cards/` tree: a Release run with `UseLocalCardpen=false` resolves Scenarii/asset URLs to `argumentumgames.github.io/Cards/` → **HTTP 404 → 0 images → 0 PDF** (silent set failure, discovered 2026-07-01). The workaround — keep the default `true` — was validated 01/07 (64 PDFs complete) and has been in force on every regen since (22/08, 28/08). The durable fix (Option 1: absolute raw-master URLs, PR #666) is HOLD post-tag.

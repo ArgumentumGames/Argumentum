@@ -595,6 +595,16 @@ namespace Argumentum.AssetConverter
 					}
 				}
 
+				// #134 (P23-89): the harvest parallelism is read BEFORE the configuration file, so a
+				// malformed --harvest-parallelism stops the run before any file is written or any
+				// harvest starts. The sub-commands above return earlier; none of them reads this option.
+				if (!HarvestParallelismArgument.TryParse(args, out var harvestParallelism, out var harvestParallelismError))
+				{
+					Logger.Log(harvestParallelismError, MessageType.Problem);
+					Environment.ExitCode = 1; // #1609: a run that failed must EXIT non-zero.
+					return;
+				}
+
 				var configFileName = Path.Combine(Environment.CurrentDirectory, "AssetConverterConfig.json");
 				var config = AssetConverterConfig.GetConfig(configFileName, out var newConfig);
 				if (newConfig && IsInteractive)
@@ -604,6 +614,11 @@ namespace Argumentum.AssetConverter
 					Console.ReadKey();
 				}
 				
+				// #134 (P23-89): the argument (if any) overrides the two harvest degrees before anything
+				// reads them; the line below states what the harvest will actually run with.
+				harvestParallelism?.ApplyTo(config.WebBasedGeneratorConfig);
+				Logger.Log(HarvestParallelismArgument.Describe(config.WebBasedGeneratorConfig, harvestParallelism != null));
+
 				await config.Apply().ConfigureAwait(false);
 
 				
