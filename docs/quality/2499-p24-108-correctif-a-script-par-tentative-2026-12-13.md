@@ -196,7 +196,12 @@ siège, lui, est déjà déclaré par construction dans C11 (`server.ConnectionC
 | Classe en Debug | `dotnet test … --no-build --filter "FullyQualifiedName~TransportHardeningTests"` | **21 tests, 0 échec** (6 préexistants + C1 à C15), 35 s |
 | Classe en Release | idem, `-c Release` | **21 tests, 0 échec**, 34 s |
 | Contrat de la batterie | `python -I tools/test_2499-p24-108-mutant-battery.py` | **65 cas, OK** |
-| Campagne (témoin + 23 mutants) | `python -I tools/2499-p24-108-mutant-battery.py` | *(à compléter après la campagne)* |
+| Campagne (témoin + 23 mutants) | `python -I tools/2499-p24-108-mutant-battery.py` | témoin **21 tests, 0 rouge** ; **23 mutants joués, 23 tués** ; **1 128 s** ; miroir retiré (absence mesurée) |
+
+**M24 est tué par C15 seul**, sans aucun test préexistant rouge : la forme d'avant le correctif rend C15 rouge sur le premier littéral
+(la lecture de +2 s, `Attempt == 1`, `BenchAccepted == 0`), et la campagne imprime le message qui le dit — c'est le contrôle qui
+échoue **sans** le correctif, reproductible par une commande. Les 22 autres mutants gardent leur verdict : les contrôles C11 à C14
+et les tests préexistants n'ont pas perdu leur pouvoir d'arrêt.
 
 **Ce qui n'est pas vérifié.** Pourquoi le client de ce runner n'avait pas joint le banc à +2 s (même limite que §6 : la
 saturation du pool est lue, pas expliquée). Les littéraux de C15 sont recopiés du message d'échec, pas relus d'un TRX. Le

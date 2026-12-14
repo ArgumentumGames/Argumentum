@@ -164,8 +164,9 @@ CODES DE SORTIE
 CONDITION D'EXÉCUTION
 ---------------------
 Locale, SDK .NET 9 requis. Durée mesurée : ~19 min (1 140 s le 2026-12-13 : témoin +
-vingt-trois mutants, un build incrémental et un passage de la classe chacun, mesure prise
-avant que la campagne ne retire son miroir). Non câblée en CI : le workflow Python
+vingt-deux mutants ; 1 128 s le 2026-12-14 : témoin + vingt-trois mutants — un build
+incrémental et un passage de la classe chacun, mesure prise avant que la campagne ne
+retire son miroir). Non câblée en CI : le workflow Python
 n'exécute que du std-lib sans artefact, et `build.yml` joue déjà la classe non mutée à
 chaque PR — la campagne complète est une commande locale, comme #2173 W2-44.
 
