@@ -10,6 +10,8 @@ Each gesture below returned success, or nothing at all, while it destroyed work 
 
 **`.gitignore` does not protect a tracked file, and `git check-ignore` says "not ignored" for one.** A pattern that matches a tracked file has no effect on it. `skip-worktree` does not protect a file against `git clean`.
 
+**A case-only rename is invisible to `git status` on a case-insensitive file system.** Measured 2026-12-13 (po-2024): with `HEAD` carrying `OFL-vazirmatn.txt` and the working tree still holding `OFL-Vazirmatn.txt`, `git status --porcelain` returned **nothing** and a checker reading the working tree went green. Read the committed name with `git ls-tree`, never from the working tree; only a clean checkout of `HEAD` — what CI does — shows the name that was actually committed.
+
 **`git diff --stat HEAD~1` compares a commit with your working tree.** To read what a commit did, use `git show --stat HEAD`.
 
 ## History, refs and recovery

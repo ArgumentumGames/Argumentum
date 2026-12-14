@@ -810,9 +810,57 @@ jobs:
 # --- slots 6c-6f ---
 # --- slots 70-73 ---
 # --- slots 74-77 ---
+  p2580-types-proposition-vote:
+    name: Proposition + vote 2sxc types (#2580)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Proposition + vote 2sxc types (#2580)
+        # 26 cas std-lib, hors ligne ; 43 mutants joues par --mutants (etape suivante). Aucun cas n'ouvre de connexion : le web.config factice pointe sur un port ferme.
+        run: python -I tools/test_2580-types-proposition-vote.py
+
+      - name: Inverse control (#2580) - quarante-trois mutants, chacun doit allumer une suite
+        # Chaque mutant est applique a une COPIE de l'outil, hors de tout depot, puis la suite
+        # et l'auto-test de l'outil sont rejoues. Familles couvertes : lots de pose et de retour
+        # arriere (presence par nom, comptes d entites et de champs, historique, usage des
+        # valeurs et des relations, ligne de transaction), comparateur (champs modifies, types
+        # nouveaux, renomme, disparu, hors types, bloc PROBLEME du lecteur, en-tete retapee),
+        # gardes de lecture (filtre des mots d ecriture, parametres, SET NOCOUNT ON, colonnes et
+        # declencheurs, refus sans feu vert, « rien fait » sans --appliquer), et l'ORDRE des
+        # appels (compilation avant le commit, repetition avant la pose, feu vert avant tout).
+        # Un mutant qui ne rend pas un controle rouge NOMME n'est pas compte tue : un echec de
+        # syntaxe ne tue pas. Le compte final est epingle ICI, hors de l'outil : un mutant
+        # ajoute ou retire rougit ce pas, et la ligne s'update dans le meme commit.
+        shell: bash
+        run: |
+          python -I tools/test_2580-types-proposition-vote.py --mutants > mutants.log 2>&1
+          rc=$?
+          tail -3 mutants.log
+          test $rc -eq 0
+          grep -q "BATTERIE : 43 mutants joues, 43 tues" mutants.log
+          # Le detail n'est pas muet : la batterie imprime, pour chaque mutant tue, le nom du
+          # cas qui l'a tue -- unittest l'ecrit sur l'erreur standard. Au moins une ligne de
+          # cas rouge par mutant tue.
+          test "$(grep -c '^  FAIL:' mutants.log)" -ge 43
+
 # --- slots 78-7b ---
 # --- slots 7c-7f ---
 # --- slots 80-83 ---
+  p23-95-arabic-font-licences:
+    name: Arabic font licence guard (#134, P23-95)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Arabic font licence guard (#134, P23-95)
+        # Garde des polices arabes epinglees (P23-95, #134) : les deux licences annoncees par Generation/CardPen/fonts/manifest.json existent sous leur nom EXACT et portent le sha256 annonce (LF normalise) ; le bloc epingle du gabarit Vertues est identique a ce que reconstruisent les binaires ; extCSS ne redemande plus une famille epinglee au feuillet distant.
+        # L'instrument est le CHECKOUT PROPRE, pas l'OS : mesure du 2026-12-13 (po-2024) - un HEAD qui porte OFL-vazirmatn.txt alors que le poste Windows garde OFL-Vazirmatn.txt donne git status VIDE et l'outil VERT dans l'arbre de travail ; le meme HEAD extrait proprement donne REFUSED des deux cotes (Windows et Linux).
+        # Controles inverses joues (2026-12-13, Windows et Linux) : licence renommee, octet de licence change, octet de woff2 change, sha256 du manifest change, bloc epingle altere, bloc epingle retire, extCSS redemandant Vazirmatn - tous code 1, message nomme. Sur master : code 0.
+        run: python -I tools/pin-arabic-fonts.py --check
+
 # --- slots 84-87 ---
 # --- slots 88-8b ---
 # --- slots 8c-8f ---
