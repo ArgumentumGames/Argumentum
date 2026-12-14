@@ -1116,7 +1116,10 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// declares the acceptance by construction, and a sample taken before the client reached the
 		/// network is a faithful reading, not a contradiction — measured on the CI runner of
 		/// 2026-12-13 22:37Z (run 49173020519), where the +2 s sample saw no connection at all while
-		/// the attempt was in flight.
+		/// the attempt was in flight. So is a sample taken between the kernel's handshake and the
+		/// bench's own accept: the rule reads the bench's count of acceptances, not the rows of the
+		/// TCP table, and every attempt of this control ends only once the bench has handled the
+		/// connection it accepted.
 		/// </summary>
 		[Fact]
 		public async Task FlakyServer_ScriptedByAttempt_NamesAnAttemptTheBenchNeverRead()
@@ -1145,7 +1148,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				absent[0].Should().Contain("call #1 attempt #1 at +2 s",
 					$"the name carries the probe's reading of the absent attempt itself ({absent[0]})");
 				probe.Readings.Should().OnlyContain(r => r.SeesOnlyTheBenchSeat,
-					$"the seat the control provokes is the one it names: a connection the bench ACCEPTED and did not read — a sample taken before that connection exists sees none and contradicts nothing ({probeText})");
+					$"the seat the control provokes is the one it names: a connection the bench ACCEPTED and did not read — every attempt before the one in flight was accepted, and whether the one in flight is accepted yet contradicts nothing ({probeText})");
 				payload.Should().NotBeNull($"the attempt that is not absent is the one answered ({Report(server, elapsed, trace)})");
 				ledger.Announced.Should().Equal(ExpectedAttempts, "three attempts announced by the client");
 				ledger.ReadAttempts.Should().Equal(new[] { 2, 3 },
@@ -1263,16 +1266,23 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// 57820 … 0 connection(s) accepted" while the attempt was in flight, then "2 connection(s)
 		/// … 1 connection(s) accepted" at +5 s. Both readings are true; only a form that requires an
 		/// acceptance in EVERY sample calls the first one a contradiction.
-		/// A reading attributes only the bench's own connections: one that sees a connection on the
-		/// port that no acceptance accounts for is not the seat an absence name may describe. The
-		/// number of rows is not the number of acceptances — the two ends of one accepted connection
-		/// are two rows (57820->57821 and 57821->57820) for one acceptance.
+		/// The rule reads the bench's count of acceptances, no row of the TCP table. A reading taken
+		/// while attempt N is in flight is faithful when the N-1 attempts before it were accepted;
+		/// the one in flight is accepted or not yet — not connected, handshake in flight, or
+		/// established and waiting for the bench's accept thread, the state the control of the
+		/// accept gate provokes. Until the bench accepts, the table shows the client's connection as
+		/// it would show any other: the first form of this rule, which refused a connection that no
+		/// acceptance accounted for, refused that seat too.
+		/// The number of rows is not the number of acceptances — the two ends of one accepted
+		/// connection are two rows (57820->57821 and 57821->57820) for one acceptance.
 		/// </summary>
 		[Fact]
 		public void ProbeReading_SeesOnlyTheBenchSeat_OnTheSlowRunnerReadings()
 		{
-			var beforeTheConnect = SlowRunnerReading(TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), 0, 0);
-			var theSeat = SlowRunnerReading(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5010), 2, 1);
+			// the two readings of the occurrence, on their exact literals
+			var beforeTheConnect = SlowRunnerReading(1, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), 0);
+			var theSeat = SlowRunnerReading(1, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5010), 1, "Established", "Established");
+			theSeat.TcpDetail = "2 connection(s) on port 57820 in the TCP table: Established 127.0.0.1:57820->127.0.0.1:57821, Established 127.0.0.1:57821->127.0.0.1:57820";
 
 			new[] { beforeTheConnect, theSeat }.Should().OnlyContain(r => r.SeesOnlyTheBenchSeat,
 				"the two readings of the slow runner are faithful — the first says the connection did not exist yet");
@@ -1282,32 +1292,54 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			theSeat.SeesOnlyTheBenchSeat.Should().BeTrue(
 				"the two rows are the two ends of ONE accepted connection: 2 connections, 1 acceptance");
 
-			SlowRunnerReading(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5010), 2, 0).SeesOnlyTheBenchSeat.Should().BeFalse(
-				"a connection on the bench's port that no acceptance accounts for is not the bench's own");
-			SlowRunnerReading(TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), -1, 0).SeesOnlyTheBenchSeat.Should().BeTrue(
-				"an unreadable TCP table (-1) names no connection, so it cannot name a foreign one");
+			// the attempt in flight, not accepted yet: the states a faithful reading can meet
+			var awaitingTheBench = SlowRunnerReading(1, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5010), 0, "Established", "Established");
+			awaitingTheBench.SeesOnlyTheBenchSeat.Should().BeTrue(
+				"the kernel completed the handshake and the bench's accept thread has not returned: 2 rows, 0 accepted — the client's own connection, not a foreign one");
+			var handshakeInFlight = SlowRunnerReading(1, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), 0, "SynSent");
+			handshakeInFlight.SeesOnlyTheBenchSeat.Should().BeTrue(
+				"the kernel is still shaking hands: one SynSent row, nothing accepted — the attempt in flight contradicts nothing");
+
+			UnreadableTableReading().SeesOnlyTheBenchSeat.Should().BeTrue(
+				"an unreadable TCP table (-1) names no connection; the count of acceptances is read all the same");
+
+			// the contradiction: an attempt BEFORE the one in flight never reached the bench
+			SlowRunnerReading(2, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), 0).SeesOnlyTheBenchSeat.Should().BeFalse(
+				"attempt #2 is in flight and the bench accepted nothing: attempt #1 never reached the bench — an absence that is not \"accepted and not read\"");
+			SlowRunnerReading(3, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), 1).SeesOnlyTheBenchSeat.Should().BeFalse(
+				"attempt #3 is in flight and the bench accepted ONE connection: one attempt before it never reached the bench");
+			SlowRunnerReading(2, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), 0, "Established", "Established").SeesOnlyTheBenchSeat.Should().BeFalse(
+				"two rows on the port make no acceptance: the rule reads the bench's count, not the table");
+
+			// the boundary, on its faithful side
+			SlowRunnerReading(2, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), 1).SeesOnlyTheBenchSeat.Should().BeTrue(
+				"attempt #2 is in flight and attempt #1 was accepted: faithful whether or not #2 is accepted yet");
+			SlowRunnerReading(3, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), 2, "Established", "Established").SeesOnlyTheBenchSeat.Should().BeTrue(
+				"attempt #3 is in flight and attempts #1 and #2 were accepted");
 		}
 
 		/// <summary>
-		/// #2499 (correctif a, suite): one reading of the slow runner of 2026-12-13 22:37Z, as the
-		/// probe serialized it — the fields the attribution rule reads, plus the observed sentences.
+		/// #2499 (correctif a, suite): one reading as the probe serialized it on the slow runner of
+		/// 2026-12-13 22:37Z — the fields the rule reads, plus the observed sentences. The attempt
+		/// number and the states of the TCP rows are given: the two readings of the occurrence carry
+		/// theirs, the others walk the states a reading of an attempt in flight can meet.
 		/// </summary>
-		private static ProbeReading SlowRunnerReading(TimeSpan offset, TimeSpan elapsed, int activeConnections, int benchAccepted)
+		private static ProbeReading SlowRunnerReading(int attempt, TimeSpan offset, TimeSpan elapsed, int benchAccepted, params string[] tcpStates)
 		{
 			return new ProbeReading
 			{
 				Call = 1,
-				Attempt = 1,
+				Attempt = attempt,
 				Url = "http://127.0.0.1:57820/",
 				Port = 57820,
 				Offset = offset,
 				Elapsed = elapsed,
 				AtUtc = new DateTimeOffset(2026, 12, 13, 22, 37, 13, TimeSpan.Zero),
-				ActiveConnections = activeConnections,
-				TcpStates = activeConnections > 0 ? new[] { "Established", "Established" } : Array.Empty<string>(),
-				TcpDetail = activeConnections > 0
-					? "2 connection(s) on port 57820 in the TCP table: Established 127.0.0.1:57820->127.0.0.1:57821, Established 127.0.0.1:57821->127.0.0.1:57820"
-					: "no connection to port 57820 in the TCP table",
+				ActiveConnections = tcpStates.Length,
+				TcpStates = tcpStates,
+				TcpDetail = tcpStates.Length == 0
+					? "no connection to port 57820 in the TCP table"
+					: $"{tcpStates.Length} connection(s) on port 57820 in the TCP table: {string.Join(", ", tcpStates)}",
 				BenchStatus = $"waiting in AcceptSocket; accept thread Background; {benchAccepted} connection(s) accepted",
 				BenchAccepted = benchAccepted,
 				ClientThreadId = 158,
@@ -1315,6 +1347,15 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				PoolThreads = 20,
 				PoolPending = 3,
 			};
+		}
+
+		/// <summary>#2499 (correctif a, suite): the same reading, as the probe writes it when the TCP table is unreadable.</summary>
+		private static ProbeReading UnreadableTableReading()
+		{
+			var reading = SlowRunnerReading(1, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), 0);
+			reading.ActiveConnections = -1;
+			reading.TcpDetail = "the TCP table is unreadable (InvalidOperationException: the table did not answer)";
+			return reading;
 		}
 
 		/// <summary>

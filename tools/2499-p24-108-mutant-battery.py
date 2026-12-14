@@ -76,8 +76,8 @@ s'y ajoutent, en deux familles nouvelles :
     de son acceptation — tué par C14. Le témoin LIT le grand-livre : son rouge est attendu.
 Les mutants d'INSTRUMENT (M1 à M13) gardent leur règle entière — contrôle nommé rouge ET
 aucun test préexistant rouge —, et la campagne la rejoue sur chacun : le témoin ne doit pas
-avoir appris à dépendre d'un instrument pour son verdict. La campagne compte vingt et un
-tests et vingt-trois mutants.
+avoir appris à dépendre d'un instrument pour son verdict. À l'issue de cette extension, la
+campagne connaissait vingt tests de la classe et vingt-deux mutants.
 
 EXTENSION DU 2026-12-14 (occurrence du 2026-12-13 22:37Z, #2499 — l'attribution d'une lecture)
 ----------------------------------------------------------------------------------------------
@@ -86,12 +86,18 @@ encore joint le banc à +2 s : C11 exigeait une acceptation dans CHAQUE prélèv
 et la lecture de +2 s (« no connection to port 57820 … 0 connection(s) accepted ») l'a fait
 rougir alors qu'elle était fidèle — la tentative était en vol, la connexion n'existait pas
 encore. Le siège est déclaré PAR CONSTRUCTION par `server.ConnectionCount` dans C11 ; la règle
-d'attribution (`ProbeReading.SeesOnlyTheBenchSeat`) dit seulement qu'une lecture qui VOIT une
-connexion sur le port du banc voit une connexion que le banc a acceptée. C15 la lit sur les
-littéraux exacts de l'occurrence (+2 s : 0 connexion, 0 acceptée ; +5 s : 2 lignes TCP, 1
-acceptée — les deux extrémités d'UNE connexion). M24 rétablit la forme qui sur-promettait
+(`ProbeReading.SeesOnlyTheBenchSeat`) ne lit AUCUNE ligne de la table TCP : entre la poignée de
+main, que le noyau conclut, et le retour de l'`accept()` du banc, la connexion du client y est
+`Established` sans acceptation (C9 provoque cet état), identique à toute autre — une ligne
+n'attribue rien. Elle lit le compte d'acceptations du banc, qui ne fait que croître : toute
+tentative antérieure à celle en vol a été acceptée ; celle en vol est acceptée ou pas encore.
+C15 la lit sur les littéraux exacts de l'occurrence (+2 s : 0 connexion, 0 acceptée ; +5 s : 2
+lignes TCP, 1 acceptée — les deux extrémités d'UNE connexion), sur les états d'une tentative en
+vol pas encore acceptée (poignée de main en cours, `Established` sans acceptation) et sur son
+refus (une tentative antérieure jamais acceptée). M24 rétablit la forme qui sur-promettait
 (`Attempt == 1 && BenchAccepted == 1` sur chaque lecture) — tué par C15, sans qu'aucun test
-préexistant ne rougisse : l'instrument ne change pas le téléchargement sous test.
+préexistant ne rougisse : l'instrument ne change pas le téléchargement sous test. À l'issue de
+cette extension, la campagne compte vingt et un tests de la classe et vingt-trois mutants.
 
 COMMENT ÇA JOUE
 ---------------
@@ -226,8 +232,9 @@ PREEXISTANTS = {
 # plus les trois de P24-119 (C7 le garde de la patience, C8, C9 et C10 les contrôles de la sonde),
 # plus les quatre du correctif a (C11 la tentative absente nommée, C12 le plafond, C13 le témoin
 # qui applique le plafond, C14 la requête lue en retard jouée sur l'entrée de sa tentative),
-# plus C15, l'attribution d'une lecture : une connexion vue sur le port du banc est une connexion
-# que le banc a acceptée (l'occurrence du 2026-12-13 22:37Z, lue sur ses littéraux).
+# plus C15, l'attribution d'une lecture : toute tentative antérieure à celle en vol a été
+# acceptée par le banc ; celle en vol est acceptée ou pas encore (l'occurrence du 2026-12-13
+# 22:37Z, lue sur ses littéraux).
 CONTROLES = {
     "DownloadTrace_ProvokedHold_ShowsWhereTheTimeWent": "C1",
     "DownloadTrace_ProvokedFailures_CarryTheInnerException": "C2",
@@ -370,7 +377,7 @@ MUTANTS = [
     # acceptation dans CHAQUE prélèvement.
     {"id": "M24", "fichier": "sonde", "controle": "C15",
      "mensonge": "une lecture qui voit la tentative encore sans connexion est déclarée infidèle",
-     "ancre": b"public bool SeesOnlyTheBenchSeat => ActiveConnections <= 0 || BenchAccepted >= 1;",
+     "ancre": b"public bool SeesOnlyTheBenchSeat => BenchAccepted >= Attempt - 1;",
      "mutant": b"public bool SeesOnlyTheBenchSeat => Attempt == 1 && BenchAccepted == 1; // M24: every sample must carry an acceptance"},
 ]
 
