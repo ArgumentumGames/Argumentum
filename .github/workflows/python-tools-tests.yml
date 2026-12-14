@@ -813,6 +813,19 @@ jobs:
 # --- slots 78-7b ---
 # --- slots 7c-7f ---
 # --- slots 80-83 ---
+  p23-95-arabic-font-licences:
+    name: Arabic font licence guard (#134, P23-95)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Arabic font licence guard (#134, P23-95)
+        # Garde des polices arabes epinglees (P23-95, #134) : les deux licences annoncees par Generation/CardPen/fonts/manifest.json existent sous leur nom EXACT et portent le sha256 annonce (LF normalise) ; le bloc epingle du gabarit Vertues est identique a ce que reconstruisent les binaires ; extCSS ne redemande plus une famille epinglee au feuillet distant.
+        # L'instrument est le CHECKOUT PROPRE, pas l'OS : mesure du 2026-12-13 (po-2024) - un HEAD qui porte OFL-vazirmatn.txt alors que le poste Windows garde OFL-Vazirmatn.txt donne git status VIDE et l'outil VERT dans l'arbre de travail ; le meme HEAD extrait proprement donne REFUSED des deux cotes (Windows et Linux).
+        # Controles inverses joues (2026-12-13, Windows et Linux) : licence renommee, octet de licence change, octet de woff2 change, sha256 du manifest change, bloc epingle altere, bloc epingle retire, extCSS redemandant Vazirmatn - tous code 1, message nomme. Sur master : code 0.
+        run: python -I tools/pin-arabic-fonts.py --check
+
 # --- slots 84-87 ---
 # --- slots 88-8b ---
 # --- slots 8c-8f ---
