@@ -8,12 +8,16 @@ suivent (`FR_DRIFT`). Ce lanceur ne decide rien et n'ecrit jamais lui-meme : il 
 qu'une porte n'est pas mesuree OK ; l'outil ecrit, seul, en une transaction, apres avoir
 sauvegarde les valeurs d'avant.
 
-  check     lecture seule -- les portes mesurables, rien d'autre
-  blanc     check + l'essai a blanc de l'outil (--only-cell x16, --force x14, sans --apply)
+  check     lecture seule -- les portes mesurables et l'essai a blanc de l'outil (--only-cell x16,
+            --force x14, sans --apply : des SELECT sur la base servie)
+  blanc     les memes portes ; versionnement, temoin et essai a blanc y sont bloquants aussi
   apply     toutes les portes, l'essai a blanc, puis --apply ; exige --go, --autorisation et
             --webconfig-size ; journalise ; une seule pose par dossier de journal
-  apres     lecture seule -- garde, essai a blanc, sauvegardes, temoin HTTP
+  apres     lecture seule -- garde, essai a blanc, sauvegardes, temoin HTTP ; exige --backup-dir
   selftest  hors ligne -- un simulacre exerce chaque porte et le chemin d'ecriture
+
+Une porte bloquante du mode qui n'est pas mesuree -- emise NON MESURE, ou pas emise du tout --
+vaut un verdict NON CONFORME : une mesure absente ne vaut jamais un OK.
 
 Le lanceur verifie la FORME du feu vert (deux commentaires qui existent, signes par la lane
 attendue, qui nomment le grain, de moins de 48 h) ; la lane lit le FOND. La chaine de
@@ -21,9 +25,10 @@ connexion n'est jamais lue ici : l'outil et la garde la lisent dans le web.confi
 Chaque sortie est balayee avant d'etre conservee ; seuls comptes, longueurs et empreintes
 s'impriment.
 
-usage : 2471-w255-pose.py <check|blanc|apply|apres> --config <web.config servi>
+usage : 2471-w255-pose.py <check|blanc|apply> --config <web.config servi>
         --hors-depot <dossier de journal> --lane <myia-web2> [--webconfig-size N]
-        [--autorisation <json> --backup-dir <dossier> --go]
+        [--autorisation <json> --go]
+        2471-w255-pose.py apres <meme arguments> --backup-dir <dossier laisse par apply>
         2471-w255-pose.py selftest
 """
 import argparse
@@ -382,6 +387,11 @@ def courir(ctx, mode, lancer):
     def faibles():
         return [p["porte"] for p in J["portes"] if p["etat"] != "OK" and p["porte"] in BLOQUANTES[mode]]
 
+    def non_mesurees():
+        """Portes bloquantes du mode que la passe n'a pas emises : faibles() ne voit que les portes emises."""
+        emises = {p["porte"] for p in J["portes"]}
+        return [nom for nom in BLOQUANTES[mode] if nom not in emises]
+
     def fin(code, verdict, nature):
         J["appels"] = list(getattr(ctx, "appels", []))
         J["verdict"] = verdict
@@ -421,12 +431,17 @@ def courir(ctx, mode, lancer):
     porte("garde", porte_garde(ctx, lancer, "POSEE" if mode == "apres" else "AVANT"))
     porte("temoin", porte_temoin(ctx, lancer, ctx.dossier / ("temoin-http-%s.json" % stamp)))
     porte("blanc", porte_blanc(ctx, lancer, "POSEE" if mode == "apres" else "AVANT"))
-    if mode == "apres" and ctx.backup_dir is not None:
-        J["sauvegardes"] = inventaire(ctx.backup_dir)
-        porte("sauvegardes", porte_sauvegardes(ctx.backup_dir))
+    if mode == "apres":
+        if ctx.backup_dir is None:
+            porte("sauvegardes", ("NON MESURE", "--backup-dir absent : les valeurs d'avant n'ont pas ete regardees"))
+        else:
+            J["sauvegardes"] = inventaire(ctx.backup_dir)
+            porte("sauvegardes", porte_sauvegardes(ctx.backup_dir))
 
-    if faibles():
-        motif = ", ".join(faibles())
+    # En apply, garde_apres, blanc_apres et sauvegardes ne sont emises qu'apres l'ecriture.
+    manquantes = non_mesurees() if mode != "apply" else []
+    if faibles() or manquantes:
+        motif = ", ".join(faibles() + manquantes)
         if mode == "apply":
             return fin(2, "REFUS -- rien n'ecrit (%s)" % motif, "refus")
         return fin(1, "NON CONFORME (%s) -- rien n'ecrit" % motif, mode)
@@ -462,9 +477,9 @@ def courir(ctx, mode, lancer):
     porte("blanc_apres", porte_blanc(ctx, lancer, "POSEE"))
     J["sauvegardes"] = inventaire(sauvegardes)
     porte("sauvegardes", porte_sauvegardes(sauvegardes))
-    if faibles():
+    if faibles() or non_mesurees():
         return fin(3, "POSE COMMITEE, CONTROLE APRES NON CONFORME (%s) -- ne rien rejouer : lire le journal"
-                     % ", ".join(faibles()), "apply")
+                     % ", ".join(faibles() + non_mesurees()), "apply")
     return fin(0, "POSE OK -- COMMIT OK 0/0/14/2, preservation intacte, valeurs d'avant 14 + 2, garde DEJA POSEE", "apply")
 
 
@@ -508,7 +523,9 @@ def main(argv=None):
     ap.add_argument("--webconfig-size", dest="webconfig_size", type=int,
                     help="taille attendue du web.config servi, en octets (apply)")
     ap.add_argument("--autorisation", help="JSON : lane, feu_vert, ordre, par (apply)")
-    ap.add_argument("--backup-dir", dest="backup_dir", help="dossier laisse par apply (apres)")
+    ap.add_argument("--backup-dir", dest="backup_dir",
+                    help="dossier laisse par apply -- requis en apres : sans lui, la porte sauvegardes n'est "
+                         "pas mesuree et le verdict n'est pas APRES OK")
     ap.add_argument("--go", action="store_true", help="autorise le lanceur a appeler --apply (apply)")
     ap.add_argument("--racine", help="racine du depot (defaut : le parent de tools/)")
     ap.add_argument("--instruments", help="dossier des instruments 2471-w255-*.py (defaut : celui de ce fichier)")
@@ -643,6 +660,17 @@ def selftest():
                 hote="myia-web2", maintenant=h(1), secret_vu=False, go=True, registre=None)
             yield ctx, e, []
 
+    def ecrire_sauvegardes(d, force=14):
+        """Ce que l'outil laisse dans --backup-dir : cinq fichiers, `force` valeurs d'avant, 2 bases fr."""
+        d.mkdir(parents=True, exist_ok=True)
+        couple = [{"prior_value": "a", "new_value": "b"}]
+        (d / "reinject-force-prior-s.json").write_text(json.dumps(couple * force), encoding="utf-8")
+        (d / "reinject-fr-prior-s.json").write_text(json.dumps(couple * 2), encoding="utf-8")
+        for nom in ("plan", "payload"):
+            (d / ("reinject-%s-s.json" % nom)).write_text("{}", encoding="utf-8")
+        (d / "reinject-result-s.json").write_text(json.dumps({"preservation_intact": True}), encoding="utf-8")
+        return d
+
     def faux_lancer(e, appels):
         def lancer(args, cwd=None):
             args = [str(x) for x in args]
@@ -671,14 +699,7 @@ def selftest():
                     return e["blanc_avant"] if e["phase"] == "AVANT" else e["blanc_posee"]
                 d = pathlib.Path(args[args.index("--backup-dir") + 1])
                 if e["sauvegardes"]:
-                    d.mkdir(parents=True, exist_ok=True)
-                    couple = [{"prior_value": "a", "new_value": "b"}]
-                    (d / "reinject-force-prior-s.json").write_text(
-                        json.dumps(couple * e["sauvegardes_force"]), encoding="utf-8")
-                    (d / "reinject-fr-prior-s.json").write_text(json.dumps(couple * 2), encoding="utf-8")
-                    for nom in ("plan", "payload"):
-                        (d / ("reinject-%s-s.json" % nom)).write_text("{}", encoding="utf-8")
-                    (d / "reinject-result-s.json").write_text(json.dumps({"preservation_intact": True}), encoding="utf-8")
+                    ecrire_sauvegardes(d, e["sauvegardes_force"])
                 rc, texte = e["apply"]
                 if e["pose_reussie"]:
                     e["phase"] = "POSEE"
@@ -686,9 +707,12 @@ def selftest():
             return 1, "programme inconnu : " + prog
         return lancer
 
+    def appels_outil(appels):
+        """Les appels qui nomment l'outil de reinjection. L'interprete est en tete de argv (x[0])."""
+        return [x for x in appels if pathlib.Path(OUTIL).name in {pathlib.Path(a).name for a in x[1:]}]
+
     def ecritures(appels):
-        return [x for x in appels if pathlib.Path(OUTIL).name in {pathlib.Path(a).name for a in x[1:]}
-                and "--apply" in x]
+        return [x for x in appels_outil(appels) if "--apply" in x]
 
     def une_pose(etal=None, muter=None, gh=None):
         with monde(etal, gh) as (ctx, e, appels):
@@ -752,10 +776,13 @@ def selftest():
         c3, J3, _ = courir(ctx, "blanc", faux)
         attendu("blanc seul : exit 0, BLANC OK, aucun appel de l'outil en ecriture",
                c3 == 0 and J3["verdict"].startswith("BLANC OK") and not ecritures(appels))
+        # Jusqu'au 13/12 le cas affirmait « l'outil n'est pas appele du tout » en cherchant le script
+        # en x[0], l'interprete : l'assertion ne pouvait rien voir. check appelle l'outil, en essai a blanc.
+        n_avant = len(appels_outil(appels))
         c4, J4, _ = courir(ctx, "check", faux)
-        attendu("check seul : exit 0, CHECK OK, l'outil n'est pas appele du tout",
-               c4 == 0 and J4["verdict"].startswith("CHECK OK")
-               and not [x for x in appels if pathlib.Path(x[0]).name == pathlib.Path(OUTIL).name])
+        attendu("check seul : exit 0, CHECK OK ; l'outil est appele une fois de plus, jamais --apply",
+               c4 == 0 and J4["verdict"].startswith("CHECK OK") and len(appels_outil(appels)) == n_avant + 1
+               and not ecritures(appels))
 
     for nom, etal, muter, porte_attendue, gh in (
         ("sans --go", None, lambda c: setattr(c, "go", False), "go", None),
@@ -849,8 +876,31 @@ def selftest():
     with monde() as (ctx, e, appels):
         e["phase"] = "POSEE"
         code, J, _ = courir(ctx, "apres", faux_lancer(e, appels))
-        attendu("apres, pose en place : exit 0, APRES OK, aucun --apply",
-               code == 0 and J["verdict"].startswith("APRES OK") and not ecritures(appels))
+        etats = {p["porte"]: p["etat"] for p in J["portes"]}
+        attendu("apres sans --backup-dir : exit 1, NON CONFORME (sauvegardes), la porte se lit NON MESURE -- jamais APRES OK",
+               code == 1 and etats.get("sauvegardes") == "NON MESURE"
+               and J["verdict"].startswith("NON CONFORME (sauvegardes)") and not ecritures(appels))
+    with monde() as (ctx, e, appels):
+        e["phase"] = "POSEE"
+        ctx.backup_dir = ecrire_sauvegardes(ctx.dossier / "sauvegardes")
+        code, J, _ = courir(ctx, "apres", faux_lancer(e, appels))
+        etats = {p["porte"]: p["etat"] for p in J["portes"]}
+        attendu("apres, pose en place et --backup-dir : exit 0, APRES OK, sauvegardes OK, aucun --apply",
+               code == 0 and J["verdict"].startswith("APRES OK") and etats.get("sauvegardes") == "OK"
+               and J["sauvegardes"]["ok"] and not ecritures(appels))
+    with monde() as (ctx, e, appels):
+        e["phase"] = "POSEE"
+        ctx.backup_dir = ecrire_sauvegardes(ctx.dossier / "sauvegardes", force=13)
+        code, J, _ = courir(ctx, "apres", faux_lancer(e, appels))
+        attendu("apres, 13 valeurs d'avant au lieu de 14 dans --backup-dir : exit 1, NON CONFORME (sauvegardes)",
+               code == 1 and J["verdict"].startswith("NON CONFORME (sauvegardes)")
+               and J["sauvegardes"]["force_prior"] == 13)
+    with monde() as (ctx, e, appels):
+        e["phase"] = "POSEE"
+        ctx.backup_dir = ctx.dossier / "sauvegardes-absentes"
+        code, J, _ = courir(ctx, "apres", faux_lancer(e, appels))
+        attendu("apres, dossier --backup-dir absent du disque : exit 1, NON CONFORME (sauvegardes)",
+               code == 1 and J["verdict"].startswith("NON CONFORME (sauvegardes)") and J["sauvegardes"]["fichiers"] == [])
     with monde() as (ctx, e, appels):
         code, J, _ = courir(ctx, "apres", faux_lancer(e, appels))
         attendu("apres, rien pose : exit 1, NON CONFORME (garde)",
@@ -860,6 +910,21 @@ def selftest():
         code, J, _ = courir(ctx, "check", faux_lancer(e, appels))
         attendu("check : une garde deja posee n'est pas la garde attendue avant pose (exit 1)",
                code == 1 and "garde" in J["verdict"])
+    with monde() as (ctx, e, appels):
+        BLOQUANTES["check"] += ("porte_jamais_emise",)
+        try:
+            code, J, _ = courir(ctx, "check", faux_lancer(e, appels))
+        finally:
+            BLOQUANTES["check"] = BLOQUANTES["check"][:-1]
+        attendu("lecture seule : une porte bloquante que la passe n'a pas emise ne vaut pas un OK -- exit 1, elle est nommee",
+               code == 1 and J["verdict"].startswith("NON CONFORME (porte_jamais_emise)"))
+    BLOQUANTES["apply"] += ("porte_jamais_emise",)
+    try:
+        code, J, ecrits, _ = une_pose()
+    finally:
+        BLOQUANTES["apply"] = BLOQUANTES["apply"][:-1]
+    attendu("apply : une porte bloquante que le controle d'apres n'a pas emise -- pose COMMITEE, exit 3, elle est nommee",
+           code == 3 and len(ecrits) == 1 and "porte_jamais_emise" in J["verdict"])
 
     with monde({"famille_modifiee": True}) as (ctx, e, appels):
         code, J, _ = courir(ctx, "blanc", faux_lancer(e, appels))
