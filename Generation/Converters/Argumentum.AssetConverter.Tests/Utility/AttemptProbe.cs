@@ -350,6 +350,17 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// <summary>How many connections the bench has accepted when the reading was taken.</summary>
 		public int BenchAccepted { get; set; }
 
+		/// <summary>
+		/// Whether this reading attributes only connections the bench itself accepted. A sample taken
+		/// before the client's connection reaches the port sees none: it says nothing false about the
+		/// seat an absence name describes, and a control must not read it as a contradiction.
+		/// Measured on CI on 2026-12-13 22:37Z (run 49173020519): the +2 s sample of that runner read
+		/// no connection and no acceptance while the attempt was in flight, and the +5 s sample read
+		/// the bench's accepted connection — 2 TCP rows for ONE acceptance, its two ends.
+		/// A reading that sees a connection no acceptance accounts for is not the bench's seat.
+		/// </summary>
+		public bool SeesOnlyTheBenchSeat => ActiveConnections <= 0 || BenchAccepted >= 1;
+
 		/// <summary>Whether the client was held before it reached the network at that instant.</summary>
 		public bool ClientHeld { get; set; }
 		public int ClientThreadId { get; set; }

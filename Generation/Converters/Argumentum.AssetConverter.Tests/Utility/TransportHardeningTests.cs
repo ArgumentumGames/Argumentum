@@ -1112,6 +1112,11 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// attempt #2 is dropped and attempt #3 answered, as scripted for THEM.
 		/// The hold is why the probe has a reading to carry: an absence that lasts milliseconds is
 		/// sampled by nothing, and "named with the reading" would then be vacuous.
+		/// The probe assertion reads the SEAT, not the schedule: <c>server.ConnectionCount</c> below
+		/// declares the acceptance by construction, and a sample taken before the client reached the
+		/// network is a faithful reading, not a contradiction — measured on the CI runner of
+		/// 2026-12-13 22:37Z (run 49173020519), where the +2 s sample saw no connection at all while
+		/// the attempt was in flight.
 		/// </summary>
 		[Fact]
 		public async Task FlakyServer_ScriptedByAttempt_NamesAnAttemptTheBenchNeverRead()
@@ -1139,8 +1144,8 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					"the name says which call and which attempt");
 				absent[0].Should().Contain("call #1 attempt #1 at +2 s",
 					$"the name carries the probe's reading of the absent attempt itself ({absent[0]})");
-				probe.Readings.Should().OnlyContain(r => r.Attempt == 1 && r.BenchAccepted == 1,
-					$"the seat the control provokes is the one it names: a connection the bench ACCEPTED and did not read ({probeText})");
+				probe.Readings.Should().OnlyContain(r => r.SeesOnlyTheBenchSeat,
+					$"the seat the control provokes is the one it names: a connection the bench ACCEPTED and did not read — a sample taken before that connection exists sees none and contradicts nothing ({probeText})");
 				payload.Should().NotBeNull($"the attempt that is not absent is the one answered ({Report(server, elapsed, trace)})");
 				ledger.Announced.Should().Equal(ExpectedAttempts, "three attempts announced by the client");
 				ledger.ReadAttempts.Should().Equal(new[] { 2, 3 },
@@ -1249,6 +1254,67 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			{
 				server.Dispose();
 			}
+		}
+
+		/// <summary>
+		/// #2499 (correctif a, suite), read on literals — the two readings of the CI occurrence of
+		/// 2026-12-13 22:37Z (run 49173020519, job 151267990736), where C11 went red on a runner
+		/// whose client had not reached the network at +2 s. The probe read "no connection to port
+		/// 57820 … 0 connection(s) accepted" while the attempt was in flight, then "2 connection(s)
+		/// … 1 connection(s) accepted" at +5 s. Both readings are true; only a form that requires an
+		/// acceptance in EVERY sample calls the first one a contradiction.
+		/// A reading attributes only the bench's own connections: one that sees a connection on the
+		/// port that no acceptance accounts for is not the seat an absence name may describe. The
+		/// number of rows is not the number of acceptances — the two ends of one accepted connection
+		/// are two rows (57820->57821 and 57821->57820) for one acceptance.
+		/// </summary>
+		[Fact]
+		public void ProbeReading_SeesOnlyTheBenchSeat_OnTheSlowRunnerReadings()
+		{
+			var beforeTheConnect = SlowRunnerReading(TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), 0, 0);
+			var theSeat = SlowRunnerReading(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5010), 2, 1);
+
+			new[] { beforeTheConnect, theSeat }.Should().OnlyContain(r => r.SeesOnlyTheBenchSeat,
+				"the two readings of the slow runner are faithful — the first says the connection did not exist yet");
+
+			beforeTheConnect.SeesOnlyTheBenchSeat.Should().BeTrue(
+				"a sample taken before the client reached the network sees no connection and says nothing false about the seat — this is the reading the previous form refused");
+			theSeat.SeesOnlyTheBenchSeat.Should().BeTrue(
+				"the two rows are the two ends of ONE accepted connection: 2 connections, 1 acceptance");
+
+			SlowRunnerReading(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5010), 2, 0).SeesOnlyTheBenchSeat.Should().BeFalse(
+				"a connection on the bench's port that no acceptance accounts for is not the bench's own");
+			SlowRunnerReading(TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(2009), -1, 0).SeesOnlyTheBenchSeat.Should().BeTrue(
+				"an unreadable TCP table (-1) names no connection, so it cannot name a foreign one");
+		}
+
+		/// <summary>
+		/// #2499 (correctif a, suite): one reading of the slow runner of 2026-12-13 22:37Z, as the
+		/// probe serialized it — the fields the attribution rule reads, plus the observed sentences.
+		/// </summary>
+		private static ProbeReading SlowRunnerReading(TimeSpan offset, TimeSpan elapsed, int activeConnections, int benchAccepted)
+		{
+			return new ProbeReading
+			{
+				Call = 1,
+				Attempt = 1,
+				Url = "http://127.0.0.1:57820/",
+				Port = 57820,
+				Offset = offset,
+				Elapsed = elapsed,
+				AtUtc = new DateTimeOffset(2026, 12, 13, 22, 37, 13, TimeSpan.Zero),
+				ActiveConnections = activeConnections,
+				TcpStates = activeConnections > 0 ? new[] { "Established", "Established" } : Array.Empty<string>(),
+				TcpDetail = activeConnections > 0
+					? "2 connection(s) on port 57820 in the TCP table: Established 127.0.0.1:57820->127.0.0.1:57821, Established 127.0.0.1:57821->127.0.0.1:57820"
+					: "no connection to port 57820 in the TCP table",
+				BenchStatus = $"waiting in AcceptSocket; accept thread Background; {benchAccepted} connection(s) accepted",
+				BenchAccepted = benchAccepted,
+				ClientThreadId = 158,
+				ClientThreadState = "Stopped, not alive",
+				PoolThreads = 20,
+				PoolPending = 3,
+			};
 		}
 
 		/// <summary>

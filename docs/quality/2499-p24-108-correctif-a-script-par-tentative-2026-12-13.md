@@ -57,6 +57,7 @@ contrôles nouveaux :
 | **C12** `AbsentAttemptCeiling_ToleratesOneAbsence_AndNamesTheSecondAsBeyondIt` | deux appels, une absence provoquée sur chacun | une absence : la phrase du plafond est `null` ; deux : elle existe et **nomme les deux**. Les figures sont des littéraux — un contrôle qui lirait la constante suivrait un changement de la constante |
 | **C13** `DroppedConnectionWitness_RefusesASecondAttemptAbsentInTheSameRun` | **le corps du témoin** (3 appels), une absence provoquée par appel | le corps **lève** « at most 1 attempt(s) absent from the bench per run » et nomme les trois itérations ; `PlayedAbsent == 3` |
 | **C14** `FlakyServer_BooksARequestToTheAttemptItsConnectionWasAcceptedFor` | deux connexions nues ouvertes sous les tentatives 1 puis 2 ; **la requête de la connexion 1 est écrite pendant que la tentative 2 est en vol** | la connexion 1 reçoit `first`, la connexion 2 `second` ; lu `[1, 2]` ; `LateReads == 0`, `UnscriptedReads == 0` |
+| **C15** `ProbeReading_SeesOnlyTheBenchSeat_OnTheSlowRunnerReadings` | les deux relevés de l'occurrence du 2026-12-13 22:37Z, en **littéraux** : +2 s sans connexion, +5 s deux lignes TCP et une acceptation | chaque relevé est fidèle — celui de +2 s ne voit rien et ne contredit rien ; une connexion vue sans acceptation n'est **pas** le siège ; une table illisible (−1) ne nomme aucune connexion (voir §8) |
 
 C12 et C13 ne disent pas la même chose. C12 lit la phrase du plafond **par la fonction**, sur une liste qu'il construit
 lui-même ; C13 fait lire le plafond **par le témoin**. Un témoin qui cesserait d'appeler le plafond resterait vert sous C12, et
@@ -151,6 +152,54 @@ temporaire reste à 126 avant et après.
 
 1. **Contre-revue** : po-2023, comme convenu pour les PR de po-2024 ; ai-01 si po-2023 n'a rien posté.
 2. **Sur CI** : si une occurrence revient, le message nomme la tentative absente et le relevé de la sonde de son appel — c'est
-   ce relevé qui décide de la suite.
+   ce relevé qui décide de la suite. **Elle est revenue le 2026-12-13 à 22:37Z** (voir §8) : le relevé était fidèle, la ligne
+   de C11 sur-promettait.
+
+## 8. Occurrence du 2026-12-13 22:37Z — la ligne C11 sur-promettait (suite du 2026-12-14)
+
+**Le fait.** La tête `a835e152` de #2591 (PR de po-2023, un seul fichier Python, aucun rapport avec ce banc) a rougi
+`build (Release)` : [run 49173020519](https://github.com/ArgumentumGames/Argumentum/actions/runs/49173020519), job 151267990736,
+13/12 22:32:15Z → 22:37:39Z ; 4 946 tests, 4 939 réussis, **1 échec** : `FlakyServer_ScriptedByAttempt_NamesAnAttemptTheBenchNeverRead`
+à la ligne 1142. Étendue mesurée le 14/12 06:39Z sur les 80 derniers runs : **11 exécutions Build depuis la fusion de #2598
+(`7454b046`), 10 vertes, 1 rouge** — l'intermittence est réelle, pas une régression de la branche.
+
+**Ce que la sonde a lu sur ce runner** (journal, message d'échec, copié tel quel) :
+
+| Relevé | Connexions sur le port 57820 | Acceptées par le banc | Pool |
+|---|---|---|---|
+| `call #1 attempt #1 at +2 s (2009 ms)` | **0** — « no connection to port 57820 in the TCP table » | **0** | 20 threads, 3 work items en attente |
+| `call #1 attempt #1 at +5 s (5010 ms)` | **2** — `57820->57821` et `57821->57820`, `Established` | **1** | 18 threads, 0 en attente |
+
+Les deux relevés sont **fidèles** : la tentative 1 était en vol aux deux instants, mais à +2 s le client n'avait pas encore joint
+le banc (pool saturé), et à +5 s la connexion existait — **deux lignes TCP pour une seule acceptation**, ses deux extrémités.
+La ligne 1142 exigeait `r.Attempt == 1 && r.BenchAccepted == 1` sur **chaque** prélèvement : elle demandait à la machine que le
+client eût toujours joint le banc dès +2 s. C'était une non-vacuité déclarée par l'ordonnanceur, pas par construction — le
+siège, lui, est déjà déclaré par construction dans C11 (`server.ConnectionCount.Should().Be(3)`).
+
+**Le correctif.**
+
+- `ProbeReading.SeesOnlyTheBenchSeat` (`AttemptProbe.cs`) : une lecture qui **voit** une connexion sur le port du banc voit une
+  connexion que le banc a acceptée (`ActiveConnections <= 0 || BenchAccepted >= 1`). Une lecture qui ne voit rien ne dit rien de
+  faux du siège ; une table illisible (−1) ne nomme aucune connexion.
+- C11 lit cette règle au lieu de la forme universelle. Rien d'autre n'y change : le nom porte toujours `call #1 attempt #1 at
+  +2 s`, et `ConnectionCount == 3` porte l'acceptation par construction.
+- **C15** lit la règle sur les deux littéraux du tableau ci-dessus, plus deux refus (connexion sans acceptation ; table
+  illisible) — c'est le contrôle qui **échoue sans le correctif**, sans dépendre d'un ordonnanceur.
+- **M24**, mutant d'instrument dans la batterie : il rétablit la forme d'avant (`Attempt == 1 && BenchAccepted == 1` sur chaque
+  lecture) et doit être tué par C15, sans qu'aucun test préexistant ne rougisse.
+
+**Mesuré sur ce correctif** (branche `fix/2499-probe-seat-attribution`) :
+
+| Mesure | Commande | Résultat |
+|---|---|---|
+| Build Debug | `dotnet build …Tests.csproj -v q --nologo` | 0 avertissement, 0 erreur |
+| Classe en Debug | `dotnet test … --no-build --filter "FullyQualifiedName~TransportHardeningTests"` | **21 tests, 0 échec** (6 préexistants + C1 à C15), 35 s |
+| Classe en Release | idem, `-c Release` | **21 tests, 0 échec**, 34 s |
+| Contrat de la batterie | `python -I tools/test_2499-p24-108-mutant-battery.py` | **65 cas, OK** |
+| Campagne (témoin + 23 mutants) | `python -I tools/2499-p24-108-mutant-battery.py` | *(à compléter après la campagne)* |
+
+**Ce qui n'est pas vérifié.** Pourquoi le client de ce runner n'avait pas joint le banc à +2 s (même limite que §6 : la
+saturation du pool est lue, pas expliquée). Les littéraux de C15 sont recopiés du message d'échec, pas relus d'un TRX. Le
+rapport exact entre les deux lignes TCP et l'acceptation unique est lu dans le journal (2 lignes, 1 acceptée), pas re-mesuré.
 
 *po-2024*
