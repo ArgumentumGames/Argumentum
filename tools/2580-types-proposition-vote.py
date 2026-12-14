@@ -25,7 +25,11 @@ orders from 0, one title per type).
                                     type is unchanged field by field. A or B is a
                                     `document.txt`, or a folder of rowsets.
   retour-arriere --config C         what the rollback lot would delete;
-                                    `--appliquer` executes it (one transaction).
+                                    `--feu-vert REF --appliquer` executes it (one
+                                    transaction). The named green light is required
+                                    as it is for the pose, and the lot refuses a
+                                    pose whose transaction does not carry this
+                                    tool's mark (`p2580-`).
   pose --config C --dir D --feu-vert REF --appliquer
                                     the gesture, for the operator holding the
                                     green light: a rolled-back rehearsal first,
@@ -73,6 +77,15 @@ import tempfile
 APP_ID = 60
 LECTEUR = "2457-p23-69-app60-schema.py"
 PREFIXE = "p2580-"
+
+# Witness of the provenance guard of the rollback lot (P23-99): the text as the server
+# reads it. The lot is written over several lines; this is what they join to.
+GARDE_PROVENANCE = ("IF NOT EXISTS (SELECT 1 FROM TsDynDataTransaction WHERE TransactionId = @tx1 AND "
+                    "LEFT([User], LEN(@pre)) = @pre) THROW 50026, ")
+
+# Printed after a committed pose that is red. The rollback is a gesture too: it takes
+# the named green light (P23-99).
+COMMANDE_RETOUR = "python -I tools/%s retour-arriere --config <web.config> --feu-vert <source> --appliquer"
 
 # The plan. Field order is the SortOrder, from 0 -- the convention of the application.
 # (name of the field, 2sxc type, is the title).
@@ -248,7 +261,16 @@ def verifie_select_seuls(sql):
 
 
 def verifie_etapes(steps, lecture):
-    """A step begins with an allowed word; no value is interpolated in a text."""
+    """A step begins with an allowed word; no value is interpolated in a text.
+
+    The interpolation guard has no length threshold (P23-99): a value of one, two
+    or three characters written in the text is refused like a long one. A
+    parameter without a value is refused as well -- an empty string is in every
+    text, so it could be neither checked nor told apart. The search is a plain
+    substring search: a value that a text carries for another reason (digits in
+    a THROW code, a word in a message) refuses too, on purpose. Every lot this
+    tool builds goes through here in its self-test, so such a collision is seen
+    offline, never by an operator."""
     for s in steps:
         debut = re.match(r"(?is)^\s*(\w+)", s["sql"])
         if not debut or debut.group(1).upper() not in ("INSERT", "SELECT", "DELETE", "DECLARE"):
@@ -257,9 +279,15 @@ def verifie_etapes(steps, lecture):
                 raise SystemExit("REFUS: etape inattendue : " + s["label"])
         if lecture:
             verifie_select_seuls(s["sql"])
-        for v in (s.get("params") or {}).values():
-            if v is not None and len(str(v)) >= 4 and str(v) in s["sql"]:
-                raise SystemExit("REFUS: une valeur est interpolee dans le SQL (etape %s)" % s["label"])
+        for nom, v in (s.get("params") or {}).items():
+            if v is None:
+                continue
+            valeur = str(v)
+            if not valeur:
+                raise SystemExit("REFUS: un parametre est vide (etape %s) : %s" % (s["label"], nom))
+            if valeur in s["sql"]:
+                raise SystemExit("REFUS: la valeur du parametre %s est ecrite dans le texte SQL (etape %s)"
+                                 % (nom, s["label"]))
 
 
 def executer(cs, mode, steps, lecture=False, motif="TRANSACTION ANNULEE"):
@@ -336,6 +364,16 @@ def parametres_noms():
     return params
 
 
+def garde_marque(marque):
+    """A pose writes ONE transaction row, and its mark is what tells the rollback lot
+    that the two types are ITS OWN pose (P23-99): the mark must begin with this
+    tool's prefix. `main` refuses before a base is looked for."""
+    if not marque.startswith(PREFIXE):
+        raise SystemExit("REFUS: la marque d une pose doit commencer par %s -- le retour arriere ne supprime qu une "
+                         "transaction ainsi marquee : %r" % (PREFIXE, marque))
+
+
+
 def lot_pose(marque, instant=None):
     """ONE batch: guards, 1 transaction, 2 types, 14 attributes. Returns (sql, params).
     No plan value is a literal in the text: all are parameters."""
@@ -380,6 +418,7 @@ def lot_retour_arriere():
     attrs = "(SELECT AttributeId FROM TsDynDataAttribute WHERE ContentTypeId IN (@ct1, @ct2))"
     params = parametres_noms()
     params["@na"] = N_CHAMPS
+    params["@pre"] = PREFIXE
     l = ["DECLARE @ct1 int, @ct2 int, @tx1 int, @tx2 int, @n int, @ntx int = 0;"]
     for i in (1, 2):
         l.append("SELECT @ct%d = ContentTypeId, @tx%d = TransCreatedId FROM TsDynDataContentType "
@@ -394,6 +433,15 @@ def lot_retour_arriere():
         "IF @ct1 = @ct2 THROW 50024, 'retour arriere : les deux noms designent le meme type', 1;",
         "IF @tx1 <> @tx2 "
         "THROW 50025, 'retour arriere : les deux types ne viennent pas de la meme transaction', 1;",
+        # P23-99: only a POSE OF THIS TOOL is deleted. The transaction the two types
+        # come from must carry the mark the pose writes -- passed as a parameter,
+        # like every value. LEFT(..., LEN(@pre)) = @pre and not LIKE: the underscore
+        # of the prefix is a wildcard for LIKE. A transaction row that is gone, or
+        # one without a mark, refuses the same way.
+        "IF NOT EXISTS (SELECT 1 FROM TsDynDataTransaction WHERE TransactionId = @tx1 "
+        "AND LEFT([User], LEN(@pre)) = @pre) "
+        "THROW 50026, 'retour arriere : la transaction de pose est absente ou ne porte pas la marque de cet "
+        "outil : rien supprime', 1;",
         "SELECT @n = COUNT(*) FROM TsDynDataAttribute WHERE ContentTypeId IN (@ct1, @ct2);",
         "IF @n <> @na THROW 50005, 'nombre de champs inattendu : retour arriere refuse', 1;",
         # TsDynDataHistory carries SourceTable; the only value met in this base is
@@ -559,10 +607,10 @@ def garde_avant_pose(inv):
                          % ", ".join("%s.%s" % c for c in absentes))
 
 
-def garde_feu_vert(texte):
+def garde_feu_vert(texte, geste="la pose"):
     if not texte or len(texte) < 12 or not _RE_FEU_VERT.search(texte):
         raise SystemExit("REFUS: --feu-vert doit citer sa source (un commentaire GitHub, ou l identifiant "
-                         "d un message du dashboard) : la pose n a pas de feu vert nomme")
+                         "d un message du dashboard) : %s n a pas de feu vert nomme" % geste)
 
 
 # ------------------------------------------------------------------ documents
@@ -861,7 +909,7 @@ def comparer_mode(lecteur, avant, apres, sortie_json):
     return 0 if ok else 1
 
 
-def retour_arriere_mode(cs, lecteur, dossier, avant, appliquer, sortie_json):
+def retour_arriere_mode(cs, lecteur, dossier, avant, appliquer, sortie_json, feu_vert=""):
     sql, params = lot_retour_arriere()
     if not appliquer:
         res = executer(cs, "rollback", [{"label": "presence", "collect": "rows", "sql": SQL_PRESENCE, "params": params},
@@ -876,6 +924,10 @@ def retour_arriere_mode(cs, lecteur, dossier, avant, appliquer, sortie_json):
         compiler_lots(cs, [("retour-arriere", sql, params)])
         print("  le lot compile sur ce serveur (SET NOEXEC ON) : rien execute")
         return 0
+    # P23-99: the heaviest gesture of the tool is guarded like the pose. The named
+    # green light, refused before a base is looked for.
+    garde_feu_vert(feu_vert, "le retour arriere")
+
     data = executer(cs, "commit", [{"label": "retour-arriere", "collect": "rows", "sql": sql, "params": params}])
     ids = data["results"][0]["rows"][0]
     ok = ids.get("Attributes") == N_CHAMPS and ids.get("TransactionDeleted") in (0, 1)
@@ -949,7 +1001,7 @@ def pose_mode(cs, lecteur, dossier, marque, feu_vert, appliquer, sortie_json):
         print("  VERDICT : %s" % ("VERT" if ok else "ROUGE"))
     if not ok:
         print("ECART APRES COMMIT -- retour arriere requis :")
-        print("  python -I tools/%s retour-arriere --config <web.config> --appliquer" % pathlib.Path(__file__).name)
+        print("  " + COMMANDE_RETOUR % pathlib.Path(__file__).name)
     return 0 if ok else 1
 
 
@@ -1168,9 +1220,11 @@ def selftest():
             "THROW 50014" in sql and "StaticName IN (@s1, @s2) OR Name IN (@n1, @n2)" in sql)
     b.check("pose : le compte de champs ecrits est garde", "IF @na <> %d THROW 50015" % N_CHAMPS in sql)
     b.check("pose : les noms du plan sont des parametres, jamais des litteraux",
-            all(str(v) not in sql for v in params.values() if len(str(v)) >= 4))
+            all(str(v) not in sql for v in params.values()))
     b.passe("pose : le lot passe la garde des etapes", verifie_etapes, [{"label": "pose", "sql": sql, "params": params}], False)
     b.rouge("pose : refuse comme plan de lecture", verifie_etapes, [{"label": "pose", "sql": sql, "params": params}], True)
+    b.rouge("pose : une marque etrangere est refusee", garde_marque, "etranger-pose", motif="marque")
+    b.passe("pose : une marque de l outil passe", garde_marque, PREFIXE + "selftest")
 
     # ---- the rollback lot
     sql_r, params_r = lot_retour_arriere()
@@ -1203,6 +1257,12 @@ def selftest():
             and sql_r.count("UPDATE TsDynData") == 2)
     b.passe("retour : le lot passe la garde des etapes", verifie_etapes, [{"label": "retour", "sql": sql_r, "params": params_r}], False)
     b.rouge("retour : refuse comme plan de lecture", verifie_etapes, [{"label": "retour", "sql": sql_r, "params": params_r}], True)
+    b.check("retour : refuse une pose dont la transaction ne porte pas la marque de l outil, avant toute ecriture",
+            sql_r.count(GARDE_PROVENANCE) == 1 and params_r.get("@pre") == PREFIXE
+            and sql_r.index(GARDE_PROVENANCE) < sql_r.index("UPDATE TsDynDataAttribute SET TransDeletedId")
+            and sql_r.index(GARDE_PROVENANCE) < sql_r.index("DELETE FROM TsDynDataAttribute"))
+    b.check("retour : la commande conseillee apres un ecart de pose porte le feu vert et --appliquer",
+            COMMANDE_RETOUR.count("--feu-vert <source>") == 1 and COMMANDE_RETOUR.endswith("--appliquer"))
 
     # ---- the statement guards
     for nom, lot in (("un SELECT seul", "SELECT 1 AS n"), ("un SELECT a parametres", SQL_PRESENCE),
@@ -1222,6 +1282,19 @@ def selftest():
             [{"label": "x", "sql": "PRINT 'a'", "params": {}}], False)
     b.rouge("etapes : une valeur de parametre ecrite dans le texte est refusee", verifie_etapes,
             [{"label": "x", "sql": "SELECT 1 AS n WHERE 'x' = 'ChangeProposal'", "params": {"@s1": "ChangeProposal"}}], False)
+    # ---- the interpolation guard has no length threshold (P23-99): a value of one, two
+    # or three characters is seen like a long one, and each has its healthy twin.
+    for k in (1, 2, 3):
+        v = "z" * k
+        b.passe("interpolation : une valeur de %d caractere(s) absente du texte passe" % k, verifie_etapes,
+                [{"label": "x", "sql": "SELECT @a AS n", "params": {"@a": v}}], False)
+        b.rouge("interpolation : une valeur de %d caractere(s) ecrite dans le texte est refusee" % k, verifie_etapes,
+                [{"label": "x", "sql": "SELECT @a AS n, '%s' AS lettre" % v, "params": {"@a": v}}], False,
+                motif="est ecrite dans le texte")
+    b.rouge("etapes : un parametre sans valeur est refuse", verifie_etapes,
+            [{"label": "x", "sql": "SELECT @a AS n", "params": {"@a": ""}}], False, motif="est vide")
+    b.check("inventaire : chaque etape passe la garde des etapes, parametres compris",
+            all(_passe(verifie_etapes, [e], True) for e in etapes_inventaire()))
     b.rouge("transaction : un plan de lecture ne se commite pas", executer, "Server=none", "commit",
             [{"label": "x", "sql": "SELECT 1 AS n", "params": {}}], True, motif="ne se commite pas")
     b.rouge("transaction : un mode inconnu est refuse", executer, "Server=none", "autre",
@@ -1260,6 +1333,20 @@ def selftest():
     b.passe("feu vert : un commentaire GitHub passe", garde_feu_vert, "#issuecomment-7682582650")
     b.passe("feu vert : un identifiant de message du dashboard passe", garde_feu_vert,
             "messageId:po2023-argumentum-done-20261214T0001Z")
+    # ---- the green light of the applied rollback (P23-99): the guard of the pose, before
+    # the commit. The witness that the guard does not refuse too much (a named green light
+    # reaches the base) is played through the command line, in the suite of this tool.
+    def _code_retour(*args):
+        try:
+            retour_arriere_mode(*args)
+        except SystemExit as exc:
+            return str(exc.code)
+        return None
+
+    for nom, feu in (("vide", ""), ("un numero d issue", "#2580")):
+        code = _code_retour("Server=none", None, None, None, True, False, feu)
+        b.check("retour applique : sans feu vert nomme (%s), refuse avant de chercher une base" % nom,
+                code is not None and "feu vert" in code and "EXECUTION" not in code and "TRANSACTION" not in code)
 
     # ---- the inventory and its guard
     fictif = _inventaire_fictif()
@@ -1407,9 +1494,9 @@ def main(argv=None):
     ap.add_argument("--dir", type=pathlib.Path, help="dossier de sortie (documents, rowsets, rapport)")
     ap.add_argument("--avant", type=pathlib.Path, help="comparer / retour-arriere : le document d avant")
     ap.add_argument("--apres", type=pathlib.Path, help="comparer : le document d apres")
-    ap.add_argument("--marque", default=None, help="valeur de TsDynDataTransaction.User (defaut : p2580-<mode>-<UTC>)")
-    ap.add_argument("--feu-vert", default="", help="la source du feu vert nomme (commentaire GitHub, message du dashboard)")
-    ap.add_argument("--appliquer", action="store_true", help="pose / retour-arriere : executer")
+    ap.add_argument("--marque", default=None, help="valeur de TsDynDataTransaction.User (defaut : p2580-<mode>-<UTC>) ; doit commencer par p2580-")
+    ap.add_argument("--feu-vert", default="", help="la source du feu vert nomme (commentaire GitHub, message du dashboard) : pose, retour-arriere --appliquer")
+    ap.add_argument("--appliquer", action="store_true", help="pose / retour-arriere : executer, avec --feu-vert")
     ap.add_argument("--selftest", action="store_true", help="l auto-test hors ligne (le mode par defaut)")
     ap.add_argument("--json", action="store_true", help="sortie JSON")
     args = ap.parse_args(argv)
@@ -1430,12 +1517,13 @@ def main(argv=None):
         raise SystemExit("%s exige --dir" % mode)
     cs = lire_connection_string(args.config)
     marque = args.marque or (PREFIXE + mode + "-" + horloge())
+    garde_marque(marque)
     if mode == "inventaire":
         return inventaire_mode(cs, lecteur, args.dir, args.json)
     if mode == "repetition":
         return repetition_mode(cs, lecteur, args.dir, marque, args.json)
     if mode == "retour-arriere":
-        return retour_arriere_mode(cs, lecteur, args.dir, args.avant, args.appliquer, args.json)
+        return retour_arriere_mode(cs, lecteur, args.dir, args.avant, args.appliquer, args.json, args.feu_vert)
     return pose_mode(cs, lecteur, args.dir, args.marque, args.feu_vert, args.appliquer, args.json)
 
 

@@ -1,11 +1,11 @@
 # #2580 — les deux types 2sxc « proposition » et « vote » : dessin, essai à blanc, retour arrière
 
 **Issue :** #2580 · **Ordre :** corps de #458, ligne 46, item 6 · **Lane :** myia-po-2023 · **Date :** 2026-12-14
-**Instrument :** [`tools/2580-types-proposition-vote.py`](../../tools/2580-types-proposition-vote.py) — sha256 `f560dc4c2964c993e5191dfb2ba3480ab2af7987df3d5697a0b9dc6cf72882a3`
-**Suite :** [`tools/test_2580-types-proposition-vote.py`](../../tools/test_2580-types-proposition-vote.py) — sha256 `88462c52c70d2436eb5e52743b50d34f0ac34d36c10f463ee74ea3fb2cd05176`
+**Instrument :** [`tools/2580-types-proposition-vote.py`](../../tools/2580-types-proposition-vote.py) — sha256 `abaec174e64ed7806fcc7fd5fd7fc571bcd0fcdc640b6f457e7b2f7beca561fe` (version P23-99, §9 ; la version de l'essai à blanc, commit `cffc320d`, hache `f560dc4c2964c993e5191dfb2ba3480ab2af7987df3d5697a0b9dc6cf72882a3`)
+**Suite :** [`tools/test_2580-types-proposition-vote.py`](../../tools/test_2580-types-proposition-vote.py) — sha256 `6200614548dfb4d1b287632cc2e4cd23618fe7d78ab6150ef92e81523b42b3c0` (version P23-99 ; l'essai à blanc : `88462c52c70d2436eb5e52743b50d34f0ac34d36c10f463ee74ea3fb2cd05176`)
 **Lecteur :** [`tools/2457-p23-69-app60-schema.py`](../../tools/2457-p23-69-app60-schema.py) — sha256 `41311f530cfdae95075234e7eef2e48ed0968b32cdfcadaaf8bfa534b1062b0b`
 
-Les trois empreintes sont celles du **contenu git** (blob, fins de ligne LF), reproductibles par `git cat-file -p <rev>:<chemin> | sha256sum`. Un fichier extrait en CRLF (`core.autocrlf=true` sur Windows) hache autrement : l'outil, lui, hache le fichier **sur disque** (`empreintes()`), donc les valeurs qu'il inscrit dans ses documents sont celles de l'arbre d'exécution, pas celles du dépôt.
+Les empreintes sont celles du **contenu git** (blob, fins de ligne LF), reproductibles par `git cat-file -p <rev>:<chemin> | sha256sum`. Un fichier extrait en CRLF (`core.autocrlf=true` sur Windows) hache autrement : l'outil, lui, hache le fichier **sur disque** (`empreintes()`), donc les valeurs qu'il inscrit dans ses documents sont celles de l'arbre d'exécution, pas celles du dépôt. **Les mesures de §4 sont celles de l'essai à blanc (version `cffc320d`), elles ne sont pas réécrites ; celles de la version P23-99 sont en §9.**
 
 ## 1. Objet
 
@@ -80,10 +80,12 @@ Coût en graines d'identité des **trois** répétitions (la nº 1 interrompue c
 - **Lecture seule par construction** : `inventaire`, `plan` et `comparer` n'émettent que des `SELECT` ; tout mot d'écriture est refusé **avant** la base (liste fermée de 144 mots, dont `TRANSACTION` — le témoin que l'instrument peut voir un 1) ; la connexion ouvre une transaction `READ UNCOMMITTED` toujours annulée.
 - **Un seul lot, une seule transaction** pour la pose comme pour le retour arrière.
 - **Compilation préalable** : les deux lots sont compilés par le serveur (`SET NOEXEC ON`) avant le premier `INSERT` — c'est la leçon de la répétition nº 1.
-- **Aucune valeur dans le SQL** : tout passe par des paramètres ; la garde refuse un lot où une valeur de paramètre apparaît dans le texte SQL, et l'auto-test le prouve avec une valeur piégée.
+- **Aucune valeur dans le SQL** : tout passe par des paramètres ; la garde refuse un lot où une valeur de paramètre apparaît dans le texte SQL — **à toute longueur** (P23-99 : plus de seuil ; une valeur de 1, 2 ou 3 caractères est vue comme une longue) — et refuse un paramètre **sans valeur** ; l'auto-test le prouve par une valeur piégée de chaque longueur, chacune avec son jumeau sain.
 - **Six `THROW`** dans le lot de pose : compte de chaque `INSERT`, présence et ambiguïté des noms.
-- **Feu vert nommé** : `pose` refuse **avant de chercher une base** sans `--feu-vert` (cas de la suite : `web.config` factice, port fermé) ; avec `--feu-vert` mais sans `--appliquer`, il imprime « rien fait » et ne contacte rien — la suite le prouve par le témoin inverse (le même cas avec `--appliquer` atteint bien une base et échoue).
+- **Feu vert nommé** : `pose` **et le retour arrière appliqué** (`--appliquer`) refusent **avant de chercher une base** sans `--feu-vert` (cas de la suite : `web.config` factice, port fermé) ; avec `--feu-vert` mais sans `--appliquer`, la pose imprime « rien fait » et ne contacte rien — la suite le prouve par le témoin inverse (le même cas avec `--appliquer` atteint bien une base et échoue). Le retour arrière **à blanc** n'exige pas de feu vert : il ne supprime rien.
 - **Retour arrière** : ids résolus par `AppId` + `StaticName`, gardes d'ambiguïté, refus sur toute entité, valeur, relation ou historique. Les gardes d'usage sont des mises à jour conditionnelles à `@@ROWCOUNT` exact, parce que `TsDynDataValue.AttributeId` et `TsDynDataRelationship.AttributeId` sont des clés étrangères **`ON DELETE CASCADE`** : un `DELETE` d'attribut emporterait silencieusement ses valeurs.
+- **Provenance** (P23-99) : le lot ne supprime qu'**une pose de cet outil**. La ligne de transaction dont les deux types proviennent doit porter la marque `p2580-`, passée par paramètre et comparée en préfixe exact (`LEFT([User], LEN(@pre)) = @pre`, et non `LIKE`, dont le `_` est un joker) ; sinon `THROW 50026`, avant toute écriture. Une ligne de transaction disparue, ou sans marque, refuse de la même façon.
+- **Marque d'une pose** (P23-99) : en miroir, l'outil refuse **avant la base** une pose ou une répétition dont `--marque` ne commence pas par `p2580-` (la marque par défaut en découle) : elle n'aurait pas de retour arrière. La marque se compare **avec sensitivité à la casse** côté outil, indépendamment du classement de la base ; en base, la comparaison suit le classement de la colonne (insensible à la casse par défaut sous SQL Server) — non mesuré sur la base servie.
 - **Plancher d'alias** : aucun `AS <mot>` du lot ne peut heurter la liste fermée du lecteur (contrôle hors ligne dans la suite).
 
 ## 6. Retour arrière écrit
@@ -92,10 +94,10 @@ Le lot supprime les **14 champs**, puis les **2 types**, puis la ligne de transa
 
 ```
 python -I tools/2580-types-proposition-vote.py retour-arriere --config <web.config de la base visée> --dir <sortie>
-python -I tools/2580-types-proposition-vote.py retour-arriere --config <web.config de la base visée> --dir <sortie> --appliquer
+python -I tools/2580-types-proposition-vote.py retour-arriere --config <web.config de la base visée> --dir <sortie> --feu-vert <source> --appliquer
 ```
 
-Sans `--appliquer` : présence, usage et compilation seulement — c'est ce qui a été mesuré ici. Sur la base servie, les identifiants sont **lus** dans la base, jamais recopiés.
+Sans `--appliquer` : présence, usage et compilation seulement — c'est ce qui a été mesuré ici. **Avec `--appliquer`, le feu vert nommé est exigé comme pour la pose (P23-99)** : c'est le geste qui supprime. Sur la base servie, les identifiants sont **lus** dans la base, jamais recopiés.
 
 ## 7. Ce que l'essai ne prouve pas
 
@@ -109,6 +111,50 @@ Sans `--appliquer` : présence, usage et compilation seulement — c'est ce qui 
 ## 8. Reste à faire
 
 1. **ai-01** : feu vert nommé (fenêtre 00:00–05:00Z) et fusion de la PR qui porte cet instrument.
-2. **web2** (détentrice de la base servie) : rejouer `inventaire` (lecture seule) puis `repetition` sur la base servie avec son `web.config` — `repetition` **écrit puis annule** dans une seule transaction : aucune ligne ne persiste, mais elle consomme des graines d'identité (mesuré en préproduction : 6 ids de type, 42 d'attribut, 3 de transaction pour trois répétitions, §4) —, puis poser avec `--feu-vert` et `--appliquer`, **après export** (`inventaire --dir`).
+2. **web2** (détentrice de la base servie) : rejouer `inventaire` (lecture seule) puis `repetition` sur la base servie avec son `web.config` — `repetition` **écrit puis annule** dans une seule transaction : aucune ligne ne persiste, mais elle consomme des graines d'identité (mesuré en préproduction : 6 ids de type, 42 d'attribut, 3 de transaction pour trois répétitions, §4) —, puis poser avec `--feu-vert` et `--appliquer`, **après export** (`inventaire --dir`). **`repetition` sur la base servie relève du même feu vert nommé et de la même fenêtre que la pose** (clause de web2, revue de #2603) : l'outil ne l'exige pas, c'est une consigne ; et `pose` rejoue de toute façon une répétition avant d'écrire.
 3. **Après la pose** : rejouer le lecteur P23-69 (15 types vivants, les deux nouveaux avec leurs champs, 0 entité chacun), publier les deux documents sur #2457 avec l'empreinte de l'outil ; exercer le retour arrière de §6 seulement si un défaut apparaît.
 4. **Lecteur P23-69** : sa marque « relation, aucune valeur » est **structurelle** sur cette base — sa requête de relations lit les valeurs de type `Entity` de `TsDynDataValue` (0 ligne) et non la table `TsDynDataRelationship` (2 403 lignes). Constat rapporté, lecteur non modifié ici : `Vote.Proposal` continuera d'afficher cette marque après la pose, et ce ne sera pas un défaut des types.
+
+## 9. P23-99 (2026-12-14) — les trois réserves de la revue de #2603, levées
+
+La revue NanoClaw de la PR #2603 (08:03Z) a posé trois réserves P3 ; web2 les a qualifiées de « durcissements pour un grain de suite », et la coordination du 14/12 a décidé que **la pose de #2580 attend ce grain**. Chaque garde ajoutée a **une** mutation, et chaque mutation meurt sous un contrôle **nommé**.
+
+| Réserve | Garde | Mutation(s) → contrôle nommé qui rougit |
+|---|---|---|
+| 1 — `retour-arriere --appliquer` s'exécutait sans feu vert nommé | la garde `garde_feu_vert` est l'instruction qui suit le bloc « à blanc » de `retour_arriere_mode`, avant le commit ; l'aide et la commande conseillée après une pose rouge portent `--feu-vert` | `m45` → `test_le_retour_arriere_exige_le_feu_vert_avant_de_commite`, `test_le_retour_arriere_applique_exige_un_feu_vert_nomme` et « retour applique : sans feu vert nomme (vide), refuse avant de chercher une base » · `m51` → « retour : la commande conseillee apres un ecart de pose porte le feu vert et --appliquer » |
+| 2 — la garde d'interpolation ne voyait que les valeurs de 4 caractères ou plus | plus de seuil (recherche de sous-chaîne brute) ; un paramètre sans valeur est refusé ; le refus nomme le paramètre | `m44` → « interpolation : une valeur de 1 caractere(s) ecrite dans le texte est refusee » · `m50` → « etapes : un parametre sans valeur est refuse » |
+| 2 — le lot ne vérifiait pas que la transaction vient de cet outil | `THROW 50026` : la transaction dont les deux types proviennent doit porter la marque `p2580-` (paramètre `@pre`, préfixe exact) | `m46` (garde contournée), `m47` (comparaison aveugle), `m49` (autre préfixe) → « retour : refuse une pose dont la transaction ne porte pas la marque de l outil, avant toute ecriture » et `test_le_lot_de_retour_arriere_ne_supprime_qu_une_pose_de_l_outil` |
+| 2 — miroir : une pose `--marque` libre aurait été sans retour arrière | `garde_marque` dans `main`, avant la base | `m48` → `test_une_marque_etrangere_est_refusee_avant_la_base` |
+| 3 — les comptes étaient écrits dans la fiche, dans le workflow et dans la suite | la suite publie ses comptes (`--contrat`) ; le workflow les lit et ne garde que des **planchers** | `test_le_contrat_rend_les_comptes_de_la_suite` |
+
+### 9.1 Hors ligne — mesuré le 2026-12-14
+
+| Mesure | Valeur | Commande |
+|---|---|---|
+| Auto-test | **125/125** contrôles | `python -I tools/2580-types-proposition-vote.py --selftest` |
+| Suite | **32/32** cas — 23,0 s puis 21,9 s sous Windows (deux passes), 6,4 s sous Linux (WSL) | `python -I tools/test_2580-types-proposition-vote.py` |
+| Contrat publié par la suite | `{"cas": 32, "mutants": 51, "plancher_auto_test": 100}` | `python -I tools/test_2580-types-proposition-vote.py --contrat` |
+| Batterie | **51 joués, 51 tués**, **73** lignes `FAIL:`, 0 `ERROR:` — même compte sous Windows (**184,7 s**) et sous Linux (WSL, **43,5 s**) | `python -I tools/test_2580-types-proposition-vote.py --mutants` |
+| Pas CI du job, rejoué tel qu'écrit | depuis la racine d'un checkout de la branche (Git-Bash, Windows) : contrat lu, planchers franchis, `BATTERIE : 51 mutants joues, 51 tues`, **code de sortie 0** ; le texte rejoué est **identique, ligne à ligne**, au bloc `run:` du pas (16 lignes sur 16). Ce n'est **pas** le lanceur de GitHub (§9.3) | copier le bloc `run:` du pas « Inverse control (#2580) » dans un fichier `.sh`, puis `bash <fichier.sh>` depuis la racine du checkout |
+
+Le pas CI du job `p2580-types-proposition-vote` lit `--contrat` et exige `BATTERIE : <mutants> mutants joues, <mutants> tues` ; ses planchers (32 cas, 51 mutants) sont les comptes de ce grain. **Un plancher n'est pas un compte** : un mutant ajouté après coup sans relever le plancher peut disparaître sans rougir la CI — c'est la limite assumée du « une seule source », et elle est dite dans le workflow.
+
+### 9.2 Préproduction de ce siège — même base qu'en §4, rien ne persiste
+
+| Geste | Résultat mesuré |
+|---|---|
+| `retour-arriere` à blanc | types du plan présents : `[]` ; **le lot compile sur ce serveur** (`SET NOEXEC ON`), rien exécuté |
+| `repetition` par la ligne de commande | **VERTE** — marque `p2580-repetition-20261214T215340Z` : transaction `904`, types `409` et `410`, **14** champs (14 identités distinctes) ; retour arrière dans la même transaction : 14 champs, 1 transaction supprimée ; **13 → 15** types ; documents identiques après retour arrière et hors transaction ; compteurs **identiques** ; graines `408/2242/903` → `410/2256/904` |
+| Expérience ad hoc de la garde de provenance (scratch, non commise) : trois essais, chacun dans une transaction que le harnais annule | jumelle saine (marque de l'outil) : **exécutée** — `Attributes: 14`, `TransactionDeleted: 1` ; marque sans le préfixe : **refusée** ; préfixe présent mais pas en tête : **refusée** — message du serveur dans les deux cas : « retour arriere : la transaction de pose est absente ou ne porte pas la marque de cet outil : rien supprime » |
+
+Coût en graines de tout le grain : `396/2158/897` → `410/2256/904`, soit **14 ids de type, 98 d'attribut, 7 de transaction** (inventaire en lecture seule après). L'expérience ad hoc a été jouée **deux fois** — un premier passage a planté à l'écriture de son résumé, après ses trois essais ; les résultats ci-dessus sont ceux du second. Compteurs inchangés, **13** types vivants, **0** type du plan présent.
+
+### 9.3 Ce que P23-99 ne prouve pas
+
+- **La base servie** : rien n'a tourné contre elle ; le comportement sur la base de production reste à mesurer par l'essai à blanc de web2 (§8).
+- **Le classement de `TsDynDataTransaction.User`** : la comparaison `LEFT([User], LEN(@pre)) = @pre` suit le classement de la colonne — insensible à la casse par défaut sous SQL Server, **non mesuré** ici. Côté outil, la marque se compare avec sensitivité à la casse : une marque `P2580-…` est refusée à l'entrée, quand bien même la base l'accepterait.
+- **Une transaction sans marque** (`User` à `NULL`) : le lot la refuse par construction (`NOT EXISTS`), mais ce cas n'a **pas été joué** sur le serveur.
+- **`repetition` sur la base servie** : l'outil n'exige pas `--feu-vert` pour elle (§8) — consigne, non garde.
+- **Le retour arrière appliqué sur un serveur** : il n'a été joué que dans une transaction annulée (répétition, expérience) ; le commit réel reste le geste de la lane de la base servie.
+- **Le lanceur de GitHub** : le pas CI a été rejoué sous Git-Bash sur Windows, pas sur le lanceur de la CI ; son verdict sur la PR se lit après la pousse, il n'est pas mesuré ici.
+- **Les gardes SQL, hors ligne, sont lues dans le texte** : sans serveur, l'auto-test et la suite vérifient que la garde de provenance est dans le lot, avant la première écriture, sa marque en paramètre ; son comportement **sur un serveur** n'est mesuré que par l'expérience ad hoc de §9.2, qui n'est pas commise.
