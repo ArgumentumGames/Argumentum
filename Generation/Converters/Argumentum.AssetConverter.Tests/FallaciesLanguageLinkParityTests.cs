@@ -106,5 +106,82 @@ namespace Argumentum.AssetConverter.Tests
                     because: $"pin exact du grain langlinks du 2026-10-16 (pk {pk}, URL sondée vivante)");
             }
         }
+
+        /// <summary>Colonnes de lien du corpus (mesuré 2026-12-14 : 8, lues dans l'en-tête).</summary>
+        private const int LinkColumnFloor = 8;
+
+        /// <summary>
+        /// Critère de clôture de #2455 (P24-98) : une cellule <c>link_*</c> non vide est une adresse,
+        /// elle commence par un schéma http. Le corpus a porté un fragment sans schéma (queue d'une
+        /// URL française coupée à sa virgule à l'import) que la cascade de production
+        /// <c>link_&lt;lang&gt; ?? link_en ?? link_fr</c> servait aux langues dont la cellule est vide.
+        /// </summary>
+        [Fact]
+        public void NonEmptyLinkCells_CarryAnHttpScheme()
+        {
+            var csv = new HarvestCardIdsCsv(FallaciesCsv);
+            var pks = csv.LoadColumn("PK");
+            pks.Count.Should().Be(NodeCount,
+                because: "les cellules de lien se repèrent par le PK de leur rangée ; un CSV amputé " +
+                         "lirait la colonne entière sous de mauvais PK");
+
+            var linkColumns = csv.ReadHeader()
+                .Where(h => h.StartsWith("link", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            linkColumns.Count.Should().BeGreaterThanOrEqualTo(LinkColumnFloor,
+                because: $"l'instrument doit voir les {LinkColumnFloor} colonnes de lien du corpus ; " +
+                         $"lues : {string.Join(", ", linkColumns)}");
+
+            var vues = 0;
+            var sansSchéma = new List<string>();
+            foreach (var column in linkColumns)
+            {
+                var valeurs = csv.LoadColumn(column);
+                valeurs.Count.Should().Be(NodeCount,
+                    because: $"la colonne {column} doit couvrir les {NodeCount} rangées ; lues : {valeurs.Count}");
+
+                for (var i = 0; i < valeurs.Count; i++)
+                {
+                    if (valeurs[i].Length == 0) continue;
+                    vues++;
+                    var estUneAdresse = valeurs[i].StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                                        || valeurs[i].StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+                    if (!estUneAdresse)
+                        sansSchéma.Add($"pk {pks[i]} {column}={valeurs[i]}");
+                }
+            }
+
+            vues.Should().BeGreaterThan(0,
+                because: "une lecture qui ne voit aucune cellule de lien non vide ne pourrait voir aucune cellule fautive");
+            sansSchéma.Should().BeEmpty(
+                because: $"{vues} cellules de lien non vides lues sur {linkColumns.Count} colonnes ; " +
+                         "celles-ci ne portent pas un schéma http (#2455) :");
+        }
+
+        /// <summary>
+        /// pk 816 (« Polarisation », hors deck). <c>link_fr</c> porte l'adresse ENTIÈRE de l'article
+        /// « Ou vous êtes avec nous, ou vous êtes contre nous », sa virgule encodée en <c>%2C</c>
+        /// comme celle du pk 1357. <c>link_en</c> reste vide : la cellule n'a jamais tenu une adresse
+        /// anglaise, seulement la queue de l'adresse française, coupée à la virgule.
+        /// </summary>
+        [Fact]
+        public void Pk816_Polarisation_CarriesTheWholeFrenchAddress_AndNothingInLinkEn()
+        {
+            var csv = new HarvestCardIdsCsv(FallaciesCsv);
+            var pks = csv.LoadColumn("PK").ToList();
+
+            pks.IndexOf("816").Should().BeGreaterThanOrEqualTo(0,
+                because: "le pk 816 doit exister dans le corpus Sophismes");
+
+            string Cell(string column) => csv.LoadColumn(column)[pks.IndexOf("816")];
+
+            Cell("link_fr").Should().Be(
+                "https://fr.wikipedia.org/wiki/Ou_vous_%C3%AAtes_avec_nous%2C_ou_vous_%C3%AAtes_contre_nous",
+                because: "adresse complète de l'article français, sondée vivante le 2026-12-14 (200) ; " +
+                         "la forme sans sa seconde moitié répond 404");
+            Cell("link_en").Should().BeEmpty(
+                because: "le fragment « _ou_vous_%C3%AAtes_contre_nous » n'est pas une adresse ; vide, " +
+                         "la cascade sert l'article français aux sept autres langues, dont la cellule est vide");
+        }
     }
 }
