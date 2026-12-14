@@ -3,7 +3,9 @@
 **Issue :** #2580 · **Ordre :** corps de #458, ligne 46, item 6 · **Lane :** myia-po-2023 · **Date :** 2026-12-14
 **Instrument :** [`tools/2580-types-proposition-vote.py`](../../tools/2580-types-proposition-vote.py) — sha256 `f560dc4c2964c993e5191dfb2ba3480ab2af7987df3d5697a0b9dc6cf72882a3`
 **Suite :** [`tools/test_2580-types-proposition-vote.py`](../../tools/test_2580-types-proposition-vote.py) — sha256 `88462c52c70d2436eb5e52743b50d34f0ac34d36c10f463ee74ea3fb2cd05176`
-**Lecteur :** [`tools/2457-p23-69-app60-schema.py`](../../tools/2457-p23-69-app60-schema.py) — sha256 `5d04317f2e00e27cb29526d2b8f8af0c149abd0007800b9452f27af708340645`
+**Lecteur :** [`tools/2457-p23-69-app60-schema.py`](../../tools/2457-p23-69-app60-schema.py) — sha256 `41311f530cfdae95075234e7eef2e48ed0968b32cdfcadaaf8bfa534b1062b0b`
+
+Les trois empreintes sont celles du **contenu git** (blob, fins de ligne LF), reproductibles par `git cat-file -p <rev>:<chemin> | sha256sum`. Un fichier extrait en CRLF (`core.autocrlf=true` sur Windows) hache autrement : l'outil, lui, hache le fichier **sur disque** (`empreintes()`), donc les valeurs qu'il inscrit dans ses documents sont celles de l'arbre d'exécution, pas celles du dépôt.
 
 ## 1. Objet
 
@@ -107,6 +109,6 @@ Sans `--appliquer` : présence, usage et compilation seulement — c'est ce qui 
 ## 8. Reste à faire
 
 1. **ai-01** : feu vert nommé (fenêtre 00:00–05:00Z) et fusion de la PR qui porte cet instrument.
-2. **web2** (détentrice de la base servie) : rejouer `inventaire` puis `repetition` sur la base servie avec son `web.config` — lecture seule, aucune pose —, puis poser avec `--feu-vert` et `--appliquer`, **après export** (`inventaire --dir`).
+2. **web2** (détentrice de la base servie) : rejouer `inventaire` (lecture seule) puis `repetition` sur la base servie avec son `web.config` — `repetition` **écrit puis annule** dans une seule transaction : aucune ligne ne persiste, mais elle consomme des graines d'identité (mesuré en préproduction : 6 ids de type, 42 d'attribut, 3 de transaction pour trois répétitions, §4) —, puis poser avec `--feu-vert` et `--appliquer`, **après export** (`inventaire --dir`).
 3. **Après la pose** : rejouer le lecteur P23-69 (15 types vivants, les deux nouveaux avec leurs champs, 0 entité chacun), publier les deux documents sur #2457 avec l'empreinte de l'outil ; exercer le retour arrière de §6 seulement si un défaut apparaît.
 4. **Lecteur P23-69** : sa marque « relation, aucune valeur » est **structurelle** sur cette base — sa requête de relations lit les valeurs de type `Entity` de `TsDynDataValue` (0 ligne) et non la table `TsDynDataRelationship` (2 403 lignes). Constat rapporté, lecteur non modifié ici : `Vote.Proposal` continuera d'afficher cette marque après la pose, et ce ne sera pas un défaut des types.
