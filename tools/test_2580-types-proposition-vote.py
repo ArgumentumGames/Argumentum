@@ -3,6 +3,7 @@
 
     python -I tools/test_2580-types-proposition-vote.py
     python -I tools/test_2580-types-proposition-vote.py --mutants
+    python -I tools/test_2580-types-proposition-vote.py --contrat    # les comptes, pour la CI
 
 CE QU'ELLE GARDE, ET POURQUOI ELLE EST SEPAREE DE L'AUTO-TEST.
 `tools/2580-types-proposition-vote.py --selftest` verifie ses fonctions internes
@@ -12,7 +13,7 @@ lirait (code de sortie, sortie standard et d'erreur, fichiers), compare le
 comparateur a des documents ECRITS A LA MAIN dans la forme du lecteur, et lit
 l'ordre des gestes dans le source (AST).
 
-TROIS CHOSES QUE L'AUTO-TEST NE PEUT PAS VOIR, ET QU'ELLE MESURE
+QUATRE CHOSES QUE L'AUTO-TEST NE PEUT PAS VOIR, ET QU'ELLE MESURE
   1. LE CABLAGE. L'auto-test teste `etapes_compilage`, pas l'endroit d'ou il est
      appele. Un appel retire (plus de compilation avant le commit, plus de
      repetition avant la pose, plus de feu vert avant tout) passe son auto-test.
@@ -24,6 +25,11 @@ TROIS CHOSES QUE L'AUTO-TEST NE PEUT PAS VOIR, ET QU'ELLE MESURE
      hors ligne est verifiable, et il est nomme comme tel.
   3. LA POSE SANS FEU VERT. Aucun cas ne joue une pose : le cas exige qu'elle
      refuse AVANT de chercher une base (web.config factice, port ferme).
+  4. LES TROIS RESERVES DE LA REVUE DE #2603 (P23-99). Le retour arriere applique
+     prend le feu vert nomme, et son lot ne supprime qu'une pose de l'outil ; la
+     garde d'interpolation n'a plus de seuil de longueur ; les comptes de cette
+     suite sont lus par la CI (`--contrat`), plus ecrits une deuxieme fois dans
+     le workflow.
 
 Aucun cas n'ouvre de connexion : le web.config factice pointe sur un port ferme.
 """
@@ -187,6 +193,65 @@ class LigneDeCommande(Base):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("exige --avant et --apres", r.stderr)
 
+    # ---- P23-99 : les trois reserves de la revue de #2603
+    def test_le_retour_arriere_applique_exige_un_feu_vert_nomme(self):
+        """Le retour arrière appliqué est le geste qui supprime : sans `--feu-vert`, il refuse
+        avant de chercher une base. Un numéro d'issue n'est pas un feu vert."""
+        sortie = os.path.join(self.dir, "sortie")
+        for feu in (None, "#2580"):
+            extra = ["--feu-vert", feu] if feu else []
+            r = run_tool("retour-arriere", "--config", self.config, "--dir", sortie, "--appliquer", *extra)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("feu vert", r.stderr)
+            self.assertIn("retour arriere", r.stderr)     # le refus nomme le geste
+            self.assertNotIn("TRANSACTION", r.stderr)
+            self.assertNotIn("EXECUTION", r.stderr)
+        # Témoin dans le MÊME cas : avec un feu vert nommé, l'outil cherche la base (port ferme).
+        r2 = run_tool("retour-arriere", "--config", self.config, "--dir", sortie, "--appliquer", "--feu-vert", FEU)
+        self.assertNotEqual(r2.returncode, 0)
+        self.assertNotIn("feu vert", r2.stderr)
+        self.assertRegex(r2.stderr + r2.stdout, "TRANSACTION ANNULEE|EXECUTION ECHOUEE")
+
+    def test_le_retour_arriere_a_blanc_atteint_la_base_sans_feu_vert(self):
+        """Sans `--appliquer`, rien n'est supprimé : le feu vert n'est pas exigé (la garde ne
+        refuse pas trop), et l'outil va jusqu'à la base."""
+        sortie = os.path.join(self.dir, "sortie")
+        r = run_tool("retour-arriere", "--config", self.config, "--dir", sortie)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn("feu vert", r.stderr)
+        self.assertRegex(r.stderr + r.stdout, "TRANSACTION ANNULEE|EXECUTION ECHOUEE")
+
+    def test_une_marque_etrangere_est_refusee_avant_la_base(self):
+        """Le retour arrière ne supprime qu'une pose marquée par l'outil : une pose qui porterait
+        une autre marque serait sans retour arrière. Refusée avant la base."""
+        sortie = os.path.join(self.dir, "sortie")
+        for mode in ("pose", "repetition"):
+            for marque in ("etranger", "P2580-temp", "x-p2580-pose"):
+                r = run_tool(mode, "--config", self.config, "--dir", sortie, "--feu-vert", FEU,
+                             "--marque", marque, *(["--appliquer"] if mode == "pose" else []))
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("doit commencer par p2580-", r.stderr)
+                self.assertNotIn("TRANSACTION", r.stderr)
+                self.assertNotIn("EXECUTION", r.stderr)
+        # Témoin dans le MÊME cas : la même pose, marquée par l'outil, cherche la base (port fermé).
+        r2 = run_tool("pose", "--config", self.config, "--dir", sortie, "--feu-vert", FEU,
+                      "--marque", "p2580-temoin", "--appliquer")
+        self.assertNotEqual(r2.returncode, 0)
+        self.assertNotIn("doit commencer par", r2.stderr)
+        self.assertRegex(r2.stderr + r2.stdout, "TRANSACTION ANNULEE|EXECUTION ECHOUEE")
+
+    def test_le_lot_de_retour_arriere_ne_supprime_qu_une_pose_de_l_outil(self):
+        """Lu dans le plan publié (sortie JSON) : la garde de provenance est dans le lot, avant
+        la première écriture, et la marque y est un paramètre -- jamais un littéral."""
+        r = run_tool("plan", "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lot = json.loads(r.stdout)["retour_arriere"]
+        garde = ("IF NOT EXISTS (SELECT 1 FROM TsDynDataTransaction WHERE TransactionId = @tx1 AND "
+                 "LEFT([User], LEN(@pre)) = @pre) THROW 50026, ")
+        self.assertEqual(lot.count(garde), 1)
+        self.assertLess(lot.index(garde), lot.index("UPDATE TsDynDataAttribute SET TransDeletedId"))
+        self.assertNotIn("p2580", lot)
+
 
 class Comparateur(Base):
     """Le critere 2 de #2580, sur des documents ecrits a la main : seuls les deux
@@ -284,7 +349,9 @@ class Cablage(unittest.TestCase):
                 callee = n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, "attr", "?")
                 premier = next((a.value for a in n.args if isinstance(a, ast.Constant)), None)
                 out.append((n.lineno, callee, premier))
-        return sorted(out)
+        # Deux appels de meme nom sur une ligne, l'un sans constante (un nom) : le tri ne
+        # doit pas comparer None a une chaine (P23-99, temoin de la garde de provenance).
+        return sorted(out, key=lambda t: (t[0], t[1], "" if t[2] is None else str(t[2])))
 
     def ligne(self, nom, fonction, premier=None):
         touches = [l for l, c, p in self.appels(nom) if c == fonction and (premier is None or p == premier)]
@@ -329,6 +396,18 @@ class Cablage(unittest.TestCase):
         self.assertTrue(any(isinstance(e, ast.Return) for e in bloc[0].body))
         # Le commit est APRES le bloc `if not appliquer` (qui retourne).
         self.assertLess(bloc[0].end_lineno, self.ligne("retour_arriere_mode", "executer", "commit"))
+
+    def test_le_retour_arriere_exige_le_feu_vert_avant_de_commite(self):
+        """P23-99 : la garde est l'instruction qui SUIT le bloc `if not appliquer`, au premier
+        niveau du corps -- ni dans une branche, ni après le commit."""
+        corps = self.fonctions["retour_arriere_mode"].body
+        i = next(k for k, n in enumerate(corps) if isinstance(n, ast.If) and isinstance(n.test, ast.UnaryOp)
+                 and getattr(n.test.operand, "id", None) == "appliquer")
+        garde = corps[i + 1]
+        self.assertIsInstance(garde, ast.Expr)
+        self.assertIsInstance(garde.value, ast.Call)
+        self.assertEqual(getattr(garde.value.func, "id", None), "garde_feu_vert")
+        self.assertLess(garde.lineno, self.ligne("retour_arriere_mode", "executer", "commit"))
 
     def test_le_retour_arriere_compile_avant_de_commite(self):
         self.assertLess(self.ligne("retour_arriere_mode", "compiler_lots"),
@@ -446,7 +525,7 @@ MUTANTS = [
     ("m35-comparateur-en-tete-retapee",
      r'supprime\(s\) ecarte\(s\) ==', r'supprime\(s\) ecart\(s\) =='),
     ("m36-garde-d-interpolation-desactivee",
-     'if v is not None and len(str(v)) >= 4 and str(v) in s["sql"]:', 'if False:'),
+     'if valeur in s["sql"]:', 'if False:'),
     ("m37-retour-arriere-marque-un-type-qui-porte-une-entite",
      '"AND NOT EXISTS (SELECT 1 FROM TsDynDataEntity e "\n'
      '        "WHERE e.ContentTypeId = TsDynDataContentType.ContentTypeId);",',
@@ -463,6 +542,28 @@ MUTANTS = [
      'IF @@ROWCOUNT <> @na THROW 50006, ', 'IF 0 <> @na THROW 50006, '),
     ("m43-verdict-une-transaction-non-supprimee-est-verte",
      'and ids_retour.get("TransactionDeleted") == 1)', 'and ids_retour.get("TransactionDeleted") in (0, 1))'),
+    # ---- P23-99 : une mutation par garde ajoutee. Les ancres sont des fragments du source
+    # (un appel, une ligne de lot, une affectation), jamais recopies tels quels par un temoin
+    # de l'auto-test : sinon la mutation toucherait le temoin en meme temps que la garde.
+    ("m44-garde-d-interpolation-a-un-seuil-de-longueur",
+     'if valeur in s["sql"]:', 'if len(valeur) >= 4 and valeur in s["sql"]:'),
+    ("m45-retour-arriere-applique-sans-feu-vert-execute",
+     '    garde_feu_vert(feu_vert, "le retour arriere")\n', ''),
+    ("m46-retour-arriere-supprime-une-pose-etrangere",
+     '"IF NOT EXISTS (SELECT 1 FROM TsDynDataTransaction WHERE TransactionId = @tx1 "',
+     '"IF 1 = 1 OR NOT EXISTS (SELECT 1 FROM TsDynDataTransaction WHERE TransactionId = @tx1 "'),
+    ("m47-retour-arriere-controle-de-provenance-aveugle",
+     '"AND LEFT([User], LEN(@pre)) = @pre) "', '"AND 1 = 1) "'),
+    ("m48-une-marque-etrangere-acceptee",
+     '    marque = args.marque or (PREFIXE + mode + "-" + horloge())\n    garde_marque(marque)\n',
+     '    marque = args.marque or (PREFIXE + mode + "-" + horloge())\n'),
+    ("m49-retour-arriere-cherche-une-autre-marque",
+     'params["@pre"] = PREFIXE', 'params["@pre"] = "p2580"'),
+    ("m50-un-parametre-sans-valeur-passe-la-garde",
+     'if not valeur:', 'if False:'),
+    ("m51-retour-arriere-conseille-sans-feu-vert",
+     '"python -I tools/%s retour-arriere --config <web.config> --feu-vert <source> --appliquer"',
+     '"python -I tools/%s retour-arriere --config <web.config> --appliquer"'),
 ]
 
 SELF = os.path.abspath(__file__)
@@ -483,7 +584,9 @@ def temoin(resultat):
     """Pour un mutant tue par l'auto-test de l'outil : le premier controle que
     l'auto-test dit rouge (`ROUGE : <nom>`), relu dans les deux flux de la suite."""
     for flux in (resultat.stdout, resultat.stderr):
-        m = re.search(r"ROUGE(?: \([^)]*\))? : (.+)", flux)
+        # Le motif entre parentheses peut en porter lui-meme (un message de refus de l'outil,
+        # « refus d un autre motif : REFUS: … (etape x) ») : une imbrication est lue.
+        m = re.search(r"ROUGE(?: \((?:[^()]|\([^()]*\))*\))? : (.+)", flux)
         if m:
             return m.group(1).strip()
     return None
@@ -576,10 +679,34 @@ class Batterie(unittest.TestCase):
         self.assertIn("BATTERIE : 1 mutants joues, 1 tues", r.stdout)
         self.assertIn("\n  FAIL: test_", r.stdout)
 
+    def test_le_contrat_rend_les_comptes_de_la_suite(self):
+        """La CI lit les comptes ici (`--contrat`) au lieu de les écrire une deuxième fois dans
+        le workflow : la commande rend ce que la suite compte, par le vrai chemin."""
+        r = subprocess.run([sys.executable, "-I", SELF, "--contrat"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", cwd=os.path.dirname(SELF) or None)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        d = json.loads(r.stdout)
+        attendus = sum(unittest.defaultTestLoader.loadTestsFromTestCase(c).countTestCases()
+                       for c in (LigneDeCommande, Comparateur, Cablage, Batterie))
+        self.assertEqual((d["cas"], d["mutants"]), (attendus, len(MUTANTS)))
+        self.assertEqual(d["plancher_auto_test"], PLANCHER)
+
+
+def contrat():
+    """Les comptes de cette suite, pour la CI (P23-99) : une seule source. Le workflow lit
+    ici le nombre de cas et de mutants au lieu de les porter une deuxieme fois."""
+    cas = sum(unittest.defaultTestLoader.loadTestsFromTestCase(c).countTestCases()
+              for c in (LigneDeCommande, Comparateur, Cablage, Batterie))
+    print(json.dumps({"cas": cas, "mutants": len(MUTANTS), "plancher_auto_test": PLANCHER}, sort_keys=True))
+    return 0
+
+
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
     if "--mutants" in argv:
         apres = argv[argv.index("--mutants") + 1:]
         sys.exit(mutants(apres or None))
+    if "--contrat" in argv:
+        sys.exit(contrat())
     unittest.main(verbosity=2)

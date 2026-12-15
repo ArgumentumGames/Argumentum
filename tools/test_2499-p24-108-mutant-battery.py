@@ -184,7 +184,7 @@ def _campagne_factice(arguments, mutant, temoin_rouge=False, tue=True, ecarts=()
 
 class TestPerimetre(unittest.TestCase):
     def test_1_un_test_inconnu_refuse_avant_tout_classement(self):
-        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 20)  # les vingt sont là : passe
+        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 21)  # les vingt et un sont là : passe
         etranger = verdicts()
         etranger["UnTestQueLaBatterieNeConnaitPas"] = "Passed"
         with self.assertRaises(batterie.Refus) as cm:
@@ -199,7 +199,7 @@ class TestPerimetre(unittest.TestCase):
         self.assertIn("absent", str(cm.exception))
 
     def test_3_un_perimetre_exact_passe(self):
-        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 20)
+        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 21)
 
 
 class TestClassification(unittest.TestCase):
@@ -496,9 +496,9 @@ class TestEcartArbreDeTravail(unittest.TestCase):
 
 
 class TestAncresNombres(unittest.TestCase):
-    def test_1_les_vingt_deux_mutants_sont_nommes(self):
-        self.assertEqual(len(batterie.MUTANTS), 22)
-        self.assertEqual(len({m["id"] for m in batterie.MUTANTS}), 22)
+    def test_1_les_vingt_trois_mutants_sont_nommes(self):
+        self.assertEqual(len(batterie.MUTANTS), 23)
+        self.assertEqual(len({m["id"] for m in batterie.MUTANTS}), 23)
 
     def test_2_chaque_mutant_nomme_un_tueur_connu(self):
         for m in batterie.MUTANTS:
@@ -520,11 +520,11 @@ class TestAncresNombres(unittest.TestCase):
         self.assertEqual(len(batterie.PREEXISTANTS), 6)
         self.assertTrue(batterie.PREEXISTANTS.isdisjoint(set(batterie.CONTROLES)))
 
-    def test_4_les_vingt_tests_de_la_classe_sont_connus(self):
-        # La campagne refuse un test qu'elle ne connait pas (exit 2) : les vingt noms
+    def test_4_les_vingt_et_un_tests_de_la_classe_sont_connus(self):
+        # La campagne refuse un test qu'elle ne connait pas (exit 2) : les vingt et un noms
         # doivent y etre, sinon la campagne refuse sur `master` au lieu de classer.
-        self.assertEqual(len(batterie.ATTENDUS), 20)
-        self.assertEqual(len(set(batterie.ATTENDUS)), 20)
+        self.assertEqual(len(batterie.ATTENDUS), 21)
+        self.assertEqual(len(set(batterie.ATTENDUS)), 21)
 
     def test_5_le_mutant_de_la_patience_est_bien_celui_du_banc(self):
         # M10 (patience 7 s) doit porter sur la PATIENCE, pas sur une autre constante :

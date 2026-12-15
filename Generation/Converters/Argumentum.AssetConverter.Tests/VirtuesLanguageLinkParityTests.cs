@@ -63,6 +63,14 @@ namespace Argumentum.AssetConverter.Tests
     /// lequel es/pt sont épinglés vides ; « un lien qui pointe à côté est pire qu'une absence ».
     /// ⚠️ Les verdicts « sans équivalent ar/zh/fa » du grain du 2026-10-15 sont MORTS avec
     /// l'instrument qui les a produits — ne pas les citer.</para>
+    /// <para><b>Grain P24-127 (#2608, 2026-12-14, po-2024)</b> : les 6 adresses mortes des colonnes
+    /// <c>link_*</c> Vertus relevées par W2-38 (13 cellules) sont corrigées à la source. 7 cellules
+    /// <b>vidées</b> faute de copie vivante ou archivée (solen pk 55 fr/ru/es ; cairn pk 181 fr ;
+    /// LSE pk 195 fr/ru ; cairn pk 220 fr) et 6 <b>réécrites</b> vers l'adresse vivante du même
+    /// document (pk 183 fr/en/ru/es → <c>hal.univ-lorraine.fr/hal-02193571/document</c> ; pk 197
+    /// fr/ru → <c>un.org/{fr,ru}/global-issues/peace-and-security</c>). Effet sur la couverture,
+    /// mesuré : fr 183→179, ru 176→174, es 173→172 ; link_en inchangé (réécriture seule). Les
+    /// planchers baissent d'autant — la perte est un acte de curation nommé, pas une vidange.</para>
     /// </remarks>
     public class VirtuesLanguageLinkParityTests
     {
@@ -75,10 +83,11 @@ namespace Argumentum.AssetConverter.Tests
         /// <summary>Nœuds du corpus Virtus au grain (mesuré 2026-10-14) — un plancher de couverture sur un CSV amputé de rangées serait vacue.</summary>
         private const int NodeCount = 223;
 
-        /// <summary>Re-curation pk 52/102 (2026-10-15) : ru 174→176, es 172→173 (correction, pas fill).</summary>
-        private const int RuLinkFloor = 176;
+        /// <summary>Re-curation pk 52/102 (2026-10-15) : ru 174→176, es 172→173 (correction, pas fill).
+        /// P24-127 (#2608, 2026-12-14) : 7 cellules mortes vidées — ru 176→174, es 173→172.</summary>
+        private const int RuLinkFloor = 174;
         private const int PtLinkFloor = 167;
-        private const int EsLinkFloor = 173;
+        private const int EsLinkFloor = 172;
 
         /// <summary>Grain ar/zh/fa (2026-10-15) : mesuré 72/88/82 avant, 84/96/92 après les 30 fills langlinks ;
         /// re-curation pk 52/102 (même jour) : 84→85, 96→97, 92→93. Grain langlinks du 2026-10-16
@@ -88,8 +97,9 @@ namespace Argumentum.AssetConverter.Tests
         private const int FaLinkFloor = 156;
 
         /// <summary>Grain link_fr (2026-10-15) : mesuré 140 avant, 181 après les 41 fills langlinks ;
-        /// re-curation pk 52/102 (même jour) : 181→183.</summary>
-        private const int FrLinkFloor = 183;
+        /// re-curation pk 52/102 (même jour) : 181→183. P24-127 (#2608, 2026-12-14) : 4 cellules
+        /// mortes vidées (pk 55, 181, 195, 220) — 183→179.</summary>
+        private const int FrLinkFloor = 179;
 
         private static string VirtuesCsv => Path.Combine(
             TestRepoRoot.Find(), "Cards", "Fallacies", VirtuesCsvName);
@@ -105,16 +115,16 @@ namespace Argumentum.AssetConverter.Tests
 
             foreach (var (column, floor, pre) in new[]
             {
-                ("link_ru", RuLinkFloor, 174), ("link_pt", PtLinkFloor, 167), ("link_es", EsLinkFloor, 172),
+                ("link_ru", RuLinkFloor, 176), ("link_pt", PtLinkFloor, 167), ("link_es", EsLinkFloor, 173),
                 ("link_ar", ArLinkFloor, 84), ("link_zh", ZhLinkFloor, 96), ("link_fa", FaLinkFloor, 92),
-                ("link_fr", FrLinkFloor, 181),
+                ("link_fr", FrLinkFloor, 183),
             })
             {
                 var filled = csv.LoadColumn(column).Count(v => v.Length > 0);
                 filled.Should().BeGreaterThanOrEqualTo(floor,
                     because: $"états mesurés : {pre} avant le dernier grain, {floor} après (re-curation " +
-                             $"pk 52/102 du 2026-10-15 comprise) — lu : {filled}. Une perte ne peut venir que " +
-                             "d'une vidange ou d'un rollback partiel, jamais d'un ajout");
+                             $"pk 52/102 du 2026-10-15 et P24-127 #2608 du 2026-12-14 comprises) — lu : {filled}. " +
+                             "Une perte ne peut venir que d'une vidange ou d'un rollback partiel, jamais d'un ajout");
             }
         }
 

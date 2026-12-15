@@ -1,0 +1,149 @@
+# P23-97 — création de l'entité `News` de l'article 8 (app 52)
+
+**Issue :** #2471 · **Grain :** P23-97 (pool #458) · **Lane :** myia-po-2023 · **Date :** 2026-12-13
+**Instrument :** [`tools/2471-p23-97-news-creation.py`](../../tools/2471-p23-97-news-creation.py)
+**Anatomie de référence :** fiche W2-71 publiée sur #2471 (commentaire du 2026-12-13 22:26:45Z, PR #2601) — relevé de l'entité servie `8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF`.
+
+## 1. Objet
+
+Dessiner la création de l'entité `News` de l'article 8 (« Ce qu'un sophisme fait à un autre : les liens transverses »), la **répéter** en préproduction, en tirer un **essai à blanc en lecture seule** sur la base servie, et écrire le **retour arrière**. Ce document porte le dessin, les mesures et ce qui reste à P24-120. Il ne pose aucune écriture sur la base servie.
+
+## 2. Deux bases, un même GUID — mesuré
+
+Le même GUID d'article existe dans deux bases distinctes, et **aucun identifiant numérique ne coïncide**. Leçon de conception : tout identifiant est résolu par nom (`StaticName`, `ExternalKey`) dans la base visée, jamais codé.
+
+| Objet | Préproduction (ce siège) | Base servie (relevé W2-71) |
+|---|---|---|
+| Entité de l'article 6 | `12016` | `12025` |
+| Transaction de création | `885` | `865`/`866` |
+| Zone 2sxc | `3` | — (non mesurée ici) |
+| Dimensions de culture | `5`–`13` (en=7, ru=8, pt=9, es=10, ar=11, fa=12, zh=13 ; fr = aucune dimension) | `30`–`37` |
+| Entités `News` | 18 lignes / 17 GUID | 16 lignes / 15 GUID |
+
+Autre piège mesuré : dans `TsDynDataContentType`, `StaticName` porte un **GUID** et le nom lisible est dans `Name` (`Name = 'News'`). Chercher le type par `StaticName = 'News'` rend **0 ligne** et se lit à tort comme « type absent » — c'est la première panne rencontrée en construisant l'outil. Les attributs, eux, se cherchent bien par `StaticName` (`Title`, `UrlKey`, …).
+
+## 3. Forme à créer
+
+Reprise de l'anatomie W2-71, vérifiée sur la préproduction : **1 ligne d'entité**, **32 valeurs**, **21 lignes de dimension**, **1 relation**.
+
+| Bloc | Contenu | Nombre |
+|---|---|---|
+| `TsDynDataEntity` | `ContentTypeId` du type `News` de l'app 52 (`325` sur les deux bases), `TargetTypeId=1`, `Version=1`, `IsPublished=1`, `AppId=52`, `Owner` copié de l'entité source | 1 |
+| Valeurs sans dimension (`fr`) | `Title`, `Date`, `Image`, `CropAnchor`, `Lightbox`, `Teaser`, `ShowTeaserInDetail`, `Content`, `ShowFrom`, `ShowTo`, `UrlKey` | 11 |
+| Valeurs dimensionnées | `Title`, `Teaser`, `Content` × 7 langues (`en ru pt es ar fa zh`) | 21 |
+| `TsDynDataValueDimension` | une par valeur dimensionnée, `ReadOnly=0` | 21 |
+| `TsDynDataRelationship` | `Categories` → catégorie `Évolution` (`11896`, UrlKey `evolution`) | 1 |
+
+Défauts retenus, alignés sur l'article 6 : `Date` = `ShowFrom` = jour de publication à `00:00:00` ; `ShowTo` = **date + 200 ans** (l'article 6 porte `2226-11-08`) ; `CropAnchor=middlecenter`, `Lightbox=True`, `ShowTeaserInDetail=True`.
+
+### Catégorie — mesuré, pas supposé
+
+Les 6 catégories de l'app 52 et leur usage sur la préproduction :
+
+| EntityId | Nom | Articles |
+|---|---|---|
+| 9379 | À l'affiche | 1 |
+| 9384 | Sorties | 2 |
+| 9503 | *(sans nom)* | 0 |
+| 10067 | Évènements | 4 |
+| 10078 | Vidéo | 2 |
+| **11896** | **Évolution** | **7** — `11897`, `12011`–`12016` |
+
+`Évolution` porte les sept articles les plus récents, dont l'article 6 : c'est la catégorie retenue pour l'article 8. Le choix reste soumis à P24-120 (une catégorie est une relation, pas une cellule du registre).
+
+## 4. Le registre et ce qui lui manque
+
+`docs/dnn-localization/eav-content.csv` porte, pour l'article 6, **6 champs / 27 cellules** : `Title`, `Image`, `CropAnchor`, `Teaser`, `Content`, `UrlKey`. La création en consomme **32 valeurs** : il manque donc
+
+- **5 scalaires** absents du registre : `Date`, `Lightbox`, `ShowTeaserInDetail`, `ShowFrom`, `ShowTo` — l'outil les dérive (date du jour, +200 ans, trois drapeaux) ;
+- **la relation `Categories`**, qui n'est pas une cellule — décidée en §3 ;
+- la **ligne de l'article 8** elle-même : son GUID et ses 27 cellules. Tant qu'elle n'existe pas, l'outil refuse de construire un plan depuis le registre ; le mode `--remplissage` fabrique un contenu **déterministe et explicitement non éditorial** pour la seule répétition.
+
+## 5. Mesures du 2026-12-13
+
+Toutes sur la **préproduction** de ce siège. Commande type (le chemin du `web.config` est un argument, jamais une constante) :
+
+```
+python -I tools/2471-p23-97-news-creation.py <mode> --config <web.config de la base visée> …
+```
+
+| Étape | Résultat mesuré |
+|---|---|
+| Auto-test hors ligne (`selftest`) | **26/26** — registre, plan 11+21, gardes SQL, comparateur et son contrôle inverse, refus d'un lot mixte, valeur piégée restant un paramètre, `Owner` jamais imprimé |
+| Inventaire lecture seule | **18** lignes `News` / **17** GUID ; **6** catégories (§3) |
+| Plan lecture seule (`plan --remplissage`) | type `325`, zone `3`, catégorie `11896`, **11 + 21 = 32** valeurs, 7 langues dimensionnées résolues par `ExternalKey` |
+| Répétition, transaction **annulée** | entité `12018`, transaction `893` ; relecture **32 / 21 / 1** ; `Title` fr et `Title` en relus ; contrôle inverse **vu** ; compteurs `[11550, 16257, 6987, 2403, 866]` **identiques avant/après** ; GUID **absent** après |
+| Répétition, transaction **committée** | entité `12019`, transaction `894` ; deltas exacts **+1 entité, +32 valeurs, +21 dimensions, +1 relation, +1 transaction** |
+| Retour arrière **appliqué** | suppressions **21 / 32 / 1 / 1 / 1** ; compteurs revenus **exactement** à `[11550, 16257, 6987, 2403, 866]` ; GUID absent |
+
+Les deux dernières lignes sont ce qui fait du retour arrière une procédure **exercée** : l'essai committé est créé avec un GUID synthétique et un contenu « remplissage de répétition », puis supprimé par le SQL écrit, et la base revient au compte près. Les compteurs d'identité avancent de 2 entités et 2 transactions (cosmétique, dit ici).
+
+## 6. Gardes de l'instrument
+
+- **Lecture seule par construction** : les modes `inventaire` et `plan` n'émettent que des `SELECT`, vérifiés **avant** la base (refus de tout mot d'écriture hors littéraux) ; la connexion ouvre une transaction `READ UNCOMMITTED` toujours annulée.
+- **Écriture en un seul lot, une seule transaction** : la création entière est un batch paramétré ; `SCOPE_IDENTITY()` y résout transaction, entité et chaque valeur ; `IF @@ROWCOUNT <> 1 THROW` refuse une entité non créée (le défaut silencieux qui réutilise l'identité précédente a été vu et corrigé en séance).
+- **Aucune valeur dans le SQL** : tout passe par des paramètres ; le garde refuse un lot où une valeur de paramètre apparaît dans le texte SQL, et l'auto-test le prouve avec une valeur piégée.
+- **Retour arrière refusé** si un historique existe (`THROW 50001`) ; il supprime par `EntityId`, et la ligne de transaction seulement si plus aucune entité ne la référence.
+- **`Owner`** est copié de l'entité source et **n'est jamais imprimé** (l'auto-test l'assert).
+
+## 7. Retour arrière écrit
+
+Le SQL exact, mesuré sur l'essai committé (entité `12019`, transaction `894`) :
+
+```sql
+DECLARE @eid int = 12019, @tx int = 894, @nd int, @nv int, @nr int, @ne int, @nt int;
+IF EXISTS (SELECT 1 FROM TsDynDataHistory WHERE SourceId = @eid)
+    THROW 50001, 'historique present : retour arriere refuse', 1;
+DELETE FROM TsDynDataValueDimension WHERE ValueId IN
+    (SELECT ValueId FROM TsDynDataValue WHERE EntityId = @eid); SET @nd = @@ROWCOUNT;
+DELETE FROM TsDynDataValue WHERE EntityId = @eid; SET @nv = @@ROWCOUNT;
+DELETE FROM TsDynDataRelationship WHERE ParentEntityId = @eid; SET @nr = @@ROWCOUNT;
+DELETE FROM TsDynDataEntity WHERE EntityId = @eid; SET @ne = @@ROWCOUNT;
+SET @nt = 0;
+IF @tx IS NOT NULL AND NOT EXISTS (SELECT 1 FROM TsDynDataEntity
+        WHERE TransCreatedId = @tx OR TransModifiedId = @tx)
+BEGIN DELETE FROM TsDynDataTransaction WHERE TransactionId = @tx; SET @nt = @@ROWCOUNT; END
+SELECT @eid AS EntityId, @nd AS Dimensions, @nv AS Valeurs, @nr AS Relations,
+       @ne AS Entites, @nt AS Transactions;
+```
+
+À l'application, `eid` et `tx` sont **lus** dans la base par GUID (jamais recopiés à la main) ; `retour-arriere` sans `--appliquer` n'imprime que ce que la base porte réellement.
+
+## 8. Essai à blanc sur la base servie — **non fait ici**
+
+La base servie n'est pas joignable depuis ce siège : son `web.config` est détenu par web2. Ce qui peut être lancé **tel quel** dès que ce fichier est disponible, en lecture seule :
+
+```
+python -I tools/2471-p23-97-news-creation.py inventaire --config <web.config de la base servie>
+```
+
+Tant que P24-120 n'a pas fourni le GUID de l'article 8 et sa ligne de registre, `plan` sur la base servie **refusera** de construire le plan (registre incomplet) : c'est le comportement voulu — l'outil ne fabrique pas de contenu éditorial. Le `--remplissage` est réservé à la répétition, et il porte sa marque « non editorial » dans chaque valeur.
+
+## 9. Ce que l'outil ne prouve pas
+
+- La **sémantique 2sxc** des lignes écrites : un nom de colonne n'est pas un comportement ; seul un rendu servi le dira.
+- Le **rendu** de l'article 8 : aucune page n'est demandée, aucun HTTP.
+- Qu'une création **par l'interface** 2sxc écrive exactement ces lignes (même compte, mêmes dimensions) — non comparé.
+- Le **schéma de la base servie** : seuls les compteurs et l'anatomie relevés par W2-71 en témoignent ; l'outil résout tout par nom, mais n'a pas tourné contre elle.
+- Le **retour arrière sur la base servie** : exercé en préproduction seulement.
+
+## 10. Reste à faire
+
+1. **P24-120** : GUID de l'article 8, 27 cellules du registre, décision sur les 5 scalaires et sur la catégorie (§4).
+2. **web2** : essai à blanc `inventaire` (puis `plan`) sur la base servie, avec le `web.config` de celle-ci.
+3. Quand 1 et 2 sont faits : la pose elle-même, par la lane qui détient la base servie, avec le retour arrière de §7 adapté à ses identifiants — et son exécution précédée d'un `retour-arriere` à blanc sur cette base.
+
+## 11. Correctifs du 2026-12-14 (contre-revue web2, #2602)
+
+web2 a relu l'outil le 2026-12-14 et mesuré quatre défauts. Les quatre sont traités ici ; le corps de la fiche ci-dessus n'est pas réécrit (c'est un journal daté), seule la phrase de §6 qui disait « aucune valeur dans le SQL » est **qualifiée** par ce qui suit.
+
+| Remarque | Défaut mesuré par web2 | Correctif | Contrôle |
+|---|---|---|---|
+| 1 | `inventaire` comptait les lignes **supprimées logiquement** comme vivantes : base servie 12 vivantes + 4 supprimées (`9383, 9411, 9412, 10079`), 1 catégorie supprimée (`9503`) — l'inventaire aurait annoncé 16 et 6 | les deux SELECT demandent `e.TransDeletedId` ; `compte_vivantes` rend (vivantes, supprimées) et l'affichage dit les deux ; une colonne absente **lève** au lieu de rendre 0 | 3 contrôles sur `compte_vivantes` + 1 contrôle statique que les deux SELECT demandent la colonne |
+| 2 | l'auto-test restait **26/26** sous trois mutations : `Rollback`→`Commit` dans le lecteur, garde retirée de `run_select`, `return 0` de `plan` retiré | 4 contrôles de câblage par AST (`run_select` commence par `verifie_select_seuls` ; la branche `plan` de `main` finit par `return` ; `PS_LECTEUR` porte `Rollback()` et pas `Commit(` ; `PS_ECRIVAIN` porte `Rollback` et la condition `-eq "commit"`) | les trois mutations rejouées sur des copies de l'outil : **41/41 → 40/41** chacune, rougie par **le** contrôle nommé qui la vise ; la copie intacte reste 41/41 |
+| 3 | l'UrlKey `fr` était interpolée dans le lot de lecture `etat_des_lieux` (`AND v.Value = '…'`) **avant** `valide_registre` : une valeur `x'; SELECT 1 AS injection --` était acceptée (8 lots) ; même forme pour `--source-guid`, jamais vérifié | `valide_urlkey` appelée **dans** `charger_registre` (donc avant tout SQL) ; `valide_identifiants` vérifie `--guid` et `--source-guid` par `_RE_GUID` avant la connexion | UrlKey piégée refusée au chargement (unitaire **et** de bout en bout par un CSV dérivé de la fixture), source-guid piégé refusé, source-guid par défaut accepté, + 2 contrôles de câblage |
+| 4 | contrôle rouge `Sorted insertion contract` : la rangée P23-97 était dans la table historique, **hors** de la section balisée `grain-fiches` | rangée retirée de la table historique (ligne 130, 1 970 caractères) et réinsérée dans la section balisée par `458-p24-97-insert.py index-row` (slot `1d`) | `458-p24-97-insert.py check docs/dnn-localization/README.md` : **VERT** |
+
+Mesures du correctif : auto-test **41/41** (26 → 41, +15 contrôles), hors ligne, std-lib ; les trois mutations de la remarque 2 rejouées sur des copies dans le répertoire de travail (script de rejeu hors dépôt, seul le résultat est cité) ; rien n'est exécuté par la CI pour cet outil — l'auto-test reste lancé à la main, comme avant.
+
+Ce que ce correctif **ne fait pas** : il ne lance pas `inventaire` sur la base servie (son `web.config` reste chez web2, §8) ; les compteurs « vivantes / supprimées » de cette base sont donc **rapportés** par la contre-revue, pas re-mesurés ici ; il n'ajoute aucun job CI ; il ne change pas la forme du plan, du lot d'écriture ni du retour arrière.

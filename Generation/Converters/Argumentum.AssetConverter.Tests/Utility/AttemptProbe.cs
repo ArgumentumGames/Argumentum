@@ -350,6 +350,23 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// <summary>How many connections the bench has accepted when the reading was taken.</summary>
 		public int BenchAccepted { get; set; }
 
+		/// <summary>
+		/// Whether this reading contradicts no seat an absence name may describe — a connection the
+		/// bench ACCEPTED and did not read. That seat exists only for an accepted attempt, so a
+		/// reading taken while attempt N is in flight is faithful when the bench has already accepted
+		/// the N-1 attempts before it. The attempt in flight is accepted or not yet: the client may
+		/// not have connected, the kernel may still be shaking hands, or it may have completed the
+		/// handshake while the bench's accept thread has not returned — Established and not
+		/// accepted, the state the control of the accept gate provokes and reads.
+		/// The rule reads NO row of the TCP table. Until the bench accepts, the table shows the
+		/// client's own connection exactly as it would show any other, so a row cannot attribute: it
+		/// reads the bench's own count of acceptances instead, which only grows.
+		/// Measured on CI on 2026-12-13 22:37Z (run 49173020519): the +2 s sample of that runner read
+		/// no connection and no acceptance while the attempt was in flight, and the +5 s sample read
+		/// the bench's accepted connection — 2 TCP rows for ONE acceptance, its two ends.
+		/// </summary>
+		public bool SeesOnlyTheBenchSeat => BenchAccepted >= Attempt - 1;
+
 		/// <summary>Whether the client was held before it reached the network at that instant.</summary>
 		public bool ClientHeld { get; set; }
 		public int ClientThreadId { get; set; }

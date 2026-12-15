@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 r"""Batterie de mutants de l'instrumentation transport (P24-108, #2499).
 
-    python -I tools/2499-p24-108-mutant-battery.py                # les vingt-deux mutants
+    python -I tools/2499-p24-108-mutant-battery.py                # les vingt-trois mutants
     python -I tools/2499-p24-108-mutant-battery.py --ids M1,M4    # une sélection
 
 CE QUE C'EST
@@ -76,8 +76,28 @@ s'y ajoutent, en deux familles nouvelles :
     de son acceptation — tué par C14. Le témoin LIT le grand-livre : son rouge est attendu.
 Les mutants d'INSTRUMENT (M1 à M13) gardent leur règle entière — contrôle nommé rouge ET
 aucun test préexistant rouge —, et la campagne la rejoue sur chacun : le témoin ne doit pas
-avoir appris à dépendre d'un instrument pour son verdict. La campagne compte vingt tests
-et vingt-deux mutants.
+avoir appris à dépendre d'un instrument pour son verdict. À l'issue de cette extension, la
+campagne connaissait vingt tests de la classe et vingt-deux mutants.
+
+EXTENSION DU 2026-12-14 (occurrence du 2026-12-13 22:37Z, #2499 — l'attribution d'une lecture)
+----------------------------------------------------------------------------------------------
+La tête `a835e152` de #2591 a rougi `build (Release)` sur un runner où le client n'avait pas
+encore joint le banc à +2 s : C11 exigeait une acceptation dans CHAQUE prélèvement de la sonde,
+et la lecture de +2 s (« no connection to port 57820 … 0 connection(s) accepted ») l'a fait
+rougir alors qu'elle était fidèle — la tentative était en vol, la connexion n'existait pas
+encore. Le siège est déclaré PAR CONSTRUCTION par `server.ConnectionCount` dans C11 ; la règle
+(`ProbeReading.SeesOnlyTheBenchSeat`) ne lit AUCUNE ligne de la table TCP : entre la poignée de
+main, que le noyau conclut, et le retour de l'`accept()` du banc, la connexion du client y est
+`Established` sans acceptation (C9 provoque cet état), identique à toute autre — une ligne
+n'attribue rien. Elle lit le compte d'acceptations du banc, qui ne fait que croître : toute
+tentative antérieure à celle en vol a été acceptée ; celle en vol est acceptée ou pas encore.
+C15 la lit sur les littéraux exacts de l'occurrence (+2 s : 0 connexion, 0 acceptée ; +5 s : 2
+lignes TCP, 1 acceptée — les deux extrémités d'UNE connexion), sur les états d'une tentative en
+vol pas encore acceptée (poignée de main en cours, `Established` sans acceptation) et sur son
+refus (une tentative antérieure jamais acceptée). M24 rétablit la forme qui sur-promettait
+(`Attempt == 1 && BenchAccepted == 1` sur chaque lecture) — tué par C15, sans qu'aucun test
+préexistant ne rougisse : l'instrument ne change pas le téléchargement sous test. À l'issue de
+cette extension, la campagne compte vingt et un tests de la classe et vingt-trois mutants.
 
 COMMENT ÇA JOUE
 ---------------
@@ -109,14 +129,14 @@ COMMENT ÇA JOUE
    absent ou échoue, elle le dit et continue — un instrument incapable de mesurer
    n'invente pas de refus.
 5. Témoin : la copie NON mutée est construite et jouée. Le TRX doit porter exactement les
-   vingt tests que la batterie connaît par leur nom — un test inconnu, un test attendu
+   vingt et un tests que la batterie connaît par leur nom — un test inconnu, un test attendu
    absent, ou un seul rouge, et la campagne s'arrête. Un banc rouge ne prouve rien.
 6. Chaque mutant est un remplacement d'octets exact : il remplace la RÉGION octet-exacte
    de l'origine désignée par l'ancre, et prend les fins de ligne de cette région. Après
    son build, la DLL qui PORTE le mutant doit être plus récente que la source mutée,
    sinon le mutant n'a jamais quitté le fichier source.
 7. Un mutant est TUÉ quand le test nommé est rouge, et :
-     - INSTRUMENT (M1 à M13) : quand aucun test préexistant ne l'est — les rappels de
+     - INSTRUMENT (M1 à M13, M24) : quand aucun test préexistant ne l'est — les rappels de
        l'observateur sont de la déclaration, ils ne peuvent pas changer le téléchargement
        sous test ;
      - LOGIQUE (M14 à M16) : le test nommé est un test préexistant, son rouge EST la mise
@@ -150,8 +170,9 @@ CODES DE SORTIE
 CONDITION D'EXÉCUTION
 ---------------------
 Locale, SDK .NET 9 requis. Durée mesurée : ~19 min (1 140 s le 2026-12-13 : témoin +
-vingt-deux mutants, un build incrémental et un passage de la classe chacun, mesure prise
-avant que la campagne ne retire son miroir). Non câblée en CI : le workflow Python
+vingt-deux mutants ; 1 128 s le 2026-12-14 : témoin + vingt-trois mutants — un build
+incrémental et un passage de la classe chacun, mesure prise avant que la campagne ne
+retire son miroir). Non câblée en CI : le workflow Python
 n'exécute que du std-lib sans artefact, et `build.yml` joue déjà la classe non mutée à
 chaque PR — la campagne complète est une commande locale, comme #2173 W2-44.
 
@@ -210,7 +231,10 @@ PREEXISTANTS = {
 # plus les deux de sa suite du 2026-12-12 (C5, C6 — voir l'extension en tête de fichier),
 # plus les trois de P24-119 (C7 le garde de la patience, C8, C9 et C10 les contrôles de la sonde),
 # plus les quatre du correctif a (C11 la tentative absente nommée, C12 le plafond, C13 le témoin
-# qui applique le plafond, C14 la requête lue en retard jouée sur l'entrée de sa tentative).
+# qui applique le plafond, C14 la requête lue en retard jouée sur l'entrée de sa tentative),
+# plus C15, l'attribution d'une lecture : toute tentative antérieure à celle en vol a été
+# acceptée par le banc ; celle en vol est acceptée ou pas encore (l'occurrence du 2026-12-13
+# 22:37Z, lue sur ses littéraux).
 CONTROLES = {
     "DownloadTrace_ProvokedHold_ShowsWhereTheTimeWent": "C1",
     "DownloadTrace_ProvokedFailures_CarryTheInnerException": "C2",
@@ -226,6 +250,7 @@ CONTROLES = {
     "AbsentAttemptCeiling_ToleratesOneAbsence_AndNamesTheSecondAsBeyondIt": "C12",
     "DroppedConnectionWitness_RefusesASecondAttemptAbsentInTheSameRun": "C13",
     "FlakyServer_BooksARequestToTheAttemptItsConnectionWasAcceptedFor": "C14",
+    "ProbeReading_SeesOnlyTheBenchSeat_OnTheSlowRunnerReadings": "C15",
 }
 
 # Les tests préexistants qui TUENT, sous l'étiquette que la fiche du correctif a leur donne.
@@ -346,6 +371,14 @@ MUTANTS = [
      "ancre": b"if (_scriptByAttempt.Length > 0)",
      "mutant": b"if ((announcedAttempt = _announcedAttempt) >= 0 && _scriptByAttempt.Length > 0) "
                b"// M23: stamped when the request is read, not when the connection was accepted"},
+    # --- occurrence du 2026-12-13 22:37Z (#2591, build (Release) rouge) : la lecture d'un
+    # relevé antérieur à la connexion était déclarée infidèle. C15 lit les littéraux exacts de
+    # cette occurrence ; M24 rétablit la forme d'avant le correctif, qui exigeait une
+    # acceptation dans CHAQUE prélèvement.
+    {"id": "M24", "fichier": "sonde", "controle": "C15",
+     "mensonge": "une lecture qui voit la tentative encore sans connexion est déclarée infidèle",
+     "ancre": b"public bool SeesOnlyTheBenchSeat => BenchAccepted >= Attempt - 1;",
+     "mutant": b"public bool SeesOnlyTheBenchSeat => Attempt == 1 && BenchAccepted == 1; // M24: every sample must carry an acceptance"},
 ]
 
 
@@ -536,7 +569,7 @@ def jouer_classe(miroir: Path, etiquette: str) -> tuple:
 
 
 def perimetre(verdicts: dict, etiquette: str) -> dict:
-    """Réconcilie le TRX avec les vingt tests que la batterie connaît, un à un."""
+    """Réconcilie le TRX avec les vingt et un tests que la batterie connaît, un à un."""
     inconnus = sorted(set(verdicts) - ATTENDUS)
     absents = sorted(ATTENDUS - set(verdicts))
     if inconnus or absents:
