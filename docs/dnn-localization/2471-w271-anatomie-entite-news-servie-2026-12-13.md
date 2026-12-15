@@ -175,12 +175,16 @@ base en porte **32 valeurs**. Les **5 champs manquants au registre** sont `Date`
 entrefilet, pas une cellule). Une création pilotée par le seul registre produirait une entité complète en
 langues mais **sans dates ni visibilité dans le temps** — à compléter côté P24-120 ou à décider.
 
-**Le contenu, et pas seulement les champs (mesuré le 2026-12-14) :** les 16 cellules `Teaser` et `Content` du
-registre ont toutes changé au merge de P24-100 (#2571, `c18dd522`, 11/12) et n'ont pas bougé depuis ; **aucune
-n'est égale à ce que sert la base** — 15 longueurs sur 16 diffèrent (`Teaser` en garde la même, 381 c.), et les
-8 `Content` diffèrent aussi de contenu (sha256[:16] du registre ≠ celui du relevé). Pour ces 16 cellules, le
-registre et la base servent donc deux textes différents : un `plan` piloté par le registre écrira autre chose
-que ce que ce relevé mesure dans la base.
+**Le contenu, et pas seulement les champs (mesuré le 2026-12-14 ; précision du 14/12 au soir, §11) :** les 16
+cellules `Teaser` et `Content` du registre ont toutes changé au merge de P24-100 (#2571, `c18dd522`, 11/12) et
+n'ont pas bougé depuis. Comparées à ce que sert la base : **15 cellules sur 16 diffèrent par la longueur**
+(`Teaser` en garde la même, 381 c.) et **9 sur 9 par l'empreinte** — les 8 `Content` et `Teaser` fr, seules
+cellules pour lesquelles ce relevé porte un sha256[:16] (celui du registre ≠ celui du relevé). La 16ᵉ,
+`Teaser` en, a la même longueur (381 c.) et pas d'empreinte côté base : qu'elle diffère **s'en déduit** — sa
+cellule a changé à `c18dd522`, et la base sert le texte d'avant sur les 9 cellules empreintées — elle ne se
+lit pas directement mais **par inférence**. Pour ces 16 cellules, le registre et la base servent donc deux
+textes différents : un `plan` piloté par le registre écrira autre chose que ce que ce relevé mesure dans la
+base.
 
 ## 8. Ce que ce relevé ne prouve pas
 
@@ -195,16 +199,23 @@ que ce que ce relevé mesure dans la base.
 ## 9. Reproduire
 
 ```bash
-python -X utf8 -I tools/2471-w271-news-anatomy.py --selftest    # 73/73, hors ligne
+python -X utf8 -I tools/2471-w271-news-anatomy.py --selftest    # 112/112, hors ligne (§11)
 python -X utf8 -I tools/2471-w271-news-anatomy.py releve \
   --config <web.config servi> --out <répertoire hors dépôt et hors arbre servi>
+# témoins du selftest : copies mutées, hors ligne (§11)
+python -X utf8 -I tools/2471-w273-temoins.py --outil tools/2471-w271-news-anatomy.py \
+  [--avant <git show bfe71be2:tools/2471-w271-news-anatomy.py>]   # TEMOINS: 20/20 conformes
 ```
 
 Lecture seule par construction : tout SQL passe par la garde `select_seul` (un `SELECT` par lot, refus avant
-la base — 16 cas de lots d'auto-test, 13 refus et 3 acceptations), et le lecteur ouvre une transaction
-`READ UNCOMMITTED` **toujours annulée** (`finally`), jamais commitée. Le contrôle par mutation (28 mutations
-sur copies, 28 rouges attendus) couvre garde, lecteur, réduction, porte de sortie et résolution de tables —
-banc non versionné : il n'est pas rejouable depuis le dépôt, et les 28 rouges sont la mesure de son auteur.
+la base — **33 cas de lots d'auto-test, 28 refus et 5 acceptations** depuis le 14/12, §11 : commentaires,
+`OPENQUERY`/`OPENROWSET`, `NEXT VALUE FOR` et `GO` seul sur sa ligne refusés en plus), et le lecteur ouvre une
+transaction `READ UNCOMMITTED` **toujours annulée** (`finally`), jamais commitée. L'auto-test exerce aussi
+`run_query` (faux processus), le script du lecteur joué **tel quel dans PowerShell sur une connexion factice**
+(l'annulation est vue dans le journal de la connexion, pas seulement lue dans le texte) et `releve` entier
+sur des réponses factices (28 lots). Depuis le 14/12 les témoins par mutation sont **versionnés**
+(`tools/2471-w273-temoins.py`, 20 copies, 20 conformes) : le banc de 28 mutations du 13/12, non versionné,
+n'est plus la seule mesure des rouges.
 La porte `--out` refuse un chemin réseau, l'arbre servi et le dépôt — le relevé ne s'écrit jamais là où il
 pourrait être publié par accident.
 
@@ -216,6 +227,10 @@ blanc `inventaire` (puis `plan`) sur la base servie, avec le `web.config` de cel
 `0fdc38098c36e958`, mtime `2026-12-10T00:09:18Z`, inchangés d'un bout à l'autre). **Outil essayé :** blob
 `92ca5d7d17099a033d3352791a169aca5f044e8c` (tête `46f465bc` de la PR #2602 ; octets contrôlés par
 `git hash-object` sur une copie, la PR n'étant pas fusionnée). Aucune écriture, aucun geste sur le site.
+
+**Tête de #2602 depuis :** `80876710` (04:56Z), puis `8a7e481f` (mesuré le 14/12 18:32Z) — la mesure du §10.1
+porte sur le blob `92ca5d7d`, et le §10.3 (26/26 de l'auto-test de l'outil sous trois mutations) est daté de
+ce même blob : **à relire après la fusion de #2602**, à ne pas tenir pour l'état actuel de l'outil P23-97.
 
 ### 10.1 Ce que l'outil rend
 
@@ -283,3 +298,51 @@ C'est une remarque de revue passée sur la PR #2602 — aucun défaut constaté 
 `plan --remplissage`, `repetition` et `retour-arriere` sur la base servie : non assignés, et le doc §8 de P23-97
 réserve `--remplissage` à la répétition. Le plan complet (11 + 21 valeurs sur les identités de cette base) reste
 à produire quand P24-120 fournit le GUID de l'article 8 et sa ligne de registre.
+
+## 11. Incrément du 2026-12-14 — garde durcie, auto-test étendu, témoins versionnés (W2-73)
+
+Suite de la contre-revue po-2024 du 14/12 (06:19Z puis 10:58Z) : points D, E, F, la ligne du §10 et la
+précision du §7 sur la 16ᵉ cellule (`Teaser` en, « par inférence »). **Tout est hors ligne** (aucune base,
+aucun réseau) ; aucune mesure de la base n'est refaite ici.
+
+**D — la garde `select_seul` refuse aussi ce qu'un `SELECT` seul peut cacher :** commentaire (`--`, `/*`,
+`*/`), appel à un serveur lié (`OPENQUERY`, `OPENROWSET`, `OPENDATASOURCE`, `OPENEXECUTE`), lecture d'une
+séquence (`NEXT VALUE FOR`), `GO` seul sur sa ligne — cherchés hors littéraux, les commentaires refusés
+**avant** cette lecture (une apostrophe dans un commentaire désoriente la lecture des littéraux : c'est là
+qu'un `DELETE` se cachait). Un mot ou un appel dans une chaîne SQL reste accepté (`N'UPDATE'`,
+`N'OPENQUERY(…)`).
+
+**E — l'auto-test couvre les trous mesurés par po-2024 :**
+
+- **33 lots : 28 refus, 5 acceptations** — dont les **9 lots sans `SELECT` ni mot d'écriture** que la seule
+  clause d'entrée refuse (`PRINT`, `WAITFOR DELAY`, `SET IDENTITY_INSERT`, `DBCC CHECKIDENT`, `KILL`,
+  `CHECKPOINT`, `SHUTDOWN`, `SET TRANSACTION ISOLATION LEVEL`, `DECLARE @t TABLE`) et les **6 lots piégés**
+  que la garde du 13/12 acceptait (2 commentaires, `OPENQUERY`, `OPENROWSET`, `NEXT VALUE FOR`, `GO`) ;
+- **`run_query`** exercée (faux processus : lignes vides ignorées, `NULL` distinct), puis le script du lecteur
+  joué **tel quel dans PowerShell** sur une connexion factice — 7 cas : ordre connexion → transaction
+  `ReadUncommitted` → commande, lot lié à la transaction (timeout 600), annulation après lecture, connexion
+  fermée, `NULL` vs chaîne vide, puis l'échec (annulation et fermeture quand même, arrêt qui le dit et non
+  liste vide, mot de passe masqué dans le message) ;
+- **`releve` entier sur réponses factices** (28 lots) : entité/type/valeurs/langues, `CONVERT` du GUID dans un
+  seul lot, deux `LEFT JOIN`, tri `SortOrder` seulement quand le census le porte, `Owner`/`User` par leur
+  forme, date ISO, relation et cible, module retenu par l'app et le groupe, tables DNN par le préfixe lu dans
+  `sys.tables`, dossier servi mesuré fichier par fichier, les 15 sections du rapport, section refusée rendue
+  `{"ERREUR": …}` et non `[]`, zéro entité → arrêt `AUCUNE ENTITE` et non dossier vide.
+
+**F :** imports `csv` et `io` retirés (0 occurrence).
+
+**Mesures (14/12, hors ligne).** `--selftest` : **112/112, rc 0** (73/73 sur la tête de master `bfe71be2`).
+Témoins versionnés `tools/2471-w273-temoins.py` : **20 copies, 20 conformes, rc 0** (chaque copie sous
+`<dossier>/NN/tools/`, avec `458-eav-content-export.py`). Trois mutations montrent ce que l'outil d'avant ne
+voyait pas — sur lui, 73/73 et 0 ECHEC ; sur l'outil éprouvé : clause d'entrée retirée **17**, annulation
+morte `if ($false) { $tx.Rollback() }` **3** (son épinglage texte restait vert), échec de lecture rendu liste
+vide **1**. Autres mutants de l'outil éprouvé : refus des commentaires retiré 3, serveur lié 3, séquence 2,
+`GO` 2, section rendue vide 1, `AUCUNE ENTITE` retiré 1, `CONVERT` retiré 1, `LEFT JOIN` → `JOIN` 1, tri
+retiré 1, `COMMIT` au lieu d'annulation 3, masque retiré 2, `User`/`Owner` en clair 2.
+
+**Ce que ces mesures ne prouvent pas.** La base servie (aucun relevé rejoué ici), le rendu, l'effet d'une
+écriture. La connexion factice n'est pas SQL Server : elle vérifie l'ordre des appels et les effets du script
+du lecteur, pas la sémantique de `BeginTransaction` côté serveur. Les autres survivantes « détails » listées
+par po-2024 (entrée `zh-CN`, `resolve()`, délai du lecteur, mode et seuil par défaut, table vide) n'ont pas
+été re-mutées ici ; les deux écarts de sa fabrication (coupe de profondeur d'`arbore`, racine du dépôt tuée
+par `FileNotFoundError`) ne sont pas traités davantage.
