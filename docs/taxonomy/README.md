@@ -5,10 +5,10 @@
 Ce dossier ne fait que grossir : chaque chantier y dépose ses rapports datés, ses
 annotations CSV et ses scripts compagnons. Rien ne s'y supprime — chaque fichier
 est une pièce. Ce README **est** l'index de record du dossier depuis le 23/11/2026 :
-il cite les **172 fichiers** suivis, à travers les tranches **#498** (65), **#141**
+il cite les **173 fichiers** suivis, à travers les tranches **#498** (65), **#141**
 (21), **#499** (37), **#847** (15), **#202**, **#299**, **#986** et les cinq
-documents non numérotés (9), puis **#192** (8), **#497** (9), **#600** (5) et
-**#2438** (2). La
+documents non numérotés (9), puis **#192** (8), **#497** (9), **#600** (5),
+**#2438** (2) et **#2539** (1). La
 marque d'index a été posée avec la **dernière** tranche, conformément à
 [`docs/agents/consolidation.md`](../agents/consolidation.md) (§ *Procedure* :
 « Add the marker last »). À partir de maintenant **la CI tient la complétude** :
@@ -540,4 +540,5 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `dd` | [`2539-grammaire-liens-transverses-2026-12-15.md`](2539-grammaire-liens-transverses-2026-12-15.md) | 2026-12-15 | `current` | La grammaire des liens transverses : 37 propriétés candidates sur les 8 verbes (3 admises avec requête, compte, témoins et rétrogradation ; 1 en file d'attente ; 4 non observables ; 29 réfutées), les obstructions avec leurs liens violants, mesure de contrôle des Vertus — aucune cellule CSV modifiée. |
 <!-- grain-fiches:end -->
