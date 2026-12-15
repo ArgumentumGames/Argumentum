@@ -818,32 +818,44 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Proposition + vote 2sxc types (#2580)
-        # 26 cas std-lib, hors ligne ; 43 mutants joues par --mutants (etape suivante). Aucun cas n'ouvre de connexion : le web.config factice pointe sur un port ferme.
+        # Cas std-lib, hors ligne ; le compte des cas et des mutants se lit dans la suite (--contrat, etape suivante). Aucun cas n'ouvre de connexion : le web.config factice pointe sur un port ferme.
         run: python -I tools/test_2580-types-proposition-vote.py
 
-      - name: Inverse control (#2580) - quarante-trois mutants, chacun doit allumer une suite
+      - name: Inverse control (#2580) - each mutant must turn a suite red
         # Chaque mutant est applique a une COPIE de l'outil, hors de tout depot, puis la suite
         # et l'auto-test de l'outil sont rejoues. Familles couvertes : lots de pose et de retour
         # arriere (presence par nom, comptes d entites et de champs, historique, usage des
         # valeurs et des relations, ligne de transaction), comparateur (champs modifies, types
         # nouveaux, renomme, disparu, hors types, bloc PROBLEME du lecteur, en-tete retapee),
         # gardes de lecture (filtre des mots d ecriture, parametres, SET NOCOUNT ON, colonnes et
-        # declencheurs, refus sans feu vert, « rien fait » sans --appliquer), et l'ORDRE des
-        # appels (compilation avant le commit, repetition avant la pose, feu vert avant tout).
+        # declencheurs, refus sans feu vert, « rien fait » sans --appliquer), l'ORDRE des
+        # appels (compilation avant le commit, repetition avant la pose, feu vert avant tout),
+        # et les gardes de P23-99 (feu vert du retour arriere applique, provenance de la pose,
+        # marque d'une pose, garde d'interpolation sans seuil).
         # Un mutant qui ne rend pas un controle rouge NOMME n'est pas compte tue : un echec de
-        # syntaxe ne tue pas. Le compte final est epingle ICI, hors de l'outil : un mutant
-        # ajoute ou retire rougit ce pas, et la ligne s'update dans le meme commit.
+        # syntaxe ne tue pas.
+        # UNE SEULE SOURCE POUR LES COMPTES (P23-99) : la suite les publie (--contrat) et ce
+        # pas les lit. Ici ne vivent que des PLANCHERS anti-effondrement, jamais des comptes :
+        # un mutant ajoute ne touche pas a ce fichier. Un plancher se releve dans le meme
+        # commit qu'une garde ajoutee, pour qu'un mutant perdu APRES COUP rougisse ici.
         shell: bash
         run: |
+          contrat=$(python -I tools/test_2580-types-proposition-vote.py --contrat)
+          cas=$(python -c 'import json, sys; print(json.loads(sys.argv[1])["cas"])' "$contrat")
+          mutants=$(python -c 'import json, sys; print(json.loads(sys.argv[1])["mutants"])' "$contrat")
+          echo "contrat publie par la suite : $contrat"
+          # Planchers : comptes mesures le 2026-12-14 en local (P23-99).
+          test "$cas" -ge 32
+          test "$mutants" -ge 51
           python -I tools/test_2580-types-proposition-vote.py --mutants > mutants.log 2>&1
           rc=$?
           tail -3 mutants.log
           test $rc -eq 0
-          grep -q "BATTERIE : 43 mutants joues, 43 tues" mutants.log
+          grep -q "BATTERIE : $mutants mutants joues, $mutants tues" mutants.log
           # Le detail n'est pas muet : la batterie imprime, pour chaque mutant tue, le nom du
           # cas qui l'a tue -- unittest l'ecrit sur l'erreur standard. Au moins une ligne de
           # cas rouge par mutant tue.
-          test "$(grep -c '^  FAIL:' mutants.log)" -ge 43
+          test "$(grep -c '^  FAIL:' mutants.log)" -ge "$mutants"
 
 # --- slots 78-7b ---
 # --- slots 7c-7f ---
