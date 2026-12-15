@@ -8,11 +8,14 @@ journal, ses relations, et ses liens de rendu (reglages 2sxc du module, onglet, 
 localises, groupe de contenu, vue). C'est la mesure demandee a P23-97 pour reproduire la
 forme quand il dessinera la creation de l'entite de l'article 8.
 
-Lecture seule PAR CONSTRUCTION :
+Lecture seule PAR CONSTRUCTION, et pour les lots que CE script construit :
   - tout SQL passe par `select_seul`, qui refuse, avant d'atteindre la base, tout lot qui
-    n'est pas un SELECT seul (auto-test : 13 refus et 3 acceptations, l.791-807) ;
+    n'est pas un SELECT seul ou qui porte un mot d'ecriture, un commentaire, un appel a un
+    serveur lie, la lecture d'une sequence, un `GO` (auto-test : la liste des lots, puis
+    `run_query` et `releve` sur des faux -- aucune base, aucun reseau) ;
   - le lecteur ouvre UNE transaction READ UNCOMMITTED et l'annule dans un bloc `finally` :
-    rien n'y est jamais commite ;
+    rien n'y est jamais commite (auto-test : le script du lecteur joue tel quel sur une
+    connexion factice, l'annulation est VUE, pas lue) ;
   - un seul SELECT par lot, un lot par processus ;
   - la sortie va hors depot et hors arbre servi (`--out`), jamais ailleurs.
 
@@ -38,11 +41,10 @@ l'effet d'une creation.
 """
 import argparse
 import collections
-import csv
+import copy
 import datetime
 import hashlib
 import importlib.util
-import io
 import json
 import os
 import pathlib
@@ -63,6 +65,17 @@ DIM_VERS_LANG = {"en-US": "en", "ru-RU": "ru", "pt-BR": "pt", "es-ES": "es",
 MOTS_ECRITURE = re.compile(
     r"\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|EXEC|EXECUTE|INTO|"
     r"GRANT|REVOKE|DENY|BACKUP|RESTORE|REINDEX)\b|\b(XP|SP)_", re.I)
+# Ce qu'un SELECT seul peut quand meme cacher ou faire : un commentaire (une apostrophe dedans
+# desoriente la lecture des litteraux : c'est la qu'un mot d'ecriture se cache), un appel a un
+# serveur lie (il execute ce qu'on lui passe), la lecture d'une sequence (elle l'avance), un
+# `GO` seul sur sa ligne (un lecteur qui le reconnait y voit deux lots). Cherches hors litteraux,
+# comme les mots d'ecriture.
+INTERDITS = (
+    ("un commentaire", re.compile(r"--|/\*|\*/")),
+    ("un appel a un serveur lie", re.compile(r"\bOPEN(?:QUERY|ROWSET|DATASOURCE|EXECUTE)\b", re.I)),
+    ("la lecture d'une sequence", re.compile(r"\bNEXT\s+VALUE\s+FOR\b", re.I)),
+    ("un separateur de lot", re.compile(r"(?im)^\s*GO\s*$")),
+)
 _RE_GUID = re.compile(r"[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
 _RE_MARQUE = re.compile(r"^[a-z0-9:;=,\-_./ \[\]]+$")
 _RE_DATE = re.compile(r"^(\d{2})/(\d{2})/(\d{4}) (\d{2}:\d{2}:\d{2})$")
@@ -105,6 +118,72 @@ finally {
 }
 """
 
+# Auto-test du lecteur : PS_LECTEUR est joue TEL QUEL, dans PowerShell, sur une connexion
+# factice. `New-Object` y est masque par une fonction du meme nom, qui ne substitue que
+# SqlConnection et rend tout le reste au cmdlet veritable. Rien n'est ouvert, rien n'est lu :
+# chaque appel a la connexion factice s'inscrit dans un journal, que l'auto-test relit.
+PS_CONNEXION_FACTICE = r"""
+$script:journal = Microsoft.PowerShell.Utility\New-Object 'System.Collections.Generic.List[string]'
+function New-Object {
+    param($TypeName, $ArgumentList)
+    if ($TypeName -ne 'System.Data.SqlClient.SqlConnection') {
+        return Microsoft.PowerShell.Utility\New-Object -TypeName $TypeName -ArgumentList $ArgumentList
+    }
+    $script:__tx = [pscustomobject]@{}
+    $script:__tx | Add-Member -MemberType ScriptMethod -Name Rollback -Value { $script:journal.Add('Rollback') }
+    $script:__tx | Add-Member -MemberType ScriptMethod -Name Commit -Value { $script:journal.Add('Commit') }
+    $script:__cmd = [pscustomobject]@{ Transaction = $null; CommandTimeout = 0; CommandText = '' }
+    $script:__rangees = Microsoft.PowerShell.Utility\New-Object 'System.Collections.Generic.List[object]'
+    $script:__rangees.Add(@('x', ''))
+    $script:__rangees.Add(@($null, ''))
+    $script:__rangee = -1
+    $script:__lecteur = [pscustomobject]@{ FieldCount = 2 }
+    $script:__lecteur | Add-Member -MemberType ScriptMethod -Name GetName -Value { param($i) return @('c1', 'c2')[$i] }
+    $script:__lecteur | Add-Member -MemberType ScriptMethod -Name Read -Value {
+        $script:__rangee++
+        return ($script:__rangee -lt $script:__rangees.Count)
+    }
+    $script:__lecteur | Add-Member -MemberType ScriptMethod -Name IsDBNull -Value {
+        param($i)
+        return ($null -eq $script:__rangees[$script:__rangee][$i])
+    }
+    $script:__lecteur | Add-Member -MemberType ScriptMethod -Name GetValue -Value {
+        param($i)
+        return $script:__rangees[$script:__rangee][$i]
+    }
+    $script:__lecteur | Add-Member -MemberType ScriptMethod -Name Close -Value { $script:journal.Add('lecteur ferme') }
+    $script:__cmd | Add-Member -MemberType ScriptMethod -Name ExecuteReader -Value {
+        $ligne = 'lot lu : ' + $script:__cmd.CommandText
+        $ligne = $ligne + ' ; timeout=' + $script:__cmd.CommandTimeout + ' ; lie=' + ($null -ne $script:__cmd.Transaction)
+        $script:journal.Add($ligne)
+        if ($env:W271_FAUSSE_LECTURE -eq 'echoue') {
+            $secret = [regex]::Match($env:W271_CS, '(?i)(?:password|pwd)\s*=\s*([^;]*)').Groups[1].Value
+            throw ('echec factice : mot de passe refuse = ' + $secret)
+        }
+        return $script:__lecteur
+    }
+    $conn = [pscustomobject]@{}
+    $conn | Add-Member -MemberType ScriptMethod -Name Open -Value { $script:journal.Add('ouverte') }
+    $conn | Add-Member -MemberType ScriptMethod -Name BeginTransaction -Value {
+        param($isolement)
+        $script:journal.Add('transaction ' + $isolement)
+        return $script:__tx
+    }
+    $conn | Add-Member -MemberType ScriptMethod -Name CreateCommand -Value {
+        $script:journal.Add('commande creee')
+        return $script:__cmd
+    }
+    $conn | Add-Member -MemberType ScriptMethod -Name Close -Value { $script:journal.Add('fermee') }
+    return $conn
+}
+try {
+@@LECTEUR@@
+}
+finally {
+    [System.IO.File]::WriteAllLines($env:W271_JOURNAL, [string[]]$script:journal)
+}
+"""
+
 
 # ------------------------------------------------------------------ lecture seule
 
@@ -112,10 +191,16 @@ def select_seul(run_query, sql):
     """N'accepte qu'un lot de lecture : NOCOUNT, puis UN SEUL SELECT (ou WITH).
 
     C'est par construction que ce script ne peut pas ecrire : le refus est pris AVANT
-    que le lot n'atteigne la base. Les mots cles d'ecriture sont cherches HORS
-    litteraux : un mot dans une chaine SQL (`N'UPDATE'`) n'est pas un mot d'ecriture.
+    que le lot n'atteigne la base. Les mots cles d'ecriture -- et tout ce que refusent les
+    motifs d'INTERDITS -- sont cherches HORS litteraux : un mot dans une chaine SQL
+    (`N'UPDATE'`) n'est pas un mot d'ecriture. Un commentaire est refuse AVANT cette lecture :
+    une apostrophe dans un commentaire ferait avaler au lecteur de litteraux le mot d'ecriture
+    qui suit. La lecture des litteraux n'est sure qu'une fois les commentaires ecartes.
     """
     hors = re.sub(r"N?'(?:[^']|'')*'", "''", sql)
+    for nom, motif in INTERDITS:
+        if motif.search(hors):
+            raise SystemExit(f"REFUS: {nom} dans un lot de lecture")
     lots = [s.strip() for s in hors.split(";") if s.strip()]
     if lots and re.sub(r"\s+", " ", lots[0]).upper() == "SET NOCOUNT ON":
         lots = lots[1:]
@@ -774,6 +859,7 @@ def rapport(R, n_verbatim):
 
 def selftest():
     ok = total = 0
+    vrai_run_query, vrai_subprocess_run = run_query, subprocess.run
 
     def attendu(nom, cond):
         nonlocal ok, total
@@ -788,37 +874,138 @@ def selftest():
         appels.append(sql)
         return [{"x": 1}]
 
-    for nom, sql, doit_passer in (
-        ("SELECT seul : accepte", "SET NOCOUNT ON;\nSELECT 1 AS x", True),
-        ("SELECT sous parenthese : accepte", "(SELECT 1 AS x)", True),
-        ("mot d'ecriture DANS un litteral : accepte", "SET NOCOUNT ON; SELECT N'UPDATE' AS mot", True),
-        ("deux SELECT : refuse (un lot, UN select)", "SELECT 1 AS x; SELECT 2 AS y", False),
-        ("NOCOUNT seul : refuse (un lot vide n'est pas une lecture)", "SET NOCOUNT ON;", False),
-        ("CTE + DELETE : refuse (commence par WITH, mais ecrit)", "WITH c AS (SELECT 1 AS a) DELETE FROM t", False),
-        ("UPDATE : refuse", "SET NOCOUNT ON;\nUPDATE TsDynDataValue SET [Value] = N'x'", False),
-        ("DELETE : refuse", "DELETE FROM TsDynDataEntity", False),
-        ("INSERT : refuse", "INSERT INTO TsDynDataValue (EntityId) VALUES (1)", False),
-        ("SELECT INTO : refuse", "SELECT * INTO t2 FROM t", False),
-        ("deux instructions : refuse", "SELECT 1 AS x; DROP TABLE t", False),
-        ("CTE + UPDATE : refuse", "WITH c AS (SELECT 1 AS a) UPDATE t SET a = 1", False),
-        ("EXEC : refuse", "EXEC sp_who", False),
-        ("TRUNCATE : refuse", "TRUNCATE TABLE t", False),
-        ("MERGE : refuse", "MERGE INTO t USING s ON t.a = s.a WHEN MATCHED THEN UPDATE SET a = 1", False),
-        ("DROP : refuse", "DROP TABLE t", False),
+    # (nom, lot, doit passer, debut du motif de refus attendu -- None quand le lot passe)
+    for nom, sql, doit_passer, motif in (
+        ("SELECT seul : accepte", "SET NOCOUNT ON;\nSELECT 1 AS x", True, None),
+        ("SELECT sous parenthese : accepte", "(SELECT 1 AS x)", True, None),
+        ("mot d'ecriture DANS un litteral : accepte", "SET NOCOUNT ON; SELECT N'UPDATE' AS mot", True, None),
+        ("deux SELECT : refuse (un lot, UN select)", "SELECT 1 AS x; SELECT 2 AS y", False, "le lot n'est pas un SELECT seul"),
+        ("NOCOUNT seul : refuse (un lot vide n'est pas une lecture)", "SET NOCOUNT ON;", False, "le lot n'est pas un SELECT seul"),
+        ("CTE + DELETE : refuse (commence par WITH, mais ecrit)", "WITH c AS (SELECT 1 AS a) DELETE FROM t", False,
+         "mot d'ecriture"),
+        ("UPDATE : refuse", "SET NOCOUNT ON;\nUPDATE TsDynDataValue SET [Value] = N'x'", False, "le lot n'est pas un SELECT seul"),
+        ("DELETE : refuse", "DELETE FROM TsDynDataEntity", False, "le lot n'est pas un SELECT seul"),
+        ("INSERT : refuse", "INSERT INTO TsDynDataValue (EntityId) VALUES (1)", False, "le lot n'est pas un SELECT seul"),
+        ("SELECT INTO : refuse", "SELECT * INTO t2 FROM t", False, "mot d'ecriture"),
+        ("deux instructions : refuse", "SELECT 1 AS x; DROP TABLE t", False, "le lot n'est pas un SELECT seul"),
+        ("CTE + UPDATE : refuse", "WITH c AS (SELECT 1 AS a) UPDATE t SET a = 1", False, "mot d'ecriture"),
+        ("EXEC : refuse", "EXEC sp_who", False, "le lot n'est pas un SELECT seul"),
+        ("TRUNCATE : refuse", "TRUNCATE TABLE t", False, "le lot n'est pas un SELECT seul"),
+        ("MERGE : refuse", "MERGE INTO t USING s ON t.a = s.a WHEN MATCHED THEN UPDATE SET a = 1", False,
+         "le lot n'est pas un SELECT seul"),
+        ("DROP : refuse", "DROP TABLE t", False, "le lot n'est pas un SELECT seul"),
+        # un commentaire : une apostrophe dedans desoriente la lecture des litteraux, et le mot
+        # d'ecriture se cache entre les deux apostrophes -- le lot ci-dessous n'en montre aucun
+        ("commentaire de ligne : refuse (un DELETE cache entre deux apostrophes de commentaire)",
+         "SELECT 1 -- a'b\nDELETE FROM t -- c'd'", False, "un commentaire"),
+        ("commentaire encadre : refuse (meme mecanisme)", "SELECT 1 /* a'b */ DELETE FROM t /* c'd' */", False,
+         "un commentaire"),
+        ("OPENQUERY : refuse (un serveur lie execute ce qu'on lui passe)",
+         "SELECT * FROM OPENQUERY(lnk, 'DELETE FROM t')", False, "un appel a un serveur lie"),
+        ("OPENROWSET : refuse (idem)", "SELECT * FROM OPENROWSET('SQLNCLI', 'Server=x;', 'DELETE FROM t')", False,
+         "un appel a un serveur lie"),
+        ("NEXT VALUE FOR : refuse (lire une sequence l'avance)", "SELECT NEXT VALUE FOR dbo.seq", False,
+         "la lecture d'une sequence"),
+        ("GO seul sur sa ligne : refuse (un lecteur qui le reconnait y voit deux lots)",
+         "SELECT 1 AS x\nGO\nPRINT 'x'", False, "un separateur de lot"),
+        ("un commentaire DANS un litteral : accepte (du texte, pas un commentaire)", "SELECT N'a -- b' AS t", True, None),
+        ("un appel a un serveur lie ecrit DANS un litteral : accepte", "SELECT N'OPENQUERY(lnk, ''x'')' AS t", True, None),
+        # sans SELECT ni WITH, sans aucun mot d'ecriture : seul « un lot commence par SELECT ou WITH » les refuse
+        ("PRINT : refuse (n'est pas un SELECT)", "PRINT 'en route'", False, "le lot n'est pas un SELECT seul"),
+        ("WAITFOR DELAY : refuse", "WAITFOR DELAY '00:00:05'", False, "le lot n'est pas un SELECT seul"),
+        ("SET IDENTITY_INSERT : refuse", "SET IDENTITY_INSERT dbo.t ON", False, "le lot n'est pas un SELECT seul"),
+        ("DBCC CHECKIDENT : refuse", "DBCC CHECKIDENT ('dbo.t', RESEED, 1)", False, "le lot n'est pas un SELECT seul"),
+        ("KILL : refuse", "KILL 55", False, "le lot n'est pas un SELECT seul"),
+        ("CHECKPOINT : refuse", "CHECKPOINT", False, "le lot n'est pas un SELECT seul"),
+        ("SHUTDOWN : refuse", "SHUTDOWN WITH NOWAIT", False, "le lot n'est pas un SELECT seul"),
+        ("SET TRANSACTION ISOLATION LEVEL : refuse", "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED", False,
+         "le lot n'est pas un SELECT seul"),
+        ("DECLARE @t TABLE : refuse", "DECLARE @t TABLE (a int)", False, "le lot n'est pas un SELECT seul"),
     ):
         avant = len(appels)
         try:
             select_seul(faux_run, sql)
-        except SystemExit:
-            passe = False
-        else:
-            passe = True
-        if passe != doit_passer:
-            attendu(nom, False)
-        else:
-            attendu(nom, len(appels) == avant or doit_passer)
+            vu = None
+        except SystemExit as e:
+            vu = str(e)
+        # accepte : le lecteur est atteint ; refuse : il ne l'est pas, et par la cause attendue
+        attendu(nom, (vu is None) == doit_passer and len(appels) == avant + int(doit_passer)
+                and (motif is None or (vu or "").startswith("REFUS: " + motif)))
         acceptes += int(doit_passer)
     attendu("un lot refuse n'atteint jamais le lecteur (les acceptes, oui)", len(appels) == acceptes)
+
+    # ---- run_query sur un faux processus : le fichier du lecteur, ses lignes vides
+    def faux_processus(argv, **kw):
+        pathlib.Path(kw["env"]["W271_JSONL"]).write_text('{"a": "1"}\n\n   \n{"b": null}\n', encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+    subprocess.run = faux_processus
+    try:
+        lignes = run_query("FIXTURE-SANS-BASE", "SELECT 1 AS x")
+    finally:
+        subprocess.run = vrai_subprocess_run
+    attendu("run_query : une ligne du lecteur = un dict ; les lignes vides sont ignorees ; NULL reste NULL",
+            lignes == [{"a": "1"}, {"b": None}])
+
+    # ---- le lecteur, joue TEL QUEL dans PowerShell sur la connexion factice : l'annulation est VUE
+    faux_cs = "Server=x;Database=y;User Id=u;Password=FIXTURE-PAS-UN-SECRET;objectQualifier=DNN_;"
+    vu_lecteur = {}
+
+    def jouer_lecteur(scenario, sql):
+        """run_query pour de vrai ; seul le script du lecteur est enveloppe par la connexion factice."""
+        with tempfile.TemporaryDirectory(prefix="w271-j-") as tmp:
+            journal = pathlib.Path(tmp) / "journal.txt"
+
+            def run_factice(argv, **kw):
+                argv = list(argv)
+                vu_lecteur["argv"] = argv
+                argv[-1] = PS_CONNEXION_FACTICE.replace("@@LECTEUR@@", argv[-1])
+                kw["env"] = dict(kw["env"], W271_JOURNAL=str(journal), W271_FAUSSE_LECTURE=scenario)
+                proc = vrai_subprocess_run(argv, **kw)
+                vu_lecteur["erreur"] = (proc.stderr or proc.stdout or "")[:400] if proc is not None else ""
+                return proc
+
+            subprocess.run = run_factice
+            try:
+                try:
+                    res = run_query(faux_cs, sql)
+                except SystemExit as e:
+                    res = e
+            finally:
+                subprocess.run = vrai_subprocess_run
+            if journal.is_file():
+                return res, journal.read_text(encoding="utf-8").splitlines()
+            # un journal absent n'est pas un journal vide : la cause est montree, pas remplacee
+            print("         connexion factice sans journal : " + str(vu_lecteur.get("erreur", "")).replace("\n", " | "))
+            return res, None
+
+    try:
+        res, journal = jouer_lecteur("reussit", "SELECT 1 AS x")
+    except OSError as e:
+        print(f"  ABSENT powershell ({type(e).__name__}) : le lecteur n'a pas ete joue sur la connexion factice")
+    else:
+        attendu("lecteur factice : la connexion factice a tenu son journal (PowerShell a joue le lecteur)",
+                journal is not None)
+        if journal is not None:
+            attendu("lecteur factice : passe a PowerShell sans profil, le script en argument",
+                vu_lecteur["argv"][:4] == ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
+                and len(vu_lecteur["argv"]) == 5)
+            attendu("lecteur factice : la transaction READ UNCOMMITTED s'ouvre apres la connexion, avant la commande",
+                    journal[:3] == ["ouverte", "transaction ReadUncommitted", "commande creee"])
+            attendu("lecteur factice : le lot passe tel quel, lie a la transaction, timeout 600",
+                    journal[3] == "lot lu : SELECT 1 AS x ; timeout=600 ; lie=True")
+            attendu("lecteur factice : la transaction est annulee apres la lecture, jamais commise ; la connexion fermee apres",
+                    journal[4:] == ["lecteur ferme", "Rollback", "fermee"])
+            attendu("lecteur factice : une ligne par rangee ; NULL et chaine vide restent distincts",
+                    res == [{"c1": "x", "c2": ""}, {"c1": None, "c2": ""}])
+            res, journal = jouer_lecteur("echoue", "SELECT 1 AS x")
+            attendu("lecteur factice : une lecture qui echoue annule la transaction et ferme la connexion quand meme",
+                    journal == ["ouverte", "transaction ReadUncommitted", "commande creee",
+                                "lot lu : SELECT 1 AS x ; timeout=600 ; lie=True", "Rollback", "fermee"])
+            attendu("lecteur factice : une lecture qui echoue est un arret qui le dit, jamais une liste vide ; "
+                    "le mot de passe du message est masque",
+                    isinstance(res, SystemExit) and str(res).startswith("lecture SQL echouee (rc=")
+                    and "FIXTURE-PAS-UN-SECRET" not in str(res) and "***" in str(res))
 
     longue = "<p>" + "abcdefghij" * 40 + "</p>"
     r = racte(longue, 240)
@@ -876,8 +1063,10 @@ def selftest():
             "LIKE 'TsDynData%'" in sql_census(["TsDynData"], ["DNN_Tabs"]) and "IN ('DNN_Tabs')" in sql_census([], ["DNN_Tabs"]))
 
     attendu("lecteur : transaction READ UNCOMMITTED", "ReadUncommitted" in PS_LECTEUR)
-    attendu("lecteur : annulation dans le finally, jamais de commit",
-            "finally" in PS_LECTEUR and "$tx.Rollback()" in PS_LECTEUR
+    lignes_ps = [l.strip() for l in PS_LECTEUR.splitlines()]
+    attendu("lecteur : annulation dans le finally, jamais de commit, sous la seule condition qu'une transaction soit ouverte",
+            "finally {" in lignes_ps
+            and lignes_ps[lignes_ps.index("finally {") + 1] == "if ($null -ne $tx) { $tx.Rollback() }"
             and re.search(r"\.Commit\(\)", PS_LECTEUR) is None and "XACT_ABORT" not in PS_LECTEUR)
     attendu("lecteur : la commande est liee a la transaction", "$cmd.Transaction = $tx" in PS_LECTEUR)
     attendu("lecteur : NULL et vide distincts", 'if ($reader.IsDBNull($i)) { $row[$names[$i]] = $null }' in PS_LECTEUR)
@@ -899,7 +1088,6 @@ def selftest():
     else:
         attendu("lecteur : se parse sans erreur sous PowerShell", ps.returncode == 0)
 
-    faux_cs = "Server=x;Database=y;User Id=u;Password=FIXTURE-PAS-UN-SECRET;objectQualifier=DNN_;"
     attendu("secret : la valeur du mot de passe est masquee dans un message d'erreur",
             masque_secret("login failed for password=FIXTURE-PAS-UN-SECRET", faux_cs)
             == "login failed for password=***")
@@ -996,6 +1184,165 @@ def selftest():
             langues_de([None]) == "sans dimension" and langues_de([]) == "sans dimension")
     attendu("langues_de : dimension resolue par ExternalKey, pas par identifiant",
             langues_de([(31, "en-US")]) == "en (`en-US`, 31)" and "31" in langues_de([(31, "xx-YY")]))
+
+    # ---- releve sur des reponses factices : le VRAI releve, la VRAIE garde, aucune base.
+    # Un lot sans reponse factice est une erreur : le releve a change, la fixture non.
+    def colonnes(table, noms):
+        return [{"tbl": table, "ord": str(i), "col": c, "typ": "nvarchar", "lg": "0", "nullable": "1",
+                 "defaut": "0"} for i, c in enumerate(noms, 1)]
+
+    G_APP, G_GROUPE, G_CIBLE = ("FEDCBA98-7654-3210-FEDC-BA9876543210", "11111111-2222-3333-4444-555555555555",
+                                "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")
+    CENSUS = (
+        colonnes("TsDynDataEntity", ("EntityId", "AppId", "ContentTypeId", "TargetTypeId", "Owner", "IsPublished",
+                                     "TransCreatedId", "TransModifiedId", "TransDeletedId", "EntityGuid"))
+        + colonnes("TsDynDataContentType", ("ContentTypeId", "Name"))
+        + colonnes("TsDynDataAttribute", ("AttributeId", "ContentTypeId", "StaticName", "Type", "SortOrder", "IsTitle"))
+        + colonnes("TsDynDataValue", ("ValueId", "EntityId", "AttributeId", "Value"))
+        + colonnes("TsDynDataValueDimension", ("ValueId", "DimensionId", "ReadOnly"))
+        + colonnes("TsDynDataDimension", ("DimensionId", "ExternalKey"))
+        + colonnes("TsDynDataTransaction", ("TransactionId", "Timestamp", "User"))
+        + colonnes("TsDynDataRelationship", ("AttributeId", "ParentEntityId", "ChildEntityId", "SortOrder"))
+        + colonnes("TsDynDataApp", ("AppId", "Name", "Guid"))
+        + colonnes("TsDynDataTargetType", ("TargetTypeId", "Name"))
+        + colonnes("TsDynDataHistory", ("HistoryId", "SourceId", "Operation"))
+        + colonnes("ModuleSettings", ("ModuleID", "SettingName", "SettingValue"))
+        + colonnes("TabModules", ("ModuleID", "TabID")) + colonnes("Modules", ("ModuleID", "ModuleDefID"))
+        + colonnes("ModuleDefinitions", ("ModuleDefID",)) + colonnes("Tabs", ("TabID", "TabName"))
+        + colonnes("TabSettings", ("TabID",)) + colonnes("TabUrls", ("TabID",))
+        + colonnes("Languages", ("LanguageID", "CultureCode")))
+    # (extrait qui designe le lot, lignes rendues) -- tout est factice, rien ne vient d'une base
+    REPONSES = (
+        ("%ModuleSettings'", [{"name": n} for n in NOMS_DNN]),
+        ("FROM sys.tables t", CENSUS),
+        ("SELECT * FROM TsDynDataEntity WHERE",
+         [{"EntityId": "101", "AppId": "7", "ContentTypeId": "9", "TargetTypeId": "1", "Owner": "dnn:userid=4242",
+           "IsPublished": "True", "TransCreatedId": "55", "TransModifiedId": "56", "TransDeletedId": None,
+           "EntityGuid": GUID_DEFAUT, "Json": None}]),
+        ("FROM TsDynDataContentType WHERE", [{"ContentTypeId": "9", "Name": "News"}]),
+        ("FROM TsDynDataAttribute a WHERE",
+         [{"AttributeId": "31", "ContentTypeId": "9", "StaticName": "Teaser", "Type": "String", "SortOrder": "2",
+           "IsTitle": "False"},
+          {"AttributeId": "30", "ContentTypeId": "9", "StaticName": "Title", "Type": "String", "SortOrder": "1",
+           "IsTitle": "True"}]),
+        ("WHERE v.EntityId IN (101)",
+         [{"ValueId": "501", "EntityId": "101", "AttributeId": "30", "Value": "Titre factice", "champ": "Title",
+           "champ_type": "String", "dim_id": None, "dim_ext": None, "dim_ro": None},
+          {"ValueId": "502", "EntityId": "101", "AttributeId": "30", "Value": "Fake title", "champ": "Title",
+           "champ_type": "String", "dim_id": "31", "dim_ext": "en-US", "dim_ro": "False"}]),
+        ("FROM TsDynDataDimension ORDER BY",
+         [{"DimensionId": "30", "ExternalKey": "fr-FR"}, {"DimensionId": "31", "ExternalKey": "en-US"}]),
+        ("FROM TsDynDataTransaction WHERE",
+         [{"TransactionId": "55", "Timestamp": "12/13/2026 00:49:58", "User": "dnn:userid=4242"},
+          {"TransactionId": "56", "Timestamp": "12/13/2026 00:52:10", "User": "Jean Factice"}]),
+        ("FROM TsDynDataTargetType WHERE", [{"TargetTypeId": "1", "Name": "Default"}]),
+        ("FROM TsDynDataHistory WHERE", []),
+        ("WHERE r.ParentEntityId IN (101)",
+         [{"AttributeId": "32", "ParentEntityId": "101", "ChildEntityId": "202", "SortOrder": "0", "champ": "Categories"}]),
+        ("LEFT JOIN TsDynDataEntity e ON e.EntityId = r.ParentEntityId", []),
+        ("ct.Name AS type, e.IsPublished AS publie",
+         [{"EntityId": "202", "type": "Category", "publie": "True", "g": G_CIBLE}]),
+        ("AS val, vd.DimensionId AS dim", [{"EntityId": "202", "champ": "Name", "val": "Évolution", "dim": None}]),
+        ("FROM TsDynDataApp WHERE", [{"AppId": "7", "Name": "Content", "Guid": G_APP}]),
+        ("COUNT(*) AS lignes", [{"publie": "True", "cible": "1", "lignes": "3", "guides": "3"}]),
+        ("ct.Name = 'ViewConfiguration'", []),
+        ("FROM ModuleSettings WHERE SettingName IN",
+         [{"ModuleID": "88", "SettingName": "TsDynDataApp", "SettingValue": G_APP},
+          {"ModuleID": "88", "SettingName": "TsDynDataContentGroup", "SettingValue": G_GROUPE},
+          {"ModuleID": "99", "SettingName": "TsDynDataApp", "SettingValue": G_CIBLE}]),
+        ("CONVERT(nvarchar(64), e.EntityGuid) IN (",
+         [{"EntityId": "303", "AppId": "7", "ContentTypeId": "9", "g": G_GROUPE}]),
+        ("FROM TabModules WHERE ModuleID IN", [{"ModuleID": "88", "TabID": "148"}]),
+        ("FROM Modules WHERE ModuleID IN", [{"ModuleID": "88", "ModuleDefID": "140"}]),
+        ("FROM ModuleDefinitions WHERE", [{"ModuleDefID": "140"}]),
+        ("FROM Tabs WHERE TabID IN", [{"TabID": "148", "TabName": "Onglet factice"}]),
+        ("FROM TabSettings WHERE", []),
+        ("FROM TabUrls WHERE", []),
+        ("WHERE v.EntityId IN (303)", []),
+        ("SELECT EntityId, Json FROM TsDynDataEntity WHERE", [{"EntityId": "303", "Json": None}]),
+        ("FROM Languages;", [{"LanguageID": "1", "CultureCode": "fr-FR"}]),
+    )
+
+    with tempfile.TemporaryDirectory(prefix="w271-f-") as tmp:
+        racine = pathlib.Path(tmp) / "servi"
+        (racine / "Portals" / "0" / "2sxc" / "Content").mkdir(parents=True)
+        (racine / "Portals" / "0" / "2sxc" / "Content" / "app.json").write_text(G_APP.lower(), encoding="utf-8")
+
+        def releve_factice(panne=None, vide=None, avec_tri=True):
+            lots = []
+            reponses = REPONSES if avec_tri else tuple(
+                (m, [r for r in rows if r.get("col") != "SortOrder"]) if m == "FROM sys.tables t" else (m, rows)
+                for m, rows in REPONSES)
+
+            def run_factice(cs, sql):
+                lots.append(sql)
+                if panne and panne in sql:
+                    raise SystemExit("REFUS factice: " + panne)
+                for marquer, lignes in reponses:
+                    if marquer in sql:
+                        return [] if vide and vide in sql else copy.deepcopy(lignes)
+                raise AssertionError("lot sans reponse factice : " + sql[:80])
+
+            g = globals()
+            g["run_query"] = run_factice
+            try:
+                return releve("FIXTURE-SANS-BASE", GUID_DEFAUT, 240, str(racine), 50), lots
+            finally:
+                g["run_query"] = vrai_run_query
+
+        R, lots = releve_factice()
+        attendu("releve factice : 28 lots, tous passes par la garde, aucun ne porte de commentaire "
+                "(c'est cette absence qui rend la lecture des litteraux sure)",
+                len(lots) == 28 and not any("--" in l or "/*" in l for l in lots))
+        if len(lots) != 28:
+            print(f"         lots vus : {len(lots)} (28 attendus) -- un lot nouveau n'a pas de reponse factice ?")
+        attendu("releve factice : l'entite, son type, ses valeurs et leur langue",
+                [e["EntityId"] for e in R["entites"]] == ["101"]
+                and R["types"] == [{"ContentTypeId": "9", "Name": "News"}]
+                and [(v["champ"], v["dim_ext"]) for v in R["valeurs"]] == [("Title", None), ("Title", "en-US")])
+        attendu("releve factice : le GUID passe par CONVERT(nvarchar(64), EntityGuid), dans UN seul lot",
+                sum(GUID_DEFAUT in l for l in lots) == 1
+                and f"CONVERT(nvarchar(64), EntityGuid) = '{GUID_DEFAUT}'" in lots[2])
+        attendu("releve factice : les valeurs gardent leurs deux LEFT JOIN (une valeur sans dimension reste une ligne)",
+                "LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId" in lots[5]
+                and "LEFT JOIN TsDynDataDimension d ON d.DimensionId = vd.DimensionId" in lots[5])
+        attendu("releve factice : les attributs sont tries quand le census porte SortOrder, pas autrement",
+                " ORDER BY a.SortOrder, a.AttributeId" in lots[4]
+                and not any("ORDER BY a.SortOrder" in l for l in releve_factice(avec_tri=False)[1]))
+        attendu("releve factice : Owner et User rendus par leur forme, jamais le texte ; la date en ISO",
+                R["entites"][0]["Owner"] == "dnn:userid=#### (lg=15)"
+                and [t["User"] for t in R["journal"]] == ["dnn:userid=#### (lg=15)",
+                                                          {"lg": 12, "sha256_8": sha("Jean Factice", 8)}]
+                and R["journal"][0]["Timestamp"] == "2026-12-13T00:49:58")
+        attendu("releve factice : une relation sortante se lit par sa cible et son titre",
+                [r["champ"] for r in R["relations"]["sortantes"]] == ["Categories"]
+                and R["relations"]["cibles"]["202"]["valeurs"] == [{"champ": "Name", "val": "Évolution", "dim": None}])
+        attendu("releve factice : module retenu par l'app ET par le groupe ; l'autre range parmi les non retenus",
+                R["modules_et_pages"]["retenus"][88]["par"] == "app+groupe"
+                and list(R["modules_et_pages"]["reglages_des_non_retenus"]) == ["99"]
+                and R["modules_et_pages"]["tabs"][0]["TabName"] == "Onglet factice")
+        attendu("releve factice : les tables DNN portent le prefixe lu dans sys.tables, jamais un prefixe suppose",
+                set(R["tables_dnn"]["lues"].values()) == set(NOMS_DNN)
+                and "FROM TabModules WHERE ModuleID IN (88)" in lots[19])
+        attendu("releve factice : le dossier servi se mesure, fichier par fichier",
+                R["dossier_serve_de_l_app"]["fichiers_json_lus"] == 1
+                and R["dossier_serve_de_l_app"]["fichiers_citant_le_guid"] == ["Portals/0/2sxc/Content/app.json"]
+                and [n for n, _ in R["dossier_serve_de_l_app"]["dossier"]["Portals/0/2sxc/Content"]] == ["app.json"])
+        texte = rapport(R, 240)
+        attendu("rapport : se rend sur un releve, les 15 sections y sont",
+                sum(1 for l in texte.splitlines() if re.match(r"^## \d+\.", l)) == 15 and "## 14." in texte)
+        R2, _ = releve_factice(panne="FROM TsDynDataContentType WHERE")
+        attendu("releve factice : une section refusee est rendue ERREUR, jamais comme une liste vide "
+                "(et le rapport se rend quand meme)",
+                R2["types"] == {"ERREUR": "REFUS factice: FROM TsDynDataContentType WHERE"}
+                and rapport(R2, 240).count("## 3. Content type") == 1)
+        try:
+            releve_factice(vide="SELECT * FROM TsDynDataEntity WHERE")
+            attendu("releve factice : sans ligne d'entite, le releve s'arrete en le disant, il ne rend pas un dossier vide",
+                    False)
+        except SystemExit as e:
+            attendu("releve factice : sans ligne d'entite, le releve s'arrete en le disant, il ne rend pas un dossier vide",
+                    str(e).startswith("AUCUNE ENTITE"))
 
     print(f"SELFTEST: {ok}/{total} OK")
     return 0 if ok == total else 1
