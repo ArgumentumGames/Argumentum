@@ -14,10 +14,14 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``60364f183bcd4dff``,
-    état du 09/12 : P24-100 (#2471) écrit les 16 cellules de l'article 6 — `Teaser` et
-    `Content` de 8EC968E1, colonne `fr` et 7 traductions (+19 222 octets sur le registre ;
-    les deux rangées sont CONSERVÉES, la sortie suit de +19 222) ; avant : ``e60489f028609693``
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``24dbc622b050415f``,
+    état du 15/12 : P24-120 (#2471) écrit les 27 cellules de l'article 8 — 6 rangées
+    nouvelles d'une entité News (`Title`, `Image`, `CropAnchor`, `Teaser`, `Content`, `UrlKey`
+    ; +65 146 octets sur le registre, 673 -> 679 rangées ; les 6 sont CONSERVÉES, la sortie
+    suit de +65 146) ; avant : ``60364f183bcd4dff`` (état du 09/12 : P24-100 (#2471) écrit
+    les 16 cellules de l'article 6 — `Teaser` et `Content` de 8EC968E1, colonne `fr` et
+    7 traductions (+19 222 octets sur le registre ; les deux rangées sont CONSERVÉES, la
+    sortie suit de +19 222)) ; avant : ``e60489f028609693``
     (P24-107 (#2472) écrit dans 39622E28|Text, à l'octet près, la valeur `fr` de
     22735AB5|Text — les deux entités servent la même page d'accueil, la seconde était restée au
     texte d'avant la réécriture (-136 octets, une seule cellule, rangée conservée : la sortie
@@ -41,7 +45,7 @@ Auto-checks (each one a STOP, exit non nul) :
     ``7f1fb16617e1ec53`` (#2399, 26/11),
     ``caab704810924fb0`` (P23-36, 25/11), ``fc23b9a748ce3758`` (P24-32), ``277aac83e0b71e64``) ;
   - pas de BOM ;
-  - 673 lignes de corps -> 3 retirées (les ``|Link`` des 3 entités P&P) -> 670 conservées ;
+  - 679 lignes de corps -> 3 retirées (les ``|Link`` des 3 entités P&P) -> 676 conservées ;
   - les 3 ``|Description`` des 3 entités P&P sont dans la copie (l'auto-check épingle leur
     présence ; l'identité au registre est une conséquence du filtrage par rangée — l'outil ne
     transforme jamais une cellule — et c'est la suite qui l'épingle, tests 2 et 3) ;
@@ -49,17 +53,26 @@ Auto-checks (each one a STOP, exit non nul) :
     garde est ce qui refuse les liens de pré-release des 3 entités si leur ``|Link`` entrait ;
   - l'aller-retour du parse est identique.
 
-Empreinte de sortie attendue (P24-109, 10/12) :
-  sha256 = 6fa7a1e8e464601474e69d82f81a970a42f17c5d1899a9b86d452c5ce915a198 (1 111 205 octets),
-  673 -> 3 -> 670, sur l'entrée ``60364f18…`` (1 113 822 octets — l'entrée a bougé le 09/12
-  par P24-100, #2571 : les 16 cellules de l'article 6 ; P24-109 ne touche, lui, aucun octet du
+Empreinte de sortie attendue (entrée de P24-120, 15/12 ; dérivation de P24-109, 10/12) :
+  sha256 = 14e390df9f24399206e202ed33a6fff85c0ccbaeb2e2a813a18264bf77a97e16 (1 176 357 octets),
+  679 -> 3 -> 676, sur l'entrée ``24dbc622…`` (1 178 968 octets — l'entrée a bougé le 15/12
+  par P24-120, #2471 : les 27 cellules de l'article 8, 6 rangées nouvelles, toutes
+  conservées ; sur l'entrée ``60364f18…`` de P24-100 (1 113 822 octets), même outil :
+  ``6fa7a1e8…``, 1 111 205 octets, 673 -> 3 -> 670 ; P24-109, lui, ne touche aucun octet du
   registre officiel, seule la dérivation change).
 Historique, une empreinte de sortie par empreinte d'entrée — et, depuis P24-109, par version de
 l'outil. Les entrées qui suivent la première ont été mesurées avec l'outil de leur époque, qui
 retirait les 21 rangées des 3 entités P&P : rejoué aujourd'hui, le même registre d'entrée donne
 une autre sortie.
-  - 60364f18… (1 113 822 octets) : P24-100 (#2471, 09/12), l'entrée en tête. Mesurée avec
-    l'outil d'alors (21 rangées retirées) : sortie 1 085 322 -> 1 104 544 (+19 222),
+  - 24dbc622… (1 178 968 octets) : P24-120 (#2471, 15/12), l'entrée en tête — 6 rangées
+    nouvelles pour l'article 8 (une entité News : Title, Image, CropAnchor, Teaser, Content,
+    UrlKey ; 27 cellules, +65 146 octets), toutes conservées : sortie 1 111 205 -> 1 176 357
+    (+65 152 = +65 146 et 6 fins de rangée de plus) ; 673 -> 3 -> 670 devient 679 -> 3 -> 676 ;
+    contrôle cellule à cellule des deux dérivées (celle de ``master`` sur l'entrée d'avant,
+    contre celle d'ici) : 6 rangées ajoutées, 0 retirée, 0 modifiée, 670 communes identiques,
+    dans le même ordre ;
+  - 60364f18… (1 113 822 octets) : P24-100 (#2471, 09/12), celle en tête avant P24-120. Mesurée
+    avec l'outil d'alors (21 rangées retirées) : sortie 1 085 322 -> 1 104 544 (+19 222),
     673 -> 21 -> 652, contrôle cellule à cellule des deux dérivées : 16 cellules, les 16 du
     grain. Rejouée avec l'outil P24-109 sur CETTE entrée : 1 104 544 -> 1 111 205 (+6 661),
     673 -> 21 -> 652 devient 673 -> 3 -> 670 ; diff des deux dérivées (celle de ``master``
@@ -160,7 +173,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == '60364f183bcd4dff', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == '24dbc622b050415f', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
@@ -176,7 +189,7 @@ CHAMP_LIEN = 'Link'
 drop = lambda r: r[gi].upper() in ENTITES_PP and r[fi] == CHAMP_LIEN
 kept = [r for r in body if not drop(r)]
 gone = [r[ki] for r in body if drop(r)]
-assert len(body) == 673 and len(gone) == 3 and len(kept) == 670, (len(body), len(gone), len(kept))
+assert len(body) == 679 and len(gone) == 3 and len(kept) == 676, (len(body), len(gone), len(kept))
 assert sum(1 for r in kept if r[gi].upper() in ENTITES_PP and r[fi] == 'Description') == 3
 # P24-81 (#135 c.7345303588) : les seules cellules -review admises sont les URL
 # exactes de ces deux cartes, chacune dans la colonne de sa langue.
