@@ -16,6 +16,8 @@ Usage:
   python -I tools/458-eav-translate.py --apps 59 --dry-run --self-test
   python -I tools/458-eav-translate.py --apps 59 --out out.csv --model claude-sonnet-5-5
   python -I tools/458-eav-translate.py --apps 60,52 --limit 8 --dry-run
+  python -I tools/458-eav-translate.py --only '<GUID>.*Content' --overwrite --langs en,ru \\
+      --model gpt-5.6-sol --base https://api.openai.com/v1 --key-path .keys/openai-key.txt --out copy.csv
 
 Spend is printed per call and totalled (prices are the published per-MTok ones).
 """
@@ -177,8 +179,26 @@ PROMPT = (
 # Opus 5.5 and Fable 5.1 from the 2025-Epita mandate message (20/10) relayed in
 # the same review — a model absent from this table FAILS the run below, because
 # the previous `PRICES.get(model, (0, 0))` silently billed Opus and Fable at $0.
+# gpt-5.6-sol (4/20) is the price the Luna6 trial billed its 931 calls at on
+# 10-11/11 (docs/translation/luna6-essai-2026-11-10/, resultats/spend.jsonl — its
+# first line recomputes exactly: 316 in x 4 + 171 out x 20 = 0.004684 $). The
+# model the owner mandated for every translation (#2471, P24-120): the chain
+# could not call it before this entry.
 PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.00, 10.00),
-          "claude-opus-5-5": (4.00, 20.00), "claude-fable-5-1": (10.00, 50.00)}
+          "claude-opus-5-5": (4.00, 20.00), "claude-fable-5-1": (10.00, 50.00),
+          "gpt-5.6-sol": (4.00, 20.00)}
+
+# Name of the output-limit parameter, per model. A wrong name is a refused call.
+# The Anthropic compat endpoint takes `max_tokens`; gpt-5.6-sol is called with
+# `max_completion_tokens`, the shape the same Luna6 trial ran its 931 calls on
+# (instruments/essai.py: `tok_key = "max_tokens" if arm == "haiku" else
+# "max_completion_tokens"`). One source: the counter-review tool asks this
+# module through `max_tokens_key()` instead of carrying a second table.
+MAX_TOKENS_KEY = {"gpt-5.6-sol": "max_completion_tokens"}
+
+
+def max_tokens_key(model):
+    return MAX_TOKENS_KEY.get(model, "max_tokens")
 
 
 def load(path):
@@ -374,15 +394,16 @@ def schema_for(payload):
     }
 
 
-def call_api(base, key, model, payload, max_tokens):
-    body = {
+def build_body(model, payload, max_tokens):
+    """The request body. Pure, so its shape is asserted without a network."""
+    return {
         "model": model,
         "messages": [
             {"role": "system", "content": PROMPT},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ],
         # `temperature` is refused by this model on the compat endpoint — never send it.
-        "max_tokens": max_tokens,
+        max_tokens_key(model): max_tokens,
         "response_format": {
             "type": "json_schema",
             "json_schema": {
@@ -392,6 +413,10 @@ def call_api(base, key, model, payload, max_tokens):
             },
         },
     }
+
+
+def call_api(base, key, model, payload, max_tokens):
+    body = build_body(model, payload, max_tokens)
     req = urllib.request.Request(
         base.rstrip("/") + "/chat/completions",
         data=json.dumps(body).encode("utf-8"),
@@ -558,11 +583,170 @@ def main():
         for res, want in ((empty, 2), (declined, 2), (missing_lang, 2), (nulled, 2),
                           (no_key, 2), (good, 2)):
             assert sum(len(res[c]) for c in CLASSES) == want, f"accounting is not exhaustive: {res}"
+
+        # --- request shape, per priced model (#2471 P24-120) ----------------
+        # The output-limit parameter is not named the same way by every
+        # provider, and a wrong name is a refused paid call. Both halves are
+        # asserted on the body the real call sends (`build_body`, no network):
+        # every priced model keeps `max_tokens`, gpt-5.6-sol alone gets
+        # `max_completion_tokens`.
+        payload = {"K|Title": {"en": "Bonjour"}}
+        limit_keys = {"max_tokens", "max_completion_tokens"}
+        for model in PRICES:
+            body = build_body(model, payload, 8192)
+            want = "max_completion_tokens" if model in MAX_TOKENS_KEY else "max_tokens"
+            assert limit_keys & set(body) == {want}, \
+                f"{model}: output-limit key is {sorted(limit_keys & set(body))}, expected {want!r}"
+            assert body[want] == 8192 and body["model"] == model, \
+                f"{model}: limit value or model drifted"
+            assert "temperature" not in body, f"{model}: temperature must never be sent"
+        assert PRICES.get("gpt-5.6-sol") == (4.00, 20.00), \
+            "gpt-5.6-sol must be priced, at the Luna6 trial's 4/20"
+        # A token-key entry for a model the price table refuses is dead
+        # configuration.
+        assert set(MAX_TOKENS_KEY) <= set(PRICES), \
+            f"unpriced model in MAX_TOKENS_KEY: {sorted(set(MAX_TOKENS_KEY) - set(PRICES))}"
+        # … and on what `call_api` itself puts on the wire: the real function, a
+        # fabricated transport that captures the request and answers nothing
+        # (it raises, so no run of the self-test can reach a network). A body
+        # builder that the call stopped using would otherwise stay green.
+        real_urlopen = urllib.request.urlopen
+        for model, want in (("gpt-5.6-sol", "max_completion_tokens"), ("claude-sonnet-5-5", "max_tokens")):
+            captured = {}
+
+            def fake_urlopen(req, timeout=None):
+                captured["url"] = req.full_url
+                captured["body"] = json.loads(req.data.decode("utf-8"))
+                raise StopIteration("no network in a self-test")
+
+            urllib.request.urlopen = fake_urlopen
+            try:
+                call_api("https://example.invalid/v1", "not-a-key", model, payload, 8192)
+            except StopIteration:
+                pass
+            else:
+                raise AssertionError(f"{model}: call_api returned without a transport")
+            finally:
+                urllib.request.urlopen = real_urlopen
+            assert captured.get("url") == "https://example.invalid/v1/chat/completions", \
+                f"{model}: the request did not go to /chat/completions"
+            assert limit_keys & set(captured["body"]) == {want}, \
+                f"{model}: call_api sent {sorted(limit_keys & set(captured['body']))}, expected {want!r}"
+            assert "temperature" not in captured["body"], f"{model}: temperature must never be sent"
+        # Admission stays a deliberate act, both ways, on the real control flow
+        # of `main`: a priced model passes the guard and fails later, at the key
+        # file (a path that does not exist — no key is ever read); an unpriced
+        # model is refused by name, before that.
+        import contextlib
+        import importlib.util
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            tiny = os.path.join(td, "pivot.csv")
+            with open(tiny, "w", encoding="utf-8", newline="") as f:
+                f.write(",".join(header) + "\nK|Title,52,News,K,Title,String,editorial,Bonjour,,,,,,,\n")
+            nokey = os.path.join(td, "no-such-key.txt")
+            argv = sys.argv
+            try:
+                for model, exc, why in (("gpt-5.6-sol", FileNotFoundError, "a priced model must be admitted"),
+                                        ("no-such-model", SystemExit, "an unpriced model must be refused")):
+                    sys.argv = ["x", "--in", tiny, "--key-path", nokey, "--model", model]
+                    try:
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            main()
+                    except SystemExit as e:
+                        assert exc is SystemExit and "unknown model" in str(e), \
+                            f"{model}: refused for another reason: {e}"
+                    except FileNotFoundError as e:
+                        assert exc is FileNotFoundError, f"{model}: failed for another reason: {e}"
+                    else:
+                        raise AssertionError(f"{model}: {why}")
+            finally:
+                sys.argv = argv
+        # The counter-review tool builds its own body and runs its own paid pass:
+        # it must take the key from this module, and its `main` must hand that
+        # key to the call. Exercised on the real control flow — a fabricated
+        # `call_api` captures what `main` sends, a throwaway key file stands in
+        # for the real one, and the changed cell is a scratch copy of one cell
+        # of the real pivot (the pivot itself is never written).
+        spec = importlib.util.spec_from_file_location(
+            "eav_counterreview", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                              "458-eav-counterreview.py"))
+        cr = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cr)
+        assert cr.PRICE.get("gpt-5.6-sol") == PRICES["gpt-5.6-sol"], \
+            "the counter-review price of gpt-5.6-sol must equal this table's"
+        assert cr.build_body("gpt-5.6-sol", {"targets": ["en"]}, 4096,
+                             max_tokens_key("gpt-5.6-sol"))["max_completion_tokens"] == 4096
+        assert "max_completion_tokens" not in cr.build_body("claude-opus-5-5", {"targets": ["en"]}, 4096)
+        # … and what ITS `call_api` puts on the wire, same fabricated transport.
+        for model, tok_key, want in (("gpt-5.6-sol", max_tokens_key("gpt-5.6-sol"), "max_completion_tokens"),
+                                     ("claude-opus-5-5", "max_tokens", "max_tokens")):
+            captured = {}
+
+            def fake_urlopen(req, timeout=None):
+                captured["body"] = json.loads(req.data.decode("utf-8"))
+                raise StopIteration("no network in a self-test")
+
+            urllib.request.urlopen = fake_urlopen
+            try:
+                cr.call_api("https://example.invalid/v1", "not-a-key", model, {"targets": ["en"]}, 4096, tok_key)
+            except StopIteration:
+                pass
+            else:
+                raise AssertionError(f"{model}: the counter-review call_api returned without a transport")
+            finally:
+                urllib.request.urlopen = real_urlopen
+            assert limit_keys & set(captured["body"]) == {want}, \
+                f"{model}: the counter-review call_api sent " \
+                f"{sorted(limit_keys & set(captured['body']))}, expected {want!r}"
+        guid = next((r["entity_guid"] for r in rows if r.get("en") and r.get("field") == "Title"
+                     and (r.get("content_type") or "") == "News"), None)
+        assert guid, "the pivot must hold a translated News title to fabricate a changed cell"
+        with tempfile.TemporaryDirectory() as td:
+            scratch = os.path.join(td, "pivot.csv")
+            copy = [dict(r) for r in rows]
+            hit = next(r for r in copy if r["entity_guid"] == guid and r.get("field") == "Title")
+            hit["en"] = "Fabricated change " + (hit.get("en") or "")
+            buf = io.StringIO(newline="")
+            cw = csv.DictWriter(buf, fieldnames=header, lineterminator="\n")
+            cw.writeheader()
+            cw.writerows(copy)
+            with open(scratch, "w", encoding="utf-8", newline="") as f:
+                f.write(buf.getvalue())
+            fake_key = os.path.join(td, "key.txt")
+            with open(fake_key, "w", encoding="utf-8", newline="") as f:
+                f.write("not-a-key\n")
+            real_call, argv = cr.call_api, sys.argv
+            for model, want in (("gpt-5.6-sol", "max_completion_tokens"), ("claude-opus-5-5", "max_tokens")):
+                seen = {}
+
+                def fake_call(base, key, model_, payload, max_tokens, tok_key="max_tokens"):
+                    seen.update(key=key, model=model_, langs=list(payload["targets"]), tok_key=tok_key)
+                    return {"choices": [{"message": {"content": json.dumps(
+                        {l: {"verdict": "OK", "reason": "", "fixed": ""} for l in payload["targets"]})}}],
+                        "usage": {"prompt_tokens": 10, "completion_tokens": 5}}
+                cr.call_api = fake_call
+                sys.argv = ["x", "--in", scratch, "--rev", "HEAD", "--baseline", a.src,
+                            "--only", re.escape(guid) + r".*\|Title",
+                            "--model", model, "--key-path", fake_key, "--out", os.path.join(td, "v.csv")]
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()) as out:
+                        assert cr.main() == 0
+                finally:
+                    cr.call_api, sys.argv = real_call, argv
+                assert "1 OK" in out.getvalue(), f"{model}: the fabricated verdict was not read back"
+                assert seen.get("tok_key") == want and seen.get("model") == model, \
+                    f"{model}: main sent {seen.get('tok_key')!r}, expected {want!r}"
+                assert seen.get("key") == "not-a-key" and seen.get("langs") == ["en"], \
+                    f"{model}: the call did not carry the fabricated cell"
         print(f"self-test OK: round-trip content-identical (LF tree and CRLF checkout, "
               f"in-cell CRLF preserved), {len(rows)} rows, {len(todo)} to translate, "
               f"{stats.get('demo', 0)} demo rows excluded; URL rule accepts the own prefix and "
               f"rejects a foreign one; DEMO anchored on 6 inverse controls; the 4 accounting "
-              f"classes partition 6 fabricated answers")
+              f"classes partition 6 fabricated answers; output-limit key per priced model "
+              f"({len(PRICES)} models, {len(MAX_TOKENS_KEY)} on max_completion_tokens); a priced "
+              f"model admitted and an unpriced one refused on the real main; the counter-review "
+              f"tool takes the key from this module on its real main")
         # `--self-test` is TERMINAL. It used to fall through to the selection and,
         # without `--dry-run`, to a real paid pass: measured 23/10 on ai-01, one
         # run of that shape spent $0.17 on 413 cells and wrote nothing. A control

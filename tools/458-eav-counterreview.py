@@ -59,18 +59,24 @@ SYSTEM = (
     "`reason` is at most 140 characters. Do not comment on the French source."
 )
 
-PRICE = {"claude-opus-5-5": (4.00, 20.00), "claude-fable-5-1": (10.00, 50.00)}
+# Same published per-MTok prices as the translation tool. gpt-5.6-sol (4/20): the
+# price the Luna6 trial billed its 931 calls at on 10-11/11 (provenance in the
+# comment above `PRICES` in 458-eav-translate.py) — #2471, P24-120.
+PRICE = {"claude-opus-5-5": (4.00, 20.00), "claude-fable-5-1": (10.00, 50.00),
+         "gpt-5.6-sol": (4.00, 20.00)}
 
 
-def call_api(base, key, model, payload, max_tokens):
-    body = {
+def build_body(model, payload, max_tokens, tok_key="max_tokens"):
+    """The request body. Pure, so its shape is asserted without a network."""
+    return {
         "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ],
         # The compat endpoint refuses `temperature` on this model — never send it.
-        "max_tokens": max_tokens,
+        # `tok_key` comes from the translation tool (`max_tokens_key`): one table.
+        tok_key: max_tokens,
         "response_format": {
             "type": "json_schema",
             "json_schema": {
@@ -97,6 +103,10 @@ def call_api(base, key, model, payload, max_tokens):
             },
         },
     }
+
+
+def call_api(base, key, model, payload, max_tokens, tok_key="max_tokens"):
+    body = build_body(model, payload, max_tokens, tok_key)
     req = urllib.request.Request(
         base.rstrip("/") + "/chat/completions",
         data=json.dumps(body).encode("utf-8"),
@@ -173,7 +183,7 @@ def main():
                 l: (r.get(l) or "") for l in langs if l not in changed and (r.get(l) or "")
             },
         }
-        data = call_api(a.base, key, a.model, payload, a.max_tokens)
+        data = call_api(a.base, key, a.model, payload, a.max_tokens, eav.max_tokens_key(a.model))
         usage = data.get("usage") or {}
         tin += usage.get("prompt_tokens", 0)
         tout += usage.get("completion_tokens", 0)
