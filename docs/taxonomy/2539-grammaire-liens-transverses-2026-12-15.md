@@ -4,7 +4,7 @@
 **Base mesurée :** `master` `0f6c5851` (`0f6c58513e3044f39aa6fc4798445eb953bb40ac`) · **Statut :** document de référence, lecture seule — **aucune cellule du CSV n'est modifiée**.
 **Instrument :** [`tools/2539-crosslink-grammar-witnesses.py`](../../tools/2539-crosslink-grammar-witnesses.py) — bibliothèque standard seulement, lecture seule ; `--self-test` vert.
 **Définitions :** celles validées par l'owner le 06/12/2026, reprises mot pour mot du [pilote #2438](2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md) §3 — ce document ne propose aucun changement de leur sens.
-**Contre-lecture :** attendue d'une autre lane (`po-2023`), témoins rejoués sur le CSV — condition de clôture de #2539, pas encore faite à la date de ce document.
+**Contre-revue :** faite par `po-2023` le 16/12/2026 (dashboard workspace, 09:40Z) sur la tête `7d078385` ; deux angles morts de l'instrument relevés sur cas fabriqués, corrigés le 16/12 (§11) : `O-ANC-T` omettait `parent>enfant` et `enfant>parent` ; `q_composition` éliminait l'inverse lorsque deux verbes symétriques distincts sont ordonnés. Contre-revue de la tête corrigée à faire.
 
 ## 1. Ce que ce document fait, et ce qu'il ne fait pas
 
@@ -50,7 +50,7 @@ Un **lien** est une entrée non vide d'une cellule `crossLink_*` ; une cellule p
 | `IsRelatedTo` | `crossLink_IsRelatedTo` | est apparenté à | symétrique | 87 | 83 | 3 | 39 |
 | **total** | | | | **568** | — | — | — |
 
-Les trois zéros de la couche (cibles non résolues, liens sur soi, cibles répétées) sont une **absence mesurée** : le corpus fabriqué de `--self-test` en plante un cas de chaque et l'instrument les voit (§3). `O-ANC-T` mesuré sur 568 liens : 0 lien entre un ancêtre et son descendant, tous verbes (parent>enfant 0 · enfant>parent 0 · ancêtre>descendant 0 · descendant>ancêtre 0).
+Les trois zéros de la couche (cibles non résolues, liens sur soi, cibles répétées) sont une **absence mesurée** : le corpus fabriqué de `--self-test` en plante un cas de chaque et l'instrument les voit (§3). `O-ANC-T` mesuré sur 568 liens : 0 lien entre un ancêtre et son descendant, tous verbes, somme des quatre types de la lignée (parent>enfant 0 · enfant>parent 0 · ancêtre>descendant 0 · descendant>ancêtre 0).
 
 La **hiérarchie** des extrémités (frères, hors hiérarchie) est donnée par verbe au §4 (`C-HIE`). La règle #1247 interdit les verbes de ressemblance entre frères : mesuré, `P-FRE` = 0 (§6.9).
 
@@ -78,7 +78,7 @@ Une **propriété candidate** est une loi universelle sur les liens d'un verbe o
 | `TR-V` — V est transitif : une chaîne de deux liens a son raccourci | une chaîne `a —V→ b —V→ c` dont le lien `a —V→ c` existe | `T-F` | `T-O` (chaîne ouverte) |
 | `K-V-W-X` — V puis W : l'extrémité est liée par X | une chaîne `a —V→ b —W→ c` dont `a —X→ c` existe | `K-VWX` | `K-VW` moins `K-VWX` |
 
-**Témoin.** Un témoin est une **requête** plus le **compte qu'elle rend sur le CSV**. Chaque requête du `--self-test` porte un **double témoin** : un cas planté qu'elle doit voir (un 1) et le même corpus sans lien où elle doit rendre 0 — un 0 n'est une absence que si l'instrument pouvait voir un 1. Le self-test de l'instrument est vert (25 valeurs attendues, 16 identités, 16 requêtes à double témoin).
+**Témoin.** Un témoin est une **requête** plus le **compte qu'elle rend sur le CSV**. Chaque requête du `--self-test` porte un **double témoin** : un cas planté qu'elle doit voir (un 1) et le même corpus sans lien où elle doit rendre 0 — un 0 n'est une absence que si l'instrument pouvait voir un 1. Le self-test de l'instrument est vert (25 valeurs attendues, 19 identités, 16 requêtes à double témoin).
 
 ## 4. Les huit verbes, leurs propriétés candidates et leur statut
 
@@ -88,12 +88,14 @@ Ordre des définitions : celui du pilote §3.1–§3.8. Chaque définition est *
 |---|---|---|---:|---:|---:|---:|---:|
 | `PredatesOn` | précède | dirigé | 3 | 2 | 0 | 0 | 1 |
 | `Denounces` | dénonce | dirigé | 2 | 0 | 1 | 0 | 1 |
-| `Leverages` | exploite | dirigé | 24 | 2 | 1 | 21 | 0 |
+| `Leverages` | exploite | dirigé | 25 | 2 | 1 | 22 | 0 |
 | `Allows` | permet | dirigé | 8 | 2 | 0 | 6 | 0 |
-| `Opposes` | s’oppose à | symétrique | 7 | 0 | 0 | 7 | 0 |
-| `Inverts` | inverse | symétrique | 9 | 0 | 0 | 9 | 0 |
+| `Opposes` | s’oppose à | symétrique | 8 | 0 | 0 | 8 | 0 |
+| `Inverts` | inverse | symétrique | 10 | 0 | 0 | 10 | 0 |
 | `Mirrors` | reflète | symétrique | 2 | 0 | 0 | 0 | 2 |
 | `IsRelatedTo` | est apparenté à | symétrique | 7 | 0 | 0 | 7 | 0 |
+
+Une loi qui porte sur deux verbes (croisement `CROISE-V-W`, composition `K-V-W-X`) est comptée dans chacune des deux lignes : la colonne `candidates` s'additionne donc à 65, pour 38 propriétés distinctes.
 
 ### 4.1 `précède` (`PredatesOn`) — dirigé
 
@@ -163,6 +165,7 @@ Ordre des définitions : celui du pilote §3.1–§3.8. Chaque définition est *
 | composition | `K-Inverts-Leverages-Inverts` | « inverse » puis « exploite » : l’extrémité est liée par « inverse » | 3 | 2 | 5 | **réfutée sur la couche** | une chaîne « inverse » puis « exploite » dont l’extrémité n’est pas liée par « inverse » |
 | composition | `K-Inverts-Leverages-Leverages` | « inverse » puis « exploite » : l’extrémité est liée par « exploite » | 2 | 1 | 6 | **réfutée sur la couche** | une chaîne « inverse » puis « exploite » dont l’extrémité n’est pas liée par « exploite » |
 | composition | `K-Inverts-Leverages-Opposes` | « inverse » puis « exploite » : l’extrémité est liée par « s’oppose à » | 1 | 1 | 7 | **réfutée sur la couche** | une chaîne « inverse » puis « exploite » dont l’extrémité n’est pas liée par « s’oppose à » |
+| composition | `K-Inverts-Opposes-Leverages` | « inverse » puis « s’oppose à » : l’extrémité est liée par « exploite » | 1 | 1 | 5 | **réfutée sur la couche** | une chaîne « inverse » puis « s’oppose à » dont l’extrémité n’est pas liée par « exploite » |
 | composition | `K-IsRelatedTo-IsRelatedTo-Leverages` | « est apparenté à » puis « est apparenté à » : l’extrémité est liée par « exploite » | 1 | 1 | 41 | **réfutée sur la couche** | une chaîne « est apparenté à » puis « est apparenté à » dont l’extrémité n’est pas liée par « exploite » |
 | composition | `K-IsRelatedTo-Leverages-IsRelatedTo` | « est apparenté à » puis « exploite » : l’extrémité est liée par « est apparenté à » | 1 | 1 | 28 | **réfutée sur la couche** | une chaîne « est apparenté à » puis « exploite » dont l’extrémité n’est pas liée par « est apparenté à » |
 | composition | `K-Leverages-Allows-Allows` | « exploite » puis « permet » : l’extrémité est liée par « permet » | 3 | 2 | 17 | **réfutée sur la couche** | une chaîne « exploite » puis « permet » dont l’extrémité n’est pas liée par « permet » |
@@ -186,7 +189,7 @@ Ordre des définitions : celui du pilote §3.1–§3.8. Chaque définition est *
 - **Symétrie** — dirigé par le code : aucune candidate de symétrie ; un retour stocké au même verbe serait un aller-retour (`S-R`, obstruction `O-ALT`) : 20 lien(s), 10 paire(s).
 - **Inverse** — aucun inverse déclaré (le code n'émet ni `owl:inverseOf` ni verbe inverse) ; retours sous un autre verbe (`I-VW`) : sortants (`V/W`) : `Leverages/Allows` 22 · `Leverages/Inverts` 1 · `Leverages/PredatesOn` 3 ; entrants (`W/V`) : `Allows/Leverages` 22 · `Inverts/Leverages` 1 · `PredatesOn/Leverages` 3 ; candidats de croisement : `CROISE-Leverages-Allows` **admise** · `CROISE-PredatesOn-Leverages` **admise**.
 - **Transitivité** — `TR-Leverages` : **réfutée sur la couche** (attestations 4 · lieux 4 · exceptions 34).
-- **Composition** — 221 chaîne(s) `K-VW` impliquant le verbe ; candidats : `K-Allows-Leverages-Allows` **réfutée sur la couche** · `K-Allows-Leverages-Leverages` **réfutée sur la couche** · `K-Inverts-Inverts-Leverages` **réfutée sur la couche** · `K-Inverts-Leverages-Inverts` **réfutée sur la couche** · `K-Inverts-Leverages-Leverages` **réfutée sur la couche** · `K-Inverts-Leverages-Opposes` **réfutée sur la couche** · `K-IsRelatedTo-IsRelatedTo-Leverages` **réfutée sur la couche** · `K-IsRelatedTo-Leverages-IsRelatedTo` **réfutée sur la couche** · `K-Leverages-Allows-Allows` **réfutée sur la couche** · `K-Leverages-Allows-Leverages` **réfutée sur la couche** · `K-Leverages-Denounces-Leverages` **file d'attente** · `K-Leverages-Inverts-Inverts` **réfutée sur la couche** · `K-Leverages-Inverts-Leverages` **réfutée sur la couche** · `K-Leverages-IsRelatedTo-IsRelatedTo` **réfutée sur la couche** · `K-Leverages-IsRelatedTo-Leverages` **réfutée sur la couche** · `K-Leverages-Leverages-IsRelatedTo` **réfutée sur la couche** · `K-Leverages-Leverages-Leverages` **réfutée sur la couche** · `K-Leverages-Opposes-Inverts` **réfutée sur la couche** · `K-Leverages-Opposes-Opposes` **réfutée sur la couche** · `K-Opposes-Leverages-Opposes` **réfutée sur la couche** · `K-Opposes-Opposes-Leverages` **réfutée sur la couche**.
+- **Composition** — 221 chaîne(s) `K-VW` impliquant le verbe ; candidats : `K-Allows-Leverages-Allows` **réfutée sur la couche** · `K-Allows-Leverages-Leverages` **réfutée sur la couche** · `K-Inverts-Inverts-Leverages` **réfutée sur la couche** · `K-Inverts-Leverages-Inverts` **réfutée sur la couche** · `K-Inverts-Leverages-Leverages` **réfutée sur la couche** · `K-Inverts-Leverages-Opposes` **réfutée sur la couche** · `K-Inverts-Opposes-Leverages` **réfutée sur la couche** · `K-IsRelatedTo-IsRelatedTo-Leverages` **réfutée sur la couche** · `K-IsRelatedTo-Leverages-IsRelatedTo` **réfutée sur la couche** · `K-Leverages-Allows-Allows` **réfutée sur la couche** · `K-Leverages-Allows-Leverages` **réfutée sur la couche** · `K-Leverages-Denounces-Leverages` **file d'attente** · `K-Leverages-Inverts-Inverts` **réfutée sur la couche** · `K-Leverages-Inverts-Leverages` **réfutée sur la couche** · `K-Leverages-IsRelatedTo-IsRelatedTo` **réfutée sur la couche** · `K-Leverages-IsRelatedTo-Leverages` **réfutée sur la couche** · `K-Leverages-Leverages-IsRelatedTo` **réfutée sur la couche** · `K-Leverages-Leverages-Leverages` **réfutée sur la couche** · `K-Leverages-Opposes-Inverts` **réfutée sur la couche** · `K-Leverages-Opposes-Opposes` **réfutée sur la couche** · `K-Opposes-Leverages-Opposes` **réfutée sur la couche** · `K-Opposes-Opposes-Leverages` **réfutée sur la couche**.
 
 ### 4.4 `permet` (`Allows`) — dirigé
 
@@ -233,6 +236,7 @@ Ordre des définitions : celui du pilote §3.1–§3.8. Chaque définition est *
 | symétrie | `SYM-Opposes` | le retour d’un lien « s’oppose à », quand il est stocké, l’est sous « s’oppose à » | 6 | 5 | 3 | **réfutée sur la couche** | un retour stocké sous un autre verbe symétrique (S-D) |
 | transitivité | `TR-Opposes` | « s’oppose à » est transitif : une chaîne de deux liens a son raccourci | 0 | 0 | 4 | **réfutée sur la couche** | une chaîne de deux liens sans son raccourci (T-O) |
 | composition | `K-Inverts-Leverages-Opposes` | « inverse » puis « exploite » : l’extrémité est liée par « s’oppose à » | 1 | 1 | 7 | **réfutée sur la couche** | une chaîne « inverse » puis « exploite » dont l’extrémité n’est pas liée par « s’oppose à » |
+| composition | `K-Inverts-Opposes-Leverages` | « inverse » puis « s’oppose à » : l’extrémité est liée par « exploite » | 1 | 1 | 5 | **réfutée sur la couche** | une chaîne « inverse » puis « s’oppose à » dont l’extrémité n’est pas liée par « exploite » |
 | composition | `K-Leverages-Opposes-Inverts` | « exploite » puis « s’oppose à » : l’extrémité est liée par « inverse » | 1 | 1 | 2 | **réfutée sur la couche** | une chaîne « exploite » puis « s’oppose à » dont l’extrémité n’est pas liée par « inverse » |
 | composition | `K-Leverages-Opposes-Opposes` | « exploite » puis « s’oppose à » : l’extrémité est liée par « s’oppose à » | 1 | 1 | 2 | **réfutée sur la couche** | une chaîne « exploite » puis « s’oppose à » dont l’extrémité n’est pas liée par « s’oppose à » |
 | composition | `K-Opposes-Leverages-Opposes` | « s’oppose à » puis « exploite » : l’extrémité est liée par « s’oppose à » | 1 | 1 | 1 | **réfutée sur la couche** | une chaîne « s’oppose à » puis « exploite » dont l’extrémité n’est pas liée par « s’oppose à » |
@@ -243,7 +247,7 @@ Ordre des définitions : celui du pilote §3.1–§3.8. Chaque définition est *
 - **Symétrie** — déclaré symétrique par le code (hors couche) ; candidate `SYM-Opposes` : **réfutée sur la couche** (attestations 6 · lieux 5 · exceptions 3) ; paires divergentes `S-D` impliquant le verbe : 3.
 - **Inverse** — le verbe est son propre inverse (déclaré symétrique) ; retour stocké : `S-R` 12 lien(s) (6 paire(s)), `S-1` 10 lien(s) sans retour, `S-D` 3 lien(s) vers un autre symétrique.
 - **Transitivité** — `TR-Opposes` : **réfutée sur la couche** (attestations 0 · lieux 0 · exceptions 4).
-- **Composition** — 16 chaîne(s) `K-VW` impliquant le verbe ; candidats : `K-Inverts-Leverages-Opposes` **réfutée sur la couche** · `K-Leverages-Opposes-Inverts` **réfutée sur la couche** · `K-Leverages-Opposes-Opposes` **réfutée sur la couche** · `K-Opposes-Leverages-Opposes` **réfutée sur la couche** · `K-Opposes-Opposes-Leverages` **réfutée sur la couche**.
+- **Composition** — 22 chaîne(s) `K-VW` impliquant le verbe ; candidats : `K-Inverts-Leverages-Opposes` **réfutée sur la couche** · `K-Inverts-Opposes-Leverages` **réfutée sur la couche** · `K-Leverages-Opposes-Inverts` **réfutée sur la couche** · `K-Leverages-Opposes-Opposes` **réfutée sur la couche** · `K-Opposes-Leverages-Opposes` **réfutée sur la couche** · `K-Opposes-Opposes-Leverages` **réfutée sur la couche**.
 
 ### 4.6 `inverse` (`Inverts`) — symétrique
 
@@ -263,6 +267,7 @@ Ordre des définitions : celui du pilote §3.1–§3.8. Chaque définition est *
 | composition | `K-Inverts-Leverages-Inverts` | « inverse » puis « exploite » : l’extrémité est liée par « inverse » | 3 | 2 | 5 | **réfutée sur la couche** | une chaîne « inverse » puis « exploite » dont l’extrémité n’est pas liée par « inverse » |
 | composition | `K-Inverts-Leverages-Leverages` | « inverse » puis « exploite » : l’extrémité est liée par « exploite » | 2 | 1 | 6 | **réfutée sur la couche** | une chaîne « inverse » puis « exploite » dont l’extrémité n’est pas liée par « exploite » |
 | composition | `K-Inverts-Leverages-Opposes` | « inverse » puis « exploite » : l’extrémité est liée par « s’oppose à » | 1 | 1 | 7 | **réfutée sur la couche** | une chaîne « inverse » puis « exploite » dont l’extrémité n’est pas liée par « s’oppose à » |
+| composition | `K-Inverts-Opposes-Leverages` | « inverse » puis « s’oppose à » : l’extrémité est liée par « exploite » | 1 | 1 | 5 | **réfutée sur la couche** | une chaîne « inverse » puis « s’oppose à » dont l’extrémité n’est pas liée par « exploite » |
 | composition | `K-Leverages-Inverts-Inverts` | « exploite » puis « inverse » : l’extrémité est liée par « inverse » | 3 | 2 | 6 | **réfutée sur la couche** | une chaîne « exploite » puis « inverse » dont l’extrémité n’est pas liée par « inverse » |
 | composition | `K-Leverages-Inverts-Leverages` | « exploite » puis « inverse » : l’extrémité est liée par « exploite » | 2 | 1 | 7 | **réfutée sur la couche** | une chaîne « exploite » puis « inverse » dont l’extrémité n’est pas liée par « exploite » |
 | composition | `K-Leverages-Opposes-Inverts` | « exploite » puis « s’oppose à » : l’extrémité est liée par « inverse » | 1 | 1 | 2 | **réfutée sur la couche** | une chaîne « exploite » puis « s’oppose à » dont l’extrémité n’est pas liée par « inverse » |
@@ -272,7 +277,7 @@ Ordre des définitions : celui du pilote §3.1–§3.8. Chaque définition est *
 - **Symétrie** — déclaré symétrique par le code (hors couche) ; candidate `SYM-Inverts` : **réfutée sur la couche** (attestations 10 · lieux 10 · exceptions 2) ; paires divergentes `S-D` impliquant le verbe : 2.
 - **Inverse** — le verbe est son propre inverse (déclaré symétrique) ; retour stocké : `S-R` 20 lien(s) (10 paire(s)), `S-1` 19 lien(s) sans retour, `S-D` 2 lien(s) vers un autre symétrique.
 - **Transitivité** — `TR-Inverts` : **réfutée sur la couche** (attestations 0 · lieux 0 · exceptions 2).
-- **Composition** — 32 chaîne(s) `K-VW` impliquant le verbe ; candidats : `K-Inverts-Inverts-Leverages` **réfutée sur la couche** · `K-Inverts-Leverages-Inverts` **réfutée sur la couche** · `K-Inverts-Leverages-Leverages` **réfutée sur la couche** · `K-Inverts-Leverages-Opposes` **réfutée sur la couche** · `K-Leverages-Inverts-Inverts` **réfutée sur la couche** · `K-Leverages-Inverts-Leverages` **réfutée sur la couche** · `K-Leverages-Opposes-Inverts` **réfutée sur la couche**.
+- **Composition** — 43 chaîne(s) `K-VW` impliquant le verbe ; candidats : `K-Inverts-Inverts-Leverages` **réfutée sur la couche** · `K-Inverts-Leverages-Inverts` **réfutée sur la couche** · `K-Inverts-Leverages-Leverages` **réfutée sur la couche** · `K-Inverts-Leverages-Opposes` **réfutée sur la couche** · `K-Inverts-Opposes-Leverages` **réfutée sur la couche** · `K-Leverages-Inverts-Inverts` **réfutée sur la couche** · `K-Leverages-Inverts-Leverages` **réfutée sur la couche** · `K-Leverages-Opposes-Inverts` **réfutée sur la couche**.
 
 ### 4.7 `reflète` (`Mirrors`) — symétrique
 
@@ -294,7 +299,7 @@ Ordre des définitions : celui du pilote §3.1–§3.8. Chaque définition est *
 - **Symétrie** — déclaré symétrique par le code (hors couche) ; candidate `SYM-Mirrors` : **non observable** (attestations 0 · lieux 0 · exceptions 0) ; paires divergentes `S-D` impliquant le verbe : 0.
 - **Inverse** — le verbe est son propre inverse (déclaré symétrique) ; retour stocké : `S-R` 0 lien(s) (0 paire(s)), `S-1` 1 lien(s) sans retour, `S-D` 0 lien(s) vers un autre symétrique.
 - **Transitivité** — `TR-Mirrors` : **non observable** (attestations 0 · lieux 0 · exceptions 0).
-- **Composition** — 1 chaîne(s) `K-VW` impliquant le verbe, aucune fermée par un X : aucune candidate.
+- **Composition** — 2 chaîne(s) `K-VW` impliquant le verbe, aucune fermée par un X : aucune candidate.
 
 ### 4.8 `est apparenté à` (`IsRelatedTo`) — symétrique
 
@@ -321,7 +326,7 @@ Ordre des définitions : celui du pilote §3.1–§3.8. Chaque définition est *
 - **Symétrie** — déclaré symétrique par le code (hors couche) ; candidate `SYM-IsRelatedTo` : **réfutée sur la couche** (attestations 1 · lieux 1 · exceptions 1) ; paires divergentes `S-D` impliquant le verbe : 1.
 - **Inverse** — le verbe est son propre inverse (déclaré symétrique) ; retour stocké : `S-R` 2 lien(s) (1 paire(s)), `S-1` 84 lien(s) sans retour, `S-D` 1 lien(s) vers un autre symétrique.
 - **Transitivité** — `TR-IsRelatedTo` : **réfutée sur la couche** (attestations 0 · lieux 0 · exceptions 42).
-- **Composition** — 178 chaîne(s) `K-VW` impliquant le verbe ; candidats : `K-IsRelatedTo-IsRelatedTo-Leverages` **réfutée sur la couche** · `K-IsRelatedTo-Leverages-IsRelatedTo` **réfutée sur la couche** · `K-Leverages-IsRelatedTo-IsRelatedTo` **réfutée sur la couche** · `K-Leverages-IsRelatedTo-Leverages` **réfutée sur la couche** · `K-Leverages-Leverages-IsRelatedTo` **réfutée sur la couche**.
+- **Composition** — 184 chaîne(s) `K-VW` impliquant le verbe ; candidats : `K-IsRelatedTo-IsRelatedTo-Leverages` **réfutée sur la couche** · `K-IsRelatedTo-Leverages-IsRelatedTo` **réfutée sur la couche** · `K-Leverages-IsRelatedTo-IsRelatedTo` **réfutée sur la couche** · `K-Leverages-IsRelatedTo-Leverages` **réfutée sur la couche** · `K-Leverages-Leverages-IsRelatedTo` **réfutée sur la couche**.
 
 ## 5. Les propriétés admises (3) et leurs témoins
 
@@ -695,7 +700,7 @@ Les exemples d'obstruction que nomme #2539, et ce que la couche en dit :
 
 Le seul lien « reflète » de la couche est un côté sans retour (`S-1` : 1) : `Définition circulaire` —reflète→ `Pétition de principe`.
 
-### 7.3 Réfutées — 29 propriétés
+### 7.3 Réfutées — 30 propriétés
 
 Leur condition de rétrogradation est **déjà remplie** (≥ 1 exception mesurée) : elles n'entrent pas dans la grammaire. Leur compte figure dans les tables du §4 (`A-LOI`) ; les exceptions se rejouent par les requêtes d'exception de chaque famille (`T-O`, `K-VW`, `S-D`, `P-SD`).
 
@@ -712,9 +717,9 @@ Leur condition de rétrogradation est **déjà remplie** (≥ 1 exception mesur�
 | symétrie stockée (`SYM-V`) | 0 admise — 3 réfutées, 1 non observable ; la symétrie des quatre verbes symétriques reste une **déclaration du code** (`CrossLinkResolver`, émetteur OWL), hors couche |
 | transitivité (`TR-V`) | 0 admise — 5 réfutées, 3 non observables |
 | inverse | aucun inverse déclaré par le code ; 3 propriétés de **croisement** admises (ci-dessus) ; 3 paires divergentes `S-D` (§6.3) ; 10 paires en aller-retour sur un dirigé `O-ALT` (§6.2) |
-| composition (`K-V-W-X`) | 0 admise — 21 réfutées, 1 en file d'attente, 0 non observable |
+| composition (`K-V-W-X`) | 0 admise — 22 réfutées, 1 en file d'attente, 0 non observable |
 
-Total des propriétés candidates mesures sur la couche : 37 — 3 admise(s), 1 en file d'attente, 29 réfutée(s), 4 non observable(s).
+Total des propriétés candidates mesurées sur la couche : 38 — 3 admises, 1 en file d'attente, 30 réfutées, 4 non observables.
 
 Aucune propriété admise ne se traduit telle quelle en axiome OWL : l'émetteur ne déclare aujourd'hui ni `owl:SymmetricProperty`, ni `owl:TransitiveProperty`, ni `owl:inverseOf` (grep sans occurrence sur `Generation/Converters/Argumentum.AssetConverter`), et les trois lois admises sont des contraintes entre deux prédicats dirigés. Rien de ce qui est mesuré ici ne demande d'en ajouter.
 
@@ -760,9 +765,9 @@ Aucune propriété admise ne se traduit telle quelle en axiome OWL : l'émetteur
 - **Lecture française seule** : titres et définitions lus dans `text_fr`/`desc_fr` (Sophismes) et `title_fr`/`description_fr` (Vertus). Les sept autres langues ne sont pas relues ; la classification « même titre » est une normalisation (NFC, casse, espaces) qui ne prétend pas à l'équivalence linguistique.
 - **Couche stockée, pas rendu** : mesure sur les colonnes `crossLink_*` du blob `0f6c5851` ; aucun rendu de carte, carte mentale ni OWL émis n'est vérifié ici.
 - **« Endroit indépendant »** = aucun nœud commun : convention de l'instrument (§3), révisable. Les `lieux` sont exacts (le plus grand compte est 22 attestations, sous le seuil de 24).
-- **Un 0 n'est une absence que si l'instrument pouvait voir un 1** : prouvé dans le dépôt par `--self-test` (25 valeurs attendues, 16 identités, 16 requêtes à double témoin). Un contrôle par mutants de l'instrument a été passé pendant la construction (31 mutants, 31 tués) mais **n'est pas commité** (scratch `.tmp`, non rejouable par un lecteur) : seule la preuve du `--self-test` est dans le dépôt.
+- **Un 0 n'est une absence que si l'instrument pouvait voir un 1** : prouvé dans le dépôt par `--self-test` (25 valeurs attendues, 19 identités, 16 requêtes à double témoin). Un contrôle par mutants de l'instrument a été passé pendant la construction (31 mutants, 31 tués) mais **n'est pas commité** (scratch `.tmp`, non rejouable par un lecteur) : seule la preuve du `--self-test` est dans le dépôt ; les 5 mutants des deux correctifs du 16/12 sont tués de même.
 - **Les définitions de sens** sont celles du pilote (validées 06/12) ; ce document ne les rediscute pas.
-- **Contre-lecture non faite** à la date du document : une autre lane (`po-2023`) rejoue les témoins sur le CSV avant clôture de #2539.
+- **Contre-revue et correction du 16/12** : `po-2023` a relu la tête `7d078385` (dashboard 09:40Z) et relevé deux angles morts de l'instrument, corrigés dans cette révision : (1) `O-ANC-T` additionnait les liens distants (`ancêtre>descendant`, `descendant>ancêtre`) mais omettait les pas directs `parent>enfant` et `enfant>parent` — les quatre types de la lignée sont désormais sommés (`O-ANC-T` sur la couche : 0, inchangé) ; (2) `q_composition` éliminait la chaîne inverse `W puis V` lorsque deux verbes symétriques **distincts** sont ordonnés — la déduplication d'un chemin et de son inverse ne s'applique plus qu'au même verbe symétrique (`v == w`). Effet mesuré sur la couche : `K-VW` des paires symétriques distinctes (`Opposes/Inverts` 5→6, `Inverts/Opposes` 1→6, `Inverts/IsRelatedTo` 3→5, `IsRelatedTo/Inverts` 2→5, `Mirrors/IsRelatedTo` 0→1) et un candidat de plus, `K-Inverts-Opposes-Leverages` (1 attestation, 5 exceptions, **réfutée sur la couche**) ; les trois admissions et `O-BILAN` sont inchangés. Le self-test plante désormais un cas de chaque type d'ancêtre (parent>enfant, enfant>parent) et une chaîne `Mirrors` puis `Inverts` dans les deux ordres. La contre-revue de la tête corrigée reste à faire.
 - **Aucune correction appliquée** : les obstructions sont des listes.
 - **Le contrôle mécanique (livrable 2) n'existe pas** dans ce document.
 
@@ -777,7 +782,7 @@ Depuis la racine du dépôt. `--base` lit le blob (`git show`), jamais l'arbre d
 
 ```bash
 python -I -X utf8 tools/2539-crosslink-grammar-witnesses.py --self-test
-# self-test VERT : 0 écart(s) — 25 valeurs attendues, 16 identités, 16 requêtes à double témoin
+# self-test VERT : 0 écart(s) — 25 valeurs attendues, 19 identités, 16 requêtes à double témoin
 python -I -X utf8 tools/2539-crosslink-grammar-witnesses.py --base 0f6c5851 --query A-LOI
 python -I -X utf8 tools/2539-crosslink-grammar-witnesses.py --base 0f6c5851 --query O-BILAN
 python -I -X utf8 tools/2539-crosslink-grammar-witnesses.py --base 0f6c5851 --query S-D
@@ -792,6 +797,6 @@ git show 0f6c5851:"Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv" | sha256
 git show 0f6c5851:"Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" | sha256sum
 ```
 
-Le self-test compare l'instrument à 25 valeurs attendues et 16 identités (dont 4 listes de statuts nommées), et vérifie chaque ligne `A-LOI` contre la requête qu'elle cite.
+Le self-test compare l'instrument à 25 valeurs attendues et 19 identités (dont 4 listes de statuts nommées), et vérifie chaque ligne `A-LOI` contre la requête qu'elle cite.
 
 *po-2024*

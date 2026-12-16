@@ -367,11 +367,15 @@ def q_composition(lay):
     for v in NAMES:
         for w in NAMES:
             n = 0
-            both = v in SYMMETRIC and w in SYMMETRIC     # un chemin et son inverse = un seul fait
+            # Un chemin et son inverse sont le même fait quand les deux verbes sont LE MÊME
+            # symétrique (v == w) : la clôture symétrique énumère alors (s, t, u) et (u, t, s)
+            # dans la même boucle. Deux symétriques DISTINCTS forment deux ordres distincts
+            # (V puis W ≠ W puis V) : chacun garde ses chaînes (contre-revue po-2023, #2619).
+            same_sym = v == w and v in SYMMETRIC
             for s in sorted(adj[v], key=sortkey):
                 for t in sorted(adj[v][s], key=sortkey):
                     for u in sorted(adj[w].get(t, ()), key=sortkey):
-                        if u == s or (both and (s, t, u) > (u, t, s)):
+                        if u == s or (same_sym and (s, t, u) > (u, t, s)):
                             continue
                         n += 1
                         for x in NAMES:
@@ -504,8 +508,10 @@ def q_obstructions(lay, res):
     tokens = links + len(lay.unresolved) + len(lay.selfs) + len(lay.dups)
     pairs = len(pairs_of(lay))
     nv = res["N-V"]
-    anc_all = sum(x.get("ancêtre>descendant", 0) + x.get("descendant>ancêtre", 0)
-                  for x in res["C-HIE"].values())
+    # « un lien entre un ancêtre et son descendant » : les quatre liens de la lignée, y compris
+    # le pas direct parent>enfant / enfant>parent (contre-revue po-2023, #2619).
+    ANCIENNETE = ("parent>enfant", "enfant>parent", "ancêtre>descendant", "descendant>ancêtre")
+    anc_all = sum(x.get(k, 0) for x in res["C-HIE"].values() for k in ANCIENNETE)
     rows = [
         ("O-SOI", "un lien d’un nœud vers lui-même", "C-SOI", tokens, len(res["C-SOI"])),
         ("O-NR", "une cible qui ne résout sur aucun `path`", "C-NR", tokens, len(res["C-NR"])),
@@ -751,6 +757,9 @@ FIXTURE = [
     ("31.1", "NA", "na"), ("31.2", "NB", "nb"),                               # permet / précède croisés : 2e lieu
     ("33.1", "OA", "oa"), ("33.2", "OB", "ob"), ("33.3", "OC", "oc"),         # exploite / précède croisés : un seul lieu
     ("34.1", "Vide", ""), ("34.2", "Vide", ""),                               # même titre, définitions vides
+    ("40.1", "PA", "pa"), ("40.1.1", "PB", "pb"),                           # parent>enfant (O-ANC-T)
+    ("41.1", "QA", "qa"), ("41.1.1", "QB", "qb"),                           # enfant>parent (O-ANC-T)
+    ("42.1", "XA", "xa"), ("43.1", "XB", "xb"), ("44.1", "XC", "xc"),       # deux symétriques distincts
 ]
 CELLS = {
     ("1.1.1", "Inverts"): "1.1.2", ("1.1.2", "Inverts"): "1.1.1",
@@ -788,6 +797,8 @@ CELLS = {
     ("33.1", "Leverages"): "33.2;33.3", ("33.2", "PredatesOn"): "33.1",
     ("33.3", "PredatesOn"): "33.1",
     ("34.1", "Denounces"): "34.2",
+    ("40.1", "Allows"): "40.1.1", ("41.1.1", "Allows"): "41.1",
+    ("42.1", "Mirrors"): "43.1", ("43.1", "Inverts"): "44.1",
 }
 
 
@@ -834,20 +845,20 @@ def expected():
         "K-PredatesOn-PredatesOn-PredatesOn": (refus, 3, 2, 4),
     }
     bilan = {   # obstruction -> (vérifiés, violants)
-        "O-SOI": (70, 1), "O-NR": (70, 1), "O-DUP": (70, 2),
-        "O-CYCLE-V": (66, 1), "O-CYCLE-U": (66, 1), "O-ALT": (66, 2),
-        "O-DIV": (52, 1), "O-RES": (52, 2), "O-MIX": (52, 1), "O-SD": (52, 1),
-        "O-FRE": (66, 1), "O-ANC": (66, 1), "O-ANC-T": (66, 1),
-        "O-NOM-C": (66, 1), "O-NOM-H": (66, 1), "O-NOM-I": (66, 1),
+        "O-SOI": (74, 1), "O-NR": (74, 1), "O-DUP": (74, 2),
+        "O-CYCLE-V": (70, 1), "O-CYCLE-U": (70, 1), "O-ALT": (70, 2),
+        "O-DIV": (56, 1), "O-RES": (56, 2), "O-MIX": (56, 1), "O-SD": (56, 1),
+        "O-FRE": (70, 1), "O-ANC": (70, 1), "O-ANC-T": (70, 3),
+        "O-NOM-C": (70, 1), "O-NOM-H": (70, 1), "O-NOM-I": (70, 1),
     }
     return {
-        "noeuds": 76,
-        "liens_par_verbe": {"PredatesOn": 15, "Denounces": 9, "Leverages": 12, "Allows": 7,
-                            "Opposes": 2, "Inverts": 11, "Mirrors": 6, "IsRelatedTo": 4},
+        "noeuds": 83,
+        "liens_par_verbe": {"PredatesOn": 15, "Denounces": 9, "Leverages": 12, "Allows": 9,
+                            "Opposes": 2, "Inverts": 12, "Mirrors": 7, "IsRelatedTo": 4},
         "C-NR": 1, "C-SOI": 1, "C-DUP": 2, "anomalies": 0,
         "S-R": {"Inverts": 2, "Leverages": 2, "Denounces": 2, "Allows": 0, "Opposes": 0,
                 "Mirrors": 6, "IsRelatedTo": 0, "PredatesOn": 0},
-        "S-1": {"Opposes": 1, "Inverts": 9, "Mirrors": 0, "IsRelatedTo": 3},
+        "S-1": {"Opposes": 1, "Inverts": 10, "Mirrors": 1, "IsRelatedTo": 3},
         "S-D": 1, "I-VW": 14, "P-RES": 2, "P-MIX": 1, "P-FRE": 1, "P-ANC": 1, "P-SD": 1,
         "T-2": {"PredatesOn": 7, "Denounces": 4, "Leverages": 3, "Allows": 1, "Opposes": 0,
                 "Inverts": 7, "Mirrors": 1, "IsRelatedTo": 0},
@@ -861,7 +872,7 @@ def expected():
         "K-VW": {"PredatesOn/PredatesOn": 7, "PredatesOn/Leverages": 2,     # 33.2→33.1→33.3, 33.3→33.1→33.2
                  "Denounces/Denounces": 4, "Leverages/Leverages": 3,
                  "Leverages/Allows": 1, "Allows/Allows": 1, "Inverts/Inverts": 7,
-                 "Mirrors/Mirrors": 1},
+                 "Mirrors/Mirrors": 1, "Mirrors/Inverts": 1, "Inverts/Mirrors": 1},
         "K-VWX": {"PredatesOn/PredatesOn/PredatesOn": 3, "Allows/Allows/Allows": 1,
                   "PredatesOn/PredatesOn/Leverages": 1, "Denounces/Denounces/Denounces": 2,
                   "Inverts/Inverts/Inverts": 6, "Leverages/Allows/PredatesOn": 1},
@@ -925,6 +936,11 @@ def self_test():
                              for it in planted["N-V"]["Denounces"]["indéterminé"]],
          [("34.1", "34.2")]),
         ("P-FRE", [(it["src"], it["tgt"]) for it in planted["P-FRE"]], [("14.1.1", "14.1.2")]),
+        ("C-HIE parent>enfant", planted["C-HIE"]["Allows"].get("parent>enfant"), 1),
+        ("C-HIE enfant>parent", planted["C-HIE"]["Allows"].get("enfant>parent"), 1),
+        ("K-VW deux symétriques distincts",
+         (planted["K-VW"].get("Mirrors/Inverts"), planted["K-VW"].get("Inverts/Mirrors")),
+         (1, 1)),
         ("P-ANC", [(it["src"], it["tgt"], it["hiérarchie"]) for it in planted["P-ANC"]],
          [("15.1.1.1", "15.1", "descendant>ancêtre")]),
         ("P-SD", [(it["src"], it["tgt"], it["verbes"]) for it in planted["P-SD"]],
