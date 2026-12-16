@@ -231,6 +231,7 @@ blanc `inventaire` (puis `plan`) sur la base servie, avec le `web.config` de cel
 **Tête de #2602 depuis :** `80876710` (04:56Z), puis `8a7e481f` (mesuré le 14/12 18:32Z) — la mesure du §10.1
 porte sur le blob `92ca5d7d`, et le §10.3 (26/26 de l'auto-test de l'outil sous trois mutations) est daté de
 ce même blob : **à relire après la fusion de #2602**, à ne pas tenir pour l'état actuel de l'outil P23-97.
+**Relecture du 2026-12-16 :** faite sur le blob fusionné `8c4aaea1` (§12).
 
 ### 10.1 Ce que l'outil rend
 
@@ -292,6 +293,7 @@ puis dans l'état des lieux, `DELETE` retiré des mots refusés, `plan` qui tomb
 `SELECT` accepté). **L'auto-test de l'outil lui reste à 26/26 sous trois de ces mutations** (Commit, garde
 retirée, chute dans `repetition`) : hors ligne par construction, il ne couvre pas le contrat « lecture seule ».
 C'est une remarque de revue passée sur la PR #2602 — aucun défaut constaté de ce chef sur ce blob.
+**Re-mesuré le 2026-12-16 sur le blob fusionné `8c4aaea1` : §12.**
 
 ### 10.4 Non fait
 
@@ -346,3 +348,41 @@ du lecteur, pas la sémantique de `BeginTransaction` côté serveur. Les autres 
 par po-2024 (entrée `zh-CN`, `resolve()`, délai du lecteur, mode et seuil par défaut, table vide) n'ont pas
 été re-mutées ici ; les deux écarts de sa fabrication (coupe de profondeur d'`arbore`, racine du dépôt tuée
 par `FileNotFoundError`) ne sont pas traités davantage.
+
+## 12. Relecture du §10.3 sur #2602 fusionnée (2026-12-16, web2)
+
+La note du §10 demandait de relire le §10.3 après la fusion de #2602 (squash `362a819d`, 15/12 04:25:40Z).
+Sur `master` (`f0af005c`), l'outil est le blob **`8c4aaea1`** — `git rev-parse
+f0af005c:tools/2471-p23-97-news-creation.py` — et non plus `92ca5d7d` : **+128 / −13 lignes** (`git diff
+--stat 46f465bc f0af005c -- tools/2471-p23-97-news-creation.py`). L'écart vient de la revue web2 du 14/12
+(commit `80876710`) : UrlKey et GUID vérifiés avant tout SQL, comptage des lignes vivantes par
+`TransDeletedId`, auto-test étendu de 26 à 41 contrôles, dont trois contrôles structurels sur le texte
+source de l'outil.
+
+**Tout hors ligne** (aucune base, aucun réseau, aucun geste sur le site) ; la copie éprouvée est le blob
+extrait par `git cat-file blob 8c4aaea1…` (empreinte de blob recomposée contrôlée égale). Re-mesures du
+2026-12-16 :
+
+- **auto-test de l'outil** sur le blob fusionné : `python -I tools/2471-p23-97-news-creation.py --selftest`
+  → **41/41, rc 0**.
+- **garde structurelle** : les faits du §10.3 tiennent sur le blob fusionné — `PS_LECTEUR` sans `Commit`,
+  annulant dans `finally`, ouvrant en `ReadUncommitted` ; `run_select` appelle `verifie_select_seuls` en
+  première instruction ; `inventaire` et `plan` n'atteignent `run_ecriture` ni directement ni par
+  fermeture transitive (préfixe de `main` et corps des branches parcourus) ; la garde refuse `DELETE`,
+  lot mixte, `UPDATE`, le mot `DELETE` dans un `WITH`, et un lot non `SELECT` (`WAITFOR DELAY`), et
+  accepte deux `SELECT`.
+- **7 mutations posées sur ce blob, 7 vues** : Commit à la place de Rollback, garde retirée de
+  `run_select`, `run_ecriture` injectée dans la branche `plan` puis dans `etat_des_lieux`, `DELETE` retiré
+  des mots refusés (vu par `WITH c AS (DELETE FROM TsDynDataValue) SELECT 1`), `plan` qui tombe dans
+  `repetition` (branche sans `return`), lot non `SELECT` accepté (vu par `WAITFOR DELAY '00:00:01'`).
+- **auto-test de l'outil sous chacune des 7 mutations** : **3 sur 7 le font échouer** — 40/41, rc 1 pour
+  Commit (`PS_LECTEUR : ROLLBACK, jamais COMMIT`), garde retirée (`run_select : garde en premier`), chute
+  dans `repetition` (`plan : branche termine par return`). C'est l'écart que le §10.3 relevait (26/26 sous
+  ces trois mutations sur l'ancien blob) : il est comblé sur le blob fusionné par les trois contrôles
+  structurels ajoutés à l'auto-test. **4 restent invisibles à l'auto-test** (41/41, rc 0) : injection de
+  `run_ecriture` dans `plan` ou dans `etat_des_lieux`, `DELETE` retiré des mots refusés, lot non `SELECT`
+  accepté.
+
+**Ce que cette relecture ne prouve pas.** Un comportement de la base servie : aucune requête n'a été
+jouée ici. Les mutations sont posées à la main sur une copie hors dépôt, sans banc versionné (celui du
+13/12 ne l'était pas non plus) ; un mutant que les contrôles ci-dessus ne voient pas n'est pas exclu.
