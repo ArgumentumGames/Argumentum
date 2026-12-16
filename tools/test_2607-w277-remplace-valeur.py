@@ -9,6 +9,10 @@ est inerte). Le resultat attendu est construit par le banc, pas par l'outil.
 Deux cas (C43, C44) passent a l outil un module de banc derive du vrai (reserve de la contre-lecture du
 16/12) : une ecriture qui echoue APRES avoir touche les droits du fichier, contenu intact -- avec le
 vrai Set-Acl (C43), puis avec un faux Set-Acl qui n ecrit aucun droit (C44).
+Deux autres (C45, C46 ; revue NanoClaw du 16/12) tiennent les libelles de sortie d un echec d ecriture :
+un descripteur illisible juste apres la tentative (C45) est annonce illisible, non different ; un
+retour arriere qui restaure le contenu sans les droits (C46) nomme le fichier du descripteur d origine.
+Chaque libelle est vu absent par un mutant.
 
 Rien ici ne lit ni n'ecrit un webroot reel : le banc construit ses racines sous .tmp/w277-bench
 (ignore par git) et lance l'outil par powershell.exe -- Windows PowerShell 5.1, l'interprete du
@@ -208,6 +212,67 @@ def droits_args(d, raw, fake_set_acl=False):
 def appels_set_acl(d):
     p = os.path.join(d, "set-acl.appels.txt")
     return open(p, encoding="utf-8").read().count("Set-Acl appele") if os.path.isfile(p) else 0
+
+
+def descriptor_sddl(cfg):
+    """Texte SDDL du descripteur de droits, lu par le banc (pas par l outil)."""
+    rc, out = ps(["-Command", '. "%s"; (Get-FileDescriptor -Path \'%s\').Sddl' % (ACL, cfg)])
+    s = out.strip()
+    assert s.startswith("O:") and "G:" in s and "D:" in s, "SDDL non lisible :: " + out[-300:]
+    return s
+
+
+def module_args(d, raw, module):
+    """Un -Apply passe par un module de banc donne."""
+    a = apply_args(d, raw)
+    set_opt(a, "-AclModule", module)
+    return a
+
+
+def module_descripteur_illisible(d):
+    """Module de banc derive du vrai (revue NanoClaw du 16/12) : ecriture qui echoue, contenu intact,
+    droits non touches ; la PREMIERE lecture du descripteur apres l echec jette (illisible), les
+    suivantes lisent normalement."""
+    p = os.path.join(d, "acl-descripteur-illisible.ps1")
+    t = (
+        "# Module de banc (W2-77, revue NanoClaw du 16/12) : le vrai module ; l ecriture echoue, contenu\n"
+        "# intact, droits non touches ; la premiere lecture du descripteur APRES l echec est illisible.\n"
+        ". '%s'\n"
+        "$w277BenchRealGetDescriptor = (Get-Command -Name Get-FileDescriptor -CommandType Function).ScriptBlock\n"
+        "$script:w277Illisible = 0\n"
+        "function Get-FileDescriptor {\n"
+        "    param($Path)\n"
+        "    if ($script:w277Illisible -gt 0) { $script:w277Illisible = 0; throw 'FAUX-ILLISIBLE : lecture du descripteur simulee illisible par le banc' }\n"
+        "    & $w277BenchRealGetDescriptor -Path $Path\n"
+        "}\n"
+        "function Invoke-FileReplacePreservingDescriptor {\n"
+        "    param($TempFile, $Path, $Descriptor0)\n"
+        "    $script:w277Illisible = 1\n"
+        "    throw 'FAUX-ECHEC : ecriture simulee par le banc, contenu intact'\n"
+        "}\n" % ACL)
+    open(p, "w", encoding="utf-8", newline="").write(t)
+    return p
+
+
+def module_droits_touches(d):
+    """Module de banc derive du vrai (revue NanoClaw du 16/12) : le vrai remplacement, puis UNE entree
+    explicite ajoutee apres CHACUN des remplacements -- l ecriture reussit (contenu nouveau, droits
+    differs), le retour arriere restaure le contenu mais pas les droits."""
+    p = os.path.join(d, "acl-droits-touches.ps1")
+    t = (
+        "# Module de banc (W2-77, revue NanoClaw du 16/12) : le vrai remplacement, puis une entree\n"
+        "# explicite ajoutee apres CHACUN des remplacements (ecriture, puis retour arriere).\n"
+        ". '%s'\n"
+        "$w277BenchRealReplace = (Get-Command -Name Invoke-FileReplacePreservingDescriptor -CommandType Function).ScriptBlock\n"
+        "function Invoke-FileReplacePreservingDescriptor {\n"
+        "    param($TempFile, $Path, $Descriptor0)\n"
+        "    & $w277BenchRealReplace -TempFile $TempFile -Path $Path -Descriptor0 $Descriptor0\n"
+        "    $acl = Get-Acl -LiteralPath $Path\n"
+        "    [void]$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier('%s')), [System.Security.AccessControl.FileSystemRights]::Read, [System.Security.AccessControl.AccessControlType]::Allow)))\n"
+        "    Set-Acl -LiteralPath $Path -AclObject $acl\n"
+        "}\n" % (ACL, SDDL_EXTRA_SID))
+    open(p, "w", encoding="utf-8", newline="").write(t)
+    return p
 
 
 tool_txt = open(TOOL, encoding="utf-8").read()
@@ -435,12 +500,18 @@ if __name__ == "__main__":
     # faux Set-Acl (C44), la remise des droits ne peut pas reussir : le banc mesure alors les droits et
     # lit ce que l outil en ecrit.
     REMIS = "droits : identiques a ceux d avant l ecriture (remise tentee puis verifiee)"
+    # Libelles de l etat lu apres la tentative d ecriture (revue NanoClaw du 16/12, point 3) : un
+    # descripteur illisible n est pas annonce comme des droits differents.
+    ILLISIBLE = "ECHEC : descripteur de droits du fichier illisible apres la tentative d ecriture"
+    DIFFERENT = "ECHEC : droits du fichier differents de ceux d avant l ecriture"
     d43, cfg43 = setup("c43-droits-remis", raw)
     desc43 = descriptor_sha(cfg43)
     rc, out = run(droits_args(d43, raw))
     check("C43", "ecriture echouee apres avoir touche les droits : sortie 1", rc == 1, out[-700:])
     check("C43", "contenu intact", read(cfg43) == raw)
     check("C43", "l echec d ecriture est rapporte", "ECHEC d ecriture : FAUX-ECHEC" in out, out[-400:])
+    check("C43", "libelle : droits differents de ceux d avant l ecriture, pas illisible",
+          DIFFERENT in out and ILLISIBLE not in out, out[-600:])
     check("C43", "droits remis : empreinte du descripteur identique a celle d avant", descriptor_sha(cfg43) == desc43 != "", desc43)
     check("C43", "verdict annonce : remise tentee puis verifiee", REMIS in out, out[-600:])
     check("C43", "aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(os.path.join(d43, "backup"))))
@@ -452,6 +523,8 @@ if __name__ == "__main__":
     n44 = appels_set_acl(d44)
     check("C44", "faux Set-Acl : sortie 1", rc == 1, out[-700:])
     check("C44", "contenu intact", read(cfg44) == raw)
+    check("C44", "libelle : droits differents de ceux d avant l ecriture, pas illisible",
+          DIFFERENT in out and ILLISIBLE not in out, out[-600:])
     check("C44", "la remise des droits a ete tentee : le faux Set-Acl a ete appele (%d appel(s))" % n44, n44 >= 1, out[-600:])
     check("C44", "droits encore differents de ceux d avant (mesure independante)", descriptor_sha(cfg44) != desc44)
     check("C44", "verdict annonce : droits NON remis, jamais announces remis",
@@ -478,6 +551,67 @@ if __name__ == "__main__":
     rc, out = run(droits_args(d, raw, fake_set_acl=True), tool=m_verdict)
     check("C44", "MUTANT resultat-droits : tue (des droits annonces remis alors que l empreinte est %s au lieu de %s)"
           % (descriptor_sha(cfg)[:16], desc0[:16]), rc == 1 and REMIS in out and descriptor_sha(cfg) != desc0, out[-600:])
+
+    # ---------------- revue NanoClaw du 16/12 (points 2 et 3) : les libelles de sortie d un echec
+    # d ecriture. C45 : descripteur illisible a la premiere lecture APRES la tentative -> dit illisible,
+    # non different ; remise tentee puis verifiee. C46 : le retour arriere restaure le contenu sans les
+    # droits -> l adresse du descripteur d origine est dans la sortie.
+    d45, cfg45 = setup("c45-descripteur-illisible", raw)
+    desc45 = descriptor_sha(cfg45)
+    rc, out = run(module_args(d45, raw, module_descripteur_illisible(d45)))
+    check("C45", "descripteur illisible apres la tentative d ecriture : sortie 1", rc == 1, out[-700:])
+    check("C45", "contenu intact", read(cfg45) == raw)
+    check("C45", "l echec d ecriture est rapporte", "ECHEC d ecriture : FAUX-ECHEC" in out, out[-400:])
+    check("C45", "libelle : descripteur illisible apres la tentative d ecriture", ILLISIBLE in out, out[-600:])
+    check("C45", "libelle : jamais annonce comme des droits differents", DIFFERENT not in out, out[-600:])
+    check("C45", "verdict annonce : remise tentee puis verifiee", REMIS in out, out[-600:])
+    check("C45", "droits inchanges : empreinte du descripteur identique a celle d avant",
+          descriptor_sha(cfg45) == desc45 != "", desc45)
+    check("C45", "aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(os.path.join(d45, "backup"))))
+    check("C45", "pas de fuite du faux secret", SECRET not in out)
+
+    d46, cfg46 = setup("c46-retour-arriere-droits", raw)
+    desc46 = descriptor_sha(cfg46)
+    sddl46 = descriptor_sddl(cfg46)
+    rc, out = run(module_args(d46, raw, module_droits_touches(d46)))
+    sddls = [f for f in os.listdir(os.path.join(d46, "backup")) if f.endswith(".acl.sddl")]
+    check("C46", "retour arriere : contenu restaure sans les droits : sortie 1", rc == 1, out[-700:])
+    check("C46", "contenu restaure", read(cfg46) == raw)
+    check("C46", "libelle : contenu restaure, MAIS les droits ne sont pas ceux d origine",
+          "contenu restaure, MAIS les droits ne sont pas ceux d origine" in out, out[-600:])
+    check("C46", "jamais annonce restaure avec ses droits",
+          "restaure : contenu et droits identiques a l original" not in out, out[-600:])
+    check("C46", "l adresse du descripteur d origine est dans la sortie",
+          len(sddls) == 1 and ("descripteur d origine : " + os.path.join(d46, "backup", sddls[0])) in out, out[-600:])
+    check("C46", "ce fichier porte le descripteur d avant, lu par le banc (SDDL identique)",
+          len(sddls) == 1 and open(os.path.join(d46, "backup", sddls[0]), encoding="utf-8").read().strip() == sddl46,
+          sddl46[-120:])
+    check("C46", "droits reellement differents (mesure independante)", descriptor_sha(cfg46) != desc46)
+    check("C46", "libelle : droits differents de ceux d avant l ecriture, pas illisible",
+          DIFFERENT in out and ILLISIBLE not in out, out[-600:])
+    check("C46", "aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(os.path.join(d46, "backup"))))
+    check("C46", "pas de fuite du faux secret", SECRET not in out)
+
+    NDL_ILLISIBLE = "if ($null -eq $descNow) { '" + ILLISIBLE + "' }"
+    NDL_DIFFERENTS = "elseif (-not $descOk) { '" + DIFFERENT + " (lus apres la tentative)' }"
+    NDL_ADRESSE = ("'ATTENTION : contenu restaure, MAIS les droits ne sont pas ceux d origine "
+                   "(ou ne se lisent plus) | descripteur d origine : ' + $sddlFile")
+    m_ill = mutant("libelle-illisible", NDL_ILLISIBLE, "if ($false) { }")
+    d, cfg = setup("m-libelle-illisible", raw)
+    rc, out = run(module_args(d, raw, module_descripteur_illisible(d)), tool=m_ill)
+    check("C45", "MUTANT libelle-illisible : tue (le descripteur illisible est annonce comme des droits differents)",
+          rc == 1 and ILLISIBLE not in out and DIFFERENT in out, out[-600:])
+    m_dif = mutant("libelle-differents", NDL_DIFFERENTS, "if ($false) { }")
+    d, cfg = setup("m-libelle-differents", raw)
+    rc, out = run(droits_args(d, raw), tool=m_dif)
+    check("C43", "MUTANT libelle-differents : tue (des droits touches apres l ecriture sont annonces sans leur libelle)",
+          rc == 1 and "ECHEC d ecriture : FAUX-ECHEC" in out and DIFFERENT not in out and ILLISIBLE not in out, out[-600:])
+    m_adr = mutant("adresse-descripteur", NDL_ADRESSE,
+                   "'ATTENTION : contenu restaure, MAIS les droits ne sont pas ceux d origine'")
+    d, cfg = setup("m-adresse-descripteur", raw)
+    rc, out = run(module_args(d, raw, module_droits_touches(d)), tool=m_adr)
+    check("C46", "MUTANT adresse-descripteur : tue (retour arriere annonce sans l adresse du descripteur d origine)",
+          rc == 1 and "contenu restaure, MAIS" in out and "descripteur d origine : " not in out, out[-600:])
 
     # ---------------- generalisation par nom d'entree
     H_NEW = "max-age=31536000"
@@ -593,6 +727,9 @@ if __name__ == "__main__":
         print("INFO C40 environnement herite %s : le refus en environnement degrade n a PAS ete joue ici" % ctx)
 
     # ---------------- mutants : le banc voit-il la garde absente ?
+    # Tue = sortie differente du refus 2 qu attend le temoin de ce cas sur l outil NON mute (0, 1 ou un
+    # plantage : le banc voit les trois) ; une sortie 2 venant d une AUTRE garde laisse le mutant
+    # survivre. Le temoin fixe aussi le motif de refus de la garde visee (revue NanoClaw du 16/12, point 1).
     def a_sha(d, r):
         a = base_args(d, r); set_opt(a, "-ExpectedSha", "0" * 64); return a
 
@@ -636,7 +773,7 @@ if __name__ == "__main__":
 
     npass = sum(1 for _, _, ok, _ in results if ok)
     nmut = sum(1 for c, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
-    nmut_total = len(MUT) + 2 + (1 if ctx == "degrade" else 0)
+    nmut_total = len(MUT) + 5 + (1 if ctx == "degrade" else 0)
     print("\nBANC: %d/%d assertions OK | %d cas | mutants tues %d/%d | environnement herite : %s"
           % (npass, len(results), len(cases), nmut, nmut_total, ctx))
     for case, name, ok, detail in results:

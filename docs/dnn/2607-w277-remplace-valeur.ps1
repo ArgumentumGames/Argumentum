@@ -35,7 +35,9 @@
   2398-acl-preserve.ps1, cherche a cote de cet outil sauf -AclModule) : remplacement atomique,
   descripteur de securite remis et compare. En cas d'echec, la sauvegarde est remise et relue ; si le
   contenu est intact mais que les droits ne sont plus ceux d avant l ecriture (ou ne se lisent plus),
-  leur remise est tentee et son resultat ecrit (sortie 1).
+  leur remise est tentee et son resultat ecrit (sortie 1). La sortie distingue un descripteur
+  illisible d un descripteur different, et nomme le fichier du descripteur d origine chaque fois
+  que les droits ne sont pas remis.
   Empreintes par .NET : la lecture du fichier n a besoin d aucune cmdlette de module. Le module de
   droits, lui, appelle Get-Acl et Set-Acl ; si l une manque dans la session, refus avant lecture du
   fichier (exit 2) avec sa cause.
@@ -359,7 +361,10 @@ if (-not $contentOk -or -not $descOk) {
     ''
     if ($writeErr) { 'ECHEC d ecriture : ' + $writeErr }
     if (-not $contentOk) { 'ECHEC : le fichier ecrit ne correspond pas au texte valide' }
-    if (-not $descOk) { 'ECHEC : les droits du fichier ne sont pas ceux d avant l ecriture' }
+    # Etat lu juste apres la tentative d ecriture, AVANT le verdict de la remise (ligne droits :) : un
+    # descripteur illisible n est pas un descripteur different (revue NanoClaw du 16/12, point 3).
+    if ($null -eq $descNow) { 'ECHEC : descripteur de droits du fichier illisible apres la tentative d ecriture' }
+    elseif (-not $descOk) { 'ECHEC : droits du fichier differents de ceux d avant l ecriture (lus apres la tentative)' }
     if ((Sha $cfg) -ceq $origSha) {
         $rights = 'droits : identiques a ceux d avant l ecriture'
         if (-not $descOk) {
@@ -393,7 +398,7 @@ if (-not $contentOk -or -not $descOk) {
     $script:Written = (-not $rbContent)
     ''
     if ($rbContent -and $rbDesc) { '=> web.config restaure : contenu et droits identiques a l original' }
-    elseif ($rbContent) { 'ATTENTION : contenu restaure, MAIS les droits ne sont pas ceux d origine' }
+    elseif ($rbContent) { 'ATTENTION : contenu restaure, MAIS les droits ne sont pas ceux d origine (ou ne se lisent plus) | descripteur d origine : ' + $sddlFile }
     else { 'RESTAURATION ECHOUEE : ' + $rbErr }
     'sauvegarde conservee : ' + $bak
     exit 1
