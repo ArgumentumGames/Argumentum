@@ -158,7 +158,7 @@ WRITTEN = {
     "B9492027-7B72-44CE-82C0-937C491B44EC|Image": "d89623332f228be9",
     "B9492027-7B72-44CE-82C0-937C491B44EC|CropAnchor": "3ad07da36ffde6b0",
     "B9492027-7B72-44CE-82C0-937C491B44EC|Teaser": "0d88c65804d82c0e",
-    "B9492027-7B72-44CE-82C0-937C491B44EC|Content": "9dd246db2ed3bea7",
+    "B9492027-7B72-44CE-82C0-937C491B44EC|Content": "5c1843bff095f374",  # 16/12, passe 2 : la note d'illustration quitte la cellule (-100 car.)
     "B9492027-7B72-44CE-82C0-937C491B44EC|UrlKey": "1535293ecd84f804",
 }
 
@@ -191,7 +191,12 @@ KEPT = {
 # l'article 8 y sont remplacées par la sortie de la chaîne de #2182 (`Title` en et es,
 # `Teaser` en et pt), les 17 autres restent celles de la séance. Seul CE digest bouge
 # (mesuré : un seul défaut, le digest des colonnes hors `fr`).
-DIGEST_OTHER = "1fdbc51b4b86491940135ce5b9e73ed718ea6ed587279731afac90d3ce25b3f8"
+# Re-épinglé à la passe 2 de P24-120 (#2471, 2026-12-16) : les 21 traductions de
+# l'article 8 sont remplacées (20 par la sortie de la chaîne de #2182 avec le glossaire
+# du site, 1 cellule de séance gardée : `Content` zh) et la note d'illustration quitte
+# les 8 `Content` — dont le `fr`, dont l'épingle `WRITTEN` bouge elle aussi (mesuré : 2
+# défauts avant ré-épinglage, cette épingle et CE digest ; `DIGEST_FR_KEPT` inchangé).
+DIGEST_OTHER = "54688495168ecdf2524c8bda0ffced595f53391d682bf7e13fca579dcf6fa0aa"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même

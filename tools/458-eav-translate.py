@@ -422,9 +422,10 @@ LEGEND_KEYS = ("PredatesOn", "Denounces", "Leverages", "Allows", "Opposes", "Inv
                "Mirrors", "IsRelatedTo")
 # An entity is given the legend and the subject term when its French cells cite
 # at least half of the legend verbs. Measured 16/12 on the 679-row registry
-# (146 entities): 132 cite none, 13 cite 1 to 3 (`permet`, `dénonce`,
-# `inverse` as ordinary words), 1 cites the 8 — article 8. Injecting the legend
-# verb by verb would read those 13 as legend.
+# (146 entities), whole words, as `legend_cited` reads them: 137 cite none (1
+# has no French cell), 8 cite 1 or 2 (`permet`, `inverse` as ordinary words),
+# 1 cites the 8 — article 8. Matched as substrings, 14 entities cite a verb:
+# injecting the legend verb by verb would read those as legend.
 LEGEND_MIN = len(LEGEND_KEYS) // 2
 # A card name is cited between French guillemets. Measured the same day: 5 of
 # 146 entities cite a name that way (article 8: its 7, all in the Content
@@ -940,12 +941,22 @@ def main():
             assert limit_keys & set(captured["body"]) == {want}, \
                 f"{model}: the counter-review call_api sent " \
                 f"{sorted(limit_keys & set(captured['body']))}, expected {want!r}"
-        guid = next((r["entity_guid"] for r in rows if r.get("en") and r.get("field") == "Title"
+        # The counter-review reads the pre-change pivot at HEAD (`--rev HEAD`),
+        # so the bench plays on the pivot as HEAD holds it: edits waiting in
+        # the working tree then add no reviewed cell and move no term (measured
+        # 16/12: a registry edited but not yet committed turned the bench's
+        # "1 OK" into "7 OK"). Not at HEAD — a scratch pivot, no git — the
+        # bench falls back to the rows read above, as before.
+        import subprocess
+        head_raw = subprocess.run(["git", "show", f"HEAD:{a.src}"], capture_output=True).stdout
+        bench = list(csv.DictReader(io.StringIO(head_raw.decode("utf-8"), newline=""))) if head_raw \
+            else [dict(r) for r in rows]
+        guid = next((r["entity_guid"] for r in bench if r.get("en") and r.get("field") == "Title"
                      and (r.get("content_type") or "") == "News"), None)
         assert guid, "the pivot must hold a translated News title to fabricate a changed cell"
         with tempfile.TemporaryDirectory() as td:
             scratch = os.path.join(td, "pivot.csv")
-            copy = [dict(r) for r in rows]
+            copy = [dict(r) for r in bench]
             hit = next(r for r in copy if r["entity_guid"] == guid and r.get("field") == "Title")
             hit["en"] = "Fabricated change " + (hit.get("en") or "")
             buf = io.StringIO(newline="")
@@ -959,7 +970,7 @@ def main():
                 f.write("not-a-key\n")
             # What the reviewed rows cite, drawn once here so that the control
             # below compares `main`'s payload with the row's own terms.
-            all_terms, _ = site_terms_for([(r, ["en"]) for r in rows], ["en"], rows)
+            all_terms, _ = site_terms_for([(r, ["en"]) for r in bench], ["en"], bench)
             real_call, argv = cr.call_api, sys.argv
 
             def capture_call(seen):
