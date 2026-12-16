@@ -18,7 +18,8 @@
   Codes de sortie : 0 = dry-run, apply reussi, ou deja a la valeur cible (rien ecrit) ;
   2 = REFUS avant toute ecriture du web.config ;
   1 = arret inattendu, ou echec apres une tentative d ecriture (retour arriere alors tente et relu).
-  Encodage attendu : UTF-8 avec BOM, fins de ligne homogenes (CRLF constate sur le fichier servi le 15/12).
+  Encodage attendu : UTF-8 avec BOM ; fins de ligne d une seule forme (CRLF, LF ou CR), comptees par
+  forme : tout melange est refuse (CRLF constate sur le fichier servi le 15/12).
   Controles avant toute ecriture : une seule zone <customHeaders> ; une seule balise <add> du nom dans
   cette zone ; ni <remove> du nom ni <clear> APRES cet <add> (un <remove> du nom AVANT est le motif
   ordinaire de remplacement d une entree heritee : accepte) ; la valeur apparait une fois ; XML
@@ -32,7 +33,9 @@
   le meme volume, et n'ecrit que dans la fenetre 00:00-05:00 UTC. La sauvegarde est verifiee par
   empreinte ; l'ecriture passe par Invoke-FileReplacePreservingDescriptor (module
   2398-acl-preserve.ps1, cherche a cote de cet outil sauf -AclModule) : remplacement atomique,
-  descripteur de securite remis et compare. En cas d'echec, la sauvegarde est remise et relue.
+  descripteur de securite remis et compare. En cas d'echec, la sauvegarde est remise et relue ; si le
+  contenu est intact mais que les droits ne sont plus ceux d avant l ecriture (ou ne se lisent plus),
+  leur remise est tentee et son resultat ecrit (sortie 1).
   Empreintes par .NET : la lecture du fichier n a besoin d aucune cmdlette de module. Le module de
   droits, lui, appelle Get-Acl et Set-Acl ; si l une manque dans la session, refus avant lecture du
   fichier (exit 2) avec sa cause.
@@ -168,11 +171,15 @@ try { $text = $enc.GetString($oldBytes, 3, $oldBytes.Length - 3) } catch { Refus
 $bom = [byte[]](0xEF, 0xBB, 0xBF)
 $roundTrip = [byte[]]($bom + $enc.GetBytes($text))
 if ([System.Convert]::ToBase64String($roundTrip) -ne [System.Convert]::ToBase64String($oldBytes)) { Refuse 'aller-retour UTF-8 non identique : ecriture refusee' 2 }
-$crN = ([regex]::Matches($text, "`r")).Count
-$lfN = ([regex]::Matches($text, "`n")).Count
-if ($crN -gt 0 -and $crN -eq $lfN) { }
-elseif ($crN -ne 0 -and $lfN -ne 0) { Refuse ('fins de ligne mixtes (CR ' + $crN + ' / LF ' + $lfN + ')') 2 }
-'encodage : UTF-8 avec BOM | CR ' + $crN + ' / LF ' + $lfN
+# Fins de ligne comptees par FORME. Un document a un CR isole et un LF isole a autant de CR que de LF :
+# l'egalite des deux nombres ne prouvait pas l'homogeneite (contre-lecture po-2023 du 16/12).
+$crlfN = ([regex]::Matches($text, "`r`n")).Count
+$crAloneN = ([regex]::Matches($text, "`r")).Count - $crlfN
+$lfAloneN = ([regex]::Matches($text, "`n")).Count - $crlfN
+$nForms = 0
+foreach ($cnt in $crlfN, $crAloneN, $lfAloneN) { if ($cnt -gt 0) { $nForms++ } }
+if ($nForms -gt 1) { Refuse ('fins de ligne mixtes (CRLF ' + $crlfN + ' / CR seul ' + $crAloneN + ' / LF seul ' + $lfAloneN + ')') 2 }
+'encodage : UTF-8 avec BOM | fins de ligne : CRLF ' + $crlfN + ' / CR seul ' + $crAloneN + ' / LF seul ' + $lfAloneN
 
 $NameEsc = [regex]::Escape($Name)
 $chOff = $text.IndexOf('<customHeaders', [System.StringComparison]::Ordinal)
@@ -253,13 +260,15 @@ if ($script:anDiff -ne 1 -or $script:anDiffWhere -cne 'add/value') { Refuse ('at
 $newAdd = $newXml.SelectSingleNode("//customHeaders/add[@name='" + $Name + "']")
 if (-not $newAdd -or $newAdd.GetAttribute('value') -cne $NewValue) { Refuse 'l add du texte resultant ne porte pas la nouvelle valeur' 2 }
 
-# 4) une seule ligne changee
-$oldLines = $text -split "`r?`n"
-$newLines = $newText -split "`r?`n"
+# 4) une seule ligne changee -- lignes comptees comme le fait XML : CRLF, CR seul ou LF seul (un
+# document a CR seuls fait plus d une ligne, et la ligne du <add> n est pas la premiere)
+$eolRx = '\r\n|\r|\n'
+$oldLines = [regex]::Split($text, $eolRx)
+$newLines = [regex]::Split($newText, $eolRx)
 if ($oldLines.Count -ne $newLines.Count) { Refuse ('nombre de lignes ' + $oldLines.Count + ' -> ' + $newLines.Count) 2 }
 $changed = @()
 for ($i = 0; $i -lt $oldLines.Count; $i++) { if ($oldLines[$i] -cne $newLines[$i]) { $changed += ($i + 1) } }
-$lineNo = ([regex]::Matches($text.Substring(0, $absTag + $valIdx), "`n")).Count + 1
+$lineNo = ([regex]::Matches($text.Substring(0, $absTag + $valIdx), $eolRx)).Count + 1
 if ($changed.Count -ne 1 -or $changed[0] -ne $lineNo) { Refuse ('lignes modifiees ' + ($changed -join ',') + ' au lieu de la seule ligne ' + $lineNo) 2 }
 
 $newBytes = [byte[]]($bom + $enc.GetBytes($newText))
@@ -352,7 +361,20 @@ if (-not $contentOk -or -not $descOk) {
     if (-not $contentOk) { 'ECHEC : le fichier ecrit ne correspond pas au texte valide' }
     if (-not $descOk) { 'ECHEC : les droits du fichier ne sont pas ceux d avant l ecriture' }
     if ((Sha $cfg) -ceq $origSha) {
-        '=> web.config non modifie (sha256 ' + $origSha + ') | sauvegarde conservee : ' + $bak
+        $rights = 'droits : identiques a ceux d avant l ecriture'
+        if (-not $descOk) {
+            # Contenu intact mais droits differs (ou non lisibles) apres la tentative d ecriture :
+            # la remise des droits est tentee et son resultat ecrit (contre-lecture po-2023 du 16/12 :
+            # sortir sans la tenter laissait le fichier a droits modifies sans le dire).
+            $rsErr = ''
+            try { Restore-FileDescriptor -Path $cfg -Descriptor0 $desc0 } catch { $rsErr = $_.Exception.Message }
+            $rsOk = $false
+            try { $rsOk = (Test-FileDescriptorEqual $desc0 (Get-FileDescriptor -Path $cfg)) } catch { }
+            if ($rsOk) { $rights = 'droits : identiques a ceux d avant l ecriture (remise tentee puis verifiee)' }
+            elseif ($rsErr) { $rights = 'ATTENTION : droits NON remis, remise echouee (' + $rsErr + ') | descripteur d origine : ' + $sddlFile }
+            else { $rights = 'ATTENTION : droits NON remis, encore differents de ceux d avant l ecriture apres la remise | descripteur d origine : ' + $sddlFile }
+        }
+        '=> web.config non modifie (sha256 ' + $origSha + ') | ' + $rights + ' | sauvegarde conservee : ' + $bak
         exit 1
     }
     'restauration de la sauvegarde (meme chemin : remplacement atomique puis droits remis)...'

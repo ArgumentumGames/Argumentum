@@ -6,6 +6,10 @@ Chaque cas verifie le code de sortie, l'etat des octets et l'absence de fuite du
 mutants verifient que le banc VOIT l'absence d'une garde (un banc qui reussit aussi sans la garde
 est inerte). Le resultat attendu est construit par le banc, pas par l'outil.
 
+Deux cas (C43, C44) passent a l outil un module de banc derive du vrai (reserve de la contre-lecture du
+16/12) : une ecriture qui echoue APRES avoir touche les droits du fichier, contenu intact -- avec le
+vrai Set-Acl (C43), puis avec un faux Set-Acl qui n ecrit aucun droit (C44).
+
 Rien ici ne lit ni n'ecrit un webroot reel : le banc construit ses racines sous .tmp/w277-bench
 (ignore par git) et lance l'outil par powershell.exe -- Windows PowerShell 5.1, l'interprete du
 webroot servi. Le banc maitrise le PSModulePath de cet enfant : lance depuis PowerShell 7 via un
@@ -163,6 +167,49 @@ def read(cfg):
     return open(cfg, "rb").read()
 
 
+SDDL_EXTRA_SID = "S-1-5-99-277-1"   # present dans aucune liste de droits heritee
+
+
+def module_ecriture_echoue(d, fake_set_acl=False):
+    """Module de banc derive du vrai (reserve du 16/12) : l ecriture echoue APRES avoir touche les
+    droits du fichier (une entree explicite ajoutee), contenu intact. fake_set_acl : Set-Acl est
+    remplace par une fonction qui n ecrit aucun droit et enregistre son appel dans d."""
+    p = os.path.join(d, "acl-ecriture-echoue.ps1")
+    t = (
+        "# Module de banc (W2-77, reserve du 16/12) : le vrai module, puis UNE ecriture qui echoue\n"
+        "# APRES avoir touche les droits du fichier (une entree explicite ajoutee), contenu intact.\n"
+        ". '%s'\n"
+        "$w277BenchRealSetAcl = @(Get-Command -Name Set-Acl -CommandType Cmdlet)[0]\n"
+        "function Invoke-FileReplacePreservingDescriptor {\n"
+        "    param($TempFile, $Path, $Descriptor0)\n"
+        "    $acl = Get-Acl -LiteralPath $Path\n"
+        "    [void]$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier('%s')), [System.Security.AccessControl.FileSystemRights]::Read, [System.Security.AccessControl.AccessControlType]::Allow)))\n"
+        "    & $w277BenchRealSetAcl -LiteralPath $Path -AclObject $acl\n"
+        "    throw 'FAUX-ECHEC : ecriture simulee par le banc, contenu intact, droits touches'\n"
+        "}\n" % (ACL, SDDL_EXTRA_SID))
+    if fake_set_acl:
+        t += (
+            "# Faux Set-Acl : n ecrit aucun droit, enregistre seulement son appel.\n"
+            "function Set-Acl {\n"
+            "    param($LiteralPath, $Path, $AclObject)\n"
+            "    [System.IO.File]::AppendAllText('%s', 'Set-Acl appele : ' + $LiteralPath + $Path + [Environment]::NewLine)\n"
+            "}\n" % os.path.join(d, "set-acl.appels.txt"))
+    open(p, "w", encoding="utf-8", newline="").write(t)
+    return p
+
+
+def droits_args(d, raw, fake_set_acl=False):
+    """Un -Apply passe par le module de banc."""
+    a = apply_args(d, raw)
+    set_opt(a, "-AclModule", module_ecriture_echoue(d, fake_set_acl))
+    return a
+
+
+def appels_set_acl(d):
+    p = os.path.join(d, "set-acl.appels.txt")
+    return open(p, encoding="utf-8").read().count("Set-Acl appele") if os.path.isfile(p) else 0
+
+
 tool_txt = open(TOOL, encoding="utf-8").read()
 
 
@@ -209,7 +256,16 @@ if __name__ == "__main__":
     new_raw = expected(raw, OLD, NEW)
     RAW_SQ = fixture(extra_after="<remove name='%s' />" % NAME)
     RAW_MIX = raw.replace(b"\r\n", b"\n", 3)
+    # Reserve du 16/12 (garde CR/LF) : un CR isole et un LF isole laissent autant de CR que de LF.
+    RAW_CR1LF1 = raw.replace(b"\r\n", b"\r", 1).replace(b"\r\n", b"\n", 1)
+    RAW_CRLF_CR = raw.replace(b"\r\n", b"\r", 1)
+    RAW_LF = raw.replace(b"\r\n", b"\n")
+    RAW_CR = raw.replace(b"\r\n", b"\r")
+    assert RAW_CR1LF1.count(b"\r\n") == raw.count(b"\r\n") - 2
+    assert RAW_CR1LF1.count(b"\r") == RAW_CR1LF1.count(b"\n") == raw.count(b"\r") - 1
+    assert len({raw, RAW_MIX, RAW_CR1LF1, RAW_CRLF_CR, RAW_LF, RAW_CR}) == 6
     text = raw[3:].decode("utf-8")
+    line_csp = next(i + 1 for i, l in enumerate(text.split("\r\n")) if ('<add name="%s" value=' % NAME) in l)
     RAW_2ZONES = b"\xef\xbb\xbf" + text.replace(
         "    </httpProtocol>\r\n",
         "    </httpProtocol>\r\n    <httpProtocol>\r\n      <customHeaders>\r\n"
@@ -233,6 +289,8 @@ if __name__ == "__main__":
     check("C1", "dry-run ne modifie pas", read(cfg) == raw)
     check("C1", "dry-run annonce la taille cible", ("taille : %d o -> %d o" % (len(raw), len(new_raw))) in out, out[-500:])
     check("C1", "dry-run annonce le sha cible", sha(new_raw) in out, out[-500:])
+    check("C1", "fins de ligne comptees par forme (CRLF / CR seul / LF seul)",
+          "fins de ligne : CRLF %d / CR seul 0 / LF seul 0" % raw.count(b"\r\n") in out, out[-600:])
     check("C1", "dry-run n'ecrit aucune sauvegarde", not any(f.startswith("web.config.") for f in os.listdir(os.path.join(d, "backup"))))
     check("C1", "pas de fuite du faux secret", SECRET not in out)
 
@@ -323,6 +381,42 @@ if __name__ == "__main__":
     d, cfg = setup("c17-mixte", RAW_MIX)
     refuse("C17", "fins de ligne mixtes refusees", base_args(d, RAW_MIX), RAW_MIX, "fins de ligne mixtes")
 
+    # ---------------- reserve du 16/12, garde CR/LF : comptees par forme, tout melange refuse
+    def eol_counts(b):
+        c = b.count(b"\r\n")
+        return c, b.count(b"\r") - c, b.count(b"\n") - c
+
+    NDL_FORMES = "if ($nForms -gt 1) { Refuse"
+    REP_EGAL = ("if ($crAloneN -eq $lfAloneN -and ($crlfN + $crAloneN) -gt 0) { } "
+                "elseif (($crlfN + $crAloneN) -ne 0 -and ($crlfN + $lfAloneN) -ne 0) { Refuse")
+    for slug, label, rawx in (("crlf-cr", "CRLF + CR seul", RAW_CRLF_CR), ("crlf-lf", "CRLF + LF seul", RAW_MIX),
+                              ("cr-lf", "CR seul + LF seul (autant de CR que de LF)", RAW_CR1LF1)):
+        d, cfg = setup("c41-mixte-" + slug, rawx)
+        rc, out = refuse("C41", "fins de ligne mixtes, %s" % label, base_args(d, rawx), rawx, "fins de ligne mixtes")
+        check("C41", "comptes par forme annonces (%s)" % label, "(CRLF %d / CR seul %d / LF seul %d)" % eol_counts(rawx) in out, out[-400:])
+    m_egal = mutant("mixtes-egal", NDL_FORMES, REP_EGAL)   # l ancien critere : autant de CR que de LF
+    d, cfg = setup("c41-egal-c17", RAW_MIX)
+    rc, out = run(base_args(d, RAW_MIX), tool=m_egal)
+    check("C41", "TEMOIN : l ancien critere refuse encore C17 (sortie %d) -- C17 seul ne voyait pas ce defaut" % rc,
+          rc == 2 and read(cfg) == RAW_MIX, out[-300:])
+    d, cfg = setup("c41-egal-temoin", RAW_CR1LF1)
+    rc, out = run(base_args(d, RAW_CR1LF1), tool=m_egal)
+    check("C41", "TEMOIN : le meme critere laissait passer le document a un CR isole et un LF isole (sortie %d, au lieu du refus 2)" % rc,
+          rc == 0 and read(cfg) == RAW_CR1LF1, out[-300:])
+
+    # formes homogenes acceptees : LF seuls, CR seuls (CRLF : C1, C2) ; la ligne du <add> est comptee pareil
+    for label, rawx in (("LF", RAW_LF), ("CR", RAW_CR)):
+        wantx = expected(rawx, OLD, NEW)
+        d, cfg = setup("c42-%s-seuls" % label.lower(), rawx)
+        rc, out = run(base_args(d, rawx))
+        check("C42", "fins de ligne %s seuls : dry-run exit 0" % label, rc == 0, out[-400:])
+        check("C42", "fins de ligne %s seuls : dry-run ne modifie pas" % label, read(cfg) == rawx)
+        check("C42", "fins de ligne %s seuls : ligne du <add> annoncee, la %d" % (label, line_csp),
+              rc == 0 and ("ligne modifiee  : %d (une seule)" % line_csp) in out, out[-500:])
+        rc, out = run(apply_args(d, rawx))
+        check("C42", "fins de ligne %s seuls : apply exit 0, octets ecrits = attendu independant" % label,
+              rc == 0 and read(cfg) == wantx, out[-400:])
+
     # ---------------- retour arriere : MUTANT dont le controle de contenu est force a faux
     needle = "$contentOk = ([System.Convert]::ToBase64String($after) -ceq [System.Convert]::ToBase64String($newBytes))"
     mut = mutant("contentok", needle, "$contentOk = $false")
@@ -335,6 +429,55 @@ if __name__ == "__main__":
     check("C15", "verdict restaure annonce", "restaure : contenu et droits identiques a l original" in out, out[-500:])
     check("C15", "aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(os.path.join(d, "backup"))))
     check("C15", "pas de fuite du faux secret", SECRET not in out)
+
+    # ---------------- reserve du 16/12 : contenu intact, droits touches par une ecriture qui echoue
+    # module_ecriture_echoue() : ecriture echouant apres avoir touche les droits, contenu intact. Avec un
+    # faux Set-Acl (C44), la remise des droits ne peut pas reussir : le banc mesure alors les droits et
+    # lit ce que l outil en ecrit.
+    REMIS = "droits : identiques a ceux d avant l ecriture (remise tentee puis verifiee)"
+    d43, cfg43 = setup("c43-droits-remis", raw)
+    desc43 = descriptor_sha(cfg43)
+    rc, out = run(droits_args(d43, raw))
+    check("C43", "ecriture echouee apres avoir touche les droits : sortie 1", rc == 1, out[-700:])
+    check("C43", "contenu intact", read(cfg43) == raw)
+    check("C43", "l echec d ecriture est rapporte", "ECHEC d ecriture : FAUX-ECHEC" in out, out[-400:])
+    check("C43", "droits remis : empreinte du descripteur identique a celle d avant", descriptor_sha(cfg43) == desc43 != "", desc43)
+    check("C43", "verdict annonce : remise tentee puis verifiee", REMIS in out, out[-600:])
+    check("C43", "aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(os.path.join(d43, "backup"))))
+    check("C43", "pas de fuite du faux secret", SECRET not in out)
+
+    d44, cfg44 = setup("c44-droits-non-remis", raw)
+    desc44 = descriptor_sha(cfg44)
+    rc, out = run(droits_args(d44, raw, fake_set_acl=True))
+    n44 = appels_set_acl(d44)
+    check("C44", "faux Set-Acl : sortie 1", rc == 1, out[-700:])
+    check("C44", "contenu intact", read(cfg44) == raw)
+    check("C44", "la remise des droits a ete tentee : le faux Set-Acl a ete appele (%d appel(s))" % n44, n44 >= 1, out[-600:])
+    check("C44", "droits encore differents de ceux d avant (mesure independante)", descriptor_sha(cfg44) != desc44)
+    check("C44", "verdict annonce : droits NON remis, jamais announces remis",
+          "ATTENTION : droits NON remis" in out and REMIS not in out, out[-600:])
+    check("C44", "contenu annonce non modifie", "web.config non modifie (sha256 " + sha(raw) + ")" in out, out[-600:])
+    check("C44", "aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(os.path.join(d44, "backup"))))
+    check("C44", "pas de fuite du faux secret", SECRET not in out)
+
+    NDL_REMISE = "try { Restore-FileDescriptor -Path $cfg -Descriptor0 $desc0 } catch { $rsErr = $_.Exception.Message }"
+    NDL_VERDICT = "try { $rsOk = (Test-FileDescriptorEqual $desc0 (Get-FileDescriptor -Path $cfg)) } catch { }"
+    m_remise = mutant("restauration-droits", NDL_REMISE, "try { } catch { }")
+    d, cfg = setup("m-restauration-droits-remis", raw)
+    desc0 = descriptor_sha(cfg)
+    rc, out = run(droits_args(d, raw), tool=m_remise)
+    check("C43", "MUTANT restauration-droits : tue (remise des droits retiree : empreinte %s au lieu de %s)"
+          % (descriptor_sha(cfg)[:16], desc0[:16]), rc != 1 or descriptor_sha(cfg) != desc0, out[-600:])
+    d, cfg = setup("m-restauration-droits-faux", raw)
+    rc, out = run(droits_args(d, raw, fake_set_acl=True), tool=m_remise)
+    check("C44", "MUTANT restauration-droits : egalement vu par le faux Set-Acl (%d appel(s) au lieu d au moins un)" % appels_set_acl(d),
+          rc == 1 and appels_set_acl(d) == 0, out[-600:])
+    m_verdict = mutant("resultat-droits", NDL_VERDICT, "try { $rsOk = $true } catch { }")
+    d, cfg = setup("m-resultat-droits-faux", raw)
+    desc0 = descriptor_sha(cfg)
+    rc, out = run(droits_args(d, raw, fake_set_acl=True), tool=m_verdict)
+    check("C44", "MUTANT resultat-droits : tue (des droits annonces remis alors que l empreinte est %s au lieu de %s)"
+          % (descriptor_sha(cfg)[:16], desc0[:16]), rc == 1 and REMIS in out and descriptor_sha(cfg) != desc0, out[-600:])
 
     # ---------------- generalisation par nom d'entree
     H_NEW = "max-age=31536000"
@@ -472,7 +615,8 @@ if __name__ == "__main__":
         ("nowfortest", "if ($NowForTest -and -not (Test-Path -LiteralPath $testMarker -PathType Leaf)) {", "if ($false) {", "C19", raw, False,
          lambda d, r: apply_args(d, r)),
         ("xml-shape", "if ($shapeErr) { Refuse $shapeErr 2 }", "if ($false) { Refuse $shapeErr 2 }", "C20", RAW_SQ, True, base_args),
-        ("mixtes", "elseif ($crN -ne 0 -and $lfN -ne 0) { Refuse", "elseif ($false) { Refuse", "C17", RAW_MIX, True, base_args),
+        ("mixtes", NDL_FORMES, "if ($false) { Refuse", "C17", RAW_MIX, True, base_args),
+        ("mixtes-egal", NDL_FORMES, REP_EGAL, "C41", RAW_CR1LF1, True, base_args),
         ("old-eq-new", "if ($OldValue -ceq $NewValue) { Refuse", "if ($false) { Refuse", "C7", raw, True,
          lambda d, r: base_args(d, r, newval=OLD)),
         ("name", "if ($n -cnotmatch '^[A-Za-z0-9!#$%*+.^_|~-]+$') { Refuse", "if ($false) { Refuse", "C27", raw27, True,
@@ -492,7 +636,7 @@ if __name__ == "__main__":
 
     npass = sum(1 for _, _, ok, _ in results if ok)
     nmut = sum(1 for c, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
-    nmut_total = len(MUT) + (1 if ctx == "degrade" else 0)
+    nmut_total = len(MUT) + 2 + (1 if ctx == "degrade" else 0)
     print("\nBANC: %d/%d assertions OK | %d cas | mutants tues %d/%d | environnement herite : %s"
           % (npass, len(results), len(cases), nmut, nmut_total, ctx))
     for case, name, ok, detail in results:
