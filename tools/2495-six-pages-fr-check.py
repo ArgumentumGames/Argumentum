@@ -186,7 +186,12 @@ KEPT = {
 # vivaient. Les deux sont désormais dans `WRITTEN` : le digest a été RECALCULÉ APRÈS leur
 # entrée dans l'ensemble exclu, pas avant — sinon épingler une cellule ne la retirerait pas
 # du « reste » et deux contrôles se recouvriraient.
-DIGEST_OTHER = "fc2364790ef60f20325a8428ff42c1cfc56ad344ed7598678631d06809ccf556"
+# Re-épinglé au grain de la chaîne de P24-120 (#2471, 2026-12-15) — le grain P24-120
+# lui-même est décrit au bloc de `DIGEST_FR_KEPT` ci-dessous : 4 des 21 traductions de
+# l'article 8 y sont remplacées par la sortie de la chaîne de #2182 (`Title` en et es,
+# `Teaser` en et pt), les 17 autres restent celles de la séance. Seul CE digest bouge
+# (mesuré : un seul défaut, le digest des colonnes hors `fr`).
+DIGEST_OTHER = "1fdbc51b4b86491940135ce5b9e73ed718ea6ed587279731afac90d3ce25b3f8"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même

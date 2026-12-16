@@ -14,8 +14,10 @@ contre le registre committé, sans toucher à la base.
 CE QUI EST ÉPINGLÉ :
   1. Le registre officiel committé passe : 679 corps -> 3 retirées -> 676
      conservées, et l'empreinte de sortie est EXACTEMENT celle mesurée sur le
-     registre committé (``14e390df…``, 1 176 357 octets depuis P24-120 (#2471)
-     le 15/12 sur l'entrée de P24-120 — l'article 8, 6 rangées nouvelles ; avant
+     registre committé (``9243ce0d…``, 1 176 372 octets depuis la chaîne de P24-120 (#2471)
+     le 15/12 sur l'entrée de la chaîne — 4 traductions de l'article 8 remplacées ; avant
+     ``14e390df…``, 1 176 357 octets (P24-120, 15/12, sur l'entrée de P24-120 : l'article 8,
+     6 rangées nouvelles) ; avant
      ``6fa7a1e8…``, 1 111 205 octets (P24-109, #458 l.123, 10/12, sur l'entrée
      de P24-100) ; ``bf261cc0…``, 1 104 544
      octets (P24-100, #2471, 09/12, règle d'alors : 21 rangées retirées) ;
@@ -31,7 +33,9 @@ CE QUI EST ÉPINGLÉ :
      L'empreinte d'ENTRÉE ne bouge que si le registre est réécrit (c'est arrivé
      le 09/12 : P24-100, #2571, 16 cellules de l'article 6 ; le 15/12 : P24-120,
      #2471, les 27 cellules de l'article 8, 6 rangées nouvelles — la dérivation,
-     elle, ne change pas) ; P24-109, lui, a changé la dérivation, pas le registre.
+     elle, ne change pas ; le 15/12 encore : la chaîne de P24-120, #2471, 4
+     traductions remplacées en rangées conservées — la sortie suit de +15 octets) ;
+     P24-109, lui, a changé la dérivation, pas le registre.
   2. Les 3 clés retirées sont nommées : les ``|Link`` des 3 entités Print and
      Play - les seules rangées qui, pour ces cartes, portent une URL de
      pré-release. Historique : 21 (les 3 entités entières, 7 champs chacune) de
@@ -42,8 +46,9 @@ CE QUI EST ÉPINGLÉ :
      les retire rougit - les trois ensemble, et chacune prise seule.
   4. P24-109 : aucune autre rangée ne change. La dérivée est le registre officiel
      moins exactement ces 3 rangées ; contre la dérivée d'avant (reconstruite
-     ici sans l'outil, et dont l'empreinte retrouve son épingle — ``0bc883de…``
-     depuis P24-120, la règle d'alors rejouée sur le registre de l'article 8 ;
+     ici sans l'outil, et dont l'empreinte retrouve son épingle — ``c0232059…``
+     depuis la chaîne de P24-120, la règle d'alors rejouée sur le registre de
+     l'article 8 après remplacement de 4 traductions (avant ``0bc883de…``) ;
      ``bf261cc0…`` sur celui de P24-100, la sortie de master d'alors) : 18 rangées
      ajoutées, 0 retirée, 658 communes identiques, dans le même ordre.
   5. P24-109 : les liens d'avant la release n'entrent PAS. Un mutant qui garde
@@ -103,17 +108,18 @@ HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE / "458-derive-run-registry.py"
 REGISTRY = HERE.parent / "docs" / "dnn-localization" / "eav-content.csv"
 
-OFFICIAL_IN = "24dbc622b050415f"
-EXPECTED_OUT_SHA = "14e390df9f24399206e202ed33a6fff85c0ccbaeb2e2a813a18264bf77a97e16"
-EXPECTED_OUT_BYTES = 1176357
+OFFICIAL_IN = "5b3f413d303ab5e6"
+EXPECTED_OUT_SHA = "9243ce0dc3ac659e7c61e22427b08e3ec18ad84b0018dcd8d5c6abe6bd9831de"
+EXPECTED_OUT_BYTES = 1176372
 # La dérivée d'avant P24-109, reconstruite dans ce test sans passer par l'outil :
 # elle doit retrouver cette épingle - le témoin qui valide la reconstruction.
 # C'est la règle d'alors (21 rangées retirées) rejouée sur CE registre : depuis
-# P24-120 (#2471, 15/12), celui de l'article 8 (+65 152 octets : ses 6 rangées
-# et leurs 6 fins de rangée). Sur le registre de P24-100, l'épingle était
+# la chaîne de P24-120 (#2471, 15/12), celui de l'article 8 après remplacement
+# de 4 traductions (+65 167 octets : +65 146 pour les 27 cellules, +15 pour la
+# chaîne, et 6 fins de rangée). Sur le registre de P24-100, l'épingle était
 # ``bf261cc03328b2b8…``, 1 104 544 octets — la sortie de master d'alors.
-PREVIOUS_OUT_SHA = "0bc883dedfbb1c0856fcbba94a1c29800c76d545fbf00a586d008cc377089709"
-PREVIOUS_OUT_BYTES = 1169696
+PREVIOUS_OUT_SHA = "c0232059cdea78e81afc37b357437b2ce63809ed6722d7a7794ce378b7e89df7"
+PREVIOUS_OUT_BYTES = 1169711
 
 PP_ENTITIES = (
     "494AB453-EC8B-4372-A6F7-A4A13A142153",   # cartes scénario, P&P complète
