@@ -1,0 +1,390 @@
+<#
+.SYNOPSIS
+  W2-77 (#2607 / #131) -- remplace la valeur d'une entree <add> EXISTANTE de <customHeaders>
+  dans un web.config servi. N'ajoute et ne retire aucune entree.
+
+.DESCRIPTION
+  Pourquoi cet outil. docs/dnn/131-entetes-durcissement.ps1 refuse (exit 2) de reecrire une entree
+  <add> deja presente avec une autre valeur. Le passage d'une valeur d'en-tete a une autre (la
+  CSP Report-Only de la valeur P23-66 a la valeur corrigee de P23-84) est un cas qu'il ne couvre
+  pas. Cet outil ne fait que cela : il remplace la valeur de l'attribut value de l'unique
+  <add name="-Name"> de <customHeaders> et rien d'autre. Par defaut -Name vaut
+  Content-Security-Policy-Report-Only (W2-76) ; tout autre nom d'en-tete est accepte aux memes
+  conditions.
+
+  Dry-run par defaut : rien n'est ecrit sans -Apply.
+  Le fichier avant est epingle par -ExpectedSha et -ExpectedSize ; l'ancienne valeur par -OldValue ;
+  la nouvelle par -NewValue. Tout ecart refuse avant ecriture (exit 2).
+  Codes de sortie : 0 = dry-run, apply reussi, ou deja a la valeur cible (rien ecrit) ;
+  2 = REFUS avant toute ecriture du web.config ;
+  1 = arret inattendu, ou echec apres une tentative d ecriture (retour arriere alors tente et relu).
+  Encodage attendu : UTF-8 avec BOM, fins de ligne homogenes (CRLF constate sur le fichier servi le 15/12).
+  Controles avant toute ecriture : une seule zone <customHeaders> ; une seule balise <add> du nom dans
+  cette zone ; ni <remove> du nom ni <clear> APRES cet <add> (un <remove> du nom AVANT est le motif
+  ordinaire de remplacement d une entree heritee : accepte) ; la valeur apparait une fois ; XML
+  analysable avant et apres ; memes nombres d elements et d'attributs ; l'arbre ne differe qu'une fois,
+  par la valeur de value sur cet add ; retirer l'edition redonne le texte d'origine ; une seule ligne
+  change. L unicite est verifiee aussi au niveau XML, quel que soit le style de guillemets.
+  Valeurs : ASCII imprimable, sans < > & " ; pour un nom Content-Security-Policy*, la valeur doit en
+  plus porter une directive default-src et aucune directive vide.
+  -Apply exige -GreenLight (reference du feu vert nomme : portee dans la sortie et le dossier
+  web.config.<horodatage>.pose.txt a cote de la sauvegarde), -BackupDir hors de l'arbre servi, sur
+  le meme volume, et n'ecrit que dans la fenetre 00:00-05:00 UTC. La sauvegarde est verifiee par
+  empreinte ; l'ecriture passe par Invoke-FileReplacePreservingDescriptor (module
+  2398-acl-preserve.ps1, cherche a cote de cet outil sauf -AclModule) : remplacement atomique,
+  descripteur de securite remis et compare. En cas d'echec, la sauvegarde est remise et relue.
+  Empreintes par .NET : la lecture du fichier n a besoin d aucune cmdlette de module. Le module de
+  droits, lui, appelle Get-Acl et Set-Acl ; si l une manque dans la session, refus avant lecture du
+  fichier (exit 2) avec sa cause.
+  -NowForTest (horloge factice du banc) n est honore par -Apply que sur une racine portant le marqueur
+  .w277-bench-fixture : il ne peut pas faire passer la racine servie pour etre dans la fenetre.
+#>
+param(
+    [Parameter(Mandatory = $true)][string]$Root,
+    [Parameter(Mandatory = $true)][string]$ExpectedSha,
+    [Parameter(Mandatory = $true)][int]$ExpectedSize,
+    [string]$Name = 'Content-Security-Policy-Report-Only',
+    [Parameter(Mandatory = $true)][string]$OldValue,
+    [Parameter(Mandatory = $true)][string]$NewValue,
+    [string]$BackupDir = '',
+    [string]$AclModule = '',
+    [string]$GreenLight = '',
+    [switch]$Apply,
+    [string]$NowForTest = ''
+)
+
+$ErrorActionPreference = 'Stop'
+$script:Written = $false
+$script:Tmp = ''
+trap {
+    $state = 'web.config non modifie'
+    if ($script:Written) { $state = 'ATTENTION : l ecriture avait eu lieu - controle immediat du site et de web.config' }
+    if ($script:Tmp -and (Test-Path -LiteralPath $script:Tmp)) {
+        Remove-Item -LiteralPath $script:Tmp -Force -ErrorAction SilentlyContinue
+        'fichier temporaire retire : ' + $script:Tmp
+    }
+    ''
+    'ARRET INATTENDU (1) : ' + $_.Exception.GetType().Name + ' : ' + $_.Exception.Message
+    '=> ' + $state
+    exit 1
+}
+
+function Sha([string]$p) { ShaBytes ([System.IO.File]::ReadAllBytes($p)) }
+function ShaBytes([byte[]]$b) {
+    $s = [System.Security.Cryptography.SHA256]::Create()
+    $h = [System.BitConverter]::ToString($s.ComputeHash($b)).Replace('-', '').ToLowerInvariant()
+    $s.Dispose()
+    $h
+}
+function Refuse([string]$msg, [int]$code = 2) {
+    ''
+    'REFUSE (' + $code + ') : ' + $msg
+    '=> rien n a ete ecrit'
+    exit $code
+}
+function Check-Name([string]$n) {
+    if (-not $n -or $n -cne $n.Trim()) { Refuse '-Name est vide ou porte un espace au debut ou a la fin' 2 }
+    if ($n -cnotmatch '^[A-Za-z0-9!#$%*+.^_|~-]+$') { Refuse ('-Name n est pas un jeton d en-tete HTTP (lettres, chiffres et ! # $ % * + . ^ _ | ~ - seulement ; ni espace, ni apostrophe, ni guillemet) : ' + $n) 2 }
+}
+function Check-Value([string]$v, [string]$label) {
+    if (-not $v -or $v.Trim().Length -eq 0) { Refuse ($label + ' est vide') 2 }
+    if ($v -cne $v.Trim()) { Refuse ($label + ' porte un espace au debut ou a la fin') 2 }
+    if ($v -notmatch '^[\x20-\x7E]+$') { Refuse ($label + ' porte un caractere hors ASCII imprimable') 2 }
+    if ($v -match '[<>&"]') { Refuse ($label + ' porte < > & ou " : impossible dans un attribut XML') 2 }
+}
+function Check-CspValue([string]$v, [string]$label) {
+    if ($v -notmatch '(^|;\s*)default-src ') { Refuse ($label + ' ne porte pas de directive default-src') 2 }
+    if ($v -match ';\s*;') { Refuse ($label + ' porte une directive vide (deux ; de suite)') 2 }
+    if ($v -match ';\s*$') { Refuse ($label + ' se termine par un ; - directive vide') 2 }
+}
+
+# Count structural differences between two XML trees and count changed attribute values.
+function Compare-Trees($a, $b) {
+    if ($a.NodeType -ne $b.NodeType) { return 1 }
+    if ($a.NodeType -eq [System.Xml.XmlNodeType]::Element) {
+        $d = 0
+        if ($a.get_Name() -cne $b.get_Name()) { $d++ }
+        $aa = @($a.Attributes); $ab = @($b.Attributes)
+        if ($aa.Count -ne $ab.Count) { $d++ }
+        for ($i = 0; $i -lt [Math]::Min($aa.Count, $ab.Count); $i++) {
+            if ($aa[$i].get_Name() -cne $ab[$i].get_Name()) { $d++ }
+            elseif ($aa[$i].Value -cne $ab[$i].Value) {
+                $script:anDiff++
+                $script:anDiffWhere = $a.get_Name() + '/' + $aa[$i].get_Name()
+            }
+        }
+        $ka = @($a.ChildNodes); $kb = @($b.ChildNodes)
+        if ($ka.Count -ne $kb.Count) { $d++ }
+        else { for ($i = 0; $i -lt $ka.Count; $i++) { $d = $d + (Compare-Trees $ka[$i] $kb[$i]) } }
+        return $d
+    }
+    if ($a.Value -cne $b.Value) { return 1 }
+    return 0
+}
+
+$mode = 'DRY-RUN (aucune ecriture)'
+if ($Apply) { $mode = 'APPLY' }
+'horloge ' + [DateTimeOffset]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss') + 'Z | edition ' + $PSVersionTable.PSEdition + ' ' + $PSVersionTable.PSVersion + ' | mode ' + $mode
+
+Check-Name $Name
+Check-Value $OldValue 'OldValue'
+Check-Value $NewValue 'NewValue'
+$isCsp = ($Name -like 'Content-Security-Policy*')
+if ($isCsp) {
+    Check-CspValue $OldValue 'OldValue'
+    Check-CspValue $NewValue 'NewValue'
+}
+if ($OldValue -ceq $NewValue) { Refuse 'OldValue egale NewValue : rien a remplacer' 2 }
+'entree : <add name="' + $Name + '"> de <customHeaders>'
+
+if (-not $AclModule) { $AclModule = Join-Path $PSScriptRoot '2398-acl-preserve.ps1' }
+if (-not (Test-Path -LiteralPath $AclModule -PathType Leaf)) { Refuse ('module de descripteur absent : ' + $AclModule + ' (-AclModule : 2398-acl-preserve.ps1, par defaut a cote de l outil)') 2 }
+. $AclModule
+# Le module de droits appelle Get-Acl et Set-Acl. Leur absence se refuse ici, avant toute lecture du
+# fichier, avec sa cause (cas constate le 16/12 : Windows PowerShell 5.1 lance via un tiers depuis
+# PowerShell 7 herite un PSModulePath ou ces cmdlettes sont introuvables).
+foreach ($cmd in 'Get-Acl', 'Set-Acl') {
+    if (-not (Get-Command -Name $cmd -ErrorAction SilentlyContinue)) {
+        Refuse ('cmdlette ' + $cmd + ' introuvable dans cette session : le module de droits ne peut ni lire ni remettre les droits. Cas constate : Windows PowerShell 5.1 lance via un tiers depuis PowerShell 7 (PSModulePath herite). Relancer powershell.exe sans intermediaire.') 2
+    }
+}
+
+$Root = (Resolve-Path -LiteralPath $Root).ProviderPath.TrimEnd('\')
+$cfg = Join-Path $Root 'web.config'
+'webroot : ' + $Root
+if (-not (Test-Path -LiteralPath $cfg -PathType Leaf)) { Refuse ('web.config absent : ' + $cfg) 2 }
+if (-not (Test-Path -LiteralPath (Join-Path $Root 'bin\DotNetNuke.dll'))) { Refuse ('pas une racine DNN (bin\DotNetNuke.dll absent) : ' + $Root) 2 }
+
+$oldBytes = [System.IO.File]::ReadAllBytes($cfg)
+$fi = Get-Item -LiteralPath $cfg
+$origSha = (Sha $cfg)
+'web.config : ' + $oldBytes.Length + ' o | ' + $fi.LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm:ss') + 'Z | sha256 ' + $origSha
+if ($oldBytes.Length -ne $ExpectedSize) { Refuse ('taille ' + $oldBytes.Length + ' o au lieu de ' + $ExpectedSize + ' attendus (epingle)') 2 }
+if ($origSha -cne $ExpectedSha.ToLowerInvariant()) { Refuse ('sha256 ' + $origSha + ' au lieu de ' + $ExpectedSha.ToLowerInvariant() + ' attendu (epingle)') 2 }
+
+if ($oldBytes.Length -lt 3 -or $oldBytes[0] -ne 0xEF -or $oldBytes[1] -ne 0xBB -or $oldBytes[2] -ne 0xBF) { Refuse 'encodage attendu : UTF-8 avec BOM' 2 }
+$enc = New-Object System.Text.UTF8Encoding($false, $true)
+try { $text = $enc.GetString($oldBytes, 3, $oldBytes.Length - 3) } catch { Refuse ('UTF-8 non decodable : ' + $_.Exception.Message) 2 }
+$bom = [byte[]](0xEF, 0xBB, 0xBF)
+$roundTrip = [byte[]]($bom + $enc.GetBytes($text))
+if ([System.Convert]::ToBase64String($roundTrip) -ne [System.Convert]::ToBase64String($oldBytes)) { Refuse 'aller-retour UTF-8 non identique : ecriture refusee' 2 }
+$crN = ([regex]::Matches($text, "`r")).Count
+$lfN = ([regex]::Matches($text, "`n")).Count
+if ($crN -gt 0 -and $crN -eq $lfN) { }
+elseif ($crN -ne 0 -and $lfN -ne 0) { Refuse ('fins de ligne mixtes (CR ' + $crN + ' / LF ' + $lfN + ')') 2 }
+'encodage : UTF-8 avec BOM | CR ' + $crN + ' / LF ' + $lfN
+
+$NameEsc = [regex]::Escape($Name)
+$chOff = $text.IndexOf('<customHeaders', [System.StringComparison]::Ordinal)
+if ($chOff -lt 0) { Refuse 'zone <customHeaders> introuvable dans le document' 2 }
+$chEnd = $text.IndexOf('</customHeaders', [System.StringComparison]::Ordinal)
+if ($chEnd -lt $chOff) { Refuse 'balise de fin </customHeaders> introuvable ou avant la balise d ouverture' 2 }
+$zone = $text.Substring($chOff, $chEnd - $chOff)
+$rxAdd = [regex]('<add\b[^>]*\bname\s*=\s*"' + $NameEsc + '"[^>]*>')
+$adds = @($rxAdd.Matches($zone))
+if ($adds.Count -ne 1) { Refuse ('' + $adds.Count + ' balise(s) <add> du nom (attendu 1)') 2 }
+$m = $adds[0]
+$tagTxt = $m.Value
+if (-not $tagTxt.TrimEnd().EndsWith('/>')) { Refuse 'la balise <add> n est pas auto-fermante' 2 }
+$after = $zone.Substring($m.Index + $m.Length)
+if ([regex]::IsMatch($after, '<remove\b[^>]*\bname\s*=\s*"' + $NameEsc + '"')) { Refuse ('<remove> du nom APRES le <add> : en-tete non servi') 2 }
+if ([regex]::IsMatch($after, '<clear\b')) { Refuse '<clear> APRES le <add> : les entrees posees avant lui sont retirees - en-tete non servi' 2 }
+$rxVal = [regex]'\bvalue\s*=\s*"([^"]*)"'
+$vm = $rxVal.Match($tagTxt)
+if (-not $vm.Success) { Refuse 'attribut value introuvable dans la balise <add>' 2 }
+$curVal = $vm.Groups[1].Value
+if ($curVal -ceq $NewValue) {
+    ''
+    'DEJA A LA VALEUR : la valeur servie est deja la valeur cible - rien a faire'
+    '=> rien n a ete ecrit (sortie 0)'
+    exit 0
+}
+if ($curVal -cne $OldValue) { Refuse 'la valeur servie dans web.config differe de -OldValue (epingle)' 2 }
+
+$absTag = $chOff + $m.Index
+$valIdx = $vm.Groups[1].Index
+$valLen = $vm.Groups[1].Length
+$newTag = $tagTxt.Substring(0, $valIdx) + $NewValue + $tagTxt.Substring($valIdx + $valLen)
+$newText = $text.Substring(0, $absTag) + $newTag + $text.Substring($absTag + $tagTxt.Length)
+
+# 1) retrait de l'edition = texte d'origine
+$back = $newText.Substring(0, $absTag) + $tagTxt + $newText.Substring($absTag + $newTag.Length)
+if ($back -cne $text) { Refuse 'le retrait de l edition ne redonne pas le texte d origine' 2 }
+
+# 2) occurrences de la nouvelle valeur : une seule
+if (([regex]::Matches($newText, [regex]::Escape($NewValue))).Count -ne 1) { Refuse 'la nouvelle valeur n apparait pas exactement une fois dans le texte resultant' 2 }
+
+# 3) XML avant / apres
+$xml = New-Object System.Xml.XmlDocument; $xml.XmlResolver = $null; $xml.PreserveWhitespace = $true
+try { $xml.LoadXml($text) } catch { Refuse ('XML d origine non analysable : ' + $_.Exception.Message) 2 }
+$newXml = New-Object System.Xml.XmlDocument; $newXml.XmlResolver = $null; $newXml.PreserveWhitespace = $true
+try { $newXml.LoadXml($newText) } catch { Refuse ('texte resultant non analysable : ' + $_.Exception.Message) 2 }
+$elemOld = @($xml.SelectNodes('//*')).Count; $elemNew = @($newXml.SelectNodes('//*')).Count
+$attrOld = @($xml.SelectNodes('//@*')).Count; $attrNew = @($newXml.SelectNodes('//@*')).Count
+if ($elemNew -ne $elemOld) { Refuse ('nombre d elements ' + $elemOld + ' -> ' + $elemNew) 2 }
+if ($attrNew -ne $attrOld) { Refuse ('nombre d attributs ' + $attrOld + ' -> ' + $attrNew) 2 }
+# Sous <customHeaders>, quel que soit le style de guillemets (un <remove name='...'> est invisible
+# aux regex a guillemets doubles) : un seul <add> porte le nom ; tout autre enfant qui le porte est
+# un <remove> situe AVANT cet <add>. Les noms de balises sont sensibles a la casse : seuls les
+# minuscules add, remove et clear sont connus.
+$chNodes = @($xml.SelectNodes('//customHeaders'))
+if ($chNodes.Count -ne 1) { Refuse ('XML : ' + $chNodes.Count + ' element(s) <customHeaders> (attendu 1)') 2 }
+$kids = @($chNodes[0].ChildNodes)
+$addAt = -1
+$shapeErr = ''
+for ($i = 0; $i -lt $kids.Count -and -not $shapeErr; $i++) {
+    $k = $kids[$i]
+    if ($k.NodeType -ne [System.Xml.XmlNodeType]::Element) { continue }
+    $kn = $k.get_Name()
+    if ($kn -ceq 'add' -and $k.GetAttribute('name') -ceq $Name) {
+        if ($addAt -ge 0) { $shapeErr = 'XML : deux <add> portent le nom ' + $Name }
+        else { $addAt = $i }
+    }
+    elseif ($k.GetAttribute('name') -ceq $Name) {
+        if ($kn -cne 'remove' -or $addAt -ge 0) { $shapeErr = 'XML : <' + $kn + '> portant le nom ' + $Name + ' apres ou hors motif (<add> en position ' + $addAt + ', cet enfant en position ' + $i + ')' }
+    }
+}
+if ($shapeErr) { Refuse $shapeErr 2 }
+if ($addAt -lt 0) { Refuse ('XML : aucun <add> de <customHeaders> ne porte le nom ' + $Name) 2 }
+$script:anDiff = 0; $script:anDiffWhere = ''
+$struct = Compare-Trees $xml.DocumentElement $newXml.DocumentElement
+if ($struct -ne 0) { Refuse ('structure differente (' + $struct + ' difference(s))') 2 }
+if ($script:anDiff -ne 1 -or $script:anDiffWhere -cne 'add/value') { Refuse ('attendu une seule valeur d attribut changee sur add/value, vu ' + $script:anDiff + ' (' + $script:anDiffWhere + ')') 2 }
+$newAdd = $newXml.SelectSingleNode("//customHeaders/add[@name='" + $Name + "']")
+if (-not $newAdd -or $newAdd.GetAttribute('value') -cne $NewValue) { Refuse 'l add du texte resultant ne porte pas la nouvelle valeur' 2 }
+
+# 4) une seule ligne changee
+$oldLines = $text -split "`r?`n"
+$newLines = $newText -split "`r?`n"
+if ($oldLines.Count -ne $newLines.Count) { Refuse ('nombre de lignes ' + $oldLines.Count + ' -> ' + $newLines.Count) 2 }
+$changed = @()
+for ($i = 0; $i -lt $oldLines.Count; $i++) { if ($oldLines[$i] -cne $newLines[$i]) { $changed += ($i + 1) } }
+$lineNo = ([regex]::Matches($text.Substring(0, $absTag + $valIdx), "`n")).Count + 1
+if ($changed.Count -ne 1 -or $changed[0] -ne $lineNo) { Refuse ('lignes modifiees ' + ($changed -join ',') + ' au lieu de la seule ligne ' + $lineNo) 2 }
+
+$newBytes = [byte[]]($bom + $enc.GetBytes($newText))
+$newSha = ShaBytes $newBytes
+$valOldSha = ShaBytes ($enc.GetBytes($OldValue))
+$valNewSha = ShaBytes ($enc.GetBytes($NewValue))
+''
+'valeur actuelle : ' + $OldValue.Length + ' c | sha256 ' + $valOldSha.Substring(0, 16)
+'valeur cible    : ' + $NewValue.Length + ' c | sha256 ' + $valNewSha.Substring(0, 16)
+'ligne modifiee  : ' + $lineNo + ' (une seule)'
+'controle du texte resultant : XML analysable | elements ' + $elemOld + ' -> ' + $elemNew + ' | attributs ' + $attrOld + ' -> ' + $attrNew + ' | une seule valeur d attribut changee (add/value) | retrait de l edition = texte d origine'
+'taille : ' + $oldBytes.Length + ' o -> ' + $newBytes.Length + ' o (+' + ($newBytes.Length - $oldBytes.Length) + ')'
+'empreinte du fichier resultant : sha256 ' + $newSha
+
+if (-not $Apply) {
+    ''
+    'DRY-RUN : rien n a ete ecrit'
+    'effet de bord annonce de -Apply : redemarrage du domaine d application du site (pas d iisreset)'
+    'retour arriere : Copie de la sauvegarde vers web.config (Copy-Item -Force sur le fichier existant), puis relecture HTTP'
+    exit 0
+}
+
+# ---------------------------------------------------------------- apply
+$nowUtc = [DateTimeOffset]::UtcNow
+if ($NowForTest) {
+    $t = [DateTime]::ParseExact($NowForTest, 'yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+    $nowUtc = New-Object DateTimeOffset($t, [TimeSpan]::Zero)
+}
+if ($nowUtc.Hour -ge 5) { Refuse ('hors de la fenetre de pose 00:00-05:00Z (horloge ' + $nowUtc.ToString('yyyy-MM-dd HH:mm') + 'Z)') 2 }
+if (-not $GreenLight -or $GreenLight -notmatch '^[\x21-\x7E]+$') { Refuse '-Apply exige -GreenLight (reference du feu vert nomme, ASCII imprimable sans espace)' 2 }
+if (-not $BackupDir) { Refuse '-Apply exige -BackupDir (dossier de sauvegarde hors de l arbre servi)' 2 }
+$testMarker = Join-Path $Root '.w277-bench-fixture'
+if ($NowForTest -and -not (Test-Path -LiteralPath $testMarker -PathType Leaf)) {
+    Refuse '-NowForTest est reserve au banc : la racine ne porte pas le marqueur .w277-bench-fixture (horloge reelle imposee)' 2
+}
+$BackupDir = [System.IO.Path]::GetFullPath($BackupDir)
+$rootVol = [System.IO.Path]::GetPathRoot($Root)
+$bakVol = [System.IO.Path]::GetPathRoot($BackupDir)
+if (-not $bakVol -or ($bakVol -ine $rootVol)) { Refuse ('-BackupDir doit etre sur le volume du webroot (' + $rootVol + ') : ' + $bakVol) 2 }
+$bakNoSlash = $BackupDir.TrimEnd('\')
+if ($bakNoSlash -eq $Root -or $bakNoSlash.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)) { Refuse '-BackupDir est dans l arbre servi' 2 }
+if (-not (Test-Path -LiteralPath $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir | Out-Null }
+if (-not (Test-Path -LiteralPath $BackupDir -PathType Container)) { Refuse '-BackupDir n est pas un dossier' 2 }
+$stamp = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHHmmssZ')
+$bak = Join-Path $BackupDir ('web.config.' + $stamp + '.bak')
+if (Test-Path -LiteralPath $bak) { Refuse 'une sauvegarde du meme nom existe deja' 2 }
+$nowBytes = [System.IO.File]::ReadAllBytes($cfg)
+if ([System.Convert]::ToBase64String($nowBytes) -ne [System.Convert]::ToBase64String($oldBytes)) { Refuse 'web.config a change pendant l analyse - relancer' 2 }
+Copy-Item -LiteralPath $cfg -Destination $bak
+if ((Sha $bak) -cne $origSha) { Refuse 'sauvegarde non identique a l original' 2 }
+'sauvegarde : ' + $bak + ' | sha256 ' + $origSha + ' (identique a l original)'
+
+$desc0 = Get-FileDescriptor -Path $cfg
+$sddlFile = Join-Path $BackupDir ('web.config.' + $stamp + '.acl.sddl')
+[System.IO.File]::WriteAllText($sddlFile, $desc0.Sddl, (New-Object System.Text.UTF8Encoding($false)))
+$poseFile = Join-Path $BackupDir ('web.config.' + $stamp + '.pose.txt')
+$poseTxt = @(
+    'outil            : ' + (Split-Path -Leaf $PSCommandPath) + ' sha256 ' + (Sha $PSCommandPath)
+    'feu_vert         : ' + $GreenLight
+    'horloge_utc      : ' + [DateTimeOffset]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss') + 'Z'
+    'racine           : ' + $Root
+    'entree           : ' + $Name
+    'avant            : ' + $oldBytes.Length + ' o | sha256 ' + $origSha
+    'apres_prevu      : ' + $newBytes.Length + ' o | sha256 ' + $newSha
+    'valeur_avant     : sha256 ' + $valOldSha
+    'valeur_apres     : sha256 ' + $valNewSha
+    'sauvegarde       : ' + $bak
+) -join "`r`n"
+[System.IO.File]::WriteAllText($poseFile, $poseTxt + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+'droits avant : ' + $desc0.RuleCount + ' entree(s) (' + $desc0.ExplicitCount + ' explicite(s)), proprietaire ' + $desc0.Owner + ', empreinte ' + $desc0.Sha256.Substring(0, 16)
+
+$tmp = Join-Path $BackupDir ('web.config.' + $stamp + '.tmp')
+$script:Tmp = $tmp
+$writeErr = ''
+try {
+    [System.IO.File]::WriteAllBytes($tmp, $newBytes)
+    Invoke-FileReplacePreservingDescriptor -TempFile $tmp -Path $cfg -Descriptor0 $desc0
+} catch { $writeErr = $_.Exception.Message }
+if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+$script:Tmp = ''
+$after = [System.IO.File]::ReadAllBytes($cfg)
+$contentOk = ([System.Convert]::ToBase64String($after) -ceq [System.Convert]::ToBase64String($newBytes))
+$descNow = $null
+try { $descNow = Get-FileDescriptor -Path $cfg } catch { }
+$descOk = (Test-FileDescriptorEqual $desc0 $descNow)
+$script:Written = ((Sha $cfg) -cne $origSha)
+if (-not $contentOk -or -not $descOk) {
+    ''
+    if ($writeErr) { 'ECHEC d ecriture : ' + $writeErr }
+    if (-not $contentOk) { 'ECHEC : le fichier ecrit ne correspond pas au texte valide' }
+    if (-not $descOk) { 'ECHEC : les droits du fichier ne sont pas ceux d avant l ecriture' }
+    if ((Sha $cfg) -ceq $origSha) {
+        '=> web.config non modifie (sha256 ' + $origSha + ') | sauvegarde conservee : ' + $bak
+        exit 1
+    }
+    'restauration de la sauvegarde (meme chemin : remplacement atomique puis droits remis)...'
+    $tmp2 = Join-Path $BackupDir ('web.config.' + $stamp + '.rollback.tmp')
+    $script:Tmp = $tmp2
+    $rbErr = ''
+    try {
+        Copy-Item -LiteralPath $bak -Destination $tmp2
+        Invoke-FileReplacePreservingDescriptor -TempFile $tmp2 -Path $cfg -Descriptor0 $desc0
+    } catch { $rbErr = $_.Exception.Message }
+    if (Test-Path -LiteralPath $tmp2) { Remove-Item -LiteralPath $tmp2 -Force -ErrorAction SilentlyContinue }
+    $script:Tmp = ''
+    $rbContent = ((Sha $cfg) -ceq $origSha)
+    $rbDesc = $false
+    try { $rbDesc = (Test-FileDescriptorEqual $desc0 (Get-FileDescriptor -Path $cfg)) } catch { }
+    $script:Written = (-not $rbContent)
+    ''
+    if ($rbContent -and $rbDesc) { '=> web.config restaure : contenu et droits identiques a l original' }
+    elseif ($rbContent) { 'ATTENTION : contenu restaure, MAIS les droits ne sont pas ceux d origine' }
+    else { 'RESTAURATION ECHOUEE : ' + $rbErr }
+    'sauvegarde conservee : ' + $bak
+    exit 1
+}
+''
+'EFFECTUE : web.config modifie'
+'   entree  : <add name="' + $Name + '">'
+'   avant  : ' + $oldBytes.Length + ' o | sha256 ' + $origSha
+'   apres  : ' + $after.Length + ' o | sha256 ' + (Sha $cfg)
+'   droits  : identiques a ceux d avant - ' + $descNow.RuleCount + ' entree(s), empreinte ' + $descNow.Sha256.Substring(0, 16)
+'   sauvegarde : ' + $bak + ' | descripteur : ' + $sddlFile + ' | fiche de pose : ' + $poseFile
+'   feu vert   : ' + $GreenLight
+'   redemarrage du domaine d application attendu (pas d iisreset)'
+'   verification : en-tete ' + $Name + ' sur les pages temoins (relecture HTTP)'
+'   retour arriere : sauvegarde remise en place, puis relecture HTTP'
+exit 0
