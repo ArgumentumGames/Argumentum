@@ -367,15 +367,16 @@ def q_composition(lay):
     for v in NAMES:
         for w in NAMES:
             n = 0
-            # Un chemin et son inverse sont le même fait quand les deux verbes sont LE MÊME
-            # symétrique (v == w) : la clôture symétrique énumère alors (s, t, u) et (u, t, s)
-            # dans la même boucle. Deux symétriques DISTINCTS forment deux ordres distincts
-            # (V puis W ≠ W puis V) : chacun garde ses chaînes (contre-revue po-2023, #2619).
-            same_sym = v == w and v in SYMMETRIC
+            # La chaîne est ORIENTÉE de s vers u — même quand v == w est symétrique. La clôture
+            # symétrique énumère alors (s, t, u) et son miroir (u, t, s) : deux chaînes, pas une,
+            # car le verbe qui la ferme (x) peut être dirigé. « Inverts 1–2–3 » + « Leverages 3→1 »
+            # est attesté par 3→2→1 et pas par son miroir 1→2→3 ; dédoublonner sur l'ordre des
+            # chemins (s, t, u) > (u, t, s) perdait l'attestation sur la couche réelle (3
+            # attestations orientées contre 1 restituée, contre-revue po-2023 du 16/12, #2619).
             for s in sorted(adj[v], key=sortkey):
                 for t in sorted(adj[v][s], key=sortkey):
                     for u in sorted(adj[w].get(t, ()), key=sortkey):
-                        if u == s or (same_sym and (s, t, u) > (u, t, s)):
+                        if u == s:
                             continue
                         n += 1
                         for x in NAMES:
@@ -760,6 +761,7 @@ FIXTURE = [
     ("40.1", "PA", "pa"), ("40.1.1", "PB", "pb"),                           # parent>enfant (O-ANC-T)
     ("41.1", "QA", "qa"), ("41.1.1", "QB", "qb"),                           # enfant>parent (O-ANC-T)
     ("42.1", "XA", "xa"), ("43.1", "XB", "xb"), ("44.1", "XC", "xc"),       # deux symétriques distincts
+    ("45.1", "YA", "ya"), ("45.2", "YB", "yb"), ("45.3", "YC", "yc"),       # Inverts 1–2–3 + Leverages 3→1
 ]
 CELLS = {
     ("1.1.1", "Inverts"): "1.1.2", ("1.1.2", "Inverts"): "1.1.1",
@@ -799,6 +801,9 @@ CELLS = {
     ("34.1", "Denounces"): "34.2",
     ("40.1", "Allows"): "40.1.1", ("41.1.1", "Allows"): "41.1",
     ("42.1", "Mirrors"): "43.1", ("43.1", "Inverts"): "44.1",
+    # cas voisin (contre-revue po-2023 10:25Z) : 45.1 —Inverts→ 45.2 —Inverts→ 45.3, Leverages 45.3→45.1.
+    # Seule la chaîne orientée 45.3→45.2→45.1 est fermée par Leverages ; son miroir 45.1→45.2→45.3 non.
+    ("45.1", "Inverts"): "45.2", ("45.2", "Inverts"): "45.3", ("45.3", "Leverages"): "45.1",
 }
 
 
@@ -820,7 +825,7 @@ def fixture_bytes(cells):
 def expected():
     """Attendu, compté à la main sur FIXTURE (chaque ligne : requête -> valeur)."""
     refus, obs = "réfutée sur la couche", "non observable"
-    loi = {   # 21 propriétés candidates : 4 SYM, 3 CROISE, 8 TR, 6 K — ni une de plus
+    loi = {   # 24 propriétés candidates : 4 SYM, 3 CROISE, 8 TR, 9 K — ni une de plus
         # (statut, attestations, lieux, exceptions)
         "SYM-Inverts": ("file d'attente", 1, 1, 0),                  # 1.1.1 ↔ 1.1.2
         "SYM-IsRelatedTo": (refus, 0, 0, 1),                          # {2.2, 3.1} : s'oppose à + apparenté
@@ -834,48 +839,54 @@ def expected():
         "TR-Leverages": (refus, 0, 0, 3),          # le cycle 9.1→9.2→9.3→9.1 : 3 chaînes ouvertes
         "TR-Allows": ("file d'attente", 1, 1, 0),  # 8.1→8.2→8.3, et 8.1→8.3
         "TR-Opposes": (obs, 0, 0, 0),
-        "TR-Inverts": (refus, 6, 2, 1),           # 3 chemins du triangle 23 · 3 du cycle 24 · 22.1→22.2→22.3 ouverte
+        "TR-Inverts": (refus, 6, 2, 2),           # 3 chemins du triangle 23 · 3 du cycle 24 · 22.1→22.2→22.3 ouverte · 45 ouverte
         "TR-Mirrors": (refus, 0, 0, 1),            # 28.2.1→28.1.1→32.1.1 sans raccourci
         "TR-IsRelatedTo": (obs, 0, 0, 0),
         "K-Allows-Allows-Allows": ("file d'attente", 1, 1, 0),
         "K-Denounces-Denounces-Denounces": (refus, 2, 1, 2),
-        "K-Inverts-Inverts-Inverts": (refus, 6, 2, 1),
+        "K-Inverts-Inverts-Inverts": (refus, 12, 2, 4),   # 12 chaînes orientées (triangle 23, cycle 24) sur 16
+        "K-Inverts-Inverts-Leverages": (refus, 1, 1, 15),   # 45.3→45.2→45.1 seule ; miroir non fermé
+        "K-Inverts-Leverages-Inverts": ("file d'attente", 1, 1, 0),   # 45.2→45.3→45.1, fermée par Inverts
         "K-Leverages-Allows-PredatesOn": ("file d'attente", 1, 1, 0),   # 25.1→25.2→25.3, et 25.1→25.3
+        "K-Leverages-Inverts-Inverts": ("file d'attente", 1, 1, 0),   # 45.3→45.1→45.2, fermée par Inverts
         "K-PredatesOn-PredatesOn-Leverages": (refus, 1, 1, 6),          # 25.1→25.3→25.2, et 25.1→25.2
         "K-PredatesOn-PredatesOn-PredatesOn": (refus, 3, 2, 4),
     }
     bilan = {   # obstruction -> (vérifiés, violants)
-        "O-SOI": (74, 1), "O-NR": (74, 1), "O-DUP": (74, 2),
-        "O-CYCLE-V": (70, 1), "O-CYCLE-U": (70, 1), "O-ALT": (70, 2),
-        "O-DIV": (56, 1), "O-RES": (56, 2), "O-MIX": (56, 1), "O-SD": (56, 1),
-        "O-FRE": (70, 1), "O-ANC": (70, 1), "O-ANC-T": (70, 3),
-        "O-NOM-C": (70, 1), "O-NOM-H": (70, 1), "O-NOM-I": (70, 1),
+        "O-SOI": (77, 1), "O-NR": (77, 1), "O-DUP": (77, 2),
+        "O-CYCLE-V": (73, 1), "O-CYCLE-U": (73, 1), "O-ALT": (73, 2),
+        "O-DIV": (59, 1), "O-RES": (59, 2), "O-MIX": (59, 1), "O-SD": (59, 1),
+        "O-FRE": (73, 1), "O-ANC": (73, 1), "O-ANC-T": (73, 3),
+        "O-NOM-C": (73, 1), "O-NOM-H": (73, 1), "O-NOM-I": (73, 1),
     }
     return {
-        "noeuds": 83,
-        "liens_par_verbe": {"PredatesOn": 15, "Denounces": 9, "Leverages": 12, "Allows": 9,
-                            "Opposes": 2, "Inverts": 12, "Mirrors": 7, "IsRelatedTo": 4},
+        "noeuds": 86,
+        "liens_par_verbe": {"PredatesOn": 15, "Denounces": 9, "Leverages": 13, "Allows": 9,
+                            "Opposes": 2, "Inverts": 14, "Mirrors": 7, "IsRelatedTo": 4},
         "C-NR": 1, "C-SOI": 1, "C-DUP": 2, "anomalies": 0,
         "S-R": {"Inverts": 2, "Leverages": 2, "Denounces": 2, "Allows": 0, "Opposes": 0,
                 "Mirrors": 6, "IsRelatedTo": 0, "PredatesOn": 0},
-        "S-1": {"Opposes": 1, "Inverts": 10, "Mirrors": 1, "IsRelatedTo": 3},
+        "S-1": {"Opposes": 1, "Inverts": 12, "Mirrors": 1, "IsRelatedTo": 3},
         "S-D": 1, "I-VW": 14, "P-RES": 2, "P-MIX": 1, "P-FRE": 1, "P-ANC": 1, "P-SD": 1,
         "T-2": {"PredatesOn": 7, "Denounces": 4, "Leverages": 3, "Allows": 1, "Opposes": 0,
-                "Inverts": 7, "Mirrors": 1, "IsRelatedTo": 0},
+                "Inverts": 8, "Mirrors": 1, "IsRelatedTo": 0},
         "T-F": {"PredatesOn": 3, "Denounces": 2, "Leverages": 0, "Allows": 1,
                 "Inverts": [["23.1", "23.2", "23.3"], ["23.1", "23.3", "23.2"],
                             ["23.2", "23.1", "23.3"], ["24.1", "24.2", "24.3"],
                             ["24.1", "24.3", "24.2"], ["24.2", "24.1", "24.3"]],
                 "Mirrors": 0},
         "T-O": {"PredatesOn": 4, "Denounces": 2, "Leverages": 3, "Allows": 0, "Opposes": 0,
-                "Inverts": 1, "Mirrors": 1, "IsRelatedTo": 0},
+                "Inverts": 2, "Mirrors": 1, "IsRelatedTo": 0},
         "K-VW": {"PredatesOn/PredatesOn": 7, "PredatesOn/Leverages": 2,     # 33.2→33.1→33.3, 33.3→33.1→33.2
                  "Denounces/Denounces": 4, "Leverages/Leverages": 3,
-                 "Leverages/Allows": 1, "Allows/Allows": 1, "Inverts/Inverts": 7,
-                 "Mirrors/Mirrors": 1, "Mirrors/Inverts": 1, "Inverts/Mirrors": 1},
+                 "Leverages/Allows": 1, "Allows/Allows": 1, "Inverts/Inverts": 16,
+                 "Mirrors/Mirrors": 2, "Mirrors/Inverts": 1, "Inverts/Mirrors": 1,
+                 "Inverts/Leverages": 1, "Leverages/Inverts": 1},   # 45.2→45.3→45.1 et 45.3→45.1→45.2
         "K-VWX": {"PredatesOn/PredatesOn/PredatesOn": 3, "Allows/Allows/Allows": 1,
                   "PredatesOn/PredatesOn/Leverages": 1, "Denounces/Denounces/Denounces": 2,
-                  "Inverts/Inverts/Inverts": 6, "Leverages/Allows/PredatesOn": 1},
+                  "Inverts/Inverts/Inverts": 12, "Leverages/Allows/PredatesOn": 1,
+                  "Inverts/Inverts/Leverages": 1,    # 45.3→45.2→45.1 : le miroir 45.1→45.2→45.3 ne l'est pas
+                  "Inverts/Leverages/Inverts": 1, "Leverages/Inverts/Inverts": 1},
         "Y-V": {"PredatesOn": 0, "Denounces": 0, "Leverages": 1, "Allows": 0}, "Y-D": 1,
         "N-V": {"Leverages": (1, 0, 0), "Denounces": (0, 1, 1), "PredatesOn": (0, 0, 0)},
         "O-BILAN": bilan,
@@ -941,6 +952,13 @@ def self_test():
         ("K-VW deux symétriques distincts",
          (planted["K-VW"].get("Mirrors/Inverts"), planted["K-VW"].get("Inverts/Mirrors")),
          (1, 1)),
+        # Le cas voisin : la chaîne fermée par Leverages est le miroir (45.3→45.2→45.1) que le
+        # dédoublonnage par ordre des chemins éliminait ; c'est elle qu'il faut restituer.
+        ("K-VWX Inverts/Inverts/Leverages (miroir orienté)",
+         planted["K-VWX"].get("Inverts/Inverts/Leverages"), [("45.3", "45.2", "45.1")]),
+        ("K-VW Inverts/Inverts orientées",
+         (planted["K-VW"].get("Inverts/Inverts"), planted["K-VW"].get("Inverts/Leverages"),
+          planted["K-VW"].get("Leverages/Inverts")), (16, 1, 1)),
         ("P-ANC", [(it["src"], it["tgt"], it["hiérarchie"]) for it in planted["P-ANC"]],
          [("15.1.1.1", "15.1", "descendant>ancêtre")]),
         ("P-SD", [(it["src"], it["tgt"], it["verbes"]) for it in planted["P-SD"]],
@@ -953,7 +971,8 @@ def self_test():
          ["CROISE-PredatesOn-Allows", "SYM-Mirrors"]),
         ("A-LOI file d'attente", sorted(l["loi"] for l in planted["A-LOI"]
                                         if l["statut"] == "file d'attente"),
-         ["CROISE-PredatesOn-Leverages", "K-Allows-Allows-Allows", "K-Leverages-Allows-PredatesOn",
+         ["CROISE-PredatesOn-Leverages", "K-Allows-Allows-Allows", "K-Inverts-Leverages-Inverts",
+          "K-Leverages-Allows-PredatesOn", "K-Leverages-Inverts-Inverts",
           "SYM-Inverts", "TR-Allows"]),
         ("A-LOI non observable", sorted(l["loi"] for l in planted["A-LOI"]
                                         if l["statut"] == "non observable"),
@@ -961,6 +980,7 @@ def self_test():
         ("A-LOI réfutée", sorted(l["loi"] for l in planted["A-LOI"]
                                  if l["statut"] == "réfutée sur la couche"),
          ["CROISE-Leverages-Allows", "K-Denounces-Denounces-Denounces", "K-Inverts-Inverts-Inverts",
+          "K-Inverts-Inverts-Leverages",
           "K-PredatesOn-PredatesOn-Leverages", "K-PredatesOn-PredatesOn-PredatesOn",
           "SYM-IsRelatedTo", "SYM-Opposes", "TR-Denounces", "TR-Inverts", "TR-Leverages",
           "TR-Mirrors", "TR-PredatesOn"]),
