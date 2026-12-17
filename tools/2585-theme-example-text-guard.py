@@ -8,13 +8,17 @@ portal name -- PortalSettings.Current.PortalName, the same source the page
 <title> already uses in controls/optimize-page-title.ascx -- and this guard
 fails if the example text comes back in any served .ascx of the theme.
 
-Scope: every .ascx under the theme directory, recursively, EXCEPT backup
-copies (*.ascx.bak), which are not served and may legitimately keep the text
-(the committed theme-body.ascx.bak still carries it on two lines). The match
-is literal and case-sensitive, line by line, on the marker below; a reworded
-or re-cased instruction falls outside this guard (#2585's marker only, not a
+Scope: every .ascx under the theme directory, recursively -- and nothing else:
+the four nav/*/template.cshtml of the theme are not read (none carried the
+marker on 2026-12-17). Backup copies (*.ascx.bak) are not served and may
+legitimately keep the text: the committed
+DNNPlatform/Portals/_default/Skins/2shineBS5/controls/theme-body.ascx.bak
+still carries it on lines 15 and 24. The match is literal and case-sensitive,
+line by line, on the marker below; a reworded or re-cased instruction, or one
+split across two lines, falls outside this guard (#2585's marker only, not a
 generic example-value guard -- #2592 covers four other example attributes in
-another theme).
+another theme). The suite pins these limits by characterization: widening the
+match turns a test red, so a widening is a visible decision.
 
 Exit codes -- only 0 is a pass:
   0  clean: at least one served .ascx was read, none carries the marker
@@ -27,7 +31,8 @@ Exit codes -- only 0 is a pass:
 Execution condition: Python >= 3 std-lib only, offline, no artefact -- the
 guard reads the .ascx files of the theme directory in the checkout (relative
 paths resolve against the repository root, the parent of tools/). Wired into
-CI by #2596 (.github/workflows/python-tools-tests.yml).
+CI by #2596 (.github/workflows/python-tools-tests.yml), in a step that
+captures this exit code and makes it the job's own.
 
 Read-only: opens the files, changes nothing. Safe to run in CI.
 """

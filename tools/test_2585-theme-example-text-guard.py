@@ -7,12 +7,19 @@ on a copy of the served theme where the marker is injected -- the inverse
 control: the pre-fix state (marker in a served .ascx) must turn the guard red.
 
 Measured perimeter of the guard (17/12, see #2596): the marker is matched
-literally, case-sensitively, line by line; a paraphrased or re-cased
-instruction, a marker split across two lines, a .cshtml file, or a *.ascx.bak
-backup are not hits. The last two are by scope and asserted below; the others
-are documented in the guard's docstring and left unpinned so a future widening
-does not have to fight a test.
+literally, case-sensitively, line by line; a re-cased or reworded instruction,
+a marker split across two lines, a .cshtml file, or a *.ascx.bak backup are
+not hits. The last two are by scope. The three text limits are PINS by
+characterization: the guard's docstring and its README document them, and the
+suite asserts each as it is today (exit 0), so a widening of the match -- a
+case-insensitive, a pattern or a multi-line match -- turns a test red and is a
+decision that updates the README's limits table in the same change.
+
+Also pinned: the precedence of the exit-code table (a carrier next to an
+unreadable file answers 1 and still names the unreadable one) and the order of
+the listing (sorted by path, whatever order the filesystem traverses).
 """
+import importlib.util
 import pathlib
 import re
 import shutil
@@ -34,6 +41,22 @@ def run_guard(script, *args, cwd=None):
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           universal_newlines=True)
     return proc.returncode, proc.stdout, proc.stderr
+
+
+def load_guard():
+    """The guard as a module, loaded by its path: the suite runs under -I, where the
+    script's directory is not on sys.path. Only the tests that need to hand the guard a
+    traversal of its own use it; every other case runs the guard as CI does.
+    No bytecode cache is written: the suite must leave the checkout as it found it."""
+    previous = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location('theme_example_text_guard', GUARD)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous
+    return module
 
 
 def write_text(root, rel, text):
@@ -82,12 +105,44 @@ class ThemeGuardTests(unittest.TestCase):
         self.assertRegex(out, r'sub/b\.ascx:1: .*' + re.escape(MARKER))
         self.assertNotIn('Traceback', out + err)
 
+    def test_hits_are_listed_in_path_order_whatever_the_traversal_order(self):
+        # scan() promises hits "sorted by path then line number": the order is the guard's,
+        # not the filesystem's. The traversal handed to scan() is an order no sort produces --
+        # z first, the sub-directory between, a last -- so an unsorted traversal cannot pass
+        # by luck of the directory (the order rglob returns depends on the filesystem).
+        theme = self.theme()
+        write_text(theme, 'a.ascx', '<div>\n<p title="(%s)">\n<span title="(%s)">\n' % (MARKER, MARKER))
+        write_text(theme, 'z.ascx', '<p title="(%s)">\n' % MARKER)
+        write_text(theme, 'sub/m.ascx', '<p title="(%s)">\n' % MARKER)
+
+        class Bench:
+            def rglob(self, pattern):
+                return [theme / 'z.ascx', theme / 'sub' / 'm.ascx', theme / 'a.ascx']
+
+        hits, unreadable, scanned = load_guard().scan(Bench())
+        self.assertEqual([(p.relative_to(theme).as_posix(), number) for p, number, _ in hits],
+                         [('a.ascx', 2), ('a.ascx', 3), ('sub/m.ascx', 1), ('z.ascx', 1)])
+        self.assertEqual(unreadable, [])
+        self.assertEqual(scanned, 3)
+
     def test_marker_match_is_literal_and_case_sensitive(self):
         theme = self.theme()
         write_text(theme, 'a.ascx', '<div title="(Change this in the theme-body.ascx)">\n')
         rc, out, err = run_guard(GUARD, '--theme-dir', str(theme), cwd=self.neutral)
         self.assertEqual(rc, 0, (out, err))
         self.assertIn('1 served .ascx', out)
+
+    def test_reworded_or_folded_marker_is_not_a_hit(self):
+        # Characterization of the limits the guard's docstring and README document. The
+        # attribute folded after "in the" -- on a newline with an indent, or on a tab: a tab
+        # is not a line break for splitlines(), and it is not the space of the marker either.
+        theme = self.theme()
+        write_text(theme, 'reworded.ascx', '<div title="(change this in the theme-body file)">\n')
+        write_text(theme, 'folded-newline.ascx', '<div title="(change this in the\n    theme-body.ascx)">\n')
+        write_text(theme, 'folded-tab.ascx', '<div title="(change this in the\ttheme-body.ascx)">\n')
+        rc, out, err = run_guard(GUARD, '--theme-dir', str(theme), cwd=self.neutral)
+        self.assertEqual(rc, 0, (out, err))
+        self.assertIn('3 served .ascx', out)
 
     def test_cshtml_is_outside_the_served_ascx_scope(self):
         theme = self.theme()
@@ -110,6 +165,23 @@ class ThemeGuardTests(unittest.TestCase):
         bad.write_bytes(b'<div>\xff\xfe\x00</div>\n')
         rc, out, err = run_guard(GUARD, '--theme-dir', str(theme), cwd=self.neutral)
         self.assertEqual(rc, 3, (out, err))
+        self.assertIn('cannot read', err)
+        self.assertIn('bad.ascx', err)
+        self.assertIn('UnicodeDecodeError', err)
+        self.assertNotIn('Traceback', out + err)
+
+    def test_marker_present_next_to_an_unreadable_file_is_still_exit_1_and_names_both(self):
+        # Precedence of the exit-code table: 1 before 3. A carrier AND an unreadable file:
+        # the guard answers 1 (the defect is seen, it is the one to fix) and still names the
+        # file it could not read. Answering 3 here would hide a served marker behind a
+        # reading incident.
+        theme = self.theme()
+        write_text(theme, 'a.ascx', '<p title="(%s)">\n' % MARKER)
+        (theme / 'bad.ascx').write_bytes(b'<div>\xff\xfe\x00</div>\n')
+        rc, out, err = run_guard(GUARD, '--theme-dir', str(theme), cwd=self.neutral)
+        self.assertEqual(rc, 1, (out, err))
+        self.assertIn('FAIL: 1 line(s)', out)
+        self.assertRegex(out, r'a\.ascx:1: .*' + re.escape(MARKER))
         self.assertIn('cannot read', err)
         self.assertIn('bad.ascx', err)
         self.assertIn('UnicodeDecodeError', err)

@@ -12,9 +12,11 @@ read `2shine DNN BS5 2sxc (change this in the theme-body.ascx)` in all eight lan
   `master`), relative to the repository root (the parent of `tools/`), or the path given
   by `--theme-dir`. A relative `--theme-dir` is resolved against the repository root,
   never against the current directory.
+- Nothing else is read: the four `nav/*/template.cshtml` of the theme are outside the scope
+  (`.ascx` only); none carried the marker on 17/12 (`git grep -i` on the theme).
 - Backup copies (`*.ascx.bak`) are not served: `rglob('*.ascx')` does not return them.
-  The committed `controls/theme-body.ascx.bak` still carries the text on lines 15 and 24
-  and is expected to.
+  The committed `DNNPlatform/Portals/_default/Skins/2shineBS5/controls/theme-body.ascx.bak`
+  still carries the text on lines 15 and 24 and is expected to.
 - The match is the literal, case-sensitive marker `change this in the theme-body.ascx`,
   line by line (see the limits below).
 
@@ -25,8 +27,15 @@ read `2shine DNN BS5 2sxc (change this in the theme-body.ascx)` in all eight lan
 - Reads the `.ascx` files of the theme directory **of the checkout**; opens files
   read-only, writes nothing.
 - Wired into CI by #2596: job `theme-example-text-guard` in
-  `.github/workflows/python-tools-tests.yml` (sorted section, slot 35), which runs the
-  guard on the checkout, then `tools/test_2585-theme-example-text-guard.py`.
+  `.github/workflows/python-tools-tests.yml` (sorted section, slot 35). The step
+  **captures** the guard's exit code (`python -I … && rc=0 || rc=$?`), prints the line
+  `guard exit=N (…)` on every outcome, makes that code the job's own, and runs
+  `tools/test_2585-theme-example-text-guard.py` only when the guard is clean — a red suite
+  makes the job red all the same. A single-line `run:` with `; rc=$?` stopped at the first
+  non-zero code under GitHub's `bash -e`, so the `guard exit=N` line was printed only when
+  the guard was green (measured 17/12 on six scenarios replayed under
+  `bash --noprofile --norc -eo pipefail`: clean, marker served, theme directory missing,
+  unreadable `.ascx`, no `.ascx`, red suite).
 
 ## Exit codes — only 0 is a pass
 
@@ -40,7 +49,10 @@ read `2shine DNN BS5 2sxc (change this in the theme-body.ascx)` in all eight lan
 
 Paths are printed relative to the repository root when inside it, absolute otherwise —
 an absolute `--theme-dir` outside the repository is reported, not turned into a
-`relative_to` traceback.
+`relative_to` traceback. The hits are listed sorted by path, then line number. When the
+marker is present and a served `.ascx` is unreadable in the same run, the guard answers 1
+and still names the unreadable file on stderr: the defect that is seen outranks the
+reading incident.
 
 ## Usage
 
@@ -54,17 +66,26 @@ The test suite is std-lib only, offline, no artefact: synthetic theme trees in a
 temporary directory, a check that a relative `--theme-dir` resolves against the
 repository root, the real checkout (clean, count of served `.ascx` compared to the tree),
 and the inverse control — the marker is injected into a copy of the served theme and the
-guard must return 1 naming `file:1`. Neutralising the marker in the guard makes 4 of the
-10 tests fail (measured 17/12).
+guard must return 1 naming `file:1`. Three cases pin what the first ten left open: a
+carrier next to an unreadable file answers 1 and still names the unreadable one (the
+precedence of the exit-code table), the hits are listed in path order whatever order the
+filesystem is traversed, and the limits below give 0. Neutralising the marker in the guard
+makes 6 of the 13 tests fail (measured 17/12); eleven mutants of the guard — among them
+`if hits and not unreadable:` and an unsorted traversal, both of which survived the
+ten-test suite — are each killed by at least one case.
 
 ## Known limits of the marker (out of scope for #2585)
 
 | Case | Guard output |
 |---|---|
-| Marker re-cased (`Change this…`) | 0 — literal, case-sensitive match |
-| Marker paraphrased (`Theme-Body.ascx`) | 0 |
-| Marker in a `.cshtml` file of the theme | 0 — only `.ascx` are served by this scope |
-| Marker split across a line break | 0 — line-by-line match |
+| Marker re-cased (`Change this in the theme-body.ascx`) | 0 — literal, case-sensitive match |
+| Marker reworded (`change this in the theme-body file`) | 0 — a literal, not a pattern |
+| Marker split across a line break (`change this in the` / `theme-body.ascx`) | 0 — line-by-line match |
+| Marker in a `.cshtml` file of the theme | 0 — only `.ascx` are read |
+
+Each line is asserted by the suite as the guard behaves today — a characterization, not a
+wish: a widening of the match turns a test red and is a decision that updates this table in
+the same change.
 
 The perimeter is #2585's single marker in this single theme; it is not a generic theme
 example-value guard. Four other example attributes in `Bootstrap 4 Instant` are #2592.

@@ -626,9 +626,12 @@
 #        du checkout (DNNPlatform/Portals/_default/Skins/2shineBS5, 12 `.ascx` mesurés le
 #        17/12) et rien d'autre : ni Target/, ni bundle, ni G:, ni API. Condition
 #        d'exécution documentée dans tools/2585-theme-example-text-guard.md. Le job
-#        lance le garde puis la suite (10 cas : arbres synthétiques, racine du dépôt,
-#        checkout réel, témoin inverse où le marqueur injecté dans une copie du thème
-#        servi doit rendre 1). Seul le code 0 est un succès : 1 marqueur présent
+#        capture le code du garde (la ligne « guard exit=N » s'imprime sur les cinq
+#        sorties), rend ce code, puis lance la suite quand il vaut 0 (13 cas : arbres
+#        synthétiques, racine du dépôt, ordre du parcours, checkout réel, cas mixte
+#        porteur + illisible -> 1, limites épinglées par caractérisation, témoin
+#        inverse où le marqueur injecté dans une copie du thème servi doit rendre 1).
+#        Seul le code 0 est un succès : 1 marqueur présent
 #        (fichier:ligne listés), 2 dossier de thème absent, 3 `.ascx` illisible nommé
 #        sans traceback, 4 aucun `.ascx` scanné — 2, 3 et 4 ne sont jamais lus comme un
 #        vert. Câblé par #2596 (po-2024). Mode isolé (`-I`).
@@ -767,8 +770,18 @@ jobs:
       - name: Theme example-text guard (#2585)
         # Condition d'execution (#2596) : std-lib, hors ligne, aucun artefact ; lit les .ascx servis du theme 2shineBS5 dans le checkout (DNNPlatform/Portals/_default/Skins/2shineBS5, 12 .ascx mesures le 17/12).
         # Seul le code 0 est un succes : 1 marqueur present (fichier:ligne listes), 2 dossier theme absent, 3 .ascx illisible nomme sans traceback, 4 aucun .ascx scanne. Les codes 2, 3 et 4 ne sont jamais lus comme un vert.
-        # Temoin inverse : la suite injecte le marqueur dans une copie du theme servi et exige le rouge (rc 1) ; garde neutralisee (marqueur sentinelle) -> 4 echecs mesures.
-        run: python -I tools/2585-theme-example-text-guard.py; rc=$?; echo "guard exit=$rc (0 clean, 1 marker present, 2 theme dir missing, 3 unreadable ascx, 4 no ascx scanned)"; test "$rc" -eq 0 && python -I tools/test_2585-theme-example-text-guard.py
+        # Le code du garde est CAPTURE (&& rc=0 || rc=$?), comme les jobs voisins. Une ligne
+        # unique `python ... ; rc=$? ; echo ...` s'arrete au premier code non nul sous
+        # `bash -e` : la ligne « guard exit=N » ne s'imprimait que quand le garde est vert
+        # (mesure le 17/12, six scenarios rejoues sous bash -eo pipefail). Le job rend le
+        # code du garde ; une suite rouge le rend rouge aussi.
+        # Temoin inverse : la suite injecte le marqueur dans une copie du theme servi et exige le rouge (rc 1) ; garde neutralisee (marqueur sentinelle) -> 6 echecs mesures sur 13.
+        shell: bash
+        run: |
+          python -I tools/2585-theme-example-text-guard.py && rc=0 || rc=$?
+          echo "guard exit=$rc (0 clean, 1 marker present, 2 theme dir missing, 3 unreadable ascx, 4 no ascx scanned)"
+          test $rc -eq 0 && python -I tools/test_2585-theme-example-text-guard.py
+          exit $rc
 
 # --- slots 34-37 ---
   p24-78-proposition-pr:
