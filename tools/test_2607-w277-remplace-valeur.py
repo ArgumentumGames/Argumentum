@@ -13,6 +13,13 @@ Deux autres (C45, C46 ; revue NanoClaw du 16/12) tiennent les libelles de sortie
 un descripteur illisible juste apres la tentative (C45) est annonce illisible, non different ; un
 retour arriere qui restaure le contenu sans les droits (C46) nomme le fichier du descripteur d origine.
 Chaque libelle est vu absent par un mutant.
+Trois cas (C47, C48, C49 ; contre-lecture po-2023 du 16/12) tiennent la relecture qui suit un
+remplacement reussi quand elle echoue : le fichier est tenu en exclusif (FileShare.None) par un module
+de banc derive. C47 : le verrou tient -> l arret annonce ETAT INDETERMINE avec la sauvegarde et le
+descripteur d origine, jamais "non modifie", alors que le fichier EST modifie. C48 : verrou transitoire
+(rendu par un runspace detache) -> la relecture reussit a un essai ulterieur et l outil termine
+normalement. C49 : verrou pose apres le remplacement du retour arriere -> ETAT INDETERMINE "retour
+arriere". Chaque libelle et la relance sont vus absents par un mutant.
 
 Rien ici ne lit ni n'ecrit un webroot reel : le banc construit ses racines sous .tmp/w277-bench
 (ignore par git) et lance l'outil par powershell.exe -- Windows PowerShell 5.1, l'interprete du
@@ -271,6 +278,46 @@ def module_droits_touches(d):
         "    [void]$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier('%s')), [System.Security.AccessControl.FileSystemRights]::Read, [System.Security.AccessControl.AccessControlType]::Allow)))\n"
         "    Set-Acl -LiteralPath $Path -AclObject $acl\n"
         "}\n" % (ACL, SDDL_EXTRA_SID))
+    open(p, "w", encoding="utf-8", newline="").write(t)
+    return p
+
+
+def module_relecture_verrouillee(d, lock_on=1, release=False, touch_first=False):
+    """Module de banc derive du vrai (contre-lecture po-2023 du 16/12) : le vrai remplacement, puis le
+    fichier est tenu ouvert en EXCLUSIF (FileShare.None) apres le remplacement numero lock_on -- toute
+    relecture de l outil echoue (partage refuse). release : un runspace detache rend le fichier apres
+    100 ms (verrou transitoire). touch_first : une entree explicite est ajoutee aux droits apres le
+    premier remplacement (droits differs -> retour arriere tente -> verrou pose apres le second)."""
+    p = os.path.join(d, "acl-relecture-verrouillee.ps1")
+    t = (
+        "# Module de banc (W2-77, contre-lecture po-2023 du 16/12) : le vrai remplacement, puis un acces\n"
+        "# exclusif (FileShare.None) sur le fichier apres le remplacement numero %d.\n"
+        ". '%s'\n"
+        "$w277BenchRealReplace = (Get-Command -Name Invoke-FileReplacePreservingDescriptor -CommandType Function).ScriptBlock\n"
+        "$script:w277N = 0\n"
+        "function Invoke-FileReplacePreservingDescriptor {\n"
+        "    param($TempFile, $Path, $Descriptor0)\n"
+        "    & $w277BenchRealReplace -TempFile $TempFile -Path $Path -Descriptor0 $Descriptor0\n"
+        "    $script:w277N++\n" % (lock_on, ACL)
+    )
+    if touch_first:
+        t += (
+            "    if ($script:w277N -eq 1) {\n"
+            "        $acl = Get-Acl -LiteralPath $Path\n"
+            "        [void]$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier('%s')), [System.Security.AccessControl.FileSystemRights]::Read, [System.Security.AccessControl.AccessControlType]::Allow)))\n"
+            "        Set-Acl -LiteralPath $Path -AclObject $acl\n"
+            "    }\n" % SDDL_EXTRA_SID
+        )
+    t += (
+        "    if ($script:w277N -eq %d) {\n"
+        "        $script:w277Lock = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)\n" % lock_on
+    )
+    if release:
+        t += (
+            "        $script:w277Ps = [powershell]::Create()\n"
+            "        [void]$script:w277Ps.AddScript('param($h) [System.Threading.Thread]::Sleep(100); $h.Dispose()').AddArgument($script:w277Lock).BeginInvoke()\n"
+        )
+    t += "    }\n}\n"
     open(p, "w", encoding="utf-8", newline="").write(t)
     return p
 
@@ -613,6 +660,76 @@ if __name__ == "__main__":
     check("C46", "MUTANT adresse-descripteur : tue (retour arriere annonce sans l adresse du descripteur d origine)",
           rc == 1 and "contenu restaure, MAIS" in out and "descripteur d origine : " not in out, out[-600:])
 
+    # ---------------- contre-lecture po-2023 du 16/12 : la relecture qui suit un remplacement echoue
+    # C47 : verrou exclusif apres le remplacement commite -> la relecture echoue ; l arret annonce ETAT
+    #       INDETERMINE avec la sauvegarde et le descripteur d origine, jamais "non modifie" (le fichier
+    #       EST modifie : mesure independante du banc). C48 : verrou transitoire -> relecture retentee.
+    # C49 : verrou apres le remplacement du retour arriere -> ETAT INDETERMINE "retour arriere".
+    TENTE = "ETAT INDETERMINE : le remplacement du web.config a ete tente et son resultat n a pas pu etre relu"
+    TENTE_RB = "ETAT INDETERMINE : un retour arriere (remise de la sauvegarde) a ete tente et son resultat n a pas pu etre relu"
+    d47, cfg47 = setup("c47-relecture-verrouillee", raw)
+    rc, out = run(module_args(d47, raw, module_relecture_verrouillee(d47)))
+    b47 = os.path.join(d47, "backup")
+    bak47 = [f for f in os.listdir(b47) if f.endswith(".bak")]
+    sddl47 = [f for f in os.listdir(b47) if f.endswith(".acl.sddl")]
+    check("C47", "relecture impossible apres le remplacement : sortie 1", rc == 1, out[-900:])
+    check("C47", "le fichier EST modifie (mesure independante) : le remplacement a bien eu lieu", read(cfg47) == new_raw)
+    check("C47", "l arret annonce ETAT INDETERMINE (remplacement tente, resultat non relu)", TENTE in out, out[-900:])
+    check("C47", "l arret n affirme jamais non modifie", "non modifie" not in out, out[-900:])
+    check("C47", "l arret nomme la sauvegarde de l original",
+          len(bak47) == 1 and ("sauvegarde de l original : " + os.path.join(b47, bak47[0])) in out, out[-900:])
+    check("C47", "l arret nomme le descripteur d origine",
+          len(sddl47) == 1 and ("descripteur d origine : " + os.path.join(b47, sddl47[0])) in out, out[-900:])
+    check("C47", "aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(b47)))
+    check("C47", "pas de fuite du faux secret", SECRET not in out)
+
+    d48, cfg48 = setup("c48-relecture-verrou-transitoire", raw)
+    desc48 = descriptor_sha(cfg48)
+    rc, out = run(module_args(d48, raw, module_relecture_verrouillee(d48, release=True)))
+    check("C48", "verrou transitoire : sortie 0, EFFECTUE", rc == 0 and "EFFECTUE : web.config modifie" in out, out[-900:])
+    check("C48", "verrou transitoire : octets ecrits = attendu independant", read(cfg48) == new_raw)
+    check("C48", "verrou transitoire : la relecture a ete retentee et annoncee",
+          re.search(r"relecture apres la tentative d ecriture : reussie a l essai [2-6] \(acces refuse ou verrou transitoire\)", out) is not None, out[-900:])
+    check("C48", "verrou transitoire : descripteur de droits identique", descriptor_sha(cfg48) == desc48 != "", desc48)
+    check("C48", "verrou transitoire : jamais annonce ETAT INDETERMINE", "ETAT INDETERMINE" not in out, out[-900:])
+    check("C48", "verrou transitoire : aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(os.path.join(d48, "backup"))))
+    check("C48", "pas de fuite du faux secret", SECRET not in out)
+
+    d49, cfg49 = setup("c49-relecture-retour-verrouillee", raw)
+    rc, out = run(module_args(d49, raw, module_relecture_verrouillee(d49, lock_on=2, touch_first=True)))
+    b49 = os.path.join(d49, "backup")
+    bak49 = [f for f in os.listdir(b49) if f.endswith(".bak")]
+    sddl49 = [f for f in os.listdir(b49) if f.endswith(".acl.sddl")]
+    check("C49", "relecture impossible apres le retour arriere : sortie 1", rc == 1, out[-900:])
+    check("C49", "l arret annonce ETAT INDETERMINE (retour arriere tente, resultat non relu)", TENTE_RB in out, out[-900:])
+    check("C49", "l arret n affirme jamais non modifie ni restaure",
+          "non modifie" not in out and "web.config restaure" not in out, out[-900:])
+    check("C49", "l arret nomme la sauvegarde de l original et le descripteur d origine",
+          len(bak49) == 1 and ("sauvegarde de l original : " + os.path.join(b49, bak49[0])) in out
+          and len(sddl49) == 1 and ("descripteur d origine : " + os.path.join(b49, sddl49[0])) in out, out[-900:])
+    check("C49", "contenu remis a l original (mesure independante : le retour arriere avait bien eu lieu)", read(cfg49) == raw)
+    check("C49", "aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(b49)))
+    check("C49", "pas de fuite du faux secret", SECRET not in out)
+
+    NDL_INDET_POSE = "$script:Written = 'indetermine-pose'"
+    m_indp = mutant("etat-indetermine-pose", NDL_INDET_POSE, "$null = 0")
+    d, cfg = setup("m-etat-indetermine-pose", raw)
+    rc, out = run(module_args(d, raw, module_relecture_verrouillee(d)), tool=m_indp)
+    check("C47", "MUTANT etat-indetermine-pose : tue (l arret annonce web.config non modifie alors que le fichier est modifie)",
+          rc == 1 and TENTE not in out and "=> web.config non modifie" in out and read(cfg) == new_raw, out[-900:])
+    NDL_RELANCE = "if ($script:Relance -ge 5) { throw }"
+    m_rel = mutant("relance-lecture", NDL_RELANCE, "if ($script:Relance -ge 0) { throw }")
+    d, cfg = setup("m-relance-lecture", raw)
+    rc, out = run(module_args(d, raw, module_relecture_verrouillee(d, release=True)), tool=m_rel)
+    check("C48", "MUTANT relance-lecture : tue (un verrou transitoire fait echouer l outil : sortie %d au lieu de 0)" % rc,
+          rc == 1 and TENTE in out and read(cfg) == new_raw, out[-900:])
+    NDL_INDET_RB = "$script:Written = 'indetermine-retour'"
+    m_indr = mutant("etat-indetermine-retour", NDL_INDET_RB, "$null = 0")
+    d, cfg = setup("m-etat-indetermine-retour", raw)
+    rc, out = run(module_args(d, raw, module_relecture_verrouillee(d, lock_on=2, touch_first=True)), tool=m_indr)
+    check("C49", "MUTANT etat-indetermine-retour : tue (l arret sur le retour arriere illisible n annonce pas ETAT INDETERMINE)",
+          rc == 1 and TENTE_RB not in out, out[-900:])
+
     # ---------------- generalisation par nom d'entree
     H_NEW = "max-age=31536000"
     hsts_new = expected(raw, "max-age=300", H_NEW)
@@ -773,7 +890,7 @@ if __name__ == "__main__":
 
     npass = sum(1 for _, _, ok, _ in results if ok)
     nmut = sum(1 for c, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
-    nmut_total = len(MUT) + 5 + (1 if ctx == "degrade" else 0)
+    nmut_total = len(MUT) + 8 + (1 if ctx == "degrade" else 0)
     print("\nBANC: %d/%d assertions OK | %d cas | mutants tues %d/%d | environnement herite : %s"
           % (npass, len(results), len(cases), nmut, nmut_total, ctx))
     for case, name, ok, detail in results:

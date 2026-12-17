@@ -38,6 +38,10 @@
   leur remise est tentee et son resultat ecrit (sortie 1). La sortie distingue un descripteur
   illisible d un descripteur different, et nomme le fichier du descripteur d origine chaque fois
   que les droits ne sont pas remis.
+  Etat apres une tentative de remplacement (ecriture ou retour arriere) : le fichier est relu, avec au
+  plus 5 nouvelles tentatives espaces de 500 ms (acces refuse ou verrou transitoire) ; tant que cette
+  lecture n a pas reussi, un arret annonce ETAT INDETERMINE avec l adresse de la sauvegarde et celle du
+  descripteur d origine, jamais "non modifie". Aucun retour arriere n est tente sur un fichier illisible.
   Empreintes par .NET : la lecture du fichier n a besoin d aucune cmdlette de module. Le module de
   droits, lui, appelle Get-Acl et Set-Acl ; si l une manque dans la session, refus avant lecture du
   fichier (exit 2) avec sa cause.
@@ -59,11 +63,29 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:Written = $false
+# Contenu du web.config tel que la DERNIERE LECTURE REUSSIE l a etabli : 'non' = intact, 'oui' = modifie.
+# Des qu un remplacement est tente, et jusqu a ce que son resultat soit lu : 'indetermine-pose' ou
+# 'indetermine-retour'. Un arret survenu dans cet intervalle annonce ETAT INDETERMINE avec l adresse de
+# la sauvegarde et celle du descripteur d origine -- jamais "non modifie" (contre-lecture po-2023 du
+# 16/12 : la relecture qui suivait le remplacement pouvait echouer, et l arret affirmait alors a tort
+# que le fichier n avait pas change).
+$script:Written = 'non'
+$script:Bak = ''
+$script:Sddl = ''
 $script:Tmp = ''
 trap {
+    $ou = ''
+    if ($script:Bak) { $ou = ' | sauvegarde de l original : ' + $script:Bak }
+    if ($script:Sddl) { $ou += ' | descripteur d origine : ' + $script:Sddl }
+    $controle = ' - controle immediat du site et de web.config'
     $state = 'web.config non modifie'
-    if ($script:Written) { $state = 'ATTENTION : l ecriture avait eu lieu - controle immediat du site et de web.config' }
+    if ($script:Written -eq 'oui') { $state = 'ATTENTION : l ecriture avait eu lieu' + $controle + $ou }
+    elseif ($script:Written -eq 'indetermine-pose') {
+        $state = 'ETAT INDETERMINE : le remplacement du web.config a ete tente et son resultat n a pas pu etre relu' + $controle + $ou
+    }
+    elseif ($script:Written -eq 'indetermine-retour') {
+        $state = 'ETAT INDETERMINE : un retour arriere (remise de la sauvegarde) a ete tente et son resultat n a pas pu etre relu' + $controle + $ou
+    }
     if ($script:Tmp -and (Test-Path -LiteralPath $script:Tmp)) {
         Remove-Item -LiteralPath $script:Tmp -Force -ErrorAction SilentlyContinue
         'fichier temporaire retire : ' + $script:Tmp
@@ -80,6 +102,24 @@ function ShaBytes([byte[]]$b) {
     $h = [System.BitConverter]::ToString($s.ComputeHash($b)).Replace('-', '').ToLowerInvariant()
     $s.Dispose()
     $h
+}
+# Octets du fichier, lus juste apres une tentative de remplacement. Un acces refuse ou un verrou
+# transitoire (analyse du fichier remplace, indexation) fait echouer la lecture : elle est retentee,
+# 6 essais espaces de 500 ms au plus. Si la derniere echoue encore, l erreur est relancee et atteint le
+# trap, dont l etat est alors INDETERMINE. $script:Relance = nombre d essais echoues avant la lecture.
+# Aucun retour arriere n est tente sur un fichier qu on ne peut pas lire : on remplacerait un etat
+# inconnu par un autre ; l arret donne l adresse de la sauvegarde et celle du descripteur d origine.
+function Read-BytesAfterAttempt([string]$p) {
+    $script:Relance = 0
+    while ($true) {
+        try { $b = [System.IO.File]::ReadAllBytes($p); break }
+        catch {
+            if ($script:Relance -ge 5) { throw }
+            $script:Relance++
+            [System.Threading.Thread]::Sleep(500)
+        }
+    }
+    return ,$b
 }
 function Refuse([string]$msg, [int]$code = 2) {
     ''
@@ -326,6 +366,8 @@ if ((Sha $bak) -cne $origSha) { Refuse 'sauvegarde non identique a l original' 2
 $desc0 = Get-FileDescriptor -Path $cfg
 $sddlFile = Join-Path $BackupDir ('web.config.' + $stamp + '.acl.sddl')
 [System.IO.File]::WriteAllText($sddlFile, $desc0.Sddl, (New-Object System.Text.UTF8Encoding($false)))
+$script:Bak = $bak
+$script:Sddl = $sddlFile
 $poseFile = Join-Path $BackupDir ('web.config.' + $stamp + '.pose.txt')
 $poseTxt = @(
     'outil            : ' + (Split-Path -Leaf $PSCommandPath) + ' sha256 ' + (Sha $PSCommandPath)
@@ -347,16 +389,21 @@ $script:Tmp = $tmp
 $writeErr = ''
 try {
     [System.IO.File]::WriteAllBytes($tmp, $newBytes)
+    $script:Written = 'indetermine-pose'
     Invoke-FileReplacePreservingDescriptor -TempFile $tmp -Path $cfg -Descriptor0 $desc0
 } catch { $writeErr = $_.Exception.Message }
 if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
 $script:Tmp = ''
-$after = [System.IO.File]::ReadAllBytes($cfg)
+$after = Read-BytesAfterAttempt $cfg
+if ($script:Relance -gt 0) { 'relecture apres la tentative d ecriture : reussie a l essai ' + ($script:Relance + 1) + ' (acces refuse ou verrou transitoire)' }
 $contentOk = ([System.Convert]::ToBase64String($after) -ceq [System.Convert]::ToBase64String($newBytes))
+# Etat etabli par la lecture qui precede, jamais par une lecture supplementaire : elle pourrait echouer.
+$intact = ([System.Convert]::ToBase64String($after) -ceq [System.Convert]::ToBase64String($oldBytes))
+$script:Written = 'oui'
+if ($intact) { $script:Written = 'non' }
 $descNow = $null
 try { $descNow = Get-FileDescriptor -Path $cfg } catch { }
 $descOk = (Test-FileDescriptorEqual $desc0 $descNow)
-$script:Written = ((Sha $cfg) -cne $origSha)
 if (-not $contentOk -or -not $descOk) {
     ''
     if ($writeErr) { 'ECHEC d ecriture : ' + $writeErr }
@@ -365,7 +412,7 @@ if (-not $contentOk -or -not $descOk) {
     # descripteur illisible n est pas un descripteur different (revue NanoClaw du 16/12, point 3).
     if ($null -eq $descNow) { 'ECHEC : descripteur de droits du fichier illisible apres la tentative d ecriture' }
     elseif (-not $descOk) { 'ECHEC : droits du fichier differents de ceux d avant l ecriture (lus apres la tentative)' }
-    if ((Sha $cfg) -ceq $origSha) {
+    if ($intact) {
         $rights = 'droits : identiques a ceux d avant l ecriture'
         if (-not $descOk) {
             # Contenu intact mais droits differs (ou non lisibles) apres la tentative d ecriture :
@@ -388,14 +435,18 @@ if (-not $contentOk -or -not $descOk) {
     $rbErr = ''
     try {
         Copy-Item -LiteralPath $bak -Destination $tmp2
+        $script:Written = 'indetermine-retour'
         Invoke-FileReplacePreservingDescriptor -TempFile $tmp2 -Path $cfg -Descriptor0 $desc0
     } catch { $rbErr = $_.Exception.Message }
     if (Test-Path -LiteralPath $tmp2) { Remove-Item -LiteralPath $tmp2 -Force -ErrorAction SilentlyContinue }
     $script:Tmp = ''
-    $rbContent = ((Sha $cfg) -ceq $origSha)
+    $rbBytes = Read-BytesAfterAttempt $cfg
+    if ($script:Relance -gt 0) { 'relecture apres le retour arriere : reussie a l essai ' + ($script:Relance + 1) + ' (acces refuse ou verrou transitoire)' }
+    $rbContent = ((ShaBytes $rbBytes) -ceq $origSha)
     $rbDesc = $false
     try { $rbDesc = (Test-FileDescriptorEqual $desc0 (Get-FileDescriptor -Path $cfg)) } catch { }
-    $script:Written = (-not $rbContent)
+    $script:Written = 'oui'
+    if ($rbContent) { $script:Written = 'non' }
     ''
     if ($rbContent -and $rbDesc) { '=> web.config restaure : contenu et droits identiques a l original' }
     elseif ($rbContent) { 'ATTENTION : contenu restaure, MAIS les droits ne sont pas ceux d origine (ou ne se lisent plus) | descripteur d origine : ' + $sddlFile }
