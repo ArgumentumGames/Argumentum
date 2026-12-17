@@ -139,9 +139,13 @@ updates:
       # whole namespace (CsvConfiguration, ClassMap<T>, TypeConversion are gone), so every
       # project bumping it fails to compile -- 28 errors CS0234/CS0246/CS0311. Reproduced
       # locally on master a4371887 (17/12): CsvHelper 34.1.0 alone gives the same 28 errors.
-      # Decision (ai-01, pool P24-126, #458 16/12 12:17Z): CsvHelper 34 only bumps with the
-      # mapping proof -- CSV tests green AND an unchanged witness render. semver-major only:
-      # 33.x patches keep flowing.
+      # Decision (ai-01, pool P24-126): CsvHelper 34 only bumps with the mapping proof -- CSV
+      # tests green AND an unchanged witness render. Where that was written: the BODY of #458,
+      # grain P24-126, in its revisions from 2026-12-14T12:46Z to 2026-12-16T12:33Z. It left
+      # the body on 2026-12-17T04:32Z, when the grain moved to review (PR #2625), so the
+      # current body no longer carries it: read it in the issue's edit history (GraphQL:
+      # issue(number: 458) { userContentEdits(first: 60) { nodes { editedAt diff } } }).
+      # semver-major only: 33.x patches keep flowing.
       - dependency-name: "CsvHelper"
         update-types: ["version-update:semver-major"]
       # System.Management 10.0.14 -> 11.0.1 (major) declares no support for net9.0-windows.
