@@ -21,8 +21,10 @@ descripteur d origine, jamais "non modifie", alors que le fichier EST modifie. C
 normalement. C49 : verrou pose apres le remplacement du retour arriere -> ETAT INDETERMINE "retour
 arriere". Chaque libelle et la relance sont vus absents par un mutant.
 
-Rien ici ne lit ni n'ecrit un webroot reel : le banc construit ses racines sous .tmp/w277-bench
-(ignore par git) et lance l'outil par powershell.exe -- Windows PowerShell 5.1, l'interprete du
+Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
+.tmp/w277-bench-<horodatage>-<pid> (ignore par git) et ne supprime rien -- un dossier deja
+present n est jamais efface (contre-lecture po-2023 du 17/12 : un dossier fixe retire
+recursivement empechait le rejeu independant du banc) -- puis lance l'outil par powershell.exe -- Windows PowerShell 5.1, l'interprete du
 webroot servi. Le banc maitrise le PSModulePath de cet enfant : lance depuis PowerShell 7 via un
 tiers, 5.1 herite sinon le PSModulePath de pwsh 7, ou Get-FileHash, Get-Acl et Set-Acl sont
 introuvables (mesure du 16/12) -- le banc testerait alors le lanceur, pas l'outil. Quand
@@ -46,7 +48,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 TOOL = os.path.join(ROOT, "docs", "dnn", "2607-w277-remplace-valeur.ps1")
 ACL = os.path.join(ROOT, "docs", "dnn", "2398-acl-preserve.ps1")
-BENCH = os.path.join(ROOT, ".tmp", "w277-bench")
+RUN_ID = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + str(os.getpid())
+BENCH = os.path.join(ROOT, ".tmp", "w277-bench-" + RUN_ID)
 MARKER = ".w277-bench-fixture"
 NAME = "Content-Security-Policy-Report-Only"
 BLOCKING = "Content-Security-Policy"
@@ -124,8 +127,6 @@ def expected(raw, old, new):
 
 def setup(name, raw, marker=True):
     d = os.path.join(BENCH, name)
-    if os.path.isdir(d):
-        shutil.rmtree(d)
     os.makedirs(os.path.join(d, "root", "bin"))
     os.makedirs(os.path.join(d, "backup"))
     open(os.path.join(d, "root", "bin", "DotNetNuke.dll"), "wb").write(b"")
@@ -350,9 +351,11 @@ if __name__ == "__main__":
         sys.exit(1)
     assert tool_txt.isascii(), "l outil doit rester ASCII (PS 5.1 sans BOM)"
     assert open(TOOL, "rb").read(3) != b"\xef\xbb\xbf", "l outil ne doit pas porter de BOM"
-    if os.path.isdir(BENCH):
-        shutil.rmtree(BENCH)
-    os.makedirs(BENCH)
+    try:
+        os.makedirs(BENCH)
+    except FileExistsError:
+        print("BANC: dossier de travail deja present, refuse (le banc ne supprime rien) : %s" % BENCH)
+        sys.exit(1)
     pmp = os.path.join(BENCH, "pmp-vide")
     os.makedirs(pmp)
     ENV_CLEAN = dict(os.environ)
@@ -896,4 +899,5 @@ if __name__ == "__main__":
     for case, name, ok, detail in results:
         if not ok:
             print("  FAIL %s %s :: %s" % (case, name, detail))
+    print("\nBANC: dossier de travail conserve (le banc ne supprime rien) : %s" % BENCH)
     sys.exit(0 if npass == len(results) else 1)
