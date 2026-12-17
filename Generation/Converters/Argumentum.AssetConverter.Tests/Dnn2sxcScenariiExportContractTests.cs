@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Xml.Linq;
 using Argumentum.AssetConverter.Dnn2sxc;
 using Argumentum.AssetConverter.Entities;
@@ -227,12 +228,135 @@ namespace Argumentum.AssetConverter.Tests
 			}
 		}
 
+		private const string NilGuid = "00000000-0000-0000-0000-000000000000";
+
+		/// <summary>
+		/// Empreinte SHA-256 de la table ENTIÈRE <c>path;guid</c> du CSV des scénarios : les 167 lignes
+		/// triées par ordinal, jointes par un saut de ligne, sans saut final. #2581 dit « frappée une
+		/// fois » : quatre témoins ne figeaient que quatre lignes. Un changement délibéré se paie d'une
+		/// constante à recalculer — la valeur lue est dans le message d'échec.
+		/// </summary>
+		private const string GuidTableFingerprint =
+			"cdccc7ec2c3c5f77dedb4213ea8cc7e77cb5dd10bbd7f55a12724298314316f9";
+
+		/// <summary>Les couples path → guid du CSV, en ordre de fichier.</summary>
+		private static IReadOnlyList<(string Path, string Guid)> LoadGuidTable()
+		{
+			var csv = new HarvestCardIdsCsv(CsvPath);
+			var paths = csv.LoadColumn("path");
+			var guids = csv.LoadColumn("guid");
+			if (paths.Count != guids.Count)
+			{
+				throw new InvalidOperationException(
+					$"Le CSV Scenarii porte {paths.Count} path et {guids.Count} guid : rangée déchirée.");
+			}
+			return paths.Zip(guids, (path, guid) => (path, guid)).ToList();
+		}
+
+		/// <summary>SHA-256 (hex minuscule) des lignes « path;guid » triées par ordinal, jointes par « \n », sans saut final.</summary>
+		internal static string FingerprintOf(IReadOnlyList<(string Path, string Guid)> table)
+		{
+			var joined = string.Join("\n", table.Select(t => t.Path + ";" + t.Guid).OrderBy(line => line, StringComparer.Ordinal));
+			using var sha = System.Security.Cryptography.SHA256.Create();
+			return string.Concat(sha.ComputeHash(Encoding.UTF8.GetBytes(joined)).Select(b => b.ToString("x2")));
+		}
+
+		private static bool IsCanonicalGuid(string guid)
+		{
+			return Guid.TryParseExact(guid, "D", out var parsed) && parsed.ToString("D") == guid;
+		}
+
+		/// <summary>
+		/// Violations de la colonne <c>guid</c>, une par famille, lisibles ; vide = table saine.
+		/// </summary>
+		internal static List<string> GuidColumnViolations(IReadOnlyList<(string Path, string Guid)> table, int expectedRows)
+		{
+			var violations = new List<string>();
+			if (table.Count != expectedRows)
+			{
+				violations.Add($"la table porte {table.Count} lignes de guid, {expectedRows} attendues");
+			}
+
+			var guids = table.Select(t => t.Guid).ToList();
+			var paths = table.Select(t => t.Path).ToList();
+			var empty = table.Where(t => string.IsNullOrWhiteSpace(t.Guid)).Select(t => t.Path).ToList();
+			if (empty.Count > 0)
+			{
+				violations.Add($"{empty.Count} guid vide(s) : {string.Join(", ", empty.Take(3))}");
+			}
+
+			var notCanonical = table.Where(t => !IsCanonicalGuid(t.Guid)).Select(t => t.Path).ToList();
+			if (notCanonical.Count > 0)
+			{
+				violations.Add($"{notCanonical.Count} guid non canonique(s) — pas un GUID minuscule en format D : {string.Join(", ", notCanonical.Take(3))}");
+			}
+
+			// « UUID v4 » était vrai du fichier, pas de la garde : TryParseExact accepte toute version,
+			// toute variante et le GUID nul.
+			var wrongVersion = table.Where(t => IsCanonicalGuid(t.Guid) && t.Guid[14] != '4').Select(t => t.Path).ToList();
+			if (wrongVersion.Count > 0)
+			{
+				violations.Add($"{wrongVersion.Count} guid ne sont pas de version 4 : {string.Join(", ", wrongVersion.Take(3))}");
+			}
+
+			var wrongVariant = table.Where(t => IsCanonicalGuid(t.Guid) && "89ab".IndexOf(t.Guid[19], StringComparison.Ordinal) < 0)
+				.Select(t => t.Path).ToList();
+			if (wrongVariant.Count > 0)
+			{
+				violations.Add($"{wrongVariant.Count} guid hors variante RFC 4122 (8, 9, a ou b) : {string.Join(", ", wrongVariant.Take(3))}");
+			}
+
+			var nil = table.Where(t => t.Guid == NilGuid).Select(t => t.Path).ToList();
+			if (nil.Count > 0)
+			{
+				violations.Add($"{nil.Count} GUID nul : {string.Join(", ", nil.Take(3))}");
+			}
+
+			var distinctGuids = guids.Distinct(StringComparer.Ordinal).Count();
+			if (distinctGuids != guids.Count)
+			{
+				violations.Add($"{guids.Count} guid, {distinctGuids} distincts seulement : un guid sert deux feuilles");
+			}
+
+			var distinctPaths = paths.Distinct(StringComparer.Ordinal).Count();
+			if (distinctPaths != paths.Count)
+			{
+				violations.Add($"{paths.Count} path, {distinctPaths} distincts seulement");
+			}
+
+			var fingerprint = FingerprintOf(table);
+			if (fingerprint != GuidTableFingerprint)
+			{
+				violations.Add(
+					$"empreinte de la table path → guid : {fingerprint}, attendue {GuidTableFingerprint} — un guid a été échangé ou re-tiré depuis la frappe ; " +
+					"changement délibéré : le dire dans la PR et remplacer la constante");
+			}
+
+			return violations;
+		}
+
+		private static string GuidOf(IReadOnlyList<(string Path, string Guid)> table, string path)
+		{
+			return table.Single(t => t.Path == path).Guid;
+		}
+
+		/// <summary>Un autre GUID de même forme (version, variante, casse) : il ne doit déranger que la famille visée.</summary>
+		private static string Redraw(string guid)
+		{
+			return (guid[0] == '0' ? '1' : '0') + guid.Substring(1);
+		}
+
+		private static string WithChar(string guid, int index, char value)
+		{
+			return guid.Substring(0, index) + value + guid.Substring(index + 1);
+		}
+
 		/// <summary>
 		/// #2581 (P24-122) : le CSV des scénarios porte la colonne <c>guid</c>, frappée une fois et
 		/// committée pour être relue en revue. Elle est en <b>dernière</b> colonne : <c>path</c> reste
-		/// la première (des instruments de test la lisent en <c>GetField(0)</c>). Chaque feuille a un
-		/// GUID canonique, distinct, non vide ; les couples path → guid sont figés par une poignée de
-		/// témoins écrits ici depuis le fichier.
+		/// la première (des instruments de test la lisent en <c>GetField(0)</c>). « Frappée une fois »
+		/// porte sur la table ENTIÈRE : une empreinte fige les 167 couples path → guid ; quatre
+		/// témoins nommés disent lequel a bougé quand c'est l'un d'eux.
 		/// </summary>
 		[Fact]
 		public void The_Csv_Carries_A_Unique_Stable_Guid_Column()
@@ -243,26 +367,80 @@ namespace Argumentum.AssetConverter.Tests
 			header[header.Count - 1].Should().Be("guid",
 				"guid est la dernière colonne : path reste la première, lue en GetField(0) par des instruments de test");
 			header[0].Should().Be("path", "path reste la première colonne du CSV Scenarii");
-			var guids = csv.LoadColumn("guid").ToList();
-			var paths = csv.LoadColumn("path").ToList();
+			var table = LoadGuidTable();
 			var leaves = Scenario.Load(CsvPath).Count;
 
 			leaves.Should().Be(167, "le corpus porte 167 feuilles (chemins de profondeur 3), mesuré le 17/12");
-			guids.Should().HaveCount(leaves, "une ligne du CSV par feuille");
-			paths.Should().HaveCount(leaves);
-			guids.Should().NotContain(g => string.IsNullOrWhiteSpace(g), "aucun guid vide");
-			guids.Where(g => !Guid.TryParseExact(g, "D", out _)).Should().BeEmpty(
-				"chaque guid est un GUID canonique minuscule (format D)");
-			guids.Where(g => Guid.TryParseExact(g, "D", out var parsed) && parsed.ToString("D") != g).Should().BeEmpty(
-				"le guid est écrit sous sa forme canonique, pas en majuscules ni avec accolades");
-			guids.Distinct(StringComparer.Ordinal).Count().Should().Be(leaves, "les 167 guid sont distincts");
-			paths.Distinct(StringComparer.Ordinal).Count().Should().Be(leaves, "les 167 path sont distincts");
+			var violations = GuidColumnViolations(table, leaves);
+			violations.Should().BeEmpty("la colonne guid du CSV Scenarii est saine : {0}",
+				string.Join(" ; ", violations));
 
-			var byPath = paths.Zip(guids, (path, guid) => (path, guid)).ToDictionary(p => p.path, p => p.guid, StringComparer.Ordinal);
+			var byPath = table.ToDictionary(t => t.Path, t => t.Guid, StringComparer.Ordinal);
 			byPath["1.1.1"].Should().Be("e4d93cfd-9c3c-4beb-89cd-dd20d19c8d45", "témoin path → guid, lui depuis le CSV");
 			byPath["1.1.2"].Should().Be("8f1fee5f-edd7-482c-b2c3-62b80eb71adf");
 			byPath["4.1.1"].Should().Be("e6c5a4b1-8f47-4053-bf81-5268ef8128c4");
 			byPath["7.3.5"].Should().Be("2f3fa8a4-29a4-4966-86e5-9521a699c556");
+		}
+
+		/// <summary>
+		/// Témoin inverse de <see cref="GuidColumnViolations"/> : sur des copies EN MÉMOIRE de la vraie
+		/// table, chaque mutation d'une ligne NON témoin est vue, et par sa propre famille de violation.
+		/// Sans l'empreinte et les contrôles de forme, les quatre témoins ci-dessus laissaient passer
+		/// l'échange ou le re-tirage des 163 autres lignes, un nibble de version ou de variante, un
+		/// GUID nul (banc de mutants de la revue NanoClaw <c>6397584833</c>).
+		/// </summary>
+		[Theory]
+		[InlineData("échange de deux guid non témoins")]
+		[InlineData("re-tirage d'un guid non témoin")]
+		[InlineData("re-tirage des 163 guid non témoins")]
+		[InlineData("version 1 sur un guid non témoin")]
+		[InlineData("variante c sur un guid non témoin")]
+		[InlineData("GUID nul sur un guid non témoin")]
+		public void The_Guid_Guard_Sees_Every_Row_Not_Only_Its_Witnesses(string mutation)
+		{
+			var table = LoadGuidTable();
+			var baseline = GuidColumnViolations(table, table.Count);
+			baseline.Should().BeEmpty("le point de départ est la table saine : {0}", string.Join(" ; ", baseline));
+
+			const string left = "1.3.1";  // deux lignes NON témoins, citées par la revue
+			const string right = "3.1.9";
+			var witnesses = new HashSet<string>(StringComparer.Ordinal) { "1.1.1", "1.1.2", "4.1.1", "7.3.5" };
+			witnesses.Should().NotContain(left).And.NotContain(right);
+
+			var mutated = mutation switch
+			{
+				"échange de deux guid non témoins" =>
+					table.Select(t => t.Path == left ? (t.Path, GuidOf(table, right))
+						: t.Path == right ? (t.Path, GuidOf(table, left)) : t).ToList(),
+				"re-tirage d'un guid non témoin" =>
+					table.Select(t => t.Path == left ? (t.Path, Redraw(t.Guid)) : t).ToList(),
+				"re-tirage des 163 guid non témoins" =>
+					table.Select(t => witnesses.Contains(t.Path) ? t : (t.Path, Redraw(t.Guid))).ToList(),
+				"version 1 sur un guid non témoin" =>
+					table.Select(t => t.Path == left ? (t.Path, WithChar(t.Guid, 14, '1')) : t).ToList(),
+				"variante c sur un guid non témoin" =>
+					table.Select(t => t.Path == left ? (t.Path, WithChar(t.Guid, 19, 'c')) : t).ToList(),
+				"GUID nul sur un guid non témoin" =>
+					table.Select(t => t.Path == left ? (t.Path, NilGuid) : t).ToList(),
+				_ => throw new ArgumentOutOfRangeException(nameof(mutation), mutation, "mutation inconnue"),
+			};
+
+			var violations = GuidColumnViolations(mutated, table.Count);
+			var family = mutation switch
+			{
+				"version 1 sur un guid non témoin" => "version 4",
+				"variante c sur un guid non témoin" => "variante",
+				"GUID nul sur un guid non témoin" => "nul",
+				_ => "empreinte",
+			};
+			violations.Should().Contain(v => v.Contains(family),
+				"« {0} » doit être vue par sa propre famille ; violations lues : {1}", mutation, string.Join(" ; ", violations));
+			if (family == "empreinte")
+			{
+				// L'échange et le re-tirage laissent 167 guid bien formés et distincts : sans l'empreinte, rien ne les voit.
+				violations.Should().NotContain(v => v.Contains("distincts seulement") || v.Contains("canonique"),
+					"la mutation ne crée ni doublon ni forme fausse : {0}", string.Join(" ; ", violations));
+			}
 		}
 	}
 }
