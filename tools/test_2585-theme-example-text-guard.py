@@ -16,8 +16,13 @@ case-insensitive, a pattern or a multi-line match -- turns a test red and is a
 decision that updates the README's limits table in the same change.
 
 Also pinned: the precedence of the exit-code table (a carrier next to an
-unreadable file answers 1 and still names the unreadable one) and the order of
-the listing (sorted by path, whatever order the filesystem traverses).
+unreadable file answers 1 and still names the unreadable one); the order of
+the listing (sorted by path, whatever order the filesystem traverses -- the
+walker is handed to scan() by the suite); and the listing errors: a
+sub-directory whose listing is refused answers 3 and is named, never skipped
+silently (the OS error is injected at the os.scandir boundary in a fresh
+interpreter; at the previous head Path.rglob swallowed it and the guard
+answered 0 on the files it had seen).
 """
 import importlib.util
 import pathlib
@@ -38,6 +43,37 @@ REAL_THEME = (REPO_ROOT / 'DNNPlatform' / 'Portals' / '_default' / 'Skins' / '2s
 def run_guard(script, *args, cwd=None):
     proc = subprocess.run([sys.executable, '-I', str(script)] + list(args),
                           cwd=str(cwd) if cwd else None,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          universal_newlines=True)
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+# Runs the guard unmodified, as __main__, in a fresh interpreter where
+# os.scandir raises PermissionError for the one directory named on the command
+# line (any other path is listed by the real os.scandir). Patched before the
+# guard -- and therefore before pathlib and glob -- is imported, so the same
+# injection reaches whichever traversal the guard uses.
+INJECTOR = r'''
+import os, sys
+refused = os.path.normcase(os.path.abspath(sys.argv[1]))
+guard = sys.argv[2]
+args = sys.argv[3:]
+real = os.scandir
+def fake(path='.'):
+    if os.path.normcase(os.path.abspath(os.fspath(path))) == refused:
+        raise PermissionError(13, 'Access is denied (injected witness)', os.fspath(path))
+    return real(path)
+os.scandir = fake
+sys.argv = [guard] + args
+import runpy
+runpy.run_path(guard, run_name='__main__')
+'''
+
+
+def run_guard_injected(script, refused_dir, *args):
+    """Run the guard with the listing of refused_dir raising PermissionError."""
+    proc = subprocess.run([sys.executable, '-I', '-c', INJECTOR, str(refused_dir), str(script)]
+                          + list(args),
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           universal_newlines=True)
     return proc.returncode, proc.stdout, proc.stderr
@@ -107,23 +143,53 @@ class ThemeGuardTests(unittest.TestCase):
 
     def test_hits_are_listed_in_path_order_whatever_the_traversal_order(self):
         # scan() promises hits "sorted by path then line number": the order is the guard's,
-        # not the filesystem's. The traversal handed to scan() is an order no sort produces --
-        # z first, the sub-directory between, a last -- so an unsorted traversal cannot pass
-        # by luck of the directory (the order rglob returns depends on the filesystem).
+        # not the walker's. The walk handed to scan() yields an order no sort produces --
+        # z first, a last, the sub-directory between -- so an unsorted traversal cannot pass
+        # by luck of the directory (os.walk yields names in the filesystem's order).
         theme = self.theme()
         write_text(theme, 'a.ascx', '<div>\n<p title="(%s)">\n<span title="(%s)">\n' % (MARKER, MARKER))
         write_text(theme, 'z.ascx', '<p title="(%s)">\n' % MARKER)
         write_text(theme, 'sub/m.ascx', '<p title="(%s)">\n' % MARKER)
 
-        class Bench:
-            def rglob(self, pattern):
-                return [theme / 'z.ascx', theme / 'sub' / 'm.ascx', theme / 'a.ascx']
+        def unsorted_walk(top, onerror=None):
+            self.assertIsNotNone(onerror, 'scan() must hand os.walk an error collector')
+            yield str(theme), ['sub'], ['z.ascx', 'a.ascx']
+            yield str(theme / 'sub'), [], ['m.ascx']
 
-        hits, unreadable, scanned = load_guard().scan(Bench())
+        hits, unreadable, scanned = load_guard().scan(theme, walk=unsorted_walk)
         self.assertEqual([(p.relative_to(theme).as_posix(), number) for p, number, _ in hits],
                          [('a.ascx', 2), ('a.ascx', 3), ('sub/m.ascx', 1), ('z.ascx', 1)])
         self.assertEqual(unreadable, [])
         self.assertEqual(scanned, 3)
+
+    def test_unlistable_subdirectory_is_named_never_a_silent_skip(self):
+        # At the previous head (bfa09093) Path.rglob swallowed the OSError raised when
+        # listing a sub-directory (glob._Globber.select_recursive_step, Python 3.13.16):
+        # the guard answered 0 and "OK ... in the 2 served .ascx" while the marker sat in
+        # the sub-directory it had never read. The walk is explicit now: the refused
+        # listing is named and answers 3.
+        theme = self.theme()
+        write_text(theme, 'a.ascx', '<div>ok</div>\n')
+        write_text(theme, 'locked/c.ascx', '<p title="(%s)">\n' % MARKER)
+        rc, out, err = run_guard_injected(GUARD, theme / 'locked', '--theme-dir', str(theme))
+        self.assertEqual(rc, 3, (out, err))
+        self.assertNotIn('OK:', out)
+        self.assertNotIn('FAIL:', out)
+        self.assertIn('cannot list', err)
+        self.assertIn('locked', err)
+        self.assertIn('PermissionError', err)
+        self.assertNotIn('Traceback', out + err)
+
+        # Precedence of the exit-code table: a marker that IS seen outranks the listing
+        # incident, which is still named on stderr.
+        write_text(theme, 'a.ascx', '<p title="(%s)">\n' % MARKER)
+        rc, out, err = run_guard_injected(GUARD, theme / 'locked', '--theme-dir', str(theme))
+        self.assertEqual(rc, 1, (out, err))
+        self.assertIn('FAIL: 1 line(s)', out)
+        self.assertIn('cannot list', err)
+        self.assertIn('locked', err)
+        self.assertIn('PermissionError', err)
+        self.assertNotIn('Traceback', out + err)
 
     def test_marker_match_is_literal_and_case_sensitive(self):
         theme = self.theme()
