@@ -260,6 +260,18 @@ def key_stats(counter):
 
 # ---------------------------------------------------------------- export
 
+def block_of(node, language, guid):
+    """{element: text} of one block. Strict: an element met twice raises ValueError. A block
+    written `<Pk>999</Pk><Pk>0</Pk>` must not be read through its last element -- the C# side
+    reads the first one (XElement.Element)."""
+    block = {}
+    for child in node:
+        if child.tag in block:
+            raise ValueError('two <%s> elements in the %s block of %s' % (child.tag, language, guid))
+        block[child.tag] = child.text
+    return block
+
+
 def read_blocks(path, type_name=TYPE_NAME):
     """guid -> language -> {element: text}. Strict: any surprise raises ValueError."""
     root = ET.parse(path).getroot()
@@ -278,7 +290,7 @@ def read_blocks(path, type_name=TYPE_NAME):
             raise ValueError('a block of language %s carries no valid Guid' % language)
         if language in items[guid]:
             raise ValueError('two blocks for %s in %s' % (guid, language))
-        items[guid][language] = {child.tag: child.text for child in node}
+        items[guid][language] = block_of(node, language, guid)
     if not items or any(sorted(blocks) != sorted(LANGS) for blocks in items.values()):
         raise ValueError('empty export, or an entity without all %d languages' % len(LANGS))
     return dict(items)
@@ -352,9 +364,9 @@ KEYED_TAXONOMIES = collections.OrderedDict([
 ])
 
 
-def csv_keys(path, column):
-    """The keys of the CSV, read from `column`: stripped strings, file order. An empty one
-    stays in the list so the caller can report it."""
+def csv_table(path, column):
+    """The CSV read for the join: the keys of `column` (stripped strings, file order; an empty
+    one stays in the list so the caller can report it) and, in the same order, the rows."""
     path = pathlib.Path(path)
     if not path.is_file():
         raise ValueError('file not found: %s' % path)
@@ -362,14 +374,63 @@ def csv_keys(path, column):
         reader = csv.DictReader(handle)
         if reader.fieldnames is None or column not in reader.fieldnames:
             raise ValueError('column %r not found in %s' % (column, path))
-        return [(row.get(column) or '').strip() for row in reader]
+        rows = list(reader)
+    return [(row.get(column) or '').strip() for row in rows], rows
 
 
-def pk_report(items, keys, expected_entities):
+def csv_keys(path, column):
+    """The keys of the CSV, read from `column`: stripped strings, file order. An empty one
+    stays in the list so the caller can report it."""
+    return csv_table(path, column)[0]
+
+
+def key_join_report(items, per_entity, keys, rows):
+    """The join of each entity on its key: (crossed, nowhere), two lists of {guid, key, names}.
+    Both are empty when `rows` is None: the join is then not checked.
+
+    An equal set of keys says nothing about the join -- two entities whose keys are swapped
+    keep the set. The Name of an entity in the key language and in the master language must be
+    cells of the CSV row of its key. Names met in the row of ANOTHER key mean a crossed join.
+    Names met in no row are only counted, never a failure: the CSV moves more often than the
+    export is regenerated, and that lag is not a defect of a key. Nodes whose name is also a
+    cell of another row (a family, in the row of each of its members) cannot be told from that
+    row by their names: a wrong key that lands on such a row stays unseen here."""
+    crossed, nowhere = [], []
+    if rows is None:
+        return crossed, nowhere
+    if len(rows) != len(keys):
+        raise ValueError('the join needs one row per key: %d rows, %d keys' % (len(rows), len(keys)))
+    cells_by_key = {}
+    for key, row in zip(keys, rows):
+        cells_by_key.setdefault(key, []).append(
+            {clean_text(cell) for cell in row.values() if isinstance(cell, str)})
+    for guid, values in per_entity.items():
+        if len(values) != 1:
+            continue                            # absent, empty or divided: counted by the caller
+        key = next(iter(values))
+        names = {clean_text(items[guid][language].get(TITLE_ATTRIBUTE))
+                 for language in (KEY_LANGUAGE, MASTER_LANGUAGE) if language in items[guid]} - {''}
+        if not names or any(names <= cells for cells in cells_by_key.get(key, [])):
+            continue
+        found = {'guid': str(guid), 'key': key, 'names': sorted(names)}
+        if any(names <= cells for other, lists in cells_by_key.items() if other != key
+               for cells in lists):
+            crossed.append(found)
+        else:
+            nowhere.append(found)
+    return crossed, nowhere
+
+
+def pk_report(items, keys, expected_entities, rows=None):
     """Does every block carry one and the same non-empty `Pk`, and is the set of keys exactly
-    the set of keys the CSV holds? `items` comes from read_blocks on the taxonomy's type."""
+    the set of keys the CSV holds? `items` comes from read_blocks on the taxonomy's type.
+
+    With `rows` -- the CSV rows `csv_table` read, in the order of `keys` -- the join itself is
+    checked too (key_join_report): a crossed join fails the report. A key written with a space
+    around it fails as well: the exporter writes the CSV value raw, so a reader that strips it
+    would read a key the CSV does not hold."""
     blocks = sum(len(languages) for languages in items.values())
-    missing = empty = null_marker = empty_marker = 0
+    missing = empty = null_marker = empty_marker = edge_whitespace = 0
     per_entity = {}
     for guid, languages in items.items():
         values = set()
@@ -383,8 +444,10 @@ def pk_report(items, keys, expected_entities):
             elif block['Pk'] == EMPTY_MARKER:
                 empty_marker += 1
             else:
+                edge_whitespace += block['Pk'] != block['Pk'].strip()
                 values.add(block['Pk'].strip())
         per_entity[guid] = values
+    crossed, nowhere = key_join_report(items, per_entity, keys, rows)
     conflicting = sum(1 for values in per_entity.values() if len(values) > 1)
     export_keys = collections.Counter(key for values in per_entity.values() for key in values)
     csv_counter = collections.Counter(key for key in keys if key)
@@ -393,8 +456,8 @@ def pk_report(items, keys, expected_entities):
     only_csv = sorted(set(csv_counter) - set(export_keys))
     duplicates = sum(n - 1 for n in csv_counter.values() if n > 1)
     count_matches = len(items) == len(keys) == expected_entities and len(export_keys) == expected_entities
-    ok = (not (missing or empty or null_marker or empty_marker or conflicting or csv_empty
-               or duplicates or only_export or only_csv) and count_matches)
+    ok = (not (missing or empty or null_marker or empty_marker or edge_whitespace or conflicting
+               or csv_empty or duplicates or only_export or only_csv or crossed) and count_matches)
     return collections.OrderedDict([
         ('blocks', blocks),
         ('entities', len(items)),
@@ -403,6 +466,7 @@ def pk_report(items, keys, expected_entities):
         ('blocks_with_an_empty_key', empty),
         ('blocks_with_the_null_marker', null_marker),
         ('blocks_with_the_empty_marker', empty_marker),
+        ('blocks_whose_key_has_edge_whitespace', edge_whitespace),
         ('entities_whose_key_differs_across_languages', conflicting),
         ('distinct_keys_in_export', len(export_keys)),
         ('keys_in_csv', len([key for key in keys if key])),
@@ -411,6 +475,11 @@ def pk_report(items, keys, expected_entities):
         ('duplicate_keys_in_csv', duplicates),
         ('keys_only_in_export', only_export),
         ('keys_only_in_csv', only_csv),
+        ('join_checked', rows is not None),
+        ('names_languages_checked', [KEY_LANGUAGE, MASTER_LANGUAGE]),
+        ('entities_whose_names_are_in_the_row_of_another_key', len(crossed)),
+        ('first_entities_of_a_crossed_join', crossed[:5]),
+        ('entities_whose_names_are_in_no_csv_row', len(nowhere)),    # counted, never a failure
         ('entities_match_expected_count', len(items) == expected_entities),
         ('ok', ok),
     ])
@@ -884,7 +953,8 @@ def parse_overrides(values, what):
 
 
 def parse_expected(values):
-    """['name=N', ...] -> {name: N}, refusing an unknown name or a non-positive count."""
+    """['name=N', ...] -> {name: N}, refusing an unknown name or a count that is not positive
+    (an expected count of 0 would pass on an empty export)."""
     out = {}
     for value in values:
         name, sep, raw = value.partition('=')
@@ -894,8 +964,8 @@ def parse_expected(values):
             count = int(raw)
         except ValueError:
             raise ValueError('--expected %s: %r is not an integer' % (name, raw))
-        if count < 0:
-            raise ValueError('--expected %s: %d is negative' % (name, count))
+        if count <= 0:
+            raise ValueError('--expected %s: %d is not positive' % (name, count))
         out[name] = count
     return out
 
@@ -908,8 +978,8 @@ def command_pk(args):
     overall = True
     for name, config in KEYED_TAXONOMIES.items():
         items = read_blocks(xml_overrides.get(name, config['xml']), config['type'])
-        keys = csv_keys(csv_overrides.get(name, config['csv']), config['column'])
-        report[name] = pk_report(items, keys, expected_overrides.get(name, config['entities']))
+        keys, rows = csv_table(csv_overrides.get(name, config['csv']), config['column'])
+        report[name] = pk_report(items, keys, expected_overrides.get(name, config['entities']), rows)
         overall = overall and report[name]['ok']
     report['ok'] = overall
     emit(json.dumps(report, ensure_ascii=False, indent=2) + '\n')

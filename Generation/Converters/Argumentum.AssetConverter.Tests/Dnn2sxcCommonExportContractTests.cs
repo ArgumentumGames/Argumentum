@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Xml.Linq;
 using Argumentum.AssetConverter.Dnn2sxc;
+using CsvHelper;
+using CsvHelper.Configuration;
 using FluentAssertions;
 using Xunit;
 using Xunit.Abstractions;
@@ -195,6 +199,96 @@ namespace Argumentum.AssetConverter.Tests
 		internal static List<XElement> Entities(string exportPath)
 		{
 			return XDocument.Load(exportPath).Root!.Elements("Entity").ToList();
+		}
+
+		/// <summary>
+		/// Chaque rangée du CSV en cellules brutes, l'en-tête en premier : de quoi comparer un nom à
+		/// toutes les cellules d'une rangée, ce que <see cref="HarvestCardIdsCsv"/> (une colonne)
+		/// ne lit pas. UTF-8 avec ou sans BOM, comme les CSV de taxonomie ; tolérances de lecture de
+		/// la couche de persistence (rangée courte, champ mal formé).
+		/// </summary>
+		internal static IReadOnlyList<string[]> CsvRows(string path)
+		{
+			var configuration = new CsvConfiguration(CultureInfo.InvariantCulture)
+			{
+				MissingFieldFound = null,
+				BadDataFound = null,
+				HeaderValidated = null,
+			};
+			var rows = new List<string[]>();
+			using (var reader = new StreamReader(path!, Encoding.UTF8, true))
+			using (var csv = new CsvReader(reader, configuration))
+			{
+				while (csv.Read())
+				{
+					rows.Add(csv.Parser.Record ?? Array.Empty<string>());
+				}
+			}
+			return rows;
+		}
+
+		/// <summary>Une cellule telle qu'elle est comparée à un nom : Unicode NFC, sans espace de bord.</summary>
+		private static string NormalizeCell(string value)
+		{
+			return value.Normalize(NormalizationForm.FormC).Trim();
+		}
+
+		/// <summary>
+		/// La jointure elle-même (#2581) : les GUID des entités dont le nom, dans chacune des langues
+		/// de <paramref name="nameLanguages"/>, n'est pas une cellule de la rangée CSV qui porte la
+		/// clé de l'entité. Un ensemble de clés égal à celui du CSV ne dit pas quelle entité porte
+		/// quelle clé : deux entités aux clés échangées le conservent. Une entité sans clé unique, ou
+		/// dont la clé n'est pas dans le CSV, n'est pas jugée ici — d'autres faits la nomment.
+		/// </summary>
+		internal static List<string> EntitiesWhoseNamesAreNotInTheRowOfTheirKey(
+			IEnumerable<XElement> entities, IReadOnlyList<string[]> rows, string keyElement,
+			IReadOnlyList<string> nameLanguages)
+		{
+			if (rows.Count == 0)
+			{
+				throw new InvalidOperationException("CSV sans en-tête : la jointure ne peut pas être lue");
+			}
+			var keyColumn = Array.FindIndex(
+				rows[0], header => string.Equals(header.Trim(), keyElement, StringComparison.OrdinalIgnoreCase));
+			if (keyColumn < 0)
+			{
+				throw new InvalidOperationException($"colonne {keyElement} absente de l'en-tête du CSV");
+			}
+
+			var cellsByKey = new Dictionary<string, List<HashSet<string>>>(StringComparer.Ordinal);
+			foreach (var row in rows.Skip(1))
+			{
+				if (row.Length <= keyColumn)
+				{
+					continue;
+				}
+				var key = row[keyColumn].Trim();
+				if (!cellsByKey.TryGetValue(key, out var rowsOfKey))
+				{
+					rowsOfKey = new List<HashSet<string>>();
+					cellsByKey.Add(key, rowsOfKey);
+				}
+				rowsOfKey.Add(new HashSet<string>(row.Select(NormalizeCell), StringComparer.Ordinal));
+			}
+
+			var lost = new List<string>();
+			foreach (var entity in entities.GroupBy(e => Val(e, "Guid"), StringComparer.Ordinal))
+			{
+				var keys = entity.Select(e => Val(e, keyElement).Trim()).Distinct(StringComparer.Ordinal).ToList();
+				if (keys.Count != 1 || !cellsByKey.TryGetValue(keys[0], out var rowsOfKey))
+				{
+					continue;
+				}
+				var names = entity.Where(e => nameLanguages.Contains(Val(e, "Language")))
+					.Select(e => NormalizeCell(Val(e, "Name")))
+					.Where(name => name.Length > 0)
+					.ToList();
+				if (names.Count > 0 && !rowsOfKey.Any(cells => names.All(cells.Contains)))
+				{
+					lost.Add(entity.Key);
+				}
+			}
+			return lost;
 		}
 
 		internal static string TempExportPath(string taxonomy)
@@ -518,9 +612,11 @@ namespace Argumentum.AssetConverter.Tests
 
 		/// <summary>
 		/// #2581 (P24-121) : chaque bloc de chaque culture porte la clé de jointure déclarée par la
-		/// config (<c>Pk</c>), les huit langues d'une entité portent la même valeur, et l'ensemble des
-		/// clés distinctes est exactement celui de la colonne homonyme du CSV. L'export est celui que
-		/// la config réelle produit pour cette seule taxonomie.
+		/// config (<c>Pk</c>), les huit langues d'une entité portent la même valeur, l'ensemble des
+		/// clés distinctes est exactement celui de la colonne homonyme du CSV, et la jointure elle-même
+		/// tient : le nom de l'entité (culture maîtresse et culture de la clé) est une cellule de la
+		/// rangée CSV de sa clé. L'export est celui que la config réelle produit pour cette seule
+		/// taxonomie.
 		/// </summary>
 		[Theory]
 		[MemberData(nameof(KeyedTaxonomies))]
@@ -562,6 +658,74 @@ namespace Argumentum.AssetConverter.Tests
 			exportedKeys.OrderBy(k => k, StringComparer.Ordinal).Should().Equal(
 				csvKeys.OrderBy(k => k, StringComparer.Ordinal),
 				"l'ensemble des {0} distinctes de l'export est celui de la colonne {1} du CSV", taxonomy, keyElement);
+
+			// La jointure elle-même : l'ensemble des clés ne dit pas quelle entité porte quelle clé.
+			var nameLanguages = taxonomyConfig.Cultures.Select(c => c.Culture).Take(2).ToList();
+			var lost = TaxonomyProbe.EntitiesWhoseNamesAreNotInTheRowOfTheirKey(
+				entities, TaxonomyProbe.CsvRows(taxonomyConfig.CsvPath), keyElement, nameLanguages);
+			lost.Should().BeEmpty(
+				"dans l'export de {0}, le nom ({1}) de chaque entité est une cellule de la rangée CSV de sa clé — {2} entité(s) fautive(s), ex. {3}",
+				taxonomy, string.Join(", ", nameLanguages), lost.Count, string.Join(", ", lost.Take(3)));
+		}
+
+		/// <summary>
+		/// Le témoin du fait précédent : deux entités aux clés échangées gardent un ensemble de clés
+		/// égal à celui du CSV (la comparaison des ensembles les passe). Seule la jointure sur le nom
+		/// les voit.
+		/// </summary>
+		[Fact]
+		public void The_Join_On_The_Name_Sees_Two_Entities_Whose_Keys_Are_Swapped()
+		{
+			var table = new List<string[]>
+			{
+				new[] { "PK", "text_fr", "text_en" },
+				new[] { "10", "Dix", "Ten" },
+				new[] { "20", "Vingt", "Twenty" },
+			};
+			var nameLanguages = new[] { "en-US", "fr-FR" };
+
+			XElement Block(string guid, string language, string name, string key) => new("Entity",
+				new XElement("Guid", guid), new XElement("Language", language),
+				new XElement("Name", name), new XElement("Pk", key));
+
+			List<XElement> Export(string keyOfFirst, string keyOfSecond) => new()
+			{
+				Block("guid-1", "en-US", "Ten", keyOfFirst), Block("guid-1", "fr-FR", "Dix", keyOfFirst),
+				Block("guid-2", "en-US", "Twenty", keyOfSecond), Block("guid-2", "fr-FR", "Vingt", keyOfSecond),
+			};
+
+			TaxonomyProbe.EntitiesWhoseNamesAreNotInTheRowOfTheirKey(Export("10", "20"), table, "Pk", nameLanguages)
+				.Should().BeEmpty("chaque entité porte la clé de sa propre rangée");
+			TaxonomyProbe.EntitiesWhoseNamesAreNotInTheRowOfTheirKey(Export("20", "10"), table, "Pk", nameLanguages)
+				.Should().BeEquivalentTo(new[] { "guid-1", "guid-2" }, "les deux clés sont échangées");
+		}
+
+		/// <summary>
+		/// Un <c>KeyFieldName</c> qui ne nomme aucune propriété texte de <c>Entity</c> échoue en tête
+		/// d'export : les rangées ne sont même pas lues. Contrôle inverse — avant, l'échec venait au
+		/// premier bloc écrit, après la lecture du CSV et du fixture.
+		/// </summary>
+		[Fact]
+		public void A_KeyFieldName_Naming_No_Text_Property_Fails_Before_Any_Work()
+		{
+			var exportPath = TaxonomyProbe.TempExportPath("Fallacies");
+			var config = TaxonomyProbe.ConfigWithOnly("Fallacies", exportPath);
+			var taxonomyConfig = (Dnn2sxcTaxonomyExportConfig)typeof(Dnn2sxcConfig).GetProperty("Fallacies")!.GetValue(config)!;
+			taxonomyConfig.KeyFieldName = "NoSuchProperty";
+
+			Action act = () => Dnn2sxcTaxonomyExporter.Export(taxonomyConfig, RowsThatMustNotBeRead());
+
+			act.Should().Throw<InvalidOperationException>()
+				.WithMessage("*KeyFieldName « NoSuchProperty » ne nomme aucune propriété texte de Entity*");
+			File.Exists(exportPath).Should().BeFalse("aucun export n'est écrit");
+		}
+
+		private static IEnumerable<(string Path, object Entity)> RowsThatMustNotBeRead()
+		{
+			throw new InvalidOperationException("les rangées ont été lues : l'export a travaillé avant de refuser le KeyFieldName");
+#pragma warning disable CS0162 // inaccessible : le throw ci-dessus est le témoin, yield break fait de la méthode un itérateur
+			yield break;
+#pragma warning restore CS0162
 		}
 
 		private static List<string> DeclaredCultures(string taxonomy)

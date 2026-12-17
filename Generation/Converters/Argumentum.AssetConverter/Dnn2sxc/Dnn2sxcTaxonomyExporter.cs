@@ -80,6 +80,10 @@ namespace Argumentum.AssetConverter.Dnn2sxc
     {
         public static void Export(Dnn2sxcTaxonomyExportConfig config, IEnumerable<(string Path, object Entity)> rows)
         {
+            // La propriété qui porte la clé de jointure est résolue une seule fois, en tête : un
+            // KeyFieldName fautif échoue ici, avant tout travail, et non au premier bloc écrit.
+            var keyProperty = KeyProperty(config);
+
             var sexyContentSeralizer = new XmlSerializer(typeof(SexyContentData), new[] { typeof(Entity) });
             SexyContentData sexyContentData;
             if (!string.IsNullOrEmpty(config.ImportPath) && File.Exists(config.ImportPath))
@@ -215,7 +219,10 @@ namespace Argumentum.AssetConverter.Dnn2sxc
 
                 node.main.Language = masterCulture;
 
-                ApplyKey(node.main, config, row.Entity);
+                // La clé de jointure, lue une fois par rangée, est la même dans les huit cultures :
+                // une proposition qui lit le bloc d'une langue trouve la rangée CSV sans repli (#2581).
+                var rowKey = keyProperty == null ? string.Empty : KeyOf(config, row.Entity);
+                WriteKey(node.main, keyProperty, rowKey);
 
                 var lastDotIndex = localPath.LastIndexOf('.');
                 int familyNb;
@@ -274,9 +281,7 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                         translated.Example = PreferCsv(Evaluate(config.ContextKey, culture.ExampleExpression, row.Entity), translated.Example);
                     }
 
-                    // La clé de jointure est la même dans les huit cultures : une proposition qui
-                    // lit le bloc d'une langue trouve la rangée CSV sans repli (#2581).
-                    ApplyKey(translated, config, row.Entity);
+                    WriteKey(translated, keyProperty, rowKey);
                 }
 
             }
@@ -303,15 +308,15 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         }
 
         /// <summary>
-        /// Écrit la clé de jointure configurée sur l'entité (#2581, P24-121). Sans champ ou sans
-        /// expression configurés, ou pour une clé vide (ou le marqueur de vide 2sxc), aucun
-        /// élément n'est écrit : le compte des clés le verra comme une clé manquante.
+        /// La propriété texte de <see cref="Entity"/> qui porte la clé de jointure configurée
+        /// (#2581, P24-121), ou null quand la taxonomie n'en déclare pas (champ ou expression
+        /// absent). Résolue en tête d'export : un <c>KeyFieldName</c> fautif échoue avant tout travail.
         /// </summary>
-        private static void ApplyKey(Entity entity, Dnn2sxcTaxonomyExportConfig config, object rowEntity)
+        private static PropertyInfo KeyProperty(Dnn2sxcTaxonomyExportConfig config)
         {
             if (string.IsNullOrEmpty(config.KeyFieldName) || string.IsNullOrEmpty(config.KeyExpression))
             {
-                return;
+                return null;
             }
 
             var property = typeof(Entity).GetProperty(config.KeyFieldName, BindingFlags.Public | BindingFlags.Instance);
@@ -322,12 +327,30 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                     $"Dnn2sxc : KeyFieldName « {config.KeyFieldName} » ne nomme aucune propriété texte de Entity");
             }
 
+            return property;
+        }
+
+        /// <summary>
+        /// La clé de jointure d'une rangée. Pour une clé vide (ou le marqueur de vide 2sxc), la
+        /// valeur est vide et aucun élément n'est écrit : le compte des clés le verra comme une
+        /// clé manquante. Choix assumé — l'export n'a pas de canal de journal et ne signale pas
+        /// la clé qu'il omet ; `tools/136-p23-60-counts.py pk` la compte sur le fichier produit.
+        /// La valeur du CSV est écrite telle quelle, sans espace retiré : un lecteur qui en
+        /// retirerait lirait une clé que le CSV ne porte pas.
+        /// </summary>
+        private static string KeyOf(Dnn2sxcTaxonomyExportConfig config, object rowEntity)
+        {
             var key = Evaluate(config.ContextKey, config.KeyExpression, rowEntity);
-            if (string.IsNullOrEmpty(key) || key == EmptyMarker)
+            return string.IsNullOrEmpty(key) || key == EmptyMarker ? string.Empty : key;
+        }
+
+        /// <summary>Écrit la clé de la rangée sur un bloc, quand la taxonomie en déclare une.</summary>
+        private static void WriteKey(Entity entity, PropertyInfo keyProperty, string key)
+        {
+            if (keyProperty != null && !string.IsNullOrEmpty(key))
             {
-                return;
+                keyProperty.SetValue(entity, key);
             }
-            property.SetValue(entity, key);
         }
 
         /// <summary>
