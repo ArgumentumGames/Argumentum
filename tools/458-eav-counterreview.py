@@ -198,7 +198,11 @@ def main():
     # — before the key is read, so that a review which cannot draw them stops
     # on the exception that names the missing source, rather than correct a
     # site term it never saw.
-    site_terms_of, _ = eav.site_terms_for(rows, langs, cur)
+    # `site_terms_for` reads `(row, requested languages)` pairs — the shape
+    # `select()` returns. `rows` holds `(row, before, changed)`: hand it the
+    # pairs, never the triplets (a triplet's second element is the pre-change
+    # row, iterated as language codes — po-2023's finding, 17/12).
+    site_terms_of, _ = eav.site_terms_for([(r, changed) for r, _, changed in rows], langs, cur)
     key = open(a.key_path, encoding="utf-8").read()
     assert key and "\n" not in key.strip(), "key file must be a single line"
     key = key.strip()

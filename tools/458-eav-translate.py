@@ -594,6 +594,10 @@ def site_terms_for(todo, langs, rows, root=None):
     (`FileNotFoundError`, `AssertionError`): a paid pass must stop there, not
     translate without the terms.
     """
+    for t in todo:
+        assert isinstance(t[1], (list, tuple)) and all(isinstance(l, str) for l in t[1]), \
+            "site_terms_for: the second element of a todo pair must be a list of " \
+            f"language codes, got {type(t[1]).__name__}"
     entity_fr = {}
     for r in rows:
         if (r.get("fr") or "").strip():
@@ -1055,6 +1059,31 @@ def main():
             want_site = render_site_terms({cand: {cand_lang: all_terms[cand][cand_lang]}})
             assert want_site and seen.get("site") == want_site, \
                 f"the counter-review of {cand} went without its site terms: {seen.get('site')!r}"
+            # A row whose entity cites the legend is the case the control above
+            # cannot reach when the first citing row is a card row: the legend
+            # is pinned entity-wide, and a counter-review that hands
+            # `site_terms_for` the wrong second element fails there before the
+            # call (po-2023's finding, 17/12). Same real path, same payload.
+            legend_cand = next((k for k, per in all_terms.items()
+                                if any("legend" in g for g in per.values())), None)
+            assert legend_cand, ("the pivot holds no row citing the legend: the "
+                                 "counter-review legend-terms control has no candidate")
+            copy3 = [dict(r) for r in bench]
+            hit3 = next(r for r in copy3 if r["key"] == legend_cand)
+            hit3["en"] = "Fabricated change " + (hit3.get("en") or "")
+            scratch3 = os.path.join(td, "pivot3.csv")
+            buf = io.StringIO(newline="")
+            cw = csv.DictWriter(buf, fieldnames=header, lineterminator="\n")
+            cw.writeheader()
+            cw.writerows(copy3)
+            with open(scratch3, "w", encoding="utf-8", newline="") as f:
+                f.write(buf.getvalue())
+            seen, printed = run_cr(scratch3, re.escape(legend_cand), "en,ru,pt,es,ar,fa,zh", "gpt-5.6-sol")
+            assert "1 OK" in printed, printed
+            want_site3 = render_site_terms({legend_cand: {"en": all_terms[legend_cand]["en"]}})
+            assert want_site3 and seen.get("site") == want_site3, \
+                f"the counter-review of the legend-citing row {legend_cand} went without its legend terms: " \
+                f"{seen.get('site')!r}"
         # --- site terms (#2471 P24-120, decision (b)) ----------------------
         # The glossary is drawn from the repository, per language, and must
         # enter the prompt — a mutant that drops it is killed by the controls
