@@ -22,9 +22,12 @@ normalement. C49 : verrou pose apres le remplacement du retour arriere -> ETAT I
 arriere". Chaque libelle et la relance sont vus absents par un mutant.
 
 Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
-.tmp/w277-bench-<horodatage>-<pid> (ignore par git) et ne supprime rien -- un dossier deja
+<racine du checkout>/.tmp/w277-bench-<horodatage>-<pid> (ignore par git ; la racine vient de
+l'emplacement du banc, jamais du repertoire courant) et ne supprime rien -- un dossier deja
 present n est jamais efface (contre-lecture po-2023 du 17/12 : un dossier fixe retire
-recursivement empechait le rejeu independant du banc) -- puis lance l'outil par powershell.exe -- Windows PowerShell 5.1, l'interprete du
+recursivement empechait le rejeu independant du banc). Avant de le creer, le banc imprime le
+chemin resolu de ce dossier ; a la fin, son empreinte (fichiers, octets) : une lane qui veut le
+rejouer voit ou il ecrit et combien. Puis il lance l'outil par powershell.exe -- Windows PowerShell 5.1, l'interprete du
 webroot servi. Le banc maitrise le PSModulePath de cet enfant : lance depuis PowerShell 7 via un
 tiers, 5.1 herite sinon le PSModulePath de pwsh 7, ou Get-FileHash, Get-Acl et Set-Acl sont
 introuvables (mesure du 16/12) -- le banc testerait alors le lanceur, pas l'outil. Quand
@@ -351,6 +354,7 @@ if __name__ == "__main__":
         sys.exit(1)
     assert tool_txt.isascii(), "l outil doit rester ASCII (PS 5.1 sans BOM)"
     assert open(TOOL, "rb").read(3) != b"\xef\xbb\xbf", "l outil ne doit pas porter de BOM"
+    print("BANC: dossier de travail a creer (chemin resolu) : %s" % os.path.realpath(BENCH))
     try:
         os.makedirs(BENCH)
     except FileExistsError:
@@ -899,5 +903,11 @@ if __name__ == "__main__":
     for case, name, ok, detail in results:
         if not ok:
             print("  FAIL %s %s :: %s" % (case, name, detail))
-    print("\nBANC: dossier de travail conserve (le banc ne supprime rien) : %s" % BENCH)
+    print("\nBANC: dossier de travail conserve (le banc ne supprime rien) : %s" % os.path.realpath(BENCH))
+    n_fichiers = n_octets = 0
+    for r, _, fs in os.walk(BENCH):
+        for f in fs:
+            n_fichiers += 1
+            n_octets += os.path.getsize(os.path.join(r, f))
+    print("BANC: empreinte du passage : %d fichiers, %d octets, tous sous ce dossier" % (n_fichiers, n_octets))
     sys.exit(0 if npass == len(results) else 1)
