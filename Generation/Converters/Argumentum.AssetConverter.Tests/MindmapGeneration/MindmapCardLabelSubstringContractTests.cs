@@ -44,12 +44,18 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 	///
 	/// <para><b>Le badge est un état dérivé, pas le texte.</b> Le badge est calculé au moment
 	/// de la dérivation depuis les cellules <c>link_*</c> ; une correction de lien le déplace
-	/// avant que la carte soit re-dérivée. Mesuré le 17/12 sur <c>a4371887</c> : 31 couples
-	/// nœud×carte portent un badge de l'état d'avant les corrections <c>link_*</c> du 16–17/12
-	/// (#2608, #2611, #2617, #2620) — Sophismes pk 946 (fr, <c>cards_fr</c>) et pk 816 (les 7
-	/// autres langues) ; Vertus pk 220, 195, 181 (7 langues) et pk 55 (fr, ru, es). Le contrat
+	/// avant que la carte soit re-dérivée. Mesuré le 17/12 sur <c>a4371887</c> (badge affiché
+	/// comparé à <see cref="MindMapLinkBadge.GetBadge"/> sur le CSV du jour) : 31 couples
+	/// nœud×carte portent un badge de l'état d'avant les corrections <c>link_*</c> du 15–16/12
+	/// (#2614, #2611, #2617, #2620) — Sophismes pk 946 (fr et <c>cards_fr</c>), pk 816 (les 7
+	/// autres langues) ; Vertus pk 220 (7 langues, ru compris), pk 195 et pk 181
+	/// (6 langues : en, pt, es, ar, fa, zh), pk 55 (fr, ru, es). Le contrat
 	/// porte sur le TEXTE : il tolère un badge de repli de forme production, jamais un texte
-	/// qui n'est pas la cellule. Ces badges se rafraîchissent à la prochaine dérivation.
+	/// qui n'est pas la cellule. Ces 31 badges se rafraîchissent à la re-dérivation des cartes
+	/// (P23-105, grain po-2024 du pool #458) ; la porte stricte — étiquette = cellule +
+	/// <see cref="MindMapLinkBadge.GetBadge"/>, aucune exception — serait rouge sur <c>master</c>
+	/// tant que cette re-dérivation n'est pas fusionnée : elle vient dans un grain à part,
+	/// juste après.
 	/// </para>
 	///
 	/// <para><b>Mesure du 17/12/2026 sur master <c>a4371887</c></b> (rejouée par la porte) :
@@ -63,10 +69,14 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 	/// <para><b>Anti-vacuité.</b> Le compte de nœuds est épinglé exactement par carte (1 408 /
 	/// 223), chaque <c>id</c> du SVG doit exister dans le CSV et chaque rangée du CSV doit
 	/// avoir son nœud (bijection) — un SVG vide ou tronqué rend la porte rouge, pas verte.
-	/// Un témoin fabriqué (<see cref="Detector_TurnsRed_OnStaleLabel_AndStaysGreen_OnLineWrappedLabel"/>)
+	/// Une cellule CSV vide (ou réduite à des blancs) est une violation à elle seule : sur
+	/// cette rangée « vide == vide » passerait, de même qu'une étiquette réduite à son badge
+	/// (mesuré le 17/12 : 0 telle cellule sur les 16 colonnes d'étiquettes). Un témoin fabriqué
+	/// (<see cref="Detector_TurnsRed_OnStaleLabel_AndStaysGreen_OnLineWrappedLabel"/>)
 	/// prouve que le détecteur voit une étiquette périmée, un badge hors production, un id
-	/// inconnu et une rangée sans nœud, et qu'il reste vert sur une étiquette coupée par Batik
-	/// en plusieurs <c>&lt;text&gt;</c> et sur un badge de repli d'un autre hop.
+	/// inconnu, une rangée sans nœud, une cellule vide et une cellule réduite à un blanc
+	/// insécable, et qu'il reste vert sur une étiquette coupée par Batik en plusieurs
+	/// <c>&lt;text&gt;</c> et sur un badge de repli d'un autre hop.
 	/// </para>
 	///
 	/// <para><b>Portée.</b> Les wrappers <c>.html</c> inlinent le SVG (gardés frais par
@@ -85,30 +95,34 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 		private const int ExpectedFallacyNodes = 1408;
 		private const int ExpectedVirtueNodes = 223;
 
-		/// <summary>langue, chemin du <c>.content.svg</c> sous <c>Cards/Fallacies/Mindmaps</c>.</summary>
+		/// <summary>
+		/// langue, chemin du <c>.content.svg</c> sous <c>Cards/Fallacies/Mindmaps</c> — assemblé
+		/// par <c>Path.Combine</c> comme le chemin complet au moment de la lecture (aucune barre
+		/// inversée en dur : les cartes sont aussi lues hors de Windows).
+		/// </summary>
 		public static TheoryData<string, string> FallacyMaps = new()
 		{
-			{ "fr", @"fr\Fallacies_fr.content.svg" },
-			{ "en", @"en\Fallacies_en.content.svg" },
-			{ "ru", @"ru\Fallacies_ru.content.svg" },
-			{ "pt", @"pt\Fallacies_pt.content.svg" },
-			{ "es", @"es\Fallacies_es.content.svg" },
-			{ "ar", @"ar\Fallacies_ar.content.svg" },
-			{ "fa", @"fa\Fallacies_fa.content.svg" },
-			{ "zh", @"zh\Fallacies_zh.content.svg" },
-			{ "fr", @"fr\Argumentum_Fallacies_MindMap_cards_fr.content.svg" },
+			{ "fr", Path.Combine("fr", "Fallacies_fr.content.svg") },
+			{ "en", Path.Combine("en", "Fallacies_en.content.svg") },
+			{ "ru", Path.Combine("ru", "Fallacies_ru.content.svg") },
+			{ "pt", Path.Combine("pt", "Fallacies_pt.content.svg") },
+			{ "es", Path.Combine("es", "Fallacies_es.content.svg") },
+			{ "ar", Path.Combine("ar", "Fallacies_ar.content.svg") },
+			{ "fa", Path.Combine("fa", "Fallacies_fa.content.svg") },
+			{ "zh", Path.Combine("zh", "Fallacies_zh.content.svg") },
+			{ "fr", Path.Combine("fr", "Argumentum_Fallacies_MindMap_cards_fr.content.svg") },
 		};
 
 		public static TheoryData<string, string> VirtueMaps = new()
 		{
-			{ "fr", @"fr\Argumentum_Virtues_MindMap_fr.content.svg" },
-			{ "en", @"en\Argumentum_Virtues_MindMap_en.content.svg" },
-			{ "ru", @"ru\Argumentum_Virtues_MindMap_ru.content.svg" },
-			{ "pt", @"pt\Argumentum_Virtues_MindMap_pt.content.svg" },
-			{ "es", @"es\Argumentum_Virtues_MindMap_es.content.svg" },
-			{ "ar", @"ar\Argumentum_Virtues_MindMap_ar.content.svg" },
-			{ "fa", @"fa\Argumentum_Virtues_MindMap_fa.content.svg" },
-			{ "zh", @"zh\Argumentum_Virtues_MindMap_zh.content.svg" },
+			{ "fr", Path.Combine("fr", "Argumentum_Virtues_MindMap_fr.content.svg") },
+			{ "en", Path.Combine("en", "Argumentum_Virtues_MindMap_en.content.svg") },
+			{ "ru", Path.Combine("ru", "Argumentum_Virtues_MindMap_ru.content.svg") },
+			{ "pt", Path.Combine("pt", "Argumentum_Virtues_MindMap_pt.content.svg") },
+			{ "es", Path.Combine("es", "Argumentum_Virtues_MindMap_es.content.svg") },
+			{ "ar", Path.Combine("ar", "Argumentum_Virtues_MindMap_ar.content.svg") },
+			{ "fa", Path.Combine("fa", "Argumentum_Virtues_MindMap_fa.content.svg") },
+			{ "zh", Path.Combine("zh", "Argumentum_Virtues_MindMap_zh.content.svg") },
 		};
 
 		[Theory]
@@ -143,9 +157,13 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 
 		/// <summary>
 		/// Témoin du détecteur : sur une carte fabriquée, il doit voir l'étiquette périmée, le
-		/// badge hors production, l'id inconnu et la rangée sans nœud — et rester vert sur
-		/// l'étiquette coupée en deux <c>&lt;text&gt;</c> (le cas réel fr PK 1354), sur le
-		/// titre nu et sur un badge de repli de l'autre hop (l'état dérivé toléré).
+		/// badge hors production, l'id inconnu, la rangée sans nœud et la cellule CSV vide — et
+		/// rester vert sur l'étiquette coupée en deux <c>&lt;text&gt;</c> (le cas réel fr PK
+		/// 1354), sur le titre nu et sur un badge de repli de l'autre hop (l'état dérivé
+		/// toléré). Les nœuds 7 (cellule vide) et 8 (cellule réduite à un blanc insécable) sont
+		/// les contre-témoins de la garde « cellule vide » : garde retirée, le nœud 7 passe
+		/// (« vide == vide ») et le nœud 8 aussi ; garde rétrécie à <c>IsNullOrEmpty</c>, seul
+		/// le nœud 8 passe.
 		/// </summary>
 		[Fact]
 		public void Detector_TurnsRed_OnStaleLabel_AndStaysGreen_OnLineWrappedLabel()
@@ -162,6 +180,8 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 				new("4", "Cause", "Cause"),
 				new("5", "Conclusion", "Conclusion"),
 				new("6", "Rangée orpheline", "Rangée orpheline"),
+				new("7", "", ""),
+				new("8", "\u00A0", "\u00A0"),
 			};
 			var body = string.Join("\n",
 				"<g class=\"node\" id=\"1\"><text xml:space=\"preserve\">Obstru</text><text xml:space=\"preserve\">ction (en)</text></g>",
@@ -169,7 +189,9 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 				"<g class=\"node\" id=\"3\"><text xml:space=\"preserve\">Ancien titre</text></g>",
 				"<g class=\"node\" id=\"4\"><text xml:space=\"preserve\">Cause (fr)</text></g>",
 				"<g class=\"node\" id=\"5\"><text xml:space=\"preserve\">Conclusion (de)</text></g>",
-				"<g class=\"node\" id=\"99\"><text xml:space=\"preserve\">Fantôme</text></g>");
+				"<g class=\"node\" id=\"99\"><text xml:space=\"preserve\">Fantôme</text></g>",
+				"<g class=\"node\" id=\"7\"><text xml:space=\"preserve\"></text></g>",
+				"<g class=\"node\" id=\"8\"><text xml:space=\"preserve\">\u00A0</text></g>");
 
 			var tempDir = Path.Combine(Path.GetTempPath(), "MindmapCardLabelContractTests", Path.GetRandomFileName());
 			Directory.CreateDirectory(tempDir);
@@ -181,11 +203,12 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 
 				var (nodes, violations) = MeasureLabels(svgPath, expected, AllowedFallbackBadges());
 
-				nodes.Should().Be(6, "les six groupes class=node du témoin sont lus");
-				violations.Should().HaveCount(4,
-					"le témoin porte exactement quatre écarts (pk 3 périmé, pk 5 badge hors production, pk 99 id " +
-					"inconnu, pk 6 rangée sans nœud) ; pk 1 (coupé en deux <text> + badge en), pk 2 (titre nu) et " +
-					"pk 4 (badge fr d'un autre hop) restent verts");
+				nodes.Should().Be(8, "les huit groupes class=node du témoin sont lus");
+				violations.Should().HaveCount(6,
+					"le témoin porte exactement six écarts (pk 3 périmé, pk 5 badge hors production, pk 99 id " +
+					"inconnu, pk 6 rangée sans nœud, pk 7 cellule CSV vide, pk 8 cellule CSV réduite à un blanc " +
+					"insécable) ; pk 1 (coupé en deux <text> + badge en), pk 2 (titre nu) et pk 4 (badge fr d'un " +
+					"autre hop) restent verts");
 				violations.Should().Contain(v => v.Contains("pk 3") && v.Contains("Ancien titre"),
 					"une étiquette périmée (texte d'hier, CSV d'aujourd'hui) doit être vue");
 				violations.Should().Contain(v => v.Contains("pk 5") && v.Contains("Conclusion (de)"),
@@ -194,6 +217,12 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 					"un nœud dont l'id n'existe pas dans le CSV doit être vu (pas de trou silencieux)");
 				violations.Should().Contain(v => v.Contains("pk 6"),
 					"une rangée du CSV sans nœud dans le SVG doit être vue");
+				violations.Should().Contain(v => v.Contains("pk 7 : cellule CSV vide"),
+					"un nœud dont la cellule CSV est vide doit être vu : sans la garde, « vide == vide » passerait");
+				violations.Should().Contain(v => v.Contains("pk 8 : cellule CSV vide"),
+					"une cellule CSV réduite à un blanc insécable est vide pour le lecteur : la garde doit la " +
+					"voir comme la cellule vide (un IsNullOrEmpty à la place de IsNullOrWhiteSpace la " +
+					"laisserait passer)");
 			}
 			finally
 			{
@@ -241,7 +270,9 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 		/// Détecteur : nœuds lus + violations nominatives. Chaque <c>&lt;g class="node"&gt;</c>
 		/// doit avoir un <c>id</c> présent au CSV, une étiquette ÉGALE à la cellule CSV de sa
 		/// rangée, éventuellement suivie d'un des <paramref name="allowedBadges"/> ; chaque
-		/// rangée attendue doit avoir son nœud (bijection).
+		/// rangée attendue doit avoir son nœud (bijection). Une cellule CSV vide ou absente est
+		/// une violation à part : sur une telle rangée l'égalité ne prouve rien (« vide ==
+		/// vide », ou le badge seul).
 		/// </summary>
 		internal static (int Nodes, List<string> Violations) MeasureLabels(string svgPath,
 			IReadOnlyList<ExpectedLabel> expected, IReadOnlyList<string> allowedBadges)
@@ -266,6 +297,15 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 					continue;
 				}
 				var label = LabelOf(g);
+				if (string.IsNullOrWhiteSpace(e.CsvCell))
+				{
+					// Garde « cellule vide » : sans elle, « vide == vide » passe — et une étiquette
+					// réduite à un badge passe aussi ("" + badge). Une rangée sans texte ne prouve rien.
+					violations.Add(
+						$"pk {id} : cellule CSV vide ou absente — l'étiquette « {label} » n'a aucune cellule à égaler " +
+						"(« vide == vide », ou le badge seul, passeraient sans prouver)");
+					continue;
+				}
 				if (!allowedBadges.Any(b => string.Equals(label, e.CsvCell + b, StringComparison.Ordinal)))
 				{
 					violations.Add(
