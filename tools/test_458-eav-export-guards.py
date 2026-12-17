@@ -326,7 +326,10 @@ class NewsAreCompleteInEightLanguages(unittest.TestCase):
     def test_committed_news_are_complete(self):
         count = self.assert_news_complete(eav.read_csv(REGISTRY))
         # Anti-vacuité: zéro article ne peut pas rendre cette garde verte.
-        self.assertEqual(count, 12)
+        # 13 depuis P24-120 (#2471, 2026-12-15) : l'article 8 entre au registre. Mesuré sur
+        # le registre d'avant : 12 actualités, 0 cellule manquante ; après : 13, 0 cellule
+        # manquante. Une actualité de plus au registre doit bouger ce compte, jamais la garde.
+        self.assertEqual(count, 13)
 
     def test_empty_cells_in_registry_copy_fail_on_each_language_and_field(self):
         with tempfile.TemporaryDirectory(prefix="argumentum-2182-") as tmp:

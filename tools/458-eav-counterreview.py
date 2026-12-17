@@ -14,6 +14,11 @@ therefore check cheaply:
     same path, a foreign `/de/` does not;
   * pictograms are game notation and must survive in the same order.
 
+And it reviews with the translator's own site terms (#2471 P24-120): when a row
+cites something the repository names — a legend verb of the mind maps, a card of
+the taxonomy — the terms the translator was given (`site_terms` of
+`458-eav-translate.py`) travel in the payload, for the reviewed languages only.
+
 Usage
   python -I tools/458-eav-counterreview.py --rev HEAD \\
       --only 'DEA9410D.*RuleMemoCardDownload|2538A3F0.*\\|Text' --langs ar,fa,ru,pt,zh
@@ -59,18 +64,24 @@ SYSTEM = (
     "`reason` is at most 140 characters. Do not comment on the French source."
 )
 
-PRICE = {"claude-opus-5-5": (4.00, 20.00), "claude-fable-5-1": (10.00, 50.00)}
+# Same published per-MTok prices as the translation tool. gpt-5.6-sol (4/20): the
+# price the Luna6 trial billed its 931 calls at on 10-11/11 (provenance in the
+# comment above `PRICES` in 458-eav-translate.py) — #2471, P24-120.
+PRICE = {"claude-opus-5-5": (4.00, 20.00), "claude-fable-5-1": (10.00, 50.00),
+         "gpt-5.6-sol": (4.00, 20.00)}
 
 
-def call_api(base, key, model, payload, max_tokens):
-    body = {
+def build_body(model, payload, max_tokens, tok_key="max_tokens"):
+    """The request body. Pure, so its shape is asserted without a network."""
+    return {
         "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ],
         # The compat endpoint refuses `temperature` on this model — never send it.
-        "max_tokens": max_tokens,
+        # `tok_key` comes from the translation tool (`max_tokens_key`): one table.
+        tok_key: max_tokens,
         "response_format": {
             "type": "json_schema",
             "json_schema": {
@@ -97,6 +108,10 @@ def call_api(base, key, model, payload, max_tokens):
             },
         },
     }
+
+
+def call_api(base, key, model, payload, max_tokens, tok_key="max_tokens"):
+    body = build_body(model, payload, max_tokens, tok_key)
     req = urllib.request.Request(
         base.rstrip("/") + "/chat/completions",
         data=json.dumps(body).encode("utf-8"),
@@ -108,6 +123,31 @@ def call_api(base, key, model, payload, max_tokens):
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         raise SystemExit(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:800]}")
+
+
+def payload_for(r, b, changed, langs, eav, site_terms_of):
+    """What one row sends the counter-reviewer.
+
+    `site_terms_of` is `eav.site_terms_for()` over the reviewed rows: the
+    terms the translator was given are the reference of criterion (3) — a
+    reviewer that does not see them corrects a site term back to a synonym
+    (#2471 P24-120). Only the reviewed languages' terms travel.
+    """
+    payload = {
+        "row": r["key"],
+        "field_name": r.get("field"),
+        "variant_pins": eav.variant_clause(),
+        "source_fr": r.get("fr") or "",
+        "targets": changed,
+        "changed_cells": {l: {"before": b.get(l) or "", "after": r.get(l) or ""} for l in changed},
+        "sibling_languages": {
+            l: (r.get(l) or "") for l in langs if l not in changed and (r.get(l) or "")
+        },
+    }
+    mine = {l: g for l, g in (site_terms_of.get(r["key"]) or {}).items() if l in changed}
+    if mine:
+        payload["site_terms"] = eav.render_site_terms({r["key"]: mine})
+    return payload
 
 
 def main():
@@ -154,6 +194,15 @@ def main():
 
     if a.model not in PRICE:
         raise SystemExit(f"unknown model {a.model!r}: no published price")
+    # The terms the translator was given, drawn from the same repository reads
+    # — before the key is read, so that a review which cannot draw them stops
+    # on the exception that names the missing source, rather than correct a
+    # site term it never saw.
+    # `site_terms_for` reads `(row, requested languages)` pairs — the shape
+    # `select()` returns. `rows` holds `(row, before, changed)`: hand it the
+    # pairs, never the triplets (a triplet's second element is the pre-change
+    # row, iterated as language codes — po-2023's finding, 17/12).
+    site_terms_of, _ = eav.site_terms_for([(r, changed) for r, _, changed in rows], langs, cur)
     key = open(a.key_path, encoding="utf-8").read()
     assert key and "\n" not in key.strip(), "key file must be a single line"
     key = key.strip()
@@ -162,18 +211,8 @@ def main():
     verdicts = []
 
     for r, b, changed in rows:
-        payload = {
-            "row": r["key"],
-            "field_name": r.get("field"),
-            "variant_pins": eav.variant_clause(),
-            "source_fr": r.get("fr") or "",
-            "targets": changed,
-            "changed_cells": {l: {"before": b.get(l) or "", "after": r.get(l) or ""} for l in changed},
-            "sibling_languages": {
-                l: (r.get(l) or "") for l in langs if l not in changed and (r.get(l) or "")
-            },
-        }
-        data = call_api(a.base, key, a.model, payload, a.max_tokens)
+        payload = payload_for(r, b, changed, langs, eav, site_terms_of)
+        data = call_api(a.base, key, a.model, payload, a.max_tokens, eav.max_tokens_key(a.model))
         usage = data.get("usage") or {}
         tin += usage.get("prompt_tokens", 0)
         tout += usage.get("completion_tokens", 0)

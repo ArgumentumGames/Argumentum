@@ -917,6 +917,20 @@ jobs:
 # --- slots ac-af ---
 # --- slots b0-b3 ---
 # --- slots b4-b7 ---
+  eav-translate-selftest:
+    name: Run the EAV translator self-test (#2471, P24-120)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run the EAV translator self-test (#2471, P24-120)
+        # Auto-test du traducteur EAV de la chaine #2182 : le glossaire du site (verbes de
+        # legende, noms de cartes, terme du sujet) doit entrer dans le prompt, et un run
+        # qui ne sait pas le tirer refuse. --self-test est terminal : dry-run, aucune cle,
+        # aucun transport. Lit les sources du depot a HEAD.
+        run: python -I tools/458-eav-translate.py --apps 59 --dry-run --self-test
+
 # --- slots b8-bb ---
 # --- slots bc-bf ---
 # --- slots c0-c3 ---
