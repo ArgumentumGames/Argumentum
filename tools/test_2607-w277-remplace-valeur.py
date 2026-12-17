@@ -20,6 +20,16 @@ descripteur d origine, jamais "non modifie", alors que le fichier EST modifie. C
 (rendu par un runspace detache) -> la relecture reussit a un essai ulterieur et l outil termine
 normalement. C49 : verrou pose apres le remplacement du retour arriere -> ETAT INDETERMINE "retour
 arriere". Chaque libelle et la relance sont vus absents par un mutant.
+Cinq cas de collision (C50 ; reserve de preservation po-2023 du 17/12) : pour chacune des cinq sortes
+de fichiers que la pose cree sous le meme horodatage (sauvegarde, deux annexes, deux temporaires), un
+fichier etranger de ce nom est deja la -> refus, dossier de sauvegarde IDENTIQUE. L horodatage etant
+l horloge reelle, le banc cree une annexe de collision pour chaque seconde d une fenetre a venir.
+C51 : le test des cinq noms retire, la creation exclusive refuse encore (en laissant une sauvegarde
+orpheline) ; C52 : ce test ET la creation exclusive retires (double mutant, la course simulee),
+l annexe etrangere est ecrasee ou retiree. C53 : temoin unitaire des quatre primitives de creation
+exclusive, extraites du texte de l outil, et des trois appels qu elles remplacent (mesures sur
+l hote). Un mutant tue par un plantage ou par un arret piege n est pas tue par la pose effective :
+la ligne INFO MUTANTS donne la repartition des sorties, le score n en tient pas lieu de preuve.
 
 Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
 <racine du checkout>/.tmp/w277-bench-<horodatage>-<pid> (ignore par git ; la racine vient de
@@ -182,6 +192,71 @@ def read(cfg):
     return open(cfg, "rb").read()
 
 
+# Temoin unitaire des primitives de creation exclusive (C53) : ASCII, Windows PowerShell 5.1. Le module des
+# primitives est donne par le banc ; chaque ligne rendue vaut essai = passe|refus, puis le contenu du
+# fichier en hexadecimal, tel que le banc l attend (r1 a r9 : les primitives ; w1 a w4 : les appels
+# qu elles remplacent, mesures sur l hote).
+HELPERS_RUNNER = r"""param([string]$Helpers, [string]$Dir)
+$ErrorActionPreference = 'Stop'
+. $Helpers
+function Essai([scriptblock]$b) {
+    try { & $b | Out-Null; 'passe' } catch { 'refus' }
+}
+function Hex([string]$p) { [System.BitConverter]::ToString([System.IO.File]::ReadAllBytes($p)) }
+function J([string]$n) { Join-Path $Dir $n }
+$u8 = New-Object System.Text.UTF8Encoding($false)
+function Pose([string]$n, [string]$t) { [System.IO.File]::WriteAllText((J $n), $t, $u8) }
+'edition ' + $PSVersionTable.PSEdition + ' ' + $PSVersionTable.PSVersion.ToString()
+Pose 'src.txt' 'SS'
+$t2 = [string][char]0x00E9 + [string][char]0x20AC
+'r1_new_text_cree=' + (Essai { New-FileText (J 'a1.txt') 'abc' }) + '|' + (Hex (J 'a1.txt'))
+'r2_new_text_utf8=' + (Essai { New-FileText (J 'a2.txt') $t2 }) + '|' + (Hex (J 'a2.txt'))
+Pose 'a3.txt' 'AA'
+'r3_new_text_sur_existant=' + (Essai { New-FileText (J 'a3.txt') 'BB' }) + '|' + (Hex (J 'a3.txt'))
+Pose 'a4.txt' 'AA'
+'r4_new_bytes_sur_existant=' + (Essai { New-FileBytes (J 'a4.txt') ([byte[]](66, 66)) }) + '|' + (Hex (J 'a4.txt'))
+'r5_copy_new_copie=' + (Essai { Copy-NewFile (J 'src.txt') (J 'a5.txt') }) + '|' + (Hex (J 'a5.txt'))
+Pose 'a6.txt' 'AA'
+'r6_copy_new_sur_existant=' + (Essai { Copy-NewFile (J 'src.txt') (J 'a6.txt') }) + '|' + (Hex (J 'a6.txt')) + '|' + (Hex (J 'src.txt'))
+Pose 'a7.txt' 'AA'
+$r7 = 'refus'
+try {
+    $f = Open-NewFile (J 'a7.txt')
+    try { } finally { $f.Close() }
+    $r7 = 'passe'
+} catch { }
+'r7_open_new_sur_existant=' + $r7 + '|' + (Hex (J 'a7.txt'))
+$r8 = 'refus'
+try {
+    $f = Open-NewFile (J 'a8.txt')
+    $f.Write([byte[]](1, 2, 3), 0, 3)
+    $f.Close()
+    $r8 = 'passe'
+} catch { }
+'r8_open_new_flux=' + $r8 + '|' + (Hex (J 'a8.txt'))
+$r9 = 'refus'
+try {
+    $f = Open-NewFile (J 'a9.txt')
+    try {
+        $g = [System.IO.File]::Open((J 'a9.txt'), [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        $g.Close()
+        $r9 = 'passe'
+    } finally { $f.Close() }
+} catch { }
+'r9_open_new_exclusif=' + $r9 + '|' + (Hex (J 'a9.txt'))
+Pose 'b1.txt' 'AA'
+[System.IO.File]::WriteAllText((J 'b1.txt'), 'BB', $u8)
+'w1_writeall_text_sur_existant=' + (Hex (J 'b1.txt'))
+Pose 'b2.txt' 'AA'
+[System.IO.File]::WriteAllBytes((J 'b2.txt'), [byte[]](66, 66))
+'w2_writeall_bytes_sur_existant=' + (Hex (J 'b2.txt'))
+Pose 'b3.txt' 'AA'
+'w3_copy_item_sur_existant=' + (Essai { Copy-Item -LiteralPath (J 'src.txt') -Destination (J 'b3.txt') }) + '|' + (Hex (J 'b3.txt'))
+Pose 'b4.txt' 'AA'
+'w4_file_copy_sans_ecrasement=' + (Essai { [System.IO.File]::Copy((J 'src.txt'), (J 'b4.txt'), $false) }) + '|' + (Hex (J 'b4.txt'))
+"""
+
+
 SDDL_EXTRA_SID = "S-1-5-99-277-1"   # present dans aucune liste de droits heritee
 
 
@@ -335,6 +410,19 @@ def mutant(name, needle, repl):
     assert n == 1, "cible du mutant %s : %d occurrence(s)" % (name, n)
     p = os.path.join(BENCH, "mut-%s.ps1" % name)
     open(p, "w", encoding="utf-8", newline="").write(tool_txt.replace(needle, repl))
+    return p
+
+
+def mutant_multi(name, pairs):
+    """Une copie de l outil ou PLUSIEURS gardes sont retirees a la fois (la course, simulee) ; chaque
+    cible doit exister exactement une fois dans l outil NON mute."""
+    txt = tool_txt
+    for needle, repl in pairs:
+        n = txt.count(needle)
+        assert n == 1, "cible du mutant %s : %d occurrence(s)" % (name, n)
+        txt = txt.replace(needle, repl)
+    p = os.path.join(BENCH, "mut-%s.ps1" % name)
+    open(p, "w", encoding="utf-8", newline="").write(txt)
     return p
 
 
@@ -823,6 +911,242 @@ if __name__ == "__main__":
     d, cfg = setup("c39-sans-zone", RAW_NOZONE)
     refuse("C39", "aucune zone <customHeaders> dans le document", base_args(d, RAW_NOZONE), RAW_NOZONE, "introuvable dans le document")
 
+    # ---------------- contre-revue po-2023 du 17/12 (reserve de preservation) : la collision d horodatage
+    # etait testee sur le seul .bak ; les deux annexes etaient ecrites avec ecrasement, et les deux
+    # temporaires ecrasees puis retirees par le menage. L horodatage des fichiers de pose est l horloge
+    # REELLE a la seconde (-NowForTest ne regle que la fenetre) : le banc cree donc, pour chaque seconde
+    # d une fenetre a venir, le fichier de collision dans le dossier de sauvegarde ; une seule de ces
+    # secondes est celle ou l outil tourne. Si l outil mettait plus que la fenetre a demarrer, les
+    # assertions echouent en rouge (dossier non identique) : elles ne sautent pas.
+    ANNEXES = (".bak", ".acl.sddl", ".pose.txt", ".tmp", ".rollback.tmp")
+    COL_REFUS = "un fichier de la pose du meme horodatage existe deja, rien n est ecrase"
+    NDL_CINQ = "foreach ($c in @($bak, $sddlFile, $poseFile, $tmpPose, $tmpRetour)) {"
+    NDL_BYTES = "function New-FileBytes([string]$p, [byte[]]$b) {\n    $f = [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew"
+    NDL_OPEN = "function Open-NewFile([string]$p) {\n    [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew"
+    NDL_COPY = "[System.IO.File]::Copy($src, $dst, $false)"
+    NDL_POSE_TMP = "    $tf = Open-NewFile $tmpPose\n    $script:Tmp = $tmpPose\n"
+    NDL_RB_TMP = "        $tf = Open-NewFile $tmpRetour\n        $script:Tmp = $tmpRetour\n"
+
+    def collides(bdir, annex, window=300):
+        t0 = datetime.datetime.now(datetime.timezone.utc)
+        for i in range(window):
+            s = (t0 + datetime.timedelta(seconds=i)).strftime("%Y-%m-%dT%H%M%SZ")
+            open(os.path.join(bdir, "web.config." + s + annex), "wb").write(("ETRANGER-" + annex).encode("ascii"))
+        return window
+
+    def snapshot(bdir):
+        return {f: open(os.path.join(bdir, f), "rb").read() for f in os.listdir(bdir)}
+
+    def intactes(bdir, annex):
+        """Fichiers de collision encore a leur contenu d origine (ni ecrases, ni retires)."""
+        ref = ("ETRANGER-" + annex).encode("ascii")
+        return sum(1 for f in os.listdir(bdir) if f.endswith(annex) and open(os.path.join(bdir, f), "rb").read() == ref)
+
+    def module_pose_puis_droits_touches(d):
+        """Module de banc derive du vrai : le vrai remplacement, puis une entree explicite ajoutee aux
+        droits du fichier au PREMIER remplacement seulement (contenu modifie et droits differents :
+        l outil tente le retour arriere, dont le remplacement doit, lui, rendre les droits d origine)."""
+        p = os.path.join(d, "acl-pose-puis-droits-touches.ps1")
+        t = (
+            "# Module de banc (W2-77, reserve du 17/12) : le vrai remplacement, puis les droits touches\n"
+            "# au premier remplacement seulement.\n"
+            ". '%s'\n"
+            "$w277BenchRealReplace = (Get-Command -Name Invoke-FileReplacePreservingDescriptor -CommandType Function).ScriptBlock\n"
+            "$w277BenchRealSetAcl = @(Get-Command -Name Set-Acl -CommandType Cmdlet)[0]\n"
+            "$script:w277N = 0\n"
+            "function Invoke-FileReplacePreservingDescriptor {\n"
+            "    param($TempFile, $Path, $Descriptor0)\n"
+            "    & $w277BenchRealReplace -TempFile $TempFile -Path $Path -Descriptor0 $Descriptor0\n"
+            "    $script:w277N++\n"
+            "    if ($script:w277N -eq 1) {\n"
+            "        $acl = Get-Acl -LiteralPath $Path\n"
+            "        [void]$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier('%s')), [System.Security.AccessControl.FileSystemRights]::Read, [System.Security.AccessControl.AccessControlType]::Allow)))\n"
+            "        & $w277BenchRealSetAcl -LiteralPath $Path -AclObject $acl\n"
+            "    }\n"
+            "}\n" % (ACL, SDDL_EXTRA_SID))
+        open(p, "w", encoding="utf-8", newline="").write(t)
+        return p
+
+    def retour_args(d, raw):
+        return module_args(d, raw, module_pose_puis_droits_touches(d))
+
+    RESTAURE = "=> web.config restaure : contenu et droits identiques a l original"
+    d, cfg = setup("c52-temoin-retour-arriere", raw)
+    desc_r = descriptor_sha(cfg)
+    rc, out = run(retour_args(d, raw))
+    check("C52", "TEMOIN retour arriere (pose reelle puis droits touches) : sortie 1, contenu et droits remis", rc == 1 and RESTAURE in out, out[-600:])
+    check("C52", "TEMOIN retour arriere : octets remis a l original (mesure independante)", read(cfg) == raw)
+    check("C52", "TEMOIN retour arriere : descripteur de droits identique", descriptor_sha(cfg) == desc_r != "", desc_r)
+    check("C52", "TEMOIN retour arriere : aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(os.path.join(d, "backup"))))
+
+    for annex in ANNEXES:
+        d, cfg = setup("c50-collision" + annex, raw)
+        bdir = os.path.join(d, "backup")
+        n_win = collides(bdir, annex)
+        before = snapshot(bdir)
+        rc, out = run(apply_args(d, raw))
+        after = snapshot(bdir)
+        nomme = re.search(re.escape("rien n est ecrase : ") + r"(.+)", out)
+        check("C50", "collision %s : refus avant toute ecriture (exit 2)" % annex, rc == 2, out[-400:])
+        check("C50", "collision %s : motif du refus" % annex, COL_REFUS in out, out[-300:])
+        check("C50", "collision %s : le fichier en collision est nomme, et c est un fichier de la fenetre" % annex,
+              nomme is not None and os.path.basename(nomme.group(1).strip()) in before, out[-300:])
+        check("C50", "collision %s : dossier de sauvegarde IDENTIQUE (ni sauvegarde orpheline, ni fichier ecrase)" % annex,
+              after == before, "%d fichier(s) avant, %d apres ; neufs : %s" % (len(before), len(after), sorted(set(after) - set(before))[:5]))
+        check("C50", "collision %s : fichier intact" % annex, read(cfg) == raw)
+        check("C50", "collision %s : pas de fuite du faux secret" % annex, SECRET not in out)
+
+    # C51 : sans le test des cinq noms, seule la creation exclusive tient.
+    m_cinq = mutant("collision-cinq-noms", NDL_CINQ, "foreach ($c in @($bak)) {")
+    m_aucun = mutant("collision-aucun-nom", NDL_CINQ, "foreach ($c in @()) {")
+    m_tmp_avant = mutant_multi("tmp-declaree-avant-creation", [(NDL_CINQ, "foreach ($c in @($bak)) {"),
+                                                              (NDL_POSE_TMP, "    $script:Tmp = $tmpPose\n    $tf = Open-NewFile $tmpPose\n")])
+    m_rb_avant = mutant_multi("rollback-tmp-declaree-avant-creation", [(NDL_CINQ, "foreach ($c in @($bak)) {"),
+                                                                       (NDL_RB_TMP, "        $script:Tmp = $tmpRetour\n        $tf = Open-NewFile $tmpRetour\n")])
+
+    for annex in (".acl.sddl", ".pose.txt"):
+        d, cfg = setup("c51-sans-test" + annex, raw)
+        bdir = os.path.join(d, "backup")
+        n_win = collides(bdir, annex)
+        before = snapshot(bdir)
+        rc, out = run(apply_args(d, raw), tool=m_cinq)
+        after = snapshot(bdir)
+        neufs = sorted(set(after) - set(before))
+        check("C51", "sans le test des cinq noms, collision %s : la creation exclusive refuse (exit 2, nom deja pris)" % annex,
+              rc == 2 and "(nom deja pris) : " in out, out[-400:])
+        check("C51", "sans le test des cinq noms, collision %s : aucune annexe etrangere ecrasee ni retiree (%d/%d)" % (annex, intactes(bdir, annex), n_win),
+              all(after.get(f) == b for f, b in before.items()) and intactes(bdir, annex) == n_win)
+        suffixes = sorted(re.sub(r"^web\.config\.[0-9TZ:-]+", "", f) for f in neufs)
+        baks51 = [f for f in neufs if f.endswith(".bak")]
+        check("C51", "MUTANT collision-cinq-noms : tue (collision %s : creation exclusive en refus 2, sauvegarde orpheline comptee : %s)" % (annex, suffixes),
+              rc == 2 and suffixes == ([".bak"] if annex == ".acl.sddl" else [".acl.sddl", ".bak"])
+              and len(baks51) == 1 and after[baks51[0]] == raw, str(neufs))
+        check("C51", "sans le test des cinq noms, collision %s : fichier intact" % annex, read(cfg) == raw)
+
+    d, cfg = setup("c51-sans-test.tmp", raw)
+    bdir = os.path.join(d, "backup")
+    n_win = collides(bdir, ".tmp")
+    before = snapshot(bdir)
+    rc, out = run(apply_args(d, raw), tool=m_cinq)
+    after = snapshot(bdir)
+    neufs = sorted(set(after) - set(before))
+    check("C51", "sans le test des cinq noms, collision .tmp : la creation exclusive refuse l ecriture (sortie 1 annonce, fichier intact)",
+          rc == 1 and "ECHEC d ecriture : " in out and "=> web.config non modifie" in out and read(cfg) == raw, out[-500:])
+    check("C51", "sans le test des cinq noms, collision .tmp : la temporaire etrangere n est ni ecrasee ni retiree (%d/%d)" % (intactes(bdir, ".tmp"), n_win),
+          all(after.get(f) == b for f, b in before.items()) and intactes(bdir, ".tmp") == n_win)
+    check("C51", "sans le test des cinq noms, collision .tmp : sauvegarde et annexes conservees (%s)" % neufs,
+          sorted(re.sub(r"^web\.config\.[0-9TZ:-]+", "", f) for f in neufs) == [".acl.sddl", ".bak", ".pose.txt"], str(neufs))
+    d, cfg = setup("c51-tmp-declaree-avant", raw)
+    bdir = os.path.join(d, "backup")
+    n_win = collides(bdir, ".tmp")
+    rc, out = run(apply_args(d, raw), tool=m_tmp_avant)
+    check("C51", "MUTANT tmp-declaree-avant-creation : tue (la temporaire etrangere est retiree par le menage : %d/%d intactes)"
+          % (intactes(bdir, ".tmp"), n_win), intactes(bdir, ".tmp") == n_win - 1 and read(cfg) == raw, out[-300:])
+
+    d, cfg = setup("c51-sans-test.rollback.tmp", raw)
+    bdir = os.path.join(d, "backup")
+    n_win = collides(bdir, ".rollback.tmp")
+    rc, out = run(retour_args(d, raw), tool=m_cinq)
+    after = snapshot(bdir)
+    check("C51", "sans le test des cinq noms, collision .rollback.tmp : le retour arriere est refuse par la creation exclusive (sortie 1 annonce)",
+          rc == 1 and "RESTAURATION ECHOUEE : " in out and RESTAURE not in out, out[-500:])
+    check("C51", "sans le test des cinq noms, collision .rollback.tmp : le fichier reste a la valeur cible (mesure independante)", read(cfg) == new_raw)
+    check("C51", "sans le test des cinq noms, collision .rollback.tmp : la temporaire etrangere n est ni ecrasee ni retiree (%d/%d)" % (intactes(bdir, ".rollback.tmp"), n_win),
+          intactes(bdir, ".rollback.tmp") == n_win and any(f.endswith(".pose.txt") for f in after))
+    d, cfg = setup("c51-rollback-tmp-declaree-avant", raw)
+    bdir = os.path.join(d, "backup")
+    n_win = collides(bdir, ".rollback.tmp")
+    rc, out = run(retour_args(d, raw), tool=m_rb_avant)
+    check("C51", "MUTANT rollback-tmp-declaree-avant-creation : tue (la temporaire etrangere est retiree par le menage : %d/%d intactes)"
+          % (intactes(bdir, ".rollback.tmp"), n_win), intactes(bdir, ".rollback.tmp") == n_win - 1, out[-300:])
+
+    d, cfg = setup("c51-sans-test.bak", raw)
+    bdir = os.path.join(d, "backup")
+    n_win = collides(bdir, ".bak")
+    before = snapshot(bdir)
+    rc, out = run(apply_args(d, raw), tool=m_aucun)
+    after = snapshot(bdir)
+    check("C51", "sans aucun test de nom, collision .bak : la copie sans ecrasement refuse (exit 2), dossier IDENTIQUE",
+          rc == 2 and "sauvegarde non creee" in out and after == before and read(cfg) == raw, out[-400:])
+
+    # C52 : la course simulee -- plus aucun test de nom ET la creation exclusive retiree.
+    SANS_TEST = (NDL_CINQ, "foreach ($c in @($bak)) {")
+    SANS_EXCL_BYTES = (NDL_BYTES, NDL_BYTES.replace("CreateNew", "Create"))
+    SANS_EXCL_OPEN = (NDL_OPEN, NDL_OPEN.replace("CreateNew", "Create"))
+    m_course = [
+        (".bak", mutant_multi("course-bak", [(NDL_CINQ, "foreach ($c in @()) {"), (NDL_COPY, "[System.IO.File]::Copy($src, $dst, $true)")])),
+        (".acl.sddl", mutant_multi("course-acl-sddl", [SANS_TEST, SANS_EXCL_BYTES])),
+        (".pose.txt", mutant_multi("course-pose-txt", [SANS_TEST, SANS_EXCL_BYTES])),
+        (".tmp", mutant_multi("course-tmp", [SANS_TEST, SANS_EXCL_OPEN])),
+        (".rollback.tmp", mutant_multi("course-rollback-tmp", [SANS_TEST, SANS_EXCL_OPEN])),
+    ]
+    for annex, mp in m_course:
+        d, cfg = setup("c52-course" + annex, raw)
+        bdir = os.path.join(d, "backup")
+        n_win = collides(bdir, annex)
+        if annex == ".rollback.tmp":
+            rc, out = run(retour_args(d, raw), tool=mp)
+            alle_au_bout = rc == 1 and RESTAURE in out
+            cible = raw
+        else:
+            rc, out = run(apply_args(d, raw), tool=mp)
+            alle_au_bout = rc == 0 and "EFFECTUE : web.config modifie" in out
+            cible = new_raw
+        check("C52", "course simulee %s : sans test ni creation exclusive, l execution va au bout (sortie %d)" % (annex, rc),
+              alle_au_bout, out[-400:])
+        check("C52", "MUTANT course %s : tue (le fichier etranger est ecrase ou retire : %d/%d intactes)" % (annex, intactes(bdir, annex), n_win),
+              intactes(bdir, annex) == n_win - 1 and read(cfg) == cible)
+
+    # ---------------- C53 : temoin unitaire des quatre primitives, extraites du texte de l outil (jamais
+    # une copie qui derivait), et des appels qu elles remplacent, mesures sur l hote.
+    i0, i1 = tool_txt.index("function New-FileBytes("), tool_txt.index("function Check-Name(")
+    helpers = tool_txt[i0:i1]
+    assert helpers.isascii() and "function New-FileText(" in helpers and "function Copy-NewFile(" in helpers and "function Open-NewFile(" in helpers
+    hdir = os.path.join(BENCH, "c53-primitives")
+    os.makedirs(hdir)
+    runner = os.path.join(hdir, "runner.ps1")
+    open(runner, "w", encoding="utf-8", newline="").write(HELPERS_RUNNER)
+
+    def primitives(tag, src):
+        sub = os.path.join(hdir, tag)
+        os.makedirs(sub)
+        p1 = os.path.join(hdir, tag + "-primitives.ps1")
+        open(p1, "w", encoding="utf-8", newline="").write(src)
+        rc, out = ps(["-File", runner, "-Helpers", p1, "-Dir", sub])
+        kv = dict(m.groups() for m in re.finditer(r"^([a-z][0-9]+_[a-z0-9_]+)=(.*?)\r?$", out, re.M))
+        return rc, out, kv
+
+    EXP_PRIM = {
+        "r1_new_text_cree": "passe|61-62-63",
+        "r2_new_text_utf8": "passe|C3-A9-E2-82-AC",
+        "r3_new_text_sur_existant": "refus|41-41",
+        "r4_new_bytes_sur_existant": "refus|41-41",
+        "r5_copy_new_copie": "passe|53-53",
+        "r6_copy_new_sur_existant": "refus|41-41|53-53",
+        "r7_open_new_sur_existant": "refus|41-41",
+        "r8_open_new_flux": "passe|01-02-03",
+        "r9_open_new_exclusif": "refus|",
+        "w1_writeall_text_sur_existant": "42-42",
+        "w2_writeall_bytes_sur_existant": "42-42",
+        "w3_copy_item_sur_existant": "passe|53-53",
+        "w4_file_copy_sans_ecrasement": "refus|41-41",
+    }
+    rc, out, kv = primitives("reference", helpers)
+    check("C53", "primitives : le temoin unitaire tourne sous Windows PowerShell 5.1", rc == 0 and "edition Desktop 5.1." in out, out[:300])
+    for k, v in EXP_PRIM.items():
+        check("C53", "primitives et appels remplaces, %s : %s" % (k, v), kv.get(k) == v, (kv.get(k) or "") + " :: " + out[-200:])
+    MUT_PRIM = [
+        ("create-new", "CreateNew", "Create", 2, {"r3_new_text_sur_existant", "r4_new_bytes_sur_existant", "r7_open_new_sur_existant"}),
+        ("copie-ecrasement", "[System.IO.File]::Copy($src, $dst, $false)", "[System.IO.File]::Copy($src, $dst, $true)", 1, {"r6_copy_new_sur_existant"}),
+        ("ouverture-partage", "[System.IO.FileShare]::None)\n}", "[System.IO.FileShare]::ReadWrite)\n}", 1, {"r9_open_new_exclusif"}),
+    ]
+    for label, ndl, rep, fois, touches in MUT_PRIM:
+        assert helpers.count(ndl) == fois, "cible du mutant unitaire %s : %d occurrence(s), %d attendue(s)" % (label, helpers.count(ndl), fois)
+        rc, out, kv = primitives("mut-" + label, helpers.replace(ndl, rep))
+        bascules = {k for k in EXP_PRIM if kv.get(k) != EXP_PRIM[k]}
+        check("C53", "MUTANT primitives-%s : tue (%d cle(s) basculent : %s)" % (label, len(bascules), ", ".join(sorted(bascules))),
+              rc == 0 and bascules == touches, "basculees : %s :: %s" % (sorted(bascules), out[-300:]))
+
     # ---------------- environnement herite degrade (joue seulement s il se presente) :
     # Get-Acl ou Set-Acl introuvable => refus avant lecture, rien d ecrit.
     if ctx == "degrade":
@@ -854,6 +1178,22 @@ if __name__ == "__main__":
     # Tue = sortie differente du refus 2 qu attend le temoin de ce cas sur l outil NON mute (0, 1 ou un
     # plantage : le banc voit les trois) ; une sortie 2 venant d une AUTRE garde laisse le mutant
     # survivre. Le temoin fixe aussi le motif de refus de la garde visee (revue NanoClaw du 16/12, point 1).
+    # La nature de la sortie est gardee et rendue en fin de banc (INFO MUTANTS) : un mutant tue par un
+    # plantage ou par un arret piege prouve que le banc voit la garde absente, pas que la pose continue
+    # sans elle (reserve po-2023 du 17/12).
+    def sortie(rc, out):
+        if rc == 0:
+            return "sortie 0 : execution menee au bout"
+        if rc == 1:
+            if "ARRET INATTENDU" in out:
+                return "sortie 1 : arret piege (ARRET INATTENDU)"
+            if any(k in out for k in ("CategoryInfo", "FullyQualifiedErrorId", "ParserError")):
+                return "sortie 1 : entree d erreur PowerShell non piegee"
+            return "sortie 1 : autre arret annonce"
+        return "sortie %d" % rc
+
+    kinds = {}
+
     def a_sha(d, r):
         a = base_args(d, r); set_opt(a, "-ExpectedSha", "0" * 64); return a
 
@@ -891,13 +1231,21 @@ if __name__ == "__main__":
         mp = mutant(label, ndl, rep)
         d, cfg = setup("m-" + label, rawx, marker=marker)
         rc, out = run(argsf(d, rawx), tool=mp)
+        kinds[label] = sortie(rc, out)
         check(case, "MUTANT %s : tue (sortie %d au lieu du refus 2)" % (label, rc), rc != 2, out[-300:])
         check(case, "MUTANT %s : le fichier est l original ou le resultat attendu, rien d autre" % label,
               read(cfg) in (rawx, new_raw, hsts_new, new30))
 
     npass = sum(1 for _, _, ok, _ in results if ok)
-    nmut = sum(1 for c, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
-    nmut_total = len(MUT) + 8 + (1 if ctx == "degrade" else 0)
+    n_mut_checks = sum(1 for _, n, _, _ in results if n.startswith("MUTANT") and ": tue (" in n)
+    nmut = sum(1 for _, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
+    nmut_total = len(MUT) + 8 + 12 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3)
+    assert n_mut_checks == nmut_total, "denominateur des mutants : %d tues-comptes pour %d attendus" % (n_mut_checks, nmut_total)
+    groupes = {}
+    for lab, k in kinds.items():
+        groupes.setdefault(k, []).append(lab)
+    for k, labs in sorted(groupes.items()):
+        print("INFO MUTANTS %s : %d (%s)" % (k, len(labs), ", ".join(labs)))
     print("\nBANC: %d/%d assertions OK | %d cas | mutants tues %d/%d | environnement herite : %s"
           % (npass, len(results), len(cases), nmut, nmut_total, ctx))
     for case, name, ok, detail in results:

@@ -38,6 +38,13 @@
   leur remise est tentee et son resultat ecrit (sortie 1). La sortie distingue un descripteur
   illisible d un descripteur different, et nomme le fichier du descripteur d origine chaque fois
   que les droits ne sont pas remis.
+  Aucun fichier de la pose n est jamais ecrase : sauvegarde, descripteur d origine, fiche de pose et
+  les deux temporaires portent le meme horodatage, teste sur ses cinq noms ; chacun est cree par un
+  appel exclusif (refus si le nom est deja pris), qui tient aussi si le fichier apparait entre le
+  test et la creation. Collision presente au debut : refus avant toute ecriture (exit 2), fichier
+  nomme. Nom pris ensuite : la sauvegarde et les deux annexes s arretent en refus 2 (sauvegarde
+  deja creee conservee pour une annexe) ; la temporaire s arrete en echec d ecriture annonce
+  (sortie 1, fichier intact). Dans tous les cas le fichier etranger n est ni ecrase ni retire.
   Etat apres une tentative de remplacement (ecriture ou retour arriere) : le fichier est relu, avec au
   plus 5 nouvelles tentatives espaces de 500 ms (acces refuse ou verrou transitoire) ; tant que cette
   lecture n a pas reussi, un arret annonce ETAT INDETERMINE avec l adresse de la sauvegarde et celle du
@@ -126,6 +133,24 @@ function Refuse([string]$msg, [int]$code = 2) {
     'REFUSE (' + $code + ') : ' + $msg
     '=> rien n a ete ecrit'
     exit $code
+}
+# Creation EXCLUSIVE (contre-revue po-2023 du 17/12) : rien de la pose n ecrase jamais un fichier
+# existant. Sauvegarde, annexes et temporaires du dossier de sauvegarde sont creees par des appels qui
+# refusent un nom deja pris (File.Copy sans ecrasement, FileMode CreateNew), en un seul geste du systeme :
+# le test d existence qui precede n est qu un refus lisible, pas la garde. Une ecriture par WriteAllText
+# ou WriteAllBytes ecrase ; Copy-Item ecrase aussi un fichier ordinaire deja present.
+function New-FileBytes([string]$p, [byte[]]$b) {
+    $f = [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+    try { $f.Write($b, 0, $b.Length) } finally { $f.Close() }
+}
+function New-FileText([string]$p, [string]$t) {
+    New-FileBytes $p ((New-Object System.Text.UTF8Encoding($false)).GetBytes($t))
+}
+function Copy-NewFile([string]$src, [string]$dst) {
+    [System.IO.File]::Copy($src, $dst, $false)
+}
+function Open-NewFile([string]$p) {
+    [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
 }
 function Check-Name([string]$n) {
     if (-not $n -or $n -cne $n.Trim()) { Refuse '-Name est vide ou porte un espace au debut ou a la fin' 2 }
@@ -356,19 +381,32 @@ if (-not (Test-Path -LiteralPath $BackupDir)) { New-Item -ItemType Directory -Pa
 if (-not (Test-Path -LiteralPath $BackupDir -PathType Container)) { Refuse '-BackupDir n est pas un dossier' 2 }
 $stamp = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHHmmssZ')
 $bak = Join-Path $BackupDir ('web.config.' + $stamp + '.bak')
-if (Test-Path -LiteralPath $bak) { Refuse 'une sauvegarde du meme nom existe deja' 2 }
+$sddlFile = Join-Path $BackupDir ('web.config.' + $stamp + '.acl.sddl')
+$poseFile = Join-Path $BackupDir ('web.config.' + $stamp + '.pose.txt')
+# Noms tmpPose / tmpRetour et non tmp / tmp2 : au niveau du script, $script:Tmp et $tmp sont LA MEME
+# variable (les noms sont insensibles a la casse) ; remettre l appartenance a vide vidait le chemin.
+$tmpPose = Join-Path $BackupDir ('web.config.' + $stamp + '.tmp')
+$tmpRetour = Join-Path $BackupDir ('web.config.' + $stamp + '.rollback.tmp')
+# Les CINQ noms de l horodatage sont testes, pas seulement la sauvegarde : un .bak absent ne dit pas
+# que l horodatage est libre, et une annexe ou une temporaire restee la serait ecrasee (contre-revue
+# po-2023 du 17/12). La garde reelle est la creation exclusive qui suit.
+foreach ($c in @($bak, $sddlFile, $poseFile, $tmpPose, $tmpRetour)) {
+    if (Test-Path -LiteralPath $c) { Refuse ('un fichier de la pose du meme horodatage existe deja, rien n est ecrase : ' + $c) 2 }
+}
 $nowBytes = [System.IO.File]::ReadAllBytes($cfg)
 if ([System.Convert]::ToBase64String($nowBytes) -ne [System.Convert]::ToBase64String($oldBytes)) { Refuse 'web.config a change pendant l analyse - relancer' 2 }
-Copy-Item -LiteralPath $cfg -Destination $bak
+$stepErr = ''
+try { Copy-NewFile $cfg $bak } catch { $stepErr = $_.Exception.Message }
+if ($stepErr) { Refuse ('sauvegarde non creee (nom deja pris ou dossier non inscriptible) : ' + $stepErr) 2 }
+$script:Bak = $bak
 if ((Sha $bak) -cne $origSha) { Refuse 'sauvegarde non identique a l original' 2 }
 'sauvegarde : ' + $bak + ' | sha256 ' + $origSha + ' (identique a l original)'
 
 $desc0 = Get-FileDescriptor -Path $cfg
-$sddlFile = Join-Path $BackupDir ('web.config.' + $stamp + '.acl.sddl')
-[System.IO.File]::WriteAllText($sddlFile, $desc0.Sddl, (New-Object System.Text.UTF8Encoding($false)))
-$script:Bak = $bak
+$stepErr = ''
+try { New-FileText $sddlFile $desc0.Sddl } catch { $stepErr = $_.Exception.Message }
+if ($stepErr) { Refuse ('descripteur d origine non cree (nom deja pris) : ' + $stepErr + ' | sauvegarde conservee : ' + $bak) 2 }
 $script:Sddl = $sddlFile
-$poseFile = Join-Path $BackupDir ('web.config.' + $stamp + '.pose.txt')
 $poseTxt = @(
     'outil            : ' + (Split-Path -Leaf $PSCommandPath) + ' sha256 ' + (Sha $PSCommandPath)
     'feu_vert         : ' + $GreenLight
@@ -381,18 +419,22 @@ $poseTxt = @(
     'valeur_apres     : sha256 ' + $valNewSha
     'sauvegarde       : ' + $bak
 ) -join "`r`n"
-[System.IO.File]::WriteAllText($poseFile, $poseTxt + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+$stepErr = ''
+try { New-FileText $poseFile ($poseTxt + "`r`n") } catch { $stepErr = $_.Exception.Message }
+if ($stepErr) { Refuse ('fiche de pose non creee (nom deja pris) : ' + $stepErr + ' | sauvegarde conservee : ' + $bak) 2 }
 'droits avant : ' + $desc0.RuleCount + ' entree(s) (' + $desc0.ExplicitCount + ' explicite(s)), proprietaire ' + $desc0.Owner + ', empreinte ' + $desc0.Sha256.Substring(0, 16)
 
-$tmp = Join-Path $BackupDir ('web.config.' + $stamp + '.tmp')
-$script:Tmp = $tmp
+# La temporaire n est dite a cette execution (donc retirable) qu APRES sa creation exclusive reussie.
+$script:Tmp = ''
 $writeErr = ''
 try {
-    [System.IO.File]::WriteAllBytes($tmp, $newBytes)
+    $tf = Open-NewFile $tmpPose
+    $script:Tmp = $tmpPose
+    try { $tf.Write($newBytes, 0, $newBytes.Length) } finally { $tf.Close() }
     $script:Written = 'indetermine-pose'
-    Invoke-FileReplacePreservingDescriptor -TempFile $tmp -Path $cfg -Descriptor0 $desc0
+    Invoke-FileReplacePreservingDescriptor -TempFile $tmpPose -Path $cfg -Descriptor0 $desc0
 } catch { $writeErr = $_.Exception.Message }
-if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+if ($script:Tmp -and (Test-Path -LiteralPath $tmpPose)) { Remove-Item -LiteralPath $tmpPose -Force -ErrorAction SilentlyContinue }
 $script:Tmp = ''
 $after = Read-BytesAfterAttempt $cfg
 if ($script:Relance -gt 0) { 'relecture apres la tentative d ecriture : reussie a l essai ' + ($script:Relance + 1) + ' (acces refuse ou verrou transitoire)' }
@@ -430,15 +472,18 @@ if (-not $contentOk -or -not $descOk) {
         exit 1
     }
     'restauration de la sauvegarde (meme chemin : remplacement atomique puis droits remis)...'
-    $tmp2 = Join-Path $BackupDir ('web.config.' + $stamp + '.rollback.tmp')
-    $script:Tmp = $tmp2
     $rbErr = ''
     try {
-        Copy-Item -LiteralPath $bak -Destination $tmp2
+        # Meme regle pour la temporaire du retour arriere : le texte de la sauvegarde est lu AVANT la
+        # creation exclusive, et la temporaire n est dite a cette execution qu une fois creee.
+        $rbTmpBytes = [System.IO.File]::ReadAllBytes($bak)
+        $tf = Open-NewFile $tmpRetour
+        $script:Tmp = $tmpRetour
+        try { $tf.Write($rbTmpBytes, 0, $rbTmpBytes.Length) } finally { $tf.Close() }
         $script:Written = 'indetermine-retour'
-        Invoke-FileReplacePreservingDescriptor -TempFile $tmp2 -Path $cfg -Descriptor0 $desc0
+        Invoke-FileReplacePreservingDescriptor -TempFile $tmpRetour -Path $cfg -Descriptor0 $desc0
     } catch { $rbErr = $_.Exception.Message }
-    if (Test-Path -LiteralPath $tmp2) { Remove-Item -LiteralPath $tmp2 -Force -ErrorAction SilentlyContinue }
+    if ($script:Tmp -and (Test-Path -LiteralPath $tmpRetour)) { Remove-Item -LiteralPath $tmpRetour -Force -ErrorAction SilentlyContinue }
     $script:Tmp = ''
     $rbBytes = Read-BytesAfterAttempt $cfg
     if ($script:Relance -gt 0) { 'relecture apres le retour arriere : reussie a l essai ' + ($script:Relance + 1) + ' (acces refuse ou verrou transitoire)' }
