@@ -133,6 +133,24 @@ updates:
       # VDS.RDF (parsing, used elsewhere in the same file), its bump is a MINOR, and
       # RDFSharp.RDFResource is the type our code PASSES, not the one that moved. Pinning it
       # would have been an over-pin bought on a mis-attribution.
+      # CsvHelper 33.1.0 -> 34.1.0 is a major API rewrite, not a version bump. MEASURED on #2605
+      # (head 31689527, run 49232911439, jobs build (Debug)/(Release) and behaviour, 2026-12-14):
+      # the 34.1.0 assembly documents zero `CsvHelper.Configuration` type where 33.1.0 has the
+      # whole namespace (CsvConfiguration, ClassMap<T>, TypeConversion are gone), so every
+      # project bumping it fails to compile -- 28 errors CS0234/CS0246/CS0311. Reproduced
+      # locally on master a4371887 (17/12): CsvHelper 34.1.0 alone gives the same 28 errors.
+      # Decision (ai-01, pool P24-126, #458 16/12 12:17Z): CsvHelper 34 only bumps with the
+      # mapping proof -- CSV tests green AND an unchanged witness render. semver-major only:
+      # 33.x patches keep flowing.
+      - dependency-name: "CsvHelper"
+        update-types: ["version-update:semver-major"]
+      # System.Management 10.0.14 -> 11.0.1 (major) declares no support for net9.0-windows.
+      # MEASURED on #2605 (run 49232911439, the other packages bumped, CsvHelper excluded): the
+      # build still passes but emits 8 TFM-support warnings ("System.Management 11.0.1 doesn't
+      # support net9.0-windows", plus its transitive System.CodeDom 11.0.1) where master builds
+      # with 0 warning. semver-major only, until the projects move to net10.
+      - dependency-name: "System.Management"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(deps)"
       include: "scope"
