@@ -478,16 +478,32 @@ def mindmap_block(html, lang):
     return None
 
 
+def _require_legend(lang, legend, where):
+    """All eight relation verbs, each non-empty — or a refusal that names the
+    gap. Added 17/12 on po-2023's reserve (c.7784536636, #2618): a wrapper
+    whose `verbs` block was absent or short yielded a legend of fewer keys,
+    `site_glossary` then left the missing pairs out without a word, so a paid
+    pass could leave without the terms it was meant to pin — and with the
+    French verbs missing, the legend detection itself was skewed."""
+    missing = [k for k in LEGEND_KEYS if not (legend.get(k) or "").strip()]
+    assert not missing, (f"{lang}: legend incomplete — {len(LEGEND_KEYS) - len(missing)} of "
+                         f"{len(LEGEND_KEYS)} relation verbs, missing: {', '.join(missing)} "
+                         f"({where})")
+
+
 def mindmap_terms(lang, root=None):
     """`{'legend': {key: label}, 'subject': label or None}` as `lang`'s own
     mind map carries them. `FileNotFoundError` names the wrapper: a run that
-    needs the terms and cannot read them must say so, not translate without."""
+    needs the terms and cannot read them must say so, not translate without.
+    The eight relation verbs are required: a wrapper that lacks one is refused
+    here, at load, never half-read."""
     path = os.path.join(root or REPO_ROOT, MINDMAP_WRAPPER.format(lang=lang))
     block = mindmap_block(open(path, encoding="utf-8").read(), lang)
     assert block, f"no {lang} block in MM_UI: {MINDMAP_WRAPPER.format(lang=lang)}"
     verbs = re.search(r"\bverbs\s*:\s*\{([^}]*)\}", block, re.S)
     pairs = dict(re.findall(r"'(\w+)'\s*:\s*'((?:[^'\\]|\\.)*)'", verbs.group(1))) if verbs else {}
     legend = {k: re.sub(r"\\(.)", r"\1", pairs[k]) for k in LEGEND_KEYS if k in pairs}
+    _require_legend(lang, legend, MINDMAP_WRAPPER.format(lang=lang))
     return {"legend": legend, "subject": _js_string(block, "legendSummary")}
 
 
@@ -540,20 +556,26 @@ def site_glossary(fr_cell, langs, legend_on, terms, names):
     Returns `{lang: {'subject': str|None, 'legend': {French: target},
     'cards': {French: target|None}}}`, each part only when it applies — `{}`
     when the cell cites nothing.
+
+    When the legend is pinned (`legend_on`), the source and the target legend
+    must each carry the eight keys: a short one is refused, never pinned
+    partly (po-2023's reserve, c.7784536636, #2618).
     """
     fr = _cite_text(fr_cell)
     by_form = {n.replace("’", "'"): n for n in names}
     cards = [by_form[s] for s in re.findall(r"«\s*([^«»]+?)\s*»", fr) if s in by_form]
-    fr_legend = terms.get("fr", {}).get("legend", {})
+    fr_legend = (terms.get("fr") or {}).get("legend") or {}
+    if legend_on:
+        _require_legend("fr", fr_legend, "site_glossary, French source legend")
     out = {}
     for lang in langs:
         mine = terms.get(lang) or {}
         g = {}
         if legend_on:
+            _require_legend(lang, mine.get("legend") or {}, "site_glossary")
             g["subject"] = mine.get("subject")
             g["legend"] = {fr_legend[k]: mine["legend"][k] for k in LEGEND_KEYS
-                           if k in fr_legend and k in mine.get("legend", {})
-                           and mine["legend"][k] != fr_legend[k]}
+                           if mine["legend"][k] != fr_legend[k]}
         if cards:
             g["cards"] = {n: names[n].get(lang) for n in cards}
         if g:
@@ -1044,7 +1066,7 @@ def main():
             "fr": {"legend": {k: "fr" + k for k in LEGEND_KEYS}, "subject": "Sujet"},
             "en": {"legend": {k: "en" + k for k in LEGEND_KEYS}, "subject": "Subject"},
             "xx": {"legend": {k: "xx" + k for k in LEGEND_KEYS}, "subject": None},
-            "pt": {"legend": {k: "pt" + k for k in LEGEND_KEYS[:2]}, "subject": "Assunto"},
+            "pt": {"legend": {k: "pt" + k for k in LEGEND_KEYS}, "subject": "Assunto"},
         }
         fab_names = {"Carte un": {"en": "Card one", "xx": None}, "Click": {"en": "Click"}}
         fab_fr = fab_terms["fr"]["legend"]
@@ -1061,7 +1083,32 @@ def main():
                            "cards": {"Carte un": "Card one", "Click": "Click"}}, g["en"]
         assert g["xx"]["subject"] is None and g["xx"]["legend"], \
             "an absent label is said (None), never invented — and the legend is still pinned"
-        assert g["pt"]["legend"] == {fab_fr[k]: "pt" + k for k in LEGEND_KEYS[:2]}, g["pt"]["legend"]
+        assert g["pt"]["legend"] == {fab_fr[k]: "pt" + k for k in LEGEND_KEYS}, g["pt"]["legend"]
+        # A legend missing a key is refused, never pinned short (po-2023's
+        # reserve, c.7784536636, #2618): the target language, and the French
+        # source whose verbs decide the legend detection.
+        short = {l: {"legend": dict(t["legend"]), "subject": t["subject"]} for l, t in fab_terms.items()}
+        del short["en"]["legend"]["Mirrors"]
+        try:
+            site_glossary(cell, ["en"], True, short, fab_names)
+        except AssertionError as e:
+            assert "en: legend incomplete" in str(e) and "7 of 8" in str(e) \
+                and "Mirrors" in str(e), f"the guard must name the language and the missing key: {e}"
+        else:
+            raise AssertionError("an English legend missing Mirrors must be refused, not pinned short")
+        short_fr = {l: {"legend": dict(t["legend"]), "subject": t["subject"]} for l, t in fab_terms.items()}
+        del short_fr["fr"]["legend"]["Allows"]
+        try:
+            site_glossary(cell, ["en"], True, short_fr, fab_names)
+        except AssertionError as e:
+            assert "fr: legend incomplete" in str(e) and "Allows" in str(e), \
+                f"a short French legend must be refused, naming it: {e}"
+        else:
+            raise AssertionError("a French legend missing Allows must be refused")
+        # Inverse control: a cell that does not cite the legend never reads it —
+        # the same short legends still pin its cards.
+        assert site_glossary("La « Carte un ».", ["en"], False, short, fab_names) == \
+            {"en": {"cards": {"Carte un": "Card one"}}}, "the cards do not depend on the legend"
         only_cards = site_glossary("La « Carte un ».", ["en"], False, fab_terms, fab_names)
         assert only_cards == {"en": {"cards": {"Carte un": "Card one"}}}, \
             f"an entity that does not cite the legend gets its cards, and no subject: {only_cards}"
@@ -1181,6 +1228,45 @@ def main():
                 assert "Fallacies_cc.html" in str(e), f"the missing wrapper must be named: {e}"
             else:
                 raise AssertionError("a language without a wrapper must not get terms")
+            # A wrapper whose `verbs` block is short, absent, or holds an empty
+            # verb: refused at load (po-2023's reserve, c.7784536636, #2618),
+            # naming the language and every missing key — never half-read.
+
+            def write_wrap(lang, verbs_src):
+                os.makedirs(os.path.join(td, "Cards", "Fallacies", "Mindmaps", lang), exist_ok=True)
+                with open(os.path.join(td, MINDMAP_WRAPPER.format(lang=lang)), "w",
+                          encoding="utf-8", newline="") as f:
+                    f.write("var MM_UI = {\n " + lang + ": { searchPlaceholder: 'q', legendSummary: 'L'"
+                            + ("" if verbs_src is None else ", verbs: {" + verbs_src + " }")
+                            + " },\n};\n")
+
+            write_wrap("dd", ", ".join(f"'{k}': 'dd{i + 1}'" for i, k in enumerate(LEGEND_KEYS)
+                                       if k != "Mirrors"))
+            try:
+                mindmap_terms("dd", td)
+            except AssertionError as e:
+                assert "dd: legend incomplete" in str(e) and "7 of 8" in str(e) \
+                    and "Mirrors" in str(e), f"a short wrapper must be refused at load, naming it: {e}"
+            else:
+                raise AssertionError("a wrapper with 7 verbs must not yield a legend")
+            write_wrap("ee", None)
+            try:
+                mindmap_terms("ee", td)
+            except AssertionError as e:
+                assert "ee: legend incomplete" in str(e) and "0 of 8" in str(e) \
+                    and "PredatesOn" in str(e) and "IsRelatedTo" in str(e), \
+                    f"a wrapper with no verbs block must name the eight keys: {e}"
+            else:
+                raise AssertionError("a wrapper with no verbs block must not yield a legend")
+            empty_verb = {k: ("" if k == "Allows" else f"ff{i + 1}") for i, k in enumerate(LEGEND_KEYS)}
+            write_wrap("ff", ", ".join(f"'{k}': '{v}'" for k, v in empty_verb.items()))
+            try:
+                mindmap_terms("ff", td)
+            except AssertionError as e:
+                assert "ff: legend incomplete" in str(e) and "7 of 8" in str(e) and "Allows" in str(e), \
+                    f"an empty verb must count as missing: {e}"
+            else:
+                raise AssertionError("a wrapper with an empty verb must be refused at load")
         # The request: built, on the wire, and through `main`.
         payload = {"K|Title": {"en": "Bonjour"}}
         plain = build_body("gpt-5.6-sol", payload, 8192)
@@ -1306,6 +1392,57 @@ def main():
                 globals()["site_terms_for"], urllib.request.urlopen, sys.argv = \
                     real_stf, real_urlopen, argv
             assert reached == [], f"a refused run reached the transport: {reached}"
+            # The load guard on the REAL path (po-2023's reserve, c.7784536636,
+            # #2618): a repository tree whose real wrapper files carry a short
+            # legend. `main` reads the actual French wrapper, draws the terms,
+            # reads the English wrapper — and the guard stops the run before
+            # the key is read and before any transport: no stub of
+            # `site_terms_for`, the real reader, the real file.
+            bad_repo = os.path.join(td, "repo_short_en")
+            for l in ("fr", "en"):
+                os.makedirs(os.path.join(bad_repo, "Cards", "Fallacies", "Mindmaps", l), exist_ok=True)
+            with open(os.path.join(REPO_ROOT, TAXONOMY), "rb") as src, \
+                    open(os.path.join(bad_repo, TAXONOMY), "wb") as dst:
+                dst.write(src.read())  # the real taxonomy: a glossary row may cite a card
+            with open(os.path.join(REPO_ROOT, MINDMAP_WRAPPER.format(lang="fr")), "rb") as src, \
+                    open(os.path.join(bad_repo, MINDMAP_WRAPPER.format(lang="fr")), "wb") as dst:
+                dst.write(src.read())  # the real French legend: the detection runs as in a real pass
+            short_en = ("var MM_UI = {\n en: { searchPlaceholder: 'q', legendSummary: 'en label',\n"
+                        "  verbs: {" + ", ".join(f"'{k}': 'v{i + 1}'" for i, k in enumerate(LEGEND_KEYS)
+                                                 if k != "Mirrors") + " } },\n};\n")
+            with open(os.path.join(bad_repo, MINDMAP_WRAPPER.format(lang="en")), "w",
+                      encoding="utf-8", newline="") as f:
+                f.write(short_en)
+            real_root = globals()["REPO_ROOT"]
+            hits = []
+
+            def record_urlopen(req, timeout=None):
+                hits.append(req.full_url)
+                raise AssertionError("a run whose legend is short must not reach a transport")
+
+            argv = sys.argv
+            globals()["REPO_ROOT"], urllib.request.urlopen = bad_repo, record_urlopen
+            try:
+                sys.argv = ["x", "--in", tiny, "--key-path", fake_key, "--model", "gpt-5.6-sol",
+                            "--langs", "en"]
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        main()
+                except SystemExit as e:
+                    assert "refusing to translate without them" in str(e) \
+                        and "en: legend incomplete" in str(e) and "Mirrors" in str(e), \
+                        f"refused for another reason: {e}"
+                else:
+                    raise AssertionError("a paid run on a short legend must refuse")
+                sys.argv = ["x", "--in", tiny, "--dry-run", "--langs", "en"]
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                    assert main() == 0
+                assert "SITE-TERMS not drawn:" in said.getvalue() and "Mirrors" in said.getvalue(), \
+                    f"a dry run must say what it could not draw:\n{said.getvalue()}"
+            finally:
+                globals()["REPO_ROOT"], urllib.request.urlopen, sys.argv = real_root, real_urlopen, argv
+            assert hits == [], f"a run refused for a short legend reached the transport: {hits}"
         # On the real pivot, translatable rows as a whole (`select` with
         # overwrite): the controls above must have had real candidates.
         drawn, notes = site_terms_for(select(rows, set(), set(), langs, True), langs, rows)
