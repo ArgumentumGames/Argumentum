@@ -226,5 +226,43 @@ namespace Argumentum.AssetConverter.Tests
 				File.Delete(exportPath);
 			}
 		}
+
+		/// <summary>
+		/// #2581 (P24-122) : le CSV des scénarios porte la colonne <c>guid</c>, frappée une fois et
+		/// committée pour être relue en revue. Elle est en <b>dernière</b> colonne : <c>path</c> reste
+		/// la première (des instruments de test la lisent en <c>GetField(0)</c>). Chaque feuille a un
+		/// GUID canonique, distinct, non vide ; les couples path → guid sont figés par une poignée de
+		/// témoins écrits ici depuis le fichier.
+		/// </summary>
+		[Fact]
+		public void The_Csv_Carries_A_Unique_Stable_Guid_Column()
+		{
+			var csv = new HarvestCardIdsCsv(CsvPath);
+			var header = csv.ReadHeader();
+			header.Should().Contain("guid", "le CSV Scenarii porte la colonne guid");
+			header[header.Count - 1].Should().Be("guid",
+				"guid est la dernière colonne : path reste la première, lue en GetField(0) par des instruments de test");
+			header[0].Should().Be("path", "path reste la première colonne du CSV Scenarii");
+			var guids = csv.LoadColumn("guid").ToList();
+			var paths = csv.LoadColumn("path").ToList();
+			var leaves = Scenario.Load(CsvPath).Count;
+
+			leaves.Should().Be(167, "le corpus porte 167 feuilles (chemins de profondeur 3), mesuré le 17/12");
+			guids.Should().HaveCount(leaves, "une ligne du CSV par feuille");
+			paths.Should().HaveCount(leaves);
+			guids.Should().NotContain(g => string.IsNullOrWhiteSpace(g), "aucun guid vide");
+			guids.Where(g => !Guid.TryParseExact(g, "D", out _)).Should().BeEmpty(
+				"chaque guid est un GUID canonique minuscule (format D)");
+			guids.Where(g => Guid.TryParseExact(g, "D", out var parsed) && parsed.ToString("D") != g).Should().BeEmpty(
+				"le guid est écrit sous sa forme canonique, pas en majuscules ni avec accolades");
+			guids.Distinct(StringComparer.Ordinal).Count().Should().Be(leaves, "les 167 guid sont distincts");
+			paths.Distinct(StringComparer.Ordinal).Count().Should().Be(leaves, "les 167 path sont distincts");
+
+			var byPath = paths.Zip(guids, (path, guid) => (path, guid)).ToDictionary(p => p.path, p => p.guid, StringComparer.Ordinal);
+			byPath["1.1.1"].Should().Be("e4d93cfd-9c3c-4beb-89cd-dd20d19c8d45", "témoin path → guid, lui depuis le CSV");
+			byPath["1.1.2"].Should().Be("8f1fee5f-edd7-482c-b2c3-62b80eb71adf");
+			byPath["4.1.1"].Should().Be("e6c5a4b1-8f47-4053-bf81-5268ef8128c4");
+			byPath["7.3.5"].Should().Be("2f3fa8a4-29a4-4966-86e5-9521a699c556");
+		}
 	}
 }
