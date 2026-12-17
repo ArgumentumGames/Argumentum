@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 30 cases, std-lib only.
+"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 34 cases, std-lib only.
 
-Run without argument: the 30 cases. Run with --self-test: the file turns
+Run without argument: the 34 cases. Run with --self-test: the file turns
 against the tool with 15 mutants (scope widened to deleted entities or types,
 dimensions of another zone counted, every dimension row taken for a language,
 publication forced, the publication state ignored on the GUID key, a name key
@@ -874,6 +874,186 @@ class Export(Shared, unittest.TestCase):
         # The application counts are REPORTED (1 013 entities, 3 GUIDs in common), not measured
         # here: only their arithmetic is checked, never presented as a measurement of production.
         self.assertEqual(1013 - len(origin['guids_kept_from_the_fixture']), 1010)
+
+    def test_28_pk_of_the_committed_exports_matches_the_csv(self):
+        """P24-121 (#2581): every block of the two committed exports carries its `Pk`, and the
+        distinct keys equal the CSV keys. Figures written by hand: 11264 blocks / 1408 keys for
+        Fallacies, 1784 blocks / 223 keys for Virtues (measured 17/12 on the regenerated files)."""
+        out = run('pk')
+        self.assertEqual(out.returncode, 0, out.stderr)
+        report = json.loads(out.stdout)
+        self.assertTrue(report['ok'])
+        fallacies, virtues = report['fallacies'], report['virtues']
+        self.assertEqual(
+            (fallacies['blocks'], fallacies['entities'], fallacies['distinct_keys_in_export'],
+             fallacies['keys_in_csv'], fallacies['distinct_keys_in_csv']),
+            (11264, 1408, 1408, 1408, 1408))
+        self.assertEqual(
+            (virtues['blocks'], virtues['entities'], virtues['distinct_keys_in_export'],
+             virtues['keys_in_csv'], virtues['distinct_keys_in_csv']),
+            (1784, 223, 223, 223, 223))
+        for name in ('fallacies', 'virtues'):
+            block = report[name]
+            self.assertEqual(
+                (block['blocks_without_the_key'], block['blocks_with_an_empty_key'],
+                 block['blocks_with_the_null_marker'], block['blocks_with_the_empty_marker'],
+                 block['entities_whose_key_differs_across_languages'],
+                 block['keys_only_in_export'], block['keys_only_in_csv'],
+                 block['empty_keys_in_csv'], block['duplicate_keys_in_csv']),
+                (0, 0, 0, 0, 0, [], [], 0, 0), name)
+        # The ends of each key range, read in the exported file itself: 0..1407 and 0..222.
+        for taxo, last in (('fallacies', '1407'), ('virtues', '222')):
+            cfg = m.KEYED_TAXONOMIES[taxo]
+            items = m.read_blocks(cfg['xml'], cfg['type'])
+            exported = {block['Pk'] for blocks in items.values() for block in blocks.values()}
+            self.assertIn('0', exported, taxo)
+            self.assertIn(last, exported, taxo)
+            self.assertEqual(len(exported), cfg['entities'], taxo)
+
+    def pk_xml(self, entries, type_name='Fallacy'):
+        """entries: {tail: key or {language: key or None}}; the `Pk` element is written with
+        that text on each block, or left out when the value is None."""
+        parts = ['<?xml version="1.0" encoding="utf-8"?>', '<SexyContentData>']
+        for tail, key in entries.items():
+            for language in m.LANGS:
+                value = key.get(language) if isinstance(key, dict) else key
+                parts.append('<Entity Type="%s"><Guid>%s</Guid><Language>%s</Language>'
+                             '<Name>Nom</Name>' % (type_name, guid(tail), language))
+                if value is not None:
+                    parts.append('<Pk>%s</Pk>' % value)
+                parts.append('</Entity>')
+        parts.append('</SexyContentData>')
+        return ''.join(parts)
+
+    def pk_files(self, directory, entries, keys, type_name='Fallacy', header='PK'):
+        xml = directory / 'export.xml'
+        xml.write_text(self.pk_xml(entries, type_name), encoding='utf-8')
+        table = directory / 'taxonomy.csv'
+        with open(table, 'w', encoding='utf-8', newline='') as handle:
+            handle.write(header + ',text_fr\r\n')
+            for key in keys:
+                handle.write('%s,texte\r\n' % key)
+        return xml, table
+
+    def test_29_pk_reports_each_failure(self):
+        """Each way the key can go wrong is counted and named; a healthy pair is ok."""
+        with tempfile.TemporaryDirectory() as raw:
+            directory = pathlib.Path(raw)
+            entries = {'0001': '10', '0002': '20'}
+            xml, table = self.pk_files(directory, entries, ['10', '20'])
+            items = m.read_blocks(xml, 'Fallacy')
+            keys = m.csv_keys(table, 'PK')
+            healthy = m.pk_report(items, keys, 2)
+            self.assertTrue(healthy['ok'])
+            self.assertEqual(
+                (healthy['blocks'], healthy['entities'], healthy['distinct_keys_in_export'],
+                 healthy['blocks_without_the_key']),
+                (16, 2, 2, 0))
+            cmd = run('pk', '--xml', 'fallacies=%s' % xml, '--csv', 'fallacies=%s' % table,
+                      '--expected', 'fallacies=2')
+            self.assertEqual(cmd.returncode, 0, cmd.stdout + cmd.stderr)
+
+            cases = {
+                'missing element on one block': (
+                    self.pk_xml({'0001': {lang: ('10' if lang != 'ru-RU' else None)
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'blocks_without_the_key': 1, 'ok': False}),
+                'empty element on one block': (
+                    self.pk_xml({'0001': {lang: ('10' if lang != 'ru-RU' else '')
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'blocks_with_an_empty_key': 1, 'ok': False}),
+                'null marker on one block': (
+                    self.pk_xml({'0001': {lang: ('10' if lang != 'ru-RU' else '[]')
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'blocks_with_the_null_marker': 1, 'ok': False}),
+                'empty marker on one block': (
+                    self.pk_xml({'0001': {lang: ('10' if lang != 'ru-RU' else '[""]')
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'blocks_with_the_empty_marker': 1, 'ok': False}),
+                'two keys on the languages of one entity': (
+                    self.pk_xml({'0001': {lang: ('10' if lang != 'ru-RU' else '99')
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'entities_whose_key_differs_across_languages': 1,
+                     'keys_only_in_export': ['99'], 'ok': False}),
+                'key in the export, absent from the CSV': (
+                    self.pk_xml({'0001': '10', '0002': '30'}),
+                    ['10', '20'], 2,
+                    {'keys_only_in_export': ['30'], 'keys_only_in_csv': ['20'], 'ok': False}),
+                'key in the CSV, absent from the export': (
+                    self.pk_xml({'0001': '10', '0002': '20'}),
+                    ['10', '20', '40'], 2,
+                    {'keys_only_in_csv': ['40'], 'ok': False}),
+                'empty key in the CSV': (
+                    self.pk_xml({'0001': '10', '0002': '20'}),
+                    ['10', '20', ''], 2,
+                    {'empty_keys_in_csv': 1, 'ok': False}),
+                'duplicate key in the CSV': (
+                    self.pk_xml({'0001': '10', '0002': '20'}),
+                    ['10', '20', '10'], 2,
+                    {'duplicate_keys_in_csv': 1, 'ok': False}),
+                'entity count other than expected': (
+                    self.pk_xml({'0001': '10', '0002': '20'}),
+                    ['10', '20'], 3,
+                    {'entities_match_expected_count': False, 'ok': False}),
+            }
+            for label, (text, key_list, expected, want) in cases.items():
+                with self.subTest(label):
+                    xml.write_text(text, encoding='utf-8')
+                    with open(table, 'w', encoding='utf-8', newline='') as handle:
+                        handle.write('PK,text_fr\r\n')
+                        for key in key_list:
+                            handle.write('%s,texte\r\n' % key)
+                    report = m.pk_report(m.read_blocks(xml, 'Fallacy'), m.csv_keys(table, 'PK'), expected)
+                    self.assertFalse(report['ok'], label)
+                    for field, value in want.items():
+                        self.assertEqual(report[field], value, (label, field))
+                    cmd = run('pk', '--xml', 'fallacies=%s' % xml, '--csv', 'fallacies=%s' % table,
+                              '--expected', 'fallacies=%d' % expected)
+                    self.assertEqual(cmd.returncode, 1, label)
+                    self.assertFalse(json.loads(cmd.stdout)['ok'], label)
+
+    def test_30_pk_readers_refuse_bad_input(self):
+        """Wrong type, missing key column, missing file, incomplete languages, unknown
+        taxonomy name: each is exit 1 with the cause on stderr, never a silent pass."""
+        with tempfile.TemporaryDirectory() as raw:
+            directory = pathlib.Path(raw)
+            xml, table = self.pk_files(directory, {'0001': '10', '0002': '20'}, ['10', '20'])
+            with self.assertRaises(ValueError):
+                m.read_blocks(xml, 'Virtue')                       # a Fallacy block under Virtue
+            wrong = directory / 'wrong.xml'
+            wrong.write_text(self.pk_xml({'0001': '10'}, 'Rule'), encoding='utf-8')
+            with self.assertRaises(ValueError):
+                m.read_blocks(wrong, 'Fallacy')
+            with self.assertRaises(ValueError):
+                m.csv_keys(table, 'pk')                            # header is PK, not pk
+            with self.assertRaises(ValueError):
+                m.csv_keys(directory / 'absent.csv', 'PK')
+            incomplete = directory / 'short.xml'
+            text = self.pk_xml({'0001': '10', '0002': '20'})
+            cut = text.index('<Entity', text.index('<Guid>%s</Guid><Language>pt-BR' % guid('0002')))
+            incomplete.write_text(text[:cut] + '</SexyContentData>', encoding='utf-8')
+            with self.assertRaises(ValueError):
+                m.read_blocks(incomplete, 'Fallacy')
+            out = run('pk', '--xml', 'fallacies=%s' % xml, '--csv', 'fallacies=%s' % table,
+                      '--expected', 'fallacies=2')
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            wrong_count = run('pk', '--xml', 'fallacies=%s' % xml, '--csv', 'fallacies=%s' % table,
+                              '--expected', 'fallacies=3')
+            self.assertEqual(wrong_count.returncode, 1)
+            self.assertFalse(json.loads(wrong_count.stdout)['fallacies']['entities_match_expected_count'])
+            bad_count = run('pk', '--expected', 'fallacies=x')
+            self.assertEqual(bad_count.returncode, 1)
+            self.assertIn('not an integer', bad_count.stderr)
+            bad = run('pk', '--xml', 'unknown=%s' % xml)
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn('unknown taxonomy', bad.stderr)
+            missing = run('pk', '--xml', 'fallacies=%s' % (directory / 'absent.xml'))
+            self.assertEqual(missing.returncode, 1)
 
     def test_26_self_test_exit_codes(self):
         """The process itself: 0 when every mutant is killed, 1 when one survives."""

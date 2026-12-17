@@ -10,13 +10,18 @@ All four commands work offline:
   keys     key statistics of the committed XML export, and where its GUIDs come
            from (kept from the 2021 import file, or derived from a CSV path).
            No rowset needed.
+  pk       check the join key `Pk` the export writes on every block of every
+           level-1 entity (Fallacies 1408, Virtues 223) against the keys of the
+           CSV: same distinct set, one value per entity on all its languages,
+           no block missing it. No rowset needed (#2581, P24-121).
   report   compare the rowsets with the export and print the counts the import
            plan depends on. With --lists, also write the entity lists.
   compare  tell whether two rowset directories hold the same rows.
 
 Exit codes. report: 0 report printed, 1 inconsistent or unreadable input,
 2 nothing measured (no entity of the type in the application). compare:
-0 identical, 3 rows differ, 1 inconsistent input. sql and keys: 0, or 1
+0 identical, 3 rows differ, 1 inconsistent input. pk: 0 every key check holds,
+1 a check fails or the input is unreadable. sql and keys: 0, or 1
 (2 only for an unknown argument, by the command line parser).
 
 Names are compared as Unicode strings in Python. The SQL Server collation is
@@ -255,14 +260,14 @@ def key_stats(counter):
 
 # ---------------------------------------------------------------- export
 
-def read_export(path):
+def read_blocks(path, type_name=TYPE_NAME):
     """guid -> language -> {element: text}. Strict: any surprise raises ValueError."""
     root = ET.parse(path).getroot()
     if root.tag != 'SexyContentData':
         raise ValueError('XML root is %r, expected SexyContentData' % root.tag)
     items = collections.defaultdict(dict)
     for node in root:
-        if node.tag != 'Entity' or node.get('Type') != TYPE_NAME:
+        if node.tag != 'Entity' or node.get('Type') != type_name:
             raise ValueError('unexpected element under the root: %s' % node.tag)
         language = node.findtext('Language')
         if language not in LANGS:
@@ -277,6 +282,11 @@ def read_export(path):
     if not items or any(sorted(blocks) != sorted(LANGS) for blocks in items.values()):
         raise ValueError('empty export, or an entity without all %d languages' % len(LANGS))
     return dict(items)
+
+
+def read_export(path):
+    """The Fallacy export: guid -> language -> {element: text}."""
+    return read_blocks(path, TYPE_NAME)
 
 
 def fr_names(items):
@@ -317,6 +327,92 @@ def guid_origin(items, fixture_path=None, csv_path=None):
         ('csv_paths', len(paths)),
         ('guids_derived_from_a_csv_path', len(derived & guids)),
         ('guids_of_neither_origin', sorted(guids - kept - derived)),
+    ])
+
+
+# The two taxonomies whose export writes the join key `Pk` (#2581, P24-121), with the key
+# column of their CSV and the entity count the export must hold. Scenarii waits for the `guid`
+# column of P24-122; Rules carries no key.
+KEYED_TAXONOMIES = collections.OrderedDict([
+    ('fallacies', {
+        'xml': XML,
+        'csv': CSV,
+        'type': 'Fallacy',
+        'column': 'PK',
+        'entities': 1408,
+    }),
+    ('virtues', {
+        'xml': ROOT / ('Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/'
+                       '2sxcContentExport_Argumentum_Virtues_0.0.1.xml'),
+        'csv': ROOT / 'Cards/Fallacies/Argumentum Virtues - Taxonomy.csv',
+        'type': 'Virtue',
+        'column': 'pk',
+        'entities': 223,
+    }),
+])
+
+
+def csv_keys(path, column):
+    """The keys of the CSV, read from `column`: stripped strings, file order. An empty one
+    stays in the list so the caller can report it."""
+    path = pathlib.Path(path)
+    if not path.is_file():
+        raise ValueError('file not found: %s' % path)
+    with open(path, encoding='utf-8-sig', newline='') as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames is None or column not in reader.fieldnames:
+            raise ValueError('column %r not found in %s' % (column, path))
+        return [(row.get(column) or '').strip() for row in reader]
+
+
+def pk_report(items, keys, expected_entities):
+    """Does every block carry one and the same non-empty `Pk`, and is the set of keys exactly
+    the set of keys the CSV holds? `items` comes from read_blocks on the taxonomy's type."""
+    blocks = sum(len(languages) for languages in items.values())
+    missing = empty = null_marker = empty_marker = 0
+    per_entity = {}
+    for guid, languages in items.items():
+        values = set()
+        for block in languages.values():
+            if 'Pk' not in block:
+                missing += 1
+            elif block['Pk'] is None or not block['Pk'].strip():
+                empty += 1
+            elif block['Pk'] == NULL_MARKER:
+                null_marker += 1
+            elif block['Pk'] == EMPTY_MARKER:
+                empty_marker += 1
+            else:
+                values.add(block['Pk'].strip())
+        per_entity[guid] = values
+    conflicting = sum(1 for values in per_entity.values() if len(values) > 1)
+    export_keys = collections.Counter(key for values in per_entity.values() for key in values)
+    csv_counter = collections.Counter(key for key in keys if key)
+    csv_empty = sum(1 for key in keys if not key)
+    only_export = sorted(set(export_keys) - set(csv_counter))
+    only_csv = sorted(set(csv_counter) - set(export_keys))
+    duplicates = sum(n - 1 for n in csv_counter.values() if n > 1)
+    count_matches = len(items) == len(keys) == expected_entities and len(export_keys) == expected_entities
+    ok = (not (missing or empty or null_marker or empty_marker or conflicting or csv_empty
+               or duplicates or only_export or only_csv) and count_matches)
+    return collections.OrderedDict([
+        ('blocks', blocks),
+        ('entities', len(items)),
+        ('expected_entities', expected_entities),
+        ('blocks_without_the_key', missing),
+        ('blocks_with_an_empty_key', empty),
+        ('blocks_with_the_null_marker', null_marker),
+        ('blocks_with_the_empty_marker', empty_marker),
+        ('entities_whose_key_differs_across_languages', conflicting),
+        ('distinct_keys_in_export', len(export_keys)),
+        ('keys_in_csv', len([key for key in keys if key])),
+        ('distinct_keys_in_csv', len(csv_counter)),
+        ('empty_keys_in_csv', csv_empty),
+        ('duplicate_keys_in_csv', duplicates),
+        ('keys_only_in_export', only_export),
+        ('keys_only_in_csv', only_csv),
+        ('entities_match_expected_count', len(items) == expected_entities),
+        ('ok', ok),
     ])
 
 
@@ -774,6 +870,52 @@ def command_keys(args):
     return 0
 
 
+def parse_overrides(values, what):
+    """['name=path', ...] -> {name: path}, refusing an unknown taxonomy name."""
+    out = {}
+    for value in values:
+        name, sep, raw = value.partition('=')
+        if not sep or not raw:
+            raise ValueError('%s expects TAXONOMY=PATH, got %r' % (what, value))
+        if name not in KEYED_TAXONOMIES:
+            raise ValueError('unknown taxonomy %r (known: %s)' % (name, ', '.join(KEYED_TAXONOMIES)))
+        out[name] = pathlib.Path(raw)
+    return out
+
+
+def parse_expected(values):
+    """['name=N', ...] -> {name: N}, refusing an unknown name or a non-positive count."""
+    out = {}
+    for value in values:
+        name, sep, raw = value.partition('=')
+        if not sep or name not in KEYED_TAXONOMIES:
+            raise ValueError('--expected expects TAXONOMY=N with a known taxonomy, got %r' % (value,))
+        try:
+            count = int(raw)
+        except ValueError:
+            raise ValueError('--expected %s: %r is not an integer' % (name, raw))
+        if count < 0:
+            raise ValueError('--expected %s: %d is negative' % (name, count))
+        out[name] = count
+    return out
+
+
+def command_pk(args):
+    xml_overrides = parse_overrides(args.xml, '--xml')
+    csv_overrides = parse_overrides(args.csv, '--csv')
+    expected_overrides = parse_expected(args.expected)
+    report = collections.OrderedDict()
+    overall = True
+    for name, config in KEYED_TAXONOMIES.items():
+        items = read_blocks(xml_overrides.get(name, config['xml']), config['type'])
+        keys = csv_keys(csv_overrides.get(name, config['csv']), config['column'])
+        report[name] = pk_report(items, keys, expected_overrides.get(name, config['entities']))
+        overall = overall and report[name]['ok']
+    report['ok'] = overall
+    emit(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    return 0 if overall else 1
+
+
 def load_rows(directory, names):
     rows = collections.OrderedDict()
     for name in names:
@@ -839,6 +981,11 @@ def main(argv=None):
     sql.add_argument('--out-dir', type=pathlib.Path)
     keys = sub.add_parser('keys', help='key statistics of the committed export')
     keys.add_argument('--xml', type=pathlib.Path, default=XML)
+    pk = sub.add_parser('pk', help='the join key Pk on every block equals the CSV keys')
+    pk.add_argument('--xml', action='append', default=[], metavar='TAXONOMY=PATH')
+    pk.add_argument('--csv', action='append', default=[], metavar='TAXONOMY=PATH')
+    pk.add_argument('--expected', action='append', default=[], metavar='TAXONOMY=N',
+                    help='expected entity count (default: the configured count)')
     report = sub.add_parser('report', help='counts from the rowsets')
     report.add_argument('--rows', required=True, type=pathlib.Path)
     report.add_argument('--xml', type=pathlib.Path, default=XML)
@@ -850,8 +997,8 @@ def main(argv=None):
     compare.add_argument('--after', required=True, type=pathlib.Path)
     args = parser.parse_args(argv)
     try:
-        return {'sql': command_sql, 'keys': command_keys, 'report': command_report,
-                'compare': command_compare}[args.command](args)
+        return {'sql': command_sql, 'keys': command_keys, 'pk': command_pk,
+                'report': command_report, 'compare': command_compare}[args.command](args)
     except NothingMeasured as exc:
         print('NOTHING MEASURED:', exc, file=sys.stderr)
         return 2

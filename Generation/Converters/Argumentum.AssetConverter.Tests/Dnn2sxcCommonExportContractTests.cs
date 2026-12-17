@@ -111,6 +111,25 @@ namespace Argumentum.AssetConverter.Tests
 		}
 
 		/// <summary>
+		/// Taxonomies câblées qui déclarent une clé de jointure (<c>KeyFieldName</c> renseigné) :
+		/// Fallacies et Virtues aujourd'hui, Scenarii et Rules tant qu'aucune clé n'est configurée
+		/// (#2581, P24-121). Dérivé de la config, comme <see cref="WiredNames"/>.
+		/// </summary>
+		internal static IReadOnlyList<string> KeyedNames()
+		{
+			var config = new Dnn2sxcConfig();
+			return AllTaxonomyProperties()
+				.Where(p =>
+				{
+					var taxonomyConfig = (Dnn2sxcTaxonomyExportConfig)p.GetValue(config)!;
+					return !string.IsNullOrEmpty(taxonomyConfig.CsvPath)
+						&& !string.IsNullOrEmpty(taxonomyConfig.KeyFieldName);
+				})
+				.Select(p => p.Name)
+				.ToList();
+		}
+
+		/// <summary>
 		/// Config <b>réelle</b>, mutée pour n'exporter que <paramref name="taxonomy"/> vers
 		/// <paramref name="exportPath"/> : les autres voient leur <c>CsvPath</c> vidé (le commutateur
 		/// d'<c>Apply</c>). Les suites antérieures reconstruisaient une config à la main en recopiant
@@ -250,6 +269,9 @@ namespace Argumentum.AssetConverter.Tests
 
 		/// <summary>Les taxonomies câblées — dérivées, jamais listées à la main.</summary>
 		public static IEnumerable<object[]> WiredTaxonomies => TaxonomyProbe.WiredNames().Select(name => new object[] { name });
+
+		/// <summary>Les taxonomies câblées qui portent une clé de jointure.</summary>
+		public static IEnumerable<object[]> KeyedTaxonomies => TaxonomyProbe.KeyedNames().Select(name => new object[] { name });
 
 		[Fact]
 		public void The_Wired_Taxonomy_Set_Matches_The_Committed_Exports_One_For_One()
@@ -492,6 +514,54 @@ namespace Argumentum.AssetConverter.Tests
 			return entity.Elements()
 				.Where(element => !IdentifierElements.Contains(element.Name.LocalName, StringComparer.Ordinal))
 				.Select(element => (entity, element.Name.LocalName, element.Value));
+		}
+
+		/// <summary>
+		/// #2581 (P24-121) : chaque bloc de chaque culture porte la clé de jointure déclarée par la
+		/// config (<c>Pk</c>), les huit langues d'une entité portent la même valeur, et l'ensemble des
+		/// clés distinctes est exactement celui de la colonne homonyme du CSV. L'export est celui que
+		/// la config réelle produit pour cette seule taxonomie.
+		/// </summary>
+		[Theory]
+		[MemberData(nameof(KeyedTaxonomies))]
+		public void Every_Block_Carries_One_Key_Per_Entity_And_The_Key_Set_Equals_The_Csv(string taxonomy)
+		{
+			var exportPath = _exports.Export(taxonomy);
+			var config = TaxonomyProbe.ConfigWithOnly(taxonomy, exportPath);
+			var property = typeof(Dnn2sxcConfig).GetProperty(taxonomy)!;
+			var taxonomyConfig = (Dnn2sxcTaxonomyExportConfig)property.GetValue(config)!;
+			var keyElement = taxonomyConfig.KeyFieldName;
+			keyElement.Should().NotBeNullOrEmpty($"la taxonomie {taxonomy} déclare une clé");
+
+			var entities = TaxonomyProbe.Entities(exportPath);
+			var keysPerEntity = entities
+				.GroupBy(e => TaxonomyProbe.Val(e, "Guid"))
+				.ToDictionary(
+					g => g.Key,
+					g => g.Select(e => e.Element(keyElement)?.Value).ToList());
+
+			var missing = keysPerEntity
+				.Where(kv => kv.Value.Count == 0 || kv.Value.Any(v => string.IsNullOrWhiteSpace(v) || v == "[]" || v == "[\"\"]"))
+				.Select(kv => kv.Key)
+				.ToList();
+			missing.Should().BeEmpty("chaque bloc de chaque culture de {0} porte un {1} non vide — {2} entité(s) fautive(s), ex. {3}",
+				taxonomy, keyElement, missing.Count, string.Join(", ", missing.Take(3)));
+
+			var conflicting = keysPerEntity
+				.Where(kv => kv.Value.Distinct(StringComparer.Ordinal).Count() > 1)
+				.Select(kv => kv.Key)
+				.ToList();
+			conflicting.Should().BeEmpty("les langues d'une même entité de {0} portent le même {1} — {2} conflit(s), ex. {3}",
+				taxonomy, keyElement, conflicting.Count, string.Join(", ", conflicting.Take(3)));
+
+			var exportedKeys = keysPerEntity.Values.SelectMany(v => v).Distinct(StringComparer.Ordinal).ToList();
+			var csvKeys = new HarvestCardIdsCsv(taxonomyConfig.CsvPath).LoadColumn(keyElement).ToList();
+			exportedKeys.Should().NotContain(string.Empty, "aucune clé vide dans l'export de {0}", taxonomy);
+			csvKeys.Should().NotContain(k => string.IsNullOrWhiteSpace(k), "aucune clé vide dans le CSV de {0}", taxonomy);
+			csvKeys.Distinct(StringComparer.Ordinal).Count().Should().Be(csvKeys.Count, "les clés du CSV de {0} sont distinctes", taxonomy);
+			exportedKeys.OrderBy(k => k, StringComparer.Ordinal).Should().Equal(
+				csvKeys.OrderBy(k => k, StringComparer.Ordinal),
+				"l'ensemble des {0} distinctes de l'export est celui de la colonne {1} du CSV", taxonomy, keyElement);
 		}
 
 		private static List<string> DeclaredCultures(string taxonomy)

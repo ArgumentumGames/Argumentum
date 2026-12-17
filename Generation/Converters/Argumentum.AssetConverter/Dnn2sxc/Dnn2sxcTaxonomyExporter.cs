@@ -43,6 +43,20 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         /// hiérarchie ; les autres attachent leurs traductions par Guid partagé).
         /// </summary>
         public List<Dnn2sxcCultureConfig> Cultures { get; set; } = new List<Dnn2sxcCultureConfig>();
+
+        /// <summary>
+        /// Nom de l'élément XML qui porte la clé de jointure vers la rangée CSV (#2581, P24-121) :
+        /// <c>Pk</c> pour Fallacy et Virtue, <c>ScenarioGuid</c> pour Scenario. Vide ⇒ aucune clé
+        /// n'est écrite (Rules garde son export inchangé).
+        /// </summary>
+        public string KeyFieldName { get; set; }
+
+        /// <summary>
+        /// Expression interpolée qui rend la clé (ex. <c>{fallacy.PK}</c>, <c>{virtue.Pk}</c>).
+        /// Vide avec <see cref="KeyFieldName"/> ⇒ pas de clé. Une clé vide ou le marqueur de vide
+        /// 2sxc n'écrit aucun élément : le compte des clés le verra comme une clé manquante.
+        /// </summary>
+        public string KeyExpression { get; set; }
     }
 
     /// <summary>
@@ -201,6 +215,8 @@ namespace Argumentum.AssetConverter.Dnn2sxc
 
                 node.main.Language = masterCulture;
 
+                ApplyKey(node.main, config, row.Entity);
+
                 var lastDotIndex = localPath.LastIndexOf('.');
                 int familyNb;
                 if (lastDotIndex > -1)
@@ -257,6 +273,10 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                         translated.Description = PreferCsv(Evaluate(config.ContextKey, culture.DescriptionExpression, row.Entity), translated.Description);
                         translated.Example = PreferCsv(Evaluate(config.ContextKey, culture.ExampleExpression, row.Entity), translated.Example);
                     }
+
+                    // La clé de jointure est la même dans les huit cultures : une proposition qui
+                    // lit le bloc d'une langue trouve la rangée CSV sans repli (#2581).
+                    ApplyKey(translated, config, row.Entity);
                 }
 
             }
@@ -280,6 +300,34 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         private static string Evaluate(string contextKey, string expression, object entity)
         {
             return expression.Interpolate(new Dictionary<string, object>() { { contextKey, entity } });
+        }
+
+        /// <summary>
+        /// Écrit la clé de jointure configurée sur l'entité (#2581, P24-121). Sans champ ou sans
+        /// expression configurés, ou pour une clé vide (ou le marqueur de vide 2sxc), aucun
+        /// élément n'est écrit : le compte des clés le verra comme une clé manquante.
+        /// </summary>
+        private static void ApplyKey(Entity entity, Dnn2sxcTaxonomyExportConfig config, object rowEntity)
+        {
+            if (string.IsNullOrEmpty(config.KeyFieldName) || string.IsNullOrEmpty(config.KeyExpression))
+            {
+                return;
+            }
+
+            var property = typeof(Entity).GetProperty(config.KeyFieldName, BindingFlags.Public | BindingFlags.Instance);
+            if (property == null || property.PropertyType != typeof(string)
+                || !property.CanWrite || property.GetIndexParameters().Length != 0)
+            {
+                throw new InvalidOperationException(
+                    $"Dnn2sxc : KeyFieldName « {config.KeyFieldName} » ne nomme aucune propriété texte de Entity");
+            }
+
+            var key = Evaluate(config.ContextKey, config.KeyExpression, rowEntity);
+            if (string.IsNullOrEmpty(key) || key == EmptyMarker)
+            {
+                return;
+            }
+            property.SetValue(entity, key);
         }
 
         /// <summary>
@@ -309,7 +357,8 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         /// </summary>
         private static readonly string[] IdentityMembers =
         {
-            nameof(Entity.Guid), nameof(Entity.Language), nameof(Entity.Parent), nameof(Entity.Type)
+            nameof(Entity.Guid), nameof(Entity.Language), nameof(Entity.Parent), nameof(Entity.Type),
+            nameof(Entity.Pk), nameof(Entity.ScenarioGuid)
         };
 
         /// <summary>
