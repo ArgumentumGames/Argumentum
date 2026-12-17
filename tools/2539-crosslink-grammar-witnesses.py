@@ -31,8 +31,13 @@ SÉMANTIQUE DE LECTURE = celle du résolveur (`CrossLinkResolver.Resolve`) et de
   la colonne `path` (première occurrence gagnante si doublon), cible non résolue et lien sur soi
   écartés du graphe — et comptés ici, puisqu'ils sont muets là-bas.
 
+  UNE EXCEPTION, DÉCLARÉE : un verbe INTER-JEUX de la couche lue (`INTER_DECK`). Sur le CSV des
+  Vertus, `crossLink_Opposes` porte des `pk` de la couche des sophismes, pas des chemins de
+  vertus. Ses jetons ne sont ni des liens internes ni des cibles introuvables : ils sont comptés
+  à part (`C-INTER`) et les propriétés qui nomment un tel verbe sont « hors mesure » (`A-LOI`).
+
 LES REQUÊTES (ids cités par le document) :
-  C-*   la couche        C-LIENS C-FAM C-HIE C-NR C-SOI C-DUP
+  C-*   la couche        C-LIENS C-FAM C-HIE C-NR C-SOI C-DUP C-INTER (jetons inter-jeux)
   S-*   symétrie         S-R (réciproque au même verbe) S-1 (un seul côté) S-D (paire divergente)
   I-*   inverse          I-VW (retour sous un autre verbe)
   T-*   transitivité     T-2 T-F T-O (chaînes de longueur 2 : toutes, fermées, ouvertes)
@@ -44,7 +49,8 @@ LES REQUÊTES (ids cités par le document) :
                          P-MIX (un symétrique et un dirigé sur la même paire)
   O-*   obstructions     O-BILAN (chaque obstruction : violants sur vérifiés, et sa requête)
   A-*   admission        A-LOI (statut de chaque propriété candidate : admise, file d'attente,
-                         réfutée sur la couche, non observable — la règle est dans `q_lois`)
+                         réfutée sur la couche, non observable, hors mesure si elle nomme un
+                         verbe inter-jeux — la règle est dans `q_lois`)
 
 Condition d'exécution : std-lib seule, hors ligne, aucun artefact. Lecture seule : le fichier
 n'ouvre rien en écriture et ne lance `git` que pour `show` et `rev-parse`.
@@ -81,6 +87,21 @@ LAYERS = {
     "fallacies": "Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv",
     "virtues": "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv",
 }
+# Verbes INTER-JEUX, par NOM de fichier de la couche : leurs jetons désignent l'autre jeu, ils ne
+# sont jamais résolus sur la colonne `path` de la couche. Dans le CSV des Vertus, `crossLink_Opposes`
+# porte des `pk` de la couche des sophismes (« crossLink_Opposes is INTER-deck » ; relation
+# « cross-corpus » dont la résolution `pk` → URI de l'autre corpus est différée : ce n'est pas un
+# chemin ; le réseau propre aux vertus tient dans Leverages / IsRelatedTo / Allows, en chemins
+# taxonomiques : `Entities/Virtue.cs`, `Ontology/VirtueOwlGeneratorConfig.cs`). Le créateur de la
+# carte mentale des Vertus n'active pas les liens croisés (`VirtueMindMapDocumentConfig.cs`,
+# `CrossLinkTintTable.cs`) et le résolveur comme l'émetteur OWL des liens croisés ne prennent que
+# des sophismes (`CrossLinkResolver.Resolve`, `OwlGeneratorConfig.crossLinkVerbs`). Résoudre ces
+# jetons sur `path` fabrique deux faux résultats : un lien interne dès qu'un `pk` s'écrit comme un
+# chemin de vertu (le `pk` 3 et la vertu « 3 »), une « cible introuvable » pour tous les autres.
+# Contre-revue d'ai-01 du 17/12/2026 (#2619). La couche des sophismes n'a aucune entrée.
+INTER_DECK = {
+    "Argumentum Virtues - Taxonomy.csv": frozenset(("Opposes",)),
+}
 PATH = re.compile(r"\d+(\.\d+)*\Z")
 REPO = re.search(r"^(.*)[\\/]tools[\\/][^\\/]+\Z", __file__)
 REPO = (REPO.group(1) if REPO else ".") or "."
@@ -92,8 +113,10 @@ class Layer(object):
     """Une couche résolue : nœuds, liens, anomalies. Aucune écriture."""
 
 
-def parse(data):
-    """Octets d'un CSV -> couche résolue, avec la sémantique du résolveur."""
+def parse(data, interdeck=frozenset()):
+    """Octets d'un CSV -> couche résolue, avec la sémantique du résolveur. `interdeck` : les
+    verbes de la couche dont les jetons désignent l'AUTRE jeu (`INTER_DECK`) — comptés à part
+    (`lay.inter`), jamais résolus sur `path`, jamais comptés introuvables."""
     lay = Layer()
     lay.sha256 = hashlib.sha256(data).hexdigest()
     reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""))
@@ -120,12 +143,18 @@ def parse(data):
         }
         if not PATH.match(path):
             anomalies.append("ligne %d : path %r non standard" % (i + 2, path))
-    links, unresolved, selfs, dups = [], [], [], []
+    links, unresolved, selfs, dups, inter = [], [], [], [], []
     for i, row in enumerate(rows):
         src = row["path"]
         for verb in NAMES:
             raw = row[COLUMN % verb]
             if not raw or not raw.strip():
+                continue
+            if verb in interdeck:
+                # Jeton d'une autre couche : on ne le résout PAS, même si son écriture est celle
+                # d'un `path` d'ici (le `pk` 3 n'est pas la vertu « 3 »), on ne le compte pas
+                # introuvable.
+                inter += [(verb, src, x.strip(), i + 2) for x in raw.split(";") if x.strip()]
                 continue
             seen = set()
             for token in (x.strip() for x in raw.split(";")):
@@ -143,13 +172,24 @@ def parse(data):
                     links.append((verb, src, token))
     lay.nodes, lay.links, lay.anomalies = nodes, links, anomalies
     lay.unresolved, lay.selfs, lay.dups = unresolved, selfs, dups
+    lay.inter_verbs, lay.inter = frozenset(interdeck), inter
     lay.rel = {v: set((s, t) for vv, s, t in links if vv == v) for v in NAMES}
     return lay
 
 
+def interdeck_of(args):
+    """Verbes inter-jeux de la couche que `args` désigne — par NOM de fichier, jamais par
+    supposition sur le contenu : `--layer virtues` et `--csv <chemin>/Argumentum Virtues -
+    Taxonomy.csv` lisent la même déclaration ; tout autre fichier n'en a aucune."""
+    name = (args.csv or LAYERS[args.layer]).replace("\\", "/").split("/")[-1]
+    return INTER_DECK.get(name, frozenset())
+
+
 def read_bytes(args):
-    """Octets mesurés et provenance. `--base` lit le blob ; sinon l'arbre de travail."""
+    """Octets mesurés et provenance. `--base` lit le blob ; sinon l'arbre de travail.
+    La provenance nomme les verbes inter-jeux déclarés : un compte se rapporte à une lecture."""
     path = args.csv or LAYERS[args.layer]
+    declared = sorted(interdeck_of(args))
     if args.base:
         shown = subprocess.run(["git", "show", "%s:%s" % (args.base, path)], cwd=REPO,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -159,8 +199,10 @@ def read_bytes(args):
         oid = subprocess.run(["git", "rev-parse", "%s:%s" % (args.base, path)], cwd=REPO,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         return shown.stdout, {"chemin": path, "source": "git show %s:%s" % (args.base, path),
-                              "blob": oid.stdout.decode().strip() if oid.returncode == 0 else ""}
-    return open(path, "rb").read(), {"chemin": path, "source": "arbre de travail", "blob": ""}
+                              "blob": oid.stdout.decode().strip() if oid.returncode == 0 else "",
+                              "inter_jeux": declared}
+    return open(path, "rb").read(), {"chemin": path, "source": "arbre de travail", "blob": "",
+                                     "inter_jeux": declared}
 
 
 # ── formes élémentaires ────────────────────────────────────────────────────────────────────
@@ -444,6 +486,12 @@ def q_paires(lay):
     return {"P-RES": residue, "P-FRE": fre, "P-ANC": anc, "P-SD": samedir, "P-MIX": mixed}
 
 
+def law_verbs(name):
+    """Les verbes qu'une propriété candidate nomme, lus sur son id (SYM-v, TR-v, CROISE-v-w, K-v-w-x)."""
+    parts = name.split("-")
+    return (parts[1],) if parts[0] in ("SYM", "TR") else tuple(parts[1:])
+
+
 def q_lois(lay, sym, trans, chains, laws):
     """A-LOI : le statut de chaque propriété candidate, par la règle d'admission du document.
 
@@ -452,12 +500,16 @@ def q_lois(lay, sym, trans, chains, laws):
         non observable         ni attestation ni exception : la couche n'offre aucun cas
         admise                 au moins deux attestations sans nœud commun, et zéro exception
         file d'attente         attestée une fois, ou plusieurs fois en un seul lieu, zéro exception
+        hors mesure            la propriété nomme un verbe inter-jeux de la couche (`INTER_DECK`) :
+                                elle ne dit rien des liens internes, rien n'est mesuré
     """
+    inter = lay.inter_verbs
     out = []
 
     def add(name, statement, attestations, exceptions, retro):
         n, m = len(attestations), len(exceptions)
-        status = ("réfutée sur la couche" if m else "non observable" if n == 0
+        status = ("hors mesure" if set(law_verbs(name)) & inter
+                  else "réfutée sur la couche" if m else "non observable" if n == 0
                   else "admise" if n >= 2 and independent(attestations) else "file d'attente")
         count, approx = places(attestations)
         out.append({"loi": name, "statut": status, "attestations": n, "lieux": count,
@@ -556,6 +608,7 @@ def measure(lay):
     per_verb, union = q_cycles(lay)
     out = {"C-LIENS": q_couche(lay), "C-FAM": q_familles(lay), "C-HIE": q_hierarchie(lay),
            "C-NR": lay.unresolved, "C-SOI": lay.selfs, "C-DUP": lay.dups,
+           "C-INTER": lay.inter,
            "S-R": sym["S-R"], "S-1": sym["S-1"], "S-D": sym["S-D"], "I-VW": retours,
            "T-2": {v: trans[v]["chaines"] for v in NAMES},
            "T-F": {v: trans[v]["fermees"] for v in NAMES},
@@ -592,7 +645,8 @@ def render_markdown(lay, prov, res, queries):
     def want(name):
         return not queries or name in queries or name.split("-")[0] in queries
 
-    if want("C-LIENS") or want("C-FAM") or want("C-HIE") or want("C-NR") or want("C-SOI") or want("C-DUP"):
+    if (want("C-LIENS") or want("C-FAM") or want("C-HIE") or want("C-NR") or want("C-SOI")
+            or want("C-DUP") or want("C-INTER")):
         L += ["## C — la couche", ""]
         L.append("- nœuds **%d** · cartes **%d** · liens résolus **%d** · cibles non résolues **%d** · "
                  "liens sur soi **%d** · cibles répétées **%d** · anomalies de path **%d**" % (
@@ -600,6 +654,11 @@ def render_markdown(lay, prov, res, queries):
                      len(res["C-SOI"]), len(res["C-DUP"]), len(lay.anomalies)))
         for v in NAMES:
             p = res["C-LIENS"]["par_verbe"][v]
+            if v in lay.inter_verbs:
+                L.append("- **%s** (`%s`) : **verbe inter-jeux de cette couche** — %d jeton(s) lu(s), "
+                         "tenus hors de la mesure interne, 0 lien résolu, 0 cible comptée introuvable"
+                         % (LABEL[v], v, sum(1 for x in res["C-INTER"] if x[0] == v)))
+                continue
             L.append("- **%s** (`%s`) : %d liens · %d sources · source carte %d · cible carte %d" % (
                 LABEL[v], v, p["liens"], p["sources"], p["source_carte"], p["cible_carte"]))
             if want("C-HIE"):
@@ -613,11 +672,23 @@ def render_markdown(lay, prov, res, queries):
             L.append("- %s : **%d**" % (label, len(res[name])))
             if want(name):
                 L += ["  - `%s` %s → `%s` (ligne %d)" % (v, s, t, n) for v, s, t, n in res[name]]
+        for v in sorted(lay.inter_verbs):
+            tokens = [x for x in res["C-INTER"] if x[0] == v]
+            L.append("- jetons inter-jeux `%s` (`C-INTER`), hors mesure interne : **%d** — %d cible(s) "
+                     "distincte(s) ; %d ont l’écriture d’un `path` de la couche (aucun lien interne "
+                     "créé) ; 0 compté introuvable" % (
+                         v, len(tokens), len({t for _, _, t, _ in tokens}),
+                         sum(1 for _, _, t, _ in tokens if t in lay.nodes)))
+            if want("C-INTER"):
+                L += ["  - `%s` → `%s` (ligne %d)" % (s, t, n) for _, s, t, n in tokens]
         L.append("")
 
     def dump_list(title, hits, text):
+        # `extend`, jamais `L += …` : une affectation augmentée ferait de `L` une variable locale
+        # de cette fonction — le rapport plantait alors en UnboundLocalError dès qu'une section à
+        # liste était rendue (depuis la première tête `7d078385`, vu le 17/12/2026).
         L.append("### %s : **%d**" % (title, len(hits)))
-        L += ["- " + text(it) for it in hits]
+        L.extend("- " + text(it) for it in hits)
         L.append("")
 
     if want("S-R"):
@@ -708,10 +779,15 @@ def render_markdown(lay, prov, res, queries):
     if want("A-LOI"):
         L.append("## A-LOI — statut des propriétés candidates")
         L.append("")
-        L += ["- `%s` : **%s** — attestations %d · lieux %d%s · exceptions %d — %s — rétrogradation : %s"
-              % (law["loi"], law["statut"], law["attestations"], law["lieux"],
-                 " (borne inférieure)" if law["lieux_approx"] else "", law["exceptions"],
-                 law["énoncé"], law["rétrogradation"]) for law in res["A-LOI"]]
+        for law in res["A-LOI"]:
+            hors = sorted(set(law_verbs(law["loi"])) & lay.inter_verbs)
+            L.append("- `%s` : **%s**%s — attestations %d · lieux %d%s · exceptions %d — %s — "
+                     "rétrogradation : %s" % (
+                         law["loi"], law["statut"],
+                         " (verbe inter-jeux : %s)" % ", ".join("`%s`" % v for v in hors) if hors else "",
+                         law["attestations"], law["lieux"],
+                         " (borne inférieure)" if law["lieux_approx"] else "", law["exceptions"],
+                         law["énoncé"], law["rétrogradation"]))
         L.append("")
     return "\n".join(L) + "\n"
 
@@ -806,6 +882,24 @@ CELLS = {
     ("45.1", "Inverts"): "45.2", ("45.2", "Inverts"): "45.3", ("45.3", "Leverages"): "45.1",
 }
 
+# La couche des Vertus, dans son dialecte de colonnes. `crossLink_Opposes` y porte des `pk` de la
+# couche des sophismes (relation inter-jeux, `INTER_DECK`). Cas réels du blob 0f6c5851, réduits à
+# quatre nœuds (réserve d'ai-01 du 17/12, #2619) : la cible `3` est le `pk` d'une ligne de la
+# couche des sophismes ET l'écriture du chemin de la vertu racine `3` (sept lignes du blob la
+# portent) ; `1407` n'est qu'un `pk`. Deux liens internes véritables restent plantés à côté, dont
+# une cible introuvable : l'exclusion ne doit rien enlever que les deux faux résultats.
+VFIXTURE = [
+    ("1", "Vertu un", "v1"), ("1.1", "Vertu un un", "v11"),
+    ("2", "Vertu deux", "v2"), ("3", "Vertu trois", "v3"),
+]
+VCELLS = {
+    ("1", "Opposes"): "3",             # pk 3 des sophismes, aussi chemin de la vertu 3 → AUCUN lien interne
+    ("1.1", "Opposes"): "3;1407",      # … dont 1407, qui n'est pas un chemin → PAS une cible introuvable
+    ("1.1", "Leverages"): "3",         # lien interne véritable (verbe non inter-jeux) : mesuré
+    ("1.1", "IsRelatedTo"): "2;99.9",  # … et cible introuvable véritable : mesurée (O-NR voit encore un 1)
+}
+VINTER = INTER_DECK.get(LAYERS["virtues"].split("/")[-1], frozenset())
+
 
 def fixture_bytes(cells):
     """CSV fabriqué : BOM, CRLF, colonnes du dépôt (avec rognage à éprouver sur les titres)."""
@@ -816,6 +910,23 @@ def fixture_bytes(cells):
     for i, (path, title, desc) in enumerate(FIXTURE):
         row = {"PK": str(i), "path": path, "Famille": "F" + path.split(".")[0], "carte": "",
                "text_fr": "  %s  " % title if path == "11.1" else title, "desc_fr": desc}
+        for v in NAMES:
+            row[COLUMN % v] = cells.get((path, v), "")
+        writer.writerow(row)
+    return b"\xef\xbb\xbf" + buf.getvalue().encode("utf-8")
+
+
+def vfixture_bytes(cells):
+    """CSV fabriqué dans le dialecte des Vertus : BOM, CRLF, `pk`, `title_fr`, `description_fr`."""
+    buf = io.StringIO(newline="")
+    cols = ["pk", "path", "depth", "family_fr", "title_fr", "description_fr", "card"] + [
+        COLUMN % v for v in NAMES]
+    writer = csv.DictWriter(buf, cols, lineterminator="\r\n")
+    writer.writeheader()
+    for i, (path, title, desc) in enumerate(VFIXTURE):
+        row = {"pk": str(i + 1), "path": path, "depth": str(len(path.split("."))),
+               "family_fr": "F" + path.split(".")[0], "title_fr": title, "description_fr": desc,
+               "card": ""}
         for v in NAMES:
             row[COLUMN % v] = cells.get((path, v), "")
         writer.writerow(row)
@@ -891,6 +1002,12 @@ def expected():
         "N-V": {"Leverages": (1, 0, 0), "Denounces": (0, 1, 1), "PredatesOn": (0, 0, 0)},
         "O-BILAN": bilan,
         "A-LOI": loi,
+        "vertus": {   # VFIXTURE lu avec la déclaration inter-jeux de son fichier (`Opposes`)
+            "liens": [("IsRelatedTo", "1.1", "2"), ("Leverages", "1.1", "3")],
+            "C-INTER": [("Opposes", "1", "3", 2), ("Opposes", "1.1", "3", 3),
+                        ("Opposes", "1.1", "1407", 3)],
+            "C-NR": 1, "C-SOI": 0, "C-DUP": 0, "O-NR": (3, 1),
+        },
     }
 
 
@@ -910,6 +1027,15 @@ SEEING = ("S-R S-1 S-D I-VW P-RES P-MIX P-FRE P-ANC P-SD T-2 T-F K-VW K-VWX Y-V 
 def self_test():
     lay = parse(fixture_bytes(CELLS))
     planted, bare, exp = measure(lay), measure(parse(fixture_bytes({}))), expected()
+    # Vertus : lue avec la déclaration inter-jeux de son fichier, puis SANS — le second rend les
+    # faux résultats que le premier ne doit pas rendre (le témoin pouvait voir un 1).
+    vlay = parse(vfixture_bytes(VCELLS), interdeck=VINTER)
+    vres = measure(vlay)
+    nak = parse(vfixture_bytes(VCELLS))
+    nakres = measure(nak)
+    vmd = render_markdown(vlay, {"source": "corpus fabriqué Vertus", "blob": ""}, vres, []).splitlines()
+    # Le rapport sans filtre se rend en entier : chaque section à liste est atteinte.
+    fmd = render_markdown(lay, {"source": "corpus fabriqué", "blob": ""}, planted, []).splitlines()
     got = {
         "noeuds": planted["C-LIENS"]["noeuds"],
         "liens_par_verbe": {v: planted["C-LIENS"]["par_verbe"][v]["liens"] for v in NAMES},
@@ -932,6 +1058,12 @@ def self_test():
         "O-BILAN": {row["id"]: (row["vérifiés"], row["violants"]) for row in planted["O-BILAN"]},
         "A-LOI": {law["loi"]: (law["statut"], law["attestations"], law["lieux"], law["exceptions"])
                   for law in planted["A-LOI"]},
+        "vertus": {
+            "liens": sorted(vlay.links), "C-INTER": [tuple(x) for x in vres["C-INTER"]],
+            "C-NR": len(vres["C-NR"]), "C-SOI": len(vres["C-SOI"]), "C-DUP": len(vres["C-DUP"]),
+            "O-NR": next((row["vérifiés"], row["violants"]) for row in vres["O-BILAN"]
+                         if row["id"] == "O-NR"),
+        },
     }
     failures = ["%s : attendu %r · mesuré %r" % (k, exp[k], got[k]) for k in exp if exp[k] != got[k]]
     # Identité, pas seulement compte : le cas vu est bien le cas planté.
@@ -984,6 +1116,57 @@ def self_test():
           "K-PredatesOn-PredatesOn-Leverages", "K-PredatesOn-PredatesOn-PredatesOn",
           "SYM-IsRelatedTo", "SYM-Opposes", "TR-Denounces", "TR-Inverts", "TR-Leverages",
           "TR-Mirrors", "TR-PredatesOn"]),
+        # Vertus (réserve d'ai-01 du 17/12) : `Opposes` y est inter-jeux — les deux témoins.
+        ("Vertus — un pk qui s’écrit comme un chemin de vertu ne crée aucun lien interne",
+         [(s, t) for v, s, t in vlay.links if v == "Opposes"], []),
+        ("Vertus — une cible inter-jeux ne compte pas comme introuvable",
+         [tuple(x[:3]) for x in vres["C-NR"]], [("IsRelatedTo", "1.1", "99.9")]),
+        ("Vertus — même corpus SANS déclaration inter-jeux (le témoin pouvait voir un 1)",
+         (sum(1 for v, _, _ in nak.links if v == "Opposes"), sorted(tuple(x[:3]) for x in nakres["C-NR"])),
+         (2, [("IsRelatedTo", "1.1", "99.9"), ("Opposes", "1.1", "1407")])),
+        ("Vertus — propriétés « hors mesure » : celles qui nomment le verbe inter-jeux, elles seules",
+         [l["loi"] for l in vres["A-LOI"] if l["statut"] == "hors mesure"],
+         ["SYM-Opposes", "TR-Opposes"]),
+        ("Sophismes — aucune propriété « hors mesure » (aucun verbe inter-jeux déclaré)",
+         [l["loi"] for l in planted["A-LOI"] if l["statut"] == "hors mesure"], []),
+        ("déclaration inter-jeux lue par nom de fichier",
+         (tuple(sorted(interdeck_of(argparse.Namespace(csv=None, layer="virtues")))),
+          tuple(sorted(interdeck_of(argparse.Namespace(
+              csv="ailleurs/Argumentum Virtues - Taxonomy.csv", layer="fallacies")))),
+          tuple(sorted(interdeck_of(argparse.Namespace(
+              csv="..\\ailleurs\\Argumentum Virtues - Taxonomy.csv", layer="fallacies")))),
+          tuple(sorted(interdeck_of(argparse.Namespace(csv=None, layer="fallacies"))))),
+         (("Opposes",), ("Opposes",), ("Opposes",), ())),
+        # … et le rapport imprimé le dit : c'est lui que lit la lane qui rejoue.
+        ("Vertus — rapport : la ligne du verbe inter-jeux",
+         [x for x in vmd if x.startswith("- **%s** (`Opposes`)" % LABEL["Opposes"])],
+         ["- **%s** (`Opposes`) : **verbe inter-jeux de cette couche** — 3 jeton(s) lu(s), tenus hors "
+          "de la mesure interne, 0 lien résolu, 0 cible comptée introuvable" % LABEL["Opposes"]]),
+        ("Vertus — rapport : la ligne des jetons inter-jeux",
+         [x for x in vmd if x.startswith("- jetons inter-jeux")],
+         ["- jetons inter-jeux `Opposes` (`C-INTER`), hors mesure interne : **3** — 2 cible(s) "
+          "distincte(s) ; 2 ont l’écriture d’un `path` de la couche (aucun lien interne créé) ; "
+          "0 compté introuvable"]),
+        ("Vertus — rapport : une propriété « hors mesure » nomme le verbe inter-jeux",
+         [x.startswith("- `SYM-Opposes` : **hors mesure** (verbe inter-jeux : `Opposes`) — attestations 0 "
+                       "· lieux 0 · exceptions 0")
+          for x in vmd if x.startswith("- `SYM-Opposes` : ")], [True]),
+        # Le rapport Markdown sans filtre se rend en entier, sections à liste comprises (le 17/12 :
+        # il plantait en UnboundLocalError dès la première section à liste).
+        ("rapport Markdown sans filtre : les sections se rendent, dans l'ordre",
+         [x for x in fmd if x.startswith("## ")],
+         ["## C — la couche", "## S-R — réciproque stockée au même verbe",
+          "## S-1 — un seul côté (verbes symétriques)",
+          "## S-D — paires portant deux verbes symétriques différents",
+          "## I-VW — retour sous un autre verbe",
+          "## T — transitivité (chaînes de longueur 2, trois nœuds distincts)",
+          "## K — composition", "## Y — cycles", "## N-V — mêmes titres",
+          "## P-RES — résidu contredit : « est apparenté à » et un autre verbe sur la même paire",
+          "## P-MIX — un symétrique et un dirigé sur la même paire",
+          "## Ressemblance (reflète, est apparenté à) dans la hiérarchie — règle #1247",
+          "## P-SD — deux verbes dirigés stockés dans le même sens sur une paire",
+          "## O-BILAN — les obstructions, et contre quoi leur compte est mesuré",
+          "## A-LOI — statut des propriétés candidates"]),
     )
     failures += ["%s : attendu %r · mesuré %r" % (n, w, m) for n, m, w in identities if m != w]
     # Chaque ligne de A-LOI et de O-BILAN se recompte depuis la table de requêtes qu'elle cite.
@@ -1055,7 +1238,7 @@ def main(argv=None):
     if args.self_test:
         return self_test()
     data, prov = read_bytes(args)
-    lay = parse(data)
+    lay = parse(data, interdeck=interdeck_of(args))
     res = measure(lay)
     if args.format == "json":
         sys.stdout.write(json.dumps({"provenance": prov, "sha256": lay.sha256, "anomalies": lay.anomalies,

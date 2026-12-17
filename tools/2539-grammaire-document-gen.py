@@ -44,20 +44,77 @@ def git(*args):
 
 
 def load(layer):
-    data, prov = G.read_bytes(argparse.Namespace(base=BASE, csv=None, layer=layer))
-    lay = G.parse(data)
+    args = argparse.Namespace(base=BASE, csv=None, layer=layer)
+    data, prov = G.read_bytes(args)
+    lay = G.parse(data, interdeck=G.interdeck_of(args))
     res = G.measure(lay)
     return data, prov, lay, res
 
 
 FDATA, FPROV, FLAY, FRES = load("fallacies")
 VDATA, VPROV, VLAY, VRES = load("virtues")
+# La couche des Vertus SANS la déclaration inter-jeux : ce que l'instrument rendrait s'il
+# résolvait `Opposes` sur la colonne `path` des vertus (la mesure de la tête `3298cc5a`). Mesuré
+# ici à chaque génération — jamais recopié d'une révision précédente — pour dire ce que
+# l'exclusion écarte (§10, §11).
+VNAK = G.measure(G.parse(VDATA))
 FULL = git("rev-parse", BASE)
 LAWS = FRES["A-LOI"]
 BYLAW = {l["loi"]: l for l in LAWS}
 ADMITTED = [l for l in LAWS if l["statut"] == "admise"]
 SEC5 = {l["loi"]: "5.%d" % i for i, l in enumerate(ADMITTED, 1)}
 README_PREFIX = "| `dd` |"
+IVERBS = sorted(VLAY.inter_verbs)
+INAME = ", ".join("`%s`" % v for v in IVERBS)
+
+
+def faux_resultats():
+    """Liens internes et « cibles non résolues » que rend la lecture SANS déclaration inter-jeux."""
+    return (sum(VNAK["C-LIENS"]["par_verbe"][v]["liens"] for v in IVERBS),
+            sum(1 for x in VNAK["C-NR"] if x[0] in IVERBS))
+
+
+def statuts(laws):
+    c = Counter(l["statut"] for l in laws)
+    return " · ".join("%d %s" % (n, s) for s, n in sorted(c.items()))
+
+
+def nomme_inter(loi):
+    return bool(set(G.law_verbs(loi)) & set(IVERBS))
+
+
+# Ce que la fiche affirme de la correction du 17/12, vérifié à la génération : sans cela, pas de fiche.
+if FLAY.inter_verbs or any(l["statut"] == "hors mesure" for l in FRES["A-LOI"]):
+    raise SystemExit("la couche des sophismes déclare un verbe inter-jeux ou porte une propriété "
+                     "« hors mesure » : la fiche dit le contraire — rien généré")
+if {l["loi"]: l["statut"] for l in FRES["A-LOI"]} != {l["loi"]: l["statut"] for l in G.measure(G.parse(FDATA))["A-LOI"]}:
+    raise SystemExit("A-LOI des sophismes diffère selon que la déclaration inter-jeux est passée — rien généré")
+if ({l["loi"]: l["statut"] for l in VRES["A-LOI"] if not nomme_inter(l["loi"])}
+        != {l["loi"]: l["statut"] for l in VNAK["A-LOI"] if not nomme_inter(l["loi"])}):
+    raise SystemExit("une propriété des Vertus qui ne nomme pas le verbe inter-jeux a changé de statut "
+                     "— rien généré")
+
+
+def ecarts(cle):
+    """(disparues, apparues, comptes changés) d'un résultat-dictionnaire, sans vs avec la déclaration."""
+    avant, apres = VNAK[cle], VRES[cle]
+    return (sorted(k for k in avant if k not in apres), sorted(k for k in apres if k not in avant),
+            sorted(k for k in apres if k in avant and avant[k] != apres[k]))
+
+
+def nomme(cle):
+    return bool(set(re.split(r"[/\-]", cle)) & set(IVERBS))
+
+
+# Requêtes de composition et de retour des Vertus : avec la déclaration, seules des entrées qui
+# nomment le verbe inter-jeux peuvent disparaître ou changer de compte ; aucune n'apparaît.
+ECARTS = {cle: ecarts(cle) for cle in ("K-VW", "K-VWX", "S-R", "S-1", "T-2")}
+KLOST = ECARTS["K-VW"][0]
+if any(apparues or any(not nomme(k) for k in disparues + changees)
+       for disparues, apparues, changees in ECARTS.values()):
+    raise SystemExit("une requête de composition ou de retour des Vertus qui ne nomme pas le verbe "
+                     "inter-jeux a changé — rien généré")
+MUTANTS_1712 = 16   # mutants du correctif du 17/12, tués en scratch (non commité, comme les précédents)
 
 
 def selftest_counts():
@@ -227,7 +284,9 @@ def build():
     A("**Base mesurée :** `master` `%s` (`%s`) · **Statut :** document de référence, lecture seule — **aucune cellule du CSV n'est modifiée**." % (BASE, FULL))
     A("**Instrument :** [`tools/2539-crosslink-grammar-witnesses.py`](../../tools/2539-crosslink-grammar-witnesses.py) — bibliothèque standard seulement, lecture seule ; `--self-test` vert.")
     A("**Définitions :** celles validées par l'owner le 06/12/2026, reprises mot pour mot du [pilote #2438](%s) §3 — ce document ne propose aucun changement de leur sens." % PILOT.name)
-    A("**Contre-revue :** faite par `po-2023` le 16/12/2026 en deux passes, sur cas fabriqués puis rejouée sur la couche (§11) : sur la tête `7d078385` (dashboard workspace, 09:40Z), deux angles morts de l'instrument — `O-ANC-T` omettait `parent>enfant` et `enfant>parent`, et `q_composition` éliminait l'inverse lorsque deux verbes symétriques distincts sont ordonnés ; sur la tête `c74ae1fe` (dashboard 10:25Z), un cas voisin — deux `Inverts` symétriques 1–2–3 et un raccourci dirigé `Leverages` 3→1, dont `q_composition` ne restituait aucune attestation `Inverts/Inverts/Leverages`. Les deux corrections sont dans cette révision ; la ligne `dd` du README est reconstruite par le générateur et comparée par son `--check`. Contre-revue de la tête corrigée à faire.")
+    FAUX_LIENS, FAUX_NR = faux_resultats()
+    A("**Contre-revue :** faite par `po-2023` le 16/12/2026 en deux passes, sur cas fabriqués puis rejouée sur la couche (§11) : sur la tête `7d078385` (dashboard workspace, 09:40Z), deux angles morts de l'instrument — `O-ANC-T` omettait `parent>enfant` et `enfant>parent`, et `q_composition` éliminait l'inverse lorsque deux verbes symétriques distincts sont ordonnés ; sur la tête `c74ae1fe` (dashboard 10:25Z), un cas voisin — deux `Inverts` symétriques 1–2–3 et un raccourci dirigé `Leverages` 3→1, dont `q_composition` ne restituait aucune attestation `Inverts/Inverts/Leverages`. Les deux corrections sont dans cette révision ; la ligne `dd` du README est reconstruite par le générateur et comparée par son `--check`. Puis réserve d'`ai-01` le 17/12/2026 (commentaire de #2619, 04:38Z) sur la tête `3298cc5a` : la mesure de contrôle des Vertus (§10) résolvait %s sur les chemins de vertus, alors que ce verbe y est inter-jeux — elle en tirait %d liens internes et %d « cibles non résolues » qui n'existent pas. Corrigée dans cette révision (§10, §11). Contre-revue de la tête corrigée à faire." % (
+        INAME, FAUX_LIENS, FAUX_NR))
     A("")
 
     # ── 1 ──
@@ -239,7 +298,7 @@ def build():
     A("2. il porte, pour chaque propriété **admise**, sa **requête**, son **compte mesuré**, sa **condition de rétrogradation** et ses **témoins** nommés (§5) ;")
     A("3. il liste les **obstructions** de la couche, chacune avec ses liens violants dans **tout** le CSV des sophismes (§6) ;")
     A("4. il nomme la **file d'attente** — les propriétés attestées une fois, hors grammaire — et les propriétés **non observables** (§7) ;")
-    A("5. il mesure la couche des **Vertus** avec le même instrument, hors périmètre, sans interprétation (§10).")
+    A("5. il mesure la couche des **Vertus** avec le même instrument, hors périmètre, sans interprétation — pour ses liens internes seulement : %s y est une relation inter-jeux, tenue hors de la mesure (§10)." % INAME)
     A("")
     A("**Il ne fait pas :**")
     A("")
@@ -745,40 +804,64 @@ def build():
 
     # ── 10 Vertus ──
     vtotal = sum(VRES["C-LIENS"]["par_verbe"][v]["liens"] for v in G.NAMES)
-    # pk de la couche Vertus
+    vtok = vtotal + len(VRES["C-NR"]) + len(VRES["C-SOI"]) + len(VRES["C-DUP"])
+    inter = VRES["C-INTER"]
+    inter_targets = {t for _, _, t, _ in inter}
+    # Les `pk` des deux couches, lus sur le même blob : ce que SONT les jetons inter-jeux, et les
+    # coïncidences d'écriture — mesurés, pas supposés.
     vrows = list(csv.DictReader(io.StringIO(VDATA.decode("utf-8-sig"), newline="")))
-    pks = {(r.get("pk") or "").strip() for r in vrows if (r.get("pk") or "").strip()}
-    unresolved_tokens = [t for _, _, t, _ in VRES["C-NR"]]
-    numeric = sum(1 for t in unresolved_tokens if t.strip().isdigit())
-    in_pk = sum(1 for t in unresolved_tokens if t.strip() in pks)
+    vpks = {(r.get("pk") or "").strip() for r in vrows} - {""}
+    frows = list(csv.DictReader(io.StringIO(FDATA.decode("utf-8-sig"), newline="")))
+    fpk_col = next(c for c in frows[0] if c.lower() == "pk")
+    fdepth = {(r[fpk_col] or "").strip(): len(r["path"].split(".")) for r in frows}
+    inter_other = sum(1 for _, _, t, _ in inter if t in fdepth)
+    depths = sorted({fdepth[t] for t in inter_targets if t in fdepth})
+    other_how = "lue sur le même blob%s" % (
+        " ; chaque cible y est le `pk` d'une ligne de profondeur %s — profondeur mesurée ici, le mot "
+        "« family » de la citation est celui du code, non une donnée relue" % (
+            depths[0] if len(depths) == 1 else " ou ".join(str(d) for d in depths))
+        if depths else "")
+    inter_same = sorted({t for _, _, t, _ in inter if t in VLAY.nodes}, key=G.sortkey)
+    inter_same_n = sum(1 for _, _, t, _ in inter if t in VLAY.nodes)
+    same_how = ("cible `%s`" if len(inter_same) == 1 else "cibles `%s`") % "`, `".join(inter_same) \
+        if inter_same else "aucune"
     resolved_targets = {t for v in G.NAMES for _, t in VLAY.rel[v]}
-    res_in_pk = sum(1 for t in resolved_targets if t in pks)
+    res_in_pk = sum(1 for t in resolved_targets if t in vpks)
     vob = {row["id"]: row for row in VRES["O-BILAN"]}
     vlaws = VRES["A-LOI"]
-    vstat = Counter(l["statut"] for l in vlaws)
+    vhors = [l["loi"] for l in vlaws if l["statut"] == "hors mesure"]
+    nak_nr = next(row for row in VNAK["O-BILAN"] if row["id"] == "O-NR")
     A("## 10. La couche des Vertus — hors périmètre, mesure de contrôle")
     A("")
-    A("#2539 porte sur le CSV des sophismes. Le CSV des Vertus a les mêmes colonnes `crossLink_*` ; l'instrument l'accepte (`--layer virtues`) et le mesure par la même règle. **Aucune interprétation, aucune proposition** dans ce paragraphe : les chiffres sont publiés pour mémoire, l'owner ou un grain suivant décidera s'il en fait un dossier.")
+    A("#2539 porte sur le CSV des sophismes. Le CSV des Vertus a les mêmes colonnes `crossLink_*` ; l'instrument l'accepte (`--layer virtues`) et mesure ses liens **internes** par la même règle que ceux des sophismes — **à une déclaration près, celle du paragraphe suivant**. **Aucune interprétation, aucune proposition** dans ce paragraphe : les chiffres sont publiés pour mémoire, l'owner ou un grain suivant décidera s'il en fait un dossier.")
+    A("")
+    A("**%s : relation inter-jeux sur la couche des Vertus, tenue hors de la mesure interne.** (Réserve d'`ai-01` du 17/12/2026 sur la tête `3298cc5a` ; corrigée dans cette révision.) Dans le CSV des Vertus, %s ne porte pas des chemins de vertus mais des `pk` de la couche des sophismes. Le code du convertisseur le dit : `Entities/Virtue.cs` — « Two relation families coexist: crossLink_Opposes is INTER-deck (the prevented Fallacy-family PK list), while #988 populated the virtues' OWN intra-deck network » (`Leverages` / `IsRelatedTo` / `Allows` y portent des chemins taxonomiques) ; `Ontology/VirtueOwlGeneratorConfig.cs` — « Cross-corpus Virtue↔Fallacy links (crossLink_Opposes PK→URI resolution) », une résolution de `pk` vers l'autre corpus. Les lecteurs de liens croisés ne prennent que des sophismes (`Mindmapper/CrossLinkResolver.Resolve`, `Ontology/OwlGeneratorConfig.crossLinkVerbs`) et le créateur de la carte mentale des Vertus n'active jamais ces liens (`Mindmapper/VirtueMindMapDocumentConfig.cs`, `Mindmapper/CrossLinkTintTable.cs`), tous sous `Generation/Converters/Argumentum.AssetConverter/`. Mesuré sur le blob `%s` : **%d jetons**, %d cibles distinctes ; **%d jetons sont un `pk` de la couche des Sophismes** (%s) ; **%d jetons ont l'écriture d'un chemin de vertu** (%s) — un `pk` qui s'écrit comme un `path` n'est pas cette vertu. Lu **sans** cette déclaration, l'instrument rend %d liens internes et %d « cibles non résolues » (`O-NR` %d/%d) : ni les uns ni les autres n'existent. L'exclusion est une déclaration nommée de l'instrument (`INTER_DECK`, lue par nom de fichier) : les jetons sont comptés à part (`C-INTER`) et les %d propriétés candidates de cette couche qui nomment ce verbe (%s) sont « hors mesure ». Aucun verbe inter-jeux n'est déclaré pour la couche des sophismes : la mesure des §2 à §9 est inchangée." % (
+        INAME, ", ".join("`crossLink_%s`" % v for v in IVERBS), BASE, len(inter), len(inter_targets),
+        inter_other, other_how, inter_same_n, same_how,
+        FAUX_LIENS, FAUX_NR, nak_nr["violants"], nak_nr["vérifiés"], len(vhors),
+        ", ".join("`%s`" % x for x in vhors)))
     A("")
     A("| grandeur | Vertus |")
     A("|---|---:|")
     A("| nœuds (`path` distincts) | %d |" % VRES["C-LIENS"]["noeuds"])
     A("| cartes | %d |" % VRES["C-LIENS"]["cartes"])
-    A("| jetons `crossLink_*` lus | %d |" % (vtotal + len(VRES["C-NR"])))
-    A("| liens résolus | %d |" % vtotal)
-    A("| cibles non résolues (`C-NR`) | %d |" % len(VRES["C-NR"]))
+    A("| jetons `crossLink_*` lus | %d |" % (vtok + len(inter)))
+    A("| dont jetons inter-jeux (%s), hors mesure interne | %d |" % (INAME, len(inter)))
+    A("| liens résolus — internes | %d |" % vtotal)
+    A("| cibles non résolues (`C-NR`) — internes | %d |" % len(VRES["C-NR"]))
     A("| liens sur soi (`C-SOI`) | %d |" % len(VRES["C-SOI"]))
     A("| cibles répétées (`C-DUP`) | %d |" % len(VRES["C-DUP"]))
     A("")
-    A("| verbe | liens | sources | source carte | cible carte |")
+    A("| verbe | liens internes | sources | source carte | cible carte |")
     A("|---|---:|---:|---:|---:|")
     for v in G.NAMES:
         p = VRES["C-LIENS"]["par_verbe"][v]
         if p["liens"]:
             A("| `%s` | %d | %d | %d | %d |" % (v, p["liens"], p["sources"], p["source_carte"], p["cible_carte"]))
     A("")
-    A("- **cibles non résolues** : %d jetons, dont %d purement numériques ; %d égalent le `pk` d'une ligne de la couche ; %d des %d cibles distinctes résolues sont aussi un `pk`. Signalé sans interprétation." % (
-        len(VRES["C-NR"]), numeric, in_pk, res_in_pk, len(resolved_targets)))
+    A("- **cibles non résolues** (`C-NR`, liens internes) : %d." % len(VRES["C-NR"]))
+    A("- **cibles distinctes résolues** : %d ; %d d'entre elles s'écrivent comme le `pk` d'une ligne de la couche (coïncidence d'écriture, sans interprétation)." % (
+        len(resolved_targets), res_in_pk))
     A("- **retours** : `S-R` IsRelatedTo %d (%d paire), Leverages %d (%d paire) ; `S-1` IsRelatedTo %d, Opposes %d ; `S-D` %d." % (
         len(VRES["S-R"]["IsRelatedTo"]), len(G.uniq_pairs(VRES["S-R"]["IsRelatedTo"])),
         len(VRES["S-R"]["Leverages"]), len(G.uniq_pairs(VRES["S-R"]["Leverages"])),
@@ -786,12 +869,14 @@ def build():
     A("- **mêmes titres** : %d lien de même titre." % sum(len(VRES["N-V"][v][k]) for v in G.NAMES for k in ("copie", "homonyme", "indéterminé")))
     A("- **obstructions non nulles** : %s." % " ; ".join("`%s` %d/%d" % (r["id"], r["violants"], r["vérifiés"])
                                                          for r in VRES["O-BILAN"] if r["violants"]))
-    A("- **propriétés candidates** : %d — %s." % (
-        len(vlaws), " · ".join("%d %s" % (n, s) for s, n in sorted(vstat.items()))))
+    A("- **propriétés candidates** : %d — %s." % (len(vlaws), statuts(vlaws)))
     for law in vlaws:
         if law["statut"] in ("admise", "file d'attente"):
             A("  - `%s` : **%s** (attestations %d · lieux %d · exceptions %d)" % (
                 law["loi"], law["statut"], law["attestations"], law["lieux"], law["exceptions"]))
+    A("  - « hors mesure » : %s — %s." % (
+        ", ".join("`%s`" % x for x in vhors) if vhors else "aucune",
+        "propriétés qui nomment le verbe inter-jeux, elles ne décrivent pas les liens internes de cette couche"))
     A("")
 
     # ── 11 limites ──
@@ -800,9 +885,15 @@ def build():
     A("- **Lecture française seule** : titres et définitions lus dans `text_fr`/`desc_fr` (Sophismes) et `title_fr`/`description_fr` (Vertus). Les sept autres langues ne sont pas relues ; la classification « même titre » est une normalisation (NFC, casse, espaces) qui ne prétend pas à l'équivalence linguistique.")
     A("- **Couche stockée, pas rendu** : mesure sur les colonnes `crossLink_*` du blob `%s` ; aucun rendu de carte, carte mentale ni OWL émis n'est vérifié ici." % BASE)
     A("- **« Endroit indépendant »** = aucun nœud commun : convention de l'instrument (§3), révisable. Les `lieux` sont exacts (le plus grand compte est %d attestations, sous le seuil de 24)." % max(l["attestations"] for l in LAWS))
-    A("- **Un 0 n'est une absence que si l'instrument pouvait voir un 1** : prouvé dans le dépôt par `--self-test` (%d valeurs attendues, %d identités, %d requêtes à double témoin). Un contrôle par mutants de l'instrument a été passé pendant la construction (31 mutants, 31 tués) mais **n'est pas commité** (scratch `.tmp`, non rejouable par un lecteur) : seule la preuve du `--self-test` est dans le dépôt ; les 5 mutants des correctifs du 16/12 (3 pour `O-ANC-T`, 2 pour le dédoublonnage de `q_composition`, rétabli à son tour dans l'état `c74ae1fe` puis dans l'état `7d078385`) sont tués de même." % STC)
+    A("- **Un 0 n'est une absence que si l'instrument pouvait voir un 1** : prouvé dans le dépôt par `--self-test` (%d valeurs attendues, %d identités, %d requêtes à double témoin). Un contrôle par mutants de l'instrument a été passé pendant la construction (31 mutants, 31 tués) mais **n'est pas commité** (scratch `.tmp`, non rejouable par un lecteur) : seule la preuve du `--self-test` est dans le dépôt ; les 5 mutants des correctifs du 16/12 (3 pour `O-ANC-T`, 2 pour le dédoublonnage de `q_composition`, rétabli à son tour dans l'état `c74ae1fe` puis dans l'état `7d078385`) sont tués de même, et les %d mutants du correctif du 17/12 (exclusion inter-jeux, statut « hors mesure », déclaration par nom de fichier, rendu des listes) aussi." % (STC + (MUTANTS_1712,)))
     A("- **Les définitions de sens** sont celles du pilote (validées 06/12) ; ce document ne les rediscute pas.")
     A("- **Contre-revue et corrections du 16/12.** Deux passes de `po-2023`, deux corrections de l'instrument, même couche (`%s`), aucune cellule de CSV modifiée. (1) Tête `7d078385` (dashboard 09:40Z) : `O-ANC-T` additionnait les liens distants (`ancêtre>descendant`, `descendant>ancêtre`) mais omettait les pas directs `parent>enfant` et `enfant>parent` — les quatre types de la lignée sont désormais sommés (`O-ANC-T` sur la couche : %d, inchangé) ; `q_composition` éliminait la chaîne inverse `W puis V` lorsque deux verbes symétriques **distincts** sont ordonnés. (2) Tête `c74ae1fe` (dashboard 10:25Z) : la déduplication d'une chaîne et de son miroir `(s, t, u)` / `(u, t, s)` par ordre des chemins s'appliquait encore au **même** verbe symétrique (`v == w`) — or la chaîne est orientée de `s` vers `u`, et le verbe qui la ferme (`X`) peut être dirigé : deux `Inverts` 1–2–3 et `Leverages` 3→1 attestent la chaîne `3→2→1`, pas son miroir `1→2→3`. Le dédoublonnage est retiré : `K-VW` et `K-VWX` comptent les chaînes orientées. Effet mesuré sur la couche : `K-VW` des paires symétriques mêmes verbes — `Inverts/Inverts` 2→4, `Opposes/Opposes` 4→8, `IsRelatedTo/IsRelatedTo` 42→84 (Vertus : `IsRelatedTo/IsRelatedTo` 17→34, `Opposes/Opposes` 21→42) ; `K-Inverts-Inverts-Leverages` 1→3 attestations, 2 lieux, 1 exception (**réfutée sur la couche**, inchangée) ; `K-IsRelatedTo-IsRelatedTo-Leverages` et `K-Opposes-Opposes-Leverages` portent leurs exceptions à 83 et 7 (la chaîne `K-VW` doublée) ; les 38 candidates, les 3 admissions, `O-BILAN` et le statut de chaque `A-LOI` sont inchangés. Le self-test plante le cas voisin (nœuds 45.1–45.3) et exige la chaîne `45.3→45.2→45.1` ; la ligne `dd` de `docs/taxonomy/README.md` est reconstruite par `tools/2539-grammaire-document-gen.py` et son `--check` la compare au document." % (BASE, ob["O-ANC-T"]["violants"]))
+    A("- **Réserve d'`ai-01` du 17/12 — §10, la mesure des Vertus.** Tête `3298cc5a` (commentaire de #2619, 04:38Z) : sur la couche des Vertus, l'instrument résolvait les jetons de %s sur la colonne `path` des vertus, alors que ce verbe y est inter-jeux (§10). Il en tirait %d liens internes et %d « cibles non résolues » — `O-NR` %d/%d — qui n'existent pas. Correction : déclaration `INTER_DECK` de l'instrument, lue par nom de fichier ; jetons comptés à part (`C-INTER`) ; statut « hors mesure » pour les propriétés qui nomment le verbe. Même couche (`%s`), aucune cellule de CSV modifiée. Effet mesuré sur la couche : liens résolus %d→%d, cibles non résolues %d→%d, %d jetons comptés à part ; les %d propriétés candidates se répartissent « %s » (sans la déclaration : « %s ») ; celles qui ne nomment pas le verbe gardent leur statut. Les requêtes de composition et de retour de cette couche ne voient plus ce verbe : `K-VW` y perd %d paires, toutes à son nom (%s), et n'en gagne aucune ; `T-2` et `S-1` ne changent que sur lui ; `K-VWX`, `S-R` et les autres paires gardent leur compte. Côté sophismes, rien ne bouge : aucun verbe inter-jeux n'y est déclaré, et le corpus fabriqué d'origine garde ses valeurs attendues et ses identités. Le self-test plante deux cas réduits du blob — un `pk` qui s'écrit comme un chemin de vertu ne crée aucun lien interne ; un autre `pk` inter-jeux ne compte pas comme introuvable — et exige que le même corpus, lu **sans** la déclaration, rende ces deux faux résultats." % (
+        INAME, FAUX_LIENS, FAUX_NR, nak_nr["violants"], nak_nr["vérifiés"], BASE,
+        sum(VNAK["C-LIENS"]["par_verbe"][v]["liens"] for v in G.NAMES), vtotal,
+        len(VNAK["C-NR"]), len(VRES["C-NR"]), len(inter), len(vlaws), statuts(vlaws), statuts(VNAK["A-LOI"]),
+        len(KLOST), ", ".join("`%s` %d" % (k, VNAK["K-VW"][k]) for k in KLOST)))
+    A("- **Rendu des listes, trouvé le 17/12 en rejouant le §12.** Depuis la première tête `7d078385`, le rapport Markdown plantait (`UnboundLocalError`) dès qu'une section à liste était rendue : trois lignes de rejeu du §12 (`S-R` / `S-1` / `I-VW`, `S-D`, `P-*`) et le rapport sans filtre échouaient. Le générateur et le `--format json` ne passent pas par ce rendu : la fiche n'en portait pas la trace. Corrigé dans cette révision ; le self-test rend désormais le rapport sans filtre et en épingle les en-têtes de section.")
     A("- **Aucune correction appliquée** : les obstructions sont des listes.")
     A("- **Le contrôle mécanique (livrable 2) n'existe pas** dans ce document.")
     A("")
@@ -829,12 +920,12 @@ def build():
     A("python -I -X utf8 tools/2539-crosslink-grammar-witnesses.py --base %s --query P-RES --query P-MIX --query P-FRE --query P-ANC --query P-SD" % BASE)
     A("python -I -X utf8 tools/2539-crosslink-grammar-witnesses.py --base %s --query C-LIENS --query C-HIE" % BASE)
     A("python -I -X utf8 tools/2539-crosslink-grammar-witnesses.py --base %s --format json" % BASE)
-    A("python -I -X utf8 tools/2539-crosslink-grammar-witnesses.py --base %s --layer virtues --query O-BILAN --query A-LOI" % BASE)
+    A("python -I -X utf8 tools/2539-crosslink-grammar-witnesses.py --base %s --layer virtues --query C-NR --query O-BILAN --query A-LOI" % BASE)
     A("git show %s:\"%s\" | sha256sum" % (BASE, FPROV["chemin"]))
     A("git show %s:\"%s\" | sha256sum" % (BASE, VPROV["chemin"]))
     A("```")
     A("")
-    A("Le self-test compare l'instrument à %d valeurs attendues et %d identités (dont 4 listes de statuts nommées), et vérifie chaque ligne `A-LOI` contre la requête qu'elle cite." % STC[:2])
+    A("Le self-test compare l'instrument à %d valeurs attendues et %d identités (dont les listes de statuts nommées : quatre sur le corpus des sophismes, deux sur celui des Vertus), et vérifie chaque ligne `A-LOI` contre la requête qu'elle cite." % STC[:2])
     A("Le générateur `tools/2539-grammaire-document-gen.py --check` compare le document **et** la ligne `dd` de `docs/taxonomy/README.md` (comptes d'`A-LOI` recalculés) à ce que la mesure produit ; exit 1 si l'un des deux diffère, et il refuse de générer si le `--self-test` est rouge.")
     A("")
     A("*po-2024*")
