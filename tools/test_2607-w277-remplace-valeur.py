@@ -47,6 +47,19 @@ retire", listee dans les fichiers conserves) ; deux variantes (catch qui relance
 montrent le trap annoncant "fichier temporaire retire" seulement si la temporaire a disparu. Quatre
 mutants, chacun tue par une assertion de C55 ou de C51.
 
+C56 (contre-lecture po-2023 du 18/12, 09:39Z) : le dossier de sauvegarde cree par l execution est nomme
+par tout arret. Le refus le nommait ; l arret piege et les deux sorties 1 d un echec d ecriture ne le
+faisaient pas -- un arret survenu apres la creation du dossier et avant le premier fichier le laissait
+neuf sans le dire. S il a fallu creer des parents manquants, le premier d entre eux est nomme aussi
+(tout ce qui a ete cree est sous lui), jamais un dossier qui existait deja. L arret entre le dossier et
+le premier fichier est atteint par un variant a defaut injecte (lecture remplacee par un jet). Huit
+mutants, chacun tue par une assertion qui tient sur l outil (ou son variant) non mute.
+C57 (meme contre-lecture, 2e point) : ordre de suivi a l interieur de New-FileBytes. Le module de C55
+jette APRES le retour du vrai New-FileBytes : il n atteignait pas un enregistrement place apres
+l ecriture. Un variant fait echouer l ecriture DANS la fonction, apres la creation exclusive reussie ;
+deux mutants deplacent apres l ecriture l enregistrement parmi les fichiers conserves et la note de
+fichier CREE par cette execution. Chacun est tue par une assertion qui tient sur le variant non mute.
+
 Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
 <racine du checkout>/.tmp/w277-bench-<horodatage>-<pid> (ignore par git ; la racine vient de
 l'emplacement du banc, jamais du repertoire courant) et ne supprime rien -- un dossier deja
@@ -222,6 +235,13 @@ CREATION_INACHEVEE = "fichier CREE par cette execution, ecriture inachevee"
 NOM_DEJA_PRIS = "nom deja pris par un fichier etranger"
 NON_RETIRE = "ATTENTION : fichier temporaire NON retire"
 FAUX_INACHEVEE = "FAUX-ECHEC : ecriture inachevee apres creation"
+# 8e revision (contre-lecture po-2023 du 18/12, 09:39Z) : le dossier de sauvegarde cree par l execution
+# est nomme par tout arret (piege, echec d ecriture annonce, retour arriere), comme il l etait par un refus.
+DIR_CONSERVE = "dossier de sauvegarde cree par cette execution et conserve : "
+PARENTS_MEME_GESTE = " | parents manquants crees par le meme geste, depuis : "
+PARENT_NEUF = "  (premier parent manquant cree par cette execution ; tout ce qui est cree est sous lui)"
+FAUX_LECTURE = "FAUX-ECHEC : lecture du web.config apres la creation du dossier de sauvegarde"
+FAUX_ECRITURE_INTERNE = "FAUX-ECHEC : ecriture du fichier de la pose echouee apres sa creation"
 
 
 # Temoin unitaire des primitives de creation exclusive (C53) : ASCII, Windows PowerShell 5.1. Le module des
@@ -1404,7 +1424,7 @@ if __name__ == "__main__":
           % len(poses(os.path.join(d, "backup"))),
           rc == 1 and "ARRET INATTENDU" in out and len(poses(os.path.join(d, "backup"))) == 3
           and LIGNE_CONSERVES not in out, out[-600:])
-    m_lecrit = mutant_multi("conserves-ecrit-absents", [SANS_CINQ, (AVANT_ECRIT[:8] + LIGNE + AVANT_ECRIT, AVANT_ECRIT)])
+    m_lecrit = mutant_multi("conserves-ecrit-absents", [SANS_CINQ, (LIGNE + "        Kept-Dir\n" + AVANT_ECRIT, "        Kept-Dir\n" + AVANT_ECRIT)])
     d, cfg = setup("m-conserves-ecrit-absents", raw)
     bdir = os.path.join(d, "backup")
     collides(bdir, ".tmp")
@@ -1563,6 +1583,225 @@ if __name__ == "__main__":
     check("C55", "MUTANT retrait-temp-sans-verification : tue (la temporaire reste sur disque (%d) et la sortie ne la nomme plus)" % len(tmps),
           rc == 1 and NON_RETIRE not in out and len(tmps) == 1 and tmps[0] not in out, out[-500:])
 
+    # ---------------- C56 : le dossier de sauvegarde cree par l execution est nomme par tout arret
+    # (contre-lecture po-2023 du 18/12, 09:39Z). Le refus le nommait ; l arret piege et les deux sorties 1
+    # d un echec d ecriture ne le faisaient pas : un arret survenu apres la creation du dossier et avant le
+    # premier fichier le laissait neuf sans le dire. Aucune cause naturelle ne place un arret a cet endroit
+    # (lecture du web.config entre le test des cinq noms et la sauvegarde) : il est atteint par un variant
+    # a DEFAUT INJECTE, cette lecture remplacee par un jet (meme principe que v_empreinte : la garde est
+    # toujours la, c est le pied de l arret qui est tenu). S il a fallu creer des parents manquants,
+    # New-Item les cree aussi : le premier d entre eux est nomme, jamais un dossier qui existait deja.
+    NDL_LECTURE = "$nowBytes = [System.IO.File]::ReadAllBytes($cfg)"
+    JET_LECTURE = "throw '" + FAUX_LECTURE + " (simulee par le banc)'"
+    v_lecture = mutant("defaut-lecture-apres-dossier", NDL_LECTURE, JET_LECTURE)
+
+    def lignes_dir(out):
+        """Lignes de la sortie qui nomment le dossier cree par cette execution (hors pied d un refus)."""
+        return [l for l in out.splitlines() if DIR_CONSERVE in l]
+
+    def ligne_fichiers(out):
+        return next((l for l in out.splitlines() if l.startswith(LIGNE_CONSERVES)), "")
+
+    # Un arret piege entre le dossier et le premier fichier : le dossier seul est sur disque.
+    d, cfg = setup("c56-arret-dossier-seul", raw)
+    bdir = os.path.join(d, "profond", "sauvegardes")
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=v_lecture)
+    ldir = lignes_dir(out)
+    check("C56", "arret piege APRES la creation du dossier de sauvegarde et AVANT le premier fichier (defaut injecte) : sortie 1, ARRET INATTENDU, web.config non modifie",
+          rc == 1 and "ARRET INATTENDU (1) : " in out and FAUX_LECTURE in out and "=> web.config non modifie" in out, out[-700:])
+    check("C56", "arret piege, dossier seul : la sortie nomme le dossier cree par cette execution et conserve, une seule fois, avec le premier parent cree",
+          ldir == [DIR_CONSERVE + bdir + PARENTS_MEME_GESTE + os.path.join(d, "profond")], str(ldir)[-400:])
+    check("C56", "arret piege, dossier seul : ni fichier conserve, ni la ligne « rien n a ete ecrit »",
+          LIGNE_CONSERVES not in out and RIEN_ECRIT not in out, out[-500:])
+    check("C56", "arret piege, dossier seul : disque mesure -- le dossier est vide, deux niveaux ont ete crees et rien d autre ; fichier intact",
+          os.path.isdir(bdir) and os.listdir(bdir) == [] and sorted(os.listdir(d)) == ["backup", "profond", "root"]
+          and os.listdir(os.path.join(d, "profond")) == ["sauvegardes"] and read(cfg) == raw, str(sorted(os.listdir(d))))
+
+    # Dossier deja present : rien n est dit cree.
+    d, cfg = setup("c56-arret-dossier-existant", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(apply_args(d, raw), tool=v_lecture)
+    check("C56", "arret piege, dossier de sauvegarde deja present : sortie 1, ARRET INATTENDU ; aucun dossier dit cree par cette execution, aucun fichier nomme, dossier vide, fichier intact",
+          rc == 1 and "ARRET INATTENDU (1) : " in out and FAUX_LECTURE in out and DIR_CONSERVE not in out
+          and LIGNE_CONSERVES not in out and os.listdir(bdir) == [] and read(cfg) == raw, out[-500:])
+
+    # Outil NON mute : arret piege apres les fichiers de la pose (relecture verrouillee), dossier neuf.
+    d, cfg = setup("c56-arret-apres-les-fichiers", raw)
+    bdir = os.path.join(d, "sauvegardes-neuves")
+    a56 = module_args(d, raw, module_relecture_verrouillee(d))
+    set_opt(a56, "-BackupDir", bdir)
+    rc, out = run(a56)
+    ldir = lignes_dir(out)
+    ligne = ligne_fichiers(out)
+    poses56 = poses(bdir)
+    check("C56", "arret piege APRES les fichiers de la pose (outil non mute), dossier de sauvegarde neuf : sortie 1, ETAT INDETERMINE",
+          rc == 1 and "ARRET INATTENDU (1) : " in out and TENTE in out, out[-900:])
+    check("C56", "arret piege apres les fichiers : la ligne des fichiers conserves en nomme les 3, PUIS le dossier cree par cette execution est nomme (une fois, sans parent : le sien existait)",
+          len(poses56) == 3 and all(p in ligne for p in poses56) and len(ligne.split(" ; ")) == 3
+          and ldir == [DIR_CONSERVE + bdir] and out.find(DIR_CONSERVE) > out.find(LIGNE_CONSERVES),
+          "%s :: %s" % (str(ldir)[-300:], out[-500:]))
+
+    # Outil NON mute : echec d ecriture annonce (sortie 1), deux parents manquants.
+    d, cfg = setup("c56-echec-ecriture-parents-manquants", raw)
+    bdir = os.path.join(d, "profond", "sauvegardes")
+    a56 = module_args(d, raw, module_remplacement_echoue(d))
+    set_opt(a56, "-BackupDir", bdir)
+    rc, out = run(a56)
+    ldir = lignes_dir(out)
+    ligne = ligne_fichiers(out)
+    poses56 = poses(bdir)
+    check("C56", "echec d ecriture annonce (outil non mute), deux parents manquants : sortie 1 sans arret piege, fichier intact ; les 3 fichiers conserves sont nommes, PUIS le dossier cree par cette execution et le premier parent cree",
+          rc == 1 and "ARRET INATTENDU" not in out and "ECHEC d ecriture : " in out and read(cfg) == raw
+          and len(poses56) == 3 and all(p in ligne for p in poses56)
+          and ldir == [DIR_CONSERVE + bdir + PARENTS_MEME_GESTE + os.path.join(d, "profond")]
+          and out.find(DIR_CONSERVE) > out.find(LIGNE_CONSERVES),
+          "%s :: %s" % (str(ldir)[-300:], out[-500:]))
+    check("C56", "echec d ecriture annonce, deux parents manquants : disque mesure -- sous le premier parent nomme il y a tout ce qui a ete cree, et rien d autre",
+          os.path.isdir(bdir) and os.listdir(os.path.join(d, "profond")) == ["sauvegardes"]
+          and sorted(f for f in os.listdir(d) if not f.endswith(".ps1")) == ["backup", "profond", "root"]
+          and sorted(re.sub(r"^web\.config\.[0-9TZ:-]+", "", f) for f in poses56) == [".acl.sddl", ".bak", ".pose.txt"],
+          str(sorted(os.listdir(d))))
+
+    # Outil NON mute : retour arriere (sortie 1), dossier neuf.
+    d, cfg = setup("c56-retour-dossier-neuf", raw)
+    bdir = os.path.join(d, "sauvegardes-neuves")
+    a56 = retour_args(d, raw)
+    set_opt(a56, "-BackupDir", bdir)
+    rc, out = run(a56)
+    ldir = lignes_dir(out)
+    ligne = ligne_fichiers(out)
+    poses56 = poses(bdir)
+    check("C56", "retour arriere (outil non mute), dossier de sauvegarde neuf : sortie 1, web.config restaure ; les 3 fichiers conserves sont nommes, PUIS le dossier cree par cette execution (une fois, sans parent)",
+          rc == 1 and RESTAURE in out and read(cfg) == raw and len(poses56) == 3 and all(p in ligne for p in poses56)
+          and ldir == [DIR_CONSERVE + bdir] and out.find(DIR_CONSERVE) > out.find(LIGNE_CONSERVES),
+          "%s :: %s" % (str(ldir)[-300:], out[-500:]))
+
+    # Refus (variant a defaut injecte), deux parents manquants : le pied nomme le premier parent cree.
+    d, cfg = setup("c56-refus-parents-manquants", raw)
+    bdir = os.path.join(d, "profond", "sauvegardes")
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=v_empreinte)
+    neufs = sorted(os.listdir(bdir)) if os.path.isdir(bdir) else []
+    check("C56", "refus (defaut injecte), deux parents manquants : sortie 2 ; le dossier cree ne contient que la sauvegarde ; fichier intact",
+          rc == 2 and len(neufs) == 1 and neufs[0].endswith(".bak") and read(cfg) == raw, str(neufs))
+    check("C56", "refus, deux parents manquants : le pied nomme la sauvegarde, le dossier de sauvegarde cree, puis le premier parent cree -- lui seul, et rien d autre",
+          rc == 2 and CONSERVES in out
+          and annonces(out) == ordre_pose(bdir, neufs) + [bdir + DIR_NEUF, os.path.join(d, "profond") + PARENT_NEUF]
+          and os.listdir(os.path.join(d, "profond")) == ["sauvegardes"], str(annonces(out))[-500:])
+
+    # Huit mutants : chacun retire une des gardes nouvelles ; le banc le tue par une assertion qui tient
+    # sur l outil (ou son variant a defaut injecte) non mute.
+    m_arret_dir = mutant_multi("arret-sans-dossier", [(NDL_LECTURE, JET_LECTURE), ("    Kept-Dir\n    ''\n", "    ''\n")])
+    d, cfg = setup("m-arret-sans-dossier", raw)
+    bdir = os.path.join(d, "profond", "sauvegardes")
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=m_arret_dir)
+    check("C56", "MUTANT arret-sans-dossier : tue (arret piege apres la creation du dossier : il est sur disque, vide, et la sortie ne le nomme pas)",
+          rc == 1 and "ARRET INATTENDU (1) : " in out and os.path.isdir(bdir) and os.listdir(bdir) == []
+          and DIR_CONSERVE not in out, out[-500:])
+
+    m_ecrit_dir = mutant("echec-ecrit-sans-dossier", "        Kept-Dir\n" + AVANT_ECRIT, AVANT_ECRIT)
+    d, cfg = setup("m-echec-ecrit-sans-dossier", raw)
+    bdir = os.path.join(d, "sauvegardes-neuves")
+    a56 = module_args(d, raw, module_remplacement_echoue(d))
+    set_opt(a56, "-BackupDir", bdir)
+    rc, out = run(a56, tool=m_ecrit_dir)
+    check("C56", "MUTANT echec-ecrit-sans-dossier : tue (echec d ecriture annonce : les fichiers sont nommes, le dossier cree par l execution ne l est pas)",
+          rc == 1 and "ECHEC d ecriture : " in out and LIGNE_CONSERVES in out and os.path.isdir(bdir)
+          and DIR_CONSERVE not in out, out[-600:])
+
+    m_retour_dir = mutant("retour-sans-dossier", "    Kept-Dir\n    'sauvegarde conservee : ' + $bak\n", "    'sauvegarde conservee : ' + $bak\n")
+    d, cfg = setup("m-retour-sans-dossier", raw)
+    bdir = os.path.join(d, "sauvegardes-neuves")
+    a56 = retour_args(d, raw)
+    set_opt(a56, "-BackupDir", bdir)
+    rc, out = run(a56, tool=m_retour_dir)
+    check("C56", "MUTANT retour-sans-dossier : tue (retour arriere : les fichiers sont nommes, le dossier cree par l execution ne l est pas)",
+          rc == 1 and RESTAURE in out and LIGNE_CONSERVES in out and os.path.isdir(bdir) and DIR_CONSERVE not in out, out[-600:])
+
+    m_faux_dir = mutant("dossier-pretendu-cree", "    if (-not $script:DirNew) { return }\n",
+                        "    if (-not $script:DirNew) { '" + DIR_CONSERVE + "le webroot'; return }\n")
+    d, cfg = setup("m-dossier-pretendu-cree", raw)
+    rc, out = run(module_args(d, raw, module_relecture_verrouillee(d)), tool=m_faux_dir)
+    check("C56", "MUTANT dossier-pretendu-cree : tue (arret piege, dossier de sauvegarde deja present : la sortie le dit cree par cette execution)",
+          rc == 1 and "ARRET INATTENDU (1) : " in out and DIR_CONSERVE in out, out[-500:])
+
+    NDL_PARENTS_KEPT = "if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\\')) { $l += '"
+    NDL_ANCRE = "while ($dirAnchor -and -not (Test-Path -LiteralPath $dirAnchor -PathType Container)) { $dirAnchor = Split-Path -Parent $dirAnchor }"
+    NDL_MARCHE = "while ($dirWalk -and $dirWalk -ine $dirAnchor) {"
+    for label, mp, libelle in (
+        ("parents-non-nommes", mutant("parents-non-nommes", NDL_PARENTS_KEPT, "if ($false) { $l += '"),
+         "aucun parent n est nomme alors que deux niveaux ont ete crees"),
+        ("premier-parent-faux", mutant("premier-parent-faux", NDL_ANCRE, "$dirAnchor = Split-Path -Parent $bakNoSlash"),
+         "l ancetre deja present est pris pour le parent immediate : aucun parent n est nomme alors que deux niveaux ont ete crees"),
+        ("premier-parent-trop-haut", mutant("premier-parent-trop-haut", NDL_MARCHE, "while ($dirWalk) {"),
+         "la sortie nomme un dossier qui existait deja comme cree par cette execution"),
+    ):
+        d, cfg = setup("m-" + label, raw)
+        bdir = os.path.join(d, "profond", "sauvegardes")
+        a56 = module_args(d, raw, module_remplacement_echoue(d))
+        set_opt(a56, "-BackupDir", bdir)
+        rc, out = run(a56, tool=mp)
+        ldir = lignes_dir(out)
+        check("C56", "MUTANT %s : tue (echec d ecriture annonce, deux parents manquants : %s)" % (label, libelle),
+              rc == 1 and "ECHEC d ecriture : " in out and os.path.isdir(os.path.join(d, "profond"))
+              and ldir != [DIR_CONSERVE + bdir + PARENTS_MEME_GESTE + os.path.join(d, "profond")], str(ldir)[-400:])
+
+    NDL_PARENTS_REFUS = "if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\\')) { '   ' + $script:DirNewTop"
+    m_refus_parents = mutant_multi("refus-sans-parents", [(NDL_EMPREINTE, FAUSSEE), (NDL_PARENTS_REFUS, "if ($false) { '   ' + $script:DirNewTop")])
+    d, cfg = setup("m-refus-sans-parents", raw)
+    bdir = os.path.join(d, "profond", "sauvegardes")
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=m_refus_parents)
+    check("C56", "MUTANT refus-sans-parents : tue (refus apres la sauvegarde, deux parents crees : le pied nomme le dossier, pas le premier parent)",
+          rc == 2 and EMPREINTE in out and annonces(out)[-1:] == [bdir + DIR_NEUF]
+          and os.path.isdir(os.path.join(d, "profond")), str(annonces(out))[-400:])
+
+    # ---------------- C57 : ordre de suivi a l interieur de New-FileBytes (contre-lecture po-2023 du
+    # 18/12, 09:39Z, 2e point). Le module de C55 appelle le vrai New-FileBytes puis jette : le chemin
+    # etait deja note quand il jettait, donc un enregistrement place APRES l ecriture n en etait pas
+    # distingue. Variant a defaut injecte : l ecriture jette DANS New-FileBytes, apres la creation
+    # exclusive reussie. Deux mutants deplacent apres l ecriture (a) l enregistrement parmi les fichiers
+    # conserves, (b) la note de fichier CREE par cette execution : chacun est tue par une assertion qui
+    # tient sur le variant non mute (ci-dessus).
+    NDL_WRITE = "    try { $f.Write($b, 0, $b.Length) } finally { $f.Close() }\n"
+    V_WRITE = ("    try {\n"
+               "        if ($p -like '%s') { throw '" + FAUX_ECRITURE_INTERNE + " (simulee par le banc)' }\n"
+               "        $f.Write($b, 0, $b.Length)\n"
+               "    } finally { $f.Close() }\n")
+    NDL_REG = "    $script:PoseFiles = @($script:PoseFiles) + $p\n"
+    for tag, motif, quoi, attendus, disque in (
+        ("sauvegarde", "*.bak", "sauvegarde", [".bak"], "la sauvegarde est le fichier de 0 octet"),
+        ("fiche-de-pose", "*.pose.txt", "fiche de pose", [".acl.sddl", ".bak", ".pose.txt"],
+         "fiche de pose de 0 octet, sauvegarde = original")):
+        v_int = mutant("defaut-ecriture-interne-" + tag, NDL_WRITE, V_WRITE % motif)
+        d, cfg = setup("c57-" + tag + "-ecriture-interne", raw)
+        bdir = os.path.join(d, "backup")
+        before = snapshot(bdir)
+        rc, out = run(apply_args(d, raw), tool=v_int)
+        after, neufs, par = neufs_du(bdir, before)
+        check("C57", "%s, ecriture echouee DANS New-FileBytes (defaut injecte) : refus 2, fichier CREE par cette execution, ecriture inachevee ; jamais nom deja pris ni rien n a ete ecrit" % tag,
+              rc == 2 and (quoi + " : " + CREATION_INACHEVEE) in out and FAUX_ECRITURE_INTERNE in out
+              and NOM_DEJA_PRIS not in out and CONSERVES in out and RIEN_ECRIT not in out, out[-600:])
+        check("C57", "%s, ecriture interne echouee : disque mesure (%s : %s) et pied nommant exactement les neufs du dossier ; fichier intact" % (tag, motif, disque),
+              sorted(par) == attendus and after[par[motif[1:]]] == b""
+              and (motif[1:] == ".bak" or after[par[".bak"]] == raw)
+              and annonces(out) == ordre_pose(bdir, neufs) and read(cfg) == raw,
+              "%s :: %s" % (str(sorted(par)), str(annonces(out))[-300:]))
+
+    m_apres = mutant("enregistrement-apres-ecriture", NDL_REG + NDL_WRITE, V_WRITE % "*.bak" + NDL_REG)
+    d, cfg = setup("m-enregistrement-apres-ecriture", raw)
+    bdir = os.path.join(d, "backup")
+    before = snapshot(bdir)
+    rc, out = run(apply_args(d, raw), tool=m_apres)
+    after, neufs, par = neufs_du(bdir, before)
+    check("C57", "MUTANT enregistrement-apres-ecriture : tue (ecriture echouee dans New-FileBytes : la sauvegarde partielle est sur disque (%d neuf(s)) et le pied dit « rien n a ete ecrit »)" % len(neufs),
+          rc == 2 and sorted(par) == [".bak"] and after[par[".bak"]] == b"" and annonces(out) == [] and RIEN_ECRIT in out,
+          str(annonces(out))[-300:])
+    m_note = mutant("note-de-creation-apres-ecriture", "    $script:Created = $p\n" + NDL_REG + NDL_WRITE,
+                    NDL_REG + V_WRITE % "*.bak" + "    $script:Created = $p\n")
+    d, cfg = setup("m-note-de-creation-apres-ecriture", raw)
+    rc, out = run(apply_args(d, raw), tool=m_note)
+    check("C57", "MUTANT note-de-creation-apres-ecriture : tue (la sortie dit « nom deja pris par un fichier etranger » a la place de « fichier CREE par cette execution »)",
+          rc == 2 and NOM_DEJA_PRIS in out and CREATION_INACHEVEE not in out, out[-500:])
+
     # ---------------- environnement herite degrade (joue seulement s il se presente) :
     # Get-Acl ou Set-Acl introuvable => refus avant lecture, rien d ecrit.
     if ctx == "degrade":
@@ -1655,7 +1894,7 @@ if __name__ == "__main__":
     npass = sum(1 for _, _, ok, _ in results if ok)
     n_mut_checks = sum(1 for _, n, _, _ in results if n.startswith("MUTANT") and ": tue (" in n)
     nmut = sum(1 for _, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
-    nmut_total = len(MUT) + 8 + 12 + 10 + 4 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 4 : C55 (creation nommee x2, cas 1, cas 2, retrait verifie)
+    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2)
     assert n_mut_checks == nmut_total, "denominateur des mutants : %d tues-comptes pour %d attendus" % (n_mut_checks, nmut_total)
     groupes = {}
     for lab, k in kinds.items():

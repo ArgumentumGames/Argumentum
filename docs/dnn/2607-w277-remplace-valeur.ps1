@@ -48,7 +48,10 @@
   La ligne "=> rien n a ete ecrit" n est affirmee que si cette execution n a rien cree. Apres la premiere
   creation (sauvegarde, descripteur d origine, fiche de pose ; dossier de sauvegarde neuf), un refus
   dit "web.config non modifie (aucune tentative d ecriture sur lui)" et nomme un par un les fichiers
-  et le dossier crees et conserves ; tout arret (sortie 1) nomme de meme les fichiers conserves.
+  et le dossier crees et conserves ; tout arret (sortie 1) et tout echec d ecriture les nomment de
+  meme. S il a fallu creer des parents manquants du dossier de sauvegarde, le premier d entre eux est
+  nomme aussi (tout ce qui a ete cree est sous lui) ; un dossier qui existait deja n est jamais dit
+  cree par cette execution.
   Un fichier compte comme cree par cette execution DES que sa creation exclusive reussit, avant la
   premiere ecriture : une ecriture qui echoue ensuite (sauvegarde, annexe) le dit "fichier CREE par
   cette execution, ecriture inachevee (fichier partiel, a ne pas utiliser ; conserve)" et le nomme ;
@@ -97,6 +100,9 @@ $script:Tmp = ''
 # un refus survenu apres la sauvegarde l affirmait encore).
 $script:PoseFiles = @()
 $script:DirNew = ''
+# Premier dossier cree par cette execution quand -BackupDir avait des parents manquants (egal au
+# dossier de sauvegarde si son parent existait deja).
+$script:DirNewTop = ''
 # Dernier chemin cree par CETTE execution par une creation exclusive reussie (New-FileBytes), '' sinon.
 # Contre-lecture po-2023 du 18/12, 05:24Z : la creation exclusive peut reussir et l ecriture echouer
 # ensuite -- le fichier existe alors, partiel ; il est note dans les fichiers conserves DES la
@@ -118,6 +124,7 @@ trap {
     }
     Remove-Temp $script:Tmp -Annoncer
     if (Kept-Files) { 'fichiers de la pose crees par cette execution et conserves : ' + (Kept-Files) }
+    Kept-Dir
     ''
     'ARRET INATTENDU (1) : ' + $_.Exception.GetType().Name + ' : ' + $_.Exception.Message
     '=> ' + $state
@@ -161,11 +168,24 @@ function Refuse([string]$msg, [int]$code = 2) {
     else {
         '=> web.config non modifie (aucune tentative d ecriture sur lui) ; fichiers de la pose crees par cette execution et conserves :'
         foreach ($g in $gardes) { '   ' + $g }
-        if ($script:DirNew) { '   ' + $script:DirNew + '  (dossier de sauvegarde cree par cette execution)' }
+        if ($script:DirNew) {
+            '   ' + $script:DirNew + '  (dossier de sauvegarde cree par cette execution)'
+            if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\')) { '   ' + $script:DirNewTop + '  (premier parent manquant cree par cette execution ; tout ce qui est cree est sous lui)' }
+        }
     }
     exit $code
 }
 function Kept-Files { return ((@($script:PoseFiles) -join ' ; ')) }
+# Ligne du dossier de sauvegarde cree par cette execution (contre-lecture po-2023 du 18/12, 09:39Z :
+# le refus le nommait, l arret piege et les deux sorties 1 non -- un arret survenu apres la creation
+# du dossier et avant le premier fichier le laissait neuf sans le dire). Rien n est dit d un dossier
+# qui existait deja. S il a fallu creer des parents manquants, le premier d entre eux est nomme.
+function Kept-Dir {
+    if (-not $script:DirNew) { return }
+    $l = 'dossier de sauvegarde cree par cette execution et conserve : ' + $script:DirNew
+    if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\')) { $l += ' | parents manquants crees par le meme geste, depuis : ' + $script:DirNewTop }
+    $l
+}
 # Message d un echec de creation d un fichier de la pose (contre-lecture po-2023 du 18/12, 05:24Z).
 # Trois cas mesures sur le disque, jamais confondus : (1) la creation exclusive a reussi et l ecriture
 # a echoue ensuite -> fichier partiel CREE par cette execution, deja compte dans les fichiers
@@ -444,9 +464,22 @@ if (-not $bakVol -or ($bakVol -ine $rootVol)) { Refuse ('-BackupDir doit etre su
 $bakNoSlash = $BackupDir.TrimEnd('\')
 if ($bakNoSlash -eq $Root -or $bakNoSlash.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)) { Refuse '-BackupDir est dans l arbre servi' 2 }
 $dirExisted = Test-Path -LiteralPath $BackupDir
-if (-not $dirExisted) { New-Item -ItemType Directory -Path $BackupDir | Out-Null }
+if (-not $dirExisted) {
+    # Premier ancetre deja present (contre-lecture po-2023 du 18/12, 09:39Z) : New-Item cree aussi
+    # tout ce qui manque entre cet ancetre et -BackupDir.
+    $dirAnchor = $bakNoSlash
+    while ($dirAnchor -and -not (Test-Path -LiteralPath $dirAnchor -PathType Container)) { $dirAnchor = Split-Path -Parent $dirAnchor }
+    New-Item -ItemType Directory -Path $BackupDir | Out-Null
+}
 if (-not (Test-Path -LiteralPath $BackupDir -PathType Container)) { Refuse '-BackupDir n est pas un dossier' 2 }
 if (-not $dirExisted) { $script:DirNew = $BackupDir }
+# Le plus haut des dossiers crees (egal au dossier de sauvegarde si son parent existait) : tout ce
+# que le geste a cree est sous lui.
+if ($script:DirNew) {
+    $script:DirNewTop = $BackupDir.TrimEnd('\')
+    $dirWalk = $script:DirNewTop
+    while ($dirWalk -and $dirWalk -ine $dirAnchor) { $script:DirNewTop = $dirWalk; $dirWalk = Split-Path -Parent $dirWalk }
+}
 $stamp = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHHmmssZ')
 $bak = Join-Path $BackupDir ('web.config.' + $stamp + '.bak')
 $sddlFile = Join-Path $BackupDir ('web.config.' + $stamp + '.acl.sddl')
@@ -537,6 +570,7 @@ if (-not $contentOk -or -not $descOk) {
             else { $rights = 'ATTENTION : droits NON remis, encore differents de ceux d avant l ecriture apres la remise | descripteur d origine : ' + $sddlFile }
         }
         if (Kept-Files) { 'fichiers de la pose crees par cette execution et conserves : ' + (Kept-Files) }
+        Kept-Dir
         '=> web.config non modifie (sha256 ' + $origSha + ') | ' + $rights + ' | sauvegarde conservee : ' + $bak
         exit 1
     }
@@ -566,6 +600,7 @@ if (-not $contentOk -or -not $descOk) {
     elseif ($rbContent) { 'ATTENTION : contenu restaure, MAIS les droits ne sont pas ceux d origine (ou ne se lisent plus) | descripteur d origine : ' + $sddlFile }
     else { 'RESTAURATION ECHOUEE : ' + $rbErr }
     if (Kept-Files) { 'fichiers de la pose crees par cette execution et conserves : ' + (Kept-Files) }
+    Kept-Dir
     'sauvegarde conservee : ' + $bak
     exit 1
 }
