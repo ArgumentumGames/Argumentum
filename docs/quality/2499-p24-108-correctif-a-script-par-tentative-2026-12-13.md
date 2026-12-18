@@ -297,8 +297,17 @@ par C11 à C15, comme au §5).
 **Ce qui n'est pas vérifié.** Les suites complètes `dotnet test` des deux configurations n'ont pas été rejouées (formes
 attendues : 4 940 réussies + 1 = 4 941 ; l'incrément d'un test est **dérivé** du compte du §5, pas mesuré). La campagne est
 locale (comme au §6) ; sur CI, ce sont `build (Debug)`, `build (Release)` et le contrat Python qui jouent. `--ids M25` seul
-n'a pas été lancé séparément : la campagne complète porte le verdict. L'occurrence d'un vrai client ouvrant deux connexions
-pendant une même tentative n'est pas observée — C16 la provoque sur sockets nus ; c'est une garde du banc, pas un scénario
-de production.
+n'a pas été lancé séparément sur `5f881160` : la campagne complète porte le verdict (lancé seul le 18/12 sur `73164f11`, voir la
+révision ci-dessous). L'occurrence d'un vrai client ouvrant deux connexions pendant une même tentative n'est pas observée — C16 la
+provoque sur sockets nus ; c'est une garde du banc, pas un scénario de production.
+
+**Révision du 18/12 — tête `73164f11` (revue NanoClaw `6401662892` : LGTM, 1 P3 ; correction documentaire de po-2023).** Trois
+textes, aucun comportement : l'erratum ci-dessus (fiche et résumé XML de C16) et l'en-tête de la batterie (« ~19 min » → « ~20 min » :
+la campagne à 24 mutants a mesuré 1 210 s le 17/12, soit 20 min 10 s). **Mesuré sur `73164f11`** : contrat de la batterie **66 cas, OK** ;
+classe en Debug **22 tests, 0 échec** (34 s) ; `python -I tools/2499-p24-108-mutant-battery.py --ids M25` — témoin **22 tests, 0 rouge**,
+**M25 tué par C16 seul**, aucun préexistant rouge, message identique à celui d'origine, **96 s**, miroir retiré. L'empreinte du banc change
+avec ce commit, le commentaire XML de C16 y compris : `ee5ff351…` (était `a68f4e9a…` sur `5f881160`). **Rapporté par po-2023, non
+mesuré par ma lane** (c.7827585998, sur `2b8aa3ce`) : campagne complète 24/24 tués en 1 100 s, contrat 66 cas, classe 22/22 en Debug et
+en Release. **Non vérifié sur `73164f11`** : la campagne complète et la classe en Release, non rejouées par ma lane sur cette tête.
 
 *po-2024*
