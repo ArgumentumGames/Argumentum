@@ -55,7 +55,9 @@
   Une creation de ces parents qui echoue apres en avoir cree un ou plusieurs les laisse sur disque
   alors que le dossier de sauvegarde lui-meme n existe pas (mesure du 18/12 : New-Item cree le premier
   niveau puis echoue sur un chemin de 300 caracteres) : tout arret les nomme un par un, et un refus
-  n affirme pas "rien n a ete ecrit".
+  n affirme pas "rien n a ete ecrit" ; son en-tete dit alors qu aucun fichier de la pose n a ete cree.
+  Chaque ligne dit ce que les lectures ont etabli -- niveau absent avant la tentative ; dossier, ou
+  non lisible, au moment de la lecture -- jamais qui l a cree.
   Un fichier compte comme cree par cette execution DES que sa creation exclusive reussit, avant la
   premiere ecriture : une ecriture qui echoue ensuite (sauvegarde, annexe) le dit "fichier CREE par
   cette execution, ecriture inachevee (fichier partiel, a ne pas utiliser ; conserve)" et le nomme ;
@@ -112,12 +114,17 @@ $script:DirNewTop = ''
 # d un coup ; s il en cree un puis echoue sur le suivant (mesure du 18/12 : cible de 300 caracteres,
 # premier niveau cree puis DirectoryNotFoundException), ils restent sur disque et $script:DirNew n est
 # jamais renseigne. $script:DirTente = la tentative a eu lieu ; toute sortie survenue ensuite relit
-# chaque niveau : celui qui est un dossier maintenant a ete cree par ce geste (contre-lecture
-# po-2023 du 18/12, 15:24Z).
+# chaque niveau. Les deux lectures n etablissent qu une chose : ce niveau etait absent avant la
+# tentative et il est, ou non, un dossier au moment de la lecture. Dire qu il a ete cree par cette
+# execution ne s en deduit pas : une creation concurrente laisse les memes traces. La sortie dit ce
+# qu elle a vu (contre-lecture po-2023 du 18/12, 15:24Z ; reserve du meme jour, 20:24Z).
 $script:DirNiveaux = @()
 $script:DirTente = $false
-# Mention portee par la ligne d un niveau cree par une creation interrompue.
-$script:ParentSeul = '  (creation interrompue : le dossier de sauvegarde lui-meme n a pas ete cree)'
+# Mention portee par la ligne d un niveau relu apres une creation interrompue (dossier present, ou
+# non lisible : etat indetermine, jamais suppose absent). Elle ne dit que ce que l outil sait de lui
+# meme : une ligne n est emise qu apres une tentative de creation restee sans suite et avant toute
+# creation de fichier ; l existence du dossier de sauvegarde lui-meme n est pas relue sur un arret.
+$script:ParentSeul = '  (creation interrompue : aucun fichier de la pose n a ete cree)'
 # Dernier chemin cree par CETTE execution par une creation exclusive reussie (New-FileBytes), '' sinon.
 # Contre-lecture po-2023 du 18/12, 05:24Z : la creation exclusive peut reussir et l ecriture echouer
 # ensuite -- le fichier existe alors, partiel ; il est note dans les fichiers conserves DES la
@@ -171,21 +178,31 @@ function Read-BytesAfterAttempt([string]$p) {
     }
     return ,$b
 }
-# Niveaux du dossier de sauvegarde crees par cette execution quand la creation n est pas allee jusqu au
-# bout (contre-lecture po-2023 du 18/12, 15:24Z). Relit le disque : rend ceux qui sont des dossiers
-# maintenant alors qu aucun ne l etait avant la tentative. Rien tant que la creation n a pas ete
+# Niveaux du dossier de sauvegarde apparus quand la creation n est pas allee jusqu au bout
+# (contre-lecture po-2023 du 18/12, 15:24Z). Relit le disque et rend deux listes : ceux qui sont des
+# dossiers au moment de la lecture alors qu aucun ne l etait avant la tentative, et ceux qui ne se
+# lisent pas (etat indetermine : jamais suppose absent). Rien tant que la creation n a pas ete
 # tentee ; rien des que le dossier de sauvegarde existe (il est alors nomme, avec son premier parent
-# manquant, par Kept-Dir et le pied d un refus). Un niveau qui ne se lit pas est annonce, jamais
-# suppose absent.
+# manquant, par Kept-Dir et le pied d un refus). Les deux listes sortent par la valeur de la
+# fonction, dans un objet : un texte ecrit sur le flux de sortie etait pris pour un chemin par les
+# appelants (reserve po-2023 du 18/12, 20:24Z).
 function Partiels-Dir {
     $l = @()
-    if (-not $script:DirTente -or $script:DirNew) { return ,$l }
+    $il = @()
+    if (-not $script:DirTente -or $script:DirNew) { return , @{ Lu = $l; Illisible = $il } }
     foreach ($n in $script:DirNiveaux) {
         $lu = $false
-        try { $lu = [bool](Test-Path -LiteralPath $n -PathType Container) } catch { 'niveau du dossier de sauvegarde NON LISIBLE apres l arret (etat indetermine) : ' + $n }
+        try { $lu = [bool](Test-Path -LiteralPath $n -PathType Container) } catch { $il += $n }
         if ($lu) { $l += $n }
     }
-    return ,$l
+    return , @{ Lu = $l; Illisible = $il }
+}
+# Lignes des niveaux rendus par Partiels-Dir, pour le pied d un refus comme pour un arret (arret
+# piege, echec d ecriture, retour arriere) : les dossiers presents d abord, les non lisibles ensuite.
+# Une ligne dit ce que les lectures ont etabli, jamais qui a cree le niveau.
+function Lignes-Partiels-Dir($r) {
+    foreach ($n in @($r.Lu)) { '   niveau du dossier de sauvegarde absent avant la tentative de creation de cette execution, dossier au moment de la lecture : ' + $n + $script:ParentSeul }
+    foreach ($n in @($r.Illisible)) { '   niveau du dossier de sauvegarde absent avant la tentative de creation de cette execution, NON LISIBLE au moment de la lecture (etat indetermine) : ' + $n + $script:ParentSeul }
 }
 # Verite des sorties (contre-revue po-2023 du 17/12, 22:26Z) : un refus survenu APRES la premiere
 # creation d un fichier de la pose ne dit pas "rien n a ete ecrit". Le web.config, lui, n est pas
@@ -195,8 +212,17 @@ function Refuse([string]$msg, [int]$code = 2) {
     ''
     'REFUSE (' + $code + ') : ' + $msg
     $gardes = @($script:PoseFiles)
-    $partiels = Partiels-Dir
-    if ($gardes.Count -eq 0 -and -not $script:DirNew -and $partiels.Count -eq 0) { '=> rien n a ete ecrit' }
+    $r = Partiels-Dir
+    $partiels = @($r.Lu)
+    $illis = @($r.Illisible)
+    # Un niveau qui ne se lit pas interdit d affirmer "rien n a ete ecrit" : son etat est indetermine.
+    if ($gardes.Count -eq 0 -and -not $script:DirNew -and $partiels.Count -eq 0 -and $illis.Count -eq 0) { '=> rien n a ete ecrit' }
+    elseif ($gardes.Count -eq 0 -and -not $script:DirNew) {
+        # Des niveaux relus et rien d autre (une creation interrompue precede toujours ce refus) : cet
+        # en-tete ne dit ni fichier cree, ni qui a cree le niveau.
+        '=> web.config non modifie (aucune tentative d ecriture sur lui) ; aucun fichier de la pose n a ete cree ; creation du dossier de sauvegarde interrompue, relecture des niveaux qui manquaient avant la tentative :'
+        Lignes-Partiels-Dir $r
+    }
     else {
         '=> web.config non modifie (aucune tentative d ecriture sur lui) ; fichiers de la pose crees par cette execution et conserves :'
         foreach ($g in $gardes) { '   ' + $g }
@@ -204,7 +230,6 @@ function Refuse([string]$msg, [int]$code = 2) {
             '   ' + $script:DirNew + '  (dossier de sauvegarde cree par cette execution)'
             if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\')) { '   ' + $script:DirNewTop + '  (premier parent manquant cree par cette execution ; tout ce qui est cree est sous lui)' }
         }
-        foreach ($p in $partiels) { '   ' + 'parent du dossier de sauvegarde, cree par cette execution et conserve : ' + $p + $script:ParentSeul }
     }
     exit $code
 }
@@ -215,8 +240,8 @@ function Kept-Files { return ((@($script:PoseFiles) -join ' ; ')) }
 # qui existait deja. S il a fallu creer des parents manquants, le premier d entre eux est nomme.
 function Kept-Dir {
     if (-not $script:DirNew) {
-        # Creation interrompue : les parents deja crees sont nommes un par un (relus sur le disque).
-        foreach ($p in (Partiels-Dir)) { 'parent du dossier de sauvegarde, cree par cette execution et conserve : ' + $p + $script:ParentSeul }
+        # Creation interrompue : les niveaux apparus sont nommes un par un (relus sur le disque).
+        Lignes-Partiels-Dir (Partiels-Dir)
         return
     }
     $l = 'dossier de sauvegarde cree par cette execution et conserve : ' + $script:DirNew

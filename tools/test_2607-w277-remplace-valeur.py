@@ -67,6 +67,20 @@ variante a defaut injecte (creation arretee au premier niveau, sans erreur) tien
 il nomme le niveau et n affirme pas "rien n a ete ecrit". Six mutants, chacun tue par une assertion qui
 tient sur l outil (ou sa variante) non mute. Si le temoin ne se reproduit pas sur l hote, le banc
 l ecrit et ne joue ni les assertions ni les mutants de C58.
+C59 (reserve po-2023 du 18/12, 20:24Z) : un niveau qui ne se lit pas apres une creation interrompue.
+Dans l outil de la 9e revision, l avertissement du catch sortait sur le flux de sortie de
+Partiels-Dir, avec la liste des chemins : le pied d un refus et l arret l imprimaient comme celui d un
+parent cree par cette execution, puis un second parent au chemin vide (reproduit le 18/12 a 20:59Z,
+defaut injecte). Desormais Partiels-Dir rend deux listes dans un objet ; chaque niveau a sa ligne
+propre, qui dit ce que les lectures etablissent -- absent avant la tentative, dossier au moment de la
+lecture, ou NON LISIBLE (etat indetermine) -- et non qui l a cree ; un refus n affirme pas "rien n a
+ete ecrit" tant qu un niveau ne se lit pas. Le pied d un refus qui n a que des niveaux relus a nommer
+porte un en-tete propre -- aucun fichier de la pose n a ete cree --, jamais celui des fichiers crees ;
+la mention de fin de ligne dit ce que l outil sait de lui-meme, non l existence du dossier de
+sauvegarde. La relecture qui jette et la creation interrompue sont toutes deux injectees (aucune cause
+naturelle ; celle de C58 depend de l hote) : C59 se joue sur tout hote Windows, sur un refus (sortie 2)
+comme sur un arret piege (sortie 1). Dix mutants, chacun tue par une assertion qui tient sur l outil
+(ou sa variante) non mute.
 
 Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
 <racine du checkout>/.tmp/w277-bench-<horodatage>-<pid> (ignore par git ; la racine vient de
@@ -253,8 +267,19 @@ FAUX_ECRITURE_INTERNE = "FAUX-ECHEC : ecriture du fichier de la pose echouee apr
 # 9e revision (contre-lecture po-2023 du 18/12, 15:24Z) : une creation de parents qui echoue apres en
 # avoir cree un ou plusieurs les laisse sur disque alors que le dossier de sauvegarde n existe pas ;
 # tout arret les nomme un par un, et un refus n affirme pas « rien n a ete ecrit ».
-PARENT_CONSERVE = "parent du dossier de sauvegarde, cree par cette execution et conserve : "
-PARENT_SEUL = "  (creation interrompue : le dossier de sauvegarde lui-meme n a pas ete cree)"
+# 10e revision (reserve po-2023 du 18/12, 20:24Z) : la ligne d un niveau dit ce que les deux lectures
+# etablissent -- absent avant la tentative, dossier au moment de la lecture -- et non qui l a cree ; un
+# niveau qui ne se lit pas a sa ligne propre, sur le pied d un refus comme sur un arret ; le pied d un
+# refus ne dit « fichiers de la pose crees » que s il y en a, et la mention d un niveau relu ne dit
+# rien que l outil ne sache de lui-meme.
+NIVEAU_LU = ("niveau du dossier de sauvegarde absent avant la tentative de creation de cette execution, "
+             "dossier au moment de la lecture : ")
+NIVEAU_ILLISIBLE = ("niveau du dossier de sauvegarde absent avant la tentative de creation de cette execution, "
+                    "NON LISIBLE au moment de la lecture (etat indetermine) : ")
+PARENT_SEUL = "  (creation interrompue : aucun fichier de la pose n a ete cree)"
+NIVEAUX_RELUS = ("=> web.config non modifie (aucune tentative d ecriture sur lui) ; aucun fichier de la pose n a ete cree ; "
+                 "creation du dossier de sauvegarde interrompue, relecture des niveaux qui manquaient avant la tentative :")
+ANCIEN_PARENT_CREE = "parent du dossier de sauvegarde, cree par cette execution et conserve : "
 
 
 # Temoin unitaire des primitives de creation exclusive (C53) : ASCII, Windows PowerShell 5.1. Le module des
@@ -1361,7 +1386,7 @@ if __name__ == "__main__":
           tool_txt.count("$script:Written = 'indetermine-pose'") == 1
           and "Refuse" not in tool_txt[tool_txt.index("$script:Written = 'indetermine-pose'"):])
 
-    NDL_RIEN = "    if ($gardes.Count -eq 0 -and -not $script:DirNew -and $partiels.Count -eq 0) {"
+    NDL_RIEN = "    if ($gardes.Count -eq 0 -and -not $script:DirNew -and $partiels.Count -eq 0 -and $illis.Count -eq 0) {"
     NDL_LISTE = "        foreach ($g in $gardes) { '   ' + $g }\n"
     NDL_EN_TETE = "        '" + CONSERVES + "'\n"
     # 7e revision (contre-lecture po-2023 du 18/12) : le chemin d un fichier cree par New-FileBytes est
@@ -1731,10 +1756,10 @@ if __name__ == "__main__":
           rc == 1 and RESTAURE in out and LIGNE_CONSERVES in out and os.path.isdir(bdir) and DIR_CONSERVE not in out, out[-600:])
 
     # Tete de Kept-Dir quand le dossier de sauvegarde n a pas ete cree : depuis la 9e revision elle nomme
-    # les parents d une creation interrompue (C58) ; le mutant dit ce dossier cree par cette execution.
+    # les niveaux d une creation interrompue (C58) ; le mutant dit ce dossier cree par cette execution.
     NDL_KEPT_VIDE = ("    if (-not $script:DirNew) {\n"
-                     "        # Creation interrompue : les parents deja crees sont nommes un par un (relus sur le disque).\n"
-                     "        foreach ($p in (Partiels-Dir)) { '" + PARENT_CONSERVE + "' + $p + $script:ParentSeul }\n"
+                     "        # Creation interrompue : les niveaux apparus sont nommes un par un (relus sur le disque).\n"
+                     "        Lignes-Partiels-Dir (Partiels-Dir)\n"
                      "        return\n"
                      "    }\n")
     m_faux_dir = mutant("dossier-pretendu-cree", NDL_KEPT_VIDE,
@@ -1860,9 +1885,10 @@ if __name__ == "__main__":
             return b
 
         def lignes_parent(out):
-            return [l for l in out.splitlines() if PARENT_CONSERVE in l]
+            # Libelle compare sans le retrait de la ligne (trois espaces depuis la 10e revision, sur un arret comme sur un refus).
+            return [l.strip() for l in out.splitlines() if NIVEAU_LU in l]
 
-        PARENT_ATTENDU = lambda d: PARENT_CONSERVE + os.path.join(d, "profond") + PARENT_SEUL   # noqa: E731
+        PARENT_ATTENDU = lambda d: NIVEAU_LU + os.path.join(d, "profond") + PARENT_SEUL   # noqa: E731
 
         # Outil NON mute : New-Item cree le premier niveau puis echoue -- arret piege (sortie 1).
         d, cfg = setup("c58-creation-interrompue", raw)
@@ -1875,14 +1901,14 @@ if __name__ == "__main__":
               os.path.isdir(os.path.join(d, "profond")) and os.listdir(os.path.join(d, "profond")) == []
               and not os.path.exists(bdir) and sorted(os.listdir(d)) == ["backup", "profond", "root"]
               and read(cfg) == raw, str(sorted(os.listdir(d))))
-        check("C58", "creation interrompue : la sortie nomme ce niveau cree par cette execution et conserve, UNE fois, en disant que le dossier de sauvegarde n a pas ete cree",
-              parents == [PARENT_ATTENDU(d)], str(parents)[-400:])
+        check("C58", "creation interrompue : la sortie nomme ce niveau UNE fois -- absent avant la tentative, dossier au moment de la lecture, dossier de sauvegarde non cree -- et jamais comme cree par cette execution",
+              parents == [PARENT_ATTENDU(d)] and ANCIEN_PARENT_CREE not in out, "%s :: %s" % (str(parents)[-400:], out[-300:]))
         check("C58", "creation interrompue : ni « rien n a ete ecrit », ni « dossier de sauvegarde cree », ni fichier conserve",
               RIEN_ECRIT not in out and DIR_CONSERVE not in out and DIR_NEUF not in out and LIGNE_CONSERVES not in out,
               out[-400:])
 
         # Variante a defaut injecte : la creation s arrete au premier niveau et rend la main sans erreur ;
-        # l outil refuse alors (sortie 2) : son pied nomme le niveau cree et n affirme pas « rien n a ete ecrit ».
+        # l outil refuse alors (sortie 2) : son pied nomme le niveau apparu et n affirme pas « rien n a ete ecrit ».
         NDL_CREATION = "    New-Item -ItemType Directory -Path $BackupDir | Out-Null\n"
         CREATION_ARRETEE = "    New-Item -ItemType Directory -Path (Split-Path -Parent $bakNoSlash) | Out-Null\n"
         v_partiel = mutant("creation-arretee-au-premier-niveau", NDL_CREATION, CREATION_ARRETEE)
@@ -1890,13 +1916,13 @@ if __name__ == "__main__":
         bdir = os.path.join(d, "profond", "sauvegardes")
         rc, out = run(apply_args(d, raw, backup=bdir), tool=v_partiel)
         parents = lignes_parent(out)
-        check("C58", "refus apres une creation arretee au premier niveau (defaut injecte) : sortie 2 ; le niveau cree est sur disque et vide, le dossier de sauvegarde est absent ; fichier intact",
+        check("C58", "refus apres une creation arretee au premier niveau (defaut injecte) : sortie 2 ; le niveau apparu est sur disque et vide, le dossier de sauvegarde est absent ; fichier intact",
               rc == 2 and "n est pas un dossier" in out and os.path.isdir(os.path.join(d, "profond"))
               and os.listdir(os.path.join(d, "profond")) == [] and not os.path.exists(bdir) and read(cfg) == raw,
               out[-500:])
         # Sous l en-tete du pied, la ligne est en retrait de trois espaces : le libelle est compare sans ce retrait.
-        check("C58", "refus apres une creation arretee : le pied nomme le niveau cree par cette execution (une fois) et n affirme PAS « rien n a ete ecrit »",
-              [l.strip() for l in parents] == [PARENT_ATTENDU(d)] and RIEN_ECRIT not in out and CONSERVES in out
+        check("C58", "refus apres une creation arretee : le pied nomme le niveau apparu (une fois), sous l en-tete des niveaux relus -- pas celui des fichiers crees -- et n affirme PAS « rien n a ete ecrit »",
+              parents == [PARENT_ATTENDU(d)] and RIEN_ECRIT not in out and NIVEAUX_RELUS in out and CONSERVES not in out
               and DIR_CONSERVE not in out and DIR_NEUF not in out, "%s :: %s" % (str(parents)[-300:], out[-500:]))
 
         # Six mutants : chacun retire une des gardes nouvelles ; tue par une assertion qui tient sur l outil
@@ -1909,38 +1935,194 @@ if __name__ == "__main__":
             d, cfg = setup("m-" + label, raw)
             bdir = bdir300(d)
             rc, out = run(apply_args(d, raw, backup=bdir), tool=mp)
-            check("C58", "MUTANT %s : tue (creation interrompue : le niveau cree est sur disque, vide, et l arret ne le nomme pas)" % label,
+            check("C58", "MUTANT %s : tue (creation interrompue : le niveau apparu est sur disque, vide, et l arret ne le nomme pas)" % label,
                   rc == 1 and "ARRET INATTENDU (1) : " in out and os.path.isdir(os.path.join(d, "profond"))
-                  and os.listdir(os.path.join(d, "profond")) == [] and PARENT_CONSERVE not in out, out[-500:])
+                  and os.listdir(os.path.join(d, "profond")) == [] and NIVEAU_LU not in out, out[-500:])
 
         m_pretendu = mutant("parent-pretendu-cree", "    while ($dirNiv -and $dirNiv -ine $dirAnchor) { ", "    while ($dirNiv) { ")
         d, cfg = setup("m-parent-pretendu-cree", raw)
         bdir = bdir300(d)
         rc, out = run(apply_args(d, raw, backup=bdir), tool=m_pretendu)
         parents = lignes_parent(out)
-        check("C58", "MUTANT parent-pretendu-cree : tue (creation interrompue : la sortie dit cree par cette execution un dossier qui existait deja -- un ancetre de la cible, ou plus haut)",
+        check("C58", "MUTANT parent-pretendu-cree : tue (creation interrompue : la sortie nomme, comme apparu pendant la tentative, un dossier qui existait deja -- un ancetre de la cible, ou plus haut)",
               rc == 1 and len(parents) > 1 and any(l != PARENT_ATTENDU(d) for l in parents), str(parents)[:700])
 
         m_rien = mutant_multi("refus-rien-ecrit-malgre-parent-cree", [
             (NDL_CREATION, CREATION_ARRETEE),
-            (" -and $partiels.Count -eq 0) { '=> rien n a ete ecrit' }", ") { '=> rien n a ete ecrit' }"),
+            (" -and $partiels.Count -eq 0 -and $illis.Count -eq 0) { '=> rien n a ete ecrit' }", ") { '=> rien n a ete ecrit' }"),
         ])
         d, cfg = setup("m-refus-rien-ecrit-malgre-parent-cree", raw)
         bdir = os.path.join(d, "profond", "sauvegardes")
         rc, out = run(apply_args(d, raw, backup=bdir), tool=m_rien)
-        check("C58", "MUTANT refus-rien-ecrit-malgre-parent-cree : tue (refus : un niveau a ete cree, il est sur disque, et le pied dit « rien n a ete ecrit »)",
+        check("C58", "MUTANT refus-rien-ecrit-malgre-parent-cree : tue (refus : un niveau est apparu, il est sur disque, et le pied dit « rien n a ete ecrit »)",
               rc == 2 and RIEN_ECRIT in out and os.path.isdir(os.path.join(d, "profond")), out[-400:])
 
         m_sans_ligne = mutant_multi("refus-sans-parent-partiel", [
             (NDL_CREATION, CREATION_ARRETEE),
-            ("        foreach ($p in $partiels) { '   ' + '" + PARENT_CONSERVE + "' + $p + $script:ParentSeul }\n", "\n"),
+            ("        Lignes-Partiels-Dir $r\n", ""),
         ])
         d, cfg = setup("m-refus-sans-parent-partiel", raw)
         bdir = os.path.join(d, "profond", "sauvegardes")
         rc, out = run(apply_args(d, raw, backup=bdir), tool=m_sans_ligne)
-        check("C58", "MUTANT refus-sans-parent-partiel : tue (refus : le niveau cree est sur disque et le pied ne le nomme pas)",
+        check("C58", "MUTANT refus-sans-parent-partiel : tue (refus : le niveau apparu est sur disque et le pied ne le nomme pas)",
               rc == 2 and os.path.isdir(os.path.join(d, "profond")) and os.listdir(os.path.join(d, "profond")) == []
-              and PARENT_CONSERVE not in out, out[-400:])
+              and NIVEAU_LU not in out, out[-400:])
+
+    # ---------------- C59 : un niveau qui ne se lit pas apres une creation interrompue (reserve po-2023
+    # du 18/12, 20:24Z, deux points, sur l outil de la 9e revision). (i) La ligne disait chaque niveau
+    # « cree par cette execution » : deux lectures -- absent avant la tentative, present apres -- ne
+    # distinguent pas cette creation d une creation concurrente ; la ligne dit ce qu elle a vu. (ii) Dans
+    # Partiels-Dir, l avertissement du catch sortait sur le flux de sortie, avec la liste des chemins :
+    # Refuse et Kept-Dir l imprimaient comme celui d un parent cree, puis un second parent au chemin
+    # vide (reproduit le 18/12 a 20:59Z sur l outil de la 9e revision, defaut injecte). Desormais
+    # Partiels-Dir rend deux listes dans un objet, et chaque niveau a sa ligne propre. Aucune cause
+    # naturelle ne rend un niveau illisible juste apres sa creation : la relecture est remplacee, dans
+    # les variantes, par un jet pour tout niveau nomme « profond ». La creation interrompue est
+    # injectee aussi (celle de C58 depend de l hote) : C59 se joue sur tout hote Windows. Le refus est
+    # atteint par une creation arretee sans erreur (sortie 2), l arret par la meme creation suivie d un
+    # jet (sortie 1). Quand un refus n a que des niveaux relus a nommer, son en-tete ne dit ni fichier
+    # cree, ni qui a cree le niveau ; la mention d un niveau relu dit ce que l outil sait de lui-meme
+    # (tentative de creation restee sans suite, avant toute creation de fichier), non l existence du
+    # dossier de sauvegarde, qui n est pas relue sur un arret. Dix mutants, chacun tue par une assertion
+    # qui tient sur l outil (ou sa variante) non mute.
+    NDL_CREATION_59 = "    New-Item -ItemType Directory -Path $BackupDir | Out-Null\n"
+    NDL_RELECTURE_59 = "try { $lu = [bool](Test-Path -LiteralPath $n -PathType Container)"
+    RELECTURE_JET_59 = ("try { if ($n -like '*\\profond') { throw (New-Object System.UnauthorizedAccessException "
+                        "('acces refuse (defaut injecte)')) }; $lu = [bool](Test-Path -LiteralPath $n -PathType Container)")
+    # La creation s arrete au parent de la cible (un ou deux niveaux crees, selon la cible).
+    ARRET_PARENT_59 = "    New-Item -ItemType Directory -Path (Split-Path -Parent $bakNoSlash) | Out-Null\n"
+    JET_APRES_59 = "    throw (New-Object System.IO.IOException ('creation interrompue (defaut injecte)'))\n"
+
+    def variante_59(nom, arret, extra=()):
+        return mutant_multi(nom, [(NDL_CREATION_59, arret), (NDL_RELECTURE_59, RELECTURE_JET_59)] + list(extra))
+
+    def niveaux(out):
+        """Lignes qui nomment un niveau du dossier de sauvegarde (libelle actuel ou ancien), sans retrait."""
+        return [l.strip() for l in out.splitlines()
+                if "niveau du dossier de sauvegarde" in l or "parent du dossier de sauvegarde" in l]
+
+    def attendus_59(d):
+        return [NIVEAU_LU + os.path.join(d, "a") + PARENT_SEUL,
+                NIVEAU_ILLISIBLE + os.path.join(d, "a", "profond") + PARENT_SEUL]
+
+    # Un seul niveau apparu, et il ne se lit pas : refus (sortie 2).
+    v_ill = variante_59("c59-un-niveau-non-lisible", ARRET_PARENT_59)
+    d, cfg = setup("c59-refus-un-niveau-non-lisible", raw)
+    bdir = os.path.join(d, "profond", "sauvegardes")
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=v_ill)
+    check("C59", "refus, un seul niveau apparu et NON LISIBLE (defauts injectes) : sortie 2 ; le niveau est sur disque et vide, le dossier de sauvegarde est absent ; fichier intact",
+          rc == 2 and "n est pas un dossier" in out and os.path.isdir(os.path.join(d, "profond"))
+          and os.listdir(os.path.join(d, "profond")) == [] and not os.path.exists(bdir) and read(cfg) == raw, out[-500:])
+    check("C59", "refus, niveau non lisible : UNE ligne, la sienne -- absent avant la tentative, NON LISIBLE au moment de la lecture -- et ni « rien n a ete ecrit » ni parent au chemin vide",
+          niveaux(out) == [NIVEAU_ILLISIBLE + os.path.join(d, "profond") + PARENT_SEUL] and RIEN_ECRIT not in out and CONSERVES not in out,
+          "%s :: %s" % (str(niveaux(out))[-400:], out[-500:]))
+    # L en-tete du pied : ni fichier cree (il n y en a aucun), ni la liste des fichiers crees au-dessus d un niveau relu.
+    check("C59", "refus, niveau non lisible : l en-tete du pied dit qu aucun fichier de la pose n a ete cree et annonce la relecture des niveaux ; jamais l en-tete « fichiers de la pose crees » au-dessus d un niveau",
+          NIVEAUX_RELUS in out and CONSERVES not in out, out[-500:])
+
+    # Deux niveaux apparus, le second ne se lit pas : refus (sortie 2).
+    d, cfg = setup("c59-refus-deux-niveaux-le-second-non-lisible", raw)
+    bdir = os.path.join(d, "a", "profond", "sauvegardes")
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=v_ill)
+    check("C59", "refus, deux niveaux apparus dont le second NON LISIBLE (defauts injectes) : sortie 2 ; les deux niveaux sont sur disque, vides ; fichier intact",
+          rc == 2 and os.path.isdir(os.path.join(d, "a", "profond")) and os.listdir(os.path.join(d, "a")) == ["profond"]
+          and os.listdir(os.path.join(d, "a", "profond")) == [] and not os.path.exists(bdir) and read(cfg) == raw, out[-500:])
+    check("C59", "refus, deux niveaux : chacun a SA ligne, dans l ordre du chemin -- le lisible comme dossier au moment de la lecture, le non lisible comme NON LISIBLE ; ni « rien n a ete ecrit » ni « cree par cette execution »",
+          niveaux(out) == attendus_59(d) and RIEN_ECRIT not in out and ANCIEN_PARENT_CREE not in out,
+          "%s :: %s" % (str(niveaux(out))[-500:], out[-500:]))
+
+    # Les deux memes niveaux, puis un jet : arret piege (sortie 1).
+    v_ill_arret = variante_59("c59-arret-deux-niveaux-le-second-non-lisible", ARRET_PARENT_59 + JET_APRES_59)
+    d, cfg = setup("c59-arret-deux-niveaux-le-second-non-lisible", raw)
+    bdir = os.path.join(d, "a", "profond", "sauvegardes")
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=v_ill_arret)
+    check("C59", "arret piege apres une creation interrompue, deux niveaux dont le second NON LISIBLE (defauts injectes) : sortie 1, ARRET INATTENDU, web.config non modifie",
+          rc == 1 and "ARRET INATTENDU (1) : IOException : creation interrompue (defaut injecte)" in out
+          and "=> web.config non modifie" in out, out[-700:])
+    check("C59", "arret piege : les deux memes lignes que sur le refus ; aucun fichier conserve nomme, ni « rien n a ete ecrit » ni « cree par cette execution » ; aucun en-tete de refus",
+          niveaux(out) == attendus_59(d) and LIGNE_CONSERVES not in out and RIEN_ECRIT not in out and ANCIEN_PARENT_CREE not in out
+          and NIVEAUX_RELUS not in out and CONSERVES not in out,
+          "%s :: %s" % (str(niveaux(out))[-500:], out[-500:]))
+
+    # Sept mutants : chacun retire une des gardes de cette revision, sur la variante qui l atteint ;
+    # tue par une assertion qui tient sur l outil (ou sa variante) non mute.
+    CATCH_NOTE = "} catch { $il += $n }"
+    LIGNE_ILLISIBLE = "    foreach ($n in @($r.Illisible)) { '   " + NIVEAU_ILLISIBLE + "' + $n + $script:ParentSeul }\n"
+    LIGNE_LU = "    foreach ($n in @($r.Lu)) { '   " + NIVEAU_LU + "'"
+    CONDITION_RIEN_59 = " -and $partiels.Count -eq 0 -and $illis.Count -eq 0) { '=> rien n a ete ecrit' }"
+    UN_NIVEAU = os.path.join("profond", "sauvegardes")
+    DEUX_NIVEAUX = os.path.join("a", "profond", "sauvegardes")
+
+    m59 = variante_59("non-lisible-tu", ARRET_PARENT_59, [(CATCH_NOTE, "} catch { }")])
+    d, cfg = setup("m-non-lisible-tu", raw)
+    rc, out = run(apply_args(d, raw, backup=os.path.join(d, UN_NIVEAU)), tool=m59)
+    check("C59", "MUTANT non-lisible-tu : tue (refus : le niveau non lisible est passe sous silence -- ni sa ligne, ni l interdiction d affirmer « rien n a ete ecrit »)",
+          rc == 2 and NIVEAU_ILLISIBLE not in out and RIEN_ECRIT in out, out[-500:])
+
+    m59 = variante_59("ligne-non-lisible-tue", ARRET_PARENT_59, [(LIGNE_ILLISIBLE, "")])
+    d, cfg = setup("m-ligne-non-lisible-tue", raw)
+    rc, out = run(apply_args(d, raw, backup=os.path.join(d, UN_NIVEAU)), tool=m59)
+    check("C59", "MUTANT ligne-non-lisible-tue : tue (refus : le niveau non lisible n est plus imprime, alors que le pied n affirme toujours pas « rien n a ete ecrit »)",
+          rc == 2 and NIVEAU_ILLISIBLE not in out and RIEN_ECRIT not in out and niveaux(out) == [], out[-500:])
+
+    m59 = variante_59("non-lisible-range-parmi-les-presents", ARRET_PARENT_59, [(CATCH_NOTE, "} catch { $l += $n }")])
+    d, cfg = setup("m-non-lisible-range-parmi-les-presents", raw)
+    rc, out = run(apply_args(d, raw, backup=os.path.join(d, DEUX_NIVEAUX)), tool=m59)
+    check("C59", "MUTANT non-lisible-range-parmi-les-presents : tue (refus : le niveau non lisible est annonce comme un dossier present au moment de la lecture)",
+          rc == 2 and NIVEAU_ILLISIBLE not in out and NIVEAU_LU + os.path.join(d, "a", "profond") + PARENT_SEUL in out, out[-500:])
+
+    m59 = variante_59("rien-ecrit-malgre-niveau-non-lisible", ARRET_PARENT_59,
+                      [(CONDITION_RIEN_59, " -and $partiels.Count -eq 0) { '=> rien n a ete ecrit' }")])
+    d, cfg = setup("m-rien-ecrit-malgre-niveau-non-lisible", raw)
+    rc, out = run(apply_args(d, raw, backup=os.path.join(d, UN_NIVEAU)), tool=m59)
+    check("C59", "MUTANT rien-ecrit-malgre-niveau-non-lisible : tue (refus : un niveau est non lisible -- etat indetermine -- et le pied affirme « rien n a ete ecrit » sans le nommer)",
+          rc == 2 and RIEN_ECRIT in out and niveaux(out) == [], out[-500:])
+
+    # Celui-ci n a pas besoin du niveau non lisible : il retablit l attribution de la 9e revision sur la ligne d un niveau present.
+    m59 = mutant_multi("attribution-restauree", [(NDL_CREATION_59, ARRET_PARENT_59),
+                                                 (LIGNE_LU, "    foreach ($n in @($r.Lu)) { '   " + ANCIEN_PARENT_CREE + "'")])
+    d, cfg = setup("m-attribution-restauree", raw)
+    rc, out = run(apply_args(d, raw, backup=os.path.join(d, UN_NIVEAU)), tool=m59)
+    check("C59", "MUTANT attribution-restauree : tue (refus : la ligne dit a nouveau le niveau cree par cette execution, alors que les lectures n etablissent que son absence avant la tentative et sa presence apres)",
+          rc == 2 and niveaux(out) == [ANCIEN_PARENT_CREE + os.path.join(d, "profond") + PARENT_SEUL], str(niveaux(out))[-400:])
+
+    m59 = variante_59("arret-sans-lignes-partielles", ARRET_PARENT_59 + JET_APRES_59, [("        Lignes-Partiels-Dir (Partiels-Dir)\n", "")])
+    d, cfg = setup("m-arret-sans-lignes-partielles", raw)
+    rc, out = run(apply_args(d, raw, backup=os.path.join(d, DEUX_NIVEAUX)), tool=m59)
+    check("C59", "MUTANT arret-sans-lignes-partielles : tue (arret : les niveaux apparus sont sur disque, l un non lisible, et l arret ne nomme ni l un ni l autre)",
+          rc == 1 and "ARRET INATTENDU (1) : " in out and os.path.isdir(os.path.join(d, "a", "profond")) and niveaux(out) == [], out[-500:])
+
+    m59 = variante_59("refus-sans-lignes-partielles", ARRET_PARENT_59,
+                      [("        Lignes-Partiels-Dir $r\n", "")])
+    d, cfg = setup("m-refus-sans-lignes-partielles", raw)
+    rc, out = run(apply_args(d, raw, backup=os.path.join(d, UN_NIVEAU)), tool=m59)
+    check("C59", "MUTANT refus-sans-lignes-partielles : tue (refus : le niveau non lisible est sur disque et le pied ne le nomme pas)",
+          rc == 2 and os.path.isdir(os.path.join(d, "profond")) and niveaux(out) == [] and RIEN_ECRIT not in out, out[-500:])
+
+    # L en-tete du pied d un refus qui n a que des niveaux relus a nommer.
+    EN_TETE_NIVEAUX = "        '" + NIVEAUX_RELUS + "'\n"
+    m59 = variante_59("refus-sans-en-tete-niveaux", ARRET_PARENT_59, [(EN_TETE_NIVEAUX, "")])
+    d, cfg = setup("m-refus-sans-en-tete-niveaux", raw)
+    rc, out = run(apply_args(d, raw, backup=os.path.join(d, UN_NIVEAU)), tool=m59)
+    check("C59", "MUTANT refus-sans-en-tete-niveaux : tue (refus : la ligne du niveau est imprimee sans l en-tete qui dit qu aucun fichier n a ete cree)",
+          rc == 2 and NIVEAUX_RELUS not in out and len(niveaux(out)) == 1 and RIEN_ECRIT not in out, out[-500:])
+
+    # La branche des niveaux seuls n est jamais prise : ils passeraient sous l en-tete des fichiers crees (et, depuis
+    # cette revision, sans etre nommes du tout).
+    m59 = variante_59("refus-niveaux-sous-en-tete-fichiers", ARRET_PARENT_59,
+                      [("    elseif ($gardes.Count -eq 0 -and -not $script:DirNew) {\n", "    elseif ($false) {\n")])
+    d, cfg = setup("m-refus-niveaux-sous-en-tete-fichiers", raw)
+    rc, out = run(apply_args(d, raw, backup=os.path.join(d, UN_NIVEAU)), tool=m59)
+    check("C59", "MUTANT refus-niveaux-sous-en-tete-fichiers : tue (refus : le pied reprend l en-tete « fichiers de la pose crees » alors qu aucun ne l a ete, et le niveau n est plus nomme)",
+          rc == 2 and CONSERVES in out and NIVEAUX_RELUS not in out and niveaux(out) == [], out[-500:])
+
+    # La mention de fin de ligne : ce que l outil sait de lui-meme, pas l existence du dossier de sauvegarde.
+    MENTION_59 = "(etat indetermine) : ' + $n + $script:ParentSeul }"
+    m59 = variante_59("refus-sans-mention-creation-interrompue", ARRET_PARENT_59, [(MENTION_59, "(etat indetermine) : ' + $n }")])
+    d, cfg = setup("m-refus-sans-mention-creation-interrompue", raw)
+    rc, out = run(apply_args(d, raw, backup=os.path.join(d, UN_NIVEAU)), tool=m59)
+    check("C59", "MUTANT refus-sans-mention-creation-interrompue : tue (refus : la ligne du niveau non lisible est la, sans la mention qui dit que la creation a ete interrompue avant tout fichier)",
+          rc == 2 and NIVEAU_ILLISIBLE in out and PARENT_SEUL.strip() not in out and len(niveaux(out)) == 1, out[-500:])
 
     # ---------------- environnement herite degrade (joue seulement s il se presente) :
     # Get-Acl ou Set-Acl introuvable => refus avant lecture, rien d ecrit.
@@ -2035,7 +2217,8 @@ if __name__ == "__main__":
     n_mut_checks = sum(1 for _, n, _, _ in results if n.startswith("MUTANT") and ": tue (" in n)
     nmut = sum(1 for _, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
     n_c58 = 6 if reproduit else 0   # C58 : joues seulement si le temoin New-Item se reproduit sur l hote
-    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + n_c58 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2) ; 6 = C58 (relecture, tentative, arret, parent pretendu, refus x2)
+    n_c59 = 10                     # C59 : defauts injectes seulement, joues sur tout hote Windows
+    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + n_c58 + n_c59 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2) ; 6 = C58 (relecture, tentative, arret, parent pretendu, refus x2) ; 7 = C59 (note du non lisible, sa ligne, sa place parmi les presents, refus « rien n a ete ecrit », attribution, lignes de l arret, lignes du refus)
     assert n_mut_checks == nmut_total, "denominateur des mutants : %d tues-comptes pour %d attendus" % (n_mut_checks, nmut_total)
     groupes = {}
     for lab, k in kinds.items():
