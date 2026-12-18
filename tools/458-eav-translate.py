@@ -50,6 +50,18 @@ TRANSLATABLE = {
     # content fields
     "Title", "Summary", "Details", "Description", "Introduction", "Content", "Teaser",
     "PageTitle", "Name", "Abbreviation", "FullName", "Author", "Licence",
+    # The WYSIWYG body of 2sxc content items — admitted for #2472 (P24-112),
+    # 18/12. The six pages whose French was rewritten (P24-95, W2-54b, W2-65)
+    # carry their main text in this field, and the chain could not select one of
+    # them: an `--only` naming eight `|Text` rows of the pivot answered
+    # `selection: 0 rows` while admitting the seven `|Description` rows of the
+    # same regex. Their translations had only ever come from the site export and
+    # from the hand-authored publication blocks (P23-36), never from this chain.
+    # Measured the same day on the 679-record pivot: 45 `Text` rows (Content 29,
+    # Video 7, Slide 9). Admitting the field adds to a pass without `--only`
+    # exactly ONE row the chain could not reach before — `DBED8812|Text`, the
+    # 2sxc demo legal page, which DEMO below now covers.
+    "Text",
     # game rule blocks
     "RuleSummary", "RuleMaterial", "RuleInstallation", "RuleContent", "RuleVariants",
     "RuleMemoInstructions", "Material", "Installation", "Variants", "Memo",
@@ -103,7 +115,15 @@ DEMO = re.compile(
     r"|\b(demo|example|sample|placeholder|cta)\b"
     r"|^\s*new (image|video)\s*$"
     r"|^edit this by clicking\b"
-    r"|^\s*test\s*$",
+    r"|^\s*test\s*$"
+    # 2sxc's demo legal page (Content app): the heading « Responsable du contenu
+    # des pages » opened by the placeholder company. Anchored to the opening of
+    # the value. Measured 18/12 over the 8 columns x 679 records of the pivot:
+    # this cell and nothing else — and, loose, `musterfirma` and the heading each
+    # hit the same single cell, no real prose. Rendered on no public page
+    # (#2472). Reachable by the chain only since `Text` was admitted (P24-112):
+    # covered here before a generic pass pays for it, as the 08/11 forms were.
+    r"|^\s*<h2>responsable du contenu des pages</h2>\s*<p>musterfirma",
     re.I,
 )
 # A decline must be EXPLICIT. The model answers this token, and nothing else,
@@ -805,6 +825,33 @@ def main():
         for keep in ("Ce test évalue votre raisonnement",
                      "New image of the debate"):
             assert not DEMO.search(keep), f"DEMO wrongly excludes real content: {keep!r}"
+        # `Text` admitted (P24-112), both ways, on the real `select()`. The
+        # positive control is a real opening of the six pages — the rows the
+        # field was admitted for; the negative control is the demo legal page,
+        # the one row the admission makes reachable. Pinning the allowlist alone
+        # ("Text" in TRANSLATABLE) stays green if `select()` stops reading it.
+        text_row = {"key": "T|Text", "app_id": "33", "content_type": "Content",
+                    "field": "Text",
+                    "fr": "Vous formez un public — classe, atelier, groupe de pairs — "
+                          "et vous cherchez un support qui fasse discuter plutôt que réciter"}
+        assert len(select([text_row], set(), set(), ["en"], False)) == 1, \
+            "a real Text cell must be selected"
+        for keep in ("Vous cherchez un jeu qui ne ressemble pas aux autres",
+                     "Argumentum se joue de cinq façons différentes",
+                     "L’affiche qui rassemble toutes les cartes numériques"):
+            assert not DEMO.search(keep), f"DEMO wrongly excludes real content: {keep!r}"
+        legal = {"key": "L|Text", "app_id": "33", "content_type": "Content", "field": "Text",
+                 "fr": "<h2>Responsable du contenu des pages</h2>\n"
+                       "<p>Musterfirma AG<br />Peter Muster<br />Musterstrasse 81<br />"
+                       "8000 Z&uuml;rich</p>"}
+        assert DEMO.search(legal["fr"]), "DEMO must exclude the 2sxc demo legal page"
+        assert select([legal], set(), set(), ["en"], False) == [], \
+            "the demo legal page must never reach a todo"
+        # … and the anchor is the whole point: prose about who answers for a
+        # page's content is content, not the demo.
+        for keep in ("Le responsable du contenu des pages de ce site est l’association",
+                     "Qui est le responsable du contenu des pages ?"):
+            assert not DEMO.search(keep), f"DEMO wrongly excludes real content: {keep!r}"
         # Deliberately NOT pinned: `Test 2`, `Shortlink Test` (out-of-scope rows that
         # never reach a todo) — asserting they must be kept would freeze a choice as
         # if it were a requirement. The exact-value form matches only `Test`.
@@ -1489,7 +1536,8 @@ def main():
         print(f"self-test OK: round-trip content-identical (LF tree and CRLF checkout, "
               f"in-cell CRLF preserved), {len(rows)} rows, {len(todo)} to translate, "
               f"{stats.get('demo', 0)} demo rows excluded; URL rule accepts the own prefix and "
-              f"rejects a foreign one; DEMO anchored on 6 inverse controls; the 4 accounting "
+              f"rejects a foreign one; DEMO anchored on 11 inverse controls; Text admitted and "
+              f"the demo legal page excluded on the real select; the 4 accounting "
               f"classes partition 6 fabricated answers; output-limit key per priced model "
               f"({len(PRICES)} models, {len(MAX_TOKENS_KEY)} on max_completion_tokens); a priced "
               f"model admitted and an unpriced one refused on the real main; the counter-review "
