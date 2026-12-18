@@ -362,4 +362,5 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `ab` | [`2634-w278-liens-owl-servis-2026-12-18.md`](2634-w278-liens-owl-servis-2026-12-18.md) | 2026-12-18 | `current` | Recensement des liens du site vers le .owl brut (121 pages, 6 cibles, 18/12) et proposition en forme fermee : (a) via l'index Pages, (a2) l'article AIF, (b) XSLT cote pipeline, (c) statu quo. |
 <!-- grain-fiches:end -->
