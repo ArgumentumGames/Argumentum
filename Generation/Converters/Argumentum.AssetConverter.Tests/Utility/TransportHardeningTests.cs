@@ -1264,9 +1264,14 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// ALREADY read is closed without an answer and consumes no entry. The double-reservation
 		/// guard (<c>_readAttempts.Contains(announcedAttempt)</c>) is what refuses it; with the guard
 		/// neutralised that second connection would be booked to attempt #1 a second time and served
-		/// entry #1 again — and attempt #2, announced afterwards, would receive entry #1 too. No other
-		/// control provokes two reads for one announced attempt, which is why the mutation of this
-		/// guard survived the class until now (ai-01's mutation A1 on #2598).
+		/// entry #1 again — the ledger then reads [1, 1]. Attempt #2, announced afterwards, would still
+		/// be served entry #2: the script is chosen by the attempt a connection carries
+		/// (<c>_scriptByAttempt[announcedAttempt - 1]</c>), which the mutation leaves alone (erratum of
+		/// 2026-12-18: this summary said attempt #2 would receive entry #1 too; measured under the
+		/// mutation: first, first, second). This control goes red on the SECOND answer and stops
+		/// there: it never reads the answer of attempt #2. No other control provokes two reads for
+		/// one announced attempt, which is why the mutation of this guard survived the class until
+		/// now (ai-01's mutation A1 on #2598).
 		/// Two connections are accepted while attempt #1 is announced, so both carry the stamp of
 		/// attempt #1 (<see cref="FlakyServer.AttemptAnnounced"/>); the request of the first is read
 		/// and answered BEFORE the second one is written, so the booking order is fixed by the test.

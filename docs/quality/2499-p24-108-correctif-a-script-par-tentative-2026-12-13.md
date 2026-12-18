@@ -266,9 +266,17 @@ toucher au code de production (`UtilityExtensions.cs` hors du diff, comme au §1
 **Le mutant M25** (famille GRAND-LIVRE, fichier `banc`, tueur C16) : il remplace la condition de la garde par
 `_readAttempts.Contains(-announcedAttempt)` — la tentative cherchée est niée ; le livre ne porte que des numéros positifs (le
 zéro est refusé avant la garde, `announcedAttempt == 0`), donc la garde ne se déclenche **jamais**. Une seconde requête pour la
-tentative 1 est alors réservée une deuxième fois et rejouée sur l'entrée 1 (`first`), la tentative 2 recevrait `first` à son
-tour : C16 rougit sur la seconde réponse. Le mensonge : « une seconde requête pour une tentative déjà lue consomme de nouveau
-son entrée ».
+tentative 1 est alors réservée une deuxième fois et rejouée sur l'entrée 1 (`first`) : C16 rougit sur cette seconde réponse.
+Le mensonge : « une seconde requête pour une tentative déjà lue consomme de nouveau son entrée ».
+
+**Erratum du 18/12 (signal po-2023, c.7825725494).** Cette phrase disait aussi que la tentative 2 recevrait `first` à son tour :
+faux, et le résumé XML de C16 le disait de même. Le banc choisit l'entrée par le numéro de tentative que porte la connexion
+(`_scriptByAttempt[announcedAttempt - 1]`), que le mutant ne touche pas : la tentative 2 reçoit bien `second`. **Mesuré le
+18/12 sous le mutant**, par une sonde posée sur le banc muté (M25 appliqué à la main, texte de la batterie à l'octet ; test
+temporaire non commité ; fichier restauré, puis comparé à sa sauvegarde : identique, empreinte `a68f4e9a…` retrouvée) :
+réponses `first` / `first` (106 o) / `second` (107 o), livre `[1, 1, 2]`, 3 réponses, 0 lecture non scriptée, 0 lecture tardive.
+C16, lui, s'arrête à sa première assertion rouge — la seconde réponse — et n'atteint jamais celle de la tentative 2 : son rouge
+ne tenait qu'à cette seconde réponse, l'erratum ne le remet pas en cause.
 
 **Mesuré sur le commit `5f881160`** (branche `test/2499-p24-123-double-reservation`) :
 
