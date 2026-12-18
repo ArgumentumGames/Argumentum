@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Xml.Linq;
+using System.Xml.Serialization;
 using Argumentum.AssetConverter.Dnn2sxc;
 using CsvHelper;
 using CsvHelper.Configuration;
@@ -718,6 +719,111 @@ namespace Argumentum.AssetConverter.Tests
 			act.Should().Throw<InvalidOperationException>()
 				.WithMessage("*KeyFieldName « NoSuchProperty » ne nomme aucune propriété texte de Entity*");
 			File.Exists(exportPath).Should().BeFalse("aucun export n'est écrit");
+		}
+
+		/// <summary>
+		/// Signal po-2023 du 17/12 sur <c>WriteKey</c> : un fichier d'import qui porte déjà des clés
+		/// (un export antérieur repris comme <c>ImportPath</c>) et un CSV qui ne les porte plus.
+		/// Une clé vide n'écrivait rien — le bloc gardait alors la clé de l'import, que plus aucune
+		/// rangée ne portait ; un bloc d'import sans rangée CSV la gardait de même. L'export ne porte
+		/// que les clés que le CSV de l'exécution porte : toute clé héritée de l'import est effacée.
+		/// </summary>
+		[Fact]
+		public void A_Block_Of_The_Import_Never_Keeps_A_Key_The_Csv_Does_Not_Carry()
+		{
+			var importPath = TaxonomyProbe.TempExportPath("Fallacies");
+			var exportPath = TaxonomyProbe.TempExportPath("Fallacies");
+			try
+			{
+				// Import : racine, A, B, C dans cet ordre (⇒ chemins 0, 1, 2, 3), tous portant une clé.
+				Entity Block(string guid, string language, string key) => new()
+				{
+					Guid = guid,
+					Language = language,
+					Parent = guid == "root" ? string.Empty : "root",
+					Type = "Fallacy",
+					Name = "imported " + guid,
+					Pk = key,
+				};
+				var serializer = new XmlSerializer(typeof(SexyContentData), new[] { typeof(Entity) });
+				using (var stream = File.Create(importPath))
+				{
+					serializer.Serialize(stream, new SexyContentData
+					{
+						Entity = new List<Entity>
+						{
+							Block("root", "en-US", "70"),
+							Block("a", "en-US", "88"), Block("a", "fr-FR", "88"),
+							Block("b", "en-US", "99"), Block("b", "fr-FR", "99"),
+							Block("c", "en-US", "30"), Block("c", "fr-FR", "30"),
+						},
+					});
+				}
+
+				var config = new Dnn2sxcTaxonomyExportConfig
+				{
+					EntityTypeName = "Fallacy",
+					RootName = "Fallacies",
+					ContextKey = "row",
+					KeyFieldName = "Pk",
+					KeyExpression = @"{row.Key}",
+					ImportPath = importPath,
+					ExportPath = exportPath,
+					Cultures =
+					{
+						// Les trois expressions de chaque culture sont obligées par le moteur (une
+						// expression nulle lève à l'interpolation) : les deux dont le fait ne se sert
+						// pas sont vides, comme le CSV serait muet.
+						new Dnn2sxcCultureConfig { Culture = "en-US", TitleExpression = @"{row.TitleEn}", DescriptionExpression = string.Empty, ExampleExpression = string.Empty },
+						new Dnn2sxcCultureConfig { Culture = "fr-FR", TitleExpression = @"{row.TitleFr}", DescriptionExpression = string.Empty, ExampleExpression = string.Empty },
+					},
+				};
+				// CSV : la racine porte 0 ; A a perdu sa clé ; B n'a plus de rangée ; C a changé de clé.
+				var rows = new List<(string Path, object Entity)>
+				{
+					("0", new KeyedRow { Key = "0" }),
+					("1", new KeyedRow { Key = string.Empty }),
+					("3", new KeyedRow { Key = "33" }),
+				};
+
+				Dnn2sxcTaxonomyExporter.Export(config, rows);
+
+				var blocks = TaxonomyProbe.Entities(exportPath);
+				var byGuid = blocks.GroupBy(e => TaxonomyProbe.Val(e, "Guid"), StringComparer.Ordinal)
+					.ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+				byGuid.Keys.Should().BeEquivalentTo(new[] { "root", "a", "b", "c" },
+					"l'import garde ses quatre entités : rien n'est perdu ni créé");
+				foreach (var pair in byGuid)
+				{
+					pair.Value.Should().HaveCount(2, $"{pair.Key} : deux cultures sont configurées");
+				}
+
+				IReadOnlyList<string> KeysOf(string guid) => byGuid[guid]
+					.Select(e => e.Element("Pk")?.Value ?? "<absent>").ToList();
+				KeysOf("root").Should().Equal(new[] { "0", "0" },
+					"la clé du CSV remplace celle de l'import, sur le bloc et sur sa traduction");
+				KeysOf("c").Should().Equal(new[] { "33", "33" },
+					"une clé changée au CSV est écrite sur le bloc et sur sa traduction d'import");
+				KeysOf("a").Should().Equal(new[] { "<absent>", "<absent>" },
+					"clé vidée au CSV : ni le bloc ni sa traduction d'import ne gardent celle de l'import (88)");
+				KeysOf("b").Should().Equal(new[] { "<absent>", "<absent>" },
+					"bloc d'import sans rangée CSV : il ne garde pas la clé de l'import (99)");
+			}
+			finally
+			{
+				File.Delete(importPath);
+				File.Delete(exportPath);
+			}
+		}
+
+		/// <summary>Rangée typée minimale pour les expressions <c>{row.…}</c> du fait précédent.</summary>
+		private sealed class KeyedRow
+		{
+			public string Key { get; set; } = string.Empty;
+
+			public string TitleEn { get; set; } = string.Empty;
+
+			public string TitleFr { get; set; } = string.Empty;
 		}
 
 		private static IEnumerable<(string Path, object Entity)> RowsThatMustNotBeRead()
