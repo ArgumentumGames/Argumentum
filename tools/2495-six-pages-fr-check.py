@@ -22,7 +22,9 @@ CE QUI EST ÉPINGLÉ
   4. Les 7 colonnes autres que `fr`, sur les 679 enregistrements, dans un digest unique :
      le grain d'origine n'écrit qu'en français ; toute autre colonne qui bouge est un
      accident. Depuis P24-100 puis P24-120 (#2471), 35 traductions y sont entrées par
-     décision — 14 de l'article 6, 21 de l'article 8.
+     décision — 14 de l'article 6, 21 de l'article 8. Puis P24-112 (#2472) : les 105
+     cellules (15 clés × 7 langues : les 14 cellules `WRITTEN` du grain et la cellule
+     dérivée `8BF57CB5…|Description`) traduites par la chaîne de #2182 — 35 + 105 = 140.
   5. Les 653 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
      679 enregistrements − 25 écrites − 1 dérivée. Sur le registre d'avant P24-120, le même
      décompte donnait aussi 653 (673 − 19 − 1) : les 6 rangées de l'article 8 sont épinglées
@@ -56,8 +58,10 @@ CE QUI EST ÉPINGLÉ
 
 CE QUI N'EST PAS ÉPINGLÉ (et le reste ailleurs)
   - Le rendu de la page servie : aucune base n'est lue, aucun site n'est demandé.
-  - Les 7 autres langues des 14 cellules : elles gardent le texte d'aujourd'hui, la
-    chaîne de traduction (#2182) les reprendra. Ce n'est pas un oubli, c'est un report.
+  - Le détail des 7 autres langues des 15 clés traduites : P24-112 (#2472) les a reprises
+    par la chaîne de #2182 (105 cellules) ; elles vivent dans le digest 4 et, pour les quatre
+    cartes de téléchargement, dans la garde C# DnnDownloadCardsCanonGuardTests — pas cellule
+    à cellule ici.
   - Le contenu de la fiche `docs/dnn-localization/2472-p24-95-six-pages-fr-2026-12-06.md`.
 
 CONTRÔLES INVERSES (--self-test). Chaque règle est éprouvée sur un registre MUTÉ, et
@@ -196,7 +200,11 @@ KEPT = {
 # du site, 1 cellule de séance gardée : `Content` zh) et la note d'illustration quitte
 # les 8 `Content` — dont le `fr`, dont l'épingle `WRITTEN` bouge elle aussi (mesuré : 2
 # défauts avant ré-épinglage, cette épingle et CE digest ; `DIGEST_FR_KEPT` inchangé).
-DIGEST_OTHER = "54688495168ecdf2524c8bda0ffced595f53391d682bf7e13fca579dcf6fa0aa"
+# Re-épinglé au grain P24-112 (#2472, 2026-12-18) : les 105 cellules des 7 colonnes hors `fr`
+# (15 clés × 7 langues) sont remplacées par la sortie de la chaîne de #2182, vérifiée cellule
+# par cellule puis contre-relue. Mesuré avant ré-épinglage : UN SEUL défaut, ce digest ;
+# `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés (aucune cellule `fr` touchée).
+DIGEST_OTHER = "f02550338d9e52b6b494af2072bd76b7e55e10682253dd497ba102053246a53e"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même

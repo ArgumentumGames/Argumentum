@@ -20,13 +20,16 @@ namespace Argumentum.AssetConverter.Tests
 	/// Les valeurs sont DÉRIVÉES au moment du test, jamais recopiées ici : le registre
 	/// de la carte P&P existante (6A24AE92) pour la description, le libellé du lien et
 	/// le nom « Print and Play », la liste Matériel des règles (Rules_02) pour le nom du
-	/// paquet. Deux régimes de description, déclarés explicitement : pour les sept langues
-	/// autres que le fr, seule la variante change ; pour le fr — décision owner du 07/12/2026,
-	/// deux jeux × deux PDF — la description du Tarot léger est le texte décidé, celle du Poker
-	/// léger le même texte avec deux substitutions, et les deux cartes du jeu complet une phrase
-	/// exacte, sans nombre de pages, qui dit l'absence de sélection (P24-103) quand le allégé dit
-	/// la sienne. Une langue hors de ces deux régimes échoue (« régime non
-	/// déclaré »), et les trois cartes créées par P23-72 doivent porter le canon à la lettre.
+	/// paquet. Trois régimes de description, déclarés explicitement : pour le fr — décision
+	/// owner du 07/12/2026, deux jeux × deux PDF — la description du Tarot léger est le texte
+	/// décidé, celle du Poker léger le même texte avec deux substitutions, et les deux cartes du
+	/// jeu complet une phrase exacte, sans nombre de pages, qui dit l'absence de sélection
+	/// (P24-103) quand le allégé dit la sienne ; pour les sept autres langues — P24-112 (#2472),
+	/// traduction des six pages — la même forme, chaque langue déclarant ses deux phrases de
+	/// paquet, ses deux phrases de pages, sa variante, sa sélection et sa phrase exacte de jeu
+	/// complet (avant P24-112, la carte P&P courte, dont seule la variante changeait). Une langue
+	/// hors de ces régimes échoue (« régime non déclaré »), et les trois cartes créées par P23-72
+	/// doivent porter le canon à la lettre.
 	/// </summary>
 	public class DnnDownloadCardsCanonGuardTests
 	{
@@ -58,7 +61,7 @@ namespace Argumentum.AssetConverter.Tests
 			},
 		};
 
-		// la variante dans le titre (complète / allégée), forme du titre ; celle de la description est dans DescriptionSwap
+		// la variante dans le titre (complète / allégée), forme du titre ; celle de la description est dans TranslatedLight
 		private static readonly Dictionary<string, (string Full, string Light)> TitleVariant = new Dictionary<string, (string, string)>
 		{
 			["fr"] = ("complète", "allégée"), ["en"] = ("complete", "streamlined"), ["ru"] = ("полная", "упрощённая"),
@@ -90,14 +93,69 @@ namespace Argumentum.AssetConverter.Tests
 		// séparateurs du cadre : blanc, tiret long, apostrophe, ZWNJ et hamza suscrite de l'ezafe persan (ـهٔ)
 		private static readonly Regex FrameToken = new Regex("[^\\s—’‌ٔ]+");
 
-		// Langues 2..8 : la carte P&P (6A24AE92) reste la source littérale ; seule la variante change.
-		// fr a son propre régime (ci-dessous) : le texte décidé nomme le paquet et le nombre de pages.
-		private static readonly Dictionary<string, (string Light, string Full)> DescriptionSwap = new Dictionary<string, (string, string)>
+		// Langues 2..8 (P24-112, #2472) : régime TRADUIT, même forme que le régime fr. La carte P&P
+		// (6A24AE92|Description) est la description du Tarot léger, verbatim ; le Poker léger le même
+		// texte avec EXACTEMENT deux substitutions déclarées ici (phrase du paquet, phrase de pages) ;
+		// les deux cartes du jeu complet portent une phrase exacte par langue, qui dit l'absence de
+		// sélection et aucun nombre de pages. Avant P24-112 ces sept langues portaient la carte P&P
+		// courte et seule la variante changeait.
+		private sealed class TranslatedLightCard
 		{
-			["en"] = ("a streamlined version", "the complete version"),
-			["ru"] = ("упрощённую версию", "полную версию"), ["pt"] = ("uma versão simplificada", "a versão completa"),
-			["es"] = ("una versión simplificada", "la versión completa"), ["ar"] = ("نسخة مبسطة", "النسخة الكاملة"),
-			["fa"] = ("نسخه‌ای ساده‌شده", "نسخهٔ کامل"), ["zh"] = ("精简版", "完整版"),
+			public TranslatedLightCard(string deckTarot, string deckPoker, string pagesTarot, string pagesPoker,
+				string lightVariant, string lightSelection, string fullDescription, string fullVariant, string fullAbsence)
+			{
+				DeckTarot = deckTarot; DeckPoker = deckPoker; PagesTarot = pagesTarot; PagesPoker = pagesPoker;
+				LightVariant = lightVariant; LightSelection = lightSelection; FullDescription = fullDescription;
+				FullVariant = fullVariant; FullAbsence = fullAbsence;
+			}
+			public string DeckTarot { get; }
+			public string DeckPoker { get; }
+			public string PagesTarot { get; }
+			public string PagesPoker { get; }
+			public string LightVariant { get; }
+			public string LightSelection { get; }
+			public string FullDescription { get; }
+			public string FullVariant { get; }
+			public string FullAbsence { get; }
+		}
+
+		private static readonly Dictionary<string, TranslatedLightCard> TranslatedLight = new Dictionary<string, TranslatedLightCard>
+		{
+			["en"] = new TranslatedLightCard(
+				"deck of fallacy cards", "scenario card deck", "fourteen pages", "six pages",
+				"streamlined version", "a selection of cards rather than the whole deck",
+				"Before treating yourself to Argumentum, download and print the complete version: with no selection of cards, in Print and Play format.",
+				"the complete version", "with no selection of cards"),
+			["ru"] = new TranslatedLightCard(
+				"колоды карт с софизмами", "колоды карт со сценариями", "на четырнадцати страницах", "на шести страницах",
+				"упрощённая версия", "подборка карт, а не вся колода",
+				"Прежде чем подарить себе Argumentum, скачайте и распечатайте полную версию: без отбора карт, в формате «Распечатай и играй».",
+				"полную версию", "без отбора карт"),
+			["pt"] = new TranslatedLightCard(
+				"baralho de argumentos falaciosos", "baralho de cartas de cenário", "catorze páginas", "seis páginas",
+				"versão simplificada", "uma seleção de cartas, não o baralho inteiro",
+				"Antes de se presentear com Argumentum, baixe e imprima a versão completa: sem seleção de cartas, no formato Print and Play.",
+				"a versão completa", "sem seleção de cartas"),
+			["es"] = new TranslatedLightCard(
+				"baraja de argumentos falaces", "baraja de cartas de escenario", "catorce páginas", "seis páginas",
+				"versión simplificada", "una selección de cartas, no la baraja entera",
+				"Antes de regalarte Argumentum, descarga e imprime la versión completa: sin selección de cartas, en formato Print and Play.",
+				"la versión completa", "sin selección de cartas"),
+			["ar"] = new TranslatedLightCard(
+				"رزمة بطاقات الحجج المغلوطة", "رزمة بطاقات السيناريو", "أربع عشرة صفحة", "ست صفحات",
+				"النسخة المبسطة", "مجموعة مختارة من البطاقات وليست الرزمة كاملة",
+				"قبل أن تقتني Argumentum لنفسك، نزّل النسخة الكاملة واطبعها: من دون انتقاء البطاقات، بصيغة «اطبع والعب».",
+				"النسخة الكاملة", "من دون انتقاء البطاقات"),
+			["fa"] = new TranslatedLightCard(
+				"دسته\u0654 کارت\u200cهای استدلال\u200cهای مغالطی", "دسته\u0654 کارت\u200cهای سناریو", "در چهارده صفحه", "در شش صفحه",
+				"نسخه\u0654 ساده\u200cشده", "گزیده\u200cای از کارت\u200cها، نه کل دسته",
+				"پیش از آنکه Argumentum را به خودتان هدیه بدهید، نسخه\u0654 کامل را دانلود و چاپ کنید: بدون گزینش کارت\u200cها، در قالب «چاپ کن و بازی کن».",
+				"نسخه\u0654 کامل", "بدون گزینش کارت\u200cها"),
+			["zh"] = new TranslatedLightCard(
+				"谬误论证牌", "情景卡牌", "共十四页", "共六页",
+				"精简版", "包含精选卡牌，而非整副牌",
+				"在给自己买 Argumentum 之前，请下载并打印完整版：不筛选任何卡牌，采用“打印即玩”格式。",
+				"完整版", "不筛选任何卡牌"),
 		};
 
 		// fr — régime PAR PDF (décision owner 07/12/2026 : deux jeux, allégé et complet, chacun en deux PDF).
@@ -416,7 +474,7 @@ namespace Argumentum.AssetConverter.Tests
 		}
 
 		// Vérificateur PUR (#1046) : aucun accès disque ; les théories lui passent les valeurs lues, les
-		// témoins lui passent des copies mutées en mémoire. Une langue hors des deux régimes déclarés est
+		// témoins lui passent des copies mutées en mémoire. Une langue hors des régimes déclarés est
 		// refusée (« régime non déclaré »), jamais laissée passer par un défaut muet.
 		internal static List<string> DescriptionViolations(
 			string lang, string registryDescription,
@@ -480,25 +538,50 @@ namespace Argumentum.AssetConverter.Tests
 				}
 				return violations;
 			}
-			if (!DescriptionSwap.TryGetValue(lang, out var swap))
+			if (!TranslatedLight.TryGetValue(lang, out var tr))
 			{
-				violations.Add($"[{lang}] régime non déclaré : ni « fr » (par PDF) ni dans DescriptionSwap");
+				violations.Add($"[{lang}] régime non déclaré : ni « fr » (par PDF) ni dans TranslatedLight");
 				return violations;
 			}
-			if (!registryDescription.Contains(swap.Light))
-				violations.Add($"[{lang}] la description P&P ne parle pas de la version allégée (« {swap.Light} »)");
-			var count = CountOf(registryDescription, swap.Light);
-			if (count != 1)
-				violations.Add($"[{lang}] la variante allégée figure {count} fois dans la description P&P, attendu une");
-			var wantFull = registryDescription.Replace(swap.Light, swap.Full);
-			if (wantFull == registryDescription)
-				violations.Add($"[{lang}] la substitution de la variante ne change rien");
+			// la description du Tarot léger EST le texte du registre, verbatim
+			if (lightDescriptions["tarot"] != registryDescription)
+				violations.Add($"[{lang}] tarot léger : la description doit être le texte du registre, verbatim");
+			if (!registryDescription.Contains(tr.LightVariant))
+				violations.Add($"[{lang}] registre : la description allégée doit parler de sa variante (« {tr.LightVariant} »)");
+			if (!registryDescription.Contains(tr.LightSelection))
+				violations.Add($"[{lang}] registre : le jeu allégé doit dire sa sélection de cartes (« {tr.LightSelection} »)");
+			if (CountOf(registryDescription, tr.DeckTarot) != 1)
+				violations.Add($"[{lang}] registre : la phrase du paquet des arguments fallacieux doit figurer une fois (« {tr.DeckTarot} »)");
+			if (CountOf(registryDescription, tr.PagesTarot) != 1)
+				violations.Add($"[{lang}] registre : la phrase de pages du Tarot doit figurer une fois (« {tr.PagesTarot} »)");
+			// le Poker léger : exactement deux substitutions, rien d'autre
+			var swappedLight = registryDescription
+				.Replace(tr.DeckTarot, tr.DeckPoker)
+				.Replace(tr.PagesTarot, tr.PagesPoker);
+			if (lightDescriptions["poker"] != swappedLight)
+				violations.Add($"[{lang}] poker léger : texte du registre avec exactement deux substitutions (paquet, pages)");
+			if (!lightDescriptions["poker"].Contains(tr.LightVariant))
+				violations.Add($"[{lang}] poker léger : la description allégée doit parler de sa variante (« {tr.LightVariant} »)");
 			foreach (var deck in decks)
 			{
-				if (lightDescriptions[deck] != registryDescription)
-					violations.Add($"[{lang}] {deck} léger : description de la carte P&P, inchangée");
-				if (fullDescriptions[deck] != wantFull)
-					violations.Add($"[{lang}] {deck} complet : description P&P, seule la variante change");
+				var other = deck == "tarot" ? "poker" : "tarot";
+				var otherDeck = other == "tarot" ? tr.DeckTarot : tr.DeckPoker;
+				var otherPages = other == "tarot" ? tr.PagesTarot : tr.PagesPoker;
+				if (lightDescriptions[deck].Contains(otherDeck))
+					violations.Add($"[{lang}] {deck} léger : nomme l'autre paquet (« {otherDeck} »)");
+				if (lightDescriptions[deck].Contains(otherPages))
+					violations.Add($"[{lang}] {deck} léger : porte le nombre de pages de l'autre paquet (« {otherPages} »)");
+				// le jeu complet : description exacte, sans sélection de cartes, aucun nombre de pages, jamais « allégé »
+				if (fullDescriptions[deck] != tr.FullDescription)
+					violations.Add($"[{lang}] {deck} complet : description exacte attendue, sans nombre de pages (« {tr.FullDescription} »)");
+				if (!fullDescriptions[deck].Contains(tr.FullAbsence))
+					violations.Add($"[{lang}] {deck} complet : doit dire l'absence de sélection de cartes (« {tr.FullAbsence} »)");
+				if (!fullDescriptions[deck].Contains(tr.FullVariant))
+					violations.Add($"[{lang}] {deck} complet : doit dire qu'il s'agit de la version complète (« {tr.FullVariant} »)");
+				if (fullDescriptions[deck].Contains(tr.LightVariant))
+					violations.Add($"[{lang}] {deck} complet : ne doit pas se présenter comme allégé");
+				if (fullDescriptions[deck].Contains(tr.PagesTarot) || fullDescriptions[deck].Contains(tr.PagesPoker))
+					violations.Add($"[{lang}] {deck} complet : ne doit pas porter de nombre de pages");
 			}
 			return violations;
 		}
@@ -574,12 +657,52 @@ namespace Argumentum.AssetConverter.Tests
 				.Contain(v => v.Contains("complet") && v.Contains("absence de sélection"),
 					"un jeu complet qui ne dit pas l'absence de sélection est refusé");
 
+			// régime traduit (P24-112) : l'état sain des sept langues, puis un témoin par règle
+			foreach (var lang in TranslatedLight.Keys)
+				DescriptionViolations(lang, Registry("Description")[lang], LightDescriptions(lang), FullDescriptions(lang), null)
+					.Should().BeEmpty($"[{lang}] l'état sain du régime traduit ne produit aucune violation");
+			var en = TranslatedLight["en"];
 			var enRegistry = Registry("Description")["en"];
 			var enLight = LightDescriptions("en");
 			var enFull = FullDescriptions("en");
-			DescriptionViolations("en", enRegistry, enLight, enFull, null).Should().BeEmpty("l'état sain hors fr ne produit aucune violation");
-			DescriptionViolations("en", enRegistry.Replace("a streamlined version", "the streamlined variant"), enLight, enFull, null)
-				.Should().Contain(v => v.Contains("version allégée"), "une langue dont le texte ne parle plus de la variante est refusée");
+			DescriptionViolations("en", enRegistry.Replace(en.LightVariant, "the streamlined variant"), enLight, enFull, null)
+				.Should().Contain(v => v.Contains("sa variante"), "une langue dont le texte ne parle plus de la variante est refusée");
+
+			var oneCharEn = new Dictionary<string, string>(enLight) { ["tarot"] = enLight["tarot"].Replace("Want to try", "Want to test") };
+			DescriptionViolations("en", enRegistry, oneCharEn, enFull, null).Should()
+				.Contain(v => v.Contains("tarot léger") && v.Contains("verbatim"), "un texte modifié d'un caractère est refusé");
+
+			// la sélection, isolée : registre ET les deux descriptions allégées sont mutés ensemble,
+			// donc le « verbatim » et les deux substitutions tiennent ; seule la règle de la sélection voit ce mutant
+			var plainEnRegistry = enRegistry.Replace(en.LightSelection, "the whole deck");
+			var plainEnLight = new Dictionary<string, string>(enLight)
+			{
+				["tarot"] = plainEnRegistry,
+				["poker"] = plainEnRegistry.Replace(en.DeckTarot, en.DeckPoker).Replace(en.PagesTarot, en.PagesPoker),
+			};
+			DescriptionViolations("en", plainEnRegistry, plainEnLight, enFull, null).Should().ContainSingle("le seul défaut est la sélection disparue")
+				.Which.Should().Contain("le jeu allégé doit dire sa sélection de cartes");
+
+			var woundedPokerEn = new Dictionary<string, string>(enLight) { ["poker"] = enLight["poker"].Replace(en.PagesPoker, en.PagesTarot) };
+			DescriptionViolations("en", enRegistry, woundedPokerEn, enFull, null).Should()
+				.Contain(v => v.Contains("poker léger") && v.Contains("l'autre paquet"), "le Poker léger qui reprend les pages du Tarot est refusé");
+
+			var retouchedEn = new Dictionary<string, string>(enLight) { ["poker"] = enLight["poker"].Replace("print, cut", "print and cut") };
+			DescriptionViolations("en", enRegistry, retouchedEn, enFull, null).Should()
+				.Contain(v => v.Contains("poker léger") && v.Contains("deux substitutions"), "toute retouche du Poker léger hors des deux substitutions est refusée");
+
+			var woundedFullEn = new Dictionary<string, string>(enFull) { ["tarot"] = enFull["tarot"] + " " + en.PagesTarot };
+			DescriptionViolations("en", enRegistry, enLight, woundedFullEn, null).Should()
+				.Contain(v => v.Contains("complet") && v.Contains("nombre de pages"), "une carte complète qui annonce un nombre de pages est refusée");
+
+			var fullWithoutAbsenceEn = new Dictionary<string, string>(enFull) { ["tarot"] = en.FullDescription.Replace(en.FullAbsence, "no filter") };
+			DescriptionViolations("en", enRegistry, enLight, fullWithoutAbsenceEn, null).Should()
+				.Contain(v => v.Contains("complet") && v.Contains("absence de sélection"), "un jeu complet qui ne dit pas l'absence de sélection est refusé");
+
+			var fullAsLightEn = new Dictionary<string, string>(enFull) { ["poker"] = enFull["poker"] + " " + en.LightVariant };
+			DescriptionViolations("en", enRegistry, enLight, fullAsLightEn, null).Should()
+				.Contain(v => v.Contains("complet") && v.Contains("ne doit pas se présenter comme allégé"), "un jeu complet qui se présente comme allégé est refusé");
+
 			DescriptionViolations("it", enRegistry, enLight, enFull, null)
 				.Should().Contain(v => v.Contains("régime non déclaré"), "une langue non déclarée est refusée, jamais laissée passer");
 			DescriptionViolations("fr", registry, light, full, null)
@@ -677,7 +800,7 @@ namespace Argumentum.AssetConverter.Tests
 		[Fact]
 		public void Regimes_Are_Fully_Declared()
 		{
-			var declared = DescriptionSwap.Keys.Concat(new[] { "fr" }).ToList();
+			var declared = TranslatedLight.Keys.Concat(new[] { "fr" }).ToList();
 			declared.Should().OnlyHaveUniqueItems("aucune langue ne relève des deux régimes à la fois");
 			declared.Should().BeEquivalentTo(Languages, "chaque langue a exactement un régime déclaré");
 		}
