@@ -45,6 +45,11 @@ namespace Argumentum.AssetConverter.Tests
         private const int FaLinkFloor = 172;
         private const int ZhLinkFloor = 200;
 
+        /// <summary>Total des cellules <c>link_*</c> non vides sur les 8 colonnes (mesuré 2026-12-16 : 3 180).
+        /// Épingle de #2616 : un ajout ou un retrait légitime d'une cellule de lien re-pince cette valeur ; un écart
+        /// qu'aucun grain n'annonce est une vidange ou un rollback partiel.</summary>
+        private const int NonEmptyLinkCellTotal = 3180;
+
         private static string FallaciesCsv => Path.Combine(
             TestRepoRoot.Find(), "Cards", "Fallacies", FallaciesCsvName);
 
@@ -133,6 +138,7 @@ namespace Argumentum.AssetConverter.Tests
                          $"lues : {string.Join(", ", linkColumns)}");
 
             var vues = 0;
+            var parColonne = new List<string>();
             var sansSchéma = new List<string>();
             foreach (var column in linkColumns)
             {
@@ -140,23 +146,137 @@ namespace Argumentum.AssetConverter.Tests
                 valeurs.Count.Should().Be(NodeCount,
                     because: $"la colonne {column} doit couvrir les {NodeCount} rangées ; lues : {valeurs.Count}");
 
+                var remplies = 0;
                 for (var i = 0; i < valeurs.Count; i++)
                 {
                     if (valeurs[i].Length == 0) continue;
                     vues++;
+                    remplies++;
                     var estUneAdresse = valeurs[i].StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                                         || valeurs[i].StartsWith("https://", StringComparison.OrdinalIgnoreCase);
                     if (!estUneAdresse)
                         sansSchéma.Add($"pk {pks[i]} {column}={valeurs[i]}");
                 }
+                parColonne.Add($"{column} {remplies}");
             }
 
-            vues.Should().BeGreaterThan(0,
-                because: "une lecture qui ne voit aucune cellule de lien non vide ne pourrait voir aucune cellule fautive");
+            vues.Should().Be(NonEmptyLinkCellTotal,
+                because: $"total des cellules link_* non vides sur {linkColumns.Count} colonnes, épinglé (#2616) — " +
+                         $"lu : {vues}, par colonne : {string.Join(", ", parColonne)}. Un ajout ou un retrait légitime " +
+                         "d'une cellule de lien re-pince la constante");
             sansSchéma.Should().BeEmpty(
                 because: $"{vues} cellules de lien non vides lues sur {linkColumns.Count} colonnes ; " +
                          "celles-ci ne portent pas un schéma http (#2455) :");
         }
+
+        /// <summary>
+        /// Critère d'hygiène de #2616 (P24-128) : une cellule <c>link_*</c> non vide est UNE adresse, elle ne porte
+        /// aucun caractère blanc — ni en bord (saut de ligne final, espace), ni à l'intérieur (deux adresses dans une
+        /// même cellule : les pk 108 et 341 avant P24-127). Le corpus a porté trois cellules <c>link_en</c> terminées
+        /// par un saut de ligne (pk 755, 781, 1261). Aucun des deux lecteurs ne le rogne — <see cref="HarvestCardIdsCsv"/>
+        /// comme <c>CsvBase&lt;T,TMap&gt;.LoadFromContent</c> laissent à CsvHelper son <c>TrimOptions.None</c> — et le
+        /// saut atteignait l'attribut <c>link</c> des cartes mentales suivies (<c>&amp;#xA;</c>) et le littéral OWL.
+        /// La garde de schéma http ne le voyait pas : l'adresse commence bien par <c>http</c>.
+        /// </summary>
+        [Fact]
+        public void NonEmptyLinkCells_CarryNoWhitespace()
+        {
+            var (pks, linkColumns, loadColumn) = OpenLinkColumns();
+            var cells = ReadNonEmptyLinkCells(pks, linkColumns, loadColumn);
+            var fautives = WhitespaceFaults(cells);
+
+            // La liste est jointe en une chaîne : un vide attendu se montre entier, là où une collection
+            // n'en montre que le premier élément — les trois cellules de 2026-12-16 doivent se lire d'un coup.
+            string.Join(" ; ", fautives).Should().BeEmpty(
+                because: $"{cells.Count} cellules de lien non vides lues sur {linkColumns.Count} colonnes, " +
+                         $"{fautives.Count} portent un caractère blanc (#2616) — une cellule de lien est une adresse :");
+        }
+
+        /// <summary>
+        /// Témoin du critère d'hygiène sur un contenu littéral, lu par le même lecteur que le corpus : il prouve que
+        /// le lecteur rend la valeur brute, saut de ligne final compris, et que le critère voit chaque forme. Une fois
+        /// le corpus nettoyé, la garde sur fichier ne peut plus le prouver : retirer la ligne du critère laisserait la
+        /// suite verte.
+        /// </summary>
+        [Fact]
+        public void WhitespaceFaults_SeeEveryShape_ThroughTheUntrimmedReader()
+        {
+            var contenu = "PK,link_fr,link_en\r\n"
+                          + "1,,\"https://en.wikipedia.org/wiki/Propre\"\r\n"
+                          + "2,,\"https://en.wikipedia.org/wiki/Saut_final\n\"\r\n"
+                          + "3,,\"https://en.wikipedia.org/wiki/Deux_sauts\n\n\"\r\n"
+                          + "4,,\"https://en.wikipedia.org/wiki/Premiere\nhttps://exemple.org/seconde\"\r\n"
+                          + "5,,\"https://en.wikipedia.org/wiki/Espace_final \"\r\n"
+                          + "6,,\" https://en.wikipedia.org/wiki/Espace_initial\"\r\n"
+                          + "7,,\"\t\"\r\n"
+                          + "8,,\r\n";
+            IReadOnlyList<string> Load(string column) => HarvestCardIdsCsv.LoadCsvColumn(contenu, column);
+            var cells = ReadNonEmptyLinkCells(Load("PK"), new[] { "link_fr", "link_en" }, Load);
+
+            Load("link_en")[1].Should().Be("https://en.wikipedia.org/wiki/Saut_final\n",
+                because: "le lecteur ne rogne pas : la valeur rendue porte le saut de ligne de la cellule — " +
+                         "c'est au critère de le voir, pas au lecteur de le cacher");
+            Load("link_en")[2].Should().Be("https://en.wikipedia.org/wiki/Deux_sauts\n\n");
+            Load("link_en")[3].Should().Be("https://en.wikipedia.org/wiki/Premiere\nhttps://exemple.org/seconde");
+
+            cells.Should().HaveCount(7,
+                because: "sept cellules de lien non vides (rangées 1 à 7) ; la rangée 8 et link_fr sont vides ; " +
+                         "la cellule blanche de la rangée 7 est non vide — c'est au critère de la nommer");
+            WhitespaceFaults(cells).Should().Equal(
+                "pk 2 link_en=«https://en.wikipedia.org/wiki/Saut_final\\n»",
+                "pk 3 link_en=«https://en.wikipedia.org/wiki/Deux_sauts\\n\\n»",
+                "pk 4 link_en=«https://en.wikipedia.org/wiki/Premiere\\nhttps://exemple.org/seconde»",
+                "pk 5 link_en=«https://en.wikipedia.org/wiki/Espace_final »",
+                "pk 6 link_en=« https://en.wikipedia.org/wiki/Espace_initial»",
+                "pk 7 link_en=«\\t»");
+        }
+
+        /// <summary>Ouvre le corpus : PK, colonnes de lien (lues dans l'en-tête) et liseur de colonne.</summary>
+        private (IReadOnlyList<string> Pks, List<string> LinkColumns, Func<string, IReadOnlyList<string>> Load) OpenLinkColumns()
+        {
+            var csv = new HarvestCardIdsCsv(FallaciesCsv);
+            var pks = csv.LoadColumn("PK");
+            pks.Count.Should().Be(NodeCount,
+                because: "les cellules de lien se repèrent par le PK de leur rangée ; un CSV amputé " +
+                         "lirait la colonne entière sous de mauvais PK");
+            var linkColumns = csv.ReadHeader()
+                .Where(h => h.StartsWith("link", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            linkColumns.Count.Should().BeGreaterThanOrEqualTo(LinkColumnFloor,
+                because: $"l'instrument doit voir les {LinkColumnFloor} colonnes de lien du corpus ; " +
+                         $"lues : {string.Join(", ", linkColumns)}");
+            return (pks, linkColumns, c => csv.LoadColumn(c));
+        }
+
+        /// <summary>Cellules de lien non vides : une par (PK, colonne), les colonnes dans l'ordre reçu.</summary>
+        private static List<(string Pk, string Column, string Value)> ReadNonEmptyLinkCells(
+            IReadOnlyList<string> pks, IEnumerable<string> linkColumns, Func<string, IReadOnlyList<string>> loadColumn)
+        {
+            var cells = new List<(string Pk, string Column, string Value)>();
+            foreach (var column in linkColumns)
+            {
+                var valeurs = loadColumn(column);
+                valeurs.Count.Should().Be(pks.Count,
+                    because: $"la colonne {column} doit couvrir les {pks.Count} rangées ; lues : {valeurs.Count}");
+                for (var i = 0; i < valeurs.Count; i++)
+                {
+                    if (valeurs[i].Length == 0) continue;
+                    cells.Add((pks[i], column, valeurs[i]));
+                }
+            }
+            return cells;
+        }
+
+        /// <summary>Critère d'hygiène : une cellule non vide qui porte un caractère blanc est fautive.</summary>
+        private static List<string> WhitespaceFaults(IEnumerable<(string Pk, string Column, string Value)> cells)
+            => cells.Where(cell => cell.Value.Any(char.IsWhiteSpace))
+                .Select(cell => $"pk {cell.Pk} {cell.Column}={Shown(cell.Value)}")
+                .ToList();
+
+        /// <summary>Une valeur se montre avec ses sauts de ligne rendus visibles — un vrai saut dans un message
+        /// d'assertion se lit comme une fin de ligne, pas comme un caractère de la cellule.</summary>
+        private static string Shown(string value)
+            => "«" + value.Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t") + "»";
 
         /// <summary>
         /// pk 816 (« Polarisation », hors deck). <c>link_fr</c> porte l'adresse ENTIÈRE de l'article

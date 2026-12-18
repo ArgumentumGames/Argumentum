@@ -12,10 +12,17 @@ sur le registre intact. Ce test éprouve l'outil ``458-derive-run-registry.py``
 contre le registre committé, sans toucher à la base.
 
 CE QUI EST ÉPINGLÉ :
-  1. Le registre officiel committé passe : 673 corps -> 3 retirées -> 670
+  1. Le registre officiel committé passe : 679 corps -> 3 retirées -> 676
      conservées, et l'empreinte de sortie est EXACTEMENT celle mesurée sur le
-     registre committé (``6fa7a1e8…``, 1 111 205 octets depuis P24-109 (#458
-     l.123) le 10/12 sur l'entrée de P24-100 ; avant ``bf261cc0…``, 1 104 544
+     registre committé (``9ae50b73…``, 1 176 342 octets depuis la passe 2 de P24-120 (#2471)
+     le 16/12 sur l'entrée de la passe 2 — les 21 traductions de l'article 8 remplacées
+     et la note d'illustration retirée des 8 `Content` ; avant ``9243ce0d…``, 1 176 372
+     octets (la chaîne de P24-120, 15/12, sur l'entrée de la chaîne : 4 traductions de
+     l'article 8 remplacées) ; avant
+     ``14e390df…``, 1 176 357 octets (P24-120, 15/12, sur l'entrée de P24-120 : l'article 8,
+     6 rangées nouvelles) ; avant
+     ``6fa7a1e8…``, 1 111 205 octets (P24-109, #458 l.123, 10/12, sur l'entrée
+     de P24-100) ; ``bf261cc0…``, 1 104 544
      octets (P24-100, #2471, 09/12, règle d'alors : 21 rangées retirées) ;
      ``6d61f7c8…``, 1 091 983 (P24-109, 10/12, sur l'entrée de P24-107) ;
      ``1ab5d009…``, 1 085 322 (P24-107, 08/12) ;
@@ -27,8 +34,14 @@ CE QUI EST ÉPINGLÉ :
      ``a130a663…``, 1 166 868 (P23-36) ; ``92bf1e06…``, 1 166 864 (P24-32)) -
      toute dérive du registre officiel rougit ici AVANT d'atteindre le staging.
      L'empreinte d'ENTRÉE ne bouge que si le registre est réécrit (c'est arrivé
-     le 09/12 : P24-100, #2571, 16 cellules de l'article 6) ; P24-109, lui,
-     change la dérivation, pas le registre.
+     le 09/12 : P24-100, #2571, 16 cellules de l'article 6 ; le 15/12 : P24-120,
+     #2471, les 27 cellules de l'article 8, 6 rangées nouvelles — la dérivation,
+     elle, ne change pas ; le 15/12 encore : la chaîne de P24-120, #2471, 4
+     traductions remplacées en rangées conservées — la sortie suit de +15 octets ;
+     le 16/12 : la passe 2 de P24-120, #2471, les 21 traductions remplacées et la
+     note d'illustration retirée des 8 `Content`, en rangées conservées — la sortie
+     suit de -30 octets) ;
+     P24-109, lui, a changé la dérivation, pas le registre.
   2. Les 3 clés retirées sont nommées : les ``|Link`` des 3 entités Print and
      Play - les seules rangées qui, pour ces cartes, portent une URL de
      pré-release. Historique : 21 (les 3 entités entières, 7 champs chacune) de
@@ -39,9 +52,12 @@ CE QUI EST ÉPINGLÉ :
      les retire rougit - les trois ensemble, et chacune prise seule.
   4. P24-109 : aucune autre rangée ne change. La dérivée est le registre officiel
      moins exactement ces 3 rangées ; contre la dérivée d'avant (reconstruite
-     ici sans l'outil, et dont l'empreinte retrouve l'ancienne épingle
-     ``bf261cc0…``, la sortie de master sur ce même registre) : 18 rangées
-     ajoutées, 0 retirée, 652 communes identiques, dans le même ordre.
+     ici sans l'outil, et dont l'empreinte retrouve son épingle — ``cd056e0a…``
+     depuis la passe 2 de P24-120, la règle d'alors rejouée sur le registre de
+     l'article 8 après remplacement des 21 traductions et retrait de la note
+     d'illustration (avant ``c0232059…``) ;
+     ``bf261cc0…`` sur celui de P24-100, la sortie de master d'alors) : 18 rangées
+     ajoutées, 0 retirée, 658 communes identiques, dans le même ordre.
   5. P24-109 : les liens d'avant la release n'entrent PAS. Un mutant qui garde
      les ``|Link`` des 3 entités (ou qui ne retire rien) est refusé par la garde
      des URL - STOP nommé, aucune sortie écrite ; la même mutation, garde
@@ -99,14 +115,19 @@ HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE / "458-derive-run-registry.py"
 REGISTRY = HERE.parent / "docs" / "dnn-localization" / "eav-content.csv"
 
-OFFICIAL_IN = "60364f183bcd4dff"
-EXPECTED_OUT_SHA = "6fa7a1e8e464601474e69d82f81a970a42f17c5d1899a9b86d452c5ce915a198"
-EXPECTED_OUT_BYTES = 1111205
+OFFICIAL_IN = "ba68f79b60d7e41c"
+EXPECTED_OUT_SHA = "9ae50b7362a8e3774ef7ab32ef1148b447ffb54288805c36866bbdb80978d17e"
+EXPECTED_OUT_BYTES = 1176342
 # La dérivée d'avant P24-109, reconstruite dans ce test sans passer par l'outil :
 # elle doit retrouver cette épingle - le témoin qui valide la reconstruction.
-# C'est la sortie de master sur CE registre (règle d'alors : 21 rangées retirées).
-PREVIOUS_OUT_SHA = "bf261cc03328b2b8bffb2cfbd50e75f768be3bf23133eccaf6a1295b3f84cfcb"
-PREVIOUS_OUT_BYTES = 1104544
+# C'est la règle d'alors (21 rangées retirées) rejouée sur CE registre : depuis
+# la passe 2 de P24-120 (#2471, 16/12), celui de l'article 8 après remplacement
+# des 21 traductions et retrait de la note d'illustration (+65 137 octets :
+# +65 146 pour les 27 cellules, +15 pour la chaîne, -30 pour la passe 2, et
+# 6 fins de rangée). Sur le registre de P24-100, l'épingle était
+# ``bf261cc03328b2b8…``, 1 104 544 octets — la sortie de master d'alors.
+PREVIOUS_OUT_SHA = "cd056e0a1f15216d39d23ba64eed3ae6d065e25be15e8b98122249b3f56aa510"
+PREVIOUS_OUT_BYTES = 1169681
 
 PP_ENTITIES = (
     "494AB453-EC8B-4372-A6F7-A4A13A142153",   # cartes scénario, P&P complète
@@ -140,7 +161,7 @@ STOP_URL = "STOP: unauthorized -review cell"
 # entier : l'outil peut être reformulé sans casser le contrat. Une ancre absente
 # n'est pas une erreur de plomberie : la règle qu'elle servait rougira d'elle-même.
 L_DROP = "drop = lambda r:"
-L_PERIMETER = "assert len(body) == 673"
+L_PERIMETER = "assert len(body) == 679"
 L_DESCRIPTION = "assert sum(1 for r in kept if r[gi].upper() in ENTITES_PP"
 GUARD_HEAD = "assert (r[ki] in allowed and lang in langs and"
 GUARD_HEAD_OFF = "assert (True or r[ki] in allowed and lang in langs and"
@@ -151,7 +172,7 @@ KI = HDR.index("key")
 GI = HDR.index("entity_guid")
 FI = HDR.index("field")
 BY_KEY = {r[KI]: r for r in BODY}
-assert len(BODY) == 673
+assert len(BODY) == 679
 
 
 def serialize(rows):
@@ -265,8 +286,8 @@ def mutant_tool(drop=None, gone=None, description_pin=None, guard_on=True):
         src = remplace_ligne(src, L_DROP, drop)
     if gone is not None:
         src = remplace_ligne(src, L_PERIMETER,
-                             "assert len(body) == 673 and len(gone) == %d and len(kept) == %d"
-                             % (gone, 673 - gone))
+                             "assert len(body) == 679 and len(gone) == %d and len(kept) == %d"
+                             % (gone, 679 - gone))
     if description_pin is not None:
         src = remplace_ligne(src, L_DESCRIPTION,
                              "assert sum(1 for r in kept if r[gi].upper() in ENTITES_PP "
@@ -328,12 +349,12 @@ class DeriveRunRegistryContract(unittest.TestCase):
         self.assertIn(f"output sha256 {EXPECTED_OUT_SHA}", self.proc.stdout)
         self.assertEqual(len(self.out_bytes), EXPECTED_OUT_BYTES)
         self.assertEqual(hashlib.sha256(self.out_bytes).hexdigest(), EXPECTED_OUT_SHA)
-        # l'empreinte d'ENTRÉE n'a pas bougé : le grain change la dérivation, pas le registre.
+        # P24-120 : le grain écrit le registre (6 rangées), la dérivation ne change pas.
         self.assertIn("removed 3", self.proc.stdout)
-        self.assertIn("kept rows 670", self.proc.stdout)
+        self.assertIn("kept rows 676", self.proc.stdout)
 
-    def test_2_exactly_the_3_link_rows_are_dropped_and_670_kept(self):
-        self.assertEqual(len(self.rows) - 1, 670)
+    def test_2_exactly_the_3_link_rows_are_dropped_and_676_kept(self):
+        self.assertEqual(len(self.rows) - 1, 676)
         keys = {r[KI] for r in self.rows[1:]}
         for k in PP_LINK_KEYS:
             self.assertNotIn(k, keys, k)
@@ -374,7 +395,7 @@ class DeriveRunRegistryContract(unittest.TestCase):
         added = [r for r in new_body if r not in set(old_body)]
         removed = [r for r in old_body if r not in set(new_body)]
         common = [r for r in old_body if r in set(new_body)]
-        self.assertEqual((len(added), len(removed), len(common)), (18, 0, 652))
+        self.assertEqual((len(added), len(removed), len(common)), (18, 0, 658))
         self.assertEqual([r for r in new_body if r in set(old_body)], old_body)
         champs = {}
         for r in added:
@@ -507,7 +528,7 @@ class DeriveRunRegistryContract(unittest.TestCase):
         proc, out = derive_tool(src)
         self.assertNotEqual(proc.returncode, 0, "l'épingle de périmètre a laissé passer")
         self.assertEqual(out, b"")
-        self.assertIn("(673, 4, 669)", proc.stderr)
+        self.assertIn("(679, 4, 675)", proc.stderr)
         n = ligne_de(src, L_PERIMETER)
         if n is not None:
             self.assertIn(f"line {n},", proc.stderr)
