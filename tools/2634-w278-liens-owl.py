@@ -6,7 +6,8 @@ Trois modes, bibliotheque standard seule. Rien n est ecrit hors du fichier --out
   pages     lit des pages du site servi et releve chaque ancre dont la cible est un fichier .owl.
             Par defaut : les 8 pages d accueil, les 8 listes /actus, leurs pages suivantes (?page=N),
             les pages d article qu elles declarent, et la meme cle d article sous chacun des 8 prefixes
-            de langue (une page par langue et par article).
+            de langue (une page par langue et par article). Les chemins sont lus sans distinction de
+            casse : le site ecrit /en/Actus/details/<cle> (majuscule) dans ses listes non francaises.
   fichiers  statut, type, octets, sha256, racine et instruction xml-stylesheet de fichiers servis ;
             avec --depot et --blob, la meme empreinte d un blob du depot (git show).
   registre  cellules du registre EAV qui portent un .owl, par entite, par champ et par forme d URL.
@@ -46,9 +47,11 @@ UA = "Mozilla/5.0 (compatible; sonde-lecture-seule; Argumentum 2634)"
 # Chemin designant un fichier .owl : ni .owlx, ni .owl.html ; la requete et le fragment ne comptent pas.
 RE_OWL = re.compile(r"\.owl$", re.I)
 # Page d article declaree par une liste : /actus/details/<cle> ou /<lang>/actus/details/<cle>.
-RE_DETAILS = re.compile(r"(?:^|/)actus/details/[^/]+/?$")
+# Sans distinction de casse : DNN ne distingue pas la casse d un chemin, et le site ecrit /en/Actus/details/<cle>
+# (majuscule) dans les sept listes non francaises, /actus/details/<cle> dans la liste francaise.
+RE_DETAILS = re.compile(r"(?:^|/)actus/details/[^/]+/?$", re.I)
 # Cle d article et prefixe de langue dans le chemin d une page d article.
-RE_CLE = re.compile(r"^(/[^/]+)?/actus/details/([^/]+)/?$")
+RE_CLE = re.compile(r"^(/[^/]+)?/actus/details/([^/]+)/?$", re.I)
 # Nom ou URL d un fichier .owl dans un texte : URL absolue, chemin relatif (avec ou sans barre initiale) ou
 # nom seul ; pas suivi d une lettre, d un chiffre, de _ - / , ni d un point lui-meme suivi d un tel
 # caractere (.owlx, .owl.html ne comptent pas ; la ponctuation de fin de phrase compte).
@@ -85,10 +88,14 @@ def forme_cible(u):
 
 
 def lien_pagination(cible, page):
-    """Vrai si cible est la page de liste <page> avec un numero de page (?page=N) autre que la premiere."""
+    """Vrai si cible est la page de liste <page> avec un numero de page (?page=N) autre que la premiere.
+
+    Le chemin est compare sans distinction de casse des deux cotes : la liste demandee /en/actus pointe
+    /en/Actus?page=2 ; une page de liste lue sous l orthographe du site (/en/Actus?page=2) pointe la suite.
+    """
     a, b = urllib.parse.urlsplit(cible), urllib.parse.urlsplit(page)
     n = urllib.parse.parse_qs(a.query).get("page", [])
-    return ((a.scheme, a.netloc, a.path.rstrip("/")) == (b.scheme, b.netloc, b.path.rstrip("/"))
+    return ((a.scheme, a.netloc, a.path.rstrip("/").lower()) == (b.scheme, b.netloc, b.path.rstrip("/").lower())
             and len(n) == 1 and n[0].isdigit() and n[0] != "1")
 
 
@@ -199,6 +206,16 @@ def langue_de(url):
     return m.group(1) if m and m.group(1) in LANGS else "fr"
 
 
+def canon(url):
+    """Cle d une page deja lue : sans fragment, hote et chemin sans distinction de casse.
+
+    /en/Actus/details/x (forme ecrite par une liste) et /en/actus/details/x (forme ecrite par le
+    recensement pour la meme cle) sont une seule page : elle est lue une fois.
+    """
+    u = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit((u.scheme, u.netloc.lower(), u.path.lower(), u.query, ""))
+
+
 def ecrire_json(chemin, obj):
     """JSON en UTF-8 sans BOM, fins de ligne LF, ecrit par fichier temporaire puis remplacement."""
     tmp = chemin + ".tmp"
@@ -217,8 +234,8 @@ VIDE = {"nb_ancres": 0, "liens": [], "details": [], "pagination": [], "titre": N
 def mode_pages(args):
     base = args.base.rstrip("/")
     hote = urllib.parse.urlsplit(base).hostname
-    # Une cle d article est lue sous chaque prefixe de langue : une liste ne declare pas forcement les
-    # articles de sa langue (mesure du 18/12 : les sept listes non francaises n en declarent aucun).
+    # Chaque cle d article est lue sous chaque prefixe de langue, quelle que soit la liste qui la declare :
+    # une page est cherchee dans les huit langues, pas seulement la ou une liste la pointe.
     prefixes = sorted({"/" + PREFIXE.get(lg, lg).strip("/") for lg in LANGS})
     a_lire, vues, resultat = [], set(), []
     for lg in LANGS:
@@ -228,9 +245,9 @@ def mode_pages(args):
     while index < len(a_lire):
         url, origine = a_lire[index]
         index += 1
-        if url in vues:
+        if canon(url) in vues:
             continue
-        vues.add(url)
+        vues.add(canon(url))
         if index > 1:
             time.sleep(args.pause)
         r, corps = lire(url)

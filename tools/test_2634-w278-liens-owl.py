@@ -134,6 +134,9 @@ def c_releve(m):
 # ---------------------------------------------------------------- recensement des pages, hors reseau
 # Les listes declarent leurs articles, une page suivante (?page=N), une vue de connexion de la meme page
 # d article (?ctl=login) et une page hors hote ; chaque article est ensuite lu sous l autre prefixe de langue.
+# La table porte la casse que le site ecrit (mesure du 18/12 19:53Z) : /actus/details/<cle> dans la liste
+# francaise, /en/Actus/... (majuscule) dans la liste anglaise. Une page n est lue qu une fois : la forme en
+# minuscules que le recensement ecrit pour une cle deja lue sous l orthographe de sa liste n en fait pas deux.
 ACTUS = MENU + '<a href="/actus">actus</a>'
 TABLE = {
     BASE + "/": (200, ACTUS),
@@ -146,11 +149,13 @@ TABLE = {
     BASE + "/actus/details/un": (200, MENU + '<a href="' + B + '">lire</a><a href="' + B + '#un-noeud">un noeud</a>'),
     BASE + "/actus/details/deux": (404, ""),
     BASE + "/actus/details/trois": (200, MENU + '<a href="/c.owl">local</a>'),
-    BASE + "/en": (200, MENU + '<a href="/en/actus">actus</a>'),
-    BASE + "/en/actus": (200, MENU + '<a href="/en/actus/details/un">un</a>'),
-    BASE + "/en/actus/details/un": (200, "<title>Lire un</title>" + MENU + '<a href="' + P + '">lire</a>'),
+    BASE + "/en": (200, MENU + '<a href="/en/Actus">actus</a>'),
+    BASE + "/en/actus": (200, MENU + '<a href="/en/Actus/details/un">un</a><a href="/en/Actus?page=1">1</a>'
+                        '<a href="/en/Actus?page=2">2</a>'),
+    BASE + "/en/Actus?page=2": (200, MENU + '<a href="/en/Actus/details/trois">trois</a>'),
+    BASE + "/en/Actus/details/un": (200, "<title>Lire un</title>" + MENU + '<a href="' + P + '">lire</a>'),
+    BASE + "/en/Actus/details/trois": (404, ""),
     BASE + "/en/actus/details/deux": (200, MENU + '<a href="' + P + '">lire</a>'),
-    BASE + "/en/actus/details/trois": (404, ""),
 }
 
 
@@ -170,34 +175,67 @@ def c_decouverte(m):
     doc = json.loads(brut.decode("utf-8"))
     pages = doc["pages"]
     # Les quatre premieres pages sont lues dans l ordre des langues ; ensuite ce que chaque page amene,
-    # une fois chacune : la page suivante de la liste, les articles declares sur le meme hote (le fragment
-    # et la requete ne comptent pas), dans l ordre du releve, puis la meme cle sous l autre prefixe. La
-    # page declaree hors hote et la vue de connexion ne sont pas lues.
+    # une fois chacune : les articles declares sur le meme hote (le fragment et la requete ne comptent pas),
+    # dans l ordre du releve, les pages suivantes des listes, puis la meme cle sous l autre prefixe. Ce que
+    # la liste anglaise declare en majuscules (/en/Actus/...) est suivi comme celui de la liste francaise.
+    # La page declaree hors hote et la vue de connexion ne sont pas lues.
     attendues = [BASE + p for p in ("/", "/actus", "/en", "/en/actus", "/actus/details/deux", "/actus/details/un",
-                                    "/actus?page=2", "/en/actus/details/un", "/en/actus/details/deux",
-                                    "/actus/details/trois", "/en/actus/details/trois")]
+                                    "/actus?page=2", "/en/Actus/details/un", "/en/Actus?page=2",
+                                    "/en/actus/details/deux", "/actus/details/trois", "/en/Actus/details/trois")]
     assert [p["url"] for p in pages] == attendues, str([p["url"] for p in pages])
     assert [p["origine"] for p in pages] == [
         "accueil", "liste", "accueil", "liste", "article declare", "article declare", "liste, page suivante",
-        "article declare", "meme cle, autre langue", "article declare", "meme cle, autre langue"], str([p["origine"] for p in pages])
-    assert sum(len(p["liens"]) for p in pages) == 14, str([len(p["liens"]) for p in pages])
+        "article declare", "liste, page suivante", "meme cle, autre langue", "article declare", "article declare"], str([p["origine"] for p in pages])
+    assert sum(len(p["liens"]) for p in pages) == 15, str([len(p["liens"]) for p in pages])
     par_url = {p["url"]: p for p in pages}
+    # Ce que la liste francaise declare : ni le fragment ni la requete ne font une page a part ; la page hors
+    # hote est notee, pas lue.
+    assert par_url[BASE + "/actus"]["details"] == [
+        "https://ailleurs.example/actus/details/trois", BASE + "/actus/details/deux", BASE + "/actus/details/un"], str(par_url[BASE + "/actus"]["details"])
     un = par_url[BASE + "/actus/details/un"]
     assert [l["cible"] for l in un["liens"]] == ["http://argumentum.games/argumentum_fallacies.owl", B, B + "#un-noeud"]
-    assert un["titre"] is None and par_url[BASE + "/en/actus/details/un"]["titre"] == "Lire un", "titre"
+    assert un["titre"] is None and par_url[BASE + "/en/Actus/details/un"]["titre"] == "Lire un", "titre"
     assert par_url[BASE + "/actus/details/trois"]["liens"][1]["cible"] == BASE + "/c.owl"
     perdue = par_url[BASE + "/actus/details/deux"]
     assert perdue["statut"] == 404 and perdue["liens"] == [] and perdue["langue"] == "fr", str(perdue)
-    assert [p["langue"] for p in pages] == ["fr", "fr", "en", "en", "fr", "fr", "fr", "en", "en", "fr", "en"], str([p["langue"] for p in pages])
-    assert sommeil == [0.05] * 10, str(sommeil)
+    # L article « un » existe en anglais sous une seule orthographe lue : celle que declare la liste ; la forme
+    # en minuscules que le recensement ecrit pour la meme cle n est pas une seconde page.
+    assert BASE + "/en/actus/details/un" not in par_url, "page lue sous deux orthographes"
+    assert len({m.canon(p["url"]) for p in pages}) == len(pages), "une page lue deux fois"
+    assert [p["langue"] for p in pages] == ["fr", "fr", "en", "en", "fr", "fr", "fr", "en", "en", "en", "fr", "en"], str([p["langue"] for p in pages])
+    assert sommeil == [0.05] * 11, str(sommeil)
     out = buf.getvalue()
-    for chaine in ("11 page(s) lue(s)", "fr=6 en=5",
-                   "accueil=2 | article declare=4 | liste=2 | liste, page suivante=1 | meme cle, autre langue=2",
-                   "4 cible(s) distincte(s)", "9 page(s) portant un lien sur 11", "liens par page portante : 1 a 3",
+    for chaine in ("12 page(s) lue(s)", "fr=6 en=6",
+                   "accueil=2 | article declare=5 | liste=2 | liste, page suivante=2 | meme cle, autre langue=1",
+                   "4 cible(s) distincte(s)", "10 page(s) portant un lien sur 12", "liens par page portante : 1 a 3",
                    "fragments : #un-noeud", "2 page(s) autre que 200",
                    "AUTRE QUE 200 : " + BASE + "/actus/details/deux | 404",
-                   "page : en | Lire un | /en/actus/details/un"):
+                   "page : en | Lire un | /en/Actus/details/un"):
         assert chaine in out, "absent du resume : " + chaine + "\n" + out
+
+
+# ---------------------------------------------------------------- casse des chemins (mesure du 18/12 19:53Z)
+# Le site ecrit /en/Actus/details/<cle> (majuscule) dans ses sept listes non francaises, et la liste
+# demandee /en/actus pointe sa page 2 par /en/Actus?page=2. Une lecture sensible a la casse y voit « aucune
+# page d article declaree, pas de pagination » : premiere version de l outil, qui a publie une observation
+# fausse avant ce banc.
+def c_casse(m):
+    html = (MENU + '<a href="/en/Actus/details/Un-Article/">un</a><a href="/en/actus/details/deux">deux</a>'
+            '<a href="/EN/ACTUS/DETAILS/TROIS/">trois</a><a href="/en/Actus?page=2">2</a>'
+            '<a href="/en/Actus?page=1">1</a><a href="/en/actus/Details/Quatre">quatre</a>')
+    r = m.relever(html, BASE + "/en/actus")
+    assert r["details"] == [BASE + "/EN/ACTUS/DETAILS/TROIS", BASE + "/en/Actus/details/Un-Article",
+                            BASE + "/en/actus/Details/Quatre", BASE + "/en/actus/details/deux"], r["details"]
+    assert r["pagination"] == [BASE + "/en/Actus?page=2"], r["pagination"]
+    # L autre sens : une page de liste lue sous l orthographe du site et qui pointe la suivante.
+    r = m.relever(MENU + '<a href="/en/Actus?page=3">3</a><a href="/en/actus?page=4">4</a>', BASE + "/en/Actus?page=2")
+    assert r["pagination"] == [BASE + "/en/Actus?page=3", BASE + "/en/actus?page=4"], r["pagination"]
+    for chemin, attendu in (("/en/Actus/details/Un-Article/", ("/en", "Un-Article")),
+                            ("/actus/details/deux", ("", "deux")), ("/ACTUS/Details/Trois", ("", "Trois"))):
+        g = m.RE_CLE.match(chemin)
+        assert g and (g.group(1) or "", g.group(2)) == attendu, (chemin, g and g.groups())
+    assert m.canon(BASE + "/en/Actus/details/un#x") == m.canon(BASE + "/en/actus/details/un"), "une page, deux orthographes"
+    assert m.canon(BASE + "/en/Actus?page=2") != m.canon(BASE + "/en/Actus"), "la requete fait la page"
 
 
 # ---------------------------------------------------------------- redirection, schemas
@@ -403,6 +441,16 @@ mutant("fin-de-phrase-perdue", r'(?!(?:[A-Za-z0-9_\-/]|\.[A-Za-z0-9_\-]))", re.I
 mutant("chemin-relatif-tronque", r"|\.{0,2}/(?:[A-Za-z0-9_.\-]+/)*|(?:[A-Za-z0-9_.\-]+/)+)?", r")?")
 mutant("crlf", '    with open(tmp, "w", encoding="utf-8", newline="\\n") as f:', '    with open(tmp, "w", encoding="utf-8", newline=None) as f:')
 mutant("ascii-echappe", "json.dump(obj, f, ensure_ascii=False, indent=1)", "json.dump(obj, f, ensure_ascii=True, indent=1)")
+mutant("details-casse", 'RE_DETAILS = re.compile(r"(?:^|/)actus/details/[^/]+/?$", re.I)',
+       'RE_DETAILS = re.compile(r"(?:^|/)actus/details/[^/]+/?$")')
+mutant("cle-casse", 'RE_CLE = re.compile(r"^(/[^/]+)?/actus/details/([^/]+)/?$", re.I)',
+       'RE_CLE = re.compile(r"^(/[^/]+)?/actus/details/([^/]+)/?$")')
+mutant("pagination-casse", 'a.path.rstrip("/").lower()) == (b.scheme, b.netloc, b.path.rstrip("/").lower())',
+       'a.path.rstrip("/").lower()) == (b.scheme, b.netloc, b.path.rstrip("/"))')
+mutant("dedup-casse", 'return urllib.parse.urlunsplit((u.scheme, u.netloc.lower(), u.path.lower(), u.query, ""))',
+       'return urllib.parse.urlunsplit((u.scheme, u.netloc.lower(), u.path, u.query, ""))')
+mutant("dedup-requete", 'return urllib.parse.urlunsplit((u.scheme, u.netloc.lower(), u.path.lower(), u.query, ""))',
+       'return urllib.parse.urlunsplit((u.scheme, u.netloc.lower(), u.path.lower(), "", ""))')
 
 LIAISON.update({
     "cible": ["suffixe-sans-ancre", "suffixe-casse"],
@@ -411,16 +459,17 @@ LIAISON.update({
                "ancres-vides-comptees", "contexte-vide", "titre-non-lu"],
     "decouverte": ["details-non-suivis", "fragment-dans-l-url", "fragments-non-groupes", "hors-hote-suivi",
                    "fr-avec-prefixe", "pause-supprimee", "requete-article-gardee", "pagination-non-suivie",
-                   "page-une-suivie", "traductions-non-lues"],
+                   "page-une-suivie", "traductions-non-lues", "dedup-casse", "dedup-requete"],
+    "casse": ["details-casse", "cle-casse", "pagination-casse"],
     "redirection": ["redirection-suivie"],
     "schemas": ["schemas-tous-admis"],
     "fichiers": ["blob-non-reconnu", "pi-non-lue"],
     "registre": ["cellules-sans-pretri", "titre-non-rapporte", "suffixe-owlx-admis", "fin-de-phrase-perdue", "chemin-relatif-tronque"],
     "sortie": ["crlf", "ascii-echappe"],
 })
-VERIFS = {"cible": c_cible, "forme": c_forme, "releve": c_releve, "decouverte": c_decouverte, "redirection": c_redirection,
-          "schemas": c_schemas, "fichiers": c_fichiers, "registre": c_registre, "sortie": c_sortie}
-N_MUTANTS_ATTENDUS = 33
+VERIFS = {"cible": c_cible, "forme": c_forme, "releve": c_releve, "decouverte": c_decouverte, "casse": c_casse,
+          "redirection": c_redirection, "schemas": c_schemas, "fichiers": c_fichiers, "registre": c_registre, "sortie": c_sortie}
+N_MUTANTS_ATTENDUS = 38
 
 
 def main():
