@@ -243,4 +243,71 @@ sont pas dans la batterie (seule M24 l'est) : elles ne rejouent pas à chaque ca
 tentatives (le releveur préempté entre la fin d'une tentative et la lecture du compteur) n'est pas exercée : la règle n'a pas de
 borne supérieure, donc elle ne la refuse pas.
 
+## 9. P24-123 — la garde de double réservation avait survécu (suite du 2026-12-17)
+
+**Le fait.** Sur #2598 (correctif (a)), la mutation A1 d'ai-01 — la garde de double réservation neutralisée
+(`_readAttempts.Contains(announcedAttempt)`) — est restée **verte** : la classe passait entier, parce qu'aucun test ne provoque
+deux lectures sur le banc pour une même tentative annoncée. Le corps de #2499 (état de clôture du 15/12) le note non bloquant
+et ouvre **P24-123** (po-2024) : « un contrôle provoqué qui rougit sans cette garde ». C'est le trou que ce grain comble, sans
+toucher au code de production (`UtilityExtensions.cs` hors du diff, comme au §1).
+
+**Le contrôle C16** — `FlakyServer_SecondRequestForASeenAttempt_IsClosedWithoutAnswer_AndConsumesNoEntry` :
+
+- `ReplayPerAttempt(Answer(200, "first"), Answer(200, "second"))` ; la tentative 1 est annoncée au banc
+  (`AttemptAnnounced(1)`), puis **deux** connexions nues sont acceptées pendant que #1 est la tentative en vol : les deux
+  portent l'estampille de #1 (`AttemptAnnounced` / l'acceptation, cf. §2).
+- La requête de la première est écrite et **lue jusqu'à sa réponse** (`first`) avant que la seconde soit écrite : l'ordre de
+  réservation est fixé par le test, pas par l'ordonnanceur.
+- La requête de la seconde est écrite alors que #1 est **déjà dans le livre** : le banc la ferme sans réponse
+  (`secondResponse` vide), `UnscriptedReads == 1`, `LateReads == 0`, le livre reste `[1]`, `AnsweredCount == 1`.
+- La tentative 2 est ensuite annoncée ; sa connexion reçoit `second` — la requête refusée n'a **rien pris** à l'entrée 2.
+  Livre `[1, 2]`, `AnsweredCount == 2`, `RequestCount == 3` (2 réservées + 1 non scriptée).
+
+**Le mutant M25** (famille GRAND-LIVRE, fichier `banc`, tueur C16) : il remplace la condition de la garde par
+`_readAttempts.Contains(-announcedAttempt)` — la tentative cherchée est niée ; le livre ne porte que des numéros positifs (le
+zéro est refusé avant la garde, `announcedAttempt == 0`), donc la garde ne se déclenche **jamais**. Une seconde requête pour la
+tentative 1 est alors réservée une deuxième fois et rejouée sur l'entrée 1 (`first`) : C16 rougit sur cette seconde réponse.
+Le mensonge : « une seconde requête pour une tentative déjà lue consomme de nouveau son entrée ».
+
+**Erratum du 18/12 (signal po-2023, c.7825725494).** Cette phrase disait aussi que la tentative 2 recevrait `first` à son tour :
+faux, et le résumé XML de C16 le disait de même. Le banc choisit l'entrée par le numéro de tentative que porte la connexion
+(`_scriptByAttempt[announcedAttempt - 1]`), que le mutant ne touche pas : la tentative 2 reçoit bien `second`. **Mesuré le
+18/12 sous le mutant**, par une sonde posée sur le banc muté (M25 appliqué à la main, texte de la batterie à l'octet ; test
+temporaire non commité ; fichier restauré, puis comparé à sa sauvegarde : identique, empreinte `a68f4e9a…` retrouvée) :
+réponses `first` / `first` (106 o) / `second` (107 o), livre `[1, 1, 2]`, 3 réponses, 0 lecture non scriptée, 0 lecture tardive.
+C16, lui, s'arrête à sa première assertion rouge — la seconde réponse — et n'atteint jamais celle de la tentative 2 : son rouge
+ne tenait qu'à cette seconde réponse, l'erratum ne le remet pas en cause.
+
+**Mesuré sur le commit `5f881160`** (branche `test/2499-p24-123-double-reservation`) :
+
+| Mesure | Commande | Résultat |
+|---|---|---|
+| Classe en Debug | `dotnet test …Tests.csproj --filter "FullyQualifiedName~TransportHardeningTests" --nologo -v q` | **22 tests, 0 échec**, 34 s (6 préexistants + C1 à C16) |
+| Classe en Release | idem, `-c Release` | **22 tests, 0 échec**, 34 s |
+| Contrat de la batterie | `python -I tools/test_2499-p24-108-mutant-battery.py` | **66 cas, OK** (65 avant : +1, `test_7_m25_neutralise_la_garde_de_double_reservation`) |
+| Campagne (témoin + 24 mutants) | `python -I tools/2499-p24-108-mutant-battery.py` | témoin **22 tests, 0 rouge** ; **24 mutants joués, 24 tués** ; **1 210 s** ; miroir retiré (mesuré) ; empreinte du banc `a68f4e9a…` |
+
+**M25 est tué par C16 seul**, sans aucun test préexistant rouge : le message de C16, lu dans le journal de la campagne, est
+« Expected secondResponse to be empty because a second request for an attempt the bench has already read is closed without an
+answer — it is not served entry #1 again (2 request(s) on 2 connection(s) to http://127.0.0.1:56285/; booked to attempts
+[1, 1], 0 unscripted read(s)), but found "HTTP/1.1 200 OK … {\"name\":\"first\"}" ». Les 23 autres mutants gardent leur
+verdict : aucun contrôle n'a perdu son pouvoir d'arrêt, et C16 n'en a gagné aucun hors de sa cible (M17 à M24 restent tués
+par C11 à C15, comme au §5).
+
+**Ce qui n'est pas vérifié.** Les suites complètes `dotnet test` des deux configurations n'ont pas été rejouées (formes
+attendues : 4 940 réussies + 1 = 4 941 ; l'incrément d'un test est **dérivé** du compte du §5, pas mesuré). La campagne est
+locale (comme au §6) ; sur CI, ce sont `build (Debug)`, `build (Release)` et le contrat Python qui jouent. `--ids M25` seul
+n'a pas été lancé séparément sur `5f881160` : la campagne complète porte le verdict (lancé seul le 18/12 sur `73164f11`, voir la
+révision ci-dessous). L'occurrence d'un vrai client ouvrant deux connexions pendant une même tentative n'est pas observée — C16 la
+provoque sur sockets nus ; c'est une garde du banc, pas un scénario de production.
+
+**Révision du 18/12 — tête `73164f11` (revue NanoClaw `6401662892` : LGTM, 1 P3 ; correction documentaire de po-2023).** Trois
+textes, aucun comportement : l'erratum ci-dessus (fiche et résumé XML de C16) et l'en-tête de la batterie (« ~19 min » → « ~20 min » :
+la campagne à 24 mutants a mesuré 1 210 s le 17/12, soit 20 min 10 s). **Mesuré sur `73164f11`** : contrat de la batterie **66 cas, OK** ;
+classe en Debug **22 tests, 0 échec** (34 s) ; `python -I tools/2499-p24-108-mutant-battery.py --ids M25` — témoin **22 tests, 0 rouge**,
+**M25 tué par C16 seul**, aucun préexistant rouge, message identique à celui d'origine, **96 s**, miroir retiré. L'empreinte du banc change
+avec ce commit, le commentaire XML de C16 y compris : `ee5ff351…` (était `a68f4e9a…` sur `5f881160`). **Rapporté par po-2023, non
+mesuré par ma lane** (c.7827585998, sur `2b8aa3ce`) : campagne complète 24/24 tués en 1 100 s, contrat 66 cas, classe 22/22 en Debug et
+en Release. **Non vérifié sur `73164f11`** : la campagne complète et la classe en Release, non rejouées par ma lane sur cette tête.
+
 *po-2024*
