@@ -52,6 +52,10 @@
   meme. S il a fallu creer des parents manquants du dossier de sauvegarde, le premier d entre eux est
   nomme aussi (tout ce qui a ete cree est sous lui) ; un dossier qui existait deja n est jamais dit
   cree par cette execution.
+  Une creation de ces parents qui echoue apres en avoir cree un ou plusieurs les laisse sur disque
+  alors que le dossier de sauvegarde lui-meme n existe pas (mesure du 18/12 : New-Item cree le premier
+  niveau puis echoue sur un chemin de 300 caracteres) : tout arret les nomme un par un, et un refus
+  n affirme pas "rien n a ete ecrit".
   Un fichier compte comme cree par cette execution DES que sa creation exclusive reussit, avant la
   premiere ecriture : une ecriture qui echoue ensuite (sauvegarde, annexe) le dit "fichier CREE par
   cette execution, ecriture inachevee (fichier partiel, a ne pas utiliser ; conserve)" et le nomme ;
@@ -103,6 +107,17 @@ $script:DirNew = ''
 # Premier dossier cree par cette execution quand -BackupDir avait des parents manquants (egal au
 # dossier de sauvegarde si son parent existait deja).
 $script:DirNewTop = ''
+# Niveaux manquants du dossier de sauvegarde, du premier sous l ancetre deja present jusqu a -BackupDir,
+# notes AVANT la tentative de creation (aucun n est un dossier a cet instant). New-Item les cree tous
+# d un coup ; s il en cree un puis echoue sur le suivant (mesure du 18/12 : cible de 300 caracteres,
+# premier niveau cree puis DirectoryNotFoundException), ils restent sur disque et $script:DirNew n est
+# jamais renseigne. $script:DirTente = la tentative a eu lieu ; toute sortie survenue ensuite relit
+# chaque niveau : celui qui est un dossier maintenant a ete cree par ce geste (contre-lecture
+# po-2023 du 18/12, 15:24Z).
+$script:DirNiveaux = @()
+$script:DirTente = $false
+# Mention portee par la ligne d un niveau cree par une creation interrompue.
+$script:ParentSeul = '  (creation interrompue : le dossier de sauvegarde lui-meme n a pas ete cree)'
 # Dernier chemin cree par CETTE execution par une creation exclusive reussie (New-FileBytes), '' sinon.
 # Contre-lecture po-2023 du 18/12, 05:24Z : la creation exclusive peut reussir et l ecriture echouer
 # ensuite -- le fichier existe alors, partiel ; il est note dans les fichiers conserves DES la
@@ -156,6 +171,22 @@ function Read-BytesAfterAttempt([string]$p) {
     }
     return ,$b
 }
+# Niveaux du dossier de sauvegarde crees par cette execution quand la creation n est pas allee jusqu au
+# bout (contre-lecture po-2023 du 18/12, 15:24Z). Relit le disque : rend ceux qui sont des dossiers
+# maintenant alors qu aucun ne l etait avant la tentative. Rien tant que la creation n a pas ete
+# tentee ; rien des que le dossier de sauvegarde existe (il est alors nomme, avec son premier parent
+# manquant, par Kept-Dir et le pied d un refus). Un niveau qui ne se lit pas est annonce, jamais
+# suppose absent.
+function Partiels-Dir {
+    $l = @()
+    if (-not $script:DirTente -or $script:DirNew) { return ,$l }
+    foreach ($n in $script:DirNiveaux) {
+        $lu = $false
+        try { $lu = [bool](Test-Path -LiteralPath $n -PathType Container) } catch { 'niveau du dossier de sauvegarde NON LISIBLE apres l arret (etat indetermine) : ' + $n }
+        if ($lu) { $l += $n }
+    }
+    return ,$l
+}
 # Verite des sorties (contre-revue po-2023 du 17/12, 22:26Z) : un refus survenu APRES la premiere
 # creation d un fichier de la pose ne dit pas "rien n a ete ecrit". Le web.config, lui, n est pas
 # modifie : aucun refus n est possible apres la premiere tentative d ecriture sur lui (tenue par le
@@ -164,7 +195,8 @@ function Refuse([string]$msg, [int]$code = 2) {
     ''
     'REFUSE (' + $code + ') : ' + $msg
     $gardes = @($script:PoseFiles)
-    if ($gardes.Count -eq 0 -and -not $script:DirNew) { '=> rien n a ete ecrit' }
+    $partiels = Partiels-Dir
+    if ($gardes.Count -eq 0 -and -not $script:DirNew -and $partiels.Count -eq 0) { '=> rien n a ete ecrit' }
     else {
         '=> web.config non modifie (aucune tentative d ecriture sur lui) ; fichiers de la pose crees par cette execution et conserves :'
         foreach ($g in $gardes) { '   ' + $g }
@@ -172,6 +204,7 @@ function Refuse([string]$msg, [int]$code = 2) {
             '   ' + $script:DirNew + '  (dossier de sauvegarde cree par cette execution)'
             if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\')) { '   ' + $script:DirNewTop + '  (premier parent manquant cree par cette execution ; tout ce qui est cree est sous lui)' }
         }
+        foreach ($p in $partiels) { '   ' + 'parent du dossier de sauvegarde, cree par cette execution et conserve : ' + $p + $script:ParentSeul }
     }
     exit $code
 }
@@ -181,7 +214,11 @@ function Kept-Files { return ((@($script:PoseFiles) -join ' ; ')) }
 # du dossier et avant le premier fichier le laissait neuf sans le dire). Rien n est dit d un dossier
 # qui existait deja. S il a fallu creer des parents manquants, le premier d entre eux est nomme.
 function Kept-Dir {
-    if (-not $script:DirNew) { return }
+    if (-not $script:DirNew) {
+        # Creation interrompue : les parents deja crees sont nommes un par un (relus sur le disque).
+        foreach ($p in (Partiels-Dir)) { 'parent du dossier de sauvegarde, cree par cette execution et conserve : ' + $p + $script:ParentSeul }
+        return
+    }
     $l = 'dossier de sauvegarde cree par cette execution et conserve : ' + $script:DirNew
     if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\')) { $l += ' | parents manquants crees par le meme geste, depuis : ' + $script:DirNewTop }
     $l
@@ -469,6 +506,10 @@ if (-not $dirExisted) {
     # tout ce qui manque entre cet ancetre et -BackupDir.
     $dirAnchor = $bakNoSlash
     while ($dirAnchor -and -not (Test-Path -LiteralPath $dirAnchor -PathType Container)) { $dirAnchor = Split-Path -Parent $dirAnchor }
+    # Niveaux que New-Item va creer, du premier sous l ancetre jusqu a -BackupDir, notes avant la tentative.
+    $dirNiv = $bakNoSlash
+    while ($dirNiv -and $dirNiv -ine $dirAnchor) { $script:DirNiveaux = @($dirNiv) + $script:DirNiveaux; $dirNiv = Split-Path -Parent $dirNiv }
+    $script:DirTente = $true
     New-Item -ItemType Directory -Path $BackupDir | Out-Null
 }
 if (-not (Test-Path -LiteralPath $BackupDir -PathType Container)) { Refuse '-BackupDir n est pas un dossier' 2 }

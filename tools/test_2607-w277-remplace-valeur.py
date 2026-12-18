@@ -59,6 +59,14 @@ jette APRES le retour du vrai New-FileBytes : il n atteignait pas un enregistrem
 l ecriture. Un variant fait echouer l ecriture DANS la fonction, apres la creation exclusive reussie ;
 deux mutants deplacent apres l ecriture l enregistrement parmi les fichiers conserves et la note de
 fichier CREE par cette execution. Chacun est tue par une assertion qui tient sur le variant non mute.
+C58 (contre-lecture po-2023 du 18/12, 15:24Z) : une creation de parents qui echoue apres en avoir cree un
+ou plusieurs. Possibilite REPRODUITE avec la cmdlette reelle dans le PowerShell de l outil (temoin joue
+par le banc) : cible de 300 caracteres sous un niveau creable -- premier niveau cree, puis echec ;
+l outil non mute, -BackupDir de 300 caracteres, laisse ce niveau sur disque et l arret le nomme. Une
+variante a defaut injecte (creation arretee au premier niveau, sans erreur) tient le pied du refus :
+il nomme le niveau et n affirme pas "rien n a ete ecrit". Six mutants, chacun tue par une assertion qui
+tient sur l outil (ou sa variante) non mute. Si le temoin ne se reproduit pas sur l hote, le banc
+l ecrit et ne joue ni les assertions ni les mutants de C58.
 
 Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
 <racine du checkout>/.tmp/w277-bench-<horodatage>-<pid> (ignore par git ; la racine vient de
@@ -242,6 +250,11 @@ PARENTS_MEME_GESTE = " | parents manquants crees par le meme geste, depuis : "
 PARENT_NEUF = "  (premier parent manquant cree par cette execution ; tout ce qui est cree est sous lui)"
 FAUX_LECTURE = "FAUX-ECHEC : lecture du web.config apres la creation du dossier de sauvegarde"
 FAUX_ECRITURE_INTERNE = "FAUX-ECHEC : ecriture du fichier de la pose echouee apres sa creation"
+# 9e revision (contre-lecture po-2023 du 18/12, 15:24Z) : une creation de parents qui echoue apres en
+# avoir cree un ou plusieurs les laisse sur disque alors que le dossier de sauvegarde n existe pas ;
+# tout arret les nomme un par un, et un refus n affirme pas « rien n a ete ecrit ».
+PARENT_CONSERVE = "parent du dossier de sauvegarde, cree par cette execution et conserve : "
+PARENT_SEUL = "  (creation interrompue : le dossier de sauvegarde lui-meme n a pas ete cree)"
 
 
 # Temoin unitaire des primitives de creation exclusive (C53) : ASCII, Windows PowerShell 5.1. Le module des
@@ -1348,7 +1361,7 @@ if __name__ == "__main__":
           tool_txt.count("$script:Written = 'indetermine-pose'") == 1
           and "Refuse" not in tool_txt[tool_txt.index("$script:Written = 'indetermine-pose'"):])
 
-    NDL_RIEN = "    if ($gardes.Count -eq 0 -and -not $script:DirNew) {"
+    NDL_RIEN = "    if ($gardes.Count -eq 0 -and -not $script:DirNew -and $partiels.Count -eq 0) {"
     NDL_LISTE = "        foreach ($g in $gardes) { '   ' + $g }\n"
     NDL_EN_TETE = "        '" + CONSERVES + "'\n"
     # 7e revision (contre-lecture po-2023 du 18/12) : le chemin d un fichier cree par New-FileBytes est
@@ -1717,7 +1730,14 @@ if __name__ == "__main__":
     check("C56", "MUTANT retour-sans-dossier : tue (retour arriere : les fichiers sont nommes, le dossier cree par l execution ne l est pas)",
           rc == 1 and RESTAURE in out and LIGNE_CONSERVES in out and os.path.isdir(bdir) and DIR_CONSERVE not in out, out[-600:])
 
-    m_faux_dir = mutant("dossier-pretendu-cree", "    if (-not $script:DirNew) { return }\n",
+    # Tete de Kept-Dir quand le dossier de sauvegarde n a pas ete cree : depuis la 9e revision elle nomme
+    # les parents d une creation interrompue (C58) ; le mutant dit ce dossier cree par cette execution.
+    NDL_KEPT_VIDE = ("    if (-not $script:DirNew) {\n"
+                     "        # Creation interrompue : les parents deja crees sont nommes un par un (relus sur le disque).\n"
+                     "        foreach ($p in (Partiels-Dir)) { '" + PARENT_CONSERVE + "' + $p + $script:ParentSeul }\n"
+                     "        return\n"
+                     "    }\n")
+    m_faux_dir = mutant("dossier-pretendu-cree", NDL_KEPT_VIDE,
                         "    if (-not $script:DirNew) { '" + DIR_CONSERVE + "le webroot'; return }\n")
     d, cfg = setup("m-dossier-pretendu-cree", raw)
     rc, out = run(module_args(d, raw, module_relecture_verrouillee(d)), tool=m_faux_dir)
@@ -1801,6 +1821,126 @@ if __name__ == "__main__":
     rc, out = run(apply_args(d, raw), tool=m_note)
     check("C57", "MUTANT note-de-creation-apres-ecriture : tue (la sortie dit « nom deja pris par un fichier etranger » a la place de « fichier CREE par cette execution »)",
           rc == 2 and NOM_DEJA_PRIS in out and CREATION_INACHEVEE not in out, out[-500:])
+
+    # ---------------- C58 : creation interrompue du dossier de sauvegarde (contre-lecture po-2023 du
+    # 18/12, 15:24Z). New-Item cree d un coup tout ce qui manque ; s il echoue apres avoir cree un
+    # niveau, les niveaux crees restent sur disque et $script:DirNew n est jamais renseigne : ni l arret
+    # piege ni le pied d un refus ne les nommaient. Temoins dans le PowerShell de l outil, cmdlette
+    # reelle : une cible de 300 caracteres sous un niveau creable -- premier niveau cree, puis echec.
+    # L outil joue NON MUTE avec un -BackupDir de 300 caracteres ; puis une variante a defaut injecte
+    # (creation arretee au premier niveau, sans erreur) tient le pied d un refus. Six mutants, chacun tue
+    # par une assertion qui tient sur l outil (ou sa variante) non mute. Si le temoin ne se reproduit
+    # pas sur l hote (LongPathsEnabled : la creation va au bout), rien n est joue et le banc l ecrit.
+    TEMOIN_NEWITEM = (
+        "param([string]$Dir)\n"
+        "$ErrorActionPreference = 'Stop'\n"
+        "$l1 = Join-Path $Dir 'profond'\n"
+        "$l2 = Join-Path $l1 ('x' * (300 - $l1.Length - 1))\n"
+        "try { New-Item -ItemType Directory -Path $l2 | Out-Null; 'creation: retour sans erreur' }\n"
+        "catch { 'creation: ' + $_.Exception.GetType().Name }\n"
+        "'premier niveau: ' + (Test-Path -LiteralPath $l1 -PathType Container)\n"
+        "'cible: ' + (Test-Path -LiteralPath $l2 -PathType Container)\n"
+        "'longueur cible: ' + $l2.Length\n")
+    p_temoin = os.path.join(BENCH, "c58-temoin-newitem.ps1")
+    open(p_temoin, "w", encoding="ascii", newline="").write(TEMOIN_NEWITEM.replace("\n", "\r\n"))
+    temoin_dir = os.path.join(BENCH, "c58-temoin")
+    os.makedirs(temoin_dir)
+    rc, out = ps(["-File", p_temoin, "-Dir", temoin_dir])
+    reproduit = ("creation: " in out and "creation: retour sans erreur" not in out
+                 and "premier niveau: True" in out and "cible: False" in out and "longueur cible: 300" in out)
+    if not reproduit:
+        print("INFO C58 : le temoin NE SE REPRODUIT PAS sur cet hote -- New-Item cree jusqu au bout ou n en cree "
+              "aucun ; les assertions de l outil (C58) ne sont PAS jouees ici, et leurs 6 mutants non plus :: "
+              + out[-400:].replace("\n", " | "))
+    else:
+        def bdir300(d):
+            """-BackupDir de 300 caracteres exactement, deux niveaux sous la racine de la fixture."""
+            b = os.path.join(d, "profond", "x" * (300 - len(d) - 9))
+            assert len(b) == 300, "-BackupDir de %d caracteres au lieu de 300 (chemin du banc trop long ?)" % len(b)
+            return b
+
+        def lignes_parent(out):
+            return [l for l in out.splitlines() if PARENT_CONSERVE in l]
+
+        PARENT_ATTENDU = lambda d: PARENT_CONSERVE + os.path.join(d, "profond") + PARENT_SEUL   # noqa: E731
+
+        # Outil NON mute : New-Item cree le premier niveau puis echoue -- arret piege (sortie 1).
+        d, cfg = setup("c58-creation-interrompue", raw)
+        bdir = bdir300(d)
+        rc, out = run(apply_args(d, raw, backup=bdir))
+        parents = lignes_parent(out)
+        check("C58", "creation interrompue (outil NON mute, cmdlette reelle, -BackupDir de 300 caracteres) : sortie 1, ARRET INATTENDU, web.config non modifie",
+              rc == 1 and "ARRET INATTENDU (1) : " in out and "=> web.config non modifie" in out, out[-700:])
+        check("C58", "creation interrompue : disque mesure -- le premier niveau a ete cree et il est vide ; ni dossier de sauvegarde ni fichier de la pose ; fichier intact",
+              os.path.isdir(os.path.join(d, "profond")) and os.listdir(os.path.join(d, "profond")) == []
+              and not os.path.exists(bdir) and sorted(os.listdir(d)) == ["backup", "profond", "root"]
+              and read(cfg) == raw, str(sorted(os.listdir(d))))
+        check("C58", "creation interrompue : la sortie nomme ce niveau cree par cette execution et conserve, UNE fois, en disant que le dossier de sauvegarde n a pas ete cree",
+              parents == [PARENT_ATTENDU(d)], str(parents)[-400:])
+        check("C58", "creation interrompue : ni « rien n a ete ecrit », ni « dossier de sauvegarde cree », ni fichier conserve",
+              RIEN_ECRIT not in out and DIR_CONSERVE not in out and DIR_NEUF not in out and LIGNE_CONSERVES not in out,
+              out[-400:])
+
+        # Variante a defaut injecte : la creation s arrete au premier niveau et rend la main sans erreur ;
+        # l outil refuse alors (sortie 2) : son pied nomme le niveau cree et n affirme pas « rien n a ete ecrit ».
+        NDL_CREATION = "    New-Item -ItemType Directory -Path $BackupDir | Out-Null\n"
+        CREATION_ARRETEE = "    New-Item -ItemType Directory -Path (Split-Path -Parent $bakNoSlash) | Out-Null\n"
+        v_partiel = mutant("creation-arretee-au-premier-niveau", NDL_CREATION, CREATION_ARRETEE)
+        d, cfg = setup("c58-refus-apres-creation-arretee", raw)
+        bdir = os.path.join(d, "profond", "sauvegardes")
+        rc, out = run(apply_args(d, raw, backup=bdir), tool=v_partiel)
+        parents = lignes_parent(out)
+        check("C58", "refus apres une creation arretee au premier niveau (defaut injecte) : sortie 2 ; le niveau cree est sur disque et vide, le dossier de sauvegarde est absent ; fichier intact",
+              rc == 2 and "n est pas un dossier" in out and os.path.isdir(os.path.join(d, "profond"))
+              and os.listdir(os.path.join(d, "profond")) == [] and not os.path.exists(bdir) and read(cfg) == raw,
+              out[-500:])
+        # Sous l en-tete du pied, la ligne est en retrait de trois espaces : le libelle est compare sans ce retrait.
+        check("C58", "refus apres une creation arretee : le pied nomme le niveau cree par cette execution (une fois) et n affirme PAS « rien n a ete ecrit »",
+              [l.strip() for l in parents] == [PARENT_ATTENDU(d)] and RIEN_ECRIT not in out and CONSERVES in out
+              and DIR_CONSERVE not in out and DIR_NEUF not in out, "%s :: %s" % (str(parents)[-300:], out[-500:]))
+
+        # Six mutants : chacun retire une des gardes nouvelles ; tue par une assertion qui tient sur l outil
+        # (ou sa variante a defaut injecte) non mute.
+        for label, mp in (
+            ("partiels-non-relus", mutant("partiels-non-relus", "        if ($lu) { $l += $n }\n", "        if ($false) { $l += $n }\n")),
+            ("tentative-non-notee", mutant("tentative-non-notee", "    $script:DirTente = $true\n", "    $script:DirTente = $false\n")),
+            ("arret-sans-parent-partiel", mutant("arret-sans-parent-partiel", NDL_KEPT_VIDE, "    if (-not $script:DirNew) { return }\n")),
+        ):
+            d, cfg = setup("m-" + label, raw)
+            bdir = bdir300(d)
+            rc, out = run(apply_args(d, raw, backup=bdir), tool=mp)
+            check("C58", "MUTANT %s : tue (creation interrompue : le niveau cree est sur disque, vide, et l arret ne le nomme pas)" % label,
+                  rc == 1 and "ARRET INATTENDU (1) : " in out and os.path.isdir(os.path.join(d, "profond"))
+                  and os.listdir(os.path.join(d, "profond")) == [] and PARENT_CONSERVE not in out, out[-500:])
+
+        m_pretendu = mutant("parent-pretendu-cree", "    while ($dirNiv -and $dirNiv -ine $dirAnchor) { ", "    while ($dirNiv) { ")
+        d, cfg = setup("m-parent-pretendu-cree", raw)
+        bdir = bdir300(d)
+        rc, out = run(apply_args(d, raw, backup=bdir), tool=m_pretendu)
+        parents = lignes_parent(out)
+        check("C58", "MUTANT parent-pretendu-cree : tue (creation interrompue : la sortie dit cree par cette execution un dossier qui existait deja -- un ancetre de la cible, ou plus haut)",
+              rc == 1 and len(parents) > 1 and any(l != PARENT_ATTENDU(d) for l in parents), str(parents)[:700])
+
+        m_rien = mutant_multi("refus-rien-ecrit-malgre-parent-cree", [
+            (NDL_CREATION, CREATION_ARRETEE),
+            (" -and $partiels.Count -eq 0) { '=> rien n a ete ecrit' }", ") { '=> rien n a ete ecrit' }"),
+        ])
+        d, cfg = setup("m-refus-rien-ecrit-malgre-parent-cree", raw)
+        bdir = os.path.join(d, "profond", "sauvegardes")
+        rc, out = run(apply_args(d, raw, backup=bdir), tool=m_rien)
+        check("C58", "MUTANT refus-rien-ecrit-malgre-parent-cree : tue (refus : un niveau a ete cree, il est sur disque, et le pied dit « rien n a ete ecrit »)",
+              rc == 2 and RIEN_ECRIT in out and os.path.isdir(os.path.join(d, "profond")), out[-400:])
+
+        m_sans_ligne = mutant_multi("refus-sans-parent-partiel", [
+            (NDL_CREATION, CREATION_ARRETEE),
+            ("        foreach ($p in $partiels) { '   ' + '" + PARENT_CONSERVE + "' + $p + $script:ParentSeul }\n", "\n"),
+        ])
+        d, cfg = setup("m-refus-sans-parent-partiel", raw)
+        bdir = os.path.join(d, "profond", "sauvegardes")
+        rc, out = run(apply_args(d, raw, backup=bdir), tool=m_sans_ligne)
+        check("C58", "MUTANT refus-sans-parent-partiel : tue (refus : le niveau cree est sur disque et le pied ne le nomme pas)",
+              rc == 2 and os.path.isdir(os.path.join(d, "profond")) and os.listdir(os.path.join(d, "profond")) == []
+              and PARENT_CONSERVE not in out, out[-400:])
 
     # ---------------- environnement herite degrade (joue seulement s il se presente) :
     # Get-Acl ou Set-Acl introuvable => refus avant lecture, rien d ecrit.
@@ -1894,7 +2034,8 @@ if __name__ == "__main__":
     npass = sum(1 for _, _, ok, _ in results if ok)
     n_mut_checks = sum(1 for _, n, _, _ in results if n.startswith("MUTANT") and ": tue (" in n)
     nmut = sum(1 for _, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
-    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2)
+    n_c58 = 6 if reproduit else 0   # C58 : joues seulement si le temoin New-Item se reproduit sur l hote
+    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + n_c58 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2) ; 6 = C58 (relecture, tentative, arret, parent pretendu, refus x2)
     assert n_mut_checks == nmut_total, "denominateur des mutants : %d tues-comptes pour %d attendus" % (n_mut_checks, nmut_total)
     groupes = {}
     for lab, k in kinds.items():
