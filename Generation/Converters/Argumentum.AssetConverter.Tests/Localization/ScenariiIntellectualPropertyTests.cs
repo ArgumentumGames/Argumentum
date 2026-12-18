@@ -43,7 +43,7 @@ namespace Argumentum.AssetConverter.Tests.Localization
     public class ScenariiIntellectualPropertyTests
     {
         private const string ScenariiCsvRelPath = "Cards/Scenarii/Argumentum Scenarii - Cards.csv";
-        private const int ExpectedColumnCount = 70;
+        private const int ExpectedColumnCount = 71; // 70 + la colonne `guid` (#2581, P24-122)
         private const int ExpectedDataRows = 167;
 
         private static readonly string[] PseudonymizedPaths = { "2.3.2", "5.1.3", "5.2.2", "5.2.4", "5.2.7" };
@@ -261,7 +261,7 @@ namespace Argumentum.AssetConverter.Tests.Localization
         {
             var sheet = LoadSheet();
             sheet.Header.Length.Should().Be(ExpectedColumnCount,
-                "the Scenarii CSV has 70 columns; a header change breaks CsvHelper ClassMap identifiers");
+                "the Scenarii CSV has 71 columns (70 + guid, #2581); a header change breaks CsvHelper ClassMap identifiers");
             sheet.Rows.Skip(1).Should().HaveCount(ExpectedDataRows,
                 "the deck is 167 data cards (#1187 count, measured 2026-08-28)");
             foreach (var path in PseudonymizedPaths.Append(MoriartyControlPath))
