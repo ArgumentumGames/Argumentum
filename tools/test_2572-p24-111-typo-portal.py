@@ -51,6 +51,15 @@ cas qui ne rejouait plus rien)
   suite : chaque ecart qu on introduit dans les octets deposes (un </li> defait, une fin
   de ligne reecrite, l ancienne date revenue, le libelle du fr non repare, un octet hors
   <value>) est nomme par la comparaison.
+
+LA BATTERIE NOMME LE CAS QUI TUE (revision du 18/12, ordre ai-01 #458)
+  `--mutants` disait « TUE (exit 1) » sans dire PAR QUEL CAS : `FAIL:` part sur STDERR, et
+  l ancien filtre lisait STDOUT. Desormais chaque mutant declare, dans TUEURS, le cas de
+  CETTE suite qui doit le tuer ; la batterie lit les cas rouges dans le rapport unittest
+  (en-tetes « FAIL: <cas> » / « ERROR: <cas> » sur STDERR) et ne compte un mutant TUE que
+  si le cas nomme est rouge. Un mutant dont le cas nomme reste vert est un trou du banc
+  (sortie 1), meme si d autres cas rougissent. Un temoin — la copie NON mutee, jouee hors
+  depot — doit etre vert avant tout classement : un banc rouge ne classe rien.
 """
 
 import hashlib
@@ -924,18 +933,109 @@ MUTANTS = [
      '        rapport.append("date 30/01/2005 -> %s" % DATE_ANCIENNE.decode())'),
 ]
 
+# LE CAS QUI TUE, mutant par mutant : le nom d'un `test_*` de CETTE suite, mesure le 18/12
+# sur la copie mutee (le rapport unittest nomme tous les cas rouges ; l'un d'eux est nomme
+# ici comme LE tueur attendu). La batterie ne compte un mutant TUE que si ce cas-la est
+# rouge.
+TUEURS = {
+    "m1-cle-ambigue-ignoree": "test_une_cle_ambigue_est_refusee_nommee",
+    "m2-octets-hors-valeur-non-verifies": "test_les_octets_hors_valeur_sont_vus",
+    "m3-texte-affiche-non-verifie": "test_le_texte_affiche_est_vu",
+    "m4-sequence-de-balises-non-verifiee": "test_la_sequence_de_balises_est_vue",
+    "m5-bom-non-verifie": "test_le_bom_est_vu",
+    "m6-fins-de-ligne-non-verifiees": "test_les_fins_de_ligne_sont_vues",
+    "m7-xml-mal-forme-non-verifie": "test_un_xml_mal_forme_est_vu",
+    "m8-texte-interieur-st1-jete": "test_le_texte_interieur_du_marqueur_word_est_conserve",
+    "m9-fermetures-li-non-poses": "test_les_balises_ajoutees_sont_les_sept_transitions",
+    "m10-apostrophes-terms-non-converties": "test_le_texte_affiche_ne_difie_que_par_les_corrections",
+    "m11-quand-a-non-corrige": "test_le_texte_affiche_ne_difie_que_par_les_corrections",
+    "m12-ouvre-non-corrige": "test_le_texte_affiche_ne_difie_que_par_les_corrections",
+    "m13-apostrophe-dans-balise-ignoree": "test_une_apostrophe_dans_une_balise_est_refusee",
+    "m14-etat-avant-toujours-vrai": "test_apres_le_correctif_le_controle_est_vert",
+    "m15-etat-apres-toujours-vrai": "test_le_controle_rougit_si_la_correction_n_est_plus_la",
+    "m16-ecarts-de-comptes-ignores": "test_un_compte_inattendu_est_refuse_nomme",
+    "m17-un-seul-fichier-ecrit": "test_le_texte_interieur_du_marqueur_word_est_conserve",
+    "m18-epingle-des-transitions-deplacee": "test_avant_le_correctif_le_controle_est_rouge",
+    "m19-apostrophes-droites-privees-non-converties": "test_le_texte_affiche_ne_difie_que_par_les_corrections",
+    "m20-date-non-remplacee": "test_la_date_change_une_fois_et_rien_autour",
+    "m21-libelle-tronque-du-fr-non-repare": "test_le_libelle_tronque_du_fr_est_repare",
+    "m22-date-absente-de-la-seconde-route": "test_la_date_change_une_fois_et_rien_autour",
+    "m23-libelle-absent-de-la-seconde-route": "test_le_libelle_tronque_du_fr_est_repare",
+    "m24-epingle-de-date-apres-deplacee": "test_apres_le_correctif_le_controle_est_vert",
+    "m25-epingle-de-date-avant-deplacee": "test_avant_le_correctif_le_controle_est_rouge",
+    "m26-rejeu-une-seule-cle": "test_les_octets_d_avant_reels_passent_les_deux_routes",
+    "m27-rejeu-sans-seconde-route": "test_corrige_fichier_passe_par_la_seconde_route",
+    "m28-epingle-du-libelle-apres-deplacee": "test_apres_le_correctif_le_controle_est_vert",
+    "m29-ligne-de-rapport-de-la-date-cassee": "test_le_rapport_de_la_date_porte_la_nouvelle_date",
+}
+
 SELF = os.path.abspath(__file__)
 
 
-def mutants() -> int:
-    """Batterie de mutants : chacun doit ALLUMER cette suite, sur une copie jetable.
+def rouges(stderr: str) -> list:
+    """Les cas rouges lus dans le rapport unittest (STDERR), dans l'ordre du rapport.
 
-    L'outil, la suite et l'archive des octets d'avant sont copiés HORS de tout dépôt ; la
-    mutation est appliquée à la copie de l'outil, puis la copie de la suite est jouée. Un
-    mutant qui survit (exit 0) sort en 1 : c'est un trou du banc, pas un détail.
+    unittest ecrit ses en-tetes `FAIL: <cas> (module.Classe.<cas>)` et `ERROR: <cas> (...)`
+    sur STDERR ; STDOUT ne porte que `... FAIL` en fin de ligne, la ou l'ancien filtre
+    `l.startswith(("FAIL:", "ERROR:"))` ne voyait jamais rien."""
+    vus = []
+    for m in re.finditer(r"^(?:FAIL|ERROR): (\S+) \(", stderr, re.M):
+        if m.group(1) not in vus:
+            vus.append(m.group(1))
+    return vus
+
+
+def temoin() -> tuple:
+    """Joue la suite sur une copie NON mutee, hors de tout depot. Rend (ok, detail).
+
+    Un banc rouge ne classe rien : chaque mutant serait « tue » par un cas deja rouge.
     """
+    tmp = tempfile.mkdtemp(prefix="mut2572-temoin-")
+    try:
+        tool = os.path.join(tmp, os.path.basename(TOOL))
+        test = os.path.join(tmp, os.path.basename(SELF))
+        shutil.copy(TOOL, tool)
+        shutil.copy(SELF, test)
+        shutil.copy(ARCHIVE, os.path.join(tmp, os.path.basename(ARCHIVE)))
+        r = subprocess.run([sys.executable, "-I", test], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", cwd=tmp)
+        if r.returncode != 0:
+            return False, "exit %s ; rouges : %s" % (
+                r.returncode, ", ".join(rouges(r.stderr or "")) or "aucun")
+        return True, "exit 0"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def mutants() -> int:
+    """Batterie de mutants : chacun doit ALLUMER cette suite, PAR LE CAS QU'IL NOMME.
+
+    L'outil, la suite et l'archive des octets d'avant sont copiés HORS de tout dépôt. Un
+    témoin — la copie NON mutée — doit être vert avant tout classement. La mutation est
+    ensuite appliquée à la copie de l'outil, la copie de la suite est jouée, et les cas
+    rouges sont lus dans le rapport unittest (STDERR). Un mutant n'est compté TUE que si le
+    cas que TUEURS lui donne est rouge ; un mutant qui survit (exit 0) ou que seul un autre
+    cas tue sort en 1 : c'est un trou du banc, pas un détail.
+    """
+    noms = [m[0] for m in MUTANTS]
+    if set(TUEURS) != set(noms):
+        print("TUEURS ne nomme pas exactement les mutants (%d noms, %d mutants) : %s"
+              % (len(TUEURS), len(noms), sorted(set(noms) ^ set(TUEURS))))
+        return 1
+    avec_cas = set(re.findall(r"^    def (test_\w+)\(self\):",
+                              open(SELF, encoding="utf-8").read(), re.M))
+    inconnus = sorted(set(TUEURS.values()) - avec_cas)
+    if inconnus:
+        print("TUEURS nomme %d cas absents de cette suite : %s" % (len(inconnus), inconnus))
+        return 1
+    ok, detail = temoin()
+    if not ok:
+        print("TEMOIN ROUGE (copie non mutee, hors depot) : %s -- aucun mutant n'est joue" % detail)
+        return 1
+    print("TEMOIN : la copie non mutee est verte hors depot (%s)" % detail)
     survivants = []
     for name, old, new in MUTANTS:
+        tueur = TUEURS[name]
         tmp = tempfile.mkdtemp(prefix="mut2572-")
         try:
             tool = os.path.join(tmp, os.path.basename(TOOL))
@@ -964,13 +1064,20 @@ def mutants() -> int:
                 survivants.append(name)
                 continue
             r = subprocess.run([sys.executable, "-I", test], capture_output=True, text=True,
-                               encoding="utf-8", cwd=tmp)
-            fails = [l for l in r.stdout.splitlines() if l.startswith(("FAIL:", "ERROR:"))]
-            verdict = "TUE" if r.returncode != 0 else "SURVIVANT"
-            print("%s : %s (exit %s)" % (name, verdict, r.returncode))
-            if fails:
-                print("  " + "\n  ".join(fails[:4]))
+                               encoding="utf-8", errors="replace", cwd=tmp)
+            fails = rouges(r.stderr or "")
             if r.returncode == 0:
+                print("%s : SURVIVANT (exit 0)" % name)
+                survivants.append(name)
+            elif tueur in fails:
+                autres = [c for c in fails if c != tueur]
+                print("%s : TUE par %s (exit %s ; %d cas rouge(s))"
+                      % (name, tueur, r.returncode, len(fails)))
+                if autres:
+                    print("  autres rouges : %s" % ", ".join(autres[:4]))
+            else:
+                print("%s : NON TUE PAR LE CAS NOMME %s (exit %s ; rouges lus : %s)"
+                      % (name, tueur, r.returncode, ", ".join(fails) or "aucun"))
                 survivants.append(name)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -978,7 +1085,8 @@ def mutants() -> int:
     if survivants:
         print("MUTANTS SURVIVANTS : %d / %d -> %s" % (len(survivants), len(MUTANTS), survivants))
         return 1
-    print("BATTERIE : %d mutants joues, %d tues" % (len(MUTANTS), len(MUTANTS)))
+    print("BATTERIE : %d mutants joues, %d tues — chacun par le cas nomme"
+          % (len(MUTANTS), len(MUTANTS)))
     return 0
 
 
