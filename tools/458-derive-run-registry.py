@@ -14,7 +14,11 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``ba68f79b60d7e41c``,
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``eb0800b4a1db0a1f``,
+    état du 18/12 : P24-112 (#2472) remplace les 105 cellules des 7 colonnes hors `fr`
+    (15 clés × 7 langues) par la sortie de la chaîne de #2182, vérifiée cellule par cellule
+    puis contre-relue (+16 480 octets sur le registre, 679 rangées inchangées ; les 105
+    cellules sont en rangées CONSERVÉES, la sortie suit de +16 480) ; avant : ``ba68f79b60d7e41c``,
     état du 16/12 : la passe 2 de P24-120 (#2471) remplace les 21 traductions de l'article 8
     (20 par la sortie de la chaîne de #2182 avec le glossaire du site, 1 cellule de séance
     gardée : `Content` zh) et retire la note d'illustration des 8 `Content` (-30 octets sur
@@ -62,12 +66,15 @@ Auto-checks (each one a STOP, exit non nul) :
     garde est ce qui refuse les liens de pré-release des 3 entités si leur ``|Link`` entrait ;
   - l'aller-retour du parse est identique.
 
-Empreinte de sortie attendue (entrée de la passe 2 de P24-120, 16/12 ; dérivation de
-P24-109, 10/12) :
-  sha256 = 9ae50b7362a8e3774ef7ab32ef1148b447ffb54288805c36866bbdb80978d17e (1 176 342 octets),
-  679 -> 3 -> 676, sur l'entrée ``ba68f79b…`` (1 178 953 octets — l'entrée a bougé le 16/12
+Empreinte de sortie attendue (entrée de P24-112, 18/12 ; dérivation de P24-109, 10/12) :
+  sha256 = 02bef4584974a376e47fd88a25ba8109dcfd7bf5087eb00e7098cb42fe90a2f2 (1 192 822 octets),
+  679 -> 3 -> 676, sur l'entrée ``eb0800b4…`` (1 195 433 octets — l'entrée a bougé le 18/12
+  par P24-112, #2472 : les 105 traductions des six pages dans les 7 langues hors fr
+  (15 clés × 7 langues), le tout en rangées conservées ; sur l'entrée ``ba68f79b…`` de la
+  passe 2 de P24-120 (1 178 953 octets — l'entrée avait bougé le 16/12
   par la passe 2 de P24-120, #2471 : les 21 traductions de l'article 8 remplacées et la
-  note d'illustration retirée des 8 `Content`, le tout en rangées conservées ; sur
+  note d'illustration retirée des 8 `Content`, le tout en rangées conservées), même
+  outil : ``9ae50b73…``, 1 176 342 octets ; sur
   l'entrée ``5b3f413d…`` de la chaîne de P24-120 (1 178 983 octets), même outil :
   ``9243ce0d…``, 1 176 372 octets ; sur l'entrée ``24dbc622…`` de P24-120 (1 178 968
   octets), même outil : ``14e390df…``, 1 176 357 octets ; sur l'entrée ``60364f18…`` de P24-100
@@ -77,7 +84,16 @@ Historique, une empreinte de sortie par empreinte d'entrée — et, depuis P24-1
 l'outil. Les entrées qui suivent la première ont été mesurées avec l'outil de leur époque, qui
 retirait les 21 rangées des 3 entités P&P : rejoué aujourd'hui, le même registre d'entrée donne
 une autre sortie.
-  - ba68f79b… (1 178 953 octets) : la passe 2 de P24-120 (#2471, 16/12), l'entrée en tête —
+  - eb0800b4… (1 195 433 octets) : P24-112 (#2472, 18/12), l'entrée en tête — les 105 cellules
+    des 7 colonnes hors `fr` (15 clés × 7 langues : les 14 `WRITTEN` du grain P24-95 et la
+    dérivée 8BF57CB5|Description) remplacées par la sortie de la chaîne de #2182, vérifiée
+    cellule par cellule puis contre-relue ; toutes en rangées conservées : sortie 1 176 342 ->
+    1 192 822 (+16 480) ; 679 -> 3 -> 676 inchangé ; contrôle cellule à cellule des deux
+    dérivées (celle d'avant P24-112, sur le registre d'avant, contre celle d'ici) : 15 rangées
+    modifiées (105 cellules), 0 ajoutée, 0 retirée, 676 communes identiques, dans le même
+    ordre ;
+  - ba68f79b… (1 178 953 octets) : la passe 2 de P24-120 (#2471, 16/12), l'entrée en tête avant
+    P24-112 —
     les 21 traductions de l'article 8 remplacées (20 par la sortie de la chaîne de #2182
     avec le glossaire du site, 1 cellule de séance gardée : `Content` zh) et la note
     d'illustration retirée des 8 `Content` (-30 octets), le tout en rangées conservées :
@@ -204,7 +220,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == 'ba68f79b60d7e41c', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == 'eb0800b4a1db0a1f', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]

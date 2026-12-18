@@ -14,7 +14,10 @@ contre le registre committé, sans toucher à la base.
 CE QUI EST ÉPINGLÉ :
   1. Le registre officiel committé passe : 679 corps -> 3 retirées -> 676
      conservées, et l'empreinte de sortie est EXACTEMENT celle mesurée sur le
-     registre committé (``9ae50b73…``, 1 176 342 octets depuis la passe 2 de P24-120 (#2471)
+     registre committé (``02bef458…``, 1 192 822 octets depuis P24-112 (#2472) le 18/12,
+     sur l'entrée des six pages traduites dans les 7 langues hors fr — 105 cellules en
+     rangées conservées, +16 480 octets ; avant ``9ae50b73…``, 1 176 342 octets depuis
+     la passe 2 de P24-120 (#2471)
      le 16/12 sur l'entrée de la passe 2 — les 21 traductions de l'article 8 remplacées
      et la note d'illustration retirée des 8 `Content` ; avant ``9243ce0d…``, 1 176 372
      octets (la chaîne de P24-120, 15/12, sur l'entrée de la chaîne : 4 traductions de
@@ -40,7 +43,8 @@ CE QUI EST ÉPINGLÉ :
      traductions remplacées en rangées conservées — la sortie suit de +15 octets ;
      le 16/12 : la passe 2 de P24-120, #2471, les 21 traductions remplacées et la
      note d'illustration retirée des 8 `Content`, en rangées conservées — la sortie
-     suit de -30 octets) ;
+     suit de -30 octets ; le 18/12 : P24-112, #2472, les 105 traductions des six pages
+     (15 clés × 7 langues) en rangées conservées — la sortie suit de +16 480 octets) ;
      P24-109, lui, a changé la dérivation, pas le registre.
   2. Les 3 clés retirées sont nommées : les ``|Link`` des 3 entités Print and
      Play - les seules rangées qui, pour ces cartes, portent une URL de
@@ -52,12 +56,14 @@ CE QUI EST ÉPINGLÉ :
      les retire rougit - les trois ensemble, et chacune prise seule.
   4. P24-109 : aucune autre rangée ne change. La dérivée est le registre officiel
      moins exactement ces 3 rangées ; contre la dérivée d'avant (reconstruite
-     ici sans l'outil, et dont l'empreinte retrouve son épingle — ``cd056e0a…``
-     depuis la passe 2 de P24-120, la règle d'alors rejouée sur le registre de
-     l'article 8 après remplacement des 21 traductions et retrait de la note
-     d'illustration (avant ``c0232059…``) ;
-     ``bf261cc0…`` sur celui de P24-100, la sortie de master d'alors) : 18 rangées
-     ajoutées, 0 retirée, 658 communes identiques, dans le même ordre.
+     ici sans l'outil, et dont l'empreinte retrouve son épingle — ``ee230cbf…``
+     depuis P24-112, la règle d'alors rejouée sur le registre des six pages
+     traduites dans les 7 langues hors fr (avant ``cd056e0a…``, depuis la passe 2
+     de P24-120, la règle d'alors rejouée sur le registre de l'article 8 après
+     remplacement des 21 traductions et retrait de la note d'illustration (avant
+     ``c0232059…``) ; ``bf261cc0…`` sur celui de P24-100, la sortie de master
+     d'alors)) : 18 rangées ajoutées, 0 retirée, 658 communes identiques, dans le
+     même ordre.
   5. P24-109 : les liens d'avant la release n'entrent PAS. Un mutant qui garde
      les ``|Link`` des 3 entités (ou qui ne retire rien) est refusé par la garde
      des URL - STOP nommé, aucune sortie écrite ; la même mutation, garde
@@ -115,19 +121,21 @@ HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE / "458-derive-run-registry.py"
 REGISTRY = HERE.parent / "docs" / "dnn-localization" / "eav-content.csv"
 
-OFFICIAL_IN = "ba68f79b60d7e41c"
-EXPECTED_OUT_SHA = "9ae50b7362a8e3774ef7ab32ef1148b447ffb54288805c36866bbdb80978d17e"
-EXPECTED_OUT_BYTES = 1176342
+OFFICIAL_IN = "eb0800b4a1db0a1f"
+EXPECTED_OUT_SHA = "02bef4584974a376e47fd88a25ba8109dcfd7bf5087eb00e7098cb42fe90a2f2"
+EXPECTED_OUT_BYTES = 1192822
 # La dérivée d'avant P24-109, reconstruite dans ce test sans passer par l'outil :
 # elle doit retrouver cette épingle - le témoin qui valide la reconstruction.
 # C'est la règle d'alors (21 rangées retirées) rejouée sur CE registre : depuis
-# la passe 2 de P24-120 (#2471, 16/12), celui de l'article 8 après remplacement
-# des 21 traductions et retrait de la note d'illustration (+65 137 octets :
-# +65 146 pour les 27 cellules, +15 pour la chaîne, -30 pour la passe 2, et
-# 6 fins de rangée). Sur le registre de P24-100, l'épingle était
+# P24-112 (#2472, 18/12), celui des six pages traduites dans les 7 langues hors fr
+# (105 cellules en rangées conservées, 1 182 114 octets ; avant : 1 169 681,
+# depuis la passe 2 de P24-120 (#2471, 16/12), celui de l'article 8 après
+# remplacement des 21 traductions et retrait de la note d'illustration (+65 137
+# octets : +65 146 pour les 27 cellules, +15 pour la chaîne, -30 pour la passe 2,
+# et 6 fins de rangée)). Sur le registre de P24-100, l'épingle était
 # ``bf261cc03328b2b8…``, 1 104 544 octets — la sortie de master d'alors.
-PREVIOUS_OUT_SHA = "cd056e0a1f15216d39d23ba64eed3ae6d065e25be15e8b98122249b3f56aa510"
-PREVIOUS_OUT_BYTES = 1169681
+PREVIOUS_OUT_SHA = "ee230cbf1dc1a9cee1ff45758ed254e0cf3f83d36fbac4b1064566d4f97a6ff8"
+PREVIOUS_OUT_BYTES = 1182114
 
 PP_ENTITIES = (
     "494AB453-EC8B-4372-A6F7-A4A13A142153",   # cartes scénario, P&P complète
