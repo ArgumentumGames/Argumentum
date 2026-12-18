@@ -40,7 +40,7 @@ Sonde `tools/2586-seo-sondes.py --routes / /Argumentation /Règles /Télécharge
 
 ## 2. Le registre créé — `docs/dnn-localization/page-descriptions.csv`
 
-- En-tête : `key,field,fr,en,ru,pt,es,ar,fa,zh`. **5 rangées** (L57 à L61), une par sous-page ; `key` = la route canonique servie (avec ses accents : `/Règles`, `/Téléchargements`), `field` = `Description` (déjà admis par l'allowlist `TRANSLATABLE` du traducteur).
+- En-tête : `key,field,fr,en,ru,pt,es,ar,fa,zh`. **5 rangées** (lignes 2 à 6 du fichier ; en-tête en ligne 1), une par sous-page ; `key` = la route canonique servie (avec ses accents : `/Règles`, `/Téléchargements`), `field` = `Description` (déjà admis par l'allowlist `TRANSLATABLE` du traducteur).
 - **Sans BOM, sans CR**, 6 LF, UTF-8 ; **7 866 octets**, sha256 `4ed430bd219be9d419593714d4a224dd8e1ad3756e9085573d217316f50c2c5d` (mesuré).
 - Cette forme est celle d'une entrée de la chaîne #2182 : `tools/458-eav-translate.py` et `tools/458-eav-counterreview.py` lisent le fichier **sans autre changement** qu'une ligne dans le traducteur (§ 3).
 
