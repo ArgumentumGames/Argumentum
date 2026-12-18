@@ -37,6 +37,15 @@ et nomme un par un les fichiers (et le dossier) crees et conserves -- compares p
 voit dans le dossier, jamais a la sortie. Le refus d empreinte de la sauvegarde est atteint par un
 variant a defaut injecte (controle force a vrai) ; les arrets (sortie 1, piege ou non) nomment de meme
 les fichiers conserves. Dix mutants, chacun tue par une de ces assertions.
+C55 (contre-lecture po-2023 du 18/12, 05:24Z) : un fichier cree par cette execution est nomme des sa
+creation. Un module de banc appelle le vrai New-FileBytes puis jette a la place de l ecriture : la
+sauvegarde, une annexe ou la fiche de pose reste sur disque, partielle ; le refus dit "fichier CREE
+par cette execution, ecriture inachevee" -- jamais "nom deja pris" -- et nomme exactement les
+fichiers neufs du dossier. Le retrait d une temporaire est verifie : une temporaire tenue ouverte
+(FileShare.Read) reste sur disque et la sortie le dit (sortie 1, "ATTENTION : fichier temporaire NON
+retire", listee dans les fichiers conserves) ; deux variantes (catch qui relance vers le trap)
+montrent le trap annoncant "fichier temporaire retire" seulement si la temporaire a disparu. Quatre
+mutants, chacun tue par une assertion de C55 ou de C51.
 
 Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
 <racine du checkout>/.tmp/w277-bench-<horodatage>-<pid> (ignore par git ; la racine vient de
@@ -208,6 +217,11 @@ CONSERVES = ("=> web.config non modifie (aucune tentative d ecriture sur lui) ; 
              "fichiers de la pose crees par cette execution et conserves :")
 LIGNE_CONSERVES = "fichiers de la pose crees par cette execution et conserves : "
 DIR_NEUF = "  (dossier de sauvegarde cree par cette execution)"
+# 7e revision (contre-lecture po-2023 du 18/12, 05:24Z) : libelles de Echec-Creation et de Remove-Temp.
+CREATION_INACHEVEE = "fichier CREE par cette execution, ecriture inachevee"
+NOM_DEJA_PRIS = "nom deja pris par un fichier etranger"
+NON_RETIRE = "ATTENTION : fichier temporaire NON retire"
+FAUX_INACHEVEE = "FAUX-ECHEC : ecriture inachevee apres creation"
 
 
 # Temoin unitaire des primitives de creation exclusive (C53) : ASCII, Windows PowerShell 5.1. Le module des
@@ -415,6 +429,48 @@ def module_relecture_verrouillee(d, lock_on=1, release=False, touch_first=False)
             "        [void]$script:w277Ps.AddScript('param($h) [System.Threading.Thread]::Sleep(100); $h.Dispose()').AddArgument($script:w277Lock).BeginInvoke()\n"
         )
     t += "    }\n}\n"
+    open(p, "w", encoding="utf-8", newline="").write(t)
+    return p
+
+
+def module_ecriture_inachevee(d, motif):
+    """Module de banc (W2-77, contre-lecture po-2023 du 18/12) : le vrai New-FileBytes, mais pour un
+    chemin dont le nom correspond a motif (*.acl.sddl, *.pose.txt, *.bak), la creation a lieu (fichier
+    vide, note par le vrai) puis l ecriture echoue : fichier partiel CREE par cette execution."""
+    p = os.path.join(d, "acl-ecriture-inachevee.ps1")
+    t = (
+        "# Module de banc (W2-77, contre-lecture po-2023 du 18/12) : creation reelle puis ecriture qui echoue.\n"
+        ". '%s'\n"
+        "$w277BenchRealNewFileBytes = (Get-Command -Name New-FileBytes -CommandType Function).ScriptBlock\n"
+        "function New-FileBytes {\n"
+        "    param([string]$p, [byte[]]$b)\n"
+        "    if ($p -like '%s') {\n"
+        "        & $w277BenchRealNewFileBytes $p ([byte[]]@())\n"
+        "        throw 'FAUX-ECHEC : ecriture inachevee apres creation (simulee par le banc)'\n"
+        "    }\n"
+        "    & $w277BenchRealNewFileBytes $p $b\n"
+        "}\n" % (ACL, motif))
+    open(p, "w", encoding="utf-8", newline="").write(t)
+    return p
+
+
+def module_remplacement_echoue(d, tenir=False):
+    """Module de banc (W2-77, contre-lecture po-2023 du 18/12) : le remplacement echoue en jetant.
+    tenir : la temporaire est tenue ouverte (FileShare.Read, sans partage de suppression) -- Remove-Item
+    ne peut pas la retirer ; sinon rien n est tenu et le retrait reussit."""
+    p = os.path.join(d, "acl-remplacement-echoue-%s.ps1" % ("tenue" if tenir else "libre"))
+    t = (
+        "# Module de banc (W2-77, contre-lecture po-2023 du 18/12) : remplacement qui echoue.\n"
+        ". '%s'\n"
+        "function Invoke-FileReplacePreservingDescriptor {\n"
+        "    param($TempFile, $Path, $Descriptor0)\n" % ACL
+    )
+    if tenir:
+        t += ("    $script:w277Hold = [System.IO.File]::Open($TempFile, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)\n")
+    t += (
+        "    throw 'FAUX-ECHEC : remplacement echoue (simule par le banc)'\n"
+        "}\n"
+    )
     open(p, "w", encoding="utf-8", newline="").write(t)
     return p
 
@@ -946,9 +1002,9 @@ if __name__ == "__main__":
     ANNEXES = (".bak", ".acl.sddl", ".pose.txt", ".tmp", ".rollback.tmp")
     COL_REFUS = "un fichier de la pose du meme horodatage existe deja, rien n est ecrase"
     NDL_CINQ = "foreach ($c in @($bak, $sddlFile, $poseFile, $tmpPose, $tmpRetour)) {"
-    NDL_BYTES = "function New-FileBytes([string]$p, [byte[]]$b) {\n    $f = [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew"
+    NDL_BYTES = "function New-FileBytes([string]$p, [byte[]]$b) {\n    $script:Created = ''\n    $f = [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew"
     NDL_OPEN = "function Open-NewFile([string]$p) {\n    [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew"
-    NDL_COPY = "[System.IO.File]::Copy($src, $dst, $false)"
+    NDL_COPY = "New-FileBytes $dst ([System.IO.File]::ReadAllBytes($src))"
     NDL_POSE_TMP = "    $tf = Open-NewFile $tmpPose\n    $script:Tmp = $tmpPose\n"
     NDL_RB_TMP = "        $tf = Open-NewFile $tmpRetour\n        $script:Tmp = $tmpRetour\n"
 
@@ -1064,7 +1120,7 @@ if __name__ == "__main__":
         after = snapshot(bdir)
         neufs = sorted(set(after) - set(before))
         check("C51", "sans le test des cinq noms, collision %s : la creation exclusive refuse (exit 2, nom deja pris)" % annex,
-              rc == 2 and "(nom deja pris) : " in out, out[-400:])
+              rc == 2 and NOM_DEJA_PRIS in out, out[-400:])
         check("C51", "sans le test des cinq noms, collision %s : aucune annexe etrangere ecrasee ni retiree (%d/%d)" % (annex, intactes(bdir, annex), n_win),
               all(after.get(f) == b for f, b in before.items()) and intactes(bdir, annex) == n_win)
         suffixes = sorted(re.sub(r"^web\.config\.[0-9TZ:-]+", "", f) for f in neufs)
@@ -1123,7 +1179,8 @@ if __name__ == "__main__":
     rc, out = run(apply_args(d, raw), tool=m_aucun)
     after = snapshot(bdir)
     check("C51", "sans aucun test de nom, collision .bak : la copie sans ecrasement refuse (exit 2), dossier IDENTIQUE",
-          rc == 2 and "sauvegarde non creee" in out and after == before and read(cfg) == raw, out[-400:])
+          rc == 2 and ("sauvegarde non cree : " + NOM_DEJA_PRIS) in out and CREATION_INACHEVEE not in out
+          and after == before and read(cfg) == raw, out[-400:])
 
     # C52 : la course simulee -- plus aucun test de nom ET la creation exclusive retiree.
     SANS_TEST = (NDL_CINQ, "foreach ($c in @($bak)) {")
@@ -1192,8 +1249,8 @@ if __name__ == "__main__":
     for k, v in EXP_PRIM.items():
         check("C53", "primitives et appels remplaces, %s : %s" % (k, v), kv.get(k) == v, (kv.get(k) or "") + " :: " + out[-200:])
     MUT_PRIM = [
-        ("create-new", "CreateNew", "Create", 2, {"r3_new_text_sur_existant", "r4_new_bytes_sur_existant", "r7_open_new_sur_existant"}),
-        ("copie-ecrasement", "[System.IO.File]::Copy($src, $dst, $false)", "[System.IO.File]::Copy($src, $dst, $true)", 1, {"r6_copy_new_sur_existant"}),
+        ("create-new", "CreateNew", "Create", 2, {"r3_new_text_sur_existant", "r4_new_bytes_sur_existant", "r6_copy_new_sur_existant", "r7_open_new_sur_existant"}),
+        ("copie-ecrasement", "New-FileBytes $dst ([System.IO.File]::ReadAllBytes($src))", "[System.IO.File]::Copy($src, $dst, $true)", 1, {"r6_copy_new_sur_existant"}),
         ("ouverture-partage", "[System.IO.FileShare]::None)\n}", "[System.IO.FileShare]::ReadWrite)\n}", 1, {"r9_open_new_exclusif"}),
     ]
     for label, ndl, rep, fois, touches in MUT_PRIM:
@@ -1274,12 +1331,14 @@ if __name__ == "__main__":
     NDL_RIEN = "    if ($gardes.Count -eq 0 -and -not $script:DirNew) {"
     NDL_LISTE = "        foreach ($g in $gardes) { '   ' + $g }\n"
     NDL_EN_TETE = "        '" + CONSERVES + "'\n"
-    NDL_REG_BAK = "$script:PoseFiles = @($script:PoseFiles) + $bak"
-    NDL_REG_SDDL = "$script:PoseFiles = @($script:PoseFiles) + $sddlFile"
-    NDL_REG_POSE = "$script:PoseFiles = @($script:PoseFiles) + $poseFile"
+    # 7e revision (contre-lecture po-2023 du 18/12) : le chemin d un fichier cree par New-FileBytes est
+    # note des la creation reussie, avant l ecriture. Les mutants ci-dessous retirent la note pour UNE
+    # sorte de fichier a la fois.
+    NDL_REG_P = "    $script:PoseFiles = @($script:PoseFiles) + $p\n"
+    REG_SAUF = "    if ($p -notlike '%s') { $script:PoseFiles = @($script:PoseFiles) + $p }\n"
     NDL_DIR = "if (-not $dirExisted) { $script:DirNew = $BackupDir }"
     LIGNE = "if (Kept-Files) { '" + LIGNE_CONSERVES + "' + (Kept-Files) }\n"
-    AVANT_TRAP = "        'fichier temporaire retire : ' + $script:Tmp\n    }\n    "
+    AVANT_TRAP = "    Remove-Temp $script:Tmp -Annoncer\n    "
     AVANT_RETOUR = "    else { 'RESTAURATION ECHOUEE : ' + $rbErr }\n    "
     AVANT_ECRIT = "        '=> web.config non modifie (sha256 '"
     SANS_CINQ = (NDL_CINQ, "foreach ($c in @($bak)) {")
@@ -1308,7 +1367,7 @@ if __name__ == "__main__":
     rc, out = run(apply_args(d, raw), tool=m_tete)
     check("C54", "MUTANT refus-sans-en-tete : tue (ni « rien n a ete ecrit » ni l en-tete qui dit que le web.config n est pas modifie)",
           rc == 2 and RIEN_ECRIT not in out and CONSERVES not in out and len(poses(os.path.join(d, "backup"))) == 1, out[-400:])
-    m_rbak = mutant_multi("sauvegarde-non-annoncee", [(NDL_EMPREINTE, FAUSSEE), (NDL_REG_BAK, "$null = $bak")])
+    m_rbak = mutant_multi("sauvegarde-non-annoncee", [(NDL_EMPREINTE, FAUSSEE), (NDL_REG_P, REG_SAUF % "*.bak")])
     d, cfg = setup("m-sauvegarde-non-annoncee", raw)
     rc, out = run(apply_args(d, raw), tool=m_rbak)
     check("C54", "MUTANT sauvegarde-non-annoncee : tue (pied « rien n a ete ecrit » alors que la sauvegarde est sur disque : elle n est pas comptee parmi les fichiers conserves)",
@@ -1320,7 +1379,7 @@ if __name__ == "__main__":
     rc, out = run(apply_args(d, raw, backup=bdir), tool=m_dir)
     check("C54", "MUTANT dossier-neuf-non-annonce : tue (dossier cree par l execution, absent du pied)",
           rc == 2 and os.path.isdir(bdir) and CONSERVES in out and DIR_NEUF not in out, str(annonces(out))[-400:])
-    m_rsddl = mutant_multi("annexe-sddl-non-annoncee", [SANS_CINQ, (NDL_REG_SDDL, "$null = $sddlFile")])
+    m_rsddl = mutant_multi("annexe-sddl-non-annoncee", [SANS_CINQ, (NDL_REG_P, REG_SAUF % "*.acl.sddl")])
     d, cfg = setup("m-annexe-sddl-non-annoncee", raw)
     bdir = os.path.join(d, "backup")
     collides(bdir, ".pose.txt")
@@ -1329,7 +1388,7 @@ if __name__ == "__main__":
           % (len(poses(bdir)), len(annonces(out))),
           rc == 2 and len(poses(bdir)) == 2 and CONSERVES in out and len(annonces(out)) == 1
           and annonces(out)[0].endswith(".bak"), str(annonces(out))[-400:])
-    m_rpose = mutant_multi("annexe-pose-non-annoncee", [SANS_CINQ, (NDL_REG_POSE, "$null = $poseFile")])
+    m_rpose = mutant_multi("annexe-pose-non-annoncee", [SANS_CINQ, (NDL_REG_P, REG_SAUF % "*.pose.txt")])
     d, cfg = setup("m-annexe-pose-non-annoncee", raw)
     bdir = os.path.join(d, "backup")
     collides(bdir, ".tmp")
@@ -1358,6 +1417,151 @@ if __name__ == "__main__":
     check("C54", "MUTANT conserves-retour-absents : tue (retour arriere : %d fichier(s) de la pose sur disque, aucun nomme)"
           % len(poses(os.path.join(d, "backup"))),
           rc == 1 and len(poses(os.path.join(d, "backup"))) == 3 and LIGNE_CONSERVES not in out, out[-600:])
+
+    # ---------------- C55 : un fichier cree par cette execution est nomme des sa creation ; le retrait
+    # d une temporaire est verifie (contre-lecture po-2023 du 18/12, 05:24Z). Un module de banc appelle
+    # le vrai New-FileBytes (creation exclusive reelle, chemin note par l outil) puis jette a la place de
+    # l ecriture : sauvegarde, annexe ou fiche de pose restent sur disque, partielles. Le banc compare
+    # la sortie a ce qu il voit dans le dossier. Variantes (jamais des mutants) : catch qui relance vers
+    # le trap (le trap dit "fichier temporaire retire" seulement si elle a disparu) et module qui tient
+    # la temporaire ouverte (FileShare.Read : Remove-Item echoue).
+    def neufs_du(bdir, before):
+        after = snapshot(bdir)
+        n = sorted(set(after) - set(before))
+        return after, n, {re.sub(r"^web\.config\.[0-9TZ:-]+", "", f): f for f in n}
+
+    # W-A : descripteur d origine -- creation reussie, ecriture inachevee.
+    d, cfg = setup("c55-sddl-partiel", raw)
+    bdir = os.path.join(d, "backup")
+    before = snapshot(bdir)
+    rc, out = run(module_args(d, raw, module_ecriture_inachevee(d, "*.acl.sddl")))
+    after, neufs, par = neufs_du(bdir, before)
+    check("C55", "annexe sddl partielle : refus 2", rc == 2, out[-500:])
+    check("C55", "annexe sddl partielle : la sortie dit le fichier CREE par cette execution, ecriture inachevee",
+          CREATION_INACHEVEE in out and FAUX_INACHEVEE in out, out[-500:])
+    check("C55", "annexe sddl partielle : la sortie ne dit PAS nom deja pris", NOM_DEJA_PRIS not in out, out[-500:])
+    check("C55", "annexe sddl partielle : le pied nomme exactement les fichiers neufs du dossier (%s)" % sorted(par),
+          sorted(par) == [".acl.sddl", ".bak"] and CONSERVES in out and RIEN_ECRIT not in out
+          and annonces(out) == ordre_pose(bdir, neufs), str(annonces(out))[-400:])
+    check("C55", "annexe sddl partielle : disque mesure -- sauvegarde = original, annexe = 0 octet, rien d autre ; fichier intact",
+          ".bak" in par and ".acl.sddl" in par and after[par[".bak"]] == raw and after[par[".acl.sddl"]] == b""
+          and len(neufs) == 2 and read(cfg) == raw, "neufs : %s" % sorted(neufs))
+    check("C55", "annexe sddl partielle : pas de fuite du faux secret", SECRET not in out)
+
+    # W-B : fiche de pose -- creation reussie, ecriture inachevee.
+    d, cfg = setup("c55-pose-partielle", raw)
+    bdir = os.path.join(d, "backup")
+    before = snapshot(bdir)
+    rc, out = run(module_args(d, raw, module_ecriture_inachevee(d, "*.pose.txt")))
+    after, neufs, par = neufs_du(bdir, before)
+    check("C55", "fiche de pose partielle : refus 2 et fichier CREE par cette execution (fiche de pose), ecriture inachevee",
+          rc == 2 and ("fiche de pose : " + CREATION_INACHEVEE) in out and NOM_DEJA_PRIS not in out, out[-500:])
+    check("C55", "fiche de pose partielle : le pied nomme exactement les fichiers neufs du dossier (%s)" % sorted(par),
+          sorted(par) == [".acl.sddl", ".bak", ".pose.txt"] and CONSERVES in out and RIEN_ECRIT not in out
+          and annonces(out) == ordre_pose(bdir, neufs), str(annonces(out))[-400:])
+    check("C55", "fiche de pose partielle : disque mesure -- sauvegarde = original, descripteur non vide, fiche = 0 octet ; fichier intact",
+          ".bak" in par and ".acl.sddl" in par and ".pose.txt" in par and after[par[".bak"]] == raw
+          and after[par[".acl.sddl"]].startswith(b"O:") and after[par[".pose.txt"]] == b"" and len(neufs) == 3
+          and read(cfg) == raw, "neufs : %s" % sorted(neufs))
+    check("C55", "fiche de pose partielle : pas de fuite du faux secret", SECRET not in out)
+
+    # W-C : sauvegarde -- creation reussie, ecriture (copie) inachevee.
+    d, cfg = setup("c55-bak-partielle", raw)
+    bdir = os.path.join(d, "backup")
+    before = snapshot(bdir)
+    rc, out = run(module_args(d, raw, module_ecriture_inachevee(d, "*.bak")))
+    after, neufs, par = neufs_du(bdir, before)
+    check("C55", "sauvegarde partielle : refus 2, fichier CREE par cette execution, ecriture inachevee ; jamais nom deja pris ni rien n a ete ecrit",
+          rc == 2 and ("sauvegarde : " + CREATION_INACHEVEE) in out and NOM_DEJA_PRIS not in out
+          and CONSERVES in out and RIEN_ECRIT not in out, out[-500:])
+    check("C55", "sauvegarde partielle : le pied nomme le seul fichier neuf, la sauvegarde (%s)" % sorted(par),
+          sorted(par) == [".bak"] and annonces(out) == ordre_pose(bdir, neufs), str(annonces(out))[-400:])
+    check("C55", "sauvegarde partielle : disque mesure -- sauvegarde = 0 octet, ni annexe ni temporaire ; fichier intact",
+          ".bak" in par and after[par[".bak"]] == b"" and len(neufs) == 1 and read(cfg) == raw,
+          "neufs : %s" % sorted(neufs))
+    check("C55", "sauvegarde partielle : pas de fuite du faux secret", SECRET not in out)
+
+    # W-D : temporaire tenue ouverte -- le remplacement echoue (catch ordinaire), le retrait echoue, la
+    # sortie le dit et la nomme.
+    d, cfg = setup("c55-temp-non-retiree", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_remplacement_echoue(d, tenir=True)))
+    tmps = [os.path.join(bdir, f) for f in os.listdir(bdir) if f.endswith(".tmp")]
+    ligne = next((l for l in out.splitlines() if l.startswith(LIGNE_CONSERVES)), "")
+    poses3 = [os.path.join(bdir, f) for f in os.listdir(bdir) if f.endswith((".bak", ".acl.sddl", ".pose.txt"))]
+    check("C55", "temporaire non retiree (echec d ecriture annonce) : sortie 1, sans arret piege",
+          rc == 1 and "ARRET INATTENDU" not in out, out[-500:])
+    check("C55", "temporaire non retiree : la sortie dit ATTENTION fichier temporaire NON retire, avec son chemin",
+          NON_RETIRE in out and len(tmps) == 1 and tmps[0] in out, out[-700:])
+    check("C55", "temporaire non retiree : la ligne fichier temporaire retire n est PAS dite",
+          "fichier temporaire retire :" not in out, out[-500:])
+    check("C55", "temporaire non retiree : elle est sur disque (%d octets = texte resultant, mesure independante) et comptee dans les fichiers conserves"
+          % (os.path.getsize(tmps[0]) if len(tmps) == 1 else -1),
+          len(tmps) == 1 and os.path.getsize(tmps[0]) == len(new_raw) and len(ligne) > 0 and tmps[0] in ligne
+          and len(poses3) == 3 and all(p in ligne for p in poses3), "ligne : %r" % ligne[-300:])
+    check("C55", "temporaire non retiree : fichier intact (mesure independante)", read(cfg) == raw)
+
+    # Variantes : le catch de l ecriture relance vers le trap (jamais une garde retiree -- le trap est
+    # atteint ici avec une temporaire en place, ce que l outil ne fait pas de lui-meme).
+    v_relance = mutant("catch-relance", "} catch { $writeErr = $_.Exception.Message }", "} catch { throw }")
+    d, cfg = setup("c55-trap-temp-tenue", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_remplacement_echoue(d, tenir=True)), tool=v_relance)
+    tmps = [os.path.join(bdir, f) for f in os.listdir(bdir) if f.endswith(".tmp")]
+    ligne = next((l for l in out.splitlines() if l.startswith(LIGNE_CONSERVES)), "")
+    check("C55", "VARIANTE trap, temporaire tenue : arret piege (sortie 1), etat INDETERMINE",
+          rc == 1 and "ARRET INATTENDU" in out and "ETAT INDETERMINE : le remplacement du web.config a ete tente" in out, out[-700:])
+    check("C55", "VARIANTE trap, temporaire tenue : ATTENTION NON retire avec le chemin, jamais retire",
+          NON_RETIRE in out and "fichier temporaire retire :" not in out and len(tmps) == 1 and tmps[0] in out, out[-700:])
+    check("C55", "VARIANTE trap, temporaire tenue : elle reste sur disque et la ligne des fichiers conserves la nomme",
+          len(tmps) == 1 and os.path.exists(tmps[0]) and len(ligne) > 0 and tmps[0] in ligne and read(cfg) == raw, "ligne : %r" % ligne[-300:])
+
+    d, cfg = setup("c55-trap-temp-retiree", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_remplacement_echoue(d, tenir=False)), tool=v_relance)
+    tmps = [os.path.join(bdir, f) for f in os.listdir(bdir) if f.endswith(".tmp")]
+    ligne = next((l for l in out.splitlines() if l.startswith(LIGNE_CONSERVES)), "")
+    poses3 = sorted(os.path.join(bdir, f) for f in os.listdir(bdir) if f.endswith((".bak", ".acl.sddl", ".pose.txt")))
+    m_ret = re.search(r"fichier temporaire retire : (.+)", out)
+    check("C55", "VARIANTE trap, temporaire libre : arret piege (sortie 1), fichier temporaire retire avec son chemin (disparu), jamais ATTENTION",
+          rc == 1 and "ARRET INATTENDU" in out and NON_RETIRE not in out and m_ret is not None
+          and m_ret.group(1).strip().startswith(bdir) and m_ret.group(1).strip().endswith(".tmp")
+          and not os.path.exists(m_ret.group(1).strip()), out[-700:])
+    check("C55", "VARIANTE trap, temporaire libre : elle n est plus sur disque et n est PAS dans les fichiers conserves (%d fichiers de pose)" % len(poses3),
+          tmps == [] and len(poses3) == 3 and len(ligne) > 0 and all(p in ligne for p in poses3)
+          and len(ligne.split(" ; ")) == 3 and read(cfg) == raw, "ligne : %r" % ligne[-300:])
+
+    # Quatre mutants : chacun retire une des gardes nouvelles ; le banc le tue par une assertion qui
+    # tient sur l outil non mute.
+    m_reg = mutant("sans-enregistrement-a-la-creation", NDL_REG_P, "    $null = $p\n")
+    d, cfg = setup("m-sans-enregistrement", raw)
+    bdir = os.path.join(d, "backup")
+    before = snapshot(bdir)
+    rc, out = run(module_args(d, raw, module_ecriture_inachevee(d, "*.acl.sddl")), tool=m_reg)
+    after, neufs, par = neufs_du(bdir, before)
+    check("C55", "MUTANT sans-enregistrement-a-la-creation : tue (l annexe partielle est sur disque (%d neuf(s)) et le pied n en nomme que %d, il dit rien n a ete ecrit)"
+          % (len(neufs), len(annonces(out))),
+          rc == 2 and len(neufs) == 2 and ".bak" in par and ".acl.sddl" in par and annonces(out) == []
+          and RIEN_ECRIT in out and CREATION_INACHEVEE in out, str(annonces(out))[-300:])
+    m_cas1 = mutant("echec-creation-sans-cas-1", "    if ($script:Created -ceq $p) { return (", "    if ($false) { return (")
+    d, cfg = setup("m-echec-creation-cas-1", raw)
+    rc, out = run(module_args(d, raw, module_ecriture_inachevee(d, "*.acl.sddl")), tool=m_cas1)
+    check("C55", "MUTANT echec-creation-sans-cas-1 : tue (le fichier est la, la sortie dit nom deja pris a la place de fichier CREE)",
+          rc == 2 and CREATION_INACHEVEE not in out and NOM_DEJA_PRIS in out, out[-400:])
+    m_cas2 = mutant_multi("cas-nom-deja-pris-absent", [SANS_CINQ, ("    if (Test-Path -LiteralPath $p) { return (", "    if ($false) { return (")])
+    d, cfg = setup("m-cas-nom-deja-pris-absent", raw)
+    bdir = os.path.join(d, "backup")
+    collides(bdir, ".acl.sddl")
+    rc, out = run(apply_args(d, raw), tool=m_cas2)
+    check("C55", "MUTANT cas-nom-deja-pris-absent : tue (annexe etrangere presente, la sortie dit rien cree au lieu de nom deja pris)",
+          rc == 2 and NOM_DEJA_PRIS not in out and "non cree : rien cree" in out and "sauvegarde conservee : " in out, out[-400:])
+    m_temp = mutant("retrait-temp-sans-verification", "    if (Test-Path -LiteralPath $p) {\n        'ATTENTION", "    if ($false) {\n        'ATTENTION")
+    d, cfg = setup("m-retrait-temp-sans-verification", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_remplacement_echoue(d, tenir=True)), tool=m_temp)
+    tmps = [os.path.join(bdir, f) for f in os.listdir(bdir) if f.endswith(".tmp")]
+    check("C55", "MUTANT retrait-temp-sans-verification : tue (la temporaire reste sur disque (%d) et la sortie ne la nomme plus)" % len(tmps),
+          rc == 1 and NON_RETIRE not in out and len(tmps) == 1 and tmps[0] not in out, out[-500:])
 
     # ---------------- environnement herite degrade (joue seulement s il se presente) :
     # Get-Acl ou Set-Acl introuvable => refus avant lecture, rien d ecrit.
@@ -1451,7 +1655,7 @@ if __name__ == "__main__":
     npass = sum(1 for _, _, ok, _ in results if ok)
     n_mut_checks = sum(1 for _, n, _, _ in results if n.startswith("MUTANT") and ": tue (" in n)
     nmut = sum(1 for _, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
-    nmut_total = len(MUT) + 8 + 12 + 10 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54)
+    nmut_total = len(MUT) + 8 + 12 + 10 + 4 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 4 : C55 (creation nommee x2, cas 1, cas 2, retrait verifie)
     assert n_mut_checks == nmut_total, "denominateur des mutants : %d tues-comptes pour %d attendus" % (n_mut_checks, nmut_total)
     groupes = {}
     for lab, k in kinds.items():

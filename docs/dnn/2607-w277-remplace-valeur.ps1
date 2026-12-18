@@ -49,6 +49,13 @@
   creation (sauvegarde, descripteur d origine, fiche de pose ; dossier de sauvegarde neuf), un refus
   dit "web.config non modifie (aucune tentative d ecriture sur lui)" et nomme un par un les fichiers
   et le dossier crees et conserves ; tout arret (sortie 1) nomme de meme les fichiers conserves.
+  Un fichier compte comme cree par cette execution DES que sa creation exclusive reussit, avant la
+  premiere ecriture : une ecriture qui echoue ensuite (sauvegarde, annexe) le dit "fichier CREE par
+  cette execution, ecriture inachevee (fichier partiel, a ne pas utiliser ; conserve)" et le nomme ;
+  "nom deja pris" n est dit que devant un fichier etranger present sur le disque a ce nom. Le retrait
+  d une temporaire est verifie : "fichier temporaire retire" n est dit que si le fichier n est plus
+  la ; s il reste (verrou, droits), une ligne "ATTENTION : fichier temporaire NON retire" le nomme et
+  il rejoint les fichiers conserves.
   Etat apres une tentative de remplacement (ecriture ou retour arriere) : le fichier est relu, avec au
   plus 5 nouvelles tentatives espaces de 500 ms (acces refuse ou verrou transitoire) ; tant que cette
   lecture n a pas reussi, un arret annonce ETAT INDETERMINE avec l adresse de la sauvegarde et celle du
@@ -90,6 +97,12 @@ $script:Tmp = ''
 # un refus survenu apres la sauvegarde l affirmait encore).
 $script:PoseFiles = @()
 $script:DirNew = ''
+# Dernier chemin cree par CETTE execution par une creation exclusive reussie (New-FileBytes), '' sinon.
+# Contre-lecture po-2023 du 18/12, 05:24Z : la creation exclusive peut reussir et l ecriture echouer
+# ensuite -- le fichier existe alors, partiel ; il est note dans les fichiers conserves DES la
+# creation reussie, jamais apres l ecriture, et l echec le nomme "fichier CREE par cette
+# execution" au lieu de "nom deja pris".
+$script:Created = ''
 trap {
     $ou = ''
     if ($script:Bak) { $ou = ' | sauvegarde de l original : ' + $script:Bak }
@@ -103,10 +116,7 @@ trap {
     elseif ($script:Written -eq 'indetermine-retour') {
         $state = 'ETAT INDETERMINE : un retour arriere (remise de la sauvegarde) a ete tente et son resultat n a pas pu etre relu' + $controle + $ou
     }
-    if ($script:Tmp -and (Test-Path -LiteralPath $script:Tmp)) {
-        Remove-Item -LiteralPath $script:Tmp -Force -ErrorAction SilentlyContinue
-        'fichier temporaire retire : ' + $script:Tmp
-    }
+    Remove-Temp $script:Tmp -Annoncer
     if (Kept-Files) { 'fichiers de la pose crees par cette execution et conserves : ' + (Kept-Files) }
     ''
     'ARRET INATTENDU (1) : ' + $_.Exception.GetType().Name + ' : ' + $_.Exception.Message
@@ -156,20 +166,54 @@ function Refuse([string]$msg, [int]$code = 2) {
     exit $code
 }
 function Kept-Files { return ((@($script:PoseFiles) -join ' ; ')) }
+# Message d un echec de creation d un fichier de la pose (contre-lecture po-2023 du 18/12, 05:24Z).
+# Trois cas mesures sur le disque, jamais confondus : (1) la creation exclusive a reussi et l ecriture
+# a echoue ensuite -> fichier partiel CREE par cette execution, deja compte dans les fichiers
+# conserves ; (2) un fichier porte deja ce nom (apparu entre le test des cinq noms et la creation)
+# -> etranger, ni ecrase ni retire ; (3) rien n existe -> rien cree. "nom deja pris" n est dit
+# qu au cas 2.
+function Echec-Creation([string]$quoi, [string]$p, [string]$err) {
+    if ($script:Created -ceq $p) { return ($quoi + ' : fichier CREE par cette execution, ecriture inachevee (fichier partiel, a ne pas utiliser ; conserve) : ' + $err) }
+    if (Test-Path -LiteralPath $p) { return ($quoi + ' non cree : nom deja pris par un fichier etranger (apparu entre le test et la creation), ni ecrase ni retire : ' + $err) }
+    return ($quoi + ' non cree : rien cree (dossier non inscriptible ?) : ' + $err)
+}
+# Retrait d une temporaire (contre-lecture po-2023 du 18/12, 05:24Z) : le retrait est VERIFIE. La
+# ligne "fichier temporaire retire" n est dite que si le fichier n est plus la ; s il reste
+# (verrou, droits), il est nomme, ajoute aux fichiers conserves, et jamais oublie. Le trap annonce
+# (-Annoncer), les fins d echec d ecriture non (seul un reste est signale).
+function Remove-Temp([string]$p, [switch]$Annoncer) {
+    if (-not $p -or $script:Tmp -cne $p) { return }
+    if (-not (Test-Path -LiteralPath $p)) { $script:Tmp = ''; return }
+    Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $p) {
+        'ATTENTION : fichier temporaire NON retire (toujours present apres le retrait) : ' + $p
+        if (@($script:PoseFiles) -notcontains $p) { $script:PoseFiles = @($script:PoseFiles) + $p }
+    }
+    elseif ($Annoncer) { 'fichier temporaire retire : ' + $p }
+    $script:Tmp = ''
+}
 # Creation EXCLUSIVE (contre-revue po-2023 du 17/12) : rien de la pose n ecrase jamais un fichier
 # existant. Sauvegarde, annexes et temporaires du dossier de sauvegarde sont creees par des appels qui
-# refusent un nom deja pris (File.Copy sans ecrasement, FileMode CreateNew), en un seul geste du systeme :
-# le test d existence qui precede n est qu un refus lisible, pas la garde. Une ecriture par WriteAllText
-# ou WriteAllBytes ecrase ; Copy-Item ecrase aussi un fichier ordinaire deja present.
+# refusent un nom deja pris (FileMode CreateNew ; Copy-NewFile passe par New-FileBytes depuis la
+# contre-lecture po-2023 du 18/12 : File.Copy cree puis copie, une copie interrompue pouvait laisser
+# une sauvegarde partielle non nommee), en un seul geste du systeme : le test d existence qui precede
+# n est qu un refus lisible, pas la garde. Une ecriture par WriteAllText ou WriteAllBytes ecrase ;
+# Copy-Item ecrase aussi un fichier ordinaire deja present.
+# Le chemin d un fichier cree par New-FileBytes rejoint les fichiers conserves DES que la creation
+# exclusive a reussi, avant la premiere ecriture (contre-lecture po-2023 du 18/12, 05:24Z) : une
+# ecriture qui echoue ensuite laisse un fichier partiel, cree par cette execution, deja nomme.
 function New-FileBytes([string]$p, [byte[]]$b) {
+    $script:Created = ''
     $f = [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+    $script:Created = $p
+    $script:PoseFiles = @($script:PoseFiles) + $p
     try { $f.Write($b, 0, $b.Length) } finally { $f.Close() }
 }
 function New-FileText([string]$p, [string]$t) {
     New-FileBytes $p ((New-Object System.Text.UTF8Encoding($false)).GetBytes($t))
 }
 function Copy-NewFile([string]$src, [string]$dst) {
-    [System.IO.File]::Copy($src, $dst, $false)
+    New-FileBytes $dst ([System.IO.File]::ReadAllBytes($src))
 }
 function Open-NewFile([string]$p) {
     [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
@@ -421,18 +465,16 @@ $nowBytes = [System.IO.File]::ReadAllBytes($cfg)
 if ([System.Convert]::ToBase64String($nowBytes) -ne [System.Convert]::ToBase64String($oldBytes)) { Refuse 'web.config a change pendant l analyse - relancer' 2 }
 $stepErr = ''
 try { Copy-NewFile $cfg $bak } catch { $stepErr = $_.Exception.Message }
-if ($stepErr) { Refuse ('sauvegarde non creee (nom deja pris ou dossier non inscriptible) : ' + $stepErr) 2 }
+if ($stepErr) { Refuse (Echec-Creation 'sauvegarde' $bak $stepErr) 2 }
 $script:Bak = $bak
-$script:PoseFiles = @($script:PoseFiles) + $bak
 if ((Sha $bak) -cne $origSha) { Refuse 'sauvegarde non identique a l original (fichier conserve, a ne pas utiliser pour un retour arriere)' 2 }
 'sauvegarde : ' + $bak + ' | sha256 ' + $origSha + ' (identique a l original)'
 
 $desc0 = Get-FileDescriptor -Path $cfg
 $stepErr = ''
 try { New-FileText $sddlFile $desc0.Sddl } catch { $stepErr = $_.Exception.Message }
-if ($stepErr) { Refuse ('descripteur d origine non cree (nom deja pris) : ' + $stepErr + ' | sauvegarde conservee : ' + $bak) 2 }
+if ($stepErr) { Refuse ((Echec-Creation 'descripteur d origine' $sddlFile $stepErr) + ' | sauvegarde conservee : ' + $bak) 2 }
 $script:Sddl = $sddlFile
-$script:PoseFiles = @($script:PoseFiles) + $sddlFile
 $poseTxt = @(
     'outil            : ' + (Split-Path -Leaf $PSCommandPath) + ' sha256 ' + (Sha $PSCommandPath)
     'feu_vert         : ' + $GreenLight
@@ -447,8 +489,7 @@ $poseTxt = @(
 ) -join "`r`n"
 $stepErr = ''
 try { New-FileText $poseFile ($poseTxt + "`r`n") } catch { $stepErr = $_.Exception.Message }
-if ($stepErr) { Refuse ('fiche de pose non creee (nom deja pris) : ' + $stepErr + ' | sauvegarde conservee : ' + $bak) 2 }
-$script:PoseFiles = @($script:PoseFiles) + $poseFile
+if ($stepErr) { Refuse ((Echec-Creation 'fiche de pose' $poseFile $stepErr) + ' | sauvegarde conservee : ' + $bak) 2 }
 'droits avant : ' + $desc0.RuleCount + ' entree(s) (' + $desc0.ExplicitCount + ' explicite(s)), proprietaire ' + $desc0.Owner + ', empreinte ' + $desc0.Sha256.Substring(0, 16)
 
 # La temporaire n est dite a cette execution (donc retirable) qu APRES sa creation exclusive reussie.
@@ -461,7 +502,7 @@ try {
     $script:Written = 'indetermine-pose'
     Invoke-FileReplacePreservingDescriptor -TempFile $tmpPose -Path $cfg -Descriptor0 $desc0
 } catch { $writeErr = $_.Exception.Message }
-if ($script:Tmp -and (Test-Path -LiteralPath $tmpPose)) { Remove-Item -LiteralPath $tmpPose -Force -ErrorAction SilentlyContinue }
+Remove-Temp $tmpPose
 $script:Tmp = ''
 $after = Read-BytesAfterAttempt $cfg
 if ($script:Relance -gt 0) { 'relecture apres la tentative d ecriture : reussie a l essai ' + ($script:Relance + 1) + ' (acces refuse ou verrou transitoire)' }
@@ -511,7 +552,7 @@ if (-not $contentOk -or -not $descOk) {
         $script:Written = 'indetermine-retour'
         Invoke-FileReplacePreservingDescriptor -TempFile $tmpRetour -Path $cfg -Descriptor0 $desc0
     } catch { $rbErr = $_.Exception.Message }
-    if ($script:Tmp -and (Test-Path -LiteralPath $tmpRetour)) { Remove-Item -LiteralPath $tmpRetour -Force -ErrorAction SilentlyContinue }
+    Remove-Temp $tmpRetour
     $script:Tmp = ''
     $rbBytes = Read-BytesAfterAttempt $cfg
     if ($script:Relance -gt 0) { 'relecture apres le retour arriere : reussie a l essai ' + ($script:Relance + 1) + ' (acces refuse ou verrou transitoire)' }
