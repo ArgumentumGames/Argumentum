@@ -30,6 +30,13 @@ l annexe etrangere est ecrasee ou retiree. C53 : temoin unitaire des quatre prim
 exclusive, extraites du texte de l outil, et des trois appels qu elles remplacent (mesures sur
 l hote). Un mutant tue par un plantage ou par un arret piege n est pas tue par la pose effective :
 la ligne INFO MUTANTS donne la repartition des sorties, le score n en tient pas lieu de preuve.
+C54 (contre-revue po-2023 du 17/12, 22:26Z) : verite de la sortie sur ce qui a ete ecrit. Le pied de
+refus « => rien n a ete ecrit » etait affiche meme apres une sauvegarde restee sur disque. Desormais un
+refus ne l affirme que si l execution n a rien cree ; sinon il dit que le web.config n est pas modifie
+et nomme un par un les fichiers (et le dossier) crees et conserves -- compares par le banc a ce qu il
+voit dans le dossier, jamais a la sortie. Le refus d empreinte de la sauvegarde est atteint par un
+variant a defaut injecte (controle force a vrai) ; les arrets (sortie 1, piege ou non) nomment de meme
+les fichiers conserves. Dix mutants, chacun tue par une de ces assertions.
 
 Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
 <racine du checkout>/.tmp/w277-bench-<horodatage>-<pid> (ignore par git ; la racine vient de
@@ -190,6 +197,17 @@ def descriptor_sha(cfg):
 
 def read(cfg):
     return open(cfg, "rb").read()
+
+
+# Pieds de sortie sur ce qui a ete ecrit (contre-revue po-2023 du 17/12, 22:26Z ; tenus par C43, C47,
+# C50, C51, C52, C54) : un refus n affirme « rien n a ete ecrit » que si l execution n a rien cree ;
+# sinon il nomme un par un les fichiers (et le dossier) crees et conserves ; tout arret (sortie 1)
+# nomme de meme les fichiers conserves.
+RIEN_ECRIT = "=> rien n a ete ecrit"
+CONSERVES = ("=> web.config non modifie (aucune tentative d ecriture sur lui) ; "
+             "fichiers de la pose crees par cette execution et conserves :")
+LIGNE_CONSERVES = "fichiers de la pose crees par cette execution et conserves : "
+DIR_NEUF = "  (dossier de sauvegarde cree par cette execution)"
 
 
 # Temoin unitaire des primitives de creation exclusive (C53) : ASCII, Windows PowerShell 5.1. Le module des
@@ -657,6 +675,9 @@ if __name__ == "__main__":
     check("C43", "droits remis : empreinte du descripteur identique a celle d avant", descriptor_sha(cfg43) == desc43 != "", desc43)
     check("C43", "verdict annonce : remise tentee puis verifiee", REMIS in out, out[-600:])
     check("C43", "aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(os.path.join(d43, "backup"))))
+    kept43 = [os.path.join(d43, "backup", f) for f in os.listdir(os.path.join(d43, "backup"))]
+    check("C43", "l arret nomme les fichiers de la pose crees par cette execution et conserves (%d sur disque)" % len(kept43),
+          len(kept43) == 3 and LIGNE_CONSERVES in out and all(f in out for f in kept43), out[-900:])
     check("C43", "pas de fuite du faux secret", SECRET not in out)
 
     d44, cfg44 = setup("c44-droits-non-remis", raw)
@@ -775,6 +796,10 @@ if __name__ == "__main__":
           len(bak47) == 1 and ("sauvegarde de l original : " + os.path.join(b47, bak47[0])) in out, out[-900:])
     check("C47", "l arret nomme le descripteur d origine",
           len(sddl47) == 1 and ("descripteur d origine : " + os.path.join(b47, sddl47[0])) in out, out[-900:])
+    pose47 = [f for f in os.listdir(b47) if f.endswith(".pose.txt")]
+    check("C47", "l arret nomme les fichiers de la pose crees par cette execution et conserves (sauvegarde, descripteur, fiche)",
+          len(bak47) == 1 and len(sddl47) == 1 and len(pose47) == 1 and LIGNE_CONSERVES in out
+          and all(os.path.join(b47, f) in out for f in bak47 + sddl47 + pose47), out[-900:])
     check("C47", "aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(b47)))
     check("C47", "pas de fuite du faux secret", SECRET not in out)
 
@@ -942,6 +967,27 @@ if __name__ == "__main__":
         ref = ("ETRANGER-" + annex).encode("ascii")
         return sum(1 for f in os.listdir(bdir) if f.endswith(annex) and open(os.path.join(bdir, f), "rb").read() == ref)
 
+    def annonces(out):
+        """Lignes nommees par le pied d un refus (en-tete CONSERVES puis lignes inductees), telles
+        que l outil les ecrit -- a comparer a ce que le banc voit dans le dossier."""
+        lignes, apres = [], False
+        for l in out.splitlines():
+            if not apres:
+                apres = l.strip() == CONSERVES
+            elif l.startswith("   ") and l.strip():
+                lignes.append(l.strip())
+            else:
+                break
+        return lignes
+
+    RANG_POSE = {".bak": 0, ".acl.sddl": 1, ".pose.txt": 2}
+
+    def ordre_pose(bdir, noms):
+        """Chemins attendus dans le pied : l ordre ou l outil cree les fichiers de la pose (sauvegarde,
+        descripteur d origine, fiche), pas l ordre alphabetique du dossier."""
+        return [os.path.join(bdir, f) for f in
+                sorted(noms, key=lambda f: RANG_POSE[re.sub(r"^web\.config\.[0-9TZ:-]+", "", f)])]
+
     def module_pose_puis_droits_touches(d):
         """Module de banc derive du vrai : le vrai remplacement, puis une entree explicite ajoutee aux
         droits du fichier au PREMIER remplacement seulement (contenu modifie et droits differents :
@@ -978,6 +1024,9 @@ if __name__ == "__main__":
     check("C52", "TEMOIN retour arriere : octets remis a l original (mesure independante)", read(cfg) == raw)
     check("C52", "TEMOIN retour arriere : descripteur de droits identique", descriptor_sha(cfg) == desc_r != "", desc_r)
     check("C52", "TEMOIN retour arriere : aucune temporaire restante", not any(f.endswith(".tmp") for f in os.listdir(os.path.join(d, "backup"))))
+    kept_r = [os.path.join(d, "backup", f) for f in os.listdir(os.path.join(d, "backup"))]
+    check("C52", "TEMOIN retour arriere : l arret nomme les fichiers de la pose crees par cette execution et conserves (%d sur disque)" % len(kept_r),
+          len(kept_r) == 3 and LIGNE_CONSERVES in out and all(f in out for f in kept_r), out[-900:])
 
     for annex in ANNEXES:
         d, cfg = setup("c50-collision" + annex, raw)
@@ -989,6 +1038,8 @@ if __name__ == "__main__":
         nomme = re.search(re.escape("rien n est ecrase : ") + r"(.+)", out)
         check("C50", "collision %s : refus avant toute ecriture (exit 2)" % annex, rc == 2, out[-400:])
         check("C50", "collision %s : motif du refus" % annex, COL_REFUS in out, out[-300:])
+        check("C50", "collision %s : le pied dit « rien n a ete ecrit », vrai ici (l execution n a rien cree)" % annex,
+              RIEN_ECRIT in out and CONSERVES not in out, out[-400:])
         check("C50", "collision %s : le fichier en collision est nomme, et c est un fichier de la fenetre" % annex,
               nomme is not None and os.path.basename(nomme.group(1).strip()) in before, out[-300:])
         check("C50", "collision %s : dossier de sauvegarde IDENTIQUE (ni sauvegarde orpheline, ni fichier ecrase)" % annex,
@@ -1022,6 +1073,9 @@ if __name__ == "__main__":
               rc == 2 and suffixes == ([".bak"] if annex == ".acl.sddl" else [".acl.sddl", ".bak"])
               and len(baks51) == 1 and after[baks51[0]] == raw, str(neufs))
         check("C51", "sans le test des cinq noms, collision %s : fichier intact" % annex, read(cfg) == raw)
+        check("C51", "sans le test des cinq noms, collision %s : le pied du refus nomme exactement les fichiers crees et conserves (%s), et jamais « rien n a ete ecrit »" % (annex, suffixes),
+              CONSERVES in out and RIEN_ECRIT not in out and annonces(out) == ordre_pose(bdir, neufs),
+              str(annonces(out))[-400:])
 
     d, cfg = setup("c51-sans-test.tmp", raw)
     bdir = os.path.join(d, "backup")
@@ -1036,6 +1090,8 @@ if __name__ == "__main__":
           all(after.get(f) == b for f, b in before.items()) and intactes(bdir, ".tmp") == n_win)
     check("C51", "sans le test des cinq noms, collision .tmp : sauvegarde et annexes conservees (%s)" % neufs,
           sorted(re.sub(r"^web\.config\.[0-9TZ:-]+", "", f) for f in neufs) == [".acl.sddl", ".bak", ".pose.txt"], str(neufs))
+    check("C51", "sans le test des cinq noms, collision .tmp : l arret nomme ces trois fichiers comme crees par cette execution et conserves",
+          LIGNE_CONSERVES in out and all(os.path.join(bdir, f) in out for f in neufs) and len(neufs) == 3, out[-900:])
     d, cfg = setup("c51-tmp-declaree-avant", raw)
     bdir = os.path.join(d, "backup")
     n_win = collides(bdir, ".tmp")
@@ -1147,6 +1203,162 @@ if __name__ == "__main__":
         check("C53", "MUTANT primitives-%s : tue (%d cle(s) basculent : %s)" % (label, len(bascules), ", ".join(sorted(bascules))),
               rc == 0 and bascules == touches, "basculees : %s :: %s" % (sorted(bascules), out[-300:]))
 
+    # ---------------- C54 : verite de la sortie sur ce qui a ete ecrit (contre-revue po-2023 du 17/12,
+    # 22:26Z). Le pied « => rien n a ete ecrit » etait affiche par tout refus, y compris par ceux qui
+    # surviennent APRES la sauvegarde (empreinte differente, collision d une annexe : C51) : la
+    # sauvegarde restait sur disque pendant que la sortie disait que rien n avait ete ecrit. Desormais
+    # un refus ne l affirme que si l execution n a rien cree ; sinon il dit que le web.config n est pas
+    # modifie et nomme un par un les fichiers crees et conserves. Le banc compare ces noms a ce qu il
+    # voit dans le dossier (mesure independante), jamais a la sortie elle-meme.
+    # Le refus d empreinte de la sauvegarde n a pas de cause naturelle constructible (la copie est
+    # exacte) : il est atteint par un variant a DEFAUT INJECTE, le controle force a vrai. Ce variant
+    # n est pas un mutant : la garde est toujours la, c est son pied qui est tenu.
+    NDL_EMPREINTE = "if ((Sha $bak) -cne $origSha) { Refuse"
+    FAUSSEE = "if ($true) { Refuse"
+    EMPREINTE = "REFUSE (2) : sauvegarde non identique a l original (fichier conserve, a ne pas utiliser pour un retour arriere)"
+    v_empreinte = mutant("defaut-empreinte-sauvegarde", NDL_EMPREINTE, FAUSSEE)
+    d, cfg = setup("c54-empreinte-faussee", raw)
+    bdir = os.path.join(d, "backup")
+    before = snapshot(bdir)
+    rc, out = run(apply_args(d, raw), tool=v_empreinte)
+    after = snapshot(bdir)
+    neufs = sorted(set(after) - set(before))
+    check("C54", "defaut injecte (controle d empreinte force a vrai) : sortie 2", rc == 2, out[-600:])
+    check("C54", "defaut injecte : le refus dit la sauvegarde conservee et inutilisable pour un retour arriere", EMPREINTE in out, out[-600:])
+    check("C54", "defaut injecte : le pied ne dit PAS « rien n a ete ecrit »", RIEN_ECRIT not in out, out[-600:])
+    check("C54", "defaut injecte : le pied dit que le web.config n est pas modifie", CONSERVES in out, out[-600:])
+    check("C54", "defaut injecte : le pied nomme exactement les fichiers neufs du dossier, un par ligne (%s)" % neufs,
+          len(neufs) == 1 and neufs[0].endswith(".bak") and annonces(out) == ordre_pose(bdir, neufs), str(annonces(out))[-400:])
+    check("C54", "defaut injecte : la sauvegarde laissee sur disque EST l original (mesure independante : c est le defaut injecte qui la dit differente)",
+          len(neufs) == 1 and after[neufs[0]] == raw)
+    check("C54", "defaut injecte : arret a la sauvegarde -- ni descripteur d origine, ni fiche de pose, ni temporaire",
+          sorted(re.sub(r"^web\.config\.[0-9TZ:-]+", "", f) for f in neufs) == [".bak"], str(neufs))
+    check("C54", "defaut injecte : fichier intact", read(cfg) == raw)
+    check("C54", "defaut injecte : pas de fuite du faux secret", SECRET not in out)
+
+    d, cfg = setup("c54-empreinte-dossier-neuf", raw)
+    bdir = os.path.join(d, "sauvegardes-neuves")
+    assert not os.path.exists(bdir)
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=v_empreinte)
+    neufs = sorted(os.listdir(bdir)) if os.path.isdir(bdir) else []
+    check("C54", "defaut injecte, dossier de sauvegarde pas encore existant : sortie 2 ; le dossier a ete cree par l execution et ne contient que la sauvegarde (mesure independante)",
+          rc == 2 and len(neufs) == 1 and neufs[0].endswith(".bak"), str(neufs))
+    check("C54", "defaut injecte, dossier neuf : le pied nomme la sauvegarde PUIS le dossier cree par cette execution",
+          rc == 2 and CONSERVES in out and RIEN_ECRIT not in out
+          and annonces(out) == ordre_pose(bdir, neufs) + ([bdir + DIR_NEUF] if os.path.isdir(bdir) else []),
+          str(annonces(out))[-500:])
+    check("C54", "defaut injecte, dossier neuf : fichier intact", read(cfg) == raw)
+
+    d, cfg = setup("c54-apply-dossier-neuf", raw)
+    bdir = os.path.join(d, "sauvegardes-neuves")
+    assert not os.path.exists(bdir)
+    rc, out = run(apply_args(d, raw, backup=bdir))
+    tenus = sorted(os.listdir(bdir)) if os.path.isdir(bdir) else []
+    check("C54", "apply reussi, dossier de sauvegarde cree par l execution : sortie 0, octets ecrits = attendu independant",
+          rc == 0 and read(cfg) == new_raw, out[-600:])
+    check("C54", "apply reussi, dossier neuf : les trois fichiers de la pose, et rien d autre (%s)"
+          % [re.sub(r"^web\.config\.[0-9TZ:-]+", "", f) for f in tenus],
+          [re.sub(r"^web\.config\.[0-9TZ:-]+", "", f) for f in tenus] == [".acl.sddl", ".bak", ".pose.txt"], str(tenus))
+
+    d, cfg = setup("c54-backupdir-fichier", raw)
+    bfile = os.path.join(d, "pas-un-dossier")
+    open(bfile, "wb").write(b"ETRANGER-dossier")
+    rc, out = run(apply_args(d, raw, backup=bfile))
+    check("C54", "-BackupDir est un fichier existant : refus 2 ; pied « rien n a ete ecrit » (vrai : rien n a ete cree) ; le fichier etranger est intact",
+          rc == 2 and "-BackupDir n est pas un dossier" in out and RIEN_ECRIT in out and CONSERVES not in out
+          and open(bfile, "rb").read() == b"ETRANGER-dossier", out[-500:])
+    check("C54", "tenue sur le texte de l outil : aucun appel a Refuse apres la premiere tentative d ecriture sur le web.config (le pied « web.config non modifie (aucune tentative d ecriture sur lui) » ne peut pas mentir)",
+          tool_txt.count("$script:Written = 'indetermine-pose'") == 1
+          and "Refuse" not in tool_txt[tool_txt.index("$script:Written = 'indetermine-pose'"):])
+
+    NDL_RIEN = "    if ($gardes.Count -eq 0 -and -not $script:DirNew) {"
+    NDL_LISTE = "        foreach ($g in $gardes) { '   ' + $g }\n"
+    NDL_EN_TETE = "        '" + CONSERVES + "'\n"
+    NDL_REG_BAK = "$script:PoseFiles = @($script:PoseFiles) + $bak"
+    NDL_REG_SDDL = "$script:PoseFiles = @($script:PoseFiles) + $sddlFile"
+    NDL_REG_POSE = "$script:PoseFiles = @($script:PoseFiles) + $poseFile"
+    NDL_DIR = "if (-not $dirExisted) { $script:DirNew = $BackupDir }"
+    LIGNE = "if (Kept-Files) { '" + LIGNE_CONSERVES + "' + (Kept-Files) }\n"
+    AVANT_TRAP = "        'fichier temporaire retire : ' + $script:Tmp\n    }\n    "
+    AVANT_RETOUR = "    else { 'RESTAURATION ECHOUEE : ' + $rbErr }\n    "
+    AVANT_ECRIT = "        '=> web.config non modifie (sha256 '"
+    SANS_CINQ = (NDL_CINQ, "foreach ($c in @($bak)) {")
+
+    def poses(bdir):
+        """Fichiers de la pose laisses par l outil : ni fichiers de collision (contenu ETRANGER-), ni temporaires."""
+        return [f for f in os.listdir(bdir) if f.endswith((".bak", ".acl.sddl", ".pose.txt"))
+                and not open(os.path.join(bdir, f), "rb").read().startswith(b"ETRANGER-")]
+
+    # Chaque mutant est tue par une assertion qui tiendrait encore sur l outil non mute (C54, C47,
+    # C51, C52) : il ne l est ni par un plantage ni par un autre refus.
+    m_rien = mutant_multi("refus-toujours-rien-ecrit", [(NDL_EMPREINTE, FAUSSEE), (NDL_RIEN, "    if ($true) {")])
+    d, cfg = setup("m-refus-toujours-rien-ecrit", raw)
+    rc, out = run(apply_args(d, raw), tool=m_rien)
+    check("C54", "MUTANT refus-toujours-rien-ecrit : tue (pied « rien n a ete ecrit » alors que %d fichier(s) de la pose sont sur disque)"
+          % len(poses(os.path.join(d, "backup"))),
+          rc == 2 and RIEN_ECRIT in out and CONSERVES not in out and len(poses(os.path.join(d, "backup"))) == 1, out[-400:])
+    m_liste = mutant_multi("refus-sans-liste", [(NDL_EMPREINTE, FAUSSEE), (NDL_LISTE, "")])
+    d, cfg = setup("m-refus-sans-liste", raw)
+    rc, out = run(apply_args(d, raw), tool=m_liste)
+    check("C54", "MUTANT refus-sans-liste : tue (en-tete du pied sans aucun chemin alors que %d fichier(s) de la pose sont sur disque)"
+          % len(poses(os.path.join(d, "backup"))),
+          rc == 2 and CONSERVES in out and annonces(out) == [] and len(poses(os.path.join(d, "backup"))) == 1, str(annonces(out))[-300:])
+    m_tete = mutant_multi("refus-sans-en-tete", [(NDL_EMPREINTE, FAUSSEE), (NDL_EN_TETE, "")])
+    d, cfg = setup("m-refus-sans-en-tete", raw)
+    rc, out = run(apply_args(d, raw), tool=m_tete)
+    check("C54", "MUTANT refus-sans-en-tete : tue (ni « rien n a ete ecrit » ni l en-tete qui dit que le web.config n est pas modifie)",
+          rc == 2 and RIEN_ECRIT not in out and CONSERVES not in out and len(poses(os.path.join(d, "backup"))) == 1, out[-400:])
+    m_rbak = mutant_multi("sauvegarde-non-annoncee", [(NDL_EMPREINTE, FAUSSEE), (NDL_REG_BAK, "$null = $bak")])
+    d, cfg = setup("m-sauvegarde-non-annoncee", raw)
+    rc, out = run(apply_args(d, raw), tool=m_rbak)
+    check("C54", "MUTANT sauvegarde-non-annoncee : tue (pied « rien n a ete ecrit » alors que la sauvegarde est sur disque : elle n est pas comptee parmi les fichiers conserves)",
+          rc == 2 and RIEN_ECRIT in out and CONSERVES not in out and len(poses(os.path.join(d, "backup"))) == 1, out[-400:])
+    m_dir = mutant_multi("dossier-neuf-non-annonce", [(NDL_EMPREINTE, FAUSSEE),
+                                                      (NDL_DIR, "if ($false) { $script:DirNew = $BackupDir }")])
+    d, cfg = setup("m-dossier-neuf-non-annonce", raw)
+    bdir = os.path.join(d, "sauvegardes-neuves")
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=m_dir)
+    check("C54", "MUTANT dossier-neuf-non-annonce : tue (dossier cree par l execution, absent du pied)",
+          rc == 2 and os.path.isdir(bdir) and CONSERVES in out and DIR_NEUF not in out, str(annonces(out))[-400:])
+    m_rsddl = mutant_multi("annexe-sddl-non-annoncee", [SANS_CINQ, (NDL_REG_SDDL, "$null = $sddlFile")])
+    d, cfg = setup("m-annexe-sddl-non-annoncee", raw)
+    bdir = os.path.join(d, "backup")
+    collides(bdir, ".pose.txt")
+    rc, out = run(apply_args(d, raw), tool=m_rsddl)
+    check("C54", "MUTANT annexe-sddl-non-annoncee : tue (collision de la fiche de pose : %d fichier(s) de la pose sur disque, le pied en nomme %d)"
+          % (len(poses(bdir)), len(annonces(out))),
+          rc == 2 and len(poses(bdir)) == 2 and CONSERVES in out and len(annonces(out)) == 1
+          and annonces(out)[0].endswith(".bak"), str(annonces(out))[-400:])
+    m_rpose = mutant_multi("annexe-pose-non-annoncee", [SANS_CINQ, (NDL_REG_POSE, "$null = $poseFile")])
+    d, cfg = setup("m-annexe-pose-non-annoncee", raw)
+    bdir = os.path.join(d, "backup")
+    collides(bdir, ".tmp")
+    rc, out = run(apply_args(d, raw), tool=m_rpose)
+    fiche = [os.path.join(bdir, f) for f in poses(bdir) if f.endswith(".pose.txt")]
+    check("C54", "MUTANT annexe-pose-non-annoncee : tue (echec d ecriture annonce : %d fichier(s) de la pose sur disque, la fiche de pose n est pas dans la ligne des fichiers conserves)"
+          % len(poses(bdir)),
+          rc == 1 and len(poses(bdir)) == 3 and LIGNE_CONSERVES in out and len(fiche) == 1 and fiche[0] not in out, out[-900:])
+    m_ltrap = mutant("conserves-trap-absents", AVANT_TRAP + LIGNE, AVANT_TRAP)
+    d, cfg = setup("m-conserves-trap-absents", raw)
+    rc, out = run(module_args(d, raw, module_relecture_verrouillee(d)), tool=m_ltrap)
+    check("C54", "MUTANT conserves-trap-absents : tue (arret piege apres le remplacement : %d fichier(s) de la pose sur disque, aucun nomme)"
+          % len(poses(os.path.join(d, "backup"))),
+          rc == 1 and "ARRET INATTENDU" in out and len(poses(os.path.join(d, "backup"))) == 3
+          and LIGNE_CONSERVES not in out, out[-600:])
+    m_lecrit = mutant_multi("conserves-ecrit-absents", [SANS_CINQ, (AVANT_ECRIT[:8] + LIGNE + AVANT_ECRIT, AVANT_ECRIT)])
+    d, cfg = setup("m-conserves-ecrit-absents", raw)
+    bdir = os.path.join(d, "backup")
+    collides(bdir, ".tmp")
+    rc, out = run(apply_args(d, raw), tool=m_lecrit)
+    check("C54", "MUTANT conserves-ecrit-absents : tue (echec d ecriture annonce : %d fichier(s) de la pose sur disque, aucun nomme)" % len(poses(bdir)),
+          rc == 1 and len(poses(bdir)) == 3 and LIGNE_CONSERVES not in out, out[-600:])
+    m_lretour = mutant("conserves-retour-absents", AVANT_RETOUR + LIGNE, AVANT_RETOUR)
+    d, cfg = setup("m-conserves-retour-absents", raw)
+    rc, out = run(retour_args(d, raw), tool=m_lretour)
+    check("C54", "MUTANT conserves-retour-absents : tue (retour arriere : %d fichier(s) de la pose sur disque, aucun nomme)"
+          % len(poses(os.path.join(d, "backup"))),
+          rc == 1 and len(poses(os.path.join(d, "backup"))) == 3 and LIGNE_CONSERVES not in out, out[-600:])
+
     # ---------------- environnement herite degrade (joue seulement s il se presente) :
     # Get-Acl ou Set-Acl introuvable => refus avant lecture, rien d ecrit.
     if ctx == "degrade":
@@ -1239,7 +1451,7 @@ if __name__ == "__main__":
     npass = sum(1 for _, _, ok, _ in results if ok)
     n_mut_checks = sum(1 for _, n, _, _ in results if n.startswith("MUTANT") and ": tue (" in n)
     nmut = sum(1 for _, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
-    nmut_total = len(MUT) + 8 + 12 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3)
+    nmut_total = len(MUT) + 8 + 12 + 10 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54)
     assert n_mut_checks == nmut_total, "denominateur des mutants : %d tues-comptes pour %d attendus" % (n_mut_checks, nmut_total)
     groupes = {}
     for lab, k in kinds.items():

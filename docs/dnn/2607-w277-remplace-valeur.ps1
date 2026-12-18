@@ -45,6 +45,10 @@
   nomme. Nom pris ensuite : la sauvegarde et les deux annexes s arretent en refus 2 (sauvegarde
   deja creee conservee pour une annexe) ; la temporaire s arrete en echec d ecriture annonce
   (sortie 1, fichier intact). Dans tous les cas le fichier etranger n est ni ecrase ni retire.
+  La ligne "=> rien n a ete ecrit" n est affirmee que si cette execution n a rien cree. Apres la premiere
+  creation (sauvegarde, descripteur d origine, fiche de pose ; dossier de sauvegarde neuf), un refus
+  dit "web.config non modifie (aucune tentative d ecriture sur lui)" et nomme un par un les fichiers
+  et le dossier crees et conserves ; tout arret (sortie 1) nomme de meme les fichiers conserves.
   Etat apres une tentative de remplacement (ecriture ou retour arriere) : le fichier est relu, avec au
   plus 5 nouvelles tentatives espaces de 500 ms (acces refuse ou verrou transitoire) ; tant que cette
   lecture n a pas reussi, un arret annonce ETAT INDETERMINE avec l adresse de la sauvegarde et celle du
@@ -80,6 +84,12 @@ $script:Written = 'non'
 $script:Bak = ''
 $script:Sddl = ''
 $script:Tmp = ''
+# Fichiers de la pose crees par CETTE execution et laisses en place (sauvegarde, descripteur d origine,
+# fiche de pose), et dossier de sauvegarde cree par elle. Un refus ou un arret survenu apres la premiere
+# creation les nomme : "rien n a ete ecrit" n est vrai qu avant (contre-revue po-2023 du 17/12, 22:26Z :
+# un refus survenu apres la sauvegarde l affirmait encore).
+$script:PoseFiles = @()
+$script:DirNew = ''
 trap {
     $ou = ''
     if ($script:Bak) { $ou = ' | sauvegarde de l original : ' + $script:Bak }
@@ -97,6 +107,7 @@ trap {
         Remove-Item -LiteralPath $script:Tmp -Force -ErrorAction SilentlyContinue
         'fichier temporaire retire : ' + $script:Tmp
     }
+    if (Kept-Files) { 'fichiers de la pose crees par cette execution et conserves : ' + (Kept-Files) }
     ''
     'ARRET INATTENDU (1) : ' + $_.Exception.GetType().Name + ' : ' + $_.Exception.Message
     '=> ' + $state
@@ -128,12 +139,23 @@ function Read-BytesAfterAttempt([string]$p) {
     }
     return ,$b
 }
+# Verite des sorties (contre-revue po-2023 du 17/12, 22:26Z) : un refus survenu APRES la premiere
+# creation d un fichier de la pose ne dit pas "rien n a ete ecrit". Le web.config, lui, n est pas
+# modifie : aucun refus n est possible apres la premiere tentative d ecriture sur lui (tenue par le
+# banc sur le texte de l outil). Ce que cette execution a cree et laisse est nomme, un par ligne.
 function Refuse([string]$msg, [int]$code = 2) {
     ''
     'REFUSE (' + $code + ') : ' + $msg
-    '=> rien n a ete ecrit'
+    $gardes = @($script:PoseFiles)
+    if ($gardes.Count -eq 0 -and -not $script:DirNew) { '=> rien n a ete ecrit' }
+    else {
+        '=> web.config non modifie (aucune tentative d ecriture sur lui) ; fichiers de la pose crees par cette execution et conserves :'
+        foreach ($g in $gardes) { '   ' + $g }
+        if ($script:DirNew) { '   ' + $script:DirNew + '  (dossier de sauvegarde cree par cette execution)' }
+    }
     exit $code
 }
+function Kept-Files { return ((@($script:PoseFiles) -join ' ; ')) }
 # Creation EXCLUSIVE (contre-revue po-2023 du 17/12) : rien de la pose n ecrase jamais un fichier
 # existant. Sauvegarde, annexes et temporaires du dossier de sauvegarde sont creees par des appels qui
 # refusent un nom deja pris (File.Copy sans ecrasement, FileMode CreateNew), en un seul geste du systeme :
@@ -377,8 +399,10 @@ $bakVol = [System.IO.Path]::GetPathRoot($BackupDir)
 if (-not $bakVol -or ($bakVol -ine $rootVol)) { Refuse ('-BackupDir doit etre sur le volume du webroot (' + $rootVol + ') : ' + $bakVol) 2 }
 $bakNoSlash = $BackupDir.TrimEnd('\')
 if ($bakNoSlash -eq $Root -or $bakNoSlash.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)) { Refuse '-BackupDir est dans l arbre servi' 2 }
-if (-not (Test-Path -LiteralPath $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir | Out-Null }
+$dirExisted = Test-Path -LiteralPath $BackupDir
+if (-not $dirExisted) { New-Item -ItemType Directory -Path $BackupDir | Out-Null }
 if (-not (Test-Path -LiteralPath $BackupDir -PathType Container)) { Refuse '-BackupDir n est pas un dossier' 2 }
+if (-not $dirExisted) { $script:DirNew = $BackupDir }
 $stamp = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHHmmssZ')
 $bak = Join-Path $BackupDir ('web.config.' + $stamp + '.bak')
 $sddlFile = Join-Path $BackupDir ('web.config.' + $stamp + '.acl.sddl')
@@ -399,7 +423,8 @@ $stepErr = ''
 try { Copy-NewFile $cfg $bak } catch { $stepErr = $_.Exception.Message }
 if ($stepErr) { Refuse ('sauvegarde non creee (nom deja pris ou dossier non inscriptible) : ' + $stepErr) 2 }
 $script:Bak = $bak
-if ((Sha $bak) -cne $origSha) { Refuse 'sauvegarde non identique a l original' 2 }
+$script:PoseFiles = @($script:PoseFiles) + $bak
+if ((Sha $bak) -cne $origSha) { Refuse 'sauvegarde non identique a l original (fichier conserve, a ne pas utiliser pour un retour arriere)' 2 }
 'sauvegarde : ' + $bak + ' | sha256 ' + $origSha + ' (identique a l original)'
 
 $desc0 = Get-FileDescriptor -Path $cfg
@@ -407,6 +432,7 @@ $stepErr = ''
 try { New-FileText $sddlFile $desc0.Sddl } catch { $stepErr = $_.Exception.Message }
 if ($stepErr) { Refuse ('descripteur d origine non cree (nom deja pris) : ' + $stepErr + ' | sauvegarde conservee : ' + $bak) 2 }
 $script:Sddl = $sddlFile
+$script:PoseFiles = @($script:PoseFiles) + $sddlFile
 $poseTxt = @(
     'outil            : ' + (Split-Path -Leaf $PSCommandPath) + ' sha256 ' + (Sha $PSCommandPath)
     'feu_vert         : ' + $GreenLight
@@ -422,6 +448,7 @@ $poseTxt = @(
 $stepErr = ''
 try { New-FileText $poseFile ($poseTxt + "`r`n") } catch { $stepErr = $_.Exception.Message }
 if ($stepErr) { Refuse ('fiche de pose non creee (nom deja pris) : ' + $stepErr + ' | sauvegarde conservee : ' + $bak) 2 }
+$script:PoseFiles = @($script:PoseFiles) + $poseFile
 'droits avant : ' + $desc0.RuleCount + ' entree(s) (' + $desc0.ExplicitCount + ' explicite(s)), proprietaire ' + $desc0.Owner + ', empreinte ' + $desc0.Sha256.Substring(0, 16)
 
 # La temporaire n est dite a cette execution (donc retirable) qu APRES sa creation exclusive reussie.
@@ -468,6 +495,7 @@ if (-not $contentOk -or -not $descOk) {
             elseif ($rsErr) { $rights = 'ATTENTION : droits NON remis, remise echouee (' + $rsErr + ') | descripteur d origine : ' + $sddlFile }
             else { $rights = 'ATTENTION : droits NON remis, encore differents de ceux d avant l ecriture apres la remise | descripteur d origine : ' + $sddlFile }
         }
+        if (Kept-Files) { 'fichiers de la pose crees par cette execution et conserves : ' + (Kept-Files) }
         '=> web.config non modifie (sha256 ' + $origSha + ') | ' + $rights + ' | sauvegarde conservee : ' + $bak
         exit 1
     }
@@ -496,6 +524,7 @@ if (-not $contentOk -or -not $descOk) {
     if ($rbContent -and $rbDesc) { '=> web.config restaure : contenu et droits identiques a l original' }
     elseif ($rbContent) { 'ATTENTION : contenu restaure, MAIS les droits ne sont pas ceux d origine (ou ne se lisent plus) | descripteur d origine : ' + $sddlFile }
     else { 'RESTAURATION ECHOUEE : ' + $rbErr }
+    if (Kept-Files) { 'fichiers de la pose crees par cette execution et conserves : ' + (Kept-Files) }
     'sauvegarde conservee : ' + $bak
     exit 1
 }
