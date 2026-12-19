@@ -92,6 +92,21 @@ ecriture annonce, arret piege : aucune ligne de dossier ne dit « cree par cette
 premier parent garde la borne, vraie dans les deux cas), puis de la cible elle-meme (la cmdlette refuse,
 l arret piege nomme les deux niveaux comme relus, jamais comme crees). Quatre mutants, chacun retablit
 un libelle de la 10e revision ; tue par une assertion qui tient sur l outil (ou sa variante) non mute.
+C61 (reserve po-2023 du 19/12, 11:59Z) : un tiers substitue une temporaire ou la sauvegarde pendant
+l execution. Mesure du 19/12, 19:10Z sur l outil de la 11e revision : la temporaire substituee etait
+retiree sans que la sortie le dise ; une temporaire du retour arriere ou une sauvegarde substituee
+faisait ecrire dans web.config les octets du tiers, avec « RESTAURATION ECHOUEE : » sans cause.
+Desormais une temporaire est relue avant le remplacement qui la consomme et avant son retrait, et la
+sauvegarde avant d etre remise : un contenu different ou illisible arrete avant tout geste sur
+web.config ; au retrait, le fichier substitue reste et sa ligne dit ce qui a ete lu. La substitution
+est injectee par des modules de banc a trois endroits : avant la relecture de l outil (arret avant
+tout geste), a l entree du remplacement (fenetre residuelle : les octets du tiers sont ecrits, la
+relecture qui suit les voit et la sauvegarde est remise ; sur le retour arriere, la ligne d echec dit
+ce qui a ete lu), au retrait (le fichier reste). Une temporaire tenue en exclusif est dite non
+lisible. Depuis cette revision l absence de la garde d ordre de C51 (temporaire declaree avant sa
+creation) ne se voit plus par le retrait du fichier etranger -- la relecture l interdit -- mais par
+la ligne ATTENTION qui en parle comme d une temporaire de cette execution. Huit mutants, chacun tue
+par une assertion qui tient sur l outil non mute.
 
 Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
 <racine du checkout>/.tmp/w277-bench-<horodatage>-<pid> (ignore par git ; la racine vient de
@@ -548,6 +563,108 @@ def module_remplacement_echoue(d, tenir=False):
         "    throw 'FAUX-ECHEC : remplacement echoue (simule par le banc)'\n"
         "}\n"
     )
+    open(p, "w", encoding="utf-8", newline="").write(t)
+    return p
+
+
+# 12e revision (reserve po-2023 du 19/12, 11:59Z) : un tiers substitue une temporaire ou la sauvegarde
+# pendant l execution. Octets du tiers, libelles des retraits refuses apres relecture de la temporaire.
+TIER = b"TIER-SUBSTITUE : contenu ecrit par un tiers\r\n"
+_TIER_PS = '[System.Text.Encoding]::ASCII.GetBytes("TIER-SUBSTITUE : contenu ecrit par un tiers`r`n")'
+NON_RETIRE_DIFF = ("ATTENTION : fichier temporaire NON retire "
+                   "(contenu different de celui que cette execution y a ecrit) : ")
+NON_RETIRE_ILLISIBLE = ("ATTENTION : fichier temporaire NON retire "
+                        "(contenu non lisible apres les essais de lecture) : ")
+_TIER_SUBST = ("        [System.IO.File]::Delete($TempFile)\n"
+               "        [System.IO.File]::WriteAllBytes($TempFile, %s)\n" % _TIER_PS)
+_TIER_APPEL = "        & $w277BenchRealReplace -TempFile $TempFile -Path $Path -Descriptor0 $Descriptor0\n"
+_TIER_TETE = (
+    ". '%s'\n"
+    "$w277BenchRealReplace = (Get-Command -Name Invoke-FileReplacePreservingDescriptor -CommandType Function).ScriptBlock\n"
+    "$w277BenchRealSetAcl = @(Get-Command -Name Set-Acl -CommandType Cmdlet)[0]\n"
+    "$script:w277N = 0\n"
+    "function Invoke-FileReplacePreservingDescriptor {\n"
+    "    param($TempFile, $Path, $Descriptor0)\n"
+    "    $script:w277N++\n" % ACL)
+_TIER_DROITS = (
+    "        $acl = Get-Acl -LiteralPath $Path\n"
+    "        [void]$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier('%s')), [System.Security.AccessControl.FileSystemRights]::Read, [System.Security.AccessControl.AccessControlType]::Allow)))\n"
+    "        & $w277BenchRealSetAcl -LiteralPath $Path -AclObject $acl\n" % SDDL_EXTRA_SID)
+
+
+def module_tier(d, mode):
+    """Module de banc (W2-77, reserve po-2023 du 19/12, 11:59Z) : un tiers substitue une temporaire ou la
+    sauvegarde pendant l execution. Tout remplacement passe au vrai Invoke-FileReplacePreservingDescriptor.
+      pose-echec         la temporaire de la pose est substituee, puis le remplacement echoue (jet) ;
+      pose-apres         remplacement reussi, PUIS un fichier du tiers est pose au chemin de la temporaire ;
+      pose-avant         la temporaire de la pose est substituee a l entree du remplacement (apres la
+                         relecture de l outil : fenetre residuelle) ;
+      pose-illisible     la temporaire de la pose est tenue en exclusif (FileShare.None), puis le
+                         remplacement echoue (jet) ;
+      retour-avant       pose reelle puis droits touches (retour arriere) ; la temporaire du retour
+                         arriere est substituee a l entree de son remplacement (fenetre residuelle) ;
+      retour-echec       pose reelle puis droits touches ; le remplacement du retour arriere echoue (jet),
+                         sa temporaire reste sur disque jusqu au menage de l outil ;
+      retour-sauvegarde  pose reelle puis droits touches ; la sauvegarde est substituee avant d etre relue."""
+    t = ("# Module de banc (W2-77, reserve po-2023 du 19/12) : un tiers substitue une temporaire ou la sauvegarde (%s).\n"
+         % mode) + _TIER_TETE
+    if mode == "pose-echec":
+        t += "    if ($script:w277N -eq 1) {\n" + _TIER_SUBST + "        throw 'FAUX-ECHEC : remplacement echoue (simule par le banc)'\n    }\n" + _TIER_APPEL
+    elif mode == "pose-apres":
+        t += _TIER_APPEL + "    if ($script:w277N -eq 1) { [System.IO.File]::WriteAllBytes($TempFile, %s) }\n" % _TIER_PS
+    elif mode == "pose-avant":
+        t += "    if ($script:w277N -eq 1) {\n" + _TIER_SUBST + "    }\n" + _TIER_APPEL
+    elif mode == "pose-illisible":
+        t += ("    if ($script:w277N -eq 1) {\n"
+              "        $script:w277Hold = [System.IO.File]::Open($TempFile, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)\n"
+              "        throw 'FAUX-ECHEC : remplacement echoue (simule par le banc)'\n    }\n" + _TIER_APPEL)
+    elif mode == "retour-avant":
+        t += "    if ($script:w277N -eq 1) {\n" + _TIER_APPEL + _TIER_DROITS + "        return\n    }\n" + _TIER_SUBST + _TIER_APPEL
+    elif mode == "retour-echec":
+        t += "    if ($script:w277N -eq 1) {\n" + _TIER_APPEL + _TIER_DROITS + "        return\n    }\n"
+        t += "    throw 'FAUX-ECHEC : remplacement du retour arriere echoue (simule par le banc)'\n"
+    elif mode == "retour-sauvegarde":
+        t += ("    if ($script:w277N -eq 1) {\n" + _TIER_APPEL + _TIER_DROITS +
+              "        [System.IO.File]::WriteAllBytes(($TempFile.Substring(0, $TempFile.Length - 4) + '.bak'), %s)\n"
+              "        return\n    }\n" % _TIER_PS) + _TIER_APPEL
+    else:
+        raise ValueError(mode)
+    t += "}\n"
+    p = os.path.join(d, "acl-tier-%s.ps1" % mode)
+    open(p, "w", encoding="utf-8", newline="").write(t)
+    return p
+
+
+def module_tier_avant_relecture(d, cible):
+    """Module de banc (W2-77, reserve po-2023 du 19/12) : la substitution a lieu entre la fin de l ecriture
+    de la temporaire et la relecture que l outil fait avant le remplacement -- injectee a l entree de
+    cette relecture (Temp-Lue), avant qu elle lise. cible = 'pose' (premiere relecture) ou 'retour'
+    (relecture de la temporaire du retour arriere ; la pose est reelle puis les droits sont touches au
+    premier remplacement, pour que l outil tente le retour)."""
+    t = ("# Module de banc (W2-77, reserve po-2023 du 19/12) : substitution avant la relecture de l outil (%s).\n"
+         ". '%s'\n"
+         "$w277BenchRealLue = (Get-Command -Name Temp-Lue -CommandType Function).ScriptBlock\n"
+         "$w277BenchRealReplace = (Get-Command -Name Invoke-FileReplacePreservingDescriptor -CommandType Function).ScriptBlock\n"
+         "$w277BenchRealSetAcl = @(Get-Command -Name Set-Acl -CommandType Cmdlet)[0]\n"
+         "$script:w277Sub = 0\n"
+         "$script:w277N = 0\n"
+         "function Invoke-FileReplacePreservingDescriptor {\n"
+         "    param($TempFile, $Path, $Descriptor0)\n"
+         % (cible, ACL)) + _TIER_APPEL + "    $script:w277N++\n"
+    if cible == "retour":
+        t += "    if ($script:w277N -eq 1) {\n" + _TIER_DROITS + "    }\n"
+    elif cible != "pose":
+        raise ValueError(cible)
+    t += ("}\n"
+          "function Temp-Lue {\n"
+          "    param([string]$p, [byte[]]$b)\n"
+          "    if (%s -and ($script:w277Sub++ -eq 0)) {\n"
+          "        [System.IO.File]::Delete($p)\n"
+          "        [System.IO.File]::WriteAllBytes($p, %s)\n"
+          "    }\n"
+          "    & $w277BenchRealLue $p $b\n"
+          "}\n" % ("($p -like '*.rollback.tmp')" if cible == "retour" else "($p -notlike '*.rollback.tmp')", _TIER_PS))
+    p = os.path.join(d, "acl-tier-avant-relecture-%s.ps1" % cible)
     open(p, "w", encoding="utf-8", newline="").write(t)
     return p
 
@@ -1082,8 +1199,9 @@ if __name__ == "__main__":
     NDL_BYTES = "function New-FileBytes([string]$p, [byte[]]$b) {\n    $script:Created = ''\n    $f = [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew"
     NDL_OPEN = "function Open-NewFile([string]$p) {\n    [System.IO.File]::Open($p, [System.IO.FileMode]::CreateNew"
     NDL_COPY = "New-FileBytes $dst ([System.IO.File]::ReadAllBytes($src))"
-    NDL_POSE_TMP = "    $tf = Open-NewFile $tmpPose\n    $script:Tmp = $tmpPose\n"
-    NDL_RB_TMP = "        $tf = Open-NewFile $tmpRetour\n        $script:Tmp = $tmpRetour\n"
+    # 12e revision (reserve po-2023 du 19/12) : les octets attendus de la temporaire sont notes AVANT son chemin.
+    NDL_POSE_TMP = "    $tf = Open-NewFile $tmpPose\n    $script:TmpBytes = $newBytes\n    $script:Tmp = $tmpPose\n"
+    NDL_RB_TMP = "        $tf = Open-NewFile $tmpRetour\n        $script:TmpBytes = $rbTmpBytes\n        $script:Tmp = $tmpRetour\n"
 
     def collides(bdir, annex, window=300):
         t0 = datetime.datetime.now(datetime.timezone.utc)
@@ -1184,9 +1302,9 @@ if __name__ == "__main__":
     m_cinq = mutant("collision-cinq-noms", NDL_CINQ, "foreach ($c in @($bak)) {")
     m_aucun = mutant("collision-aucun-nom", NDL_CINQ, "foreach ($c in @()) {")
     m_tmp_avant = mutant_multi("tmp-declaree-avant-creation", [(NDL_CINQ, "foreach ($c in @($bak)) {"),
-                                                              (NDL_POSE_TMP, "    $script:Tmp = $tmpPose\n    $tf = Open-NewFile $tmpPose\n")])
+                                                              (NDL_POSE_TMP, "    $script:TmpBytes = $newBytes\n    $script:Tmp = $tmpPose\n    $tf = Open-NewFile $tmpPose\n")])
     m_rb_avant = mutant_multi("rollback-tmp-declaree-avant-creation", [(NDL_CINQ, "foreach ($c in @($bak)) {"),
-                                                                       (NDL_RB_TMP, "        $script:Tmp = $tmpRetour\n        $tf = Open-NewFile $tmpRetour\n")])
+                                                                       (NDL_RB_TMP, "        $script:TmpBytes = $rbTmpBytes\n        $script:Tmp = $tmpRetour\n        $tf = Open-NewFile $tmpRetour\n")])
 
     for annex in (".acl.sddl", ".pose.txt"):
         d, cfg = setup("c51-sans-test" + annex, raw)
@@ -1225,12 +1343,17 @@ if __name__ == "__main__":
           sorted(re.sub(r"^web\.config\.[0-9TZ:-]+", "", f) for f in neufs) == [".acl.sddl", ".bak", ".pose.txt"], str(neufs))
     check("C51", "sans le test des cinq noms, collision .tmp : l arret nomme ces trois fichiers comme crees par cette execution et conserves",
           LIGNE_CONSERVES in out and all(os.path.join(bdir, f) in out for f in neufs) and len(neufs) == 3, out[-900:])
+    # 12e revision (reserve po-2023 du 19/12) : le retrait exige une relecture identique ; l absence de la
+    # garde d ordre ne se voit donc plus par le retrait du fichier etranger (elle est interdite de toute
+    # facon) mais par une ligne ATTENTION qui parle de lui comme d une temporaire de cette execution.
+    check("C51", "sans le test des cinq noms, collision .tmp : la sortie ne parle pas du fichier etranger comme d une temporaire de cette execution (aucune ligne ATTENTION NON retire)",
+          NON_RETIRE not in out, out[-500:])
     d, cfg = setup("c51-tmp-declaree-avant", raw)
     bdir = os.path.join(d, "backup")
     n_win = collides(bdir, ".tmp")
     rc, out = run(apply_args(d, raw), tool=m_tmp_avant)
-    check("C51", "MUTANT tmp-declaree-avant-creation : tue (la temporaire etrangere est retiree par le menage : %d/%d intactes)"
-          % (intactes(bdir, ".tmp"), n_win), intactes(bdir, ".tmp") == n_win - 1 and read(cfg) == raw, out[-300:])
+    check("C51", "MUTANT tmp-declaree-avant-creation : tue (la sortie parle du fichier etranger comme d une temporaire de cette execution : ligne ATTENTION NON retire ; le fichier reste intact dans les deux cas depuis la 12e revision, la relecture interdisant son retrait : %d/%d intactes)"
+          % (intactes(bdir, ".tmp"), n_win), NON_RETIRE in out and read(cfg) == raw, out[-300:])
 
     d, cfg = setup("c51-sans-test.rollback.tmp", raw)
     bdir = os.path.join(d, "backup")
@@ -1242,12 +1365,14 @@ if __name__ == "__main__":
     check("C51", "sans le test des cinq noms, collision .rollback.tmp : le fichier reste a la valeur cible (mesure independante)", read(cfg) == new_raw)
     check("C51", "sans le test des cinq noms, collision .rollback.tmp : la temporaire etrangere n est ni ecrasee ni retiree (%d/%d)" % (intactes(bdir, ".rollback.tmp"), n_win),
           intactes(bdir, ".rollback.tmp") == n_win and any(f.endswith(".pose.txt") for f in after))
+    check("C51", "sans le test des cinq noms, collision .rollback.tmp : la sortie ne parle pas du fichier etranger comme d une temporaire de cette execution (aucune ligne ATTENTION NON retire)",
+          NON_RETIRE not in out, out[-500:])
     d, cfg = setup("c51-rollback-tmp-declaree-avant", raw)
     bdir = os.path.join(d, "backup")
     n_win = collides(bdir, ".rollback.tmp")
     rc, out = run(retour_args(d, raw), tool=m_rb_avant)
-    check("C51", "MUTANT rollback-tmp-declaree-avant-creation : tue (la temporaire etrangere est retiree par le menage : %d/%d intactes)"
-          % (intactes(bdir, ".rollback.tmp"), n_win), intactes(bdir, ".rollback.tmp") == n_win - 1, out[-300:])
+    check("C51", "MUTANT rollback-tmp-declaree-avant-creation : tue (la sortie parle du fichier etranger comme d une temporaire de cette execution : ligne ATTENTION NON retire ; le fichier reste intact dans les deux cas depuis la 12e revision : %d/%d intactes)"
+          % (intactes(bdir, ".rollback.tmp"), n_win), NON_RETIRE in out, out[-300:])
 
     d, cfg = setup("c51-sans-test.bak", raw)
     bdir = os.path.join(d, "backup")
@@ -1416,7 +1541,7 @@ if __name__ == "__main__":
     NDL_DIR = "if (-not $dirExisted) { $script:DirNew = $BackupDir }"
     LIGNE = "if (Kept-Files) { '" + LIGNE_CONSERVES + "' + (Kept-Files) }\n"
     AVANT_TRAP = "    Remove-Temp $script:Tmp -Annoncer\n    "
-    AVANT_RETOUR = "    else { 'RESTAURATION ECHOUEE : ' + $rbErr }\n    "
+    AVANT_RETOUR = "        'RESTAURATION ECHOUEE : ' + $rbVu\n    }\n    "
     AVANT_ECRIT = "        '=> web.config non modifie (sha256 '"
     SANS_CINQ = (NDL_CINQ, "foreach ($c in @($bak)) {")
 
@@ -2266,6 +2391,186 @@ if __name__ == "__main__":
               atteint and cle in attributions(out) and os.path.isdir(os.path.join(d, "profond")),
               "attributions vues : %s :: %s" % (attributions(out), out[-400:]))
 
+    # ---------------- C61 : un tiers substitue une temporaire ou la sauvegarde pendant l execution
+    # (reserve po-2023 du 19/12, 11:59Z). Mesure du 19/12, 19:10Z sur l outil de la 11e revision : la
+    # temporaire substituee etait retiree sans que la sortie le dise ; une temporaire du retour arriere ou
+    # une sauvegarde substituee faisait ecrire dans web.config les octets du tiers, avec « RESTAURATION
+    # ECHOUEE : » sans cause. Desormais la temporaire est relue avant le remplacement qui la consomme et
+    # avant son retrait, la sauvegarde avant d etre remise. Toutes les substitutions sont injectees par un
+    # module de banc. Un tiers qui substitue la temporaire APRES la relecture de l outil et AVANT la
+    # lecture qu en fait le remplacement n est pas arrete (fenetre residuelle, non fermee par l outil) :
+    # deux variantes nomment ce qui est alors mesure. Huit mutants, chacun tue par une assertion qui tient
+    # sur l outil non mute. Les deux mutants « sans-controle-contenu » gardent l appel de relecture et
+    # ignorent son verdict : l injection (entree de la relecture) a ainsi lieu avant le remplacement dans
+    # le mutant comme dans l outil. Les deux mutants « bytes-non-notes » sont equivalents sur le chemin de
+    # succes (la temporaire y est consommee par le remplacement) : ils sont tues sur un remplacement qui
+    # echoue, ou la temporaire de l execution reste sur disque jusqu a son menage.
+    CAUSE_RETOUR = ("RESTAURATION ECHOUEE : contenu relu apres le retour arriere different de l original "
+                    "(sha256 " + sha(TIER) + " au lieu de " + sha(raw) + ")")
+    ARRET_POSE = ("ECHEC d ecriture : la temporaire relue avant le remplacement n a pas les octets valides "
+                  "(differents) : remplacement non tente")
+    ARRET_RETOUR = ("RESTAURATION ECHOUEE : la temporaire du retour arriere relue avant le remplacement "
+                    "n a pas les octets de la sauvegarde (differents) : remplacement non tente")
+    ARRET_BAK = ("RESTAURATION ECHOUEE : la sauvegarde relue avant le retour arriere n est pas identique "
+                 "a l original (fichier conserve, a ne pas utiliser pour un retour arriere) : remplacement non tente")
+
+    def tmps61(bdir):
+        return sorted(os.path.join(bdir, f) for f in os.listdir(bdir) if f.endswith(".tmp"))
+
+    def lue61(chemin):
+        return open(chemin, "rb").read() if chemin else None
+
+    d, cfg = setup("c61-pose-substituee-echec", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_tier(d, "pose-echec")))
+    t61 = tmps61(bdir)
+    tmp61a = t61[0] if len(t61) == 1 else ""
+    check("C61", "temporaire de la pose substituee, remplacement qui echoue (defaut injecte) : sortie 1 sans arret piege, echec d ecriture annonce, web.config intact",
+          rc == 1 and "ARRET INATTENDU" not in out and "ECHEC d ecriture : " in out and read(cfg) == raw, out[-500:])
+    check("C61", "temporaire de la pose substituee : le fichier du tiers est CONSERVE octet pour octet (mesure independante : 1 temporaire sur disque, son contenu)",
+          lue61(tmp61a) == TIER, str(t61))
+    check("C61", "temporaire de la pose substituee : la sortie le dit -- « ATTENTION : fichier temporaire NON retire (contenu different de celui que cette execution y a ecrit) » -- et nomme son chemin",
+          bool(tmp61a) and (NON_RETIRE_DIFF + tmp61a) in out and "fichier temporaire retire" not in out, out[-500:])
+    l61 = [l for l in out.splitlines() if LIGNE_CONSERVES in l]
+    check("C61", "temporaire de la pose substituee : elle ne rejoint pas la ligne des fichiers de la pose (son contenu n est pas celui de cette execution) ; les 3 fichiers de la pose y sont",
+          bool(tmp61a) and len(l61) == 1 and tmp61a not in l61[0]
+          and all(s in l61[0] for s in (".bak", ".acl.sddl", ".pose.txt")), str(l61)[-500:])
+    check("C61", "temporaire de la pose substituee : pas de fuite du faux secret", SECRET not in out)
+
+    d, cfg = setup("c61-pose-substituee-apres", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_tier(d, "pose-apres")))
+    t61 = tmps61(bdir)
+    tmp61b = t61[0] if len(t61) == 1 else ""
+    check("C61", "pose reussie, puis un fichier du tiers au chemin de la temporaire (defaut injecte) : sortie 0, web.config au texte attendu",
+          rc == 0 and "EFFECTUE : web.config modifie" in out and read(cfg) == new_raw, out[-500:])
+    check("C61", "pose reussie, fichier du tiers au chemin de la temporaire : il est CONSERVE octet pour octet et la sortie le dit (contenu different de celui de cette execution)",
+          lue61(tmp61b) == TIER and (NON_RETIRE_DIFF + tmp61b) in out and "fichier temporaire retire" not in out, out[-500:])
+
+    d, cfg = setup("c61-pose-substituee-avant-relecture", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_tier_avant_relecture(d, "pose")))
+    t61 = tmps61(bdir)
+    tmp61c = t61[0] if len(t61) == 1 else ""
+    check("C61", "temporaire de la pose substituee entre l ecriture et la relecture qui precede le remplacement (defaut injecte) : sortie 1 sans arret piege, AUCUN geste sur web.config (intact, pas de retour arriere), echec d ecriture annonce",
+          rc == 1 and "ARRET INATTENDU" not in out and read(cfg) == raw and ARRET_POSE in out
+          and "restauration de la sauvegarde" not in out, out[-600:])
+    check("C61", "temporaire de la pose substituee avant la relecture : le fichier du tiers est conserve et la sortie le dit (contenu different)",
+          lue61(tmp61c) == TIER and (NON_RETIRE_DIFF + tmp61c) in out, out[-500:])
+
+    d, cfg = setup("c61-pose-substituee-avant-remplacement", raw)
+    rc, out = run(module_args(d, raw, module_tier(d, "pose-avant")))
+    check("C61", "FENETRE RESIDUELLE -- temporaire de la pose substituee apres la relecture de l outil, avant la lecture qu en fait le remplacement (defaut injecte) : les octets du tiers sont ecrits, la relecture les voit, la sauvegarde est remise ; sortie 1, web.config a l original",
+          rc == 1 and read(cfg) == raw and RESTAURE in out
+          and "ECHEC : le fichier ecrit ne correspond pas au texte valide" in out, out[-600:])
+
+    d, cfg = setup("c61-pose-illisible-retrait", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_tier(d, "pose-illisible")))
+    t61 = tmps61(bdir)
+    tmp61e = t61[0] if len(t61) == 1 else ""
+    check("C61", "remplacement qui echoue, temporaire de la pose tenue en exclusif -- illisible au retrait (defaut injecte) : sortie 1, web.config intact ; elle reste sur disque (contenu de cette execution) et la sortie dit « contenu non lisible apres les essais de lecture », jamais « toujours present apres le retrait »",
+          rc == 1 and read(cfg) == raw and lue61(tmp61e) == new_raw
+          and (NON_RETIRE_ILLISIBLE + tmp61e) in out and "(toujours present apres le retrait)" not in out, out[-600:])
+
+    d, cfg = setup("c61-retour-substituee-avant-relecture", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_tier_avant_relecture(d, "retour")))
+    t61 = tmps61(bdir)
+    tmp61f = t61[0] if len(t61) == 1 else ""
+    check("C61", "retour arriere : sa temporaire est substituee entre l ecriture et la relecture qui precede le remplacement (defaut injecte) : sortie 1 sans arret piege, AUCUN geste sur web.config (il reste au texte de la pose), echec de restauration annonce",
+          rc == 1 and "ARRET INATTENDU" not in out and read(cfg) == new_raw and ARRET_RETOUR in out, out[-600:])
+    check("C61", "retour arriere, temporaire substituee avant la relecture : le fichier du tiers est conserve et la sortie le dit (contenu different)",
+          tmp61f.endswith(".rollback.tmp") and lue61(tmp61f) == TIER and (NON_RETIRE_DIFF + tmp61f) in out, out[-500:])
+
+    d, cfg = setup("c61-retour-sauvegarde-substituee", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_tier(d, "retour-sauvegarde")))
+    baks61 = [f for f in os.listdir(bdir) if f.endswith(".bak")]
+    check("C61", "retour arriere : la sauvegarde est substituee avant d etre relue (defaut injecte) : sortie 1 sans arret piege, AUCUN geste sur web.config (il reste au texte de la pose), aucune temporaire de retour creee, le fichier de sauvegarde n est pas touche",
+          rc == 1 and "ARRET INATTENDU" not in out and read(cfg) == new_raw and tmps61(bdir) == [] and ARRET_BAK in out
+          and len(baks61) == 1 and open(os.path.join(bdir, baks61[0]), "rb").read() == TIER, out[-600:])
+
+    d, cfg = setup("c61-retour-substituee-avant-remplacement", raw)
+    rc, out = run(module_args(d, raw, module_tier(d, "retour-avant")))
+    check("C61", "FENETRE RESIDUELLE -- retour arriere : sa temporaire est substituee apres la relecture de l outil, avant la lecture qu en fait le remplacement (defaut injecte) : les octets du tiers sont ecrits ; sortie 1 et la ligne d echec dit ce qui a ete lu (empreinte lue au lieu de celle de l original), jamais une cause vide",
+          rc == 1 and read(cfg) == TIER and (CAUSE_RETOUR + " ;") in out, out[-600:])
+
+    NDL_RETRAIT_LUE = "    $lu = Temp-Lue $p $script:TmpBytes\n    if ($lu -cne 'identiques') {\n"
+    NDL_POSE_LUE = "    $lu = Temp-Lue $tmpPose $newBytes\n    if ($lu -cne 'identiques') { throw"
+    NDL_RETOUR_LUE = "        $lu = Temp-Lue $tmpRetour $rbTmpBytes\n        if ($lu -cne 'identiques') { throw"
+    NDL_RETOUR_BAK = "        if ((ShaBytes $rbTmpBytes) -cne $origSha) { throw"
+    NDL_ILLISIBLE = "    try { $lu = Read-BytesAfterAttempt $p } catch { return 'illisible' }"
+    NDL_CAUSE = "        if (-not $rbVu) {"
+
+    m_retrait = mutant("retrait-sans-controle-contenu", NDL_RETRAIT_LUE, "    $lu = 'identiques'\n    if ($false) {\n")
+    d, cfg = setup("m-retrait-sans-controle-contenu", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_tier(d, "pose-echec")), tool=m_retrait)
+    t61 = tmps61(bdir)
+    check("C61", "MUTANT retrait-sans-controle-contenu : tue (le fichier du tiers est retire par le menage : %d temporaire(s) restante(s))" % len(t61),
+          read(cfg) == raw and not (len(t61) == 1 and lue61(t61[0]) == TIER and NON_RETIRE_DIFF in out), out[-400:])
+
+    m_pose = mutant("pose-sans-controle-contenu", NDL_POSE_LUE, "    $lu = Temp-Lue $tmpPose $newBytes\n    if ($false) { throw")
+    d, cfg = setup("m-pose-sans-controle-contenu", raw)
+    rc, out = run(module_args(d, raw, module_tier_avant_relecture(d, "pose")), tool=m_pose)
+    check("C61", "MUTANT pose-sans-controle-contenu : tue (la temporaire est relue mais son verdict n arrete plus : le remplacement est tente sur la temporaire substituee -- les octets du tiers sont ecrits, puis la sauvegarde remise -- au lieu d aucun geste)",
+          "restauration de la sauvegarde" in out or RESTAURE in out, out[-400:])
+
+    m_retour = mutant("retour-sans-controle-contenu", NDL_RETOUR_LUE, "        $lu = Temp-Lue $tmpRetour $rbTmpBytes\n        if ($false) { throw")
+    d, cfg = setup("m-retour-sans-controle-contenu", raw)
+    rc, out = run(module_args(d, raw, module_tier_avant_relecture(d, "retour")), tool=m_retour)
+    check("C61", "MUTANT retour-sans-controle-contenu : tue (la temporaire du retour arriere est relue mais son verdict n arrete plus : les octets du tiers sont remis dans web.config au lieu d aucun geste)",
+          read(cfg) == TIER and CAUSE_RETOUR in out, out[-400:])
+
+    m_bak = mutant("retour-sauvegarde-non-relue", NDL_RETOUR_BAK, "        if ($false) { throw")
+    d, cfg = setup("m-retour-sauvegarde-non-relue", raw)
+    rc, out = run(module_args(d, raw, module_tier(d, "retour-sauvegarde")), tool=m_bak)
+    check("C61", "MUTANT retour-sauvegarde-non-relue : tue (les octets du tiers, lus dans la sauvegarde substituee, sont remis dans web.config)",
+          read(cfg) == TIER and CAUSE_RETOUR in out, out[-400:])
+
+    m_ill = mutant("illisible-comme-identique", NDL_ILLISIBLE, "    try { $lu = Read-BytesAfterAttempt $p } catch { return 'identiques' }")
+    d, cfg = setup("m-illisible-comme-identique", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_tier(d, "pose-illisible")), tool=m_ill)
+    check("C61", "MUTANT illisible-comme-identique : tue (une temporaire illisible au retrait est traitee comme identique : la sortie ne dit plus « contenu non lisible » ; %d temporaire(s) restante(s))"
+          % len(tmps61(bdir)), NON_RETIRE_ILLISIBLE not in out and read(cfg) == raw, out[-400:])
+
+    # Les octets attendus ne servent qu au retrait d une temporaire que l execution laisse sur disque (son
+    # remplacement echoue) : sans eux, l outil garderait sa propre temporaire en la disant d un autre
+    # contenu. Deux temoins sur l outil non mute, puis les deux mutants sur les memes scenarios.
+    d, cfg = setup("c61-pose-echec-temporaire-retiree", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_remplacement_echoue(d)))
+    check("C61", "remplacement qui echoue (defaut injecte), aucune substitution : la temporaire de cette execution est retiree, sans ligne NON retire",
+          rc == 1 and read(cfg) == raw and tmps61(bdir) == [] and NON_RETIRE not in out, out[-500:])
+    d, cfg = setup("c61-retour-echec-temporaire-retiree", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_tier(d, "retour-echec")))
+    check("C61", "retour arriere dont le remplacement echoue (defaut injecte) : echec de restauration annonce, web.config au texte de la pose, la temporaire du retour arriere de cette execution est retiree, sans ligne NON retire",
+          rc == 1 and "ARRET INATTENDU" not in out and "RESTAURATION ECHOUEE : " in out and read(cfg) == new_raw
+          and tmps61(bdir) == [] and NON_RETIRE not in out, out[-500:])
+
+    m_octp = mutant("pose-bytes-non-notes", "    $script:TmpBytes = $newBytes\n", "    $script:TmpBytes = $null\n")
+    d, cfg = setup("m-pose-bytes-non-notes", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_remplacement_echoue(d)), tool=m_octp)
+    check("C61", "MUTANT pose-bytes-non-notes : tue (apres un remplacement qui echoue, l outil garde sa propre temporaire en la disant d un contenu different : %d temporaire(s) restante(s))" % len(tmps61(bdir)),
+          rc == 1 and len(tmps61(bdir)) == 1 and NON_RETIRE_DIFF in out, out[-400:])
+
+    m_octr = mutant("retour-bytes-non-notes", "        $script:TmpBytes = $rbTmpBytes\n", "        $script:TmpBytes = $null\n")
+    d, cfg = setup("m-retour-bytes-non-notes", raw)
+    bdir = os.path.join(d, "backup")
+    rc, out = run(module_args(d, raw, module_tier(d, "retour-echec")), tool=m_octr)
+    check("C61", "MUTANT retour-bytes-non-notes : tue (apres un remplacement du retour arriere qui echoue, l outil garde sa propre temporaire en la disant d un contenu different : %d temporaire(s) restante(s))" % len(tmps61(bdir)),
+          rc == 1 and len(tmps61(bdir)) == 1 and NON_RETIRE_DIFF in out, out[-400:])
+
+    m_cause = mutant("retour-echec-sans-cause", NDL_CAUSE, "        if ($false) {")
+    d, cfg = setup("m-retour-echec-sans-cause", raw)
+    rc, out = run(module_args(d, raw, module_tier(d, "retour-avant")), tool=m_cause)
+    check("C61", "MUTANT retour-echec-sans-cause : tue (l echec du retour arriere s affiche sans dire ce qui a ete lu)",
+          read(cfg) == TIER and CAUSE_RETOUR not in out, out[-400:])
+
     # ---------------- environnement herite degrade (joue seulement s il se presente) :
     # Get-Acl ou Set-Acl introuvable => refus avant lecture, rien d ecrit.
     if ctx == "degrade":
@@ -2361,7 +2666,8 @@ if __name__ == "__main__":
     n_c58 = 6 if reproduit else 0   # C58 : joues seulement si le temoin New-Item se reproduit sur l hote
     n_c59 = 10                     # C59 : defauts injectes seulement, joues sur tout hote Windows
     n_c60 = 4                      # C60 : libelles de la reussite retablies (refus x2, arret x2), defauts injectes seulement
-    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + n_c58 + n_c59 + n_c60 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2) ; 6 = C58 (relecture, tentative, arret, parent pretendu, refus x2) ; 7 = C59 (note du non lisible, sa ligne, sa place parmi les presents, refus « rien n a ete ecrit », attribution, lignes de l arret, lignes du refus) ; 4 = C60 (refus x2, arret x2)
+    n_c61 = 8                      # C61 : substitution d une temporaire ou de la sauvegarde (retrait, relecture avant remplacement x2, sauvegarde relue, illisible, octets attendus x2, cause de l echec), defauts injectes seulement
+    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + n_c58 + n_c59 + n_c60 + n_c61 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2) ; 6 = C58 (relecture, tentative, arret, parent pretendu, refus x2) ; 7 = C59 (note du non lisible, sa ligne, sa place parmi les presents, refus « rien n a ete ecrit », attribution, lignes de l arret, lignes du refus) ; 4 = C60 (refus x2, arret x2) ; 8 = C61 (retrait, relecture avant remplacement x2, sauvegarde relue, illisible, octets attendus x2, cause de l echec)
     assert n_mut_checks == nmut_total, "denominateur des mutants : %d tues-comptes pour %d attendus" % (n_mut_checks, nmut_total)
     groupes = {}
     for lab, k in kinds.items():

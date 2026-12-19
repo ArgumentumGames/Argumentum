@@ -69,6 +69,16 @@
   d une temporaire est verifie : "fichier temporaire retire" n est dit que si le fichier n est plus
   la ; s il reste (verrou, droits), une ligne "ATTENTION : fichier temporaire NON retire" le nomme et
   il rejoint les fichiers conserves.
+  Une temporaire (celle de la pose comme celle du retour arriere) est relue avant le remplacement qui
+  la consomme : si ses octets ne sont pas ceux que cette execution y a ecrits, ou ne se lisent pas,
+  aucun geste n est tente sur web.config (echec d ecriture annonce, fichier intact pour la pose). La
+  sauvegarde est relue et comparee a l original avant d etre remise. Au retrait, une temporaire dont
+  le contenu relu n est pas celui de cette execution n est pas retiree : sa ligne "ATTENTION :
+  fichier temporaire NON retire" dit ce qui a ete lu, et elle ne rejoint pas les fichiers de la pose.
+  Un tiers qui substitue la temporaire APRES la relecture et AVANT le remplacement fait ecrire des
+  octets non valides : la relecture qui suit le remplacement les voit et la sauvegarde est remise (le
+  retour arriere qui echoue dit ce qu il a lu). La fenetre entre la relecture et le geste n est pas
+  fermee par cet outil (reserve po-2023 du 19/12, 11:59Z ; mesure du 19/12, 19:10Z).
   Etat apres une tentative de remplacement (ecriture ou retour arriere) : le fichier est relu, avec au
   plus 5 nouvelles tentatives espaces de 500 ms (acces refuse ou verrou transitoire) ; tant que cette
   lecture n a pas reussi, un arret annonce ETAT INDETERMINE avec l adresse de la sauvegarde et celle du
@@ -104,6 +114,11 @@ $script:Written = 'non'
 $script:Bak = ''
 $script:Sddl = ''
 $script:Tmp = ''
+# Octets que cette execution a ecrits dans la temporaire dont $script:Tmp porte le chemin (pose : le
+# texte valide ; retour arriere : la sauvegarde relue). Ils sont notes AVANT le chemin. La temporaire
+# est relue par rapport a eux avant tout remplacement et avant tout retrait (reserve po-2023 du
+# 19/12, 11:59Z : le retrait verifiait un chemin attribue a l execution, pas un fichier).
+$script:TmpBytes = $null
 # Fichiers de la pose crees par CETTE execution et laisses en place (sauvegarde, descripteur d origine,
 # fiche de pose), et dossier de sauvegarde apparu pendant elle. Un refus ou un arret survenu apres la
 # premiere creation les nomme : "rien n a ete ecrit" n est vrai qu avant (contre-revue po-2023 du
@@ -272,6 +287,19 @@ function Echec-Creation([string]$quoi, [string]$p, [string]$err) {
     if (Test-Path -LiteralPath $p) { return ($quoi + ' non cree : nom deja pris par un fichier etranger (apparu entre le test et la creation), ni ecrase ni retire : ' + $err) }
     return ($quoi + ' non cree : rien cree (dossier non inscriptible ?) : ' + $err)
 }
+# Reserve po-2023 du 19/12, 11:59Z : le chemin a ete attribue a cette execution par sa creation
+# exclusive, mais un tiers peut substituer le fichier avant le retrait (reproduit le 19/12, 19:10Z :
+# le fichier substitue etait retire sans que la sortie le dise). Le retrait n a lieu que si la
+# temporaire relue porte encore les octets que cette execution y a ecrits ; sinon le fichier reste,
+# sa ligne dit ce qui a ete lu, et il ne rejoint pas les fichiers de la pose (cette execution n en a
+# pas ecrit le contenu, ou n a pas pu le lire). La relecture et le retrait ne sont pas un seul geste
+# du systeme : la fenetre entre les deux reste, et n est pas fermee par cet outil.
+function Temp-Lue([string]$p, [byte[]]$b) {
+    if ($null -eq $b) { return 'differents' }
+    try { $lu = Read-BytesAfterAttempt $p } catch { return 'illisible' }
+    if ([System.Convert]::ToBase64String($lu) -ceq [System.Convert]::ToBase64String($b)) { return 'identiques' }
+    return 'differents'
+}
 # Retrait d une temporaire (contre-lecture po-2023 du 18/12, 05:24Z) : le retrait est VERIFIE. La
 # ligne "fichier temporaire retire" n est dite que si le fichier n est plus la ; s il reste
 # (verrou, droits), il est nomme, ajoute aux fichiers conserves, et jamais oublie. Le trap annonce
@@ -279,6 +307,14 @@ function Echec-Creation([string]$quoi, [string]$p, [string]$err) {
 function Remove-Temp([string]$p, [switch]$Annoncer) {
     if (-not $p -or $script:Tmp -cne $p) { return }
     if (-not (Test-Path -LiteralPath $p)) { $script:Tmp = ''; return }
+    $lu = Temp-Lue $p $script:TmpBytes
+    if ($lu -cne 'identiques') {
+        $vu = 'contenu different de celui que cette execution y a ecrit'
+        if ($lu -ceq 'illisible') { $vu = 'contenu non lisible apres les essais de lecture' }
+        'ATTENTION : fichier temporaire NON retire (' + $vu + ') : ' + $p
+        $script:Tmp = ''
+        return
+    }
     Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $p) {
         'ATTENTION : fichier temporaire NON retire (toujours present apres le retrait) : ' + $p
@@ -607,13 +643,22 @@ try { New-FileText $poseFile ($poseTxt + "`r`n") } catch { $stepErr = $_.Excepti
 if ($stepErr) { Refuse ((Echec-Creation 'fiche de pose' $poseFile $stepErr) + ' | sauvegarde conservee : ' + $bak) 2 }
 'droits avant : ' + $desc0.RuleCount + ' entree(s) (' + $desc0.ExplicitCount + ' explicite(s)), proprietaire ' + $desc0.Owner + ', empreinte ' + $desc0.Sha256.Substring(0, 16)
 
-# La temporaire n est dite a cette execution (donc retirable) qu APRES sa creation exclusive reussie.
+# La temporaire n est dite a cette execution (donc retirable) qu APRES sa creation exclusive reussie,
+# et elle n est remplacante que si, relue juste avant, elle porte encore les octets valides : un
+# contenu different ou illisible arrete avant tout geste sur web.config (echec d ecriture annonce,
+# fichier intact). Un tiers qui substitue la temporaire APRES cette relecture fait ecrire dans
+# web.config des octets qui ne sont pas ceux valides : la relecture qui suit le remplacement les voit
+# (ECHEC) et la sauvegarde est remise (reserve po-2023 du 19/12).
+$script:TmpBytes = $null
 $script:Tmp = ''
 $writeErr = ''
 try {
     $tf = Open-NewFile $tmpPose
+    $script:TmpBytes = $newBytes
     $script:Tmp = $tmpPose
     try { $tf.Write($newBytes, 0, $newBytes.Length) } finally { $tf.Close() }
+    $lu = Temp-Lue $tmpPose $newBytes
+    if ($lu -cne 'identiques') { throw ('la temporaire relue avant le remplacement n a pas les octets valides (' + $lu + ') : remplacement non tente') }
     $script:Written = 'indetermine-pose'
     Invoke-FileReplacePreservingDescriptor -TempFile $tmpPose -Path $cfg -Descriptor0 $desc0
 } catch { $writeErr = $_.Exception.Message }
@@ -662,9 +707,17 @@ if (-not $contentOk -or -not $descOk) {
         # Meme regle pour la temporaire du retour arriere : le texte de la sauvegarde est lu AVANT la
         # creation exclusive, et la temporaire n est dite a cette execution qu une fois creee.
         $rbTmpBytes = [System.IO.File]::ReadAllBytes($bak)
+        # La sauvegarde est relue et comparee a l original AVANT d etre ecrite dans la temporaire (elle
+        # etait verifiee une seule fois, a sa creation) ; la temporaire du retour arriere est relue
+        # avant le remplacement, comme celle de la pose. Un contenu different ou illisible arrete avant
+        # tout geste sur web.config : rien n est remis a la place d un etat inconnu.
+        if ((ShaBytes $rbTmpBytes) -cne $origSha) { throw 'la sauvegarde relue avant le retour arriere n est pas identique a l original (fichier conserve, a ne pas utiliser pour un retour arriere) : remplacement non tente' }
         $tf = Open-NewFile $tmpRetour
+        $script:TmpBytes = $rbTmpBytes
         $script:Tmp = $tmpRetour
         try { $tf.Write($rbTmpBytes, 0, $rbTmpBytes.Length) } finally { $tf.Close() }
+        $lu = Temp-Lue $tmpRetour $rbTmpBytes
+        if ($lu -cne 'identiques') { throw ('la temporaire du retour arriere relue avant le remplacement n a pas les octets de la sauvegarde (' + $lu + ') : remplacement non tente') }
         $script:Written = 'indetermine-retour'
         Invoke-FileReplacePreservingDescriptor -TempFile $tmpRetour -Path $cfg -Descriptor0 $desc0
     } catch { $rbErr = $_.Exception.Message }
@@ -680,7 +733,13 @@ if (-not $contentOk -or -not $descOk) {
     ''
     if ($rbContent -and $rbDesc) { '=> web.config restaure : contenu et droits identiques a l original' }
     elseif ($rbContent) { 'ATTENTION : contenu restaure, MAIS les droits ne sont pas ceux d origine (ou ne se lisent plus) | descripteur d origine : ' + $sddlFile }
-    else { 'RESTAURATION ECHOUEE : ' + $rbErr }
+    else {
+        # Un remplacement tente sans erreur puis un contenu relu different : la ligne dit ce qui a ete
+        # lu (mesure du 19/12, 19:10Z : elle ne portait aucune cause).
+        $rbVu = $rbErr
+        if (-not $rbVu) { $rbVu = 'contenu relu apres le retour arriere different de l original (sha256 ' + (ShaBytes $rbBytes) + ' au lieu de ' + $origSha + ') ; sauvegarde conservee, a remettre a la main si elle est encore identique a l original' }
+        'RESTAURATION ECHOUEE : ' + $rbVu
+    }
     if (Kept-Files) { 'fichiers de la pose crees par cette execution et conserves : ' + (Kept-Files) }
     Kept-Dir
     'sauvegarde conservee : ' + $bak
