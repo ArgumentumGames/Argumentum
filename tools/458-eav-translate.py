@@ -53,9 +53,10 @@ TRANSLATABLE = {
     # The WYSIWYG body of 2sxc content items — admitted for #2472 (P24-112),
     # 18/12. The six pages whose French was rewritten (P24-95, W2-54b, W2-65)
     # carry their main text in this field, and the chain could not select one of
-    # them: an `--only` naming eight `|Text` rows of the pivot answered
-    # `selection: 0 rows` while admitting the seven `|Description` rows of the
-    # same regex. Their translations had only ever come from the site export and
+    # them: of the fifteen keys a pass named (`--only`, `--overwrite`), none of
+    # the eight `|Text` rows was selected while the seven `|Description` rows
+    # of the same regex were — `selection: 7 rows, 49 cells`, 0 of the 8. Their
+    # translations had only ever come from the site export and
     # from the hand-authored publication blocks (P23-36), never from this chain.
     # Measured the same day on the 679-record pivot: 45 `Text` rows (Content 29,
     # Video 7, Slide 9). Admitting the field adds to a pass without `--only`
@@ -112,7 +113,18 @@ NEVER = {"UrlKey", "Path", "Email", "Link", "Images", "AlbumThumbnail", "Image",
 # measured surface would need its own inverse controls).
 DEMO = re.compile(
     r"lorem|ipsum|dolor"
-    r"|\b(demo|example|sample|placeholder|cta)\b"
+    r"|\b(demo|example|sample|cta)\b"
+    # `placeholder` is NOT a demo marker when it is an HTML ATTRIBUTE NAME.
+    # Measured 19/12 over the pivot (counter-review of #2638): the filter fired
+    # on 42 rows of the translatable fields, and exactly one of them was hit
+    # inside a tag and nowhere else — `44088360|Text`, the newsletter form
+    # embedded in its own markup (5 763 c., `placeholder="EMAIL"`, already
+    # translated in 7 languages). Admitting `Text` had put it out of the
+    # chain's reach, `--only` notwithstanding, and counted it among the demos.
+    # The other 41 rows are hit in their prose and do not move. A `placeholder`
+    # followed by `=` is an attribute (`placeholder`, `data-placeholder`,
+    # `aria-placeholder`); the bare word in prose, any case, still excludes.
+    r"|\bplaceholder(?!\s*=)\b"
     r"|^\s*new (image|video)\s*$"
     r"|^edit this by clicking\b"
     r"|^\s*test\s*$"
@@ -852,6 +864,31 @@ def main():
         for keep in ("Le responsable du contenu des pages de ce site est l’association",
                      "Qui est le responsable du contenu des pages ?"):
             assert not DEMO.search(keep), f"DEMO wrongly excludes real content: {keep!r}"
+        # `placeholder` as an HTML ATTRIBUTE NAME is markup, not a demo marker
+        # (19/12, counter-review of #2638). Both polarities on the compiled regex —
+        # the attribute in its three spellings is kept, the bare word in prose is
+        # still dropped — and the selection on the real `select()`: with the old
+        # form the first three controls were red and this row never reached a todo.
+        for keep in ('<input name="EMAIL" type="text" placeholder="EMAIL" required="" />',
+                     '<div class="sib-form" data-placeholder="Votre nom"></div>',
+                     '<textarea aria-placeholder="Message"></textarea>'):
+            assert not DEMO.search(keep), f"DEMO wrongly excludes an attribute name: {keep!r}"
+        for drop in ("PLACEHOLDER", "Placeholder", "Le placeholder du formulaire"):
+            assert DEMO.search(drop), f"DEMO must still exclude the placeholder word: {drop!r}"
+        form = {"key": "N|Text", "app_id": "33", "content_type": "Content", "field": "Text",
+                "fr": '<div class="sib-form">\n<input type="text" name="EMAIL" placeholder="EMAIL" />'
+                      "\n</div>"}
+        assert len(select([form], set(), set(), ["en"], True)) == 1, \
+            "the newsletter form must be selectable: an attribute name is not a demo"
+        # … and on the real pivot, where it was measured: the newsletter form is
+        # the one row of the 42 the old form excluded with no hit in its prose.
+        # A registry that drops the row makes this fail on purpose: remove the
+        # control WITH the row, never before.
+        newsletter = [r for r in rows if (r.get("key") or "").startswith("44088360")
+                      and r.get("field") == "Text"]
+        assert len(newsletter) == 1, f"the pivot must carry the newsletter form once: {len(newsletter)}"
+        assert not DEMO.search(newsletter[0]["fr"]), \
+            "DEMO wrongly excludes the real newsletter form of the pivot"
         # Deliberately NOT pinned: `Test 2`, `Shortlink Test` (out-of-scope rows that
         # never reach a todo) — asserting they must be kept would freeze a choice as
         # if it were a requirement. The exact-value form matches only `Test`.
@@ -1536,7 +1573,8 @@ def main():
         print(f"self-test OK: round-trip content-identical (LF tree and CRLF checkout, "
               f"in-cell CRLF preserved), {len(rows)} rows, {len(todo)} to translate, "
               f"{stats.get('demo', 0)} demo rows excluded; URL rule accepts the own prefix and "
-              f"rejects a foreign one; DEMO anchored on 11 inverse controls; Text admitted and "
+              f"rejects a foreign one; DEMO anchored on 14 inverse controls, 3 of them HTML "
+              f"attribute names, the real newsletter form kept; Text admitted and "
               f"the demo legal page excluded on the real select; the 4 accounting "
               f"classes partition 6 fabricated answers; output-limit key per priced model "
               f"({len(PRICES)} models, {len(MAX_TOKENS_KEY)} on max_completion_tokens); a priced "
