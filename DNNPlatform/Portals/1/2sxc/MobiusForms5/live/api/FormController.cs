@@ -21,6 +21,11 @@ public class FormController : Custom.Hybrid.Api12
     // Pre-work: help the dictionary with the values uses case-insensitive key AccessLevel
     contactFormRequest = new Dictionary<string, object>(contactFormRequest, StringComparer.OrdinalIgnoreCase);
 
+    // 0.0. Pre-Check - anti-robot (issue #2642): decide BEFORE any mail leaves.
+    // A refused submission is still traced in SystemProtocol under the title "Refus anti-robot (<rule>)",
+    // so a visitor refused by mistake stays recoverable. Nothing else is saved, nothing is mailed.
+    var regleAntiRobot = CreateInstance("Parts/AntiRobot.cs").Verdict(contactFormRequest, AgentUtilisateur(), CmsContext.Module.Id);
+
     // 0. Pre-Check - validate recaptcha if enabled in the Content object (the form configuration)
     if(Content.Recaptcha ?? false) {
       Log.Add("checking Recaptcha");
@@ -49,12 +54,20 @@ public class FormController : Custom.Hybrid.Api12
     contactFormRequest.Add("RawData", CreateRawDataEntry(contactFormRequest));
     // add Title (if non given), in case the Content-Type would benefit of an automatic title
     var addTitle = !contactFormRequest.ContainsKey("Title");
-    if(addTitle) contactFormRequest.Add("Title", "Form " + DateTime.Now.ToString("s"));
+    if(regleAntiRobot != null) contactFormRequest["Title"] = "Refus anti-robot (" + regleAntiRobot + ") " + DateTime.Now.ToString("s");
+    else if(addTitle) contactFormRequest.Add("Title", "Form " + DateTime.Now.ToString("s"));
 
     // Automatically full-save each request into a system-protocol content-type
     // This helps to debug or find submissions in case something wasn't configured right
     Log.Add("Save data to SystemProtocol in case we ever need to see what was submitted");
     App.Data.Create("SystemProtocol", contactFormRequest);
+
+    // 1.0. Refused by the anti-robot guard (issue #2642): the trace above is kept, stop here.
+    // No entity in the workflow's content-type, no file, no mail; the client gets a 400.
+    if(regleAntiRobot != null) {
+      Log.Add("anti-robot: submission refused (" + regleAntiRobot + ")");
+      throw new HttpResponseException(System.Net.HttpStatusCode.BadRequest);
+    }
 
     // Add guid to identify entity after saving (because we need to find it afterwards)
     var guid = Guid.NewGuid();
@@ -106,6 +119,16 @@ public class FormController : Custom.Hybrid.Api12
     var data = new Dictionary<string, object>(formRequest, StringComparer.OrdinalIgnoreCase);
     data.Remove("Files");
     return Convert.Json.ToJson(data);
+  }
+
+  // User-Agent declared by the client (issue #2642)
+  private string AgentUtilisateur()
+  {
+    #if NETCOREAPP
+      return Request.HttpContext.Request.Headers["User-Agent"].ToString();
+    #else
+      return System.Web.HttpContext.Current.Request.UserAgent;
+    #endif
   }
 
   // helpers
