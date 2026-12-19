@@ -273,8 +273,8 @@
 #        (`python docs/corpus/rules-site-vs-cards.py --self-test`) : hors ligne,
 #        mutants sur un jeu d'essai en memoire, code de sortie 2 si un defaut
 #        n'est pas vu. Cable par P23-77.
-#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 28 cas + --self-test
-#        (14 mutants), ~3 s. Charge tools/136-p23-60-counts.py SANS connexion :
+#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 35 cas + --self-test
+#        (20 mutants), ~10 s. Charge tools/136-p23-60-counts.py SANS connexion :
 #        les six SELECT sont joues sur une base SQLite fictive (16 entites de
 #        l'app 60 : brouillon sous un GUID partage, dimension pendante, attribut
 #        et type supprimes, autre application, racine des cultures et ligne qui
@@ -282,6 +282,9 @@
 #        PAS execute ici. Attendues ecrites a la main, jamais par l'outil. Epingle
 #        les chiffres de l'export Fallacies commite que publie le plan P23-60
 #        (docs/dnn/136-p23-60-import-plan.md), l'origine de ses GUID comprise.
+#        Les cas 28 a 31 jouent aussi la commande pk (#2581) : chaque bloc des
+#        deux exports commites porte sa cle, egale a celle du CSV, et la jointure
+#        de chaque entite sur sa cle tient (les rangees du CSV lues ici).
 #        Condition d'execution documentee dans la docstring du fichier.
 #    23. tools/test_2173-recette-articles-production.py -- std-lib, OFFLINE. Charge
 #        docs/dnn-localization/2173-recette-articles-production.py (la recette des 7
@@ -619,6 +622,11 @@
 #        L'étape `--mutants` applique vingt-neuf mutants à une COPIE de l'outil HORS de tout
 #        dépôt (l'archive est copiée avec) et rejoue la suite : chaque garde de l'outil a
 #        son mutant, chaque mutant est tué par un cas qui n'exige PAS le dépôt réel.
+#        Depuis le 18/12 (grain 10), chaque mutant NOMME le cas qui doit le tuer (TUEURS) :
+#        la batterie lit les cas rouges dans le rapport unittest (STDERR, en-têtes
+#        « FAIL: <cas> » / « ERROR: <cas> ») et ne compte un mutant TUE que si le cas nommé
+#        est rouge ; un témoin (copie non mutée, hors dépôt) doit être vert avant tout
+#        classement. Une ligne « <mutant> : TUE par test_… » par mutant, comptée par le job.
 #        Le compte final est épinglé ICI (29/29). Câblé par P24-111 (#2572).
 #        Mode isolé (`-I`). Aucun fichier resx du dépôt n'est écrit.
 #    34. tools/2585-theme-example-text-guard.py + tools/test_2585-theme-example-text-guard.py
@@ -709,7 +717,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Typo portal contract (#2572, P24-111)
-        # 31 cas std-lib, hors ligne ; 29 mutants joues par --mutants (derniere etape).
+        # 31 cas std-lib, hors ligne ; 29 mutants joues par --mutants (derniere etape),
+        # chacun nomme le cas qui le tue (TUEURS) et un temoin non mute doit etre vert avant.
         # Le depot reel est lu en lecture seule ; les 8 fichiers resx ne sont pas ecrits.
         # Le rejeu blob a blob lit l'archive embarquee des octets d'avant
         # (tools/2572-p24-111-avant.tar.gz) et les blobs de HEAD : jamais l'arbre de
@@ -742,6 +751,9 @@ jobs:
         # ligne de rapport de la date cassee.
         # Le compte final est epingle ICI, hors de l'outil : un mutant ajoute ou retire
         # rougit ce pas, et la ligne s'update dans le meme commit.
+        # Chaque mutant NOMME le cas qui le tue (TUEURS dans la suite) : la ligne
+        # « <mutant> : TUE par test_… » n'est imprimee que si ce cas-la est rouge dans le
+        # rapport unittest (lu sur STDERR) ; un temoin non mute doit etre vert avant.
         shell: bash
         run: |
           python -I tools/test_2572-p24-111-typo-portal.py --mutants > mutants.log 2>&1
@@ -749,6 +761,7 @@ jobs:
           tail -3 mutants.log
           test $rc -eq 0
           grep -q "BATTERIE : 29 mutants joues, 29 tues" mutants.log
+          test "$(grep -c ' : TUE par test_' mutants.log)" -eq 29
 
 # --- slots 08-0b ---
 # --- slots 0c-0f ---

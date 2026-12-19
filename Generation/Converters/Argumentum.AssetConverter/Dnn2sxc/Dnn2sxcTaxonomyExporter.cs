@@ -43,6 +43,21 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         /// hiérarchie ; les autres attachent leurs traductions par Guid partagé).
         /// </summary>
         public List<Dnn2sxcCultureConfig> Cultures { get; set; } = new List<Dnn2sxcCultureConfig>();
+
+        /// <summary>
+        /// Nom de l'élément XML qui porte la clé de jointure vers la rangée CSV (#2581, P24-121) :
+        /// <c>Pk</c> pour Fallacy et Virtue, <c>ScenarioGuid</c> pour Scenario. Vide ⇒ aucune clé
+        /// n'est écrite (Rules garde son export inchangé).
+        /// </summary>
+        public string KeyFieldName { get; set; }
+
+        /// <summary>
+        /// Expression interpolée qui rend la clé (ex. <c>{fallacy.PK}</c>, <c>{virtue.Pk}</c>).
+        /// Vide avec <see cref="KeyFieldName"/> ⇒ pas de clé. Une clé vide ou le marqueur de vide
+        /// 2sxc n'écrit aucun élément — toute clé héritée du fichier d'import est effacée en tête :
+        /// le compte des clés la verra comme une clé manquante.
+        /// </summary>
+        public string KeyExpression { get; set; }
     }
 
     /// <summary>
@@ -66,6 +81,10 @@ namespace Argumentum.AssetConverter.Dnn2sxc
     {
         public static void Export(Dnn2sxcTaxonomyExportConfig config, IEnumerable<(string Path, object Entity)> rows)
         {
+            // La propriété qui porte la clé de jointure est résolue une seule fois, en tête : un
+            // KeyFieldName fautif échoue ici, avant tout travail, et non au premier bloc écrit.
+            var keyProperty = KeyProperty(config);
+
             var sexyContentSeralizer = new XmlSerializer(typeof(SexyContentData), new[] { typeof(Entity) });
             SexyContentData sexyContentData;
             if (!string.IsNullOrEmpty(config.ImportPath) && File.Exists(config.ImportPath))
@@ -81,6 +100,14 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                 // d'un export vide — la racine est créée depuis la rangée CSV "0".
                 sexyContentData = new SexyContentData { Entity = new List<Entity>() };
             }
+
+            // Clés héritées du fichier d'import (un export antérieur repris comme ImportPath en
+            // porte) : effacées avant toute écriture. L'export ne porte que les clés que le CSV de
+            // CETTE exécution porte. Sans cet effacement, un bloc dont la rangée CSV n'a plus de clé
+            // gardait la sienne — WriteKey n'écrit rien sur une clé vide — et un bloc d'import sans
+            // rangée CSV gardait de même la sienne : deux clés que plus aucune rangée ne portait,
+            // lues comme présentes par le compte des clés (signal po-2023 du 17/12, reproduit).
+            ClearKeys(sexyContentData, keyProperty);
 
             var masterCulture = config.Cultures[0].Culture;
             var translationCultures = config.Cultures.Skip(1).ToList();
@@ -201,6 +228,11 @@ namespace Argumentum.AssetConverter.Dnn2sxc
 
                 node.main.Language = masterCulture;
 
+                // La clé de jointure, lue une fois par rangée, est la même dans les huit cultures :
+                // une proposition qui lit le bloc d'une langue trouve la rangée CSV sans repli (#2581).
+                var rowKey = keyProperty == null ? string.Empty : KeyOf(config, row.Entity);
+                WriteKey(node.main, keyProperty, rowKey);
+
                 var lastDotIndex = localPath.LastIndexOf('.');
                 int familyNb;
                 if (lastDotIndex > -1)
@@ -257,6 +289,8 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                         translated.Description = PreferCsv(Evaluate(config.ContextKey, culture.DescriptionExpression, row.Entity), translated.Description);
                         translated.Example = PreferCsv(Evaluate(config.ContextKey, culture.ExampleExpression, row.Entity), translated.Example);
                     }
+
+                    WriteKey(translated, keyProperty, rowKey);
                 }
 
             }
@@ -280,6 +314,72 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         private static string Evaluate(string contextKey, string expression, object entity)
         {
             return expression.Interpolate(new Dictionary<string, object>() { { contextKey, entity } });
+        }
+
+        /// <summary>
+        /// La propriété texte de <see cref="Entity"/> qui porte la clé de jointure configurée
+        /// (#2581, P24-121), ou null quand la taxonomie n'en déclare pas (champ ou expression
+        /// absent). Résolue en tête d'export : un <c>KeyFieldName</c> fautif échoue avant tout travail.
+        /// </summary>
+        private static PropertyInfo KeyProperty(Dnn2sxcTaxonomyExportConfig config)
+        {
+            if (string.IsNullOrEmpty(config.KeyFieldName) || string.IsNullOrEmpty(config.KeyExpression))
+            {
+                return null;
+            }
+
+            var property = typeof(Entity).GetProperty(config.KeyFieldName, BindingFlags.Public | BindingFlags.Instance);
+            if (property == null || property.PropertyType != typeof(string)
+                || !property.CanWrite || property.GetIndexParameters().Length != 0)
+            {
+                throw new InvalidOperationException(
+                    $"Dnn2sxc : KeyFieldName « {config.KeyFieldName} » ne nomme aucune propriété texte de Entity");
+            }
+
+            return property;
+        }
+
+        /// <summary>
+        /// La clé de jointure d'une rangée. Pour une clé vide (ou le marqueur de vide 2sxc), la
+        /// valeur est vide et aucun élément n'est écrit — la clé héritée de l'import, s'il y en
+        /// avait une, a été effacée en tête (<see cref="ClearKeys"/>) : le compte des clés le verra
+        /// comme une clé manquante. Choix assumé — l'export n'a pas de canal de journal et ne signale pas
+        /// la clé qu'il omet ; `tools/136-p23-60-counts.py pk` la compte sur le fichier produit.
+        /// La valeur du CSV est écrite telle quelle, sans espace retiré : un lecteur qui en
+        /// retirerait lirait une clé que le CSV ne porte pas.
+        /// </summary>
+        private static string KeyOf(Dnn2sxcTaxonomyExportConfig config, object rowEntity)
+        {
+            var key = Evaluate(config.ContextKey, config.KeyExpression, rowEntity);
+            return string.IsNullOrEmpty(key) || key == EmptyMarker ? string.Empty : key;
+        }
+
+        /// <summary>Écrit la clé de la rangée sur un bloc, quand la taxonomie en déclare une.</summary>
+        private static void WriteKey(Entity entity, PropertyInfo keyProperty, string key)
+        {
+            if (keyProperty != null && !string.IsNullOrEmpty(key))
+            {
+                keyProperty.SetValue(entity, key);
+            }
+        }
+
+        /// <summary>
+        /// Remet à nul la clé de jointure de tous les blocs chargés — le sérialiseur n'émet aucun
+        /// élément nul. Seule la boucle CSV en réécrit, rangée par rangée : un bloc qu'elle ne
+        /// visite pas, ou dont la rangée n'a pas de clé, sort sans clé. Rien n'est touché quand la
+        /// taxonomie ne déclare pas de clé.
+        /// </summary>
+        private static void ClearKeys(SexyContentData data, PropertyInfo keyProperty)
+        {
+            if (keyProperty == null)
+            {
+                return;
+            }
+
+            foreach (var entity in data.Entity)
+            {
+                keyProperty.SetValue(entity, null);
+            }
         }
 
         /// <summary>
@@ -309,7 +409,8 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         /// </summary>
         private static readonly string[] IdentityMembers =
         {
-            nameof(Entity.Guid), nameof(Entity.Language), nameof(Entity.Parent), nameof(Entity.Type)
+            nameof(Entity.Guid), nameof(Entity.Language), nameof(Entity.Parent), nameof(Entity.Type),
+            nameof(Entity.Pk), nameof(Entity.ScenarioGuid)
         };
 
         /// <summary>

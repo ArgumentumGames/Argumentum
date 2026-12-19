@@ -76,6 +76,8 @@ namespace Argumentum.AssetConverter.Tests
 					ImportPath = importPath ?? ImportFixturePath,
 					ExportPath = exportPath,
 					Cultures = new Dnn2sxcConfig().Fallacies.Cultures,
+					KeyFieldName = "Pk",
+					KeyExpression = @"{fallacy.PK}",
 				},
 			};
 		}
