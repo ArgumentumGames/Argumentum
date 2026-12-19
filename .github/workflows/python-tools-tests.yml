@@ -936,7 +936,9 @@ jobs:
         # Banc hors ligne de tools/2634-w278-liens-owl.py (W2-78, #2634), point P3 de la revue du banc : std-lib seule, aucun reseau hors de 127.0.0.1 (un serveur local et jetable, pour voir qu une redirection n est PAS suivie), aucun artefact, git remplace par un faux, pages et fichiers lus dans une table stricte.
         # Chaque verification est jouee sur l outil sain (VERT attendu) puis sur une version mutee de la ligne qu elle regarde (ROUGE attendu) : un mutant qui SURVIT est NOMME (ligne FAIL mutant ... : SURVIT a ...) et met le banc a 1. Le code est CAPTURE puis rendu : un banc rouge rend le job rouge. Cable par P24-130 (po-2024), sur demande de la lane web2 (jeton sans portee workflow).
         # Commande de la fiche docs/ontology/2634-w278-liens-owl-servis-2026-12-18.md : -X utf8 (sortie en UTF-8 quel que soit l hote), -I (mode isole). Mesure Windows du 19/12 (Python 3.13.16) : BANC: 51/51 assertions OK | 10 verifications | mutants tues 41/41 | non distinguables sur cet hote : 0.
+        # Le bilan depend de l hote (os.linesep) : le pas imprime la version de l interprete du tir, pour que le journal nomme seul l instrument d une mesure.
         run: |
+          python --version
           python -X utf8 -I tools/test_2634-w278-liens-owl.py > banc.log 2>&1 && rc=0 || rc=$?
           cat banc.log
           test $rc -eq 0
