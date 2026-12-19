@@ -925,6 +925,79 @@ jobs:
         run: python -I tools/pin-arabic-fonts.py --check
 
 # --- slots 84-87 ---
+  w278-liens-owl-bench:
+    name: Served .owl links bench (#2634, W2-78, P24-130)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Served .owl links bench (#2634, W2-78, P24-130)
+        # Banc hors ligne de tools/2634-w278-liens-owl.py (W2-78, #2634), point P3 de la revue du banc : std-lib seule, aucun reseau hors de 127.0.0.1 (un serveur local et jetable, pour voir qu une redirection n est PAS suivie), aucun artefact, git remplace par un faux, pages et fichiers lus dans une table stricte.
+        # Chaque verification est jouee sur l outil sain (VERT attendu) puis sur une version mutee de la ligne qu elle regarde (ROUGE attendu) : un mutant qui SURVIT est NOMME (ligne FAIL mutant ... : SURVIT a ...) et met le banc a 1. Le code est CAPTURE puis rendu : un banc rouge rend le job rouge. Cable par P24-130 (po-2024), sur demande de la lane web2 (jeton sans portee workflow).
+        # Commande de la fiche docs/ontology/2634-w278-liens-owl-servis-2026-12-18.md : -X utf8 (sortie en UTF-8 quel que soit l hote), -I (mode isole). Mesure Windows du 19/12 (Python 3.13.16) : BANC: 51/51 assertions OK | 10 verifications | mutants tues 41/41 | non distinguables sur cet hote : 0.
+        # Le bilan depend de l hote (os.linesep) : le pas imprime la version de l interprete du tir, pour que le journal nomme seul l instrument d une mesure.
+        run: |
+          python --version
+          python -X utf8 -I tools/test_2634-w278-liens-owl.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+
+      - name: Bench summary of a Linux host, pinned (#2634, W2-78)
+        # Sur un hote a fins de ligne LF, newline=None la ou os.linesep vaut "\n" ne change rien : le banc declare le mutant crlf
+        # NON DISTINGUABLE (ligne INFO), ni compte ni credite tue. Attendu ici ; mesure le 19/12 sur Ubuntu 24.04 (WSL, Python 3.12.3),
+        # puis sur l image ubuntu-26.04 du runner (Python 3.14.4, tir 50454486235) - meme ligne des deux fois :
+        # BANC: 50/50 assertions OK | 10 verifications | mutants tues 40/41 | non distinguables sur cet hote : 1.
+        # Ce pas lit le BILAN du banc, jamais un compte recopie par le banc :
+        #   - la ligne existe et a la forme attendue, et tous les couples joues sont OK (le code 0 du pas precedent le dit ; ici il est NOMME) ;
+        #   - PLANCHERS, pas de comptes : au moins 10 verifications, au moins 41 mutants declares dont 40 tues. La lane qui fait vivre le banc
+        #     (web2) n a pas la portee workflow : un mutant ou une verification AJOUTE au banc ne rougit pas ce job ; un banc qui s effondre, si ;
+        #   - UN SEUL mutant non distinguable, et il s appelle crlf : la liste NON_DISTINGUABLES du banc est la seule voie d un vert silencieux
+        #     (un mutant y entre sans etre joue), elle est donc comptee deux fois -- dans le banc et ici -- et nommee.
+        # Scalaire de bloc : le bilan epingle porte « : «, qu un run: nu lit comme un mapping.
+        shell: bash
+        run: |
+          ligne=$(grep '^BANC: ' banc.log || true)
+          echo "${ligne:-ABSENT : le banc n a pas ecrit sa ligne de bilan}"
+          test -n "$ligne"
+          re='^BANC: ([0-9]+)/([0-9]+) assertions OK [|] ([0-9]+) verifications [|] mutants tues ([0-9]+)/([0-9]+) [|] non distinguables sur cet hote : ([0-9]+)$'
+          [[ "$ligne" =~ $re ]] || { echo "FORME INATTENDUE du bilan"; exit 1; }
+          echo "couples OK ${BASH_REMATCH[1]}/${BASH_REMATCH[2]} | verifications ${BASH_REMATCH[3]} (plancher 10) | mutants declares ${BASH_REMATCH[5]} (plancher 41), tues ${BASH_REMATCH[4]} (plancher 40) | non distinguables ${BASH_REMATCH[6]} (exactement 1 : crlf)"
+          test "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}"
+          test "${BASH_REMATCH[3]}" -ge 10
+          test "${BASH_REMATCH[5]}" -ge 41
+          test "${BASH_REMATCH[4]}" -ge 40
+          test "${BASH_REMATCH[6]}" -eq 1
+          grep -q "^INFO mutant crlf : NON DISTINGUABLE sur cet hote" banc.log
+          test "$(grep -c 'NON DISTINGUABLE sur cet hote' banc.log)" -eq 1
+
+      - name: Inverse control (#2634, W2-78) - a surviving mutant must turn the bench red
+        # Le temoin du cablage (P24-130) : le job rougit-il si un mutant SURVIT ? Sur une COPIE du banc et de l outil, hors de tout depot, la
+        # verification cible est privee de son seul cas qui tue suffixe-casse (l URL ecrite en majuscules, /d/ONTO.OWL) : l outil sain reste
+        # vert, le mutant SURVIT. Le banc doit le NOMMER, sortir 1, et nommer un seul survivant. Un banc affaibli qui reste vert rend CE pas
+        # rouge : le chemin rouge est joue sur l hote de la CI a chaque tir, pas suppose depuis la lecture du code de sortie.
+        # L ancre de l affaiblissement est exigee UNE FOIS dans la copie : une ancre qui a bouge ne laisse pas un temoin vert.
+        shell: bash
+        run: |
+          d=$(mktemp -d)
+          cp tools/2634-w278-liens-owl.py tools/test_2634-w278-liens-owl.py "$d"/
+          python -X utf8 -I - "$d/test_2634-w278-liens-owl.py" <<'PY'
+          import sys
+          p = sys.argv[1]
+          src = open(p, encoding="utf-8").read()
+          aiguille = '"argumentum_virtues.owl", "/d/ONTO.OWL"]'
+          n = src.count(aiguille)
+          assert n == 1, "ancre de l affaiblissement attendue une fois, lue %d fois" % n
+          open(p, "w", encoding="utf-8", newline="\n").write(src.replace(aiguille, '"argumentum_virtues.owl"]'))
+          print("copie du banc affaiblie : cible ne voit plus /d/ONTO.OWL")
+          PY
+          rc=0; python -X utf8 -I "$d/test_2634-w278-liens-owl.py" > rouge.log 2>&1 || rc=$?
+          grep -n -e '^FAIL mutant' -e '^BANC' rouge.log
+          echo "banc affaibli : exit=$rc (attendu 1)"
+          test $rc -eq 1
+          grep -q '^FAIL mutant suffixe-casse : SURVIT a cible' rouge.log
+          test "$(grep -c '^FAIL mutant .* : SURVIT a ' rouge.log)" -eq 1
+
 # --- slots 88-8b ---
 # --- slots 8c-8f ---
   p23-72-create-link-entities:
