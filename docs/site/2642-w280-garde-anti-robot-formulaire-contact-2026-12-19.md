@@ -51,7 +51,7 @@ Toute requête bien formée est donc enregistrée et expédie jusqu'à deux cour
 
 Mesures du 19/12 (12:09Z, 12:35Z, 12:39Z, 12:40Z ; lecture seule : trois fichiers de l'application servie, les en-têtes de la page d'accueil, le script public de Google). **Elles corrigient une lecture de web2, retirée** : le gabarit servi porte les deux classes (`class="app-mobius5-recaptcha recaptcha"`), donc le script trouve son élément — activer l'option ne bloque pas les envois pour un décalage de classe.
 
-**Ce que la pose demanderait** : la clef de site et la clef secrète dans les réglages de l'application (lues par `Settings.GoogleRecaptcha.SiteKey` et `.PrivateKey`), et l'option `Recaptcha` cochée sur la configuration du formulaire. Deux écritures dans l'application, aucun fichier, aucun recyclage. Retour arrière : décocher l'option.
+**Ce que la pose demanderait** : la clef de site et la clef secrète dans les réglages de l'application (lues par `Settings.GoogleRecaptcha.SiteKey` et `.PrivateKey` — aucun réglage n'en porte aujourd'hui), puis l'option `Recaptcha` cochée sur la configuration du formulaire, dans cet ordre : le gabarit lit la clef dès que l'option est cochée (**dérivé**). Deux écritures dans l'application, aucun fichier, aucun recyclage. Retour arrière : décocher l'option.
 
 **Ce que le code fait alors** (**lu**) :
 
