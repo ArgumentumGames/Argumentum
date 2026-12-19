@@ -362,4 +362,5 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `ab` | [`2634-w278-liens-owl-servis-2026-12-18.md`](2634-w278-liens-owl-servis-2026-12-18.md) | 2026-12-18 | `current` | Recensement des liens du site vers le .owl brut (128 pages, 6 cibles, 18/12 ; premiere lecture corrigee le meme jour) et proposition en forme fermee : (a) via l'index Pages, (a2) l'article AIF, (b) XSLT cote pipeline, (c) statu quo ; revue NanoClaw du 18/12 (banc seul change, 19/12 : mutant non distinguable selon l'hote, trois mutants et quatre fixtures de plus, mutant mal forme refuse — 51/51, 41 mutants). |
 <!-- grain-fiches:end -->
