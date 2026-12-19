@@ -112,12 +112,12 @@ Stdlib seule, hors ligne, sans artefact. Deux modes :
 
 ```
 python -I tools/test_2586-page-descriptions.py             # contrat → exit 0
-python -I tools/test_2586-page-descriptions.py --self-test # 20 mutants + témoin sain → exit 0
+python -I tools/test_2586-page-descriptions.py --self-test # 23 mutants + témoin sain → exit 0
 ```
 Résultats mesurés sur le registre final :
 ```
 contrat : VERT (5 routes x 8 langues, 40 cellules)
-auto-test : VERT (20 mutants + témoin sain)
+auto-test : VERT (23 mutants + témoin sain)
 ```
 
 Règles (chaque échec nomme sa règle) :
@@ -131,7 +131,15 @@ Règles (chaque échec nomme sa règle) :
 - `[fr-pin]` — les 5 sha256 `fr` ci-dessus (§ 2) ;
 - `[term]` — les termes du registre EAV relus dans `eav-content.csv` : titre du jeu porté par `/Règles` (verbe `en`, `pt`, `es`, `ar`, `fa`, `zh` ; `ru` exclu, fléchi), libellé « Print and Play » porté par `/Téléchargements` dans les 7 langues.
 
-L'auto-test joue 20 mutants (un par défaut injecté, chacun attendu rouge sur la règle nommée) plus un témoin sain qui doit rester vert.
+L'auto-test joue 23 mutants (un par défaut injecté, chacun attendu rouge sur la règle nommée) plus un témoin sain qui doit rester vert.
+
+### Révision du 19/12 — réponse à la contre-revue structurelle du 18/12 (CONCERNS, 0 P1 / 0 P2 / 3 P3)
+
+- **P3 1 (casse du titre en fr) — décision déclarée et épinglée.** La cellule `/Règles` fr écrit « … dont l’école des menteurs. » quand `Game Rule.Title` porte « L’école des menteurs ». C'est la typographie française du titre intégré en phrase : l’article initial d’un titre en casse de phrase passe en minuscule à l’intérieur de la phrase ; la majuscule vaut pour une position de titre. La règle 7 porte maintenant ce choix et le contrôle (règle 7, cas `fr`) ; **mutant M23** (« dont L’école ») : rouge sur `[term]`.
+- **P3 2 (deux clauses typographiques sans mutant) — corrigé.** Aucune cellule `fr` ne porte de guillemet, et retirer les deux clauses `«`/`»` de la règle 6 laissait l'auto-test vert (reproduit : M21 et M22 échouent sans elles). Deux mutants ajoutés, chacun portant **un seul** des deux défauts : **M21** (`«` suivi d’une espace simple), **M22** (espace simple avant `»`).
+- **P3 3 (unicité et N12 par égalité exacte) — déclaré, non élargi.** `[unique]` ne détecte que la copie exacte dans une langue ; `[n12]` ne compare qu'à l'égalité stricte. Suffisant pour le défaut mesuré (cinq sous-pages servant la même description) ; une comparaison approchée ou inter-langues serait une règle nouvelle, à ouvrir avec son propre défaut mesuré.
+- **Déclaré aussi** : la règle 6 ne contrôle ni l'espace simple **avant** `«` (asymétrie : 4 clauses — apostrophe droite, espace avant `:?!;`, après `«`, avant `»`) ni U+202F. Aucune cellule `fr` ne porte de guillemet ; la forme retenue est U+00A0 (relevé du registre EAV).
+- Mesuré le 19/12 : `contrat : VERT (5 routes x 8 langues, 40 cellules)` ; `auto-test : VERT (23 mutants + témoin sain)` ; sans les deux clauses `«»` : `ROUGE (2)` (M21, M22) ; sans le cas `fr` de la règle 7 : `ROUGE (1)` (M23). Le registre `page-descriptions.csv` n'est pas modifié par cette révision.
 
 ## 7. Ce qui n'est pas vérifié
 

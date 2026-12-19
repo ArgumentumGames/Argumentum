@@ -798,7 +798,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Page descriptions contract (#2586, P24-124)
-        # 40 cellules, 9 regles ; 20 mutants + temoin sain (--self-test), std-lib, hors ligne.
+        # 40 cellules, 9 regles ; 23 mutants + temoin sain (--self-test), std-lib, hors ligne.
         # Lit le depot courant : le registre est commite (docs/dnn-localization/page-descriptions.csv). Aucun reseau, aucun artefact.
         run: python -I tools/test_2586-page-descriptions.py && python -I tools/test_2586-page-descriptions.py --self-test
 

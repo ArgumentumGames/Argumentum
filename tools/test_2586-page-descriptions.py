@@ -34,6 +34,12 @@ CE QUI EST ÉPINGLÉ
          `eav-content.csv`, `Game Rule.Title`, le donne dans 6 langues (en, pt, es, ar, fa,
          zh). Le russe porte sa forme fléchie (« Школу лжецов ») : la sous-chaîne exacte n'y
          est pas, et la règle ne s'y applique pas ;
+       - en FR, le titre est intégré en phrase (« … dont l’école des menteurs. ») : l’article
+         initial d’un titre en casse de phrase passe en minuscule dans l’intérieur de phrase
+         (typographie française) — la majuscule de `Game Rule.Title` vaut pour la position
+         de titre, pas pour la phrase. Décision déclarée (19/12, contre-revue de la PR) et
+         épinglée par la règle 8 : la divergence de casse fr/registre est un choix, pas un
+         oubli ;
        - `/Téléchargements` porte le terme « Print and Play » des `Link.Title` du registre,
          dans les 7 langues (en/pt/es le gardent, ru/ar/fa/zh portent leur terme).
   8. L'EMPREINTE sha256[:16] des 5 cellules `fr` : une retouche d'un caractère rougit.
@@ -220,6 +226,13 @@ def check(registry_path, eav_path=EAV):
             if lang == "fr" and v == OLD_FR_SHARED:
                 problems.append(f"[n12] {key} fr : reprend l'ancienne description commune des sous-pages")
         if key == "/Règles":
+            # Décision déclarée (19/12) : en phrase, l'article initial du titre passe en
+            # minuscule — le « L » majuscule de Game Rule.Title vaut pour une position de
+            # titre. Épingle la casse pour qu'un futur retour à la majuscule change les
+            # deux ensemble, en connaissance de cause.
+            if "l’école des menteurs" not in r[HEADER.index("fr")]:
+                problems.append("[term] /Règles fr : le titre en phrase doit porter "
+                                "l’article initial en minuscule (« l’école des menteurs »)")
             for lang in TITLE_VERBATIM:
                 if title[lang] not in r[HEADER.index(lang)]:
                     problems.append(f"[term] /Règles {lang} : titre du registre absent ({title[lang]!r})")
@@ -308,6 +321,19 @@ def selftest():
             ("M18 terme Print and Play en russe", write_rows(set_cell("pnp-ru", "/Téléchargements", "ru", cell("/Téléchargements", "ru").replace("Распечатай и играй", "самостоятельной печати"))), "[term]"),
             ("M19 terme Print and Play en chinois", write_rows(set_cell("pnp-zh", "/Téléchargements", "zh", cell("/Téléchargements", "zh").replace("打印即玩", "即印即玩"))), "[term]"),
             ("M20 fr retouché d'un caractère", write_rows(set_cell("pin", "/Argumentation", "fr", cell("/Argumentation", "fr") + " ")), "[fr-pin]"),
+            # 19/12, contre-revue de la PR : les deux clauses « » de la règle 6 n'avaient
+            # pas de mutant (aucune cellule fr ne porte de guillemet). Le span ajouté ne
+            # porte qu'UN des deux défauts : « + espace simple, puis insécable avant »
+            # (M21) ; insécable après «, puis espace simple avant » (M22).
+            ("M21 espace simple après «", write_rows(set_cell("ouv", "/Actus", "fr",
+                                                             cell("/Actus", "fr") + " « X\u00a0»")), "[typo]"),
+            ("M22 espace simple avant »", write_rows(set_cell("ferm", "/Actus", "fr",
+                                                              cell("/Actus", "fr") + " «\u00a0X »")), "[typo]"),
+            # 19/12, contre-revue de la PR : la casse du titre intégré en phrase (règle 7,
+            # décision déclarée) — retour à la majuscule = rouge sur la règle qui l'épingle.
+            ("M23 titre majuscule en phrase", write_rows(set_cell("maj", "/Règles", "fr",
+                                                                  cell("/Règles", "fr").replace(
+                                                                      "dont l’école", "dont L’école"))), "[term]"),
         ]
         for name, mutant, expected in cases:
             run(name, mutant, expected)
@@ -323,7 +349,7 @@ def main():
         failures = selftest()
         for line in failures:
             print("FAIL", line)
-        print("auto-test :", "VERT (20 mutants + témoin sain)" if not failures else f"ROUGE ({len(failures)})")
+        print("auto-test :", "VERT (23 mutants + témoin sain)" if not failures else f"ROUGE ({len(failures)})")
         return 1 if failures else 0
     found = check(a.registry)
     for line in found:
