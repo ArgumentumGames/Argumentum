@@ -81,6 +81,17 @@ sauvegarde. La relecture qui jette et la creation interrompue sont toutes deux i
 naturelle ; celle de C58 depend de l hote) : C59 se joue sur tout hote Windows, sur un refus (sortie 2)
 comme sur un arret piege (sortie 1). Dix mutants, chacun tue par une assertion qui tient sur l outil
 (ou sa variante) non mute.
+C60 (reserve po-2023 du 18/12, 22:16Z) : apres un New-Item reussi, le premier parent manquant etait
+annonce « cree par cette execution » sur la seule base de son absence avant la tentative. Mesure du
+18/12, 23:58Z (Windows PowerShell 5.1 et PowerShell 7, dossiers synthetiques) : New-Item -ItemType
+Directory reussit sans erreur quand un tiers vient de creer le premier parent manquant, et refuse une
+cible deja presente (sans -Force). Les libelles de la reussite disent donc ce que l outil a vu -- absent
+avant la tentative, present apres -- et non qui a cree. La creation par un tiers est injectee dans le
+texte de l outil, juste avant son propre New-Item : d un parent (refus apres la sauvegarde, echec d
+ecriture annonce, arret piege : aucune ligne de dossier ne dit « cree par cette execution » ; celle du
+premier parent garde la borne, vraie dans les deux cas), puis de la cible elle-meme (la cmdlette refuse,
+l arret piege nomme les deux niveaux comme relus, jamais comme crees). Quatre mutants, chacun retablit
+un libelle de la 10e revision ; tue par une assertion qui tient sur l outil (ou sa variante) non mute.
 
 Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
 <racine du checkout>/.tmp/w277-bench-<horodatage>-<pid> (ignore par git ; la racine vient de
@@ -251,17 +262,25 @@ RIEN_ECRIT = "=> rien n a ete ecrit"
 CONSERVES = ("=> web.config non modifie (aucune tentative d ecriture sur lui) ; "
              "fichiers de la pose crees par cette execution et conserves :")
 LIGNE_CONSERVES = "fichiers de la pose crees par cette execution et conserves : "
-DIR_NEUF = "  (dossier de sauvegarde cree par cette execution)"
+DIR_NEUF = ("  (dossier de sauvegarde absent avant la tentative de creation de cette execution, "
+            "present apres son succes)")
 # 7e revision (contre-lecture po-2023 du 18/12, 05:24Z) : libelles de Echec-Creation et de Remove-Temp.
 CREATION_INACHEVEE = "fichier CREE par cette execution, ecriture inachevee"
 NOM_DEJA_PRIS = "nom deja pris par un fichier etranger"
 NON_RETIRE = "ATTENTION : fichier temporaire NON retire"
 FAUX_INACHEVEE = "FAUX-ECHEC : ecriture inachevee apres creation"
-# 8e revision (contre-lecture po-2023 du 18/12, 09:39Z) : le dossier de sauvegarde cree par l execution
+# 8e revision (contre-lecture po-2023 du 18/12, 09:39Z) : le dossier de sauvegarde apparu pendant l execution
 # est nomme par tout arret (piege, echec d ecriture annonce, retour arriere), comme il l etait par un refus.
-DIR_CONSERVE = "dossier de sauvegarde cree par cette execution et conserve : "
-PARENTS_MEME_GESTE = " | parents manquants crees par le meme geste, depuis : "
-PARENT_NEUF = "  (premier parent manquant cree par cette execution ; tout ce qui est cree est sous lui)"
+# 11e revision (reserve po-2023 du 18/12, 22:16Z) : ces libelles ne disent plus « cree par cette execution ».
+# Un retour sans erreur de New-Item ne l etablit pas : la cmdlette reussit aussi quand un tiers vient de
+# creer un parent manquant (mesure du 18/12, 23:58Z, Windows PowerShell 5.1 et PowerShell 7). Ils disent
+# ce que l outil a vu -- absent avant sa tentative, present apres -- et la borne « tout ce que ce geste a
+# cree est sous lui ». Dans les lignes du banc, un dossier « cree par l execution » est celui du scenario
+# (le banc joue seul dans son dossier et mesure le disque), jamais une citation de la sortie.
+DIR_CONSERVE = "dossier de sauvegarde absent avant la tentative de creation de cette execution et conserve : "
+PARENTS_MEME_GESTE = " | parents manquants avant la tentative, depuis : "
+PARENT_NEUF = ("  (premier parent absent avant la tentative de creation de cette execution ; "
+               "tout ce que ce geste a cree est sous lui)")
 FAUX_LECTURE = "FAUX-ECHEC : lecture du web.config apres la creation du dossier de sauvegarde"
 FAUX_ECRITURE_INTERNE = "FAUX-ECHEC : ecriture du fichier de la pose echouee apres sa creation"
 # 9e revision (contre-lecture po-2023 du 18/12, 15:24Z) : une creation de parents qui echoue apres en
@@ -1766,7 +1785,7 @@ if __name__ == "__main__":
                         "    if (-not $script:DirNew) { '" + DIR_CONSERVE + "le webroot'; return }\n")
     d, cfg = setup("m-dossier-pretendu-cree", raw)
     rc, out = run(module_args(d, raw, module_relecture_verrouillee(d)), tool=m_faux_dir)
-    check("C56", "MUTANT dossier-pretendu-cree : tue (arret piege, dossier de sauvegarde deja present : la sortie le dit cree par cette execution)",
+    check("C56", "MUTANT dossier-pretendu-cree : tue (arret piege, dossier de sauvegarde deja present : la sortie le dit absent avant la tentative et conserve)",
           rc == 1 and "ARRET INATTENDU (1) : " in out and DIR_CONSERVE in out, out[-500:])
 
     NDL_PARENTS_KEPT = "if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\\')) { $l += '"
@@ -1778,7 +1797,7 @@ if __name__ == "__main__":
         ("premier-parent-faux", mutant("premier-parent-faux", NDL_ANCRE, "$dirAnchor = Split-Path -Parent $bakNoSlash"),
          "l ancetre deja present est pris pour le parent immediate : aucun parent n est nomme alors que deux niveaux ont ete crees"),
         ("premier-parent-trop-haut", mutant("premier-parent-trop-haut", NDL_MARCHE, "while ($dirWalk) {"),
-         "la sortie nomme un dossier qui existait deja comme cree par cette execution"),
+         "la sortie nomme un dossier qui existait deja comme absent avant la tentative et garde"),
     ):
         d, cfg = setup("m-" + label, raw)
         bdir = os.path.join(d, "profond", "sauvegardes")
@@ -2124,6 +2143,129 @@ if __name__ == "__main__":
     check("C59", "MUTANT refus-sans-mention-creation-interrompue : tue (refus : la ligne du niveau non lisible est la, sans la mention qui dit que la creation a ete interrompue avant tout fichier)",
           rc == 2 and NIVEAU_ILLISIBLE in out and PARENT_SEUL.strip() not in out and len(niveaux(out)) == 1, out[-500:])
 
+    # ---------------- C60 : apres un New-Item reussi, qui a cree le premier parent manquant ? (reserve
+    # po-2023 du 18/12, 22:16Z, sur l outil de la 10e revision). Il etait annonce « cree par cette execution »
+    # sur la seule base de son absence avant la tentative. Mesure du 18/12, 23:58Z (Windows PowerShell 5.1
+    # et PowerShell 7, dossiers synthetiques) : New-Item -ItemType Directory reussit sans erreur quand un
+    # tiers vient de creer le premier parent manquant ; il refuse une cible deja presente (sans -Force).
+    # Les libelles de la reussite disent donc ce que l outil a vu -- absent avant la tentative, present
+    # apres --, non qui a cree. Ici la creation par un tiers est injectee dans le texte de l outil, juste
+    # avant son propre New-Item : le banc SAIT que ce niveau n a pas ete cree par l execution, et la
+    # sortie ne peut pas le savoir. Aucun de ces scenarios n a de cause naturelle constructible (un tiers
+    # creant un dossier dans la milliseconde entre deux lignes) : ils sont injectes ; les assertions qui
+    # les tuent tiennent sur l outil non mute, ou son variant a defaut injecte, sans la creation par un tiers.
+    NDL_CREATION_60 = "    New-Item -ItemType Directory -Path $BackupDir | Out-Null\n"
+    TIERS_PARENT_60 = ("    New-Item -ItemType Directory -Path $script:DirNiveaux[0] | Out-Null  # banc : un tiers cree le premier niveau qui manquait\n"
+                       + NDL_CREATION_60)
+    TIERS_CIBLE_60 = ("    New-Item -ItemType Directory -Path $bakNoSlash | Out-Null  # banc : un tiers cree le dossier de sauvegarde lui-meme\n"
+                      + NDL_CREATION_60)
+    # Libelles de la 10e revision : une attribution que le retour sans erreur de New-Item n etablit pas.
+    VIEUX_60 = {
+        "refus-dossier": "  (dossier de sauvegarde cree par cette execution)",
+        "refus-parent": "  (premier parent manquant cree par cette execution ; tout ce qui est cree est sous lui)",
+        "arret-dossier": "dossier de sauvegarde cree par cette execution et conserve : ",
+        "arret-parents": " | parents manquants crees par le meme geste, depuis : ",
+    }
+    NEUF_60 = {
+        "refus-dossier": DIR_NEUF,
+        "refus-parent": PARENT_NEUF,
+        "arret-dossier": DIR_CONSERVE,
+        "arret-parents": PARENTS_MEME_GESTE,
+    }
+    for k in VIEUX_60:
+        assert tool_txt.count(NEUF_60[k]) == 1 and tool_txt.count(VIEUX_60[k]) == 0, "libelle %s : %d / %d" % (
+            k, tool_txt.count(NEUF_60[k]), tool_txt.count(VIEUX_60[k]))
+
+    def attributions(out):
+        """Mots de la 10e revision par lesquels la sortie disait un dossier cree par cette execution."""
+        return [k for k, v in VIEUX_60.items() if v in out]
+
+    DEUX_60 = os.path.join("profond", "sauvegardes")
+
+    # (1) Un tiers cree le premier parent, puis refus apres la sauvegarde (defaut d empreinte injecte).
+    v60 = mutant_multi("c60-tiers-parent-refus", [(NDL_EMPREINTE, FAUSSEE), (NDL_CREATION_60, TIERS_PARENT_60)])
+    d, cfg = setup("c60-tiers-parent-refus", raw)
+    bdir = os.path.join(d, DEUX_60)
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=v60)
+    neufs = sorted(os.listdir(bdir)) if os.path.isdir(bdir) else []
+    check("C60", "un tiers a cree le premier parent avant le geste de l outil, refus apres la sauvegarde (defauts injectes) : sortie 2 ; le dossier de sauvegarde ne contient que la sauvegarde ; fichier intact",
+          rc == 2 and EMPREINTE in out and len(neufs) == 1 and neufs[0].endswith(".bak") and read(cfg) == raw, str(neufs) + " :: " + out[-400:])
+    check("C60", "un tiers a cree le premier parent : le pied nomme la sauvegarde, le dossier de sauvegarde, puis ce niveau -- absent avant la tentative, present apres -- et AUCUNE ligne de dossier ne dit « cree par cette execution » (%s)"
+          % attributions(out),
+          rc == 2 and CONSERVES in out
+          and annonces(out) == ordre_pose(bdir, neufs) + [bdir + DIR_NEUF, os.path.join(d, "profond") + PARENT_NEUF]
+          and attributions(out) == [], "%s :: %s" % (str(annonces(out))[-600:], out[-300:]))
+    check("C60", "un tiers a cree le premier parent : la ligne de ce niveau garde la borne « tout ce que ce geste a cree est sous lui » -- vraie dans les deux cas -- et le disque la confirme (rien hors de ce niveau)",
+          os.path.join(d, "profond") + PARENT_NEUF in annonces(out)
+          and sorted(f for f in os.listdir(d) if not f.endswith(".ps1")) == ["backup", "profond", "root"]
+          and os.listdir(os.path.join(d, "profond")) == ["sauvegardes"], str(sorted(os.listdir(d))))
+
+    # (2) Meme tiers, echec d ecriture annonce (sortie 1, garde reelle : module de banc).
+    v60 = mutant("c60-tiers-parent-echec-ecriture", NDL_CREATION_60, TIERS_PARENT_60)
+    d, cfg = setup("c60-tiers-parent-echec-ecriture", raw)
+    bdir = os.path.join(d, DEUX_60)
+    a60 = module_args(d, raw, module_remplacement_echoue(d))
+    set_opt(a60, "-BackupDir", bdir)
+    rc, out = run(a60, tool=v60)
+    ldir = [l for l in out.splitlines() if DIR_CONSERVE in l]
+    check("C60", "un tiers a cree le premier parent, echec d ecriture annonce (outil non mute hors injection) : sortie 1 sans arret piege ; les 3 fichiers de la pose sont nommes, PUIS le dossier -- absent avant la tentative, conserve -- et ce niveau comme premier qui manquait ; AUCUNE ligne ne dit « cree par cette execution » (%s)"
+          % attributions(out),
+          rc == 1 and "ARRET INATTENDU" not in out and "ECHEC d ecriture : " in out and read(cfg) == raw
+          and len(poses(bdir)) == 3 and ldir == [DIR_CONSERVE + bdir + PARENTS_MEME_GESTE + os.path.join(d, "profond")]
+          and attributions(out) == [], "%s :: %s" % (str(ldir)[-400:], out[-400:]))
+
+    # (3) Meme tiers, arret piege entre le dossier et le premier fichier (lecture remplacee par un jet).
+    v60 = mutant_multi("c60-tiers-parent-arret-piege", [(NDL_LECTURE, JET_LECTURE), (NDL_CREATION_60, TIERS_PARENT_60)])
+    d, cfg = setup("c60-tiers-parent-arret-piege", raw)
+    bdir = os.path.join(d, DEUX_60)
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=v60)
+    ldir = [l for l in out.splitlines() if DIR_CONSERVE in l]
+    check("C60", "un tiers a cree le premier parent, arret piege APRES le dossier et AVANT le premier fichier (defauts injectes) : sortie 1 ; la sortie nomme le dossier -- absent avant la tentative, conserve -- et ce niveau comme premier qui manquait ; AUCUNE ligne ne dit « cree par cette execution » (%s)"
+          % attributions(out),
+          rc == 1 and "ARRET INATTENDU (1) : " in out and os.path.isdir(bdir) and os.listdir(bdir) == []
+          and ldir == [DIR_CONSERVE + bdir + PARENTS_MEME_GESTE + os.path.join(d, "profond")]
+          and attributions(out) == [], "%s :: %s" % (str(ldir)[-400:], out[-400:]))
+
+    # (4) Un tiers cree le dossier de sauvegarde lui-meme : la cmdlette refuse une cible deja presente,
+    # l outil s arrete piege et nomme les deux niveaux comme RELUS, jamais comme crees.
+    v60 = mutant("c60-tiers-cible-arret-piege", NDL_CREATION_60, TIERS_CIBLE_60)
+    d, cfg = setup("c60-tiers-cible-arret-piege", raw)
+    bdir = os.path.join(d, DEUX_60)
+    rc, out = run(apply_args(d, raw, backup=bdir), tool=v60)
+    check("C60", "un tiers a cree le dossier de sauvegarde lui-meme avant le geste de l outil (defaut injecte) : la cmdlette refuse, sortie 1, ARRET INATTENDU ; web.config non modifie, aucun fichier de la pose, dossier vide",
+          rc == 1 and "ARRET INATTENDU (1) : " in out and "=> web.config non modifie" in out and read(cfg) == raw
+          and os.path.isdir(bdir) and os.listdir(bdir) == [], out[-700:])
+    check("C60", "un tiers a cree le dossier de sauvegarde lui-meme : l arret nomme les deux niveaux UNE fois chacun, comme absents avant la tentative et dossiers au moment de la lecture ; ni « cree par cette execution », ni l en-tete « fichiers de la pose crees » au-dessus d eux (%s)"
+          % attributions(out),
+          niveaux(out) == [NIVEAU_LU + os.path.join(d, "profond") + PARENT_SEUL, NIVEAU_LU + bdir + PARENT_SEUL]
+          and attributions(out) == [] and DIR_CONSERVE not in out and CONSERVES not in out and RIEN_ECRIT not in out,
+          "%s :: %s" % (str(niveaux(out))[-500:], out[-500:]))
+
+    # Quatre mutants : chacun retablit un libelle de la 10e revision ; tue par une assertion qui tient sur
+    # l outil (ou son variant a defaut injecte) non mute, dans le scenario ou un tiers a cree le niveau.
+    for label, cle, scenario in (
+        ("refus-dossier-attribue", "refus-dossier", "refus"),
+        ("refus-parent-attribue", "refus-parent", "refus"),
+        ("arret-dossier-attribue", "arret-dossier", "echec"),
+        ("arret-parents-attribue", "arret-parents", "echec"),
+    ):
+        m60 = mutant_multi(label, [(NDL_CREATION_60, TIERS_PARENT_60), (NEUF_60[cle], VIEUX_60[cle])]
+                           + ([(NDL_EMPREINTE, FAUSSEE)] if scenario == "refus" else []))
+        d, cfg = setup("m-" + label, raw)
+        bdir = os.path.join(d, DEUX_60)
+        if scenario == "refus":
+            rc, out = run(apply_args(d, raw, backup=bdir), tool=m60)
+            atteint = rc == 2 and EMPREINTE in out
+        else:
+            a60 = module_args(d, raw, module_remplacement_echoue(d))
+            set_opt(a60, "-BackupDir", bdir)
+            rc, out = run(a60, tool=m60)
+            atteint = rc == 1 and "ECHEC d ecriture : " in out
+        check("C60", "MUTANT %s : tue (%s apres la sauvegarde, un tiers ayant cree le premier parent : la sortie dit de nouveau un dossier cree par cette execution)"
+              % (label, "refus" if scenario == "refus" else "echec d ecriture annonce"),
+              atteint and cle in attributions(out) and os.path.isdir(os.path.join(d, "profond")),
+              "attributions vues : %s :: %s" % (attributions(out), out[-400:]))
+
     # ---------------- environnement herite degrade (joue seulement s il se presente) :
     # Get-Acl ou Set-Acl introuvable => refus avant lecture, rien d ecrit.
     if ctx == "degrade":
@@ -2218,7 +2360,8 @@ if __name__ == "__main__":
     nmut = sum(1 for _, n, ok, _ in results if n.startswith("MUTANT") and ": tue (" in n and ok)
     n_c58 = 6 if reproduit else 0   # C58 : joues seulement si le temoin New-Item se reproduit sur l hote
     n_c59 = 10                     # C59 : defauts injectes seulement, joues sur tout hote Windows
-    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + n_c58 + n_c59 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2) ; 6 = C58 (relecture, tentative, arret, parent pretendu, refus x2) ; 7 = C59 (note du non lisible, sa ligne, sa place parmi les presents, refus « rien n a ete ecrit », attribution, lignes de l arret, lignes du refus)
+    n_c60 = 4                      # C60 : libelles de la reussite retablies (refus x2, arret x2), defauts injectes seulement
+    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + n_c58 + n_c59 + n_c60 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2) ; 6 = C58 (relecture, tentative, arret, parent pretendu, refus x2) ; 7 = C59 (note du non lisible, sa ligne, sa place parmi les presents, refus « rien n a ete ecrit », attribution, lignes de l arret, lignes du refus) ; 4 = C60 (refus x2, arret x2)
     assert n_mut_checks == nmut_total, "denominateur des mutants : %d tues-comptes pour %d attendus" % (n_mut_checks, nmut_total)
     groupes = {}
     for lab, k in kinds.items():

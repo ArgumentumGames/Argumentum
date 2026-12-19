@@ -48,10 +48,14 @@
   La ligne "=> rien n a ete ecrit" n est affirmee que si cette execution n a rien cree. Apres la premiere
   creation (sauvegarde, descripteur d origine, fiche de pose ; dossier de sauvegarde neuf), un refus
   dit "web.config non modifie (aucune tentative d ecriture sur lui)" et nomme un par un les fichiers
-  et le dossier crees et conserves ; tout arret (sortie 1) et tout echec d ecriture les nomment de
+  crees et conserves, puis le dossier de sauvegarde neuf ; tout arret (sortie 1) et tout echec d ecriture les nomment de
   meme. S il a fallu creer des parents manquants du dossier de sauvegarde, le premier d entre eux est
-  nomme aussi (tout ce qui a ete cree est sous lui) ; un dossier qui existait deja n est jamais dit
-  cree par cette execution.
+  nomme aussi (tout ce qui a ete cree est sous lui) ; un dossier qui existait deja n est jamais nomme.
+  Pour le dossier de sauvegarde et ce premier parent, la ligne dit ce que l outil a vu -- absent
+  avant sa tentative de creation, present apres le retour sans erreur de New-Item --, non qui l a
+  cree : New-Item reussit sans erreur aussi quand un tiers vient de creer un parent manquant (mesure
+  du 18/12, 23:58Z). Seuls les fichiers de la pose sont dits crees par cette execution (creation
+  exclusive).
   Une creation de ces parents qui echoue apres en avoir cree un ou plusieurs les laisse sur disque
   alors que le dossier de sauvegarde lui-meme n existe pas (mesure du 18/12 : New-Item cree le premier
   niveau puis echoue sur un chemin de 300 caracteres) : tout arret les nomme un par un, et un refus
@@ -101,13 +105,18 @@ $script:Bak = ''
 $script:Sddl = ''
 $script:Tmp = ''
 # Fichiers de la pose crees par CETTE execution et laisses en place (sauvegarde, descripteur d origine,
-# fiche de pose), et dossier de sauvegarde cree par elle. Un refus ou un arret survenu apres la premiere
-# creation les nomme : "rien n a ete ecrit" n est vrai qu avant (contre-revue po-2023 du 17/12, 22:26Z :
-# un refus survenu apres la sauvegarde l affirmait encore).
+# fiche de pose), et dossier de sauvegarde apparu pendant elle. Un refus ou un arret survenu apres la
+# premiere creation les nomme : "rien n a ete ecrit" n est vrai qu avant (contre-revue po-2023 du
+# 17/12, 22:26Z : un refus survenu apres la sauvegarde l affirmait encore).
 $script:PoseFiles = @()
+# Dossier de sauvegarde absent a la lecture qui precede la tentative de creation et present apres le
+# retour sans erreur de New-Item. Ce n est pas une note de creation par cette execution : la cmdlette
+# reussit sans erreur aussi quand un tiers a cree un parent manquant entre les deux gestes (mesure du
+# 18/12, 23:58Z ; reserve po-2023 du 18/12, 22:16Z). Les sorties disent donc l absence vue avant et
+# la presence vue apres, jamais qui a cree.
 $script:DirNew = ''
-# Premier dossier cree par cette execution quand -BackupDir avait des parents manquants (egal au
-# dossier de sauvegarde si son parent existait deja).
+# Premier des niveaux qui manquaient avant la tentative (egal au dossier de sauvegarde si son parent
+# existait deja) : tout ce que le geste a cree est sous lui.
 $script:DirNewTop = ''
 # Niveaux manquants du dossier de sauvegarde, du premier sous l ancetre deja present jusqu a -BackupDir,
 # notes AVANT la tentative de creation (aucun n est un dossier a cet instant). New-Item les cree tous
@@ -227,8 +236,8 @@ function Refuse([string]$msg, [int]$code = 2) {
         '=> web.config non modifie (aucune tentative d ecriture sur lui) ; fichiers de la pose crees par cette execution et conserves :'
         foreach ($g in $gardes) { '   ' + $g }
         if ($script:DirNew) {
-            '   ' + $script:DirNew + '  (dossier de sauvegarde cree par cette execution)'
-            if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\')) { '   ' + $script:DirNewTop + '  (premier parent manquant cree par cette execution ; tout ce qui est cree est sous lui)' }
+            '   ' + $script:DirNew + '  (dossier de sauvegarde absent avant la tentative de creation de cette execution, present apres son succes)'
+            if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\')) { '   ' + $script:DirNewTop + '  (premier parent absent avant la tentative de creation de cette execution ; tout ce que ce geste a cree est sous lui)' }
         }
     }
     exit $code
@@ -237,15 +246,19 @@ function Kept-Files { return ((@($script:PoseFiles) -join ' ; ')) }
 # Ligne du dossier de sauvegarde cree par cette execution (contre-lecture po-2023 du 18/12, 09:39Z :
 # le refus le nommait, l arret piege et les deux sorties 1 non -- un arret survenu apres la creation
 # du dossier et avant le premier fichier le laissait neuf sans le dire). Rien n est dit d un dossier
-# qui existait deja. S il a fallu creer des parents manquants, le premier d entre eux est nomme.
+# qui existait deja. S il manquait des parents, le premier d entre eux est nomme. Les deux lignes
+# disent l absence vue avant la tentative et la presence vue apres, jamais qui a cree : un retour sans
+# erreur de New-Item n etablit pas la creation par cette execution (reserve po-2023 du 18/12, 22:16Z ;
+# mesure du meme jour, 23:58Z). La borne "tout ce que ce geste a cree est sous lui" tient dans tous
+# les cas : ce niveau est le premier qui manquait sous l ancetre deja present.
 function Kept-Dir {
     if (-not $script:DirNew) {
         # Creation interrompue : les niveaux apparus sont nommes un par un (relus sur le disque).
         Lignes-Partiels-Dir (Partiels-Dir)
         return
     }
-    $l = 'dossier de sauvegarde cree par cette execution et conserve : ' + $script:DirNew
-    if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\')) { $l += ' | parents manquants crees par le meme geste, depuis : ' + $script:DirNewTop }
+    $l = 'dossier de sauvegarde absent avant la tentative de creation de cette execution et conserve : ' + $script:DirNew
+    if ($script:DirNewTop -and $script:DirNewTop -ine $script:DirNew.TrimEnd('\')) { $l += ' | parents manquants avant la tentative, depuis : ' + $script:DirNewTop }
     $l
 }
 # Message d un echec de creation d un fichier de la pose (contre-lecture po-2023 du 18/12, 05:24Z).
@@ -531,15 +544,18 @@ if (-not $dirExisted) {
     # tout ce qui manque entre cet ancetre et -BackupDir.
     $dirAnchor = $bakNoSlash
     while ($dirAnchor -and -not (Test-Path -LiteralPath $dirAnchor -PathType Container)) { $dirAnchor = Split-Path -Parent $dirAnchor }
-    # Niveaux que New-Item va creer, du premier sous l ancetre jusqu a -BackupDir, notes avant la tentative.
+    # Niveaux qui manquent, du premier sous l ancetre jusqu a -BackupDir, notes avant la tentative.
     $dirNiv = $bakNoSlash
     while ($dirNiv -and $dirNiv -ine $dirAnchor) { $script:DirNiveaux = @($dirNiv) + $script:DirNiveaux; $dirNiv = Split-Path -Parent $dirNiv }
     $script:DirTente = $true
+    # Un retour sans erreur de cette cmdlette ne dit pas qui a cree les niveaux : elle reussit aussi si
+    # un tiers vient de creer un parent manquant (mesure du 18/12, 23:58Z). Elle refuse une cible deja
+    # presente (sans -Force) : l arret piege qui suit nomme alors les niveaux relus (creation interrompue).
     New-Item -ItemType Directory -Path $BackupDir | Out-Null
 }
 if (-not (Test-Path -LiteralPath $BackupDir -PathType Container)) { Refuse '-BackupDir n est pas un dossier' 2 }
 if (-not $dirExisted) { $script:DirNew = $BackupDir }
-# Le plus haut des dossiers crees (egal au dossier de sauvegarde si son parent existait) : tout ce
+# Le premier des niveaux qui manquaient (egal au dossier de sauvegarde si son parent existait) : tout ce
 # que le geste a cree est sous lui.
 if ($script:DirNew) {
     $script:DirNewTop = $BackupDir.TrimEnd('\')
