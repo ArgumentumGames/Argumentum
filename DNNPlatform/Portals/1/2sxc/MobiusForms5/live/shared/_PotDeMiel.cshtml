@@ -1,0 +1,11 @@
+@inherits Custom.Hybrid.Razor12
+@{
+  // W2-80 (issue #2642) -- decoy field ("honeypot"): never shown, never filled by a visitor.
+  // A tool that fills every field of the form fills it too, and api/FormController.cs then
+  // refuses the submission. The name is composed like the one of shared/_Terms.cshtml;
+  // tools/test_2642-w280-garde-anti-robot.py checks that it matches AntiRobotRegles.PrefixeDuLeurre.
+  var nom = "Website-" + CmsContext.Module.Id;
+}
+<div style="position:absolute;left:-10000px;top:-10000px;" aria-hidden="true">
+  <input type="text" id="@nom" name="@nom" value="" tabindex="-1" autocomplete="off">
+</div>
