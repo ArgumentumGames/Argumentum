@@ -498,7 +498,8 @@ def poser(plan, journal, simuler_arret=None, lecteur_dacls=lire_dacls):
     for ecart in trac["ecarts"]:
         print("  ECART : %s" % ecart)
     print("TEMOIN DE POSE a jouer tout de suite (hors outil, voir la fiche) : la page du formulaire repond 200 "
-          "et porte le champ leurre ; un envoi dont le leurre est rempli recoit 400. Sinon : retour-arriere.")
+          "et porte le champ leurre ; un envoi dont le leurre est rempli recoit 400 SANS corps et laisse une trace "
+          "\"Refus anti-robot\", aucune entite. Un 400 AVEC un corps est le defaut actuel, pas un refus : retour-arriere.")
     return 0 if not trac["ecarts"] else 2
 
 
