@@ -945,7 +945,8 @@ jobs:
 
       - name: Bench summary of a Linux host, pinned (#2634, W2-78)
         # Sur un hote a fins de ligne LF, newline=None la ou os.linesep vaut "\n" ne change rien : le banc declare le mutant crlf
-        # NON DISTINGUABLE (ligne INFO), ni compte ni credite tue. Attendu ici, mesure le 19/12 sur Ubuntu 24.04 (WSL, Python 3.12.3) :
+        # NON DISTINGUABLE (ligne INFO), ni compte ni credite tue. Attendu ici ; mesure le 19/12 sur Ubuntu 24.04 (WSL, Python 3.12.3),
+        # puis sur l image ubuntu-26.04 du runner (Python 3.14.4, tir 50454486235) - meme ligne des deux fois :
         # BANC: 50/50 assertions OK | 10 verifications | mutants tues 40/41 | non distinguables sur cet hote : 1.
         # Ce pas lit le BILAN du banc, jamais un compte recopie par le banc :
         #   - la ligne existe et a la forme attendue, et tous les couples joues sont OK (le code 0 du pas precedent le dit ; ici il est NOMME) ;
