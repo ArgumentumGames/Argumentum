@@ -536,8 +536,9 @@
 #        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
 #        Cable par P23-72 (#135). Mode isole (`-I`).
 #        Condition d execution documentee dans la docstring du fichier.
-#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 39 cas + 20 mutants,
-#        aucun artefact. Prend l outil « proposition -> PR » (#2457, P24-78,
+#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 51 cas + 27 mutants
+#        + un rejeu du corpus reel (`--corpus`), `git` sur le chemin de recherche, aucun
+#        artefact. Prend l outil « proposition -> PR » (#2457, P24-78,
 #        tools/2457-p24-78-proposition-pr.py) par la LIGNE DE COMMANDE : code de sortie,
 #        octets des fichiers, sortie standard. La suite est SEPAREE de l auto-test de
 #        l outil, qui verifie ses fonctions internes sur une fixture qu il construit : un
@@ -547,9 +548,10 @@
 #        Elle mesure les trois choses qui ont deja coute des defauts ici : la forme des
 #        octets (une reecriture complete ecrase les fins de ligne sans rien signaler), la
 #        valeur actuelle (ecrire par-dessus une valeur qui a bouge efface la correction d un
-#        autre : refus nomme, fichier intact, tout ou rien), et le compte de lignes
-#        (`git diff --numstat` doit rendre les lignes PHYSIQUES touchees -- un enregistrement
-#        a LF interne en occupe deux). Le refus est eprouve par famille : valeur perimee, cle
+#        autre : refus nomme, fichier intact, tout ou rien), et le compte de lignes (lignes
+#        physiques CHANGEES, lues par `git diff --numstat` sur une copie versionnee : un
+#        enregistrement a LF interne en occupe plusieurs, et une seule compte quand une seule
+#        change). Le refus est eprouve par famille : valeur perimee, cle
 #        absente, colonne inconnue, colonne structurelle (chemin, famille, lien transverse),
 #        colonne de famille CAPITALISEE ou traduite (Family_ru, category_fa : la regle se lit
 #        sur l en-tete reel, pas sur une casse supposee), colonne de travail (niveau,
@@ -572,7 +574,27 @@
 #        valeurs hors modele).
 #        Un cas joue un mutant REEL par le chemin de la batterie : le nom du cas rouge
 #        doit etre imprime, sinon le detail est muet (constat 8.1 de la contre-revue).
-#        L etape `--mutants` applique vingt mutants a une COPIE de l outil HORS de tout depot
+#        Douze cas jouent un enregistrement de PLUSIEURS lignes physiques (#2578 : l outil
+#        en refusait tout, sortie 1, parce que sa garde comptait toutes les lignes de l
+#        enregistrement touche la ou git ne compte que celles qui changent) : la cellule qui
+#        change et les lignes qui ne changent pas, une valeur qui gagne ou perd une fin de
+#        ligne, un lot mixte, une ligne repetee (la diff de `difflib` n y est pas minimale),
+#        le compte du corps de PR, et la limite choisie : deux enregistrements VOISINS dont
+#        les lignes se repondent -- les deux comptes de l outil divergent (git compte moins
+#        que la somme par enregistrement), le lot est refuse et nomme, rien n est ecrit, et
+#        les memes propositions une par une passent. Chaque cas lit le compte ANNONCE par
+#        l outil ET celui de `git diff --numstat` sur la copie versionnee (depot git jete :
+#        `git` doit etre sur le chemin de recherche, sinon le cas rougit en le nommant).
+#        L etape `--corpus` rejoue le corpus reel en LECTURE SEULE : tout enregistrement de
+#        plusieurs lignes physiques de Rules et de Fallacies accepte une proposition sur
+#        COPIE (deux par enregistrement : l une ajoute des fins de ligne a la cellule, l autre
+#        les retire toutes quand une colonne ecrivable en porte), et le compte annonce est
+#        celui de `git diff --numstat` de la copie versionnee ; puis, par jeu, toutes les
+#        propositions qui ajoutent des fins de ligne EN UN SEUL lot, ou son compte doit etre
+#        celui de git ET la somme des comptes par enregistrement ; l empreinte des deux CSV
+#        de l arbre est comparee avant et apres. La population n est pas epinglee : elle suit
+#        le corpus, le verdict seul l est.
+#        L etape `--mutants` applique vingt-sept mutants a une COPIE de l outil HORS de tout depot
 #        et rejoue la suite : controle de la valeur actuelle desactive, fins de ligne
 #        reecrites, BOM perdu, liste fermee ignoree, compte par enregistrement, cellule
 #        jamais echappee, verificateur muet, cle dupliquee en premier gagnant, colonne
@@ -580,9 +602,13 @@
 #        famille sensible a la casse, colonnes de travail sans raison, compteurs sans
 #        raison, categorie traduite sans raison, liste --reasons muette sur SANS RAISON,
 #        garde d etat neutralisee, garde de cle vide neutralisee, `.strip()` retire de la
-#        garde de cle vide, libelle du refus d etat retabli a « inattendu ». Le
-#        septieme mutant n est tue QUE parce que la suite exige l auto-test de l outil
-#        vert : sans ce cas, une garde interne se neutralise sans que rien ne rougisse.
+#        garde de cle vide, libelle du refus d etat retabli a « inattendu » ; sept depuis
+#        #2578 : prediction du compte par enregistrement entier, mesure du fichier entier
+#        muette, compte annonce retire, compte annonce permute, compte du corps de PR permute,
+#        mesure par la diff de `difflib` (non minimale), garde d egalite des deux comptes
+#        retiree. Le mutant « verificateur muet » n est tue QUE parce que la suite exige
+#        l auto-test de l outil vert : sans ce cas, une garde interne se neutralise sans
+#        que rien ne rougisse.
 #        Chaque ancre est EXIGEE LUE UNE SEULE FOIS (un mutant dont l ancre a bouge n est
 #        pas joue, il compte comme un trou). Aucun CSV de donnees n est ecrit : les cas
 #        travaillent sur des copies jetables, et le grain n ecrit aucun CSV du depot.
@@ -801,15 +827,21 @@ jobs:
   p24-78-proposition-pr:
     name: Proposition -> PR contract (#2457, P24-78)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 15 min depuis #2578 : suite + 27 mutants + rejeu du corpus reel. Mesure sous Windows
+    # le 2026-12-19 : 15 s + 239 s + 77 s (331 s), la batterie y prenant de 184 a 239 s sur
+    # trois passages selon la charge du siege ; sous ubuntu-latest, la mesure est celle de la CI.
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Proposition -> PR contract (#2457, P24-78)
-        # 39 cas std-lib, hors ligne ; 20 mutants joues par --mutants (etape suivante). Aucun CSV de donnees n'est ecrit : la suite travaille sur des copies jetables.
+        # 51 cas std-lib, hors ligne ; 27 mutants joues par --mutants (etape suivante) ; rejeu
+        # du corpus reel par --corpus (etape d apres). Aucun CSV de donnees n'est ecrit : la
+        # suite travaille sur des copies jetables, chacune versionnee dans un depot git jete --
+        # `git diff --numstat` dit le compte que l outil annonce (#2578).
         run: python -I tools/test_2457-p24-78-proposition-pr.py
 
-      - name: Inverse control (#2457, P24-78) - vingt mutants, chacun doit allumer la suite
+      - name: Inverse control (#2457, P24-78) - vingt-sept mutants, chacun doit allumer la suite
         # Chaque mutant est applique a une COPIE de l'outil, hors de tout depot, puis la
         # suite est rejouee : controle de la valeur actuelle desactive, fins de ligne
         # reecrites, BOM perdu, liste fermee ignoree, compte de lignes par enregistrement,
@@ -818,19 +850,42 @@ jobs:
         # casse, colonnes de travail et compteurs sans raison, categorie traduite sans
         # raison, --reasons muette sur SANS RAISON, garde d etat neutralisee, garde de
         # cle vide neutralisee, .strip() retire de la garde de cle vide, libelle du refus
-        # d'etat retabli a « inattendu ». Le compte final est epingle ICI, hors de l'outil : un
-        # mutant ajoute ou retire rougit ce pas, et la ligne s'update dans le meme commit.
+        # d'etat retabli a « inattendu » ; sept depuis #2578 : prediction du compte par
+        # enregistrement entier, mesure du fichier entier muette, compte annonce retire,
+        # compte annonce permute, compte du corps de PR permute, mesure par la diff de
+        # `difflib`, garde d'egalite des deux comptes retiree. Le compte final est epingle
+        # ICI, hors de l'outil : un mutant ajoute ou retire rougit ce pas, et la ligne
+        # s'update dans le meme commit.
         shell: bash
         run: |
-          python -I tools/test_2457-p24-78-proposition-pr.py --mutants > mutants.log 2>&1
-          rc=$?
+          # `rc=0 ; commande || rc=$?` : sous `bash -e`, un `rc=$?` sur la ligne qui SUIT la
+          # commande n'est jamais atteint quand elle echoue, et les lignes de lecture du
+          # journal non plus (#2578).
+          rc=0
+          python -I tools/test_2457-p24-78-proposition-pr.py --mutants > mutants.log 2>&1 || rc=$?
           tail -3 mutants.log
           test $rc -eq 0
-          grep -q "BATTERIE : 20 mutants joues, 20 tues" mutants.log
+          grep -q "BATTERIE : 27 mutants joues, 27 tues" mutants.log
           # Le detail n'est pas muet (constat 8.1, P24-110) : la batterie imprime, pour
           # chaque mutant tue, le nom du cas qui l'a tue -- unittest l'ecrit sur l'erreur
           # standard. Au moins une ligne de cas rouge par mutant tue.
-          test "$(grep -c '^  FAIL:' mutants.log)" -ge 20
+          test "$(grep -c '^  FAIL:' mutants.log)" -ge 27
+
+      - name: Rejeu du corpus reel (#2578) - tout enregistrement multi-lignes accepte une proposition, sur copie
+        # LECTURE SEULE sur l arbre : les deux CSV (Rules, Fallacies) sont lus, jamais ecrits
+        # (empreinte comparee avant et apres). Tout enregistrement de plusieurs lignes
+        # physiques recoit une proposition sur COPIE, versionnee dans un depot git jete, et le
+        # compte annonce par l outil doit etre celui de `git diff --numstat` ; puis, par jeu,
+        # toutes les propositions qui ajoutent des fins de ligne partent EN UN SEUL lot, dont
+        # le compte doit aussi etre la somme des comptes par enregistrement. La population
+        # n est pas epinglee (elle suit le corpus) : le verdict seul l est.
+        shell: bash
+        run: |
+          rc=0
+          python -I tools/test_2457-p24-78-proposition-pr.py --corpus > corpus.log 2>&1 || rc=$?
+          grep -E '^(==|REJEU CORPUS|Rules :|Fallacies :)' corpus.log
+          test $rc -eq 0
+          grep -q "REJEU CORPUS : VERT" corpus.log
 
 # --- slots 38-3b ---
 # --- slots 3c-3f ---
