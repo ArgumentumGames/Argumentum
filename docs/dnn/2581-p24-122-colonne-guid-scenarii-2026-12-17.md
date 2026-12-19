@@ -162,3 +162,7 @@ sortie 0, les trois lignes de sortie identiques à celles d'avant la correction.
   Scenarii et communs verts). La clé `ScenarioGuid` de l'export suit dans le grain dédié.
 - La feuille Google Sheet des scénarios n'a pas été lue (aucun appel d'API) : on ne sait pas si
   elle porte `guid` — voir « Second écrivain ».
+- **Levée le 19/12** ([fiche du report](2581-report-guid-feuille-google-2026-12-19.md)) :
+  l'onglet `Cards` porte désormais `guid`, avec la même table `path;guid` ; et un téléchargement
+  rouvert s'arrête aujourd'hui sur la structure des colonnes, l'onglet n'ayant pas les 32 colonnes
+  de `es`, `ar`, `fa` et `zh`.
