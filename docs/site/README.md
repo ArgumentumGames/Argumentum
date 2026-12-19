@@ -61,4 +61,5 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `2f` | [`2642-w280-garde-anti-robot-formulaire-contact-2026-12-19.md`](2642-w280-garde-anti-robot-formulaire-contact-2026-12-19.md) | 2026-12-19 | `current` | W2-80 : garde anti-robot du formulaire de contact — préparation (garde, bancs, outil de pose), aucune pose |
 <!-- grain-fiches:end -->
