@@ -10,7 +10,11 @@ la ligne qu elle regarde (doit etre ROUGE) : un mutant qui survit accuse le banc
 n est credite tue que par une verification verte sur l outil sain -- tuer une verification rouge ne prouve
 rien.
 
-    python -I tools/test_2634-w278-liens-owl.py
+    python -I tools/test_2634-w278-liens-owl.py [--simuler-posix]
+
+Un mutant que l hote ne peut pas distinguer (newline=None la ou os.linesep vaut "\n") est declare NON DISTINGUABLE
+sur une ligne INFO : il n est ni compte ni credite tue. --simuler-posix exerce cette branche sur un hote Windows ;
+ce n est pas une mesure d un hote POSIX.
 """
 import contextlib
 import csv
@@ -85,6 +89,9 @@ def c_forme(m):
     attendu = {BASE + "/argumentum_fallacies.owl": "site", "http://argumentum.games/x.owl": "site",
                P: "pages", B: "github-blob",
                "https://raw.githubusercontent.com/ArgumentumGames/argumentum/master/docs/ontology/argumentum.owl": "github-raw",
+               "https://github.com/ArgumentumGames/argumentum": "autre",
+               "https://github.com/ArgumentumGames/argumentum/tree/master/docs/ontology": "autre",
+               "https://h/x?u=https://github.com/x/y/blob/z.owl": "autre",
                "https://exemple.org/a.owl": "autre"}
     for u, f in attendu.items():
         assert m.forme(u) == f, "%s : %s au lieu de %s" % (u, m.forme(u), f)
@@ -290,11 +297,14 @@ def c_schemas(m):
 A = b'<?xml version="1.0" encoding="utf-8"?>\n<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n</rdf:RDF>\n'
 C = (b'<?xml version="1.0"?>\n<?xml-stylesheet type="text/xsl" href="lire.owl.xsl"?>\n<!-- ontologie -->\n'
      b'<Ontology xmlns:owl="http://www.w3.org/2002/07/owl#" rdf:about="x"/>\n')
+# cible et attribut de l instruction en casse melee : l outil lit l instruction sans distinction de casse (re.I de RE_XSL)
+D = (b'<?xml version="1.0"?>\n<?XML-StyleSheet type="text/xsl" HREF="mixte.xsl"?>\n<!-- ontologie -->\n'
+     b'<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n</rdf:RDF>\n')
 
 
 def c_fichiers(m):
     m.lire = faux_lire({"https://h/a.owl": (200, A.decode("ascii")), "https://h/b.owl": (200, C.decode("ascii")),
-                        "https://h/c.owl": (404, "")})
+                        "https://h/c.owl": (404, ""), "https://h/d.owl": (200, D.decode("ascii"))})
     appels = []
 
     def faux_git(cmd, capture_output):
@@ -306,16 +316,17 @@ def c_fichiers(m):
         sortie = os.path.join(d, "fichiers.json")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            m.mode_fichiers(args(url=["https://h/a.owl", "https://h/b.owl", "https://h/c.owl"], depot="depot-fictif",
+            m.mode_fichiers(args(url=["https://h/a.owl", "https://h/b.owl", "https://h/c.owl", "https://h/d.owl"], depot="depot-fictif",
                                  blob=["X:ok.owl", "X:absent.owl"], pause=0, out=sortie))
         with open(sortie, encoding="utf-8") as f:
             doc = json.load(f)
     assert appels == [["git", "-C", "depot-fictif", "show", "X:ok.owl"], ["git", "-C", "depot-fictif", "show", "X:absent.owl"]], str(appels)
-    a, b, c = doc["servis"]
+    a, b, c, d = doc["servis"]
     assert a["sha256"] == hashlib.sha256(A).hexdigest() and a["octets"] == len(A), str(a)
     assert a["xml_stylesheet"] is None and a["racine"] == "rdf:RDF", str(a)
     assert b["xml_stylesheet"] == "lire.owl.xsl" and b["racine"] == "Ontology", str(b)
     assert c["statut"] == 404 and c["octets"] == 0 and "sha256" not in c, str(c)
+    assert d["xml_stylesheet"] == "mixte.xsl" and d["racine"] == "rdf:RDF", str(d)
     assert [x["blob"] for x in doc["depot"]] == ["X:ok.owl", "X:absent.owl"] and doc["depot"][0]["sha256"] == a["sha256"]
     assert "fatal" in doc["depot"][1]["erreur"], str(doc["depot"][1])
     lignes = buf.getvalue().splitlines()
@@ -440,6 +451,11 @@ mutant("suffixe-owlx-admis", r'(?!(?:[A-Za-z0-9_\-/]|\.[A-Za-z0-9_\-]))", re.I)'
 mutant("fin-de-phrase-perdue", r'(?!(?:[A-Za-z0-9_\-/]|\.[A-Za-z0-9_\-]))", re.I)', r'(?![A-Za-z0-9_\-/.])", re.I)')
 mutant("chemin-relatif-tronque", r"|\.{0,2}/(?:[A-Za-z0-9_.\-]+/)*|(?:[A-Za-z0-9_.\-]+/)+)?", r")?")
 mutant("crlf", '    with open(tmp, "w", encoding="utf-8", newline="\\n") as f:', '    with open(tmp, "w", encoding="utf-8", newline=None) as f:')
+# newline=None confond les deux formes sur un hote a fins de ligne LF (voir NON_DISTINGUABLES) ; celui-ci force CRLF partout
+mutant("crlf-force", '    with open(tmp, "w", encoding="utf-8", newline="\\n") as f:', '    with open(tmp, "w", encoding="utf-8", newline="\\r\\n") as f:')
+mutant("blob-sans-chemin", 'if h == "github.com" and "/blob/" in url:', 'if h == "github.com" or "/blob/" in url:')
+# re.I retire de RE_XSL : l instruction a cible et attribut en casse melee (fixture D) n est plus lue
+mutant("xsl-casse", r"""([^\"']+)[\"']", re.I)""", r'''([^\"']+)[\"']")''')
 mutant("ascii-echappe", "json.dump(obj, f, ensure_ascii=False, indent=1)", "json.dump(obj, f, ensure_ascii=True, indent=1)")
 mutant("details-casse", 'RE_DETAILS = re.compile(r"(?:^|/)actus/details/[^/]+/?$", re.I)',
        'RE_DETAILS = re.compile(r"(?:^|/)actus/details/[^/]+/?$")')
@@ -454,7 +470,7 @@ mutant("dedup-requete", 'return urllib.parse.urlunsplit((u.scheme, u.netloc.lowe
 
 LIAISON.update({
     "cible": ["suffixe-sans-ancre", "suffixe-casse"],
-    "forme": ["pages-jamais", "nom-seul-confondu"],
+    "forme": ["pages-jamais", "nom-seul-confondu", "blob-sans-chemin"],
     "releve": ["entites-brutes", "base-ometee", "balises-sans-fin-dans-la-pile", "espace-debut-absent", "espace-fin-absent",
                "ancres-vides-comptees", "contexte-vide", "titre-non-lu"],
     "decouverte": ["details-non-suivis", "fragment-dans-l-url", "fragments-non-groupes", "hors-hote-suivi",
@@ -463,18 +479,25 @@ LIAISON.update({
     "casse": ["details-casse", "cle-casse", "pagination-casse"],
     "redirection": ["redirection-suivie"],
     "schemas": ["schemas-tous-admis"],
-    "fichiers": ["blob-non-reconnu", "pi-non-lue"],
+    "fichiers": ["blob-non-reconnu", "pi-non-lue", "xsl-casse"],
     "registre": ["cellules-sans-pretri", "titre-non-rapporte", "suffixe-owlx-admis", "fin-de-phrase-perdue", "chemin-relatif-tronque"],
-    "sortie": ["crlf", "ascii-echappe"],
+    "sortie": ["crlf", "crlf-force", "ascii-echappe"],
 })
 VERIFS = {"cible": c_cible, "forme": c_forme, "releve": c_releve, "decouverte": c_decouverte, "casse": c_casse,
           "redirection": c_redirection, "schemas": c_schemas, "fichiers": c_fichiers, "registre": c_registre, "sortie": c_sortie}
-N_MUTANTS_ATTENDUS = 38
+N_MUTANTS_ATTENDUS = 41
+# Mutants que l hote ne peut pas distinguer : newline=None traduit "\n" en os.linesep, donc rien ne change la ou
+# os.linesep vaut "\n". Sur un tel hote le mutant est declare non distinguable (ligne INFO), ni compte ni credite tue ;
+# il reste attendu mort partout ailleurs. crlf-force, lui, est distinguable sur tout hote.
+SIMULER_POSIX = sys.argv[1:] == ["--simuler-posix"]   # exerce cette branche sur un hote Windows ; ce n est pas une mesure de POSIX
+NON_DISTINGUABLES = {"crlf"} if os.linesep == "\n" or SIMULER_POSIX else set()
 
 
 def main():
     ok, total, tues, verts = 0, 0, set(), set()
     assert sorted(MUT) == sorted(sum(LIAISON.values(), [])), "un mutant sans verification, ou l inverse"
+    if sys.argv[1:] not in ([], ["--simuler-posix"]):
+        sys.exit("argument inconnu : %r" % sys.argv[1:])
     for nom, verif in VERIFS.items():
         total += 1
         try:
@@ -485,6 +508,9 @@ def main():
         except Exception as e:   # l instrument tel quel doit etre vert
             print("FAIL %s : %s : %s" % (nom, type(e).__name__, str(e)[:900]))
     for mn, (aiguille, remplacement, n) in sorted(MUT.items()):
+        if mn in NON_DISTINGUABLES:
+            print("INFO mutant %s : NON DISTINGUABLE sur cet hote (os.linesep=%r%s) -- ni compte ni credite" % (mn, os.linesep, ", simule" if SIMULER_POSIX else ""))
+            continue
         tue_par = []
         for nom in [v for v, ms in LIAISON.items() if mn in ms]:
             if nom not in verts:
@@ -492,7 +518,12 @@ def main():
                 continue
             total += 1
             try:
-                VERIFS[nom](instrument(SRC.replace(aiguille, remplacement)))
+                mute = instrument(SRC.replace(aiguille, remplacement))
+            except SyntaxError as e:   # mutant mal forme : il n est pas tue, il est faux
+                print("FAIL mutant %s : MAL FORME pour %s (ne compile pas : %s)" % (mn, nom, e))
+                continue
+            try:
+                VERIFS[nom](mute)
                 print("FAIL mutant %s : SURVIT a %s" % (mn, nom))
             except AssertionError:
                 tue_par.append(nom)
@@ -503,8 +534,8 @@ def main():
         if tue_par:
             tues.add(mn)
             print("PASS mutant %s : tue par %s" % (mn, ", ".join(tue_par)))
-    vert = ok == total and len(MUT) == N_MUTANTS_ATTENDUS and tues == set(MUT)
-    print("BANC: %d/%d assertions OK | %d verifications | mutants tues %d/%d" % (ok, total, len(VERIFS), len(tues), len(MUT)))
+    vert = ok == total and len(MUT) == N_MUTANTS_ATTENDUS and tues == set(MUT) - NON_DISTINGUABLES
+    print("BANC: %d/%d assertions OK | %d verifications | mutants tues %d/%d | non distinguables sur cet hote : %d" % (ok, total, len(VERIFS), len(tues), len(MUT), len(NON_DISTINGUABLES)))
     sys.exit(0 if vert else 1)
 
 
