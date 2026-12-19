@@ -129,6 +129,10 @@ class Base:
         self.sans_effet = False          # harnais qui dit avoir ecrit
         self.simulacre = False           # harnais qui rend les nombres attendus sans toucher la base
         self.ecritures = []              # (mode, etiquettes) des transactions jouees jusqu'au bout
+        self.perd_resultat = None        # "commit" | "rollback" : la transaction est jouee, la sortie du harnais manque
+        self.annule = False              # le harnais annule (ROLLBACK) puis ne rend pas de resultat
+        self.resultats = None            # int : nombre d'entrees rendues (liste tronquee)
+        self.etiquettes = None           # labels substitues, meme longueur : entrees mal etiquetees
 
     def _lignes(self, sql, params=None):
         cur = lie(self.cx, sql.replace("dbo.", ""), params or {})
@@ -173,8 +177,15 @@ class Base:
                     if str(lu) != str(s["attendu"]):
                         raise Ecart("W279: REFUS -- etape '%s' : %s lu, %s attendu" % (s["label"], lu, s["attendu"]))
                 res.append(e)
-            self.cx.execute("COMMIT" if mode == "commit" else "ROLLBACK")
-            self.ecritures.append((mode, [e["label"] for e in res]))
+            jeu = "rollback" if self.annule else mode
+            self.cx.execute("COMMIT" if jeu == "commit" else "ROLLBACK")
+            self.ecritures.append((jeu, [e["label"] for e in res]))
+            if self.resultats is not None:
+                res = res[:self.resultats]
+            if self.etiquettes is not None:
+                res = [dict(e, label=lab) for e, lab in zip(res, self.etiquettes)]
+            if self.perd_resultat == mode or self.annule:
+                raise SystemExit("ECRITURE ECHOUEE (rc=1): la sortie du harnais est absente")
             return {"ok": True, "mode": mode, "results": res}
         except Ecart as e:
             self.cx.execute("ROLLBACK")
@@ -304,6 +315,25 @@ def change_entre_temps(b):
     b.cx.execute("UPDATE Tabs SET Url = ? WHERE TabID = 171", (CONCURRENT,))
 
 
+def leve_oserror(message="PermissionError simulee : dossier du journal en lecture seule"):
+    """Remplace `_ouvrir` de l'outil : toute ouverture echoue."""
+    def ouvrir(*a, **k):
+        raise PermissionError(13, message)
+    return ouvrir
+
+
+def echec_apres(n, exc):
+    """Laisse passer n ouvertures reelles du journal, puis leve `exc` : la reserve s'ecrit, la reecriture non."""
+    etat = {"n": 0}
+
+    def ouvrir(chemin, mode, **k):
+        etat["n"] += 1
+        if etat["n"] > n:
+            raise exc
+        return open(chemin, mode, **k)
+    return ouvrir
+
+
 # ------------------------------------------------------------------ verifications (outil sain : VERT)
 def c_constantes(m):
     return (m.AVANT == AVANT and m.APRES == APRES and m.GUID == GUID and m.TAB == 171 and m.PORTAL == 1
@@ -318,17 +348,24 @@ def c_selftest(m):
 
 
 def c_selftest_voit(m):
-    """L'auto-test de l'outil doit voir lui-meme un outil mute (cinq gardes, liste fermee)."""
+    """L'auto-test de l'outil doit voir lui-meme un outil mute (neuf gardes, liste fermee)."""
     vu = []
-    for nom in ("fenetre-inerte", "empreinte-crlf", "garde-source-absente", "identite-toleree", "colonne-en-plus"):
+    for nom in ("fenetre-inerte", "empreinte-crlf", "garde-source-absente", "identite-toleree", "colonne-en-plus",
+                "harnais-commit-toujours", "longueur-non-controlee", "lecture-tout-lot", "ordre-non-controle"):
+        try:
+            mut_src = mute(nom)
+        except SystemExit:
+            vu.append((nom, 0, 0))      # ligne absente de l'outil : mutant impossible -> cette verification rougit
+            continue
         with contextlib.redirect_stdout(io.StringIO()):
-            total, ok = instrument(mute(nom)).selftest()
+            total, ok = instrument(mut_src).selftest()
         vu.append((nom, ok[0], total[0]))
     return all(ok < total for _n, ok, total in vu), vu
 
 
 c_selftest_voit.exerce = ("fenetre-inerte", "empreinte-crlf", "garde-source-absente", "identite-toleree",
-                          "colonne-en-plus")   # mutants que CETTE verification tue elle-meme
+                          "colonne-en-plus", "harnais-commit-toujours", "longueur-non-controlee",
+                          "lecture-tout-lot", "ordre-non-controle")   # mutants que CETTE verification tue elle-meme
 
 
 def c_lecture(m):
@@ -507,6 +544,130 @@ def c_non_constatee(m):
     return all(v for _n, v in vu), vu
 
 
+def c_journal_reserve(m):
+    """Le journal est cree AVANT la transaction : present et marque RESERVE quand la base s'ouvre,
+    puis complete avec l'etat relu (verdict, apres, sans la consigne de relecture)."""
+    vu = {}
+    with dossier() as d:
+        b = Base()
+
+        def au_moment(base):
+            vu["existe"] = os.path.exists(d.journal)
+            if vu["existe"]:
+                with open(d.journal, encoding="utf-8") as f:
+                    vu["contenu"] = json.load(f)
+        b.avant_transaction = au_moment
+        rc, s = jouer(m, b, argv_pose(m, d))
+        j = lire_journal(d)
+    c = vu.get("contenu", {})
+    ok = (rc == 0 and vu.get("existe") is True and c.get("verdict") == "RESERVE" and "a_lire" in c
+          and c.get("avant", {}).get("Url") == AVANT and "apres" not in c
+          and j.get("verdict") == "constatee" and j.get("constatee") is True and j.get("apres", {}).get("Url") == APRES
+          and j.get("mode_harnais") == "commit" and "a_lire" not in j and len(j.get("etapes") or []) == 4)
+    return ok, "rc=%s avant=%r verdict=%r" % (rc, c.get("verdict"), j.get("verdict"))
+
+
+def c_journal_refus(m):
+    """Journal non inscriptible : REFUS avant la base, rien n'est ecrit ni sur le site ni dans le journal."""
+    vu = []
+    with dossier() as d:
+        bloque = os.path.join(d.tmp, "un-fichier")
+        with open(bloque, "w", encoding="utf-8") as f:
+            f.write("x")
+        b = Base()
+        rc, s = jouer(m, b, argv_pose(m, d, journal=os.path.join(bloque, "pose.json")))
+        vu.append(("dossier impossible", rc != 0 and "REFUS" in s and "non inscriptible" in s
+                   and b.ecritures == [] and b.ligne() == attendue() and SECRET not in s))
+    with dossier() as d:
+        b = Base()
+        m._ouvrir = leve_oserror()
+        rc, s = jouer(m, b, argv_pose(m, d))
+        vu.append(("creation refusee", rc != 0 and "REFUS" in s and "non inscriptible" in s and "rien n'a ete ecrit" in s
+                   and b.ecritures == [] and b.ligne() == attendue() and not os.path.exists(d.journal)))
+    return all(v for _n, v in vu), vu
+
+
+def c_journal_incomplet(m):
+    """Transaction commitee, puis la reecriture du journal echoue : la pose est dite CONSTATE (etat relu),
+    le journal reserve reste sur disque, la sortie porte le conseil de retour arriere ; rc 1."""
+    with dossier() as d:
+        b = Base()
+        m._ouvrir = echec_apres(1, OSError(28, "No space left on device (simule)"))
+        rc, s = jouer(m, b, argv_pose(m, d))
+        j = lire_journal(d)
+    ok = (rc == 1 and "POSE CONSTATE" in s and "JOURNAL INCOMPLET" in s and "etat relu = apres" in s
+          and "retour arriere" in s and b.ligne()["Url"] == APRES and b.ecritures == [("commit", ETAPES)]
+          and j.get("verdict") == "RESERVE" and j.get("avant", {}).get("Url") == AVANT and SECRET not in s)
+    return ok, "rc=%s verdict=%r" % (rc, j.get("verdict"))
+
+
+def c_harnais_muet(m):
+    """Le harnais ne rend pas de resultat apres avoir joue : l'outil RELIT la ligne au lieu de supposer.
+    COMMIT vu -> NON CONSTATE, journal garde, rc 1 ; ROLLBACK vu -> reserve retiree, erreur d'origine ;
+    relecture impossible -> la reserve reste, la sortie le dit."""
+    vu = []
+    with dossier() as d:
+        b = Base()
+        b.perd_resultat = "commit"
+        rc, s = jouer(m, b, argv_pose(m, d))
+        j = lire_journal(d)
+        vu.append(("commit vu", rc == 1 and "POSE NON CONSTATE" in s and "etat=apres" in s and "retour arriere" in s
+                   and b.ligne()["Url"] == APRES and j.get("verdict") == "NON CONSTATEE"
+                   and j.get("apres", {}).get("Url") == APRES and "ECRITURE ECHOUEE" in s))
+    with dossier() as d:
+        b = Base()
+        b.annule = True
+        rc, s = jouer(m, b, argv_pose(m, d))
+        vu.append(("rollback vu", rc != 0 and "ECRITURE ECHOUEE" in s and b.ligne()["Url"] == AVANT
+                   and not os.path.exists(d.journal) and b.ecritures == [("rollback", ETAPES)]))
+    with dossier() as d:
+        b = Base()
+        b.annule = True
+        appels = {"n": 0}
+        base_select = Base.select
+
+        def select_qui_tombe(cs, sql):
+            appels["n"] += 1
+            if appels["n"] > 1:                       # le pre-controle a lu ; la relecture, non
+                raise SystemExit("LECTURE ECHOUEE: base muette (simule)")
+            return base_select(b, cs, sql)
+        b.select = select_qui_tombe
+        rc, s = jouer(m, b, argv_pose(m, d))
+        vu.append(("relecture impossible", rc != 0 and "ETAT NON RELU" in s and "journal reserve conserve" in s
+                   and os.path.exists(d.journal) and lire_journal(d).get("verdict") == "RESERVE"))
+    return all(v for _n, v in vu), vu
+
+
+def c_resultats_tronques(m):
+    """Un harnais qui rend moins d'entrees que d'etapes, ou des entrees mal etiquetees, n'est pas cru."""
+    vu = []
+    for reglage in ({"resultats": 3}, {"resultats": 1}, {"resultats": 0},
+                    {"etiquettes": ["a", "b", "c", "d"]}):
+        with dossier() as d:
+            b = Base()
+            for cle, val in reglage.items():
+                setattr(b, cle, val)
+            rc, s = jouer(m, b, ["blanc", "--config", d.config])
+            vu.append((repr(reglage), rc != 0 and "ECART APRES LA TRANSACTION" in s and b.ligne() == attendue()))
+    with dossier() as d:
+        b = Base()
+        b.resultats = 3
+        rc, s = jouer(m, b, argv_pose(m, d))
+        vu.append(("pose tronquee", rc == 1 and "POSE NON CONSTATE" in s and "retour arriere" in s
+                   and b.ligne()["Url"] == APRES and lire_journal(d).get("verdict") == "NON CONSTATEE"))
+    return all(v for _n, v in vu), vu
+
+
+def c_harnais(m):
+    """Le PowerShell n'est pas joue par ce banc : ses lignes critiques sont epinglees par leur texte."""
+    return (m.PS_ECRIVAIN.count("$tx.Commit()") == 1
+            and 'if ([string]$plan.mode -eq "commit") { $tx.Commit(); $mode = "commit" }' in m.PS_ECRIVAIN
+            and '$tx.Rollback(); $mode = "rollback"' in m.PS_ECRIVAIN
+            and m.PS_ECRIVAIN.count("$tx.Rollback()") == 2
+            and "BeginTransaction([System.Data.IsolationLevel]::ReadUncommitted)" in m.PS_LECTEUR
+            and m.PS_LECTEUR.count("$tx.Rollback()") == 1 and "Commit()" not in m.PS_LECTEUR), "harnais"
+
+
 def c_retour(m):
     etapes = []
     with dossier() as d:
@@ -588,19 +749,39 @@ def c_empreinte(m):
 
 
 def c_lecture_seule(m):
+    """Deux couches : la liste fermee des lots constants de l'outil (verifiee par b.select), et le
+    controle de forme de chaque lot (verifie seul, directement, sur les formes que le reviewer a listees)."""
     b = Base()
     b.garde_lecture = m.verifie_select_seuls
     vu = []
     for lot in ("WITH l AS (SELECT Url FROM dbo.Tabs) DELETE FROM dbo.Tabs;",
                 "SELECT 1; UPDATE dbo.Tabs SET Url = N'x' WHERE 1 = 1;", "SELECT 1; TRUNCATE TABLE dbo.Tabs;",
-                "SELECT 1; BACKUP DATABASE x TO DISK = N'y'", "", "SELECT * FROM dbo.Tabs; SELECT 1 AS n"):
+                "SELECT 1; BACKUP DATABASE x TO DISK = N'y'", "",
+                "SELECT * FROM dbo.Tabs; SELECT 1 AS n",
+                "SELECT Url INTO dbo.Copie FROM dbo.Tabs",
+                "SELECT * FROM OPENROWSET(BULK N'x', SINGLE_BLOB) AS f"):
         try:
             b.select(CS, lot)
             vu.append(lot)
         except SystemExit as e:
             vu.append(None if "REFUS" in str(e) else "sans REFUS: " + lot[:24])
-    return (vu[:5] == [None] * 5 and vu[5] == "SELECT * FROM dbo.Tabs; SELECT 1 AS n"
-            and b.cx.execute("SELECT COUNT(*) FROM Tabs").fetchone()[0] == 3), vu
+    for lot in m.SQL_ETAT, m.SQL_LECTURE:
+        m.verifie_select_seuls(lot)                                  # les deux lots constants passent
+    refus_forme = []
+    for lot in ("SELECT Url INTO dbo.Copie FROM dbo.Tabs",
+                "WITH l AS (SELECT Url FROM dbo.Tabs) SELECT * INTO dbo.Copie FROM l",
+                "SELECT * FROM OPENQUERY(lnk, N'SELECT 1')",
+                "SELECT * FROM OPENROWSET(BULK N'x', SINGLE_BLOB) AS f",
+                "SELECT 1; SHUTDOWN", "WITH x AS (DELETE FROM dbo.Tabs) SELECT * FROM x",
+                "DELETE FROM dbo.Tabs", "SELECT 1; TRUNCATE TABLE t"):
+        try:
+            m.verifie_lot_select(lot)
+            refus_forme.append(lot)
+        except SystemExit as e:
+            if "REFUS" not in str(e):
+                refus_forme.append("sans REFUS: " + lot[:24])
+    return (vu == [None] * 8 and not refus_forme
+            and b.cx.execute("SELECT COUNT(*) FROM Tabs").fetchone()[0] == 3), (vu, refus_forme)
 
 
 def c_forme(m):
@@ -644,9 +825,8 @@ mutant("option-lane", "if args.lane != LANE:", "if False:")
 mutant("siege-sans-controle", "if hote() != args.lane:", "if False:")
 mutant("webconfig-sans-epingle", "if args.webconfig_size is None or lue != args.webconfig_size:", "if False:")
 mutant("journal-absent", "if not chemin:", "if False:")
-mutant("journal-existant", "    if p.exists():\n        return [", "    if False:\n        return [")
 mutant("journal-en-depot", 'if any((a / ".git").exists() for a in p.resolve().parents):', "if False:")
-mutant("etat-apres-non-exige", 'if ecarts or data.get("mode") != "commit" or etat2 != "apres":', 'if ecarts or data.get("mode") != "commit":')
+mutant("etat-apres-non-exige", 'constatee = not ecarts and data.get("mode") == "commit" and etat2 == "apres"', 'constatee = not ecarts and data.get("mode") == "commit"')
 mutant("attendu-ignores-par-python", 'if lu is None or int(lu) != s["attendu"]:', "if False:")
 mutant("simu-ecart-inerte", 'if annulee is None or "simu-ecart" not in annulee:', "if False:")
 mutant("retour-cible-inversee", 'return mode_pose(cs, args, APRES, AVANT, "retour arriere")', 'return mode_pose(cs, args, AVANT, APRES, "retour arriere")')
@@ -659,6 +839,19 @@ mutant("regex-large", r'[^\"]*\bnav-171\b[^\"]*\"[^>]*>\s*<a\b', r'[^\"]*\"[^>]*
 mutant("masque-inerte", 'return texte.replace(m.group(1), "***")', "return texte")
 mutant("select-seuls-inerte", "if _MOTS_ECRITURE.search(lot):", "if False:")
 mutant("liste-formes-large", 'if s["sql"] not in (SQL_UPDATE, SQL_UPDATE_HORODATE, SQL_COMPTE):', "if False:")
+mutant("lecture-tout-lot", "    if sql not in LOTS_LECTURE:", "    if False:")
+mutant("mots-into-absent", '"REVOKE|DENY|BACKUP|RESTORE|REINDEX|INTO|DBCC|SHUTDOWN|WAITFOR|"', '"REVOKE|DENY|BACKUP|RESTORE|REINDEX|DBCC|SHUTDOWN|WAITFOR|"')
+mutant("mots-openquery-absent", '"OPENQUERY|OPENROWSET|OPENDATASOURCE|OPENXML)', '"OPENROWSET|OPENDATASOURCE|OPENXML)')
+mutant("longueur-non-controlee", "    if not isinstance(entrees, list) or len(entrees) != len(steps):", "    if False:")
+mutant("ordre-non-controle", '        if not isinstance(entree, dict) or entree.get("label") != s["label"]:', "        if False:")
+mutant("reservation-absente", "    reserve_journal(args.journal, journal)   # creation exclusive", "    None   # creation exclusive")
+mutant("journal-echec-sans-refus", '        raise SystemExit("REFUS: journal non inscriptible, rien n\'a ete ecrit (%s : %s)" % (type(e).__name__, e))', "        raise")
+mutant("journal-incomplet-tu", '        probleme = "%s : %s" % (type(e).__name__, str(e)[:200])', '        probleme = ""')
+mutant("echec-suppose-avant", '        etat_lu, motifs_lu = qualifie(relues, source, cible)\n        if etat_lu != "apres":', '        etat_lu, motifs_lu = "apres", []\n        if etat_lu != "apres":')
+mutant("reserve-non-retiree", "                os.remove(args.journal)   # rien n'a ete ecrit par nous : pas de trace a garder", "                pass   # rien n'a ete ecrit")
+mutant("harnais-commit-toujours", 'if ([string]$plan.mode -eq "commit") { $tx.Commit(); $mode = "commit" }', 'if ($true) { $tx.Commit(); $mode = "commit" }')
+mutant("harnais-lecture-commit", "BeginTransaction([System.Data.IsolationLevel]::ReadUncommitted)", "BeginTransaction()")
+mutant("harnais-ecrivain-sans-rollback-mode", '$tx.Rollback(); $mode = "rollback"', '$mode = "rollback"')
 
 tue("constantes", "cible-autre")
 tue("lecture", "delai-faux")
@@ -669,8 +862,7 @@ tue("course", "garde-source-absente")
 tue("derogee", "identite-toleree", "etat-avant-non-exige")
 tue("deja_pose", "deja-pose-inerte")
 tue("gardes", "go-inerte", "autorisation-inerte", "blob-non-compare", "feu-vert-sans-forme", "par-sans-controle",
-    "lane-autorisation", "option-lane", "siege-sans-controle", "webconfig-sans-epingle", "journal-absent",
-    "journal-existant", "journal-en-depot")
+    "lane-autorisation", "option-lane", "siege-sans-controle", "webconfig-sans-epingle", "journal-absent", "journal-en-depot")
 tue("hors_fenetre", "fenetre-inerte")
 tue("menteur", "attendu-ignores-par-python")
 tue("garde_ecart", "simu-ecart-inerte")
@@ -679,14 +871,23 @@ tue("retour", "retour-cible-inversee")
 tue("temoin", "absent-vu-apres", "erreur-vue-apres", "compteur-faux", "chemin-ignore", "chemin-ignore-avant", "regex-large")
 tue("masque", "masque-inerte")
 tue("empreinte", "empreinte-crlf")
-tue("lecture_seule", "select-seuls-inerte")
+tue("lecture_seule", "select-seuls-inerte", "lecture-tout-lot", "mots-into-absent", "mots-openquery-absent")
 tue("forme", "liste-formes-large")
+tue("journal_reserve", "reservation-absente")
+tue("journal_refus", "journal-echec-sans-refus")
+tue("journal_incomplet", "journal-incomplet-tu")
+tue("harnais_muet", "echec-suppose-avant", "reserve-non-retiree")
+tue("resultats_tronques", "longueur-non-controlee", "ordre-non-controle")
+tue("harnais", "harnais-commit-toujours", "harnais-lecture-commit", "harnais-ecrivain-sans-rollback-mode")
 
 VERIFS = [("constantes", c_constantes), ("selftest", c_selftest), ("selftest_voit", c_selftest_voit), ("lecture", c_lecture),
           ("blanc", c_blanc), ("pose", c_pose), ("horodatage", c_horodatage), ("course", c_course), ("derogee", c_derogee),
           ("deja_pose", c_deja_pose), ("gardes", c_gardes), ("hors_fenetre", c_hors_fenetre), ("menteur", c_menteur),
           ("garde_ecart", c_garde_ecart), ("non_constatee", c_non_constatee), ("retour", c_retour), ("temoin", c_temoin),
-          ("masque", c_masque), ("empreinte", c_empreinte), ("lecture_seule", c_lecture_seule), ("forme", c_forme)]
+          ("masque", c_masque), ("empreinte", c_empreinte), ("lecture_seule", c_lecture_seule), ("forme", c_forme),
+          ("journal_reserve", c_journal_reserve), ("journal_refus", c_journal_refus),
+          ("journal_incomplet", c_journal_incomplet), ("harnais_muet", c_harnais_muet),
+          ("resultats_tronques", c_resultats_tronques), ("harnais", c_harnais)]
 
 
 def main():

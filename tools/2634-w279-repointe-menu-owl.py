@@ -14,14 +14,16 @@ MODES
   blanc             le plan COMPLET dans une transaction ANNULEE, puis relecture hors transaction ;
                     `--simuler-ecart` joint une etape fausse pour voir la garde ANNULER
   pose              le plan COMMITE : gardes `--go`, `--autorisation`, fenetre 00:00-05:00Z, siege,
-                    etat attendu, taille du web.config servi, journal
+                    etat attendu, taille du web.config servi ; journal reserve (creation exclusive)
+                    AVANT la transaction ; verdict et etat relu imprimes meme si sa reecriture echoue
   retour-arriere    ecrit ; `--appliquer` l'execute (memes gardes que pose)
   temoin            HTTP : ancres nav-171 des 8 pages d'accueil, redirection du chemin de l'onglet,
                     cible, les deux copies .owl (HEAD)
 
-LECTURE SEULE PAR CONSTRUCTION (modes lecture et temoin) : tout lot est compose de SELECT seuls,
-verifie AVANT la base ; la connexion ouvre une transaction READ UNCOMMITTED toujours annulee ; la
-chaine de connexion n'est jamais imprimee ni ecrite.
+LECTURE SEULE PAR CONSTRUCTION (modes lecture et temoin) : le texte envoye au lecteur est l'un des
+deux lots constants de l'outil (liste fermee), chaque lot verifie SELECT seul AVANT la base ; la
+connexion ouvre une transaction READ UNCOMMITTED toujours annulee ; la chaine de connexion n'est
+jamais imprimee ni ecrite.
 
 ECRITURE (modes blanc, pose, retour-arriere) : UN lot parametre, UNE transaction, `ROLLBACK` sauf
 dans pose et retour-arriere --appliquer. Les valeurs ecrites passent toutes par des parametres.
@@ -85,7 +87,8 @@ _RE_FEU_VERT = re.compile(r"^https://github\.com/ArgumentumGames/Argumentum/(?:i
 _RE_SHA = re.compile(r"^[0-9a-f]{64}$")
 _MOTS_ECRITURE = re.compile(
     r"\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|EXEC|EXECUTE|GRANT|"
-    r"REVOKE|DENY|BACKUP|RESTORE|REINDEX)\b|\b(XP|SP)_", re.I)
+    r"REVOKE|DENY|BACKUP|RESTORE|REINDEX|INTO|DBCC|SHUTDOWN|WAITFOR|"
+    r"OPENQUERY|OPENROWSET|OPENDATASOURCE|OPENXML)\b|\b(XP|SP)_", re.I)
 _RE_ANCRE = re.compile(r"<li\b[^>]*\bclass=\"[^\"]*\bnav-171\b[^\"]*\"[^>]*>\s*<a\b([^>]*)>(.*?)</a>",
                        re.S | re.I)
 _RE_HREF = re.compile(r"href=(['\"])(.*?)\1", re.S | re.I)
@@ -227,17 +230,28 @@ def masque(texte, cs):
     return texte
 
 
+LOTS_LECTURE = (SQL_ETAT, SQL_LECTURE)   # les SEULS textes que l'outil envoie au lecteur (liste fermee)
+
+
+def verifie_lot_select(lot):
+    """Refus AVANT la base : un lot de lecture est un SELECT seul (ou un WITH ... SELECT), sans mot d'ecriture."""
+    if not re.match(r"(?is)^\(*\s*(SELECT|WITH)\b", lot):
+        raise SystemExit("REFUS: un lot n'est pas un SELECT seul")
+    if _MOTS_ECRITURE.search(lot):
+        raise SystemExit("REFUS: mot d'ecriture dans un lot de lecture")
+
+
 def verifie_select_seuls(sql):
-    """Refus AVANT la base : le lot ne doit contenir que des SELECT."""
+    """Refus AVANT la base : le texte doit etre l'un des lots constants de l'outil (liste fermee,
+    comme les trois formes d'ecriture), ET chacun de ses lots n'est qu'un SELECT sans mot d'ecriture."""
+    if sql not in LOTS_LECTURE:
+        raise SystemExit("REFUS: lot de lecture hors des %d lots constants de l'outil" % len(LOTS_LECTURE))
     hors = re.sub(r"N?'(?:[^']|'')*'", "''", sql)
     lots = [s.strip() for s in hors.split(";") if s.strip()]
     if not lots:
         raise SystemExit("REFUS: lot vide")
     for lot in lots:
-        if not re.match(r"(?is)^\(*\s*(SELECT|WITH)\b", lot):
-            raise SystemExit("REFUS: un lot n'est pas un SELECT seul")
-        if _MOTS_ECRITURE.search(lot):
-            raise SystemExit("REFUS: mot d'ecriture dans un lot de lecture")
+        verifie_lot_select(lot)
 
 
 def run_select(cs, sql):
@@ -344,7 +358,9 @@ def charger_autorisation(valeur):
 
 
 def garde_journal(chemin):
-    """La trace de pose : un fichier nommé, a creer, hors de tout depot git."""
+    """La trace de pose : un fichier nommé, a creer, hors de tout depot git. Que le dossier existe
+    et que le fichier s'ecrive n'est pas suppose : c'est la reservation, AVANT la transaction,
+    qui le prouve (voir reserve_journal)."""
     if not chemin:
         return ["--journal absent : aucune trace de pose ecrite"]
     p = pathlib.Path(chemin)
@@ -440,9 +456,17 @@ def plan(source, cible, horodater=False, simuler_ecart=False):
 
 
 def verifie_resultats(steps, data):
-    """Relit les nombres du harnais cote Python : le harnais a deja annule sur ecart."""
+    """Relit les nombres du harnais cote Python : le harnais a deja annule sur ecart. Une entree par
+    etape et dans l'ordre : un resultat tronque, allonge ou desordonne est un ecart."""
+    entrees = data.get("results")
+    if not isinstance(entrees, list) or len(entrees) != len(steps):
+        return ["resultats du harnais : %s entree(s) lue(s), %d attendue(s)"
+                % (len(entrees) if isinstance(entrees, list) else repr(entrees)[:40], len(steps))]
     ecarts = []
-    for s, entree in zip(steps, data["results"]):
+    for s, entree in zip(steps, entrees):
+        if not isinstance(entree, dict) or entree.get("label") != s["label"]:
+            ecarts.append("etape %s : entree %r lue" % (s["label"], entree.get("label") if isinstance(entree, dict) else entree))
+            continue
         if "attendu" not in s:
             continue
         if entree["collect"] == "verdict":
@@ -456,13 +480,43 @@ def verifie_resultats(steps, data):
     return ecarts
 
 
-def ecrire_journal(chemin, contenu):
-    """La garde complete a ete jouee AVANT la transaction ; ici : jamais ecraser."""
+def _ouvrir(chemin, mode):
+    """Le seul point d'ouverture des fichiers du journal (le banc y branche un echec simule)."""
+    return open(chemin, mode, encoding="utf-8")
+
+
+ETAT_RESERVE = ("RESERVE avant la transaction : tant que « verdict » lit RESERVE, la pose a pu etre jouee ou non ; "
+                "relire la ligne (mode lecture) avant toute decision, ne pas rejouer a l'aveugle")
+
+
+def reserve_journal(chemin, contenu):
+    """Cree le journal AVANT la transaction, en creation exclusive : c'est la seule preuve, avant
+    d'ecrire dans la base, que le dossier existe et que le fichier s'ecrit. Un echec ici est un
+    REFUS sans aucune ecriture, ni sur le site ni dans le journal."""
     p = pathlib.Path(chemin)
-    if p.exists():
-        raise SystemExit("REFUS: le journal existe deja (%s)" % p.name)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(contenu, ensure_ascii=False, indent=1), encoding="utf-8")
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with _ouvrir(str(p), "x") as f:
+            json.dump(dict(contenu, verdict="RESERVE", a_lire=ETAT_RESERVE), f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+    except FileExistsError:
+        if p.exists():
+            raise SystemExit("REFUS: le journal existe deja (%s), rien n'a ete ecrit" % p.name)
+        raise SystemExit("REFUS: journal non inscriptible, rien n'a ete ecrit (dossier impossible : %s)" % p.parent.name)
+    except (OSError, ValueError) as e:
+        raise SystemExit("REFUS: journal non inscriptible, rien n'a ete ecrit (%s : %s)" % (type(e).__name__, e))
+    return p
+
+
+def complete_journal(chemin, contenu):
+    """Reecrit le journal RESERVE (jamais un autre fichier : `r+` ne cree rien)."""
+    with _ouvrir(chemin, "r+") as f:
+        f.seek(0)
+        f.truncate()
+        json.dump(contenu, f, ensure_ascii=False, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
 
 
 # ------------------------------------------------------------------ temoin HTTP
@@ -612,6 +666,37 @@ def mode_blanc(cs, args, source, cible):
     return 0
 
 
+RETOUR_ARRIERE = "  retour arriere : python -I tools/2634-w279-repointe-menu-owl.py retour-arriere --appliquer ..."
+
+
+def clot_pose(nom_mode, journal, chemin_journal, constatee, etat, motifs):
+    """Verdict d'une transaction COMMITEE, et sa trace. Le verdict est calcule AVANT l'ecriture du
+    journal et imprime meme si elle echoue : un journal qui ne s'ecrit plus ne cache jamais l'etat relu."""
+    journal = dict(journal, verdict="constatee" if constatee else "NON CONSTATEE",
+                   utc_fin=maintenant().strftime("%Y-%m-%dT%H:%M:%SZ"), constatee=bool(constatee))
+    journal.pop("a_lire", None)
+    probleme = ""
+    try:
+        complete_journal(chemin_journal, journal)
+    except (OSError, ValueError) as e:
+        probleme = "%s : %s" % (type(e).__name__, str(e)[:200])
+    if constatee:
+        print("%s CONSTATE : %s -> %s (%s)" % (nom_mode.upper(), journal["source"], journal["cible"],
+                                               journal.get("mode_harnais")))
+    else:
+        print("%s NON CONSTATE: etat=%s ; %s" % (nom_mode.upper(), etat, " ; ".join(str(m) for m in motifs)))
+    if probleme:
+        print("  JOURNAL INCOMPLET (%s) : etat relu = %s ; garder cette sortie" % (probleme, etat))
+    else:
+        print("  journal : %s" % pathlib.Path(chemin_journal).name)
+    if not constatee or probleme:
+        print(RETOUR_ARRIERE)
+    if constatee and not probleme:
+        print("  cache de l'application non vide par cet outil : le menu servi suit a l'expiration du cache d'onglets ou au recyclage suivant")
+        print("  temoin : python -I tools/2634-w279-repointe-menu-owl.py temoin")
+    return 1 if (not constatee or probleme) else 0
+
+
 def mode_pose(cs, args, source, cible, nom_mode):
     ecarts = gardes_production(args)
     if ecarts:
@@ -622,26 +707,45 @@ def mode_pose(cs, args, source, cible, nom_mode):
         return 0
     exige_avant(lignes, source, cible)
     steps = plan(source, cible, args.horodater)
-    data = run_ecriture(cs, "commit", steps)
-    ecarts = verifie_resultats(steps, data)
-    lignes2 = lire_etat(cs)
-    etat2, motifs2 = qualifie(lignes2, source, cible)
-    ecrire_journal(args.journal, {"mode": nom_mode, "utc": maintenant().strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                  "hote": hote(), "empreinte_outil": empreinte_outil(),
-                                  "horodater": bool(args.horodater), "source": source, "cible": cible,
-                                  "autorisation": charger_autorisation(args.autorisation),
-                                  "avant": lignes[0] if len(lignes) == 1 else lignes,
-                                  "apres": lignes2[0] if len(lignes2) == 1 else lignes2,
-                                  "etapes": data["results"]})
-    if ecarts or data.get("mode") != "commit" or etat2 != "apres":
-        print("%s NON CONSTATE: etat=%s ; %s" % (nom_mode.upper(), etat2, " ; ".join(ecarts + motifs2)))
-        print("  retour arriere : python -I tools/2634-w279-repointe-menu-owl.py retour-arriere --appliquer ...")
-        return 1
-    print("%s CONSTATE : %s -> %s (%s)" % (nom_mode.upper(), source, cible, data["mode"]))
-    print("  journal : %s" % pathlib.Path(args.journal).name)
-    print("  cache de l'application non vide par cet outil : le menu servi suit a l'expiration du cache d'onglets ou au recyclage suivant")
-    print("  temoin : python -I tools/2634-w279-repointe-menu-owl.py temoin")
-    return 0
+    journal = {"mode": nom_mode, "utc": maintenant().strftime("%Y-%m-%dT%H:%M:%SZ"),
+               "hote": hote(), "empreinte_outil": empreinte_outil(),
+               "horodater": bool(args.horodater), "source": source, "cible": cible,
+               "autorisation": charger_autorisation(args.autorisation),
+               "avant": lignes[0] if len(lignes) == 1 else lignes}
+    reserve_journal(args.journal, journal)   # creation exclusive AVANT la base : inscriptible, ou REFUS sans rien ecrire
+    try:
+        data = run_ecriture(cs, "commit", steps)
+    except SystemExit as e:
+        # Le harnais n'a pas rendu de resultat. Ne pas SUPPOSER que rien n'a ete ecrit : relire.
+        try:
+            relues = lire_etat(cs)
+        except SystemExit as e2:
+            print("ETAT NON RELU apres un echec du harnais (%s) : %s" % (str(e)[:200], str(e2)[:200]))
+            print("  journal reserve conserve : %s -- relire la ligne (mode lecture) avant toute nouvelle tentative"
+                  % pathlib.Path(args.journal).name)
+            raise
+        etat_lu, motifs_lu = qualifie(relues, source, cible)
+        if etat_lu != "apres":
+            # La ligne ne porte pas la cible : notre UPDATE n'est pas visible (inchangee, ou changee par un autre).
+            try:
+                os.remove(args.journal)   # rien n'a ete ecrit par nous : pas de trace a garder
+            except OSError as e3:
+                print("RESERVATION NON RETIREE (%s) : %s -- %s" % (type(e3).__name__, e3, pathlib.Path(args.journal).name))
+            raise
+        journal.update(apres=relues[0] if len(relues) == 1 else relues, erreur=str(e)[:600])
+        return clot_pose(nom_mode, journal, args.journal, False, etat_lu, ["echec du harnais : " + str(e)[:300]] + motifs_lu)
+    # Ici le harnais a rendu sa reponse apres son COMMIT : plus rien ne sort sans verdict ni trace.
+    lignes2 = None
+    try:
+        ecarts = verifie_resultats(steps, data)
+        lignes2 = lire_etat(cs)
+        etat2, motifs2 = qualifie(lignes2, source, cible)
+    except (SystemExit, Exception) as e:   # verdict obligatoire apres un commit
+        ecarts, etat2, motifs2 = ["verdict non calculable : %s" % str(e)[:300]], "inconnu", []
+    journal.update(etapes=data.get("results"), mode_harnais=data.get("mode"),
+                   apres=(lignes2[0] if len(lignes2) == 1 else lignes2) if lignes2 is not None else None)
+    constatee = not ecarts and data.get("mode") == "commit" and etat2 == "apres"
+    return clot_pose(nom_mode, journal, args.journal, constatee, etat2, ecarts + motifs2)
 
 
 def imprime_plan(source, cible, horodater):
@@ -718,12 +822,64 @@ def selftest():
                 dict(bon, par="web2"), dict(bon, blob="0" * 64), {"erreur": "fichier absent"}):
         verifie("autorisation : refusee %r" % (cas,), len(garde_autorisation(cas, blob)) >= 1)
     verifie("fenetre : bornes", dans_fenetre(0) and dans_fenetre(4) and not dans_fenetre(5) and not dans_fenetre(23))
+    verifie("harnais : le COMMIT n'est joue que sur le mode commit",
+            PS_ECRIVAIN.count("$tx.Commit()") == 1
+            and re.search(r'if \(\[string\]\$plan\.mode -eq "commit"\) \{ \$tx\.Commit\(\); \$mode = "commit" \}', PS_ECRIVAIN) is not None
+            and re.search(r'\$tx\.Rollback\(\); \$mode = "rollback"', PS_ECRIVAIN) is not None)
+    verifie("harnais : le lecteur ouvre une transaction READ UNCOMMITTED toujours annulee",
+            "IsolationLevel]::ReadUncommitted)" in PS_LECTEUR
+            and PS_LECTEUR.count("$tx.Rollback()") == 1 and "Commit()" not in PS_LECTEUR)
+    verifie("harnais : l'ecrivain annule dans le catch et sur le mode non-commit",
+            PS_ECRIVAIN.count("$tx.Rollback()") == 2 and "catch {" in PS_ECRIVAIN)
+    for lot in ("SELECT Url INTO dbo.Copie FROM dbo.Tabs",
+                "WITH l AS (SELECT Url FROM dbo.Tabs) SELECT * INTO dbo.Copie FROM l",
+                "SELECT * FROM OPENQUERY(lnk, N'SELECT 1')",
+                "SELECT * FROM OPENROWSET(BULK N'x', SINGLE_BLOB) AS f",
+                "SELECT 1; SHUTDOWN", "WITH x AS (DELETE FROM dbo.Tabs) SELECT * FROM x"):
+        try:
+            verifie_lot_select(lot)
+            verifie("lot de lecture refuse: " + lot[:46], False)
+        except SystemExit as e:
+            verifie("lot de lecture refuse: " + lot[:46], "REFUS" in str(e))
+    verifie("lots de lecture : liste fermee", _accepte(verifie_select_seuls, SQL_ETAT, SQL_LECTURE)
+            and not _accepte(verifie_select_seuls, "SELECT * FROM dbo.Tabs"))
+    _bons = [{"label": s["label"], "collect": s["collect"], "affected": s["attendu"], "value": str(s["attendu"])}
+             for s in steps]
+    verifie("resultats : une entree par etape, dans l'ordre",
+            verifie_resultats(steps, {"results": _bons}) == []
+            and verifie_resultats(steps, {"results": []}) != []
+            and verifie_resultats(steps, {"results": _bons[:3]}) != []
+            and verifie_resultats(steps, {"results": [dict(e, label="autre") for e in _bons]}) != [])
     with tempfile.TemporaryDirectory(prefix="w279-st-") as d:
         depot = os.path.join(d, "depot")
         os.makedirs(os.path.join(depot, ".git"))
         verifie("journal : refuse absent, present, en depot ; accepte ailleurs",
                 len(garde_journal(None)) == 1 and garde_journal(os.path.join(d, "a.json")) == []
                 and len(garde_journal(d)) == 1 and len(garde_journal(os.path.join(depot, "b.json"))) == 1)
+        jr = os.path.join(d, "sous", "pose.json")
+        reserve_journal(jr, {"mode": "pose", "source": AVANT, "cible": APRES})
+        with open(jr, encoding="utf-8") as f:
+            _reserve = json.load(f)
+        verifie("journal : reserve AVANT la transaction, en creation exclusive",
+                _reserve.get("verdict") == "RESERVE" and _reserve.get("source") == AVANT and "apres" not in _reserve)
+        try:
+            reserve_journal(jr, {"mode": "pose"})
+            verifie("journal : reserve refuse un fichier existant", False)
+        except SystemExit as e:
+            verifie("journal : reserve refuse un fichier existant", "REFUS" in str(e))
+        complete_journal(jr, {"mode": "pose", "verdict": "constatee", "apres": {"Url": APRES}})
+        with open(jr, encoding="utf-8") as f:
+            _fini = json.load(f)
+        verifie("journal : complete reecrit le fichier reserve", _fini.get("verdict") == "constatee" and _fini["apres"]["Url"] == APRES)
+        _bloque = os.path.join(d, "un-fichier")
+        with open(_bloque, "w", encoding="utf-8") as f:
+            f.write("x")
+        try:
+            reserve_journal(os.path.join(_bloque, "pose.json"), {"mode": "pose"})
+            verifie("journal : dossier impossible -> REFUS avant toute ecriture", False)
+        except SystemExit as e:
+            verifie("journal : dossier impossible -> REFUS avant toute ecriture",
+                    "REFUS" in str(e) and "non inscriptible" in str(e))
 
     def page(href, libelle, fois=2):
         return ("<li class=\"nav-item nav-171 last inactive\">\n <a class=\"dropdown-item\" target='_self' "
