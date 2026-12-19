@@ -273,8 +273,8 @@
 #        (`python docs/corpus/rules-site-vs-cards.py --self-test`) : hors ligne,
 #        mutants sur un jeu d'essai en memoire, code de sortie 2 si un defaut
 #        n'est pas vu. Cable par P23-77.
-#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 28 cas + --self-test
-#        (14 mutants), ~3 s. Charge tools/136-p23-60-counts.py SANS connexion :
+#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 35 cas + --self-test
+#        (20 mutants), ~10 s. Charge tools/136-p23-60-counts.py SANS connexion :
 #        les six SELECT sont joues sur une base SQLite fictive (16 entites de
 #        l'app 60 : brouillon sous un GUID partage, dimension pendante, attribut
 #        et type supprimes, autre application, racine des cultures et ligne qui
@@ -282,6 +282,9 @@
 #        PAS execute ici. Attendues ecrites a la main, jamais par l'outil. Epingle
 #        les chiffres de l'export Fallacies commite que publie le plan P23-60
 #        (docs/dnn/136-p23-60-import-plan.md), l'origine de ses GUID comprise.
+#        Les cas 28 a 31 jouent aussi la commande pk (#2581) : chaque bloc des
+#        deux exports commites porte sa cle, egale a celle du CSV, et la jointure
+#        de chaque entite sur sa cle tient (les rangees du CSV lues ici).
 #        Condition d'execution documentee dans la docstring du fichier.
 #    23. tools/test_2173-recette-articles-production.py -- std-lib, OFFLINE. Charge
 #        docs/dnn-localization/2173-recette-articles-production.py (la recette des 7
