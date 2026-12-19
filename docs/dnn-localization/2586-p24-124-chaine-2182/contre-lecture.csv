@@ -1,0 +1,36 @@
+key,field,lang,verdict,reason,fixed
+/Argumentation,Description,en,OK,"Faithful, natural American English; all information is preserved.",
+/Argumentation,Description,ru,FIX,«Критерии убедительности» changes “what makes an argument solid” and adds the notion of criteria.,"Аргументация, то, что делает аргумент веским, и таксономия Argumentum логически ошибочных аргументов, объединённых в семь семейств, а также её интеллект-карта и онтология OWL."
+/Argumentation,Description,pt,OK,Faithful and natural in Brazilian Portuguese.,
+/Argumentation,Description,es,OK,Faithful and natural in Peninsular Spanish.,
+/Argumentation,Description,ar,OK,Faithful and grammatically natural; the technical terms are preserved.,
+/Argumentation,Description,fa,OK,Faithful and natural in Iranian Persian; technical terminology is preserved.,
+/Argumentation,Description,zh,FIX,"“论点” means a claim or point, not the argument/argumentation meant here; possession is also unclear.",论证、使论证有力的要素，以及将谬误论证分为七大类的 Argumentum 分类体系及其思维导图和 OWL 本体。
+/Règles,Description,en,OK,"Faithful, natural American English; all information is preserved.",
+/Règles,Description,ru,OK,Faithful and grammatically natural; the game title and full list are preserved.,
+/Règles,Description,pt,OK,Natural Brazilian Portuguese with the source meaning and game register intact.,
+/Règles,Description,es,OK,Natural Peninsular Spanish; agreement and the shipped game name are correct.,
+/Règles,Description,ar,OK,Faithful and grammatical; reordering the three listed elements is natural in Arabic.,
+/Règles,Description,fa,OK,"Faithful, grammatical Iranian Persian with suitable game terminology.",
+/Règles,Description,zh,FIX,“畅玩” adds an promotional sense of playing freely/enjoyably absent from the source.,使用同一套谬误论证卡牌玩 Argumentum 的五种方式：每种游戏的规则、材料和流程，包括“说谎者学校”。
+/Téléchargements,Description,en,OK,Accurate and natural in American English; all download items are preserved.,
+/Téléchargements,Description,ru,OK,"Accurate, grammatical, and suitable for a game download page.",
+/Téléchargements,Description,pt,OK,Accurate and natural in Brazilian Portuguese; the full item list is preserved.,
+/Téléchargements,Description,es,OK,Accurate and natural in Peninsular Spanish; “Print and Play” is preserved.,
+/Téléchargements,Description,ar,FIX,"نسختا is nominative, but the item governed by نزّل requires the accusative dual النسختين.",نزّل Argumentum: النسختين المخففة والكاملة للطباعة واللعب، والبطاقات الرقمية، وملصق بحجم A0، وخريطة ذهنية لتصنيف الحجج المغلوطة.
+/Téléchargements,Description,fa,OK,Accurate and natural in Iranian Persian; all listed materials are retained.,
+/Téléchargements,Description,zh,OK,Accurate and natural in Simplified Chinese; all download items are preserved.,
+/Amis,Description,en,OK,"Faithful, natural American English with the full meaning preserved.",
+/Amis,Description,ru,OK,Faithful and grammatical; the phrasing is natural in Russian.,
+/Amis,Description,pt,OK,Natural Brazilian Portuguese preserving all information.,
+/Amis,Description,es,OK,Natural Peninsular Spanish with the intended meaning intact.,
+/Amis,Description,ar,OK,Faithful and grammatically sound Arabic.,
+/Amis,Description,fa,FIX,«گسترش» and «به پیشرفت آن انگیزه بخشیدن» are unnatural for disseminating and energizing the project.,دوستان Argumentum:‏ Chiasma،‏ Le Drenche وLes Petits Débrouillards؛ انجمن‌ها و رسانه‌هایی که از آغاز شکل‌گیری پروژه به آن کمک کرده‌اند، آن را ترویج کرده‌اند و به آن رونق بخشیده‌اند.
+/Amis,Description,zh,FIX,“为其提供帮助、推广并注入活力” has faulty coordination: 推广 lacks a clear object.,Argumentum 的朋友们：Chiasma、Le Drenche 和 Les Petits Débrouillards。这些协会和媒体从项目创立之初便一直为其提供帮助、推广项目并为其注入活力。
+/Actus,Description,en,OK,"Faithful, natural American English; all listed topics and the taxonomy’s uses are preserved.",
+/Actus,Description,ru,OK,Accurate and grammatical; the list and reference to the taxonomy’s application are preserved.,
+/Actus,Description,pt,OK,Natural Brazilian Portuguese with faithful terminology and complete content.,
+/Actus,Description,es,OK,Natural Peninsular Spanish; “vídeos” and the full source list are correctly preserved.,
+/Actus,Description,ar,OK,Natural and accurate Arabic; the taxonomy and its uses are clearly retained.,
+/Actus,Description,fa,OK,Grammatical Iranian Persian conveying the news categories and taxonomy content faithfully.,
+/Actus,Description,zh,OK,Natural Simplified Chinese; all content is preserved with clear list structure.,
