@@ -20,11 +20,15 @@ Deux rafales, lues dans la base servie (lecture seule), type `ContactSimple` du 
 | 01/12, 18:16Z | 3 | `oKMLZhhCXxidcVUhUBqWEr` | `mxmiFXlRckvjcIBrOr` | pas de nom |
 | 19/12, 03:10Z | 3 (+ 3 lignes `SystemProtocol`) | `maTiFbwuZXmJFTXdMEXE` | `zFPjjpEkWyRzZFIqv` | nom `BhhQeoejqqZORhaRAsC`, conditions d'utilisation cochées |
 
-Les 52 entités du type se répartissent en 20 de l'installation d'origine (module 6025, sans message ni sujet), 26 humaines (14 messages distincts) et 6 de l'outil.
+Les 52 entités du type se répartissent en 20 de l'installation d'origine (module 6025, sans message ni sujet), 1 envoi du compte administrateur (10/04/2022), 25 envois de visiteurs (13 messages distincts) et 6 de l'outil.
+
+Six messages de visiteurs ont été enregistrés en plusieurs exemplaires depuis 10/2023 (12 exemplaires en trop sur 25 envois : ×7 le 20/01/2025, ×3 le 23/04/2026, quatre fois ×2). Ce ne sont pas les rafales de l'outil : aucun ne ressemble à ses messages (les 46 envois du corpus qui ne sont pas les siens sont admis par la règle du message). SUPPOSÉ : des doubles clics ou des réessais — les trois dont j'ai relevé l'écart se répètent en 17 secondes à 2 minutes 26.
 
 **L'outil a reçu 400, après enregistrement.** Journal IIS du 19/12, même client (adresse masquée) : à 03:09:55 il charge la page d'accueil et les scripts du formulaire ; à 03:10:14 ses trois `POST /api/2sxc/app/auto/live/api/Form/ProcessForm?workflowId=ContactDefault` sont journalisés `400`, corps de 222 octets, durées 17 164, 7 057 et 11 955 ms. Les entités portent 03:10:07 : **enregistrées pendant la requête, puis erreur**. Lu dans `api/FormController.cs` : l'enregistrement précède l'envoi des courriels, et une erreur d'envoi ressort en erreur côté client. La cause de l'erreur n'est pas établie ; on ne sait pas si un courriel est parti.
 
 La page d'accueil porte bien ce formulaire : témoin du 19/12, 10:08Z (lecture seule, `GET /`), elle répond 200, contient `ProcessForm?workflowId=ContactDefault` et `name="Terms-600"`, et aucun leurre (`name="Website-600"` : 0 occurrence — l'état d'avant du témoin de pose).
+
+**Chaque rafale est une charge postée trois fois.** Les trois enregistrements d'une rafale sont identiques et portent la même seconde (01/12 18:16:16 ; 19/12 03:10:09 ; **mesuré**), et le journal du 19/12 montre trois requêtes distinctes. Soit deux envois de robot, chacun arrivé en trois exemplaires dans la boîte : « 6 » compte les enregistrements, « 2 » les contenus.
 
 **Son agent-utilisateur est écrit entre guillemets.** Six jours de journal (14–19/12) : 55 269 lignes bien formées, 682 agents distincts, **un seul** contient des guillemets — 89 lignes, 4 clients distincts. Témoin à 08:21:59Z : un `GET /robots.txt` avec `-A '"argumentum-w280-temoin-guillemets/1.0"'` est journalisé avec ses guillemets, alors que le même agent sans guillemets (07:23:17Z) ne l'est pas. DÉRIVÉ : l'outil envoie son en-tête `User-Agent` encadrée de guillemets.
 
@@ -34,11 +38,39 @@ La page d'accueil porte bien ce formulaire : témoin du 19/12, 10:08Z (lecture s
 
 Lu dans la configuration de l'application servie (entités 10185 et 9168) et dans le code :
 
-- reCAPTCHA : **désactivé** (`Recaptcha` à faux, aucune clé Google dans les réglages) ;
+- reCAPTCHA : **désactivé** (`Recaptcha` à faux sur les sept configurations de formulaire, aucune clé `GoogleRecaptcha` dans les réglages) ;
 - conditions d'utilisation : case obligatoire — l'outil l'a cochée (`Terms-600` à vrai) ;
-- aucun champ leurre, aucune limite de débit.
+- aucun champ leurre, aucune limite de débit ;
+- **une copie part vers l'adresse saisie** : `OwnerSend` et `CustomerSend` à vrai sur les sept configurations (lu à 12:15Z). Le site écrit donc aussi à l'adresse donnée par un robot : le formulaire est un relais vers des tiers.
+
+Les trois exemplaires ne viennent pas de copies cachées : sur la configuration 10185, `OwnerMail` porte une seule adresse, `OwnerMailCC` et `CustomerMailCC` sont vides. Je n'ai pas mesuré laquelle des sept configurations est celle du module 600 ; 10185 est la seule d'identifiant récent, et les trois drapeaux sont les mêmes partout.
 
 Toute requête bien formée est donc enregistrée et expédie jusqu'à deux courriels (propriétaire, expéditeur).
+
+## L'option reCAPTCHA de l'application, lue sur l'arbre servi
+
+Mesures du 19/12 (12:09Z, 12:35Z, 12:39Z, 12:40Z ; lecture seule : trois fichiers de l'application servie, les en-têtes de la page d'accueil, le script public de Google). **Elles corrigient une lecture de web2, retirée** : le gabarit servi porte les deux classes (`class="app-mobius5-recaptcha recaptcha"`), donc le script trouve son élément — activer l'option ne bloque pas les envois pour un décalage de classe.
+
+**Ce que la pose demanderait** : la clef de site et la clef secrète dans les réglages de l'application (lues par `Settings.GoogleRecaptcha.SiteKey` et `.PrivateKey`), et l'option `Recaptcha` cochée sur la configuration du formulaire. Deux écritures dans l'application, aucun fichier, aucun recyclage. Retour arrière : décocher l'option.
+
+**Ce que le code fait alors** (**lu**) :
+
+- un envoi sans jeton est refusé **avant tout enregistrement** : la vérification ouvre le contrôleur (lignes 25 à 28), les enregistrements viennent après (lignes 57 et 63). DÉRIVÉ : rien n'est gardé et aucune trace ne reste de la demande ;
+- le serveur demande son avis à Google et ne contrôle que le succès et le nom d'hôte : `RecaptchaResponse` n'a pas de score. DÉRIVÉ : un outil qui exécute le JavaScript de la page obtient un jeton et passe, quel que soit son score ;
+- si la bibliothèque de Google manque dans le navigateur (pas encore chargée, ou bloquée par un filtre), l'envoi échoue sans message (DÉRIVÉ du script minifié, non essayé).
+
+**Ce qui n'est pas mesuré** :
+
+- si l'outil observé enverrait un jeton, option active. La requête enregistrée ne le dit pas : la clef du jeton est retirée du paquet avant enregistrement (ligne 31), et la page ne la demande pas tant que l'option est décochée ;
+- le nom d'hôte : la page est servie sur `www.argumentum.games` (le domaine nu répond 301 vers lui), la clef a été déclarée pour le domaine nu (consigne d'ai-01). Si la comparaison du code échoue, tout envoi est refusé ;
+- l'appel de vérification : l'hôte atteint le serveur de Google (200 en 0,4 s sur le script public), mais `siteverify` n'a pas été appelé ;
+- l'effet chez un visiteur réel : seul un envoi réel le montre.
+
+La politique de sécurité du contenu est en mode rapport seul (`Content-Security-Policy-Report-Only`) et n'y autorise ni `www.google.com` ni `www.gstatic.com` : elle ne gêne pas l'option aujourd'hui, et devra les autoriser avant d'être appliquée.
+
+**Comparaison.** L'option est le geste le plus léger et arrête tout envoi sans jeton, d'où qu'il vienne. Son effet sur l'outil observé n'est pas établi, et un refus ou un échec de vérification ne laisse aucune trace. La garde maison est plus lourde à poser (quatre fichiers) ; elle refuse les six envois de l'outil mesurés au banc, n'appelle personne, et garde la demande entière de chaque refus.
+
+**Le seul levier sans code contre le relais** est de mettre `CustomerSend` à faux : cela coupe l'envoi vers l'adresse saisie, pas les courriels au propriétaire, et les acheteurs perdent la copie de leur message. Je ne le recommande pas d'ici à ce que le relais soit jugé ; c'est un arbitrage du propriétaire.
 
 ## La garde proposée
 
@@ -108,7 +140,7 @@ Coût du témoin si la garde n'est pas active : un enregistrement et jusqu'à de
 ## Demande à ai-01, en forme fermée
 
 1. **Poser la garde : oui / non ?** Recommandation : oui — rien ne protège le formulaire aujourd'hui.
-2. **Quelle version :** (a) les trois règles ; (b) sans la règle de l'agent-utilisateur ; (c) le seul champ leurre. Recommandation : (a).
+2. **Quelle version :** (a) les trois règles ; (b) sans la règle de l'agent-utilisateur ; (c) le seul champ leurre. Recommandation : (a). Autre voie, à décider par le propriétaire : l'option reCAPTCHA de l'application (clés créées le 19/12, rangées au coffre, non lues par web2) — deux réglages, aucun fichier, retour arrière en décochant ; elle arrête tout envoi sans jeton, pas un outil qui exécute le JavaScript (section ci-dessus).
 3. **Un envoi refusé :** (a) une trace dans `SystemProtocol` et un 400, rien d'autre ; (b) enregistré quand même dans le type de contenu, sans courriel. Recommandation : (a).
 4. **Si la relecture à chaud ne prend pas :** recycler l'application dans la même fenêtre, oui / non ? À décider avant la pose.
 5. **Le défaut annexe (bouton actif, erreur après enregistrement) :** grain séparé, oui / non ? Recommandation : oui, plus tard.
