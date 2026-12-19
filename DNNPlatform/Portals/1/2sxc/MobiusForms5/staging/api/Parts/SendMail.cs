@@ -79,7 +79,7 @@ public class SendMail : Custom.Hybrid.Code12
       .AppendLine("Subject: " + subject)
       .ToString();
 
-    GetService<ILogService>().Add("SendMail", message);
+    GetService<ISystemLogService>().Add("SendMail", message); // 2026-12-19: ILogService removed in 2sxc 22 (threw after the mail was sent)
 
     wrapLog("ok");
   }
