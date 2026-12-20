@@ -27,7 +27,7 @@ CE QUI EST EPINGLE (std-lib, hors ligne, aucun artefact, aucun .NET) :
   2a. (trois familles, une règle chacune — extension du 2026-12-13, correctif a) : la règle
      du point 2 est celle des mutants d'INSTRUMENT (M1 à M13). Un mutant de LOGIQUE (M14 à
      M16) change le téléchargement sous test : le test préexistant qui le nomme est son
-     tueur, son rouge EST la mise à mort. Un mutant du GRAND-LIVRE (M17 à M23) change la
+     tueur, son rouge EST la mise à mort. Un mutant du GRAND-LIVRE (M17 à M23, M25) change la
      logique propre du témoin : le contrôle nommé est son tueur. Un mutant d'instrument ne
      peut pas être tué par un test préexistant, et ne peut nommer qu'un contrôle provoqué.
      Une famille inconnue est REFUSÉE, même test nommé vert : une famille mal orthographiée
@@ -66,7 +66,7 @@ CE QUI EST EPINGLE (std-lib, hors ligne, aucun artefact, aucun .NET) :
  10. L'arbre de travail doit être celui de l'état commité : le miroir est copié
      depuis l'arbre de travail, donc un écart y ferait jouer des octets qui ne sont
      pas ceux qui seront mergés. La campagne refuse (exit 2) quand elle le voit.
- 11. Les mutants de la logique de reprise (M14 à M16) et du grand-livre (M17 à M23)
+ 11. Les mutants de la logique de reprise (M14 à M16) et du grand-livre (M17 à M23, M25)
      sont épinglés : chacun porte sur la ligne qui est la sienne et nomme le tueur qui
      est le sien. La marque de M14 est le texte du plafond, tel qu'il est écrit dans la
      source du banc — le contrat la RECOMPOSE depuis cette source.
@@ -184,7 +184,7 @@ def _campagne_factice(arguments, mutant, temoin_rouge=False, tue=True, ecarts=()
 
 class TestPerimetre(unittest.TestCase):
     def test_1_un_test_inconnu_refuse_avant_tout_classement(self):
-        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 21)  # les vingt et un sont là : passe
+        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 22)  # les vingt-deux sont là : passe
         etranger = verdicts()
         etranger["UnTestQueLaBatterieNeConnaitPas"] = "Passed"
         with self.assertRaises(batterie.Refus) as cm:
@@ -199,7 +199,7 @@ class TestPerimetre(unittest.TestCase):
         self.assertIn("absent", str(cm.exception))
 
     def test_3_un_perimetre_exact_passe(self):
-        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 21)
+        self.assertEqual(len(batterie.perimetre(verdicts(), "temoin")), 22)
 
 
 class TestClassification(unittest.TestCase):
@@ -496,9 +496,9 @@ class TestEcartArbreDeTravail(unittest.TestCase):
 
 
 class TestAncresNombres(unittest.TestCase):
-    def test_1_les_vingt_trois_mutants_sont_nommes(self):
-        self.assertEqual(len(batterie.MUTANTS), 23)
-        self.assertEqual(len({m["id"] for m in batterie.MUTANTS}), 23)
+    def test_1_les_vingt_quatre_mutants_sont_nommes(self):
+        self.assertEqual(len(batterie.MUTANTS), 24)
+        self.assertEqual(len({m["id"] for m in batterie.MUTANTS}), 24)
 
     def test_2_chaque_mutant_nomme_un_tueur_connu(self):
         for m in batterie.MUTANTS:
@@ -520,11 +520,11 @@ class TestAncresNombres(unittest.TestCase):
         self.assertEqual(len(batterie.PREEXISTANTS), 6)
         self.assertTrue(batterie.PREEXISTANTS.isdisjoint(set(batterie.CONTROLES)))
 
-    def test_4_les_vingt_et_un_tests_de_la_classe_sont_connus(self):
-        # La campagne refuse un test qu'elle ne connait pas (exit 2) : les vingt et un noms
+    def test_4_les_vingt_deux_tests_de_la_classe_sont_connus(self):
+        # La campagne refuse un test qu'elle ne connait pas (exit 2) : les vingt-deux noms
         # doivent y etre, sinon la campagne refuse sur `master` au lieu de classer.
-        self.assertEqual(len(batterie.ATTENDUS), 21)
-        self.assertEqual(len(set(batterie.ATTENDUS)), 21)
+        self.assertEqual(len(batterie.ATTENDUS), 22)
+        self.assertEqual(len(set(batterie.ATTENDUS)), 22)
 
     def test_5_le_mutant_de_la_patience_est_bien_celui_du_banc(self):
         # M10 (patience 7 s) doit porter sur la PATIENCE, pas sur une autre constante :
@@ -624,7 +624,7 @@ class TestLogiqueDeReprise(unittest.TestCase):
 
 
 class TestGrandLivre(unittest.TestCase):
-    """Les mutants de la logique propre du témoin (M17 à M23) : le plafond, le grand-livre du
+    """Les mutants de la logique propre du témoin (M17 à M23, M25) : le plafond, le grand-livre du
     banc, l'annonce des tentatives et l'estampille des connexions."""
 
     # identifiant : (ancre EXACTE, fragment du mutant, tueur)
@@ -640,6 +640,8 @@ class TestGrandLivre(unittest.TestCase):
                 b"// M22: the witness no longer applies the ceiling", "C13"),
         "M23": (b"if (_scriptByAttempt.Length > 0)",
                 b"if ((announcedAttempt = _announcedAttempt) >= 0 && _scriptByAttempt.Length > 0)", "C14"),
+        "M25": (b"else if (_readAttempts.Contains(announcedAttempt))",
+                b"else if (_readAttempts.Contains(-announcedAttempt))", "C16"),
     }
 
     def test_1_chaque_mutant_du_grand_livre_porte_sur_le_banc_et_est_dans_la_table(self):
@@ -689,13 +691,30 @@ class TestGrandLivre(unittest.TestCase):
 
     def test_6_les_controles_du_correctif_sont_declares_dans_la_classe(self):
         # Un contrôle que la batterie nomme mais que la classe ne déclare plus ferait refuser
-        # la campagne sur `master` (test attendu absent). Les quatre sont des [Fact] nommés.
+        # la campagne sur `master` (test attendu absent). Les six sont des [Fact] nommés.
         banc = _source("banc")
         for nom, etiquette in batterie.CONTROLES.items():
-            if etiquette in ("C11", "C12", "C13", "C14"):
+            if etiquette in ("C11", "C12", "C13", "C14", "C15", "C16"):
                 self.assertEqual(len(batterie.regions_ancre(banc, b"public async Task " + nom.encode() + b"()")
                                     + batterie.regions_ancre(banc, b"public void " + nom.encode() + b"()")), 1,
                                  etiquette)
+
+    def test_7_m25_neutralise_la_garde_de_double_reservation(self):
+        # P24-123 : la garde qui refuse une seconde requête pour une tentative déjà lue est
+        # neutralisée en niant la tentative cherchée — le livre ne porte que des numéros
+        # positifs (le zéro est refusé avant la garde), donc elle ne se déclenche jamais.
+        # C16 est son tueur ; sans lui, la mutation A1 d'ai-01 survivait à la classe.
+        m25 = _mutant("M25")
+        self.assertEqual(
+            m25["mutant"],
+            b"else if (_readAttempts.Contains(-announcedAttempt)) // M25: the double-reservation guard never fires")
+        self.assertEqual(m25["controle"], "C16")
+        self.assertEqual(m25["famille"], batterie.GRAND_LIVRE)
+        banc = _source("banc")
+        self.assertEqual(len(batterie.regions_ancre(banc, b"_readAttempts.Add(announcedAttempt);")), 2,
+                         "le livre ne reçoit que la tentative annoncée, telle quelle")
+        self.assertEqual(len(batterie.regions_ancre(banc, b"if (callSequence != _callSequence || announcedAttempt == 0)")), 1,
+                         "le zéro est refusé avant la garde : -announcedAttempt n'est jamais dans le livre")
 
 
 class TestRefusSurErreur(unittest.TestCase):

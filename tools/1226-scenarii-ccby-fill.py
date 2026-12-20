@@ -86,15 +86,17 @@ def main():
     assert "\r\n".join(rows) + "\r\n" == text, "splitter round-trip mismatch on ORIGINAL"
 
     header = split_fields(rows[0])
-    assert len(header) == 70, f"expected 70 header cols, got {len(header)}"
+    # The column count is read from the header itself: this one-shot ran on a 70-column corpus,
+    # which later gained a 71st column (`guid`, #2581). The census below refuses a second run.
     idx = header.index(COL)
     assert header[10] == COL, f"CCby measured at index 10, found at {idx}"
+    ncols = len(header)
 
     fills = already = 0
     new_rows = [rows[0]]
     for r in rows[1:]:
         segs = split_fields(r)
-        assert len(segs) == 70, f"ragged row ({len(segs)} segs)"
+        assert len(segs) == ncols, f"ragged row ({len(segs)} segs for {ncols} header cols)"
         if segs[idx] == '':
             segs[idx] = FILL; fills += 1
         else:

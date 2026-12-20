@@ -20,7 +20,7 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (33 reels, numeros 1 a 33 : le 27 est devenu reel avec
+#   CABLES A CE JOUR (34 reels, numeros 1 a 34 : le 27 est devenu reel avec
 #   #2516),
 #   avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
@@ -273,8 +273,8 @@
 #        (`python docs/corpus/rules-site-vs-cards.py --self-test`) : hors ligne,
 #        mutants sur un jeu d'essai en memoire, code de sortie 2 si un defaut
 #        n'est pas vu. Cable par P23-77.
-#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 28 cas + --self-test
-#        (14 mutants), ~3 s. Charge tools/136-p23-60-counts.py SANS connexion :
+#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 35 cas + --self-test
+#        (20 mutants), ~10 s. Charge tools/136-p23-60-counts.py SANS connexion :
 #        les six SELECT sont joues sur une base SQLite fictive (16 entites de
 #        l'app 60 : brouillon sous un GUID partage, dimension pendante, attribut
 #        et type supprimes, autre application, racine des cultures et ligne qui
@@ -282,6 +282,9 @@
 #        PAS execute ici. Attendues ecrites a la main, jamais par l'outil. Epingle
 #        les chiffres de l'export Fallacies commite que publie le plan P23-60
 #        (docs/dnn/136-p23-60-import-plan.md), l'origine de ses GUID comprise.
+#        Les cas 28 a 31 jouent aussi la commande pk (#2581) : chaque bloc des
+#        deux exports commites porte sa cle, egale a celle du CSV, et la jointure
+#        de chaque entite sur sa cle tient (les rangees du CSV lues ici).
 #        Condition d'execution documentee dans la docstring du fichier.
 #    23. tools/test_2173-recette-articles-production.py -- std-lib, OFFLINE. Charge
 #        docs/dnn-localization/2173-recette-articles-production.py (la recette des 7
@@ -533,8 +536,9 @@
 #        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
 #        Cable par P23-72 (#135). Mode isole (`-I`).
 #        Condition d execution documentee dans la docstring du fichier.
-#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 39 cas + 20 mutants,
-#        aucun artefact. Prend l outil « proposition -> PR » (#2457, P24-78,
+#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 51 cas + 27 mutants
+#        + un rejeu du corpus reel (`--corpus`), `git` sur le chemin de recherche, aucun
+#        artefact. Prend l outil « proposition -> PR » (#2457, P24-78,
 #        tools/2457-p24-78-proposition-pr.py) par la LIGNE DE COMMANDE : code de sortie,
 #        octets des fichiers, sortie standard. La suite est SEPAREE de l auto-test de
 #        l outil, qui verifie ses fonctions internes sur une fixture qu il construit : un
@@ -544,9 +548,10 @@
 #        Elle mesure les trois choses qui ont deja coute des defauts ici : la forme des
 #        octets (une reecriture complete ecrase les fins de ligne sans rien signaler), la
 #        valeur actuelle (ecrire par-dessus une valeur qui a bouge efface la correction d un
-#        autre : refus nomme, fichier intact, tout ou rien), et le compte de lignes
-#        (`git diff --numstat` doit rendre les lignes PHYSIQUES touchees -- un enregistrement
-#        a LF interne en occupe deux). Le refus est eprouve par famille : valeur perimee, cle
+#        autre : refus nomme, fichier intact, tout ou rien), et le compte de lignes (lignes
+#        physiques CHANGEES, lues par `git diff --numstat` sur une copie versionnee : un
+#        enregistrement a LF interne en occupe plusieurs, et une seule compte quand une seule
+#        change). Le refus est eprouve par famille : valeur perimee, cle
 #        absente, colonne inconnue, colonne structurelle (chemin, famille, lien transverse),
 #        colonne de famille CAPITALISEE ou traduite (Family_ru, category_fa : la regle se lit
 #        sur l en-tete reel, pas sur une casse supposee), colonne de travail (niveau,
@@ -569,7 +574,27 @@
 #        valeurs hors modele).
 #        Un cas joue un mutant REEL par le chemin de la batterie : le nom du cas rouge
 #        doit etre imprime, sinon le detail est muet (constat 8.1 de la contre-revue).
-#        L etape `--mutants` applique vingt mutants a une COPIE de l outil HORS de tout depot
+#        Douze cas jouent un enregistrement de PLUSIEURS lignes physiques (#2578 : l outil
+#        en refusait tout, sortie 1, parce que sa garde comptait toutes les lignes de l
+#        enregistrement touche la ou git ne compte que celles qui changent) : la cellule qui
+#        change et les lignes qui ne changent pas, une valeur qui gagne ou perd une fin de
+#        ligne, un lot mixte, une ligne repetee (la diff de `difflib` n y est pas minimale),
+#        le compte du corps de PR, et la limite choisie : deux enregistrements VOISINS dont
+#        les lignes se repondent -- les deux comptes de l outil divergent (git compte moins
+#        que la somme par enregistrement), le lot est refuse et nomme, rien n est ecrit, et
+#        les memes propositions une par une passent. Chaque cas lit le compte ANNONCE par
+#        l outil ET celui de `git diff --numstat` sur la copie versionnee (depot git jete :
+#        `git` doit etre sur le chemin de recherche, sinon le cas rougit en le nommant).
+#        L etape `--corpus` rejoue le corpus reel en LECTURE SEULE : tout enregistrement de
+#        plusieurs lignes physiques de Rules et de Fallacies accepte une proposition sur
+#        COPIE (deux par enregistrement : l une ajoute des fins de ligne a la cellule, l autre
+#        les retire toutes quand une colonne ecrivable en porte), et le compte annonce est
+#        celui de `git diff --numstat` de la copie versionnee ; puis, par jeu, toutes les
+#        propositions qui ajoutent des fins de ligne EN UN SEUL lot, ou son compte doit etre
+#        celui de git ET la somme des comptes par enregistrement ; l empreinte des deux CSV
+#        de l arbre est comparee avant et apres. La population n est pas epinglee : elle suit
+#        le corpus, le verdict seul l est.
+#        L etape `--mutants` applique vingt-sept mutants a une COPIE de l outil HORS de tout depot
 #        et rejoue la suite : controle de la valeur actuelle desactive, fins de ligne
 #        reecrites, BOM perdu, liste fermee ignoree, compte par enregistrement, cellule
 #        jamais echappee, verificateur muet, cle dupliquee en premier gagnant, colonne
@@ -577,9 +602,13 @@
 #        famille sensible a la casse, colonnes de travail sans raison, compteurs sans
 #        raison, categorie traduite sans raison, liste --reasons muette sur SANS RAISON,
 #        garde d etat neutralisee, garde de cle vide neutralisee, `.strip()` retire de la
-#        garde de cle vide, libelle du refus d etat retabli a « inattendu ». Le
-#        septieme mutant n est tue QUE parce que la suite exige l auto-test de l outil
-#        vert : sans ce cas, une garde interne se neutralise sans que rien ne rougisse.
+#        garde de cle vide, libelle du refus d etat retabli a « inattendu » ; sept depuis
+#        #2578 : prediction du compte par enregistrement entier, mesure du fichier entier
+#        muette, compte annonce retire, compte annonce permute, compte du corps de PR permute,
+#        mesure par la diff de `difflib` (non minimale), garde d egalite des deux comptes
+#        retiree. Le mutant « verificateur muet » n est tue QUE parce que la suite exige
+#        l auto-test de l outil vert : sans ce cas, une garde interne se neutralise sans
+#        que rien ne rougisse.
 #        Chaque ancre est EXIGEE LUE UNE SEULE FOIS (un mutant dont l ancre a bouge n est
 #        pas joue, il compte comme un trou). Aucun CSV de donnees n est ecrit : les cas
 #        travaillent sur des copies jetables, et le grain n ecrit aucun CSV du depot.
@@ -619,8 +648,28 @@
 #        L'étape `--mutants` applique vingt-neuf mutants à une COPIE de l'outil HORS de tout
 #        dépôt (l'archive est copiée avec) et rejoue la suite : chaque garde de l'outil a
 #        son mutant, chaque mutant est tué par un cas qui n'exige PAS le dépôt réel.
+#        Depuis le 18/12 (grain 10), chaque mutant NOMME le cas qui doit le tuer (TUEURS) :
+#        la batterie lit les cas rouges dans le rapport unittest (STDERR, en-têtes
+#        « FAIL: <cas> » / « ERROR: <cas> ») et ne compte un mutant TUE que si le cas nommé
+#        est rouge ; un témoin (copie non mutée, hors dépôt) doit être vert avant tout
+#        classement. Une ligne « <mutant> : TUE par test_… » par mutant, comptée par le job.
 #        Le compte final est épinglé ICI (29/29). Câblé par P24-111 (#2572).
 #        Mode isolé (`-I`). Aucun fichier resx du dépôt n'est écrit.
+#    34. tools/2585-theme-example-text-guard.py + tools/test_2585-theme-example-text-guard.py
+#        -- std-lib, OFFLINE, aucun artefact ; lit les `.ascx` servis du thème 2shineBS5
+#        du checkout (DNNPlatform/Portals/_default/Skins/2shineBS5, 12 `.ascx` mesurés le
+#        17/12) et rien d'autre : ni Target/, ni bundle, ni G:, ni API. Condition
+#        d'exécution documentée dans tools/2585-theme-example-text-guard.md. Le job
+#        capture le code du garde (la ligne « guard exit=N » s'imprime sur les cinq
+#        sorties), rend ce code, puis lance la suite quand il vaut 0 (14 cas : arbres
+#        synthétiques, racine du dépôt, ordre du parcours, checkout réel, cas mixte
+#        porteur + illisible -> 1, limites épinglées par caractérisation, témoin
+#        inverse où le marqueur injecté dans une copie du thème servi doit rendre 1,
+#        dossier non listable — scandir en échec injecté — nommé -> 3, jamais sauté).
+#        Seul le code 0 est un succès : 1 marqueur présent
+#        (fichier:ligne listés), 2 dossier de thème absent, 3 `.ascx` illisible ou
+#        dossier non listable nommé sans traceback, 4 aucun `.ascx` scanné — 2, 3 et 4
+#        ne sont jamais lus comme un vert. Câblé par #2596 (po-2024). Mode isolé (`-I`).
 #
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -694,7 +743,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Typo portal contract (#2572, P24-111)
-        # 31 cas std-lib, hors ligne ; 29 mutants joues par --mutants (derniere etape).
+        # 31 cas std-lib, hors ligne ; 29 mutants joues par --mutants (derniere etape),
+        # chacun nomme le cas qui le tue (TUEURS) et un temoin non mute doit etre vert avant.
         # Le depot reel est lu en lecture seule ; les 8 fichiers resx ne sont pas ecrits.
         # Le rejeu blob a blob lit l'archive embarquee des octets d'avant
         # (tools/2572-p24-111-avant.tar.gz) et les blobs de HEAD : jamais l'arbre de
@@ -727,6 +777,9 @@ jobs:
         # ligne de rapport de la date cassee.
         # Le compte final est epingle ICI, hors de l'outil : un mutant ajoute ou retire
         # rougit ce pas, et la ligne s'update dans le meme commit.
+        # Chaque mutant NOMME le cas qui le tue (TUEURS dans la suite) : la ligne
+        # « <mutant> : TUE par test_… » n'est imprimee que si ce cas-la est rouge dans le
+        # rapport unittest (lu sur STDERR) ; un temoin non mute doit etre vert avant.
         shell: bash
         run: |
           python -I tools/test_2572-p24-111-typo-portal.py --mutants > mutants.log 2>&1
@@ -734,6 +787,7 @@ jobs:
           tail -3 mutants.log
           test $rc -eq 0
           grep -q "BATTERIE : 29 mutants joues, 29 tues" mutants.log
+          test "$(grep -c ' : TUE par test_' mutants.log)" -eq 29
 
 # --- slots 08-0b ---
 # --- slots 0c-0f ---
@@ -746,19 +800,48 @@ jobs:
 # --- slots 28-2b ---
 # --- slots 2c-2f ---
 # --- slots 30-33 ---
-# --- slots 34-37 ---
-  p24-78-proposition-pr:
-    name: Proposition -> PR contract (#2457, P24-78)
+  theme-example-text-guard:
+    name: Theme example-text guard (#2585)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Theme example-text guard (#2585)
+        # Condition d'execution (#2596) : std-lib, hors ligne, aucun artefact ; lit les .ascx servis du theme 2shineBS5 dans le checkout (DNNPlatform/Portals/_default/Skins/2shineBS5, 12 .ascx mesures le 17/12).
+        # Seul le code 0 est un succes : 1 marqueur present (fichier:ligne listes), 2 dossier theme absent, 3 .ascx illisible ou dossier non listable nomme sans traceback, 4 aucun .ascx scanne. Les codes 2, 3 et 4 ne sont jamais lus comme un vert.
+        # Le code du garde est CAPTURE (&& rc=0 || rc=$?), comme les jobs voisins. Une ligne
+        # unique `python ... ; rc=$? ; echo ...` s'arrete au premier code non nul sous
+        # `bash -e` : la ligne « guard exit=N » ne s'imprimait que quand le garde est vert
+        # (mesure le 17/12, six scenarios rejoues sous bash -eo pipefail). Le job rend le
+        # code du garde ; une suite rouge le rend rouge aussi.
+        # Temoin inverse : la suite injecte le marqueur dans une copie du theme servi et exige le rouge (rc 1) ; garde neutralisee (marqueur sentinelle) -> 7 echecs mesures sur 14.
+        shell: bash
+        run: |
+          python -I tools/2585-theme-example-text-guard.py && rc=0 || rc=$?
+          echo "guard exit=$rc (0 clean, 1 marker present, 2 theme dir missing, 3 unreadable ascx or unlistable dir, 4 no ascx scanned)"
+          test $rc -eq 0 && python -I tools/test_2585-theme-example-text-guard.py
+          exit $rc
+
+# --- slots 34-37 ---
+  p24-78-proposition-pr:
+    name: Proposition -> PR contract (#2457, P24-78)
+    runs-on: ubuntu-latest
+    # 15 min depuis #2578 : suite + 27 mutants + rejeu du corpus reel. Mesure sous Windows
+    # le 2026-12-19 : 15 s + 239 s + 77 s (331 s), la batterie y prenant de 184 a 239 s sur
+    # trois passages selon la charge du siege ; sous ubuntu-latest, la mesure est celle de la CI.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Proposition -> PR contract (#2457, P24-78)
-        # 39 cas std-lib, hors ligne ; 20 mutants joues par --mutants (etape suivante). Aucun CSV de donnees n'est ecrit : la suite travaille sur des copies jetables.
+        # 51 cas std-lib, hors ligne ; 27 mutants joues par --mutants (etape suivante) ; rejeu
+        # du corpus reel par --corpus (etape d apres). Aucun CSV de donnees n'est ecrit : la
+        # suite travaille sur des copies jetables, chacune versionnee dans un depot git jete --
+        # `git diff --numstat` dit le compte que l outil annonce (#2578).
         run: python -I tools/test_2457-p24-78-proposition-pr.py
 
-      - name: Inverse control (#2457, P24-78) - vingt mutants, chacun doit allumer la suite
+      - name: Inverse control (#2457, P24-78) - vingt-sept mutants, chacun doit allumer la suite
         # Chaque mutant est applique a une COPIE de l'outil, hors de tout depot, puis la
         # suite est rejouee : controle de la valeur actuelle desactive, fins de ligne
         # reecrites, BOM perdu, liste fermee ignoree, compte de lignes par enregistrement,
@@ -767,19 +850,42 @@ jobs:
         # casse, colonnes de travail et compteurs sans raison, categorie traduite sans
         # raison, --reasons muette sur SANS RAISON, garde d etat neutralisee, garde de
         # cle vide neutralisee, .strip() retire de la garde de cle vide, libelle du refus
-        # d'etat retabli a « inattendu ». Le compte final est epingle ICI, hors de l'outil : un
-        # mutant ajoute ou retire rougit ce pas, et la ligne s'update dans le meme commit.
+        # d'etat retabli a « inattendu » ; sept depuis #2578 : prediction du compte par
+        # enregistrement entier, mesure du fichier entier muette, compte annonce retire,
+        # compte annonce permute, compte du corps de PR permute, mesure par la diff de
+        # `difflib`, garde d'egalite des deux comptes retiree. Le compte final est epingle
+        # ICI, hors de l'outil : un mutant ajoute ou retire rougit ce pas, et la ligne
+        # s'update dans le meme commit.
         shell: bash
         run: |
-          python -I tools/test_2457-p24-78-proposition-pr.py --mutants > mutants.log 2>&1
-          rc=$?
+          # `rc=0 ; commande || rc=$?` : sous `bash -e`, un `rc=$?` sur la ligne qui SUIT la
+          # commande n'est jamais atteint quand elle echoue, et les lignes de lecture du
+          # journal non plus (#2578).
+          rc=0
+          python -I tools/test_2457-p24-78-proposition-pr.py --mutants > mutants.log 2>&1 || rc=$?
           tail -3 mutants.log
           test $rc -eq 0
-          grep -q "BATTERIE : 20 mutants joues, 20 tues" mutants.log
+          grep -q "BATTERIE : 27 mutants joues, 27 tues" mutants.log
           # Le detail n'est pas muet (constat 8.1, P24-110) : la batterie imprime, pour
           # chaque mutant tue, le nom du cas qui l'a tue -- unittest l'ecrit sur l'erreur
           # standard. Au moins une ligne de cas rouge par mutant tue.
-          test "$(grep -c '^  FAIL:' mutants.log)" -ge 20
+          test "$(grep -c '^  FAIL:' mutants.log)" -ge 27
+
+      - name: Rejeu du corpus reel (#2578) - tout enregistrement multi-lignes accepte une proposition, sur copie
+        # LECTURE SEULE sur l arbre : les deux CSV (Rules, Fallacies) sont lus, jamais ecrits
+        # (empreinte comparee avant et apres). Tout enregistrement de plusieurs lignes
+        # physiques recoit une proposition sur COPIE, versionnee dans un depot git jete, et le
+        # compte annonce par l outil doit etre celui de `git diff --numstat` ; puis, par jeu,
+        # toutes les propositions qui ajoutent des fins de ligne partent EN UN SEUL lot, dont
+        # le compte doit aussi etre la somme des comptes par enregistrement. La population
+        # n est pas epinglee (elle suit le corpus) : le verdict seul l est.
+        shell: bash
+        run: |
+          rc=0
+          python -I tools/test_2457-p24-78-proposition-pr.py --corpus > corpus.log 2>&1 || rc=$?
+          grep -E '^(==|REJEU CORPUS|Rules :|Fallacies :)' corpus.log
+          test $rc -eq 0
+          grep -q "REJEU CORPUS : VERT" corpus.log
 
 # --- slots 38-3b ---
 # --- slots 3c-3f ---
@@ -886,6 +992,79 @@ jobs:
         run: python -I tools/pin-arabic-fonts.py --check
 
 # --- slots 84-87 ---
+  w278-liens-owl-bench:
+    name: Served .owl links bench (#2634, W2-78, P24-130)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Served .owl links bench (#2634, W2-78, P24-130)
+        # Banc hors ligne de tools/2634-w278-liens-owl.py (W2-78, #2634), point P3 de la revue du banc : std-lib seule, aucun reseau hors de 127.0.0.1 (un serveur local et jetable, pour voir qu une redirection n est PAS suivie), aucun artefact, git remplace par un faux, pages et fichiers lus dans une table stricte.
+        # Chaque verification est jouee sur l outil sain (VERT attendu) puis sur une version mutee de la ligne qu elle regarde (ROUGE attendu) : un mutant qui SURVIT est NOMME (ligne FAIL mutant ... : SURVIT a ...) et met le banc a 1. Le code est CAPTURE puis rendu : un banc rouge rend le job rouge. Cable par P24-130 (po-2024), sur demande de la lane web2 (jeton sans portee workflow).
+        # Commande de la fiche docs/ontology/2634-w278-liens-owl-servis-2026-12-18.md : -X utf8 (sortie en UTF-8 quel que soit l hote), -I (mode isole). Mesure Windows du 19/12 (Python 3.13.16) : BANC: 51/51 assertions OK | 10 verifications | mutants tues 41/41 | non distinguables sur cet hote : 0.
+        # Le bilan depend de l hote (os.linesep) : le pas imprime la version de l interprete du tir, pour que le journal nomme seul l instrument d une mesure.
+        run: |
+          python --version
+          python -X utf8 -I tools/test_2634-w278-liens-owl.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+
+      - name: Bench summary of a Linux host, pinned (#2634, W2-78)
+        # Sur un hote a fins de ligne LF, newline=None la ou os.linesep vaut "\n" ne change rien : le banc declare le mutant crlf
+        # NON DISTINGUABLE (ligne INFO), ni compte ni credite tue. Attendu ici ; mesure le 19/12 sur Ubuntu 24.04 (WSL, Python 3.12.3),
+        # puis sur l image ubuntu-26.04 du runner (Python 3.14.4, tir 50454486235) - meme ligne des deux fois :
+        # BANC: 50/50 assertions OK | 10 verifications | mutants tues 40/41 | non distinguables sur cet hote : 1.
+        # Ce pas lit le BILAN du banc, jamais un compte recopie par le banc :
+        #   - la ligne existe et a la forme attendue, et tous les couples joues sont OK (le code 0 du pas precedent le dit ; ici il est NOMME) ;
+        #   - PLANCHERS, pas de comptes : au moins 10 verifications, au moins 41 mutants declares dont 40 tues. La lane qui fait vivre le banc
+        #     (web2) n a pas la portee workflow : un mutant ou une verification AJOUTE au banc ne rougit pas ce job ; un banc qui s effondre, si ;
+        #   - UN SEUL mutant non distinguable, et il s appelle crlf : la liste NON_DISTINGUABLES du banc est la seule voie d un vert silencieux
+        #     (un mutant y entre sans etre joue), elle est donc comptee deux fois -- dans le banc et ici -- et nommee.
+        # Scalaire de bloc : le bilan epingle porte « : «, qu un run: nu lit comme un mapping.
+        shell: bash
+        run: |
+          ligne=$(grep '^BANC: ' banc.log || true)
+          echo "${ligne:-ABSENT : le banc n a pas ecrit sa ligne de bilan}"
+          test -n "$ligne"
+          re='^BANC: ([0-9]+)/([0-9]+) assertions OK [|] ([0-9]+) verifications [|] mutants tues ([0-9]+)/([0-9]+) [|] non distinguables sur cet hote : ([0-9]+)$'
+          [[ "$ligne" =~ $re ]] || { echo "FORME INATTENDUE du bilan"; exit 1; }
+          echo "couples OK ${BASH_REMATCH[1]}/${BASH_REMATCH[2]} | verifications ${BASH_REMATCH[3]} (plancher 10) | mutants declares ${BASH_REMATCH[5]} (plancher 41), tues ${BASH_REMATCH[4]} (plancher 40) | non distinguables ${BASH_REMATCH[6]} (exactement 1 : crlf)"
+          test "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}"
+          test "${BASH_REMATCH[3]}" -ge 10
+          test "${BASH_REMATCH[5]}" -ge 41
+          test "${BASH_REMATCH[4]}" -ge 40
+          test "${BASH_REMATCH[6]}" -eq 1
+          grep -q "^INFO mutant crlf : NON DISTINGUABLE sur cet hote" banc.log
+          test "$(grep -c 'NON DISTINGUABLE sur cet hote' banc.log)" -eq 1
+
+      - name: Inverse control (#2634, W2-78) - a surviving mutant must turn the bench red
+        # Le temoin du cablage (P24-130) : le job rougit-il si un mutant SURVIT ? Sur une COPIE du banc et de l outil, hors de tout depot, la
+        # verification cible est privee de son seul cas qui tue suffixe-casse (l URL ecrite en majuscules, /d/ONTO.OWL) : l outil sain reste
+        # vert, le mutant SURVIT. Le banc doit le NOMMER, sortir 1, et nommer un seul survivant. Un banc affaibli qui reste vert rend CE pas
+        # rouge : le chemin rouge est joue sur l hote de la CI a chaque tir, pas suppose depuis la lecture du code de sortie.
+        # L ancre de l affaiblissement est exigee UNE FOIS dans la copie : une ancre qui a bouge ne laisse pas un temoin vert.
+        shell: bash
+        run: |
+          d=$(mktemp -d)
+          cp tools/2634-w278-liens-owl.py tools/test_2634-w278-liens-owl.py "$d"/
+          python -X utf8 -I - "$d/test_2634-w278-liens-owl.py" <<'PY'
+          import sys
+          p = sys.argv[1]
+          src = open(p, encoding="utf-8").read()
+          aiguille = '"argumentum_virtues.owl", "/d/ONTO.OWL"]'
+          n = src.count(aiguille)
+          assert n == 1, "ancre de l affaiblissement attendue une fois, lue %d fois" % n
+          open(p, "w", encoding="utf-8", newline="\n").write(src.replace(aiguille, '"argumentum_virtues.owl"]'))
+          print("copie du banc affaiblie : cible ne voit plus /d/ONTO.OWL")
+          PY
+          rc=0; python -X utf8 -I "$d/test_2634-w278-liens-owl.py" > rouge.log 2>&1 || rc=$?
+          grep -n -e '^FAIL mutant' -e '^BANC' rouge.log
+          echo "banc affaibli : exit=$rc (attendu 1)"
+          test $rc -eq 1
+          grep -q '^FAIL mutant suffixe-casse : SURVIT a cible' rouge.log
+          test "$(grep -c '^FAIL mutant .* : SURVIT a ' rouge.log)" -eq 1
+
 # --- slots 88-8b ---
 # --- slots 8c-8f ---
   p23-72-create-link-entities:

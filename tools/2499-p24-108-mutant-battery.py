@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 r"""Batterie de mutants de l'instrumentation transport (P24-108, #2499).
 
-    python -I tools/2499-p24-108-mutant-battery.py                # les vingt-trois mutants
+    python -I tools/2499-p24-108-mutant-battery.py                # les vingt-quatre mutants
     python -I tools/2499-p24-108-mutant-battery.py --ids M1,M4    # une sélection
 
 CE QUE C'EST
@@ -99,6 +99,18 @@ refus (une tentative antérieure jamais acceptée). M24 rétablit la forme qui s
 préexistant ne rougisse : l'instrument ne change pas le téléchargement sous test. À l'issue de
 cette extension, la campagne compte vingt et un tests de la classe et vingt-trois mutants.
 
+EXTENSION DU 2026-12-17 (P24-123, #2499 — la garde de double réservation)
+-------------------------------------------------------------------------
+La mutation A1 d'ai-01 sur #2598 a survécu à la classe : la garde qui refuse une seconde
+requête pour une tentative déjà lue (`_readAttempts.Contains(announcedAttempt)`) neutralisée,
+les vingt et un tests restaient verts — aucun ne provoque deux lectures pour une même
+tentative annoncée. C16 comble ce trou : deux connexions acceptées sous la tentative 1, la
+requête de la première est servie, celle de la seconde est fermée sans réponse
+(`UnscriptedReads == 1`, `ReadAttempts == [1]`), puis la tentative 2 reçoit sa propre entrée.
+M25 neutralise la garde (elle ne se déclenche jamais) — tué par C16 seul, sans aucun test
+préexistant rouge. À l'issue de cette extension, la campagne compte vingt-deux tests de la
+classe et vingt-quatre mutants.
+
 COMMENT ÇA JOUE
 ---------------
 1. Le dépôt n'est JAMAIS touché. Les deux projets (convertisseur et banc) sont COPIÉS
@@ -129,7 +141,7 @@ COMMENT ÇA JOUE
    absent ou échoue, elle le dit et continue — un instrument incapable de mesurer
    n'invente pas de refus.
 5. Témoin : la copie NON mutée est construite et jouée. Le TRX doit porter exactement les
-   vingt et un tests que la batterie connaît par leur nom — un test inconnu, un test attendu
+   vingt-deux tests que la batterie connaît par leur nom — un test inconnu, un test attendu
    absent, ou un seul rouge, et la campagne s'arrête. Un banc rouge ne prouve rien.
 6. Chaque mutant est un remplacement d'octets exact : il remplace la RÉGION octet-exacte
    de l'origine désignée par l'ancre, et prend les fins de ligne de cette région. Après
@@ -141,7 +153,7 @@ COMMENT ÇA JOUE
        sous test ;
      - LOGIQUE (M14 à M16) : le test nommé est un test préexistant, son rouge EST la mise
        à mort — le mutant change le code sous test ;
-     - GRAND-LIVRE (M17 à M23) : le contrôle nommé est rouge — le témoin lit le grand-livre,
+     - GRAND-LIVRE (M17 à M23, M25) : le contrôle nommé est rouge — le témoin lit le grand-livre,
        son rouge est attendu.
    Un mutant qui déclare une MARQUE (`marque`) ne meurt que si le message d'échec du test
    nommé la porte : rouge pour une autre raison n'est pas la mise à mort demandée (M14 doit
@@ -169,14 +181,15 @@ CODES DE SORTIE
 
 CONDITION D'EXÉCUTION
 ---------------------
-Locale, SDK .NET 9 requis. Durée mesurée : ~19 min (1 140 s le 2026-12-13 : témoin +
-vingt-deux mutants ; 1 128 s le 2026-12-14 : témoin + vingt-trois mutants — un build
-incrémental et un passage de la classe chacun, mesure prise avant que la campagne ne
-retire son miroir). Non câblée en CI : le workflow Python
+Locale, SDK .NET 9 requis. Durée mesurée : ~20 min (1 140 s le 2026-12-13 : témoin +
+vingt-deux mutants, soit 19 min ; 1 128 s le 2026-12-14 : témoin + vingt-trois mutants ;
+1 210 s le 2026-12-17 : témoin + vingt-quatre mutants — un build incrémental et un passage
+de la classe chacun, mesure prise avant que la campagne ne retire son miroir). Non câblée en CI :
+le workflow Python
 n'exécute que du std-lib sans artefact, et `build.yml` joue déjà la classe non mutée à
 chaque PR — la campagne complète est une commande locale, comme #2173 W2-44.
 
-Son CONTRAT (65 cas, std-lib, hors ligne, aucun .NET) est câblé en CI depuis le
+Son CONTRAT (66 cas, std-lib, hors ligne, aucun .NET) est câblé en CI depuis le
 2026-12-10 : c'est lui qui rejoue le compte des ancres, la restauration et le refus sur
 écart — le défaut qu'il corrige (l'ancre M4 perdue sur un checkout CRLF) était
 justement invisible parce que rien ne rejouait ce harnais automatiquement.
@@ -234,7 +247,8 @@ PREEXISTANTS = {
 # qui applique le plafond, C14 la requête lue en retard jouée sur l'entrée de sa tentative),
 # plus C15, l'attribution d'une lecture : toute tentative antérieure à celle en vol a été
 # acceptée par le banc ; celle en vol est acceptée ou pas encore (l'occurrence du 2026-12-13
-# 22:37Z, lue sur ses littéraux).
+# 22:37Z, lue sur ses littéraux), plus C16 (P24-123) : une seconde requête pour une tentative
+# déjà lue est fermée sans réponse et ne consomme aucune entrée (la garde de double réservation).
 CONTROLES = {
     "DownloadTrace_ProvokedHold_ShowsWhereTheTimeWent": "C1",
     "DownloadTrace_ProvokedFailures_CarryTheInnerException": "C2",
@@ -251,6 +265,7 @@ CONTROLES = {
     "DroppedConnectionWitness_RefusesASecondAttemptAbsentInTheSameRun": "C13",
     "FlakyServer_BooksARequestToTheAttemptItsConnectionWasAcceptedFor": "C14",
     "ProbeReading_SeesOnlyTheBenchSeat_OnTheSlowRunnerReadings": "C15",
+    "FlakyServer_SecondRequestForASeenAttempt_IsClosedWithoutAnswer_AndConsumesNoEntry": "C16",
 }
 
 # Les tests préexistants qui TUENT, sous l'étiquette que la fiche du correctif a leur donne.
@@ -379,6 +394,13 @@ MUTANTS = [
      "mensonge": "une lecture qui voit la tentative encore sans connexion est déclarée infidèle",
      "ancre": b"public bool SeesOnlyTheBenchSeat => BenchAccepted >= Attempt - 1;",
      "mutant": b"public bool SeesOnlyTheBenchSeat => Attempt == 1 && BenchAccepted == 1; // M24: every sample must carry an acceptance"},
+    # --- P24-123 (#2499) : la garde de double réservation, qui a survécu à la mutation A1
+    # d'ai-01 sur #2598. M25 la neutralise (elle ne se déclenche jamais : la tentative annoncée
+    # est positive, la négation n'est jamais dans le livre) et C16 doit la tuer.
+    {"id": "M25", "fichier": "banc", "controle": "C16", "famille": GRAND_LIVRE,
+     "mensonge": "une seconde requête pour une tentative déjà lue consomme de nouveau son entrée",
+     "ancre": b"else if (_readAttempts.Contains(announcedAttempt))",
+     "mutant": b"else if (_readAttempts.Contains(-announcedAttempt)) // M25: the double-reservation guard never fires"},
 ]
 
 
@@ -569,7 +591,7 @@ def jouer_classe(miroir: Path, etiquette: str) -> tuple:
 
 
 def perimetre(verdicts: dict, etiquette: str) -> dict:
-    """Réconcilie le TRX avec les vingt et un tests que la batterie connaît, un à un."""
+    """Réconcilie le TRX avec les vingt-deux tests que la batterie connaît, un à un."""
     inconnus = sorted(set(verdicts) - ATTENDUS)
     absents = sorted(ATTENDUS - set(verdicts))
     if inconnus or absents:

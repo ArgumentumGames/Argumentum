@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 30 cases, std-lib only.
+"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 35 cases, std-lib only.
 
-Run without argument: the 30 cases. Run with --self-test: the file turns
-against the tool with 15 mutants (scope widened to deleted entities or types,
+Run without argument: the 35 cases (28 to 31 read the two committed exports and their
+CSV: the `pk` command of #2581). Run with --self-test: the file turns
+against the tool with 20 mutants (scope widened to deleted entities or types,
 dimensions of another zone counted, every dimension row taken for a language,
 publication forced, the publication state ignored on the GUID key, a name key
 that reads like another, derived GUIDs read in the other byte order, the
-SELECT-only guard blinded, the missing-column guard blinded, a lenient reader of the export, a blind comparison).
+SELECT-only guard blinded, the missing-column guard blinded, a lenient reader of the export, a blind comparison,
+the key join not checked, the keys of the CSV read without their rows, a lenient reader of a block).
 Each mutant must be caught by its detector, and
 each detector must pass first on the healthy tool. Exit 0 when all are caught,
 1 when one survives. The environment variable P2360_SELF_TEST_BLIND=1 blinds
@@ -875,6 +877,305 @@ class Export(Shared, unittest.TestCase):
         # here: only their arithmetic is checked, never presented as a measurement of production.
         self.assertEqual(1013 - len(origin['guids_kept_from_the_fixture']), 1010)
 
+    def test_28_pk_of_the_committed_exports_matches_the_csv(self):
+        """P24-121 (#2581): every block of the two committed exports carries its `Pk`, and the
+        distinct keys equal the CSV keys. Figures written by hand: 11264 blocks / 1408 keys for
+        Fallacies, 1784 blocks / 223 keys for Virtues (measured 17/12 on the regenerated files)."""
+        out = run('pk')
+        self.assertEqual(out.returncode, 0, out.stderr)
+        report = json.loads(out.stdout)
+        self.assertTrue(report['ok'])
+        fallacies, virtues = report['fallacies'], report['virtues']
+        self.assertEqual(
+            (fallacies['blocks'], fallacies['entities'], fallacies['distinct_keys_in_export'],
+             fallacies['keys_in_csv'], fallacies['distinct_keys_in_csv']),
+            (11264, 1408, 1408, 1408, 1408))
+        self.assertEqual(
+            (virtues['blocks'], virtues['entities'], virtues['distinct_keys_in_export'],
+             virtues['keys_in_csv'], virtues['distinct_keys_in_csv']),
+            (1784, 223, 223, 223, 223))
+        for name in ('fallacies', 'virtues'):
+            block = report[name]
+            self.assertEqual(
+                (block['blocks_without_the_key'], block['blocks_with_an_empty_key'],
+                 block['blocks_with_the_null_marker'], block['blocks_with_the_empty_marker'],
+                 block['entities_whose_key_differs_across_languages'],
+                 block['keys_only_in_export'], block['keys_only_in_csv'],
+                 block['empty_keys_in_csv'], block['duplicate_keys_in_csv']),
+                (0, 0, 0, 0, 0, [], [], 0, 0), name)
+            # The join itself is checked, and holds: no entity carries the names of another
+            # CSV row, no key was written with a space around it.
+            self.assertEqual(
+                (block['join_checked'], block['names_languages_checked'],
+                 block['entities_whose_names_are_in_the_row_of_another_key'],
+                 block['blocks_whose_key_has_edge_whitespace']),
+                (True, ['fr-FR', 'en-US'], 0, 0), name)
+        # The ends of each key range, read in the exported file itself: 0..1407 and 0..222.
+        for taxo, last in (('fallacies', '1407'), ('virtues', '222')):
+            cfg = m.KEYED_TAXONOMIES[taxo]
+            items = m.read_blocks(cfg['xml'], cfg['type'])
+            exported = {block['Pk'] for blocks in items.values() for block in blocks.values()}
+            self.assertIn('0', exported, taxo)
+            self.assertIn(last, exported, taxo)
+            self.assertEqual(len(exported), cfg['entities'], taxo)
+
+    def pk_xml(self, entries, type_name='Fallacy'):
+        """entries: {tail: key or {language: key or None}}; the `Pk` element is written with
+        that text on each block, or left out when the value is None."""
+        parts = ['<?xml version="1.0" encoding="utf-8"?>', '<SexyContentData>']
+        for tail, key in entries.items():
+            for language in m.LANGS:
+                value = key.get(language) if isinstance(key, dict) else key
+                parts.append('<Entity Type="%s"><Guid>%s</Guid><Language>%s</Language>'
+                             '<Name>Nom</Name>' % (type_name, guid(tail), language))
+                if value is not None:
+                    parts.append('<Pk>%s</Pk>' % value)
+                parts.append('</Entity>')
+        parts.append('</SexyContentData>')
+        return ''.join(parts)
+
+    def pk_files(self, directory, entries, keys, type_name='Fallacy', header='PK'):
+        xml = directory / 'export.xml'
+        xml.write_text(self.pk_xml(entries, type_name), encoding='utf-8')
+        table = directory / 'taxonomy.csv'
+        with open(table, 'w', encoding='utf-8', newline='') as handle:
+            handle.write(header + ',text_fr\r\n')
+            for key in keys:
+                handle.write('%s,texte\r\n' % key)
+        return xml, table
+
+    def test_29_pk_reports_each_failure(self):
+        """Each way the key can go wrong is counted and named; a healthy pair is ok."""
+        with tempfile.TemporaryDirectory() as raw:
+            directory = pathlib.Path(raw)
+            entries = {'0001': '10', '0002': '20'}
+            xml, table = self.pk_files(directory, entries, ['10', '20'])
+            items = m.read_blocks(xml, 'Fallacy')
+            keys = m.csv_keys(table, 'PK')
+            healthy = m.pk_report(items, keys, 2)
+            self.assertTrue(healthy['ok'])
+            self.assertEqual(
+                (healthy['blocks'], healthy['entities'], healthy['distinct_keys_in_export'],
+                 healthy['blocks_without_the_key']),
+                (16, 2, 2, 0))
+            cmd = run('pk', '--xml', 'fallacies=%s' % xml, '--csv', 'fallacies=%s' % table,
+                      '--expected', 'fallacies=2')
+            self.assertEqual(cmd.returncode, 0, cmd.stdout + cmd.stderr)
+
+            cases = {
+                'missing element on one block': (
+                    self.pk_xml({'0001': {lang: ('10' if lang != 'ru-RU' else None)
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'blocks_without_the_key': 1, 'ok': False}),
+                'empty element on one block': (
+                    self.pk_xml({'0001': {lang: ('10' if lang != 'ru-RU' else '')
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'blocks_with_an_empty_key': 1, 'ok': False}),
+                'null marker on one block': (
+                    self.pk_xml({'0001': {lang: ('10' if lang != 'ru-RU' else '[]')
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'blocks_with_the_null_marker': 1, 'ok': False}),
+                'empty marker on one block': (
+                    self.pk_xml({'0001': {lang: ('10' if lang != 'ru-RU' else '[""]')
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'blocks_with_the_empty_marker': 1, 'ok': False}),
+                'two keys on the languages of one entity': (
+                    self.pk_xml({'0001': {lang: ('10' if lang != 'ru-RU' else '99')
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'entities_whose_key_differs_across_languages': 1,
+                     'keys_only_in_export': ['99'], 'ok': False}),
+                'key in the export, absent from the CSV': (
+                    self.pk_xml({'0001': '10', '0002': '30'}),
+                    ['10', '20'], 2,
+                    {'keys_only_in_export': ['30'], 'keys_only_in_csv': ['20'], 'ok': False}),
+                'key in the CSV, absent from the export': (
+                    self.pk_xml({'0001': '10', '0002': '20'}),
+                    ['10', '20', '40'], 2,
+                    {'keys_only_in_csv': ['40'], 'ok': False}),
+                'empty key in the CSV': (
+                    self.pk_xml({'0001': '10', '0002': '20'}),
+                    ['10', '20', ''], 2,
+                    {'empty_keys_in_csv': 1, 'ok': False}),
+                'duplicate key in the CSV': (
+                    self.pk_xml({'0001': '10', '0002': '20'}),
+                    ['10', '20', '10'], 2,
+                    {'duplicate_keys_in_csv': 1, 'ok': False}),
+                'a space around the key on one block': (
+                    self.pk_xml({'0001': {lang: (' 10 ' if lang == 'ru-RU' else '10')
+                                          for lang in m.LANGS}, '0002': '20'}),
+                    ['10', '20'], 2,
+                    {'blocks_whose_key_has_edge_whitespace': 1, 'ok': False}),
+                'entity count other than expected': (
+                    self.pk_xml({'0001': '10', '0002': '20'}),
+                    ['10', '20'], 3,
+                    {'entities_match_expected_count': False, 'ok': False}),
+            }
+            for label, (text, key_list, expected, want) in cases.items():
+                with self.subTest(label):
+                    xml.write_text(text, encoding='utf-8')
+                    with open(table, 'w', encoding='utf-8', newline='') as handle:
+                        handle.write('PK,text_fr\r\n')
+                        for key in key_list:
+                            handle.write('%s,texte\r\n' % key)
+                    report = m.pk_report(m.read_blocks(xml, 'Fallacy'), m.csv_keys(table, 'PK'), expected)
+                    self.assertFalse(report['ok'], label)
+                    for field, value in want.items():
+                        self.assertEqual(report[field], value, (label, field))
+                    cmd = run('pk', '--xml', 'fallacies=%s' % xml, '--csv', 'fallacies=%s' % table,
+                              '--expected', 'fallacies=%d' % expected)
+                    self.assertEqual(cmd.returncode, 1, label)
+                    self.assertFalse(json.loads(cmd.stdout)['ok'], label)
+
+    def test_30_pk_readers_refuse_bad_input(self):
+        """Wrong type, missing key column, missing file, incomplete languages, unknown
+        taxonomy name: each is exit 1 with the cause on stderr, never a silent pass."""
+        with tempfile.TemporaryDirectory() as raw:
+            directory = pathlib.Path(raw)
+            xml, table = self.pk_files(directory, {'0001': '10', '0002': '20'}, ['10', '20'])
+            with self.assertRaises(ValueError):
+                m.read_blocks(xml, 'Virtue')                       # a Fallacy block under Virtue
+            wrong = directory / 'wrong.xml'
+            wrong.write_text(self.pk_xml({'0001': '10'}, 'Rule'), encoding='utf-8')
+            with self.assertRaises(ValueError):
+                m.read_blocks(wrong, 'Fallacy')
+            with self.assertRaises(ValueError):
+                m.csv_keys(table, 'pk')                            # header is PK, not pk
+            with self.assertRaises(ValueError):
+                m.csv_keys(directory / 'absent.csv', 'PK')
+            incomplete = directory / 'short.xml'
+            text = self.pk_xml({'0001': '10', '0002': '20'})
+            cut = text.index('<Entity', text.index('<Guid>%s</Guid><Language>pt-BR' % guid('0002')))
+            incomplete.write_text(text[:cut] + '</SexyContentData>', encoding='utf-8')
+            with self.assertRaises(ValueError):
+                m.read_blocks(incomplete, 'Fallacy')
+            out = run('pk', '--xml', 'fallacies=%s' % xml, '--csv', 'fallacies=%s' % table,
+                      '--expected', 'fallacies=2')
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            wrong_count = run('pk', '--xml', 'fallacies=%s' % xml, '--csv', 'fallacies=%s' % table,
+                              '--expected', 'fallacies=3')
+            self.assertEqual(wrong_count.returncode, 1)
+            self.assertFalse(json.loads(wrong_count.stdout)['fallacies']['entities_match_expected_count'])
+            bad_count = run('pk', '--expected', 'fallacies=x')
+            self.assertEqual(bad_count.returncode, 1)
+            self.assertIn('not an integer', bad_count.stderr)
+            zero_count = run('pk', '--expected', 'fallacies=0')
+            self.assertEqual(zero_count.returncode, 1)
+            self.assertIn('--expected fallacies: 0 is not positive', zero_count.stderr)
+            # A block written twice: refused, never read through its last element (the mutant
+            # `<Pk>999</Pk><Pk>0</Pk>` passed before, the C# side reading the first one).
+            doubled = directory / 'doubled.xml'
+            doubled.write_text(self.pk_xml({'0001': '10', '0002': '20'}).replace(
+                '<Pk>10</Pk>', '<Pk>999</Pk><Pk>10</Pk>', 1), encoding='utf-8')
+            with self.assertRaises(ValueError) as doubled_error:
+                m.read_blocks(doubled, 'Fallacy')
+            self.assertIn('two <Pk> elements', str(doubled_error.exception))
+            doubled_cmd = run('pk', '--xml', 'fallacies=%s' % doubled, '--csv', 'fallacies=%s' % table,
+                              '--expected', 'fallacies=2')
+            self.assertEqual(doubled_cmd.returncode, 1)
+            self.assertIn('two <Pk> elements', doubled_cmd.stderr)
+            bad = run('pk', '--xml', 'unknown=%s' % xml)
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn('unknown taxonomy', bad.stderr)
+            missing = run('pk', '--xml', 'fallacies=%s' % (directory / 'absent.xml'))
+            self.assertEqual(missing.returncode, 1)
+
+    def named_xml(self, rows):
+        """rows: [(tail, key, French name, English name)], one block per language, each
+        carrying `key`; the en-US block carries the English name, the others the French one."""
+        parts = ['<?xml version="1.0" encoding="utf-8"?>', '<SexyContentData>']
+        for tail, key, french, english in rows:
+            for language in m.LANGS:
+                parts.append('<Entity Type="Fallacy"><Guid>%s</Guid><Language>%s</Language>'
+                             '<Name>%s</Name><Pk>%s</Pk></Entity>' % (
+                                 guid(tail), language, english if language == 'en-US' else french, key))
+        parts.append('</SexyContentData>')
+        return ''.join(parts)
+
+    def join_pair(self, directory, rows, table_rows):
+        """Writes the export of `rows` and a CSV (PK,text_fr,text_en) of `table_rows`; returns
+        (xml, table)."""
+        xml, table = directory / 'export.xml', directory / 'taxonomy.csv'
+        xml.write_text(self.named_xml(rows), encoding='utf-8')
+        with open(table, 'w', encoding='utf-8', newline='') as handle:
+            handle.write('PK,text_fr,text_en\r\n')
+            for row in table_rows:
+                handle.write('%s,%s,%s\r\n' % row)
+        return xml, table
+
+    def test_31_pk_checks_the_join_itself(self):
+        """An equal set of keys says nothing about the join: two entities whose keys are
+        swapped keep the set. The names of an entity (fr-FR and en-US) must be cells of the
+        CSV row of its key. On the committed exports, every key shifted by one: 1317 of the
+        1408 Fallacies entities and 164 of the 223 Virtues ones are named; the other 91 and 59
+        are homonyms (a node whose name is also a cell of the neighbouring row). Figures
+        written by hand (measured 17/12)."""
+        healthy = [('0001', '10', 'Dix', 'Ten'), ('0002', '20', 'Vingt', 'Twenty')]
+        swapped = [('0001', '20', 'Dix', 'Ten'), ('0002', '10', 'Vingt', 'Twenty')]
+        table_rows = [('10', 'Dix', 'Ten'), ('20', 'Vingt', 'Twenty')]
+        with tempfile.TemporaryDirectory() as raw:
+            directory = pathlib.Path(raw)
+            xml, table = self.join_pair(directory, healthy, table_rows)
+            keys, rows = m.csv_table(table, 'PK')
+            good = m.pk_report(m.read_blocks(xml, 'Fallacy'), keys, 2, rows)
+            self.assertTrue(good['ok'])
+            self.assertEqual(
+                (good['join_checked'], good['names_languages_checked'],
+                 good['entities_whose_names_are_in_the_row_of_another_key'],
+                 good['entities_whose_names_are_in_no_csv_row']),
+                (True, ['fr-FR', 'en-US'], 0, 0))
+            # Without the rows the join is not checked, and the report says so.
+            alone = m.pk_report(m.read_blocks(xml, 'Fallacy'), m.csv_keys(table, 'PK'), 2)
+            self.assertEqual((alone['join_checked'], alone['ok']), (False, True))
+            with self.assertRaises(ValueError):
+                m.pk_report(m.read_blocks(xml, 'Fallacy'), keys, 2, rows[:1])
+
+            xml, table = self.join_pair(directory, swapped, table_rows)
+            crossed = m.pk_report(m.read_blocks(xml, 'Fallacy'), keys, 2, rows)
+            self.assertEqual(
+                (crossed['entities_whose_names_are_in_the_row_of_another_key'],
+                 crossed['entities_whose_names_are_in_no_csv_row']),
+                (2, 0))
+            self.assertFalse(crossed['ok'])            # the set of keys is still the CSV's
+            self.assertEqual(
+                (crossed['keys_only_in_export'], crossed['keys_only_in_csv'], crossed['entities']),
+                ([], [], 2))
+            self.assertEqual(sorted(found['guid'] for found in crossed['first_entities_of_a_crossed_join']),
+                             sorted([guid('0001'), guid('0002')]))
+            cmd = run('pk', '--xml', 'fallacies=%s' % xml, '--csv', 'fallacies=%s' % table,
+                      '--expected', 'fallacies=2')
+            self.assertEqual(cmd.returncode, 1, cmd.stdout + cmd.stderr)
+            self.assertEqual(
+                json.loads(cmd.stdout)['fallacies']['entities_whose_names_are_in_the_row_of_another_key'], 2)
+
+            # The CSV moved on since the export was regenerated: a name met in no row is
+            # counted, never a failure.
+            xml, table = self.join_pair(
+                directory, healthy, [('10', 'Dix (retouché)', 'Ten'), table_rows[1]])
+            keys, rows = m.csv_table(table, 'PK')
+            stale = m.pk_report(m.read_blocks(xml, 'Fallacy'), keys, 2, rows)
+            self.assertEqual(
+                (stale['entities_whose_names_are_in_no_csv_row'],
+                 stale['entities_whose_names_are_in_the_row_of_another_key'], stale['ok']), (1, 0, True))
+
+            # The witness on the committed exports.
+            for name, seen, homonyms in (('fallacies', 1317, 91), ('virtues', 164, 59)):
+                config = m.KEYED_TAXONOMIES[name]
+                keys, rows = m.csv_table(config['csv'], config['column'])
+                items = m.read_blocks(config['xml'], config['type'])
+                shifted, per_entity = {}, {}
+                for guid_, languages in items.items():
+                    shifted[guid_] = {language: dict(block, Pk=str(int(block['Pk']) + 1))
+                                      for language, block in languages.items()}
+                    per_entity[guid_] = {block['Pk'] for block in shifted[guid_].values()}
+                crossed, nowhere = m.key_join_report(shifted, per_entity, keys, rows)
+                self.assertEqual((len(crossed), len(nowhere)), (seen, 0), name)
+                self.assertEqual(seen + homonyms, config['entities'], name)
+
     def test_26_self_test_exit_codes(self):
         """The process itself: 0 when every mutant is killed, 1 when one survives."""
         def self_test_process(environment):
@@ -1013,6 +1314,85 @@ def check_strict_reader():
     raise AssertionError('the reader accepted one block twice')
 
 
+def join_fixture(swapped):
+    """A healthy pair (entity 0001 -> key 10, names Dix / Ten; entity 0002 -> key 20, names
+    Vingt / Twenty) and its CSV, or the same pair with the two keys swapped: the set of keys
+    does not change. Returns (xml text, csv text)."""
+    rows = [('0001', '10', 'Dix', 'Ten'), ('0002', '20', 'Vingt', 'Twenty')]
+    if swapped:
+        rows = [('0001', '20', 'Dix', 'Ten'), ('0002', '10', 'Vingt', 'Twenty')]
+    xml = ['<?xml version="1.0" encoding="utf-8"?><SexyContentData>']
+    for tail, key, french, english in rows:
+        for language in m.LANGS:
+            xml.append('<Entity Type="Fallacy"><Guid>%s</Guid><Language>%s</Language><Name>%s</Name>'
+                       '<Pk>%s</Pk></Entity>'
+                       % (guid(tail), language, english if language == 'en-US' else french, key))
+    xml.append('</SexyContentData>')
+    return ''.join(xml), 'PK,text_fr,text_en\r\n10,Dix,Ten\r\n20,Vingt,Twenty\r\n'
+
+
+def check_key_join():
+    """Two entities whose keys are swapped keep the set of keys: the join on the names is what
+    sees them, in the report and in the command."""
+    root = STATE['rows'].parent
+    xml, table = root / 'join.xml', root / 'join.csv'
+    table.write_text(join_fixture(False)[1], encoding='utf-8', newline='')
+    keys, rows = REAL_CSV_TABLE(table, 'PK')
+    xml.write_text(join_fixture(False)[0], encoding='utf-8')
+    healthy = m.pk_report(m.read_blocks(xml, 'Fallacy'), keys, 2, rows)
+    assert healthy['ok'] and healthy['entities_whose_names_are_in_the_row_of_another_key'] == 0, healthy
+    xml.write_text(join_fixture(True)[0], encoding='utf-8')
+    crossed = m.pk_report(m.read_blocks(xml, 'Fallacy'), keys, 2, rows)
+    assert crossed['entities_whose_names_are_in_the_row_of_another_key'] == 2, crossed
+    assert crossed['ok'] is False, 'a swapped pair of keys was called ok'
+    printed = []
+    args = type('Args', (), {'xml': ['fallacies=%s' % xml], 'csv': ['fallacies=%s' % table],
+                             'expected': ['fallacies=2']})()
+    with mock.patch.object(m, 'emit', printed.append):
+        code = m.command_pk(args)
+    assert code == 1, 'the command passed a swapped pair of keys: %s' % printed
+    report = json.loads(printed[0])['fallacies']
+    assert report['entities_whose_names_are_in_the_row_of_another_key'] == 2, report
+
+
+def check_strict_key_reader():
+    """A block written `<Pk>999</Pk><Pk>10</Pk>` is refused, not read through its last element."""
+    path = STATE['rows'].parent / 'doubled.xml'
+    path.write_text(join_fixture(False)[0].replace('<Pk>10</Pk>', '<Pk>999</Pk><Pk>10</Pk>', 1),
+                    encoding='utf-8')
+    try:
+        m.read_blocks(path, 'Fallacy')
+    except ValueError:
+        return
+    raise AssertionError('the reader took the last of two Pk elements')
+
+
+# The healthy functions, taken before any mutant is applied: a detector reads its fixture
+# through them, so that it tests the mutant and not the patch it runs under.
+REAL_PK_REPORT = m.pk_report
+REAL_CSV_TABLE = m.csv_table
+
+
+def join_blind():
+    """A report that receives the rows and drops them: the join is not checked."""
+    def mutated(items, keys, expected_entities, rows=None):
+        return REAL_PK_REPORT(items, keys, expected_entities)
+    return mock.patch.object(m, 'pk_report', mutated)
+
+
+def keys_without_rows():
+    """A CSV read that returns the keys without their rows: the command can no longer check
+    the join."""
+    return mock.patch.object(
+        m, 'csv_table', lambda path, column: (REAL_CSV_TABLE(path, column)[0], None))
+
+
+def lenient_key_reader():
+    """A block reader that keeps the last of two elements of the same name."""
+    return mock.patch.object(
+        m, 'block_of', lambda node, language, guid: {child.tag: child.text for child in node})
+
+
 def check_compare():
     before, after = fixture(), fixture()
     after['names'].append(dict(after['names'][0], name='Autre nom'))
@@ -1061,6 +1441,10 @@ MUTANTS = [
      lambda: mock.patch.object(m, 'check_columns', lambda name, rows: None), check_missing_columns),
     ('export reader made lenient', lenient_reader, check_strict_reader),
     ('comparison made blind', blind_compare, check_compare),
+    ('the key join not checked', join_blind, check_key_join),
+    ('the keys of the CSV read without their rows', keys_without_rows, check_key_join),
+    ('the key reader made lenient (the last of two elements wins)', lenient_key_reader,
+     check_strict_key_reader),
     ('the type looked for by StaticName only',
      lambda: mock.patch.object(m, 'type_matches',
                                 lambda entry, name: entry['static_name'].casefold() == name.casefold()),

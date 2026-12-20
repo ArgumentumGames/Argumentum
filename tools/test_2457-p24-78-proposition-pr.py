@@ -18,21 +18,39 @@ LES TROIS CHOSES QUI ONT COUTE DES DEFAUTS DANS CE DEPOT, ET QU'ELLE MESURE
      ecrase sans rien signaler — le diff devient enorme et illisible.
   2. La valeur actuelle : ecrire par-dessus une valeur qui a bouge efface la correction de
      quelqu'un d'autre. Le refus doit etre nomme et le fichier intact.
-  3. Le compte de lignes : `git diff --numstat` doit rendre les lignes physiques touchees,
-     pas le nombre d'enregistrements — un enregistrement a LF interne en occupe deux.
+  3. Le compte de lignes : `git diff --numstat` rend les lignes physiques CHANGEES, pas le
+     nombre d'enregistrements ni toutes les lignes d'un enregistrement touche — un
+     enregistrement a LF interne en occupe plusieurs, et une seule compte quand une seule
+     change (#2578). git dit ce compte : il est lu sur une copie versionnee.
+
+LE REJEU SUR LE CORPUS REEL (`--corpus`, #2578) est un opt-in, hors batterie de mutants :
+    python tools/test_2457-p24-78-proposition-pr.py --corpus
+Tout enregistrement de plusieurs lignes physiques de `Rules` et de `Fallacies` accepte une
+proposition sur COPIE, et le compte annonce est celui de `git diff --numstat` de la copie
+versionnee — chacun seul, puis tous ensemble en un seul lot par jeu. Les deux CSV de l'arbre
+sont LUS, jamais ecrits. La population est mesuree par le module `csv` de la bibliotheque, qui
+n'est pas le lecteur de l'outil.
 """
 
+import concurrent.futures
+import csv
+import difflib
+import hashlib
+import io
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "2457-p24-78-proposition-pr.py")
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOM = b"\xef\xbb\xbf"
 
 FALLACIES = (
@@ -89,6 +107,51 @@ FALLACIES_CLE_ESPACES = (
     + "PK,path,text_fr,text_en\r\n".encode()
     + '1,/a,"Titre un, avec virgule","title one"\r\n'.encode()
     + '  ,/b,"Sans cle, espaces","no key"\r\n'.encode()
+)
+# Cinq enregistrements, trois formes (#2578) : une ligne physique (cles 1 et 5), deux (cles 2
+# et 4), trois (cle 3). Le saut de ligne DANS la cellule est un CRLF chez la cle 2 et un LF nu
+# chez les cles 3 et 4 — la forme du corpus (LF nus dans les cellules entre guillemets). Chez
+# la cle 4, la cellule qui change (`text_fr`) tient sur une ligne et l'enregistrement sur deux.
+_MULTI_QUATRE = (
+    BOM
+    + "PK,path,text_fr,text_en,nom_vulgarisé\r\n".encode()
+    + '1,/a,"Titre un, avec virgule","title one",Le chien\r\n'.encode()
+    + '2,/b,"Deux\r\nlignes","two lines",Le chat\r\n'.encode()
+    + '3,/c,"Trois\nlignes\nphysiques","three",Le cheval\r\n'.encode()
+    + '4,/d,"Quatre","four\nlines",La souris\r\n'.encode()
+)
+FALLACIES_MULTI = _MULTI_QUATRE + '5,/e,"Cinq","five",Le hibou\r\n'.encode()
+# Le dernier enregistrement n'a pas de terminateur, et occupe deux lignes physiques.
+FALLACIES_MULTI_SANS_TERMINATEUR = _MULTI_QUATRE + '5,/e,"Cinq\nlignes","five",Le hibou'.encode()
+# Une ligne se repete DANS l'enregistrement touche et des deux cotes : `7,/g,chat,chien` est
+# toute la ligne des deux enregistrements voisins, et trois fragments de la cellule. Sur ces
+# octets, la diff de `difflib` lue sur `.splitlines()` — la MESURE de l'outil avant #2578 —
+# n'est pas minimale : 2 ajoutees, 3 retirees. git, l'outil et le compte exact disent 1 / 2
+# (mesure du 2026-12-19, git 2.51). Un balayage exhaustif de 47 424 fichiers dont la cellule
+# tient en au plus trois lignes n'en trouve aucun : celui-ci en occupe quatre.
+_LIGNE_REPETEE = "7,/g,chat,chien"
+FALLACIES_LIGNES_REPETEES = (
+    BOM
+    + "PK,path,text_fr,text_en\r\n".encode()
+    + (_LIGNE_REPETEE + "\r\n").encode()
+    + ('2,/b,"' + _LIGNE_REPETEE + "\r\n" + _LIGNE_REPETEE + "\r\n8,/h,loup,souris\r\n"
+       + _LIGNE_REPETEE + '",x,y\r\n').encode()
+    + (_LIGNE_REPETEE + "\r\n").encode()
+)
+# Deux enregistrements ADJACENTS dont les lignes se repondent d'un enregistrement a l'autre :
+# la cle 1 gagne les lignes internes `a`, la cle 2 perd les siennes. Lues enregistrement par
+# enregistrement, 4 lignes changent ; sur le fichier entier, l'alignement minimal reutilise la
+# ligne `a` de l'un pour celle de l'autre : 3 (mesure du 2026-12-19, git 2.51). Les deux comptes
+# de l'outil divergent, le lot est refuse et rien n'est ecrit. Un balayage exhaustif de 165 620
+# lots a deux enregistrements touches (cellules de 1 a 3 lignes, cinq formes de voisin) trouve
+# 2 176 de ces lots, tous sans enregistrement invariant entre les deux ; un enregistrement seul
+# n'en a jamais.
+FALLACIES_ADJACENTS = (
+    BOM
+    + "PK,path,text_fr,text_en\r\n".encode()
+    + '1,/a,"a",x\r\n'.encode()
+    + '2,/b,"a\na\na",y\r\n'.encode()
+    + '3,/c,"c",z\r\n'.encode()
 )
 PATHS = {
     "Fallacies": "Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv",
@@ -488,6 +551,539 @@ class Formes(Base):
         self.assertIn("champs manquants", r.stderr)
 
 
+GIT = shutil.which("git")
+
+
+def _retirer(chemin):
+    """`rmtree` qui leve le bit de lecture seule avant de reessayer.
+
+    Sous Windows, les objets d'un depot git en port un : un `rmtree` a l'aveugle les laisse
+    la, et chaque cas qui versionne une copie fuirait son repertoire temporaire.
+    """
+    def lever(func, path, _exc):
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(chemin, onexc=lever)
+    else:
+        shutil.rmtree(chemin, onerror=lever)
+
+
+class Depot(Base):
+    """Les copies dans un depot git jetable : `git diff --numstat` s'y lit.
+
+    git est l'instrument qui dit ce que git compte. Le compte que l'outil annonce est compare
+    au sien : les CSV du repertoire jetable sont poses dans l'index (`git add`), l'outil ecrit
+    sa copie, et `git diff --numstat` lit ce qui a change. git absent du chemin de recherche,
+    le cas ROUGIT en le nommant : un compte non compare n'est pas un compte verifie.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(_retirer, self.dir)
+
+    def versionner(self):
+        """Pose les CSV du repertoire jetable dans l'index d'un depot git neuf."""
+        if not GIT:
+            self.fail("git absent du chemin de recherche : le compte annonce n'a pas ete "
+                      "compare au numstat d'une copie versionnee (NON MESURE)")
+        self.git("init", "-q")
+        self.git("add", "-f", "--", "Cards")
+
+    def git(self, *args):
+        cmd = [GIT, "-c", "core.autocrlf=false", *args]
+        r = subprocess.run(cmd, cwd=self.dir, capture_output=True, text=True,
+                           encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout
+
+    def numstat(self, dataset):
+        """(ajoutees, retirees) que git compte entre son index et la copie ecrite."""
+        sortie = self.git("diff", "--numstat", "--", PATHS[dataset])
+        if not sortie.strip():
+            return (0, 0)
+        ajoutees, retirees, _chemin = sortie.split("\t", 2)
+        return int(ajoutees), int(retirees)
+
+    @staticmethod
+    def annonce(r):
+        """(ajoutees, retirees) que l'outil annonce sur sa sortie standard."""
+        m = re.search(r"numstat attendu (\d+)/(\d+)", r.stdout)
+        if not m:
+            raise AssertionError("pas de compte annonce sur la sortie standard :\n"
+                                 + r.stdout + r.stderr)
+        return int(m.group(1)), int(m.group(2))
+
+    def ecrire(self, props, extra=()):
+        r = self.run_tool(props, ["--apply", *extra])
+        if r.returncode != 0:
+            raise AssertionError(f"sortie {r.returncode} :\n{r.stdout}{r.stderr}")
+        return r
+
+
+class EnregistrementsMultilignes(Depot):
+    """#2578 : l'outil n'ecrivait dans un enregistrement que s'il tenait sur UNE ligne physique.
+
+    Tout autre — les 15 regles du corpus, et tout sophisme dont une cellule porte un saut de
+    ligne — etait refuse : sortie 1, 0 octet ecrit, et un seul refusait tout le lot. La garde
+    predisait « toutes les lignes de l'enregistrement touche » et mesurait les lignes
+    changees : les deux ne pouvaient pas etre egales des qu'une ligne ne changeait pas.
+
+    Chaque cas lit quatre choses : le code de sortie, les octets de la copie (attendus ecrits
+    a la main), le compte ANNONCE par l'outil et celui de `git diff --numstat` sur la copie
+    versionnee. Un compte est un couple (ajoutees, retirees).
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.write("Fallacies", FALLACIES_MULTI)
+        self.versionner()
+
+    def test_une_cellule_changee_et_une_ligne_de_l_enregistrement_inchangee(self):
+        """Le temoin du defaut : trois lignes physiques, la derniere change, les deux autres non."""
+        prop = self.prop(pk="3", column="text_en", current="three", proposed="three (proposé)")
+        r = self.run_tool([prop])                      # essai a blanc
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("essai a blanc", r.stdout)
+        self.assertEqual(self.annonce(r), (1, 1))
+        self.assertEqual(self.read("Fallacies"), FALLACIES_MULTI)
+        r = self.ecrire([prop])
+        self.assertEqual(self.annonce(r), (1, 1))
+        self.assertIn("enregistrement(s) touche(s) 1, numstat attendu 1/1", r.stdout)
+        want = FALLACIES_MULTI.replace(b'"three"', "three (proposé)".encode())
+        self.assertNotEqual(want, FALLACIES_MULTI)    # le temoin est bien present
+        self.assertEqual(self.read("Fallacies"), want)
+        self.assertEqual(self.numstat("Fallacies"), (1, 1))
+
+    def test_valeur_qui_ajoute_une_fin_de_ligne(self):
+        prop = self.prop(pk="2", column="text_en", current="two lines", proposed="two\r\nlines")
+        r = self.ecrire([prop])
+        self.assertEqual(self.annonce(r), (2, 1))     # la ligne changee, et une de plus
+        want = FALLACIES_MULTI.replace(b'"two lines"', b'"two\r\nlines"')
+        self.assertNotEqual(want, FALLACIES_MULTI)
+        self.assertEqual(self.read("Fallacies"), want)
+        self.assertEqual(self.numstat("Fallacies"), (2, 1))
+
+    def test_valeur_qui_retire_une_fin_de_ligne(self):
+        prop = self.prop(pk="3", column="text_fr", current="Trois\nlignes\nphysiques",
+                         proposed="Trois\nphysiques")
+        r = self.ecrire([prop])
+        self.assertEqual(self.annonce(r), (0, 1))     # une ligne retiree, aucune ajoutee
+        want = FALLACIES_MULTI.replace(b'"Trois\nlignes\nphysiques"', b'"Trois\nphysiques"')
+        self.assertNotEqual(want, FALLACIES_MULTI)
+        self.assertEqual(self.read("Fallacies"), want)
+        self.assertEqual(self.numstat("Fallacies"), (0, 1))
+
+    def test_une_ligne_ajoutee_aucune_retiree(self):
+        prop = self.prop(pk="3", column="text_fr", current="Trois\nlignes\nphysiques",
+                         proposed="Trois\nlignes\nautant\nphysiques")
+        r = self.ecrire([prop])
+        self.assertEqual(self.annonce(r), (1, 0))
+        want = FALLACIES_MULTI.replace(b'"Trois\nlignes\nphysiques"',
+                                       b'"Trois\nlignes\nautant\nphysiques"')
+        self.assertNotEqual(want, FALLACIES_MULTI)
+        self.assertEqual(self.read("Fallacies"), want)
+        self.assertEqual(self.numstat("Fallacies"), (1, 0))
+
+    def test_cellule_d_une_ligne_dans_un_enregistrement_de_deux(self):
+        """La cellule tient sur une ligne physique, l'enregistrement sur deux."""
+        prop = self.prop(pk="4", column="text_fr", current="Quatre", proposed="Quatre (proposé)")
+        r = self.ecrire([prop])
+        self.assertEqual(self.annonce(r), (1, 1))
+        want = FALLACIES_MULTI.replace(b'"Quatre"', "Quatre (proposé)".encode())
+        self.assertNotEqual(want, FALLACIES_MULTI)
+        self.assertEqual(self.read("Fallacies"), want)
+        self.assertEqual(self.numstat("Fallacies"), (1, 1))
+
+    def test_lot_mixte_une_ligne_et_plusieurs_lignes(self):
+        """Un enregistrement d'une ligne et un de trois : deux lignes changees, pas quatre."""
+        r = self.ecrire([
+            self.prop(pk="1", column="text_en", current="title one",
+                      proposed="title one (proposé)"),
+            self.prop(pk="3", column="text_en", current="three", proposed="three (proposé)"),
+        ])
+        self.assertEqual(self.annonce(r), (2, 2))
+        self.assertIn("enregistrement(s) touche(s) 2, numstat attendu 2/2", r.stdout)
+        want = (FALLACIES_MULTI.replace(b'"title one"', "title one (proposé)".encode())
+                .replace(b'"three"', "three (proposé)".encode()))
+        self.assertNotEqual(want, FALLACIES_MULTI)
+        self.assertEqual(self.read("Fallacies"), want)
+        self.assertEqual(self.numstat("Fallacies"), (2, 2))
+
+    def test_lot_mixte_trois_formes_de_compte(self):
+        """1/1, 2/1 et 0/1 : le compte du lot est la somme des trois, 3/3."""
+        r = self.ecrire([
+            self.prop(pk="1", column="text_en", current="title one",
+                      proposed="title one (proposé)"),
+            self.prop(pk="2", column="text_en", current="two lines", proposed="two\r\nlines"),
+            self.prop(pk="3", column="text_fr", current="Trois\nlignes\nphysiques",
+                      proposed="Trois\nphysiques"),
+        ])
+        self.assertEqual(self.annonce(r), (3, 3))
+        want = (FALLACIES_MULTI.replace(b'"title one"', "title one (proposé)".encode())
+                .replace(b'"two lines"', b'"two\r\nlines"')
+                .replace(b'"Trois\nlignes\nphysiques"', b'"Trois\nphysiques"'))
+        self.assertNotEqual(want, FALLACIES_MULTI)
+        self.assertEqual(self.read("Fallacies"), want)
+        self.assertEqual(self.numstat("Fallacies"), (3, 3))
+
+    def test_deux_cellules_de_la_meme_ligne_physique_comptent_pour_une(self):
+        r = self.ecrire([
+            self.prop(pk="3", column="text_en", current="three", proposed="three (proposé)"),
+            self.prop(pk="3", column="nom_vulgarisé", current="Le cheval", proposed="Le loup"),
+        ])
+        self.assertEqual(self.annonce(r), (1, 1))
+        self.assertIn("2 cellule(s), enregistrement(s) touche(s) 1, numstat attendu 1/1",
+                      r.stdout)
+        want = (FALLACIES_MULTI.replace(b'"three"', "three (proposé)".encode())
+                .replace(b"Le cheval", b"Le loup"))
+        self.assertNotEqual(want, FALLACIES_MULTI)
+        self.assertEqual(self.read("Fallacies"), want)
+        self.assertEqual(self.numstat("Fallacies"), (1, 1))
+
+    def test_lignes_repetees_le_compte_est_celui_de_git_pas_celui_de_difflib(self):
+        """La mesure du compte doit etre minimale : celle de `difflib` ne l'est pas.
+
+        L'outil avant #2578 mesurait par la diff de `difflib`. Remplacee par elle, une mesure
+        exacte coute ici deux lignes de trop (2 ajoutees, 3 retirees pour 1 et 2) : la garde
+        croit a une ecriture hors plan et refuse — sortie 1, rien d'ecrit, sur un enregistrement
+        en regle. git, lui, compte 1 / 2. Le cas epingle les trois comptes.
+        """
+        self.write("Fallacies", FALLACIES_LIGNES_REPETEES)
+        self.versionner()
+        cellule = "\r\n".join([_LIGNE_REPETEE, _LIGNE_REPETEE, "8,/h,loup,souris", _LIGNE_REPETEE])
+        propose = "\r\n".join([_LIGNE_REPETEE, "8,/h,loup,souris", "8,/h,loup,souris"])
+        r = self.ecrire([self.prop(pk="2", current=cellule, proposed=propose)])
+        self.assertEqual(self.annonce(r), (1, 2))
+        want = FALLACIES_LIGNES_REPETEES.replace(('"' + cellule + '"').encode(),
+                                                 ('"' + propose + '"').encode())
+        self.assertNotEqual(want, FALLACIES_LIGNES_REPETEES)
+        self.assertEqual(self.read("Fallacies"), want)
+        self.assertEqual(self.numstat("Fallacies"), (1, 2))
+        # Le temoin voit un 1 : sur ces memes octets, la diff de `difflib` compte autre chose.
+        ops = difflib.SequenceMatcher(None, FALLACIES_LIGNES_REPETEES.splitlines(),
+                                      want.splitlines(), autojunk=False).get_opcodes()
+        self.assertEqual((sum(j2 - j1 for t, _i1, _i2, j1, j2 in ops if t != "equal"),
+                          sum(i2 - i1 for t, i1, i2, _j1, _j2 in ops if t != "equal")),
+                         (2, 3))
+
+    def test_dernier_enregistrement_multi_lignes_sans_terminateur(self):
+        self.write("Fallacies", FALLACIES_MULTI_SANS_TERMINATEUR)
+        self.versionner()
+        r = self.ecrire([self.prop(pk="5", column="text_en", current="five",
+                                   proposed="five (proposé)")])
+        self.assertEqual(self.annonce(r), (1, 1))
+        want = FALLACIES_MULTI_SANS_TERMINATEUR.replace(b'"five"', "five (proposé)".encode())
+        self.assertNotEqual(want, FALLACIES_MULTI_SANS_TERMINATEUR)
+        self.assertEqual(self.read("Fallacies"), want)
+        self.assertEqual(self.numstat("Fallacies"), (1, 1))
+
+    def test_corps_de_pr_le_compte_d_un_enregistrement_multi_lignes(self):
+        out = os.path.join(self.dir, "body.md")
+        self.ecrire([self.prop(pk="2", column="text_en", current="two lines",
+                               proposed="two\r\nlines")], ["--body-out", out])
+        with open(out, encoding="utf-8") as fh:
+            body = fh.read()
+        self.assertIn("`git diff --numstat` attendu : `2 1` (1 enregistrement(s) touche(s)).",
+                      body)
+        self.assertEqual(self.numstat("Fallacies"), (2, 1))
+
+    def test_deux_enregistrements_adjacents_qui_se_repondent_lot_refuse_puis_un_par_un(self):
+        """La limite choisie : quand les deux comptes divergent, rien n'est ecrit.
+
+        Dans un lot de plusieurs enregistrements, une ligne interne de la cellule de l'un peut
+        egaler une ligne d'un autre : l'alignement du fichier entier la reutilise, et git compte
+        moins que la somme des comptes par enregistrement. Annoncer cette somme serait un faux
+        compte. L'outil refuse, nomme la cause et la sortie ; les memes propositions une par une
+        passent, et donnent les octets que le lot aurait donne.
+        """
+        self.write("Fallacies", FALLACIES_ADJACENTS)
+        self.versionner()
+        un = self.prop(pk="1", current="a", proposed="a\na\na")
+        deux = self.prop(pk="2", current="a\na\na", proposed="a")
+        r = self.run_tool([un, deux], ["--apply"])
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("ERREUR verification interne, rien n'a ete ecrit : compte de lignes : spans "
+                      "4/4, diff du fichier 3/3", r.stderr)
+        self.assertIn("proposez-les un par un", r.stderr)
+        self.assertNotIn("numstat attendu", r.stdout)
+        self.assertEqual(self.read("Fallacies"), FALLACIES_ADJACENTS)
+        self.assertEqual(self.numstat("Fallacies"), (0, 0))
+        # Le temoin voit un 3 : ecrit, ce lot vaut 3 / 3 pour git, et non les 4 / 4 de la somme.
+        # (`a` s'ecrit sans guillemets : l'outil n'en met que s'il faut.)
+        lot = (FALLACIES_ADJACENTS.replace(b'1,/a,"a",x', b'1,/a,"a\na\na",x')
+               .replace(b'2,/b,"a\na\na",y', b"2,/b,a,y"))
+        self.assertNotEqual(lot, FALLACIES_ADJACENTS)
+        self.write("Fallacies", lot)
+        self.assertEqual(self.numstat("Fallacies"), (3, 3))
+        # La sortie : une proposition a la fois. Chacune annonce ce que git compte sur sa copie.
+        self.write("Fallacies", FALLACIES_ADJACENTS)
+        r = self.ecrire([un])
+        self.assertEqual((self.annonce(r), self.numstat("Fallacies")), ((3, 1), (3, 1)))
+        self.git("add", "-f", "--", "Cards")            # la copie devient la reference
+        r = self.ecrire([deux])
+        self.assertEqual((self.annonce(r), self.numstat("Fallacies")), ((1, 3), (1, 3)))
+        self.assertEqual(self.read("Fallacies"), lot)
+
+
+# ---------------------------------------------------------------- rejeu sur le corpus reel
+def _cellules(chemin):
+    """Les enregistrements d'un CSV, lus par le module `csv` : l'instrument INDEPENDANT de
+    l'outil, qui a son propre lecteur, en octets."""
+    with open(chemin, "r", encoding="utf-8-sig", newline="") as fh:
+        return list(csv.reader(fh))
+
+
+def _lignes_physiques(row):
+    """Lignes physiques d'un enregistrement lu par `csv` : une, plus une par saut de ligne
+    porte par une de ses cellules."""
+    return 1 + sum(cell.count("\n") for cell in row)
+
+
+def _colonnes_et_cle(dataset):
+    """Les colonnes ecrivables et la colonne de cle, lues sur la sortie de l'outil — ce
+    qu'un utilisateur lirait (`--list-columns`)."""
+    r = subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--list-columns", dataset],
+                       capture_output=True, text=True, encoding="utf-8")
+    lignes = r.stdout.splitlines()
+    cle = re.search(r"\(cle : (\S+)\)", lignes[0]) if lignes else None
+    if r.returncode != 0 or not cle:
+        raise SystemExit(f"--list-columns {dataset} : sortie {r.returncode}, pas de colonne "
+                         f"de cle lue :\n{r.stdout}{r.stderr}")
+    return [l.strip() for l in lignes[1:]], cle.group(1)
+
+
+def _proposer(td, rel, src_bytes, props):
+    """Des propositions sur COPIE, en un seul lot. Rend (sortie, annonce, numstat de git, octets
+    apres, journal)."""
+    dst = os.path.join(td, rel)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with open(dst, "wb") as fh:
+        fh.write(src_bytes)
+
+    def git(*args):
+        r = subprocess.run([GIT, "-c", "core.autocrlf=false", *args], cwd=td,
+                           capture_output=True, text=True, encoding="utf-8")
+        if r.returncode != 0:
+            raise RuntimeError(f"git {' '.join(args)} : sortie {r.returncode}\n{r.stderr}")
+        return r.stdout
+
+    git("init", "-q")
+    git("add", "-f", "--", "Cards")
+    pj = os.path.join(td, "p.jsonl")
+    with open(pj, "w", encoding="utf-8", newline="\n") as fh:
+        for prop in props:
+            fh.write(json.dumps(prop, ensure_ascii=False) + "\n")
+    r = subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--proposals", pj,
+                        "--repo", td, "--apply"], capture_output=True, text=True,
+                       encoding="utf-8")
+    m = re.search(r"numstat attendu (\d+)/(\d+)", r.stdout)
+    annonce = (int(m.group(1)), int(m.group(2))) if m else None
+    champs = git("diff", "--numstat", "--", rel).split("\t")
+    numstat = (int(champs[0]), int(champs[1])) if len(champs) >= 3 else (0, 0)
+    with open(dst, "rb") as fh:
+        apres = fh.read()
+    return r.returncode, annonce, numstat, apres, r.stdout + r.stderr
+
+
+def _rejeu_jeu(dataset):
+    """Joue une proposition par enregistrement de plusieurs lignes physiques du jeu, chacune sur
+    sa copie, puis toutes celles qui ajoutent des fins de ligne en un seul lot. Rend
+    (propositions, rouges, lot — True, False ou None s'il n'y en a pas —, enregistrements du
+    lot), ou None si le rejeu n'a rien pu jouer."""
+    src = os.path.join(REPO, PATHS[dataset])
+    if not os.path.isfile(src):
+        print(f"REJEU CORPUS : ABSENT — {PATHS[dataset]} introuvable depuis la suite "
+              f"(NON MESURE)")
+        return None
+    with open(src, "rb") as fh:
+        src_bytes = fh.read()
+    rows = _cellules(src)
+    entete, cles = rows[0], rows[1:]
+    editables, cle = _colonnes_et_cle(dataset)
+    editables = [c for c in editables if c in entete]
+    multi = [i for i, row in enumerate(cles) if _lignes_physiques(row) > 1]
+    print(f"== {dataset} : {len(cles)} enregistrements, {len(multi)} de plusieurs lignes "
+          f"physiques (lus par le module csv), {len(editables)} colonnes ecrivables dans "
+          f"l'en-tete, cle « {cle} »", flush=True)
+    if not editables:
+        print(f"{dataset} : aucune colonne ecrivable dans l'en-tete (NON MESURE)")
+        return None
+    taches = []
+    for i in multi:
+        row = cles[i]
+        # Deux propositions par enregistrement, chacune sur sa copie. (a) la premiere colonne
+        # ecrivable : la valeur proposee AJOUTE des fins de ligne. (b) la premiere colonne
+        # ecrivable dont la cellule porte un saut de ligne DANS CET enregistrement : la valeur
+        # proposee les retire toutes — la forme la plus lourde du corpus (une regle de 265
+        # lignes, un sophisme de 17).
+        porteuses = [c for c in editables if "\n" in row[entete.index(c)]]
+        choix = [("ajoute", editables[0])] + ([("retire", porteuses[0])] if porteuses else [])
+        for forme, col in choix:
+            cellule = row[entete.index(col)]
+            if forme == "retire":
+                propose = cellule.replace("\r\n", " ").replace("\n", " ")
+            else:
+                propose = cellule + "\n\nLigne ajoutee par le rejeu (#2578)."
+            taches.append((i, entete.index(col), forme, propose, {
+                "dataset": dataset, "pk": row[entete.index(cle)], "column": col,
+                "current_value": cellule, "proposed_value": propose,
+                "reason": "rejeu du corpus reel (#2578), sur copie", "votes": 6}))
+    base = tempfile.mkdtemp(prefix="c2478-")
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+            resultats = list(ex.map(
+                lambda t: _proposer(tempfile.mkdtemp(prefix="copie-", dir=base),
+                                    PATHS[dataset], src_bytes, [t[4]]),
+                taches))
+        # Puis toutes les propositions (a) EN UN SEUL LOT : les enregistrements multi-lignes
+        # d'un jeu y sont tous touches a la fois — les 15 regles y sont voisines, la forme ou
+        # l'alignement du fichier entier peut reutiliser une ligne d'un enregistrement pour un
+        # autre. Le compte du lot doit etre celui de git ET la somme des comptes par enregistrement.
+        lot_brut = None
+        if multi:
+            lot_brut = _proposer(tempfile.mkdtemp(prefix="lot-", dir=base), PATHS[dataset],
+                                 src_bytes, [t[4] for t in taches if t[2] == "ajoute"])
+    finally:
+        _retirer(base)
+    rouges = []
+    formes = {"ajoute": 0, "retire": 0}
+    une_ligne = sum(1 for t in taches if "\n" not in t[4]["current_value"])
+    sommes = [0, 0]                      # la somme des comptes annonces des propositions (a)
+    for (i, ci, forme, propose, p), (sortie, annonce, numstat, apres, journal) in zip(
+            taches, resultats):
+        formes[forme] += 1
+        if forme == "ajoute" and annonce is not None:
+            sommes[0] += annonce[0]
+            sommes[1] += annonce[1]
+        problemes = []
+        if sortie != 0:
+            problemes.append(f"sortie {sortie}")
+        if annonce is None:
+            problemes.append("aucun compte annonce")
+        elif annonce != numstat:
+            problemes.append(f"compte annonce {annonce[0]}/{annonce[1]}, numstat de git "
+                             f"{numstat[0]} {numstat[1]}")
+        try:
+            avec = list(csv.reader(io.StringIO(apres.decode("utf-8-sig"), newline="")))
+        except (UnicodeDecodeError, csv.Error) as exc:
+            avec = None
+            problemes.append(f"copie illisible par le module csv : {exc}")
+        if avec is not None:
+            if len(avec) != len(rows):
+                problemes.append(f"{len(avec)} enregistrements apres, {len(rows)} avant")
+            else:
+                changes = [k for k in range(len(rows)) if avec[k] != rows[k]]
+                colonnes = [j for j in range(len(rows[i + 1])) if avec[i + 1][j] != rows[i + 1][j]]
+                if changes != [i + 1] or colonnes != [ci] or avec[i + 1][ci] != propose:
+                    problemes.append(f"enregistrements changes {changes}, colonnes changees "
+                                     f"{colonnes} (attendu [{i + 1}] et [{ci}])")
+        if problemes:
+            rouges.append((p["pk"], problemes, journal.strip().splitlines()[-2:]))
+    print(f"{dataset} : {len(taches)} propositions, {len(taches) - len(rouges)} ecrites (sortie "
+          f"0, UNE cellule, compte egal au numstat de git) ; {formes['ajoute']} ajoutent des "
+          f"fins de ligne, {formes['retire']} en retirent ; {une_ligne} sur une cellule d'une "
+          f"ligne physique, {len(taches) - une_ligne} sur une cellule multi-lignes")
+    for pk, problemes, fin in rouges:
+        print(f"  ROUGE pk={pk} : {' ; '.join(problemes)} | {' / '.join(fin)}")
+    lot = None                           # None : aucun enregistrement multi-lignes, pas de lot
+    if lot_brut is not None:
+        sortie, annonce, numstat, apres, journal = lot_brut
+        attendus = {i + 1: (t[1], t[3]) for i, t in zip(multi, [x for x in taches if x[2] == "ajoute"])}
+        problemes = []
+        if sortie != 0:
+            problemes.append(f"sortie {sortie}")
+        if annonce is None:
+            problemes.append("aucun compte annonce")
+        elif annonce != numstat:
+            problemes.append(f"compte annonce {annonce[0]}/{annonce[1]}, numstat de git "
+                             f"{numstat[0]} {numstat[1]}")
+        elif annonce != tuple(sommes):
+            problemes.append(f"compte annonce {annonce[0]}/{annonce[1]}, somme des comptes par "
+                             f"enregistrement {sommes[0]}/{sommes[1]}")
+        try:
+            avec = list(csv.reader(io.StringIO(apres.decode("utf-8-sig"), newline="")))
+        except (UnicodeDecodeError, csv.Error) as exc:
+            avec = None
+            problemes.append(f"copie illisible par le module csv : {exc}")
+        if avec is not None:
+            if len(avec) != len(rows):
+                problemes.append(f"{len(avec)} enregistrements apres, {len(rows)} avant")
+            else:
+                changes = [k for k in range(len(rows)) if avec[k] != rows[k]]
+                if changes != sorted(attendus):
+                    problemes.append(f"enregistrements changes {changes}, attendus "
+                                     f"{sorted(attendus)}")
+                else:
+                    for k, (ci, propose) in attendus.items():
+                        colonnes = [j for j in range(len(avec[k])) if avec[k][j] != rows[k][j]]
+                        if colonnes != [ci] or avec[k][ci] != propose:
+                            problemes.append(f"enregistrement {k} : colonnes changees {colonnes}"
+                                             f" (attendu [{ci}])")
+        annonce_txt = (f"{annonce[0]}/{annonce[1]}" if annonce else "aucun")
+        if problemes:
+            print(f"  ROUGE lot unique ({len(multi)} enregistrements) : {' ; '.join(problemes)} | "
+                  f"{' / '.join(journal.strip().splitlines()[-2:])}")
+            lot = False
+        else:
+            print(f"{dataset} : lot unique — les {formes['ajoute']} propositions qui ajoutent des "
+                  f"fins de ligne en UN lot de {len(multi)} enregistrements : sortie 0, compte "
+                  f"annonce {annonce_txt}, egal au numstat de git et a la somme des comptes par "
+                  f"enregistrement")
+            lot = True
+    return len(taches), len(rouges), lot, len(multi)
+
+
+def rejeu_corpus() -> int:
+    """Le rejeu sur le corpus reel : tout enregistrement de plusieurs lignes physiques de
+    `Rules` et de `Fallacies` accepte une proposition sur COPIE, et le compte annonce est
+    celui de `git diff --numstat` de la copie versionnee — chacun seul, puis tous ensemble."""
+    if not GIT:
+        print("REJEU CORPUS : ROUGE — git absent du chemin de recherche : le compte annonce "
+              "n'a pas ete compare au numstat d'une copie versionnee (NON MESURE)")
+        return 1
+
+    def empreinte(dataset):
+        with open(os.path.join(REPO, PATHS[dataset]), "rb") as fh:
+            return hashlib.sha256(fh.read()).hexdigest()
+
+    avant = {ds: empreinte(ds) if os.path.isfile(os.path.join(REPO, PATHS[ds])) else None
+             for ds in ("Rules", "Fallacies")}
+    total = rouges = non_joues = lots_rouges = 0
+    lots_verts = []
+    for dataset in ("Rules", "Fallacies"):
+        r = _rejeu_jeu(dataset)
+        if r is None:
+            non_joues += 1
+            continue
+        total += r[0]
+        rouges += r[1]
+        if r[2] is True:
+            lots_verts.append(r[3])
+        elif r[2] is False:
+            lots_rouges += 1
+    inchanges = all(empreinte(ds) == h for ds, h in avant.items() if h is not None)
+    if non_joues:
+        print(f"REJEU CORPUS : ROUGE — {non_joues} jeu(x) non joue(s) sur 2 (NON MESURE)")
+        return 1
+    if total == 0:
+        print("REJEU CORPUS : ROUGE — aucun enregistrement de plusieurs lignes physiques dans "
+              "Rules ni Fallacies : le rejeu n'a rien joue (NON MESURE)")
+        return 1
+    verdict = "VERT" if (rouges == 0 and lots_rouges == 0 and inchanges) else "ROUGE"
+    arbres = "inchanges" if inchanges else "MODIFIES"
+    lots = ""
+    if lots_verts:
+        lots += (f" ; {len(lots_verts)} lot(s) unique(s) ({' + '.join(map(str, lots_verts))} "
+                 f"enregistrements) ecrit(s), compte egal au numstat et a la somme des comptes")
+    if lots_rouges:
+        lots += f" ; {lots_rouges} lot(s) unique(s) ROUGE(s)"
+    print(f"REJEU CORPUS : {verdict} — {total} propositions, {total - rouges} ecrites, "
+          f"{total - rouges} comptes egaux au numstat de git{lots} ; CSV de l'arbre {arbres}")
+    return 0 if verdict == "VERT" else 1
+
+
 MUTANTS = [
     # (nom, ancre, remplacement) — l'ancre doit etre unique, sinon la batterie avorte.
     ("m1-controle-de-la-valeur-actuelle-desactive",
@@ -496,7 +1092,7 @@ MUTANTS = [
      'after = (BOM if pl["bom"] else b"") + out',
      'after = (BOM if pl["bom"] else b"") + out.replace(b"\\r\\n", b"\\n")'),
     ("m3-numstat-compte-les-enregistrements",
-     'return max(1, chunk.count(b"\\n"))', 'return 1'),
+     "return len(_record_lines(body, rec))", "return 1"),
     ("m4-liste-fermee-ignoree",
      'if p["column"] in EDITABLE[ds]:', 'if True:'),
     ("m5-bom-perdu",
@@ -543,6 +1139,32 @@ MUTANTS = [
     # » = le guillemet fermant du libelle de l'outil.
     ("m20-libelle-du-refus-d-etat-retabli-a-inattendu",
      '» non proposable "', '» inattendu ("'),
+    # --- ajoutes le 2026-12-19 (#2578) : l'outil refusait tout enregistrement de plusieurs
+    # --- lignes physiques. La prediction et la mesure du compte ont change d'algorithme, et le
+    # --- compte annonce n'avait jamais eu de mutant : une garde, un cas, un mutant.
+    # Le defaut de #2578 lui-meme : toutes les lignes d'un enregistrement touche sont comptees.
+    ("m21-prediction-par-enregistrement-entier",
+     "common = _common_lines(was, now)", "common = 0"),
+    ("m22-mesure-du-fichier-entier-muette",
+     "m_removed, m_added = _measure_lines(before, after)", "m_removed, m_added = 0, 0"),
+    ("m23-numstat-annonce-retire",
+     "numstat attendu {acct['added']}/{acct['removed']}\")", "numstat attendu 0/0\")"),
+    ("m24-numstat-annonce-permute",
+     "numstat attendu {acct['added']}/{acct['removed']}\")",
+     "numstat attendu {acct['removed']}/{acct['added']}\")"),
+    ("m25-corps-de-pr-permute",
+     '% (acct["added"], acct["removed"], acct["records"]))',
+     '% (acct["removed"], acct["added"], acct["records"]))'),
+    ("m26-mesure-par-difflib-non-minimale",
+     "m_removed, m_added = _measure_lines(before, after)",
+     'm_removed, m_added = (lambda o: (sum(i2 - i1 for t, i1, i2, _x, _y in o if t != "equal"), '
+     'sum(j2 - j1 for t, _w, _z, j1, j2 in o if t != "equal")))'
+     '(__import__("difflib").SequenceMatcher(None, before.splitlines(), after.splitlines(), '
+     'autojunk=False).get_opcodes())'),
+    # La garde elle-meme : les deux comptes divergent, et l'outil ecrit quand meme en annoncant
+    # la somme par enregistrement. Un seul cas le voit — celui ou ils divergent.
+    ("m27-garde-egalite-des-deux-comptes-retiree",
+     "raise AssertionError(msg)", "pass"),
 ]
 
 SELF = os.path.abspath(__file__)
@@ -653,4 +1275,6 @@ if __name__ == "__main__":
     if "--mutants" in argv:
         apres = argv[argv.index("--mutants") + 1:]
         sys.exit(mutants(apres or None))
+    if "--corpus" in argv:
+        sys.exit(rejeu_corpus())
     unittest.main(verbosity=2)
