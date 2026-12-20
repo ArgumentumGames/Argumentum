@@ -22,10 +22,14 @@ Regles (issue #2579 ; plan docs/dnn/2457-p24-114-plan-increment-2026-12-10.md §
   - une base sans proposition rend « 0 proposition » ET le nombre d'entites des
     deux types ;
   - conversion du vote (decision owner D1, Q-vote-2457) : +1 = pour, -1 = contre ;
-    `votes` = nombre de votants « pour » distincts.
+    `votes` = nombre de votants « pour » distincts ;
+  - tout ecart entre ce que types.jsonl annonce et ce que values.jsonl / relationships.jsonl
+    montrent est NOMME en tete du rapport (lignes `ECART`, puis un bilan) : un releve partiel
+    n'arrete pas l'export, mais il ne passe plus en silence (revue du 20/12 sur #2649).
 """
 import argparse
 import collections
+import decimal
 import importlib.util
 import json
 import pathlib
@@ -34,6 +38,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 ICI = pathlib.Path(__file__).resolve().parent
 LECTEUR_P2369 = "2457-p23-69-app60-schema.py"
@@ -61,6 +66,15 @@ CHAMP_AUTEUR = "Author"
 # de votes « pour ». Une autre reponse coute ce couple de constantes et son temoin.
 VOTE_POUR = 1
 VOTE_CONTRE = -1
+
+# Grammaire EXACTE d'un vote (revue du 20/12 sur #2649, P3-1) -- pas celle de float(). Un nombre
+# JSON egal a +1 ou -1, lu en decimal exact ; ou une chaine ASCII, espaces de bord ignores, de la
+# forme [+-]?1 ou [+-]?1.0...0. Tout le reste est compte « hors echelle » : « 01 », « 1e0 », un
+# chiffre d'un autre alphabet, « 0.99999999999999999 ».
+FORME_VOTE = re.compile(r"^[+-]?1(?:\.0+)?$")
+ESPACES_BORD = " \t\r\n\f\v"
+# Le bilan des ecarts dit ce qu'un lecteur doit en faire.
+ECART_AVIS = "un releve complet et coherent n en montre aucun"
 
 RELATION_PROPOSAL = "Proposal"
 CHAMP_VOTANT = "Voter"
@@ -313,6 +327,8 @@ def emit(names, seen, dialect, types_rows=None, attributes_rows=None):
 # -------------------------------------------------------------------------- export
 
 def read_jsonl(path):
+    """Une ligne JSON par rangee. Un flottant JSON est lu en decimal EXACT (0.99999999999999999
+    ne doit pas devenir 1 par arrondi de la machine) ; une ligne invalide est un refus nomme."""
     rows = []
     with open(path, encoding="utf-8-sig") as fh:
         for n, line in enumerate(fh, 1):
@@ -320,9 +336,9 @@ def read_jsonl(path):
             if not line:
                 continue
             try:
-                rows.append(json.loads(line))
+                rows.append(json.loads(line, parse_float=decimal.Decimal))
             except ValueError as exc:
-                raise SystemExit("%s:%d : JSON invalide (%s)" % (path, n, exc))
+                raise Refusal("%s:%d : JSON invalide (%s)" % (path, n, exc))
     return rows
 
 
@@ -381,16 +397,22 @@ def liens_votes(rel_rows):
 
 
 def valeur_echelle(v):
-    """Le vote ramene a l'echelle nommee (+1 pour, -1 contre), ou None s'il est hors echelle."""
+    """Le vote ramene a l'echelle nommee (+1 pour, -1 contre), ou None s'il est hors echelle.
+    La grammaire est celle de FORME_VOTE, rien de plus."""
     if v is None or isinstance(v, bool):
         return None
-    if isinstance(v, (int, float)):
-        n = float(v)
+    if isinstance(v, int):
+        n = v
+    elif isinstance(v, decimal.Decimal):
+        n = v
+    elif isinstance(v, float):
+        # Seul un appel direct (auto-test, banc) donne un float : la lecture JSONL rend un Decimal
+        # exact. La valeur flottante est prise pour ce qu'elle vaut, sans arrondi supplementaire.
+        n = decimal.Decimal(repr(v))
     elif isinstance(v, str):
-        try:
-            n = float(v.strip())
-        except ValueError:
+        if not FORME_VOTE.match(v.strip(ESPACES_BORD)):
             return None
+        n = decimal.Decimal(v.strip(ESPACES_BORD))
     else:
         return None
     if n == VOTE_POUR:
@@ -400,6 +422,15 @@ def valeur_echelle(v):
     return None
 
 
+def clef_votant(v):
+    """Clef d'un votant pour « une fois par proposition » (revue du 20/12 sur #2649, P3-2) :
+    Unicode normalise (NFC), blancs de bord retires, blancs internes reduits a un espace, casse
+    effacee -- « Alice », « ALICE », « Alice  Smith » font un votant. Les homoglyphes (lettre d'un
+    autre alphabet, espace de largeur nulle) ne sont PAS rapproches : seul un identifiant technique
+    du votant les eteindrait. La fiche le dit."""
+    return " ".join(unicodedata.normalize("NFC", "" if v is None else str(v)).split()).casefold()
+
+
 def compter_votes(ents, liens):
     """Compte les votants distincts par proposition. Rend ({pid: {pour, contre,
     contradictoires}}, stats). Aucune identite de votant n'en sort."""
@@ -407,16 +438,19 @@ def compter_votes(ents, liens):
     props = ents[TYPE_PROPOSITION]
     urnes = collections.defaultdict(lambda: collections.defaultdict(set))
     stats = collections.Counter()
+    graphies = collections.defaultdict(set)
     stats["votes"] = len(votes)
     for vid, v in votes.items():
         attrs = v["attrs"]
-        votant = attrs.get(CHAMP_VOTANT)
-        votant = "" if votant is None else str(votant).strip()
+        brut = attrs.get(CHAMP_VOTANT)
+        votant = clef_votant(brut)
         sens = valeur_echelle(attrs.get(CHAMP_VALEUR_VOTE))
         cibles = liens.get(vid)
         if not cibles:
             stats["sans_lien"] += 1
             continue
+        if len(cibles) > 1:
+            stats["multi_cibles"] += 1
         for pid in cibles:
             stats["liens"] += 1
             if pid not in props:
@@ -429,6 +463,8 @@ def compter_votes(ents, liens):
                 stats["hors_echelle"] += 1
                 continue
             urnes[pid][votant].add("pour" if sens == VOTE_POUR else "contre")
+            graphies[votant].add("" if brut is None else str(brut))
+    stats["graphies_rapprochees"] = sum(len(g) - 1 for g in graphies.values())
     for vid, cibles in liens.items():
         if vid not in votes:
             stats["vote_inconnu"] += len(cibles)
@@ -486,9 +522,41 @@ def lignes_export(ents, compter):
     return lignes, stats
 
 
-def construire_rapport(compte, vues, compter, stats_votes, stats_props, n_lignes):
+def lignes_ecarts(compte, vues, stats_votes):
+    """Une ligne ECART par ecart entre ce que types.jsonl annonce et ce que les autres rowsets
+    montrent (revue du 20/12 sur #2649, P2) : un releve partiel exportait en silence, et `votes`
+    tombait sans qu'aucune ligne ne le dise. Ce n'est pas un refus -- un vote emis entre la
+    requete `types` et la requete `values` donne un ecart de bonne foi -- mais chaque ecart porte
+    son sens, et le rapport en fait le bilan."""
+    out = []
+    for t in TYPES_RELEVES:
+        if vues[t] != compte[t]:
+            ecart = compte[t] - vues[t]
+            out.append("ECART %s : %d entite(s) vue(s) dans values.jsonl pour %d vivante(s) selon types.jsonl"
+                       " -- %s" % (t, vues[t], compte[t],
+                                   "%d non vue(s)" % ecart if ecart > 0 else "%d de trop" % -ecart))
+    if stats_votes["sans_lien"]:
+        out.append("ECART %s : %d entite(s) sans lien %s dans relationships.jsonl (vote enregistre sans sa"
+                   " relation, ou rowset relationships incomplet)"
+                   % (TYPE_VOTE, stats_votes["sans_lien"], RELATION_PROPOSAL))
+    if stats_votes["orphelins"]:
+        out.append("ECART relations : %d lien(s) vers une proposition absente de values.jsonl (proposition"
+                   " supprimee, ou rowset values incomplet)" % stats_votes["orphelins"])
+    if stats_votes["vote_inconnu"]:
+        out.append("ECART relations : %d lien(s) depuis un vote absent de values.jsonl (vote supprime, ou"
+                   " rowset values incomplet)" % stats_votes["vote_inconnu"])
+    if stats_votes["sans_votant"]:
+        out.append("ECART %s : %d bulletin(s) sans votant (attribut %s vide ou absent dans values.jsonl)"
+                   % (TYPE_VOTE, stats_votes["sans_votant"], CHAMP_VOTANT))
+    return out
+
+
+def construire_rapport(compte, vues, compter, stats_votes, stats_props, n_lignes, ecarts=()):
     """Le rapport ne porte que des comptes : jamais une identite de votant."""
     lignes_r = ["RELEVE #2579 -- export (app %d)" % APP_ID]
+    for e in ecarts:
+        lignes_r.append("  " + e)
+    lignes_r.append("  ecarts : %s" % ("aucun" if not ecarts else "%d (%s)" % (len(ecarts), ECART_AVIS)))
     lignes_r.append("  types : %s" % " ; ".join(
         "%s %d entite(s) vivante(s)" % (t, compte[t]) for t in TYPES_RELEVES))
     lignes_r.append("  valeurs vues : %s" % " ; ".join(
@@ -503,11 +571,13 @@ def construire_rapport(compte, vues, compter, stats_votes, stats_props, n_lignes
     pour = sum(len(r["pour"]) for r in compter.values())
     contre = sum(len(r["contre"]) for r in compter.values())
     lignes_r.append("  votes : %d entite(s) ; %d lien(s) lu(s) ; pour=%d, contre=%d, contradictoire=%d ; "
-                    "hors echelle=%d, sans votant=%d, orphelin=%d, sans lien=%d, vote inconnu=%d"
+                    "hors echelle=%d, sans votant=%d, orphelin=%d, sans lien=%d, vote inconnu=%d ; "
+                    "graphies rapprochees=%d, multi-cibles=%d"
                     % (stats_votes["votes"], stats_votes["liens"], pour, contre,
                        stats_votes["contradictoires"], stats_votes["hors_echelle"],
                        stats_votes["sans_votant"], stats_votes["orphelins"],
-                       stats_votes["sans_lien"], stats_votes["vote_inconnu"]))
+                       stats_votes["sans_lien"], stats_votes["vote_inconnu"],
+                       stats_votes["graphies_rapprochees"], stats_votes["multi_cibles"]))
     lignes_r.append("  lignes ecrites : %d" % n_lignes)
     return "\n".join(lignes_r)
 
@@ -524,8 +594,9 @@ def preparer_export(types_rows, attributes_rows, values_rows, rel_rows):
                           "0 ligne de valeur dans values.jsonl -- rien n'a ete vu" % (compte[t], t))
     liens = liens_votes(rel_rows)
     compter, stats_votes = compter_votes(ents, liens)
+    ecarts = lignes_ecarts(compte, vues, stats_votes)
     lignes, stats_props = lignes_export(ents, compter)
-    rapport = construire_rapport(compte, vues, compter, stats_votes, stats_props, len(lignes))
+    rapport = construire_rapport(compte, vues, compter, stats_votes, stats_props, len(lignes), ecarts)
     return lignes, rapport
 
 
@@ -545,6 +616,8 @@ def exporter_dossier(dossier, out):
     for name in ENTREES_EXPORT:
         if (d / ("%s.jsonl" % name)).resolve() == cible:
             raise Refusal("--out designe une entree (%s.jsonl) : ecrire l'ecraserait" % name)
+    if not cible.parent.is_dir():
+        raise Refusal("--out : repertoire parent introuvable : %s" % cible.parent)
     lignes, rapport = preparer_export(jeux["types"], jeux["attributes"],
                                       jeux["values"], jeux["relationships"])
     with open(out, "w", encoding="utf-8", newline="\n") as fh:
@@ -887,6 +960,72 @@ def self_test():
     check("lien Vote.Proposal : ParentEntityId = vote, ChildEntityId = proposition ; l'inverse ne compte rien",
           all(l["votes"] == 0 and l["votes_against"] == 0 for l in lignes_s), [l["votes"] for l in lignes_s])
 
+    # --- revue du 20/12 sur #2649 (P2) : ecarts en tete du rapport
+    tete = rapport.splitlines()[1:6]
+    check("ecart : le jeu sain nomme en tete ses quatre anomalies temoins (sans lien, orphelin, vote inconnu,"
+          " sans votant), puis son bilan (4)",
+          [l.split(" : ")[0] for l in tete[:4]] == ["  ECART Vote", "  ECART relations", "  ECART relations", "  ECART Vote"]
+          and tete[4] == "  ecarts : 4 (%s)" % ECART_AVIS, tete)
+    vals_partiel = [r for r in sets["values"] if str(r.get("entity_id")) not in ("103", "104", "105")]
+    lignes_p, rapport_p = preparer_export(sets["types"], sets["attributes"], vals_partiel, sets["relationships"])
+    tete_p = rapport_p.splitlines()[1]
+    check("ecart : releve partiel (3 bulletins de P1 absents de values.jsonl) exporte SANS refus ; l'ecart est nomme"
+          " en tete (Vote 22 vue(s) pour 25 vivante(s), 3 non vue(s)) ; votes tombe de 5 a 2",
+          lignes_p[0]["votes"] == 2
+          and tete_p.startswith("  ECART Vote : 22 entite(s) vue(s) dans values.jsonl")
+          and tete_p.endswith("-- 3 non vue(s)") and "  ecarts : 5 (" in rapport_p,
+          (lignes_p[0]["votes"], rapport_p.splitlines()[:7]))
+    types_vieux = [dict(r, entities=24) if r.get("static_name") == TYPE_VOTE else r for r in sets["types"]]
+    _lv, rapport_v = preparer_export(types_vieux, sets["attributes"], sets["values"], sets["relationships"])
+    check("ecart : types.jsonl qui annonce moins d'entites que values.jsonl n'en montre (24 pour 25) -> ecart"
+          " nomme dans l'autre sens (1 de trop)",
+          "pour 24 vivante(s) selon types.jsonl -- 1 de trop" in rapport_v, rapport_v.splitlines()[:6])
+
+    # --- revue du 20/12 sur #2649 (P3-1) : grammaire exacte du vote
+    check("echelle : la grammaire d'un vote n'est pas celle de float() — '1e0', '01', '-01', '1.', '.1',"
+          " '0.99999999999999999', chiffre non ASCII, U+2212, '1,0' hors echelle ; '1.00', '+1.0', ' 1 ', '1\\n' pour",
+          all(valeur_echelle(v) is None for v in ("1e0", "-1e0", "01", "-01", "1.", ".1", "0.99999999999999999",
+                                                   "١", "１", "−1", "1,0", "1 "))
+          and valeur_echelle("1.00") == VOTE_POUR and valeur_echelle("+1.0") == VOTE_POUR
+          and valeur_echelle(" 1 ") == VOTE_POUR and valeur_echelle("1\n") == VOTE_POUR
+          and valeur_echelle("-1.000") == VOTE_CONTRE,
+          [v for v in ("1e0", "01", "0.99999999999999999", "١", "１") if valeur_echelle(v) is not None])
+    check("echelle : un nombre JSON est lu en decimal exact — 0.99999999999999999 (nombre) n'est pas 1 ; 1e0 (nombre) vaut 1",
+          valeur_echelle(decimal.Decimal("0.99999999999999999")) is None
+          and valeur_echelle(decimal.Decimal("1E+0")) == VOTE_POUR
+          and valeur_echelle(decimal.Decimal("-1.00")) == VOTE_CONTRE,
+          [str(valeur_echelle(x)) for x in (decimal.Decimal("0.99999999999999999"), decimal.Decimal("1E+0"))])
+    with tempfile.TemporaryDirectory() as td_json:
+        p_json = pathlib.Path(td_json) / "v.jsonl"
+        p_json.write_text('{"entity_id": 9, "value": 0.99999999999999999}\n{"entity_id": 10, "value": 1e0}\n'
+                          '{"entity_id": 11, "value": 1}\n', encoding="utf-8")
+        lus = read_jsonl(p_json)
+    check("echelle : la lecture JSONL rend un decimal exact — 0.99999999999999999 (nombre JSON) ne devient pas 1 ;"
+          " 1e0 et 1 (nombres JSON) valent +1",
+          [valeur_echelle(r["value"]) for r in lus] == [None, VOTE_POUR, VOTE_POUR]
+          and all(isinstance(r["value"], decimal.Decimal) for r in lus[:2]),
+          [repr(r["value"]) for r in lus])
+
+    # --- revue du 20/12 sur #2649 (P3-2) : clef du votant normalisee
+    graphies = ["Élise", "Élise", "ÉLISE", " élise ", "élise "]
+    ids_p3 = sorted({"120", "121", "122", "123", "124"})
+    vals_graphies = [dict(r, value=graphies[ids_p3.index(str(r.get("entity_id")))])
+                     if (str(r.get("entity_id")) in ids_p3 and r.get("attribute_name") == CHAMP_VOTANT) else r
+                     for r in sets["values"]]
+    lignes_g, rapport_g = preparer_export(sets["types"], sets["attributes"], vals_graphies, sets["relationships"])
+    check("votant : cinq graphies d'un meme nom (NFC/NFD, casse, blancs) font UN votant — P3 passe de 5 a 1 ;"
+          " graphies rapprochees=4 ; les homoglyphes (lettre cyrillique, espace de largeur nulle) ne sont PAS rapproches",
+          {l["pk"]: l for l in lignes_g}["2"]["votes"] == 1 and "graphies rapprochees=4" in rapport_g
+          and clef_votant("Alice") != clef_votant("Alicе") and clef_votant("Alice") != clef_votant("Alic​e"),
+          ({l["pk"]: l for l in lignes_g}["2"]["votes"], rapport_g.splitlines()[-3:]))
+    rel_125 = [r for r in sets["relationships"] if str(r.get("parent_entity_id")) == "125"]
+    lignes_m, rapport_m = preparer_export(sets["types"], sets["attributes"], sets["values"],
+                                          list(sets["relationships"]) + [dict(rel_125[0], child_entity_id=1)])
+    check("votant : un bulletin lie a deux propositions compte pour chacune (P1 : 5 -> 6) et le rapport le"
+          " compte (multi-cibles=1)",
+          {l["pk"]: l for l in lignes_m}["0"]["votes"] == 6 and "multi-cibles=1" in rapport_m,
+          ({l["pk"]: l for l in lignes_m}["0"]["votes"], rapport_m.splitlines()[-3:]))
+
     # --- refus nommes
     vals_sans_reason = [r for r in sets["values"]
                         if not (str(r.get("entity_id")) == "1" and r.get("attribute_name") == "Reason")]
@@ -1015,6 +1154,8 @@ def self_test():
               rc == 0 and out_vide.exists() and out_vide.read_bytes() == b""
               and "0 proposition" in out and "ChangeProposal 0 entite(s) vivante(s)" in out
               and "Vote 0 entite(s) vivante(s)" in out, (rc, out[-200:], err.strip()[:200]))
+        check("CLI export base vide : « ecarts : aucun » en tete du rapport",
+              out.splitlines()[1] == "  ecarts : aucun", out[:200])
 
         (vide_dir / "types.jsonl").unlink()
         rc, out, err = run_cli("export", "--dir", str(vide_dir), "--out", str(tdir / "x.jsonl"))
@@ -1028,6 +1169,25 @@ def self_test():
         rc, out, err = run_cli("export", "--dir", str(sans_reason_dir), "--out", str(jamais))
         check("CLI export avec un champ exige manquant : code 2, refus nomme Reason, rien d'ecrit",
               rc == 2 and "Reason" in err and not jamais.exists(), (rc, err.strip()[:160]))
+
+        # --- revue du 20/12 sur #2649 (P3-3) : deux refus nommes sortaient 1, sans prefixe
+        sous_absent = tdir / "absent" / "p.jsonl"
+        rc, out, err = run_cli("export", "--dir", str(tdir), "--out", str(sous_absent))
+        check("CLI export --out sous un repertoire absent : code 2, refus nomme (repertoire parent introuvable),"
+              " rien d'ecrit",
+              rc == 2 and err.startswith("REFUS: ") and "repertoire parent introuvable" in err
+              and not sous_absent.parent.exists(), (rc, err.strip()[:160]))
+        invalide_dir = tdir / "invalide"
+        invalide_dir.mkdir()
+        ecrire_sets(invalide_dir, sets)
+        with open(invalide_dir / "values.jsonl", "a", encoding="utf-8", newline="\n") as fh:
+            fh.write('{"entity_id": 1, "attribute_name":\n')
+        jamais_invalide = invalide_dir / "p.jsonl"
+        rc, out, err = run_cli("export", "--dir", str(invalide_dir), "--out", str(jamais_invalide))
+        check("CLI export avec une ligne JSON invalide dans values.jsonl : code 2, refus nomme (JSON invalide,"
+              " ligne pointee), rien d'ecrit",
+              rc == 2 and err.startswith("REFUS: ") and "JSON invalide" in err
+              and ":%d :" % (len(sets["values"]) + 1) in err and not jamais_invalide.exists(), (rc, err.strip()[:160]))
 
     failed = [c for c in checks if not c[1]]
     for label, ok, detail in checks:
