@@ -60,7 +60,7 @@ Longueurs en caractères, mesurées sur le registre final.
   - `/Téléchargements` — versions Print and Play allégée et complète, cartes numériques, affiche A0, carte mentale de la taxonomie ;
   - `/Amis` — Chiasma, Le Drenche, Les Petits Débrouillards : associations et médias qui aident, diffusent et stimulent le projet depuis sa genèse ;
   - `/Actus` — articles de fond, sorties, événements et vidéos sur le jeu, la taxonomie et ses usages.
-- Typographie `fr` : apostrophe typographique U+2019, U+00A0 avant `:` (aucune apostrophe droite, aucune espace ordinaire avant `:?!;`, aucune U+202F) — vérifié par la règle `[typo]` du contrat.
+- Typographie `fr` : apostrophe typographique U+2019, U+00A0 avant `:` (aucune apostrophe droite, aucune espace ordinaire avant `:?!;`) — vérifié par la règle `[typo]` du contrat (règle 6). **Aucune U+202F** : c'est une **mesure** sur le registre (0 occurrence dans `page-descriptions.csv`, 7 866 octets, mesuré le 2026-12-20), pas un contrôle de la règle `[typo]`, qui ne lit pas ce caractère (contre-revue po-2023 du 18/12).
 - Chaque `fr` est épinglé par sha256 du texte (16 premiers chiffres) : `/Argumentation` `3949c6058e49ec2b`, `/Règles` `25dd59cb9ee010a6`, `/Téléchargements` `640b679caccedbb1`, `/Amis` `46e594f11efa7556`, `/Actus` `2d9d116eb898b46b`.
 
 ## 3. Le traducteur, une ligne : `08f2ada1`
@@ -146,7 +146,7 @@ L'auto-test joue 23 mutants (un par défaut injecté, chacun attendu rouge sur l
 - **La pose** — web2, hors de ce grain : aucune écriture en base ni sur le site. Le registre est prêt à être lu par l'outil de pose ; quel outil la portera est à convenir avec web2.
 - **Le rendu servi après pose** et la sonde de clôture (`0 écart N12 et N20` sur les routes principales et les articles, 8 langues) : se mesurent **après** la pose. Ce grain ne les déclare pas acquis ; il ne traite que N12 sous-pages (N12 articles et N20 sont P23-100).
 - Que la description soit bien un réglage d'onglet DNN (dérivé de `Default.aspx` et de la page servie, pas lu en base).
-- La qualité des 7 traductions au-delà de la contre-lecture du même modèle et des 13 cellules revues : la contre-revue po-2023 reste à demander et à faire.
+- La qualité des 7 traductions au-delà de la contre-lecture du même modèle et des 13 cellules revues : la contre-revue po-2023 a été **faite le 18/12, sur le delta de la PR** (contre-revue structurelle, 3 P3 — réponse et révision du 19/12, § 6) ; une relecture des sept langues par un autre instrument n'a pas été faite.
 
 ## 8. Rejeu
 
