@@ -363,4 +363,5 @@ of the tables above stay where they are.
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
 | `ab` | [`2634-w278-liens-owl-servis-2026-12-18.md`](2634-w278-liens-owl-servis-2026-12-18.md) | 2026-12-18 | `current` | Recensement des liens du site vers le .owl brut (128 pages, 6 cibles, 18/12 ; premiere lecture corrigee le meme jour) et proposition en forme fermee : (a) via l'index Pages, (a2) l'article AIF, (b) XSLT cote pipeline, (c) statu quo ; revue NanoClaw du 18/12 (banc seul change, 19/12 : mutant non distinguable selon l'hote, trois mutants et quatre fixtures de plus, mutant mal forme refuse — 51/51, 41 mutants). |
+| `ff` | [`2634-w279-repointage-menu-owl-2026-12-19.md`](2634-w279-repointage-menu-owl-2026-12-19.md) | 2026-12-19 | `current` | Préparation W2-79 : repointer l'onglet de menu `nav-171` par la seule colonne `Tabs.Url` vers la page lisible de l'ontologie — outil, essai à blanc joué sur la ligne servie, retour arrière, témoin servi dans les 8 langues, cache d'onglets glissant ; aucune pose, feu vert nommé attendu |
 <!-- grain-fiches:end -->
