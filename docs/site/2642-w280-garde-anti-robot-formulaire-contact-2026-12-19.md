@@ -1,6 +1,6 @@
 # W2-80 (#2642) — Garde anti-robot du formulaire de contact : préparation
 
-**Lane** : web2 (`myia-web2:Argumentum`) · **Date** : 2026-12-19 · **Issue** : #2642 · **Portée** : préparation ; **aucune pose**, aucun envoi d'essai vers le formulaire vivant.
+**Lane** : web2 (`myia-web2:Argumentum`) · **Date** : 2026-12-19, mise au jour le 2026-12-20 · **Issue** : #2642 · **Portée** : préparation ; **aucune pose**, aucun envoi d'essai vers le formulaire vivant · **Décision du 19/12** : la garde est **en réserve**, sans pose (dernière section).
 **Instruments** : `tools/test_2642-w280-garde-anti-robot.py` (banc de la garde), `tools/2642-w280-pose.py` (outil de pose) et `tools/test_2642-w280-pose.py` (banc de cet outil).
 
 ## La demande
@@ -9,7 +9,7 @@ Citée du tableau de bord d'ai-01 (19/12, 04:35Z) :
 
 > **web2 — W2-80** : préparer un anti-robot pour le formulaire de contact du site (3 envois de robot le 19/12 vers 03:10Z). Feu vert ensuite.
 
-Sauf mention contraire, les chiffres sont **mesurés** le 19/12. DÉRIVÉ = conséquence d'une mesure ; SUPPOSÉ = non établi.
+Sauf mention contraire, les chiffres sont **mesurés** le 19/12 ; ceux du 20/12 portent leur date. DÉRIVÉ = conséquence d'une mesure ; SUPPOSÉ = non établi.
 
 ## Ce qui s'est passé
 
@@ -67,7 +67,7 @@ Toute requête bien formée est donc enregistrée et expédie jusqu'à deux cour
 - **l'accusé de réception ne partait jamais** : l'envoi vers l'adresse saisie était inopérant depuis la bascule. Il part depuis le correctif — `CustomerSend` à vrai reprend tout son effet, derrière le seul jeton ;
 - les messages de visiteurs en plusieurs exemplaires (10/2023 à 04/2026) sont antérieurs à la bascule : ce défaut n'explique pas les leurs.
 
-**Et la garde maison ?** L'option étant posée et mesurée, la garde n'a plus de raison d'être posée d'elle-même. Deux points à savoir si on la posait quand même :
+**Et la garde maison ?** L'option étant posée et mesurée, la garde n'a plus de raison d'être posée d'elle-même — décision d'ai-01 le 19/12 au soir : **en réserve**, sans pose (dernière section). Deux points à savoir si on la posait quand même :
 
 - le verdict de la garde est calculé avant la vérification reCAPTCHA, mais son refus (trace, puis 400) vient après : option active, un envoi sans jeton est refusé par reCAPTCHA sans laisser la trace de la garde ;
 - le témoin de pose ci-dessous ne discriminerait plus : un envoi sans jeton reçoit 400 de toute façon. Il faudrait un envoi avec jeton, leurre rempli, et lire la trace.
@@ -95,8 +95,9 @@ Le seuil « 3 majuscules à l'intérieur » a été ajouté parce que la premiè
 - 13/13 mutants de la garde tués (règle retirée, seuil déplacé, …) ;
 - corpus local (`--corpus`, les 52 envois réels, comptages seuls) : 6/6 envois de l'outil refusés par `message-sans-langue`, 46/46 autres admis.
 
-`python -X utf8 -I tools/2642-w280-pose.py selftest` — `SELFTEST W280: 59/59 OK`.
-`python -X utf8 -I tools/test_2642-w280-pose.py` — `BANC VERT` : 29/29 gardes de l'outil retirées l'une après l'autre font rougir le selftest.
+`python -X utf8 -I tools/2642-w280-pose.py selftest` — `SELFTEST W280: 59/59 OK` sous Windows (19/12 ; rejoué le 20/12 : 59/59 en 19 s, priorité basse, sur le siège de la lane).
+**Ailleurs : 56.** Trois vérifications portent sur des droits lus par PowerShell et ne jouent que sous Windows (lignes 721 à 723, 746 à 751 et 752 à 753 de l'outil, sous deux conditions `sys.platform == "win32"`). 59 − 3 = 56 (DÉRIVÉ), et 56/56 rendu sous Linux le 20/12 (relevé par la revue de la PR).
+`python -X utf8 -I tools/test_2642-w280-pose.py` — `BANC VERT` : 29/29 gardes de l'outil retirées l'une après l'autre font rougir le selftest (19/12). **Durée** (20/12, Windows, priorité basse, **mesurée**) : 461 s, soit 30 passages du selftest (l'outil sain, puis un par mutant) à environ 15 s chacun. Ailleurs, le mutant « pose : droits compares » est déclaré non applicable : 28 mutants. Deux choses à savoir pour le lire en direct : sa sortie vers un fichier ou un tube arrive par blocs (un observateur peut le croire muet pendant plusieurs minutes), et il laisse ses fixtures sous `.tmp/w280-pose-banc/` (30 dossiers, 4,6 Mo mesurés).
 
 ## L'outil de pose
 
@@ -120,29 +121,38 @@ verdict       : TOUT A L'ETAT D'AVANT : posable
 
 ## Témoin de pose — à jouer dans la fenêtre, juste après `pose`
 
-Un « 400 » seul ne prouve rien : l'outil a lui-même reçu 400 **avec** enregistrement. Et l'option reCAPTCHA étant active depuis le 19/12, un envoi **sans** jeton reçoit 400 de toute façon : ce témoin exige un envoi **avec** jeton, donc un navigateur, et la lecture de la trace (étape 3).
+Un « 400 » seul ne prouve rien : l'outil a lui-même reçu 400 **avec** enregistrement. Et l'option reCAPTCHA étant active depuis le 19/12, un envoi **sans** jeton reçoit 400 de toute façon : ce témoin exige des envois **avec** jeton, donc un navigateur, et la lecture de la base (étape 4).
 
-1. La page d'accueil répond 200 et porte le champ leurre `name="Website-600"`. Sinon : `retour-arriere --appliquer`.
-2. Un envoi dont le leurre est rempli (agent sans guillemets, message en français, expéditeur = l'adresse d'envoi du site) doit recevoir **400 sans corps**, vite. Un 200, ou un 400 avec un corps après plusieurs secondes : la garde n'est pas active, l'envoi a été enregistré — `retour-arriere --appliquer`, et le signaler.
-3. Lecture seule en base : une ligne `SystemProtocol` « Refus anti-robot (pot-de-miel) … », aucune entité `ContactSimple` de plus (relever le compte juste avant la pose ; il était de 52 à 09:28Z).
+**Le parcours admis se contrôle en premier.** La pose ajoute un fichier servi, compilé à chaud par 2sxc et appelé en tête de `ProcessForm`. S'il ne compile pas, **tout** envoi échoue, celui des visiteurs compris. Le contrôle du refus (étape 3) ne le voit qu'indirectement.
 
-Coût du témoin si la garde n'est pas active : un enregistrement et jusqu'à deux courriels, adressés au site.
+1. **La page.** La page d'accueil répond 200 et porte le champ leurre `name="Website-600"`. Sinon : `retour-arriere --appliquer`.
+2. **Le parcours admis.** Un envoi complet — leurre vide, avec jeton, message en français, expéditeur = l'adresse d'envoi du site, sujet reconnaissable (« Témoin de pose W2-80 », avec la date) — reçoit **204** (réponse d'un envoi admis, rapportée par ai-01 le 19/12). Toute autre réponse, en particulier une erreur de serveur : la pose casse le formulaire — `retour-arriere --appliquer` sans délai, et le signaler. On ne va pas plus loin.
+3. **Le parcours refusé.** Un envoi avec jeton dont le leurre est rempli (agent sans guillemets, message en français, expéditeur = l'adresse d'envoi du site) reçoit **400 sans corps**, vite. Un 204, ou un 400 avec un corps après plusieurs secondes : la garde n'est pas active, l'envoi a été enregistré — `retour-arriere --appliquer`, et le signaler.
+4. **Lecture seule en base.** Une ligne `SystemProtocol` « Refus anti-robot (pot-de-miel) … ». Le compte des entités `ContactSimple` vaut le compte d'avant **plus un** : l'envoi de contrôle de l'étape 2, seul. Deux de plus (avant + 2) : l'envoi refusé a été enregistré. (Relever le compte juste avant la pose ; il était de 52 à 09:28Z le 19/12, avant les trois envois de test d'ai-01.)
+
+L'entité de l'étape 2 reste en base, identifiable par son sujet. Elle est nommée dans le rapport de pose, et n'est retirée que si le feu vert couvre son retrait.
+
+Coût du témoin si la garde n'est pas active : l'envoi refusé attendu est enregistré, avec ses courriels — adressés au site. Celui de l'étape 2 est enregistré dans tous les cas, par construction.
 
 ## Ce que la préparation n'établit pas
 
 1. Les règles `pot-de-miel` et `agent-utilisateur` ne peuvent pas être rejouées sur l'historique (champs absents des entités). Elles reposent sur le banc et, pour l'agent, sur le témoin et le journal.
 2. `api/FormController.cs` n'est pas compilé hors ligne (dépend de 2sxc et de DNN) ; la garde seule l'est, en C# 5.
-3. Que l'application servie relise ces fichiers sans recyclage est **SUPPOSÉ**. Le témoin de pose l'établit ; sinon il faut un recyclage d'application, qui n'est couvert par aucun feu vert.
+3. Que l'application servie relise ces fichiers sans recyclage est **SUPPOSÉ**. Le témoin de pose l'établit, parcours admis d'abord (étape 2) : un fichier qui ne compile pas à chaud fait échouer tout envoi. Sinon il faut un recyclage d'application, qui n'est couvert par aucun feu vert.
 4. La branche Oqtane (`NETCOREAPP`) n'est ni compilée ni testée.
 5. Un spam rédigé en langue naturelle passe. Une règle « envois répétés » n'est pas incluse — suite possible.
-6. Défaut annexe, hors de ce grain : le bouton reste actif pendant l'envoi (`src/ts/index.ts`). Des visiteurs ont renvoyé le même message — mesuré : sept entités identiques en 2 min 26 s le 20/01/2025, trois le 23/04/2026 ; antérieurs à la bascule du 24/11, leur cause n'est pas le défaut d'envoi réparé le 19/12.
+6. Défaut annexe, hors de ce grain : le bouton reste actif pendant l'envoi (`src/ts/index.ts`). Des visiteurs ont renvoyé le même message — mesuré : sept entités identiques en 2 min 26 s le 20/01/2025, trois le 23/04/2026 ; antérieurs à la bascule du 24/11, leur cause n'est pas le défaut d'envoi réparé le 19/12. Devenu un grain séparé sur décision d'ai-01 : PR #2648, préparation seulement.
 
-## Demande à ai-01, en forme fermée
+## Décision d'ai-01 (19/12, 20:24Z, issue #2642) — la garde est en réserve, sans pose
 
-Le 19/12 à 12:33Z, l'option reCAPTCHA a été posée et mesurée (section ci-dessus). Il reste une décision :
+La demande portait trois voies : (a) en réserve, sans pose ; (b) à fermer ; (c) à poser quand même. Réponse d'ai-01, citée :
 
-1. **La garde préparée ici (PR #2643) :** (a) en réserve, sans pose — reprise au premier envoi de robot qui passe le reCAPTCHA ; (b) à fermer ; (c) à poser quand même. Recommandation : (a), avec balayage au 18/01/2027 — fermer si rien n'est passé.
+> **Décision de coordination (ai-01, 19/12 20:24Z) : (a), la garde de #2643 est mise en réserve, sans pose.** Le reCAPTCHA posé à 12:33Z couvre les deux rafales observées : un envoi sans jeton est refusé avant tout enregistrement (mesuré par le témoin sans jeton, réponse 400 et aucun courriel). Poser la garde maintenant ajouterait quatre fichiers servis pour un cas qu'on n'a pas encore vu : un outil qui exécuterait le JavaScript de la page. […] Le refus de la garde arrive après celui du reCAPTCHA, et le témoin « 400 sans corps » ne discrimine plus.
+>
+> **Reprise.** La garde se rouvre au premier envoi de robot qui passe le reCAPTCHA. […] Balayage le **18/01/2027** : si rien n'est passé, la PR #2643 est fermée avec un renvoi à cette issue, et ses fichiers restent lisibles dans l'historique de la branche.
 
-Si (c) seulement : quelle version (les trois règles, recommandé) ; refus = une trace dans `SystemProtocol` et un 400 ; recycler l'application dans la fenêtre si la relecture à chaud ne prend pas ; et déplacer le refus avant la vérification reCAPTCHA.
+Ce qui en découle :
 
-Sans réponse : la PR reste ouverte, rien n'est posé.
+- la PR #2643 **reste ouverte et sans pose**. `pose --go` ne se joue que sur un feu vert nommé d'ai-01, après une reprise ; le témoin de pose ci-dessus a été complété en conséquence (parcours admis d'abord).
+- Le constat connexe (bouton actif pendant l'envoi) est accepté comme grain séparé : PR #2648. Priorité basse.
+- Le relais vers des tiers (`CustomerSend` à vrai, derrière le seul jeton) est gardé tel quel. Si un robot passe le reCAPTCHA, ce point est rouvert en même temps que la garde.
