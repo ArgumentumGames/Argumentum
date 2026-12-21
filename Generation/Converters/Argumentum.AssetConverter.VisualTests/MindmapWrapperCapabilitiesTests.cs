@@ -3643,5 +3643,253 @@ namespace Argumentum.AssetConverter.VisualTests
                 await page.CloseAsync();
             }
         }
+
+        // ---- #2654 — le cadre des relations a la largeur du texte --------------------------
+
+        /// <summary>
+        /// The #2654 measure, over every sheet the map has. Two populations, read from the page's
+        /// own index — never hardcoded: the sheets that are the endpoint of at least one link
+        /// (the rule under test applies to them) and the sheets that are the endpoint of none
+        /// (it must leave them alone). RULE is the templates' #2654 selector; it is read here
+        /// only to prove that it matches no sheet without relations — keep it in step with
+        /// `included.html` and `external.html`.
+        ///
+        /// On each relation-bearing sheet, three gaps, in CSS px: the frame's left edge minus the
+        /// text's, the text's right edge minus the frame's, and the frame's top minus the text's
+        /// bottom. The rule is right when the first two are ±0.5 px and the third is at least 0.
+        /// The sweep returns the EXTREMES over the population (a mean would hide one sheet), the
+        /// number of sheets outside the bounds, and the full reading of the first sheet and of
+        /// the first lonely sheet, so the control can compare that lonely sheet with itself.
+        ///
+        /// Returns [opened, maxLeft, maxRight, minTop, outOfBounds, hiddenThoughEndpoint,
+        ///          lonelyKey, lonelyLabel, lonelyRuleApplies, lonelyFrameHidden,
+        ///          lonely: text L R T B, card L R, card width] — 29 fields, the lonely ones
+        ///          empty when every node is the endpoint of a link.
+        /// </summary>
+        private const string P2654FrameSweepJs = @"() => {
+            const nav = window.__mmNav;
+            const card = document.querySelector('card');
+            const q = (s) => card.querySelector(s);
+            const rel = q('.relations'), texte = q('.texte');
+            const R = (el) => el.getBoundingClientRect();
+            const RULE = 'card .texte + .relations:not(.hidden)';
+            const bound = 0.5;
+            const involved = new Set();
+            nav.linkRecs.forEach(l => { involved.add(l.source); involved.add(l.target); });
+            const num = (k) => (isNaN(Number(k)) ? 1e9 : Number(k));
+            const keys = Object.keys(nav.byPk).sort(
+                (a, b) => num(a) - num(b) || (a < b ? -1 : a > b ? 1 : 0));
+            let opened = 0, maxLeft = -Infinity, maxRight = -Infinity, minTop = Infinity;
+            let outOfBounds = 0, hiddenThoughEndpoint = 0, first = [];
+            let lonelyKey = '', lonelyLabel = '', lonelyRule = '', lonelyHidden = '', lonely = [];
+            for (const k of keys) {
+                const rec = nav.byPk[k];
+                if (!rec.path) continue;
+                const endpoint = involved.has(rec.path);
+                if (!endpoint && lonelyKey) continue;
+                nav.focusNode(rec);
+                const t = R(texte), r = R(rel);
+                if (endpoint) {
+                    if (rel.classList.contains('hidden') || r.width === 0) { hiddenThoughEndpoint++; continue; }
+                    opened++;
+                    const gl = r.left - t.left, gr = t.right - r.right, gt = r.top - t.bottom;
+                    maxLeft = Math.max(maxLeft, gl);
+                    maxRight = Math.max(maxRight, gr);
+                    minTop = Math.min(minTop, gt);
+                    if (Math.abs(gl) > bound || Math.abs(gr) > bound || gt < -bound) outOfBounds++;
+                    if (opened === 1) {
+                        first = [k, rec.label || '', String(rel.querySelectorAll('.mm-relation').length),
+                                 t.left, t.right, t.top, t.bottom, r.left, r.right, r.top, r.bottom,
+                                 R(card).width].map(String);
+                    }
+                } else {
+                    lonelyKey = k; lonelyLabel = rec.label || '';
+                    lonelyRule = String(rel.matches(RULE));
+                    lonelyHidden = String(rel.classList.contains('hidden'));
+                    lonely = [t.left, t.right, t.top, t.bottom, R(card).left, R(card).right,
+                              R(card).width].map(String);
+                }
+            }
+            card.dispatchEvent(new MouseEvent('mouseleave'));
+            return [String(opened), String(maxLeft), String(maxRight), String(minTop),
+                    String(outOfBounds), String(hiddenThoughEndpoint),
+                    lonelyKey, lonelyLabel, lonelyRule, lonelyHidden].concat(first, lonely);
+        }";
+
+        /// <summary>
+        /// The fix reverted by CSS, on the very selector the fix uses: the frame's three
+        /// margins back to the template's pre-#2654 values, where the frame is narrower than
+        /// the text and its top edge sits under the text.
+        /// </summary>
+        private const string P2654RevertedMarginsCss =
+            "card .texte + .relations:not(.hidden) { margin-left: 0 !important; margin-right: 0 !important; " +
+            "margin-top: 0 !important; }";
+
+        private static (int opened, double maxLeft, double maxRight, double minTop, int outOfBounds,
+            int hiddenThoughEndpoint, string lonelyKey, string lonelyLabel, bool lonelyRule,
+            bool lonelyHidden, string[] first, string[] lonely) ReadFrameSweep(string[] s)
+        {
+            Assert.NotNull(s);
+            Assert.True(s.Length >= 29, $"the #2654 sweep must return 29 fields, got {s.Length}");
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            return (int.Parse(s[0], ci), double.Parse(s[1], ci), double.Parse(s[2], ci), double.Parse(s[3], ci),
+                int.Parse(s[4], ci), int.Parse(s[5], ci), s[6], s[7], s[8] == "true", s[9] == "true",
+                s[10..22], s[22..29]);
+        }
+
+        /// <summary>
+        /// Opens the composed page of a case at the suite's desktop viewport, both variants.
+        /// </summary>
+        private async Task<IPage> OpenFrameCaseAsync(string lang, string svgFileName, string variant)
+        {
+            if (variant == "ext")
+            {
+                var extPage = await OpenExternalAsync(lang, svgFileName, ViewportWidth, ViewportHeight);
+                await WaitForExternalNavigationAsync(extPage);
+                return extPage;
+            }
+            var inlinePath = await ComposeIncludedAsync(lang, svgFileName);
+            var page = await OpenPageAsync(inlinePath);
+            await WaitForViewportSettledAsync(page);
+            return page;
+        }
+
+        /// <summary>
+        /// Cap 31 — #2654. In the sheet (card) of a mind map, the frame that lists the node's
+        /// relations has EXACTLY the width of the text above it, and starts where the text ends.
+        /// Before the fix `.texte` kept the negative margins of the printed-card template —
+        /// right where the text is the LAST element — so on a sheet with relations the text
+        /// stuck out of the frame on both sides and over the frame's top edge.
+        ///
+        /// The fix keeps the text as it is and gives the frame the text's margins. It does NOT
+        /// narrow the text, as the rule first tried in the issue did: that re-wraps the text of
+        /// every sheet that has relations and turns Cap 26's `fr` case red at 512x360 (measured
+        /// in docs/quality/2654-p24-135-cadre-relations-fiche-2026-12-21.md).
+        ///
+        /// Measured on EVERY relation-bearing sheet of the map, in the 8 corpus languages
+        /// (`ar` and `fa` in a `dir=rtl` sheet) and on both variants. The sheet WITHOUT
+        /// relations is the control inside the case: the rule does not match it, and its
+        /// frame stays hidden.
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "inline")]
+        [InlineData("en", "Fallacies_en.content.svg", "inline")]
+        [InlineData("ru", "Fallacies_ru.content.svg", "inline")]
+        [InlineData("pt", "Fallacies_pt.content.svg", "inline")]
+        [InlineData("es", "Fallacies_es.content.svg", "inline")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "inline")]
+        [InlineData("fa", "Fallacies_fa.content.svg", "inline")]
+        [InlineData("zh", "Fallacies_zh.content.svg", "inline")]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ext")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "ext")]
+        public async Task Cap31_RelationsFrame_HasTheWidthOfTheText_SheetWithoutRelationsIsUntouched(
+            string lang, string svgFileName, string variant)
+        {
+            var page = await OpenFrameCaseAsync(lang, svgFileName, variant);
+            try
+            {
+                var m = ReadFrameSweep(await page.EvaluateAsync<string[]>(P2654FrameSweepJs));
+                _output.WriteLine(
+                    $"[{lang}/{variant}] #2654 sheets with relations={m.opened} " +
+                    $"frame.left-text.left max={m.maxLeft:F2} text.right-frame.right max={m.maxRight:F2} " +
+                    $"frame.top-text.bottom min={m.minTop:F2} outOfBounds={m.outOfBounds} | " +
+                    $"first '{m.first[1]}' pk={m.first[0]} ({m.first[2]} rows, card {m.first[11]} px): " +
+                    $"text {m.first[3]}..{m.first[4]} x {m.first[5]}..{m.first[6]} " +
+                    $"frame {m.first[7]}..{m.first[8]} x {m.first[9]}..{m.first[10]} | " +
+                    $"without relations '{m.lonelyLabel}' pk={m.lonelyKey}: ruleMatches={m.lonelyRule} " +
+                    $"frameHidden={m.lonelyHidden}");
+
+                Assert.True(m.opened >= 100,
+                    $"#2654 [{lang}/{variant}] the fixture offers too few relation-bearing sheets ({m.opened}) — " +
+                    "the case cannot pass on an absent population");
+                Assert.True(0 == m.hiddenThoughEndpoint,
+                    $"#2654 [{lang}/{variant}] {m.hiddenThoughEndpoint} sheet(s) are the endpoint of a link and show no frame");
+                // The bounds of the issue's definition of done: edges within ±0.5 px, frame top at or below the text bottom.
+                Assert.True(0 == m.outOfBounds,
+                    $"#2654 [{lang}/{variant}] {m.outOfBounds} of {m.opened} relation-bearing sheets are out of bounds " +
+                    $"(left gap max {m.maxLeft:F2}, right gap max {m.maxRight:F2}, top gap min {m.minTop:F2})");
+                Assert.InRange(m.maxLeft, -0.5, 0.5);
+                Assert.InRange(m.maxRight, -0.5, 0.5);
+                Assert.True(m.minTop >= -0.5,
+                    $"#2654 [{lang}/{variant}] the frame starts {(-m.minTop):F2} px above the end of the text");
+
+                // The other population: a sheet without relations. The rule must not match it.
+                Assert.True(m.lonelyKey.Length > 0,
+                    $"#2654 [{lang}/{variant}] the fixture offers no sheet without relations — the case cannot " +
+                    "say what the rule leaves alone");
+                Assert.False(m.lonelyRule,
+                    $"#2654 [{lang}/{variant}] the rule matches '{m.lonelyLabel}', a sheet without relations");
+                Assert.True(m.lonelyHidden,
+                    $"#2654 [{lang}/{variant}] the frame of '{m.lonelyLabel}' (no relation) must stay hidden");
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
+
+        /// <summary>
+        /// Cap 31's inverse control. The same sweep, on the same page, with the fix reverted by
+        /// CSS: the three gaps of EVERY relation-bearing sheet must come back out of bounds —
+        /// the text wider than the frame on both sides and over its top edge. And the sheet
+        /// without relations must read the SAME geometry, to 0.01 px, with and without the fix:
+        /// that is the second half of the issue's definition of done, measured against the
+        /// reverted rule instead of asserted.
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "inline")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "inline")]
+        [InlineData("fa", "Fallacies_fa.content.svg", "inline")]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ext")]
+        public async Task Cap31Inverse_WithoutTheRule_TheSameMeasureSeesTheOffset(
+            string lang, string svgFileName, string variant)
+        {
+            var page = await OpenFrameCaseAsync(lang, svgFileName, variant);
+            try
+            {
+                var fixed_ = ReadFrameSweep(await page.EvaluateAsync<string[]>(P2654FrameSweepJs));
+                Assert.True(fixed_.opened >= 100 && 0 == fixed_.outOfBounds,
+                    $"#2654 INVERSE [{lang}/{variant}] must start from a green measure (opened {fixed_.opened}, " +
+                    $"out of bounds {fixed_.outOfBounds})");
+                Assert.True(fixed_.lonelyKey.Length > 0, "the control needs a sheet without relations");
+
+                await page.EvaluateAsync(SetMutantStyleJs, P2654RevertedMarginsCss);
+                string[]? raw = null;
+                try { raw = await page.EvaluateAsync<string[]>(P2654FrameSweepJs); }
+                finally { await page.EvaluateAsync(SetMutantStyleJs, ""); }
+                var reverted = ReadFrameSweep(raw!);
+                _output.WriteLine(
+                    $"[{lang}/{variant} INVERSE] #2654 fix reverted by CSS: sheets with relations={reverted.opened} " +
+                    $"outOfBounds={reverted.outOfBounds} (left gap max {reverted.maxLeft:F2}, right gap max " +
+                    $"{reverted.maxRight:F2}, top gap min {reverted.minTop:F2}) | '{reverted.lonelyLabel}' without relations: " +
+                    $"text {string.Join("/", reverted.lonely)} with the rule reverted, {string.Join("/", fixed_.lonely)} with the fix");
+
+                Assert.Equal(fixed_.opened, reverted.opened);
+                // The measure must SEE the defect, on the sheet that carries it and on that one only.
+                Assert.True(reverted.outOfBounds == reverted.opened && reverted.outOfBounds >= 100,
+                    $"#2654 INVERSE control is GREEN [{lang}/{variant}]: reverting the fix left " +
+                    $"{reverted.opened - reverted.outOfBounds} of {reverted.opened} relation-bearing sheets in bounds, " +
+                    "so the measure never had a hold on the defect");
+                Assert.True(reverted.maxLeft >= 1 && reverted.maxRight >= 1,
+                    $"#2654 INVERSE [{lang}/{variant}] the text must stick out of the frame on BOTH sides " +
+                    $"(left {reverted.maxLeft:F2}, right {reverted.maxRight:F2})");
+                Assert.True(reverted.minTop <= -1,
+                    $"#2654 INVERSE [{lang}/{variant}] the text must cover the top edge of the frame (top gap {reverted.minTop:F2})");
+                // ... and must NOT move the sheet the rule leaves alone.
+                Assert.Equal(fixed_.lonelyKey, reverted.lonelyKey);
+                for (var i = 0; i < fixed_.lonely.Length; i++)
+                {
+                    var a = double.Parse(fixed_.lonely[i], System.Globalization.CultureInfo.InvariantCulture);
+                    var b = double.Parse(reverted.lonely[i], System.Globalization.CultureInfo.InvariantCulture);
+                    Assert.True(Math.Abs(a - b) <= 0.01,
+                        $"#2654 INVERSE [{lang}/{variant}] '{fixed_.lonelyLabel}' (no relation) moved with the fix " +
+                        $"reverted: field {i} reads {a} with the fix and {b} without");
+                }
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
     }
 }

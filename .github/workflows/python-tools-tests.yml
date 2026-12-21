@@ -1182,6 +1182,17 @@ jobs:
         # Std-lib seule, hors ligne, git present. Les detecteurs de liens sont ceux du contrat d'index.
         run: python tools/test_458-p24-97-insert.py
 
+  p24-135-wrapper-rederivation:
+    name: Wrapper re-derivation (#2654, P24-135)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Wrapper re-derivation (#2654, P24-135)
+        # Banc hors ligne de tools/2654-rewrap-mindmap-wrappers.py (re-enveloppe des 34 pages des cartes mentales depuis les gabarits, sans FreeMind, grain P24-135, #2654), std-lib, hors ligne : sur l'arbre committe, les 34 pages doivent egaler octet pour octet ce que produisent le gabarit et le SVG committes (2 verifications) ; sur un arbre synthetique, 8 verifications et 6 mutants. Un gabarit modifie sans re-enveloppe met le job en rouge.
+        run: python -I tools/test_2654-rewrap-mindmap-wrappers.py
+
 # --- slots dc-df ---
 # --- slots e0-e3 ---
 # --- slots e4-e7 ---
