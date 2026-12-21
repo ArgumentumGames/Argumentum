@@ -2,7 +2,7 @@
 
 ![Les cartes « Faux dilemme » et « Juste milieu », reliées par une double flèche « est le miroir de »](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/1c426377/docs/publication/articles/illustrations/6c-deux-cartes-un-miroir.png)
 
-*Illustration : `docs/publication/articles/illustrations/6c-deux-cartes-un-miroir.png`, dépôt Argumentum, commit `1c426377` — montage des rendus réels des cartes « Faux dilemme » et « Juste milieu ». C’est la seule paire du corpus que relie le verbe « reflète » (« est le miroir de » sur l’image) : une relation qui vaut dans les deux sens, où aucune des deux cartes n’agit sur l’autre. Image reprise de l’article sur la dette d’irréversibilité du discours.*
+*Illustration : `docs/publication/articles/illustrations/6c-deux-cartes-un-miroir.png`, dépôt Argumentum, commit `1c426377` — montage des rendus réels des cartes « Faux dilemme » et « Juste milieu ». L’image date du 17 novembre, quand le corpus les reliait par « reflète » (« est le miroir de » sur l’image). La relecture du 14 décembre (#2438) les a rangées sous « est apparenté à », dans les deux sens : deux erreurs de décision voisines, plutôt qu’un même schéma vu sous deux faces. Dans un cas comme dans l’autre, aucune des deux cartes n’agit sur l’autre. Image reprise de l’article sur la dette d’irréversibilité du discours.*
 
 L’arbre range chaque sophisme sous un parent, et c’est ce qui rend la taxonomie traversable. Les liens transverses disent ce que l’arbre ne peut pas dire : comment deux sophismes se rapportent l’un à l’autre quand aucun n’est le parent ni l’enfant de l’autre, que l’un s’appuie sur l’autre ou que les deux se répondent.
 
@@ -10,7 +10,7 @@ L’arbre range chaque sophisme sous un parent, et c’est ce qui rend la taxono
 
 Un lien transverse relie deux sophismes dont aucun n’est l’ancêtre de l’autre. La définition est négative, et c’est voulu : tout ce qui va vers un parent ou vers un enfant est déjà écrit par la place dans l’arbre, et n’a pas besoin d’être répété. La taxonomie du jeu consigne les autres relations dans huit colonnes de son fichier CSV, une par verbe.
 
-Mesuré sur le corpus : sur les 1 408 nœuds de la taxonomie, 487 portent au moins un de ces liens, pour 581 relations en tout. Et aucune des 581 ne remonte ni ne descend l’arbre — la couche ne dit que ce que la hiérarchie tait.
+Mesuré sur le corpus : sur les 1 408 nœuds de la taxonomie, 480 portent au moins un de ces liens, pour 568 relations en tout. Et aucune des 568 ne remonte ni ne descend l’arbre — la couche ne dit que ce que la hiérarchie tait.
 
 Une propriété utile pour un jeu en huit langues : la relation est écrite entre deux chemins, pas entre deux traductions. La couche est donc la même dans les huit langues, et une carte française peut renvoyer à une carte arabe sans que le lien soit à retraduire.
 
@@ -20,7 +20,7 @@ Les relations n’improvisent pas leur libellé. Les voici, avec les mots de la 
 
 Ces verbes ne disent pas tous la même sorte de chose. Quatre sont orientés : un sophisme en *précède*, en *dénonce*, en *exploite* ou en *permet* un autre, et la relation va du premier au second. Les quatre autres valent dans les deux sens : quand deux sophismes *s’opposent*, *s’inversent*, *se reflètent* ou *sont apparentés*, la relation est la même vue de l’un ou de l’autre.
 
-Le corpus en fait un usage très inégal, et cette inégalité est une information. « Exploite » porte à lui seul plus de la moitié des relations : l’idée qu’un sophisme s’appuie sur un autre pour produire son effet. À l’autre bout, « reflète » n’apparaît qu’une fois, et dans les deux sens — le « Juste milieu » et le « Faux dilemme » se répondent, chacun étant l’image retournée de l’autre : c’est la paire de l’illustration.
+Le corpus en fait un usage très inégal, et cette inégalité est une information. « Exploite » porte à lui seul plus de la moitié des relations : l’idée qu’un sophisme s’appuie sur un autre pour produire son effet. À l’autre bout, « reflète » n’apparaît qu’une fois : la « Définition circulaire » reflète la « Pétition de principe ». La paire de l’illustration le portait aussi, jusqu’à ce que la relecture la range sous « est apparenté à ».
 
 Trois exemples suffisent à voir ce que ce vocabulaire achète. L’« Anachronisme » *inverse* l’« Archaïsme », et réciproquement. L’« Humiliation » *exploite* l’« Abus verbal ». Le « Sophisme du vrai Écossais » *dénonce* une seconde entrée qui porte le même nom, dans une autre branche de l’arbre. Aucune de ces phrases ne se déduit de la place des nœuds : elles se lisent dans la couche.
 
@@ -32,7 +32,7 @@ Rien de tout cela ne demande de lire le CSV. La carte publiée est la version pu
 
 ## Une couche vivante, donc discutée
 
-Rien de tout cela n’est figé. Une relecture est ouverte (#2438) : elle avancera famille par famille, et vise trois sortes d’erreurs.
+Rien de tout cela n’est figé. Une relecture est en cours (#2438) : elle avance famille par famille, a déjà changé des relations, et vise trois sortes d’erreurs.
 
 Certains verbes sont mal choisis : une relation classée « dénonce » dit parfois seulement « à ne pas confondre », ce qui n’est pas la même chose qu’un sophisme qui en dénonce un autre. Certaines cibles sont à chercher chez un ancêtre ou chez un enfant : deux nœuds enfants peuvent partager la relation qu’on avait écrite au nœud parent, et la flèche pointe alors trop haut. Enfin, plusieurs dizaines de relations joignent deux nœuds qui portent le même nom dans deux branches différentes : parfois la relation est réelle, et le nom dit que c’est le même sophisme vu sous deux familles ; parfois c’est le nom qui est à corriger.
 
@@ -54,4 +54,4 @@ Et « exploite » décrit une mécanique, pas une intention. Le corpus ne dit 
 
 ---
 
-*Sources : dépôt [Argumentum](https://github.com/ArgumentumGames/Argumentum), [taxonomie des sophismes](https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv) et [carte mentale française](https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr), lues le 3 décembre 2026 ; [carte publiée](https://www.argumentum.games/fallacies_fr.html) lue le 21 décembre 2026, identique octet pour octet au fichier `Fallacies_fr.html` du dépôt. Comptes mesurés par `tools/2173-liens-transverses.py`, instrument rejouable : 1 408 nœuds, 581 relations, 487 nœuds portant au moins un lien, 0 relation vers un ancêtre ou un descendant. Par verbe : exploite 327, est apparenté à 86, permet 60, inverse 41, précède 31, s’oppose à 25, dénonce 9, reflète 2. Relations dont les deux bouts portent le même libellé : 65 ; couples réciproques : 71. Libellés des verbes cités d’après la légende de `Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html`, où le survol et le panneau de clic sont décrits (#2190).*
+*Sources : dépôt [Argumentum](https://github.com/ArgumentumGames/Argumentum), [taxonomie des sophismes](https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv) et [carte mentale française](https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr), lues le 21 décembre 2026 sur `master` `7b8a623e` ; [carte publiée](https://www.argumentum.games/fallacies_fr.html) lue le 21 décembre 2026, identique octet pour octet au fichier `Fallacies_fr.html` du dépôt. Comptes mesurés par `tools/2173-liens-transverses.py`, instrument rejouable : 1 408 nœuds, 568 relations, 480 nœuds portant au moins un lien, 0 relation vers un ancêtre ou un descendant. Par verbe : exploite 314, est apparenté à 87, permet 60, inverse 41, précède 31, s’oppose à 25, dénonce 9, reflète 1. Relations dont les deux bouts portent le même libellé : 60 ; couples réciproques : 68. Au 3 décembre, avant la relecture du 14 : 581 relations, dont reflète 2. Verbes orientés et verbes à double sens : `CrossLinkResolver.cs`. Libellés des verbes cités d’après la légende de `Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html`, où le survol et le panneau de clic sont décrits (#2190).*
