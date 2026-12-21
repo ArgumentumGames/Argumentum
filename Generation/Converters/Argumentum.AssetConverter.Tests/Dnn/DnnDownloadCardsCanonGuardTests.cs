@@ -546,10 +546,15 @@ namespace Argumentum.AssetConverter.Tests
 			// la description du Tarot léger EST le texte du registre, verbatim
 			if (lightDescriptions["tarot"] != registryDescription)
 				violations.Add($"[{lang}] tarot léger : la description doit être le texte du registre, verbatim");
-			if (!registryDescription.Contains(tr.LightVariant))
-				violations.Add($"[{lang}] registre : la description allégée doit parler de sa variante (« {tr.LightVariant} »)");
-			if (!registryDescription.Contains(tr.LightSelection))
-				violations.Add($"[{lang}] registre : le jeu allégé doit dire sa sélection de cartes (« {tr.LightSelection} »)");
+			// P24-132 (P3 de #2639) : la variante et la sélection sont exigées UNE FOIS, comme le paquet et les pages —
+			// l'ancien régime comptait la variante (« figure {n} fois, attendu une ») ; sous le seul Contains, une
+			// double occurrence resterait verte.
+			var variantCount = CountOf(registryDescription, tr.LightVariant);
+			if (variantCount != 1)
+				violations.Add($"[{lang}] registre : la description allégée doit parler de sa variante une fois (« {tr.LightVariant} »), {variantCount} fois");
+			var selectionCount = CountOf(registryDescription, tr.LightSelection);
+			if (selectionCount != 1)
+				violations.Add($"[{lang}] registre : le jeu allégé doit dire sa sélection de cartes une fois (« {tr.LightSelection} »), {selectionCount} fois");
 			if (CountOf(registryDescription, tr.DeckTarot) != 1)
 				violations.Add($"[{lang}] registre : la phrase du paquet des arguments fallacieux doit figurer une fois (« {tr.DeckTarot} »)");
 			if (CountOf(registryDescription, tr.PagesTarot) != 1)
@@ -682,6 +687,26 @@ namespace Argumentum.AssetConverter.Tests
 			};
 			DescriptionViolations("en", plainEnRegistry, plainEnLight, enFull, null).Should().ContainSingle("le seul défaut est la sélection disparue")
 				.Which.Should().Contain("le jeu allégé doit dire sa sélection de cartes");
+
+			// P24-132 (P3 de #2639) : la variante et la sélection sont exigées UNE FOIS, comme le paquet et les pages.
+			// Double occurrence posée DES DEUX CÔTÉS (registre ET les deux descriptions allégées), donc « verbatim » et
+			// les deux substitutions tiennent : seule la règle du compte voit ces deux mutants.
+			var variantTwice = enRegistry + " " + en.LightVariant;
+			var variantTwiceLight = new Dictionary<string, string>(enLight)
+			{
+				["tarot"] = variantTwice,
+				["poker"] = variantTwice.Replace(en.DeckTarot, en.DeckPoker).Replace(en.PagesTarot, en.PagesPoker),
+			};
+			DescriptionViolations("en", variantTwice, variantTwiceLight, enFull, null).Should()
+				.ContainSingle("le seul défaut est la variante dite deux fois").Which.Should().Contain("sa variante").And.Contain(", 2 fois");
+			var selectionTwice = enRegistry + " " + en.LightSelection;
+			var selectionTwiceLight = new Dictionary<string, string>(enLight)
+			{
+				["tarot"] = selectionTwice,
+				["poker"] = selectionTwice.Replace(en.DeckTarot, en.DeckPoker).Replace(en.PagesTarot, en.PagesPoker),
+			};
+			DescriptionViolations("en", selectionTwice, selectionTwiceLight, enFull, null).Should()
+				.ContainSingle("le seul défaut est la sélection dite deux fois").Which.Should().Contain("sa sélection de cartes").And.Contain(", 2 fois");
 
 			var woundedPokerEn = new Dictionary<string, string>(enLight) { ["poker"] = enLight["poker"].Replace(en.PagesPoker, en.PagesTarot) };
 			DescriptionViolations("en", enRegistry, woundedPokerEn, enFull, null).Should()
