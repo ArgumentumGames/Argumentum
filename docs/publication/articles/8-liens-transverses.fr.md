@@ -1,10 +1,10 @@
-# Ce qu’un sophisme fait à un autre : les liens transverses
+# Au-delà de l’arbre : les liens transverses entre sophismes
 
-![Deux sophismes allumés en orange, reliés par une flèche épaissie, et le panneau qui nomme leur relation](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/944376ea/docs/publication/articles/illustrations-candidats/8c-clic.png)
+![Les cartes « Faux dilemme » et « Juste milieu », reliées par une double flèche « est le miroir de »](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/1c426377/docs/publication/articles/illustrations/6c-deux-cartes-un-miroir.png)
 
-*Illustration : `docs/publication/articles/illustrations-candidats/8c-clic.png`, dépôt Argumentum, commit `944376ea` — capture de la carte mentale française : le clic sur une flèche ouvre le panneau qui nomme la relation, « Humiliation — exploite → Abus verbal », et laisse les deux sophismes allumés. Candidat soumis au choix de l’owner avec `8a-survol.png` et `8b-legende.png`.*
+*Illustration : `docs/publication/articles/illustrations/6c-deux-cartes-un-miroir.png`, dépôt Argumentum, commit `1c426377` — montage des rendus réels des cartes « Faux dilemme » et « Juste milieu ». C’est la seule paire du corpus que relie le verbe « reflète » (« est le miroir de » sur l’image) : une relation qui vaut dans les deux sens, où aucune des deux cartes n’agit sur l’autre. Image reprise de l’article sur la dette d’irréversibilité du discours.*
 
-L’arbre range chaque sophisme sous un parent, et c’est ce qui rend la taxonomie traversable. Les liens transverses disent ce que l’arbre ne peut pas dire : ce qu’un sophisme fait à un autre, quand ce n’est ni son parent ni son enfant.
+L’arbre range chaque sophisme sous un parent, et c’est ce qui rend la taxonomie traversable. Les liens transverses disent ce que l’arbre ne peut pas dire : comment deux sophismes se rapportent l’un à l’autre quand aucun n’est le parent ni l’enfant de l’autre, que l’un s’appuie sur l’autre ou que les deux se répondent.
 
 ## L’arbre range, les liens traversent
 
@@ -18,15 +18,17 @@ Une propriété utile pour un jeu en huit langues : la relation est écrite ent
 
 Les relations n’improvisent pas leur libellé. Les voici, avec les mots de la légende de la carte mentale : *précède*, *dénonce*, *exploite*, *permet*, *s’oppose à*, *inverse*, *reflète*, *est apparenté à*. Huit verbes, pas un de plus : une relation qui ne tombe dans aucun ne s’écrit pas.
 
-Le corpus en fait un usage très inégal, et cette inégalité est une information. « Exploite » porte à lui seul plus de la moitié des relations : l’idée qu’un sophisme s’appuie sur un autre pour produire son effet. À l’autre bout, « reflète » n’apparaît qu’une fois, et dans les deux sens — le « Juste milieu » et le « Faux dilemme » se répondent, chacun étant l’image retournée de l’autre.
+Ces verbes ne disent pas tous la même sorte de chose. Quatre sont orientés : un sophisme en *précède*, en *dénonce*, en *exploite* ou en *permet* un autre, et la relation va du premier au second. Les quatre autres valent dans les deux sens : quand deux sophismes *s’opposent*, *s’inversent*, *se reflètent* ou *sont apparentés*, la relation est la même vue de l’un ou de l’autre.
+
+Le corpus en fait un usage très inégal, et cette inégalité est une information. « Exploite » porte à lui seul plus de la moitié des relations : l’idée qu’un sophisme s’appuie sur un autre pour produire son effet. À l’autre bout, « reflète » n’apparaît qu’une fois, et dans les deux sens — le « Juste milieu » et le « Faux dilemme » se répondent, chacun étant l’image retournée de l’autre : c’est la paire de l’illustration.
 
 Trois exemples suffisent à voir ce que ce vocabulaire achète. L’« Anachronisme » *inverse* l’« Archaïsme », et réciproquement. L’« Humiliation » *exploite* l’« Abus verbal ». Le « Sophisme du vrai Écossais » *dénonce* une seconde entrée qui porte le même nom, dans une autre branche de l’arbre. Aucune de ces phrases ne se déduit de la place des nœuds : elles se lisent dans la couche.
 
 ## Lire une flèche sur la carte
 
-Chaque langue a sa carte mentale de l’arbre entier. Sa variante « liens » trace chaque relation en couleur, une teinte par verbe, et trois gestes rendent la couche lisible : la légende nomme les huit verbes et donne leur poids ; le survol épaissit une flèche et allume ses deux bouts, ce qui montre quelle paire elle joint ; le clic ouvre un panneau qui nomme la relation en toutes lettres et permet d’aller à l’un ou à l’autre des deux sophismes, qui restent allumés derrière.
+Chaque langue a sa carte mentale de l’arbre entier, publiée sur le site : [la carte mentale des sophismes](https://www.argumentum.games/fallacies_fr.html). Elle trace chaque relation en couleur, une teinte par verbe, et trois gestes rendent la couche lisible : la légende nomme les huit verbes et donne leur poids ; le survol épaissit une flèche et allume ses deux bouts, ce qui montre quelle paire elle joint ; le clic ouvre un panneau qui nomme la relation en toutes lettres et permet d’aller à l’un ou à l’autre des deux sophismes, qui restent allumés derrière.
 
-Rien de tout cela ne demande de lire le CSV. La carte est la version publique de la couche ; le fichier en est la source, et les deux se corrigent ensemble.
+Rien de tout cela ne demande de lire le CSV. La carte publiée est la version publique de la couche ; le fichier en est la source, et les deux se corrigent ensemble.
 
 ## Une couche vivante, donc discutée
 
@@ -46,9 +48,10 @@ Et « exploite » décrit une mécanique, pas une intention. Le corpus ne dit 
 
 ## Où la lire
 
-- la carte mentale de chaque langue et sa variante « liens » : [dossier `Cards/Fallacies/Mindmaps`](https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps) ;
+- la carte mentale publiée, avec ses liens transverses, sa légende et sa recherche : [carte mentale des sophismes](https://www.argumentum.games/fallacies_fr.html) ;
+- sa source dans le dépôt, une carte par langue : [dossier `Cards/Fallacies/Mindmaps`](https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps) ;
 - la taxonomie, avec ses huit colonnes `crossLink_*` : [`Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv`](https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv).
 
 ---
 
-*Sources : dépôt [Argumentum](https://github.com/ArgumentumGames/Argumentum), [taxonomie des sophismes](https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv) et [carte mentale française](https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr), lues le 3 décembre 2026. Comptes mesurés par `tools/2173-liens-transverses.py`, instrument rejouable : 1 408 nœuds, 581 relations, 487 nœuds portant au moins un lien, 0 relation vers un ancêtre ou un descendant. Par verbe : exploite 327, est apparenté à 86, permet 60, inverse 41, précède 31, s’oppose à 25, dénonce 9, reflète 2. Relations dont les deux bouts portent le même libellé : 65 ; couples réciproques : 71. Libellés des verbes cités d’après la légende de `Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html`, où le survol et le panneau de clic sont décrits (#2190).*
+*Sources : dépôt [Argumentum](https://github.com/ArgumentumGames/Argumentum), [taxonomie des sophismes](https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv) et [carte mentale française](https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr), lues le 3 décembre 2026 ; [carte publiée](https://www.argumentum.games/fallacies_fr.html) lue le 21 décembre 2026, identique octet pour octet au fichier `Fallacies_fr.html` du dépôt. Comptes mesurés par `tools/2173-liens-transverses.py`, instrument rejouable : 1 408 nœuds, 581 relations, 487 nœuds portant au moins un lien, 0 relation vers un ancêtre ou un descendant. Par verbe : exploite 327, est apparenté à 86, permet 60, inverse 41, précède 31, s’oppose à 25, dénonce 9, reflète 2. Relations dont les deux bouts portent le même libellé : 65 ; couples réciproques : 71. Libellés des verbes cités d’après la légende de `Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html`, où le survol et le panneau de clic sont décrits (#2190).*
