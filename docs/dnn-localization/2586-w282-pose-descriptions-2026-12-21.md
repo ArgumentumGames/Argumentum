@@ -129,4 +129,25 @@ python -I tools/2586-w282-pose.py pose --config "<web.config servi>" --webconfig
 
 Après la pose : rejouer `tools/2586-seo-sondes.py` (attendu : 0 écart N12 sur les sous-pages), lire le verdict et le journal, et publier sur #2586.
 
+Avant la fenêtre : la prévol du § 9, avec les vrais chemins de `--journal` et `--bacas`. Aucun des 8 fichiers du skin n'est recopié vers `<arbre servi>` avant la pose (§ 9).
+
+## 9. Prévol et états à connaître avant le feu vert
+
+Ces points viennent de la revue structurelle de la PR (21/12 : aucun P1, aucun P2, cinq P3 et une question). L'outil n'a pas changé (empreinte du § 8).
+
+**Prévol sans effet de bord.** Sans `--go`, `pose` refuse avant de lire la base, de réserver le journal ou d'écrire une sauvegarde : `gardes_production` est sa première instruction, et elle rend la liste complète des écarts en une ligne.
+
+```
+python -I tools/2586-w282-pose.py pose --config "<web.config servi>" --webconfig-size 76373 \
+  --journal "<fichier de la pose>" --bacas "<dossier de la pose>"
+```
+
+Mesuré le 21/12 à 14:56:40Z (siège web2, outil de tête de PR, priorité basse, sans `--autorisation`) : `REFUS: --go absent ; hors fenetre 00:00-05:00Z (2026-12-21 14:56:40Z) ; autorisation : objet JSON attendu, absent`, sortie 1, rien créé. Il ne reste que les trois écarts attendus hors feu vert : les gardes de lane, de siège, de taille du `web.config` (76 373 o), de chemin du journal et de `--bacas` sont levées. Le soir de la pose, dans la fenêtre et avec l'autorisation du feu vert mais toujours sans `--go`, la ligne attendue est `REFUS: --go absent` seule ; tout autre écart se lève avant de jouer la commande du § 8.
+
+- **`--autorisation` est auto-déclarée.** La garde en vérifie la forme (adresse d'un commentaire de l'issue, `lane`, `par` = `ai-01`, `blob` = sha256 de l'outil exécuté) ; elle ne lit pas le commentaire. C'est une garde procédurale : le feu vert cite le sha256 (§ 8), la lane le recopie dans `--autorisation`, et le rapport de pose redonne l'adresse du commentaire et l'empreinte.
+- **État partiel si le harnais SQL échoue après les fichiers.** Les 8 fichiers sont écrits sur place avant le `COMMIT`. Sur échec du harnais, l'état lu est `fichiers=apres ; onglets=avant` : les 7 langues autres que `fr` ont leur description propre (resx et skin), pas le `fr` (DÉRIVÉ des sources, non mesuré). Alors `pose` refuse (il exige l'état `avant`) et `retour-arriere --appliquer` porte la même fenêtre 00:00–05:00Z : ni reprise ni retour avant la nuit suivante. Conduite à tenir : ne rien rejouer ; passer `inventaire`, lire le journal, publier sur #2586 et attendre la décision d'ai-01.
+- **Aucune copie dépôt → arbre servi entre la fusion et la pose.** Une recopie des 8 fichiers du skin hors outil mettrait `<arbre servi>` à l'état `apres` sans journal : `pose` refuserait et `retour-arriere` n'aurait rien à lire. Aucun pipeline du dépôt ne touche `<arbre servi>` (`static.yml` ne déploie que GitHub Pages).
+- **`de-DE`.** Le resx `2shine.de-DE.resx` n'est pas modifié et ne porte aucune clef `Meta.*` (6 `<data>`, 0 `Meta.*` ; le fichier de base `2shine.resx` non plus : 8 et 0). Sous cette culture, `CultureString("Meta.Description.Tab<TabID>")` rendrait `null`, son repli sur `Meta.Description` aussi, et la balise `description` resterait ce que `master` sert : aucun changement de comportement. `de-DE` n'est pas une des langues du portail (9 `alternate` servis = 8 langues + `x-default` d'après la revue, non re-mesuré ici).
+- **Banc non câblé en CI** (§ 7). Le pas `python -I tools/test_2586-w282-pose.py` se place à la suite de `test_2586-page-descriptions.py` dans `.github/workflows/python-tools-tests.yml` ; il reste à porter par un compte qui a la portée `workflow`.
+
 *web2*
