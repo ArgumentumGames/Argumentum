@@ -346,11 +346,12 @@ Les noms ne se lisent pas dans les définitions : *Subalternation illicite* (`.5
 *Superalternation illicite* (`.6`) énoncent l'inférence de *Contraire illicite* (`.3`). C'est un
 constat de taxonomie, pour l'owner ; ce dossier ne propose ni nom ni définition.
 
-**D. Deux libellés anglais à relire par le chantier de la traduction** (**mesuré**, colonne
-`text_en`) : `4.1.2.6` *Sophisme du joueur* et `3.2.2.3.2` *Erreur du parieur* portent le même
-titre anglais, “Gambler's fallacy”, alors que leurs titres français diffèrent — le titre anglais
-nomme la descendante que retient le verdict 04 ; il n'établit pas l'équivalence des deux
-définitions (§9.2) ; `4.3.1.5` *Sophisme du faisceau d’indices* porte “Beam search”.
+**D. Deux libellés à relire par le chantier de la traduction** (**mesuré**, colonnes `text_*`) :
+`4.1.2.6` *Sophisme du joueur* et `3.2.2.3.2` *Erreur du parieur* portent le même titre anglais,
+“Gambler's fallacy” — le même titre encore en `es`, en `ar` et en `zh`, soit **quatre colonnes
+sur huit** ; `fr`, `ru`, `pt` et `fa` les distinguent — ; le titre commun nomme la descendante
+que retient le verdict 04 ; il n'établit pas l'équivalence des deux définitions (§9.2) ;
+`4.3.1.5` *Sophisme du faisceau d’indices* porte “Beam search”.
 
 ---
 
@@ -389,7 +390,8 @@ définitions (§9.2) ; `4.3.1.5` *Sophisme du faisceau d’indices* porte “Bea
   entrants** de celle-ci sont portés par elles (27) ou par la famille du premier pilote (3), et
   seront relus par leur autre extrémité.
 - **La lecture est française** (`text_fr`, `desc_fr`) : les huit colonnes de langue ne sont pas
-  relues, hors le constat D sur `text_en` et les huit colonnes `desc_*` du n° 07 (§9.1).
+  relues, hors le constat D sur `text_*`, les huit colonnes `desc_*` du n° 07 (§9.1) et les seize
+  colonnes `text_*` et `desc_*` de la source du n° 04 (§9.2).
 - **La table de vérité du §6.4 C est une lecture outillée, pas une mesure de la couche** :
   calculée est l'identité des formules transcrites ; que la transcription dise la définition est
   un jugement.
@@ -409,6 +411,10 @@ la tête `63a28611`, sans demande de modifier le CSV, et suspend son verdict glo
 ces points. Cette section est cet examen. Il est fait **par l'auteur du pilote**, contre la
 source : les définitions du CSV (le blob du §2, inchangé sur `master` `7b8a623e`, **mesuré**),
 la grille du premier pilote et son arbitrage du 06/12. Il reste une proposition : l'owner arbitre.
+Une [revue structurale du 21/12](https://github.com/ArgumentumGames/Argumentum/pull/2646#pullrequestreview-6445664112)
+relève ensuite, au n° 04, le même écart titre/définition qu'au n° 07, et demande pour le n° 08 la
+contre-épreuve de sœur écrite pour le n° 04 : les deux compléments sont en place au §9.2, sous
+**Complément du 21/12**.
 
 **Résultat : deux verdicts changent, un est maintenu.**
 
@@ -493,6 +499,18 @@ que dit l'espèce : substituer l'une à l'autre efface ce par quoi la cible n'es
   point.
 - **Verdict révisé : descendre la cible vers `3.2.2.3.2`, garder `est apparenté à`** — le
   résidu honnête (§3.8) : même famille de mécanisme, la cible une espèce de la source.
+- **Complément du 21/12 — ce qui reste à l'owner, comme pour le n° 07 : l'écart
+  titre/définition de la source.** `4.1.2.6` porte un titre d'espèce sur une définition de
+  genre. **Mesuré** sur ses seize colonnes `text_*` et `desc_*` : les huit titres nomment le
+  joueur (`Sophisme du joueur`, “Gambler's fallacy”, `Falácia do jogador`… ; lecture de la lane
+  pour les six colonnes autres que `fr` et `en`), les huit définitions disent le genre, aucune ne
+  dit la compensation — `desc_fr` : « une suite d’événements sans tenir compte de leur
+  indépendance aléatoire » ; `desc_en` : “Imagining a sequence of events without taking their
+  random independence into account.” Le titre est déjà celui de la descendante dans quatre
+  colonnes sur huit — `en`, `es`, `ar`, `zh` (§6.4 D). Si la définition était resserrée sur ce
+  que son titre nomme, la compensation, source et descendante diraient le même schéma : le
+  verdict serait à refaire, et `reflète` redeviendrait candidat. Telles qu'elles sont, les
+  définitions décident : le verdict révisé tient.
 
 **Pourquoi le n° 08 garde `reflète` — la même question se pose.** Lui aussi a une source plus
 large que sa descendante : « s’appuie sur un exemple ou quelques cas particuliers pour conclure
@@ -504,6 +522,17 @@ le n° 04, ce n'est pas un nombre qui varie : la descendante ajoute un sens que 
 porte pas, et que sa sœur contredit. La différence entre 04 et 08 tient donc à l'écriture du
 schéma, qui est un jugement. La contre-lecture n'a pas réservé le n° 08 ; le point est remis à
 son examen, avec la première rencontre du §4.
+
+**Complément du 21/12 — la contre-épreuve de sœur, celle du n° 04, rejouée.** `1.1.2.1` a deux
+sœurs, enfants comme elle de `1.1.2` *Justification triviale* : `1.1.2.2` **Pratique courante**
+— « Vous considérez qu’un comportement est justifié parce qu’il est communément adopté » — et
+`1.1.2.3` **Sophisme du psychologue** — « Vous confondez votre perspective individuelle avec une
+objectivité universelle ». Lues en `desc_fr`, aucune des deux ne satisfait la définition de la
+source : ni l'une ni l'autre ne conclut d'un exemple ou de quelques cas particuliers à une règle
+générale. Leur parent les nomme pourtant d'un même énoncé — « à une habitude, à une impression
+ou à un exemple » — : la source ne retient que l'exemple. La contre-épreuve ne renverse donc
+pas le n° 08, là où elle renversait le n° 04 : ce qui varie ici est le nombre de cas, non le
+sens.
 
 **N° 18 — deux critères, dont aucun ne remplace l'autre.** La source : « des informations qui
 semblent impossibles à obtenir » — l'accès est exclu en général. La cible : « des informations
@@ -524,7 +553,8 @@ forme de l'erreur.
 **Non examiné ici.** La contre-lecture signale, sans les avoir vérifiés, des « nuances sur 26 et
 28–29 » : elles ne sont pas lues dans cette révision et restent à l'arbitrage de l'owner. Elle
 ne rejoue ni le contrôleur, ni les autres langues, ni les rendus, ni l'OWL ; cette révision non
-plus, hors les huit colonnes `desc_*` du n° 07.
+plus, hors les huit colonnes `desc_*` du n° 07 et les seize colonnes `text_*` et `desc_*` de la
+source du n° 04 ; les deux sœurs du n° 08 ne sont lues qu'en `desc_fr`.
 
 ---
 
