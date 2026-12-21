@@ -1065,6 +1065,18 @@ jobs:
           grep -q '^FAIL mutant suffixe-casse : SURVIT a cible' rouge.log
           test "$(grep -c '^FAIL mutant .* : SURVIT a ' rouge.log)" -eq 1
 
+  p24-134-reponse-due:
+    name: Reponse due (#2652, P24-134)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Reponse due (#2652, P24-134)
+        # Banc hors ligne de scripts/triage/reponse-due.py (organe reponse due, Epic #2652) : 17 verifications + 15 mutants, temoin #2630 rejoue au 2026-12-19T04:30:00Z (attente 32.0 h), std-lib, hors ligne, aucun appel reseau.
+        # Le banc charge la source de l organe et eprouve chaque regle par un mutant : un mutant qui survit met le banc a 1. L organe n est pas execute par le job.
+        run: python -I tools/test_2652-reponse-due.py
+
 # --- slots 88-8b ---
 # --- slots 8c-8f ---
   p23-72-create-link-entities:
