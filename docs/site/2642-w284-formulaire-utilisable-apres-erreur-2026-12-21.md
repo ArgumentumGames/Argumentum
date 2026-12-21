@@ -95,6 +95,6 @@ Gallery7 n'a **aucun** fichier `lib-2sxc-*.ts` (mesuré). Seules les copies Mobi
 
 ## État
 
-PR ouverte (Réfs #2642). Fusion : ai-01 / mainteneur ; contre-revue attendue (po-2024).
+PR #2657 ouverte le 21/12 (tête `b2a6083e`, `Refs #2642`). Fusion : ai-01 / mainteneur ; contre-revue attendue (po-2024).
 
 *web2*
