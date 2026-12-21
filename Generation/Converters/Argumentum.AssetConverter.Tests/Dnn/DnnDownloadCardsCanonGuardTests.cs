@@ -272,6 +272,8 @@ namespace Argumentum.AssetConverter.Tests
 
 		public static IEnumerable<object[]> LanguageCases() => Languages.Select(l => new object[] { l });
 
+		public static IEnumerable<object[]> TranslatedCases() => TranslatedLight.Keys.Select(l => new object[] { l });
+
 		[Fact]
 		public void Header_Is_The_E1_Columns()
 		{
@@ -333,6 +335,12 @@ namespace Argumentum.AssetConverter.Tests
 		}
 
 		private static int CountOf(string haystack, string needle) => Regex.Matches(haystack, Regex.Escape(needle)).Count;
+
+		// P24-138 : le message du compte « une fois », lisible aussi pour n = 0 — « une fois (« X »), 0 fois » se contredisait.
+		private static string CountViolation(string lang, string rule, string needle, int count) =>
+			count == 0
+				? $"[{lang}] registre : {rule} (« {needle} ») : aucune occurrence"
+				: $"[{lang}] registre : {rule} une fois (« {needle} »), {count} fois";
 
 		private static Dictionary<string, string> LightDescriptions(string lang) => new Dictionary<string, string>
 		{
@@ -498,11 +506,15 @@ namespace Argumentum.AssetConverter.Tests
 				// la description du Tarot léger EST le texte décidé, verbatim
 				if (lightDescriptions["tarot"] != registryDescription)
 					violations.Add("[fr] tarot léger : la description doit être le texte du registre, verbatim");
-				if (!registryDescription.Contains(FrLightVariant))
-					violations.Add($"[fr] registre : la description allégée doit parler de sa variante (« {FrLightVariant} »)");
+				// P24-138 : comme les sept langues traduites, la variante et la sélection sont exigées UNE FOIS —
+				// sous le seul Contains, une double occurrence resterait verte.
+				var frVariantCount = CountOf(registryDescription, FrLightVariant);
+				if (frVariantCount != 1)
+					violations.Add(CountViolation("fr", "la description allégée doit parler de sa variante", FrLightVariant, frVariantCount));
 				// P24-103 : le allégé dit ce qui le définit — une sélection de cartes, pas le paquet entier
-				if (!registryDescription.Contains(FrLightSelection))
-					violations.Add($"[fr] registre : le jeu allégé doit dire sa sélection de cartes (« {FrLightSelection} »)");
+				var frSelectionCount = CountOf(registryDescription, FrLightSelection);
+				if (frSelectionCount != 1)
+					violations.Add(CountViolation("fr", "le jeu allégé doit dire sa sélection de cartes", FrLightSelection, frSelectionCount));
 				if (CountOf(registryDescription, FrLight["tarot"].DeckPhrase) != 1)
 					violations.Add("[fr] registre : le paquet des arguments fallacieux doit être nommé une fois");
 				if (CountOf(registryDescription, FrLight["tarot"].PagesPhrase) != 1)
@@ -548,13 +560,14 @@ namespace Argumentum.AssetConverter.Tests
 				violations.Add($"[{lang}] tarot léger : la description doit être le texte du registre, verbatim");
 			// P24-132 (P3 de #2639) : la variante et la sélection sont exigées UNE FOIS, comme le paquet et les pages —
 			// l'ancien régime comptait la variante (« figure {n} fois, attendu une ») ; sous le seul Contains, une
-			// double occurrence resterait verte.
+			// double occurrence resterait verte. P24-138 : le compte est partagé avec le régime fr, et le message
+			// pour n = 0 se lit (« aucune occurrence », plus « une fois … 0 fois »).
 			var variantCount = CountOf(registryDescription, tr.LightVariant);
 			if (variantCount != 1)
-				violations.Add($"[{lang}] registre : la description allégée doit parler de sa variante une fois (« {tr.LightVariant} »), {variantCount} fois");
+				violations.Add(CountViolation(lang, "la description allégée doit parler de sa variante", tr.LightVariant, variantCount));
 			var selectionCount = CountOf(registryDescription, tr.LightSelection);
 			if (selectionCount != 1)
-				violations.Add($"[{lang}] registre : le jeu allégé doit dire sa sélection de cartes une fois (« {tr.LightSelection} »), {selectionCount} fois");
+				violations.Add(CountViolation(lang, "le jeu allégé doit dire sa sélection de cartes", tr.LightSelection, selectionCount));
 			if (CountOf(registryDescription, tr.DeckTarot) != 1)
 				violations.Add($"[{lang}] registre : la phrase du paquet des arguments fallacieux doit figurer une fois (« {tr.DeckTarot} »)");
 			if (CountOf(registryDescription, tr.PagesTarot) != 1)
@@ -650,7 +663,31 @@ namespace Argumentum.AssetConverter.Tests
 			};
 			var withoutSelection = DescriptionViolations("fr", plainRegistry, plainLight, full, pages);
 			withoutSelection.Should().ContainSingle("le seul défaut est la sélection disparue")
-				.Which.Should().Contain("le jeu allégé doit dire sa sélection de cartes");
+				.Which.Should().Contain("le jeu allégé doit dire sa sélection de cartes").And.Contain("aucune occurrence").And.NotContain("0 fois");
+
+			// P24-138 : le régime fr compte la variante et la sélection UNE FOIS, comme les sept langues traduites.
+			// Double occurrence posée des deux côtés (registre ET les deux descriptions allégées), donc « verbatim »
+			// et les deux substitutions tiennent : seule la règle du compte voit ces deux mutants.
+			var variantTwiceFr = registry + " " + FrLightVariant;
+			var variantTwiceFrLight = new Dictionary<string, string>(light)
+			{
+				["tarot"] = variantTwiceFr,
+				["poker"] = variantTwiceFr
+					.Replace(FrLight["tarot"].DeckPhrase, FrLight["poker"].DeckPhrase)
+					.Replace(FrLight["tarot"].PagesPhrase, FrLight["poker"].PagesPhrase),
+			};
+			DescriptionViolations("fr", variantTwiceFr, variantTwiceFrLight, full, pages).Should()
+				.ContainSingle("le seul défaut est la variante dite deux fois").Which.Should().Contain("sa variante").And.Contain(", 2 fois");
+			var selectionTwiceFr = registry + " " + FrLightSelection;
+			var selectionTwiceFrLight = new Dictionary<string, string>(light)
+			{
+				["tarot"] = selectionTwiceFr,
+				["poker"] = selectionTwiceFr
+					.Replace(FrLight["tarot"].DeckPhrase, FrLight["poker"].DeckPhrase)
+					.Replace(FrLight["tarot"].PagesPhrase, FrLight["poker"].PagesPhrase),
+			};
+			DescriptionViolations("fr", selectionTwiceFr, selectionTwiceFrLight, full, pages).Should()
+				.ContainSingle("le seul défaut est la sélection dite deux fois").Which.Should().Contain("sa sélection de cartes").And.Contain(", 2 fois");
 
 			// et son pendant côté complet : la phrase exacte porte l'absence de sélection
 			var fullWithoutAbsence = new Dictionary<string, string>(full)
@@ -670,8 +707,10 @@ namespace Argumentum.AssetConverter.Tests
 			var enRegistry = Registry("Description")["en"];
 			var enLight = LightDescriptions("en");
 			var enFull = FullDescriptions("en");
-			DescriptionViolations("en", enRegistry.Replace(en.LightVariant, "the streamlined variant"), enLight, enFull, null)
-				.Should().Contain(v => v.Contains("sa variante"), "une langue dont le texte ne parle plus de la variante est refusée");
+			var variantGoneEn = DescriptionViolations("en", enRegistry.Replace(en.LightVariant, "the streamlined variant"), enLight, enFull, null);
+			variantGoneEn.Should().Contain(v => v.Contains("sa variante"), "une langue dont le texte ne parle plus de la variante est refusée");
+			variantGoneEn.Should().Contain(v => v.Contains("aucune occurrence") && !v.Contains("0 fois"),
+				"le message du compte pour n = 0 se lit : « aucune occurrence », jamais « une fois … 0 fois »");
 
 			var oneCharEn = new Dictionary<string, string>(enLight) { ["tarot"] = enLight["tarot"].Replace("Want to try", "Want to test") };
 			DescriptionViolations("en", enRegistry, oneCharEn, enFull, null).Should()
@@ -686,7 +725,7 @@ namespace Argumentum.AssetConverter.Tests
 				["poker"] = plainEnRegistry.Replace(en.DeckTarot, en.DeckPoker).Replace(en.PagesTarot, en.PagesPoker),
 			};
 			DescriptionViolations("en", plainEnRegistry, plainEnLight, enFull, null).Should().ContainSingle("le seul défaut est la sélection disparue")
-				.Which.Should().Contain("le jeu allégé doit dire sa sélection de cartes");
+				.Which.Should().Contain("le jeu allégé doit dire sa sélection de cartes").And.Contain("aucune occurrence").And.NotContain("0 fois");
 
 			// P24-132 (P3 de #2639) : la variante et la sélection sont exigées UNE FOIS, comme le paquet et les pages.
 			// Double occurrence posée DES DEUX CÔTÉS (registre ET les deux descriptions allégées), donc « verbatim » et
@@ -732,6 +771,39 @@ namespace Argumentum.AssetConverter.Tests
 				.Should().Contain(v => v.Contains("régime non déclaré"), "une langue non déclarée est refusée, jamais laissée passer");
 			DescriptionViolations("fr", registry, light, full, null)
 				.Should().Contain(v => v.Contains("pages dérivées"), "le régime fr sans dérivation de pages est refusé");
+		}
+
+		// P24-138 : pour chacune des sept langues traduites, le compte de la variante vu par le vérificateur —
+		// doublée (n = 2) : une violation unique qui dit « une fois … 2 fois » ; retirée (n = 0) : le compte dit
+		// « aucune occurrence », jamais « 0 fois » (le poker léger, dérivé du registre muté, ajoute sa propre
+		// violation « Contains » — le témoin du compte porte donc sur le message, pas sur un total de 1).
+		[Theory]
+		[MemberData(nameof(TranslatedCases))]
+		public void Count_Violation_Message_Reads_For_Every_Translated_Language(string lang)
+		{
+			var tr = TranslatedLight[lang];
+			var registry = Registry("Description")[lang];
+			var light = LightDescriptions(lang);
+			var full = FullDescriptions(lang);
+
+			var twice = registry + " " + tr.LightVariant;
+			var twiceLight = new Dictionary<string, string>(light)
+			{
+				["tarot"] = twice,
+				["poker"] = twice.Replace(tr.DeckTarot, tr.DeckPoker).Replace(tr.PagesTarot, tr.PagesPoker),
+			};
+			DescriptionViolations(lang, twice, twiceLight, full, null).Should()
+				.ContainSingle("le seul défaut est la variante dite deux fois").Which.Should().Contain("sa variante").And.Contain(", 2 fois");
+
+			var gone = registry.Replace(tr.LightVariant, "« variante retirée »");
+			var goneLight = new Dictionary<string, string>(light)
+			{
+				["tarot"] = gone,
+				["poker"] = gone.Replace(tr.DeckTarot, tr.DeckPoker).Replace(tr.PagesTarot, tr.PagesPoker),
+			};
+			DescriptionViolations(lang, gone, goneLight, full, null).Should()
+				.Contain(v => v.Contains("sa variante") && v.Contains("aucune occurrence") && !v.Contains("0 fois"),
+					$"[{lang}] le message du compte pour n = 0 se lit : « aucune occurrence », jamais « une fois … 0 fois »");
 		}
 
 		[Fact]
