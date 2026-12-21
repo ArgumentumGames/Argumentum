@@ -489,7 +489,8 @@
         /* #2400 (2e passe) — l'insigne du pied de page recouvrait le coin du texte sur 703 fiches
            sur 1408 (1280x900, fr et ar) : a 4 vh il deborde la bande de bordure (2,8 vh). Il est
            ramene a la largeur de la bordure, et `card .relations` garde sa marge basse a la meme
-           valeur pour qu'aucune rangee ne passe dessous. */
+           valeur pour qu'aucune rangee ne passe dessous (dans la fiche, le bloc #2654 passe 2 la
+           rend en `padding-bottom` blanc et ne garde que 4 px de marge). */
         .footer {
             position: absolute;
             bottom: 0;
@@ -749,11 +750,52 @@
            une ligne sur les fiches les plus longues a la fenetre 512x360 — 13 fiches entieres de
            moins et 19 textes coupes de plus en `fr` (mesure po-2024 : suite `behaviour`, balayage
            des 1 408 fiches du corpus). La regle ne vaut que si le cadre est affiche : une fiche
-           sans relations garde son rendu. */
+           sans relations garde son rendu.
+
+           Passe 2 (verdict ai-01, 2026-12-21T09:10Z). Aligner la BOITE ne suffisait pas : le cadre
+           n'avait ni fond ni bordure, la zone blanche visible sous l'exemple restait donc bornee
+           par le bord interieur de la bordure du corps (2,8vh), 1 % de contenu de moins par cote
+           que l'exemple qui, lui, deborde de 1 %. Mesure au pixel, #pk=469, `fr`, 1400x900 :
+           blanc 513..885 (373 px) a la hauteur de l'exemple, 517..882 (366 px) a celle des
+           relations ET sous elles. Le cadre porte maintenant un fond blanc ; sa boite descend
+           jusqu'a 4 px du bord interieur de la bordure (`margin-bottom: 4px`) et le
+           `padding-bottom` rend a la fiche la place que la marge d'avant donnait
+           (max(2.8vh, 14px) - 2px ; la regle de base y mettait 2 px). Le blanc continue 1 % plus
+           bas, dans la bordure basse, comme l'exemple deborde de 1 % : une `box-shadow` sans flou
+           ni etalement est une copie de la boite decalee vers le bas, peinte hors de sa boite.
+           `box-shadow` n'accepte pas de pourcentage : le 1 % est celui de la largeur utile du
+           corps (carte 80vh x 69,85/120,65, moins les deux bordures de 2,8vh), ecrit en vh.
+           Pourquoi pas `margin-bottom: -1%` (essai de la passe 2) : la suite `behaviour` compare
+           le rectangle de `.relations` a celui de `.footer` (`relationsUnderFooter`, balayage
+           Cap20/21/24/25). L'insigne est pose en bas a droite de `safe`, dont le bas est celui
+           de `.body` ; son rectangle (25,19 px de cote, 883,23..908,41 x 784,58..809,77 a
+           1400x900) commence au bord interieur de la bordure. Un cadre qui passe sous ce bord
+           entre dans ce rectangle : 20 cas rouges sur l'essai V3 (Cap25 x8, Cap20 x6, Cap21 x4,
+           Cap24 x2), tous `relationsUnderFooter`. Avec 4 px de marge, le cadre s'arrete au-dessus
+           du rectangle de l'insigne (minimum mesure sur le corpus `fr`, cinq fenetres : 2,66 px
+           a 390x844) et le blanc va quand meme jusqu'a 1 % sous le bord interieur.
+           Hauteur + marges du cadre, ce que `neededHeight()` additionne, restent celles d'avant :
+           4 + rangees + (max(2.8vh, 14px) - 2px) + 4 = 4 + rangees + max(2.8vh, 14px) + 2. La
+           marge d'avant etait lue en chaine (« 25.2px » pour 25,1875 px de mise en page) : le
+           total est plus petit de 0,0125 px. Balayage `fr`, 702 fiches a relation, polices
+           DINPro chargees : a 512x360, 640x450 et 390x844, memes textes coupes, memes cadres
+           defilants, memes hauteurs de corps, fiche par fiche ; a 1400x900 et 1280x900, six
+           fiches (#607, #609, #638, #663, #675, #837) s'arretent un cran plus haut dans la
+           boucle de `fitCard` (corps 720 px au lieu de 678,5 a 706,5 ; texte entier, meme cadre
+           fixe) : le +1 px de tolerance de la boucle tombe pile a l'egalite. #pk=71 a 512x360 :
+           texte inchange, cadre fixe 52,4 px au lieu de 57,8 (V3), blanc 148 px aux trois
+           hauteurs. Mesure au pixel, #pk=469, `fr`, 1400x900 : blanc 513..885 aux trois lignes,
+           y compris a 2 px du bord interieur ; le blanc entre dans la bordure jusqu'a y=788
+           (bord interieur a 784,6). Fiche sans relations (#pk=0) : rendu inchange, blanc 373 px
+           aux trois lignes. */
         card .texte + .relations:not(.hidden) {
+            background: #fff;
             margin-left: -1%;
             margin-right: -1%;
             margin-top: 1%;
+            margin-bottom: 4px;
+            padding-bottom: calc(max(2.8vh, 14px) - 2px);
+            box-shadow: 0 calc(4px + (80vh * 69.85 / 120.65 - 5.6vh) * 0.01) 0 0 #fff;
         }
 
         /* `.hidden` (0,1,0) perdait contre `#externalLink` (1,0,0) : le lien restait affiche

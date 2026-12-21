@@ -1,8 +1,10 @@
-# P24-135 (#2654) — le cadre des relations à la largeur du texte : deux gabarits, 34 pages ré-enveloppées sans FreeMind
+# P24-135 (#2654) — le cadre des relations à la largeur du texte, fond blanc jusqu'en bas : deux gabarits, 34 pages ré-enveloppées sans FreeMind
 
 > **Lane** po-2024, 2026-12-21. **Branche** `fix/2654-p24-135-cadre-relations`, depuis `origin/master` `88e93963`. **Demande d'origine** : ai-01, post du 20/12 (issue #2654 ; entrée P24-135 du pool #458 ; condition du premier post Facebook). **Contre-revue** : po-2023. **Verdict visuel et pose** : ai-01.
 >
-> **Ce que le grain touche** : les deux gabarits `Cards/Fallacies/Mindmaps/included.html` et `external.html` (+24 / −1 lignes chacun), les 34 pages committées sous `Cards/Fallacies/Mindmaps/<lang>/` (+24 / −0 chacune), `tools/2654-rewrap-mindmap-wrappers.py` (nouveau, 189 lignes) et son banc `tools/test_2654-rewrap-mindmap-wrappers.py` (nouveau, 291 lignes), le job `p24-135-wrapper-rederivation` de `.github/workflows/python-tools-tests.yml` (+11 lignes), deux méthodes de `MindmapWrapperCapabilitiesTests.cs` (+248 lignes, 14 cas), deux paragraphes de compte dans `visual-tests-release-gate.md`, cette fiche et sa rangée d'index.
+> **Deux passes.** La **passe 1** (commit `5c961433`) a aligné la boîte du cadre sur le texte. **Verdict d'ai-01 du 2026-12-21T09:10:31Z** : boîtes alignées, mais la zone blanche visible sous l'exemple reste bornée par le bord intérieur de la bordure — mesuré au pixel sur `#pk=469` : 373 px à l'exemple, 366 px aux relations et sous elles. La **passe 2** (§11) donne au cadre un fond blanc qui s'arrête à 4 px du bord intérieur et prolonge le blanc de 1 % dans la bordure basse par une `box-shadow` sans flou (`margin-bottom: 4px`, `padding-bottom: calc(max(2.8vh, 14px) - 2px)`), ajoute le contrat au pixel `Cap31Paint` (4 cas) et son contrôle inverse sur `5c961433` **et** `master` (`Cap31PaintInverse`, 3 cas). Les §1 à §10 sont le relevé de la passe 1, conservé tel quel ; **le §11 porte la passe 2 et la règle livrée**.
+>
+> **Ce que le grain touche** : les deux gabarits `Cards/Fallacies/Mindmaps/included.html` et `external.html` (+24 / −1 lignes chacun en passe 1, +44 / −2 en passe 2), les 34 pages committées sous `Cards/Fallacies/Mindmaps/<lang>/` (mêmes deltas), `tools/2654-rewrap-mindmap-wrappers.py` (nouveau, 189 lignes) et son banc `tools/test_2654-rewrap-mindmap-wrappers.py` (nouveau, 291 lignes), le job `p24-135-wrapper-rederivation` de `.github/workflows/python-tools-tests.yml` (+11 lignes), `MindmapWrapperCapabilitiesTests.cs` (passe 1 : +248 lignes, 14 cas ; passe 2 : +373 lignes, 7 cas), les paragraphes de compte dans `visual-tests-release-gate.md`, cette fiche et sa rangée d'index.
 > **Ce qu'il ne touche pas** : aucun SVG, aucun CSV, rien sous `Cards/*/Archive/`, aucun code C# de production.
 
 ## 1. Le défaut et la règle posée
@@ -18,7 +20,7 @@ Le défaut, deux mesures :
 
 Même défaut à 640×450 (`fr` 1,84 px) et à 1400×900 (`fr` 3,66 px) : la marge étant un pourcentage de la largeur de la fiche, l'écart suit cette largeur (mesuré).
 
-La règle posée dans les deux gabarits — bloc `#2654`, juste après le bloc `.relations` de la fiche (`included.html` l. 759–777, règle l. 772–776 ; `external.html` l. 740–758, règle l. 753–757) :
+**La règle de la passe 1** — remplacée par la règle V5 du §11 ; conservée ici comme relevé daté du commit `5c961433` — bloc `#2654`, juste après le bloc `.relations` de la fiche (`included.html` l. 759–777, règle l. 772–776 ; `external.html` l. 740–758, règle l. 753–757 en `5c961433`) :
 
 ```css
 card .texte + .relations:not(.hidden) {
@@ -202,9 +204,151 @@ L'ignoré unique des tests unitaires est `MindmapGeneration.SvgConversionIntegra
 python -I tools/2654-rewrap-mindmap-wrappers.py                       # contrôle : wrappers=34 identical=34 drifted=0, rc 0
 python -I tools/2654-rewrap-mindmap-wrappers.py --write               # après un changement de gabarit uniquement
 python -I tools/test_2654-rewrap-mindmap-wrappers.py                  # banc : 10/10, 6/6 mutants
-dotnet test Generation/Converters/Argumentum.AssetConverter.VisualTests/Argumentum.AssetConverter.VisualTests.csproj --filter "FullyQualifiedName~Cap31"   # 14 cas
+dotnet test Generation/Converters/Argumentum.AssetConverter.VisualTests/Argumentum.AssetConverter.VisualTests.csproj --filter "FullyQualifiedName~Cap31"   # 21 cas (passe 1 : 14 ; passe 2 : 7)
+dotnet test Generation/Converters/Argumentum.AssetConverter.VisualTests/Argumentum.AssetConverter.VisualTests.csproj --filter "FullyQualifiedName~Cap31Paint"   # les 7 cas peints seuls
 python -I tools/458-p24-97-insert.py check .github/workflows/python-tools-tests.yml   # VERT
-git diff --numstat -- Cards/Fallacies/Mindmaps                       # 36 fichiers : 24 1
+git diff --numstat -- Cards/Fallacies/Mindmaps                       # 36 fichiers : 44 2 (passe 2, contre HEAD 5c961433) ; 24 1 (passe 1, dans 5c961433)
 ```
 
 *po-2024*
+
+---
+
+## 11. Passe 2 — le bord peint (verdict d'ai-01 du 2026-12-21T09:10:31Z)
+
+### 11.1 Le verdict
+
+Commentaire GitHub d'ai-01 sur la tête `5c961433` (c.7907185536, 09:10:31Z) : la marche est **toujours là au pixel**. Sur la page `fr`, `#pk=469` (« Humiliation »), 1124×990, rapport de pixels 2,5 : blanc de 355 à 768 à la hauteur de l'exemple, de 359 à 764 à hauteur des relations **et** sous elles — identique entre `master` et la tête. Pourquoi : `.relations` n'a ni fond ni bordure (`rgba(0, 0, 0, 0)`, `0px none`) ; ce qu'on voit sous l'exemple est le blanc de `safe`, borné par la bordure de `.body`, alors que `.exemple_fr` (fond blanc) déborde de 1 % sur cette bordure. Cap31 mesurait des boîtes invisibles : vert, défaut intact.
+
+**Retenu par ai-01** : (1) une variante qui donne au cadre un fond blanc et le fait déborder jusqu'en bas — son croquis essayé en direct : `background:#fff; margin-left:-1%; margin-right:-1%; margin-top:0; margin-bottom:-1%; padding-bottom: calc(2px + 14px + 1%)` ; (2) un **contrat qui voit le défaut**, au pixel, dont le **contrôle inverse rougit sur `master` et sur `5c961433`** (Cap31 peut rester, il ne suffit pas) ; (3) la suite `behaviour` complète verte, Cap26 compris — si le défilement l'exige, ajuster `padding-bottom`/`margin-bottom` plutôt que le texte ; (4) une fiche **sans** relations et une fiche dont le cadre défile (`#pk=71` à 512×360) regardées.
+
+### 11.2 La règle V5 livrée
+
+Dans les deux gabarits, bloc `#2654` (`included.html` commentaire l. 760–809, règle l. 810–818 ; `external.html` commentaire l. 741–790, règle l. 791–799) :
+
+```css
+card .texte + .relations:not(.hidden) {
+    background: #fff;
+    margin-left: -1%;
+    margin-right: -1%;
+    margin-top: 1%;
+    margin-bottom: 4px;
+    padding-bottom: calc(max(2.8vh, 14px) - 2px);
+    box-shadow: 0 calc(4px + (80vh * 69.85 / 120.65 - 5.6vh) * 0.01) 0 0 #fff;
+}
+```
+
+Trois écarts au croquis d'ai-01, chacun pour une raison mesurée :
+
+- **`margin-bottom: 4px`, pas `-1%`** — l'essai V3 de la passe 2 (`margin-bottom: -1%`, `padding-bottom: calc(max(2.8vh,14px) + 1% + 2px)`, jamais commité) mettait le rectangle de `.relations` sous le bord intérieur de la bordure : à 1400×900, le bas de la boîte tombait à 788,42 px, soit **3,84 px dans le rectangle de `.footer`** (l'insigne, 25,19 px de côté, 883,23..908,41 × 784,58..809,77, posé au bord intérieur de la bordure). La suite `behaviour` compare ces deux rectangles (`relationsUnderFooter`, balayages Cap20/21/24/25) : sur la suite complète, **20 cas rouges sur 114** (94 réussis) — Cap25 ×8, Cap20 ×6, Cap21 ×4, Cap24 ×2, tous `relationsUnderFooter`, à 1400×900, 390×844 et en Cap24 (`.tmp/cycle-20261221-1011Z/behaviour-full.out`). Avec 4 px de marge, le bas de la boîte reste au-dessus du rectangle de l'insigne sur les 702 fiches `fr` à chacune des cinq fenêtres balayées : écart minimum **2,66 px** (390×844), 3,156 px (1400×900, 1280×900), 3,375 px (512×360), 3,188 px (640×450).
+- **le débord blanc de 1 % par `box-shadow`** — la boîte peinte s'arrête à 4 px du bord intérieur ; le blanc doit quand même continuer 1 % plus bas, dans la bordure basse, comme `.exemple_fr` qui déborde de 1 %. `box-shadow: 0 A 0 0 #fff` (ni flou ni étalement) est une copie de la boîte décalée de `A` vers le bas et peinte hors de la boîte. `A = 4px + 1 % de la largeur utile du corps` ; `box-shadow` n'accepte pas de pourcentage, et la largeur utile est `80vh × 69,85 / 120,65 − 5,6vh` (carte 80vh × 69,85/120,65, moins ses deux bordures de 2,8vh) : d'où `(80vh * 69.85 / 120.65 - 5.6vh) * 0.01` = 0,407155vh = 3,664 px à 1400×900 ; `A` = 7,664 px, bas de la copie à 780,75 + 7,66 = 788,41 px.
+- **`margin-top: 1%` gardé (au lieu de `0`)** — comme en passe 1 : la boîte du cadre commence exactement au bas du texte (`frame.top − text.bottom = 0,00`, l'assertion `minTop >= −0.5` de Cap31 reste verte). Avec `margin-top: 0`, la marge basse −1 % du texte n'est plus neutralisée : le cadre mord de 1 % sur le bas du texte (rejoué à 1400×900 : haut du cadre à 709,53 au lieu de 713,19, soit −3,66 px) et Cap31 le verrait.
+
+**Budget conservé.** `neededHeight()` de `fitCard` additionne pour chaque enfant `rect.height + marginTop + marginBottom` lus en chaîne. Avant : `1% (mt) + (4 + rangées + 2) + max(2.8vh,14px) (mb)`. Après : `1% (mt) + (4 + rangées + max(2.8vh,14px) − 2) + 4 (mb)`, soit `4 + rangées + max(2.8vh,14px) + 2` dans les deux cas. La marge d'avant était lue en chaîne (« 25.2px » pour 25,1875 px de mise en page) : la somme est plus petite de **0,0125 px** à 1400×900 et 1280×900, de 0,007 px à 390×844 ; égale à 512×360 et 640×450.
+
+### 11.3 La géométrie mesurée (sonde Playwright de session, `.tmp` non commité, DPR 1, DINPro chargée)
+
+| Fiche, fenêtre | Lecture | Tête `5c961433` | **V5 livrée** |
+|---|---|---|---|
+| `#pk=469` « Humiliation », `fr`, 1400×900 | texte | 512,93..887,07 × 352,53..713,19 | identique |
+| | cadre | 713,19..759,56 (h 46,38) ; fond transparent, `mb` 25,19, `pb` 2 | **713,19..780,75 (h 67,56) ; fond `rgb(255,255,255)`, `mb` 4, `pb` 23,19, ombre 7,66** |
+| | insigne `.footer` haut / écart au cadre | 784,56 / 25,0 px | 784,56 / **3,81 px** |
+| | blanc au pixel (exemple / relations / bas) | 373 / 366 / 366 px (513..885 / 517..882) | **373 / 373 / 373 px (513..885)** |
+| | blanc dans la bordure basse (bord intérieur 784,75) | non | jusqu'à y=787 ; anti-aliasing 788 ; bordure dès 789 |
+| `#pk=607` « Picorage des noix (en) », `fr`, 1400×900 (une des 6 fiches du §11.5) | texte | 396,47..692,12 | 399,62..734,28 (un cran de `fitCard` de moins) |
+| | cadre | 692,12..718,31 (h 26,19) ; transparent | 734,28..781,66 (h 47,38) ; blanc |
+| | insigne haut / écart | 743,33 / 25,0 px | 784,81 / **3,16 px** |
+| | bas de `.body` | 768,52 | 810,00 |
+| | blanc (exemple / relations / bas) | — | 373 / 373 / 373 px (513..885) |
+| `#pk=0` « Argument fallacieux », `fr`, 1400×900, **sans relations** | blanc (exemple / rangée basse) | 373 / 373 px | 373 / 373 px ; cadre `hidden` — inchangé |
+| `#pk=71` « Argument d'autorité », `fr`, 512×360 | texte | 112,27..258,11 | identique |
+| | cadre | 258,11..300,48 (h 42,38) | 258,11..310,48 (h 52,38) |
+| | insigne haut / écart | 313,92 / 13,44 px | 313,92 / **3,44 px** |
+| | blanc (exemple / relations / bas) | 148 / 146 / 146 px (182..329 / 183..328) | **148 / 148 / 148 px (182..329)** |
+
+`#pk=71` à 512×360 : le cadre gagne 10 px de haut (`padding-bottom` 2 → 12 px, marge basse 14 → 4 px, budget rendu à la fiche inchangé), le texte ne bouge pas d'un pixel, et son contenu (36,4 px) reste sous le plafond `max-height: 12vh` = 43,2 px (`scrollHeight == clientHeight` = 52, il ne défile pas — Cap26 le lit `textFits frames=''` aux trois fenêtres). La bordure y mesure 10 px (bordure `bodyBorder` lue : 10 px à 512×360, 25 px à 1400×900 — Chromium arrondit `2.8vh` à l'unité).
+
+À `#pk=469`, la boîte peinte s'arrête à 4 px du bord intérieur (780,75 contre 784,75) mais la copie `box-shadow` la prolonge jusqu'à 788,41 : sur une colonne de pixels (x = 600, 700, 800), le blanc pur va jusqu'à y = 787, y = 788 est un pixel mêlé (255, 203, 248), et la couleur de famille reprend dès 789 — le blanc entre donc de 3,2 px dans la bordure de 25 px, comme l'exemple qui déborde de 1 %.
+
+### 11.4 Le contrat au pixel et son contrôle inverse
+
+Ajoutés dans `MindmapWrapperCapabilitiesTests.cs` (en fin de classe, après `Cap31Inverse`, l. 3904–4263 ; `using ImageMagick;` en l. 6) :
+
+**`Cap31Paint_RelationsFrame_IsWhiteFromTheExampleToTheBottomBorder_SheetWithoutRelationsIsUntouched`** (l. 4099) — 4 cas : `fr` inline, `fr` `_ext`, `ar` inline, `fa` inline, 1400×900, DINPro chargée. Sur la première fiche à relations (ordre des clés) dont l'exemple est non vide et dont le cadre ne défile pas (`#pk=3` « Argument vide » dans les quatre cas) : capture de la carte seule (`ScreenshotAsync` avec clip = boîte de la carte, PNG décodé par Magick.NET, `GetPixels().ToByteArray(RGB)`), puis lecture, sur **une rangée** de pixels, du **blanc intérieur visible** — premier et dernier pixel dont les trois canaux sont ≥ 250, avec deux voisins blancs pour écarter l'anti-aliasing de la couleur de famille — à trois hauteurs : milieu de `.exemple_fr`, milieu de `.relations`, et 2 px au-dessus du bord intérieur de la bordure basse (`body.bottom − borderBottom − 2`). Exigé : le blanc de l'exemple fait ≥ 100 px de large ; celui des relations et celui du bas sont **le même, bord pour bord, à ±1 px** (largeur, gauche, droite). La fiche **sans** relations de la même page (`#pk=0`) est relue de même (exemple et rangée basse) : cadre `hidden`, blanc identique à ±1 px — la règle ne la touche pas.
+
+Mesures (4 cas sur 4, `--logger "console;verbosity=detailed"`, `paint-v5-detail.out`) :
+
+```
+[fr/inline] painted #2654 'Argument vide' pk=3: example 22..394 (373 px) | relations 22..394 (373 px) | under the frame 22..394 (373 px) | border 25,0px, example 512,93..887,07, frame 512,93..887,07 x 692,73..760,30, body bottom 789,30
+[fr/ext]    … idem (frame 512,93..887,07 x 692,73..760,30, body bottom 789,30) …
+[ar/inline] … idem (frame 512,93..887,07 x 681,48..749,05, body bottom 778,05) …
+[fa/inline] … idem (frame 512,93..887,07 x 681,48..749,05, body bottom 778,05) …
+[fr/inline] painted #2654 without relations 'Argument fallacieux' pk=0: example 22..394 (373 px) | bottom row 22..394 (373 px) | frame hidden=True
+[ar/inline] … 'السفسطة' pk=0 … (373 / 373) … [fr/ext] … 'Argument fallacieux' pk=0 … [fa/inline] … idem
+```
+
+(Les coordonnées `22..394` sont dans le clip, dont l'origine est `floor(card.left)` ; en CSS : 513..885. La tête `5c961433` lit 373 / 366 / 366 px — c'est ce que le contrôle inverse ci-dessous remesure.)
+
+**`Cap31PaintInverse_RevertedToHeadAndToMaster_TheWhiteSpanShowsTheStep`** (l. 4172) — 3 cas : `fr` inline, `ar` inline, `fr` `_ext`. Il part d'une mesure verte (mêmes égalités ±1 px), puis réinjecte **par style** (jamais en éditant le gabarit) deux mutants et rouvre la même fiche :
+- `P2654PaintedRevertHeadCss` (l. 3982) — la tête `5c961433` : même sélecteur, `background: transparent`, marges `-1%/-1%/1%`, marge basse `max(2.8vh,14px)`, `padding-bottom: 2px`, `box-shadow: none` ;
+- `P2654PaintedRevertMasterCss` (l. 3993) — `master` : aucune règle, fond transparent, marges 0, marge basse `max(2.8vh,14px)`, `padding-bottom: 4px`, `box-shadow: none`.
+
+(`box-shadow: none` est explicite dans les deux mutants : sans lui, l'ombre de V5 resterait et le contrôle ne verrait pas la disparition du débord.)
+
+Sous **chacun** des deux mutants, le contrat exige que la marche revienne : blanc des relations et du bas **plus étroit d'au moins 3 px** que celui de l'exemple, plus étroit **des deux côtés** (`rel.left − ex.left >= 2`, `ex.right − rel.right >= 2`), relations et bas égaux à ±1 px (la coupure s'arrête au bord de la bordure). Et la fiche sans relations, relue sous chaque mutant, ne bouge pas d'un pixel (`Left`/`Right` identiques à la référence).
+
+Mesures (3 cas sur 3 ; mêmes chiffres pour `fr` inline, `ar` inline, `fr` `_ext`) :
+
+```
+[fr/inline INVERSE → 5c961433] 'Argument vide' pk=3: example 22..394 (373 px) | relations 26..391 (366 px) | under the frame 26..391 (366 px)
+[fr/inline INVERSE → master]   'Argument vide' pk=3: example 22..394 (373 px) | relations 26..391 (366 px) | under the frame 26..391 (366 px)
+[fr/inline INVERSE → 5c961433] 'Argument fallacieux' pk=0 (no relation): example 22..394 (373 px) | bottom row 22..394 (373 px)
+[fr/inline INVERSE → master]   'Argument fallacieux' pk=0 (no relation): example 22..394 (373 px) | bottom row 22..394 (373 px)
+```
+
+Les deux mutants sont donc vus (`373 → 366`, 3 px de large et 2 px par côté au-delà du seuil) — le contrôle rougirait si la règle disparaissait ou si le fond blanc était retiré.
+
+**Tirs** : `--filter "FullyQualifiedName~Cap31Paint"` → **7 tests, 7 réussis, 0 échec, 0 ignoré**, 36 s. `--filter "FullyQualifiedName~Cap31_|FullyQualifiedName~Cap31Inverse_|FullyQualifiedName~Cap26_"` (les cas de la passe 1, sur les pages ré-enveloppées V5) → **18 / 18** (10 + 4 + 4), 4 m 24 s.
+
+### 11.5 Le balayage du corpus, V5 contre la tête `5c961433`
+
+Même instrument de session que §2 (non commité), sur les **702 fiches `fr` à relations**, polices DINPro chargées, cinq fenêtres (`sw5-fr-*` = V5 ; `swf-fr-*-head` et `swh-fr-*` = tête `5c961433`, dans `.tmp/cycle-20261221-1011Z/probe/`). `gap` = `card.bottom − body.bottom` (px) ; `flush` = fiches à `|gap| ≤ 0,6 px` ; `minGapFoot` = plus petit écart `footer.top − relations.bottom` (px) ; `underFooter` = fiches où le rectangle de `.relations` entre dans celui de `.footer`.
+
+| Fenêtre | État | `flush` | `gapMed` | `textCut` | `relScroll` | `relScrollWithMax` | `underFooter` | `minGapFoot` | Fiches décalées |
+|---|---|---|---|---|---|---|---|---|---|
+| 1400×900 | tête | 40 | 16,6 | 0 | 8 | 0 | — | — | |
+| | **V5** | **46** | 16,5 | 0 | 8 | 0 | **0** | 3,156 | **6** (`#607`, `#609`, `#638`, `#663`, `#675`, `#837`) |
+| 1280×900 | tête | 40 | 16,6 | 0 | 8 | 0 | — | — | |
+| | **V5** | **46** | 16,5 | 0 | 8 | 0 | **0** | 3,156 | **6** (les mêmes) |
+| 512×360 | tête | 611 | 0 | 516 | 357 | 93 | — | — | |
+| | **V5** | 611 | 0 | 516 | 357 | 93 | **0** | 3,375 | 0 |
+| 390×844 | tête | 22 | 15,8 | 0 | 8 | 0 | — | 22,281 | |
+| | **V5** | 22 | 15,8 | 0 | 8 | 0 | **0** | 2,656 | 0 |
+| 640×450 | tête | 68 | 7,8 | 3 | 233 | 12 | — | 13,188 | |
+| | **V5** | 68 | 7,8 | 3 | 233 | 12 | **0** | 3,188 | 0 |
+
+- **512×360 et 640×450** : 702 fiches identiques fiche par fiche, `sum` compris ; **390×844** : toutes les conséquences mesurées sont égales (`gap`, `bodyH`, `textCut`, `relScroll`, `relMax`, `relRows`), seule la somme `neededHeight` diffère de 0,007 px.
+- **1400×900 et 1280×900** (même géométrie de carte : elle est pilotée par la hauteur, 900) : 696 fiches ne diffèrent que par la somme (−0,0125 px) et par la hauteur du cadre (`relH` +21,1875 px, le `padding-bottom` passe de 2 à 23,19 px) ; `gap` et `bodyH` sont identiques. **Six fiches** changent franchement — `#607`, `#675` (`bodyH` 678,5 → 720 ; `gap` 41,5 → 0), `#609`, `#638`, `#663` (704,5 → 720 ; 15,5 → 0), `#837` (706,5 → 720 ; 13,5 → 0) : toutes une rangée, cadre **fixe** (`relH` 26,19 → 47,38), texte entier, `relScroll` inchangé. Cause mesurée (`trace607b.mjs`, boucle de `fitCard` rejouée cran par cran sur `#607`) : la boucle s'arrête quand `neededHeight() > availableHeight() + 1` est faux ; au cran où elle s'arrête pour ces fiches, `needed` vaut 662,672 pour `available` 661,672 — la différence est **exactement 1**, la condition est fausse et la boucle cesse ; la tête, plus haute de 0,0125 px dans la somme, lit 662,684, la condition reste vraie et fait un cran de plus. Le corps reste donc à 720 px (plafond de la carte) au lieu de 678,5 à 706,5, et la police d'un cran plus grande.
+- `flush` gagne 6 fiches aux fenêtres hautes : les six fiches décalées ont `gap` 0 (corps 720 = carte), franchissant le seuil de 0,6 px ; 40 + 6 = 46. Les ensembles `relScroll` et `relRows` sont **identiques** ; aucun `textCut` n'apparaît dans aucune fenêtre.
+
+### 11.6 Les portes de la passe 2
+
+| Porte | Commande | Résultat | Nature |
+|---|---|---|---|
+| Build VisualTests | `dotnet build …Argumentum.AssetConverter.VisualTests.csproj` | 0 erreur, 1 avertissement (Verify.props), 5,34 s | mesuré |
+| Contrat peint | `dotnet test … --filter "FullyQualifiedName~Cap31Paint"` | **7 / 7**, 0 échec, 36 s | mesuré |
+| Cas de la passe 1 sur V5 | filtre `Cap31_` + `Cap31Inverse_` + `Cap26_` | **18 / 18** (10 + 4 + 4), 4 m 24 s | mesuré |
+| Suite `behaviour` complète | `--filter "FullyQualifiedName~MindmapWrapper"` (filtre du job CI) | **142 / 142** (135 + 7), 0 échec, 0 ignoré, 14 m 35 s | mesuré |
+| Ré-enveloppe | `python -I tools/2654-rewrap-mindmap-wrappers.py` | `wrappers=34 identical=34 drifted=0`, rc 0 (`--write` : `drifted=34 rewritten=34`) | mesuré |
+| Banc de ré-enveloppe | `python -I tools/test_2654-rewrap-mindmap-wrappers.py` | `BANC: 10/10 verifications OK \| mutants tues 6/6`, rc 0 | mesuré |
+| Étendue du diff (passe 2) | `git diff --numstat` | 36 fichiers `44 2` (les 2 gabarits + 34 pages) ; `MindmapWrapperCapabilitiesTests.cs` `373 0` ; cette fiche | mesuré |
+
+### 11.7 Ce que la passe 2 n'établit pas
+
+- **Le verdict d'ai-01 reste à rendre sur la nouvelle tête** : c'est lui qui juge, à 1124×990, rapport 2,5, sur la page servie. Ici : Chromium du banc à 1400×900 (DPR 1) et sonde de session à 512×360.
+- **Les six fiches `#607`, `#609`, `#638`, `#663`, `#675`, `#837`** s'arrêtent un cran plus haut dans la boucle de `fitCard` aux deux fenêtres hautes (corps 720 px au lieu de 678,5 à 706,5 ; texte entier, même cadre fixe, même `relScroll`). C'est un effet réel du −0,0125 px sur la condition `neededHeight() > availableHeight() + 1` ; le corriger demanderait de comparer la valeur de mise en page au lieu de la chaîne `max(2.8vh,14px)` — hors de ce grain.
+- **Le tir CI de la PR** n'a pas encore tourné sur cette tête.
+- **La fiche `#pk=71` à 512×360 ne défile pas** (une rangée, contenu 36,4 px sous un plafond de 43,2 px) : le verdict la désignait comme « la fiche dont le cadre défile » ; elle a été regardée, texte inchangé et blanc 148 / 148 / 148, mais le cas du cadre qui défile réellement est couvert par Cap26 (`div.relations:309/49` sur la fiche la plus chargée) et par le balayage (357 fiches `relScroll` à 512×360, ensemble inchangé).
+- **Le balayage est `fr` seulement** (702 fiches à relations) ; les autres langues sont couvertes par les cas `ar`, `fa`, `fr/ext` du contrat peint et par la suite `behaviour`, pas par un balayage au pixel.
+
+*po-2024 — passe 2*

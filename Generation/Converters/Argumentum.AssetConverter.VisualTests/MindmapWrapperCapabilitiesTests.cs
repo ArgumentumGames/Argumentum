@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Argumentum.AssetConverter.Mindmapper;
 using Argumentum.AssetConverter.Tests;
+using ImageMagick;
 using Microsoft.Playwright;
 using Xunit;
 using Xunit.Abstractions;
@@ -3884,6 +3885,378 @@ namespace Argumentum.AssetConverter.VisualTests
                     Assert.True(Math.Abs(a - b) <= 0.01,
                         $"#2654 INVERSE [{lang}/{variant}] '{fixed_.lonelyLabel}' (no relation) moved with the fix " +
                         $"reverted: field {i} reads {a} with the fix and {b} without");
+                }
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
+
+        // ---- #2654 (passe 2) : le bord interieur PEINT ------------------------------------
+
+        /// <summary>
+        /// Opens, on the current page, the first relation-bearing sheet (key order) that carries
+        /// a non-empty example and whose relations frame does not scroll — a scrollbar would cut
+        /// the painted zone at the height of the frame. Returns [key, label]; ['', reason] when
+        /// none qualifies. Reads the DOM only; the pixels are read apart.
+        /// </summary>
+        private const string P2654PaintedOpenJs = @"() => {
+            const nav = window.__mmNav;
+            const card = document.querySelector('card');
+            const q = (s) => card.querySelector(s);
+            const involved = new Set();
+            nav.linkRecs.forEach(l => { involved.add(l.source); involved.add(l.target); });
+            const num = (k) => (isNaN(Number(k)) ? 1e9 : Number(k));
+            const keys = Object.keys(nav.byPk).sort(
+                (a, b) => num(a) - num(b) || (a < b ? -1 : a > b ? 1 : 0));
+            for (const k of keys) {
+                const rec = nav.byPk[k];
+                if (!rec || !rec.path || !involved.has(rec.path)) continue;
+                nav.focusNode(rec);
+                const ex = q('.exemple_fr'), rel = q('.relations');
+                if (!ex || !rel || rel.classList.contains('hidden')) continue;
+                if (!ex.textContent.trim() || getComputedStyle(ex).display === 'none') continue;
+                if (rel.clientHeight < 12 || rel.scrollHeight > rel.clientHeight + 1) continue;
+                if (ex.getBoundingClientRect().height < 12) continue;
+                return ['' + k, rec.label || ''];
+            }
+            return ['', 'no qualifying sheet'];
+        }";
+
+        /// <summary>
+        /// The control population of the painted-edge contract: the first sheet WITHOUT
+        /// relations (no node is an endpoint of a link) whose example is non-empty. Returns
+        /// [key, label, relationsHidden].
+        /// </summary>
+        private const string P2654PaintedLonelyOpenJs = @"() => {
+            const nav = window.__mmNav;
+            const card = document.querySelector('card');
+            const q = (s) => card.querySelector(s);
+            const involved = new Set();
+            nav.linkRecs.forEach(l => { involved.add(l.source); involved.add(l.target); });
+            const num = (k) => (isNaN(Number(k)) ? 1e9 : Number(k));
+            const keys = Object.keys(nav.byPk).sort(
+                (a, b) => num(a) - num(b) || (a < b ? -1 : a > b ? 1 : 0));
+            for (const k of keys) {
+                const rec = nav.byPk[k];
+                if (!rec || !rec.path || involved.has(rec.path)) continue;
+                nav.focusNode(rec);
+                const ex = q('.exemple_fr'), rel = q('.relations');
+                if (!ex || !ex.textContent.trim() || getComputedStyle(ex).display === 'none') continue;
+                if (ex.getBoundingClientRect().height < 12) continue;
+                return ['' + k, rec.label || '', rel && rel.classList.contains('hidden') ? '1' : '0'];
+            }
+            return ['', 'no sheet without relations', '0'];
+        }";
+
+        /// <summary>
+        /// The geometry the painted-edge contract compares, in CSS px of the page, read from
+        /// the sheet left open: card L T R B, body L T R B, example L T R B, relations L T R B,
+        /// body border top, body border bottom, relations hidden, relations scrolling.
+        /// </summary>
+        private const string P2654PaintedRectsJs = @"() => {
+            const card = document.querySelector('card');
+            const q = (s) => card.querySelector(s);
+            const R = (el) => el.getBoundingClientRect();
+            const bodyEl = q('.body'), ex = q('.exemple_fr'), rel = q('.relations');
+            const c = R(card), b = R(bodyEl), e = R(ex), r = R(rel);
+            const cs = getComputedStyle(bodyEl);
+            return [c.left, c.top, c.right, c.bottom, b.left, b.top, b.right, b.bottom,
+                    e.left, e.top, e.right, e.bottom, r.left, r.top, r.right, r.bottom,
+                    parseFloat(cs.borderTopWidth), parseFloat(cs.borderBottomWidth),
+                    rel.classList.contains('hidden') ? '1' : '0',
+                    rel.scrollHeight > rel.clientHeight + 1 ? '1' : '0'].map(String);
+        }";
+
+        /// <summary>Reopens the sheet of the last pick, so the fit is redone under whatever CSS
+        /// is in effect — the mutant of the inverse control.</summary>
+        private const string P2654PaintedFocusJs = @"(k) => { window.__mmNav.focusNode(window.__mmNav.byPk[k]); }";
+
+        /// <summary>
+        /// The fix reverted to 5c961433 — the first head of #2654, aligned box without a
+        /// background: same selector, margins back to the text's, the box transparent, no
+        /// shadow, its bottom at the text's −1 % under the frame and the original 2 px padding
+        /// (the white then stops at the body's inner border edge).
+        /// </summary>
+        private const string P2654PaintedRevertHeadCss =
+            "card .texte + .relations:not(.hidden) { background: transparent !important; " +
+            "margin-left: -1% !important; margin-right: -1% !important; margin-top: 1% !important; " +
+            "margin-bottom: max(2.8vh, 14px) !important; padding-bottom: 2px !important; " +
+            "box-shadow: none !important; }";
+
+        /// <summary>
+        /// The fix reverted to master — no rule at all: `card .relations` keeps its own bottom
+        /// margin (max(2.8vh, 14px)) and the base rule its 4 px padding; the box is back inside
+        /// the body's content width and has neither background nor shadow.
+        /// </summary>
+        private const string P2654PaintedRevertMasterCss =
+            "card .texte + .relations:not(.hidden) { background: transparent !important; " +
+            "margin-left: 0 !important; margin-right: 0 !important; margin-top: 0 !important; " +
+            "margin-bottom: max(2.8vh, 14px) !important; padding-bottom: 4px !important; " +
+            "box-shadow: none !important; }";
+
+        /// <summary>One reading of the sheet's geometry, in CSS px of the page.</summary>
+        private sealed record PaintedRects(
+            double CardL, double CardT, double CardR, double CardB,
+            double BodyL, double BodyT, double BodyR, double BodyB,
+            double ExL, double ExT, double ExR, double ExB,
+            double RelL, double RelT, double RelR, double RelB,
+            double BorderTop, double BorderBottom, bool RelHidden, bool RelScrolls)
+        {
+            public static PaintedRects Parse(string[] s)
+            {
+                Assert.True(s.Length >= 20, $"the #2654 painted reading must return 20 fields, got {s.Length}");
+                return new PaintedRects(Num(s[0]), Num(s[1]), Num(s[2]), Num(s[3]),
+                    Num(s[4]), Num(s[5]), Num(s[6]), Num(s[7]),
+                    Num(s[8]), Num(s[9]), Num(s[10]), Num(s[11]),
+                    Num(s[12]), Num(s[13]), Num(s[14]), Num(s[15]),
+                    Num(s[16]), Num(s[17]), s[18] == "1", s[19] == "1");
+            }
+
+            public double ExampleMidY => (ExT + ExB) / 2;
+            public double RelationsMidY => (RelT + RelB) / 2;
+
+            /// <summary>Two pixels above the inner edge of the bottom border: inside the painted
+            /// zone where the fix puts it, and clear of the footer badge, whose top is the card
+            /// bottom minus the 2.8vh band.</summary>
+            public double BottomRowY => BodyB - BorderBottom - 2;
+        }
+
+        /// <summary>
+        /// Screenshots the card's own rectangle (clip = floor/ceil of the card box; the pages
+        /// of this suite are at device scale 1) and reads, on ONE ROW of the image, the visible
+        /// inner white span: the first and the last pixel that is the card's white — all three
+        /// channels at 250 or more — after the border band, scanning inward from each side. A
+        /// pixel opens the span only when the two pixels after it in the scan are white too, so
+        /// an anti-aliased blend of the family colour (255,166,243 on the #ff66eb border of
+        /// #pk=469) does not count. Width is -1 when either side finds no white run.
+        /// </summary>
+        private static async Task<(int Left, int Right, int Width)> ReadPaintedSpanAsync(
+            IPage page, PaintedRects g, double cssRowY)
+        {
+            var clipX = (int)Math.Floor(g.CardL);
+            var clipY = (int)Math.Floor(g.CardT);
+            var clip = new Clip
+            {
+                X = clipX, Y = clipY,
+                Width = (int)Math.Ceiling(g.CardR) - clipX,
+                Height = (int)Math.Ceiling(g.CardB) - clipY,
+            };
+            var png = await page.ScreenshotAsync(new PageScreenshotOptions { Clip = clip, Type = ScreenshotType.Png });
+            using var image = new MagickImage(new MemoryStream(png));
+            var w = (int)image.Width;
+            var h = (int)image.Height;
+            var rgb = image.GetPixels().ToByteArray(PixelMapping.RGB);
+            if (rgb == null || rgb.Length < w * h * 3)
+                Assert.Fail($"the #2654 painted clip exported {rgb?.Length ?? 0} bytes for a {w}x{h} image — not measurable");
+            var px = rgb!;
+            var row = (int)Math.Round(cssRowY) - clipY;
+            Assert.InRange(row, 0, h - 1);
+            bool White(int x)
+            {
+                var i = (row * w + x) * 3;
+                return px[i] >= 250 && px[i + 1] >= 250 && px[i + 2] >= 250;
+            }
+            var fromX = (int)Math.Ceiling(g.CardL) - clipX;
+            var toX = (int)Math.Floor(g.CardR) - clipX - 1;
+            var mid = w / 2;
+            var left = -1;
+            var right = -1;
+            for (var x = fromX; x <= mid; x++)
+                if (White(x) && White(x + 1) && White(x + 2)) { left = x; break; }
+            for (var x = toX; x > mid; x--)
+                if (White(x) && White(x - 1) && White(x - 2)) { right = x; break; }
+            return (left, right, left >= 0 && right >= 0 ? right - left + 1 : -1);
+        }
+
+        private static string PaintedSpanText((int Left, int Right, int Width) s) =>
+            s.Width < 0 ? $"none (left {s.Left}, right {s.Right})" : $"{s.Left}..{s.Right} ({s.Width} px)";
+
+        /// <summary>
+        /// Cap 31, painted edge — #2654, ai-01's verdict of 2026-12-21T09:10Z: the contract that
+        /// WOULD have seen the defect of the first pass. Aligning the frame's box with the text
+        /// left the visible white under the example bounded by the inner edge of the body
+        /// border: the example overflows that border by 1 % on each side, the band under it did
+        /// not. Measured on #pk=469 (`fr`, 1400x900, first pass): white 513..885 (373 px) at
+        /// the example, 517..882 (366 px) at the relations AND below them.
+        ///
+        /// This case reads PIXELS, not boxes: it screenshots the card and reads the visible
+        /// inner white span on three rows — middle of `.exemple_fr`, middle of `.relations`, two
+        /// px above the inner edge of the bottom border. With the fix the frame is white and
+        /// bleeds 1 % into the bottom border, like the example does on the sides: the three
+        /// spans are the same width, edge for edge, to ±1 px.
+        ///
+        /// The sheet WITHOUT relations (control population, same page) is read the same way at
+        /// the example and at the bottom row: the rule does not match it — its frame stays
+        /// hidden — and its white is unchanged.
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "inline")]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ext")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "inline")]
+        [InlineData("fa", "Fallacies_fa.content.svg", "inline")]
+        public async Task Cap31Paint_RelationsFrame_IsWhiteFromTheExampleToTheBottomBorder_SheetWithoutRelationsIsUntouched(
+            string lang, string svgFileName, string variant)
+        {
+            var page = await OpenFrameCaseAsync(lang, svgFileName, variant);
+            try
+            {
+                await page.EvaluateAsync(P2403FontsJs, P2403FontSpecs);
+                var open = await page.EvaluateAsync<string[]>(P2654PaintedOpenJs);
+                Assert.True(open != null && open.Length >= 2 && open[0].Length > 0,
+                    $"#2654 PAINT [{lang}/{variant}]: no relation-bearing sheet with a non-empty example and a " +
+                    $"non-scrolling frame — {open?[1]}");
+                var key = open![0];
+                var label = open[1];
+                var g = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                Assert.False(g.RelHidden, $"#2654 PAINT [{lang}/{variant}] pk={key} '{label}': the relations frame is hidden");
+                Assert.False(g.RelScrolls, $"#2654 PAINT [{lang}/{variant}] pk={key} '{label}': the relations frame scrolls");
+                var ex = await ReadPaintedSpanAsync(page, g, g.ExampleMidY);
+                var rel = await ReadPaintedSpanAsync(page, g, g.RelationsMidY);
+                var bot = await ReadPaintedSpanAsync(page, g, g.BottomRowY);
+                _output.WriteLine(
+                    $"[{lang}/{variant}] painted #2654 '{label}' pk={key}: example {PaintedSpanText(ex)} | " +
+                    $"relations {PaintedSpanText(rel)} | under the frame {PaintedSpanText(bot)} | " +
+                    $"border {g.BorderTop:F1}px, example {g.ExL:F2}..{g.ExR:F2}, frame {g.RelL:F2}..{g.RelR:F2} " +
+                    $"x {g.RelT:F2}..{g.RelB:F2}, body bottom {g.BodyB:F2}");
+
+                Assert.True(ex.Width >= 100,
+                    $"#2654 PAINT [{lang}/{variant}] pk={key} '{label}': the white span at the example is " +
+                    $"{PaintedSpanText(ex)} — too narrow to be the card's content");
+                Assert.True(Math.Abs(ex.Width - rel.Width) <= 1 && Math.Abs(ex.Left - rel.Left) <= 1 && Math.Abs(ex.Right - rel.Right) <= 1,
+                    $"#2654 PAINT [{lang}/{variant}] pk={key} '{label}': the visible white changes width at the relations — " +
+                    $"example {PaintedSpanText(ex)}, relations {PaintedSpanText(rel)}");
+                Assert.True(Math.Abs(ex.Width - bot.Width) <= 1 && Math.Abs(ex.Left - bot.Left) <= 1 && Math.Abs(ex.Right - bot.Right) <= 1,
+                    $"#2654 PAINT [{lang}/{variant}] pk={key} '{label}': the visible white stops at the body's inner border " +
+                    $"edge on the way down — example {PaintedSpanText(ex)}, under the frame {PaintedSpanText(bot)}");
+
+                // The other population, same page: a sheet without relations.
+                var lonely = await page.EvaluateAsync<string[]>(P2654PaintedLonelyOpenJs);
+                Assert.True(lonely != null && lonely.Length >= 3 && lonely[0].Length > 0,
+                    $"#2654 PAINT [{lang}/{variant}]: the fixture offers no sheet without relations — {lonely?[1]}");
+                var lkey = lonely![0];
+                var llabel = lonely[1];
+                Assert.Equal("1", lonely[2]);
+                var gl = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                var lex = await ReadPaintedSpanAsync(page, gl, gl.ExampleMidY);
+                var lbot = await ReadPaintedSpanAsync(page, gl, gl.BottomRowY);
+                _output.WriteLine(
+                    $"[{lang}/{variant}] painted #2654 without relations '{llabel}' pk={lkey}: example {PaintedSpanText(lex)} | " +
+                    $"bottom row {PaintedSpanText(lbot)} | frame hidden={gl.RelHidden}");
+                Assert.True(lex.Width >= 100,
+                    $"#2654 PAINT [{lang}/{variant}] '{llabel}' (no relation): the white span at the example is {PaintedSpanText(lex)}");
+                Assert.True(Math.Abs(lex.Width - lbot.Width) <= 1 && Math.Abs(lex.Left - lbot.Left) <= 1 && Math.Abs(lex.Right - lbot.Right) <= 1,
+                    $"#2654 PAINT [{lang}/{variant}] '{llabel}' (no relation): the white changes width toward the bottom — " +
+                    $"example {PaintedSpanText(lex)}, bottom row {PaintedSpanText(lbot)}");
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
+
+        /// <summary>
+        /// Cap 31 painted edge, inverse control — the same pixel reading, on the same page,
+        /// with the fix reverted by CSS to EACH of the two states the verdict names: 5c961433
+        /// (the box aligned, no background) and master (no rule at all). Under both, the white
+        /// at the relations row and under the frame must come back NARROWER than at the example
+        /// — the step of the defect — and both mutants must show it, or the measure has no hold
+        /// on the defect. The sheet without relations, read again under each mutant, must not
+        /// move by a pixel.
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "inline")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "inline")]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ext")]
+        public async Task Cap31PaintInverse_RevertedToHeadAndToMaster_TheWhiteSpanShowsTheStep(
+            string lang, string svgFileName, string variant)
+        {
+            var page = await OpenFrameCaseAsync(lang, svgFileName, variant);
+            try
+            {
+                await page.EvaluateAsync(P2403FontsJs, P2403FontSpecs);
+                var open = await page.EvaluateAsync<string[]>(P2654PaintedOpenJs);
+                Assert.True(open != null && open.Length >= 2 && open[0].Length > 0,
+                    $"#2654 PAINT INVERSE [{lang}/{variant}]: no qualifying sheet — {open?[1]}");
+                var key = open![0];
+                var label = open[1];
+
+                // the green measure, with the fix in place
+                var g0 = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                var ex0 = await ReadPaintedSpanAsync(page, g0, g0.ExampleMidY);
+                var rel0 = await ReadPaintedSpanAsync(page, g0, g0.RelationsMidY);
+                var bot0 = await ReadPaintedSpanAsync(page, g0, g0.BottomRowY);
+                Assert.True(Math.Abs(ex0.Width - rel0.Width) <= 1 && Math.Abs(ex0.Width - bot0.Width) <= 1,
+                    $"#2654 PAINT INVERSE [{lang}/{variant}] pk={key} '{label}': must start from a green measure — " +
+                    $"example {PaintedSpanText(ex0)}, relations {PaintedSpanText(rel0)}, under the frame {PaintedSpanText(bot0)}");
+
+                var lonely = await page.EvaluateAsync<string[]>(P2654PaintedLonelyOpenJs);
+                Assert.True(lonely != null && lonely.Length >= 3 && lonely[0].Length > 0,
+                    $"#2654 PAINT INVERSE [{lang}/{variant}]: the control needs a sheet without relations");
+                var lkey = lonely![0];
+                var llabel = lonely[1];
+                var gl0 = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                var lex0 = await ReadPaintedSpanAsync(page, gl0, gl0.ExampleMidY);
+                var lbot0 = await ReadPaintedSpanAsync(page, gl0, gl0.BottomRowY);
+
+                foreach (var (mutant, name) in new[] { (P2654PaintedRevertHeadCss, "5c961433"), (P2654PaintedRevertMasterCss, "master") })
+                {
+                    PaintedRects g; (int Left, int Right, int Width) ex, rel, bot;
+                    await page.EvaluateAsync(SetMutantStyleJs, mutant);
+                    try
+                    {
+                        await page.EvaluateAsync(P2654PaintedFocusJs, key);
+                        g = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                        ex = await ReadPaintedSpanAsync(page, g, g.ExampleMidY);
+                        rel = await ReadPaintedSpanAsync(page, g, g.RelationsMidY);
+                        bot = await ReadPaintedSpanAsync(page, g, g.BottomRowY);
+                        _output.WriteLine(
+                            $"[{lang}/{variant} INVERSE → {name}] '{label}' pk={key}: example {PaintedSpanText(ex)} | " +
+                            $"relations {PaintedSpanText(rel)} | under the frame {PaintedSpanText(bot)}");
+                    }
+                    finally
+                    {
+                        await page.EvaluateAsync(SetMutantStyleJs, "");
+                    }
+
+                    // The measure must SEE the defect: the example keeps its 1 % bleed, the band
+                    // under it falls back to the inner border edge — narrower on both sides.
+                    Assert.True(ex.Width >= 100,
+                        $"#2654 PAINT INVERSE [{lang}/{variant} → {name}] pk={key} '{label}': example span {PaintedSpanText(ex)}");
+                    Assert.True(ex.Width - rel.Width >= 3 && ex.Width - bot.Width >= 3,
+                        $"#2654 PAINT INVERSE control is GREEN [{lang}/{variant} → {name}] pk={key} '{label}': reverting to " +
+                        $"{name} left the white at the example's width — example {PaintedSpanText(ex)}, relations " +
+                        $"{PaintedSpanText(rel)}, under the frame {PaintedSpanText(bot)}");
+                    Assert.True(rel.Left - ex.Left >= 2 && ex.Right - rel.Right >= 2,
+                        $"#2654 PAINT INVERSE [{lang}/{variant} → {name}] pk={key} '{label}': the white must come back narrower " +
+                        $"on BOTH sides at the relations — example {PaintedSpanText(ex)}, relations {PaintedSpanText(rel)}");
+                    Assert.True(Math.Abs(rel.Width - bot.Width) <= 1,
+                        $"#2654 PAINT INVERSE [{lang}/{variant} → {name}] pk={key} '{label}': the cut is bounded by the border " +
+                        $"edge from the relations down — relations {PaintedSpanText(rel)}, under the frame {PaintedSpanText(bot)}");
+                }
+
+                // ... and neither mutant moves the sheet the rule leaves alone.
+                foreach (var (mutant, name) in new[] { (P2654PaintedRevertHeadCss, "5c961433"), (P2654PaintedRevertMasterCss, "master") })
+                {
+                    await page.EvaluateAsync(SetMutantStyleJs, mutant);
+                    try
+                    {
+                        await page.EvaluateAsync(P2654PaintedFocusJs, lkey);
+                        var gl = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                        var lex = await ReadPaintedSpanAsync(page, gl, gl.ExampleMidY);
+                        var lbot = await ReadPaintedSpanAsync(page, gl, gl.BottomRowY);
+                        _output.WriteLine(
+                            $"[{lang}/{variant} INVERSE → {name}] '{llabel}' pk={lkey} (no relation): example {PaintedSpanText(lex)} | " +
+                            $"bottom row {PaintedSpanText(lbot)}");
+                        Assert.True(lex.Left == lex0.Left && lex.Right == lex0.Right && lbot.Left == lbot0.Left && lbot.Right == lbot0.Right,
+                            $"#2654 PAINT INVERSE [{lang}/{variant} → {name}] '{llabel}' (no relation) moved: example " +
+                            $"{PaintedSpanText(lex)} vs {PaintedSpanText(lex0)}, bottom {PaintedSpanText(lbot)} vs {PaintedSpanText(lbot0)}");
+                    }
+                    finally
+                    {
+                        await page.EvaluateAsync(SetMutantStyleJs, "");
+                    }
                 }
             }
             finally
