@@ -21,11 +21,16 @@ function initAppMobius5({ domAttribute } : { domAttribute: string }) {
   submitButtom.addEventListener('click', async (event: Event) => {
     event.preventDefault();
 
+    // one send at a time: while disabled, a click cannot start a second request
+    if (submitButtom.disabled) return
+    submitButtom.setAttribute('disabled', '')
+
     const eventBtn = event.currentTarget as HTMLElement;
     addTrackingEvent('trackMobiusForm', 'mobius-form', eventBtn.innerText)
     
     var valid = validateForm(mobiusWrapper)
     if (!valid) {
+      submitButtom.removeAttribute('disabled')
       showAlert(mobiusWrapper, 'msgIncomplete')
       return
     }
@@ -34,8 +39,16 @@ function initAppMobius5({ domAttribute } : { domAttribute: string }) {
     console.log(formValues)
 
     if (requiresRecaptcha(mobiusWrapper)) {
-      let token = await getRecaptchaToken(mobiusWrapper)
-      if (!token) return showAlert(mobiusWrapper, 'msgRecap')
+      let token: any = null
+      try {
+        token = await getRecaptchaToken(mobiusWrapper)
+      } catch (error) {
+        if(debug) console.log('recaptcha error', error);
+      }
+      if (!token) {
+        submitButtom.removeAttribute('disabled')
+        return showAlert(mobiusWrapper, 'msgRecap')
+      }
   
       // set token for backend
       formValues.Recaptcha = token
@@ -53,28 +66,47 @@ function initAppMobius5({ domAttribute } : { domAttribute: string }) {
 
     let endpoint = (mobiusWrapper as HTMLElement).dataset.webservice // (should be "Form/ProcessForm" or a custom override)
 
-    sendForm(formValues, submitButtom, endpoint) 
-      .then((result: any) => {
-        // error
+    let sending: Promise<any>
+    try {
+      sending = sendForm(formValues, submitButtom, endpoint)
+    } catch (error) {
+      sending = Promise.reject(error)
+    }
+
+    sending.then(
+      (result: any) => {
+        // error response: the visitor may retry, so the button comes back
         if(!result.ok) {
           if(debug) console.log('error', result.status);
-    
+
           showAlert(mobiusWrapper, 'msgError')
           showConfigWarnings(mobiusWrapper, 'app-mobius5-config-warning')
           enableInputs(mobiusWrapper)
-    
+          submitButtom.removeAttribute('disabled')
+
           addTrackingEvent('trackMobiusForm', 'mobius-form', submitButtom.innerText)
           return
         }
-        
-        // success
+
+        // success: the button stays disabled — a second click would save the form twice
         if(debug) console.log('success', result.json())
         submitButtom.setAttribute("disabled", "")
-  
+
         showAlert(mobiusWrapper, 'msgOk')
         showConfigWarnings(mobiusWrapper, 'app-mobius5-config-warning')
         disableInputs(mobiusWrapper, false)
-  
+
+        addTrackingEvent('trackMobiusForm', 'mobius-form', submitButtom.innerText)
+      },
+      (error: any) => {
+        // no response at all (network failure, $2sxc error): same exit as an error response
+        if(debug) console.log('send failed', error);
+
+        showAlert(mobiusWrapper, 'msgError')
+        showConfigWarnings(mobiusWrapper, 'app-mobius5-config-warning')
+        enableInputs(mobiusWrapper)
+        submitButtom.removeAttribute('disabled')
+
         addTrackingEvent('trackMobiusForm', 'mobius-form', submitButtom.innerText)
       })
 

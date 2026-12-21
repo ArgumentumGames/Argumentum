@@ -18,6 +18,14 @@ Usage:
   python -I tools/458-eav-translate.py --apps 60,52 --limit 8 --dry-run
   python -I tools/458-eav-translate.py --only '<GUID>.*Content' --overwrite --langs en,ru \\
       --model gpt-5.6-sol --base https://api.openai.com/v1 --key-path .keys/openai-key.txt --out copy.csv
+  python -I tools/458-eav-translate.py --in docs/dnn-localization/page-descriptions.csv \\
+      --model gpt-5.6-sol --base https://api.openai.com/v1 --key-path .keys/openai-key.txt --out copy.csv
+
+Second input shape (#2586, P24-124): a registry whose rows carry `key`, `field`
+(always `Description`, which the allowlist below already admits) and the 8 language
+columns, without `app_id`/`content_type`/`entity_guid` — the page descriptions of
+`docs/dnn-localization/page-descriptions.csv`. `select()` and `site_terms_for()` read
+those columns with `.get`; only the `--dry-run` listing named them directly.
 
 Spend is printed per call and totalled (prices are the published per-MTok ones).
 
@@ -1618,7 +1626,11 @@ def main():
                 for lang, g in per_lang.items()))
     if a.dry_run or not todo:
         for r, missing in todo[:10]:
-            print(f"  {r['app_id']}/{r['content_type']}/{r['field']}: {r['fr'][:50]!r} -> {missing}")
+            # `.get`: a registry without app_id/content_type (the page descriptions of
+            # #2586, P24-124) is a legal `--in` for `select()`; this listing was the
+            # only place that named those two columns directly.
+            print(f"  {r.get('app_id') or '-'}/{r.get('content_type') or '-'}/{r['field']}: "
+                  f"{r['fr'][:50]!r} -> {missing}")
         return 0
 
     if a.model not in PRICES:
