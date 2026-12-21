@@ -536,7 +536,7 @@
 #        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
 #        Cable par P23-72 (#135). Mode isole (`-I`).
 #        Condition d execution documentee dans la docstring du fichier.
-#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 54 cas + 27 mutants
+#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 55 cas + 27 mutants
 #        + un rejeu du corpus reel (`--corpus`), `git` sur le chemin de recherche, aucun
 #        artefact. Prend l outil « proposition -> PR » (#2457, P24-78,
 #        tools/2457-p24-78-proposition-pr.py) par la LIGNE DE COMMANDE : code de sortie,
@@ -843,12 +843,14 @@ jobs:
     # Le 2026-12-20 (P24-133, 54 cas) : suite 24 s sous Windows, temoin de la population compris ;
     # batterie 286 s et rejeu 94 s, joues en meme temps (bornes hautes). Les deux cas couteux se
     # sautent sous la batterie, qui rejoue la suite 27 fois.
+    # Le 2026-12-21 (revue NanoClaw 6432634278, 55 cas) : un cas de plus (0,6 s, joue sous la
+    # batterie) ; suite 20,3 s, batterie 3 min 34 s (27 tues), rejeu 74 s, sous Windows.
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Proposition -> PR contract (#2457, P24-78)
-        # 54 cas std-lib, hors ligne ; 27 mutants joues par --mutants (etape suivante) ; rejeu
+        # 55 cas std-lib, hors ligne ; 27 mutants joues par --mutants (etape suivante) ; rejeu
         # du corpus reel par --corpus (etape d apres). Aucun CSV de donnees n'est ecrit : la
         # suite travaille sur des copies jetables, chacune versionnee dans un depot git jete --
         # `git diff --numstat` dit le compte que l outil annonce (#2578).

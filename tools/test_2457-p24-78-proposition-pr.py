@@ -184,6 +184,15 @@ SCENARII_FICTIF = (
     + 'g1,"Un","Une ligne","One","one line"\r\n'.encode()
     + 'g2,"Deux","Deux\r\nlignes","Two","two lines"\r\n'.encode()
 )
+# Scenarii SANS sa colonne de cle (`ScenarioGuid`, absente du corpus reel — plan P23-60) : la
+# branche « cle absente » de `_rejeu_jeu` — NON REJOUABLE, comptee sur la ligne du verdict
+# (revue NanoClaw 6432634278, P3-1). Un enregistrement multi-lignes y figure : sans la garde,
+# il serait rejoue a tort.
+SCENARII_SANS_CLE = (
+    "titre,contexte,title,context\r\n".encode()
+    + 'Un,"Une ligne",One,"one line"\r\n'.encode()
+    + 'Deux,"Deux\r\nlignes",Two,"two lines"\r\n'.encode()
+)
 
 
 class Base(unittest.TestCase):
@@ -1139,6 +1148,15 @@ class RejeuQuatreJeux(Base):
     # Les deux cas qu'un retrait de jeu de `JEUX_REJEU` doit allumer.
     LONGS = ("test_la_population_du_rejeu_est_les_quatre_jeux_du_modele",
              "test_jeu_fictif_virtues_et_scenarii_acceptent_une_proposition_multi_lignes")
+    # Le message que chaque cas doit rendre quand un jeu manque (revue NanoClaw 6432634278,
+    # P3-2) : `assertIn(saute, r.stderr)` etait satisfait par le traceback, la docstring ou le
+    # « Lists differ » du diff, sans que le message nomme le jeu. On exige le message lui-meme.
+    MESSAGES = {
+        "test_la_population_du_rejeu_est_les_quatre_jeux_du_modele":
+            "jeux jamais rejoues : ['{saute}']",
+        "test_jeu_fictif_virtues_et_scenarii_acceptent_une_proposition_multi_lignes":
+            "{saute} n'a pas ete rejoue",
+    }
 
     def test_la_population_du_rejeu_est_les_quatre_jeux_du_modele(self):
         """Sans sous-processus : `rejeu_corpus()` rejoue, dans l'ordre, Rules, Fallacies, Virtues,
@@ -1196,6 +1214,30 @@ class RejeuQuatreJeux(Base):
         self.assertEqual(self.read("Virtues"), VIRTUES_FICTIF)      # lus, jamais ecrits
         self.assertEqual(self.read("Scenarii"), SCENARII_FICTIF)
 
+    def test_jeu_sans_colonne_de_cle_est_nomme_non_rejouable(self):
+        """La branche « cle absente » de `_rejeu_jeu` (#2578, P24-133) : un jeu dont l'en-tete n'a
+        pas la colonne de cle n'est pas rejoue ; il est nomme NON REJOUABLE et compte sur la ligne
+        du verdict. La retirer laissait la suite verte et le corpus reel VERT — Scenarii n'y
+        compte aucun enregistrement multi-lignes (revue NanoClaw 6432634278, P3-1). Un jeu
+        rejouable (Fallacies, la fixture de `Base`) accompagne Scenarii : seul, un jeu non
+        rejouable ne rend que « aucun enregistrement ... (NON MESURE) », rc 1, sans verdict."""
+        if not GIT:
+            self.skipTest("git absent du chemin de recherche")
+        self.write("Scenarii", SCENARII_SANS_CLE)
+        tampon = io.StringIO()
+        with contextlib.redirect_stdout(tampon):
+            r = _rejeu_jeu("Scenarii", self.dir)
+            rc = rejeu_corpus(jeux=["Fallacies", "Scenarii"], racine=self.dir)
+        out = tampon.getvalue()
+        self.assertEqual(r, "cle-absente")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("REJEU CORPUS : VERT — ", out)
+        self.assertIn("Scenarii : NON REJOUABLE — la colonne de cle « ScenarioGuid » n'est pas "
+                      "dans l'en-tete", out)
+        self.assertIn("1 jeu(x) non rejouable(s), nomme(s) ci-dessus", out)
+        self.assertIn("Fallacies : 2 propositions, 2 ecrites", out)
+        self.assertEqual(self.read("Scenarii"), SCENARII_SANS_CLE)   # lu, jamais ecrit
+
     def test_temoin_un_jeu_saute_par_la_population_rougit(self):
         """Le temoin inverse de la population : une copie de cette suite ou `JEUX_REJEU` perd UN
         jeu doit rougir, et nommer le jeu saute — une fois sans Virtues, une fois sans Scenarii.
@@ -1221,7 +1263,11 @@ class RejeuQuatreJeux(Base):
                                    capture_output=True, text=True, encoding="utf-8")
                 self.assertNotEqual(r.returncode, 0, f"{saute} saute : {cas} reste vert")
                 self.assertIn("\nFAIL: " + cas, r.stderr)
-                self.assertIn(saute, r.stderr, f"{saute} saute : le jeu saute n'est pas nomme")
+                # Le cas a bien tourne (et non 0 cas sous un nom disparu), et son MESSAGE nomme
+                # le jeu saute — pas seulement le traceback, la docstring ou le diff.
+                self.assertIn("Ran 1 test", r.stderr, f"{saute} saute : {cas} n'a pas tourne")
+                self.assertIn(self.MESSAGES[cas].format(saute=saute), r.stderr,
+                              f"{saute} saute : le message de {cas} ne nomme pas le jeu saute")
 
 
 MUTANTS = [
