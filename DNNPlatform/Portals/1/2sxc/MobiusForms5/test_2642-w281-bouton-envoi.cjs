@@ -29,6 +29,10 @@
 //   node DNNPlatform/Portals/1/2sxc/MobiusForms5/test_2642-w281-bouton-envoi.cjs
 //
 // Sortie : 0 = BANC VERT, 1 = ROUGE.
+//
+// Le DOM factice et le montage (`mountApp`) sont aussi requis par le banc W2-84
+// (`test_2642-w284-formulaire-utilisable-apres-erreur.cjs`) : ce fichier ne lance son bilan
+// que lorsqu'il est le programme principal.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -42,6 +46,7 @@ const SOURCE_TS = path.join(APP, 'src', 'ts', 'index.ts');
 const DOM_ATTRIBUTE = 'mobius-600';
 const ENDPOINT = 'app/auto/Edition/api/Form/ProcessForm?workflowId=ContactDefault';
 const MESSAGE = 'Bonjour, je souhaite commander deux jeux.';
+const ALERT_IDS = ['msgIncomplete', 'msgRecap', 'msgError', 'msgSending', 'msgOk'];
 
 const bundleText = fs.readFileSync(BUNDLE_LIVE, 'utf8');
 
@@ -181,8 +186,10 @@ function mountApp(text, options = {}) {
   const form = new Element('form');
   const wrapper = new Element('div', { class: DOM_ATTRIBUTE, 'data-webservice': ENDPOINT });
 
+  // options.alerts : the alert ids the template carries (default: all five) — the W2-84 bench
+  // mounts templates that lack one of them.
   const alerts = {};
-  for (const id of ['msgIncomplete', 'msgRecap', 'msgError', 'msgSending', 'msgOk']) {
+  for (const id of (options.alerts || ALERT_IDS)) {
     const alert = wrapper.appendChild(new Element('div', { id, class: 'alert app-mobius5-message' }));
     alert.style.display = 'none';
     alerts[id] = alert;
@@ -190,6 +197,14 @@ function mountApp(text, options = {}) {
   const input = wrapper.appendChild(new Element('input', { name: 'Message', id: 'Message', type: 'text' }));
   input.value = options.requiredEmpty ? '' : MESSAGE;
   if (options.requiredEmpty) input.setAttribute('data-pristine-required', '');
+  // options.file : a file field carrying one file (W2-84)
+  let fileInput = null;
+  if (options.file) {
+    const name = options.file.name || 'piece.pdf';
+    fileInput = wrapper.appendChild(new Element('input', { name: 'Piece', id: 'Piece', type: 'file' }));
+    fileInput.value = `C:\\fakepath\\${name}`;
+    fileInput.files = [{ name }];
+  }
   if (options.recaptcha) wrapper.appendChild(new Element('div', { class: 'recaptcha', 'data-sitekey': 'cle-de-site-factice' }));
   const warning = wrapper.appendChild(new Element('div', { 'app-mobius5-config-warning': '' }));
   warning.style.display = 'none';
@@ -201,7 +216,11 @@ function mountApp(text, options = {}) {
     getElementsByTagName: tag => (String(tag).toLowerCase() === 'form' ? [form] : []),
     querySelectorAll: selector => (selector === `[${DOM_ATTRIBUTE}]` ? [wrapper] : []),
     createElement: tag => new Element(tag),
-    dispatchEvent: event => { tracking.push(event); return true; },
+    dispatchEvent: event => {
+      if (options.trackingThrows) throw new Error('suivi indisponible');
+      tracking.push(event);
+      return true;
+    },
   };
   const window = {};
   const fetchCtl = { calls: [], behavior: null };
@@ -225,6 +244,21 @@ function mountApp(text, options = {}) {
     execute: (sitekey, opts) => { recaptcha.calls.push({ sitekey, opts }); return recaptcha.behavior(); },
   };
 
+  // File reading stub (W2-84): the event a real FileReader fires is chosen by fileReaderCtl.behavior —
+  // 'load' (default), 'error' or 'abort'. options.noFileReader leaves the global out of the context.
+  const fileReaderCtl = { calls: 0, behavior: options.fileRead || 'load' };
+  class FileReaderStub {
+    constructor() { this.result = null; this.error = null; this.onload = null; this.onerror = null; this.onabort = null; }
+    readAsDataURL(file) {
+      fileReaderCtl.calls += 1;
+      const behavior = fileReaderCtl.behavior;
+      setImmediate(() => {
+        if (behavior === 'error') { this.error = new Error('lecture refusee'); if (this.onerror) this.onerror({ target: this }); }
+        else if (behavior === 'abort') { if (this.onabort) this.onabort({ target: this }); }
+        else { this.result = 'data:application/pdf;base64,UElFQ0U='; if (this.onload) this.onload({ target: this }); }
+      });
+    }
+  }
   const context = vm.createContext({
     window, document, console: { log: () => {} },
     HTMLElement: Element,
@@ -232,11 +266,12 @@ function mountApp(text, options = {}) {
     CustomEvent: class CustomEvent { constructor(type, opts) { this.type = type; this.detail = opts && opts.detail; } },
     $2sxc, grecaptcha,
   });
+  if (!options.noFileReader) context.FileReader = FileReaderStub;
   vm.runInContext(text, context, { filename: 'scripts.min.js' });
   window.appMobius5.init({ domAttribute: DOM_ATTRIBUTE });
 
   return {
-    wrapper, button, alerts, input, warning, tracking, fetchCtl, recaptcha, context,
+    wrapper, button, alerts, input, fileInput, fileReaderCtl, warning, tracking, fetchCtl, recaptcha, context,
     setSxcThrows(error) { sxcThrows = error; },
     click() { button.dispatch('click'); },
     async settle(rounds = 4) { for (let i = 0; i < rounds; i++) await new Promise(resolve => setImmediate(resolve)); },
@@ -399,8 +434,8 @@ function checkSourceContract() {
   const count = needle => src.split(needle).length - 1;
   assert.equal(count('if (submitButtom.disabled) return'), 1, 'garde disabled a l entree du gestionnaire');
   assert.equal(count("submitButtom.setAttribute('disabled', '')"), 1, 'desactivation a l entree');
-  assert.equal(count("submitButtom.removeAttribute('disabled')"), 4,
-    'quatre rendus : validation, recaptcha, reponse en erreur, rejet');
+  assert.equal(count("submitButtom.removeAttribute('disabled')"), 5,
+    'cinq rendus : validation, recaptcha, reponse en erreur, rejet, catch externe (W2-84)');
   assert.equal(count('submitButtom.setAttribute("disabled", "")'), 1, 'succes : le bouton reste desactive');
   const handler = src.indexOf("submitButtom.addEventListener('click'");
   const disable = src.indexOf("submitButtom.setAttribute('disabled', '')");
@@ -416,68 +451,66 @@ function checkBundleContract() {
   assert.ok(fs.existsSync(BUNDLE_LIVE + '.map'), 'scripts.min.js.map livre a cote du bundle');
   assert.ok(fs.existsSync(BUNDLE_STAGING + '.map'), 'scripts.min.js.map livre cote staging');
   const text = live.toString('utf8');
-  assert.equal(text.split('removeAttribute("disabled")').length - 1, 4,
-    'le bundle porte les quatre rendus du bouton');
+  assert.equal(text.split('removeAttribute("disabled")').length - 1, 6,
+    'le bundle porte six retraits : les cinq rendus du bouton, et celui des champs (enableInputs, W2-84)');
   assert.equal(text.split('setAttribute("disabled","")').length - 1, 2,
     'le bundle porte la desactivation a l entree et au succes');
 }
 
 // ------------------------------------------------------------------------------- mutants
 
+// Ancres re-mesurees sur le bundle du grain W2-84 (#2642, rebuild du 21/12/2026) : le texte minifie
+// a change avec le catch externe, la garde d'alerte et enableInputs. Le mutant
+// « sans-catch-exception-sendform » est retire : le try/catch interne autour de sendForm a ete
+// supprime (W2-84), le catch externe du gestionnaire couvre l'exception synchrone — meme sortie.
 const MUTANTS = [
   {
     name: 'sans-desactivation-entree',
-    from: '(i.setAttribute("disabled",""),t=e.currentTarget,',
-    to: '(t=e.currentTarget,',
+    from: 'i.setAttribute("disabled",""),r.label=1;',
+    to: 'r.label=1;',
     scenario: scenarioSucces,
   },
   {
     name: 'sans-garde-disabled',
-    from: 'i.disabled?[2]:',
-    to: '!1?[2]:',
+    from: 'if(e.preventDefault(),i.disabled)return[2];',
+    to: 'if(e.preventDefault(),!1)return[2];',
     scenario: scenarioSucces,
   },
   {
     name: 'reactive-apres-succes',
-    from: 'console.log("success",e.json()),i.setAttribute("disabled","")',
-    to: 'console.log("success",e.json()),i.removeAttribute("disabled")',
+    from: 'r.setAttribute("disabled","");try{',
+    to: 'r.removeAttribute("disabled");try{',
     scenario: scenarioSucces,
   },
   {
     name: 'sans-rendu-sur-reponse-en-erreur',
-    from: 'i.removeAttribute("disabled"),void(0,f.addTrackingEvent)',
-    to: 'void(0,f.addTrackingEvent)',
+    from: 'r.removeAttribute("disabled"),(0,u.showAlert)(t,"msgError"),(0,u.showConfigWarnings)(t,"app-mobius5-config-warning"),void(0,f.addTrackingEvent)',
+    to: '(0,u.showAlert)(t,"msgError"),(0,u.showConfigWarnings)(t,"app-mobius5-config-warning"),void(0,f.addTrackingEvent)',
     scenario: scenarioErreurReponse,
   },
   {
     name: 'sans-rendu-sur-validation-echouee',
-    from: '(i.removeAttribute("disabled"),(0,u.showAlert)(n,"msgIncomplete")',
-    to: '((0,u.showAlert)(n,"msgIncomplete")',
+    from: '(r.removeAttribute("disabled"),(0,u.showAlert)(t,"msgIncomplete"),[2])',
+    to: '((0,u.showAlert)(t,"msgIncomplete"),[2])',
     scenario: scenarioValidation,
   },
   {
     name: 'sans-rendu-sans-jeton-recaptcha',
-    from: 'i.removeAttribute("disabled"),[2,(0,u.showAlert)(n,"msgRecap")]',
-    to: '[2,(0,u.showAlert)(n,"msgRecap")]',
+    from: 'r.removeAttribute("disabled"),[2,(0,u.showAlert)(t,"msgRecap")]',
+    to: '[2,(0,u.showAlert)(t,"msgRecap")]',
     scenario: scenarioRecaptchaSansJeton,
   },
   {
     name: 'sans-catch-recaptcha',
-    from: 'o.trys.push([2,4,,5]),[4,(0,c.getRecaptchaToken)(n)];case 3:return a=o.sent(),[3,5];case 4:return s=o.sent(),console.log("recaptcha error",s),[3,5];case 5:if(!a)return',
-    to: '[4,(0,c.getRecaptchaToken)(n)];case 3:return a=o.sent(),[3,5];case 5:if(!a)return',
+    from: 's.trys.push([2,4,,5]),[4,(0,c.getRecaptchaToken)(t)];case 3:return o=s.sent(),[3,5];case 4:return a=s.sent(),console.log("recaptcha error",a),[3,5];case 5:if(!o)return',
+    to: '[4,(0,c.getRecaptchaToken)(t)];case 3:return o=s.sent(),[3,5];case 5:if(!o)return',
     scenario: scenarioRecaptchaRejette,
   },
   {
     name: 'sans-rendu-sur-rejet-reseau',
-    from: 'i.removeAttribute("disabled"),(0,f.addTrackingEvent)',
-    to: '(0,f.addTrackingEvent)',
+    from: 'r.removeAttribute("disabled"),(0,u.showAlert)(t,"msgError"),(0,u.showConfigWarnings)(t,"app-mobius5-config-warning"),(0,f.addTrackingEvent)',
+    to: '(0,u.showAlert)(t,"msgError"),(0,u.showConfigWarnings)(t,"app-mobius5-config-warning"),(0,f.addTrackingEvent)',
     scenario: scenarioRejetReseau,
-  },
-  {
-    name: 'sans-catch-exception-sendform',
-    from: 'try{m=(0,l.sendForm)(r,i,d)}catch(e){m=Promise.reject(e)}return m.then(',
-    to: 'return (0,l.sendForm)(r,i,d).then(',
-    scenario: scenarioSendFormJette,
   },
 ];
 
@@ -541,7 +574,11 @@ async function main() {
   process.exit(failures.length ? 1 : 0);
 }
 
-main().catch(error => {
-  console.log(`ROUGE banc: ${error && error.stack ? error.stack : error}`);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(error => {
+    console.log(`ROUGE banc: ${error && error.stack ? error.stack : error}`);
+    process.exit(1);
+  });
+} else {
+  module.exports = { Element, ClassList, mountApp, deferred, DOM_ATTRIBUTE, ENDPOINT, MESSAGE, ALERT_IDS };
+}

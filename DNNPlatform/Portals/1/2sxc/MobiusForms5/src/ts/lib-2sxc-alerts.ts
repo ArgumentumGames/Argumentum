@@ -10,7 +10,11 @@
 // .alert class needs to be included in alert message
 export function showAlert(wrapper: Element, responseMessageElement: string) {
   wrapper.querySelectorAll('.alert').forEach((elem: HTMLElement) => elem.style.display = 'none');
-  if (responseMessageElement !== '') (wrapper.querySelector(`#${responseMessageElement}`) as HTMLElement).style.display = 'block';
+  if (responseMessageElement !== '') {
+    // W2-84 (#2642): the template may not carry this alert element — show nothing instead of throwing
+    const message = wrapper.querySelector(`#${responseMessageElement}`) as HTMLElement;
+    if (message) message.style.display = 'block';
+  }
 }
 
 export function showConfigWarnings(wrapper: Element, attribute: string) {
