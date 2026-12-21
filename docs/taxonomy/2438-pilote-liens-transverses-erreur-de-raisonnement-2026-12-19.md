@@ -1,6 +1,6 @@
 # #2438 — pilote de requalification des liens transverses : la famille « Erreur de raisonnement »
 
-**Issue :** [#2438](https://github.com/ArgumentumGames/Argumentum/issues/2438) · **Lane :** po-2024 · **Date :** 2026-12-19
+**Issue :** [#2438](https://github.com/ArgumentumGames/Argumentum/issues/2438) · **Lane :** po-2024 · **Date :** 2026-12-19 · **Révision :** 2026-12-21 (§9)
 **Base mesurée :** `master` `c3b5ab2a` · **Statut :** proposition en lecture seule — **aucune cellule du CSV n'est modifiée par ce dossier**.
 
 Ce dossier est le **second pilote** de #2438, demandé à la lane par l'ordre du pool
@@ -135,18 +135,21 @@ verdicts qui suivent, et les deux premiers sont **mesurés dans le code** :
 
 La grille de l'issue offre six verdicts — garder ; changer le verbe ; remonter la cible ;
 descendre la cible ; remonter ou descendre la source ; retirer — et le septième validé le 06/12,
-**inverser le sens**. Sur 29 liens, ce pilote emploie quatre d'entre eux : **garder** (10),
-**changer le verbe** (4), **descendre la cible** (2), **retirer** (13). Trois verdicts restent
+**inverser le sens**. Sur 29 liens, ce pilote emploie quatre d'entre eux : **garder** (11),
+**changer le verbe** (3), **descendre la cible** (2), **retirer** (13). Trois verdicts restent
 inutilisés — remonter la cible, remonter ou descendre la source, inverser le sens — et trois
 verbes ne sont le verbe d'origine d'aucun lien de la famille (`précède`, `dénonce`, `reflète`).
 
 **Quatre rencontres**, à valider avec les verdicts :
 
-1. **Deux verdicts sur un même lien (04, 08).** La cible stockée est un ancêtre large du nœud
-   qui porte le mécanisme de la source, et le verbe stocké (`est apparenté à`) dit moins que les
-   deux définitions ne permettent (`reflète`). Descendre la cible seule laisserait un verbe
-   faible ; changer le verbe seul mettrait `reflète` sur une paire qui n'est pas un miroir. Ce
-   pilote écrit les deux, et compte chaque lien une fois, sous « descendre la cible ».
+1. **Une cible large, et le verbe qui la lie (04, 08).** La cible stockée est un ancêtre large du
+   nœud qui porte le mécanisme de la source ; descendre la cible est le même geste sur les deux
+   liens. Le verbe, lui, se décide séparément, par l'épreuve de `reflète` : sur le n° 08, la
+   descendante dit la même inférence que la source — le verbe devient `reflète` ; sur le n° 04,
+   la descendante ajoute un sens que sa sœur contredit — le verbe reste `est apparenté à`
+   (§9.2).
+   Le 19/12, les deux liens portaient « descendre la cible, changer → reflète » ; la
+   contre-lecture a fait tomber le second `reflète`.
 2. **Deux verbes, une même épreuve (12).** L'épreuve de `reflète` est une substitution ; sur deux
    énoncés quantifiés, la substitution qui établirait `reflète` est *P* → non-*P*, c'est-à-dire
    l'axe même de `inverse`. Ici le code tranche : les deux nœuds sont frères, `reflète` y est
@@ -174,10 +177,10 @@ une autre cible, la colonne « cible » montre la cible **stockée** et la raiso
 | 01 | Pétition de principe analogique (4.1.1.4) | `Leverages` | Argument circulaire (4.1.1.1) | **garder** | frères, verbe dirigé ; l'analogie « suppose déjà la conclusion que vous cherchez à démontrer » : c'est le cercle même, où « chaque argument repose sur l’acceptation préalable de la conclusion » ; la cible existe sans l'analogie, l'inverse non. |
 | 02 | Soutien infondé (4.1.1.5) | `IsRelatedTo` | Argument sorti de nulle part (1.1.3.5) | **garder** | expliquer « un phénomène dont l’existence n’est pas prouvée » et défendre « une proposition sans fondement » par « des arguments inventés de toutes pièces » relèvent d'un même défaut, la thèse qui devance sa preuve ; aucun verbe plus précis ne s'énonce avec une raison. |
 | 03 | Sophisme de Spider-Man (4.1.2.2.1) | `IsRelatedTo` | Preuve anecdotique (1.1.2.1) | **garder** | les deux étendent la valeur d'une part à un tout, mais la source va de la partie au tout — « un élément d’une histoire est vrai, toute l’histoire l’est aussi » — et la cible du cas à la règle — « un événement isolé, qui ne suffit pas à démontrer une règle générale » ; deux schémas, `reflète` échoue, la parenté est le résidu exact. |
-| 04 | Sophisme du joueur (4.1.2.6) | `IsRelatedTo` | Sophisme de la ruine du joueur (3.2.2.3) | **descendre la cible, changer → reflète** | la cible stockée parle du « risque de perte totale à long terme », que la source ne dit pas ; son mécanisme est « une suite d’événements sans tenir compte de leur indépendance aléatoire », qui est celui de la descendante directe `3.2.2.3.2` **Erreur du parieur** — « des écarts statistiques vont forcément se compenser lors de futurs événements aléatoires ». Les deux nœuds portent le même titre anglais, “Gambler's fallacy”. Rencontre 1 (§4). |
+| 04 | Sophisme du joueur (4.1.2.6) | `IsRelatedTo` | Sophisme de la ruine du joueur (3.2.2.3) | **descendre la cible vers `3.2.2.3.2`, garder `est apparenté à`** | la cible stockée parle du « risque de perte totale à long terme », que la source ne dit pas ; la descendante directe `3.2.2.3.2` **Erreur du parieur** porte le mécanisme de la source — « une suite d’événements sans tenir compte de leur indépendance aléatoire » — en un sens seulement : « des écarts statistiques vont forcément se compenser lors de futurs événements aléatoires ». `reflète` échoue : la source est le genre, qui ne dit pas le sens que la cible ajoute — la sœur de celle-ci, `3.2.2.3.1` **Main chaude**, satisfait la source au même titre et dit le contraire ; les deux ne sont pas substituables (§9.2). Rencontre 1 (§4). Révisé le 2026-12-21. |
 | 05 | Effet Pangloss (4.1.2.7) | `Leverages` | Affirmation du conséquent (4.1.2.1) | **garder** | frères, verbe dirigé ; expliquer « un événement fortuit comme s’il avait une cause significative », c'est faire ce que dit la cible : « déduisez une cause à partir de son effet, sans tenir compte des autres causes possibles ». La cible est le levier ; elle existe sans l'effet Pangloss. |
 | 06 | Transposition impropre (4.2.1.1) | `Leverages` | L’un n’empêche pas l’autre (4.2.1.3) | **retirer** | frères ; nier « la conséquence d’une déduction logique » en niant « une condition suffisante » ne repose pas sur le fait de « traitez à tort deux propositions comme incompatibles » : deux erreurs de la logique propositionnelle, aucun levier de l'autre ; et les verbes de ressemblance sont interdits entre frères. |
-| 07 | Déni de conjonction (4.2.1.3.2) | `Inverts` | Affirmation d’une disjonction (4.2.1.3.1) | **garder** | axe unique, la coexistence des deux propositions : la source oublie « que les deux peuvent l’être » (fausses ensemble), la cible nie qu'« elles pourraient coexister » (vraies ensemble) ; pôles opposés, deux moitiés du parent `4.2.1.3`. |
+| 07 | Déni de conjonction (4.2.1.3.2) | `Inverts` | Affirmation d’une disjonction (4.2.1.3.1) | **garder** | axe unique, ce que les deux propositions peuvent être ensemble : la cible nie qu'elles soient vraies ensemble (« deux options sont mutuellement exclusives alors qu’elles pourraient coexister »), la source oublie qu'elles peuvent être fausses ensemble (« en oubliant que les deux peuvent l’être ») ; pôles opposés, deux moitiés du parent `4.2.1.3` ; remplacer chaque proposition par sa négation échange l'une et l'autre (§9.1). |
 | 08 | Preuve par l’exemple (4.2.2.1.1) | `IsRelatedTo` | Argument bâclé (1.1) | **descendre la cible, changer → reflète** | la cible stockée dit moins que la source — « à partir d’impressions ou d’anecdotes, sans preuve solide » — ; sa descendante `1.1.2.1` **Preuve anecdotique** dit la même inférence : « s’appuie sur un exemple ou quelques cas particuliers pour conclure à une règle générale » contre « un événement isolé, qui ne suffit pas à démontrer une règle générale ». Rencontre 1 (§4). |
 | 09 | Suppression du quantificateur (4.2.2.1.3) | `Allows` | Sophisme existentiel (4.2.2.1.4) | **retirer** | frères ; « omettez de préciser le quantificateur concerné » n'ouvre pas la possibilité de supposer « qu’il existe des éléments dans l’ensemble » : la réciproque n'est pas fausse — l'existence peut être présupposée, quantificateur explicite ou non — et la source ne dit rien de l'existence ; verbes de ressemblance interdits entre frères. Rencontre 4 (§4). |
 | 10 | Suppression du quantificateur (4.2.2.1.3) | `IsRelatedTo` | Glissement du quantificateur (5.3.1.2.1) | **garder** | deux défauts du quantificateur, de mécanismes distincts — « omettez de préciser le quantificateur concerné » contre « modifiez le sens d’une phrase en déplaçant les quantificateurs » ; ni levier, ni permission, ni schéma commun : la parenté est le résidu exact. |
@@ -188,7 +191,7 @@ une autre cible, la colonne « cible » montre la cible **stockée** et la raiso
 | 15 | Contraste injustifié (4.2.2.2.7) | `Opposes` | Sous-contraire illicite (4.2.2.2.4) | **changer → inverse** | réciproque de 13, même paire : de « quelques éléments ont une propriété », la source conclut « il existe nécessairement des ’autres’ qui ne le sont pas », la cible « tous l’ont ». |
 | 16 | Rationalisation (4.3.1.1.2) | `Leverages` | Donner de mauvaises raisons (4.3.1.1.4) | **retirer** | frères ; « des justifications peu sincères pour rendre une affirmation acceptable » ne repose pas sur « des arguments qui prouvent en réalité un point différent » : le défaut de la source est la sincérité, celui de la cible la pertinence ; l'épreuve de `exploite` échoue et les verbes de ressemblance sont interdits entre frères. |
 | 17 | Hypothèse farfelue (4.3.1.1.2.1) | `Leverages` | Hypothèse farfelue (1.1.3.3.1) | **retirer** | même titre et définition identique mot pour mot à deux positions — « des explications invraisemblables sans avoir écarté les hypothèses plus probables » ; un sophisme n'exploite pas sa propre copie. Grain nommé : confluence (§6.4 A). |
-| 18 | Familiarité étonnante (4.3.1.1.2.1.1) | `IsRelatedTo` | Familiarité inexpliquée (1.1.3.3.1.1) | **changer → reflète** | même schéma, une information que le locuteur ne devrait pas avoir : « des informations qui semblent impossibles à obtenir » contre « des informations que, d’après vos propres déclarations, vous n’êtes pas censé détenir » ; substituer l'une à l'autre ne change pas la forme de l'erreur. Hors hiérarchie l'un de l'autre : `reflète` passe le contrôle du code. |
+| 18 | Familiarité étonnante (4.3.1.1.2.1.1) | `IsRelatedTo` | Familiarité inexpliquée (1.1.3.3.1.1) | **garder** | même famille de mécanisme, une information avancée alors que son accès est exclu — mais par deux critères dont aucun ne remplace l'autre : la source l'exclut en général (« des informations qui semblent impossibles à obtenir »), la cible par les dires du locuteur (« d’après vos propres déclarations, vous n’êtes pas censé détenir ») ; `reflète` échoue, la substitution ne conserve pas la forme de l'erreur (§9.2). Hors hiérarchie l'un de l'autre : `est apparenté à` passe le contrôle du code. Révisé le 2026-12-21. |
 | 19 | Donner de mauvaises raisons (4.3.1.1.4) | `IsRelatedTo` | Argument des mauvaises raisons (1.3.2) | **retirer** | la ressemblance est dans le nom seul : la source défend une thèse par des arguments « qui prouvent en réalité un point différent », la cible rejette une position sur le soupçon que « le raisonnement ou les intentions de son auteur sont douteux » ; ni levier, ni permission, ni mécanisme commun. |
 | 20 | Analyse défaillante (4.3.1.1.4.1) | `Leverages` | Analyse défaillante (1.3.2.1.1) | **retirer** | même titre et définition identique mot pour mot à deux positions — « un phénomène n’existe pas simplement parce que l’explication théorique proposée est incorrecte ou insuffisante » ; copie. Grain nommé : confluence (§6.4 B). |
 | 21 | Acte de foi (4.3.1.3) | `Leverages` | Acte de foi (1.1.1.3) | **retirer** | même titre, définition à un mot près : « accepter une affirmation sans raison ni explication logique » contre « accepter une affirmation sans fournir de raison ni d’explication logique » ; un sophisme n'exploite pas sa paraphrase. Grain nommé : confluence (§6.4 A). |
@@ -209,14 +212,14 @@ une autre cible, la colonne « cible » montre la cible **stockée** et la raiso
 
 | verdict | liens | part (arrondie) | n° |
 |---|---:|---:|---|
-| garder | 10 | 34 % | 01, 02, 03, 05, 07, 10, 11, 22, 28, 29 |
+| garder | 11 | 38 % | 01, 02, 03, 05, 07, 10, 11, 18, 22, 28, 29 |
 | retirer | 13 | 45 % | 06, 09, 14, 16, 17, 19, 20, 21, 23, 24, 25, 26, 27 |
-| changer le verbe | 4 | 14 % | 12, 13, 15 (→ `inverse`), 18 (→ `reflète`) |
-| descendre la cible | 2 | 7 % | 04, 08 (verbe → `reflète` aussi) |
+| changer le verbe | 3 | 10 % | 12, 13, 15 (→ `inverse`) |
+| descendre la cible | 2 | 7 % | 04 (le verbe ne change pas), 08 (verbe → `reflète`) |
 | **total** | **29** | **100 %** | |
 
 Par verbe d'origine (**dérivé** de la table du §5) : `Leverages` 12 (4 garder, 8 retirer) ;
-`IsRelatedTo` 8 (3 garder, 2 retirer, 2 descendre la cible, 1 → `reflète`) ; `Inverts` 4
+`IsRelatedTo` 8 (4 garder, 2 retirer, 2 descendre la cible) ; `Inverts` 4
 (3 garder, 1 retirer) ; `Allows` 2 (2 retirer) ; `Opposes` 3 (3 → `inverse`).
 
 Trois écarts avec le premier pilote (ses comptes, §6.1, avant arbitrage) : **aucun `permet` ne
@@ -283,7 +286,8 @@ stocké au même verbe (**mesuré**).
 
 - le verdict 13 et le verdict 15 changent le verbe **chacun sur sa cellule** : deux cellules,
   une seule paire ;
-- les verdicts 12 et 18, et le nouveau verbe de 04 et 08, n'ont qu'une cellule à toucher ;
+- le verdict 12 et le nouveau verbe de 08 n'ont qu'une cellule à toucher ; la descente de 04
+  aussi — le verbe ne change pas, une cible remplace l'autre dans la même cellule ;
 - aucune des deux nouvelles cibles (`3.2.2.3.2`, `1.1.2.1`) ne déclare de lien vers la famille
   4 (**mesuré**) : les nouvelles paires n'ont pas de second côté à harmoniser ;
 - des 30 liens entrants, trois joignent deux nœuds de même titre — `2.1.1.2` → `4.1.1`,
@@ -314,13 +318,15 @@ nœuds n'est une carte (**mesuré**) :
 |---|---|---|
 | `4.3.1.1.2` Rationalisation | `1.1.3.3` Rationalisation | identiques |
 | `4.3.1.1.2.1` Hypothèse farfelue | `1.1.3.3.1` Hypothèse farfelue | identiques |
-| `4.3.1.1.2.1.1` Familiarité étonnante | `1.1.3.3.1.1` Familiarité inexpliquée | différentes (une paraphrase) |
+| `4.3.1.1.2.1.1` Familiarité étonnante | `1.1.3.3.1.1` Familiarité inexpliquée | différentes (deux critères, §9.2) |
 
 Même forme, un niveau plus bas, pour `4.3.1.1.4.1` **Analyse défaillante**, copie de
 `1.3.2.1.1` — mais sous deux têtes aux définitions différentes (`4.3.1.1.4` *Donner de mauvaises
-raisons*, `1.3.2` *Argument des mauvaises raisons* : le retrait 19). Les retraits 17 et 20 et le
-changement 18 sont le **symptôme** ; la duplication est la **cause**. Retirer les liens est juste
-dans tous les cas ; dire laquelle des deux positions doit rester n'appartient pas à ce dossier.
+raisons*, `1.3.2` *Argument des mauvaises raisons* : le retrait 19). Les retraits 17 et 20 sont le
+**symptôme** ; la duplication est la **cause**. Au troisième niveau, les deux feuilles portent des
+définitions différentes : le lien 18 entre elles tient, en `est apparenté à` (§9.2). Retirer les
+liens est juste dans tous les cas ; dire laquelle des deux positions doit rester n'appartient pas
+à ce dossier.
 
 **C. Trois des cinq nœuds de la branche `4.2.2.2` disent la même inférence.** La branche
 *Inférence immédiate erronée* porte sept enfants ; aucun n'est une carte (**mesuré**), et les
@@ -342,24 +348,25 @@ constat de taxonomie, pour l'owner ; ce dossier ne propose ni nom ni définition
 
 **D. Deux libellés anglais à relire par le chantier de la traduction** (**mesuré**, colonne
 `text_en`) : `4.1.2.6` *Sophisme du joueur* et `3.2.2.3.2` *Erreur du parieur* portent le même
-titre anglais, “Gambler's fallacy”, alors que leurs titres français diffèrent — ce qui appuie le
-verdict 04 ; `4.3.1.5` *Sophisme du faisceau d’indices* porte “Beam search”.
+titre anglais, “Gambler's fallacy”, alors que leurs titres français diffèrent — le titre anglais
+nomme la descendante que retient le verdict 04 ; il n'établit pas l'équivalence des deux
+définitions (§9.2) ; `4.3.1.5` *Sophisme du faisceau d’indices* porte “Beam search”.
 
 ---
 
 ## 7. Ce qui bouge avec la couche, et dans quel ordre
 
 1. **L'owner arbitre** : les 29 verdicts, et les quatre rencontres du §4 — en particulier la
-   première (deux verdicts sur un lien) et la quatrième (les deux `permet`), qui sont des
-   lectures, non des certitudes.
+   première (une cible large : descendre, et à quelle condition changer le verbe) et la
+   quatrième (les deux `permet`), qui sont des lectures, non des certitudes.
 2. **Une famille par PR** corrige le CSV, cellule par cellule, BOM et CRLF intacts ;
    `git diff --numstat` montre le nombre de lignes changées, rien de plus (`AGENTS.md` §4). Cette
-   famille demande **18 lignes touchées** (**dérivé** de la table du §5 : 12 lignes de retrait,
-   4 de changement de verbe, 2 de descente de cible). Per #458, cette PR CSV **n'ouvre pas**
+   famille demande **17 lignes touchées** (**dérivé** de la table du §5 : 12 lignes de retrait,
+   3 de changement de verbe, 2 de descente de cible). Per #458, cette PR CSV **n'ouvre pas**
    pendant que P23-105 tourne (une seule PR ouverte par CSV de dataset).
 3. **Si les 29 verdicts étaient appliqués tels quels** (**dérivé**) : la couche passerait de 568
-   à **555** liens — `Leverages` 314 → 306, `Allows` 60 → 58, `IsRelatedTo` 87 → 82,
-   `Opposes` 25 → 22, `Inverts` 41 → 43, `Mirrors` 1 → 4.
+   à **555** liens — `Leverages` 314 → 306, `Allows` 60 → 58, `IsRelatedTo` 87 → 84,
+   `Opposes` 25 → 22, `Inverts` 41 → 43, `Mirrors` 1 → 2.
 4. **Les second référents suivent le CSV**, jamais l'inverse :
    - `CrossLinkArrowCountTests` : les cartes livrées et leurs wrappers doivent porter
      **exactement** le compte du corpus — la PR CSV rougit jusqu'à la régénération (FreeMind,
@@ -369,7 +376,8 @@ verdict 04 ; `4.3.1.5` *Sophisme du faisceau d’indices* porte “Beam search�
      frères, ce que les verdicts respectent ;
    - `docs/ontology/argumentum.owl` : à régénérer par `--generate-owl` sur la couche finale ;
    - la production sert ses propres copies : recopie par web2 à la fin.
-5. **La contre-lecture** de po-2023 relit la **source**, pas ce dossier.
+5. **La contre-lecture** de po-2023 relit la **source**, pas ce dossier. Faite le 20/12 (§9) :
+   trois réserves — deux verdicts révisés, un maintenu.
 
 ---
 
@@ -381,14 +389,142 @@ verdict 04 ; `4.3.1.5` *Sophisme du faisceau d’indices* porte “Beam search�
   entrants** de celle-ci sont portés par elles (27) ou par la famille du premier pilote (3), et
   seront relus par leur autre extrémité.
 - **La lecture est française** (`text_fr`, `desc_fr`) : les huit colonnes de langue ne sont pas
-  relues, hors le constat D sur `text_en`.
+  relues, hors le constat D sur `text_en` et les huit colonnes `desc_*` du n° 07 (§9.1).
 - **La table de vérité du §6.4 C est une lecture outillée, pas une mesure de la couche** :
   calculée est l'identité des formules transcrites ; que la transcription dise la définition est
   un jugement.
 - **Aucun rendu n'est vérifié** : ce dossier ne dit pas ce que la carte dessine, seulement ce
   que la couche affirme.
 - **Le jugement sémantique est celui d'une lane** : il est fait pour être contredit par la
-  contre-lecture, lien par lien.
+  contre-lecture, lien par lien. Celle du 20/12 en a fait tomber deux sur 29 (§9).
+
+---
+
+## 9. Réponse de l'auteur à la contre-lecture de po-2023 (2026-12-21)
+
+**Contre-lecture.** Dans un
+[commentaire du 20/12](https://github.com/ArgumentumGames/Argumentum/pull/2646#issuecomment-7878094203),
+po-2023 relève trois **réserves éditoriales sur les justifications** — les n° 07, 04 et 18 — sur
+la tête `63a28611`, sans demande de modifier le CSV, et suspend son verdict global à l'examen de
+ces points. Cette section est cet examen. Il est fait **par l'auteur du pilote**, contre la
+source : les définitions du CSV (le blob du §2, inchangé sur `master` `7b8a623e`, **mesuré**),
+la grille du premier pilote et son arbitrage du 06/12. Il reste une proposition : l'owner arbitre.
+
+**Résultat : deux verdicts changent, un est maintenu.**
+
+| n° | verdict du 19/12 | verdict révisé | ce qui a changé |
+|---|---|---|---|
+| 07 | garder (`inverse`) | **garder** (`inverse`) | la raison est réécrite ; la réserve porte sur la rédaction d'une définition, non sur le lien |
+| 04 | descendre la cible, changer → `reflète` | **descendre la cible vers `3.2.2.3.2`, garder `est apparenté à`** | la descente tient ; `reflète` tombe (le genre ne dit pas le sens que l'espèce ajoute) |
+| 18 | changer → `reflète` | **garder** (`est apparenté à`) | `reflète` tombe (deux critères qui ne se remplacent pas) |
+
+Les comptes du §4, du §6.1 et du §7, la première rencontre du §4, le §6.3 et les constats B et
+D du §6.4 sont recalculés sur ces trois verdicts : **11 garder, 13 retirer, 3 changements de
+verbe, 2 descentes de cible** ; **17 lignes touchées** au lieu de 18 ; la couche cède toujours
+13 liens. La table du §5 porte le verdict révisé. Les citations de la contre-lecture sont
+verbatim.
+
+### 9.1 N° 07 — le lien tient ; la définition de la source appelle une reformulation
+
+**La réserve.** « en logique classique, une seule partie fausse suffit bien à rendre une
+conjonction fausse » ; « La définition devrait être clarifiée avant de considérer la polarité
+comme établie ; je ne conclus pas que le lien est faux ».
+
+**La réserve est exacte sur la première proposition de la définition.** « comme s’il suffisait
+qu’une seule de ses parties soit fausse » : le complément de « suffisait » manque — suffisait
+*pour quoi* ? Lue ainsi, la phrase dit le vrai, puisqu'une conjonction est fausse dès qu'un de
+ses termes l'est. La polarité du n° 07 ne repose pas sur cette proposition, mais sur trois
+textes qui ne se lisent pas de deux façons :
+
+- la **seconde proposition** de la définition : « en oubliant que les deux peuvent l’être » ;
+- la **définition anglaise** du même nœud : “you forget to consider that both can be false” ;
+- le **parent** `4.2.1.3` *L’un n’empêche pas l’autre*, dont les deux moitiés sont les deux
+  enfants : « Vous traitez à tort deux propositions comme incompatibles » pour la cible,
+  « vous oubliez qu’elles peuvent être fausses ensemble » pour la source.
+
+**Le défaut, écrit sous ces trois textes.** L'erreur nie une conjonction comme si un seul de ses
+termes était faux — donc comme si l'autre était vrai : de *non (P et Q)* et de *non P*, elle
+tire *Q*, et oublie que *P* et *Q* peuvent être fausses ensemble.
+
+**L'axe et l'épreuve de `inverse`** — « nommer l'axe, puis montrer que chaque terme en occupe le
+pôle opposé » (§3.6 du premier pilote). L'axe est ce que les deux propositions peuvent être
+*ensemble*. La cible occupe un pôle : elle nie qu'elles soient vraies ensemble — « deux options
+sont mutuellement exclusives alors qu’elles pourraient coexister » —, c'est lire *P ou Q* comme
+exclusif. La source occupe l'autre : elle oublie qu'elles peuvent être fausses ensemble, c'est
+lire *non P ou non Q* comme exclusif. Remplacer chaque proposition par sa négation échange l'une
+et l'autre — *non (P et Q)* est *non P ou non Q* — : c'est l'épreuve déjà écrite pour le n° 12,
+« remplacer la propriété par sa négation rend l'une l'autre ».
+
+**Ce qui reste à l'owner, hors de ce dossier.** La première proposition de la définition
+mérite une reformulation (par exemple : *comme si un seul de ses termes devait être faux*).
+**Mesuré** sur les huit colonnes `desc_*` de `4.2.1.3.2` : six portent les deux propositions
+(`fr`, `ru`, `pt`, `es`, `ar`, `zh`) ; `desc_en` — “To negate 2 assertions linked by “AND,” you
+forget to consider that both can be false.” — et `desc_fa` n'énoncent que la seconde. Modifier
+une définition est un changement de contenu : il n'appartient pas à ce pilote, et aucune cellule
+n'est touchée ici. La lecture des six colonnes autres que `fr` et `en` est celle de la lane.
+
+### 9.2 N° 04 et n° 18 — deux `reflète` que leur épreuve fait tomber
+
+`reflète` demande « Même schéma inférentiel sous une autre surface » et a pour épreuve
+« écrire le schéma commun et montrer la substitution » (§3.7 du premier pilote). Les deux
+verdicts du 19/12 écrivaient la conclusion sans l'épreuve. L'arbitrage du 06/12 a déjà refusé
+`reflète` à un couple dont la substitution « **ne conserve pas** la forme de l'erreur » :
+« le particulier n'est pas substituable au générique »
+([`2438-arbitrage-liens-abus-de-langage-2026-12-06.md`](2438-arbitrage-liens-abus-de-langage-2026-12-06.md),
+§1.2). Ici, l'épreuve fait tomber les deux `reflète`. C'est elle qui décide, non l'étiquette :
+plus bas, le n° 08 montre une source plus large que sa descendante où la substitution tient.
+
+**N° 04 — la descendante ajoute un sens que la source ne porte pas.** La réserve : « Cette
+dernière paraît un cas particulier, pas nécessairement interchangeable. » Elle est juste. La
+source dit « une suite d’événements sans tenir compte de leur indépendance aléatoire » : tout
+raisonnement qui lit une suite d'événements indépendants comme si les résultats s'enchaînaient,
+sans dire de quelle façon. La descendante `3.2.2.3.2` n'en retient qu'un sens, la compensation
+— « des écarts statistiques vont forcément se compenser lors de futurs événements aléatoires ».
+Contre-épreuve : la sœur de la descendante, `3.2.2.3.1` **Main chaude** — « Vous croyez que vos
+succès récents augmenteront vos chances de réussir à nouveau » — satisfait la définition de la
+source au même titre, et dit le contraire de la cible : l'une attend que l'écart se comble,
+l'autre que la série continue. La source est le genre de sa cible, et le genre ne dit pas ce
+que dit l'espèce : substituer l'une à l'autre efface ce par quoi la cible n'est pas sa sœur.
+
+- **Ce qui tient : la descente.** La cible stockée parle d'autre chose — « sans tenir compte du
+  risque de perte totale à long terme » — ; la descendante porte le mécanisme que la source
+  vise (§3). Le titre anglais commun, “Gambler's fallacy”, nomme la descendante : il appuie la
+  descente, il ne prouve pas l'équivalence des définitions — la contre-lecture a raison sur ce
+  point.
+- **Verdict révisé : descendre la cible vers `3.2.2.3.2`, garder `est apparenté à`** — le
+  résidu honnête (§3.8) : même famille de mécanisme, la cible une espèce de la source.
+
+**Pourquoi le n° 08 garde `reflète` — la même question se pose.** Lui aussi a une source plus
+large que sa descendante : « s’appuie sur un exemple ou quelques cas particuliers pour conclure
+à une règle générale » contre « un événement isolé, qui ne suffit pas à démontrer une règle
+générale ». Le schéma commun s'écrit : *d'un nombre insuffisant de cas, conclure à la règle
+générale*. Substituer « un événement isolé » à « un exemple ou quelques cas particuliers » ne
+change ni la forme de la prémisse ni celle de la conclusion : seul varie le nombre de cas. Sur
+le n° 04, ce n'est pas un nombre qui varie : la descendante ajoute un sens que la source ne
+porte pas, et que sa sœur contredit. La différence entre 04 et 08 tient donc à l'écriture du
+schéma, qui est un jugement. La contre-lecture n'a pas réservé le n° 08 ; le point est remis à
+son examen, avec la première rencontre du §4.
+
+**N° 18 — deux critères, dont aucun ne remplace l'autre.** La source : « des informations qui
+semblent impossibles à obtenir » — l'accès est exclu en général. La cible : « des informations
+que, d’après vos propres déclarations, vous n’êtes pas censé détenir » — l'accès est exclu par
+les dires mêmes du locuteur. Contre-épreuve dans les deux sens : qui rapporte un fait qu'aucune
+de ses déclarations n'exclut d'avoir appris, mais que personne ne semble avoir pu obtenir, est
+nommé par la source et non par la cible ; qui parle en détail d'un lieu où il dit n'avoir jamais
+mis les pieds est nommé par la cible et non par la source. La substitution ne conserve pas la
+forme de l'erreur.
+
+- **Verdict révisé : garder `est apparenté à`.** Le mécanisme commun est précis — une
+  information avancée alors que son accès est exclu — ; aucun des sept autres verbes ne
+  s'énonce avec sa raison.
+- **Conséquence pour le §6.4 B :** le lien 18 n'est plus le symptôme d'une copie. Au troisième
+  niveau du sous-arbre dupliqué, les deux feuilles portent des définitions différentes, et le
+  lien entre elles tient.
+
+**Non examiné ici.** La contre-lecture signale, sans les avoir vérifiés, des « nuances sur 26 et
+28–29 » : elles ne sont pas lues dans cette révision et restent à l'arbitrage de l'owner. Elle
+ne rejoue ni le contrôleur, ni les autres langues, ni les rendus, ni l'OWL ; cette révision non
+plus, hors les huit colonnes `desc_*` du n° 07.
 
 ---
 

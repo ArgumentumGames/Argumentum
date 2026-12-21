@@ -502,7 +502,9 @@ des huit verbes le 06/12, et la contre-lecture de po-2023 (§9 du pilote)
 a posé **trois désaccords**, tranchés le 06/12 dans la pièce d'arbitrage ci-dessous —
 qui **modifie la couche** (18 liens, 17 enregistrements). Un **second pilote** (19/12)
 applique la grille validée, sans la réécrire, à la famille « Erreur de raisonnement » :
-29 verdicts, lecture seule — indexé plus bas par son slot.
+29 verdicts, lecture seule — indexé plus bas par son slot. Sa contre-lecture (po-2023,
+20/12) a posé **trois réserves** ; la réponse de l'auteur (21/12, §9 du second pilote)
+**révise deux verdicts** (n° 04 et 18) et maintient le troisième (n° 07).
 
 | Fichier | Daté | Statut | Ce que c'est |
 |---|---|---|---|
@@ -542,6 +544,6 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
-| `64` | [`2438-pilote-liens-transverses-erreur-de-raisonnement-2026-12-19.md`](2438-pilote-liens-transverses-erreur-de-raisonnement-2026-12-19.md) | 2026-12-19 | `current` | Le **second pilote** de la requalification : **29** verdicts motivés sur la famille « Erreur de raisonnement », grille du premier pilote appliquée sans la réécrire — 10 garder, 13 retirer, 4 changements de verbe, 2 descentes de cible ; quatre rencontres à valider ; la couche porte 314 liens entre frères sur 568 — lecture seule, aucune cellule CSV modifiée. |
+| `64` | [`2438-pilote-liens-transverses-erreur-de-raisonnement-2026-12-19.md`](2438-pilote-liens-transverses-erreur-de-raisonnement-2026-12-19.md) | 2026-12-19 | `current` | Le **second pilote** de la requalification : **29** verdicts motivés sur la famille « Erreur de raisonnement », grille du premier pilote appliquée sans la réécrire — 11 garder, 13 retirer, 3 changements de verbe, 2 descentes de cible ; quatre rencontres à valider ; **§9 (réponse à la contre-lecture po-2023, 21/12)** : n° 04 et 18 révisés, n° 07 maintenu ; la couche porte 314 liens entre frères sur 568 — lecture seule, aucune cellule CSV modifiée. |
 | `dd` | [`2539-grammaire-liens-transverses-2026-12-15.md`](2539-grammaire-liens-transverses-2026-12-15.md) | 2026-12-15 | `current` | La grammaire des liens transverses : 38 propriétés candidates sur les 8 verbes (3 admises avec requête, compte, témoins et rétrogradation ; 1 en file d'attente ; 4 non observables ; 30 réfutées), les obstructions avec leurs liens violants, mesure de contrôle des Vertus — aucune cellule CSV modifiée. |
 <!-- grain-fiches:end -->
