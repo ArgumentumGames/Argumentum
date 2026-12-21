@@ -61,5 +61,6 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `6f` | [`2642-w284-formulaire-utilisable-apres-erreur-2026-12-21.md`](2642-w284-formulaire-utilisable-apres-erreur-2026-12-21.md) | 2026-12-21 | `current` | W2-84 : formulaire de contact (MobiusForms5) utilisable après toute erreur — alerte gardée, champs rendus (`enableInputs`), lecture de fichier rejetée, catch externe ; banc Node 13/13 et 8 mutants tués, témoin 3/13, bundle reconstruit, aucune pose |
 | `e4` | [`2642-w281-bouton-envoi-formulaire-contact-2026-12-20.md`](2642-w281-bouton-envoi-formulaire-contact-2026-12-20.md) | 2026-12-20 | `current` | W2-81 : bouton d'envoi du formulaire de contact (MobiusForms5) désactivé pendant l'envoi et rendu sur toute issue non enregistrée — préparation dans le dépôt, banc Node 10/10 et 9 mutants tués, aucune pose |
 <!-- grain-fiches:end -->
