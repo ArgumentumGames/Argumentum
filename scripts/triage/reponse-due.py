@@ -26,9 +26,14 @@ avec l'attente en heures (la plus longue d'abord).
     dépôt sont déposées par NanoClaw (`clusterManager-Myia`, agent de l'équipe) — les
     compter rendrait chaque PR revue « due » jusqu'au premier commentaire du cluster ;
     (3) zéro commentaire de revue inline dans tout le dépôt (`pulls/comments` → `[]`).
-  - `CLUSTER_LOGINS` = la même liste que `human-requests.sh` : la variable
-    `TRIAGE_CLUSTER_LOGINS`, défaut `jsboige,myia-ai-01,myia-po-2023,myia-po-2024,app/dependabot`
-    (le préfixe `app/` est retiré avant comparaison, la casse est ignorée).
+  - `CLUSTER_LOGINS` = la liste de `human-requests.sh` PLUS `jsboigeEpita` (po-2023) et
+    `MyIA-Web1` (web2), deux comptes de lanes du cluster — décision de coordination du
+    21/12 (#2655, « l'owner peut la réviser »). Sans eux, mesuré le 21/12 04:38Z : les 8
+    fils rendus « dus » venaient tous de ces deux comptes, et l'organe sortait toujours 1.
+    La variable `TRIAGE_CLUSTER_LOGINS` remplace toute la liste (défaut : la constante
+    `DEFAULT_CLUSTER` ci-dessous, qui fait foi ; le préfixe `app/` est retiré avant
+    comparaison, la casse est ignorée).
+    `human-requests.sh` garde sa liste à lui, qui ne bouge que par une PR dédiée.
   - Un bot n'est jamais « dû » : `user.type == "Bot"`, ou login `dependabot|github-actions|[bot]`.
   - Un message d'un auteur du cluster POSTÉRIEUR au message externe ÉTEINT l'alerte :
     seul le dernier message de chaque fil compte.
@@ -70,7 +75,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 DEFAULT_REPO = "ArgumentumGames/Argumentum"
-DEFAULT_CLUSTER = "jsboige,myia-ai-01,myia-po-2023,myia-po-2024,app/dependabot"
+DEFAULT_CLUSTER = ("jsboige,myia-ai-01,myia-po-2023,myia-po-2024,app/dependabot,"
+                   "jsboigeEpita,MyIA-Web1")
 BOT_LOGIN_RE = re.compile(r"dependabot|github-actions|\[bot\]")
 DEFAULT_DAYS = 14
 DEFAULT_MAX_PAGES = 10

@@ -24,6 +24,19 @@ MUTANTS (ceux de la fiche, plus les gardes de l'organe) :
   - la fenêtre `--days`, la casse des logins, le préfixe `app/`, les bots (type et nom),
     le corps seul, le rejeu (`--now`), le repli par fil et le tri par attente.
 
+SUITE P24-136 (#2655, revue de fusion d'ai-01 — deux mutants lui ont survécu) :
+  - `repli-premier` : dans le repli par fil, garder le PREMIER commentaire au lieu du plus
+    récent — tué par `repli_dernier_commentaire` (deux commentaires sur un fil qui passe
+    par le repli) ;
+  - `commentaire-priorite` : à la même seconde, le corps l'emporte sur le commentaire —
+    tué par `commentaire_prioritaire` ;
+  - `cluster-sans-epita`, `cluster-sans-web1` : la liste par défaut perd un des deux
+    comptes de lanes ajoutés le 21/12 (`jsboigeEpita`, `MyIA-Web1`) — tués par
+    `cluster_par_defaut`.
+
+Le banc éprouve la liste PAR DÉFAUT : `TRIAGE_CLUSTER_LOGINS` est ignoré du banc (la
+variable reste honorée par l'organe en usage réel).
+
 Condition d'exécution : std-lib seule, hors ligne, aucun artefact, aucun appel réseau.
 """
 import io
@@ -384,6 +397,80 @@ def v_rien_code_0(mod):
     assert "aucune" in out, out
 
 
+# --- suite P24-136 (#2655) : les deux mutants survivants et la liste par défaut --------------
+
+def v_repli_dernier_commentaire(mod):
+    """Le repli par fil juge le PLUS RÉCENT commentaire daté <= now, pas le premier servi.
+
+    L'endpoint par fil rend les commentaires du plus ancien au plus récent. #2731 et #2732
+    portent deux commentaires plus anciens que la page 1 du flux : `--max-pages 1` les
+    renvoie au repli (comme #2709), et le jugement dépend alors de la seule ligne du choix.
+    """
+    threads, comments = fixture()
+    # #2731 : ancien message externe, puis réponse du cluster — alerte éteinte
+    threads.append(_issue(2731, "open", "2026-12-10T08:00:00Z", "2026-12-11T10:00:00Z", "jsboige", 2))
+    comments.append(_comment(2731, "2026-12-10T10:00:00Z", "addinette"))
+    comments.append(_comment(2731, "2026-12-11T10:00:00Z", "jsboige"))
+    # #2732 : que du cluster, puis message externe — dû
+    threads.append(_issue(2732, "open", "2026-12-10T08:00:00Z", "2026-12-11T08:00:00Z", "jsboige", 2))
+    comments.append(_comment(2732, "2026-12-10T08:30:00Z", "jsboige"))
+    comments.append(_comment(2732, "2026-12-11T08:00:00Z", "addinette"))
+    faux = FauxGitHub(threads, comments)
+    rc, out, err = run(mod, ["--now", NOW, "--max-pages", "1"], faux)
+    assert rc == 1, "rc attendu 1, lu %r (err=%r)" % (rc, err[:200])
+    assert "3 repli(s) par fil" in out, "attendu 3 replis (#2709, #2731, #2732) :\n" + out
+    lus = [p for p in faux.calls if p.endswith("/issues/2731/comments?per_page=100")
+           or p.endswith("/issues/2732/comments?per_page=100")]
+    assert len(lus) == 2, "les fils #2731 et #2732 doivent passer par le repli, appels lus : %r" % faux.calls
+    assert 2731 not in numbers(out), \
+        "le repli juge #2731 sur son ANCIEN message externe au lieu de la réponse du cluster :\n" + out
+    m = re.search(r"(?m)^\s+#2732\s+attente ([0-9.]+) h\s+\[addinette\].*dernier message 2026-12-11T08:00:00Z", out)
+    assert m, "#2732 dû (dernier message addinette 2026-12-11T08:00:00Z) absent :\n" + out
+    assert m.group(1) == "232.5", "#2732 : attente %s h, attendu 232.5" % m.group(1)
+
+
+def v_commentaire_prioritaire(mod):
+    """Corps et commentaire à la même seconde : le commentaire fait foi."""
+    same = "2026-12-20T06:00:00Z"
+    threads = [
+        _issue(2741, "open", same, same, "addinette", 1),      # externe, répondu par le cluster
+        _issue(2742, "open", same, same, "jsboige", 1),         # cluster, repris par un externe
+    ]
+    comments = [
+        _comment(2741, same, "jsboige"),
+        _comment(2742, same, "addinette"),
+    ]
+    rc, out, err = run(mod, ["--now", NOW], FauxGitHub(threads, comments))
+    assert rc == 1, "rc attendu 1, lu %r (err=%r)" % (rc, err[:200])
+    assert numbers(out) == [2742], \
+        "à la même seconde, le commentaire doit l'emporter sur le corps (dû : #2742 seul) :\n" + out
+    assert re.search(r"(?m)^\s+#2742\s+attente 18\.5 h\s+\[addinette\]", out), out
+
+
+def v_cluster_par_defaut(mod):
+    """La liste par défaut porte `jsboigeEpita` (po-2023) et `MyIA-Web1` (web2) — #2655."""
+    avant = os.environ.pop("TRIAGE_CLUSTER_LOGINS", None)
+    try:
+        cl = mod.cluster_logins(mod.DEFAULT_CLUSTER)
+        assert "jsboigeepita" in cl and "myia-web1" in cl, "liste par défaut : %r" % sorted(cl)
+        for login in ("jsboigeEpita", "JsbOigeEpita", "MyIA-Web1", "myia-web1", "MYIA-WEB1"):
+            assert not mod.is_external(login, "User", cl), "%s lu comme externe (liste par défaut)" % login
+        assert mod.is_external("jsboigeEpita", "User", mod.cluster_logins("jsboige")), \
+            "TRIAGE_CLUSTER_LOGINS remplace la liste : sans jsboigeEpita, il doit rester externe"
+        threads = [
+            _issue(3101, "open", "2026-12-20T06:00:00Z", "2026-12-20T06:00:00Z", "MyIA-Web1", 0),
+            _issue(3102, "open", "2026-12-20T06:00:00Z", "2026-12-20T06:00:00Z", "jsboigeEpita", 0),
+            _issue(3103, "open", "2026-12-20T06:00:00Z", "2026-12-20T06:00:00Z", "addinette", 0),
+        ]
+        rc, out, err = run(mod, ["--now", NOW], FauxGitHub(threads, []))
+        assert rc == 1, "rc attendu 1, lu %r (err=%r)" % (rc, err[:200])
+        assert numbers(out) == [3103], \
+            "avec la liste par défaut, seuls les fils externes sont dus (#3103 seul) :\n" + out
+    finally:
+        if avant is not None:
+            os.environ["TRIAGE_CLUSTER_LOGINS"] = avant
+
+
 CHECKS = [
     ("temoin_rejeu_2630", v_temoin_rejeu_2630),
     ("temoin_reponse_eteint", v_temoin_reponse_eteint),
@@ -402,6 +489,9 @@ CHECKS = [
     ("ordre_attente", v_ordre_attente),
     ("panne_api_code_2", v_panne_api_code_2),
     ("rien_code_0", v_rien_code_0),
+    ("repli_dernier_commentaire", v_repli_dernier_commentaire),
+    ("commentaire_prioritaire", v_commentaire_prioritaire),
+    ("cluster_par_defaut", v_cluster_par_defaut),
 ]
 
 
@@ -457,6 +547,15 @@ mutant("regle-anciennete", "        if oldest:\n", "        if False:\n")
 mutant("fils-futur",
        '        if item["created_at"] > now_iso:      # fil pas encore ouvert à l\'instant rejoué\n            continue',
        '        if False:      # fil pas encore ouvert à l\'instant rejoué\n            continue')
+# --- P24-136 (#2655) ---------------------------------------------------------------
+mutant("repli-premier",
+       '            if created <= now_iso and (best is None or created > best["created_at"]):',
+       '            if created <= now_iso and best is None:')
+mutant("commentaire-priorite",
+       '            messages, key=lambda m: (m[1], 1 if m[0] == "commentaire" else 0))',
+       '            messages, key=lambda m: (m[1], 0))')
+mutant("cluster-sans-epita", '"jsboigeEpita,MyIA-Web1")', '"MyIA-Web1")')
+mutant("cluster-sans-web1", '"jsboigeEpita,MyIA-Web1")', '"jsboigeEpita")')
 
 
 def outcomes(src):
@@ -474,6 +573,7 @@ def outcomes(src):
 
 def main():
     rc = 0
+    os.environ.pop("TRIAGE_CLUSTER_LOGINS", None)      # le banc éprouve la liste PAR DÉFAUT
     sain = outcomes(SRC)
     ok = sum(1 for v in sain.values() if v is None)
     for name, failure in sain.items():
