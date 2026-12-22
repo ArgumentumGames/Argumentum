@@ -58,9 +58,9 @@ CE QU'IL NE FAIT PAS
   - Il ne fusionne rien et ne juge pas le seuil : il verifie que la proposition l'a franchi.
   - Le fichier `… Rules - Cards Print and Play.csv` n'est pas une cible : l'enumeration du
     modele est `Fallacies | Virtues | Scenarii | Rules`, et une proposition vise UN jeu.
-  - `Scenarii` se cle sur `ScenarioGuid`, colonne que le corpus ne porte pas encore (elle est
-    frappee au premier import, plan P23-60) : tant qu'elle manque, ce jeu est refuse par son
-    nom, avec la raison.
+  - `Scenarii` se cle sur `guid`, sa derniere colonne (posee par P24-122, #2581) : le modele
+    et l'export appellent cette cle `ScenarioGuid` — deux noms pour une meme valeur. Si la
+    colonne manque de l'en-tete, ce jeu est refuse par son nom, avec la raison.
 
 Usage :
   --proposals F     propositions, une par ligne (JSONL) ; voir FIELDS ci-dessous
@@ -102,7 +102,7 @@ DATASETS = {
     },
     "Scenarii": {
         "path": "Cards/Scenarii/Argumentum Scenarii - Cards.csv",
-        "key": "ScenarioGuid",
+        "key": "guid",
     },
     "Rules": {
         "path": "Cards/Rules/Argumentum Rules - Cards.csv",
@@ -163,7 +163,7 @@ EDITABLE = {
 STRUCTURAL = {
     "PK": "cle de jointure",
     "pk": "cle de jointure",
-    "ScenarioGuid": "cle de jointure",
+    "guid": "cle de jointure",
     "path": "chemin positionnel : une insertion decale tout",
     "decimal_path": "chemin derive",
     "decimal_path_padded": "chemin derive",
