@@ -6322,11 +6322,6 @@
     <Literal xml:lang="en">https://en.wikipedia.org/wiki/Communication</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
-    <IRI>https://www.argumentum.games/argumentum_virtues.owl#authenticCommunication</IRI>
-    <Literal xml:lang="fr">https://www.solen.ca/communication/conseils-et-astuces/7-attitudes-constructives-en-communication/</Literal>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#honestPresentation</IRI>
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#authenticCommunication</IRI>
@@ -15017,11 +15012,6 @@
     <Literal xml:lang="en">Admission and use of objective facts as the basis of a solid line of argument.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
-    <IRI>https://www.argumentum.games/argumentum_virtues.owl#recognitionOfAnObjectiveReality</IRI>
-    <Literal xml:lang="fr">https://www.cairn.info/revue-savoirs-2008-2-page-115.htm</Literal>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#positiveContribution</IRI>
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#recognitionOfAnObjectiveReality</IRI>
@@ -15139,12 +15129,12 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#explicitJustifications</IRI>
-    <Literal xml:lang="en">https://halshs.archives-ouvertes.fr/halshs-02193571v2/document</Literal>
+    <Literal xml:lang="en">https://hal.univ-lorraine.fr/hal-02193571/document</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#explicitJustifications</IRI>
-    <Literal xml:lang="fr">https://halshs.archives-ouvertes.fr/halshs-02193571v2/document</Literal>
+    <Literal xml:lang="fr">https://hal.univ-lorraine.fr/hal-02193571/document</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -15917,11 +15907,6 @@
     <Literal xml:lang="en">Identification and communication of the constraints of one's own viewpoint for a better understanding of debates.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
-    <IRI>https://www.argumentum.games/argumentum_virtues.owl#awarenessOfTheLimitsOfAnArgument</IRI>
-    <Literal xml:lang="fr">https://blogs.lse.ac.uk/businessreview/2018/05/22/knowing-your-cognitive-limits-can-improve-your-decision-making/</Literal>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#principleOfFallibility</IRI>
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#awarenessOfTheLimitsOfAnArgument</IRI>
@@ -16054,7 +16039,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#resolutionPrinciple</IRI>
-    <Literal xml:lang="fr">https://www.un.org/fr/sections/issues-depth/peace-and-security/</Literal>
+    <Literal xml:lang="fr">https://www.un.org/fr/global-issues/peace-and-security</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -17485,11 +17470,6 @@
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#doNotInterrupt</IRI>
     <Literal xml:lang="en">It is important to let each participant speak without interruption in order to allow complete expression and attentive listening.</Literal>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
-    <IRI>https://www.argumentum.games/argumentum_virtues.owl#doNotInterrupt</IRI>
-    <Literal xml:lang="fr">https://www.cairn.info/revue-de-psychotherapie-psychanalytique-de-groupe-2006-1-page-111.htm</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />

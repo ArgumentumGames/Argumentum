@@ -25,14 +25,19 @@ LES TROIS CHOSES QUI ONT COUTE DES DEFAUTS DANS CE DEPOT, ET QU'ELLE MESURE
 
 LE REJEU SUR LE CORPUS REEL (`--corpus`, #2578) est un opt-in, hors batterie de mutants :
     python tools/test_2457-p24-78-proposition-pr.py --corpus
-Tout enregistrement de plusieurs lignes physiques de `Rules` et de `Fallacies` accepte une
-proposition sur COPIE, et le compte annonce est celui de `git diff --numstat` de la copie
-versionnee — chacun seul, puis tous ensemble en un seul lot par jeu. Les deux CSV de l'arbre
-sont LUS, jamais ecrits. La population est mesuree par le module `csv` de la bibliotheque, qui
-n'est pas le lecteur de l'outil.
+Tout enregistrement de plusieurs lignes physiques de CHACUN des quatre jeux du modele
+(`Rules`, `Fallacies`, `Virtues`, `Scenarii` — `JEUX_REJEU`) accepte une proposition sur COPIE,
+et le compte annonce est celui de `git diff --numstat` de la copie versionnee — chacun seul,
+puis tous ensemble en un seul lot par jeu. Les CSV de l'arbre sont LUS, jamais ecrits. La
+population est mesuree par le module `csv` de la bibliotheque, qui n'est pas le lecteur de
+l'outil. Un jeu dont la colonne de cle n'est pas dans l'en-tete est nomme NON REJOUABLE
+(Scenarii tant que `ScenarioGuid` n'est pas dans le CSV) : l'outil n'y adresse aucun
+enregistrement, il n'y a rien a rejouer. La population a ses temoins dans la suite
+(`RejeuQuatreJeux` : un jeu fictif par jeu que le corpus reel n'a pas, et le retrait d'un jeu).
 """
 
 import concurrent.futures
+import contextlib
 import csv
 import difflib
 import hashlib
@@ -159,6 +164,35 @@ PATHS = {
     "Scenarii": "Cards/Scenarii/Argumentum Scenarii - Cards.csv",
     "Rules": "Cards/Rules/Argumentum Rules - Cards.csv",
 }
+# La population du rejeu sur le corpus reel (#2578, P24-133) : les quatre jeux du modele. Elle
+# etait ecrite en dur dans `rejeu_corpus()` — `Rules` et `Fallacies` seulement — et un
+# enregistrement multi-lignes qui serait apparu dans `Virtues` ou `Scenarii` n'aurait rien
+# rougi (revue de #2647, P3-1). Cette ligne est l'ancre des temoins de `RejeuQuatreJeux`.
+JEUX_REJEU = ("Rules", "Fallacies", "Virtues", "Scenarii")
+# Jeux FICTIFS du rejeu : UN enregistrement de plusieurs lignes physiques dans chacun des deux
+# jeux ou le corpus reel n'en compte aucun (mesure du 2026-12-20 : 0 sur 223 dans Virtues,
+# 0 sur 167 dans Scenarii). Le saut de ligne DANS la cellule est un LF nu chez Virtues et un
+# CRLF chez Scenarii — les deux formes du corpus ; Scenarii sans BOM, comme le fichier reel.
+VIRTUES_FICTIF = (
+    BOM
+    + "pk,title_fr,description_fr,remark_fr\r\n".encode()
+    + '1,"Sagesse","Une ligne",""\r\n'.encode()
+    + '2,"Prudence","Deux\nlignes","remarque"\r\n'.encode()
+)
+SCENARII_FICTIF = (
+    "ScenarioGuid,titre,contexte,title,context\r\n".encode()
+    + 'g1,"Un","Une ligne","One","one line"\r\n'.encode()
+    + 'g2,"Deux","Deux\r\nlignes","Two","two lines"\r\n'.encode()
+)
+# Scenarii SANS sa colonne de cle (`ScenarioGuid`, absente du corpus reel — plan P23-60) : la
+# branche « cle absente » de `_rejeu_jeu` — NON REJOUABLE, comptee sur la ligne du verdict
+# (revue NanoClaw 6432634278, P3-1). Un enregistrement multi-lignes y figure : sans la garde,
+# il serait rejoue a tort.
+SCENARII_SANS_CLE = (
+    "titre,contexte,title,context\r\n".encode()
+    + 'Un,"Une ligne",One,"one line"\r\n'.encode()
+    + 'Deux,"Deux\r\nlignes",Two,"two lines"\r\n'.encode()
+)
 
 
 class Base(unittest.TestCase):
@@ -887,12 +921,14 @@ def _proposer(td, rel, src_bytes, props):
     return r.returncode, annonce, numstat, apres, r.stdout + r.stderr
 
 
-def _rejeu_jeu(dataset):
+def _rejeu_jeu(dataset, racine=None):
     """Joue une proposition par enregistrement de plusieurs lignes physiques du jeu, chacune sur
     sa copie, puis toutes celles qui ajoutent des fins de ligne en un seul lot. Rend
     (propositions, rouges, lot — True, False ou None s'il n'y en a pas —, enregistrements du
-    lot), ou None si le rejeu n'a rien pu jouer."""
-    src = os.path.join(REPO, PATHS[dataset])
+    lot), la chaîne « cle-absente » si la colonne de cle n'est pas dans l'en-tete (le jeu n'est
+    pas rejouable : l'outil n'y adresse aucun enregistrement), ou None si le rejeu n'a rien pu
+    jouer. `racine` : la racine du depot, ou un dossier de jeux fictifs (la suite)."""
+    src = os.path.join(racine or REPO, PATHS[dataset])
     if not os.path.isfile(src):
         print(f"REJEU CORPUS : ABSENT — {PATHS[dataset]} introuvable depuis la suite "
               f"(NON MESURE)")
@@ -907,6 +943,11 @@ def _rejeu_jeu(dataset):
     print(f"== {dataset} : {len(cles)} enregistrements, {len(multi)} de plusieurs lignes "
           f"physiques (lus par le module csv), {len(editables)} colonnes ecrivables dans "
           f"l'en-tete, cle « {cle} »", flush=True)
+    if cle not in entete:
+        print(f"{dataset} : NON REJOUABLE — la colonne de cle « {cle} » n'est pas dans "
+              f"l'en-tete : l'outil ne peut adresser aucun enregistrement de ce jeu (mesure, "
+              f"pas un defaut du rejeu)")
+        return "cle-absente"
     if not editables:
         print(f"{dataset} : aucune colonne ecrivable dans l'en-tete (NON MESURE)")
         return None
@@ -1035,25 +1076,33 @@ def _rejeu_jeu(dataset):
     return len(taches), len(rouges), lot, len(multi)
 
 
-def rejeu_corpus() -> int:
-    """Le rejeu sur le corpus reel : tout enregistrement de plusieurs lignes physiques de
-    `Rules` et de `Fallacies` accepte une proposition sur COPIE, et le compte annonce est
-    celui de `git diff --numstat` de la copie versionnee — chacun seul, puis tous ensemble."""
+def rejeu_corpus(jeux=None, racine=None):
+    """Le rejeu sur le corpus reel : tout enregistrement de plusieurs lignes physiques de CHACUN
+    des quatre jeux (`JEUX_REJEU`) accepte une proposition sur COPIE, et le compte annonce est
+    celui de `git diff --numstat` de la copie versionnee — chacun seul, puis tous ensemble.
+    `racine` : la racine du depot, ou un dossier de jeux fictifs (la suite)."""
+    jeux = list(JEUX_REJEU if jeux is None else jeux)
+    racine = REPO if racine is None else racine
     if not GIT:
         print("REJEU CORPUS : ROUGE — git absent du chemin de recherche : le compte annonce "
               "n'a pas ete compare au numstat d'une copie versionnee (NON MESURE)")
         return 1
 
     def empreinte(dataset):
-        with open(os.path.join(REPO, PATHS[dataset]), "rb") as fh:
+        chemin = os.path.join(racine, PATHS[dataset])
+        if not os.path.isfile(chemin):
+            return None
+        with open(chemin, "rb") as fh:
             return hashlib.sha256(fh.read()).hexdigest()
 
-    avant = {ds: empreinte(ds) if os.path.isfile(os.path.join(REPO, PATHS[ds])) else None
-             for ds in ("Rules", "Fallacies")}
-    total = rouges = non_joues = lots_rouges = 0
+    avant = {ds: empreinte(ds) for ds in jeux}
+    total = rouges = non_joues = lots_rouges = non_rejouables = 0
     lots_verts = []
-    for dataset in ("Rules", "Fallacies"):
-        r = _rejeu_jeu(dataset)
+    for dataset in jeux:
+        r = _rejeu_jeu(dataset, racine)
+        if r == "cle-absente":
+            non_rejouables += 1
+            continue
         if r is None:
             non_joues += 1
             continue
@@ -1065,11 +1114,12 @@ def rejeu_corpus() -> int:
             lots_rouges += 1
     inchanges = all(empreinte(ds) == h for ds, h in avant.items() if h is not None)
     if non_joues:
-        print(f"REJEU CORPUS : ROUGE — {non_joues} jeu(x) non joue(s) sur 2 (NON MESURE)")
+        print(f"REJEU CORPUS : ROUGE — {non_joues} jeu(x) non joue(s) sur {len(jeux)} (NON MESURE)")
         return 1
     if total == 0:
         print("REJEU CORPUS : ROUGE — aucun enregistrement de plusieurs lignes physiques dans "
-              "Rules ni Fallacies : le rejeu n'a rien joue (NON MESURE)")
+              f"aucun des {len(jeux)} jeux rejoues ({', '.join(jeux)}) : le rejeu n'a rien joue "
+              "(NON MESURE)")
         return 1
     verdict = "VERT" if (rouges == 0 and lots_rouges == 0 and inchanges) else "ROUGE"
     arbres = "inchanges" if inchanges else "MODIFIES"
@@ -1079,9 +1129,145 @@ def rejeu_corpus() -> int:
                  f"enregistrements) ecrit(s), compte egal au numstat et a la somme des comptes")
     if lots_rouges:
         lots += f" ; {lots_rouges} lot(s) unique(s) ROUGE(s)"
+    if non_rejouables:
+        lots += f" ; {non_rejouables} jeu(x) non rejouable(s), nomme(s) ci-dessus"
     print(f"REJEU CORPUS : {verdict} — {total} propositions, {total - rouges} ecrites, "
           f"{total - rouges} comptes egaux au numstat de git{lots} ; CSV de l'arbre {arbres}")
     return 0 if verdict == "VERT" else 1
+
+
+class RejeuQuatreJeux(Base):
+    """La population du rejeu sur le corpus reel : les QUATRE jeux du modele (#2578, P24-133).
+
+    `rejeu_corpus()` nommait `Rules` et `Fallacies` en dur : `Virtues` et `Scenarii` n'etaient
+    jamais rejoues, et un enregistrement multi-lignes qui serait apparu dans l'un des deux
+    n'aurait rien rougi (revue de #2647, P3-1). Le corpus reel n'en compte aucun dans ces deux
+    jeux (mesure du 2026-12-20 : 0 sur 223, 0 sur 167) : le temoin est un jeu FICTIF par jeu.
+    """
+
+    # Les deux cas qu'un retrait de jeu de `JEUX_REJEU` doit allumer.
+    LONGS = ("test_la_population_du_rejeu_est_les_quatre_jeux_du_modele",
+             "test_jeu_fictif_virtues_et_scenarii_acceptent_une_proposition_multi_lignes")
+    # Le message que chaque cas doit rendre quand un jeu manque (revue NanoClaw 6432634278,
+    # P3-2) : `assertIn(saute, r.stderr)` etait satisfait par le traceback, la docstring ou le
+    # « Lists differ » du diff, sans que le message nomme le jeu. On exige le message lui-meme.
+    MESSAGES = {
+        "test_la_population_du_rejeu_est_les_quatre_jeux_du_modele":
+            "jeux jamais rejoues : ['{saute}']",
+        "test_jeu_fictif_virtues_et_scenarii_acceptent_une_proposition_multi_lignes":
+            "{saute} n'a pas ete rejoue",
+    }
+
+    def test_la_population_du_rejeu_est_les_quatre_jeux_du_modele(self):
+        """Sans sous-processus : `rejeu_corpus()` rejoue, dans l'ordre, Rules, Fallacies, Virtues,
+        Scenarii. Les quatre noms sont ecrits ICI, jamais lus de `JEUX_REJEU` : une population
+        retrecie doit rougir, pas se suivre."""
+        if not GIT:
+            self.skipTest("git absent du chemin de recherche")
+        rejoues = []
+        reel = globals()["_rejeu_jeu"]
+
+        def factice(dataset, racine=None):
+            rejoues.append(dataset)
+            return (0, 0, None, 0)
+
+        globals()["_rejeu_jeu"] = factice
+        tampon = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(tampon):
+                rc = rejeu_corpus(racine=self.dir)
+        finally:
+            globals()["_rejeu_jeu"] = reel
+        manquants = [j for j in ("Rules", "Fallacies", "Virtues", "Scenarii") if j not in rejoues]
+        self.assertEqual(manquants, [], f"jeux jamais rejoues : {manquants} ; rejoues : {rejoues}")
+        self.assertEqual(rejoues, ["Rules", "Fallacies", "Virtues", "Scenarii"])
+        # Quatre jeux sans enregistrement multi-lignes : rien n'a ete joue, et le rejeu le dit.
+        self.assertEqual(rc, 1)
+        self.assertIn("REJEU CORPUS : ROUGE — aucun enregistrement de plusieurs lignes "
+                      "physiques dans aucun des 4 jeux rejoues (Rules, Fallacies, Virtues, "
+                      "Scenarii)", tampon.getvalue())
+
+    def test_jeu_fictif_virtues_et_scenarii_acceptent_une_proposition_multi_lignes(self):
+        """Vraies propositions, vrai `git`, sur des jeux FICTIFS : un enregistrement de plusieurs
+        lignes physiques dans Virtues (LF nu) et dans Scenarii (CRLF, sans BOM) accepte une
+        proposition sur copie — deux par enregistrement, puis le lot unique — et le compte
+        annonce est celui de `git diff --numstat`. Saute sous la batterie de mutants : environ
+        cinq secondes, que rejouerait chacun des vingt-sept mutants."""
+        if os.environ.get(ENFANT):
+            self.skipTest("suite jouee par la batterie : cas rejoue hors batterie (cout)")
+        if not GIT:
+            self.skipTest("git absent du chemin de recherche")
+        self.write("Virtues", VIRTUES_FICTIF)
+        self.write("Scenarii", SCENARII_FICTIF)
+        tampon = io.StringIO()
+        with contextlib.redirect_stdout(tampon):
+            rc = rejeu_corpus(racine=self.dir)
+        out = tampon.getvalue()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("REJEU CORPUS : VERT — ", out)
+        for jeu in ("Virtues", "Scenarii"):
+            self.assertIn(f"== {jeu} : 2 enregistrements, 1 de plusieurs lignes physiques", out,
+                          f"{jeu} n'a pas ete rejoue")
+            self.assertIn(f"{jeu} : 2 propositions, 2 ecrites", out, f"{jeu} n'a pas ete rejoue")
+            self.assertIn(f"{jeu} : lot unique — les 1 propositions", out)
+        self.assertNotIn("NON REJOUABLE", out)
+        self.assertEqual(self.read("Virtues"), VIRTUES_FICTIF)      # lus, jamais ecrits
+        self.assertEqual(self.read("Scenarii"), SCENARII_FICTIF)
+
+    def test_jeu_sans_colonne_de_cle_est_nomme_non_rejouable(self):
+        """La branche « cle absente » de `_rejeu_jeu` (#2578, P24-133) : un jeu dont l'en-tete n'a
+        pas la colonne de cle n'est pas rejoue ; il est nomme NON REJOUABLE et compte sur la ligne
+        du verdict. La retirer laissait la suite verte et le corpus reel VERT — Scenarii n'y
+        compte aucun enregistrement multi-lignes (revue NanoClaw 6432634278, P3-1). Un jeu
+        rejouable (Fallacies, la fixture de `Base`) accompagne Scenarii : seul, un jeu non
+        rejouable ne rend que « aucun enregistrement ... (NON MESURE) », rc 1, sans verdict."""
+        if not GIT:
+            self.skipTest("git absent du chemin de recherche")
+        self.write("Scenarii", SCENARII_SANS_CLE)
+        tampon = io.StringIO()
+        with contextlib.redirect_stdout(tampon):
+            r = _rejeu_jeu("Scenarii", self.dir)
+            rc = rejeu_corpus(jeux=["Fallacies", "Scenarii"], racine=self.dir)
+        out = tampon.getvalue()
+        self.assertEqual(r, "cle-absente")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("REJEU CORPUS : VERT — ", out)
+        self.assertIn("Scenarii : NON REJOUABLE — la colonne de cle « ScenarioGuid » n'est pas "
+                      "dans l'en-tete", out)
+        self.assertIn("1 jeu(x) non rejouable(s), nomme(s) ci-dessus", out)
+        self.assertIn("Fallacies : 2 propositions, 2 ecrites", out)
+        self.assertEqual(self.read("Scenarii"), SCENARII_SANS_CLE)   # lu, jamais ecrit
+
+    def test_temoin_un_jeu_saute_par_la_population_rougit(self):
+        """Le temoin inverse de la population : une copie de cette suite ou `JEUX_REJEU` perd UN
+        jeu doit rougir, et nommer le jeu saute — une fois sans Virtues, une fois sans Scenarii.
+        Saute sous la batterie (pas de recursion)."""
+        if os.environ.get(ENFANT):
+            self.skipTest("suite jouee par la batterie : pas de recursion")
+        with open(SELF, encoding="utf-8") as fh:
+            source = fh.read()
+        # En deux morceaux : entiere, l'ancre se trouverait aussi dans la ligne qui la definit,
+        # et la garde d'unicite en lirait deux (mesure du 2026-12-20 : `2 != 1`).
+        ancre = "JEUX_REJEU = " + '("Rules", "Fallacies", "Virtues", "Scenarii")'
+        self.assertEqual(source.count(ancre), 1, "l'ancre de la population n'est pas unique")
+        for saute in ("Virtues", "Scenarii"):
+            reste = tuple(j for j in ("Rules", "Fallacies", "Virtues", "Scenarii") if j != saute)
+            tmp = tempfile.mkdtemp(prefix="pop2478-")
+            self.addCleanup(shutil.rmtree, tmp, True)
+            shutil.copy(TOOL, os.path.join(tmp, os.path.basename(TOOL)))
+            copie = os.path.join(tmp, "suite.py")
+            with open(copie, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(source.replace(ancre, "JEUX_REJEU = " + repr(reste)))
+            for cas in self.LONGS:
+                r = subprocess.run([sys.executable, "-I", copie, f"RejeuQuatreJeux.{cas}"],
+                                   capture_output=True, text=True, encoding="utf-8")
+                self.assertNotEqual(r.returncode, 0, f"{saute} saute : {cas} reste vert")
+                self.assertIn("\nFAIL: " + cas, r.stderr)
+                # Le cas a bien tourne (et non 0 cas sous un nom disparu), et son MESSAGE nomme
+                # le jeu saute — pas seulement le traceback, la docstring ou le diff.
+                self.assertIn("Ran 1 test", r.stderr, f"{saute} saute : {cas} n'a pas tourne")
+                self.assertIn(self.MESSAGES[cas].format(saute=saute), r.stderr,
+                              f"{saute} saute : le message de {cas} ne nomme pas le jeu saute")
 
 
 MUTANTS = [

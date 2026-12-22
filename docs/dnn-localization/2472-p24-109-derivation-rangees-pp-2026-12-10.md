@@ -9,6 +9,11 @@ présentés comme courants sont ceux du **12/12** — tous rejoués sur l'arbre 
 les commandes et les résultats attendus sont en §9 ; la mesure du 10/12 est conservée en regard,
 et le récit de la réconciliation est en §11.
 
+> **Note du 22/12 (addendum, §12).** Les chiffres dits « courants » ci-dessous sont ceux du
+> **12/12**. Le registre officiel a bougé deux fois depuis (#2618 le 17/12, #2639 le 20/12) :
+> les valeurs du 22/12 sur `master`, et la façon de rejouer le §9 telle qu'il ne l'est plus,
+> sont en §12.
+
 ---
 
 ## 1. Ce que la rangée demande, et l'écart que je déclare
@@ -83,6 +88,11 @@ partir d'une mesure. Les valeurs du **12/12** sont les courantes — rejouées p
 12/12 sur l'arbre de travail du jour (§9 donne les commandes et les résultats attendus) ; celles
 du 10/12 sont conservées en regard (`le 10/12 : …`) parce qu'elles ont été mesurées sur le
 registre d'avant #2571.
+
+> **Note du 22/12 (§12).** Les valeurs de ce tableau sont celles du 12/12. Sur `master` =
+> `4e7b18c9`, l'entrée est `eb0800b4a1db0a1f` / 1 195 433 o, le périmètre 679 → 3 → 676, la
+> sortie `02bef458…` / 1 192 822 o, le plan de la dérivée 1 813 entrées et 521 bases `fr`.
+> Mesures et attribution en §12.2.
 
 | Figure | Valeur | Nature | Comment re-mesurer |
 |---|---|---|---|
@@ -166,6 +176,11 @@ façon (import en lecture seule).
 **Contre-mesure :** avec le retrait neutralisé dans une copie de l'outil, l'épingle de périmètre
 l'arrête (`AssertionError: (673, 0, 673)`), rc ≠ 0, **aucune sortie écrite** (re-mesuré le 12/12 :
 `rc=1`, sortie non écrite).
+
+> **Note du 22/12 (§12).** Les 1 729 → 1 792 et 500 → 515 sont le delta du grain, à registre
+> constant : **reconfirmé** le 22/12 (§12.2). Le niveau courant, lui, a changé — 1 813
+> entrées et 521 bases `fr` sur la dérivée de `master` (1 834 et 524 sur le registre officiel
+> lui-même) — et la contre-mesure rend aujourd'hui `(679, 0, 679)`.
 
 ## 7. Le contrat — 11 cas, et les mutants qui le prouvent
 
@@ -253,6 +268,12 @@ pas que la règle tient.
 Tout ce qui suit est jouable par un tiers, sur l'arbre de `master`, **sans base, sans réseau et
 sans `web.config`**. Les résultats attendus sont ceux **re-mesurés le 12/12** ; ils doivent
 tomber à l'identique.
+
+> **Note du 22/12 (§12).** Ce §9 se rejoue tel qu'écrit sur l'arbre du 12/12 (`5e40004a`).
+> Sur `master`, §9.1 et §9.2 se jouent, mais §9.1 ne rend plus les valeurs annoncées, §9.3
+> est refusée par l'épingle d'entrée de l'outil qu'il épingle, et §9.4 à §9.5 n'ont donc pas
+> leur fichier d'entrée. Les commandes à jouer depuis le 17/12, et leurs résultats attendus,
+> sont en §12.3.
 
 ### 9.1 La dérivée et ses deux empreintes
 
@@ -429,5 +450,178 @@ avant de le reprendre.
 branche : `master` y a été intégré par des **commits de fusion** (jamais de rebase, jamais de
 force-push), et le squash final reste l'affaire du coordinateur (ai-01). La publication de la
 tête réconciliée, la contre-revue et le verdict CI sont postérieurs à cette fiche.
+
+## 12. Addendum du 22/12 — le §6 re-mesuré sur `master`, et le rejeu du §9 rendu à nouveau jouable
+
+**D'où vient ce grain.** Les deux revues du 10 et du 11/12 (`c.7581917785`, `c.6292703377`)
+demandaient un erratum : les figures du §6, marquées « mesuré », n'étaient pas rejouables par
+un tiers, parce que le reinjecteur exige `web.config`. Il a été livré dans la tête
+réconciliée de #2574 — le paragraphe « Rejouable par un tiers, sans `web.config` » du §6 et
+le §9.5 — et la contre-revue du 12/12 (`c.7651712442`, sur `baca6c28`, **conforme**) a levé
+sa remarque 1. La rangée P24-109 du corps de #458 porte pourtant, depuis cette fusion :
+« Reste l'erratum P24-109 §6 (po-2024) ». Or cet objet est **retombé** depuis #2618 (17/12) :
+sur `master`, un tiers ne rejoue plus le §6 avec ce que la fiche donne. Cet addendum le
+relève, et ne fait rien d'autre.
+
+**Ce que la mesure trouve.** Les sections 4 à 9 ci-dessus sont un **instantané du 12/12** :
+exactes pour les deux dérivées qu'elles comparent, elles ne se rejouent plus telles quelles
+sur `master` depuis que le registre officiel a bougé deux fois — #2618 le 17/12 et #2639 le
+20/12. Aucune ligne de ces sections n'est modifiée : l'en-tête et les sections 4, 6 et 9
+portent une note datée du 22/12 qui renvoie ici. Tout ce qui suit est **mesuré** le 22/12 sur
+`master` = `4e7b18c9`, en lecture seule — outils et registres tirés de `git` en blobs, sans
+base, sans réseau, sans `web.config`.
+
+### 12.1 Ce que le §9 donne aujourd'hui
+
+| Étape du §9 | Rejouée le 22/12 sur `master`, telle qu'écrite | Verdict |
+|---|---|---|
+| §9.1 — la dérivée courante | entrée `eb0800b4a1db0a1f` / 1 195 433 o, `removed 3`, `kept rows 676`, sortie `02bef4584974a376e47fd88a25ba8109dcfd7bf5087eb00e7098cb42fe90a2f2` / 1 192 822 o, rc 0 | **jouable**, mais ce ne sont plus les valeurs annoncées |
+| §9.2 — le contrat | `Ran 11 tests`, `OK`, exit 0 | **jouable**, identique |
+| §9.3 — la dérivée d'avant | `AssertionError: STOP: input is not the official registry`, rc 1, aucune sortie écrite | **refusée** |
+| §9.4, §9.5 — diff des dérivées, plans | il leur manque `derive-old.csv` | **injouables telles qu'écrites** |
+| §9.6 — ce que le tiers doit retrouver | — | valeurs du 12/12 ; celles du 22/12 sont en §12.2 |
+
+**Cause, mesurée.** L'outil épinglé par §9.3 (`c18dd522`) n'accepte qu'une entrée
+`60364f183bcd4dff` : c'est son épingle d'entrée, et elle est voulue — c'est le cas 8 du
+contrat, « un registre muté doit être refusé ». Le refus date de **#2618** (P24-120,
+`92be21fa`, 17/12), la première fusion qui a déplacé le registre officiel depuis le 12/12 :
+l'outil épinglé refuse déjà le registre `ba68f79b60d7e41c` / 1 178 953 o de ce commit — même
+refus, rc 1. #2639 (P24-112, `ffc6261d`, 20/12) a ensuite ré-épinglé l'outil **courant** sur
+`eb0800b4…` : §9.1 reste jouable ; §9.3 ne peut plus l'être, puisque l'outil qu'il épingle ne
+change pas et que le registre, lui, a changé.
+
+**La règle que §9.3 ne disait pas : une dérivation n'accepte que son propre registre
+d'entrée.** Une comparaison « avant / après » se fait donc à registre constant — l'outil
+d'avant, l'outil d'après et le registre **du même commit**, chacun tiré par `git show
+<commit>:<chemin>`.
+
+### 12.2 Les chiffres du §6, re-mesurés
+
+Trois dérivations — outils et registres lus en blobs, chacun joué par `python -I` :
+
+| | Outil (commit) | Registre (commit) | Entrée | Sortie | rc |
+|---|---|---|---|---|---|
+| A — « avant » | `c18dd522` | `c18dd522`, le sien | `60364f183bcd4dff` / 1 113 822 o | `bf261cc03328b2b8bffb2cfbd50e75f768be3bf23133eccaf6a1295b3f84cfcb` / 1 104 544 o, 652 rangées | 0 |
+| B — « après » du 12/12 | `5e40004a` (P24-109) | `c18dd522`, **le même que A** | `60364f183bcd4dff` | `6fa7a1e8e464601474e69d82f81a970a42f17c5d1899a9b86d452c5ce915a198` / 1 111 205 o, 670 rangées | 0 |
+| C — aujourd'hui | `4e7b18c9` | `4e7b18c9`, le sien | `eb0800b4a1db0a1f` / 1 195 433 o | `02bef4584974a376e47fd88a25ba8109dcfd7bf5087eb00e7098cb42fe90a2f2` / 1 192 822 o, 676 rangées | 0 |
+
+Les sorties de A et de B sont celles qu'annonçaient §9.3 et §9.1 le 12/12 : la référence
+épinglée tient, à condition de lui donner **son** registre. Croisés, les refus sont
+symétriques — quatre combinaisons mesurées (A sur le registre de C, A et B sur celui de
+`92be21fa`, C sur celui de A), toutes rc 1, aucune sortie écrite.
+
+| Comparaison | Plan (7 langues hors `fr`) | Base `fr` | Retirées | Attribution — différence des clés `(entity_guid, field, lang)` |
+|---|---|---|---|---|
+| A → B : **le grain P24-109 seul** | 1 729 → **1 792** (**+63**) | 500 → **515** (**+15**) | 0 | les 3 entités P&P, et rien qu'elles : 21 entrées chacune (`Title`, `Description`, `LinkText` × 7 langues) ; base `fr` 5 chacune (`Title`, `Description`, `LinkText`, `Image`, `Window`) — **identique au §6** |
+| B → C : les deux fusions postérieures | 1 792 → **1 813** (**+21**) | 515 → **521** (**+6**) | 0 | l'article 8 `B9492027-7B72-44CE-82C0-937C491B44EC` seul : 21 entrées (`Title`, `Teaser`, `Content` × 7 langues) et 6 bases `fr` (`Title`, `Image`, `CropAnchor`, `Teaser`, `Content`, `UrlKey`) — ses 6 rangées, entrées par **#2618** seul |
+| A → C : aujourd'hui contre la référence | 1 729 → **1 813** (**+84**) | 500 → **521** (**+21**) | 0 | +63 et +15 du grain, +21 et +6 de l'article 8 ; rien d'autre |
+
+L'instrument n'a pas bougé : `tools/458-eav-reinject.py` est le même blob
+(`cc46a308cacd359342b7e7196d9967f16380271e`) sur `5e40004a` et sur `4e7b18c9` — aucune fusion
+ne l'a touché depuis `c18dd522`.
+
+**#2639 (P24-112) n'a changé aucun compte — mesuré.** L'état d'après #2618 et d'avant #2639
+s'obtient avec l'outil et le registre de `92be21fa` : entrée `ba68f79b60d7e41c`, sortie
+`9ae50b7362a8e3774ef7ab32ef1148b447ffb54288805c36866bbdb80978d17e` / 1 176 342 o, 676
+rangées, plan **1 813**, base `fr` **521**. De cette dérivée à C : 676 rangées communes, **15
+modifiées (105 cellules), 0 ajoutée, 0 retirée**. Le plan a une entrée par cellule de langue
+non vide (`build_plan`) : il en compte autant avant qu'après.
+
+**Ce que le §6 garde d'exact — reconfirmé à registre constant (A → B).** 63 entrées de plan
+et 15 bases `fr` ajoutées, 0 retirée ; 18 rangées ajoutées, 0 retirée, 652 communes
+identiques octet pour octet (652 / 652) ; les 18 rangées ajoutées portent 204 cellules non
+vides dont 78 de langue (`Title` 24, `Description` 24, `LinkText` 24, `Image` 3, `Window` 3,
+`Icon` 0) ; 16 cellules `-review`, **aucune** des 3 entités P&P, et aucune rangée `|Link` de
+ces entités. Les quatre dérivées jouées ici (A, B, l'état d'avant #2639, C) rendent les mêmes
+trois comptes — 16, 0, 0 — et chacune de leurs rangées est identique à son registre d'entrée
+sur les 15 colonnes.
+
+**Ce qui change au 22/12 : le niveau, pas le delta.**
+
+| Figure | 12/12 (§4, §6) | 22/12 sur `master` |
+|---|---|---|
+| Entrée | `60364f183bcd4dff` / 1 113 822 o | `eb0800b4a1db0a1f` / 1 195 433 o |
+| Périmètre | 673 → 3 → 670 | **679 → 3 → 676** |
+| Sortie | `6fa7a1e8…` / 1 111 205 o | **`02bef458…` / 1 192 822 o** |
+| Plan sur la dérivée | 1 792 | **1 813** |
+| Base `fr` sur la dérivée | 515 | **521** |
+| Plan sur le registre officiel | 1 813 | **1 834** |
+| Base `fr` sur le registre officiel | 518 (mesuré le 22/12 sur le registre de `c18dd522` ; le §6 ne le donnait pas) | **524** |
+
+L'écart entre registre officiel et dérivée — 21 entrées et 3 bases — est le même aux deux
+dates : par construction, la dérivée est le registre officiel moins les 3 `|Link`.
+
+**La contre-mesure du §6, rejouée** — des copies de l'outil de `master`, sur l'entrée
+`eb0800b4…`. Numérotation propre à cet addendum, sans rapport avec les M1 à M15 du §7 :
+
+| Copie de l'outil | rc | Sortie | Ce qui l'arrête (ligne de l'outil) |
+|---|---|---|---|
+| N1 — retrait neutralisé (`drop` toujours faux) | 1 | non | épingle de périmètre : `AssertionError: (679, 0, 679)` (239) |
+| N2 — règle des 21 rangées d'avant P24-109 | 1 | non | épingle de périmètre : `(679, 21, 658)` (239) |
+| N3 — les 3 `Description` retirées en plus des 3 `Link` | 1 | non | épingle de périmètre : `(679, 6, 673)` (239) |
+| N4 — une `Description` retirée, périmètre **ré-épinglé** sur la copie (679 → 4 → 675) | 1 | non | épingle de **présence** des `Description` : `AssertionError` nue (240) |
+| Témoin — l'outil de `master`, sans modification | 0 | oui | — : `kept rows 676`, `02bef458…` / 1 192 822 o |
+
+N1 est la contre-mesure du §6 ; elle rend aujourd'hui `(679, 0, 679)` au lieu de `(673, 0,
+673)` — 6 enregistrements de plus, les 6 de l'article 8. **Limite** : N3 est arrêtée par
+l'épingle de périmètre, qui vient avant celle des `Description` ; seule N4, périmètre
+neutralisé, démontre l'épingle de présence — c'est le cas (i) du test 11 du contrat.
+
+### 12.3 Comment rejouer (remplace §9.3 à §9.5 depuis le 17/12)
+
+Depuis la racine du dépôt, sur `master` ≥ `ffc6261d`, sorties hors du dépôt. Recopier
+d'abord, tels quels et hors du dépôt, les deux blocs `python` des §9.4 et §9.5 en
+`/tmp/diff-derivees.py` et `/tmp/plan.py` ; `plan.py` charge `tools/458-eav-reinject.py` par
+chemin relatif, il se joue donc depuis la racine.
+
+```bash
+# A — « avant » : l'outil et le registre du même commit
+git show c18dd522:tools/458-derive-run-registry.py > /tmp/derive-A.py
+git show c18dd522:docs/dnn-localization/eav-content.csv > /tmp/reg-A.csv
+python -I /tmp/derive-A.py /tmp/reg-A.csv /tmp/derive-A.csv
+# B — « après » : l'outil de P24-109, sur le MÊME registre que A
+git show 5e40004a:tools/458-derive-run-registry.py > /tmp/derive-B.py
+python -I /tmp/derive-B.py /tmp/reg-A.csv /tmp/derive-B.csv
+# C — aujourd'hui : la commande du §9.1, inchangée
+python -I tools/458-derive-run-registry.py docs/dnn-localization/eav-content.csv /tmp/derive-C.csv
+# le diff du §9.4, inchangé, sur A et B
+python -I /tmp/diff-derivees.py /tmp/derive-A.csv /tmp/derive-B.csv
+# les plans du §9.5, inchangés, sur les trois
+python -I /tmp/plan.py /tmp/derive-A.csv /tmp/derive-B.csv /tmp/derive-C.csv
+```
+
+Attendu — première et dernière ligne de chacune des trois dérivations, dans l'ordre A, B, C :
+
+```
+input sha256[:16] 60364f183bcd4dff bytes 1113822
+kept rows 652 | output sha256 bf261cc03328b2b8bffb2cfbd50e75f768be3bf23133eccaf6a1295b3f84cfcb bytes 1104544
+input sha256[:16] 60364f183bcd4dff bytes 1113822
+kept rows 670 | output sha256 6fa7a1e8e464601474e69d82f81a970a42f17c5d1899a9b86d452c5ce915a198 bytes 1111205
+input sha256[:16] eb0800b4a1db0a1f bytes 1195433
+kept rows 676 | output sha256 02bef4584974a376e47fd88a25ba8109dcfd7bf5087eb00e7098cb42fe90a2f2 bytes 1192822
+```
+
+puis `ajoutees 18 | retirees 0 | communes 652 | communes identiques octet pour octet 652 /
+652`, et `plan 1729 | base fr 500` (A), `plan 1792 | base fr 515` (B), `plan 1813 | base fr
+521` (C) — chaque ligne préfixée par le chemin du fichier passé en argument.
+
+**Contrôle inverse.** `python -I /tmp/derive-A.py docs/dnn-localization/eav-content.csv
+/tmp/x.csv` rend le refus d'épingle du §12.1, rc 1, et n'écrit pas `/tmp/x.csv`.
+
+Quand le registre bougera de nouveau, A et B ne changeront pas (ils sont épinglés) ; C
+changera, et la table de §12.2 sera à re-mesurer. L'en-tête de l'outil
+(`tools/458-derive-run-registry.py`, « Empreinte de sortie attendue » puis « Historique »)
+tient, lui, une empreinte de sortie par empreinte d'entrée.
+
+### 12.4 Ce que cet addendum ne fait pas
+
+- Il ne touche ni l'outil, ni son contrat, ni le registre, ni le reinjecteur : aucune
+  écriture en base, aucun rendu. Seuls cette fiche et sa rangée d'index changent.
+- Il ne rejoue pas le banc des 15 mutants du §7 : hors du dépôt, il reste une mesure de
+  l'auteur (§8). Les quatre copies du §12.2 sont une mesure de la lane du 22/12, hors du
+  dépôt.
+- Il ne corrige pas la fiche P24-107 : son addendum du 12/12 (§5) nomme « courant » le
+  registre `60364f18…` et la dérivée `6fa7a1e8…`, et renvoie au §9 de celle-ci pour le rejeu.
+  Daté, il est exact pour son jour et périmé pour aujourd'hui ; la mesure du 22/12 est ici.
 
 *po-2024*
