@@ -1,0 +1,83 @@
+# #2607 — bench of the W2-77 value-replacement tool, executed in CI.
+#
+# The tool (docs/dnn/2607-w277-remplace-valeur.ps1) rewrites ONE value of a served web.config and
+# must restore it on any failure. Its bench plays 61 cases and kills 87 mutants, each mutant being
+# a copy of the tool with one protection removed. Until this workflow the bench only ran by hand,
+# on the seat of whoever edited the tool.
+#
+# Windows only: the tool targets Windows PowerShell 5.1 and compares NTFS security descriptors.
+# On any other system the bench exits 1 without playing a case, on purpose.
+#
+# Path-filtered, unlike the Python suites of python-tools-tests.yml: the bench depends on the files
+# listed below and on nothing else, and it holds a Windows runner for several minutes. It is NOT a
+# required check: a required check that a path filter skips would stay pending forever.
+#
+# Case C58 depends on the host: it needs a New-Item that stops halfway on a 300-character path, which
+# does not happen where Windows accepts long paths (LongPathsEnabled = 1). The bench then skips the
+# case and its 6 mutants, prints one INFO line, and stays green:
+#   long paths refused:  BANC: 484/484 assertions OK | 61 cas | mutants tues 87/87
+#   long paths accepted: BANC: 472/472 assertions OK | 60 cas | mutants tues 81/81
+# So the job turns the setting off on the runner (a throwaway machine), and fails if C58 was skipped
+# all the same. (Only the degraded-environment part of C40 stays out: it needs an inherited
+# PowerShell 7 PSModulePath.)
+#
+# No `continue-on-error`: a red run means a protection of the tool is gone, or the bench cannot play.
+name: W2-77 value-replacement bench
+
+on:
+  pull_request:
+    branches: ["master"]
+    paths:
+      - "docs/dnn/2607-w277-remplace-valeur.ps1"
+      - "docs/dnn/2398-acl-preserve.ps1"
+      - "tools/test_2607-w277-remplace-valeur.py"
+      - ".github/workflows/w277-remplace-valeur.yml"
+  push:
+    branches: ["master"]
+    paths:
+      - "docs/dnn/2607-w277-remplace-valeur.ps1"
+      - "docs/dnn/2398-acl-preserve.ps1"
+      - "tools/test_2607-w277-remplace-valeur.py"
+      - ".github/workflows/w277-remplace-valeur.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  w277-remplace-valeur:
+    name: W2-77 value-replacement tool bench (#2607)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Refuse long paths on this runner (case C58)
+        shell: cmd
+        run: reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 0 /f
+
+      # shell: cmd — the default shell of a Windows runner is PowerShell 7, whose PSModulePath would
+      # be inherited by the powershell.exe 5.1 children the bench starts.
+      - name: Play the bench
+        shell: cmd
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python -I -u tools/test_2607-w277-remplace-valeur.py > "%RUNNER_TEMP%\w277-bench.log" 2>&1
+          set BENCH_RC=%ERRORLEVEL%
+          type "%RUNNER_TEMP%\w277-bench.log"
+          exit /b %BENCH_RC%
+
+      - name: Case C58 was played
+        shell: cmd
+        run: |
+          findstr /B /C:"INFO C58" "%RUNNER_TEMP%\w277-bench.log"
+          if not errorlevel 1 (
+            echo ::error::case C58 and its 6 mutants were skipped on this host
+            exit /b 1
+          )
+          findstr /B /C:"BANC: " "%RUNNER_TEMP%\w277-bench.log"
