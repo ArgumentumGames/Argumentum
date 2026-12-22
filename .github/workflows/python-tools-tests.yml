@@ -536,7 +536,7 @@
 #        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
 #        Cable par P23-72 (#135). Mode isole (`-I`).
 #        Condition d execution documentee dans la docstring du fichier.
-#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 51 cas + 27 mutants
+#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 55 cas + 27 mutants
 #        + un rejeu du corpus reel (`--corpus`), `git` sur le chemin de recherche, aucun
 #        artefact. Prend l outil « proposition -> PR » (#2457, P24-78,
 #        tools/2457-p24-78-proposition-pr.py) par la LIGNE DE COMMANDE : code de sortie,
@@ -586,14 +586,24 @@
 #        l outil ET celui de `git diff --numstat` sur la copie versionnee (depot git jete :
 #        `git` doit etre sur le chemin de recherche, sinon le cas rougit en le nommant).
 #        L etape `--corpus` rejoue le corpus reel en LECTURE SEULE : tout enregistrement de
-#        plusieurs lignes physiques de Rules et de Fallacies accepte une proposition sur
-#        COPIE (deux par enregistrement : l une ajoute des fins de ligne a la cellule, l autre
-#        les retire toutes quand une colonne ecrivable en porte), et le compte annonce est
-#        celui de `git diff --numstat` de la copie versionnee ; puis, par jeu, toutes les
-#        propositions qui ajoutent des fins de ligne EN UN SEUL lot, ou son compte doit etre
-#        celui de git ET la somme des comptes par enregistrement ; l empreinte des deux CSV
-#        de l arbre est comparee avant et apres. La population n est pas epinglee : elle suit
-#        le corpus, le verdict seul l est.
+#        plusieurs lignes physiques de CHACUN des quatre jeux du modele (Rules, Fallacies,
+#        Virtues, Scenarii -- P24-133 : la population etait Rules et Fallacies en dur, revue
+#        de #2647, P3-1) accepte une proposition sur COPIE (deux par enregistrement : l une
+#        ajoute des fins de ligne a la cellule, l autre les retire toutes quand une colonne
+#        ecrivable en porte), et le compte annonce est celui de `git diff --numstat` de la
+#        copie versionnee ; puis, par jeu, toutes les propositions qui ajoutent des fins de
+#        ligne EN UN SEUL lot, ou son compte doit etre celui de git ET la somme des comptes par
+#        enregistrement ; l empreinte de chaque CSV de l arbre est comparee avant et apres. Un
+#        jeu dont la colonne de cle n est pas dans l en-tete est nomme NON REJOUABLE (Scenarii
+#        tant que `ScenarioGuid` n est pas dans le CSV) : il est compte sur la ligne du
+#        verdict. La population n est pas epinglee : elle suit le corpus, le verdict seul l
+#        est. Trois cas la gardent (`RejeuQuatreJeux`) : l ordre et la liste des quatre jeux
+#        (noms ecrits dans le cas, jamais lus de la constante), un jeu FICTIF par jeu ou le
+#        corpus reel ne compte aucun enregistrement multi-lignes (mesure du 2026-12-20 : 0 sur
+#        223 dans Virtues, 0 sur 167 dans Scenarii -- sans jeu fictif, le retrait de l un des
+#        deux de la population ne rougissait rien), et le temoin inverse : dans une copie de
+#        la suite ou la population perd un jeu, les deux cas rougissent et nomment le jeu.
+#        Les deux cas couteux se sautent sous la batterie (la suite y est rejouee 27 fois).
 #        L etape `--mutants` applique vingt-sept mutants a une COPIE de l outil HORS de tout depot
 #        et rejoue la suite : controle de la valeur actuelle desactive, fins de ligne
 #        reecrites, BOM perdu, liste fermee ignoree, compte par enregistrement, cellule
@@ -830,12 +840,17 @@ jobs:
     # 15 min depuis #2578 : suite + 27 mutants + rejeu du corpus reel. Mesure sous Windows
     # le 2026-12-19 : 15 s + 239 s + 77 s (331 s), la batterie y prenant de 184 a 239 s sur
     # trois passages selon la charge du siege ; sous ubuntu-latest, la mesure est celle de la CI.
+    # Le 2026-12-20 (P24-133, 54 cas) : suite 24 s sous Windows, temoin de la population compris ;
+    # batterie 286 s et rejeu 94 s, joues en meme temps (bornes hautes). Les deux cas couteux se
+    # sautent sous la batterie, qui rejoue la suite 27 fois.
+    # Le 2026-12-21 (revue NanoClaw 6432634278, 55 cas) : un cas de plus (0,6 s, joue sous la
+    # batterie) ; suite 20,3 s, batterie 3 min 34 s (27 tues), rejeu 74 s, sous Windows.
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Proposition -> PR contract (#2457, P24-78)
-        # 51 cas std-lib, hors ligne ; 27 mutants joues par --mutants (etape suivante) ; rejeu
+        # 55 cas std-lib, hors ligne ; 27 mutants joues par --mutants (etape suivante) ; rejeu
         # du corpus reel par --corpus (etape d apres). Aucun CSV de donnees n'est ecrit : la
         # suite travaille sur des copies jetables, chacune versionnee dans un depot git jete --
         # `git diff --numstat` dit le compte que l outil annonce (#2578).
@@ -872,18 +887,20 @@ jobs:
           test "$(grep -c '^  FAIL:' mutants.log)" -ge 27
 
       - name: Rejeu du corpus reel (#2578) - tout enregistrement multi-lignes accepte une proposition, sur copie
-        # LECTURE SEULE sur l arbre : les deux CSV (Rules, Fallacies) sont lus, jamais ecrits
-        # (empreinte comparee avant et apres). Tout enregistrement de plusieurs lignes
-        # physiques recoit une proposition sur COPIE, versionnee dans un depot git jete, et le
-        # compte annonce par l outil doit etre celui de `git diff --numstat` ; puis, par jeu,
-        # toutes les propositions qui ajoutent des fins de ligne partent EN UN SEUL lot, dont
-        # le compte doit aussi etre la somme des comptes par enregistrement. La population
-        # n est pas epinglee (elle suit le corpus) : le verdict seul l est.
+        # LECTURE SEULE sur l arbre : les quatre CSV (Rules, Fallacies, Virtues, Scenarii) sont
+        # lus, jamais ecrits (empreinte comparee avant et apres). Tout enregistrement de
+        # plusieurs lignes physiques recoit une proposition sur COPIE, versionnee dans un depot
+        # git jete, et le compte annonce par l outil doit etre celui de `git diff --numstat` ;
+        # puis, par jeu, toutes les propositions qui ajoutent des fins de ligne partent EN UN
+        # SEUL lot, dont le compte doit aussi etre la somme des comptes par enregistrement. Un
+        # jeu sans colonne de cle dans l en-tete est nomme NON REJOUABLE (Scenarii tant que
+        # `ScenarioGuid` manque : mesure, pas un defaut). La population n est pas epinglee
+        # (elle suit le corpus) : le verdict seul l est.
         shell: bash
         run: |
           rc=0
           python -I tools/test_2457-p24-78-proposition-pr.py --corpus > corpus.log 2>&1 || rc=$?
-          grep -E '^(==|REJEU CORPUS|Rules :|Fallacies :)' corpus.log
+          grep -E '^(==|REJEU CORPUS|Rules :|Fallacies :|Virtues :|Scenarii :)' corpus.log
           test $rc -eq 0
           grep -q "REJEU CORPUS : VERT" corpus.log
 
