@@ -3739,19 +3739,48 @@ namespace Argumentum.AssetConverter.VisualTests
         }
 
         /// <summary>
-        /// Opens the composed page of a case at the suite's desktop viewport, both variants.
+        /// Requests every web font the page declares and waits until each one is either loaded or
+        /// failed, at most <c>budgetMs</c>. Returns the faces still in flight, `family weight=status`.
+        /// </summary>
+        private const string SettleWebFontsJs = @"async (budgetMs) => {
+            const faces = Array.from(document.fonts);
+            await Promise.race([
+                Promise.allSettled(faces.map((f) => f.load())).then(() => document.fonts.ready),
+                new Promise((done) => setTimeout(done, budgetMs))]);
+            return faces.filter((f) => f.status !== 'loaded' && f.status !== 'error')
+                        .map((f) => f.family + ' ' + f.weight + '=' + f.status);
+        }";
+
+        /// <summary>
+        /// Opens the composed page of a case at the suite's desktop viewport, both variants, and
+        /// settles its web fonts before anything is measured.
+        ///
+        /// The sheet's DINPro faces come from a CDN and are requested by the first sheet laid
+        /// out (see Cap26 and Cap27). Cap31's inverse control reads the map twice and compares
+        /// the two readings to 0.01 px: a face that landed between them moved the text by 5 to
+        /// 12 px, and the control blamed the rule (`behaviour` red on #2665, which touches no
+        /// wrapper, 2026-12-21 and 2026-12-22; two local runs in three).
+        ///
+        /// Unlike Cap26, a face that FAILED is accepted: these cases compare two readings of one
+        /// state, so they need a state that no longer moves, not the loaded one.
         /// </summary>
         private async Task<IPage> OpenFrameCaseAsync(string lang, string svgFileName, string variant)
         {
+            IPage page;
             if (variant == "ext")
             {
-                var extPage = await OpenExternalAsync(lang, svgFileName, ViewportWidth, ViewportHeight);
-                await WaitForExternalNavigationAsync(extPage);
-                return extPage;
+                page = await OpenExternalAsync(lang, svgFileName, ViewportWidth, ViewportHeight);
+                await WaitForExternalNavigationAsync(page);
             }
-            var inlinePath = await ComposeIncludedAsync(lang, svgFileName);
-            var page = await OpenPageAsync(inlinePath);
-            await WaitForViewportSettledAsync(page);
+            else
+            {
+                page = await OpenPageAsync(await ComposeIncludedAsync(lang, svgFileName));
+                await WaitForViewportSettledAsync(page);
+            }
+            var inFlight = await page.EvaluateAsync<string[]>(SettleWebFontsJs, SettleMaxWaitMs);
+            Assert.True(inFlight.Length == 0,
+                $"#2654 [{lang}/{variant}] web fonts still in flight after {SettleMaxWaitMs} ms: " +
+                $"{string.Join(", ", inFlight)}. The geometry would move while it is being read.");
             return page;
         }
 
