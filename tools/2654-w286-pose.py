@@ -14,12 +14,25 @@ proprietaire ; jamais de fichier temporaire renomme, jamais File.Replace). Ce qu
     doit valoir 0 dans le servi et 1 dans la cible, et le compte de liens `data-crosslink-source=`
     doit rester egal (ATTENDU_LIENS) ; une cible sans le selecteur, un servi qui porte deja le
     selecteur ou des liens changes sont refuses par `check` ;
-  * le reste des controles est celui de W2-74 : servi disque = blob avant, HTTP 200 = disque,
-    blob cible relu sur origin/master au moment du geste, sauvegarde hors depot et hors arbre servi
-    relue avant ecriture, droits avant/apres (icacls + SDDL), HTTP apres ecriture (6 essais),
-    remise de la sauvegarde sur un HTTP non 200, `retour` du lot, `restore` par fiche ;
-  * `check` en echec INVALIDE le plan present (renomme en w286-plan.json.refuse-<stamp>) : un check
-    rejoue ne laisse jamais un ancien plan utilisable par `pose` ;
+  * CIBLE = les pages de #2670 (cadre des relations ET adresses des liens relues dans les CSV), epinglees
+    oid + sha256 dans BORNE (c.7952499831) ; les colonnes « avant » ne bougent pas ;
+  * TEMOIN d'ADRESSE MORTE : `link="_ou_vous_%C3%AAtes_contre_nous"` (un lien reduit a son slug, sans
+    l'adresse complete autour) doit valoir 0 dans la cible : la cible est bien celle des liens revives
+    (#2670), pas celle du seul cadre (#2659) ;
+  * le reste des controles est celui de W2-74 : servi disque = blob avant (sha du plan ET sha epingle),
+    HTTP 200 = disque, blob cible relu sur origin/master au moment du geste, sauvegarde hors depot et
+    hors arbre servi relue avant ecriture, droits avant/apres (icacls + SDDL), HTTP apres ecriture
+    (6 essais), `retour` du lot, `restore` par fiche ;
+  * RETOUR SANS LE PLAN (P2-1) : `restore` lit l'avant et la cible dans BORNE et cherche une sauvegarde
+    d'empreinte exactement `avant_sha256` ; `retour` parcourt FICHES. Un `check` rejoue apres la pose
+    invalide le plan (renomme en w286-plan.json.refuse-<stamp>) sans rien retirer au retour ;
+  * UNE ECRITURE RATEE EST REMISE (P2-2) : erreur systeme, disque != cible apres ecriture, HTTP non 200
+    -> l'original est remis en place, RELU, une ligne de manifeste est ecrite, exit 3 (remise verifiee)
+    ou 5 (non verifiee). `restore` accepte alors une page ni avant ni cible si un manifeste atteste que
+    c'est l'outil qui l'y a laissee ; sinon il refuse ;
+  * DROITS LISIBLES (P3-2) : icacls (code 0, texte non vide) et SDDL non nul sont exiges AVANT l'ecriture
+    d'une pose ; un controle vide n'est jamais un verdict ;
+  * UN DOSSIER DE SAUVEGARDE PAR LOT (P3-3) : chaque appel (`pose`, ou `apply` seul) a le sien ;
   * fenetre 00:00-05:00Z pour `apply` et `pose` ; `restore`, `retour`, `http` et `temoin` marchent a
     toute heure.
 
@@ -30,16 +43,17 @@ Modes (std-lib only) :
   pose                  le lot du plan (les 8 pages) ; arret au premier ecart
   http <nom servi>      lecture seule : etat du fichier servi par HTTP (AVANT / CIBLE / AUTRE)
   temoin                lecture seule : etat des 8 pages sur disque et par HTTP (--attendu avant|cible)
-  restore <nom servi>   geste inverse d'une fiche ; refuse si le servi n'est ni l'avant ni la cible
-  retour                geste inverse du lot, a toute heure
+  restore <nom servi>   geste inverse d'une fiche, sans le plan ; refuse si le servi n'est ni l'avant ni
+                        la cible, sauf etat laisse par l'outil (manifeste)
+  retour                geste inverse des 8 pages, sans le plan, a toute heure
 
 Usage :
   2654-w286-pose.py check|pose|retour|temoin --servi <racine servie> --hors-depot <hors depot> [--depot <depot git>]
   2654-w286-pose.py apply|restore|http <nom servi> --servi <racine servie> [--hors-depot <hors depot>] [--depot <depot git>]
 
-`--hors-depot` porte le plan (w286-plan.json) et les sauvegardes (w286-backups/w286-<horodate>/), hors
-depot et hors arbre servi (refuse sinon). Un HTTP non 200 (ou illisible) juste apres une pose remet la
-sauvegarde et la RELIT (exit 3) ; une remise que la relecture ne confirme pas vaut exit 5. Un 200 qui
+`--hors-depot` porte le plan (w286-plan.json) et les sauvegardes (w286-backups/w286-<horodate>/, un dossier
+par lot), hors depot et hors arbre servi (refuse sinon). Apres une ecriture, tout arret autre que droits
+changes et cache remet l'original et le RELIT : exit 3 si la remise est verifiee, exit 5 sinon. Un 200 qui
 porte encore les anciens octets apres 6 essais est un temoin de cache : arret (exit 4), le disque est
 la cible. `git fetch origin` avant `check` : le blob cible est relu sur origin/master tel que le depot
 le connait.
@@ -61,55 +75,60 @@ MARK = b"data-crosslink-source="
 # Selecteur exact du correctif #2654 : 0 dans le servi, 1 dans la cible (mesure sur les 8 paires).
 SELECTEUR = b"card .texte + .relations:not(.hidden) {"
 ATTENDU_LIENS = 568
-# Blobs avant (16ac3d12) et cible (46c7a3cd) epingles, langue par langue : oid + sha256 des octets.
+# Temoin d'adresse morte : l'attribut `link` reduit a son seul slug `_ou_vous_%C3%AAtes_contre_nous`,
+# sans l'adresse complete autour (mesure : 1 dans l'avant de 7 pages, 0 dans celui de fr). 0 dans la
+# cible = les adresses de #2670, pas le seul cadre de #2659 (qui garde ce slug dans 7 pages).
+MORT = b'link="_ou_vous_%C3%AAtes_contre_nous"'
+# Blobs avant (16ac3d12) inchanges ; blobs cible = pages de #2670 (cadre + adresses), tete 9010e9d7.
 BORNE = {
     "fr": {"path": "Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html",
            "avant": "499959123ba2e8ac12cff3111072bf0c4e62a520",
            "avant_sha256": "a69864aa1c6c790db0c7b6979dbc57115e5ec928729a2322702a4e23b52094f4",
-           "cible": "97137ea4c4dd7f4bd2d04445c334b2e60df8f1a2",
-           "cible_sha256": "e8f056606820ae62ed8cef4ecbdbc39610d7dad92997c36087b178036043beb9"},
+           "cible": "52a2f6fb050010518ab68c0e9f05519b3622722d",
+           "cible_sha256": "d4328c3b9f1b32ab6e36eb6615b952d35e3906fa41e63d5f86628cc5853b7aa5"},
     "en": {"path": "Cards/Fallacies/Mindmaps/en/Fallacies_en.html",
            "avant": "7ddec0201bcd8c5c96ad697166e6dd5f64bedb78",
            "avant_sha256": "192556c7bdb44be73c124f5e750521d63f1bf696abf641128a2d075cb070eb76",
-           "cible": "bfaa4a81e7c691c60228f880720616ff89d12740",
-           "cible_sha256": "0504bc3e185b1f6a8d2173d8eba51901de59a989e69d8c0eabecbe54363554cc"},
+           "cible": "f38abc2d026921745116652236975a6e570f5f1e",
+           "cible_sha256": "1115dc20c1dc35ddd820fed4ad81941402afb990c84dd1b328c363e45724a8ac"},
     "ru": {"path": "Cards/Fallacies/Mindmaps/ru/Fallacies_ru.html",
            "avant": "a8e6c670fa585827985f922ebd95e1d16dcbf356",
            "avant_sha256": "6431c91c12835759688b2c6c9d39b7e830cfbfa776a752fe73c2b1cc7261a12f",
-           "cible": "df6a682530127a5d41f5133581e7584d84471ba1",
-           "cible_sha256": "41676859be7d99ed81626e88fe12d3d46d6ddf3dced694de09a44fa09c1bd630"},
+           "cible": "c82db39633469c6c5986c147b19b76c0b95f8b12",
+           "cible_sha256": "c6d4c3eacf09aeff0ac7ec14a08bb92261ce7f04ce7ce591b6a83d920237c01c"},
     "pt": {"path": "Cards/Fallacies/Mindmaps/pt/Fallacies_pt.html",
            "avant": "dc140d59fd4321360a31787c22bf325a1d46e19a",
            "avant_sha256": "ad5531e2dc04ed6b86cbfd17737cd894e860791c1f083f54e2717d7160639ce8",
-           "cible": "113a5e54c787676253aec15c27784dd9da5ac4d4",
-           "cible_sha256": "05bf5eaa99bcc55a4f7265e94ab76fd274887ece871eb10fef6d781b9c2f137d"},
+           "cible": "ca7c54fb6c6125c8b9990eb786fb0b96f5183eca",
+           "cible_sha256": "c2e432819be122edc96c36c839a57b16e9ad3ee1e5ce2b5dc22f4fb1e1997068"},
     "es": {"path": "Cards/Fallacies/Mindmaps/es/Fallacies_es.html",
            "avant": "ee54016d2a68aeee1da1dacb227dca30ae84fb41",
            "avant_sha256": "966da365f7be79bafef092c7eb9ac39e770fdbe8537b9edf90518cb3427886af",
-           "cible": "5536d81fa33591ef99604ae7d323443d06f60f73",
-           "cible_sha256": "f1d5b88b0ef46248033441d22e3b2312dcfef0313e2c7d0976edae51a05456ef"},
+           "cible": "3a36f61e43947a20f6747a79af64f068c27289e6",
+           "cible_sha256": "b514acfa1fb0620c223c80b0caf7c73a75c21f8a2839ada84713d9b7b08b56e4"},
     "ar": {"path": "Cards/Fallacies/Mindmaps/ar/Fallacies_ar.html",
            "avant": "3713be92e915b55e3a2103ae7a473ea0968a97b1",
            "avant_sha256": "e6ee13d0b654d29d316aae22eaebda23266537eb214773a54613dcfa6f722aab",
-           "cible": "e07b03c90fb8947b452c476701baf2c32267eafb",
-           "cible_sha256": "2fb08ee92b7b1a27164d1f182af8382727bc4de180e6e7926953ce9f65f38c42"},
+           "cible": "2b04d156efd07bd75083dca01f1c22c88018c219",
+           "cible_sha256": "1f4445325b78ee26a060ab6aeea764f0612386ae3f5806f0b98a4cceae3d9a70"},
     "fa": {"path": "Cards/Fallacies/Mindmaps/fa/Fallacies_fa.html",
            "avant": "a8d81cb04a39b0ca70a2f4444ba4b4178fa93c6f",
            "avant_sha256": "e712eb60a16343f081516a03e6db0c5b94aeb8da7e2497d0063fcef55999dc15",
-           "cible": "6c62ee473e0621144c022f2139c42ea7500ddf34",
-           "cible_sha256": "86878df5620dbd331ce2b12116d41c7c70410683799b951fa05e32412c7d95aa"},
+           "cible": "8d17ac4c442543970b08c106fd295e63cc161778",
+           "cible_sha256": "59696a965e950f47464097a5d4131812e2ed7808cab3ce5fef81263442379c98"},
     "zh": {"path": "Cards/Fallacies/Mindmaps/zh/Fallacies_zh.html",
            "avant": "cc98a7e3a92aba98dae33270b3a6beb0362c53f5",
            "avant_sha256": "ceddfe9c45472ffc56eca019f484228a444efbf049dc03b813fb9cf089ed1c49",
-           "cible": "e5cfc6328e157ea5017958897b3a9d2fa1aa11b6",
-           "cible_sha256": "7c4b5d4956c62f7da97f8bed62d022deaf23ab95da857aed1800d9d8d14af2ea"},
+           "cible": "982858fa67ba635132ef36b8e2ee28a1d025cc1c",
+           "cible_sha256": "53649fd70ef4f499f555bcffbec020227e99ffc250cebe05abdb8a686c2ffb91"},
 }
 FICHES = [("fallacies_%s.html" % l, BORNE[l]["path"], l) for l in LANGS]
+LANGUES = {n: l for n, _, l in FICHES}
 FENETRE = (0, 5)  # heures UTC : la pose n'a lieu qu'entre 00:00 et 05:00Z
 REF = "origin/master"
 BASE = "https://www.argumentum.games/"
 HERE = os.path.dirname(os.path.abspath(__file__))
-LOT_DIR = [None]  # dossier de sauvegarde du lot en cours : tous ses fichiers y vont
+LOT_DIR = [None]  # dossier de sauvegarde du lot en cours (un appel de l'outil = un lot)
 
 # Contexte, pose par configurer() (ou par le banc).
 REPO = None
@@ -212,9 +231,16 @@ def libelle_http(st, hdrs):
 
 
 def acl(path):
-    p = subprocess.run(["icacls", path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    lines = [ln.strip() for ln in p.stdout.decode("mbcs", errors="replace").splitlines() if ln.strip()]
-    return "\n".join(lines[1:])
+    """Sortie d'icacls sans sa premiere ligne (le chemin) ; None si la commande echoue ou ne rend rien."""
+    try:
+        p = subprocess.run(["icacls", path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError:  # icacls absent ou impossible a lancer : aucune lecture
+        return None
+    if p.returncode != 0:
+        return None
+    codec = "mbcs" if os.name == "nt" else "utf-8"
+    lines = [ln.strip() for ln in p.stdout.decode(codec, errors="replace").splitlines() if ln.strip()]
+    return "\n".join(lines[1:]) or None
 
 
 def sddl(path):
@@ -314,12 +340,17 @@ def check():
             why.append("liens changes servi/cible %d/%d" % (lk_disk, lk_new))
         if lk_new != ATTENDU_LIENS:
             why.append("liens cible %d != %d" % (lk_new, ATTENDU_LIENS))
+        mort_disk, mort_new = disk.count(MORT), new.count(MORT)
+        if mort_new != 0:
+            why.append("cible porte encore l'adresse morte (%d)" % mort_new)
         posable = not why
         bad += 0 if posable else 1
         rows[name] = {"path": path, "langue": lang, "servi_o": len(disk), "servi_sha256": sha(disk),
                       "servi_blob": oid, "origine": orig, "cible_o": len(new), "cible_sha256": sha(new),
                       "cible_blob": cible_oid, "selecteur_servi": sel_disk, "selecteur_cible": sel_new,
-                      "liens_servi": lk_disk, "liens_cible": lk_new, "http_status": st,
+                      "liens_servi": lk_disk, "liens_cible": lk_new,
+                      "adresse_morte_servi": mort_disk, "adresse_morte_cible": mort_new,
+                      "http_status": st,
                       "http_cache_control": hdrs.get("Cache-Control"),
                       "http_last_modified": hdrs.get("Last-Modified")}
         o = ("%s, %s" % (orig["dernier"], orig["introduit"])) if orig else "AUCUN commit de master"
@@ -335,6 +366,9 @@ def check():
         sorted({r["selecteur_cible"] for r in rows.values()}),
         sorted({r["liens_servi"] for r in rows.values()}),
         sorted({r["liens_cible"] for r in rows.values()}), ATTENDU_LIENS))
+    print("temoin adresse morte : servi=%s cible=%s (attendu [0])" % (
+        sorted({r["adresse_morte_servi"] for r in rows.values()}),
+        sorted({r["adresse_morte_cible"] for r in rows.values()})))
     if bad == 0:
         os.makedirs(HORS_DEPOT, exist_ok=True)
         with open(PLAN, "w", encoding="utf-8") as f:
@@ -358,6 +392,13 @@ def load_plan_any():
     return plan
 
 
+def borne(name):
+    """Nom servi -> borne de sa langue (avant, cible, chemin git). Aucun plan : BORNE suffit."""
+    if name not in LANGUES:
+        die("nom inconnu %s" % name)
+    return BORNE[LANGUES[name]]
+
+
 def load_plan(name):
     plan = load_plan_any()
     row = plan["fiches"].get(name)
@@ -367,7 +408,8 @@ def load_plan(name):
 
 
 def lot_du_plan():
-    """Plan + son lot, apres controle de forme : un plan falsifie ou tronque s'arrete AVANT toute ecriture."""
+    """Plan + son lot, apres controle de forme : un plan falsifie ou tronque s'arrete AVANT toute ecriture.
+    Seule la pose en depend ; le retour (restore, retour) parcourt BORNE et FICHES."""
     plan = load_plan_any()
     lot = plan["lot"]
     noms = [f[0] for f in FICHES]
@@ -388,24 +430,61 @@ def write_in_place(dest, data):
 
 
 def backup_dir():
+    """Dossier de sauvegarde du lot en cours : UN par lot (une pose, ou un apply seul), jamais repris
+    (P3-3). Deux lots dans la meme seconde portent un suffixe (-2, -3...)."""
     if LOT_DIR[0] is not None:
         return LOT_DIR[0]
-    d = os.path.join(BACKUP_ROOT, "w286-%s" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
-    if not os.path.isdir(d):
-        os.makedirs(d)
+    base = os.path.join(BACKUP_ROOT, "w286-%s" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
+    d, n = base, 1
+    while True:
+        try:
+            os.makedirs(d)
+            break
+        except FileExistsError:
+            n += 1
+            d = "%s-%d" % (base, n)
     LOT_DIR[0] = d
     return d
 
 
-def existing_backup_dir(name):
-    if not BACKUP_ROOT or not os.path.isdir(BACKUP_ROOT):
-        return None
+def sauvegardes(name, b):
+    """(dossier, empreinte egale a l'avant epingle) pour chaque dossier de sauvegarde qui porte cette
+    fiche, du plus ancien au plus recent. Le retour ne lit pas le plan : l'avant vient de BORNE."""
     hits = []
+    if not BACKUP_ROOT or not os.path.isdir(BACKUP_ROOT):
+        return hits
     for d in sorted(os.listdir(BACKUP_ROOT)):
         p = os.path.join(BACKUP_ROOT, d, name)
         if d.startswith("w286-") and os.path.isfile(p):
-            hits.append(os.path.dirname(p))
-    return hits[-1] if hits else None
+            try:
+                with open(p, "rb") as f:
+                    hits.append((os.path.dirname(p), sha(f.read()) == b["avant_sha256"]))
+            except OSError as e:
+                die("sauvegarde %s illisible (%s) - arret, rien ecrit" % (
+                    os.path.join(d, name), (type(e).__name__ + ": " + str(e))[:120]))
+    return hits
+
+
+def lignes_manifestes(name):
+    """Les lignes de manifeste de tous les dossiers de sauvegarde qui portent cette fiche. Une ligne
+    inachevee ou un manifeste illisible n'est jamais une attestation : il est passe."""
+    out = []
+    if not BACKUP_ROOT or not os.path.isdir(BACKUP_ROOT):
+        return out
+    for d in sorted(os.listdir(BACKUP_ROOT)):
+        p = os.path.join(BACKUP_ROOT, d, "manifest.jsonl")
+        if not d.startswith("w286-") or not os.path.isfile(p):
+            continue
+        try:
+            with open(p, encoding="utf-8") as f:
+                for ln in f:
+                    try:
+                        out.append(json.loads(ln))
+                    except ValueError:
+                        pass
+        except OSError:
+            pass
+    return [ln for ln in out if isinstance(ln, dict) and ln.get("fiche") == name]
 
 
 def rights(dest):
@@ -413,60 +492,123 @@ def rights(dest):
 
 
 def rights_same(before, after):
-    a_ok = before[0] == after[0]
-    s_ok = (before[1] is None and after[1] is None) or (before[1] is not None and before[1] == after[1])
-    return a_ok and s_ok, {"icacls_identique": a_ok, "sddl": after[1] is not None and s_ok}
+    """Aucune lecture de droits ne peut echouer sans le dire : None n'est jamais une egalite."""
+    a_ok = before[0] is not None and before[0] == after[0]
+    s_ok = before[1] is not None and before[1] == after[1]
+    return a_ok and s_ok, {"icacls_identique": a_ok, "sddl": s_ok}
+
+
+def droits_lisibles(r):
+    """Les deux lectures de droits ont reussi : icacls (code 0, texte non vide) et SDDL non nul."""
+    return bool(r[0]) and r[1] is not None
 
 
 def sauvegarder(dest, bdir, name, servi_sha256):
-    """Copie la fiche servie dans bdir/name (copy2) et RELIT la copie : elle doit egaler le servi."""
+    """Copie la fiche servie dans bdir/name (copy2) et RELIT la copie : elle doit egaler le servi.
+    Un dossier par lot : la copie est toujours neuve."""
     os.makedirs(bdir, exist_ok=True)
     bk = os.path.join(bdir, name)
-    if os.path.exists(bk):
-        with open(bk, "rb") as f:
-            if sha(f.read()) != servi_sha256:
-                die("sauvegarde deja presente et differente du servi : %s" % bk)
-    else:
+    try:
         shutil.copy2(dest, bk)
+    except OSError as e:
+        die("sauvegarde impossible (%s) - arret, rien ecrit sur le servi" % (type(e).__name__ + ": " + str(e))[:160])
     with open(bk, "rb") as f:
         if sha(f.read()) != servi_sha256:
             die("sauvegarde differente du servi")
     return bk
 
 
+def laisse_par_loutil(name, empreinte):
+    """Vrai si un manifeste atteste que c'est l'OUTIL qui a laisse `name` dans l'etat `empreinte` : une
+    remise NON VERIFIEE apres une ecriture ratee (pose ou restore). C'est le seul cas ou `restore`
+    accepte une page qui n'est ni l'avant ni la cible."""
+    for r in lignes_manifestes(name):
+        if r.get("remise_verifiee") is False and r.get("etat_relu_sha256") == empreinte:
+            return True
+    return False
+
+
+def remettre(name, dest, original, bdir, line, cause):
+    """Apres une ecriture ratee : remet `original` en place, RELIT, journalise. Rend (remise verifiee,
+    octets relus). Ne leve jamais : une remise ou une relecture en echec est une remise non verifiee."""
+    try:
+        write_in_place(dest, original)
+    except OSError as e:
+        line["remise_erreur"] = (type(e).__name__ + ": " + str(e))[:160]
+    try:
+        back = read_disk(name)
+    except OSError as e:
+        back, line["relire_erreur"] = b"", (type(e).__name__ + ": " + str(e))[:160]
+    else:
+        line["etat_relu_o"], line["etat_relu_sha256"] = len(back), sha(back)
+    verif = "relire_erreur" not in line and len(back) == len(original) and sha(back) == sha(original)
+    line["remise_verifiee"] = verif
+    line["verdict"] = "ARRET %s - sauvegarde remise en place%s" % (cause, "" if verif else " NON VERIFIEE")
+    log(bdir, line)
+    return verif, back
+
+
+def sortir_remise(cause, verif, back, original):
+    if not verif:
+        die("%s ; remise en place NON VERIFIEE : disque %d/%s, avant %d/%s" % (
+            cause, len(back), sha(back)[:12], len(original), sha(original)[:12]), 5)
+    die("%s : sauvegarde remise en place" % cause, 3)
+
+
 def _restore(name):
-    """Geste inverse d'une fiche : remet la sauvegarde en place, par la meme methode (ecriture en place)."""
+    """Geste inverse d'une fiche, SANS le plan (P2-1) : l'avant et la cible sont lus dans BORNE, la
+    sauvegarde est cherchee par empreinte. Remise en place par la meme methode (ecriture en place)."""
     porte_dossiers()
-    plan, row = load_plan(name)
+    b = borne(name)
     dest = os.path.join(ROOT, name)
     disk = read_disk(name)
     # Une fiche du lot qui n'a jamais ete posee n'a pas de sauvegarde : c'est un DEJA, pas un ecart.
-    if sha(disk) == row["servi_sha256"]:
+    if sha(disk) == b["avant_sha256"]:
         print("DEJA %s: servi = avant %d/%s, rien a faire" % (name, len(disk), sha(disk)[:12]))
         return 0
-    bdir = existing_backup_dir(name)
-    if not bdir:
-        die("aucune sauvegarde de %s sous %s" % (name, BACKUP_ROOT))
+    copies = sauvegardes(name, b)
+    bonnes = [d for d, egale in copies if egale]
+    if not bonnes:
+        if copies:
+            die("sauvegarde de %s presente mais differente de l'avant epingle %s" % (
+                name, b["avant_sha256"][:12]))
+        die("aucune sauvegarde de %s egale a l'avant epingle sous %s" % (name, BACKUP_ROOT))
+    bdir = bonnes[-1]
     bk = os.path.join(bdir, name)
     with open(bk, "rb") as f:
         old = f.read()
-    if sha(old) != row["servi_sha256"]:
-        die("sauvegarde %s differente du servi de l'essai a blanc %s" % (sha(old)[:12], row["servi_sha256"][:12]))
-    if sha(disk) != row["cible_sha256"]:
+    if sha(old) != b["avant_sha256"]:
+        die("sauvegarde %s differente de l'avant epingle %s - arret, rien ecrit" % (bk, b["avant_sha256"][:12]))
+    if sha(disk) != b["cible_sha256"] and not laisse_par_loutil(name, sha(disk)):
         die("servi %s ni l'avant ni la cible posee - arret, rien ecrit" % sha(disk)[:12])
     if lecture_seule(dest):
         die("attribut lecture seule sur la fiche servie")
     before = rights(dest)
-    write_in_place(dest, old)
-    after = read_disk(name)
-    same, detail = rights_same(before, rights(dest))
     line = {"fiche": name, "geste": "restore", "avant_o": len(disk), "avant_sha256": sha(disk),
-            "apres_o": len(after), "apres_sha256": sha(after), "droits": detail, "sauvegarde": bk,
-            "heure_epoch": time.time()}
-    if len(after) != len(old) or sha(after) != row["servi_sha256"]:
-        line["verdict"] = "ARRET disque != sauvegarde"
-        log(bdir, line)
-        die("disque apres restore %d/%s != sauvegarde" % (len(after), sha(after)[:12]))
+            "sauvegarde": bk, "heure_epoch": time.time()}
+    try:
+        write_in_place(dest, old)
+        after = read_disk(name)
+    except OSError as e:
+        # Une remise ratee est remise elle-meme : l'etat d'avant le geste revient, il est relu, journalise.
+        cause = "restore en erreur (%s)" % (type(e).__name__ + ": " + str(e))[:160]
+        verif, back = remettre(name, dest, disk, bdir, line, cause)
+        sortir_remise(cause, verif, back, disk)
+        raise SystemExit(5)  # inatteignable : sortir_remise sort toujours
+    line.update({"apres_o": len(after), "apres_sha256": sha(after)})
+    if len(after) != len(old) or sha(after) != b["avant_sha256"]:
+        cause = "disque apres restore %d/%s != sauvegarde %d/%s" % (
+            len(after), sha(after)[:12], len(old), sha(old)[:12])
+        verif, back = remettre(name, dest, disk, bdir, line, cause)
+        sortir_remise(cause, verif, back, disk)
+        raise SystemExit(5)  # inatteignable : sortir_remise sort toujours
+    same, detail = rights_same(before, rights(dest))
+    if not droits_lisibles(before):
+        # Le retour est le chemin de secours : il passe meme quand les droits ne se lisent pas, et le
+        # manifeste le dit au lieu d'un verdict vide.
+        detail["droits_non_verifies"] = True
+        same = True
+    line["droits"] = detail
     if not same:
         line["verdict"] = "ARRET droits changes"
         log(bdir, line)
@@ -483,13 +625,16 @@ def _apply(name):
     plan, row = load_plan(name)
     if name not in plan["lot"]:
         die("hors perimetre : le plan W2-86 ne pose que les 8 pages Sophismes")
-    if row.get("langue") not in BORNE:
-        die("langue hors bornes dans le plan : %s" % row.get("langue"))
+    if row.get("langue") != LANGUES[name]:
+        die("langue du plan (%s) differente de celle de la fiche %s (%s) - plan forge, rejouer check" % (
+            row.get("langue"), name, LANGUES[name]))
     b = BORNE[row["langue"]]
     garde_fenetre()
     dest = os.path.join(ROOT, name)
     disk = read_disk(name)
-    if sha(disk) != row["servi_sha256"] or row["servi_blob"] != b["avant"]:
+    # Le servi se compare AU PLAN et a l'EPINGLE (P3-1) : un plan forge ne fait pas passer un servi modifie.
+    if (sha(disk) != row["servi_sha256"] or row["servi_blob"] != b["avant"]
+            or sha(disk) != b["avant_sha256"]):
         die("servi disque %s n'est pas le blob avant epingle %s - rejouer check" % (
             sha(disk)[:12], b["avant"][:8]))
     st, hdrs, net = http(name)
@@ -509,19 +654,33 @@ def _apply(name):
     if lecture_seule(dest):
         die("attribut lecture seule sur la fiche servie")
     before = rights(dest)
+    if not droits_lisibles(before):
+        # Un controle de droits vide n'est pas un verdict (P3-2) : sans les deux lectures, rien n'est ecrit.
+        die("droits illisibles avant l'ecriture (icacls %s, SDDL %s) - arret, rien ecrit" % (
+            "NON LU" if not before[0] else "lu", "lu" if before[1] is not None else "NON LU"))
     # Sauvegarde hors depot et hors arbre servi, relue et comparee AVANT d'ouvrir en ecriture.
-    bdir = existing_backup_dir(name) or backup_dir()
+    bdir = backup_dir()
     bk = sauvegarder(dest, bdir, name, row["servi_sha256"])
-    write_in_place(dest, new)
-    after = read_disk(name)
-    same, detail = rights_same(before, rights(dest))
     line = {"fiche": name, "geste": "pose", "avant_o": len(disk), "avant_sha256": sha(disk),
-            "apres_o": len(after), "apres_sha256": sha(after), "droits": detail,
             "sauvegarde": bk, "heure_epoch": time.time()}
+    try:
+        write_in_place(dest, new)
+        after = read_disk(name)
+    except OSError as e:
+        # P2-2 : une ecriture ratee (disque plein, partage Windows...) remet l'original, le RELIT, journalise.
+        cause = "ecriture en erreur (%s)" % (type(e).__name__ + ": " + str(e))[:160]
+        verif, back = remettre(name, dest, disk, bdir, line, cause)
+        sortir_remise(cause, verif, back, disk)
+        raise SystemExit(5)  # inatteignable : sortir_remise sort toujours
+    line.update({"apres_o": len(after), "apres_sha256": sha(after)})
     if len(after) != len(new) or sha(after) != sha(new):
-        line["verdict"] = "ARRET disque != cible"
-        log(bdir, line)
-        die("disque apres %d/%s != cible %d/%s" % (len(after), sha(after)[:12], len(new), sha(new)[:12]))
+        # P2-2 : la branche « disque != cible » prend le chemin d'une ecriture ratee.
+        cause = "disque apres %d/%s != cible %d/%s" % (len(after), sha(after)[:12], len(new), sha(new)[:12])
+        verif, back = remettre(name, dest, disk, bdir, line, cause)
+        sortir_remise(cause, verif, back, disk)
+        raise SystemExit(5)  # inatteignable : sortir_remise sort toujours
+    same, detail = rights_same(before, rights(dest))
+    line["droits"] = detail
     if not same:
         line["verdict"] = "ARRET droits changes"
         log(bdir, line)
@@ -543,17 +702,10 @@ def _apply(name):
         # constatee (exit 3). Un 200 qui porte encore les anciens octets est un temoin de cache, pas
         # une casse : le disque est cible (exit 4).
         if st != 200:
-            write_in_place(dest, disk)
-            back = read_disk(name)
-            verif = len(back) == len(disk) and sha(back) == sha(disk)
-            line["remise_verifiee"] = verif
-            line["verdict"] = "ARRET %s - sauvegarde remise en place%s" % (
-                libelle_http(st, hdrs), "" if verif else " NON VERIFIEE")
-            log(bdir, line)
-            if not verif:
-                die("%s apres la pose ; remise en place NON VERIFIEE : disque %d/%s, avant %d/%s" % (
-                    libelle_http(st, hdrs), len(back), sha(back)[:12], len(disk), sha(disk)[:12]), 5)
-            die("%s apres la pose : sauvegarde remise en place" % libelle_http(st, hdrs), 3)
+            cause = libelle_http(st, hdrs)
+            verif, back = remettre(name, dest, disk, bdir, line, cause)
+            sortir_remise(cause + " apres la pose", verif, back, disk)
+            raise SystemExit(5)  # inatteignable : sortir_remise sort toujours
         line["verdict"] = "ARRET HTTP != cible apres 6 essais (disque = cible)"
         log(bdir, line)
         die("HTTP apres %d %d/%s != cible (6 essais) ; disque = cible" % (st, len(net), sha(net)[:12]), 4)
@@ -579,7 +731,6 @@ def pose():
     plan, lot = lot_du_plan()
     porte_dossiers()
     garde_fenetre()
-    LOT_DIR[0] = None
     poses, deja = 0, 0
     for i, name in enumerate(lot, 1):
         row = plan["fiches"][name]
@@ -605,12 +756,12 @@ def pose():
 
 
 def retour():
+    """Geste inverse des 8 pages, SANS le plan (P2-1) : un check rejoue ne peut pas le couper."""
     porte_dossiers()
-    plan, lot = lot_du_plan()
     code, remis, deja, echecs = 0, 0, 0, []
-    for name in reversed(lot):
+    for name, _, lang in reversed(FICHES):
         try:
-            etait_deja = sha(read_disk(name)) == plan["fiches"][name]["servi_sha256"]
+            etait_deja = sha(read_disk(name)) == BORNE[lang]["avant_sha256"]
             _restore(name)
             if etait_deja:
                 deja += 1
@@ -681,6 +832,7 @@ def main(argv=None):
     if a.mode in ("check", "apply", "pose", "retour", "restore") and not a.hors_depot:
         die("option requise : --hors-depot <dossier hors depot>")
     configurer(depot=a.depot or os.path.dirname(HERE), servi=a.servi, hors_depot=a.hors_depot)
+    LOT_DIR[0] = None  # un appel de l'outil = un lot = un dossier de sauvegarde
     if a.mode == "check":
         check()
     elif a.mode == "apply":
