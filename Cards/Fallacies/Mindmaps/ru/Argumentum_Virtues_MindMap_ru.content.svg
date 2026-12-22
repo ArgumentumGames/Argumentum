@@ -71,6 +71,9 @@
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath22">
 				<path d="M0 0 L0 43 L311 43 L311 0 Z" />
 			</clipPath>
+			<clipPath clipPathUnits="userSpaceOnUse" id="clipPathBadge264x43">
+				<path d="M0 0 L0 43 L264 43 L264 0 Z" />
+			</clipPath>
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath23">
 				<path d="M0 0 L0 145 L994 145 L994 0 Z" />
 			</clipPath>
@@ -1333,10 +1336,10 @@
 			<text text-rendering="geometricPrecision" x="42" xml:space="preserve" y="33" clip-path="url(#clipPath20)" stroke="none">Справедливость в диалоге</text>
 		</g>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(6021,6170)" stroke="rgb(220,15,10)">
-			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath22)" x2="311" y1="42" />
+			<line y2="42" fill="none" x1="0" clip-path="url(#clipPathBadge264x43)" x2="264" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(6021,6170)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="220" class="node" family="Обогащающий обмен" subfamily="Уважение к личности" subsubfamily="Вежливость в расхождении мнений" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Важно позволять каждому участнику высказываться без прерываний, чтобы обеспечить полноту выражения и внимательное слушание.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://www.cairn.info/revue-de-psychotherapie-psychanalytique-de-groupe-2006-1-page-111.htm" depth="5" familyclass="Échangeenrichissant" pk="220" path="7.3.3.2.1">
-			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath22)" stroke="none">Не перебивать (fr)</text>
+		<g font-size="30" transform="translate(6021,6170)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="220" class="node" family="Обогащающий обмен" subfamily="Уважение к личности" subsubfamily="Вежливость в расхождении мнений" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Важно позволять каждому участнику высказываться без прерываний, чтобы обеспечить полноту выражения и внимательное слушание.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="" depth="5" familyclass="Échangeenrichissant" pk="220" path="7.3.3.2.1">
+			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPathBadge264x43)" stroke="none">Не перебивать</text>
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(5497,6072)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(220,15,10)">
 			<path fill="none" d="M485 94 C497 94 486 92 506 92" clip-path="url(#clipPath23)" />
@@ -1534,7 +1537,7 @@
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(5851,5362)" stroke="rgb(220,15,10)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath63)" x2="345" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(5851,5362)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="197" class="node" family="Обогащающий обмен" subfamily="Позитивный вклад" subsubfamily="Готовность к диалогу" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Конструктивный подход, направленный на урегулирование разногласий посредством рационального обсуждения и согласия, а также на принятие выводов, вытекающих из убедительного рассуждения.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://www.un.org/ru/sections/issues-depth/peace-and-security/" depth="5" familyclass="Échangeenrichissant" pk="197" path="7.1.3.4.1">
+		<g font-size="30" transform="translate(5851,5362)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="197" class="node" family="Обогащающий обмен" subfamily="Позитивный вклад" subsubfamily="Готовность к диалогу" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Конструктивный подход, направленный на урегулирование разногласий посредством рационального обсуждения и согласия, а также на принятие выводов, вытекающих из убедительного рассуждения.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://www.un.org/ru/global-issues/peace-and-security" depth="5" familyclass="Échangeenrichissant" pk="197" path="7.1.3.4.1">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath63)" stroke="none">Принцип разрешения</text>
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(5286,5174)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(220,15,10)">
@@ -1551,7 +1554,7 @@
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(5780,5316)" stroke="rgb(220,15,10)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath67)" x2="465" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(5780,5316)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="195" class="node" family="Обогащающий обмен" subfamily="Позитивный вклад" subsubfamily="Готовность к диалогу" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Выявление и сообщение о пределах собственной точки зрения ради более глубокого понимания дебатов.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://blogs.lse.ac.uk/businessreview/2018/05/22/knowing-your-cognitive-limits-can-improve-your-decision-making/" depth="5" familyclass="Échangeenrichissant" pk="195" path="7.1.3.3.3">
+		<g font-size="30" transform="translate(5780,5316)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="195" class="node" family="Обогащающий обмен" subfamily="Позитивный вклад" subsubfamily="Готовность к диалогу" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Выявление и сообщение о пределах собственной точки зрения ради более глубокого понимания дебатов.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="" depth="5" familyclass="Échangeenrichissant" pk="195" path="7.1.3.3.3">
 			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath67)" stroke="none">Осознание границ аргумента</text>
 		</g>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(5780,5270)" stroke="rgb(220,15,10)">
@@ -1632,7 +1635,7 @@
 		<g font-size="30" transform="translate(5403,4990)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(220,15,10)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath89)" x2="350" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(5403,4990)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" font-weight="bold" id="183" class="node" family="Обогащающий обмен" subfamily="Позитивный вклад" subsubfamily="Достаточные объяснения" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Представление объяснительных и убедительных обоснований в поддержку предложения или аргумента.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://halshs.archives-ouvertes.fr/halshs-02193571v2/document" depth="4" familyclass="Échangeenrichissant" pk="183" path="7.1.2.1">
+		<g font-size="30" transform="translate(5403,4990)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" font-weight="bold" id="183" class="node" family="Обогащающий обмен" subfamily="Позитивный вклад" subsubfamily="Достаточные объяснения" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Представление объяснительных и убедительных обоснований в поддержку предложения или аргумента.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://hal.univ-lorraine.fr/hal-02193571/document" depth="4" familyclass="Échangeenrichissant" pk="183" path="7.1.2.1">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath89)" stroke="none">Явные обоснования</text>
 		</g>
 		<g stroke-linecap="butt" font-size="40" transform="translate(4818,4879)" fill="rgb(249,122,119)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(249,122,119)" font-weight="bold" stroke-width="5">
@@ -2746,9 +2749,9 @@
 		<g font-size="50" transform="translate(4259,1841)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(255,102,235)" font-weight="bold">
 			<rect x="0" y="0" clip-path="url(#clipPath95)" fill="none" width="664" rx="5" ry="5" height="131" />
 		</g>
-		<g text-rendering="optimizeSpeed" font-size="50" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(4259,1841)" id="55" class="node" family="Честная презентация" subfamily="Аутентичная коммуникация" subsubfamily="" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Содействие уважительному и конструктивному обмену посредством активного слушания, внимания к аргументам другого и искренности в выражении собственных позиций.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://www.solen.ca/communication/conseils-et-astuces/7-attitudes-constructives-en-communication/" depth="2" familyclass="Présentationintègre" pk="55" path="2.3">
+		<g text-rendering="optimizeSpeed" font-size="50" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(4259,1841)" id="55" class="node" family="Честная презентация" subfamily="Аутентичная коммуникация" subsubfamily="" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Содействие уважительному и конструктивному обмену посредством активного слушания, внимания к аргументам другого и искренности в выражении собственных позиций.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Communication" depth="2" familyclass="Présentationintègre" pk="55" path="2.3">
 			<text x="56" y="55" clip-path="url(#clipPath95)" text-rendering="geometricPrecision" font-family="sans-serif" stroke="none" xml:space="preserve">Аутентичная </text>
-			<text x="56" y="119" clip-path="url(#clipPath95)" text-rendering="geometricPrecision" font-family="sans-serif" stroke="none" xml:space="preserve">коммуникация</text>
+			<text x="56" y="119" clip-path="url(#clipPath95)" text-rendering="geometricPrecision" font-family="sans-serif" stroke="none" xml:space="preserve">коммуникация (en)</text>
 		</g>
 		<g stroke-linecap="butt" font-size="40" transform="translate(4944,1964)" fill="rgb(255,176,245)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(255,176,245)" font-weight="bold" stroke-width="5">
 			<rect x="0" y="0" clip-path="url(#clipPath277)" width="557" rx="5" ry="5" height="55" stroke="none" />

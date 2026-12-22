@@ -611,6 +611,31 @@ namespace Argumentum.AssetConverter.Mindmapper
 
 		}
 		
+		/// <summary>
+		/// #2455 (P23-105) — twin of <see cref="FallacyMindMapDocumentConfig.RegenerateInteractiveContentSvgAsync"/>:
+		/// re-injects the localized node attributes into an EXISTING <c>*.content.svg</c> and rewrites its two
+		/// HTML wrappers. No FreeMind. The map MUST already be localized for <paramref name="language"/>.
+		/// </summary>
+		public async Task<int> RegenerateInteractiveContentSvgAsync(
+			IList<IMindMapItem> items, string contentSvgPath, AssetConverterConfig config, string language)
+		{
+			var contentMap = MindMapSvgInPlaceInjection.RequireMap(SVGMaps, m => m.SetSVGNodeAttributes, "SetSVGNodeAttributes", DocumentName);
+			var svgDoc = MindMapSvgInPlaceInjection.Inject(contentMap, items, contentSvgPath, language, TitleFunc, UpdateSvgWithItems);
+
+			await MindMapSvgWrapperWriter.GenerateHtmlSvgWrappers(contentMap, config, contentSvgPath,
+				() => Task.FromResult(GetSvgContent(svgDoc)), language);
+
+			return MindMapSvgInPlaceInjection.CountInteractiveNodes(svgDoc);
+		}
+
+		/// <summary>#2455 (P23-105) — twin of <see cref="FallacyMindMapDocumentConfig.RegenerateLinksSvg"/>.</summary>
+		public int RegenerateLinksSvg(IList<IMindMapItem> items, string linksSvgPath, string language)
+		{
+			var linksMap = MindMapSvgInPlaceInjection.RequireMap(SVGMaps, m => m.WrapNodeByLink, "WrapNodeByLink", DocumentName);
+			return MindMapSvgInPlaceInjection.CountLinkedNodes(
+				MindMapSvgInPlaceInjection.Inject(linksMap, items, linksSvgPath, language, TitleFunc, UpdateSvgWithItems));
+		}
+
 		private static async Task DisplaySvgFileNotFoundMessage(string svgFilePath)
 		{
 			if (Program.IsInteractive)

@@ -342,7 +342,7 @@ namespace Argumentum.AssetConverter.Mindmapper
 		/// MÊME extraction que <see cref="CollectPossibleSvgNodes"/>, pour que la réservation des
 		/// titres exacts (suite A) juge l'égalité sur la chaîne qui a servi au filtre par contenu.
 		/// </summary>
-		private static string SvgNodeText(XElement g, XNamespace svgNamespace)
+		internal static string SvgNodeText(XElement g, XNamespace svgNamespace)
 		{
 			return string.Join("", g.Elements(svgNamespace + "text").Select(t => t.Value));
 		}

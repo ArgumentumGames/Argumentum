@@ -67,10 +67,9 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
     /// They are probed with an alignment predicate instead (<c>SitsInside</c>). The entry is
     /// RED on the tree it was authored on (27 files, one occurrence each: measured
     /// 2026-12-15 on <c>b2caaaf0</c> — 6 FR files carry the truncated address, 21 files of
-    /// the 7 other languages carry the fragment, the two sets disjoint). It must therefore
-    /// NOT reach <c>master</c> before the re-derived mindmaps do: <c>build.yml</c> runs this
-    /// suite inside both required checks, and an early merge reds every pull request. Order
-    /// of landing: the re-derivation first, then this entry — or both in one squash.
+    /// the 7 other languages carry the fragment, the two sets disjoint). It landed with the
+    /// maps it judges (P23-105): <c>build.yml</c> runs this suite inside both required checks,
+    /// so the entry alone would have reddened every pull request.
     /// </summary>
     public class MindmapDeadLinkGateTests
     {
@@ -217,6 +216,8 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             // prefix in front of it (dictionary above), or — #2455 — the live address AROUND it.
             var probes = deadForms.Select(f => (Form: f, Repair: (string?)null))
                 .Concat(BushDeadForms.Select(f => (Form: f, Repair: (string?)BushLiveLink)))
+                // The same two forms as a browser displays them, accents decoded.
+                .Concat(BushDeadForms.Select(f => (Form: Uri.UnescapeDataString(f), Repair: (string?)Uri.UnescapeDataString(BushLiveLink))))
                 .ToList();
             var bareByForm = probes.ToDictionary(p => p.Form, _ => new List<string>(), StringComparer.Ordinal);
             foreach (var target in targets)
