@@ -57,6 +57,19 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
     /// including every future re-derivation pass. History: authored RED on the committed
     /// SVGs as of 2026-09-20 (810 bare occurrences), gated inert until #1681 landed
     /// (witness proven by the authoring lane before delivery).
+    ///
+    /// <b>#2455 entry (2026-12-15) — pk 816, deck card « Argument Bush ».</b> The corpus
+    /// repair (PR #2614: the truncated <c>link_fr</c> restored to the full address, the
+    /// scheme-less <c>link_en</c> cleared) is to be followed by a re-derivation. Two dead
+    /// forms shipped in the committed mindmaps and BOTH are substrings of the repair — the
+    /// truncated address is its prefix, the fragment its suffix — so neither can enter the
+    /// bare-URL dictionary as it is: a plain substring entry stays RED after the correction.
+    /// They are probed with an alignment predicate instead (<c>SitsInside</c>). The entry is
+    /// RED on the tree it was authored on (27 files, one occurrence each: measured
+    /// 2026-12-15 on <c>b2caaaf0</c> — 6 FR files carry the truncated address, 21 files of
+    /// the 7 other languages carry the fragment, the two sets disjoint). It landed with the
+    /// maps it judges (P23-105): <c>build.yml</c> runs this suite inside both required checks,
+    /// so the entry alone would have reddened every pull request.
     /// </summary>
     public class MindmapDeadLinkGateTests
     {
@@ -129,6 +142,21 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             "http://www.communication-orthophonie.fr/la-communication/la-communication-verbale/le-dialogue/",
         };
 
+        // #2455 (pk 816): the two cell values that shipped, and the one live address both
+        // must give way to. HTTP 200 on the full address / 404 on the truncated one, probed
+        // without following redirects (PR #2614 body, 2026-12-14; independently replayed by
+        // po-2023 in its counter-review). Origin e8482fe5d per po-2023: the full address
+        // occurs in NO earlier commit — it is recomposed, not restored from history.
+        private const string BushLiveLink =
+            "https://fr.wikipedia.org/wiki/Ou_vous_%C3%AAtes_avec_nous%2C_ou_vous_%C3%AAtes_contre_nous";
+        private static readonly string[] BushDeadForms =
+        {
+            // link_fr before #2614: the address cut before its encoded comma (%2C).
+            "https://fr.wikipedia.org/wiki/Ou_vous_%C3%AAtes_avec_nous",
+            // link_en before #2614: the tail of the same address, without scheme or host.
+            "_ou_vous_%C3%AAtes_contre_nous",
+        };
+
         /// <summary>A wayback prefix ends exactly where the archived (dead) URL begins.</summary>
         private static readonly Regex WaybackPrefixAtEnd = new(
             @"web\.archive\.org/web/\d{14}/$", RegexOptions.Compiled);
@@ -184,18 +212,27 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
                 if (!deadForms.Contains(encoded)) deadForms.Add(encoded);
             }
 
-            var bareByForm = deadForms.ToDictionary(f => f, _ => new List<string>(), StringComparer.Ordinal);
+            // Each form is probed with the repairs that may legitimately contain it: a wayback
+            // prefix in front of it (dictionary above), or — #2455 — the live address AROUND it.
+            var probes = deadForms.Select(f => (Form: f, Repair: (string?)null))
+                .Concat(BushDeadForms.Select(f => (Form: f, Repair: (string?)BushLiveLink)))
+                // The same two forms as a browser displays them, accents decoded.
+                .Concat(BushDeadForms.Select(f => (Form: Uri.UnescapeDataString(f), Repair: (string?)Uri.UnescapeDataString(BushLiveLink))))
+                .ToList();
+            var bareByForm = probes.ToDictionary(p => p.Form, _ => new List<string>(), StringComparer.Ordinal);
             foreach (var target in targets)
             {
                 var text = File.ReadAllText(target);
-                foreach (var form in deadForms)
+                foreach (var (form, repair) in probes)
                 {
                     var start = text.IndexOf(form, StringComparison.Ordinal);
                     while (start >= 0)
                     {
                         var windowStart = Math.Max(0, start - 60);
                         var prefix = text.Substring(windowStart, start - windowStart);
-                        if (!WaybackPrefixAtEnd.IsMatch(prefix))
+                        var accepted = WaybackPrefixAtEnd.IsMatch(prefix)
+                            || (repair != null && SitsInside(text, start, form, repair));
+                        if (!accepted)
                         {
                             bareByForm[form].Add(Path.GetFileName(target));
                         }
@@ -208,8 +245,9 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             var bareSummary = string.Join("; ", bare.Select(kv =>
                 $"{kv.Key} x{kv.Value.Count} in {string.Join(", ", kv.Value.Distinct())}"));
             bare.Should().BeEmpty(
-                "every dead link of #1438 must be either cleared (no occurrence) or mirrored "
-                + "behind a wayback prefix (always-on acceptance invariant since 2026-10-01). "
+                "every dead link of #1438/#2455 must be either cleared (no occurrence), mirrored "
+                + "behind a wayback prefix, or — #2455 — sit inside the live address that contains "
+                + "it (always-on acceptance invariant since 2026-10-01). "
                 + "Bare occurrences by URL: "
                 + bareSummary);
 
@@ -221,10 +259,11 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             // by the bare-URL assertion above — this control just proves the live URLs exist.
             var allText = targets.Select(File.ReadAllText).ToList();
             foreach (var expected in RepairedDeckLinks.Where(r => r.Expected != null).Select(r => r.Expected!)
-                         .Append(DonLindsayWaybackRoot))
+                         .Append(DonLindsayWaybackRoot)
+                         .Append(BushLiveLink))
             {
                 allText.Should().Contain(t => t.Contains(expected, StringComparison.Ordinal),
-                    $"the repair recorded in #1439/#1440 must occur in the re-derived mindmaps: {expected}");
+                    $"the repair recorded in #1439/#1440/#2455 must occur in the re-derived mindmaps: {expected}");
             }
 
             // Card thumbnails — exactly one per deck card, deck size DERIVED from the CSV
@@ -253,6 +292,28 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
                 start = text.IndexOf(value, start + 1, StringComparison.Ordinal);
             }
             return count;
+        }
+
+        /// <summary>
+        /// #2455: true when the occurrence of the dead <paramref name="form"/> at
+        /// <paramref name="start"/> is the one the live <paramref name="repair"/> CONTAINS.
+        /// The form is a substring of the repair, so the repair is sought at every offset
+        /// where the two would coincide; anywhere else the occurrence is the defect. A form
+        /// the repair does not contain is never accepted.
+        /// </summary>
+        private static bool SitsInside(string text, int start, string form, string repair)
+        {
+            for (var offset = repair.IndexOf(form, StringComparison.Ordinal); offset >= 0;
+                 offset = repair.IndexOf(form, offset + 1, StringComparison.Ordinal))
+            {
+                var repairStart = start - offset;
+                if (repairStart >= 0 && repairStart + repair.Length <= text.Length
+                    && string.CompareOrdinal(text, repairStart, repair, 0, repair.Length) == 0)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

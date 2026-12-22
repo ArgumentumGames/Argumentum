@@ -468,6 +468,10 @@ namespace Argumentum.AssetConverter
 
 							var nodeCount = await localizedMap.RegenerateInteractiveContentSvgAsync(fallacyItems, contentSvgPath, regenConfig, lang);
 							Logger.LogSuccess($"[{lang}] injected {nodeCount} class=\"node\" -> {contentSvgPath}");
+
+							// #2455 (P23-105): the links map carries the same link_* column as <a xlink:href>.
+							RegenerateLinksSvgIfPresent(Path.Combine(repoRoot, "Cards", "Fallacies", "Mindmaps", lang, $"Fallacies_{lang}.links.svg"),
+								lang, path => localizedMap.RegenerateLinksSvg(fallacyItems, path, lang));
 						}
 
 						// #2190 lot 2 — the FR-only cards variant (same 1408 nodes and 581 crosslinks as the
@@ -491,11 +495,69 @@ namespace Argumentum.AssetConverter
 
 								var cardsNodeCount = await localizedCardsMap.RegenerateInteractiveContentSvgAsync(fallacyItems, cardsContentSvgPath, regenConfig, "fr");
 								Logger.LogSuccess($"[fr-cards] injected {cardsNodeCount} class=\"node\" -> {cardsContentSvgPath}");
+
+								RegenerateLinksSvgIfPresent(Path.Combine(repoRoot, "Cards", "Fallacies", "Mindmaps", "fr", "Argumentum_Fallacies_MindMap_cards_fr.links.svg"),
+									"fr-cards", path => localizedCardsMap.RegenerateLinksSvg(fallacyItems, path, "fr"));
 							}
 							else
 							{
 								Logger.LogWarning($"[fr-cards] content.svg missing, skipped: {cardsContentSvgPath}");
 							}
+						}
+
+						return;
+					}
+					else if (args[0].Equals("--regen-virtue-mindmap-nodes", StringComparison.OrdinalIgnoreCase))
+					{
+						// #2455 (P23-105) - Virtues twin of --regen-fallacy-mindmap-nodes: re-injects the CSV columns
+						// (link_* first of all) into the EXISTING content.svg and links.svg of the 8 languages, then
+						// rewrites the two HTML wrappers of each. No FreeMind, no harvest: only valid when neither a
+						// label (text_*) nor the tree moved since the last FreeMind pass. Run in Debug (local templates).
+						Logger.LogTitle("Mode regen interactivite et liens mindmaps Virtues (#2455)");
+
+						var virtueNodesConfigFileName = Path.Combine(Environment.CurrentDirectory, "AssetConverterConfig.json");
+						var virtueNodesConfig = AssetConverterConfig.GetConfig(virtueNodesConfigFileName, out var _);
+						virtueNodesConfig.OverwriteExistingHtmlMaps = true; // force HTML wrappers to be rewritten from the injected SVG
+
+						var virtueNodesRepoRoot = AppContext.BaseDirectory;
+						while (virtueNodesRepoRoot != null && !Directory.Exists(Path.Combine(virtueNodesRepoRoot, "Cards", "Fallacies", "Mindmaps")))
+						{
+							virtueNodesRepoRoot = Directory.GetParent(virtueNodesRepoRoot)?.FullName;
+						}
+						if (virtueNodesRepoRoot == null)
+						{
+							throw new DirectoryNotFoundException("Could not locate repo root (Cards/Fallacies/Mindmaps).");
+						}
+
+						var virtueDataSet = virtueNodesConfig.DataSets.First(d => d.Name == KnownDataSets.VirtuesTaxonomy);
+						var virtueItems = (await Virtue.LoadAsync(virtueDataSet, virtueNodesConfig.UseDebugParams))
+							.Cast<IMindMapItem>().ToList();
+						Logger.Log($"Loaded {virtueItems.Count} Virtue items for node injection.");
+
+						var virtueMapTemplate = virtueNodesConfig.VirtueMindMapCreatorConfig.DocumentConfigs
+							.First(d => d.SVGMaps.Any(m => m.SetSVGNodeAttributes));
+
+						foreach (var lang in new[] { "fr", "en", "ru", "pt", "es", "ar", "fa", "zh" })
+						{
+							var langDir = Path.Combine(virtueNodesRepoRoot, "Cards", "Fallacies", "Mindmaps", lang);
+							var contentSvgPath = Path.Combine(langDir, $"Argumentum_Virtues_MindMap_{lang}.content.svg");
+							if (!File.Exists(contentSvgPath))
+							{
+								Logger.LogWarning($"[{lang}] content.svg missing, skipped: {contentSvgPath}");
+								continue;
+							}
+
+							var localizedMap = virtueMapTemplate.CloneMindMap();
+							foreach (var documentLocalization in virtueNodesConfig.LocalizationConfig.MindMapLocalization)
+							{
+								documentLocalization.DoReflectionTranslate(localizedMap, lang);
+							}
+
+							var nodeCount = await localizedMap.RegenerateInteractiveContentSvgAsync(virtueItems, contentSvgPath, virtueNodesConfig, lang);
+							Logger.LogSuccess($"[{lang}] injected {nodeCount} class=\"node\" -> {contentSvgPath}");
+
+							RegenerateLinksSvgIfPresent(Path.Combine(langDir, $"Argumentum_Virtues_MindMap_{lang}.links.svg"),
+								lang, path => localizedMap.RegenerateLinksSvg(virtueItems, path, lang));
 						}
 
 						return;
@@ -695,6 +757,16 @@ namespace Argumentum.AssetConverter
 			}
 		}
 
+		/// <summary>#2455 (P23-105): refreshes a links.svg in place, or says that it is missing.</summary>
+		private static void RegenerateLinksSvgIfPresent(string linksSvgPath, string label, Func<string, int> regenerate)
+		{
+			if (!File.Exists(linksSvgPath))
+			{
+				Logger.LogWarning($"[{label}] links.svg missing, skipped: {linksSvgPath}");
+				return;
+			}
+			Logger.LogSuccess($"[{label}] refreshed {regenerate(linksSvgPath)} links -> {linksSvgPath}");
+		}
 
 	}
 }

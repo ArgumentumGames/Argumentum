@@ -1505,7 +1505,8 @@ if (mapFile != null) {
 		/// regenerating its HTML wrappers (integrated + external) from the injected SVG.
 		///
 		/// Deliberately standalone: it does NOT run FreeMind and does NOT read the canonical
-		/// <c>Fallacies_&lt;lang&gt;.svg</c> (text-as-path → 0 matchable text) nor the links.svg.
+		/// <c>Fallacies_&lt;lang&gt;.svg</c> (text-as-path → 0 matchable text). The links.svg has its own
+		/// method, <see cref="RegenerateLinksSvg"/>.
 		/// Running the normal Mindmapper pipeline would instead re-derive content.svg FROM the
 		/// text-as-path canonical and destroy every node title. This method injects in place.
 		///
@@ -1516,32 +1517,28 @@ if (mapFile != null) {
 		public async Task<int> RegenerateInteractiveContentSvgAsync(
 			IList<IMindMapItem> items, string contentSvgPath, AssetConverterConfig config, string language)
 		{
-			var contentMap = SVGMaps.FirstOrDefault(m => m.Enabled && m.SetSVGNodeAttributes);
-			if (contentMap == null)
-				throw new InvalidOperationException($"No SetSVGNodeAttributes SVGMap found on {DocumentName}.");
-			if (!File.Exists(contentSvgPath))
-				throw new FileNotFoundException($"Text-bearing content.svg not found: {contentSvgPath}");
-
-			XNamespace svgNamespace = "http://www.w3.org/2000/svg";
-			XNamespace xlinkNamespace = "http://www.w3.org/1999/xlink";
-
-			// The committed content.svg carry a UTF-8 BOM but declare encoding="utf-16" (a latent
-			// mislabel tracked as #804): XDocument.Load honours the declaration and fails without a
-			// UTF-16 BOM. Read as text (BOM auto-detected -> UTF-8) and Parse, which ignores the
-			// declaration on an already-decoded string. The declaration is preserved as-is on write.
-			var svgText = File.ReadAllText(contentSvgPath);
-			var svgDoc = XDocument.Parse(svgText);
-			UpdateSvgWithItems(contentMap, items, svgDoc, svgNamespace, xlinkNamespace, language);
-			File.WriteAllText(contentSvgPath, GetSvgContent(svgDoc), Encoding.UTF8);
-
-			var nodeCount = svgDoc.Descendants(svgNamespace + "g")
-				.Count(g => (string)g.Attribute("class") == "node");
+			var contentMap = MindMapSvgInPlaceInjection.RequireMap(SVGMaps, m => m.SetSVGNodeAttributes, "SetSVGNodeAttributes", DocumentName);
+			var svgDoc = MindMapSvgInPlaceInjection.Inject(contentMap, items, contentSvgPath, language, TitleFunc, UpdateSvgWithItems);
 
 			// Regenerate the integrated (included.html) + external HTML wrappers from the node-bearing SVG.
 			await MindMapSvgWrapperWriter.GenerateHtmlSvgWrappers(contentMap, config, contentSvgPath,
 				() => Task.FromResult(GetSvgContent(svgDoc)), language);
 
-			return nodeCount;
+			return MindMapSvgInPlaceInjection.CountInteractiveNodes(svgDoc);
+		}
+
+		/// <summary>
+		/// #2455 (P23-105) — re-injects the link targets into an EXISTING <c>*.links.svg</c>, in place.
+		/// The committed file already wraps every node in an <c>&lt;a&gt;</c>: only <c>xlink:href</c> moves.
+		/// Without it, a dead address emptied in the CSV stayed served by the links map until the next
+		/// FreeMind pass, since the content.svg was the only variant this path refreshed.
+		/// Same precondition as above (localized map). Returns the count of linked nodes.
+		/// </summary>
+		public int RegenerateLinksSvg(IList<IMindMapItem> items, string linksSvgPath, string language)
+		{
+			var linksMap = MindMapSvgInPlaceInjection.RequireMap(SVGMaps, m => m.WrapNodeByLink, "WrapNodeByLink", DocumentName);
+			return MindMapSvgInPlaceInjection.CountLinkedNodes(
+				MindMapSvgInPlaceInjection.Inject(linksMap, items, linksSvgPath, language, TitleFunc, UpdateSvgWithItems));
 		}
 
 		//private void AdjustSvgViewBox(XDocument svgDoc)
