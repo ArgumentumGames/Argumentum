@@ -12,7 +12,7 @@ Trois captures de la carte mentale française (`Cards/Fallacies/Mindmaps/fr/Fall
 
 - Aucune n’est un montage ni une image générée : ce sont des captures de la page réelle, sans barre d’administration ni nom de compte.
 - Le fond est blanc et le cadrage est serré : les libellés restent lisibles à la largeur où la page Actus affiche l’image.
-- La règle du dossier s’applique : une seule image par article. Le fichier retenu déménage dans `../illustrations/` sous le nom `8<lettre>-liens-transverses.png` (par exemple `8c-liens-transverses.png`), et la ligne d’illustration de l’article est mise à jour sur ce chemin. Les deux autres restent ici comme trace de la proposition.
+- La règle du dossier s’applique : une seule image par article. Aucune des trois n’a été retenue : le 21 décembre, l’owner a donné à l’article 8 l’image de l’article 6, `../illustrations/6c-deux-cartes-un-miroir.png`. Les trois restent ici comme trace de la proposition.
 
 ## Comment relire la proposition
 
