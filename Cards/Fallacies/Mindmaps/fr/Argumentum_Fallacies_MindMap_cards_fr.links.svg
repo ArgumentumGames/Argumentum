@@ -2633,6 +2633,9 @@
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath876">
 				<path d="M0 0 L0 43 L188 43 L188 0 Z" />
 			</clipPath>
+			<clipPath clipPathUnits="userSpaceOnUse" id="clipPathBadge250x43">
+				<path d="M0 0 L0 43 L250 43 L250 0 Z" />
+			</clipPath>
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath877">
 				<path d="M0 0 L0 143 L494 143 L494 0 Z" />
 			</clipPath>
@@ -11286,12 +11289,12 @@
 				<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="33" clip-path="url(#clipPath874)" stroke="none">Pseudohistoire</text>
 			</g>
 		</a>
-		<g fill="rgb(255,195,7)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(1670,10891)" stroke="rgb(255,195,7)">
-			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath876)" x2="188" y1="42" />
+		<g fill="rgb(255,195,7)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(1608,10891)" stroke="rgb(255,195,7)">
+			<line y2="42" fill="none" x1="0" clip-path="url(#clipPathBadge250x43)" x2="250" y1="42" />
 		</g>
-		<a xlink:href="http://www.cs.oswego.edu/~blue/xhx/books/semiotics/glossaryL/section31/main.html" target="_blank">
-			<g font-size="30" transform="translate(1670,10891)" fill="rgb(140,105,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(140,105,0)">
-				<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="33" clip-path="url(#clipPath876)" stroke="none">Litéralisme</text>
+		<a xlink:href="https://en.wiktionary.org/wiki/literalism" target="_blank">
+			<g font-size="30" transform="translate(1608,10891)" fill="rgb(140,105,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(140,105,0)">
+				<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="33" clip-path="url(#clipPathBadge250x43)" stroke="none">Litéralisme (en)</text>
 			</g>
 		</a>
 		<g fill="rgb(255,195,7)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(1464,10845)" stroke="rgb(255,195,7)">
@@ -11575,7 +11578,7 @@
 		<g fill="rgb(255,195,7)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(1726,10062)" stroke="rgb(255,195,7)">
 			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath398)" x2="351" y1="36" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Campagne_de_d%C3%A9nigrement" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20230212191800/https://fr.wikipedia.org/wiki/Campagne_de_d%C3%A9nigrement" target="_blank">
 			<g font-size="25" transform="translate(1726,10062)" fill="rgb(140,105,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(140,105,0)">
 				<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="28" clip-path="url(#clipPath398)" stroke="none">Campagne de dénigrement</text>
 			</g>
@@ -12617,7 +12620,7 @@
 		<g fill="rgb(0,84,164)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(1096,7329)" stroke="rgb(0,84,164)">
 			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath934)" x2="177" y1="36" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Ou_vous_%C3%AAtes_avec_nous" target="_blank">
+		<a xlink:href="https://fr.wikipedia.org/wiki/Ou_vous_%C3%AAtes_avec_nous%2C_ou_vous_%C3%AAtes_contre_nous" target="_blank">
 			<g font-size="25" transform="translate(1096,7329)" fill="rgb(0,44,87)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(0,44,87)">
 				<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="28" clip-path="url(#clipPath934)" stroke="none">Polarisation</text>
 			</g>
@@ -15019,7 +15022,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(7013,16296)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath517)" x2="341" y1="33" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#.C3.8Atre_encombr.C3.A9_par_ses_mains" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#.C3.8Atre_encombr.C3.A9_par_ses_mains" target="_blank">
 			<g font-size="23" transform="translate(7013,16296)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath517)" stroke="none">Être encombré par ses mains</text>
 			</g>
@@ -15027,7 +15030,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(7013,16259)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath1467)" x2="291" y1="33" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Mains_port.C3.A9es_au_visage" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Mains_port.C3.A9es_au_visage" target="_blank">
 			<g font-size="23" transform="translate(7013,16259)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath1467)" stroke="none">Mains portées au visage</text>
 			</g>
@@ -15035,7 +15038,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(7013,16222)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath1469)" x2="216" y1="33" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Serrer_les_poings" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Serrer_les_poings" target="_blank">
 			<g font-size="23" transform="translate(7013,16222)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath1469)" stroke="none">Serrer les poings</text>
 			</g>
@@ -15043,7 +15046,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(7013,16185)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath649)" x2="265" y1="33" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Pouce" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Pouce" target="_blank">
 			<g font-size="23" transform="translate(7013,16185)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath649)" stroke="none">Se tourner les pouces</text>
 			</g>
@@ -15077,7 +15080,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(6996,16111)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath1475)" x2="182" y1="33" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Pouce" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Pouce" target="_blank">
 			<g font-size="23" transform="translate(6996,16111)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath1475)" stroke="none">Pouce baissé</text>
 			</g>
@@ -15085,7 +15088,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(6996,16074)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath1475)" x2="182" y1="33" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Oreilles_d.27.C3.A2ne" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Oreilles_d.27.C3.A2ne" target="_blank">
 			<g font-size="23" transform="translate(6996,16074)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath1475)" stroke="none">Oreilles d’âne</text>
 			</g>
@@ -15093,7 +15096,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(6996,16037)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath1477)" x2="505" y1="33" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Tourner_ou_frapper_son_index_contre_sa_tempe" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Tourner_ou_frapper_son_index_contre_sa_tempe" target="_blank">
 			<g font-size="23" transform="translate(6996,16037)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath1477)" stroke="none">Tourner ou frapper son index contre sa tempe</text>
 			</g>
@@ -15101,7 +15104,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(6996,16000)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath1479)" x2="232" y1="33" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Claquer_des_doigts" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Claquer_des_doigts" target="_blank">
 			<g font-size="23" transform="translate(6996,16000)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath1479)" stroke="none">Claquer des doigts</text>
 			</g>
@@ -15158,7 +15161,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(7047,15815)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath1491)" x2="372" y1="33" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Tendre_le_poing_serr.C3.A9_vers_le_ciel" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Tendre_le_poing_serr.C3.A9_vers_le_ciel" target="_blank">
 			<g font-size="23" transform="translate(7047,15815)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath1491)" stroke="none">Tendre le poing serré vers le ciel</text>
 			</g>
@@ -15166,7 +15169,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(7047,15778)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath394)" x2="240" y1="33" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Se_frotter_les_mains" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Se_frotter_les_mains" target="_blank">
 			<g font-size="23" transform="translate(7047,15778)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath394)" stroke="none">Se frotter les mains</text>
 			</g>
@@ -17235,7 +17238,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(6742,9723)" stroke="rgb(255,102,235)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath198)" x2="366" y1="42" />
 		</g>
-		<a xlink:href="http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=16" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=16" target="_blank">
 			<g font-size="30" transform="translate(6742,9723)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath198)" stroke="none">Appel à la revanche (en)</text>
 			</g>
@@ -17243,7 +17246,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(6742,9677)" stroke="rgb(255,102,235)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath1683)" x2="381" y1="42" />
 		</g>
-		<a xlink:href="http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=15" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=15" target="_blank">
 			<g font-size="30" transform="translate(6742,9677)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath1683)" stroke="none">Appel à la réciprocité (en)</text>
 			</g>
@@ -17297,7 +17300,7 @@
 		<g font-size="30" transform="translate(6304,9445)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(255,102,235)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath1172)" x2="329" y1="42" />
 		</g>
-		<a xlink:href="http://web.archive.org/web/20210109083616/http://www.don-lindsay-archive.org/skeptic/arguments.html#force&#xA;https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20210109083616/http://www.don-lindsay-archive.org/skeptic/arguments.html#force" target="_blank">
 			<g font-size="30" transform="translate(6304,9445)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" font-weight="bold">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath1172)" stroke="none">Appel à la force (en)</text>
 			</g>
@@ -17614,7 +17617,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(7052,8649)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath662)" x2="361" y1="33" />
 		</g>
-		<a xlink:href="http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=17" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=17" target="_blank">
 			<g font-size="23" transform="translate(7052,8649)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath662)" stroke="none">Appel au sentiment d’exclusivité</text>
 			</g>
@@ -17636,7 +17639,7 @@
 		<g font-size="30" transform="translate(6057,8420)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(255,102,235)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath101)" x2="312" y1="42" />
 		</g>
-		<a xlink:href="http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=6" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=6" target="_blank">
 			<g font-size="30" transform="translate(6057,8420)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" font-weight="bold">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath101)" stroke="none">Appel au désir (en)</text>
 			</g>
@@ -18576,7 +18579,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(6753,5787)" stroke="rgb(255,102,235)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath1129)" x2="392" y1="42" />
 		</g>
-		<a xlink:href="https://en.wikipedia.org/wiki/Judgmental_language" target="_blank">
+		<a xlink:href="http://web.archive.org/web/20250130154714/https://en.wikipedia.org/wiki/Judgmental_language" target="_blank">
 			<g font-size="30" transform="translate(6753,5787)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath1129)" stroke="none">Langage moralisateur (en)</text>
 			</g>
@@ -19576,7 +19579,7 @@
 		<g fill="rgb(134,5,171)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(6641,3147)" stroke="rgb(134,5,171)">
 			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath2045)" x2="135" y1="36" />
 		</g>
-		<a xlink:href="https://fr.wikipedia.org/wiki/Elitisme" target="_blank">
+		<a xlink:href="https://fr.wikipedia.org/wiki/%C3%89litisme" target="_blank">
 			<g font-size="25" transform="translate(6641,3147)" fill="rgb(71,3,90)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(71,3,90)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="28" clip-path="url(#clipPath2045)" stroke="none">Élitisme</text>
 			</g>
@@ -20383,7 +20386,7 @@
 		<g fill="rgb(134,5,171)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(7083,1052)" stroke="rgb(134,5,171)">
 			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath2125)" x2="291" y1="36" />
 		</g>
-		<a xlink:href="https://en.wikipedia.org/wiki/The_squeaky_wheel_gets_the_grease*" target="_blank">
+		<a xlink:href="https://en.wikipedia.org/wiki/The_squeaky_wheel_gets_the_grease" target="_blank">
 			<g font-size="25" transform="translate(7083,1052)" fill="rgb(71,3,90)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(71,3,90)">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="28" clip-path="url(#clipPath2125)" stroke="none">La roue grinçante (en)</text>
 			</g>

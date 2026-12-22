@@ -505,7 +505,8 @@
         /* #2400 (2e passe) — l'insigne du pied de page recouvrait le coin du texte sur 703 fiches
            sur 1408 (1280x900, fr et ar) : a 4 vh il deborde la bande de bordure (2,8 vh). Il est
            ramene a la largeur de la bordure, et `card .relations` garde sa marge basse a la meme
-           valeur pour qu'aucune rangee ne passe dessous. */
+           valeur pour qu'aucune rangee ne passe dessous (dans la fiche, le bloc #2654 passe 2 la
+           rend en `padding-bottom` blanc et ne garde que 4 px de marge). */
         .footer {
             position: absolute;
             bottom: 0;
@@ -687,7 +688,11 @@
         card .relations {
             max-height: 12vh;
             overflow-y: auto;
-            padding: 4px 10px;
+            /* #2654 : 2 px de marge interieure basse rendus a la fiche. La regle du bloc #2654 plus
+               bas donne au cadre une marge haute de 1 % prise sur la fiche ; sans ces 2 px, a la
+               fiche mediane de Cap26 (#pk=71, `fr`, 512x360), le cadre montrait 42 px pour 44 px
+               de contenu (passe de cession #2403, `max-height` 34,375 px). */
+            padding: 4px 10px 2px;
             font: 12px/1.35 'DINPro', sans-serif;
         }
 
@@ -750,6 +755,66 @@
         card .relations {
             flex-shrink: 0;
             margin-bottom: max(2.8vh, 14px);
+        }
+
+        /* #2654 — depuis #2190 lot 2, un cadre `.relations` suit le texte dans la fiche. Le texte
+           porte les marges negatives du gabarit des cartes imprimees (`0% -1% -1% -1%` : il y est
+           le DERNIER element, elles le collent a la bordure), le cadre non : il restait dans la
+           largeur du corps, plus etroit que le texte de chaque cote, et le texte recouvrait son
+           bord haut (mesure ai-01 : 4,3 px de chaque cote, 4,4 px sur le haut, #pk=469, `fr`,
+           1124x990 ; meme defaut mesure ici sur #pk=71, `fr`, 512x360 : 1,45 px de chaque cote et
+           sur le haut). Le cadre prend ici les marges du texte : il a exactement sa largeur, et
+           sa marge haute rend au texte celle qu'il gardait sur lui. Le texte ne change pas de
+           largeur : le retrecir de 2 % (la regle essayee en direct sur #2654) lui faisait perdre
+           une ligne sur les fiches les plus longues a la fenetre 512x360 — 13 fiches entieres de
+           moins et 19 textes coupes de plus en `fr` (mesure po-2024 : suite `behaviour`, balayage
+           des 1 408 fiches du corpus). La regle ne vaut que si le cadre est affiche : une fiche
+           sans relations garde son rendu.
+
+           Passe 2 (verdict ai-01, 2026-12-21T09:10Z). Aligner la BOITE ne suffisait pas : le cadre
+           n'avait ni fond ni bordure, la zone blanche visible sous l'exemple restait donc bornee
+           par le bord interieur de la bordure du corps (2,8vh), 1 % de contenu de moins par cote
+           que l'exemple qui, lui, deborde de 1 %. Mesure au pixel, #pk=469, `fr`, 1400x900 :
+           blanc 513..885 (373 px) a la hauteur de l'exemple, 517..882 (366 px) a celle des
+           relations ET sous elles. Le cadre porte maintenant un fond blanc ; sa boite descend
+           jusqu'a 4 px du bord interieur de la bordure (`margin-bottom: 4px`) et le
+           `padding-bottom` rend a la fiche la place que la marge d'avant donnait
+           (max(2.8vh, 14px) - 2px ; la regle de base y mettait 2 px). Le blanc continue 1 % plus
+           bas, dans la bordure basse, comme l'exemple deborde de 1 % : une `box-shadow` sans flou
+           ni etalement est une copie de la boite decalee vers le bas, peinte hors de sa boite.
+           `box-shadow` n'accepte pas de pourcentage : le 1 % est celui de la largeur utile du
+           corps (carte 80vh x 69,85/120,65, moins les deux bordures de 2,8vh), ecrit en vh.
+           Pourquoi pas `margin-bottom: -1%` (essai de la passe 2) : la suite `behaviour` compare
+           le rectangle de `.relations` a celui de `.footer` (`relationsUnderFooter`, balayage
+           Cap20/21/24/25). L'insigne est pose en bas a droite de `safe`, dont le bas est celui
+           de `.body` ; son rectangle (25,19 px de cote, 883,23..908,41 x 784,58..809,77 a
+           1400x900) commence au bord interieur de la bordure. Un cadre qui passe sous ce bord
+           entre dans ce rectangle : 20 cas rouges sur l'essai V3 (Cap25 x8, Cap20 x6, Cap21 x4,
+           Cap24 x2), tous `relationsUnderFooter`. Avec 4 px de marge, le cadre s'arrete au-dessus
+           du rectangle de l'insigne (minimum mesure sur le corpus `fr`, cinq fenetres : 2,66 px
+           a 390x844) et le blanc va quand meme jusqu'a 1 % sous le bord interieur.
+           Hauteur + marges du cadre, ce que `neededHeight()` additionne, restent celles d'avant :
+           4 + rangees + (max(2.8vh, 14px) - 2px) + 4 = 4 + rangees + max(2.8vh, 14px) + 2. La
+           marge d'avant etait lue en chaine (« 25.2px » pour 25,1875 px de mise en page) : le
+           total est plus petit de 0,0125 px. Balayage `fr`, 702 fiches a relation, polices
+           DINPro chargees : a 512x360, 640x450 et 390x844, memes textes coupes, memes cadres
+           defilants, memes hauteurs de corps, fiche par fiche ; a 1400x900 et 1280x900, six
+           fiches (#607, #609, #638, #663, #675, #837) s'arretent un cran plus haut dans la
+           boucle de `fitCard` (corps 720 px au lieu de 678,5 a 706,5 ; texte entier, meme cadre
+           fixe) : le +1 px de tolerance de la boucle tombe pile a l'egalite. #pk=71 a 512x360 :
+           texte inchange, cadre fixe 52,4 px au lieu de 57,8 (V3), blanc 148 px aux trois
+           hauteurs. Mesure au pixel, #pk=469, `fr`, 1400x900 : blanc 513..885 aux trois lignes,
+           y compris a 2 px du bord interieur ; le blanc entre dans la bordure jusqu'a y=788
+           (bord interieur a 784,6). Fiche sans relations (#pk=0) : rendu inchange, blanc 373 px
+           aux trois lignes. */
+        card .texte + .relations:not(.hidden) {
+            background: #fff;
+            margin-left: -1%;
+            margin-right: -1%;
+            margin-top: 1%;
+            margin-bottom: 4px;
+            padding-bottom: calc(max(2.8vh, 14px) - 2px);
+            box-shadow: 0 calc(4px + (80vh * 69.85 / 120.65 - 5.6vh) * 0.01) 0 0 #fff;
         }
 
         /* `.hidden` (0,1,0) perdait contre `#externalLink` (1,0,0) : le lien restait affiche
@@ -7466,7 +7531,7 @@
 		<g fill="rgb(255,195,7)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(1466,18409)" stroke="rgb(255,195,7)">
 			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath283)" x2="209" y1="36" />
 		</g>
-		<g font-size="25" transform="translate(1466,18409)" fill="rgb(140,105,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(140,105,0)" id="1261" class="node" family="Cheating" subfamily="Biased thinking" subsubfamily="Theoretical biases" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Supporting an authoritarian and centralized political system that tolerates no opposition or criticism.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;A strong government controlling every aspect of society is necessary to maintain order and security.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Totalitarianism&#xA;&#xA;" depth="6" familyclass="Tricherie" pk="1261" path="6.3.3.2.1.1">
+		<g font-size="25" transform="translate(1466,18409)" fill="rgb(140,105,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(140,105,0)" id="1261" class="node" family="Cheating" subfamily="Biased thinking" subsubfamily="Theoretical biases" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Supporting an authoritarian and centralized political system that tolerates no opposition or criticism.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;A strong government controlling every aspect of society is necessary to maintain order and security.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Totalitarianism" depth="6" familyclass="Tricherie" pk="1261" path="6.3.3.2.1.1">
 			<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="28" clip-path="url(#clipPath283)" stroke="none">Totalitarianism</text>
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(1260,17976)" fill="rgb(255,195,7)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(255,195,7)">
@@ -10944,11 +11009,11 @@
 		<g font-size="25" transform="translate(919,6872)" fill="rgb(0,44,87)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(0,44,87)" id="817" class="node" family="Misleading language" subfamily="Inexact definition" subsubfamily="Arbitrary definition" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Seeing things in black and white, without nuance. If not perfect, considering oneself a total failure.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;Either we are in good health, or we are sick. — Dichotomy: the definition admits no state between “good health” and “sick,” even though health is a continuum offering every intermediate degree.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Splitting_(psychology)" depth="6" familyclass="Abusdelangage" pk="817" path="5.1.2.2.4.3">
 			<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="28" clip-path="url(#clipPath934)" stroke="none">Dichotomous thinking</text>
 		</g>
-		<g fill="rgb(0,84,164)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(1052,6832)" stroke="rgb(0,84,164)">
-			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath289)" x2="155" y1="36" />
+		<g fill="rgb(0,84,164)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(1013,6832)" stroke="rgb(0,84,164)">
+			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath1463)" x2="194" y1="36" />
 		</g>
-		<g font-size="25" transform="translate(1052,6832)" fill="rgb(0,44,87)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(0,44,87)" id="816" class="node" family="Misleading language" subfamily="Inexact definition" subsubfamily="Arbitrary definition" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    You demand that the people you are talking to take a position either for or against you.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;If you don&amp;#39;t support our proposition, you have chosen the side of the republic&amp;#39;s enemies.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="_ou_vous_%C3%AAtes_contre_nous" depth="6" familyclass="Abusdelangage" pk="816" path="5.1.2.2.4.2">
-			<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="28" clip-path="url(#clipPath289)" stroke="none">Polarizing</text>
+		<g font-size="25" transform="translate(1013,6832)" fill="rgb(0,44,87)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(0,44,87)" id="816" class="node" family="Misleading language" subfamily="Inexact definition" subsubfamily="Arbitrary definition" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    You demand that the people you are talking to take a position either for or against you.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;If you don&amp;#39;t support our proposition, you have chosen the side of the republic&amp;#39;s enemies.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://fr.wikipedia.org/wiki/Ou_vous_%C3%AAtes_avec_nous%2C_ou_vous_%C3%AAtes_contre_nous" depth="6" familyclass="Abusdelangage" pk="816" path="5.1.2.2.4.2">
+			<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="28" clip-path="url(#clipPath1463)" stroke="none">Polarizing (fr)</text>
 		</g>
 		<g fill="rgb(0,84,164)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(962,6792)" stroke="rgb(0,84,164)">
 			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath936)" x2="245" y1="36" />
@@ -11217,7 +11282,7 @@
 		<g fill="rgb(141,200,1)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(1493,5896)" stroke="rgb(141,200,1)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath944)" x2="205" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(1493,5896)" fill="rgb(75,108,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(75,108,0)" id="781" class="node" family="Faulty reasoning" subfamily="Wrong entailment" subsubfamily="Inconsistency" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Cumulating several valid arguments that unfortunately contradict each other.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;First, I did not borrow the pot; second, it already had a hole in it when I got it; third, I returned the pot in perfect condition.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Kettle_logic&#xA;" depth="5" familyclass="Erreurderaisonnement" pk="781" path="4.3.2.2.1">
+		<g font-size="30" transform="translate(1493,5896)" fill="rgb(75,108,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(75,108,0)" id="781" class="node" family="Faulty reasoning" subfamily="Wrong entailment" subsubfamily="Inconsistency" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Cumulating several valid arguments that unfortunately contradict each other.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;First, I did not borrow the pot; second, it already had a hole in it when I got it; third, I returned the pot in perfect condition.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Kettle_logic" depth="5" familyclass="Erreurderaisonnement" pk="781" path="4.3.2.2.1">
 			<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="33" clip-path="url(#clipPath944)" stroke="none">Kettle logic</text>
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(1361,5798)" fill="rgb(141,200,1)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(141,200,1)">
@@ -11415,7 +11480,7 @@
 		<g font-size="30" transform="translate(1613,5228)" fill="rgb(141,200,1)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(141,200,1)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath1010)" x2="255" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(1613,5228)" fill="rgb(75,108,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(75,108,0)" font-weight="bold" id="755" class="node" family="Faulty reasoning" subfamily="Spurious composition" subsubfamily="Modal logic fallacy" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    You do not correctly distinguish between what is necessary, obligatory, forbidden, possible, or permitted.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;If you&amp;#39;re capable of doing a hundred push-ups, then you&amp;#39;re obligated to do them every morning.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Deontic_logic&#xA;" depth="4" familyclass="Erreurderaisonnement" pk="755" path="4.2.3.4">
+		<g font-size="30" transform="translate(1613,5228)" fill="rgb(75,108,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(75,108,0)" font-weight="bold" id="755" class="node" family="Faulty reasoning" subfamily="Spurious composition" subsubfamily="Modal logic fallacy" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    You do not correctly distinguish between what is necessary, obligatory, forbidden, possible, or permitted.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;If you&amp;#39;re capable of doing a hundred push-ups, then you&amp;#39;re obligated to do them every morning.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Deontic_logic" depth="4" familyclass="Erreurderaisonnement" pk="755" path="4.2.3.4">
 			<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="33" clip-path="url(#clipPath1010)" stroke="none">Deontic fallacy</text>
 		</g>
 		<g fill="rgb(141,200,1)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(949,5207)" stroke="rgb(141,200,1)">
@@ -12818,19 +12883,19 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(5899,16040)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath1214)" x2="282" y1="33" />
 		</g>
-		<g font-size="23" transform="translate(5899,16040)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="585" class="node" family="Influence" subfamily="Psychological manipulation" subsubfamily="Nonverbal communication" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Showing uncertainty or nervousness by not knowing what to do with one&amp;#39;s hands.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;My hands moved from one place to another on the podium, betraying my apparent nervousness.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#.C3.8Atre_encombr.C3.A9_par_ses_mains" depth="7" familyclass="Influence" pk="585" path="2.3.3.4.2.7.5">
+		<g font-size="23" transform="translate(5899,16040)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="585" class="node" family="Influence" subfamily="Psychological manipulation" subsubfamily="Nonverbal communication" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Showing uncertainty or nervousness by not knowing what to do with one&amp;#39;s hands.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;My hands moved from one place to another on the podium, betraying my apparent nervousness.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#.C3.8Atre_encombr.C3.A9_par_ses_mains" depth="7" familyclass="Influence" pk="585" path="2.3.3.4.2.7.5">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath1214)" stroke="none">Hands in discomfort (fr)</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(5899,16003)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath1216)" x2="253" y1="33" />
 		</g>
-		<g font-size="23" transform="translate(5899,16003)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="584" class="node" family="Influence" subfamily="Psychological manipulation" subsubfamily="Nonverbal communication" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Bringing hands to the face, often indicative of deep thought, surprise, or emotion.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;Covering my face with my hands in shock after hearing the unexpected news.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Mains_port.C3.A9es_au_visage" depth="7" familyclass="Influence" pk="584" path="2.3.3.4.2.7.4">
+		<g font-size="23" transform="translate(5899,16003)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="584" class="node" family="Influence" subfamily="Psychological manipulation" subsubfamily="Nonverbal communication" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Bringing hands to the face, often indicative of deep thought, surprise, or emotion.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;Covering my face with my hands in shock after hearing the unexpected news.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Mains_port.C3.A9es_au_visage" depth="7" familyclass="Influence" pk="584" path="2.3.3.4.2.7.4">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath1216)" stroke="none">Hands-over-face (fr)</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(5899,15966)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath522)" x2="189" y1="33" />
 		</g>
-		<g font-size="23" transform="translate(5899,15966)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="583" class="node" family="Influence" subfamily="Psychological manipulation" subsubfamily="Nonverbal communication" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Clenching fists, often as a sign of anger, determination, or frustration.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;I clenched my fists to channel my frustration at the unfair comments.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Serrer_les_poings" depth="7" familyclass="Influence" pk="583" path="2.3.3.4.2.7.3">
+		<g font-size="23" transform="translate(5899,15966)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="583" class="node" family="Influence" subfamily="Psychological manipulation" subsubfamily="Nonverbal communication" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Clenching fists, often as a sign of anger, determination, or frustration.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;I clenched my fists to channel my frustration at the unfair comments.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Serrer_les_poings" depth="7" familyclass="Influence" pk="583" path="2.3.3.4.2.7.3">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath522)" stroke="none">Fist clench (fr)</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(5899,15929)" stroke="rgb(255,102,235)">
@@ -14561,13 +14626,13 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(5588,9501)" stroke="rgb(255,102,235)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath1086)" x2="163" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(5588,9501)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="353" class="node" family="Influence" subfamily="Appeal to emotion" subsubfamily="Appeal to consequences" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Supporting or rejecting a proposition not because it is valid, but because it satisfies a feeling of vengeance.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;We should stop buying their products, that&amp;#39;ll teach them for closing the factory in our town!&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=16" depth="5" familyclass="Influence" pk="353" path="2.2.3.3.2">
+		<g font-size="30" transform="translate(5588,9501)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="353" class="node" family="Influence" subfamily="Appeal to emotion" subsubfamily="Appeal to consequences" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Supporting or rejecting a proposition not because it is valid, but because it satisfies a feeling of vengeance.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;We should stop buying their products, that&amp;#39;ll teach them for closing the factory in our town!&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=16" depth="5" familyclass="Influence" pk="353" path="2.2.3.3.2">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath1086)" stroke="none">Revenge</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(5588,9455)" stroke="rgb(255,102,235)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath636)" x2="226" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(5588,9455)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="352" class="node" family="Influence" subfamily="Appeal to emotion" subsubfamily="Appeal to consequences" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Trading argumentative support for a personal favour.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;I&amp;#39;ll cover for you this weekend if you support me on this controversial project — let&amp;#39;s square things up.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=15" depth="5" familyclass="Influence" pk="352" path="2.2.3.3.1">
+		<g font-size="30" transform="translate(5588,9455)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="352" class="node" family="Influence" subfamily="Appeal to emotion" subsubfamily="Appeal to consequences" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Trading argumentative support for a personal favour.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;I&amp;#39;ll cover for you this weekend if you support me on this controversial project — let&amp;#39;s square things up.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=15" depth="5" familyclass="Influence" pk="352" path="2.2.3.3.1">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath636)" stroke="none">Reciprocation</text>
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(5160,9325)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(255,102,235)">
@@ -14611,7 +14676,7 @@
 		<g font-size="30" transform="translate(5210,9237)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(255,102,235)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath648)" x2="261" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(5210,9237)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" font-weight="bold" id="341" class="node" family="Influence" subfamily="Appeal to emotion" subsubfamily="Appeal to consequences" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Arguing that threats of retaliation are sufficient proof of the validity of one&amp;#39;s argument.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;If you continue to dispute the committee&amp;#39;s decision, your promotion prospects might be adversely affected.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20210109083616/http://www.don-lindsay-archive.org/skeptic/arguments.html#force&#xA;https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm" depth="4" familyclass="Influence" pk="341" path="2.2.3.1">
+		<g font-size="30" transform="translate(5210,9237)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" font-weight="bold" id="341" class="node" family="Influence" subfamily="Appeal to emotion" subsubfamily="Appeal to consequences" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Arguing that threats of retaliation are sufficient proof of the validity of one&amp;#39;s argument.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;If you continue to dispute the committee&amp;#39;s decision, your promotion prospects might be adversely affected.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20210109083616/http://www.don-lindsay-archive.org/skeptic/arguments.html#force" depth="4" familyclass="Influence" pk="341" path="2.2.3.1">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath648)" stroke="none">Appeal to force</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(5491,9329)" stroke="rgb(255,102,235)">
@@ -14875,7 +14940,7 @@
 		<g font-size="30" transform="translate(4970,8240)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(255,102,235)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath1500)" x2="276" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(4970,8240)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" font-weight="bold" id="303" class="node" family="Influence" subfamily="Appeal to emotion" subsubfamily="Connivance" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Tapping into an audience&amp;#39;s desires to influence them.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;Of course your city deserves to host the Olympic Games, just imagine the excitement and energy it would bring to all its citizens!&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=6" depth="4" familyclass="Influence" pk="303" path="2.2.1.2">
+		<g font-size="30" transform="translate(4970,8240)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" font-weight="bold" id="303" class="node" family="Influence" subfamily="Appeal to emotion" subsubfamily="Connivance" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Tapping into an audience&amp;#39;s desires to influence them.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;Of course your city deserves to host the Olympic Games, just imagine the excitement and energy it would bring to all its citizens!&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=6" depth="4" familyclass="Influence" pk="303" path="2.2.1.2">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath1500)" stroke="none">Appeal to desire</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(5266,8363)" stroke="rgb(255,102,235)">
@@ -15618,7 +15683,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(5404,5621)" stroke="rgb(255,102,235)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath655)" x2="346" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(5404,5621)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="217" class="node" family="Influence" subfamily="Rhetorical device" subsubfamily="Loaded language" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    In order to discredit a position, you use contemptuous language against it with the aim of influencing your audience.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;Is refusing to adopt these eco-friendly habits not simply confirming one&amp;#39;s contempt for our children&amp;#39;s future?&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Judgmental_language" depth="5" familyclass="Influence" pk="217" path="2.1.1.6.3">
+		<g font-size="30" transform="translate(5404,5621)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="217" class="node" family="Influence" subfamily="Rhetorical device" subsubfamily="Loaded language" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    In order to discredit a position, you use contemptuous language against it with the aim of influencing your audience.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;Is refusing to adopt these eco-friendly habits not simply confirming one&amp;#39;s contempt for our children&amp;#39;s future?&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20250130154714/https://en.wikipedia.org/wiki/Judgmental_language" depth="5" familyclass="Influence" pk="217" path="2.1.1.6.3">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath655)" stroke="none">Judgemental language</text>
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(5354,5525)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(255,102,235)">
@@ -16459,7 +16524,7 @@
 		<g font-size="30" transform="translate(4960,2931)" fill="rgb(134,5,171)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(134,5,171)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath1024)" x2="295" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(4960,2931)" fill="rgb(71,3,90)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(71,3,90)" font-weight="bold" id="108" class="node" family="Insufficiency" subfamily="Prejudice" subsubfamily="Naturalistic fallacy" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Grounding one&amp;#39;s argumentation on the assumption that anything natural is good, or that anything non-natural is bad.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;It&amp;#39;s natural for men, like most animals, to dominate because they are stronger and more violent.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Appeal_to_nature&#xA;https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm" depth="4" familyclass="Insuffisance" pk="108" path="1.2.2.4">
+		<g font-size="30" transform="translate(4960,2931)" fill="rgb(71,3,90)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(71,3,90)" font-weight="bold" id="108" class="node" family="Insufficiency" subfamily="Prejudice" subsubfamily="Naturalistic fallacy" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Grounding one&amp;#39;s argumentation on the assumption that anything natural is good, or that anything non-natural is bad.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;It&amp;#39;s natural for men, like most animals, to dominate because they are stronger and more violent.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Appeal_to_nature" depth="4" familyclass="Insuffisance" pk="108" path="1.2.2.4">
 			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath1024)" stroke="none">Appeal to nature</text>
 		</g>
 		<g fill="rgb(134,5,171)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(5275,2977)" stroke="rgb(134,5,171)">
@@ -17039,7 +17104,7 @@
 		<g fill="rgb(134,5,171)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(5795,1052)" stroke="rgb(134,5,171)">
 			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath1504)" x2="261" y1="36" />
 		</g>
-		<g font-size="25" transform="translate(5795,1052)" fill="rgb(71,3,90)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(71,3,90)" id="39" class="node" family="Insufficiency" subfamily="Sloppy argument" subsubfamily="Trivial justification" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Grounding the validity of an argument on the absence of contrary evidence rather than on supporting evidence.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;I play my music loud and my neighbor never complains, so they must enjoy my taste in music.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/The_squeaky_wheel_gets_the_grease*" depth="6" familyclass="Insuffisance" pk="39" path="1.1.2.1.3.2">
+		<g font-size="25" transform="translate(5795,1052)" fill="rgb(71,3,90)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(71,3,90)" id="39" class="node" family="Insufficiency" subfamily="Sloppy argument" subsubfamily="Trivial justification" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Grounding the validity of an argument on the absence of contrary evidence rather than on supporting evidence.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;I play my music loud and my neighbor never complains, so they must enjoy my taste in music.&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/The_squeaky_wheel_gets_the_grease" depth="6" familyclass="Insuffisance" pk="39" path="1.1.2.1.3.2">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="28" clip-path="url(#clipPath1504)" stroke="none">The squeaky wheel</text>
 		</g>
 		<g fill="rgb(134,5,171)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(5795,1012)" stroke="rgb(134,5,171)">
@@ -17834,8 +17899,8 @@
 			<polygon points=" 5785 17051 5795 17046 5795 17056 5785 17051" clip-path="url(#clipPath1)" stroke="none" />
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(-77,-227)" fill="rgb(224,218,212)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(224,218,212)" class="crosslink" data-crosslink-verb="IsRelatedTo" data-crosslink-source="5.1.2.2.4.2" data-crosslink-target="2.1.1.1.3">
-			<path fill="none" d="M1129 7077 C237 7077 6672 4907 5780 4907" clip-path="url(#clipPath1)" />
-			<polygon points=" 1129 7077 1119 7082 1119 7072 1129 7077" clip-path="url(#clipPath1)" stroke="none" />
+			<path fill="none" d="M1090 7077 C198 7077 6672 4907 5780 4907" clip-path="url(#clipPath1)" />
+			<polygon points=" 1090 7077 1080 7082 1080 7072 1090 7077" clip-path="url(#clipPath1)" stroke="none" />
 			<polygon points=" 5780 4907 5790 4902 5790 4912 5780 4907" clip-path="url(#clipPath1)" stroke="none" />
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(-77,-227)" fill="rgb(204,255,255)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(204,255,255)" class="crosslink" data-crosslink-verb="Leverages" data-crosslink-source="6.2.2.2.2" data-crosslink-target="2.1.1.1.3">
@@ -19164,8 +19229,8 @@
 			<polygon points=" 1304 7077 1294 7082 1294 7072 1304 7077" clip-path="url(#clipPath1)" stroke="none" />
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(-77,-227)" fill="rgb(204,255,255)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(204,255,255)" class="crosslink" data-crosslink-verb="Leverages" data-crosslink-source="5.1.2.2.4.2" data-crosslink-target="5.1.2.2.4.3">
-			<path fill="none" d="M1129 7077 C237 7077 104 7117 996 7117" clip-path="url(#clipPath1)" />
-			<polygon points=" 1129 7077 1119 7082 1119 7072 1129 7077" clip-path="url(#clipPath1)" stroke="none" />
+			<path fill="none" d="M1090 7077 C198 7077 104 7117 996 7117" clip-path="url(#clipPath1)" />
+			<polygon points=" 1090 7077 1080 7082 1080 7072 1090 7077" clip-path="url(#clipPath1)" stroke="none" />
 			<polygon points=" 996 7117 986 7122 986 7112 996 7117" clip-path="url(#clipPath1)" stroke="none" />
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(-77,-227)" fill="rgb(224,218,212)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(224,218,212)" class="crosslink" data-crosslink-verb="IsRelatedTo" data-crosslink-source="7.1.3.4" data-crosslink-target="5.1.2.3.2">

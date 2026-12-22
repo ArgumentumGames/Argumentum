@@ -26,9 +26,11 @@ CE QU'IL GARANTIT, ET COMMENT
      (renommer une famille casse les cartes ; un lien a ses propres gardes).
   4. TOUT OU RIEN. Une seule proposition refusee et rien n'est ecrit, pour aucun jeu de
      donnees : un demi-ensemble applique est plus difficile a relire qu'un refus.
-  5. LE COMPTE DE LIGNES. `git diff --numstat` doit rendre exactement les lignes physiques des
-     enregistrements touches. L'outil le PREDIT par les spans, le MESURE par une diff de lignes
-     du fichier entier, et refuse de conclure si les deux divergent.
+  5. LE COMPTE DE LIGNES. `git diff --numstat` rend les lignes physiques CHANGEES des
+     enregistrements touches, pas toutes celles qu'ils occupent. L'outil le PREDIT par les
+     spans (les lignes de chaque enregistrement touche, avant et apres, et leur plus longue
+     suite commune), le MESURE sur le fichier entier par un autre algorithme, qui ne sait rien
+     des enregistrements, et refuse de conclure si les deux divergent.
   6. UN REFUS DIT SA RAISON. Chaque colonne d'un en-tete reel est soit ecrivable, soit
      refusee avec sa raison (cle, structure, rendu, compteur de longueur, colonne de
      travail), quelle que soit sa casse : `--list-columns --reasons` imprime le compte,
@@ -44,6 +46,11 @@ CE QU'IL GARANTIT, ET COMMENT
      PR est deja ouverte, n'a plus a etre ecrite. Les deux gardes ont chacune leur cas
      et leur mutant dans la suite (P24-110, 2026-12-10 : l'une n'avait pas de temoin,
      l'autre n'existait pas).
+  9. UN ENREGISTREMENT DE PLUSIEURS LIGNES PHYSIQUES S'ECRIT (#2578, 2026-12-19). Le corpus
+     en porte : les regles, et une partie des sophismes, ont des sauts de ligne dans leurs
+     cellules. Jusqu'ici l'outil comptait toutes les lignes d'un enregistrement touche et
+     refusait l'ecriture des qu'une ligne de cet enregistrement ne changeait pas. git ne compte
+     que les lignes qui changent, et c'est ce compte-la qu'il annonce.
 
 CE QU'IL NE FAIT PAS
   - Aucune ecriture GitHub, aucun `git` obligatoire (le numstat est imprime s'il est
@@ -73,12 +80,12 @@ Codes de sortie : 0 = rien a refuser (ecrit si --apply) ; 2 = refus nomme, rien 
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
 import subprocess
 import sys
 import tempfile
-import difflib
 
 BOM = b"\xef\xbb\xbf"
 
@@ -546,11 +553,28 @@ def verify(before: bytes, after: bytes, expected: dict, expected_bom: bool) -> N
 
 
 def line_account(pl: dict, after: bytes) -> dict:
-    """Predit les lignes physiques touchees, puis les mesure sur le fichier entier.
+    """Predire le compte de `git diff --numstat`, puis le mesurer sur le fichier entier.
 
-    La prediction vient des spans (les enregistrements dont une cellule a change) ; la mesure
-    vient d'une diff de LIGNES du fichier entier, qui ne sait rien des spans. Les deux doivent
-    tomber juste — c'est ce qui autorise a publier « `git diff --numstat` rend N/M ».
+    La PREDICTION vient des spans : pour chaque enregistrement touche, ses lignes physiques
+    avant et apres, et la longueur de leur plus longue suite commune. git ne compte que les
+    lignes qui ne se retrouvent pas : dans un enregistrement de plusieurs lignes physiques
+    dont une seule change, il en compte UNE (#2578 — le compte « toutes les lignes de
+    l'enregistrement » ne pouvait pas tomber juste, et refusait l'ecriture).
+
+    La MESURE est la meme grandeur sur le fichier ENTIER, par un autre algorithme (Myers),
+    qui ne sait ni ce qu'est un enregistrement, ni ce qu'est un span. Les deux doivent tomber
+    juste — c'est ce qui autorise a publier « `git diff --numstat` rend N/M ».
+
+    Aucune des deux n'est la diff de `difflib` : elle n'est pas minimale des que des lignes se
+    repetent, et son compte n'est alors pas celui de git.
+
+    Les deux comptes sont egaux des qu'un SEUL enregistrement est touche (une fois le prefixe et
+    le suffixe communs retires, le minimum du fichier entier est celui de l'enregistrement), et
+    le restent dans un lot de plusieurs tant que les lignes changees ne se repondent pas d'un
+    enregistrement a l'autre. Sinon l'alignement du fichier entier REUTILISE une ligne interne
+    de la cellule de l'un pour celle d'un autre : git compterait moins que la somme des comptes
+    par enregistrement. Annoncer cette somme serait un faux compte — le lot est refuse, et les
+    memes propositions une par une passent.
     """
     before = pl["raw"]
     bom_b = before.startswith(BOM)
@@ -560,19 +584,22 @@ def line_account(pl: dict, after: bytes) -> dict:
     records_before = scan(body_b)
     records_after = scan(body_a)
     touched = sorted({c["ridx"] for c in pl["changes"]})
-    removed = sum(_phys_lines(body_b, records_before[r]) for r in touched)
-    added = sum(_phys_lines(body_a, records_after[r]) for r in touched)
-    lb = before.splitlines(keepends=True)
-    la = after.splitlines(keepends=True)
-    m_removed = m_added = 0
-    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, lb, la, autojunk=False).get_opcodes():
-        if tag == "equal":
-            continue
-        m_removed += i2 - i1
-        m_added += j2 - j1
+    removed = added = 0
+    for r in touched:
+        was = _record_lines(body_b, records_before[r])
+        now = _record_lines(body_a, records_after[r])
+        common = _common_lines(was, now)
+        removed += _phys_lines(body_b, records_before[r]) - common
+        added += _phys_lines(body_a, records_after[r]) - common
+    m_removed, m_added = _measure_lines(before, after)
     if (removed, added) != (m_removed, m_added):
-        raise AssertionError(f"compte de lignes : spans {removed}/{added}, diff du fichier "
-                             f"{m_removed}/{m_added}")
+        msg = (f"compte de lignes : spans {removed}/{added}, diff du fichier "
+               f"{m_removed}/{m_added}")
+        if len(touched) > 1:
+            msg += (" ; plusieurs enregistrements touches : une ligne interne de la cellule de "
+                    "l'un egale une ligne d'un autre, le compte du lot n'est pas la somme des "
+                    "comptes — proposez-les un par un")
+        raise AssertionError(msg)
     return {"removed": removed, "added": added, "records": len(touched)}
 
 
@@ -582,8 +609,101 @@ def _phys_lines(body: bytes, rec: Record) -> int:
     Un LF nu DANS une cellule entre guillemets est du contenu, mais git le compte comme une
     ligne : c'est pour cela que le compte de lignes ne se deduit pas du nombre d'enregistrements.
     """
-    chunk = body[rec.start:rec.end + rec.term_len]
-    return max(1, chunk.count(b"\n"))
+    return len(_record_lines(body, rec))
+
+
+def _record_lines(body: bytes, rec: Record) -> list[bytes]:
+    """Les lignes physiques d'un enregistrement, sans leurs LF.
+
+    Une ligne physique se ferme a chaque LF, qu'il soit celui d'un CRLF d'enregistrement ou un
+    LF nu DANS une cellule entre guillemets : c'est la ligne de git. Un enregistrement sans
+    terminateur ferme sa derniere ligne sur sa fin.
+    """
+    return _file_lines(body[rec.start:rec.end + rec.term_len])
+
+
+def _file_lines(raw: bytes) -> list[bytes]:
+    """Les lignes physiques d'un fichier, sans leurs LF : la ligne de git, rien d'autre."""
+    lines = raw.split(b"\n")
+    if lines[-1] == b"":
+        lines.pop()
+    return lines
+
+
+def _common_lines(was: list, now: list) -> int:
+    """Longueur de la plus longue suite commune de deux listes de lignes (exacte).
+
+    Programme dynamique, en O(len(was) * len(now)) une fois le prefixe et le suffixe communs
+    retires. C'est ce que git laisse en place : il retire le reste des premieres et ajoute le
+    reste des secondes.
+    """
+    p = 0
+    while p < len(was) and p < len(now) and was[p] == now[p]:
+        p += 1
+    s = 0
+    while s < len(was) - p and s < len(now) - p and was[-1 - s] == now[-1 - s]:
+        s += 1
+    was = was[p:len(was) - s]
+    now = now[p:len(now) - s]
+    prev = [0] * (len(now) + 1)
+    for x in was:
+        cur = [0]
+        for j, y in enumerate(now, 1):
+            if x == y:
+                cur.append(prev[j - 1] + 1)
+            else:
+                cur.append(cur[-1] if cur[-1] >= prev[j] else prev[j])
+        prev = cur
+    return prev[-1] + p + s
+
+
+def _measure_lines(before: bytes, after: bytes) -> tuple[int, int]:
+    """(retirees, ajoutees) — le compte de `git diff --numstat`, MESURE sur le fichier entier.
+
+    Les deux fichiers sont ici deux listes de lignes physiques, rien d'autre : ni
+    enregistrement, ni span, ni cellule. La distance d'edition minimale donne la plus longue
+    suite commune L ; un diff minimal retire `len(avant) - L` lignes et en ajoute
+    `len(apres) - L`.
+    """
+    was = _file_lines(before)
+    now = _file_lines(after)
+    common = (len(was) + len(now) - _edit_distance(was, now)) // 2
+    return len(was) - common, len(now) - common
+
+
+def _edit_distance(was: list, now: list) -> int:
+    """Distance d'edition minimale de deux listes (retraits + ajouts), Myers, 1986.
+
+    Exacte, en O((n + m) * d) ou d est la distance : le prefixe et le suffixe communs sont
+    retires d'abord, et il reste a jouer la distance entre les lignes qui changent.
+    """
+    p = 0
+    while p < len(was) and p < len(now) and was[p] == now[p]:
+        p += 1
+    s = 0
+    while s < len(was) - p and s < len(now) - p and was[-1 - s] == now[-1 - s]:
+        s += 1
+    was = was[p:len(was) - s]
+    now = now[p:len(now) - s]
+    n, m = len(was), len(now)
+    if not n or not m:
+        return n + m
+    off = n + m
+    v = [0] * (2 * off + 1)
+    for d in range(n + m + 1):
+        for k in range(-d, d + 1, 2):
+            if k == -d or (k != d and v[k - 1 + off] < v[k + 1 + off]):
+                x = v[k + 1 + off]
+            else:
+                x = v[k - 1 + off] + 1
+            y = x - k
+            while x < n and y < m and was[x] == now[y]:
+                x += 1
+                y += 1
+            v[k + off] = x
+            if x >= n and y >= m:
+                return d
+    raise AssertionError("distance d'edition : la recherche n'a pas abouti")
 
 
 # ---------------------------------------------------------------- liste des raisons
@@ -879,8 +999,75 @@ def self_test() -> int:
         assert acct == {"removed": 2, "added": 1, "records": 1}, acct
         print("8 compte de lignes physiques : OK", acct)
 
+        # 9. enregistrement de plusieurs lignes physiques : une ligne change, l'autre non
+        #    (#2578). L'enregistrement 2 en occupe deux ; sa cellule text_en est sur la seconde.
+        open(path, "wb").write(FIXTURE)
+        voisin = {"dataset": "Fallacies", "pk": "2", "column": "text_en",
+                  "current_value": "plain", "proposed_value": "voisin", "reason": "r"}
+        pl = plan([voisin], td, 0, set())[0]
+        after, _ = apply_plan(pl)
+        acct = line_account(pl, after)
+        assert acct == {"removed": 1, "added": 1, "records": 1}, acct
+        # le lot mixte : un enregistrement d'une ligne (cle 1) et un de deux (cle 2)
+        pl = plan([good, voisin], td, 0, set())[0]
+        after, _ = apply_plan(pl)
+        acct = line_account(pl, after)
+        assert acct == {"removed": 2, "added": 2, "records": 2}, acct
+        print("9 enregistrement de plusieurs lignes physiques : OK")
+
+        # 10. les deux algorithmes du compte contre une reference naive, sur tous les couples
+        #     courts : la prediction (par enregistrement) et la mesure (fichier entier) rendent
+        #     la meme suite commune, et elle est exacte.
+        courts = [tuple(s) for n in range(5) for s in itertools.product((0, 1), repeat=n)]
+        for a in courts:
+            for b in courts:
+                attendu = _lcs_naif(a, b)
+                if _common_lines(list(a), list(b)) != attendu:
+                    raise AssertionError(f"_common_lines({a}, {b}) n'est pas exacte")
+                d = _edit_distance(list(a), list(b))
+                if (len(a) + len(b) - d) % 2 or (len(a) + len(b) - d) // 2 != attendu:
+                    raise AssertionError(f"_edit_distance({a}, {b}) n'est pas exacte")
+        print(f"10 suite commune exacte : OK ({len(courts) * len(courts)} couples joues)")
+
+        # 11. lignes repetees : la diff minimale compte 2/1 la ou la diff de difflib dit 3/2.
+        #     C'est pourquoi la mesure de l'outil n'est pas celle de difflib.
+        avant = [b"a", b"Pa", b"a", b"b", b"aS", b"a"]
+        apres = [b"a", b"Pa", b"b", b"bS", b"a"]
+        if _measure_lines(b"\n".join(avant) + b"\n", b"\n".join(apres) + b"\n") != (2, 1):
+            raise AssertionError("la mesure n'est pas minimale sur des lignes repetees")
+        import difflib
+        ops = difflib.SequenceMatcher(None, avant, apres, autojunk=False).get_opcodes()
+        dif = (sum(i2 - i1 for t, i1, i2, _, _ in ops if t != "equal"),
+               sum(j2 - j1 for t, _, _, j1, j2 in ops if t != "equal"))
+        if dif != (3, 2):
+            raise AssertionError(f"le temoin difflib a bouge : {dif} au lieu de (3, 2)")
+        print("11 lignes repetees : la mesure est minimale, pas celle de difflib : OK")
+
     print("auto-test : VERT")
     return 0
+
+
+def _lcs_naif(a: tuple, b: tuple) -> int:
+    """Reference de l'auto-test : la plus longue suite commune, par recurrence memoisee.
+
+    Ecrite pour n'avoir rien en commun avec les deux algorithmes de l'outil : ni prefixe, ni
+    suffixe, ni programme dynamique, ni Myers.
+    """
+    vu: dict[tuple[int, int], int] = {}
+
+    def chercher(i: int, j: int) -> int:
+        if (i, j) in vu:
+            return vu[(i, j)]
+        if i == len(a) or j == len(b):
+            r = 0
+        elif a[i] == b[j]:
+            r = 1 + chercher(i + 1, j + 1)
+        else:
+            r = max(chercher(i + 1, j), chercher(i, j + 1))
+        vu[(i, j)] = r
+        return r
+
+    return chercher(0, 0)
 
 
 def _probe_verify_fails() -> bool:

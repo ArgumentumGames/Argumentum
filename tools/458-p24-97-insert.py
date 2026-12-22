@@ -190,7 +190,6 @@ def insert_ci_job(text, name, title, run_cmd, comments, checkout):
     begin, end = find_section(lines, CI_BEGIN, CI_END)
     label = bucket_of_name(name)
     anchor = None
-    previous = None
     for i in range(begin + 1, end):
         match = ANCHOR.match(lines[i])
         if not match:
@@ -198,21 +197,14 @@ def insert_ci_job(text, name, title, run_cmd, comments, checkout):
         if "%s-%s" % (match.group(1), match.group(2)) == label:
             anchor = i
             break
-        previous = i
     if anchor is None:
         raise ValueError("aucune ancre pour le seau %s : la section CI est-elle complete ?" % label)
-    first = previous + 1 if previous is not None else begin + 1
-    last_job = None
-    for i in range(first, anchor):
-        if JOB.match(lines[i]):
-            last_job = i
-    if last_job is None:
-        at = anchor
-    else:
-        j = last_job
-        while j < anchor and lines[j].strip():
-            j += 1
-        at = j + 1 if j < anchor else anchor
+    # Le job se pose devant l'ancre de son seau, point. Le balayage precedent partait du
+    # dernier job du seau pour s'arreter a la PREMIERE ligne vide : un job en plusieurs
+    # pas separes par des lignes vides (w278-liens-owl-bench, 2026-12-21) recevait le
+    # job neuf EN SON MILIEU, ses pas restants tombant dans le job neuf (defaut mesure
+    # par P24-134 en posant p24-134-reponse-due ; contrat : test_15).
+    at = anchor
     block = job_block(name, title, run_cmd, comments, checkout)
     return "\n".join(lines[:at] + block + lines[at:])
 

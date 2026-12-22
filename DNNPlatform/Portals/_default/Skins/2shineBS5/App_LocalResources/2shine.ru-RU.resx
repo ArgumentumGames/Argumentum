@@ -67,4 +67,21 @@
   <data name="ToTop.Text" xml:space="preserve">
     <value>Наверх</value>
   </data>
+  <!-- #2586 W2-82 : une description par sous-page (theme-body.ascx lit Meta.Description.Tab<ID>
+       avant Meta.Description). Source : docs/dnn-localization/page-descriptions.csv. -->
+  <data name="Meta.Description.Tab169" xml:space="preserve">
+    <value>Аргументация, то, что делает аргумент веским, и таксономия Argumentum ошибочных аргументов, объединённых в семь семейств, а также её интеллект-карта и онтология OWL.</value>
+  </data>
+  <data name="Meta.Description.Tab152" xml:space="preserve">
+    <value>Пять способов играть в Argumentum с одним и тем же набором карточек ошибочных аргументов: правила, материалы и ход каждой игры, включая «Школу лжецов».</value>
+  </data>
+  <data name="Meta.Description.Tab150" xml:space="preserve">
+    <value>Скачайте Argumentum: облегчённую и полную версии «Распечатай и играй», цифровые карточки, плакат формата A0 и интеллект-карту таксономии ошибочных аргументов.</value>
+  </data>
+  <data name="Meta.Description.Tab151" xml:space="preserve">
+    <value>Друзья Argumentum: Chiasma, Le Drenche и Les Petits Débrouillards — ассоциации и СМИ, которые с момента зарождения проекта помогают ему, распространяют информацию о нём и стимулируют его развитие.</value>
+  </data>
+  <data name="Meta.Description.Tab148" xml:space="preserve">
+    <value>Новости Argumentum: аналитические статьи, релизы, мероприятия и видеоматериалы об игре, таксономии ошибочных аргументов и её применении.</value>
+  </data>
 </root>

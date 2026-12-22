@@ -46,7 +46,7 @@ La « jonction Argumentum » des carnets ne porte pas sur le jeu : elle dési
 
 Le jeu apporte la matière et sa traçabilité : la taxonomie des sophismes, son ontologie — la description formelle des arguments et de leurs attaques —, et l’export daté qui en dérive. Un script du dépôt produit, à partir des sources, un jeu de tables dont la notice nomme chaque source et son commit, et désigne la série ICT parmi ses consommateurs : une déclaration d’usage, pas une mesure. C’est ce qui permet à un carnet de travailler sur une référence stable plutôt que sur un corpus qui bouge.
 
-La différence entre le graphe d’attaques et celui des liens transverses a son article : « Ce qu’un sophisme fait à un autre : les liens transverses ».
+La différence entre le graphe d’attaques et celui des liens transverses a son article : « Au-delà de l’arbre : les liens transverses entre sophismes ».
 
 ## Le rôle du projet
 

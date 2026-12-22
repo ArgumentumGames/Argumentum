@@ -238,10 +238,13 @@
   // (keys Meta.Description / Meta.Keywords). Replaces only values the page already serves —
   // a page without a description keeps none. fr-FR carries no Meta.* keys on purpose (its pages
   // serve native meta from Tabs.138 / PortalLocalization), so CultureString returns nothing there.
+  // #2586 W2-82: per-tab description. OnPreRender asks for Meta.Description.Tab<TabID> first
+  // (one per sub-page, in the 7 non-fr culture files) and falls back to Meta.Description —
+  // the home text — so a tab without its own key keeps serving what it served before.
   protected override void OnPreRender(EventArgs e)
   {
     base.OnPreRender(e);
-    LocalizeMetaTag("description", "Meta.Description");
+    LocalizeMetaTag("description", "Meta.Description.Tab" + PortalSettings.ActiveTab.TabID, "Meta.Description");
     LocalizeMetaTag("keywords", "Meta.Keywords");
     EmitLanguageAlternates();
     LocalizeBreadcrumb();
@@ -501,7 +504,7 @@
     catch { /* chrome only: never break the page on it */ }
   }
 
-  private void LocalizeMetaTag(string metaName, string resxKey)
+  private void LocalizeMetaTag(string metaName, string resxKey, string fallbackKey = null)
   {
     try
     {
@@ -513,7 +516,8 @@
         if (meta == null || !string.Equals(meta.Name, metaName, StringComparison.OrdinalIgnoreCase)) { continue; }
         if (string.IsNullOrWhiteSpace(meta.Content)) { continue; }
         var s = CultureString(resxKey);
-        if (!string.IsNullOrWhiteSpace(s) && s != resxKey) { meta.Content = s; }
+        if (string.IsNullOrWhiteSpace(s) && fallbackKey != null) { s = CultureString(fallbackKey); }
+        if (!string.IsNullOrWhiteSpace(s) && s != resxKey && s != fallbackKey) { meta.Content = s; }
       }
     }
     catch { /* SEO only: never break the page on it */ }
