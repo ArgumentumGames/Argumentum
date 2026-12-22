@@ -122,7 +122,7 @@ dotnet run --project Generation/Converters/Argumentum.AssetConverter/Argumentum.
 `Program.cs:397` routes `--generate-owl` to `Mode = ConverterMode.OwlGenerator`, which reads the Fallacies + Virtues CSV datasets and emits both OWL files to `Target/<lang>/Ontology/`. The committed artefacts in this directory are the canonical copies staged from that run.
 
 Every correction of a `link_fr` / `link_en` cell changes the `rdfs:seeAlso` of the OWL, and nothing regenerates it on its own.
-`python tools/2616-owl-seealso-vs-csv.py` compares the committed files with the two CSVs (exit 1: at least one address differs);
+`python tools/2616-owl-seealso-vs-csv.py` compares the committed files with the two CSVs (exit 1: at least one address differs) and runs in CI;
 `--before <folder>` also proves that a regeneration moved nothing but the addresses. After copying the two files, rewrite
 [`index.html`](index.html) with `python tools/133-ontology-index-page.py`: it prints their sizes and digests.
 
