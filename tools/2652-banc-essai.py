@@ -70,10 +70,12 @@ def lire_csv(octets, nom):
         texte = octets.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise Refus(f"{nom} : pas en UTF-8. Reprendre l'export du formulaire, sans l'ouvrir dans un tableur.")
-    for separateur in (",", ";", "\t"):
-        rangees = [r for r in csv.reader(io.StringIO(texte, newline=""), delimiter=separateur) if any(c.strip() for c in r)]
-        if rangees and len(rangees[0]) > 1:
-            return rangees[0], rangees[1:]
+    # Le bon séparateur est celui qui découpe le mieux les intitulés : ils peuvent contenir une virgule.
+    lectures = [[r for r in csv.reader(io.StringIO(texte, newline=""), delimiter=separateur) if any(c.strip() for c in r)]
+                for separateur in (",", ";", "\t")]
+    rangees = max(lectures, key=lambda rs: len(rs[0]) if rs else 0)
+    if rangees and len(rangees[0]) > 1:
+        return rangees[0], rangees[1:]
     raise Refus(f"{nom} : aucune colonne reconnue. Est-ce bien l'export CSV du formulaire ?")
 
 
@@ -101,7 +103,11 @@ def lire_paquets(chemin):
 
 
 def lire_niveaux(chemin=TAXONOMIE):
-    """Titre français de chaque carte du jeu -> niveau imprimé, ou None. Les nœuds hors jeu sont ignorés."""
+    """Titre français de chaque carte du jeu -> niveau de difficulté donné par les auteurs (1 à 9), ou None.
+
+    Colonne `niveau`. Il n'est pas imprimé : le chiffre en bas à droite des cartes est `depth_max4`, la
+    profondeur dans l'arbre, et une carte profonde peut être facile. Les nœuds hors jeu sont ignorés.
+    """
     with open(chemin, encoding="utf-8-sig", newline="") as f:
         return {cle(r["text_fr"]): int(r["niveau"]) if r["niveau"].strip() else None
                 for r in csv.DictReader(f) if r["carte"].strip()}
@@ -114,7 +120,7 @@ def verifier_paquets(paquets, niveaux):
         cles = [cle(c) for c in paquet["cartes"]]
         defauts += [f"semaine {semaine} : « {c} » n'est pas le titre d'une carte du jeu"
                     for c in paquet["cartes"] if cle(c) not in niveaux]
-        defauts += [f"semaine {semaine} : « {c} » n'a pas de niveau imprimé, il n'y a rien à lui comparer"
+        defauts += [f"semaine {semaine} : « {c} » n'a pas de niveau, il n'y a rien à lui comparer"
                     for c in paquet["cartes"] if cle(c) in niveaux and niveaux[cle(c)] is None]
         defauts += [f"semaine {semaine} : « {c} » y est deux fois"
                     for i, c in enumerate(paquet["cartes"]) if cle(c) in cles[:i]]
@@ -174,7 +180,7 @@ def lecture(facile, dure, montree, nb_cartes, minimum):
 
 
 def desaccord(verdict, niveau, niveaux_du_paquet):
-    """Vrai quand les joueurs placent la carte du côté opposé à son niveau imprimé."""
+    """Vrai quand les joueurs placent la carte du côté opposé à son niveau."""
     milieu = median(niveaux_du_paquet)
     return (verdict == "plutôt facile" and niveau > milieu) or (verdict == "plutôt dure" and niveau < milieu)
 
@@ -215,25 +221,31 @@ def rapport_semaine(semaine, paquet, votes, bilan, niveaux, minimum):
         ecartees.append(f"{bilan['vides']} sans choix")
     lignes += [f"{n} réponse(s) retenue(s)" + (f" ; écartées : {', '.join(ecartees)}" if ecartees else "") + ".", "",
                f"**À publier** : {phrase_publique(votes, bilan, minimum)}", "",
-               "**Pour l'équipe** (les niveaux imprimés ne se montrent pas aux votants) :", "",
-               "| Carte | Niveau imprimé | Montrée | La plus facile | La plus dure |"
+               "**Pour l'équipe** (le niveau donné par les auteurs ne se montre pas aux votants) :", "",
+               "| Carte | Niveau des auteurs | Montrée | La plus facile | La plus dure |"
                + (" La plus drôle |" if bilan["drole"] else "") + " Ce qu'on peut en dire |",
                "|---|---:|---:|---:|---:|" + ("---:|" if bilan["drole"] else "") + "---|"]
-    contredites = []
+    contredites, separees = [], []
     for carte in sorted(cartes, key=lambda c: (votes[c]["dure"] - votes[c]["facile"], cle(c))):
         v, niveau = votes[carte], niveaux[cle(carte)]
         verdict = lecture(v["facile"], v["dure"], n, len(cartes), minimum)
         if desaccord(verdict, niveau, du_paquet):
             contredites.append(f"{carte} (niveau {niveau}, {verdict})")
+        if verdict.startswith("plutôt"):
+            separees.append(f"{carte} ({verdict})")
         lignes.append(f"| {carte} | {niveau} | {n} | {v['facile']} | {v['dure']} |"
                       + (f" {v['drole']} |" if bilan["drole"] else "") + f" {verdict} |")
     lignes.append("")
     if n < minimum:
         lignes.append(f"⚠ {n} réponse(s), moins que les {minimum} demandées : aucune carte n'est classée.")
+    elif len(set(du_paquet)) == 1:
+        lignes.append(f"Toutes ces cartes ont le niveau {du_paquet[0]}. "
+                      + ("Les joueurs les séparent pourtant : " + " ; ".join(separees) + "." if separees
+                         else "Les joueurs ne les séparent pas nettement non plus."))
     elif contredites:
-        lignes.append("Les joueurs et le niveau imprimé ne sont pas d'accord : " + " ; ".join(contredites) + ".")
+        lignes.append("Les joueurs et les auteurs ne sont pas d'accord : " + " ; ".join(contredites) + ".")
     else:
-        lignes.append("Aucun désaccord net avec les niveaux imprimés.")
+        lignes.append("Aucun désaccord net avec le niveau donné par les auteurs.")
     return lignes + [""]
 
 
