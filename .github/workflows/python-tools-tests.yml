@@ -963,7 +963,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: News creation self-test (#2471, P23-106/P23-103)
         # Condition d'execution : std-lib seule, OFFLINE, aucun artefact, aucune base, aucun PowerShell -- le processus fils est un faux (controles P23-103).
-        # 93 controles hors ligne (41 avant le 2026-12-23) : garde SQL (INTO refuse hors chaine, P23-106 ; litteraux lus apres commentaires et zones delimitees), fermeture transitive sans run_ecriture depuis les modes de lecture, rang de valide_identifiants avant tout acces base, les 8 lots de lecture reels passent la garde.
+        # 96 controles hors ligne (41 avant le 2026-12-23) : garde SQL (INTO refuse hors chaine, P23-106 ; litteraux lus apres commentaires et zones delimitees), fermeture transitive sans run_ecriture depuis les modes de lecture, rang de valide_identifiants avant tout acces base, les 8 lots de lecture reels passent la garde.
         # Grains P23-106 et P23-103 (#2471) : chaque controle a un mutant joue sur une copie le 2026-12-23 (tableau dans la PR) ; rouge = rc 1, la ligne ECHEC: nomme le controle rate.
         run: python -I tools/2471-p23-97-news-creation.py --selftest
 

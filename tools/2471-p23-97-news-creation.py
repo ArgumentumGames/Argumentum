@@ -212,7 +212,15 @@ def verifie_select_seuls(sql):
     """Refus AVANT la base : le lot ne doit contenir que des SELECT.
 
     Refuse aussi `INTO` hors chaine : `SELECT … INTO` cree une table (P23-106). Ce que la
-    garde ne sait pas lire, elle le refuse (garde de lecture seule, fermee par defaut)."""
+    garde ne sait pas lire, elle le refuse (garde de lecture seule, fermee par defaut) : un
+    commentaire de bloc ouvert dans un autre (T-SQL les imbrique, le balayage s'arrete au
+    premier `*/`) et un retour chariot sans saut de ligne (la fin d'un `--` en depend). Dans les
+    deux cas, la suite du commentaire ouvrait une chaine qui cachait un mot refuse."""
+    if re.search(r"\r(?!\n)", sql):
+        raise SystemExit("REFUS: retour chariot sans saut de ligne")
+    for m in _RE_HORS_CODE.finditer(sql):
+        if m.group(0).startswith("/*") and "/*" in m.group(0)[2:]:
+            raise SystemExit("REFUS: commentaire de bloc imbrique")
     hors = _RE_HORS_CODE.sub(lambda m: "''" if m.group(1) is not None else m.group(0), sql)
     lots = [s.strip() for s in hors.split(";") if s.strip()]
     if not lots:
@@ -809,6 +817,13 @@ def selftest():
               refuse_sql("SELECT 1 /* don't */; DROP TABLE x; SELECT 'a'"))
         check("garde : identifiant a apostrophe ne cache plus DROP",
               refuse_sql("SELECT [don't], DROP FROM 'a'"))
+        # contre-lecture ai-01 du 23/12 : ces deux lots passaient encore le balayage
+        check("garde : commentaire imbrique a apostrophe ne cache pas DROP",
+              refuse_sql("SELECT 1 /* /* */ ' */; DROP TABLE x; SELECT 'a'"))
+        check("garde : retour chariot seul dans un commentaire ne cache pas DROP",
+              refuse_sql("SELECT 1 --a\r, '\n' ; DROP TABLE x; SELECT 'a'"))
+        check("garde : commentaires successifs et CRLF acceptes",
+              not refuse_sql("SELECT 1 /* a */ /* b */ -- c\r\n, 'into' AS x"))
         check("garde : mot d'ecriture dans un commentaire toujours refuse",
               refuse_sql("SELECT 1 -- DELETE"))
         check("garde : commentaire a apostrophe avant une chaine accepte",
