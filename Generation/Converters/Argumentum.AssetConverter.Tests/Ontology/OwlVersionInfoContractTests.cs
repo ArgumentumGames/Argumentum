@@ -30,7 +30,7 @@ namespace Argumentum.AssetConverter.Tests.Ontology
 	/// replica: the first draft replicated the call locally and stayed green when
 	/// `Version.ToString()` was mutated to a constant in the generators (review 2026-11-21),
 	/// so the emission facts cover BOTH generators and each one's mutation reddens its own
-	/// facts (probe 2.0.0 ≠ default 1.0.0). These tests
+	/// facts (probe 9.8.7 ≠ default 2.0.0). These tests
 	/// never read the committed ontology artefacts: a version bump moves them only with the
 	/// release regeneration, and the A/B control keeps the Argumentum-namespace IRI surface
 	/// frozen (the #133 invariant "0 IRI changée").
@@ -40,8 +40,8 @@ namespace Argumentum.AssetConverter.Tests.Ontology
 		private const string FallaciesNs = "https://www.argumentum.games/argumentum_fallacies.owl#";
 		private const string VirtuesNs = "https://www.argumentum.games/argumentum_virtues.owl#";
 		private const string OwlVersionInfoIri = "http://www.w3.org/2002/07/owl#versionInfo";
-		// Any value ≠ the 1.0.0 default makes "config ignored → constant emitted" observable.
-		private static readonly Version ProbedVersion = new Version(2, 0, 0);
+		// Any value ≠ the 2.0.0 default makes "config ignored → constant emitted" observable.
+		private static readonly Version ProbedVersion = new Version(9, 8, 7);
 
 		/// <summary>Minimal ontology skeleton identical to what the generators build first:
 		/// namespace + scheme + one concept, so the A/B IRI control compares like with like.</summary>
@@ -83,8 +83,8 @@ namespace Argumentum.AssetConverter.Tests.Ontology
 			@"https://www\.argumentum\.games/[A-Za-z0-9_.#\-]+", RegexOptions.Compiled);
 
 		// ─────────────────────────────────────────────────────────────────────────────
-		// (1) Generator defaults — the version lives on the config, 1.0.0 until the
-		//     tag-time bump; both corpora symmetric.
+		// (1) Generator defaults — the version lives on the config, 2.0.0 since the
+		//     v2.0.0 release (#134); both corpora symmetric.
 		// ─────────────────────────────────────────────────────────────────────────────
 
 		[Fact]
@@ -92,9 +92,9 @@ namespace Argumentum.AssetConverter.Tests.Ontology
 		{
 			var doc = new OwlGeneratorConfig().DocumentConfigs.Single();
 
-			doc.Version.Should().Be(new Version(1, 0, 0),
-				"the version is a config property, not a generator constant: the tag-time bump (#134, v2.0.0) " +
-				"is a one-line reviewed diff of this initializer — so it stays 1.0.0 until that bump.");
+			doc.Version.Should().Be(new Version(2, 0, 0),
+				"the version is a config property, not a generator constant: it follows the release tag " +
+				"(#134, v2.0.0) and only moves with the next release, by a reviewed diff of this initializer.");
 		}
 
 		[Fact]
@@ -102,13 +102,13 @@ namespace Argumentum.AssetConverter.Tests.Ontology
 		{
 			var doc = new VirtueOwlGeneratorConfig().DocumentConfigs.Single();
 
-			doc.Version.Should().Be(new Version(1, 0, 0),
+			doc.Version.Should().Be(new Version(2, 0, 0),
 				"symmetric with the Fallacies config: one bump, one release, both artefacts.");
 		}
 
 		// ─────────────────────────────────────────────────────────────────────────────
 		// (2) Serialized shape — the emitted owl:versionInfo carries the CONFIGURED value,
-		//     per generator. ProbedVersion (2.0.0) ≠ default (1.0.0): mutating the production
+		//     per generator. ProbedVersion (9.8.7) ≠ default (2.0.0): mutating the production
 		//     AnnotateVersionInfo to a constant (or ignoring the config) makes THAT
 		//     generator's fact red — the emission goes through production code (21/11 review).
 		// ─────────────────────────────────────────────────────────────────────────────
@@ -142,9 +142,9 @@ namespace Argumentum.AssetConverter.Tests.Ontology
 					"generators already use for comment/creator (bridge test §2).");
 				xml.Should().Contain($">{ProbedVersion}<",
 					"the emitted versionInfo is the CONFIGURED version's ToString().");
-				xml.Should().NotContain("1.0.0",
+				xml.Should().NotContain("2.0.0",
 					"mutation control: a production AnnotateVersionInfo that ignores the config and " +
-					"emits a constant 1.0.0 makes this red while the 2.0.0 assertion above is red " +
+					"emits a constant 2.0.0 makes this red while the 9.8.7 assertion above is red " +
 					"too — the pin bites, per generator.");
 			}
 			finally

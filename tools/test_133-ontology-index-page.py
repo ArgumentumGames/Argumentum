@@ -282,6 +282,22 @@ class OntologyIndexPage(unittest.TestCase):
             self.assertNotIn("<dt>Licence</dt>", page)
 
 
+    def test_each_version_folder_has_its_own_heading(self):
+        # Un instantane par release : chaque fichier est range sous le titre de SA
+        # version, la plus recente d'abord (ordre des nombres : v10 avant v2).
+        with FixtureTree() as tree:
+            for version in ("v2.0.0", "v10.0.0"):
+                os.makedirs(os.path.join(tree.folder, version))
+                tree.write(os.path.join(version, "a.owl"), FIXTURE.format(name="a"))
+            tree.generate()
+            with open(tree.page(), encoding="utf-8") as fh:
+                parts = fh.read().split("<h2>Versioned snapshot — ")[1:]
+            self.assertEqual([p.split("</h2>")[0] for p in parts],
+                             ["v10.0.0", "v2.0.0", "v1.0.0"])
+            for part in parts:
+                version = part.split("</h2>")[0]
+                self.assertEqual(re.findall(r'href="(v[^"]+)"', part), [version + "/a.owl"])
+
     def test_the_page_links_only_what_pages_serves(self):
         # La page est lue sur Pages, ou l'arbre servi est `docs/ontology/`. Tout
         # `href` relatif doit donc designer un fichier de cet arbre. Le lien de
