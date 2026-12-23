@@ -53,6 +53,25 @@ namespace Argumentum.AssetConverter.Tests
 #pragma warning disable CA2255 // A test assembly is the documented legitimate use of a module initializer.
 		[ModuleInitializer]
 		internal static void DisableInteractivePrompts() => Program.IsInteractive = false;
+
+		/// <summary>
+		/// #2499 (P24-143): raise the pool's minimum of WORKER threads for the whole run — the line
+		/// the witness <c>StarvedThreadPool_ClientReachesTheBenchWithoutWaitingForAThread</c> of
+		/// <c>TransportHardeningTests</c> reddens without.
+		/// <para>
+		/// Set ONCE, before any test, like the flag above: nothing in this assembly lowers it again.
+		/// The minimum of asynchronous I/O threads is left as it was found — the CI occurrence of
+		/// 2026-12-22 names work items waiting, not completions. <see cref="ThreadPool.SetMinThreads"/>
+		/// returns false when the runtime refuses the value; nothing here can report it, and nothing
+		/// needs to: the witness reads the minimum back from the pool and turns red on the difference.
+		/// </para>
+		/// </summary>
+		[ModuleInitializer]
+		internal static void RaiseTheThreadPoolMinimum()
+		{
+			ThreadPool.GetMinThreads(out _, out var minIoThreads);
+			ThreadPool.SetMinThreads(MinimumWorkerThreads, minIoThreads);
+		}
 #pragma warning restore CA2255
 	}
 }

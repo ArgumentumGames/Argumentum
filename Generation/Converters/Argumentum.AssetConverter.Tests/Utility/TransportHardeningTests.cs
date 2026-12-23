@@ -1010,14 +1010,16 @@ namespace Argumentum.AssetConverter.Tests.Utility
 	/// production client calls a bench whose accept and serving run on dedicated threads. The
 	/// bench must accept the connection within <see cref="AcceptanceBudget"/>.
 	/// <para>
-	/// The two sides of the control, measured on a 16-core workstation (2026-12-23).
+	/// The two sides of the control, measured on a 16-core workstation (2026-12-23), the witness
+	/// alone and inside the whole suite:
 	/// </para>
 	/// <list type="bullet">
 	/// <item>WITHOUT the minimum — the line <c>ThreadPool.SetMinThreads</c> removed from
-	/// <c>TestProcessSetup</c> — the witness is RED: the connect is queued behind the blockers
-	/// and the bench accepted NO connection within 20 s, 67 blockers waiting ahead of it;</item>
-	/// <item>WITH it, the pool creates a thread at once for the connect, and the bench accepts
-	/// in milliseconds (the figure is read in the commit that raises the minimum).</item>
+	/// <c>TestProcessSetup</c> — the witness is RED both times: the pool stays at 16 threads
+	/// (31 inside the suite), the connect is queued behind the blockers — 67 of them (85 inside
+	/// the suite) — and the bench accepted NO connection within 20 s;</item>
+	/// <item>WITH it, all 80 blockers start at once, the pool growing from 16 to 84 threads, and
+	/// the bench accepted after 45 ms, then 47 ms on a second run (two runs alone).</item>
 	/// </list>
 	/// The number of blockers follows the pool: every thread it has when the witness begins is
 	/// taken by one blocker, and the others stay queued. It is capped below the minimum, so
@@ -1121,6 +1123,9 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				$"began; {blockerCount} blocked work item(s) were queued: {startedWhenCalled} had started when the client called, " +
 				$"{pendingWhenCalled} work item(s) were pending and the pool then had {poolWhenCalled} thread(s); the bench accepted a connection " +
 				$"{acceptance}; {server.Describe()}";
+			// A green run says what it read: its own output, read in a TRX or with
+			// `dotnet test --logger "console;verbosity=detailed"`.
+			_output.WriteLine(readings);
 
 			joined.Should().BeTrue($"the blockers started before the release have let go of their thread ({readings})");
 			accepted.Should().BeTrue(
