@@ -61,6 +61,8 @@ namespace Argumentum.AssetConverter.Tests
 					ImportPath = "", // pas de fixture d'époque — bootstrap de racine
 					ExportPath = exportPath,
 					Cultures = new Dnn2sxcConfig().Virtues.Cultures,
+					KeyFieldName = "Pk",
+					KeyExpression = @"{virtue.Pk}",
 				},
 			};
 		}

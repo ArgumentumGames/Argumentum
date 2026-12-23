@@ -102,6 +102,21 @@ de ligne 5 314 (tous, les 869 des paires CRLF compris — 4 445 LF nus) inchang�
 > [`2472-p24-109-derivation-rangees-pp-2026-12-10.md`](2472-p24-109-derivation-rangees-pp-2026-12-10.md)
 > (§4 et §9).
 
+> **Note du 23/12 (ordre 9 de la passe du 22/12, #458) — l'état du dérivateur aujourd'hui, re-mesuré en lecture seule.**
+> Les deux addenda ci-dessus restent exacts pour leur jour et ne sont pas mutés. Re-mesuré le 23/12 sur
+> `master` = `bb6c2f37`, sans base ni réseau : le registre officiel `docs/dnn-localization/eav-content.csv` est
+> **`eb0800b4a1db0a1f`** / **1 195 433 o** (dernier déplacement #2639, `ffc6261d`, 20/12) ; le dérivateur
+> courant, `python -I tools/458-derive-run-registry.py docs/dnn-localization/eav-content.csv <sortie hors
+> dépôt>`, rend `input sha256[:16] eb0800b4a1db0a1f`, `removed 3` (les trois rangées `|Link`), `kept rows 676`,
+> sortie **`02bef4584974a376e47fd88a25ba8109dcfd7bf5087eb00e7098cb42fe90a2f2`** / **1 192 822 o**, rc 0 ;
+> périmètre **`679 -> 3 -> 676`** ; plan du reinjecteur **1 813** entrées, `fr` base **521** (les fonctions
+> pures `build_plan` et `build_fr_plan`, sans `web.config`). Les mêmes chiffres, relus dans l'addendum §12 de
+> la fiche P24-109 (livré par #2667, fusionnée `97ef86a6`) : la dérivée rejouée ici est identique à l'octet à
+> son tableau §12.2 (ligne C). La dérivation du 12/12 (`6fa7a1e8…` / 1 111 205 o) reste la bonne pour **son**
+> registre `60364f18…` : une dérivation n'accepte que son propre registre d'entrée (§12.1 de la fiche P24-109).
+> Le §5 est donc clos à cette date pour la dérivation : le registre n'a pas bougé depuis le 20/12, et les
+> figures de production vivent dans la fiche P24-109.
+
 ## 6. Ce qui n'est pas fait
 
 - **Les 7 autres langues** de la paire restent divergentes : c'est un report, comme celui que P24-95 a

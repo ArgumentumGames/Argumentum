@@ -271,6 +271,42 @@ class Mecanisme(unittest.TestCase):
         with self.assertRaises(ValueError):
             ins.insert_index_row(text, "2600-alpha.md", "2026-12-07", "current", "un | deux")
 
+    def test_15_a_multi_step_job_does_not_swallow_the_new_job(self):
+        """Defaut mesure le 2026-12-21 (P24-134) : quand le dernier job du seau a plusieurs
+        pas separes par des lignes vides (w278-liens-owl-bench), l'outil posait le job neuf a
+        la PREMIERE ligne vide, au milieu du job precedent — ses pas restants tombaient
+        dans le job neuf. Le job neuf vient apres le dernier pas et devant l'ancre."""
+        holder = "p24-97-temoin"
+        label = ins.bucket_of_name(holder)
+        alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+        newcomer = None
+        for a in alphabet:
+            for b in alphabet:
+                if ins.bucket_of_name("p24-97-%s%s" % (a, b)) == label:
+                    newcomer = "p24-97-%s%s" % (a, b)
+                    break
+            if newcomer:
+                break
+        self.assertTrue(newcomer, "aucun nom temoin dans le seau %s" % label)
+        lines = seeded_workflow().split("\n")
+        anchor = next(i for i, l in enumerate(lines) if l.strip() == "# --- slots %s ---" % label)
+        holder_block = ["  %s:" % holder, "    name: T", "    runs-on: ubuntu-latest", "    steps:",
+                        "      - name: un", "        run: echo un", "",
+                        "      - name: deux", "        run: echo deux", ""]
+        text = "\n".join(lines[:anchor] + holder_block + lines[anchor:])
+        self.assertEqual(ins.ci_problems(text, LEGACY_JOBS), [])
+        new = ins.insert_ci_job(text, newcomer, "Temoin", "echo temoin", [],
+                                "actions/checkout@0000000")
+        self.assertEqual(ins.ci_problems(new, LEGACY_JOBS), [])
+        lines = new.split("\n")
+        anchor = next(i for i, l in enumerate(lines) if l.strip() == "# --- slots %s ---" % label)
+        job = next(i for i, l in enumerate(lines) if l == "  %s:" % newcomer)
+        un = next(i for i, l in enumerate(lines) if l == "        run: echo un")
+        deux = next(i for i, l in enumerate(lines) if l == "        run: echo deux")
+        run = next(i for i, l in enumerate(lines) if l == "        run: echo temoin")
+        self.assertTrue(un < deux < job < run < anchor,
+                        "le job neuf doit suivre le dernier pas du job precedent, pas le couper")
+
 
 # --- les témoins : deux branches, les deux ordres, et l'ancienne façon -------------------
 

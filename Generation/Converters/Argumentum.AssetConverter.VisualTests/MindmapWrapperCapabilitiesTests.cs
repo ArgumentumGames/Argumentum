@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Argumentum.AssetConverter.Mindmapper;
 using Argumentum.AssetConverter.Tests;
+using ImageMagick;
 using Microsoft.Playwright;
 using Xunit;
 using Xunit.Abstractions;
@@ -3641,6 +3642,945 @@ namespace Argumentum.AssetConverter.VisualTests
             finally
             {
                 await page.CloseAsync();
+            }
+        }
+
+        // ---- #2654 — le cadre des relations a la largeur du texte --------------------------
+
+        /// <summary>
+        /// The #2654 measure, over every sheet the map has. Two populations, read from the page's
+        /// own index — never hardcoded: the sheets that are the endpoint of at least one link
+        /// (the rule under test applies to them) and the sheets that are the endpoint of none
+        /// (it must leave them alone). RULE is the templates' #2654 selector; it is read here
+        /// only to prove that it matches no sheet without relations — keep it in step with
+        /// `included.html` and `external.html`.
+        ///
+        /// On each relation-bearing sheet, three gaps, in CSS px: the frame's left edge minus the
+        /// text's, the text's right edge minus the frame's, and the frame's top minus the text's
+        /// bottom. The rule is right when the first two are ±0.5 px and the third is at least 0.
+        /// The sweep returns the EXTREMES over the population (a mean would hide one sheet), the
+        /// number of sheets outside the bounds, and the full reading of the first sheet and of
+        /// the first lonely sheet, so the control can compare that lonely sheet with itself.
+        ///
+        /// Returns [opened, maxLeft, maxRight, minTop, outOfBounds, hiddenThoughEndpoint,
+        ///          lonelyKey, lonelyLabel, lonelyRuleApplies, lonelyFrameHidden,
+        ///          lonely: text L R T B, card L R, card width] — 29 fields, the lonely ones
+        ///          empty when every node is the endpoint of a link.
+        /// </summary>
+        private const string P2654FrameSweepJs = @"() => {
+            const nav = window.__mmNav;
+            const card = document.querySelector('card');
+            const q = (s) => card.querySelector(s);
+            const rel = q('.relations'), texte = q('.texte');
+            const R = (el) => el.getBoundingClientRect();
+            const RULE = 'card .texte + .relations:not(.hidden)';
+            const bound = 0.5;
+            const involved = new Set();
+            nav.linkRecs.forEach(l => { involved.add(l.source); involved.add(l.target); });
+            const num = (k) => (isNaN(Number(k)) ? 1e9 : Number(k));
+            const keys = Object.keys(nav.byPk).sort(
+                (a, b) => num(a) - num(b) || (a < b ? -1 : a > b ? 1 : 0));
+            let opened = 0, maxLeft = -Infinity, maxRight = -Infinity, minTop = Infinity;
+            let outOfBounds = 0, hiddenThoughEndpoint = 0, first = [];
+            let lonelyKey = '', lonelyLabel = '', lonelyRule = '', lonelyHidden = '', lonely = [];
+            for (const k of keys) {
+                const rec = nav.byPk[k];
+                if (!rec.path) continue;
+                const endpoint = involved.has(rec.path);
+                if (!endpoint && lonelyKey) continue;
+                nav.focusNode(rec);
+                const t = R(texte), r = R(rel);
+                if (endpoint) {
+                    if (rel.classList.contains('hidden') || r.width === 0) { hiddenThoughEndpoint++; continue; }
+                    opened++;
+                    const gl = r.left - t.left, gr = t.right - r.right, gt = r.top - t.bottom;
+                    maxLeft = Math.max(maxLeft, gl);
+                    maxRight = Math.max(maxRight, gr);
+                    minTop = Math.min(minTop, gt);
+                    if (Math.abs(gl) > bound || Math.abs(gr) > bound || gt < -bound) outOfBounds++;
+                    if (opened === 1) {
+                        first = [k, rec.label || '', String(rel.querySelectorAll('.mm-relation').length),
+                                 t.left, t.right, t.top, t.bottom, r.left, r.right, r.top, r.bottom,
+                                 R(card).width].map(String);
+                    }
+                } else {
+                    lonelyKey = k; lonelyLabel = rec.label || '';
+                    lonelyRule = String(rel.matches(RULE));
+                    lonelyHidden = String(rel.classList.contains('hidden'));
+                    lonely = [t.left, t.right, t.top, t.bottom, R(card).left, R(card).right,
+                              R(card).width].map(String);
+                }
+            }
+            card.dispatchEvent(new MouseEvent('mouseleave'));
+            return [String(opened), String(maxLeft), String(maxRight), String(minTop),
+                    String(outOfBounds), String(hiddenThoughEndpoint),
+                    lonelyKey, lonelyLabel, lonelyRule, lonelyHidden].concat(first, lonely);
+        }";
+
+        /// <summary>
+        /// The fix reverted by CSS, on the very selector the fix uses: the frame's three
+        /// margins back to the template's pre-#2654 values, where the frame is narrower than
+        /// the text and its top edge sits under the text.
+        /// </summary>
+        private const string P2654RevertedMarginsCss =
+            "card .texte + .relations:not(.hidden) { margin-left: 0 !important; margin-right: 0 !important; " +
+            "margin-top: 0 !important; }";
+
+        private static (int opened, double maxLeft, double maxRight, double minTop, int outOfBounds,
+            int hiddenThoughEndpoint, string lonelyKey, string lonelyLabel, bool lonelyRule,
+            bool lonelyHidden, string[] first, string[] lonely) ReadFrameSweep(string[] s)
+        {
+            Assert.NotNull(s);
+            Assert.True(s.Length >= 29, $"the #2654 sweep must return 29 fields, got {s.Length}");
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            return (int.Parse(s[0], ci), double.Parse(s[1], ci), double.Parse(s[2], ci), double.Parse(s[3], ci),
+                int.Parse(s[4], ci), int.Parse(s[5], ci), s[6], s[7], s[8] == "true", s[9] == "true",
+                s[10..22], s[22..29]);
+        }
+
+        /// <summary>
+        /// Requests every web font the page declares and waits until each one is either loaded or
+        /// failed, at most <c>budgetMs</c>. Returns the faces still in flight, `family weight=status`.
+        /// </summary>
+        private const string SettleWebFontsJs = @"async (budgetMs) => {
+            const faces = Array.from(document.fonts);
+            await Promise.race([
+                Promise.allSettled(faces.map((f) => f.load())).then(() => document.fonts.ready),
+                new Promise((done) => setTimeout(done, budgetMs))]);
+            return faces.filter((f) => f.status !== 'loaded' && f.status !== 'error')
+                        .map((f) => f.family + ' ' + f.weight + '=' + f.status);
+        }";
+
+        /// <summary>
+        /// Opens the composed page of a case at the suite's desktop viewport, both variants, and
+        /// settles its web fonts before anything is measured.
+        ///
+        /// The sheet's DINPro faces come from a CDN and are requested by the first sheet laid
+        /// out (see Cap26 and Cap27). Cap31's inverse control reads the map twice and compares
+        /// the two readings to 0.01 px: a face that landed between them moved the text by 5 to
+        /// 12 px, and the control blamed the rule (`behaviour` red on #2665, which touches no
+        /// wrapper, 2026-12-21 and 2026-12-22; two local runs in three).
+        ///
+        /// Unlike Cap26, a face that FAILED is accepted: these cases compare two readings of one
+        /// state, so they need a state that no longer moves, not the loaded one.
+        ///
+        /// <paramref name="beforeNavigate"/> runs on the fresh page before any of its requests
+        /// leaves: P24-141's witness installs there the route that holds the sheet's own faces
+        /// back (Cap27's route), then checks that this method does not return while they are held.
+        /// </summary>
+        private async Task<IPage> OpenFrameCaseAsync(string lang, string svgFileName, string variant,
+            Func<IPage, Task>? beforeNavigate = null)
+        {
+            IPage page;
+            if (variant == "ext")
+            {
+                page = await OpenExternalAsync(lang, svgFileName, ViewportWidth, ViewportHeight, beforeNavigate);
+                await WaitForExternalNavigationAsync(page);
+            }
+            else
+            {
+                page = await OpenPageAtAsync(await ComposeIncludedAsync(lang, svgFileName),
+                    ViewportWidth, ViewportHeight, beforeNavigate);
+                await WaitForViewportSettledAsync(page);
+            }
+            var inFlight = await page.EvaluateAsync<string[]>(SettleWebFontsJs, SettleMaxWaitMs);
+            Assert.True(inFlight.Length == 0,
+                $"#2654 [{lang}/{variant}] web fonts still in flight after {SettleMaxWaitMs} ms: " +
+                $"{string.Join(", ", inFlight)}. The geometry would move while it is being read.");
+            return page;
+        }
+
+        /// <summary>
+        /// Cap 31 — #2654. In the sheet (card) of a mind map, the frame that lists the node's
+        /// relations has EXACTLY the width of the text above it, and starts where the text ends.
+        /// Before the fix `.texte` kept the negative margins of the printed-card template —
+        /// right where the text is the LAST element — so on a sheet with relations the text
+        /// stuck out of the frame on both sides and over the frame's top edge.
+        ///
+        /// The fix keeps the text as it is and gives the frame the text's margins. It does NOT
+        /// narrow the text, as the rule first tried in the issue did: that re-wraps the text of
+        /// every sheet that has relations and turns Cap 26's `fr` case red at 512x360 (measured
+        /// in docs/quality/2654-p24-135-cadre-relations-fiche-2026-12-21.md).
+        ///
+        /// Measured on EVERY relation-bearing sheet of the map, in the 8 corpus languages
+        /// (`ar` and `fa` in a `dir=rtl` sheet) and on both variants. The sheet WITHOUT
+        /// relations is the control inside the case: the rule does not match it, and its
+        /// frame stays hidden.
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "inline")]
+        [InlineData("en", "Fallacies_en.content.svg", "inline")]
+        [InlineData("ru", "Fallacies_ru.content.svg", "inline")]
+        [InlineData("pt", "Fallacies_pt.content.svg", "inline")]
+        [InlineData("es", "Fallacies_es.content.svg", "inline")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "inline")]
+        [InlineData("fa", "Fallacies_fa.content.svg", "inline")]
+        [InlineData("zh", "Fallacies_zh.content.svg", "inline")]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ext")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "ext")]
+        public async Task Cap31_RelationsFrame_HasTheWidthOfTheText_SheetWithoutRelationsIsUntouched(
+            string lang, string svgFileName, string variant)
+        {
+            var page = await OpenFrameCaseAsync(lang, svgFileName, variant);
+            try
+            {
+                var m = ReadFrameSweep(await page.EvaluateAsync<string[]>(P2654FrameSweepJs));
+                _output.WriteLine(
+                    $"[{lang}/{variant}] #2654 sheets with relations={m.opened} " +
+                    $"frame.left-text.left max={m.maxLeft:F2} text.right-frame.right max={m.maxRight:F2} " +
+                    $"frame.top-text.bottom min={m.minTop:F2} outOfBounds={m.outOfBounds} | " +
+                    $"first '{m.first[1]}' pk={m.first[0]} ({m.first[2]} rows, card {m.first[11]} px): " +
+                    $"text {m.first[3]}..{m.first[4]} x {m.first[5]}..{m.first[6]} " +
+                    $"frame {m.first[7]}..{m.first[8]} x {m.first[9]}..{m.first[10]} | " +
+                    $"without relations '{m.lonelyLabel}' pk={m.lonelyKey}: ruleMatches={m.lonelyRule} " +
+                    $"frameHidden={m.lonelyHidden}");
+
+                Assert.True(m.opened >= 100,
+                    $"#2654 [{lang}/{variant}] the fixture offers too few relation-bearing sheets ({m.opened}) — " +
+                    "the case cannot pass on an absent population");
+                Assert.True(0 == m.hiddenThoughEndpoint,
+                    $"#2654 [{lang}/{variant}] {m.hiddenThoughEndpoint} sheet(s) are the endpoint of a link and show no frame");
+                // The bounds of the issue's definition of done: edges within ±0.5 px, frame top at or below the text bottom.
+                Assert.True(0 == m.outOfBounds,
+                    $"#2654 [{lang}/{variant}] {m.outOfBounds} of {m.opened} relation-bearing sheets are out of bounds " +
+                    $"(left gap max {m.maxLeft:F2}, right gap max {m.maxRight:F2}, top gap min {m.minTop:F2})");
+                Assert.InRange(m.maxLeft, -0.5, 0.5);
+                Assert.InRange(m.maxRight, -0.5, 0.5);
+                Assert.True(m.minTop >= -0.5,
+                    $"#2654 [{lang}/{variant}] the frame starts {(-m.minTop):F2} px above the end of the text");
+
+                // The other population: a sheet without relations. The rule must not match it.
+                Assert.True(m.lonelyKey.Length > 0,
+                    $"#2654 [{lang}/{variant}] the fixture offers no sheet without relations — the case cannot " +
+                    "say what the rule leaves alone");
+                Assert.False(m.lonelyRule,
+                    $"#2654 [{lang}/{variant}] the rule matches '{m.lonelyLabel}', a sheet without relations");
+                Assert.True(m.lonelyHidden,
+                    $"#2654 [{lang}/{variant}] the frame of '{m.lonelyLabel}' (no relation) must stay hidden");
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
+
+        /// <summary>
+        /// Cap 31's inverse control. The same sweep, on the same page, with the fix reverted by
+        /// CSS: the three gaps of EVERY relation-bearing sheet must come back out of bounds —
+        /// the text wider than the frame on both sides and over its top edge. And the sheet
+        /// without relations must read the SAME geometry, to 0.01 px, with and without the fix:
+        /// that is the second half of the issue's definition of done, measured against the
+        /// reverted rule instead of asserted.
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "inline")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "inline")]
+        [InlineData("fa", "Fallacies_fa.content.svg", "inline")]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ext")]
+        public async Task Cap31Inverse_WithoutTheRule_TheSameMeasureSeesTheOffset(
+            string lang, string svgFileName, string variant)
+        {
+            var page = await OpenFrameCaseAsync(lang, svgFileName, variant);
+            try
+            {
+                var fixed_ = ReadFrameSweep(await page.EvaluateAsync<string[]>(P2654FrameSweepJs));
+                Assert.True(fixed_.opened >= 100 && 0 == fixed_.outOfBounds,
+                    $"#2654 INVERSE [{lang}/{variant}] must start from a green measure (opened {fixed_.opened}, " +
+                    $"out of bounds {fixed_.outOfBounds})");
+                Assert.True(fixed_.lonelyKey.Length > 0, "the control needs a sheet without relations");
+
+                await page.EvaluateAsync(SetMutantStyleJs, P2654RevertedMarginsCss);
+                string[]? raw = null;
+                try { raw = await page.EvaluateAsync<string[]>(P2654FrameSweepJs); }
+                finally { await page.EvaluateAsync(SetMutantStyleJs, ""); }
+                var reverted = ReadFrameSweep(raw!);
+                _output.WriteLine(
+                    $"[{lang}/{variant} INVERSE] #2654 fix reverted by CSS: sheets with relations={reverted.opened} " +
+                    $"outOfBounds={reverted.outOfBounds} (left gap max {reverted.maxLeft:F2}, right gap max " +
+                    $"{reverted.maxRight:F2}, top gap min {reverted.minTop:F2}) | '{reverted.lonelyLabel}' without relations: " +
+                    $"text {string.Join("/", reverted.lonely)} with the rule reverted, {string.Join("/", fixed_.lonely)} with the fix");
+
+                Assert.Equal(fixed_.opened, reverted.opened);
+                // The measure must SEE the defect, on the sheet that carries it and on that one only.
+                Assert.True(reverted.outOfBounds == reverted.opened && reverted.outOfBounds >= 100,
+                    $"#2654 INVERSE control is GREEN [{lang}/{variant}]: reverting the fix left " +
+                    $"{reverted.opened - reverted.outOfBounds} of {reverted.opened} relation-bearing sheets in bounds, " +
+                    "so the measure never had a hold on the defect");
+                Assert.True(reverted.maxLeft >= 1 && reverted.maxRight >= 1,
+                    $"#2654 INVERSE [{lang}/{variant}] the text must stick out of the frame on BOTH sides " +
+                    $"(left {reverted.maxLeft:F2}, right {reverted.maxRight:F2})");
+                Assert.True(reverted.minTop <= -1,
+                    $"#2654 INVERSE [{lang}/{variant}] the text must cover the top edge of the frame (top gap {reverted.minTop:F2})");
+                // ... and must NOT move the sheet the rule leaves alone.
+                Assert.Equal(fixed_.lonelyKey, reverted.lonelyKey);
+                for (var i = 0; i < fixed_.lonely.Length; i++)
+                {
+                    var a = double.Parse(fixed_.lonely[i], System.Globalization.CultureInfo.InvariantCulture);
+                    var b = double.Parse(reverted.lonely[i], System.Globalization.CultureInfo.InvariantCulture);
+                    Assert.True(Math.Abs(a - b) <= 0.01,
+                        $"#2654 INVERSE [{lang}/{variant}] '{fixed_.lonelyLabel}' (no relation) moved with the fix " +
+                        $"reverted: field {i} reads {a} with the fix and {b} without");
+                }
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
+
+        // ---- #2654 (passe 2) : le bord interieur PEINT ------------------------------------
+
+        /// <summary>
+        /// Opens, on the current page, the first relation-bearing sheet (key order) that carries
+        /// a non-empty example and whose relations frame does not scroll — a scrollbar would cut
+        /// the painted zone at the height of the frame. Returns [key, label]; ['', reason] when
+        /// none qualifies. Reads the DOM only; the pixels are read apart.
+        /// </summary>
+        private const string P2654PaintedOpenJs = @"() => {
+            const nav = window.__mmNav;
+            const card = document.querySelector('card');
+            const q = (s) => card.querySelector(s);
+            const involved = new Set();
+            nav.linkRecs.forEach(l => { involved.add(l.source); involved.add(l.target); });
+            const num = (k) => (isNaN(Number(k)) ? 1e9 : Number(k));
+            const keys = Object.keys(nav.byPk).sort(
+                (a, b) => num(a) - num(b) || (a < b ? -1 : a > b ? 1 : 0));
+            for (const k of keys) {
+                const rec = nav.byPk[k];
+                if (!rec || !rec.path || !involved.has(rec.path)) continue;
+                nav.focusNode(rec);
+                const ex = q('.exemple_fr'), rel = q('.relations');
+                if (!ex || !rel || rel.classList.contains('hidden')) continue;
+                if (!ex.textContent.trim() || getComputedStyle(ex).display === 'none') continue;
+                if (rel.clientHeight < 12 || rel.scrollHeight > rel.clientHeight + 1) continue;
+                if (ex.getBoundingClientRect().height < 12) continue;
+                return ['' + k, rec.label || ''];
+            }
+            return ['', 'no qualifying sheet'];
+        }";
+
+        /// <summary>
+        /// The control population of the painted-edge contract: the first sheet WITHOUT
+        /// relations (no node is an endpoint of a link) whose example is non-empty. Returns
+        /// [key, label, relationsHidden].
+        /// </summary>
+        private const string P2654PaintedLonelyOpenJs = @"() => {
+            const nav = window.__mmNav;
+            const card = document.querySelector('card');
+            const q = (s) => card.querySelector(s);
+            const involved = new Set();
+            nav.linkRecs.forEach(l => { involved.add(l.source); involved.add(l.target); });
+            const num = (k) => (isNaN(Number(k)) ? 1e9 : Number(k));
+            const keys = Object.keys(nav.byPk).sort(
+                (a, b) => num(a) - num(b) || (a < b ? -1 : a > b ? 1 : 0));
+            for (const k of keys) {
+                const rec = nav.byPk[k];
+                if (!rec || !rec.path || involved.has(rec.path)) continue;
+                nav.focusNode(rec);
+                const ex = q('.exemple_fr'), rel = q('.relations');
+                if (!ex || !ex.textContent.trim() || getComputedStyle(ex).display === 'none') continue;
+                if (ex.getBoundingClientRect().height < 12) continue;
+                return ['' + k, rec.label || '', rel && rel.classList.contains('hidden') ? '1' : '0'];
+            }
+            return ['', 'no sheet without relations', '0'];
+        }";
+
+        /// <summary>
+        /// The geometry the painted-edge contract compares, in CSS px of the page, read from
+        /// the sheet left open: card L T R B, body L T R B, example L T R B, relations L T R B,
+        /// body border top, body border bottom, relations hidden, relations scrolling.
+        /// </summary>
+        private const string P2654PaintedRectsJs = @"() => {
+            const card = document.querySelector('card');
+            const q = (s) => card.querySelector(s);
+            const R = (el) => el.getBoundingClientRect();
+            const bodyEl = q('.body'), ex = q('.exemple_fr'), rel = q('.relations');
+            const c = R(card), b = R(bodyEl), e = R(ex), r = R(rel);
+            const cs = getComputedStyle(bodyEl);
+            return [c.left, c.top, c.right, c.bottom, b.left, b.top, b.right, b.bottom,
+                    e.left, e.top, e.right, e.bottom, r.left, r.top, r.right, r.bottom,
+                    parseFloat(cs.borderTopWidth), parseFloat(cs.borderBottomWidth),
+                    rel.classList.contains('hidden') ? '1' : '0',
+                    rel.scrollHeight > rel.clientHeight + 1 ? '1' : '0'].map(String);
+        }";
+
+        /// <summary>Reopens the sheet of the last pick, so the fit is redone under whatever CSS
+        /// is in effect — the mutant of the inverse control.</summary>
+        private const string P2654PaintedFocusJs = @"(k) => { window.__mmNav.focusNode(window.__mmNav.byPk[k]); }";
+
+        /// <summary>
+        /// The fix reverted to 5c961433 — the first head of #2654, aligned box without a
+        /// background: same selector, margins back to the text's, the box transparent, no
+        /// shadow, its bottom at the text's −1 % under the frame and the original 2 px padding
+        /// (the white then stops at the body's inner border edge).
+        /// </summary>
+        private const string P2654PaintedRevertHeadCss =
+            "card .texte + .relations:not(.hidden) { background: transparent !important; " +
+            "margin-left: -1% !important; margin-right: -1% !important; margin-top: 1% !important; " +
+            "margin-bottom: max(2.8vh, 14px) !important; padding-bottom: 2px !important; " +
+            "box-shadow: none !important; }";
+
+        /// <summary>
+        /// The fix reverted to master — no rule at all: `card .relations` keeps its own bottom
+        /// margin (max(2.8vh, 14px)) and the base rule its 4 px padding; the box is back inside
+        /// the body's content width and has neither background nor shadow.
+        /// </summary>
+        private const string P2654PaintedRevertMasterCss =
+            "card .texte + .relations:not(.hidden) { background: transparent !important; " +
+            "margin-left: 0 !important; margin-right: 0 !important; margin-top: 0 !important; " +
+            "margin-bottom: max(2.8vh, 14px) !important; padding-bottom: 4px !important; " +
+            "box-shadow: none !important; }";
+
+        /// <summary>One reading of the sheet's geometry, in CSS px of the page.</summary>
+        private sealed record PaintedRects(
+            double CardL, double CardT, double CardR, double CardB,
+            double BodyL, double BodyT, double BodyR, double BodyB,
+            double ExL, double ExT, double ExR, double ExB,
+            double RelL, double RelT, double RelR, double RelB,
+            double BorderTop, double BorderBottom, bool RelHidden, bool RelScrolls)
+        {
+            public static PaintedRects Parse(string[] s)
+            {
+                Assert.True(s.Length >= 20, $"the #2654 painted reading must return 20 fields, got {s.Length}");
+                return new PaintedRects(Num(s[0]), Num(s[1]), Num(s[2]), Num(s[3]),
+                    Num(s[4]), Num(s[5]), Num(s[6]), Num(s[7]),
+                    Num(s[8]), Num(s[9]), Num(s[10]), Num(s[11]),
+                    Num(s[12]), Num(s[13]), Num(s[14]), Num(s[15]),
+                    Num(s[16]), Num(s[17]), s[18] == "1", s[19] == "1");
+            }
+
+            public double ExampleMidY => (ExT + ExB) / 2;
+            public double RelationsMidY => (RelT + RelB) / 2;
+
+            /// <summary>Two pixels above the inner edge of the bottom border: inside the painted
+            /// zone where the fix puts it, and clear of the footer badge, whose top is the card
+            /// bottom minus the 2.8vh band.</summary>
+            public double BottomRowY => BodyB - BorderBottom - 2;
+        }
+
+        /// <summary>
+        /// Screenshots the card's own rectangle (clip = floor/ceil of the card box; the pages
+        /// of this suite are at device scale 1) and reads, on ONE ROW of the image, the visible
+        /// inner white span: the first and the last pixel that is the card's white — all three
+        /// channels at 250 or more — after the border band, scanning inward from each side. A
+        /// pixel opens the span only when the two pixels after it in the scan are white too, so
+        /// an anti-aliased blend of the family colour (255,166,243 on the #ff66eb border of
+        /// #pk=469) does not count. Width is -1 when either side finds no white run.
+        /// </summary>
+        private static async Task<(int Left, int Right, int Width)> ReadPaintedSpanAsync(
+            IPage page, PaintedRects g, double cssRowY)
+        {
+            var clipX = (int)Math.Floor(g.CardL);
+            var clipY = (int)Math.Floor(g.CardT);
+            var clip = new Clip
+            {
+                X = clipX, Y = clipY,
+                Width = (int)Math.Ceiling(g.CardR) - clipX,
+                Height = (int)Math.Ceiling(g.CardB) - clipY,
+            };
+            var png = await page.ScreenshotAsync(new PageScreenshotOptions { Clip = clip, Type = ScreenshotType.Png });
+            using var image = new MagickImage(new MemoryStream(png));
+            var w = (int)image.Width;
+            var h = (int)image.Height;
+            var rgb = image.GetPixels().ToByteArray(PixelMapping.RGB);
+            if (rgb == null || rgb.Length < w * h * 3)
+                Assert.Fail($"the #2654 painted clip exported {rgb?.Length ?? 0} bytes for a {w}x{h} image — not measurable");
+            var px = rgb!;
+            var row = (int)Math.Round(cssRowY) - clipY;
+            Assert.InRange(row, 0, h - 1);
+            bool White(int x)
+            {
+                var i = (row * w + x) * 3;
+                return px[i] >= 250 && px[i + 1] >= 250 && px[i + 2] >= 250;
+            }
+            var fromX = (int)Math.Ceiling(g.CardL) - clipX;
+            var toX = (int)Math.Floor(g.CardR) - clipX - 1;
+            var mid = w / 2;
+            var left = -1;
+            var right = -1;
+            for (var x = fromX; x <= mid; x++)
+                if (White(x) && White(x + 1) && White(x + 2)) { left = x; break; }
+            for (var x = toX; x > mid; x--)
+                if (White(x) && White(x - 1) && White(x - 2)) { right = x; break; }
+            return (left, right, left >= 0 && right >= 0 ? right - left + 1 : -1);
+        }
+
+        private static string PaintedSpanText((int Left, int Right, int Width) s) =>
+            s.Width < 0 ? $"none (left {s.Left}, right {s.Right})" : $"{s.Left}..{s.Right} ({s.Width} px)";
+
+        /// <summary>
+        /// Cap 31, painted edge — #2654, ai-01's verdict of 2026-12-21T09:10Z: the contract that
+        /// WOULD have seen the defect of the first pass. Aligning the frame's box with the text
+        /// left the visible white under the example bounded by the inner edge of the body
+        /// border: the example overflows that border by 1 % on each side, the band under it did
+        /// not. Measured on #pk=469 (`fr`, 1400x900, first pass): white 513..885 (373 px) at
+        /// the example, 517..882 (366 px) at the relations AND below them.
+        ///
+        /// This case reads PIXELS, not boxes: it screenshots the card and reads the visible
+        /// inner white span on three rows — middle of `.exemple_fr`, middle of `.relations`, two
+        /// px above the inner edge of the bottom border. With the fix the frame is white and
+        /// bleeds 1 % into the bottom border, like the example does on the sides: the three
+        /// spans are the same width, edge for edge, to ±1 px.
+        ///
+        /// The sheet WITHOUT relations (control population, same page) is read the same way at
+        /// the example and at the bottom row: the rule does not match it — its frame stays
+        /// hidden — and its white is unchanged.
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "inline")]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ext")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "inline")]
+        [InlineData("fa", "Fallacies_fa.content.svg", "inline")]
+        public async Task Cap31Paint_RelationsFrame_IsWhiteFromTheExampleToTheBottomBorder_SheetWithoutRelationsIsUntouched(
+            string lang, string svgFileName, string variant)
+        {
+            var page = await OpenFrameCaseAsync(lang, svgFileName, variant);
+            try
+            {
+                await page.EvaluateAsync(P2403FontsJs, P2403FontSpecs);
+                var open = await page.EvaluateAsync<string[]>(P2654PaintedOpenJs);
+                Assert.True(open != null && open.Length >= 2 && open[0].Length > 0,
+                    $"#2654 PAINT [{lang}/{variant}]: no relation-bearing sheet with a non-empty example and a " +
+                    $"non-scrolling frame — {open?[1]}");
+                var key = open![0];
+                var label = open[1];
+                var g = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                Assert.False(g.RelHidden, $"#2654 PAINT [{lang}/{variant}] pk={key} '{label}': the relations frame is hidden");
+                Assert.False(g.RelScrolls, $"#2654 PAINT [{lang}/{variant}] pk={key} '{label}': the relations frame scrolls");
+                var ex = await ReadPaintedSpanAsync(page, g, g.ExampleMidY);
+                var rel = await ReadPaintedSpanAsync(page, g, g.RelationsMidY);
+                var bot = await ReadPaintedSpanAsync(page, g, g.BottomRowY);
+                _output.WriteLine(
+                    $"[{lang}/{variant}] painted #2654 '{label}' pk={key}: example {PaintedSpanText(ex)} | " +
+                    $"relations {PaintedSpanText(rel)} | under the frame {PaintedSpanText(bot)} | " +
+                    $"border {g.BorderTop:F1}px, example {g.ExL:F2}..{g.ExR:F2}, frame {g.RelL:F2}..{g.RelR:F2} " +
+                    $"x {g.RelT:F2}..{g.RelB:F2}, body bottom {g.BodyB:F2}");
+
+                Assert.True(ex.Width >= 100,
+                    $"#2654 PAINT [{lang}/{variant}] pk={key} '{label}': the white span at the example is " +
+                    $"{PaintedSpanText(ex)} — too narrow to be the card's content");
+                Assert.True(Math.Abs(ex.Width - rel.Width) <= 1 && Math.Abs(ex.Left - rel.Left) <= 1 && Math.Abs(ex.Right - rel.Right) <= 1,
+                    $"#2654 PAINT [{lang}/{variant}] pk={key} '{label}': the visible white changes width at the relations — " +
+                    $"example {PaintedSpanText(ex)}, relations {PaintedSpanText(rel)}");
+                Assert.True(Math.Abs(ex.Width - bot.Width) <= 1 && Math.Abs(ex.Left - bot.Left) <= 1 && Math.Abs(ex.Right - bot.Right) <= 1,
+                    $"#2654 PAINT [{lang}/{variant}] pk={key} '{label}': the visible white stops at the body's inner border " +
+                    $"edge on the way down — example {PaintedSpanText(ex)}, under the frame {PaintedSpanText(bot)}");
+
+                // The other population, same page: a sheet without relations.
+                var lonely = await page.EvaluateAsync<string[]>(P2654PaintedLonelyOpenJs);
+                Assert.True(lonely != null && lonely.Length >= 3 && lonely[0].Length > 0,
+                    $"#2654 PAINT [{lang}/{variant}]: the fixture offers no sheet without relations — {lonely?[1]}");
+                var lkey = lonely![0];
+                var llabel = lonely[1];
+                Assert.Equal("1", lonely[2]);
+                var gl = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                var lex = await ReadPaintedSpanAsync(page, gl, gl.ExampleMidY);
+                var lbot = await ReadPaintedSpanAsync(page, gl, gl.BottomRowY);
+                _output.WriteLine(
+                    $"[{lang}/{variant}] painted #2654 without relations '{llabel}' pk={lkey}: example {PaintedSpanText(lex)} | " +
+                    $"bottom row {PaintedSpanText(lbot)} | frame hidden={gl.RelHidden}");
+                Assert.True(lex.Width >= 100,
+                    $"#2654 PAINT [{lang}/{variant}] '{llabel}' (no relation): the white span at the example is {PaintedSpanText(lex)}");
+                Assert.True(Math.Abs(lex.Width - lbot.Width) <= 1 && Math.Abs(lex.Left - lbot.Left) <= 1 && Math.Abs(lex.Right - lbot.Right) <= 1,
+                    $"#2654 PAINT [{lang}/{variant}] '{llabel}' (no relation): the white changes width toward the bottom — " +
+                    $"example {PaintedSpanText(lex)}, bottom row {PaintedSpanText(lbot)}");
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
+
+        /// <summary>
+        /// Cap 31 painted edge, inverse control — the same pixel reading, on the same page,
+        /// with the fix reverted by CSS to EACH of the two states the verdict names: 5c961433
+        /// (the box aligned, no background) and master (no rule at all). Under both, the white
+        /// at the relations row and under the frame must come back NARROWER than at the example
+        /// — the step of the defect — and both mutants must show it, or the measure has no hold
+        /// on the defect. The sheet without relations, read again under each mutant, must not
+        /// move by a pixel.
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "inline")]
+        [InlineData("ar", "Fallacies_ar.content.svg", "inline")]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ext")]
+        public async Task Cap31PaintInverse_RevertedToHeadAndToMaster_TheWhiteSpanShowsTheStep(
+            string lang, string svgFileName, string variant)
+        {
+            var page = await OpenFrameCaseAsync(lang, svgFileName, variant);
+            try
+            {
+                await page.EvaluateAsync(P2403FontsJs, P2403FontSpecs);
+                var open = await page.EvaluateAsync<string[]>(P2654PaintedOpenJs);
+                Assert.True(open != null && open.Length >= 2 && open[0].Length > 0,
+                    $"#2654 PAINT INVERSE [{lang}/{variant}]: no qualifying sheet — {open?[1]}");
+                var key = open![0];
+                var label = open[1];
+
+                // the green measure, with the fix in place
+                var g0 = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                var ex0 = await ReadPaintedSpanAsync(page, g0, g0.ExampleMidY);
+                var rel0 = await ReadPaintedSpanAsync(page, g0, g0.RelationsMidY);
+                var bot0 = await ReadPaintedSpanAsync(page, g0, g0.BottomRowY);
+                Assert.True(Math.Abs(ex0.Width - rel0.Width) <= 1 && Math.Abs(ex0.Width - bot0.Width) <= 1,
+                    $"#2654 PAINT INVERSE [{lang}/{variant}] pk={key} '{label}': must start from a green measure — " +
+                    $"example {PaintedSpanText(ex0)}, relations {PaintedSpanText(rel0)}, under the frame {PaintedSpanText(bot0)}");
+
+                var lonely = await page.EvaluateAsync<string[]>(P2654PaintedLonelyOpenJs);
+                Assert.True(lonely != null && lonely.Length >= 3 && lonely[0].Length > 0,
+                    $"#2654 PAINT INVERSE [{lang}/{variant}]: the control needs a sheet without relations");
+                var lkey = lonely![0];
+                var llabel = lonely[1];
+                var gl0 = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                var lex0 = await ReadPaintedSpanAsync(page, gl0, gl0.ExampleMidY);
+                var lbot0 = await ReadPaintedSpanAsync(page, gl0, gl0.BottomRowY);
+
+                foreach (var (mutant, name) in new[] { (P2654PaintedRevertHeadCss, "5c961433"), (P2654PaintedRevertMasterCss, "master") })
+                {
+                    PaintedRects g; (int Left, int Right, int Width) ex, rel, bot;
+                    await page.EvaluateAsync(SetMutantStyleJs, mutant);
+                    try
+                    {
+                        await page.EvaluateAsync(P2654PaintedFocusJs, key);
+                        g = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                        ex = await ReadPaintedSpanAsync(page, g, g.ExampleMidY);
+                        rel = await ReadPaintedSpanAsync(page, g, g.RelationsMidY);
+                        bot = await ReadPaintedSpanAsync(page, g, g.BottomRowY);
+                        _output.WriteLine(
+                            $"[{lang}/{variant} INVERSE → {name}] '{label}' pk={key}: example {PaintedSpanText(ex)} | " +
+                            $"relations {PaintedSpanText(rel)} | under the frame {PaintedSpanText(bot)}");
+                    }
+                    finally
+                    {
+                        await page.EvaluateAsync(SetMutantStyleJs, "");
+                    }
+
+                    // The measure must SEE the defect: the example keeps its 1 % bleed, the band
+                    // under it falls back to the inner border edge — narrower on both sides.
+                    Assert.True(ex.Width >= 100,
+                        $"#2654 PAINT INVERSE [{lang}/{variant} → {name}] pk={key} '{label}': example span {PaintedSpanText(ex)}");
+                    Assert.True(ex.Width - rel.Width >= 3 && ex.Width - bot.Width >= 3,
+                        $"#2654 PAINT INVERSE control is GREEN [{lang}/{variant} → {name}] pk={key} '{label}': reverting to " +
+                        $"{name} left the white at the example's width — example {PaintedSpanText(ex)}, relations " +
+                        $"{PaintedSpanText(rel)}, under the frame {PaintedSpanText(bot)}");
+                    Assert.True(rel.Left - ex.Left >= 2 && ex.Right - rel.Right >= 2,
+                        $"#2654 PAINT INVERSE [{lang}/{variant} → {name}] pk={key} '{label}': the white must come back narrower " +
+                        $"on BOTH sides at the relations — example {PaintedSpanText(ex)}, relations {PaintedSpanText(rel)}");
+                    Assert.True(Math.Abs(rel.Width - bot.Width) <= 1,
+                        $"#2654 PAINT INVERSE [{lang}/{variant} → {name}] pk={key} '{label}': the cut is bounded by the border " +
+                        $"edge from the relations down — relations {PaintedSpanText(rel)}, under the frame {PaintedSpanText(bot)}");
+                }
+
+                // ... and neither mutant moves the sheet the rule leaves alone.
+                foreach (var (mutant, name) in new[] { (P2654PaintedRevertHeadCss, "5c961433"), (P2654PaintedRevertMasterCss, "master") })
+                {
+                    await page.EvaluateAsync(SetMutantStyleJs, mutant);
+                    try
+                    {
+                        await page.EvaluateAsync(P2654PaintedFocusJs, lkey);
+                        var gl = PaintedRects.Parse(await page.EvaluateAsync<string[]>(P2654PaintedRectsJs));
+                        var lex = await ReadPaintedSpanAsync(page, gl, gl.ExampleMidY);
+                        var lbot = await ReadPaintedSpanAsync(page, gl, gl.BottomRowY);
+                        _output.WriteLine(
+                            $"[{lang}/{variant} INVERSE → {name}] '{llabel}' pk={lkey} (no relation): example {PaintedSpanText(lex)} | " +
+                            $"bottom row {PaintedSpanText(lbot)}");
+                        Assert.True(lex.Left == lex0.Left && lex.Right == lex0.Right && lbot.Left == lbot0.Left && lbot.Right == lbot0.Right,
+                            $"#2654 PAINT INVERSE [{lang}/{variant} → {name}] '{llabel}' (no relation) moved: example " +
+                            $"{PaintedSpanText(lex)} vs {PaintedSpanText(lex0)}, bottom {PaintedSpanText(lbot)} vs {PaintedSpanText(lbot0)}");
+                    }
+                    finally
+                    {
+                        await page.EvaluateAsync(SetMutantStyleJs, "");
+                    }
+                }
+            }
+            finally
+            {
+                await page.CloseAsync();
+            }
+        }
+
+        // ---- #2654 (P24-141) : le témoin de l'attente des polices -----------------------------
+
+        /// <summary>P24-141 — the `document.fonts` state of the page, face by face (`family weight=status`).
+        /// Unlike <see cref="SettleWebFontsJs"/> it requests nothing: it reads what is in flight now.</summary>
+        private const string P2654FontFacesJs =
+            "() => Array.from(document.fonts).map((f) => f.family + ' ' + f.weight + '=' + f.status)";
+
+        /// <summary>
+        /// P24-141 — two sheets of the map, each opened and read alone: the first relation-bearing
+        /// sheet <see cref="P2654FrameSweepJs"/> opens (its `first`) and the first sheet without
+        /// relations (its `lonely`, the sheet Cap31Inverse compares with itself). The sweep walks
+        /// every sheet in seconds; this reads two in milliseconds, so a witness can read them
+        /// several times while fonts are held. Returns the number of sheets found, then per sheet
+        /// `key, label, text L R T B, relations frame L R T B, card width` — 11 fields. The count
+        /// is 0, 1 or 2: a map with no relation-bearing sheet, or no sheet without relations,
+        /// returns fewer.
+        /// </summary>
+        private const string P2654TwoSheetsJs = @"() => {
+            const nav = window.__mmNav;
+            const card = document.querySelector('card');
+            const rel = card.querySelector('.relations'), texte = card.querySelector('.texte');
+            const R = (el) => el.getBoundingClientRect();
+            const involved = new Set();
+            nav.linkRecs.forEach(l => { involved.add(l.source); involved.add(l.target); });
+            const num = (k) => (isNaN(Number(k)) ? 1e9 : Number(k));
+            const keys = Object.keys(nav.byPk).sort(
+                (a, b) => num(a) - num(b) || (a < b ? -1 : a > b ? 1 : 0));
+            const out = [];
+            const read = (key, rec) => {
+                const t = R(texte), r = R(rel);
+                out.push(key, rec.label || '', t.left, t.right, t.top, t.bottom,
+                         r.left, r.right, r.top, r.bottom, R(card).width);
+            };
+            let lonely = null, lonelyKey = '';
+            for (const k of keys) {
+                const rec = nav.byPk[k];
+                if (!rec.path) continue;
+                if (involved.has(rec.path)) {
+                    if (out.length) continue;
+                    nav.focusNode(rec);
+                    if (rel.classList.contains('hidden') || R(rel).width === 0) continue;
+                    read(k, rec);
+                } else if (!lonely) {
+                    lonely = rec; lonelyKey = k;
+                }
+            }
+            if (lonely) { nav.focusNode(lonely); read(lonelyKey, lonely); }
+            card.dispatchEvent(new MouseEvent('mouseleave'));
+            return [String(out.length / 11)].concat(out.map(String));
+        }";
+
+        private static readonly string[] P2654BoxFields =
+        {
+            "text left", "text right", "text top", "text bottom",
+            "frame left", "frame right", "frame top", "frame bottom", "card width"
+        };
+
+        /// <summary>The tolerance Cap31Inverse compares its two sweeps to.</summary>
+        private const double P2654ControlTolerance = 0.01;
+
+        private static (string Key, string Label, double[] Box)[] ReadTwoSheets(string[] s)
+        {
+            Assert.NotNull(s);
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            var found = int.Parse(s[0], ci);
+            Assert.True(s.Length == 1 + 11 * found,
+                $"the #2654 two-sheet read must return its count and 11 fields per sheet, got {s.Length} fields for {found}");
+            return Enumerable.Range(0, found)
+                .Select((i) => (s[1 + 11 * i], s[2 + 11 * i],
+                    s.Skip(3 + 11 * i).Take(9).Select((v) => double.Parse(v, ci)).ToArray()))
+                .ToArray();
+        }
+
+        /// <summary>
+        /// The fields by which two readings of one sheet differ beyond <see cref="P2654ControlTolerance"/>:
+        /// empty when the sheet did not move.
+        /// </summary>
+        private static string[] Moves(double[] from, double[] to)
+        {
+            var moved = new List<string>();
+            for (var i = 0; i < from.Length; i++)
+                if (Math.Abs(from[i] - to[i]) > P2654ControlTolerance)
+                    moved.Add($"{P2654BoxFields[i]} {from[i]:F2} -> {to[i]:F2} ({to[i] - from[i]:+0.00;-0.00;0.00} px)");
+            return moved.ToArray();
+        }
+
+        /// <summary>
+        /// P24-141 — the witness of the web-font settle #2673 added to <see cref="OpenFrameCaseAsync"/>.
+        /// The four Cap31 cases read the map as soon as the case hands them the page, and the inverse
+        /// control reads it TWICE — the fixed sweep, then the same sweep with the rule reverted by
+        /// CSS — comparing the sheet without relations to 0.01 px (Cap31Inverse). A DINPro face that
+        /// landed between the two readings moved that sheet by 5 to 12 px and blamed the rule:
+        /// `behaviour` red on #2665, which touches no wrapper. The settle is the answer; this is its
+        /// witness. It holds the sheet's own faces back as Cap27 does — Bold (700) and Black (900),
+        /// the two the page does not request while it loads, so `load` is still reached — through a
+        /// route installed before the navigation, opens a real frame case with it, and checks the
+        /// property the four cases rely on: while the faces are held, the case does NOT hand the
+        /// page back. With the settle removed, the case returns at once, on the fallback metrics.
+        /// The witness then lets the faces through: the case returns, no declared face is in flight
+        /// any more, and two consecutive readings of the returned page read the same geometry.
+        ///
+        /// NOT walked here: a face that never answers — the loud branch of the settle (15 s), the
+        /// route below always releases; and a face that FAILS is accepted by the settle by design,
+        /// so the offset between the held page and the settled one is measured and reported, never
+        /// asserted (on `fr` the sheet without relations does not move when these two faces arrive,
+        /// while the first relation-bearing sheet's text and frame move by 49.14 px — 2026-12-22).
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "inline")]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ext")]
+        public async Task Cap31Inverse_SheetFacesHeld_TheCaseWaitsForThem_AndTheDoubleReadFindsOneState(
+            string lang, string svgFileName, string variant)
+        {
+            string[] sheetFaces = { "**/DINPro-Bold*", "**/DINPro-Black*" };
+            // The grace an early return needs to show itself: the settled case stays pending on the
+            // held route for as long as the route holds it — seconds, far beyond this grace.
+            const int earlyReturnGraceMs = 1000;
+            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var held = new int[1];
+            IPage? captured = null;
+            Func<IPage, Task> holdFonts = async p =>
+            {
+                captured = p;
+                foreach (var glob in sheetFaces)
+                {
+                    await p.RouteAsync(glob, async route =>
+                    {
+                        Interlocked.Increment(ref held[0]);
+                        await gate.Task;
+                        await route.ContinueAsync();
+                    });
+                }
+            };
+
+            var opening = OpenFrameCaseAsync(lang, svgFileName, variant, holdFonts);
+            try
+            {
+                // The route sees the page before it is navigated, so the witness reaches it long
+                // before the case does — and must read nothing there. The first run (2026-12-22)
+                // measured the two ways this goes wrong:
+                //   - a readiness wait replayed on the witness's own account ended about a second
+                //     before the case reached its own: `load` had not fired (Medium still
+                //     `loading`), the route had seen no request, and a case pending behind `load`
+                //     proves nothing about the settle;
+                //   - on `_ext`, evaluating that page read "execution context was destroyed": the
+                //     case was still navigating it.
+                // The witness therefore watches only what the case cannot feign: the route's own
+                // counter, and the case's own completion. The settle is the one place a frame case
+                // requests EVERY declared face; without it the case returns without asking.
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                while (held[0] == 0 && !opening.IsCompleted && sw.ElapsedMilliseconds < SettleMaxWaitMs)
+                    await Task.Delay(25);
+                var returnedEarly = opening.IsCompleted;
+                if (opening.IsFaulted)
+                    Assert.Fail($"#2654 P24-141 [{lang}/{variant}]: OpenFrameCaseAsync failed instead of handing a page " +
+                                $"back: {opening.Exception!.InnerException!.Message}");
+                // The settle is running on faces the route holds. A case that does not wait for
+                // them returns well within this grace.
+                if (!returnedEarly)
+                {
+                    await Task.Delay(earlyReturnGraceMs);
+                    returnedEarly = opening.IsCompleted;
+                }
+                var returnedAtMs = returnedEarly ? sw.ElapsedMilliseconds : -1;
+                var askedByTheCase = held[0];
+                string[]? facesAtHandOver = null;
+                Assert.True(returnedEarly || askedByTheCase >= 1,
+                    $"#2654 P24-141 [{lang}/{variant}]: {sw.ElapsedMilliseconds} ms after the route was installed the " +
+                    "case had neither returned nor asked for DINPro Bold or Black — the witness could not reach the " +
+                    "held state");
+
+                if (askedByTheCase == 0)
+                {
+                    // The case handed the page back before anything asked for the sheet's own faces. A
+                    // Cap31 case would read the map now; so does the witness — the first relation-bearing
+                    // sheet lays out its depth badge and its description, and laying them out is what asks.
+                    facesAtHandOver = await captured!.EvaluateAsync<string[]>(P2654FontFacesJs);
+                    await captured!.EvaluateAsync<string[]>(P2654TwoSheetsJs);
+                    while (held[0] == 0 && sw.ElapsedMilliseconds < SettleMaxWaitMs) await Task.Delay(25);
+                    Assert.True(held[0] >= 1,
+                        $"#2654 P24-141 [{lang}/{variant}]: the case returned without asking for DINPro Bold or Black, " +
+                        "and neither did the sheets read first — no request, no swap to walk");
+                }
+                var facesWhileHeld = await captured!.EvaluateAsync<string[]>(P2654FontFacesJs);
+                // Two instruments must agree that a face is in flight: the route's counter, and the
+                // document's own reading of its faces.
+                Assert.Contains(facesWhileHeld, (f) => f.EndsWith("=loading"));
+
+                // The held page, read as a Cap31 case would read it had it returned: read TWICE, so
+                // a later difference is the faces arriving and not a page that never settles. Two
+                // sheets only — the first relation-bearing sheet and the first sheet without
+                // relations, the one Cap31Inverse compares with itself: the sweep that opens every
+                // sheet of the map would spend seconds per reading here.
+                var cold = ReadTwoSheets(await captured!.EvaluateAsync<string[]>(P2654TwoSheetsJs));
+                Assert.True(cold.Length == 2,
+                    $"#2654 P24-141 [{lang}/{variant}]: the fixture offers no sheet without relations — " +
+                    $"{cold.Length} sheet(s) read, the control of Cap31Inverse needs one");
+                var coldAgain = ReadTwoSheets(await captured!.EvaluateAsync<string[]>(P2654TwoSheetsJs));
+                // The faces are still held: a case that has returned by now did not wait for them.
+                if (opening.IsCompleted)
+                {
+                    returnedEarly = true;
+                    if (returnedAtMs < 0) returnedAtMs = sw.ElapsedMilliseconds;
+                }
+                gate.TrySetResult(true);
+                var page = await opening;
+
+                // After an early return the released faces land on their own clock: nothing is read
+                // again before the document has no font load in flight.
+                while (sw.ElapsedMilliseconds < 2 * SettleMaxWaitMs
+                       && (await page.EvaluateAsync<string[]>(P2654FontFacesJs)).Any((f) => f.EndsWith("=loading")))
+                    await Task.Delay(50);
+                var warmFaces = await page.EvaluateAsync<string[]>(P2654FontFacesJs);
+                var warm = ReadTwoSheets(await page.EvaluateAsync<string[]>(P2654TwoSheetsJs));
+                var again = ReadTwoSheets(await page.EvaluateAsync<string[]>(P2654TwoSheetsJs));
+                _output.WriteLine($"[{lang}/{variant} P24-141] the case {(returnedEarly ? "had returned" : "was still waiting")} " +
+                                  $"while the route held {held[0]} request(s), {askedByTheCase} of them asked by the case; " +
+                                  $"faces while held: {string.Join(", ", facesWhileHeld)}; after the release: " +
+                                  $"{string.Join(", ", warmFaces)}" +
+                                  (facesAtHandOver == null ? "" : $"; at the hand-over: {string.Join(", ", facesAtHandOver)}"));
+                // The settle's contract, read by this witness and not by the settle itself: a case that
+                // waited hands back a page with no declared face in flight or unrequested. On a case that
+                // did not wait, the faces are whatever the release left.
+                if (!returnedEarly)
+                    Assert.DoesNotContain(warmFaces, (f) => f.EndsWith("=loading") || f.EndsWith("=unloaded"));
+
+                // The swap is measured, never assumed. The held page is read twice and must already
+                // be still — otherwise a difference seen later could not be given to the faces. The
+                // returned page is read twice and must be still. And the first relation-bearing sheet
+                // must sit elsewhere once the faces have landed: a witness on a page no swap moves
+                // would stay green with nothing in flight. The sheet without relations is reported
+                // only — on `fr` it does not move when Bold and Black arrive.
+                var swap = new List<string>();
+                Assert.Equal(cold.Length, warm.Length);
+                Assert.Equal(cold.Length, again.Length);
+                for (var i = 0; i < cold.Length; i++)
+                {
+                    Assert.Equal(cold[i].Key, coldAgain[i].Key);
+                    Assert.Equal(cold[i].Key, warm[i].Key);
+                    Assert.Equal(cold[i].Key, again[i].Key);
+                    var role = i == 0 ? "the first sheet with relations" : "the sheet without relations, Cap31Inverse's own";
+                    var name = $"'{cold[i].Label}' (#{cold[i].Key}), {role}";
+                    var driftWhileHeld = Moves(cold[i].Box, coldAgain[i].Box);
+                    var landed = Moves(coldAgain[i].Box, warm[i].Box);
+                    var driftAfter = Moves(warm[i].Box, again[i].Box);
+                    _output.WriteLine($"[{lang}/{variant} P24-141] {name}");
+                    _output.WriteLine($"    held, read twice: {(driftWhileHeld.Length == 0 ? "still" : string.Join("; ", driftWhileHeld))}");
+                    _output.WriteLine($"    held, then returned: {(landed.Length == 0 ? "did not move" : string.Join("; ", landed))}");
+                    _output.WriteLine($"    returned, read twice: {(driftAfter.Length == 0 ? "still" : string.Join("; ", driftAfter))}");
+                    Assert.True(driftWhileHeld.Length == 0,
+                        $"#2654 P24-141 [{lang}/{variant}] {name} read differently twice while its faces were held: " +
+                        $"{string.Join("; ", driftWhileHeld)}. A page that does not hold still hands the swap a difference " +
+                        "of its own.");
+                    Assert.True(driftAfter.Length == 0,
+                        $"#2654 P24-141 [{lang}/{variant}] {name} read differently twice on the page the case handed back, " +
+                        $"past the {P2654ControlTolerance} px Cap31Inverse allows: {string.Join("; ", driftAfter)}");
+                    if (landed.Length > 0) swap.Add($"{name}: {string.Join(", ", landed)}");
+                    if (i == 0)
+                        Assert.True(landed.Length > 0,
+                            $"#2654 P24-141 [{lang}/{variant}] {name} sits at the same place with the sheet's faces held " +
+                            $"and with them loaded (faces after the release: {string.Join(", ", warmFaces)}) — no swap " +
+                            "reached this sheet, and the witness would pass on a page that never had the defect");
+                }
+
+                // The verdict comes last, so that its red carries the measurement: a Cap31 case reads
+                // such a page on both sides of the swap.
+                var how = askedByTheCase == 0
+                    ? $"{returnedAtMs} ms after the route was installed, before anything had asked for the sheet's own " +
+                      $"faces (then: {string.Join(", ", facesAtHandOver!)})"
+                    : $"{returnedAtMs} ms after the route was installed, with the {held[0]} request(s) it had asked for " +
+                      $"still held (faces: {string.Join(", ", facesWhileHeld)})";
+                Assert.False(returnedEarly,
+                    $"#2654 P24-141 [{lang}/{variant}]: OpenFrameCaseAsync handed the page back {how}. Read as a Cap31 " +
+                    $"case reads it, then again once the faces had landed: {string.Join(" | ", swap)}. That is the double " +
+                    "measure the inverse control blamed on the rule; the settle is what makes the case wait for every " +
+                    "declared face.");
+            }
+            finally
+            {
+                gate.TrySetResult(true);
+                if (captured != null) { try { await captured.CloseAsync(); } catch { /* already closed */ } }
             }
         }
     }

@@ -33,6 +33,9 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             EntityTypeName = "Fallacy",
             RootName = "Fallacies",
             ContextKey = "fallacy",
+            // Clé de jointure (#2581, P24-121) : la colonne `PK` du CSV, 1408 clés distinctes 0–1407.
+            KeyFieldName = "Pk",
+            KeyExpression = @"{fallacy.PK}",
             CsvPath = @"..\..\..\..\..\..\Cards\Fallacies\Argumentum Fallacies - Taxonomy.csv",
             ImportPath = @"..\..\..\Data\Dnn2sxc\2sxc Fallacy  Data 20210212131131.xml",
             ExportPath = @"..\..\..\Data\Dnn2sxc\2sxcContentExport_Argumentum_Fallacies_0.0.1.xml",
@@ -110,6 +113,9 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             EntityTypeName = "Virtue",
             RootName = "Virtues",
             ContextKey = "virtue",
+            // Clé de jointure (#2581, P24-121) : la colonne `pk` du CSV, 223 clés distinctes 0–222.
+            KeyFieldName = "Pk",
+            KeyExpression = @"{virtue.Pk}",
             CsvPath = @"..\..\..\..\..\..\Cards\Fallacies\Argumentum Virtues - Taxonomy.csv",
             ImportPath = "", // pas de fixture d'époque — bootstrap de racine (PR 2)
             ExportPath = @"..\..\..\Data\Dnn2sxc\2sxcContentExport_Argumentum_Virtues_0.0.1.xml",
@@ -187,6 +193,11 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             EntityTypeName = "Scenario",
             RootName = "Scenarii",
             ContextKey = "scenario",
+            // Clé de jointure (#2581, P24-146) : la colonne `guid` du CSV, 167 clés distinctes. L'élément
+            // exporté s'appelle `ScenarioGuid`. La racine et les 28 groupes synthétisés n'ont pas de
+            // rangée au CSV : ils sortent sans clé.
+            KeyFieldName = "ScenarioGuid",
+            KeyExpression = @"{scenario.guid}",
             CsvPath = @"..\..\..\..\..\..\Cards\Scenarii\Argumentum Scenarii - Cards.csv",
             ImportPath = "", // pas de fixture d'époque — bootstrap de racine (PR 3)
             ExportPath = @"..\..\..\Data\Dnn2sxc\2sxcContentExport_Argumentum_Scenarii_0.0.1.xml",

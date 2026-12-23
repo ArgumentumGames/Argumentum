@@ -39,7 +39,7 @@ namespace Argumentum.AssetConverter.Ontology
 					ExternalReferenceOntologyNamespaceURI = "http://www.arg.dundee.ac.uk/aif#",
 					ExternalReferenceOntologyUri = "http://www.arg.dundee.ac.uk/wp-content/uploads/AIF.owl",
 					Comment = "Fallacies, biases, manipulations in argumentation",
-					Version = new Version(1,0,0),
+					Version = new Version(2,0,0),
 					Creator = "Argumentum",
 					Title = "Argumentum Fallacies Ontology",
 					SeeAlsoEndpoints = new List<string>
@@ -110,7 +110,7 @@ namespace Argumentum.AssetConverter.Ontology
 		public string LicenseIri { get; set; } = "https://creativecommons.org/licenses/by-sa/4.0/";
 
 
-		public Version Version { get; set; } = new Version(1,0,0);
+		public Version Version { get; set; } = new Version(2,0,0);
 
 		/// <summary>#133 (P24-05) — single production emission point of owl:versionInfo, shared by
 		/// CreateOwlDocument and OwlVersionInfoContractTests (which probes a Version ≠ default and

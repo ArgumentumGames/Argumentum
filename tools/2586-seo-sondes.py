@@ -35,7 +35,9 @@ réseau PUBLIC : il ouvre un serveur de boucle sur `127.0.0.1` (port éphémère
 paquet ne sort de la machine) pour éprouver le suivi de redirection, et éprouve
 l'extraction sur du HTML synthétique (description, descriptions multiples, alternates de
 langue, flux RSS qui ne compte pas, repli og, et le piège « la chaîne `description`
-dans un <script> ne compte pas ») et le verdict de la passe. La boucle locale ne passe
+dans un <script> ne compte pas »), les attributs `data-*` qui ne comptent pas
+(`data-name`, `data-content`, `data-hreflang`) et la casse des attributs lue (`NAME`,
+`REL`, `HREFLANG`), puis le verdict de la passe. La boucle locale ne passe
 par AUCUN proxy : le self-test retire de l'environnement les variables `*_proxy` de la
 machine le temps de sa durée (puis les rend) et en pose une qui ne répond pas, pour
 prouver que rien n'y passe (mesuré le 13/12 : un `http_proxy` muet rendait `status -1`
@@ -491,6 +493,24 @@ def self_test():
     assert alternate_count(faux) == 0, "data-rel / alternates : pas comptés"
     assert hreflang_count(faux) == 0, "data-rel / alternates : pas comptés"
 
+    # un attribut `data-*` n'est ni `name`, ni `content`, ni `hreflang` : le regard arrière
+    # `(?<![\w-])` de `_attribut` et `_a_hreflang` les écarte (docstrings ; mesures du 23/12 :
+    # ces deux gardes survivaient à la batterie de mutants sans témoin)
+    assert meta_description('<meta data-name="description" content="x">') is None, \
+        "data-name n'est pas name"
+    assert meta_description('<meta name="description" data-content="x">') is None, \
+        "data-content n'est pas content"
+    lien_data = '<link rel="alternate" data-hreflang="fr" href="/fr/">'
+    assert hreflang_count(lien_data) == 0, "data-hreflang n'est pas hreflang"
+    assert alternate_count(lien_data) == 1, "le lien reste un rel=alternate"
+
+    # les attributs HTML ne sont pas sensibles à la casse : balise, nom, valeur
+    assert meta_description('<META NAME="DESCRIPTION" CONTENT="casse">') == "casse", \
+        "NAME=DESCRIPTION lu"
+    lien_maj = '<LINK REL="Alternate" HREFLANG="fr-FR" href="/fr/">'
+    assert alternate_count(lien_maj) == 1, "REL=Alternate compte"
+    assert hreflang_count(lien_maj) == 1, "HREFLANG compte"
+
     # repli og:description quand name=description est absent
     og = '<html><head><meta property="og:description" content="OG desc"></head></html>'
     assert meta_description(og) == "OG desc", "repli og:description"
@@ -675,6 +695,11 @@ def self_test():
             assert passe_octet["verdict"] == "ERREUR" and "U+FFFD" in passe_octet["motif"], \
                 passe_octet
             assert passe_octet["mesures"][0]["u_fffd"] == 1, passe_octet["mesures"][0]
+            # la page /octet porte UNE description : elle ne doit pas etre dite multiple
+            assert len(passe_octet["mesures"][0]["descriptions"]) == 1, \
+                passe_octet["mesures"][0]["descriptions"]
+            assert passe_octet["mesures"][0]["description_multiple"] is False, \
+                "une seule description n'est pas multiple"
         finally:
             if os.path.exists(sortie):
                 os.remove(sortie)

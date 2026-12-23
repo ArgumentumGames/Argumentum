@@ -28,9 +28,56 @@ namespace Argumentum.AssetConverter.Tests
 	/// </summary>
 	internal static class TestProcessSetup
 	{
+		/// <summary>
+		/// #2499 (P24-143): the minimum of WORKER threads of the test process — the number the module
+		/// initializer of this class asks the pool for, once, before any test executes.
+		/// <para>
+		/// <c>HttpClient</c> queues the opening of a connection on the thread pool. The tests of this
+		/// assembly run up to 32 at a time (<c>xunit.runner.json</c>) and several of them hold pool
+		/// threads; when more threads are held than the pool has, a work item that finds none waits,
+		/// because .NET adds threads ABOVE the minimum at a throttled rate only. That wait counts in the
+		/// client's own 30 s budget. Measured on CI (run 51207778219, job 158166516589, 2026-12-22):
+		/// five seconds after the client had announced its attempt, no connection to the bench existed
+		/// in the TCP table, and the pool read 14 threads and 5 work items waiting.
+		/// </para>
+		/// <para>
+		/// The cure is the minimum, not the suite: below the minimum the pool creates a thread for a
+		/// work item that has none WITHOUT the throttle it applies above it. A thread still has to
+		/// get a processor: on the CI runner in Debug, inside the parallel lot (job 158348654802,
+		/// 2026-12-23), the witness saw the pool at 44 threads after 12.8 s with the minimum at 256
+		/// read back — the line removes the throttle, not the load. The witness
+		/// (<c>ThreadPoolMinimumWitnessTests</c>, collection <c>ThreadPoolWitnessCollection</c>,
+		/// <c>DisableParallelization = true</c>) therefore runs alone, and the benches of
+		/// <c>TransportHardeningTests</c> stay in the parallel lot: under that load a connection can
+		/// still wait. 256 leaves room for the parallel tests and for the blocked items that
+		/// provoke a reading (<c>TransportHardeningTests</c>, <c>DnnResxGuardSocleTests</c>), which
+		/// is what the witness reddens without. The witness reads this constant: change them together.
+		/// </para>
+		/// </summary>
+		internal const int MinimumWorkerThreads = 256;
+
 #pragma warning disable CA2255 // A test assembly is the documented legitimate use of a module initializer.
 		[ModuleInitializer]
 		internal static void DisableInteractivePrompts() => Program.IsInteractive = false;
+
+		/// <summary>
+		/// #2499 (P24-143): raise the pool's minimum of WORKER threads for the whole run — the line
+		/// the witness <c>StarvedThreadPool_ClientReachesTheBenchWithoutWaitingForAThread</c> of
+		/// <c>ThreadPoolMinimumWitnessTests</c> reddens without.
+		/// <para>
+		/// Set ONCE, before any test, like the flag above: nothing in this assembly lowers it again.
+		/// The minimum of asynchronous I/O threads is left as it was found — the CI occurrence of
+		/// 2026-12-22 names work items waiting, not completions. <see cref="ThreadPool.SetMinThreads"/>
+		/// returns false when the runtime refuses the value; nothing here can report it, and nothing
+		/// needs to: the witness reads the minimum back from the pool and turns red on the difference.
+		/// </para>
+		/// </summary>
+		[ModuleInitializer]
+		internal static void RaiseTheThreadPoolMinimum()
+		{
+			ThreadPool.GetMinThreads(out _, out var minIoThreads);
+			ThreadPool.SetMinThreads(MinimumWorkerThreads, minIoThreads);
+		}
 #pragma warning restore CA2255
 	}
 }

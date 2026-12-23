@@ -56,4 +56,21 @@
   <data name="Logoff.Tooltip" xml:space="preserve">
     <value>Logoff</value>
   </data>
+  <!-- #2586 W2-82 : une description par sous-page (theme-body.ascx lit Meta.Description.Tab<ID>
+       avant Meta.Description). Source : docs/dnn-localization/page-descriptions.csv. -->
+  <data name="Meta.Description.Tab169" xml:space="preserve">
+    <value>Argumentation, what makes an argument sound, and the Argumentum taxonomy of fallacious arguments in seven families, along with its mind map and OWL ontology.</value>
+  </data>
+  <data name="Meta.Description.Tab152" xml:space="preserve">
+    <value>Five ways to play Argumentum with the same fallacious-argument cards: the rules, materials, and flow of each game, including The school of liars.</value>
+  </data>
+  <data name="Meta.Description.Tab150" xml:space="preserve">
+    <value>Download Argumentum: light and complete Print and Play versions, digital cards, an A0 poster, and a mind map of the taxonomy of fallacious arguments.</value>
+  </data>
+  <data name="Meta.Description.Tab151" xml:space="preserve">
+    <value>Friends of Argumentum: Chiasma, Le Drenche, and Les Petits Débrouillards, organizations and media outlets that have supported, promoted, and energized the project since its inception.</value>
+  </data>
+  <data name="Meta.Description.Tab148" xml:space="preserve">
+    <value>The latest from Argumentum: in-depth articles, releases, events, and videos about the game, the taxonomy of fallacious arguments, and its uses.</value>
+  </data>
 </root>

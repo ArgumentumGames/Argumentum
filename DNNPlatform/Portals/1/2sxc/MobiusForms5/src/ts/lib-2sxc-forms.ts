@@ -12,8 +12,9 @@ declare let $2sxc: any
 
 const promiseFileMap = (file: { Encoded: Promise<unknown>}) => {
   if (!file.Encoded) return file
-  return new Promise((resolve) => {
-    file.Encoded.then((result) => resolve({...file, Encoded: result}))
+  // W2-84 (#2642): a failed file read must reject — without it the promise never settles
+  return new Promise((resolve, reject) => {
+    file.Encoded.then((result) => resolve({...file, Encoded: result}), (error) => reject(error))
   })
 };
 
@@ -59,10 +60,14 @@ function getFieldValue(formField: HTMLInputElement): { Encoded: Promise<unknown>
       if (!file) return;
       return {
         Name: file.name,
-        Encoded: new Promise((resolve) => {
+        // W2-84 (#2642): a read that errors or is aborted rejects; before, only onload was wired and
+        // the promise never settled — the form stayed blocked, button disabled, no message
+        Encoded: new Promise((resolve, reject) => {
           const reader = new FileReader();
-          reader.readAsDataURL(file);
           reader.onload = (e) => { resolve(e.target.result) };
+          reader.onerror = () => { reject(reader.error || new Error('file read failed')) };
+          reader.onabort = () => { reject(reader.error || new Error('file read aborted')) };
+          reader.readAsDataURL(file);
         })
       }
     case 'radio': return formField.value
@@ -88,5 +93,7 @@ export function disableInputs(wrapper: Element, state: boolean) {
 
 export function enableInputs(wrapper: Element) {
   wrapper.classList.remove('disable')
-  wrapper.querySelectorAll('input,textarea,select').forEach((elem: HTMLElement) => elem.setAttribute('disabled', 'false'));
+  // W2-84 (#2642): setAttribute('disabled', 'false') left the boolean attribute present, so the field
+  // stayed disabled (measured in Chromium, W2-81); the attribute itself has to go
+  wrapper.querySelectorAll('input,textarea,select').forEach((elem: HTMLElement) => elem.removeAttribute('disabled'));
 }

@@ -67,4 +67,21 @@
   <data name="ToTop.Text" xml:space="preserve">
     <value>بازگشت به بالا</value>
   </data>
+  <!-- #2586 W2-82 : une description par sous-page (theme-body.ascx lit Meta.Description.Tab<ID>
+       avant Meta.Description). Source : docs/dnn-localization/page-descriptions.csv. -->
+  <data name="Meta.Description.Tab169" xml:space="preserve">
+    <value>استدلال، آنچه یک استدلال را محکم می‌کند، و رده‌بندی Argumentum از استدلال‌های مغالطه‌آمیز در هفت خانواده، به‌همراه نقشه ذهنی و هستی‌شناسی OWL آن.</value>
+  </data>
+  <data name="Meta.Description.Tab152" xml:space="preserve">
+    <value>پنج روش برای بازی Argumentum با همان کارت‌های استدلال‌های مغالطه‌آمیز: قوانین، وسایل و روند هر بازی، از جمله مدرسهٔ دروغ‌پردازان.</value>
+  </data>
+  <data name="Meta.Description.Tab150" xml:space="preserve">
+    <value>Argumentum را دانلود کنید: نسخه‌های سبک و کاملِ «چاپ کن و بازی کن»، کارت‌های دیجیتال، پوستر A0 و نقشه ذهنی رده‌بندی استدلال‌های مغالطه‌آمیز.</value>
+  </data>
+  <data name="Meta.Description.Tab151" xml:space="preserve">
+    <value>دوستان Argumentum:‏ Chiasma،‏ Le Drenche وLes Petits Débrouillards؛ انجمن‌ها و رسانه‌هایی که از آغاز شکل‌گیری پروژه به آن کمک کرده‌اند، آن را ترویج کرده‌اند و به آن رونق بخشیده‌اند.</value>
+  </data>
+  <data name="Meta.Description.Tab148" xml:space="preserve">
+    <value>تازه‌های Argumentum: مقاله‌های تحلیلی، انتشارها، رویدادها و ویدئوهایی درباره بازی، رده‌بندی استدلال‌های مغالطه‌آمیز و کاربردهای آن.</value>
+  </data>
 </root>

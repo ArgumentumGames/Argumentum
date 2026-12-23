@@ -41,5 +41,11 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         public string issue_ar { get; set; }
         public string issue_fa { get; set; }
         public string issue_zh { get; set; }
+
+        /// <summary>
+        /// Toujours vide : un groupe n'a pas de rangée au CSV, donc pas de clé de jointure (#2581).
+        /// Déclarée pour que l'expression de clé <c>{scenario.guid}</c> compile aussi sur un groupe.
+        /// </summary>
+        public string guid { get; set; }
     }
 }

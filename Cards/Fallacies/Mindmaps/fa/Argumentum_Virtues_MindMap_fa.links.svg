@@ -221,6 +221,9 @@
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath72">
 				<path d="M0 0 L0 43 L363 43 L363 0 Z" />
 			</clipPath>
+			<clipPath clipPathUnits="userSpaceOnUse" id="clipPathBadge316x43">
+				<path d="M0 0 L0 43 L316 43 L316 0 Z" />
+			</clipPath>
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath73">
 				<path d="M0 0 L0 143 L499 143 L499 0 Z" />
 			</clipPath>
@@ -292,6 +295,9 @@
 			</clipPath>
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath96">
 				<path d="M0 0 L0 56 L282 56 L282 0 Z" />
+			</clipPath>
+			<clipPath clipPathUnits="userSpaceOnUse" id="clipPathBadge215x56">
+				<path d="M0 0 L0 56 L215 56 L215 0 Z" />
 			</clipPath>
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath97">
 				<path d="M0 0 L0 841 L1992 841 L1992 0 Z" />
@@ -1439,11 +1445,11 @@
 			</g>
 		</a>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(3577,5228)" stroke="rgb(220,15,10)">
-			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath22)" x2="272" y1="42" />
+			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath162)" x2="225" y1="42" />
 		</g>
-		<a xlink:href="https://www.cairn.info/revue-de-psychotherapie-psychanalytique-de-groupe-2006-1-page-111.htm" target="_blank">
+		<a xlink:href="" target="_blank">
 			<g font-size="30" transform="translate(3577,5228)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)">
-				<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath22)" stroke="none">قطع نکردن سخن (fr)</text>
+				<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath162)" stroke="none">قطع نکردن سخن</text>
 			</g>
 		</a>
 		<g font-size="11" stroke-linecap="butt" transform="translate(3273,5130)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(220,15,10)">
@@ -1699,11 +1705,11 @@
 			</g>
 		</a>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(3573,4556)" stroke="rgb(220,15,10)">
-			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath72)" x2="363" y1="42" />
+			<line y2="42" fill="none" x1="0" clip-path="url(#clipPathBadge316x43)" x2="316" y1="42" />
 		</g>
-		<a xlink:href="https://blogs.lse.ac.uk/businessreview/2018/05/22/knowing-your-cognitive-limits-can-improve-your-decision-making/" target="_blank">
+		<a xlink:href="" target="_blank">
 			<g font-size="30" transform="translate(3573,4556)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)">
-				<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath72)" stroke="none">تشخیص حدود یک استدلال (fr)</text>
+				<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPathBadge316x43)" stroke="none">تشخیص حدود یک استدلال</text>
 			</g>
 		</a>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(3573,4510)" stroke="rgb(220,15,10)">
@@ -1804,20 +1810,20 @@
 		<g font-size="30" transform="translate(3186,4230)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(220,15,10)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath94)" x2="262" y1="42" />
 		</g>
-		<a xlink:href="https://halshs.archives-ouvertes.fr/halshs-02193571v2/document" target="_blank">
+		<a xlink:href="https://hal.univ-lorraine.fr/hal-02193571/document" target="_blank">
 			<g font-size="30" transform="translate(3186,4230)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" font-weight="bold">
 				<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath94)" stroke="none">توجیهات صریح (en)</text>
 			</g>
 		</a>
 		<g stroke-linecap="butt" font-size="40" transform="translate(2934,4171)" fill="rgb(249,122,119)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(249,122,119)" font-weight="bold" stroke-width="5">
-			<rect x="0" y="0" clip-path="url(#clipPath96)" width="281" rx="5" ry="5" height="55" stroke="none" />
+			<rect x="0" y="0" clip-path="url(#clipPathBadge215x56)" width="214" rx="5" ry="5" height="55" stroke="none" />
 		</g>
 		<g font-size="40" transform="translate(2934,4171)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(220,15,10)" font-weight="bold">
-			<rect x="0" y="0" clip-path="url(#clipPath96)" fill="none" width="281" rx="5" ry="5" height="55" />
+			<rect x="0" y="0" clip-path="url(#clipPathBadge215x56)" fill="none" width="214" rx="5" ry="5" height="55" />
 		</g>
-		<a xlink:href="https://www.cairn.info/revue-savoirs-2008-2-page-115.htm" target="_blank">
+		<a xlink:href="" target="_blank">
 			<g text-rendering="optimizeSpeed" font-size="40" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(2934,4171)">
-				<text text-rendering="geometricPrecision" x="41" xml:space="preserve" y="43" clip-path="url(#clipPath96)" stroke="none">واقعیت عینی (fr)</text>
+				<text text-rendering="geometricPrecision" x="41" xml:space="preserve" y="43" clip-path="url(#clipPathBadge215x56)" stroke="none">واقعیت عینی</text>
 			</g>
 		</a>
 		<g stroke-linecap="butt" font-size="11" transform="translate(-50,2559)" fill="rgb(255,195,7)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(255,195,7)" stroke-width="10">

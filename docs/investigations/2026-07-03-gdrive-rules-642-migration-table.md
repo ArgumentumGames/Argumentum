@@ -5,7 +5,7 @@
 
 ## Context
 
-Google Sheet **"Argumentum Rules"** (`1jnhlod6…`, partner juliadespb) had a legacy `Cards` tab with **24 rows × 5 cols** (pk + Text/Text_en/Text_ru/Text_pt). The repo master has **21 canonical Rules records** (15 main + 6 Print&Play), each with **8 language columns** (FR/EN/RU/PT + AR/ES/ZH/FA). Option 3 (jsboige) was applied:
+Google Sheet **"Argumentum Rules"** (`1jnhlod6…`, partner-owned) had a legacy `Cards` tab with **24 rows × 5 cols** (pk + Text/Text_en/Text_ru/Text_pt). The repo master has **21 canonical Rules records** (15 main + 6 Print&Play), each with **8 language columns** (FR/EN/RU/PT + AR/ES/ZH/FA). Option 3 (jsboige) was applied:
 
 - **2 clean sheets created & populated byte-perfect** from repo master:
   - `Rules main` (16×10 = header + Rules_01..15)
@@ -25,7 +25,7 @@ This table records, for each legacy row, the repo record it maps to and the migr
 | NO-MATCH | 12 | No repo record matched |
 | **Total legacy rows** | **24** | |
 
-**Partner-edited cells (authentic juliadespb content differing from repo, non-garbage):** 25 across 24 rows. All are preserved verbatim in the archived `Cards (archive 24x5)` tab — nothing was overwritten destructively.
+**Partner-edited cells (authentic partner content differing from repo, non-garbage):** 25 across 24 rows. All are preserved verbatim in the archived `Cards (archive 24x5)` tab — nothing was overwritten destructively.
 
 > **⚠️ Correction (2026-07-03):** an earlier version of this note (and the PR #656 description) stated the 12 NO-MATCH rows were "variant game rules **not present in the repo**". **That conclusion was WRONG.** Verified against the repo (`Cards/Rules/Argumentum Rules - Cards.csv`), the 4 variants **are present**:
 >

@@ -67,4 +67,21 @@
   <data name="ToTop.Text" xml:space="preserve">
     <value>返回顶部</value>
   </data>
+  <!-- #2586 W2-82 : une description par sous-page (theme-body.ascx lit Meta.Description.Tab<ID>
+       avant Meta.Description). Source : docs/dnn-localization/page-descriptions.csv. -->
+  <data name="Meta.Description.Tab169" xml:space="preserve">
+    <value>论证、使论证有力的要素，以及将谬误论证分为七大类的 Argumentum 分类体系及其思维导图和 OWL 本体。</value>
+  </data>
+  <data name="Meta.Description.Tab152" xml:space="preserve">
+    <value>使用同一套谬误论证卡牌玩 Argumentum 的五种方式：每种游戏的规则、材料和流程，包括“说谎者学校”。</value>
+  </data>
+  <data name="Meta.Description.Tab150" xml:space="preserve">
+    <value>下载 Argumentum：“打印即玩”精简版和完整版、数字卡牌、A0 海报以及谬误论证分类体系思维导图。</value>
+  </data>
+  <data name="Meta.Description.Tab151" xml:space="preserve">
+    <value>Argumentum 的朋友们：Chiasma、Le Drenche 和 Les Petits Débrouillards。这些协会和媒体从项目创立之初便一直为其提供帮助、推广项目并为其注入活力。</value>
+  </data>
+  <data name="Meta.Description.Tab148" xml:space="preserve">
+    <value>Argumentum 最新动态：有关游戏、谬误论证分类体系及其应用的深度文章、发布信息、活动和视频。</value>
+  </data>
 </root>

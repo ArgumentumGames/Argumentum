@@ -101,8 +101,8 @@ grep -a -c "GPL Ghostscript" <fichier.pdf>  # attendu >= 1  (Producer = GPL Ghos
 ```
 
 - **Log de la passe** (recettes §3.2) : dans le log de `--pdf-cmyk`, la ligne `PDF CMYK post-process complete: N/80 converted` —
-  **N = 80 attendu, 0 warning**. ⛔ Un exit 0 reste vert même si Ghostscript est absent (la passe saute chaque PDF avec un simple
-  warning) : **le log est la preuve, pas le code de sortie**.
+  **N = 80 attendu, 0 warning**. ⛔ Avec un convertisseur antérieur à `CmykPassIncompleteException`, un exit 0 reste vert même si Ghostscript est
+  absent : **le log est la preuve, pas le code de sortie**. Depuis, toute passe incomplète sort en `1`.
 - ⛔ **ANTI-CRITÈRE retiré de l'édition 2** : `grep -a -c "SWOP"` rend **0** sur ce bundle — MESURÉ (verdict 12/09 §4, recettes §4.3).
   L'attendu d'édition 2 « `Info = U.S. Web Coated (SWOP) v2` » était vrai sur le bundle 11/09 mais **ne l'est plus sur le paquet à
   publier** : un contrôle SWOP vert/rouge sur ce bundle est une panne d'instrument, pas une mesure. Les littéraux stables sont
