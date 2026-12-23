@@ -144,7 +144,7 @@
           <span itemprop="addressCountry">France</span>
         </span>
       </li>
-        <li><a href="tel:+33689156807" style="white-space:nowrap;">+33 6 89 15 68 07</a></li>
+        <li><a href="tel:+33689156807" dir="ltr" style="white-space:nowrap;">+33 6 89 15 68 07</a></li>
       <li>
         <span data-madr1="contact" data-madr2="argumentum" data-madr3="games" data-linktext=""></span>
       </li>
@@ -154,8 +154,8 @@
         <%-- 
           Terms and Privacy Links are set in "Site Settings" > "Site Behavior"
         --%>
-        <a href="/terms" title="<%= LocalizeString("Imprint.Text") %>"><%= LocalizeString("Imprint.Text") %></a> | 
-        <a href="/privacy" title="<%= LocalizeString("Privacy.Text") %>"><%= LocalizeString("Privacy.Text") %></a>
+        <a href="<%= LegalUrl("terms") %>" title="<%= LocalizeString("Imprint.Text") %>"><%= LocalizeString("Imprint.Text") %></a> | 
+        <a href="<%= LegalUrl("privacy") %>" title="<%= LocalizeString("Privacy.Text") %>"><%= LocalizeString("Privacy.Text") %></a>
     </div>
   </div>
 </footer>
@@ -177,6 +177,15 @@
   protected bool IsRtl
   {
     get { return System.Threading.Thread.CurrentThread.CurrentCulture.TextInfo.IsRightToLeft; }
+  }
+
+  // #2472: /terms and /privacy are DNN core routes, not tabs, and they answer under every culture
+  // prefix (/en/terms, /ar/privacy...). A literal "/terms" always lands on the default language, so
+  // the target starts from the home URL, which carries the visitor's prefix - the navbar logo
+  // serves that same URL.
+  protected string LegalUrl(string route)
+  {
+    return DotNetNuke.Common.Globals.NavigateURL(PortalSettings.HomeTabId).TrimEnd('/') + "/" + route;
   }
 
   protected override void OnLoad(EventArgs e)

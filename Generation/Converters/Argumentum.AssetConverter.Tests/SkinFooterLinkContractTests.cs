@@ -38,8 +38,9 @@ namespace Argumentum.AssetConverter.Tests
 		private static readonly Regex AnchorPattern =
 			new Regex(@"<a\b[^>]*>.*?</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
+		// A code block carries its own quotes inside the attribute (href="<%= LegalUrl("terms") %>").
 		private static readonly Regex HrefPattern =
-			new Regex(@"href\s*=\s*(?:""([^""]*)""|'([^']*)')", RegexOptions.IgnoreCase);
+			new Regex(@"href\s*=\s*(?:""((?:<%.*?%>|[^""])*)""|'([^']*)')", RegexOptions.IgnoreCase);
 
 		/// <summary>Anchors of the footer imprint block carrying the given resx key.</summary>
 		private static string[] AnchorsFor(string markup, string resxKey)
@@ -97,6 +98,40 @@ namespace Argumentum.AssetConverter.Tests
 		{
 			var anchors = AnchorsFor(File.ReadAllText(Path.Combine(SkinDir, relativePath)), "Imprint.Text");
 			Assert.DoesNotContain("Privacy.Text", anchors[0]);
+		}
+
+		/// <summary>
+		/// #2472: the footer of the served template keeps the visitor's language. A literal
+		/// <c>/terms</c> or <c>/privacy</c> lands on the default language whatever the page:
+		/// measured 2026-12-23, the 7 other languages served the French legal pages while
+		/// <c>/en/terms</c>, <c>/ar/privacy</c>… answer 200 in their own language.
+		/// </summary>
+		[Theory]
+		[InlineData("Imprint.Text", "terms")]
+		[InlineData("Privacy.Text", "privacy")]
+		public void LegalLinksStartFromTheVisitorsHomeUrl(string resxKey, string route)
+		{
+			var markup = File.ReadAllText(Path.Combine(SkinDir, "controls", "theme-body.ascx"));
+			var anchor = Assert.Single(AnchorsFor(markup, resxKey));
+			Assert.Contains("href=\"<%= LegalUrl(\"" + route + "\") %>\"", anchor);
+
+			var body = Regex.Match(markup, @"string\s+LegalUrl\(string route\)\s*\{([^}]*)\}");
+			Assert.True(body.Success, "LegalUrl(string route) not found in theme-body.ascx");
+			Assert.Matches(@"return\s+DotNetNuke\.Common\.Globals\.NavigateURL\(PortalSettings\.HomeTabId\)\.TrimEnd\('/'\)\s*\+\s*""/""\s*\+\s*route\s*;",
+				body.Groups[1].Value);
+		}
+
+		/// <summary>
+		/// #2472: a phone number is left-to-right in every language. Without its own direction the
+		/// Arabic and Persian footers displayed it backwards, the "+33" at the end.
+		/// </summary>
+		[Fact]
+		public void ThePhoneNumberKeepsItsLeftToRightOrder()
+		{
+			var markup = File.ReadAllText(Path.Combine(SkinDir, "controls", "theme-body.ascx"));
+			var phone = Assert.Single(AnchorPattern.Matches(markup).Cast<Match>().Select(m => m.Value),
+				a => a.Contains("href=\"tel:", StringComparison.Ordinal));
+			Assert.Matches(@"^<a\b[^>]*\sdir=""ltr""", phone);
 		}
 	}
 }
