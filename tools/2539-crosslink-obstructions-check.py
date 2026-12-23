@@ -16,10 +16,13 @@ l'arbre ne crée pas d'écart, sauf si le déplacement fait naître une obstruct
 deviennent frères, par exemple).
 
 `--write-reference` ne fait que RETIRER de la liste ce qui n'existe plus. Admettre une violation nouvelle
-est une décision : sa ligne s'ajoute à la main, et la revue la lit dans le diff.
+est une décision : sa ligne s'ajoute à la main, et la revue la lit dans le diff. Une liste absente est une
+erreur (code 2) : la recréer admettrait tout. `--create-reference` le fait, sur demande explicite, si la
+liste n'existe pas, et le dit.
 
 Hors mesure : `O-ANC-T`, que le document mesure sans l'interdire, et les verbes inter-jeux (`Opposes`
-des Vertus). Lecture seule du CSV, bibliothèque standard, hors ligne.
+des Vertus). Une colonne `crossLink_` d'un verbe que la grammaire ne connaît pas arrête le contrôle
+(code 2). Lecture seule du CSV, bibliothèque standard, hors ligne.
 
 Codes : 0 conforme · 1 violation nouvelle · 2 instrument aveugle · 3 violation disparue, liste à réduire.
 """
@@ -44,6 +47,12 @@ _spec.loader.exec_module(W)
 
 class Blind(Exception):
     """L'instrument n'a pas pu mesurer : aucun verdict sur le CSV."""
+
+
+def unknown_verbs(data):
+    """Colonnes de lien dont la grammaire ne connaît pas le verbe : elle les laisserait passer sans rien dire."""
+    header = next(csv.reader(io.StringIO(data.decode("utf-8-sig"), newline="")), [])
+    return [c for c in header if c.lower().startswith("crosslink_") and c[len("crossLink_"):] not in W.NAMES]
 
 
 def pk_of(data):
@@ -113,6 +122,9 @@ def violations(lay, res, pk):
 
 def measure(data, interdeck):
     """Octets d'un CSV -> (violations, énoncés). Lève `Blind` si la mesure ne tient pas."""
+    unknown = unknown_verbs(data)
+    if unknown:
+        raise Blind("verbe inconnu de la grammaire : %s" % ", ".join(unknown))
     lay = W.parse(data, interdeck)
     if lay.anomalies:
         raise Blind("chemins répétés ou non standard : %s" % " ; ".join(lay.anomalies[:3]))
@@ -174,9 +186,12 @@ def run(args, out):
         where = argparse.Namespace(csv=None, layer=layer, base=args.base)
         data, _ = W.read_bytes(where)
         measured[layer], statements = measure(data, W.interdeck_of(where))
-    if args.write_reference and not os.path.exists(args.reference):
+    if args.create_reference:
+        if os.path.exists(args.reference):
+            raise Blind("la liste existe déjà : --create-reference admettrait tout ce qu'elle ne porte pas")
         write_reference(args.reference, {layer: {name: [k for k, _ in items] for name, items in found.items()}
                                          for layer, found in measured.items()})
+        out("liste créée : toutes les violations mesurées y sont admises, à relire ligne par ligne")
     known = load_reference(args.reference, measured)
     new, gone = compare(measured, known)
     if args.write_reference and gone:
@@ -212,7 +227,8 @@ def main(argv=None, out=print):
     parser.add_argument("--base", help="révision git au lieu de l'arbre de travail")
     parser.add_argument("--reference", default=REFERENCE)
     parser.add_argument("--list", action="store_true")
-    parser.add_argument("--write-reference", action="store_true")
+    parser.add_argument("--write-reference", action="store_true", help="retirer de la liste ce qui a disparu")
+    parser.add_argument("--create-reference", action="store_true", help="écrire la première liste, si elle est absente")
     args = parser.parse_args(argv)
     try:
         return run(args, out)

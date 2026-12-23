@@ -149,7 +149,11 @@ def scenarios(check, stop_at_first=False):
         if os.path.exists(path):
             os.remove(path)
         expect("liste absente", play(made), 2)
-        expect("liste créée", play(made, None, "--write-reference"), 0)
+        expect("liste absente, réduction demandée", play(made, None, "--write-reference"), 2, "AVEUGLE")
+        if os.path.exists(path):
+            fail("--write-reference a créé la liste absente")
+        expect("liste créée sur demande", play(made, None, "--create-reference"), 0, "liste créée", "à relire")
+        expect("liste déjà là, création refusée", play(made, None, "--create-reference"), 2, "existe déjà")
         with io.open(path, encoding="utf-8") as handle:
             full = json.load(handle)
         for name in full["fallacies"]:
@@ -213,7 +217,18 @@ def scenarios(check, stop_at_first=False):
                     rows[p][column] = value
             return change
 
+        def renamed(data, name, other):
+            assert data.count(name.encode()) == 1
+            return data.replace(name.encode(), other.encode())
+
+        def one_more_verb(rows):
+            for row in rows.values():
+                row["crossLink_Precedes"] = "1.1"
+
         blind = {
+            "verbe inconnu de la grammaire": pr("fallacies", one_more_verb),
+            "verbe inconnu, autre casse": dict(SHORT, virtues=renamed(
+                pr("virtues", one_more_verb)["virtues"], "crossLink_Precedes", "CrossLink_precedes")),
             "colonne de verbe absente": dict(SHORT, fallacies=column_gone(SHORT["fallacies"], "crossLink_Allows")),
             "aucun lien": pr("virtues", no_link),
             "pk répété": pr("virtues", same("pk", "7")),
@@ -251,8 +266,11 @@ MUTANTS = {
     "nouvelle ignorée": ("    if new:\n        out(\"Corriger", "    if False:\n        out(\"Corriger"),
     "disparue ignorée": ("    if gone:\n        out(\"Réduire", "    if False:\n        out(\"Réduire"),
     "une clé connue couvre toutes les suivantes": ("left[key] -= 1", "pass"),
-    "écriture qui admet tout": ("if args.write_reference and not os.path.exists(args.reference):",
-                                "if args.write_reference:"),
+    "écriture qui admet tout": ("    if args.create_reference:", "    if args.create_reference or args.write_reference:"),
+    "création par-dessus une liste": ("        if os.path.exists(args.reference):", "        if False:"),
+    "création muette": ("        out(\"liste créée", "        str(\"liste créée"),
+    "verbe inconnu accepté": ("    if unknown:", "    if False:"),
+    "casse de la colonne exigée": ("c.lower().startswith(\"crosslink_\")", "c.startswith(\"crossLink_\")"),
     "réduction non écrite": ("        write_reference(args.reference, known)\n        out(", "        out("),
     "chemins répétés acceptés": ("    if lay.anomalies:", "    if False:"),
     "jeu sans lien accepté": ("    if not lay.links:", "    if False:"),

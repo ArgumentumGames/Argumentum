@@ -922,7 +922,7 @@ jobs:
       - name: Cross-link obstructions vs known list (#2539)
         # Std-lib, offline, lecture seule. Le contrat d'abord (corpus fabrique, CSV du depot modifies en memoire, mutants), puis le CSV du checkout.
         # Rouge : 1 = un lien ajoute une obstruction de la grammaire ; 3 = une violation connue a disparu, reduire la liste (--write-reference) ; 2 = instrument aveugle.
-        run: python tools/test_2539-crosslink-obstructions-check.py && python tools/2539-crosslink-obstructions-check.py
+        run: python -I tools/test_2539-crosslink-obstructions-check.py && python -I tools/2539-crosslink-obstructions-check.py
 
 # --- slots 58-5b ---
   page-descriptions-contract:
@@ -947,7 +947,7 @@ jobs:
       - name: Mind maps and ontologies serve the CSV addresses (#2455, #2616)
         # Std-lib, offline, lecture seule : les 17 cartes et les 2 ontologies committees contre les colonnes link_* des deux CSV.
         # Rouge apres une correction d'adresse = artefacts non regeneres : --regen-fallacy-mindmap-nodes, --regen-virtue-mindmap-nodes, --generate-owl, dans la meme PR.
-        run: python tools/2455-mindmap-links-vs-csv.py && python tools/2616-owl-seealso-vs-csv.py
+        run: python -I tools/2455-mindmap-links-vs-csv.py && python -I tools/2616-owl-seealso-vs-csv.py
 
 # --- slots 5c-5f ---
 # --- slots 60-63 ---
