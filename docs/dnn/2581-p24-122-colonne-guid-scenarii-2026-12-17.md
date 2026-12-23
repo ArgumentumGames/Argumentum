@@ -123,6 +123,12 @@ L'outil « proposition → PR » (`tools/2457-p24-78-proposition-pr.py`) cherche
 refusera donc le jeu Scenarii aussi longtemps que sa clé ne sera pas rebaptisée en `guid` — c'est
 un grain à part (l'outil a sa suite et ses mutants), pas un changement de cette PR.
 
+**Levée le 22/12** (P24-139, [fiche 2457](2457-p24-78-proposition-pr-2026-12-08.md) § 14) :
+l'outil se cle désormais sur `guid` (`DATASETS["Scenarii"]`, et `guid` → « cle de jointure »
+dans `STRUCTURAL`). Mesuré sur l'en-tête réel : `== Scenarii (cle : guid)`,
+`en-tete : 71 colonnes | ecrivables 48 | refusees avec leur raison 23 | sans raison 0`
+(1 sans raison avant : `guid`). Le rejeu du corpus réel nomme 0 jeu non rejouable.
+
 ## Second écrivain du même fichier : la synchro feuille → CSV
 
 Mesuré dans le code le 17/12 (le code est la vérité : `SkipConfigFile = true`) :
