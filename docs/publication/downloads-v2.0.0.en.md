@@ -128,7 +128,7 @@ Professional-print PDFs are converted to **DeviceCMYK with OutputIntent** (crite
 - [ ] **#134** — `v2.0.0` tag + GitHub Release with **80 fresh assets** (not a pre-release;
       `Print.Play` naming, settled).
 - [ ] **Zips built at tag** (`tools/135-build-download-zips.py`): `Argumentum_Cards_PNG_<lang>.zip`
-      ×8 (+ `light` ×8 **if** the tree carries it) and `Argumentum_MindMaps_<lang>.zip` ×8, attached to
+      ×8 (square cards), `Argumentum_Cards_PNG_light_<lang>.zip` ×8 (the same, smaller) and `Argumentum_MindMaps_<lang>.zip` ×8, attached to
       the final release (po-2023 builds, ai-01 attaches — c.6650903268), then their sizes recorded.
 - [ ] Replace every `[PLACEHOLDER]`: package URLs, analytics event, meta description, cards + mind-maps +
       ontology package sizes (measured at packaging), re-measure zip sizes.

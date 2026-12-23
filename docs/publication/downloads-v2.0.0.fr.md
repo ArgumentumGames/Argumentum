@@ -130,7 +130,7 @@ Les PDF d'impression professionnelle sont convertis en **DeviceCMYK avec OutputI
 - [ ] **#134** — Tag `v2.0.0` + GitHub Release avec **80 assets frais** (pas une pré-release ; nommage
       `Print.Play`, tranché).
 - [ ] **Zips construits au tag** (`tools/135-build-download-zips.py`) : `Argumentum_Cards_PNG_<lang>.zip`
-      ×8 (+ `light` ×8 **si** l'arbre la porte) et `Argumentum_MindMaps_<lang>.zip` ×8, joints à la
+      ×8 (cartes carrées), `Argumentum_Cards_PNG_light_<lang>.zip` ×8 (les mêmes, plus petites) et `Argumentum_MindMaps_<lang>.zip` ×8, joints à la
       release finale (po-2023 construit, ai-01 joint — c.6650903268), puis leurs tailles relevées.
 - [ ] Remplacer tous les `[PLACEHOLDER]` : URLs des paquets, événement analytics, meta description,
       tailles des paquets cartes + mind maps + ontologie (mesurées au packaging), re-mesure des tailles zip.
