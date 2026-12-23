@@ -137,6 +137,12 @@ L'échappement transforme les vrais newlines en chaînes littérales "\\n", cass
 
 **Symptôme**: Cartes générées avec contenu vide (seules les icônes statiques visibles).
 
+### Le chiffre en bas à droite des cartes de sophismes
+
+C'est `{{depth_max4}}`, la **profondeur** dans l'arbre (1, 2, 3, `4+`), et non `niveau`, la **difficulté** de 1 à 9 donnée par les auteurs. Les gabarits de 2022 imprimaient `{{niveau}}` ; depuis le 16/04/2023 (`57d819e6`, `993e2f13`), aucun gabarit courant ne le fait. La parlote coinchée compte ses points avec ce chiffre (`Rules_15`, « niveau de profondeur »).
+
+Les deux ne se suivent pas : 13 cartes de profondeur `4+` ont le niveau 1. Mesuré le 23/12/2026 sur les 175 cartes du jeu : profondeur 7 / 21 / 62 / 85 ; `niveau` rempli sur 153, vide sur 22.
+
 ### Classes CSS Familles (Virtues/Fallacies)
 
 La classe racine de la carte est **la valeur de la colonne CSV** désignée par `cardClass` dans le template — `family_fr_camelcase` pour Virtues, `Famille_camelCase` pour Fallacies. Chaque valeur doit avoir sa règle `card.<valeur>` dans la clé `css` du template JSON (⚠️ pas dans `mustache`, qui ne contient que le HTML).
