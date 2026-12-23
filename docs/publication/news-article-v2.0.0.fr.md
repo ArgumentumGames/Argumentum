@@ -1,5 +1,7 @@
 # Article d'annonce — Argumentum v2.0.0 (brouillon FR canonique)
 
+> **Remplacé le 23/12/2026** par [articles/9-version-2.fr.md](articles/9-version-2.fr.md) (P24-152, #135) : l’annonce est réécrite en récit et suit le chemin des autres articles (registre, traduction, pose). Ce brouillon et ses sept miroirs restent comme archive ; rien n’en est publié.
+
 > **Statut : BROUILLON (prep #135, reprise #999 ; remis à jour le 03/12/2026, P24-80 ; variantes de jeu alignées sur le titre des cartes le 04/12/2026, P24-80 suite).** Article public-facing
 > d'annonce de la release **v2.0.0** (re-scope v0.9.0 → v2.0.0, l'owner 2026-08-06), à publier sur le module
 > **News5** du portail DNN. Version FR canonique (le portail sert le FR en primaire). **La publication est GATED**
