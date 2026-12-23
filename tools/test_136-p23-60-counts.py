@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 35 cases, std-lib only.
+"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 36 cases, std-lib only.
 
-Run without argument: the 35 cases (28 to 31 read the two committed exports and their
-CSV: the `pk` command of #2581). Run with --self-test: the file turns
+Run without argument: the 36 cases (28 to 31 read the two committed exports and their
+CSV: the `pk` command of #2581; 32 compares what the plan says of that key with them). Run with --self-test: the file turns
 against the tool with 20 mutants (scope widened to deleted entities or types,
 dimensions of another zone counted, every dimension row taken for a language,
 publication forced, the publication state ignored on the GUID key, a name key
@@ -839,9 +839,17 @@ class Export(Shared, unittest.TestCase):
                               ('value', 'element_empty', 'element_absent')]
         self.assertEqual({row[0]: [plan_number(cell) for cell in row[1:]] for row in rows}, {
             '`Guid`, `Language`, `Name`, `Description`': counts('Guid'),
+            '`Pk`': counts('Pk'),
             '`Example`': counts('Example'), '`Parent`': counts('Parent'), '`Card`': counts('Card'),
             '`Author`, `Date`, `Difficulty`, `Family`, `Licence`, `Original`, `Subfamily`, `SubsubFamily`':
                 counts('Author')})
+        # No element of the file is left out of the table (`Pk` was, from 19/12 to 23/12: this test
+        # did not know it), and a row naming several elements holds for each of them.
+        published = [tag for row in rows for tag in re.findall(r'`(\w+)`', row[0])]
+        self.assertEqual(sorted(published), sorted(out['elements']))
+        for row in rows:
+            for tag in re.findall(r'`(\w+)`', row[0]):
+                self.assertEqual([plan_number(cell) for cell in row[1:]], counts(tag), tag)
         absent = ', '.join('`%s`' % tag for tag in out['elements_absent_from_export'])
         self.assertIn('Absents du fichier : %s.' % absent, line_with('Absents du fichier'))
 
@@ -1175,6 +1183,42 @@ class Export(Shared, unittest.TestCase):
                 crossed, nowhere = m.key_join_report(shifted, per_entity, keys, rows)
                 self.assertEqual((len(crossed), len(nowhere)), (seen, 0), name)
                 self.assertEqual(seen + homonyms, config['entities'], name)
+
+    def test_32_the_plan_states_the_key(self):
+        """P23-98 (#2581, criterion 4). The figures of the plan's section on the key are those of
+        `pk`; the condition it adds before the import follows from the file and from the type."""
+        text = PLAN.read_text(encoding='utf-8')
+        report = json.loads(run('pk').stdout)
+        header, rows = plan_table(text, '### 5.4. La clé du CSV : `Pk` (MESURÉ, `pk`)')
+        self.assertEqual(header, ['Fichier', 'Blocs', 'Blocs sans clé', 'Entités', 'Clés distinctes', 'Clés du CSV'])
+        self.assertEqual({row[0]: [plan_number(cell) for cell in row[1:]] for row in rows}, {
+            name: [report[key][field] for field in ('blocks', 'blocks_without_the_key', 'entities',
+                                                    'distinct_keys_in_export', 'distinct_keys_in_csv')]
+            for name, key in (('Fallacies', 'fallacies'), ('Virtues', 'virtues'))})
+
+        # The 14 attributes of the type Fallacy in production, read by web2 on 06/12 (W2-35,
+        # quoted in #2581), written by hand. As long as the type stays so, `Pk` is the one element
+        # of the file the importer would drop, and the plan expects an empty list after W2-70.
+        served_type = {'Name', 'Description', 'Example', 'Parent', 'Order', 'Original', 'Difficulty', 'Family',
+                       'Subfamily', 'SubsubFamily', 'Card', 'Date', 'Author', 'Licence'}
+        in_file = set(m.export_report(m.read_export(m.XML))['attributes_in_blocks'])
+        self.assertEqual((in_file - served_type, served_type - in_file), ({'Pk'}, {'Order'}))
+        header, rows = plan_table(text, '## 8. Ce qu\'il faut mesurer avant (W2-34), et les refus possibles')
+        expected = {row[0]: row[1] for row in rows}
+        self.assertEqual((expected['`content_type.export_elements_absent_from_type`'],
+                          expected['`content_type.type_attributes_absent_from_export`'],
+                          expected['Attribut `Pk` (`content_type.attributes`)']),
+                         ('`[]`', "`['Order']`", 'type `String`'))
+        conditions = text.split('## 10. Conditions à réunir avant tout import')[1].split('\n## ')[0]
+        self.assertIn('**Le type `Fallacy` déclare `Pk`** (W2-70', conditions)
+
+        # The size of this file: the plan said 31 cases and 17 mutants while there were 35 and 20.
+        cases = unittest.TestLoader().loadTestsFromModule(sys.modules[__name__]).countTestCases()
+        for sentence in ('%d cas sur une base SQLite fictive' % cases,
+                         'ses %d cas et ses %d mutants' % (cases, len(MUTANTS)),
+                         '`--self-test` applique %d mutants' % len(MUTANTS)):
+            self.assertIn(sentence, text)
+        self.assertIn('(P23-60, #136): %d cases' % cases, __doc__)
 
     def test_26_self_test_exit_codes(self):
         """The process itself: 0 when every mutant is killed, 1 when one survives."""
