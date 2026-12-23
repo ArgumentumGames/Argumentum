@@ -1210,6 +1210,73 @@ jobs:
         # Banc hors ligne de tools/2654-rewrap-mindmap-wrappers.py (re-enveloppe des 34 pages des cartes mentales depuis les gabarits, sans FreeMind, grain P24-135, #2654), std-lib, hors ligne : sur l'arbre committe, les 34 pages doivent egaler octet pour octet ce que produisent le gabarit et le SVG committes (2 verifications) ; sur un arbre synthetique, 8 verifications et 6 mutants. Un gabarit modifie sans re-enveloppe met le job en rouge.
         run: python -I tools/test_2654-rewrap-mindmap-wrappers.py
 
+  t4-releve-propositions-votes-bench:
+    name: Propositions and votes releve bench (#2579, T4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Propositions and votes releve bench (#2579, T4)
+        # Banc hors ligne de tools/2579-releve-propositions-votes.py (#2579, T4 du plan P24-114) : std-lib seule, aucune base reelle, aucun reseau. Le jeu fictif est une base SQLite en memoire, jouee par les requetes TELLES QUE l outil les imprime (porte des colonnes et garde des instructions P23-69 traversees).
+        # Chaque verification est jouee sur l outil sain (VERT attendu) puis sur une version mutee de la ligne qu elle regarde (ROUGE attendu) : un mutant qui SURVIT est NOMME (ligne FAIL mutant ... : SURVIT a ...) et met le banc a 1. Un mutant n est credite tue que par une verification verte sur l outil sain.
+        # Bout a bout (Fini quand 2 et 3 de #2579) : jeu fictif, puis export, puis tools/2457-p24-78-proposition-pr.py en essai a blanc sur les CSV reels du depot (sortie 0, empreintes des 4 CSV inchangees), puis load_proposals et plan sur le fichier produit.
+        # Commande de la fiche docs/dnn/2457-2579-releve-propositions-votes-2026-12-20.md : -X utf8 (sortie en UTF-8 quel que soit l hote), -I (mode isole). Mesure Windows du 20/12 (Python 3.13.16) : BANC: 45/45 assertions OK, 6 verifications, mutants tues 37/37, non distinguables sur cet hote : 0 ; BOUT A BOUT: PASS.
+        # Mesure Linux du 20/12 (Ubuntu 24.04 sous WSL, Python 3.12.3) : meme ligne. Aucun mutant de ce banc ne depend de l hote (les deux mutants de fin de ligne portent sur l APPEL d ouverture du fichier de sortie, pas sur os.linesep) : la ligne de bilan porte donc 0 non distinguable, et le pas suivant l EXIGE.
+        run: |
+          python --version
+          python -X utf8 -I tools/test_2579-releve-propositions-votes.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+
+      - name: Releve bench summary, pinned (#2579, T4)
+        # Ce pas lit le BILAN du banc, jamais un compte recopie par le banc :
+        #   - la ligne existe et a la forme attendue, tous les couples joues sont OK, le bout a bout est PASS, aucune ligne FAIL ni INFO (le code 0 du pas precedent le dit ; ici il est NOMME) ;
+        #   - PLANCHERS, pas de comptes : au moins 6 verifications, au moins 37 mutants declares dont 37 tues. Un mutant ou une verification AJOUTE au banc ne rougit pas ce job ; un banc qui s effondre, si ;
+        #   - EXACTEMENT 0 non distinguable : la voie d un vert silencieux n existe pas dans ce banc, le pas ne l ouvre pas.
+        shell: bash
+        run: |
+          ligne=$(grep '^BANC: ' banc.log || true)
+          echo "${ligne:-ABSENT : le banc n a pas ecrit sa ligne de bilan}"
+          test -n "$ligne"
+          re='^BANC: ([0-9]+)/([0-9]+) assertions OK [|] ([0-9]+) verifications [|] mutants tues ([0-9]+)/([0-9]+) [|] non distinguables sur cet hote : ([0-9]+)$'
+          [[ "$ligne" =~ $re ]] || { echo "FORME INATTENDUE du bilan"; exit 1; }
+          echo "couples OK ${BASH_REMATCH[1]}/${BASH_REMATCH[2]} | verifications ${BASH_REMATCH[3]} (plancher 6) | mutants declares ${BASH_REMATCH[5]} (plancher 37), tues ${BASH_REMATCH[4]} (plancher 37) | non distinguables ${BASH_REMATCH[6]} (exactement 0)"
+          test "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}"
+          test "${BASH_REMATCH[3]}" -ge 6
+          test "${BASH_REMATCH[5]}" -ge 37
+          test "${BASH_REMATCH[4]}" -ge 37
+          test "${BASH_REMATCH[6]}" -eq 0
+          grep -q '^BOUT A BOUT: PASS' banc.log
+          test "$(grep -c '^FAIL ' banc.log)" -eq 0
+          test "$(grep -c '^INFO mutant ' banc.log)" -eq 0
+
+      - name: Inverse control (#2579, T4) - a surviving mutant must turn the bench red
+        # Le temoin du cablage : le job rougit-il si un mutant SURVIT ? Le banc est JOUE depuis une copie affaiblie, hors du depot (source lue sur stdin ; sa premiere ligne fixe __file__ sur le vrai banc, pour que ses chemins resolvent vers tools/ et les CSV reels) : la verification export_sain est privee de son seul regard sur proposal_id. L outil sain reste vert, le mutant trace-off SURVIT. Le banc doit le NOMMER, sortir 1, nommer un seul survivant, et garder le bout a bout vert : la seule rougeur est le survivant. Un banc affaibli qui reste vert rend CE pas rouge : le chemin rouge est joue sur l hote de la CI a chaque tir, pas suppose depuis la lecture du code de sortie.
+        # L ancre de l affaiblissement est exigee UNE FOIS dans la copie : une ancre qui a bouge ne laisse pas un temoin vert.
+        shell: bash
+        run: |
+          d=$(mktemp -d)
+          banc="$PWD/tools/test_2579-releve-propositions-votes.py"
+          python -X utf8 -I - "$banc" "$d/banc-affaibli.py" <<'PY'
+          import sys
+          source, sortie = sys.argv[1], sys.argv[2]
+          src = open(source, encoding="utf-8").read()
+          aiguille = '    assert l1["proposal_id"] == "11111111-1111-4111-8111-000000000001", l1'
+          n = src.count(aiguille)
+          assert n == 1, "ancre de l affaiblissement attendue une fois, lue %d fois" % n
+          src = "__file__ = %r\n" % source + src.replace(aiguille, "    assert True, l1")
+          open(sortie, "w", encoding="utf-8", newline="\n").write(src)
+          print("copie du banc affaiblie : export_sain ne regarde plus proposal_id")
+          PY
+          rc=0; python -X utf8 -I - < "$d/banc-affaibli.py" > rouge.log 2>&1 || rc=$?
+          grep -n -e '^FAIL' -e '^BANC' -e '^BOUT A BOUT' rouge.log
+          echo "banc affaibli : exit=$rc (attendu 1)"
+          test $rc -eq 1
+          grep -q '^FAIL mutant trace-off : SURVIT a export_sain' rouge.log
+          test "$(grep -c '^FAIL mutant .* : SURVIT a ' rouge.log)" -eq 1
+          grep -q '^BOUT A BOUT: PASS' rouge.log
+
 # --- slots dc-df ---
 # --- slots e0-e3 ---
 # --- slots e4-e7 ---
