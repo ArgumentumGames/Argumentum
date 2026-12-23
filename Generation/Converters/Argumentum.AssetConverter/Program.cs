@@ -43,6 +43,15 @@ namespace Argumentum.AssetConverter
 
 				Logger.LogExplanations("You can control most things that the application does through a large configuration file. \nDefault configuration has pretty much everything enabled for generation, which should take a little north of 1h.");
 
+				// #134 (P23-102): an argument no run would read is refused HERE. Below, a first argument
+				// that matches no sub-command falls through to the full generation, option or not.
+				if (!CommandLineVocabulary.TryAccept(args, out var commandLineError))
+				{
+					Logger.Log(commandLineError, MessageType.Problem);
+					Environment.ExitCode = 1; // #1609: a run that failed must EXIT non-zero.
+					return;
+				}
+
 				// Vérifier si des arguments de ligne de commande sont fournis
 				if (args.Length > 0)
 				{
@@ -659,7 +668,7 @@ namespace Argumentum.AssetConverter
 
 				// #134 (P23-89): the harvest parallelism is read BEFORE the configuration file, so a
 				// malformed --harvest-parallelism stops the run before any file is written or any
-				// harvest starts. The sub-commands above return earlier; none of them reads this option.
+				// harvest starts. The sub-commands above return earlier; the option is refused after them.
 				if (!HarvestParallelismArgument.TryParse(args, out var harvestParallelism, out var harvestParallelismError))
 				{
 					Logger.Log(harvestParallelismError, MessageType.Problem);

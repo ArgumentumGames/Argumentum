@@ -16,8 +16,9 @@ namespace Argumentum.AssetConverter
     /// <see cref="OptionName"/> makes that a command-line decision, with the defaults unchanged.
     ///
     /// Grammar: <c>--harvest-parallelism &lt;card sets&gt; &lt;languages&gt;</c>, both whole numbers
-    /// &gt;= 1, on the normal pipeline run only (the sub-commands of <c>Program.Main</c> return before
-    /// the option is read, and none of them harvests). Anything the grammar does not accept —
+    /// &gt;= 1, on the normal pipeline run only (no sub-command of <c>Program.Main</c> harvests:
+    /// <see cref="CommandLineVocabulary"/> refuses the option after them, and any misspelling of its
+    /// name on the normal run). Anything the grammar does not accept —
     /// missing or extra operand, non-digit, zero, glued spelling <c>--harvest-parallelism=1</c>,
     /// repeated option — fails closed: <see cref="TryParse"/> reports the defect and <c>Program</c>
     /// stops the run with exit code 1 before any configuration file is written. A silent fall-back
