@@ -281,7 +281,7 @@ Chaque test d'intégration suivra donc ce modèle :
         -   Définit un `CardSetDocument` qui pointe vers les images PNG du répertoire `TestOutput/PdfOnlyTest/`.
         -   Désactive les modes `WebBasedImageGeneration` et `Mindmapper`.
 2.  **Action :**
-    *   Lancer `dotnet run --project "Generation/Converters/Argumentum.AssetConverter/Argumentum.AssetConverter.csproj" --config "TestOutput/PdfOnlyTest/AssetConverterConfig.test.json"`.
+    *   Lancer `dotnet run --project "Generation/Converters/Argumentum.AssetConverter/Argumentum.AssetConverter.csproj" --config "TestOutput/PdfOnlyTest/AssetConverterConfig.test.json"`. *(Projet de test, jamais réalisé : le convertisseur n'a pas d'option `--config`. Jusqu'au 23/12/2026 il l'ignorait et lançait la génération complète ; il la refuse désormais, code de sortie 1.)*
 3.  **Assertion :**
     *   Vérifier que `TestOutput/PdfOnlyTest/MyDocument.pdf` a été créé et n'est pas vide.
     *   Utiliser le `PdfAuditor` pour valider que le PDF contient les images attendues et que leur ordre est correct.
