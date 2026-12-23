@@ -79,7 +79,12 @@ def expected_faces(repo: Path) -> int:
         return sum(1 for r in csv.DictReader(f) if (r.get("carte") or "").strip())
 
 
-FACE_RE = re.compile(r"^argumentum_fallacies_(?P<rest>.+)_face\.png$")
+# Nom d'une carte des deux jeux carrés : « argumentum_fallacies_<path>..<nom>.png ».
+# Le convertisseur n'ajoute « _face » que si le document a un dos (ImageFileGenerator.cs,
+# ``if (!configDocument.NoBack)``) : c'est le cas du Tarot, pas de ces deux jeux. Un nom en
+# « _face » est donc une image d'un autre jeu, et il est refusé. (Aucun nom de carte ne finit
+# par « face » dans les 8 langues.)
+FACE_RE = re.compile(r"^argumentum_fallacies_(?P<rest>.+)(?<!_face)\.png$")
 
 
 def sha256_file(p: Path) -> str:
@@ -138,7 +143,7 @@ def _annotate(rest: str, full_map) -> str:
 def match_faces(deck: dict, face_names: list, full_map=None, want_slug: dict = None):
     """Joint les noms de fichiers aux codes ``path`` du deck (plus long préfixe ``..``).
 
-    Format mesuré : ``argumentum_fallacies_<path>..<slug>_face.png`` (double point).
+    Format mesuré : ``argumentum_fallacies_<path>..<slug>.png`` (double point).
     Retourne (matched, extra, missing, collisions) — extra = [(nom, annotation PK)] ;
     collisions indécidables = le fichier doit rougir, jamais deviner.
     """
@@ -388,10 +393,10 @@ _DECK_CSV = ("pk,path,carte,text_fr,text_en\n"
              "96,1.2.2,,,\n"
              "108,1.2.2.4,1,Appel à la nature,Appeal to nature\n"
              "200,1.3,1,Faux dilemme,False dilemma\n")
-_FACES = ["argumentum_fallacies_1.2..préjugé_face.png",
-          "argumentum_fallacies_1.2.2.4..appel_à_la_nature_face.png",
-          "argumentum_fallacies_1.3..faux_dilemme_face.png"]
-_HORS_DECK = "argumentum_fallacies_1.2.2..appel_à_la_nature_face.png"
+_FACES = ["argumentum_fallacies_1.2..préjugé.png",
+          "argumentum_fallacies_1.2.2.4..appel_à_la_nature.png",
+          "argumentum_fallacies_1.3..faux_dilemme.png"]
+_HORS_DECK = "argumentum_fallacies_1.2.2..appel_à_la_nature.png"
 
 
 def _corpus(root: Path, langs: list[str]) -> tuple[Path, Path]:
@@ -454,6 +459,11 @@ def self_test() -> int:
         (d / _FACES[2]).unlink()
         (d / _HORS_DECK).write_bytes(_png(12, 12))
 
+    # une face Tarot remise au carré garde son nom : c'est lui qui la dénonce, à compte égal
+    def tarot_name(tree: Path, repo: Path) -> None:
+        d = tree / "fr" / CARDS_DIR
+        (d / _FACES[2]).rename(d / _FACES[2].replace(".png", "_face.png"))
+
     case("sain", lambda t, r: None, [])
     case("SVG manquant",
          lambda t, r: (r / "Cards/Fallacies/Mindmaps/fr/Fallacies_fr.links.svg").unlink(),
@@ -465,6 +475,9 @@ def self_test() -> int:
     case("dos ou planche dans le dossier",
          lambda t, r: (t / "fr" / CARDS_DIR / "card_001.png").write_bytes(_png(12, 12)),
          ["4 faces != 3", "nom hors du motif des faces : card_001.png"])
+    case("nom d'un autre jeu, compte juste", tarot_name,
+         ["nom hors du motif des faces : argumentum_fallacies_1.3..faux_dilemme_face.png",
+          "sans PNG : 1.3"])
     # le défaut du 23/12 : des faces Tarot (portrait) à la place des cartes carrées
     case("faces portrait (grand jeu)", portrait(CARDS_DIR), [f"{CARDS_DIR} : 3 PNG non carrés"])
     case("faces portrait (jeu léger)", portrait(LIGHT_DIR), [f"{LIGHT_DIR} : 3 PNG non carrés"])
@@ -505,7 +518,7 @@ def self_test() -> int:
         print(f"SELF-TEST FAIL — {f}")
     if fails:
         return 1
-    print("SELF-TEST PASS — neuf défauts plantés un à un, chacun signalé dans sa langue et "
+    print("SELF-TEST PASS — dix défauts plantés un à un, chacun signalé dans sa langue et "
           "son jeu ; corpus sain muet ; build_zips() : zips complets, chacun de son jeu")
     return 0
 

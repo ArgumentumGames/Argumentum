@@ -96,9 +96,9 @@ Nov 5) — what the page offers today keeps its nature, updated and declined ove
 | **Print & Play** | 4 P&P PDFs per language (standard + Light) | 204.7..217.3 MB | `Argumentum_{Tarot,Poker}Cards_Print.Play[_Light]_A4_<lang>.pdf` |
 | **A0 poster** | poster of the 175 fallacies | 22.6..28.1 MB | `Argumentum_Fallacies_Web_A0_<lang>.pdf` (replaces the old French-only zip) |
 | **A4 sheets** | A4 poster + thumbnail sheet | 22.0..29.0 MB | `Argumentum_Fallacies_Web_{A4,Thumbnails_A4}_<lang>.pdf` |
-| **Digital cards** | 175 PNG cards per language | `[PLACEHOLDER — measure at packaging]` | `Argumentum_Cards_PNG_<lang>.zip` (built at tag, attached to the release) |
-| **Light cards** | 175 light-density PNGs | `[PLACEHOLDER — to measure]` | `Argumentum_Cards_PNG_light_<lang>.zip` **if** the release tree carries that density; otherwise the package disappears, replaced by the `Argumentum_Fallacies_Web_Thumbnails_A4_<lang>.pdf` sheet |
-| **Mind maps** | Fallacies + Virtues SVGs per language | `[PLACEHOLDER — measure at packaging (repo SVGs)]` | `Argumentum_MindMaps_<lang>.zip` + link to the site page displaying them |
+| **Digital cards** | 175 square cards per language, 779-pixel PNGs | 19.2..24.1 MB MEASURED Dec 23 | `Argumentum_Cards_PNG_<lang>.zip` (built at tag, attached to the release) |
+| **Light cards** | the same 175 cards as 590-pixel PNGs; the archive is **not lighter** than the other one, only the pictures are smaller | 22.3..23.8 MB MEASURED Dec 23 | `Argumentum_Cards_PNG_light_<lang>.zip` |
+| **Mind maps** | Fallacies + Virtues SVGs per language | 0.8..3.2 MB MEASURED Dec 23 | `Argumentum_MindMaps_<lang>.zip` + link to the site page displaying them |
 | **Ontology — fallacies** | OWL of the 175 fallacies (SKOS + AIF), **served by the site** | `[PLACEHOLDER — size to measure]` | `/argumentum_fallacies.owl` (site root) |
 | **Ontology — virtues** | OWL of the virtues (SKOS + AIF), **served by the site** | `[PLACEHOLDER — size to measure]` | `/argumentum_virtues.owl` (site root) |
 
