@@ -32,9 +32,12 @@ puis tous ensemble en un seul lot par jeu. Les CSV de l'arbre sont LUS, jamais e
 population est mesuree par le module `csv` de la bibliotheque, qui n'est pas le lecteur de
 l'outil. Un jeu dont la colonne de cle n'est pas dans l'en-tete est nomme NON REJOUABLE :
 l'outil n'y adresse aucun enregistrement, il n'y a rien a rejouer. `Scenarii` se cle sur
-`guid`, sa derniere colonne (P24-122, #2581) : depuis P24-139, le corpus reel est rejoue sur
-les quatre jeux et 0 jeu n'est non rejouable. La population a ses temoins dans la suite
-(`RejeuQuatreJeux` : un jeu fictif par jeu que le corpus reel n'a pas, et le retrait d'un jeu).
+`guid`, sa derniere colonne (P24-122, #2581) : depuis P24-139 le jeu est addressable, et aucun
+des quatre jeux n'est nomme NON REJOUABLE sur le corpus reel. Le rejeu n'y propose rien : ce
+jeu n'a aucun enregistrement de plusieurs lignes physiques (0 proposition). La cle `guid` sur
+du reel est tenue par l'enregistrement epingle de `CleScenarii`. La population a ses temoins
+dans la suite (`RejeuQuatreJeux` : un jeu fictif par jeu que le corpus reel n'a pas, et le
+retrait d'un jeu).
 """
 
 import concurrent.futures
@@ -1298,9 +1301,12 @@ class VerdictConditions(Base):
     La ligne du verdict est `VERT` si `rouges == 0 and lots_rouges == 0 and inchanges` ; un
     jeu non joue (`None`) coupe plus haut, avant le verdict. Ces branches n'avaient aucun cas
     qui les allume SEULES : neutralisees une a une dans la suite, elles restaient VERTES
-    (trois survivants mesures par la lecture du merger de #2651, 2026-12-22). Un cas par
-    condition, chacun avec son CONTROLE POSITIF : le meme appel, la condition eteinte, rend
-    VERT et rc 0. Sans ce controle, un verdict qui rougirait toujours passerait pour temoin.
+    (trois survivants mesures par la lecture du merger de #2651, 2026-12-22). `rouges` etait
+    le quatrieme terme sans cas (revue NanoClaw de #2679, P3-1, 2026-12-22) : `rouges += 0`
+    traversait la suite entiere, et tout le CI — la batterie mute l'outil, pas la suite, et le
+    corpus reel ne produit aucun rouge. Un cas par condition, chacun avec son CONTROLE
+    POSITIF : le meme appel, la condition eteinte, rend VERT et rc 0. Sans ce controle, un
+    verdict qui rougirait toujours passerait pour temoin.
     """
 
     def setUp(self):
@@ -1334,6 +1340,24 @@ class VerdictConditions(Base):
         self.assertEqual(rc, 0, out)
         self.assertIn("REJEU CORPUS : VERT — ", out)
 
+    def test_proposition_rouge_rend_le_verdict_rouge(self):
+        """`rouges` seul : une proposition sur deux refusee, aucun lot rouge, CSV de l'arbre
+        intact. Le corpus reel ne produit aucun rouge et la batterie mute l'outil, pas la
+        suite : sans ce cas, `rouges += 0` traversait tout le CI (revue NanoClaw de #2679,
+        P3-1)."""
+        rc, out = self._rejeu(lambda d, racine=None: (2, 1, True, 1), ["Fallacies"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("REJEU CORPUS : ROUGE — 2 propositions, 1 ecrites, 1 comptes egaux au "
+                      "numstat de git", out)
+        self.assertIn("CSV de l'arbre inchanges", out)
+        self.assertNotIn("ROUGE(s)", out)
+        self.assertNotIn("REJEU CORPUS : VERT", out)
+        # Controle positif : le meme jeu, les deux propositions ecrites -> VERT, rc 0.
+        rc, out = self._rejeu(lambda d, racine=None: (2, 0, True, 1), ["Fallacies"])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("REJEU CORPUS : VERT — 2 propositions, 2 ecrites, 2 comptes egaux au "
+                      "numstat de git", out)
+
     def test_lot_rouge_rend_le_verdict_rouge(self):
         """`lots_rouges` seul : un lot rouge, aucun rouge unitaire, CSV de l'arbre intact."""
         rc, out = self._rejeu(lambda d, racine=None: (2, 0, False, 1), ["Fallacies"])
@@ -1366,10 +1390,20 @@ class VerdictConditions(Base):
         self.assertIn("REJEU CORPUS : VERT — ", out)
         self.assertIn("CSV de l'arbre inchanges", out)
 
-    # Les trois mutations de la SUITE qui neutralisent chacune une condition du verdict. Les
-    # ancres sont ecrites en DEUX morceaux : entieres, elles se trouveraient aussi dans cette
-    # liste-ci, et la garde d'unicite en lirait deux.
+    # Les mutations de la SUITE qui neutralisent une condition du verdict : une par condition,
+    # deux pour `rouges` (la clause du verdict et le compteur qui l'alimente — ce dernier est
+    # celui qui traversait tout le CI, revue NanoClaw de #2679, P3-1). Les ancres sont ecrites
+    # en DEUX morceaux : entieres, elles se trouveraient aussi dans cette liste-ci, et la garde
+    # d'unicite en lirait deux.
     MUTATIONS = [
+        ("rouges retire du verdict",
+         'verdict = "VERT" if (rouges == 0 and lots_rouges == 0' + ' and inchanges) else '
+         '"ROUGE"',
+         'verdict = "VERT" if (lots_rouges == 0 and inchanges) else "ROUGE"',
+         "test_proposition_rouge_rend_le_verdict_rouge"),
+        ("compteur de rouges muet",
+         "rouges += " + "r[1]", "rouges += 0",
+         "test_proposition_rouge_rend_le_verdict_rouge"),
         ("non_joues neutralise",
          "if non_joues" + ":", "if False:",
          "test_jeu_non_joue_rend_le_verdict_rouge"),
@@ -1386,7 +1420,7 @@ class VerdictConditions(Base):
     ]
 
     def test_temoin_chaque_condition_du_verdict_a_un_cas_qui_la_tue(self):
-        """Le temoin inverse des trois conditions : dans une copie de la suite ou UNE condition
+        """Le temoin inverse des quatre conditions : dans une copie de la suite ou UNE condition
         du verdict est neutralisee, le cas qui la garde doit rougir.
 
         Sans cette preuve, un cas qui ne distinguerait pas la condition de son controle positif

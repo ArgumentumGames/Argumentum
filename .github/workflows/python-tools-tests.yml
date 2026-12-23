@@ -536,7 +536,7 @@
 #        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
 #        Cable par P23-72 (#135). Mode isole (`-I`).
 #        Condition d execution documentee dans la docstring du fichier.
-#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 61 cas + 29 mutants
+#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 62 cas + 29 mutants
 #        + un rejeu du corpus reel (`--corpus`), `git` sur le chemin de recherche, aucun
 #        artefact. Prend l outil « proposition -> PR » (#2457, P24-78,
 #        tools/2457-p24-78-proposition-pr.py) par la LIGNE DE COMMANDE : code de sortie,
@@ -595,25 +595,29 @@
 #        ligne EN UN SEUL lot, ou son compte doit etre celui de git ET la somme des comptes par
 #        enregistrement ; l empreinte de chaque CSV de l arbre est comparee avant et apres. Un
 #        jeu dont la colonne de cle n est pas dans l en-tete est nomme NON REJOUABLE (mesure :
-#        depuis P24-139 le corpus reel rejoue les quatre jeux, 0 jeu non rejouable -- Scenarii
-#        se cle sur `guid`, sa derniere colonne, P24-122/#2581 ; la branche a son cas fictif
-#        `test_jeu_sans_colonne_de_cle_est_nomme_non_rejouable`) : il est compte sur la ligne du
-#        verdict. La population n est pas epinglee : elle suit le corpus, le verdict seul l
+#        depuis P24-139 aucun des quatre jeux ne l est sur le corpus reel -- Scenarii se cle sur
+#        `guid`, sa derniere colonne, P24-122/#2581 ; le jeu est desormais addressable, mais son
+#        rejeu propose 0 proposition : il n a aucun enregistrement multi-lignes, et la cle
+#        `guid` sur du reel est tenue par l enregistrement epingle de `CleScenarii` ; la branche
+#        a son cas fictif `test_jeu_sans_colonne_de_cle_est_nomme_non_rejouable`) : il est
+#        compte sur la ligne du verdict. La population n est pas epinglee : elle suit le corpus, le verdict seul l
 #        est. Trois cas la gardent (`RejeuQuatreJeux`) : l ordre et la liste des quatre jeux
 #        (noms ecrits dans le cas, jamais lus de la constante), un jeu FICTIF par jeu ou le
 #        corpus reel ne compte aucun enregistrement multi-lignes (mesure du 2026-12-20 : 0 sur
 #        223 dans Virtues, 0 sur 167 dans Scenarii -- sans jeu fictif, le retrait de l un des
 #        deux de la population ne rougissait rien), et le temoin inverse : dans une copie de
 #        la suite ou la population perd un jeu, les deux cas rougissent et nomment le jeu.
-#        Depuis P24-139 (#2651) : la cle de `Scenarii` dans l outil est `guid` (sa derniere
+#        Depuis P24-139 (#2679) : la cle de `Scenarii` dans l outil est `guid` (sa derniere
 #        colonne, P24-122/#2581) et non plus `ScenarioGuid`, le nom de la cle du modele et de
 #        l export -- le jeu fictif porte la forme reelle, `guid` en derniere colonne, et un
 #        cas lit l enregistrement REEL 1.1.1 (guid e4d93cfd-..., temoin de P24-122) sur copie ;
-#        le rejeu du corpus reel ne compte plus aucun jeu non rejouable. Les conditions du
+#        le rejeu du corpus reel ne nomme plus aucun jeu non rejouable. Les conditions du
 #        verdict final ont chacune un cas, avec son controle positif : un jeu non joue
-#        (`non_joues`), un lot rouge (`lots_rouges`), un CSV de l arbre modifie (`inchanges`) ;
-#        un temoin neutralise chacune des trois dans une copie de la suite et exige que son
-#        cas rougisse (trois mutants survivants de la lecture du merger de #2651).
+#        (`non_joues`), une proposition rouge (`rouges == 0`), un lot rouge (`lots_rouges`), un
+#        CSV de l arbre modifie (`inchanges`) ; un temoin neutralise chacune dans une copie de
+#        la suite et exige que son cas rougisse (trois mutants survivants de la lecture du
+#        merger de #2651 ; et `rouges += 0`, qui traversait la suite entiere et la batterie --
+#        revue NanoClaw de #2679, P3-1).
 #        Les cas couteux se sautent sous la batterie (la suite y est rejouee 29 fois) : les
 #        deux du rejeu fictif, le cas de l enregistrement reel et le temoin des conditions.
 #        L etape `--mutants` applique vingt-neuf mutants a une COPIE de l outil HORS de tout depot
@@ -861,12 +865,16 @@ jobs:
     # Le 2026-12-22 (P24-139, 61 cas) : six cas de plus (la cle `guid` de Scenarii, l
     # enregistrement reel adresse par son guid sur copie, et les conditions du verdict final
     # avec leur temoin) ; suite 39,9 s sous Windows, 29 mutants.
+    # Le 2026-12-23 (revue NanoClaw de #2679, P3-1, 62 cas) : un cas de plus (une proposition
+    # rouge, `rouges == 0`, et son controle positif ; 0,02 s, joue aussi sous la batterie) ;
+    # suite 61,5 s, rejeu du corpus 117 s (VERT, 81 propositions), batterie 589 s (29 tues),
+    # sous Windows.
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Proposition -> PR contract (#2457, P24-78)
-        # 61 cas std-lib, hors ligne ; 29 mutants joues par --mutants (etape suivante) ; rejeu
+        # 62 cas std-lib, hors ligne ; 29 mutants joues par --mutants (etape suivante) ; rejeu
         # du corpus reel par --corpus (etape d apres). Aucun CSV de donnees n'est ecrit : la
         # suite travaille sur des copies jetables, chacune versionnee dans un depot git jete --
         # `git diff --numstat` dit le compte que l outil annonce (#2578).
@@ -910,10 +918,11 @@ jobs:
         # git jete, et le compte annonce par l outil doit etre celui de `git diff --numstat` ;
         # puis, par jeu, toutes les propositions qui ajoutent des fins de ligne partent EN UN
         # SEUL lot, dont le compte doit aussi etre la somme des comptes par enregistrement. Un
-        # jeu sans colonne de cle dans l en-tete est nomme NON REJOUABLE : depuis P24-139 le
-        # corpus reel rejoue les quatre jeux, 0 jeu non rejouable (Scenarii se cle sur `guid`,
-        # sa derniere colonne). La population n est pas epinglee (elle suit le corpus) : le
-        # verdict seul l est.
+        # jeu sans colonne de cle dans l en-tete est nomme NON REJOUABLE : depuis P24-139 aucun
+        # des quatre jeux ne l est (Scenarii se cle sur `guid`, sa derniere colonne) -- le jeu
+        # est addressable, mais son rejeu propose 0 proposition : il n a aucun enregistrement
+        # multi-lignes ; la cle `guid` sur du reel est tenue par `CleScenarii`. La population n
+        # est pas epinglee (elle suit le corpus) : le verdict seul l est.
         shell: bash
         run: |
           rc=0
