@@ -10,7 +10,8 @@ Périmètre mesuré
 ----------------
 Le corps de l'article : tout ce qui précède le séparateur `\\n---\\n`. Le
 paragraphe `*Sources…*` est donc exclu par construction. Sont exclus en plus :
-la ligne de légende `*Illustration…*`, les blocs de code clôturés, et les cibles
+la légende (la ligne tout en italique qui suit l’image de tête ; `*Illustration…*` dans
+les révisions d’avant P24-137), les blocs de code clôturés, et les cibles
 de liens markdown `](…)` (une URL, un hash de commit dans une URL).
 
 Un « chiffre » est un jeton numérique tel qu'un lecteur le voit : les groupes de
@@ -50,9 +51,23 @@ HASH = re.compile(r"\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
 NUM = re.compile(r"\d{1,3}(?:" + SEP + r"\d{3})+(?!\d)|\d+")
 
 
+def legende_de(lines):
+    """Rang de la ligne de légende : la première ligne non vide après l’image de tête, si elle
+    est tout en italique. None sinon — un paragraphe ordinaire n’est jamais écarté."""
+    for i, line in enumerate(lines):
+        if line.startswith("!["):
+            for j in range(i + 1, len(lines)):
+                if lines[j].strip():
+                    l = lines[j].strip()
+                    return j if re.fullmatch(r"\*[^*].*[^*]\*", l) else None
+            return None
+    return None
+
+
 def body_of(text):
-    body = text.split("\n---\n")[0]
-    body = "\n".join(l for l in body.splitlines() if not l.startswith("*Illustration"))
+    lines = text.split("\n---\n")[0].splitlines()
+    leg = legende_de(lines)
+    body = "\n".join(l for i, l in enumerate(lines) if i != leg)
     body = re.sub(r"```.*?```", "", body, flags=re.S)
     body = re.sub(r"\]\([^)]*\)", "]", body)
     return body
@@ -108,11 +123,13 @@ def listing(pairs):
     for name, text in pairs:
         print("\n#### " + name)
         in_fence = False
-        for i, line in enumerate(text.split("\n---\n")[0].split("\n"), 1):
+        lines = text.split("\n---\n")[0].split("\n")
+        leg = legende_de(lines)
+        for i, line in enumerate(lines, 1):
             if line.lstrip().startswith("```"):
                 in_fence = not in_fence
                 continue
-            if in_fence or line.startswith("*Illustration"):
+            if in_fence or i - 1 == leg:
                 continue
             clean = HASH.sub(" ", re.sub(r"\]\([^)]*\)", "]", line))
             for m in NUM.finditer(clean):
@@ -127,6 +144,10 @@ CASES = [
     ("20 mars 2020", 2), ("167 × 175", 2),
     ("1 064 nœuds sur 1 408", 2), ("7.3.1.2", 4),
     ("LGPL-3.0", 2), ("167 et 175", 2), ("123", 1),
+    # la légende : écartée sous ses deux formes ; un paragraphe ordinaire après l’image, compté
+    ("![x](y)\n\n*Illustration : commit 12.*\n\nCorps 34.", 1),
+    ("![x](y)\n\n*Tirée du carnet 05.*\n\nCorps 34.", 1),
+    ("![x](y)\n\nParagraphe 12.\n\nCorps 34.", 2),
 ]
 
 

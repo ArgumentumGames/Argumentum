@@ -14,7 +14,11 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``eb0800b4a1db0a1f``,
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``aed105acc5a2c07c``,
+    état du 23/12 : P24-137 (#2471) réécrit 84 cellules, toutes en rangées CONSERVÉES : la
+    légende des 8 articles dans les 8 langues, l'article 8 révisé par #2663 (`Title`, `Teaser`,
+    `Image`, `Content`), l'image de l'article 6 et deux ligatures (-2 947 octets sur le registre,
+    679 rangées inchangées ; la sortie suit de -2 947) ; avant : ``eb0800b4a1db0a1f``,
     état du 18/12 : P24-112 (#2472) remplace les 105 cellules des 7 colonnes hors `fr`
     (15 clés × 7 langues) par la sortie de la chaîne de #2182, vérifiée cellule par cellule
     puis contre-relue (+16 480 octets sur le registre, 679 rangées inchangées ; les 105
@@ -66,10 +70,12 @@ Auto-checks (each one a STOP, exit non nul) :
     garde est ce qui refuse les liens de pré-release des 3 entités si leur ``|Link`` entrait ;
   - l'aller-retour du parse est identique.
 
-Empreinte de sortie attendue (entrée de P24-112, 18/12 ; dérivation de P24-109, 10/12) :
-  sha256 = 02bef4584974a376e47fd88a25ba8109dcfd7bf5087eb00e7098cb42fe90a2f2 (1 192 822 octets),
-  679 -> 3 -> 676, sur l'entrée ``eb0800b4…`` (1 195 433 octets — l'entrée a bougé le 18/12
-  par P24-112, #2472 : les 105 traductions des six pages dans les 7 langues hors fr
+Empreinte de sortie attendue (entrée de P24-137, 23/12 ; dérivation de P24-109, 10/12) :
+  sha256 = 8b97c652e5e303cdfa6e29c6958571002074b0db2f38cce5bc6177b8706aee15 (1 189 875 octets),
+  679 -> 3 -> 676, sur l'entrée ``aed105ac…`` (1 192 486 octets — l'entrée a bougé le 23/12
+  par P24-137, #2471 : 84 cellules de texte, le tout en rangées conservées) ; sur l'entrée
+  ``eb0800b4…`` de P24-112 (1 195 433 octets), même outil : ``02bef458…``, 1 192 822 octets
+  (l'entrée avait bougé le 18/12 par P24-112, #2472 : les 105 traductions des six pages dans les 7 langues hors fr
   (15 clés × 7 langues), le tout en rangées conservées ; sur l'entrée ``ba68f79b…`` de la
   passe 2 de P24-120 (1 178 953 octets — l'entrée avait bougé le 16/12
   par la passe 2 de P24-120, #2471 : les 21 traductions de l'article 8 remplacées et la
@@ -220,7 +226,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == 'eb0800b4a1db0a1f', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == 'aed105acc5a2c07c', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]

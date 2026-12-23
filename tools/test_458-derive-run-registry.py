@@ -121,12 +121,14 @@ HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE / "458-derive-run-registry.py"
 REGISTRY = HERE.parent / "docs" / "dnn-localization" / "eav-content.csv"
 
-OFFICIAL_IN = "eb0800b4a1db0a1f"
-EXPECTED_OUT_SHA = "02bef4584974a376e47fd88a25ba8109dcfd7bf5087eb00e7098cb42fe90a2f2"
-EXPECTED_OUT_BYTES = 1192822
+OFFICIAL_IN = "aed105acc5a2c07c"
+EXPECTED_OUT_SHA = "8b97c652e5e303cdfa6e29c6958571002074b0db2f38cce5bc6177b8706aee15"
+EXPECTED_OUT_BYTES = 1189875
 # La dérivée d'avant P24-109, reconstruite dans ce test sans passer par l'outil :
 # elle doit retrouver cette épingle - le témoin qui valide la reconstruction.
 # C'est la règle d'alors (21 rangées retirées) rejouée sur CE registre : depuis
+# P24-137 (#2471, 23/12), celui des légendes et de l'article 8 révisé (84 cellules en
+# rangées conservées, 1 179 167 octets ; avant : 1 182 114), depuis
 # P24-112 (#2472, 18/12), celui des six pages traduites dans les 7 langues hors fr
 # (105 cellules en rangées conservées, 1 182 114 octets ; avant : 1 169 681,
 # depuis la passe 2 de P24-120 (#2471, 16/12), celui de l'article 8 après
@@ -134,8 +136,8 @@ EXPECTED_OUT_BYTES = 1192822
 # octets : +65 146 pour les 27 cellules, +15 pour la chaîne, -30 pour la passe 2,
 # et 6 fins de rangée)). Sur le registre de P24-100, l'épingle était
 # ``bf261cc03328b2b8…``, 1 104 544 octets — la sortie de master d'alors.
-PREVIOUS_OUT_SHA = "ee230cbf1dc1a9cee1ff45758ed254e0cf3f83d36fbac4b1064566d4f97a6ff8"
-PREVIOUS_OUT_BYTES = 1182114
+PREVIOUS_OUT_SHA = "136b3de4a53800c2bf46e98b73ab5236a9e297f08cd4a382150abfe966607232"
+PREVIOUS_OUT_BYTES = 1179167
 
 PP_ENTITIES = (
     "494AB453-EC8B-4372-A6F7-A4A13A142153",   # cartes scénario, P&P complète
