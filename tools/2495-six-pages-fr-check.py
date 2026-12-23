@@ -25,13 +25,11 @@ CE QUI EST ÉPINGLÉ
      décision — 14 de l'article 6, 21 de l'article 8. Puis P24-112 (#2472) : les 105
      cellules (15 clés × 7 langues : les 14 cellules `WRITTEN` du grain et la cellule
      dérivée `8BF57CB5…|Description`) traduites par la chaîne de #2182 — 35 + 105 = 140.
-  5. Les 653 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
-     679 enregistrements − 25 écrites − 1 dérivée. Sur le registre d'avant P24-120, le même
-     décompte donnait aussi 653 (673 − 19 − 1) : les 6 rangées de l'article 8 sont épinglées
-     une à une, et ce digest n'a pas bougé. Sur le registre d'avant P24-107, il donnait 656
-     (673 − 16 − 1) : le « 658 » que cette ligne portait était une broche
-     périmée, pas un état du registre. Une cellule de moins dans ce digest n'est pas une valeur
-     disparue : c'est une cellule désormais épinglée une à une (`WRITTEN`).
+  5. Toutes les valeurs `fr` non écrites (les enregistrements, moins les clés de `WRITTEN` et la
+     cellule dérivée), dans un digest unique : rien d'autre n'a bougé. Leur nombre n'est pas
+     écrit ici : cette ligne en a porté un périmé deux fois. Une cellule de moins dans ce
+     digest n'est pas une valeur disparue : c'est une cellule désormais épinglée une à une
+     (`WRITTEN`).
   6. La FORME des valeurs écrites : pas de `**` (marquage markdown resté dans le HTML),
      pas de renvoi interne `§4` (le grain a retiré la référence au brouillon), balisage
      HTML équilibré.
@@ -135,10 +133,10 @@ WRITTEN = {
     "89A1007F-D665-4EAE-8BF5-F46D142E1258|Text": "a671bb7dd26595f3",
     "BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text": "ab793490b408c3c4",
     "6A24AE92-8177-44EF-841B-6A7C41937597|Description": "f8b1370fe201d48c",
-    "D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description": "735b86434d149fcb",
+    "D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description": "c7c2535445a94fc2",
     "C50AC298-0283-46F8-A86D-72E5115F7BF5|Title": "9084a6ef920cf7e1",
     "C50AC298-0283-46F8-A86D-72E5115F7BF5|Description": "248d8bd1a4677b4d",
-    "C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description": "0abb2ee2ebe45d62",
+    "C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description": "10dac0a0eb13f5e9",
     "39622E28-FD7B-4262-8FC8-0AD395C5B203|Text": "7ce62f21ae22dac1",
     "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text": "5d78ae37141b09b3",
     "F94D9E30-C4B6-4A5C-98D1-3C14F369BE50|Text": "193a27f94e211888",
@@ -177,6 +175,18 @@ WRITTEN = {
     "3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content": "3890842b9a73a940",
     "2E10F534-92EC-41FD-A9BE-767FD992DB78|Content": "cd27df068fa74627",
     "C43A15A6-63C3-47F5-A392-D86ABEEFD57D|Content": "9bab668f5cfaf1b0",
+    # Ajoutées au grain P24-101 (#135) : les liens des huit cartes de téléchargement, vers la
+    # dernière release publiée (leurs adresses exactes sont tenues par 458-derive-run-registry.py),
+    # et le titre de la carte « petit format », dont l'archive n'est pas plus légère que l'autre.
+    "CA1C2089-710E-4F85-8C6B-EDE5BDE53253|Link": "b87b19d88595d6ed",
+    "D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Link": "cdbc664a8a6e6863",
+    "C0CAF546-D178-4E1C-BA6E-33E8AA692516|Link": "8f0bace39bc96f4a",
+    "C50AC298-0283-46F8-A86D-72E5115F7BF5|Link": "2053c68c90b269a7",
+    "AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Link": "e7a62b0e46f41ac0",
+    "6A24AE92-8177-44EF-841B-6A7C41937597|Link": "64f3e17898815e4a",
+    "494AB453-EC8B-4372-A6F7-A4A13A142153|Link": "b5527b5ea1f5f863",
+    "8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Link": "007b017ca2a5a0f5",
+    "D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Title": "6fb71f3af1a691fa",
 }
 
 # La cellule écrite PAR SUITE, sur décision owner du 07/12/2026 (deux jeux, allégé et complet,
@@ -219,7 +229,9 @@ KEPT = {
 # `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés (aucune cellule `fr` touchée).
 # Re-épinglé au grain P24-137 (#2471, 2026-12-23) : 70 cellules hors `fr` — la légende des
 # 8 articles et les titres, chapôs et corps de l'article 8, dans les 7 langues.
-DIGEST_OTHER = "62777ec56c968002335490487819b28dc96ef8275f158d760b04e1d63f497228"
+# Re-épinglé au grain P24-101 (#135) : 77 cellules hors `fr` — les liens des huit cartes de
+# téléchargement, un titre et deux descriptions, dans les 7 langues.
+DIGEST_OTHER = "6164b6f912873be5a84b1198725ce1a8578e66952b82b28f150cf267b8e0df82"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même
@@ -228,7 +240,9 @@ DIGEST_OTHER = "62777ec56c968002335490487819b28dc96ef8275f158d760b04e1d63f497228
 # P24-137 (2026-12-23) : RECALCULÉ APRÈS l'entrée de 8 clés de plus dans `WRITTEN`. Il bouge
 # parce que ces 8 cellules en sortent, et pour cette seule raison : recalculé sur le registre
 # d'avant avec les mêmes clés exclues, il redonne la même valeur (mesuré).
-DIGEST_FR_KEPT = "ac2c11d73eb3d1d17014aa4389d0ac2b6133ff3d5bd56244a3b241e04a579de9"
+# P24-101 : recalculé après l'entrée de 9 clés dans `WRITTEN` (8 liens, 1 titre) ; aucune autre
+# valeur `fr` ne bouge (même contrôle).
+DIGEST_FR_KEPT = "168f4226a53dd7a9818e4ff06352807b80bee2abd26a994acc97799f2f40f09b"
 
 # PAIRES : deux clés dont la valeur `fr` doit rester IDENTIQUE (P24-107, 2026-12-08).
 # La page d'accueil du site est portée par deux entités — `22735AB5…` et `39622E28…` — qui
