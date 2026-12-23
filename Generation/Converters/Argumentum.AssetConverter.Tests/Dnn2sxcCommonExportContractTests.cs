@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using System.Xml.Serialization;
 using Argumentum.AssetConverter.Dnn2sxc;
@@ -117,8 +118,8 @@ namespace Argumentum.AssetConverter.Tests
 
 		/// <summary>
 		/// Taxonomies câblées qui déclarent une clé de jointure (<c>KeyFieldName</c> renseigné) :
-		/// Fallacies et Virtues aujourd'hui, Scenarii et Rules tant qu'aucune clé n'est configurée
-		/// (#2581, P24-121). Dérivé de la config, comme <see cref="WiredNames"/>.
+		/// Fallacies, Virtues et Scenarii aujourd'hui ; Rules n'en a pas (#2581, P24-121 et P24-146).
+		/// Dérivé de la config, comme <see cref="WiredNames"/>.
 		/// </summary>
 		internal static IReadOnlyList<string> KeyedNames()
 		{
@@ -132,6 +133,41 @@ namespace Argumentum.AssetConverter.Tests
 				})
 				.Select(p => p.Name)
 				.ToList();
+		}
+
+		/// <summary>
+		/// La colonne du CSV que lit la clé, prise dans <c>KeyExpression</c> (<c>{scenario.guid}</c> ⇒
+		/// <c>guid</c>) : l'élément exporté peut porter un autre nom (<c>ScenarioGuid</c>).
+		/// </summary>
+		internal static string KeyColumn(Dnn2sxcTaxonomyExportConfig taxonomyConfig)
+		{
+			var match = Regex.Match(taxonomyConfig.KeyExpression ?? string.Empty, @"^\{" + Regex.Escape(taxonomyConfig.ContextKey) + @"\.(\w+)\}$");
+			if (!match.Success)
+			{
+				throw new InvalidOperationException(
+					$"KeyExpression « {taxonomyConfig.KeyExpression} » ne lit pas une colonne seule : la garde ne sait pas à quoi comparer la clé");
+			}
+			return match.Groups[1].Value;
+		}
+
+		/// <summary>
+		/// Les nœuds de l'arbre que le CSV ne porte pas : chaque ancêtre d'un <c>path</c> qui n'est pas
+		/// lui-même une rangée, et la racine « 0 » si elle n'en est pas une. L'export les synthétise ;
+		/// sans rangée, ils n'ont pas de clé. Vide pour Fallacies et Virtues, 29 pour Scenarii.
+		/// </summary>
+		internal static IReadOnlyCollection<string> PathsWithoutARow(IEnumerable<string> paths)
+		{
+			var rows = paths.ToHashSet(StringComparer.Ordinal);
+			var nodes = new HashSet<string>(StringComparer.Ordinal) { "0" };
+			foreach (var path in rows)
+			{
+				for (var dot = path.IndexOf('.'); dot > 0; dot = path.IndexOf('.', dot + 1))
+				{
+					nodes.Add(path.Substring(0, dot));
+				}
+			}
+			nodes.ExceptWith(rows);
+			return nodes;
 		}
 
 		/// <summary>
@@ -237,33 +273,34 @@ namespace Argumentum.AssetConverter.Tests
 		/// <summary>
 		/// La jointure elle-même (#2581) : les GUID des entités dont le nom, dans chacune des langues
 		/// de <paramref name="nameLanguages"/>, n'est pas une cellule de la rangée CSV qui porte la
-		/// clé de l'entité. Un ensemble de clés égal à celui du CSV ne dit pas quelle entité porte
-		/// quelle clé : deux entités aux clés échangées le conservent. Une entité sans clé unique, ou
-		/// dont la clé n'est pas dans le CSV, n'est pas jugée ici — d'autres faits la nomment.
+		/// clé de l'entité (élément <paramref name="keyElement"/>, colonne <paramref name="keyColumn"/>).
+		/// Un ensemble de clés égal à celui du CSV ne dit pas quelle entité porte quelle clé : deux
+		/// entités aux clés échangées le conservent. Une entité sans clé unique, ou dont la clé n'est
+		/// pas dans le CSV, n'est pas jugée ici — d'autres faits la nomment.
 		/// </summary>
 		internal static List<string> EntitiesWhoseNamesAreNotInTheRowOfTheirKey(
-			IEnumerable<XElement> entities, IReadOnlyList<string[]> rows, string keyElement,
+			IEnumerable<XElement> entities, IReadOnlyList<string[]> rows, string keyElement, string keyColumn,
 			IReadOnlyList<string> nameLanguages)
 		{
 			if (rows.Count == 0)
 			{
 				throw new InvalidOperationException("CSV sans en-tête : la jointure ne peut pas être lue");
 			}
-			var keyColumn = Array.FindIndex(
-				rows[0], header => string.Equals(header.Trim(), keyElement, StringComparison.OrdinalIgnoreCase));
-			if (keyColumn < 0)
+			var keyIndex = Array.FindIndex(
+				rows[0], header => string.Equals(header.Trim(), keyColumn, StringComparison.OrdinalIgnoreCase));
+			if (keyIndex < 0)
 			{
-				throw new InvalidOperationException($"colonne {keyElement} absente de l'en-tête du CSV");
+				throw new InvalidOperationException($"colonne {keyColumn} absente de l'en-tête du CSV");
 			}
 
 			var cellsByKey = new Dictionary<string, List<HashSet<string>>>(StringComparer.Ordinal);
 			foreach (var row in rows.Skip(1))
 			{
-				if (row.Length <= keyColumn)
+				if (row.Length <= keyIndex)
 				{
 					continue;
 				}
-				var key = row[keyColumn].Trim();
+				var key = row[keyIndex].Trim();
 				if (!cellsByKey.TryGetValue(key, out var rowsOfKey))
 				{
 					rowsOfKey = new List<HashSet<string>>();
@@ -612,12 +649,38 @@ namespace Argumentum.AssetConverter.Tests
 		}
 
 		/// <summary>
-		/// #2581 (P24-121) : chaque bloc de chaque culture porte la clé de jointure déclarée par la
-		/// config (<c>Pk</c>), les huit langues d'une entité portent la même valeur, l'ensemble des
-		/// clés distinctes est exactement celui de la colonne homonyme du CSV, et la jointure elle-même
-		/// tient : le nom de l'entité (culture maîtresse et culture de la clé) est une cellule de la
-		/// rangée CSV de sa clé. L'export est celui que la config réelle produit pour cette seule
-		/// taxonomie.
+		/// #2581 : qui porte une clé, sous quel élément, lue dans quelle colonne — écrit à la main. La
+		/// théorie qui suit tire ses cas et sa colonne de la config : une taxonomie qui perdrait sa clé
+		/// sortirait de la théorie, et une clé lue dans <c>path</c> s'y comparerait à <c>path</c>. Les
+		/// deux la laisseraient verte. Un changement délibéré se paie d'une ligne ici.
+		/// </summary>
+		[Fact]
+		public void The_Key_Of_Each_Taxonomy_Is_The_Decided_One()
+		{
+			var config = new Dnn2sxcConfig();
+			var keys = TaxonomyProbe.KeyedNames().ToDictionary(name => name, name =>
+			{
+				var taxonomyConfig = (Dnn2sxcTaxonomyExportConfig)typeof(Dnn2sxcConfig).GetProperty(name)!.GetValue(config)!;
+				return $"{taxonomyConfig.KeyFieldName} <- {TaxonomyProbe.KeyColumn(taxonomyConfig)}";
+			}, StringComparer.Ordinal);
+
+			keys.Should().BeEquivalentTo(new Dictionary<string, string>
+			{
+				["Fallacies"] = "Pk <- PK",
+				["Virtues"] = "Pk <- Pk",
+				["Scenarii"] = "ScenarioGuid <- guid",
+			}, "la clé d'export est décidée (#2581) : jamais path, et Rules n'en porte pas");
+		}
+
+		/// <summary>
+		/// #2581 (P24-121, P24-146) : chaque bloc de chaque culture porte la clé de jointure déclarée
+		/// par la config (<c>Pk</c>, <c>ScenarioGuid</c>), les huit langues d'une entité portent la même
+		/// valeur, l'ensemble des clés distinctes est exactement celui de la colonne du CSV que lit
+		/// l'expression de clé, et la jointure elle-même tient : le nom de l'entité (culture maîtresse
+		/// et culture de la clé) est une cellule de la rangée CSV de sa clé. Seuls les nœuds que le CSV
+		/// ne porte pas sortent sans clé, dans toutes les langues : aucun pour Fallacies et Virtues, la
+		/// racine et les 28 groupes synthétisés pour Scenarii. L'export est celui que la config réelle
+		/// produit pour cette seule taxonomie.
 		/// </summary>
 		[Theory]
 		[MemberData(nameof(KeyedTaxonomies))]
@@ -637,8 +700,20 @@ namespace Argumentum.AssetConverter.Tests
 					g => g.Key,
 					g => g.Select(e => e.Element(keyElement)?.Value).ToList());
 
+			var keyColumn = TaxonomyProbe.KeyColumn(taxonomyConfig);
+			var withoutARow = TaxonomyProbe.PathsWithoutARow(new HarvestCardIdsCsv(taxonomyConfig.CsvPath).LoadColumn("path"));
+			var keyless = keysPerEntity.Where(kv => kv.Value.All(v => v == null)).Select(kv => kv.Key).ToHashSet(StringComparer.Ordinal);
+			_output.WriteLine($"{taxonomy} : {keysPerEntity.Count} entités, {keyless.Count} sans {keyElement}, {withoutARow.Count} nœud(s) sans rangée CSV");
+			keyless.Should().HaveCount(withoutARow.Count,
+				"seuls les nœuds de {0} que le CSV ne porte pas sortent sans {1} — ex. {2}",
+				taxonomy, keyElement, string.Join(", ", keyless.Take(3)));
+			var parents = entities.Select(e => TaxonomyProbe.Val(e, "Parent")).ToHashSet(StringComparer.Ordinal);
+			keyless.Where(guid => !parents.Contains(guid)).Should().BeEmpty(
+				"un nœud synthétisé de {0} a des enfants : une feuille sans {1} est une rangée CSV qui a perdu sa clé", taxonomy, keyElement);
+
 			var missing = keysPerEntity
-				.Where(kv => kv.Value.Count == 0 || kv.Value.Any(v => string.IsNullOrWhiteSpace(v) || v == "[]" || v == "[\"\"]"))
+				.Where(kv => !keyless.Contains(kv.Key))
+				.Where(kv => kv.Value.Any(v => string.IsNullOrWhiteSpace(v) || v == "[]" || v == "[\"\"]"))
 				.Select(kv => kv.Key)
 				.ToList();
 			missing.Should().BeEmpty("chaque bloc de chaque culture de {0} porte un {1} non vide — {2} entité(s) fautive(s), ex. {3}",
@@ -651,19 +726,20 @@ namespace Argumentum.AssetConverter.Tests
 			conflicting.Should().BeEmpty("les langues d'une même entité de {0} portent le même {1} — {2} conflit(s), ex. {3}",
 				taxonomy, keyElement, conflicting.Count, string.Join(", ", conflicting.Take(3)));
 
-			var exportedKeys = keysPerEntity.Values.SelectMany(v => v).Distinct(StringComparer.Ordinal).ToList();
-			var csvKeys = new HarvestCardIdsCsv(taxonomyConfig.CsvPath).LoadColumn(keyElement).ToList();
+			var exportedKeys = keysPerEntity.Where(kv => !keyless.Contains(kv.Key))
+				.SelectMany(kv => kv.Value).Distinct(StringComparer.Ordinal).ToList();
+			var csvKeys = new HarvestCardIdsCsv(taxonomyConfig.CsvPath).LoadColumn(keyColumn).ToList();
 			exportedKeys.Should().NotContain(string.Empty, "aucune clé vide dans l'export de {0}", taxonomy);
 			csvKeys.Should().NotContain(k => string.IsNullOrWhiteSpace(k), "aucune clé vide dans le CSV de {0}", taxonomy);
 			csvKeys.Distinct(StringComparer.Ordinal).Count().Should().Be(csvKeys.Count, "les clés du CSV de {0} sont distinctes", taxonomy);
 			exportedKeys.OrderBy(k => k, StringComparer.Ordinal).Should().Equal(
 				csvKeys.OrderBy(k => k, StringComparer.Ordinal),
-				"l'ensemble des {0} distinctes de l'export est celui de la colonne {1} du CSV", taxonomy, keyElement);
+				"l'ensemble des {0} distincts de l'export {1} est celui de la colonne {2} du CSV", keyElement, taxonomy, keyColumn);
 
 			// La jointure elle-même : l'ensemble des clés ne dit pas quelle entité porte quelle clé.
 			var nameLanguages = taxonomyConfig.Cultures.Select(c => c.Culture).Take(2).ToList();
 			var lost = TaxonomyProbe.EntitiesWhoseNamesAreNotInTheRowOfTheirKey(
-				entities, TaxonomyProbe.CsvRows(taxonomyConfig.CsvPath), keyElement, nameLanguages);
+				entities, TaxonomyProbe.CsvRows(taxonomyConfig.CsvPath), keyElement, keyColumn, nameLanguages);
 			lost.Should().BeEmpty(
 				"dans l'export de {0}, le nom ({1}) de chaque entité est une cellule de la rangée CSV de sa clé — {2} entité(s) fautive(s), ex. {3}",
 				taxonomy, string.Join(", ", nameLanguages), lost.Count, string.Join(", ", lost.Take(3)));
@@ -695,9 +771,9 @@ namespace Argumentum.AssetConverter.Tests
 				Block("guid-2", "en-US", "Twenty", keyOfSecond), Block("guid-2", "fr-FR", "Vingt", keyOfSecond),
 			};
 
-			TaxonomyProbe.EntitiesWhoseNamesAreNotInTheRowOfTheirKey(Export("10", "20"), table, "Pk", nameLanguages)
+			TaxonomyProbe.EntitiesWhoseNamesAreNotInTheRowOfTheirKey(Export("10", "20"), table, "Pk", "PK", nameLanguages)
 				.Should().BeEmpty("chaque entité porte la clé de sa propre rangée");
-			TaxonomyProbe.EntitiesWhoseNamesAreNotInTheRowOfTheirKey(Export("20", "10"), table, "Pk", nameLanguages)
+			TaxonomyProbe.EntitiesWhoseNamesAreNotInTheRowOfTheirKey(Export("20", "10"), table, "Pk", "PK", nameLanguages)
 				.Should().BeEquivalentTo(new[] { "guid-1", "guid-2" }, "les deux clés sont échangées");
 		}
 
