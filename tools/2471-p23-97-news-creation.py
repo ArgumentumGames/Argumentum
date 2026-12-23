@@ -15,10 +15,10 @@ MODES
   retour-arriere    le retour arriere ECRIT ; `--appliquer` l'execute (garde GUID)
 
 LECTURE SEULE PAR CONSTRUCTION (modes inventaire et plan) : tout lot est compose de
-SELECT seuls, verifie AVANT la base -- `INTO` et les mots d'ecriture refuses hors chaine,
-commentaires et identifiants lus avant les chaines (P23-106), ce que la garde ne sait pas
-lire etant refuse ; la connexion ouvre une transaction READ UNCOMMITTED toujours annulee ;
-la chaine de connexion n'est jamais imprimee ni ecrite.
+SELECT seuls, verifie AVANT la base -- hors des chaines, la garde n'accepte que le
+vocabulaire des lectures que l'outil ecrit lui-meme (`_VOCABULAIRE`, P23-106) et refuse tout
+le reste ; la connexion ouvre une transaction READ UNCOMMITTED toujours annulee ; la chaine
+de connexion n'est jamais imprimee ni ecrite.
 
 ECRITURE (modes repetition et retour-arriere) : UN lot parametre, UNE transaction,
 `ROLLBACK` par defaut. Les valeurs ECRITES passent toutes par des parametres (auto-test :
@@ -58,12 +58,29 @@ _RE_GUID = re.compile(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f
 _RE_URLKEY = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _RE_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _RE_CONFIG = re.compile(r'<add\s+name="SiteSqlServer"[^>]*connectionString="([^"]+)"')
-# Mots refuses dans un lot de lecture, `INTO` compris : `SELECT … INTO dbo.t` cree une table
-# (grain P23-106, reserve de po-2023 du 16/12 sur #2622 ; #2471).
-_MOTS_REFUSES = ("INSERT", "UPDATE", "DELETE", "MERGE", "DROP", "ALTER", "CREATE", "TRUNCATE",
-                 "EXEC", "EXECUTE", "GRANT", "REVOKE", "DENY", "BACKUP", "RESTORE", "REINDEX",
-                 "INTO")
-_MOTS_ECRITURE = re.compile(r"\b(%s)\b|\b(XP|SP)_" % "|".join(_MOTS_REFUSES), re.I)
+# Les SEULS mots qu'un lot de lecture peut porter hors d'une chaine : ceux des lectures que
+# l'outil ecrit lui-meme, et rien d'autre. L'auto-test compare cet ensemble aux lots reels :
+# un mot en trop ou en moins rougit. Liste d'AUTORISATION : la liste de mots refuses qu'elle
+# remplace a laisse passer trois formes de suite (`INTO`, une apostrophe dans un commentaire,
+# une seconde instruction sans `;`), parce que T-SQL a toujours un mot de plus (#2471).
+_VOCABULAIRE = frozenset((
+    # T-SQL
+    "SELECT TOP COUNT AS FROM JOIN ON WHERE AND NOT EXISTS IN ORDER BY "
+    # tables
+    "TSDYNDATAAPP TSDYNDATAATTRIBUTE TSDYNDATACONTENTTYPE TSDYNDATADIMENSION TSDYNDATAENTITY "
+    "TSDYNDATAHISTORY TSDYNDATARELATIONSHIP TSDYNDATATRANSACTION TSDYNDATAVALUE "
+    "TSDYNDATAVALUEDIMENSION "
+    # colonnes
+    "APPID ATTRIBUTEID CHILDENTITYID CONTENTTYPEID DIMENSIONID ENTITYGUID ENTITYID EXTERNALKEY "
+    "ISPUBLISHED NAME OWNER PARENTENTITYID SOURCEID STATICNAME TRANSCREATEDID TRANSDELETEDID "
+    "VALUE VALUEID ZONEID "
+    # alias
+    "A D E N R T V DIMENSIONS HISTORIQUE NBNEWS NOMFR RELATIONS TITREFR URLKEY VALEURS").split())
+# Un jeton de lecture : espaces, chaine `'...'` (`''` double compris), un des 8 signes des lots
+# reels, ou un MOT. Un mot va jusqu'au bout des lettres ET des chiffres : T-SQL separe `1INTO`
+# en `1` puis `INTO`, la garde le lit d'une piece et le refuse.
+_RE_JETON = re.compile(r"(?P<vide> +)|(?P<chaine>'(?:[^']|'')*')|(?P<signe>[(),.;=*])"
+                       r"|(?P<mot>[0-9A-Za-z_@#$]+)")
 
 # ------------------------------------------------------------------ harnais PowerShell
 # Un lecteur : N SELECT, UNE transaction READ UNCOMMITTED, TOUJOURS annulee.
@@ -191,46 +208,32 @@ def masque(texte, cs):
     return texte
 
 
-# Ce qui n'est pas du code dans un lot T-SQL, lu de GAUCHE A DROITE : commentaire de ligne,
-# commentaire de bloc, identifiant entre crochets, zone entre guillemets doubles
-# (QUOTED_IDENTIFIER est ON par defaut), chaine `'…'` (precedee ou non de N). Seule la CHAINE
-# est mise hors texte : un mot refuse dans un commentaire ou entre crochets reste refuse,
-# comme avant. Les commentaires et les zones delimitees passent AVANT les chaines : une
-# apostrophe dans un commentaire (`/* don't */`) ou dans un identifiant (`[don't]`, `"it's"`)
-# desorientait la lecture des litteraux -- `SELECT 1 /* don't */; DROP TABLE x; SELECT 'a'` et
-# `SELECT [don't] FROM t; SELECT 1 AS x INTO dbo.test; SELECT 'a'` passaient la garde
-# (mesure le 2026-12-23, #2471).
-_RE_HORS_CODE = re.compile(
-    r"--[^\n]*"                       # commentaire de ligne, apostrophes comprises
-    r"|/\*[\s\S]*?(?:\*/|\Z)"         # commentaire de bloc (jusqu'a la fin s'il n'est pas ferme)
-    r"|\[(?:[^\]]|\]\])*\]"           # identifiant entre crochets, `]]` echappe
-    r'|"(?:[^"]|"")*"'                # identifiant ou chaine entre guillemets doubles
-    r"|(N?'(?:[^']|'')*')")           # chaine : le seul cas mis hors texte
-
-
 def verifie_select_seuls(sql):
-    """Refus AVANT la base : le lot ne doit contenir que des SELECT.
-
-    Refuse aussi `INTO` hors chaine : `SELECT … INTO` cree une table (P23-106). Ce que la
-    garde ne sait pas lire, elle le refuse (garde de lecture seule, fermee par defaut) : un
-    commentaire de bloc ouvert dans un autre (T-SQL les imbrique, le balayage s'arrete au
-    premier `*/`) et un retour chariot sans saut de ligne (la fin d'un `--` en depend). Dans les
-    deux cas, la suite du commentaire ouvrait une chaine qui cachait un mot refuse."""
-    if re.search(r"\r(?!\n)", sql):
-        raise SystemExit("REFUS: retour chariot sans saut de ligne")
-    for m in _RE_HORS_CODE.finditer(sql):
-        if m.group(0).startswith("/*") and "/*" in m.group(0)[2:]:
-            raise SystemExit("REFUS: commentaire de bloc imbrique")
-    hors = _RE_HORS_CODE.sub(lambda m: "''" if m.group(1) is not None else m.group(0), sql)
-    lots = [s.strip() for s in hors.split(";") if s.strip()]
-    if not lots:
+    """Refus AVANT la base : le lot ne contient que des SELECT, ecrits avec le vocabulaire de
+    l'outil. Lecture de GAUCHE A DROITE, un jeton apres l'autre ; ce qui n'est ni un espace, ni
+    une chaine, ni un des 8 signes, ni un nombre entier, ni un mot de `_VOCABULAIRE` est refuse :
+    commentaires, crochets, guillemets doubles, variables et sauts de ligne compris (aucune des
+    lectures n'en porte). Une instruction qui suit un SELECT sans `;` commence par un mot, et ce
+    mot n'est pas dans le vocabulaire."""
+    pos, premiers, debut = 0, [], True
+    while pos < len(sql):
+        m = _RE_JETON.match(sql, pos)
+        if m is None:
+            raise SystemExit("REFUS: caractere hors des lectures de l'outil: %r" % sql[pos])
+        pos = m.end()
+        mot = m.group("mot")
+        if mot and not mot.isdigit() and mot.upper() not in _VOCABULAIRE:
+            raise SystemExit("REFUS: mot hors des lectures de l'outil: %s" % mot)
+        if m.group("signe") == ";":
+            debut = True
+        elif debut and not m.group("vide"):
+            premiers.append((mot or "").upper())
+            debut = False
+    if not premiers:
         raise SystemExit("REFUS: lot vide")
-    for lot in lots:
-        if not re.match(r"(?is)^\(*\s*(SELECT|WITH)\b", lot):
-            raise SystemExit("REFUS: un lot n'est pas un SELECT seul")
-        m = _MOTS_ECRITURE.search(lot)
-        if m:
-            raise SystemExit("REFUS: mot d'ecriture dans un lot de lecture: %s" % m.group(0))
+    # une procedure s'appelle sans EXEC quand son nom ouvre le lot
+    if any(p != "SELECT" for p in premiers):
+        raise SystemExit("REFUS: un lot n'est pas un SELECT seul")
 
 
 def run_select(cs, sql):
@@ -782,71 +785,63 @@ def selftest():
         def refuse_sql(texte):
             return refuse(lambda: verifie_select_seuls(texte))
 
-        # P23-106 : `INTO` hors chaine est refuse ; `INTO` dans une chaine est accepte
-        check("garde : SELECT INTO refuse",
-              refuse_sql("SELECT 1 AS x INTO dbo.test"))
-        check("garde : INTO en minuscules refuse",
-              refuse_sql("select 1 as x into dbo.test"))
-        check("garde : INTO separe par un saut de ligne refuse",
-              refuse_sql("SELECT 1 AS x\n  INTO\tdbo.test"))
-        check("garde : INTO dans une chaine accepte",
-              not refuse_sql("SELECT 'into' AS x"))
-        check("garde : INTO dans une chaine a guillemet double accepte",
-              not refuse_sql("SELECT 'l''into' AS x"))
-        check("garde : INTO dans une chaine N a guillemet double accepte",
-              not refuse_sql("SELECT N'a''into b' AS x"))
-        # ni un identifiant, ni un alias, ni un commentaire n'est une chaine : la garde refuse
+        # P23-106 : ce qu'une chaine contient ne compte pas, tout le reste est lu
         for etiquette, texte in (
-                ("identifiant entre crochets", "SELECT [into] FROM t"),
-                ("alias entre crochets", "SELECT 1 AS [into] FROM t"),
-                ("alias entre guillemets doubles", 'SELECT "into" FROM t'),
-                ("commentaire de ligne", "SELECT 1 -- into"),
-                ("commentaire de bloc", "SELECT 1 /* into */"),
-                ("commentaire a apostrophe avant INTO",
-                 "SELECT 1 /* don't */; SELECT 1 AS x INTO dbo.test; SELECT 'a'"),
-                ("commentaire de ligne a apostrophe avant INTO",
-                 "SELECT 1 -- don't\n; SELECT 1 AS x INTO dbo.test; SELECT 'a'"),
-                ("identifiant crochete a apostrophe avant INTO",
+                ("INTO dans une chaine", "SELECT 'into' AS n"),
+                ("guillemet double dans une chaine", "SELECT 'l''into' AS n"),
+                ("chaine N a guillemet double", "SELECT N'a''into b' AS n"),
+                ("`;` dans une chaine", "SELECT 'a; DROP TABLE n' AS n"),
+                ("commentaire dans une chaine", "SELECT '/* -- [' AS n"),
+                ("minuscules", "select 1 as n")):
+            check("garde : accepte (%s)" % etiquette, not refuse_sql(texte))
+        # ce que les lectures de l'outil n'emploient jamais est refuse, sans mot d'ecriture :
+        # ces formes ont cache un mot d'ecriture a la garde precedente (mesures du 23/12)
+        for etiquette, texte in (
+                ("commentaire de bloc", "SELECT 1 /* a */"),
+                ("commentaire de ligne", "SELECT 1 -- a"),
+                ("identifiant entre crochets", "SELECT [n] FROM TsDynDataEntity"),
+                ("guillemets doubles", 'SELECT "n" FROM TsDynDataEntity'),
+                ("retour chariot seul", "SELECT 1\r AS n"),
+                ("saut de ligne", "SELECT 1\n AS n"),
+                ("tabulation", "SELECT 1\tAS n"),
+                ("variable", "SELECT @n AS n"),
+                ("chaine non fermee", "SELECT 'a AS n"),
+                ("lettre hors ASCII", "SELECT 1 AS \u00e9"),
+                ("espace insecable", "SELECT 1\u00a0AS n"),
+                ("lot vide", " ; ")):
+            check("garde : refuse (%s)" % etiquette, refuse_sql(texte))
+        # les lots qui ont passe une des trois gardes precedentes, un par trou
+        for etiquette, texte in (
+                ("SELECT INTO", "SELECT 1 AS n INTO dbo.test"),
+                ("commentaire a apostrophe", "SELECT 1 /* don't */; DROP TABLE x; SELECT 'a'"),
+                ("identifiant a apostrophe",
                  "SELECT [don't] FROM t; SELECT 1 AS x INTO dbo.test; SELECT 'a'"),
-                ("identifiant double-quote a apostrophe avant INTO",
-                 'SELECT "it\'s" FROM t; SELECT 1 AS x INTO dbo.test; SELECT \'a\'')):
-            check("garde : INTO refuse (%s)" % etiquette, refuse_sql(texte))
-        # la lecture des litteraux ne se desoriente plus par une apostrophe hors chaine :
-        # `SELECT 1 /* don't */; DROP TABLE x; SELECT 'a'` passait la garde (mesure le 23/12)
-        check("garde : commentaire a apostrophe ne cache plus DROP",
-              refuse_sql("SELECT 1 /* don't */; DROP TABLE x; SELECT 'a'"))
-        check("garde : identifiant a apostrophe ne cache plus DROP",
-              refuse_sql("SELECT [don't], DROP FROM 'a'"))
-        # contre-lecture ai-01 du 23/12 : ces deux lots passaient encore le balayage
-        check("garde : commentaire imbrique a apostrophe ne cache pas DROP",
-              refuse_sql("SELECT 1 /* /* */ ' */; DROP TABLE x; SELECT 'a'"))
-        check("garde : retour chariot seul dans un commentaire ne cache pas DROP",
-              refuse_sql("SELECT 1 --a\r, '\n' ; DROP TABLE x; SELECT 'a'"))
-        check("garde : commentaires successifs et CRLF acceptes",
-              not refuse_sql("SELECT 1 /* a */ /* b */ -- c\r\n, 'into' AS x"))
-        check("garde : mot d'ecriture dans un commentaire toujours refuse",
-              refuse_sql("SELECT 1 -- DELETE"))
-        check("garde : commentaire a apostrophe avant une chaine accepte",
-              not refuse_sql("SELECT /* don't */ 'into' AS x"))
-        # M4 : le mot refuse DANS un lot qui commence par WITH -- un lot `DELETE` seul
-        # tombait sur la clause d'entree, pas sur la liste des mots refuses. La liste
-        # elle-meme est epinglee ici, hors de l'outil : retirer OU ajouter un mot rougit
-        # ce pas, et le temoin nomme du mot s'ajoute dans le meme commit
-        check("garde : liste des mots refuses epinglee",
-              _MOTS_REFUSES == ("INSERT", "UPDATE", "DELETE", "MERGE", "DROP", "ALTER",
-                                "CREATE", "TRUNCATE", "EXEC", "EXECUTE", "GRANT", "REVOKE",
-                                "DENY", "BACKUP", "RESTORE", "REINDEX", "INTO"))
-        check("garde : DELETE dans un WITH refuse",
-              refuse_sql("WITH c AS (DELETE FROM TsDynDataValue) SELECT 1"))
-        for mot in _MOTS_REFUSES:
-            check("garde : %s refuse apres WITH" % mot,
-                  refuse_sql("WITH c AS (SELECT 1 AS a) %s x" % mot))
-        # M7 : un lot qui n'est pas un SELECT et ne porte aucun mot de la liste
-        check("garde : lot non SELECT sans mot d'ecriture refuse (WAITFOR)",
-              refuse_sql("WAITFOR DELAY '00:00:01'"))
-        check("garde : lot non SELECT refuse apres un SELECT valide",
-              refuse_sql("SELECT 1; WAITFOR DELAY '00:00:01'"))
-        check("garde : lot non SELECT (SET) refuse", refuse_sql("SET @x = 1"))
+                ("commentaire imbrique", "SELECT 1 /* /* */ ' */; DROP TABLE x; SELECT 'a'"),
+                ("retour chariot dans un commentaire",
+                 "SELECT 1 --a\r, '\n' ; DROP TABLE x; SELECT 'a'"),
+                ("seconde instruction sans `;`", "SELECT 1 WAITFOR DELAY '00:00:01'"),
+                ("mot colle a un nombre", "SELECT n=1INTO n"),
+                ("mot colle a un decimal", "SELECT n=1.5INTO n"),
+                ("mot colle a une chaine", "SELECT n='a'INTO n"),
+                ("mot colle a une parenthese", "SELECT n=(1)INTO n")):
+            check("garde : trou ferme (%s)" % etiquette, refuse_sql(texte))
+        # une instruction qui suit un SELECT sans `;`, mot par mot. Le reste du texte est dans le
+        # vocabulaire (temoin ci-dessous) : chaque refus ne tient qu'au mot nomme
+        check("garde : le meme texte sans le mot est accepte (temoin)", not refuse_sql("SELECT 1 n"))
+        for mot in ("INSERT UPDATE DELETE MERGE DROP ALTER CREATE TRUNCATE EXEC EXECUTE GRANT "
+                    "REVOKE DENY BACKUP RESTORE REINDEX INTO WAITFOR KILL SHUTDOWN DBCC WRITETEXT "
+                    "UPDATETEXT READTEXT USE RECONFIGURE CHECKPOINT PRINT RAISERROR THROW DECLARE "
+                    "SET IF WHILE BEGIN COMMIT ROLLBACK SAVE GOTO RETURN OPEN CLOSE FETCH "
+                    "DEALLOCATE REVERT SETUSER BULK ENABLE DISABLE ADD SEND RECEIVE END MOVE GET "
+                    "WITH NEXT OPENROWSET OPENQUERY OPENDATASOURCE XP_CMDSHELL SP_EXECUTESQL "
+                    "GO").split():
+            check("garde : %s refuse apres un SELECT, sans `;`" % mot,
+                  refuse_sql("SELECT 1 %s n" % mot))
+        # M7 : le premier mot de chaque lot. Tous les mots sont ici dans le vocabulaire : seule
+        # la clause d'entree peut refuser
+        check("garde : lot qui n'ouvre pas par SELECT refuse", refuse_sql("n 'a'"))
+        check("garde : idem apres un SELECT valide", refuse_sql("SELECT 1; n 'a'"))
+        check("garde : idem quand le lot ouvre par un signe", refuse_sql("(SELECT 1)"))
         # M3, M6, S11 : aucune ecriture n'est atteinte depuis les modes de lecture, ni
         # directement ni par fermeture transitive ; le temoin montre que le controle voit
         def atteint(noeud, cible, exclus=()):
@@ -978,6 +973,13 @@ def selftest():
                 print("  detail:", erreur_lots)
             check("les 8 lots de lecture reels passent la garde (retour-arriere rc 0)",
                   erreur_lots is None and len(lots) == 8 and rc_retour == 0)
+            # le vocabulaire est EXACTEMENT celui des lots reels, relu ici sans la garde
+            mots_reels = set()
+            for lot in lots:
+                mots_reels.update(m.upper() for m in re.split(
+                    r"[^0-9A-Za-z_@#$]+", " ".join(lot.split("'")[::2])) if m and not m.isdigit())
+            check("garde : vocabulaire = les mots des 8 lots reels, ni plus ni moins",
+                  len(mots_reels) > 0 and mots_reels == set(_VOCABULAIRE))
         finally:
             os.unlink(cfg.name)
         # remplissage
