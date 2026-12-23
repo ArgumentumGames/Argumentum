@@ -2133,7 +2133,7 @@
     <Guid>c661e641-01ce-b997-08b8-6a7722b58746</Guid>
     <Language>fr-FR</Language>
     <Name>Le Cheval de Troie</Name>
-    <Description>Devant les portes de Troie, les Grecs ont laissé un cadeau singulier : un gigantesque cheval de bois.</Description>
+    <Description>Devant les portes de Troie, les Grecs ont laissé un cadeau singulier : un gigantesque cheval de bois.</Description>
     <Example>Le baratineur doit convaincre Priam, roi de Troie, de faire entrer le cheval de bois dans la ville.</Example>
     <Parent>5899b7ce-0868-248f-1475-f254b5a3b156</Parent>
     <ScenarioGuid>6bf238a2-0815-4942-824d-81a5df624d5d</ScenarioGuid>
@@ -3718,7 +3718,7 @@
     <Language>fr-FR</Language>
     <Name>La marche de la honte</Name>
     <Description>Le baratineur est un escroc qui prétend vendre des vêtements invisibles.</Description>
-    <Example>Il doit convaincre l’empereur de défiler dans les rues vêtu uniquement de son « habit invisible ».</Example>
+    <Example>Il doit convaincre l’empereur de défiler dans les rues vêtu uniquement de son « habit invisible ».</Example>
     <Parent>440c25e6-85f8-cec4-165e-81a2b14f2d8f</Parent>
     <ScenarioGuid>072cfd10-a32f-425c-b09e-b61df8b69fba</ScenarioGuid>
   </Entity>
@@ -6236,8 +6236,8 @@
   <Entity Type="Scenario">
     <Guid>67dd738e-fdfc-d948-0dab-2754513a47fd</Guid>
     <Language>fr-FR</Language>
-    <Name>Sport ou canapé ?</Name>
-    <Description>Le partenaire sportif du baratineur s’inquiète de sa santé : il passe tout son temps libre à manger devant la télévision.</Description>
+    <Name>Sport ou canapé ?</Name>
+    <Description>Le partenaire sportif du baratineur s’inquiète de sa santé : il passe tout son temps libre à manger devant la télévision.</Description>
     <Example>Le baratineur doit convaincre son partenaire que son mode de vie est aussi bénéfique que celui d’un sportif.</Example>
     <Parent>ccb0f1b2-17a2-4ec2-2571-734e974d1575</Parent>
     <ScenarioGuid>ae15a6b3-e8c7-4e3c-868d-f8b752172fb8</ScenarioGuid>
@@ -7172,7 +7172,7 @@
   <Entity Type="Scenario">
     <Guid>4fe7011e-ce1d-6242-17c9-c4562c1cbaf8</Guid>
     <Language>fr-FR</Language>
-    <Name>Ciel, mon mari !</Name>
+    <Name>Ciel, mon mari !</Name>
     <Description>Le baratineur se fait surprendre en plein adultère.</Description>
     <Example>Le baratineur doit convaincre son partenaire de le rejoindre dans cette aventure extraconjugale.</Example>
     <Parent>fa4f03f9-102f-efd2-a90c-bb599eee50c1</Parent>
@@ -7318,7 +7318,7 @@
     <Language>fr-FR</Language>
     <Name>Plus qu’un(e) ami(e)</Name>
     <Description>Le baratineur a un ami très proche, ce qui rend son partenaire jaloux.</Description>
-    <Example>Il doit rassurer son partenaire : cette amitié est purement platonique, même s’il rêve qu’elle aille plus loin.</Example>
+    <Example>Il doit rassurer son partenaire : cette amitié est purement platonique, même s’il rêve qu’elle aille plus loin.</Example>
     <Parent>fa4f03f9-102f-efd2-a90c-bb599eee50c1</Parent>
     <ScenarioGuid>7205c9fd-d3b1-41b1-8803-05d7b401f28f</ScenarioGuid>
   </Entity>
@@ -7460,7 +7460,7 @@
   <Entity Type="Scenario">
     <Guid>57f1d90b-0701-66c6-2861-359fc0d18cc4</Guid>
     <Language>fr-FR</Language>
-    <Name>Mariage ? Non merci</Name>
+    <Name>Mariage ? Non merci</Name>
     <Description>Le baratineur vit depuis cinq ans une relation harmonieuse avec son conjoint, qui lui propose le mariage.</Description>
     <Example>Le baratineur doit refuser sans provoquer de rupture.</Example>
     <Parent>fa4f03f9-102f-efd2-a90c-bb599eee50c1</Parent>
@@ -7532,7 +7532,7 @@
   <Entity Type="Scenario">
     <Guid>88e30498-fdc1-fa6d-36c8-013af3155cf4</Guid>
     <Language>fr-FR</Language>
-    <Name>Maman !</Name>
+    <Name>Maman !</Name>
     <Description>Pendant l’acte, le baratineur a appelé son partenaire par le prénom de sa mère.</Description>
     <Example>Il doit convaincre son partenaire que ce n’était qu’un lapsus et poursuivre l’acte.</Example>
     <Parent>fa4f03f9-102f-efd2-a90c-bb599eee50c1</Parent>
@@ -9404,7 +9404,7 @@
   <Entity Type="Scenario">
     <Guid>c6331494-2235-0b22-1d59-1327c6ed2b7d</Guid>
     <Language>fr-FR</Language>
-    <Name>Une IA vraiment éthique ?</Name>
+    <Name>Une IA vraiment éthique ?</Name>
     <Description>Le baratineur prétend créer une IA éthique et responsable, sans aucun garde-fou.</Description>
     <Example>Il doit convaincre un membre du comité de soutenir son projet.</Example>
     <Parent>eb6cc063-0b3e-9284-4be5-1bf96cc9e0cd</Parent>
@@ -9548,8 +9548,8 @@
   <Entity Type="Scenario">
     <Guid>ada76523-9171-86a2-9b3f-750ba294ec7d</Guid>
     <Language>fr-FR</Language>
-    <Name>Ski extrême : le défi écureuil</Name>
-    <Description>Le baratineur a développé son propre sport à ski : déguisé en écureuil, le skieur doit collecter des glands en descendant la piste.</Description>
+    <Name>Ski extrême : le défi écureuil</Name>
+    <Description>Le baratineur a développé son propre sport à ski : déguisé en écureuil, le skieur doit collecter des glands en descendant la piste.</Description>
     <Example>Il cherche à convaincre un membre du comité d’en faire une nouvelle discipline des Jeux olympiques.</Example>
     <Parent>eb6cc063-0b3e-9284-4be5-1bf96cc9e0cd</Parent>
     <ScenarioGuid>c240867a-be6e-4299-b1c9-af592a50771d</ScenarioGuid>
@@ -10169,7 +10169,7 @@
   <Entity Type="Scenario">
     <Guid>3b87e7aa-4ac8-6c30-3d2d-60272326d027</Guid>
     <Language>fa-IR</Language>
-    <Name>Casper</Name>
+    <Name>کاسپر</Name>
     <Description>چرب‌زبان، روحی که ساختمانی را تسخیر کرده، با یک شکارچی روح روبه‌رو می‌شود.</Description>
     <Example>باید شکارچی روح را قانع کند که ذاتاً دوستانه است.</Example>
     <Parent>7bf97d77-fb62-98ed-c870-510d82b6e88b</Parent>
@@ -10242,7 +10242,7 @@
     <Guid>f1661a5a-15c6-414b-9171-aee654c72ede</Guid>
     <Language>fa-IR</Language>
     <Name>یک داستان پالپ</Name>
-    <Description>چرب‌زبان چمدان مرموزِ گنده‌لات، Marcellus Wallace، را دزدیده است.</Description>
+    <Description>چرب‌زبان چمدان مرموزِ گنده‌لات، مارسلوس والاس، را دزدیده است.</Description>
     <Example>او تلاش می‌کند آدم‌کش حرفه‌ای‌ای را که دنبالش افتاده قانع کند نکشدش.</Example>
     <Parent>35223313-993c-a3f9-50e5-4977833e785d</Parent>
     <ScenarioGuid>d4686732-0d38-4b34-8820-4f05853d890f</ScenarioGuid>
@@ -10485,7 +10485,7 @@
     <Guid>5acd140a-b3f8-b043-0014-a86238f8ba97</Guid>
     <Language>fr-FR</Language>
     <Name>On était en pause</Name>
-    <Description>Le baratineur est Ross. Il a eu une aventure alors que sa relation avec Rachel était « en pause ». Elle y voit une infidélité.</Description>
+    <Description>Le baratineur est Ross. Il a eu une aventure alors que sa relation avec Rachel était « en pause ». Elle y voit une infidélité.</Description>
     <Example>Il doit convaincre Rachel qu’il ne l’a pas trompée.</Example>
     <Parent>35223313-993c-a3f9-50e5-4977833e785d</Parent>
     <ScenarioGuid>c605ba7a-c707-473b-99f2-193b316e6097</ScenarioGuid>
@@ -10557,7 +10557,7 @@
     <Guid>cacf6e6f-a741-4c89-9141-fd080d39840c</Guid>
     <Language>fr-FR</Language>
     <Name>Mise en scène sous-marine</Name>
-    <Description>Un réalisateur rêveur propose une idée absurde : un film de guerre tourné entièrement sous l’eau. Pour relever encore le défi, il veut confier les rôles à des nageurs synchronisés professionnels.</Description>
+    <Description>Un réalisateur rêveur propose une idée absurde : un film de guerre tourné entièrement sous l’eau. Pour relever encore le défi, il veut confier les rôles à des nageurs synchronisés professionnels.</Description>
     <Example>Il doit convaincre le producteur sceptique d’investir dans son projet farfelu malgré les défis techniques.</Example>
     <Parent>35223313-993c-a3f9-50e5-4977833e785d</Parent>
     <ScenarioGuid>b915af36-2741-4429-ab82-59ddadde4bd4</ScenarioGuid>
@@ -11323,7 +11323,7 @@
     <Language>fa-IR</Language>
     <Name>جانی در پانتئون</Name>
     <Description>چرب‌زبان وزیر فرهنگ است و به‌عنوان مهمان در یک برنامهٔ ادبی تلویزیونی حضور دارد.</Description>
-    <Example>او در آنجا از تصمیم نخست‌وزیر برای انتقال Johnny Hallyday به پانتئون دفاع می‌کند.</Example>
+    <Example>او در آنجا از تصمیم نخست‌وزیر برای انتقال جانی هالیدی به پانتئون دفاع می‌کند.</Example>
     <Parent>bd72e337-617b-bf49-d86e-9bff28bba726</Parent>
     <ScenarioGuid>5d186af5-e922-4c48-8440-b7f6a790028b</ScenarioGuid>
   </Entity>
@@ -11332,7 +11332,7 @@
     <Language>zh-CN</Language>
     <Name>约翰尼在先贤祠</Name>
     <Description>诡辩者是文化部长，受邀参加一档文学节目。</Description>
-    <Example>他在节目中为总理决定让 Johnny Hallyday 入祀先贤祠一事辩护。</Example>
+    <Example>他在节目中为总理决定让约翰尼·阿利代入祀先贤祠一事辩护。</Example>
     <Parent>bd72e337-617b-bf49-d86e-9bff28bba726</Parent>
     <ScenarioGuid>5d186af5-e922-4c48-8440-b7f6a790028b</ScenarioGuid>
   </Entity>
@@ -11780,7 +11780,7 @@
   <Entity Type="Scenario">
     <Guid>1f0370d8-b621-da60-5454-8ce8307bdf52</Guid>
     <Language>fr-FR</Language>
-    <Name>Projet écologique ?</Name>
+    <Name>Projet écologique ?</Name>
     <Description>Le baratineur est un responsable politique corrompu qui a accepté un pot-de-vin d’un entrepreneur pour approuver un projet de construction controversé dans une zone protégée.</Description>
     <Example>Il doit convaincre les électeurs que ce projet est écologiquement responsable et bénéfique pour la communauté.</Example>
     <Parent>3b66c7ed-297f-7f24-4563-a5f24adb47b6</Parent>
@@ -12141,7 +12141,7 @@
     <Guid>752101c9-d9ac-cb81-be4f-254307cde35f</Guid>
     <Language>fr-FR</Language>
     <Name>King size</Name>
-    <Description>Un jeune vient d’obtenir son bac avec mention « Très bien ». Il souhaite poursuivre ses études.</Description>
+    <Description>Un jeune vient d’obtenir son bac avec mention « Très bien ». Il souhaite poursuivre ses études.</Description>
     <Example>Le baratineur essaie de le convaincre de prendre un petit job alimentaire à la place.</Example>
     <Parent>d66616e3-5752-20f5-e059-a3cda13f55ea</Parent>
     <ScenarioGuid>38512320-27c7-454a-afc9-f60eca30bd6e</ScenarioGuid>
@@ -13148,7 +13148,7 @@
   <Entity Type="Scenario">
     <Guid>c9a8379c-26ed-9e88-9e9a-766d4d1360a7</Guid>
     <Language>fr-FR</Language>
-    <Name>T’as pas mille euros ?</Name>
+    <Name>T’as pas mille euros ?</Name>
     <Description>Le baratineur tombe par hasard sur un vieil ami qu’il n’a pas vu depuis des années et lui demande rapidement mille euros.</Description>
     <Example>Il lui demande de lui prêter de quoi rembourser une dette contractée la veille au casino.</Example>
     <Parent>39d6c5c2-3e49-77c3-0a4f-d96fc2dd0211</Parent>
@@ -13724,7 +13724,7 @@
   <Entity Type="Scenario">
     <Guid>fffe6a7d-aab4-9daf-7c0d-a6dd31cf688a</Guid>
     <Language>fr-FR</Language>
-    <Name>Buuut !</Name>
+    <Name>Buuut !</Name>
     <Description>Le baratineur est gardien de but et vient d’encaisser un but décisif dans un match important alors qu’il regardait ailleurs.</Description>
     <Example>Il doit convaincre le coach que la faute revient à la défense.</Example>
     <Parent>b6ae860f-1ba1-ea96-0e2c-c7fb2e0a862c</Parent>
