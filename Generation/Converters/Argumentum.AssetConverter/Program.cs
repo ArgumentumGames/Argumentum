@@ -390,8 +390,8 @@ namespace Argumentum.AssetConverter
 						// point of this entry point is to apply Release-quality CMYK to a bundle regenerated
 						// on a machine WITHOUT Ghostscript, from the one machine that has GS. Ghostscript must
 						// be resolvable: either on PATH, or prepend the GS bin dir to PATH before launching
-						// (the .NET child process inherits it). If GS cannot be found, the stage skips every
-						// PDF with a warning rather than crashing.
+						// (the .NET child process inherits it). Unless every PDF is converted, the pass throws and
+						// the run exits non-zero: a skipped PDF is a valid RGB file that nothing else would tell apart.
 						Logger.LogTitle("Mode post-traitement CMYK des PDF (#632)");
 						
 						var cmykConfigFileName = Path.Combine(Environment.CurrentDirectory, "AssetConverterConfig.json");
