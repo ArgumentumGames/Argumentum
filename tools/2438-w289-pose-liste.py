@@ -5,10 +5,14 @@
 Regles d'ai-01 : #2438 c.7972842220 (lot de 40, W2-87) et #2642 c.7972842744 (lot de 4, W2-81+W2-84).
 Deux listes, un outil, un banc (tools/test_2438-w289-pose-liste.py).
 
-LA LISTE (UTF-8, 4 champs par ligne, lignes vides et commentaires # ignores) :
+LA LISTE (UTF-8, lignes vides et commentaires # ignores) :
     <chemin dans le depot>  <sha256 servi attendu>  <sha256 cible>  <chemin servi>
   Les trois premiers champs sont ceux des listes publiees le 22/12 ; le quatrieme dit OU l'octet
   cible est ecrit, relatif a la racine de l'arbre servi. Aucun champ ne contient d'espace.
+  Fichier jamais rendu par HTTP (.ascx, .cshtml, .cs) : la ligne se poursuit, sans saut de ligne :
+    <memes 4 champs> | <page temoin, chemin absolu sur le site> | <texte avant> | <texte apres>
+  Les trois temoins sont separes par « | », delimites puis debarrasses des espaces de bord ; aucun
+  ne contient « | ». Les textes sont des litteraux UTF-8, sensibles a la casse, cherches dans le corps.
   Le sha256 de la liste est celui de ses octets, fins de ligne ramenees a LF : celui du blob git,
   quel que soit core.autocrlf. C'est la valeur que le feu vert nomme.
 
@@ -35,11 +39,16 @@ CE QU'IL FAIT (pose) : le check complet, puis COPIE des originaux + manifeste re
 reserve AVANT la premiere ecriture, puis fichier par fichier : relecture du servi, ecriture EN
 PLACE (meme fichier : memes droits, meme proprietaire ; jamais de fichier temporaire renomme),
 relecture (disque = cible), droits avant/apres, HTTP = disque (6 essais).
+Fichier non rendu (.ascx/.cshtml/.cs) : son adresse repond 404 et JAMAIS son source, avant et apres ;
+sa page temoin repond 200, texte avant avant la pose, texte apres apres. Aucun essai differe apres
+l'ecriture : le premier ecart declenche le retour par copie.
 
 APRES LE DEBUT D'UNE ECRITURE : servi modifie, ecriture en erreur, disque different de la cible,
-HTTP non 200 -> les fichiers deja poses sont remis par copie et RELUS : exit 3 (remise verifiee)
-ou 5 (non verifiee). Deux arrets ne remettent rien, le disque etant la cible : droits changes,
-HTTP illisible ou qui porte encore les anciens octets apres 6 essais (temoin de cache) : exit 4.
+HTTP non 200, adresse non rendue non 404 ou qui publie le source, page temoin en ecart -> les
+fichiers deja poses sont remis par copie et RELUS : exit 3 (remise verifiee) ou 5 (non verifiee).
+Deux arrets ne remettent rien, le disque etant la cible : droits changes, HTTP rendu illisible ou
+qui porte encore les anciens octets apres 6 essais (temoin de cache) : exit 4. Un fichier non rendu
+ne prend jamais l'arret 4 : sa page temoin illisible ou stale provoque aussi le retour par copie.
 
 Modes :
   verifier   hors ligne : liste, cibles au commit, outil et autorisation ; dit le sha256 a nommer
@@ -84,6 +93,7 @@ NOM_JOURNAL = "journal.jsonl"
 CHEMIN_OUTIL = "tools/" + os.path.basename(__file__)
 REFUS_NOMS = frozenset(("bin", "app_code", "app_globalresources", "app_browsers", "app_webreferences"))
 REFUS_EXTENSIONS = (".config", ".asax", ".dll", ".exe")
+NON_RENDUS = (".ascx", ".cshtml", ".cs")
 RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 RE_OID = re.compile(r"^[0-9a-f]{40}$")
 RE_FEU_VERT = re.compile(
@@ -91,7 +101,7 @@ RE_FEU_VERT = re.compile(
 FILE_ATTRIBUTE_READONLY = 0x1
 FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 
-Entree = namedtuple("Entree", "servi depot servi_sha cible_sha")
+Entree = namedtuple("Entree", "servi depot servi_sha cible_sha temoin avant apres")
 
 
 class Arret(Exception):
@@ -258,6 +268,53 @@ def chemin_interdit(chemin):
     return nom.endswith(REFUS_EXTENSIONS) or any(seg.lower() in REFUS_NOMS for seg in chemin.split("/")[:-1])
 
 
+def non_rendu(chemin):
+    return chemin.lower().endswith(NON_RENDUS)
+
+
+def page_temoin_valide(page):
+    """Adresse strictement relative au site, sans requete, fragment, identifiant ni parent."""
+    if not isinstance(page, str) or not page.startswith("/") or page.startswith("//"):
+        return False
+    segments = page[1:].rstrip("/").split("/")
+    return (bool(page[1:].rstrip("/")) and not page.endswith("//")
+            and not any(c in page for c in "\\?#@:") and all(32 <= ord(c) < 127 for c in page)
+            and all(seg not in ("", ".", "..") for seg in segments))
+
+
+def parse_temoin(numero, corps, champs):
+    """Surcharge d'une ligne non rendue : page temoin | texte avant | texte apres, sur la meme ligne.
+
+    Reduit `champs` aux quatre premiers champs. Rend (page, avant, apres), ou (None, None, None)
+    pour un fichier rendu."""
+    surcharge = "|" in corps
+    if surcharge:
+        parties = [partie.strip() for partie in corps.split("|")]
+        if len(parties) != 4 or not all(parties):             # GARDE liste-temoin-forme
+            die("liste ligne %d : quatre champs puis page temoin | texte avant | texte apres ; trois "
+                "separateurs, aucun champ vide, et aucun « | » dans un texte" % numero)
+        champs[:] = parties[0].split()
+        if len(champs) != 4:                                 # GARDE liste-forme-non-rendu
+            die("liste ligne %d : %d champ(s) avant le premier |, 4 attendus" % (numero, len(champs)))
+    if non_rendu(champs[0]) != non_rendu(champs[3]):           # GARDE liste-temoin-type
+        die("liste ligne %d : chemin de depot et chemin servi de types differents (rendu / non rendu)" % numero)
+    if not non_rendu(champs[3]) and (surcharge or len(champs) != 4):   # GARDE liste-temoin-sur-rendu
+        die("liste ligne %d : un fichier rendu porte exactement 4 champs (chemin depot, sha256 servi, "
+            "sha256 cible, chemin servi)" % numero)
+    if not surcharge:
+        if non_rendu(champs[3]):                             # GARDE liste-temoin-obligatoire
+            die("liste ligne %d : fichier non rendu (.ascx/.cshtml/.cs) : page temoin | texte avant | "
+                "texte apres obligatoires" % numero)
+        return None, None, None
+    page, avant, apres = parties[1:]
+    if not page_temoin_valide(page):                          # GARDE liste-temoin-page
+        die("liste ligne %d : page temoin : chemin absolu sur le site attendu, sans requete, "
+            "fragment, parent ni caractere de controle" % numero)
+    if avant == apres:                                        # GARDE liste-temoin-textes
+        die("liste ligne %d : textes avant et apres identiques : le temoin ne discrimine pas" % numero)
+    return page, avant, apres
+
+
 def parse_liste(octets):
     try:
         texte = octets.decode("utf-8")
@@ -273,10 +330,11 @@ def parse_liste(octets):
         if not corps or corps.startswith("#"):
             continue
         champs = corps.split()
-        if len(champs) != 4:                                 # GARDE liste-forme
+        if len(champs) < 4:                                   # GARDE liste-forme
             die("liste ligne %d : %d champ(s), 4 attendus (chemin depot, sha256 servi, sha256 cible, "
                 "chemin servi)" % (numero, len(champs)))
-        depot, servi_sha, cible_sha, servi = champs
+        page, avant, apres = parse_temoin(numero, corps, champs)
+        depot, servi_sha, cible_sha, servi = champs[:4]
         if not RE_SHA256.match(servi_sha) or not RE_SHA256.match(cible_sha):   # GARDE liste-sha256
             die("liste ligne %d : sha256 mal forme (64 caracteres hexadecimaux minuscules)" % numero)
         if not chemin_valide(depot):                         # GARDE liste-chemin-depot
@@ -288,7 +346,7 @@ def parse_liste(octets):
                 "App_Code, App_GlobalResources, App_Browsers, App_WebReferences) : %r" % (numero, servi))
         if servi_sha == cible_sha:                           # GARDE liste-sans-effet
             die("liste ligne %d : sha256 servi = sha256 cible : ligne sans effet" % numero)
-        entrees.append(Entree(servi, depot, servi_sha, cible_sha))
+        entrees.append(Entree(servi, depot, servi_sha, cible_sha, page, avant, apres))
     if not entrees:                                          # GARDE liste-vide
         die("liste : aucune ligne")
     if len({e.servi.lower() for e in entrees}) != len(entrees):   # GARDE liste-doublon-servi
@@ -468,7 +526,73 @@ def controle_http(adresse, attendu):
     return "%s %d/%s" % (libelle_http(statut, en_tetes), len(corps), sha(corps)[:12]), ecarts
 
 
-def verifie_servi(racine, entrees):
+def url_temoin(page):
+    return BASE + "/".join(urllib.parse.quote(seg) for seg in page[1:].split("/"))
+
+
+def controle_non_rendu(e, octets, cible=None, apres=False):
+    """Un fichier non rendu repond 404 et ne publie ni l'ancien ni le nouveau source."""
+    statut, en_tetes, corps = http(url_de(e.servi))
+    ecarts = []
+    source_publie = any(source and (sha(corps) == sha(source) or source in corps)
+                        for source in (octets, cible))
+    if apres and statut != 404:                              # GARDE non-rendu-apres-statut
+        ecarts.append("%s apres la pose : adresse d'un fichier non rendu, HTTP 404 attendu" % (
+            libelle_http(statut, en_tetes)))
+    if not apres and statut != 404:                          # GARDE non-rendu-statut
+        ecarts.append("%s : adresse d'un fichier non rendu, HTTP 404 attendu" % libelle_http(statut, en_tetes))
+    if apres and source_publie:                              # GARDE non-rendu-apres-source
+        ecarts.append("source du fichier non rendu publie par HTTP apres la pose")
+    if not apres and source_publie:                          # GARDE non-rendu-source
+        ecarts.append("source du fichier non rendu publie par HTTP")
+    return "HTTP %d %d/%s (non rendu)" % (statut, len(corps), sha(corps)[:12]), ecarts
+
+
+def controle_temoin(e, phase):
+    """Page temoin : HTTP 200, corps non encode et decodable, texte attendu present, l'autre absent."""
+    statut, en_tetes, corps = http(url_temoin(e.temoin))
+    ecarts, avant = [], phase == "AVANT"
+    if avant and statut != 200:                              # GARDE temoin-avant-statut
+        ecarts.append("page temoin %s avant la pose" % libelle_http(statut, en_tetes))
+    if not avant and statut != 200:                          # GARDE temoin-apres-statut
+        ecarts.append("page temoin %s apres la pose" % libelle_http(statut, en_tetes))
+    encodage = en_tetes.get("Content-Encoding")
+    charset = en_tetes.get_content_charset() if hasattr(en_tetes, "get_content_charset") else None
+    try:
+        texte = corps.decode(charset or "utf-8", errors="strict")
+    except (UnicodeDecodeError, LookupError):
+        texte = ""
+        encodage = encodage or "charset illisible"
+    if avant and encodage not in (None, "identity"):         # GARDE temoin-avant-encodage
+        ecarts.append("page temoin : corps HTTP encode ou charset illisible (%s)" % encodage)
+    if not avant and encodage not in (None, "identity"):     # GARDE temoin-apres-encodage
+        ecarts.append("page temoin : corps HTTP encode ou charset illisible (%s)" % encodage)
+    attendu, autre = (e.avant, e.apres) if avant else (e.apres, e.avant)
+    if avant and attendu not in texte:                       # GARDE temoin-avant-texte
+        ecarts.append("page temoin : texte AVANT absent")
+    if not avant and attendu not in texte:                   # GARDE temoin-apres-texte
+        ecarts.append("page temoin : texte APRES absent")
+    if avant and autre in texte:                             # GARDE temoin-avant-neuf
+        ecarts.append("page temoin : texte APRES deja present avant la pose")
+    if not avant and autre in texte:                         # GARDE temoin-apres-ancien
+        ecarts.append("page temoin : texte AVANT encore present apres la pose")
+    return "PAGE HTTP %d, texte %s" % (statut, "AVANT" if avant else "APRES"), ecarts
+
+
+def controle_fichier(e, f, cible=None, attendu=None):
+    """HTTP adapte au type : = disque pour un fichier rendu ; 404 + page temoin sinon."""
+    if not non_rendu(e.servi):
+        return controle_http(url_de(e.servi), f["octets"])
+    libelle, ecarts = controle_non_rendu(e, f["octets"], cible)
+    if attendu is not None:
+        phase = {"servi": "AVANT", "cible": "APRES"}.get(str(attendu).lower(), str(attendu).upper())
+    else:
+        phase = "APRES" if f["etat"] == "CIBLE" else "AVANT"
+    libelle_page, ecarts_page = controle_temoin(e, phase)
+    return "%s ; %s" % (libelle, libelle_page), ecarts + ecarts_page
+
+
+def verifie_servi(racine, entrees, cibles=None):
     """Lecture seule sur l'arbre servi : etat, droits et HTTP de chaque fichier du lot."""
     etats = {}
     for e in entrees:
@@ -479,7 +603,7 @@ def verifie_servi(racine, entrees):
                 f["ecarts"].append("empreinte du fichier servi differente de la liste")
             if not droits_lisibles(f["droits"]):            # GARDE droits-illisibles
                 f["ecarts"].append("droits illisibles (icacls ou SDDL)")
-            f["http"], ecarts_http = controle_http(url_de(e.servi), f["octets"])
+            f["http"], ecarts_http = controle_fichier(e, f, cibles[e.servi] if cibles else None)
             f["ecarts"] += ecarts_http
         else:
             f["droits"], f["http"] = None, "-"
@@ -570,6 +694,19 @@ def pose_une(e, racine, cible, chemin_journal):
         journalise(chemin_journal, dict(ligne, verdict="ARRET droits changes"))
         raise Arret("droits changes apres l'ecriture de %s ; disque = cible" % e.servi, 4)
     adresse = url_de(e.servi)
+    if non_rendu(e.servi):
+        # Un gabarit qui ne compile pas peut rendre toute la page indisponible. Aucune exception ici :
+        # quel que soit l'ecart, l'appelant remet ce fichier et ceux deja poses par copie.
+        libelle, ecarts = controle_non_rendu(e, disque, cible, apres=True)
+        libelle_page, ecarts_page = controle_temoin(e, "APRES")
+        ecarts += ecarts_page
+        ligne.update({"http": "%s ; %s" % (libelle, libelle_page), "http_essai": 1,
+                      "temoin": e.temoin, "ecarts": ecarts})
+        if ecarts:                                           # GARDE non-rendu-apres
+            journalise(chemin_journal, dict(ligne, verdict="RETOUR : temoin non rendu"))
+            raise Ecart("%s : %s — retour par copie" % (e.servi, "; ".join(ecarts)), ecrit=True)
+        journalise(chemin_journal, dict(ligne, verdict="OK"))
+        return ligne
     statut, en_tetes, corps = http(adresse)
     essai = 1
     while essai < ESSAIS_HTTP and (statut == 0 or (statut == 200 and sha(corps) != e.cible_sha)):
@@ -677,7 +814,7 @@ def controle(a, poser):
         ecarts = gardes_ecriture(a, racine, depot, doc, now)
         if ecarts:                                           # GARDE ecriture
             die("; ".join(ecarts))
-    etats = verifie_servi(racine, entrees)
+    etats = verifie_servi(racine, entrees, cibles)
     return {"depot": depot, "racine": racine, "entrees": entrees, "liste": a.liste, "liste_sha": liste_sha,
             "commit": commit, "cibles": cibles, "etats": etats, "autorisation": doc, "blob_outil": blob_outil,
             "now": now}
@@ -815,7 +952,7 @@ def mode_pose(a):
         print("LOT ARRETE apres %d pose(s) sur %d : %s" % (len(poses), n, err.message))
         return err.code
     journalise(chemin_journal, {"geste": "LOT", "verdict": "OK", "poses": len(poses)})
-    print("LOT OK : %d fichier(s) poses, relus (disque = cible) et servis (HTTP = disque) ; "
+    print("LOT OK : %d fichier(s) poses, relus (disque = cible) et verifies par HTTP ; "
           "sauvegardes, manifeste et journal : %s" % (len(poses), os.path.basename(bacas)))
     return 0
 
@@ -834,7 +971,7 @@ def mode_temoin(a):
         if f["ecarts"]:
             libelle, ecarts_http = "-", f["ecarts"]
         else:
-            libelle, ecarts_http = controle_http(url_de(e.servi), f["octets"])
+            libelle, ecarts_http = controle_fichier(e, f, attendu=a.attendu)
         bon = not ecarts_http and f["etat"] == a.attendu.upper()
         ok += 1 if bon else 0
         print("%s | disque %d/%s %s | %s | %s" % (

@@ -124,12 +124,20 @@ class Monde(object):
     ANCIEN = {"a/cartes.html": b"<html>ancien cartes</html>\n",
               "a/donnees.svg": b"<svg>ancien</svg>\n",
               "a/trois.html": b"<html>ancien trois</html>\n",
-              "a/web.config": b"<conf ancien />"}
+              "a/web.config": b"<conf ancien />",
+              "a/theme.ascx": b'<%@ Control %><a href="/terms" title="Imprint">mentions</a>'}
     CIBLE = {"a/cartes.html": b"<html>cible cartes, plus longue</html>\n",
              "a/donnees.svg": b"<svg>cible, plus longue</svg>\n",
              "a/trois.html": b"<html>cible trois, plus longue</html>\n",
-             "a/web.config": b"<conf cible />"}
+             "a/web.config": b"<conf cible />",
+             "a/theme.ascx": b'<%@ Control %><a href="/en/terms" title="Imprint">mentions</a>'}
     SERVIS = [("a/cartes.html", "cartes.html"), ("a/donnees.svg", "sous/donnees.svg")]
+    # Litteraux du monde synthetique : ils ne valent que pour sa page. Sur le site reel, l'adresse du
+    # lien « apres » du pied de page est ABSOLUE (mesure du 23/12 : le lien de marque, rendu par le
+    # meme appel NavigateURL, vaut https://<site>/en/). La forme relative ci-dessous n'y serait jamais
+    # lue apres une pose reussie : la liste reelle prend la fin de la balise. Voir la fiche W2-89, §10.
+    TEMOIN_AVANT = 'href="/terms" title="Imprint"'
+    TEMOIN_APRES = 'href="/en/terms" title="Imprint"'
 
     def __init__(self, test, m, hote="myia-web2", outil=None, apres=(), vide=False):
         self.test, self.m = test, m
@@ -331,6 +339,47 @@ class Monde(object):
             return []
         with open(chemin, encoding="utf-8") as f:
             return [json.loads(ligne) for ligne in f if ligne.strip()]
+
+
+class MondeNonRendu(Monde):
+    """Un fichier non rendu servi : son adresse repond 404 ; la page /en/ repond 200, avec le texte
+    avant, puis le texte apres une fois le disque a la cible. `reponse` ne concerne que la page ;
+    `reponse_fichier`, que l'adresse du fichier."""
+    ANCIEN = dict(Monde.ANCIEN)
+    CIBLE = dict(Monde.CIBLE)
+    SERVIS = [("a/theme.ascx", "controls/theme-body.ascx")]
+    PAGE = "en/"
+    reponse_fichier = None
+
+    def lignes(self):
+        return ["%s | /%s | %s | %s" % (super(MondeNonRendu, self).lignes()[0],
+                                         self.PAGE, self.TEMOIN_AVANT, self.TEMOIN_APRES)]
+
+    def page_en(self, _rel=None):
+        source, servi = [x for x in self.SERVIS if self.m.non_rendu(x[0])][-1]
+        texte = self.TEMOIN_APRES if self.lu(servi) == self.CIBLE[source] else self.TEMOIN_AVANT
+        return 200, {}, ("<main><a %s>mentions</a></main>" % texte).encode()
+
+    def http(self, adresse):
+        rel = urllib.parse.unquote(adresse[len(self.m.BASE):])
+        self.appels_http.append(rel)
+        if rel == self.PAGE:
+            return self.reponse(rel) if self.reponse else self.page_en()
+        if rel.endswith(self.m.NON_RENDUS):
+            return self.reponse_fichier(rel) if self.reponse_fichier else (404, {}, b"")
+        return super(MondeNonRendu, self).http(adresse)
+
+
+def monde_non_rendu(test, m, extension):
+    """Le meme monde, avec une vue .cshtml ou un source .cs a la place du .ascx."""
+    source = "a/theme." + extension
+
+    class MondeUneExtension(MondeNonRendu):
+        ANCIEN = {source: Monde.ANCIEN["a/theme.ascx"]}
+        CIBLE = {source: Monde.CIBLE["a/theme.ascx"]}
+        SERVIS = [(source, "controls/theme-body." + extension)]
+
+    return MondeUneExtension(test, m)
 
 
 class Banc(unittest.TestCase):
@@ -784,6 +833,173 @@ class Banc(unittest.TestCase):
             self.assertEqual(w.lu("cartes.html"), w.CIBLE["a/cartes.html"])
             self.assertEqual(len(w.sommeils), 5)
 
+    # ================================================================== W2-95 : fichiers non rendus
+    def test_liste_temoin_sur_rendu(self):
+        with Monde(self, self.m) as w:
+            for ligne in (w.lignes()[0] + " | /en/ | ancien | nouveau", w.lignes()[0] + " champ_en_trop"):
+                w.ecrit_liste([ligne])
+                self.arret(w, w.argv_verifier(), "fichier rendu porte exactement 4 champs")
+
+    def test_liste_temoin_obligatoire(self):
+        with MondeNonRendu(self, self.m) as w:
+            w.ecrit_liste(super(MondeNonRendu, w).lignes())
+            self.arret(w, w.argv_verifier(), "page temoin | texte avant | texte apres obligatoires")
+
+    def test_liste_temoin_forme(self):
+        with MondeNonRendu(self, self.m) as w:
+            for suffixe in (" | /en/ | seulement avant", " | /en/ | ancien | nouveau | extra",
+                            " | /en/ |  | nouveau"):
+                w.ecrit_liste([super(MondeNonRendu, w).lignes()[0] + suffixe])
+                self.arret(w, w.argv_verifier(), "separateurs")
+
+    def test_liste_forme_non_rendu(self):
+        with MondeNonRendu(self, self.m) as w:
+            w.ecrit_liste(["a/theme.ascx | /en/ | ancien | nouveau"])
+            self.arret(w, w.argv_verifier(), "1 champ(s) avant le premier |, 4 attendus")
+
+    def test_liste_temoin_page(self):
+        with MondeNonRendu(self, self.m) as w:
+            for page in ("en/", "//example.invalid/x", "/../x", "/x?q=1", "/x#ancre", "https://x.invalid/"):
+                w.ecrit_liste(["%s | %s | ancien | nouveau" % (super(MondeNonRendu, w).lignes()[0].split("|")[0].strip(), page)])
+                self.arret(w, w.argv_verifier(), "page temoin : chemin absolu sur le site attendu")
+
+    def test_liste_temoin_textes(self):
+        with MondeNonRendu(self, self.m) as w:
+            w.ecrit_liste([super(MondeNonRendu, w).lignes()[0].split("|")[0].strip() + " | /en/ | identique | identique"])
+            self.arret(w, w.argv_verifier(), "ne discrimine pas")
+
+    def test_liste_temoin_type(self):
+        with MondeNonRendu(self, self.m) as w:
+            w.ecrit_liste([w.lignes()[0].replace("controls/theme-body.ascx", "controls/theme-body.html")])
+            self.arret(w, w.argv_verifier(), "types differents")
+
+    def test_non_rendu_statut(self):
+        with MondeNonRendu(self, self.m) as w:
+            w.reponse_fichier = lambda rel: (500, {}, b"fichier expose")
+            self.arret(w, w.argv_check(), "HTTP 404 attendu")
+
+    def test_non_rendu_source(self):
+        """Une reponse 404 qui porterait un source — l'ancien ou le cible — est un ecart a elle seule."""
+        with MondeNonRendu(self, self.m) as w:
+            for source in (w.ANCIEN["a/theme.ascx"], w.CIBLE["a/theme.ascx"]):
+                w.reponse_fichier = lambda rel, source=source: (404, {}, source)
+                self.arret(w, w.argv_check(), "source du fichier non rendu publie par HTTP")
+
+    def test_temoin_avant_statut(self):
+        with MondeNonRendu(self, self.m) as w:
+            w.reponse = lambda rel: (500, {}, b"page en erreur")
+            self.arret(w, w.argv_check(), "page temoin HTTP 500 avant la pose")
+
+    def test_temoin_avant_encodage(self):
+        with MondeNonRendu(self, self.m) as w:
+            for reponse in ((200, {"Content-Encoding": "gzip"}, b"texte compresse"),
+                            (200, {}, b"<main>\xff<pas de l'UTF-8</main>")):
+                w.reponse = lambda rel, reponse=reponse: reponse
+                self.arret(w, w.argv_check(), "page temoin : corps HTTP encode ou charset illisible")
+
+    def test_temoin_avant_texte(self):
+        with MondeNonRendu(self, self.m) as w:
+            w.reponse = lambda rel: (200, {}, b"<main>page sans lien legal</main>")
+            self.arret(w, w.argv_check(), "texte AVANT absent")
+
+    def test_temoin_avant_neuf(self):
+        with MondeNonRendu(self, self.m) as w:
+            w.reponse = lambda rel: (200, {}, ("<main>%s puis %s</main>" % (
+                w.TEMOIN_AVANT, w.TEMOIN_APRES)).encode())
+            self.arret(w, w.argv_check(), "texte APRES deja present avant la pose")
+
+    def test_non_rendu_apres_statut(self):
+        with MondeNonRendu(self, self.m) as w:
+            w.reponse_fichier = lambda rel: (200, {}, b"aucun source") if w.ecritures else (404, {}, b"")
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("HTTP 200 apres la pose", sortie)
+            self.assertIn("RETOUR", sortie)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+
+    def test_non_rendu_apres_source(self):
+        with MondeNonRendu(self, self.m) as w:
+            w.reponse_fichier = lambda rel: (404, {}, w.lu("controls/theme-body.ascx")) if w.ecritures else (404, {}, b"")
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("publie par HTTP apres la pose", sortie)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+
+    def test_temoin_apres_statut(self):
+        with MondeNonRendu(self, self.m) as w:
+            original = w.page_en
+            def reponse(rel):
+                return (500, {}, b"template ne compile pas") if w.ecritures else original(rel)
+            w.reponse = reponse
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("page temoin HTTP 500 apres la pose", sortie)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+
+    def test_temoin_apres_encodage(self):
+        with MondeNonRendu(self, self.m) as w:
+            original = w.page_en
+            def reponse(rel):
+                if w.ecritures:
+                    return 200, {"Content-Encoding": "gzip"}, b"page encodee"
+                return original(rel)
+            w.reponse = reponse
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("corps HTTP encode", sortie)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+
+    def test_temoin_apres_texte(self):
+        with MondeNonRendu(self, self.m) as w:
+            original = w.page_en
+            def reponse(rel):
+                if w.ecritures:
+                    return 200, {}, b"<main>autre contenu</main>"
+                return original(rel)
+            w.reponse = reponse
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("texte APRES absent", sortie)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+
+    def test_temoin_apres_ancien(self):
+        with MondeNonRendu(self, self.m) as w:
+            original = w.page_en
+            def reponse(rel):
+                if w.ecritures:
+                    return 200, {}, ("<main>%s puis %s</main>" % (w.TEMOIN_APRES, w.TEMOIN_AVANT)).encode()
+                return original(rel)
+            w.reponse = reponse
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("texte AVANT encore present apres la pose", sortie)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+
+    def test_non_rendu_apres(self):
+        """Page en erreur, source publie ou page stale : un seul ecrit, puis retour par copie, exit 3."""
+        for reponse in ((500, {}, b"page en erreur"), (0, {}, b""), (200, {}, b"texte ancien")):
+            with MondeNonRendu(self, self.m) as w:
+                original = w.depuis_disque
+                def fautive(rel, original=original, reponse=reponse):
+                    if w.ecritures:
+                        return reponse
+                    if rel == "en/":
+                        return 200, {}, ("<main><a %s>mentions</a></main>" % w.TEMOIN_AVANT).encode()
+                    return original(rel)
+                w.reponse = fautive
+                bacas = w.bacas()
+                code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+                self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+                self.assertIn("retour par copie", sortie)
+                self.assertEqual(w.sommeils, [], sortie)
+                self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+
     # ================================================================== retour
     def test_option_servi_retour(self):
         with Monde(self, self.m) as w:
@@ -990,6 +1206,92 @@ class Banc(unittest.TestCase):
                 code, sortie = w.lance(w.argv_temoin(attendu))
                 self.assertEqual(code, code_attendu, sortie)
             self.assertEqual(w.ecritures, [])                          # le temoin n'ecrit jamais
+
+    def test_flux_non_rendu_pose_temoin_retour(self):
+        """W2-91(b) : .ascx toujours 404, /en/ = texte avant, puis apres ; aucune page publique cassee."""
+        with MondeNonRendu(self, self.m) as w:
+            self.assertEqual(w.lance(w.argv_check())[0], 0)
+            self.assertEqual(w.lance(w.argv_temoin("servi"))[0], 0)
+            bacas = self.pose(w)
+            self.assertEqual(len(w.ecritures), 1)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.CIBLE["a/theme.ascx"])
+            self.assertEqual(w.appels_http.count("en/"), 4)
+            self.assertEqual(w.appels_http.count("controls/theme-body.ascx"), 4)
+            self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+            code, sortie = w.lance(w.argv_temoin("servi"))
+            self.assertEqual((code, "texte AVANT absent" in sortie), (2, True))
+            self.assertEqual(w.lance(w.argv_retour(bacas=bacas))[0], 0)
+            self.assertEqual(w.lance(w.argv_temoin("servi"))[0], 0)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+
+    def test_flux_extensions_non_rendues_cshtml_cs(self):
+        """Le meme chemin protege les vues .cshtml et les sources .cs de W2-83."""
+        for extension in ("cshtml", "cs"):
+            with monde_non_rendu(self, self.m, extension) as w:
+                servi = w.SERVIS[0][1]
+                self.assertEqual(w.lance(w.argv_check())[0], 0)
+                self.assertEqual(w.lance(w.argv_temoin("servi"))[0], 0)
+                self.pose(w)
+                self.assertEqual(w.lu(servi), w.CIBLE[w.SERVIS[0][0]])
+                self.assertEqual(sorted(w.appels_http), sorted(["en/"] * 4 + [servi] * 4))
+                self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+
+    def test_flux_lot_mixte_rendu_et_non_rendu(self):
+        """Un lot peut melanger les deux contrats HTTP : 200 = disque pour le rendu, 404 + page temoin pour l'autre."""
+        class MondeMixte(MondeNonRendu):
+            SERVIS = Monde.SERVIS[:1] + MondeNonRendu.SERVIS
+
+            def lignes(self):
+                rendu, non_rendu = Monde.lignes(self)
+                return [rendu, "%s | /%s | %s | %s" % (non_rendu, self.PAGE, self.TEMOIN_AVANT, self.TEMOIN_APRES)]
+
+        with MondeMixte(self, self.m) as w:
+            avant = w.photo()
+            self.assertEqual(w.lance(w.argv_check())[0], 0)
+            self.assertEqual(w.lance(w.argv_temoin("servi"))[0], 0)
+            bacas = self.pose(w)
+            self.assertEqual(len(w.ecritures), 2)
+            self.assertEqual(w.lu("cartes.html"), w.CIBLE["a/cartes.html"])
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.CIBLE["a/theme.ascx"])
+            self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+            w.ecritures.clear()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=w.bacas()))
+            self.assertEqual((code, "DEJA POSEE" in sortie, len(w.ecritures)), (0, True, 0), sortie)
+            self.assertEqual(w.lance(w.argv_retour(bacas=bacas))[0], 0)
+            self.assertEqual(w.photo(), avant)
+
+    def test_flux_page_temoine_adresse_echappee(self):
+        """La page temoin est demandee a l'adresse nommee, segment par segment : un espace devient %20."""
+        with MondeNonRendu(self, self.m) as w:
+            w.PAGE = "terms and conditions/"
+            w.ecrit_liste(w.lignes())
+            self.assertEqual(w.lance(w.argv_check())[0], 0)
+            self.assertEqual(sorted(set(w.appels_http)), ["controls/theme-body.ascx", "terms and conditions/"])
+
+    def test_flux_reperage_textes_utf8(self):
+        """Les textes accentues de la liste sont recherches comme litteraux UTF-8, sans normalisation."""
+        with MondeNonRendu(self, self.m) as w:
+            w.TEMOIN_AVANT, w.TEMOIN_APRES = 'title="Crédits anciens"', 'title="Crédits à jour"'
+            w.ecrit_liste(w.lignes())
+            self.pose(w)
+            self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+
+    def test_flux_reperage_entete_charset_http(self):
+        import email.message
+        with MondeNonRendu(self, self.m) as w:
+            entetes = email.message.Message()
+            entetes["Content-Type"] = "text/html; charset=utf-8"
+            w.reponse = lambda rel: (200, entetes, ("<main>%s</main>" % w.TEMOIN_AVANT).encode())
+            self.assertEqual(w.lance(w.argv_check())[0], 0)
+
+    def test_flux_reperage_charset_inconnu(self):
+        import email.message
+        with MondeNonRendu(self, self.m) as w:
+            entetes = email.message.Message()
+            entetes["Content-Type"] = "text/html; charset=inconnu"
+            w.reponse = lambda rel: (200, entetes, b"<main>x</main>")
+            code, sortie = w.lance(w.argv_check())
+            self.assertEqual((code, "charset illisible" in sortie), (2, True))
 
     def test_flux_modes_lecture_seule_n_ecrivent_rien(self):
         with Monde(self, self.m) as w:
