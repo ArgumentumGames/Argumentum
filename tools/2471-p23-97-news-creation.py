@@ -15,8 +15,10 @@ MODES
   retour-arriere    le retour arriere ECRIT ; `--appliquer` l'execute (garde GUID)
 
 LECTURE SEULE PAR CONSTRUCTION (modes inventaire et plan) : tout lot est compose de
-SELECT seuls, verifie AVANT la base ; la connexion ouvre une transaction READ
-UNCOMMITTED toujours annulee ; la chaine de connexion n'est jamais imprimee ni ecrite.
+SELECT seuls, verifie AVANT la base -- `INTO` et les mots d'ecriture refuses hors chaine,
+commentaires et identifiants lus avant les chaines (P23-106), ce que la garde ne sait pas
+lire etant refuse ; la connexion ouvre une transaction READ UNCOMMITTED toujours annulee ;
+la chaine de connexion n'est jamais imprimee ni ecrite.
 
 ECRITURE (modes repetition et retour-arriere) : UN lot parametre, UNE transaction,
 `ROLLBACK` par defaut. Les valeurs ECRITES passent toutes par des parametres (auto-test :
@@ -31,9 +33,11 @@ l'interface ecrive les memes lignes.
 """
 import argparse
 import ast
+import contextlib
 import csv
 import datetime
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -54,9 +58,12 @@ _RE_GUID = re.compile(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f
 _RE_URLKEY = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _RE_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _RE_CONFIG = re.compile(r'<add\s+name="SiteSqlServer"[^>]*connectionString="([^"]+)"')
-_MOTS_ECRITURE = re.compile(
-    r"\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|EXEC|EXECUTE|GRANT|"
-    r"REVOKE|DENY|BACKUP|RESTORE|REINDEX)\b|\b(XP|SP)_", re.I)
+# Mots refuses dans un lot de lecture, `INTO` compris : `SELECT … INTO dbo.t` cree une table
+# (grain P23-106, reserve de po-2023 du 16/12 sur #2622 ; #2471).
+_MOTS_REFUSES = ("INSERT", "UPDATE", "DELETE", "MERGE", "DROP", "ALTER", "CREATE", "TRUNCATE",
+                 "EXEC", "EXECUTE", "GRANT", "REVOKE", "DENY", "BACKUP", "RESTORE", "REINDEX",
+                 "INTO")
+_MOTS_ECRITURE = re.compile(r"\b(%s)\b|\b(XP|SP)_" % "|".join(_MOTS_REFUSES), re.I)
 
 # ------------------------------------------------------------------ harnais PowerShell
 # Un lecteur : N SELECT, UNE transaction READ UNCOMMITTED, TOUJOURS annulee.
@@ -184,17 +191,38 @@ def masque(texte, cs):
     return texte
 
 
+# Ce qui n'est pas du code dans un lot T-SQL, lu de GAUCHE A DROITE : commentaire de ligne,
+# commentaire de bloc, identifiant entre crochets, zone entre guillemets doubles
+# (QUOTED_IDENTIFIER est ON par defaut), chaine `'…'` (precedee ou non de N). Seule la CHAINE
+# est mise hors texte : un mot refuse dans un commentaire ou entre crochets reste refuse,
+# comme avant. Les commentaires et les zones delimitees passent AVANT les chaines : une
+# apostrophe dans un commentaire (`/* don't */`) ou dans un identifiant (`[don't]`, `"it's"`)
+# desorientait la lecture des litteraux -- `SELECT 1 /* don't */; DROP TABLE x; SELECT 'a'` et
+# `SELECT [don't] FROM t; SELECT 1 AS x INTO dbo.test; SELECT 'a'` passaient la garde
+# (mesure le 2026-12-23, #2471).
+_RE_HORS_CODE = re.compile(
+    r"--[^\n]*"                       # commentaire de ligne, apostrophes comprises
+    r"|/\*[\s\S]*?(?:\*/|\Z)"         # commentaire de bloc (jusqu'a la fin s'il n'est pas ferme)
+    r"|\[(?:[^\]]|\]\])*\]"           # identifiant entre crochets, `]]` echappe
+    r'|"(?:[^"]|"")*"'                # identifiant ou chaine entre guillemets doubles
+    r"|(N?'(?:[^']|'')*')")           # chaine : le seul cas mis hors texte
+
+
 def verifie_select_seuls(sql):
-    """Refus AVANT la base : le lot ne doit contenir que des SELECT."""
-    hors = re.sub(r"N?'(?:[^']|'')*'", "''", sql)
+    """Refus AVANT la base : le lot ne doit contenir que des SELECT.
+
+    Refuse aussi `INTO` hors chaine : `SELECT … INTO` cree une table (P23-106). Ce que la
+    garde ne sait pas lire, elle le refuse (garde de lecture seule, fermee par defaut)."""
+    hors = _RE_HORS_CODE.sub(lambda m: "''" if m.group(1) is not None else m.group(0), sql)
     lots = [s.strip() for s in hors.split(";") if s.strip()]
     if not lots:
         raise SystemExit("REFUS: lot vide")
     for lot in lots:
         if not re.match(r"(?is)^\(*\s*(SELECT|WITH)\b", lot):
             raise SystemExit("REFUS: un lot n'est pas un SELECT seul")
-        if _MOTS_ECRITURE.search(lot):
-            raise SystemExit("REFUS: mot d'ecriture dans un lot de lecture")
+        m = _MOTS_ECRITURE.search(lot)
+        if m:
+            raise SystemExit("REFUS: mot d'ecriture dans un lot de lecture: %s" % m.group(0))
 
 
 def run_select(cs, sql):
@@ -742,6 +770,201 @@ def selftest():
               ".Rollback()" in PS_LECTEUR and ".Commit(" not in PS_LECTEUR)
         check("PS_ECRIVAIN : ROLLBACK + condition commit",
               ".Rollback()" in PS_ECRIVAIN and '-eq "commit"' in PS_ECRIVAIN)
+        # --- grains P23-106 et P23-103 (2026-12-23, #2471) --------------------------------
+        def refuse_sql(texte):
+            return refuse(lambda: verifie_select_seuls(texte))
+
+        # P23-106 : `INTO` hors chaine est refuse ; `INTO` dans une chaine est accepte
+        check("garde : SELECT INTO refuse",
+              refuse_sql("SELECT 1 AS x INTO dbo.test"))
+        check("garde : INTO en minuscules refuse",
+              refuse_sql("select 1 as x into dbo.test"))
+        check("garde : INTO separe par un saut de ligne refuse",
+              refuse_sql("SELECT 1 AS x\n  INTO\tdbo.test"))
+        check("garde : INTO dans une chaine accepte",
+              not refuse_sql("SELECT 'into' AS x"))
+        check("garde : INTO dans une chaine a guillemet double accepte",
+              not refuse_sql("SELECT 'l''into' AS x"))
+        check("garde : INTO dans une chaine N a guillemet double accepte",
+              not refuse_sql("SELECT N'a''into b' AS x"))
+        # ni un identifiant, ni un alias, ni un commentaire n'est une chaine : la garde refuse
+        for etiquette, texte in (
+                ("identifiant entre crochets", "SELECT [into] FROM t"),
+                ("alias entre crochets", "SELECT 1 AS [into] FROM t"),
+                ("alias entre guillemets doubles", 'SELECT "into" FROM t'),
+                ("commentaire de ligne", "SELECT 1 -- into"),
+                ("commentaire de bloc", "SELECT 1 /* into */"),
+                ("commentaire a apostrophe avant INTO",
+                 "SELECT 1 /* don't */; SELECT 1 AS x INTO dbo.test; SELECT 'a'"),
+                ("commentaire de ligne a apostrophe avant INTO",
+                 "SELECT 1 -- don't\n; SELECT 1 AS x INTO dbo.test; SELECT 'a'"),
+                ("identifiant crochete a apostrophe avant INTO",
+                 "SELECT [don't] FROM t; SELECT 1 AS x INTO dbo.test; SELECT 'a'"),
+                ("identifiant double-quote a apostrophe avant INTO",
+                 'SELECT "it\'s" FROM t; SELECT 1 AS x INTO dbo.test; SELECT \'a\'')):
+            check("garde : INTO refuse (%s)" % etiquette, refuse_sql(texte))
+        # la lecture des litteraux ne se desoriente plus par une apostrophe hors chaine :
+        # `SELECT 1 /* don't */; DROP TABLE x; SELECT 'a'` passait la garde (mesure le 23/12)
+        check("garde : commentaire a apostrophe ne cache plus DROP",
+              refuse_sql("SELECT 1 /* don't */; DROP TABLE x; SELECT 'a'"))
+        check("garde : identifiant a apostrophe ne cache plus DROP",
+              refuse_sql("SELECT [don't], DROP FROM 'a'"))
+        check("garde : mot d'ecriture dans un commentaire toujours refuse",
+              refuse_sql("SELECT 1 -- DELETE"))
+        check("garde : commentaire a apostrophe avant une chaine accepte",
+              not refuse_sql("SELECT /* don't */ 'into' AS x"))
+        # M4 : le mot refuse DANS un lot qui commence par WITH -- un lot `DELETE` seul
+        # tombait sur la clause d'entree, pas sur la liste des mots refuses. La liste
+        # elle-meme est epinglee ici, hors de l'outil : retirer OU ajouter un mot rougit
+        # ce pas, et le temoin nomme du mot s'ajoute dans le meme commit
+        check("garde : liste des mots refuses epinglee",
+              _MOTS_REFUSES == ("INSERT", "UPDATE", "DELETE", "MERGE", "DROP", "ALTER",
+                                "CREATE", "TRUNCATE", "EXEC", "EXECUTE", "GRANT", "REVOKE",
+                                "DENY", "BACKUP", "RESTORE", "REINDEX", "INTO"))
+        check("garde : DELETE dans un WITH refuse",
+              refuse_sql("WITH c AS (DELETE FROM TsDynDataValue) SELECT 1"))
+        for mot in _MOTS_REFUSES:
+            check("garde : %s refuse apres WITH" % mot,
+                  refuse_sql("WITH c AS (SELECT 1 AS a) %s x" % mot))
+        # M7 : un lot qui n'est pas un SELECT et ne porte aucun mot de la liste
+        check("garde : lot non SELECT sans mot d'ecriture refuse (WAITFOR)",
+              refuse_sql("WAITFOR DELAY '00:00:01'"))
+        check("garde : lot non SELECT refuse apres un SELECT valide",
+              refuse_sql("SELECT 1; WAITFOR DELAY '00:00:01'"))
+        check("garde : lot non SELECT (SET) refuse", refuse_sql("SET @x = 1"))
+        # M3, M6, S11 : aucune ecriture n'est atteinte depuis les modes de lecture, ni
+        # directement ni par fermeture transitive ; le temoin montre que le controle voit
+        def atteint(noeud, cible, exclus=()):
+            if noeud is None:
+                return False
+            vus, a_voir = set(), [noeud]
+            while a_voir:
+                for n in ast.walk(a_voir.pop()):
+                    if isinstance(n, ast.Call) and isinstance(n.func, ast.Name):
+                        if n.func.id == cible:
+                            return True
+                        if n.func.id not in vus:
+                            vus.add(n.func.id)
+                            f = fonction(n.func.id)
+                            if f is not None and n.func.id not in exclus:
+                                a_voir.append(f)
+            return False
+
+        check("plan : la branche n'atteint pas run_ecriture (M3)",
+              branche_plan is not None and not atteint(branche_plan, "run_ecriture"))
+        check("plan : la branche atteint apercu_plan (temoin M3)",
+              atteint(branche_plan, "apercu_plan"))
+        for nom, temoin in (("etat_des_lieux", "run_select"), ("inventaire", "run_select"),
+                            ("construire_plan", "valide_registre")):
+            check("%s n'atteint pas run_ecriture" % nom,
+                  fonction(nom) is not None and not atteint(fonction(nom), "run_ecriture"))
+            check("%s atteint %s (temoin)" % (nom, temoin), atteint(fonction(nom), temoin))
+        # S6 : `valide_identifiants` passe AVANT tout appel qui peut atteindre la base,
+        # sur le chemin qui porte un GUID (le mode `inventaire`, lui, n'en prend pas)
+        def atteint_base(nom):
+            # `main` et `selftest` ne sont pas developpes : l'auto-test rappelle `main`,
+            # qui contient l'ecriture -- sans cette borne, tout appel atteint la base
+            if nom in ("main", "selftest"):
+                return False
+            return (nom in ("run_select", "run_ecriture")
+                    or atteint(fonction(nom), "run_select", ("main", "selftest"))
+                    or atteint(fonction(nom), "run_ecriture", ("main", "selftest")))
+
+        def branche_mode(mode):
+            if fn is None:
+                return None
+            for n in ast.walk(fn):
+                if (isinstance(n, ast.If) and isinstance(n.test, ast.Compare)
+                        and isinstance(n.test.left, ast.Attribute)
+                        and n.test.left.attr == "mode"
+                        and isinstance(n.test.left.value, ast.Name)
+                        and n.test.left.value.id == "args"
+                        and isinstance(n.test.comparators[0], ast.Constant)
+                        and n.test.comparators[0].value == mode):
+                    return n
+            return None
+
+        fn = fonction("main")
+        appels_main = [n for n in ast.walk(fn) if isinstance(n, ast.Call)] if fn else []
+        branche_inventaire = branche_mode("inventaire")
+        noeuds_inventaire = list(ast.walk(branche_inventaire)) if branche_inventaire else []
+        appels_guid = [n for n in appels_main if n not in noeuds_inventaire]
+        lignes_val = sorted(n.lineno for n in appels_guid if nom_appele(n) == "valide_identifiants")
+        lignes_base = sorted(n.lineno for n in appels_guid
+                             if nom_appele(n) and atteint_base(nom_appele(n)))
+        check("main : valide_identifiants avant le premier acces base (S6)",
+              len(lignes_val) == 1 and bool(lignes_base) and lignes_val[0] < lignes_base[0])
+        # comportement hors base : faux processus fils (aucun PowerShell, aucune base)
+        cfg = tempfile.NamedTemporaryFile("w", suffix=".config", delete=False, encoding="utf-8")
+        cfg.write('<configuration><connectionStrings><add name="SiteSqlServer" '
+                  'connectionString="Server=127.0.0.1,1;Database=x;User Id=u;Password=p;" '
+                  'providerName="System.Data.SqlClient" /></connectionStrings></configuration>')
+        cfg.close()
+        vrai_run = subprocess.run
+        try:
+            fils = []
+
+            def run_interdit(*a, **k):
+                fils.append(1)
+                raise SystemExit("SENTINELLE: un processus fils a ete lance")
+
+            subprocess.run = run_interdit
+            try:
+                refuse_s6 = refuse(lambda: main([
+                    "plan", "--config", cfg.name, "--guid", guid,
+                    "--source-guid", "x' OR 1=1 --", "--registre", chemin]))
+            finally:
+                subprocess.run = vrai_run
+            check("plan : source-guid piege refuse avant tout processus fils (S6)",
+                  refuse_s6 and not fils)
+            # S6 encore : les lots de lecture que l'outil construit vraiment passent tous
+            # la garde, a travers run_select et son appel a verifie_select_seuls
+            etat_lots = [
+                [{"AppId": "52", "ZoneId": "3"}], [{"ContentTypeId": "325"}],
+                [{"AttributeId": str(attrs[n]), "StaticName": n} for n in attrs],
+                [{"DimensionId": str(dims[e]), "ExternalKey": e} for e in dims],
+                [{"Owner": "dnn:userid=42"}], [{"n": "0"}], [{"n": "0"}]]
+            lots = []
+            reponses = [
+                [[{"n": "0"}] for _ in range(5)],                         # compteurs
+                etat_lots,                                                # etat_des_lieux
+                [[{"EntityId": "11896", "EntityGuid": guid, "UrlKey": "evolution"}]],
+                [[]], [[]],                                               # inventaire : 2 lots
+                etat_lots,                                                # etat_des_lieux (retour-arriere)
+                [[{"EntityId": "12019", "TransCreatedId": "894"}]],       # entite a defaire
+                [[{"Valeurs": "32", "Dimensions": "21", "Relations": "1",
+                   "Historique": "0"}]]                                   # suppressions prevues
+            ]
+
+            def run_factice(cmd, **kw):
+                env = kw.get("env") or {}
+                if "W97_SQL_FILE" not in env:
+                    raise SystemExit("SENTINELLE: processus fils hors lecture")
+                lots.append(pathlib.Path(env["W97_SQL_FILE"]).read_text(encoding="utf-8"))
+                pathlib.Path(env["W97_OUT"]).write_text(
+                    json.dumps({"ok": True, "results": reponses.pop(0)}), encoding="utf-8")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            erreur_lots, rc_retour = None, None
+            try:
+                subprocess.run = run_factice
+                compteurs("cs-factice")
+                etat_des_lieux("cs-factice", guid, GUID_ARTICLE_6, champs["UrlKey"]["fr"])
+                resout_categorie("cs-factice", "evolution")
+                inventaire("cs-factice")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    rc_retour = main(["retour-arriere", "--config", cfg.name, "--guid", guid,
+                                      "--registre", chemin, "--remplissage"])
+            except SystemExit as exc:
+                erreur_lots = str(exc)
+            finally:
+                subprocess.run = vrai_run
+            if erreur_lots:
+                print("  detail:", erreur_lots)
+            check("les 8 lots de lecture reels passent la garde (retour-arriere rc 0)",
+                  erreur_lots is None and len(lots) == 8 and rc_retour == 0)
+        finally:
+            os.unlink(cfg.name)
         # remplissage
         vide = charger_registre(None, guid, remplissage=True)
         check("remplissage : 32 valeurs possibles", len(vide["Title"]) == 8 and len(vide["Content"]) == 8)
