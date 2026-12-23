@@ -10,10 +10,13 @@ All four commands work offline:
   keys     key statistics of the committed XML export, and where its GUIDs come
            from (kept from the 2021 import file, or derived from a CSV path).
            No rowset needed.
-  pk       check the join key `Pk` the export writes on every block of every
-           level-1 entity (Fallacies 1408, Virtues 223) against the keys of the
-           CSV: same distinct set, one value per entity on all its languages,
-           no block missing it. No rowset needed (#2581, P24-121).
+  pk       check the join key the export writes on every block of every level-1
+           entity (`Pk` for Fallacies 1408 and Virtues 223, `ScenarioGuid` for
+           Scenarii 196) against the keys of the CSV: same distinct set, one
+           value per entity on all its languages, no block missing it. The 29
+           nodes of Scenarii that have no CSV row (the root, 7 categories, 21
+           subcategories) must carry none. No rowset needed (#2581, P24-121 and
+           P24-146).
   report   compare the rowsets with the export and print the counts the import
            plan depends on. With --lists, also write the entity lists.
   compare  tell whether two rowset directories hold the same rows.
@@ -342,14 +345,16 @@ def guid_origin(items, fixture_path=None, csv_path=None):
     ])
 
 
-# The two taxonomies whose export writes the join key `Pk` (#2581, P24-121), with the key
-# column of their CSV and the entity count the export must hold. Scenarii waits for the `guid`
-# column of P24-122; Rules carries no key.
+# The three taxonomies whose export writes a join key (#2581, P24-121 and P24-146): the element
+# that carries it, the key column of their CSV and the entity count the export must hold. The CSV
+# of Scenarii holds the leaves only: the exporter builds the nodes above them (`nodes_without_a_row`),
+# and they carry no key. Rules carries no key at all.
 KEYED_TAXONOMIES = collections.OrderedDict([
     ('fallacies', {
         'xml': XML,
         'csv': CSV,
         'type': 'Fallacy',
+        'element': 'Pk',
         'column': 'PK',
         'entities': 1408,
     }),
@@ -358,8 +363,19 @@ KEYED_TAXONOMIES = collections.OrderedDict([
                        '2sxcContentExport_Argumentum_Virtues_0.0.1.xml'),
         'csv': ROOT / 'Cards/Fallacies/Argumentum Virtues - Taxonomy.csv',
         'type': 'Virtue',
+        'element': 'Pk',
         'column': 'pk',
         'entities': 223,
+    }),
+    ('scenarii', {
+        'xml': ROOT / ('Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/'
+                       '2sxcContentExport_Argumentum_Scenarii_0.0.1.xml'),
+        'csv': ROOT / 'Cards/Scenarii/Argumentum Scenarii - Cards.csv',
+        'type': 'Scenario',
+        'element': 'ScenarioGuid',
+        'column': 'guid',
+        'entities': 196,
+        'nodes_without_a_row': True,
     }),
 ])
 
@@ -382,6 +398,19 @@ def csv_keys(path, column):
     """The keys of the CSV, read from `column`: stripped strings, file order. An empty one
     stays in the list so the caller can report it."""
     return csv_table(path, column)[0]
+
+
+def nodes_without_a_row(rows, type_name):
+    """The GUIDs of the nodes the exporter builds without a CSV row: every ancestor of a `path`
+    that is not a row itself, and the root `0`. They have no row, so no key to join on."""
+    paths = {(row.get('path') or '').strip() for row in rows} - {''}
+    if not paths:
+        raise ValueError('no path in the CSV: the nodes without a row cannot be told')
+    nodes = {'0'}
+    for path in paths:
+        parts = path.split('.')
+        nodes.update('.'.join(parts[:depth]) for depth in range(1, len(parts)))
+    return {deterministic_guid(type_name, path) for path in nodes - paths}
 
 
 def key_join_report(items, per_entity, keys, rows):
@@ -421,31 +450,39 @@ def key_join_report(items, per_entity, keys, rows):
     return crossed, nowhere
 
 
-def pk_report(items, keys, expected_entities, rows=None):
-    """Does every block carry one and the same non-empty `Pk`, and is the set of keys exactly
-    the set of keys the CSV holds? `items` comes from read_blocks on the taxonomy's type.
+def pk_report(items, keys, expected_entities, rows=None, element='Pk', without_a_row=frozenset()):
+    """Does every block carry one and the same non-empty key (`element`), and is the set of keys
+    exactly the set of keys the CSV holds? `items` comes from read_blocks on the taxonomy's type.
+
+    `without_a_row` holds the GUIDs of `nodes_without_a_row`: these entities must be in the
+    export and carry no key on any block. Every other entity must carry one: an entity that lost
+    its key is never taken for one of them.
 
     With `rows` -- the CSV rows `csv_table` read, in the order of `keys` -- the join itself is
     checked too (key_join_report): a crossed join fails the report. A key written with a space
     around it fails as well: the exporter writes the CSV value raw, so a reader that strips it
     would read a key the CSV does not hold."""
     blocks = sum(len(languages) for languages in items.values())
-    missing = empty = null_marker = empty_marker = edge_whitespace = 0
+    missing = empty = null_marker = empty_marker = edge_whitespace = unexpected = 0
+    absent_nodes = sorted(set(without_a_row) - set(items))
     per_entity = {}
     for guid, languages in items.items():
+        if guid in without_a_row:
+            unexpected += sum(1 for block in languages.values() if element in block)
+            continue
         values = set()
         for block in languages.values():
-            if 'Pk' not in block:
+            if element not in block:
                 missing += 1
-            elif block['Pk'] is None or not block['Pk'].strip():
+            elif block[element] is None or not block[element].strip():
                 empty += 1
-            elif block['Pk'] == NULL_MARKER:
+            elif block[element] == NULL_MARKER:
                 null_marker += 1
-            elif block['Pk'] == EMPTY_MARKER:
+            elif block[element] == EMPTY_MARKER:
                 empty_marker += 1
             else:
-                edge_whitespace += block['Pk'] != block['Pk'].strip()
-                values.add(block['Pk'].strip())
+                edge_whitespace += block[element] != block[element].strip()
+                values.add(block[element].strip())
         per_entity[guid] = values
     crossed, nowhere = key_join_report(items, per_entity, keys, rows)
     conflicting = sum(1 for values in per_entity.values() if len(values) > 1)
@@ -455,13 +492,19 @@ def pk_report(items, keys, expected_entities, rows=None):
     only_export = sorted(set(export_keys) - set(csv_counter))
     only_csv = sorted(set(csv_counter) - set(export_keys))
     duplicates = sum(n - 1 for n in csv_counter.values() if n > 1)
-    count_matches = len(items) == len(keys) == expected_entities and len(export_keys) == expected_entities
+    count_matches = (len(items) == expected_entities
+                     and len(per_entity) == len(keys) == len(export_keys))
     ok = (not (missing or empty or null_marker or empty_marker or edge_whitespace or conflicting
-               or csv_empty or duplicates or only_export or only_csv or crossed) and count_matches)
+               or unexpected or absent_nodes or csv_empty or duplicates or only_export or only_csv
+               or crossed) and count_matches)
     return collections.OrderedDict([
+        ('key_element', element),
         ('blocks', blocks),
         ('entities', len(items)),
         ('expected_entities', expected_entities),
+        ('nodes_without_a_csv_row', len(without_a_row)),
+        ('nodes_without_a_csv_row_absent_from_export', absent_nodes),
+        ('blocks_of_these_nodes_carrying_a_key', unexpected),
         ('blocks_without_the_key', missing),
         ('blocks_with_an_empty_key', empty),
         ('blocks_with_the_null_marker', null_marker),
@@ -979,7 +1022,9 @@ def command_pk(args):
     for name, config in KEYED_TAXONOMIES.items():
         items = read_blocks(xml_overrides.get(name, config['xml']), config['type'])
         keys, rows = csv_table(csv_overrides.get(name, config['csv']), config['column'])
-        report[name] = pk_report(items, keys, expected_overrides.get(name, config['entities']), rows)
+        without = nodes_without_a_row(rows, config['type']) if config.get('nodes_without_a_row') else frozenset()
+        report[name] = pk_report(items, keys, expected_overrides.get(name, config['entities']), rows,
+                                 config['element'], without)
         overall = overall and report[name]['ok']
     report['ok'] = overall
     emit(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
@@ -1051,7 +1096,7 @@ def main(argv=None):
     sql.add_argument('--out-dir', type=pathlib.Path)
     keys = sub.add_parser('keys', help='key statistics of the committed export')
     keys.add_argument('--xml', type=pathlib.Path, default=XML)
-    pk = sub.add_parser('pk', help='the join key Pk on every block equals the CSV keys')
+    pk = sub.add_parser('pk', help='the join key on every block equals the CSV keys')
     pk.add_argument('--xml', action='append', default=[], metavar='TAXONOMY=PATH')
     pk.add_argument('--csv', action='append', default=[], metavar='TAXONOMY=PATH')
     pk.add_argument('--expected', action='append', default=[], metavar='TAXONOMY=N',

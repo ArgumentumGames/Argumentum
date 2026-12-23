@@ -273,7 +273,7 @@
 #        (`python docs/corpus/rules-site-vs-cards.py --self-test`) : hors ligne,
 #        mutants sur un jeu d'essai en memoire, code de sortie 2 si un defaut
 #        n'est pas vu. Cable par P23-77.
-#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 35 cas + --self-test
+#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 36 cas + --self-test
 #        (20 mutants), ~10 s. Charge tools/136-p23-60-counts.py SANS connexion :
 #        les six SELECT sont joues sur une base SQLite fictive (16 entites de
 #        l'app 60 : brouillon sous un GUID partage, dimension pendante, attribut
@@ -282,9 +282,10 @@
 #        PAS execute ici. Attendues ecrites a la main, jamais par l'outil. Epingle
 #        les chiffres de l'export Fallacies commite que publie le plan P23-60
 #        (docs/dnn/136-p23-60-import-plan.md), l'origine de ses GUID comprise.
-#        Les cas 28 a 31 jouent aussi la commande pk (#2581) : chaque bloc des
-#        deux exports commites porte sa cle, egale a celle du CSV, et la jointure
-#        de chaque entite sur sa cle tient (les rangees du CSV lues ici).
+#        Les cas 28 a 31 jouent aussi la commande pk (#2581) : chaque rangee du CSV
+#        a sa cle sur tous les blocs de son entite, dans les exports commites, et la
+#        jointure de chaque entite sur sa cle tient (les rangees du CSV lues ici).
+#        Le cas 32 compare a ces chiffres ce que le plan dit de la cle.
 #        Condition d'execution documentee dans la docstring du fichier.
 #    23. tools/test_2173-recette-articles-production.py -- std-lib, OFFLINE. Charge
 #        docs/dnn-localization/2173-recette-articles-production.py (la recette des 7
@@ -536,7 +537,7 @@
 #        les lectures et la pose reviennent a web2), ni l effet servi apres pose.
 #        Cable par P23-72 (#135). Mode isole (`-I`).
 #        Condition d execution documentee dans la docstring du fichier.
-#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 55 cas + 27 mutants
+#    32. tools/test_2457-p24-78-proposition-pr.py -- std-lib, OFFLINE, 65 cas + 32 mutants
 #        + un rejeu du corpus reel (`--corpus`), `git` sur le chemin de recherche, aucun
 #        artefact. Prend l outil « proposition -> PR » (#2457, P24-78,
 #        tools/2457-p24-78-proposition-pr.py) par la LIGNE DE COMMANDE : code de sortie,
@@ -557,7 +558,7 @@
 #        sur l en-tete reel, pas sur une casse supposee), colonne de travail (niveau,
 #        Remarques, latin1) et compteur de longueur (LTfr, Lxen145 : derive d une colonne de
 #        texte), doublon de triplet, seuil non franchi, valeur identique, PR deja ouverte sur
-#        le jeu, et Scenarii tant que `ScenarioGuid` n est pas dans le CSV. Deux defauts de
+#        le jeu, et Scenarii sans sa colonne de cle `guid` dans l en-tete. Deux defauts de
 #        ciblage ont chacun leur cas : une cle portee par deux enregistrements, une colonne
 #        (ou la colonne de cle) presente deux fois dans l en-tete -- refus nomme au lieu du
 #        « premier gagnant » silencieux, et un doublon NON vise ne bloque pas (limite
@@ -594,17 +595,41 @@
 #        copie versionnee ; puis, par jeu, toutes les propositions qui ajoutent des fins de
 #        ligne EN UN SEUL lot, ou son compte doit etre celui de git ET la somme des comptes par
 #        enregistrement ; l empreinte de chaque CSV de l arbre est comparee avant et apres. Un
-#        jeu dont la colonne de cle n est pas dans l en-tete est nomme NON REJOUABLE (Scenarii
-#        tant que `ScenarioGuid` n est pas dans le CSV) : il est compte sur la ligne du
-#        verdict. La population n est pas epinglee : elle suit le corpus, le verdict seul l
+#        jeu dont la colonne de cle n est pas dans l en-tete est nomme NON REJOUABLE (mesure :
+#        depuis P24-139 aucun des quatre jeux ne l est sur le corpus reel -- Scenarii se cle sur
+#        `guid`, sa derniere colonne, P24-122/#2581 ; le jeu est desormais addressable, mais son
+#        rejeu propose 0 proposition : il n a aucun enregistrement multi-lignes, et la cle
+#        `guid` sur du reel est tenue par l enregistrement epingle de `CleScenarii` ; la branche
+#        a son cas fictif `test_jeu_sans_colonne_de_cle_est_nomme_non_rejouable`) : il est
+#        compte sur la ligne du verdict. La population n est pas epinglee : elle suit le corpus, le verdict seul l
 #        est. Trois cas la gardent (`RejeuQuatreJeux`) : l ordre et la liste des quatre jeux
 #        (noms ecrits dans le cas, jamais lus de la constante), un jeu FICTIF par jeu ou le
 #        corpus reel ne compte aucun enregistrement multi-lignes (mesure du 2026-12-20 : 0 sur
 #        223 dans Virtues, 0 sur 167 dans Scenarii -- sans jeu fictif, le retrait de l un des
 #        deux de la population ne rougissait rien), et le temoin inverse : dans une copie de
 #        la suite ou la population perd un jeu, les deux cas rougissent et nomment le jeu.
-#        Les deux cas couteux se sautent sous la batterie (la suite y est rejouee 27 fois).
-#        L etape `--mutants` applique vingt-sept mutants a une COPIE de l outil HORS de tout depot
+#        Depuis P24-139 (#2578) : la cle de `Scenarii` dans l outil est `guid` (sa derniere
+#        colonne, P24-122/#2581) et non plus `ScenarioGuid`, le nom de la cle du modele et de
+#        l export -- le jeu fictif porte la forme reelle, `guid` en derniere colonne, et un
+#        cas lit l enregistrement REEL 1.1.1 (guid e4d93cfd-..., temoin de P24-122) sur copie ;
+#        le rejeu du corpus reel ne nomme plus aucun jeu non rejouable. Les conditions du
+#        verdict final ont chacune un cas, avec son controle positif : un jeu non joue
+#        (`non_joues`), une proposition rouge (`rouges == 0`), un lot rouge (`lots_rouges`), un
+#        CSV de l arbre modifie (`inchanges`) ; un temoin neutralise chacune dans une copie de
+#        la suite et exige que son cas rougisse (trois mutants survivants de la lecture du
+#        merger de #2651 ; et `rouges += 0`, qui traversait la suite entiere et la batterie --
+#        revue NanoClaw de #2679, P3-1).
+#        Les trois refus de FORME du verificateur independant -- BOM, nombre d enregistrements,
+#        terminateur -- ont chacun leur garde depuis P24-78 et n avaient aucun cas : la garde
+#        retiree, la suite entiere restait verte (relecture d'ai-01 de #2679, c.7974166550). La
+#        suite prend l outil par la LIGNE DE COMMANDE et ne peut pas lui tendre un fichier qu un
+#        outil sain n ecrit jamais : c est l auto-test de l outil qui les lui tend (ses etapes 7b
+#        a 7d, une ligne par garde, OK ou ROUGE), et la classe `Verificateur` de la suite exige LA
+#        ligne de chaque garde -- la garde retiree rougit SON cas, celui-la seul, et celui de
+#        l auto-test.
+#        Les cas couteux se sautent sous la batterie (la suite y est rejouee 32 fois) : les
+#        deux du rejeu fictif, le cas de l enregistrement reel et le temoin des conditions.
+#        L etape `--mutants` applique trente-deux mutants a une COPIE de l outil HORS de tout depot
 #        et rejoue la suite : controle de la valeur actuelle desactive, fins de ligne
 #        reecrites, BOM perdu, liste fermee ignoree, compte par enregistrement, cellule
 #        jamais echappee, verificateur muet, cle dupliquee en premier gagnant, colonne
@@ -616,7 +641,10 @@
 #        #2578 : prediction du compte par enregistrement entier, mesure du fichier entier
 #        muette, compte annonce retire, compte annonce permute, compte du corps de PR permute,
 #        mesure par la diff de `difflib` (non minimale), garde d egalite des deux comptes
-#        retiree. Le mutant « verificateur muet » n est tue QUE parce que la suite exige
+#        retiree ; deux depuis P24-139 : cle de Scenarii remise a `ScenarioGuid`, raison de
+#        `guid` retiree de STRUCTURAL ; trois depuis la relecture d'ai-01 du 2026-12-23 : garde
+#        du BOM du verificateur retiree, garde du nombre d enregistrements retiree, garde du
+#        terminateur retiree. Le mutant « verificateur muet » n est tue QUE parce que la suite exige
 #        l auto-test de l outil vert : sans ce cas, une garde interne se neutralise sans
 #        que rien ne rougisse.
 #        Chaque ancre est EXIGEE LUE UNE SEULE FOIS (un mutant dont l ancre a bouge n est
@@ -837,26 +865,38 @@ jobs:
   p24-78-proposition-pr:
     name: Proposition -> PR contract (#2457, P24-78)
     runs-on: ubuntu-latest
-    # 15 min depuis #2578 : suite + 27 mutants + rejeu du corpus reel. Mesure sous Windows
+    # 15 min depuis #2578 : suite + 32 mutants + rejeu du corpus reel. Mesure sous Windows
     # le 2026-12-19 : 15 s + 239 s + 77 s (331 s), la batterie y prenant de 184 a 239 s sur
     # trois passages selon la charge du siege ; sous ubuntu-latest, la mesure est celle de la CI.
     # Le 2026-12-20 (P24-133, 54 cas) : suite 24 s sous Windows, temoin de la population compris ;
-    # batterie 286 s et rejeu 94 s, joues en meme temps (bornes hautes). Les deux cas couteux se
-    # sautent sous la batterie, qui rejoue la suite 27 fois.
+    # batterie 286 s et rejeu 94 s, joues en meme temps (bornes hautes). Les cas couteux se
+    # sautent sous la batterie, qui rejoue la suite 32 fois.
     # Le 2026-12-21 (revue NanoClaw 6432634278, 55 cas) : un cas de plus (0,6 s, joue sous la
     # batterie) ; suite 20,3 s, batterie 3 min 34 s (27 tues), rejeu 74 s, sous Windows.
+    # Le 2026-12-22 (P24-139, 61 cas) : six cas de plus (la cle `guid` de Scenarii, l
+    # enregistrement reel adresse par son guid sur copie, et les conditions du verdict final
+    # avec leur temoin) ; suite 39,9 s sous Windows, 29 mutants.
+    # Le 2026-12-23 (revue NanoClaw de #2679, P3-1, 62 cas) : un cas de plus (une proposition
+    # rouge, `rouges == 0`, et son controle positif ; 0,02 s, joue aussi sous la batterie) ;
+    # suite 61,5 s, rejeu du corpus 117 s (VERT, 81 propositions), batterie 589 s (29 tues),
+    # sous Windows.
+    # Le 2026-12-23 (relecture d'ai-01 de #2679, c.7974166550, 65 cas) : trois cas de plus (un
+    # par refus de forme du verificateur -- BOM, nombre d'enregistrements, terminateur --,
+    # chacun lisant la ligne de sonde de l'auto-test de l'outil ; 0,1 s seul, joue aussi sous
+    # la batterie) et trois mutants (`m30` a `m32`) ; suite 26,7 s, rejeu du corpus 65 s (VERT,
+    # 81 propositions), batterie 327 s (32 tues), sous Windows -- meme siege, moins charge.
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Proposition -> PR contract (#2457, P24-78)
-        # 55 cas std-lib, hors ligne ; 27 mutants joues par --mutants (etape suivante) ; rejeu
+        # 65 cas std-lib, hors ligne ; 32 mutants joues par --mutants (etape suivante) ; rejeu
         # du corpus reel par --corpus (etape d apres). Aucun CSV de donnees n'est ecrit : la
         # suite travaille sur des copies jetables, chacune versionnee dans un depot git jete --
         # `git diff --numstat` dit le compte que l outil annonce (#2578).
         run: python -I tools/test_2457-p24-78-proposition-pr.py
 
-      - name: Inverse control (#2457, P24-78) - vingt-sept mutants, chacun doit allumer la suite
+      - name: Inverse control (#2457, P24-78) - trente-deux mutants, chacun doit allumer la suite
         # Chaque mutant est applique a une COPIE de l'outil, hors de tout depot, puis la
         # suite est rejouee : controle de la valeur actuelle desactive, fins de ligne
         # reecrites, BOM perdu, liste fermee ignoree, compte de lignes par enregistrement,
@@ -868,9 +908,13 @@ jobs:
         # d'etat retabli a « inattendu » ; sept depuis #2578 : prediction du compte par
         # enregistrement entier, mesure du fichier entier muette, compte annonce retire,
         # compte annonce permute, compte du corps de PR permute, mesure par la diff de
-        # `difflib`, garde d'egalite des deux comptes retiree. Le compte final est epingle
-        # ICI, hors de l'outil : un mutant ajoute ou retire rougit ce pas, et la ligne
-        # s'update dans le meme commit.
+        # `difflib`, garde d'egalite des deux comptes retiree ; deux depuis P24-139 : cle de
+        # Scenarii remise a `ScenarioGuid`, raison de `guid` retiree de STRUCTURAL ; trois
+        # depuis la relecture d'ai-01 du 2026-12-23 : garde du BOM, garde du nombre
+        # d'enregistrements et garde du terminateur du verificateur, retirees -- chacune tue
+        # par SON cas (`Verificateur`) et par celui de l'auto-test. Le compte final est epingle
+        # ICI, hors de l'outil : un mutant ajoute ou retire rougit ce pas, et la ligne s'update
+        # dans le meme commit.
         shell: bash
         run: |
           # `rc=0 ; commande || rc=$?` : sous `bash -e`, un `rc=$?` sur la ligne qui SUIT la
@@ -880,11 +924,11 @@ jobs:
           python -I tools/test_2457-p24-78-proposition-pr.py --mutants > mutants.log 2>&1 || rc=$?
           tail -3 mutants.log
           test $rc -eq 0
-          grep -q "BATTERIE : 27 mutants joues, 27 tues" mutants.log
+          grep -q "BATTERIE : 32 mutants joues, 32 tues" mutants.log
           # Le detail n'est pas muet (constat 8.1, P24-110) : la batterie imprime, pour
           # chaque mutant tue, le nom du cas qui l'a tue -- unittest l'ecrit sur l'erreur
           # standard. Au moins une ligne de cas rouge par mutant tue.
-          test "$(grep -c '^  FAIL:' mutants.log)" -ge 27
+          test "$(grep -c '^  FAIL:' mutants.log)" -ge 32
 
       - name: Rejeu du corpus reel (#2578) - tout enregistrement multi-lignes accepte une proposition, sur copie
         # LECTURE SEULE sur l arbre : les quatre CSV (Rules, Fallacies, Virtues, Scenarii) sont
@@ -893,9 +937,11 @@ jobs:
         # git jete, et le compte annonce par l outil doit etre celui de `git diff --numstat` ;
         # puis, par jeu, toutes les propositions qui ajoutent des fins de ligne partent EN UN
         # SEUL lot, dont le compte doit aussi etre la somme des comptes par enregistrement. Un
-        # jeu sans colonne de cle dans l en-tete est nomme NON REJOUABLE (Scenarii tant que
-        # `ScenarioGuid` manque : mesure, pas un defaut). La population n est pas epinglee
-        # (elle suit le corpus) : le verdict seul l est.
+        # jeu sans colonne de cle dans l en-tete est nomme NON REJOUABLE : depuis P24-139 aucun
+        # des quatre jeux ne l est (Scenarii se cle sur `guid`, sa derniere colonne) -- le jeu
+        # est addressable, mais son rejeu propose 0 proposition : il n a aucun enregistrement
+        # multi-lignes ; la cle `guid` sur du reel est tenue par `CleScenarii`. La population n
+        # est pas epinglee (elle suit le corpus) : le verdict seul l est.
         shell: bash
         run: |
           rc=0
@@ -912,6 +958,18 @@ jobs:
 # --- slots 4c-4f ---
 # --- slots 50-53 ---
 # --- slots 54-57 ---
+  crosslink-obstructions-2539:
+    name: Cross-link obstructions vs known list (#2539)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cross-link obstructions vs known list (#2539)
+        # Std-lib, offline, lecture seule. Le contrat d'abord (corpus fabrique, CSV du depot modifies en memoire, mutants), puis le CSV du checkout.
+        # Rouge : 1 = un lien ajoute une obstruction de la grammaire ; 3 = une violation connue a disparu, reduire la liste (--write-reference) ; 2 = instrument aveugle.
+        run: python -I tools/test_2539-crosslink-obstructions-check.py && python -I tools/2539-crosslink-obstructions-check.py
+
 # --- slots 58-5b ---
   page-descriptions-contract:
     name: Page descriptions contract (#2586, P24-124)
@@ -924,6 +982,18 @@ jobs:
         # 40 cellules, 9 regles ; 23 mutants + temoin sain (--self-test), std-lib, hors ligne.
         # Lit le depot courant : le registre est commite (docs/dnn-localization/page-descriptions.csv). Aucun reseau, aucun artefact.
         run: python -I tools/test_2586-page-descriptions.py && python -I tools/test_2586-page-descriptions.py --self-test
+
+  served-addresses-vs-csv:
+    name: Mind maps and ontologies serve the CSV addresses (#2455, #2616)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Mind maps and ontologies serve the CSV addresses (#2455, #2616)
+        # Std-lib, offline, lecture seule : les 17 cartes et les 2 ontologies committees contre les colonnes link_* des deux CSV.
+        # Rouge apres une correction d'adresse = artefacts non regeneres : --regen-fallacy-mindmap-nodes, --regen-virtue-mindmap-nodes, --generate-owl, dans la meme PR.
+        run: python -I tools/2455-mindmap-links-vs-csv.py && python -I tools/2616-owl-seealso-vs-csv.py
 
 # --- slots 5c-5f ---
 # --- slots 60-63 ---
@@ -1186,6 +1256,19 @@ jobs:
 # --- slots cc-cf ---
 # --- slots d0-d3 ---
 # --- slots d4-d7 ---
+  p23-101-seo-sondes-selftest:
+    name: SEO probes self-test (#2586, P23-101)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: SEO probes self-test (#2586, P23-101)
+        # Condition d'execution : std-lib seule, OFFLINE, aucun artefact : le self-test n'ouvre qu'un serveur de boucle sur 127.0.0.1 (port ephemeral), retire les variables *_proxy le temps de sa duree puis les rend -- aucun paquet ne sort de la machine (mesure le 2026-12-23 : 59 connexions, toutes vers 127.0.0.1).
+        # Extraction HTML synthetique (descriptions, alternates, x-default, flux, repli og, piege <script>, attributs data-* et casse des attributs), verdict (2xx, U+FFFD, status -1), garde MSYS, suivi de redirection sur la boucle, 4 passes main() entieres ; ~1,1 s mesurees sous Windows le 2026-12-23.
+        # Batterie de mutants du 2026-12-23 (grain P23-101) : 19 mutants sur copies, 19 tues, dont 5 gardes qui survivaient avant ce lot (data-name, data-hreflang, casse NAME/REL, description_multiple) ; rouge = rc 1.
+        run: python -I tools/2586-seo-sondes.py --self-test
+
 # --- slots d8-db ---
   p24-97-sorted-insertion:
     name: Sorted insertion contract (#458 P24-97)

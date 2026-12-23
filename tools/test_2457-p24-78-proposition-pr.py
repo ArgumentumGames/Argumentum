@@ -30,10 +30,14 @@ Tout enregistrement de plusieurs lignes physiques de CHACUN des quatre jeux du m
 et le compte annonce est celui de `git diff --numstat` de la copie versionnee — chacun seul,
 puis tous ensemble en un seul lot par jeu. Les CSV de l'arbre sont LUS, jamais ecrits. La
 population est mesuree par le module `csv` de la bibliotheque, qui n'est pas le lecteur de
-l'outil. Un jeu dont la colonne de cle n'est pas dans l'en-tete est nomme NON REJOUABLE
-(Scenarii tant que `ScenarioGuid` n'est pas dans le CSV) : l'outil n'y adresse aucun
-enregistrement, il n'y a rien a rejouer. La population a ses temoins dans la suite
-(`RejeuQuatreJeux` : un jeu fictif par jeu que le corpus reel n'a pas, et le retrait d'un jeu).
+l'outil. Un jeu dont la colonne de cle n'est pas dans l'en-tete est nomme NON REJOUABLE :
+l'outil n'y adresse aucun enregistrement, il n'y a rien a rejouer. `Scenarii` se cle sur
+`guid`, sa derniere colonne (P24-122, #2581) : depuis P24-139 le jeu est addressable, et aucun
+des quatre jeux n'est nomme NON REJOUABLE sur le corpus reel. Le rejeu n'y propose rien : ce
+jeu n'a aucun enregistrement de plusieurs lignes physiques (0 proposition). La cle `guid` sur
+du reel est tenue par l'enregistrement epingle de `CleScenarii`. La population a ses temoins
+dans la suite (`RejeuQuatreJeux` : un jeu fictif par jeu que le corpus reel n'a pas, et le
+retrait d'un jeu).
 """
 
 import concurrent.futures
@@ -179,15 +183,17 @@ VIRTUES_FICTIF = (
     + '1,"Sagesse","Une ligne",""\r\n'.encode()
     + '2,"Prudence","Deux\nlignes","remarque"\r\n'.encode()
 )
+# La cle de Scenarii est `guid`, DERNIERE colonne du corpus reel (P24-122, #2581 : 71 colonnes,
+# `guid` en position 70) — pas `ScenarioGuid`, le nom de la cle du modele et de l'export.
+# L'outil attendait `ScenarioGuid` jusqu'a P24-139 : le jeu fictif porte donc la forme reelle.
 SCENARII_FICTIF = (
-    "ScenarioGuid,titre,contexte,title,context\r\n".encode()
-    + 'g1,"Un","Une ligne","One","one line"\r\n'.encode()
-    + 'g2,"Deux","Deux\r\nlignes","Two","two lines"\r\n'.encode()
+    "titre,contexte,title,context,guid\r\n".encode()
+    + 'Un,"Une ligne",One,"one line",g1\r\n'.encode()
+    + 'Deux,"Deux\r\nlignes",Two,"two lines",g2\r\n'.encode()
 )
-# Scenarii SANS sa colonne de cle (`ScenarioGuid`, absente du corpus reel — plan P23-60) : la
-# branche « cle absente » de `_rejeu_jeu` — NON REJOUABLE, comptee sur la ligne du verdict
-# (revue NanoClaw 6432634278, P3-1). Un enregistrement multi-lignes y figure : sans la garde,
-# il serait rejoue a tort.
+# Scenarii SANS sa colonne de cle (`guid`) : la branche « cle absente » de `_rejeu_jeu` —
+# NON REJOUABLE, comptee sur la ligne du verdict (revue NanoClaw 6432634278, P3-1). Un
+# enregistrement multi-lignes y figure : sans la garde, il serait rejoue a tort.
 SCENARII_SANS_CLE = (
     "titre,contexte,title,context\r\n".encode()
     + 'Un,"Une ligne",One,"one line"\r\n'.encode()
@@ -353,7 +359,7 @@ class Refus(Base):
         self.write("Scenarii", (BOM + "path,titre\r\n/s1,Un\r\n".encode()))
         self.assert_refus([self.prop(dataset="Scenarii", pk="x", column="titre",
                                      current="", proposed="y")],
-                          needle="ScenarioGuid")
+                          needle="la cle « guid » n'est pas dans l'en-tete")
 
     def test_une_seule_refusee_bloque_tout(self):
         self.assert_refus([
@@ -562,6 +568,25 @@ class Formes(Base):
         self.assertIn("ecrivables 2 | refusees avec leur raison 2 | sans raison 1", r2.stdout)
         self.assertIn("SANS RAISON (1) : colonne_sans_raison", r2.stdout)
 
+    def test_liste_avec_raisons_scenarii_et_cle_guid(self):
+        """Scenarii se cle sur `guid`, sa derniere colonne (P24-122, #2581 ; P24-139).
+
+        Deux mutants voisins : la cle remise a `ScenarioGuid` (l'outil ne trouve plus la
+        colonne du CSV) et la raison de `guid` retiree de STRUCTURAL (l'en-tete reel a alors
+        une colonne SANS RAISON). Le cas lit les deux sur un en-tete de forme reelle : `guid`
+        en derniere colonne, quatre colonnes ecrivables, une refusee avec sa raison.
+        """
+        self.write("Scenarii", SCENARII_FICTIF)
+        cmd = [sys.executable, "-I", TOOL, "--list-columns", "Scenarii", "--reasons",
+               "--repo", self.dir]
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("== Scenarii (cle : guid)", r.stdout)
+        self.assertIn("en-tete : 5 colonnes | ecrivables 4 | refusees avec leur raison 1 | "
+                      "sans raison 0", r.stdout)
+        self.assertIn("refusees x1 (cle de jointure) : guid", r.stdout)
+        self.assertNotIn("SANS RAISON", r.stdout)
+
     def test_aucune_proposition_lue(self):
         r = self.run_tool([])
         self.assertEqual(r.returncode, 1)
@@ -583,6 +608,34 @@ class Formes(Base):
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 1)
         self.assertIn("champs manquants", r.stderr)
+
+
+class Verificateur(unittest.TestCase):
+    """Les trois refus de FORME du verificateur independant, un cas par garde.
+
+    La suite prend l'outil par la ligne de commande : elle ne peut pas tendre a `verify` un
+    fichier qu'un outil sain n'ecrit jamais (BOM change, un enregistrement de plus, un
+    terminateur change). C'est l'auto-test de l'outil qui les lui tend (son etape 7b a 7d) ;
+    chaque cas exige LA ligne de sa garde. Le code de sortie de `--self-test` est l'affaire de
+    `Formes.test_auto_test_de_l_outil_est_vert` : ici seule la ligne compte, pour que la garde
+    retiree rougisse SON cas et celui-la seul. Relecture d'ai-01 de #2679 (23/12,
+    c.7974166550) : chacune des trois gardes, retiree, laissait la suite entiere verte.
+    """
+
+    def _lignes_auto_test(self):
+        r = subprocess.run([sys.executable, "-I", TOOL, "--self-test"], capture_output=True,
+                           text=True, encoding="utf-8")
+        return r.stdout + r.stderr
+
+    def test_le_verificateur_refuse_un_bom_change(self):
+        self.assertIn("7b verificateur : BOM change vu : OK", self._lignes_auto_test())
+
+    def test_le_verificateur_refuse_un_enregistrement_de_plus(self):
+        self.assertIn("7c verificateur : nombre d'enregistrements vu : OK",
+                      self._lignes_auto_test())
+
+    def test_le_verificateur_refuse_un_terminateur_change(self):
+        self.assertIn("7d verificateur : terminateur vu : OK", self._lignes_auto_test())
 
 
 GIT = shutil.which("git")
@@ -1192,7 +1245,7 @@ class RejeuQuatreJeux(Base):
         lignes physiques dans Virtues (LF nu) et dans Scenarii (CRLF, sans BOM) accepte une
         proposition sur copie — deux par enregistrement, puis le lot unique — et le compte
         annonce est celui de `git diff --numstat`. Saute sous la batterie de mutants : environ
-        cinq secondes, que rejouerait chacun des vingt-sept mutants."""
+        cinq secondes, que rejouerait chacun des trente-deux mutants."""
         if os.environ.get(ENFANT):
             self.skipTest("suite jouee par la batterie : cas rejoue hors batterie (cout)")
         if not GIT:
@@ -1232,7 +1285,7 @@ class RejeuQuatreJeux(Base):
         self.assertEqual(r, "cle-absente")
         self.assertEqual(rc, 0, out)
         self.assertIn("REJEU CORPUS : VERT — ", out)
-        self.assertIn("Scenarii : NON REJOUABLE — la colonne de cle « ScenarioGuid » n'est pas "
+        self.assertIn("Scenarii : NON REJOUABLE — la colonne de cle « guid » n'est pas "
                       "dans l'en-tete", out)
         self.assertIn("1 jeu(x) non rejouable(s), nomme(s) ci-dessus", out)
         self.assertIn("Fallacies : 2 propositions, 2 ecrites", out)
@@ -1268,6 +1321,219 @@ class RejeuQuatreJeux(Base):
                 self.assertIn("Ran 1 test", r.stderr, f"{saute} saute : {cas} n'a pas tourne")
                 self.assertIn(self.MESSAGES[cas].format(saute=saute), r.stderr,
                               f"{saute} saute : le message de {cas} ne nomme pas le jeu saute")
+
+
+class VerdictConditions(Base):
+    """Les conditions du verdict final de `rejeu_corpus()` (#2651, P24-139).
+
+    La ligne du verdict est `VERT` si `rouges == 0 and lots_rouges == 0 and inchanges` ; un
+    jeu non joue (`None`) coupe plus haut, avant le verdict. Ces branches n'avaient aucun cas
+    qui les allume SEULES : neutralisees une a une dans la suite, elles restaient VERTES
+    (trois survivants mesures par la lecture du merger de #2651, 2026-12-22). `rouges` etait
+    le quatrieme terme sans cas (revue NanoClaw de #2679, P3-1, 2026-12-22) : `rouges += 0`
+    traversait la suite entiere, et tout le CI — la batterie mute l'outil, pas la suite, et le
+    corpus reel ne produit aucun rouge. Un cas par condition, chacun avec son CONTROLE
+    POSITIF : le meme appel, la condition eteinte, rend VERT et rc 0. Sans ce controle, un
+    verdict qui rougirait toujours passerait pour temoin.
+    """
+
+    def setUp(self):
+        super().setUp()
+        if not GIT:
+            self.skipTest("git absent du chemin de recherche")
+
+    def _rejeu(self, factice, jeux):
+        reel = globals()["_rejeu_jeu"]
+        globals()["_rejeu_jeu"] = factice
+        tampon = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(tampon):
+                rc = rejeu_corpus(jeux=jeux, racine=self.dir)
+        finally:
+            globals()["_rejeu_jeu"] = reel
+        return rc, tampon.getvalue()
+
+    def test_jeu_non_joue_rend_le_verdict_rouge(self):
+        """`non_joues` seul : un jeu rend `None` (non joue), l'autre rend un rejeu vert."""
+        def factice(dataset, racine=None):
+            return None if dataset == "Virtues" else (2, 0, True, 1)
+
+        rc, out = self._rejeu(factice, ["Virtues", "Fallacies"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("REJEU CORPUS : ROUGE — 1 jeu(x) non joue(s) sur 2 (NON MESURE)", out)
+        self.assertNotIn("REJEU CORPUS : VERT", out)
+        # Controle positif : les memes jeux, tous joues -> VERT, rc 0.
+        rc, out = self._rejeu(lambda d, racine=None: (2, 0, True, 1),
+                              ["Virtues", "Fallacies"])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("REJEU CORPUS : VERT — ", out)
+
+    def test_proposition_rouge_rend_le_verdict_rouge(self):
+        """`rouges` seul : une proposition sur deux refusee, aucun lot rouge, CSV de l'arbre
+        intact. Le corpus reel ne produit aucun rouge et la batterie mute l'outil, pas la
+        suite : sans ce cas, `rouges += 0` traversait tout le CI (revue NanoClaw de #2679,
+        P3-1)."""
+        rc, out = self._rejeu(lambda d, racine=None: (2, 1, True, 1), ["Fallacies"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("REJEU CORPUS : ROUGE — 2 propositions, 1 ecrites, 1 comptes egaux au "
+                      "numstat de git", out)
+        self.assertIn("CSV de l'arbre inchanges", out)
+        self.assertNotIn("ROUGE(s)", out)
+        self.assertNotIn("REJEU CORPUS : VERT", out)
+        # Controle positif : le meme jeu, les deux propositions ecrites -> VERT, rc 0.
+        rc, out = self._rejeu(lambda d, racine=None: (2, 0, True, 1), ["Fallacies"])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("REJEU CORPUS : VERT — 2 propositions, 2 ecrites, 2 comptes egaux au "
+                      "numstat de git", out)
+
+    def test_lot_rouge_rend_le_verdict_rouge(self):
+        """`lots_rouges` seul : un lot rouge, aucun rouge unitaire, CSV de l'arbre intact."""
+        rc, out = self._rejeu(lambda d, racine=None: (2, 0, False, 1), ["Fallacies"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("REJEU CORPUS : ROUGE — ", out)
+        self.assertIn("1 lot(s) unique(s) ROUGE(s)", out)
+        self.assertNotIn("REJEU CORPUS : VERT", out)
+        # Controle positif : le meme jeu, lot vert -> VERT, rc 0.
+        rc, out = self._rejeu(lambda d, racine=None: (2, 0, True, 1), ["Fallacies"])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("REJEU CORPUS : VERT — ", out)
+
+    def test_csv_de_l_arbre_modifie_rend_le_verdict_rouge(self):
+        """`inchanges` seul : le rejeu ecrit dans le CSV de l'arbre, tout le reste est vert."""
+        def factice(dataset, racine=None):
+            chemin = os.path.join(racine, PATHS[dataset])
+            with open(chemin, "ab") as fh:
+                fh.write(b"\r\n")
+            return (2, 0, True, 1)
+
+        rc, out = self._rejeu(factice, ["Fallacies"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("REJEU CORPUS : ROUGE — ", out)
+        self.assertIn("CSV de l'arbre MODIFIES", out)
+        self.assertNotIn("REJEU CORPUS : VERT", out)
+        # Controle positif : l'arbre revient a son etat, le meme rejeu sans ecriture -> VERT.
+        self.write("Fallacies", FALLACIES)
+        rc, out = self._rejeu(lambda d, racine=None: (2, 0, True, 1), ["Fallacies"])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("REJEU CORPUS : VERT — ", out)
+        self.assertIn("CSV de l'arbre inchanges", out)
+
+    # Les mutations de la SUITE qui neutralisent une condition du verdict : une par condition,
+    # deux pour `rouges` (la clause du verdict et le compteur qui l'alimente — ce dernier est
+    # celui qui traversait tout le CI, revue NanoClaw de #2679, P3-1). Les ancres sont ecrites
+    # en DEUX morceaux : entieres, elles se trouveraient aussi dans cette liste-ci, et la garde
+    # d'unicite en lirait deux.
+    MUTATIONS = [
+        ("rouges retire du verdict",
+         'verdict = "VERT" if (rouges == 0 and lots_rouges == 0' + ' and inchanges) else '
+         '"ROUGE"',
+         'verdict = "VERT" if (lots_rouges == 0 and inchanges) else "ROUGE"',
+         "test_proposition_rouge_rend_le_verdict_rouge"),
+        ("compteur de rouges muet",
+         "rouges += " + "r[1]", "rouges += 0",
+         "test_proposition_rouge_rend_le_verdict_rouge"),
+        ("non_joues neutralise",
+         "if non_joues" + ":", "if False:",
+         "test_jeu_non_joue_rend_le_verdict_rouge"),
+        ("lots_rouges retire du verdict",
+         'verdict = "VERT" if (rouges == 0 and lots_rouges == 0' + ' and inchanges) else '
+         '"ROUGE"',
+         'verdict = "VERT" if (rouges == 0 and inchanges) else "ROUGE"',
+         "test_lot_rouge_rend_le_verdict_rouge"),
+        ("inchanges retire du verdict",
+         'verdict = "VERT" if (rouges == 0 and lots_rouges == 0' + ' and inchanges) else '
+         '"ROUGE"',
+         'verdict = "VERT" if (rouges == 0 and lots_rouges == 0) else "ROUGE"',
+         "test_csv_de_l_arbre_modifie_rend_le_verdict_rouge"),
+    ]
+
+    def test_temoin_chaque_condition_du_verdict_a_un_cas_qui_la_tue(self):
+        """Le temoin inverse des quatre conditions : dans une copie de la suite ou UNE condition
+        du verdict est neutralisee, le cas qui la garde doit rougir.
+
+        Sans cette preuve, un cas qui ne distinguerait pas la condition de son controle positif
+        resterait vert sous le mutant — les trois survivants de #2651. Chaque mutation est
+        appliquee a une copie de cette suite ; le cas nomme est joue seul, et on exige
+        `FAIL: <cas>` et `Ran 1 test` (un cas renomme ne tourne pas en silence). Saute sous la
+        batterie (pas de recursion).
+        """
+        if os.environ.get(ENFANT):
+            self.skipTest("suite jouee par la batterie : pas de recursion")
+        with open(SELF, encoding="utf-8") as fh:
+            source = fh.read()
+        for label, old, new, cas in self.MUTATIONS:
+            self.assertEqual(source.count(old), 1, f"ancre non unique : {old!r}")
+            tmp = tempfile.mkdtemp(prefix="verdict2478-")
+            self.addCleanup(shutil.rmtree, tmp, True)
+            shutil.copy(TOOL, os.path.join(tmp, os.path.basename(TOOL)))
+            copie = os.path.join(tmp, "suite.py")
+            with open(copie, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(source.replace(old, new))
+            r = subprocess.run([sys.executable, "-I", copie, f"VerdictConditions.{cas}"],
+                               capture_output=True, text=True, encoding="utf-8")
+            self.assertNotEqual(r.returncode, 0, f"{label} : {cas} reste vert")
+            self.assertIn("\nFAIL: " + cas, r.stderr, label)
+            self.assertIn("Ran 1 test", r.stderr, f"{label} : {cas} n'a pas tourne")
+
+
+class CleScenarii(Base):
+    """P24-139 : la cle de `Scenarii` dans l'outil est `guid`, sa derniere colonne.
+
+    L'outil attendait `ScenarioGuid` — le nom de la cle du MODELE et de l'export, pas celui de
+    la colonne du CSV (P24-122, #2581 : `guid`, 71e colonne, 167 UUID v4) : il refusait donc
+    le jeu par son nom. Ce cas ne joue pas une fixture : il lit l'enregistrement REEL `1.1.1`
+    (temoin epingle par P24-122), copie les octets du CSV dans un depot jetable versionne,
+    adresse la ligne par son `guid` et propose un `titre`.
+    """
+
+    GUID_TEMOIN = "e4d93cfd-9c3c-4beb-89cd-dd20d19c8d45"   # P24-122 : path 1.1.1
+
+    def test_enregistrement_reel_scenarii_adresse_par_guid(self):
+        if os.environ.get(ENFANT):
+            self.skipTest("suite jouee par la batterie : cas rejoue hors batterie (cout)")
+        if not GIT:
+            self.skipTest("git absent du chemin de recherche")
+        reel = os.path.join(REPO, PATHS["Scenarii"])
+        self.assertTrue(os.path.isfile(reel),
+                        f"CSV Scenarii reel introuvable : {PATHS['Scenarii']} (NON MESURE)")
+        with open(reel, "rb") as fh:
+            src_bytes = fh.read()
+        empreinte = hashlib.sha256(src_bytes).hexdigest()
+        rows = _cellules(reel)
+        entete = rows[0]
+        self.assertIn("guid", entete)
+        self.assertNotIn("ScenarioGuid", entete)
+        gi = entete.index("guid")
+        hits = [i for i, row in enumerate(rows[1:], 1)
+                if len(row) > gi and row[gi] == self.GUID_TEMOIN]
+        self.assertEqual(len(hits), 1, f"temoin {self.GUID_TEMOIN} : {len(hits)} ligne(s)")
+        i = hits[0]
+        ti = entete.index("titre")
+        titre = rows[i][ti]
+        propose = titre + " (relu P24-139)"
+        prop = {"dataset": "Scenarii", "pk": self.GUID_TEMOIN, "column": "titre",
+                "current_value": titre, "proposed_value": propose,
+                "reason": "P24-139 : enregistrement reel adresse par son guid", "votes": 6}
+        td = tempfile.mkdtemp(prefix="cle2478-")
+        self.addCleanup(_retirer, td)
+        sortie, annonce, numstat, apres, journal = _proposer(td, PATHS["Scenarii"],
+                                                              src_bytes, [prop])
+        self.assertEqual(sortie, 0, journal)
+        self.assertEqual(annonce, (1, 1), journal)
+        self.assertEqual(numstat, (1, 1), journal)
+        # Octet pour octet : le seul changement est la cellule `titre` (nue, sans virgule).
+        ancien = titre.encode("utf-8")
+        self.assertEqual(src_bytes.count(ancien), 1)
+        self.assertEqual(apres, src_bytes.replace(ancien, propose.encode("utf-8")))
+        # Relu par le module csv : une seule ligne et une seule colonne changent.
+        avec = _cellules(os.path.join(td, PATHS["Scenarii"]))
+        self.assertEqual(len(avec), len(rows))
+        self.assertEqual([k for k in range(len(rows)) if avec[k] != rows[k]], [i])
+        self.assertEqual([j for j in range(len(rows[i])) if avec[i][j] != rows[i][j]], [ti])
+        self.assertEqual(avec[i][ti], propose)
+        # L'arbre n'a pas bouge.
+        with open(reel, "rb") as fh:
+            self.assertEqual(hashlib.sha256(fh.read()).hexdigest(), empreinte)
 
 
 MUTANTS = [
@@ -1351,6 +1617,27 @@ MUTANTS = [
     # la somme par enregistrement. Un seul cas le voit — celui ou ils divergent.
     ("m27-garde-egalite-des-deux-comptes-retiree",
      "raise AssertionError(msg)", "pass"),
+    # --- ajoutes le 2026-12-22 (P24-139, #2578) : la cle de Scenarii dans l'outil etait
+    # --- `ScenarioGuid` (nom de la cle du modele et de l'export) au lieu de `guid`, la
+    # --- colonne du CSV (P24-122, #2581) : l'outil refusait le jeu par son nom. La cle et
+    # --- sa raison ont chacune leur mutant ; m28 est tue par le cas --reasons et par les
+    # --- cas « cle absente » (le message nomme la cle), m29 par --reasons (SANS RAISON).
+    ("m28-cle-scenarii-remise-a-ScenarioGuid",
+     '"key": "guid",', '"key": "ScenarioGuid",'),
+    ("m29-raison-de-guid-retiree",
+     '"guid": "cle de jointure",', '"guid": "sans raison",'),
+    # --- ajoutes le 2026-12-23 (relecture d'ai-01 de #2679, c.7974166550) : les trois refus de
+    # --- FORME du verificateur independant -- BOM, nombre d'enregistrements, terminateur --
+    # --- avaient chacun leur garde et aucun cas : la garde retiree, la suite entiere restait
+    # --- verte. Une garde, une sonde dans l'auto-test de l'outil (etape 7b a 7d), un cas dans
+    # --- `Verificateur`, un mutant ; chacun est tue par SON cas et par le cas de l'auto-test.
+    ("m30-garde-bom-du-verificateur-retiree",
+     'raise AssertionError("le BOM a change")', "pass"),
+    ("m31-garde-nombre-d-enregistrements-du-verificateur-retiree",
+     'raise AssertionError(f"nombre d\'enregistrements : {len(rb)} -> {len(ra)}")', "pass"),
+    ("m32-garde-terminateur-du-verificateur-retiree",
+     'raise AssertionError(f"enregistrement {i} : terminateur {x.term_len} -> {y.term_len}")',
+     "pass"),
 ]
 
 SELF = os.path.abspath(__file__)

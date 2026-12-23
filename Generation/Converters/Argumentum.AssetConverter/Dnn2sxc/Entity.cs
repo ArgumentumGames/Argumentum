@@ -37,7 +37,7 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         public string Date { get; set; }
         // Clé de jointure vers la rangée CSV (#2581, P24-121) : `Pk` pour Fallacy et Virtue,
         // `ScenarioGuid` pour Scenario. Nulle quand la taxonomie ne configure pas de clé : le
-        // sérialiseur n'émet alors aucun élément pour elle (exports Rules/Scenarii inchangés).
+        // sérialiseur n'émet alors aucun élément pour elle (Rules ; racine et groupes de Scenarii).
         [XmlElement(ElementName = "Pk")]
         public string Pk { get; set; }
         [XmlElement(ElementName = "ScenarioGuid")]

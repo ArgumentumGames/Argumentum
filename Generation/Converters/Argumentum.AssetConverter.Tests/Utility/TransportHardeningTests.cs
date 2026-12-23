@@ -962,6 +962,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		}
 		#pragma warning restore xUnit1031
 
+
 		// ─────────────────────────────────────────────────────────────────────────────────────
 		// #2499 (P24-119) — the probe of the transport, its two provoked controls, and the guard
 		// of the bench's patience. The probe is an INSTRUMENT: it reads the machine while an
@@ -1518,7 +1519,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// the attempts the client announced, and those whose request the bench read, in the order it
 		/// read them. The difference of the two lists is the set of attempts ABSENT from the bench.
 		/// </summary>
-		private sealed class CallLedger
+		internal sealed class CallLedger
 		{
 			public IReadOnlyList<int> Announced { get; init; } = Array.Empty<int>();
 
@@ -1529,7 +1530,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		}
 
 		/// <summary>Polls the bench's own state; false when the timeout ran out.</summary>
-		private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
+		internal static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
 		{
 			var stopwatch = Stopwatch.StartNew();
 			while (!condition())
@@ -1637,7 +1638,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		///     retry is never replayed here on a kept-alive connection, as it usually is in
 		///     production (5/10/20 s backoff) — that path is no longer exercised.
 		/// </summary>
-		private sealed class FlakyServer : IDisposable
+		internal sealed class FlakyServer : IDisposable
 		{
 			private readonly TcpListener _listener;
 			private readonly Thread _acceptThread;

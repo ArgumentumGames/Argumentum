@@ -2,3 +2,8 @@
 
 /*! #458: content blocks sit in the skin container (12px padding) while rows carry a 30px gutter (+-15px margins) - clip the 3px-per-side bleed rather than shift layout */
 .sc-content-block{overflow-x:clip;}
+
+/*! #2472: app styles load after this file and position with left/right, so the RTL build mirrors them here - html[dir=rtl] outranks them */
+html[dir=rtl] .app-accordion4-wrapper .app-accordion4-title>svg{left:10px;right:auto;}
+html[dir=rtl] .app-accordion4-wrapper .app-accordion4-title h2 span,html[dir=rtl] .app-accordion4-wrapper .app-accordion4-title h3 span{left:auto;right:0;}
+html[dir=rtl] .fa-chevron-right{transform:scaleX(-1);}
