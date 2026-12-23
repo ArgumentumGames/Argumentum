@@ -17,6 +17,10 @@ pas. La liste de chaque semaine vit donc dans `2652-banc-essai-paquets.json` ; s
 cartes, c'est ce fichier qu'on corrige. Un vote pour une carte absente du paquet arrête l'outil : c'est
 le signe d'un mauvais fichier ou d'une mauvaise semaine, et le compte serait faux.
 
+Seules les réponses aux deux questions comptent : le calcul oppose les deux choix d'une même personne,
+et une question sautée passerait pour une voix opposée absente. Dans le formulaire, rendre ces deux
+questions obligatoires.
+
 Hors ligne, bibliothèque standard seulement. Les autres colonnes de l'export (date, adresse) ne sont
 ni affichées ni recopiées ; l'export lui-même ne se dépose pas dans le dépôt, qui est public.
 
@@ -131,33 +135,40 @@ def verifier_paquets(paquets, niveaux):
 
 # --- compte --------------------------------------------------------------------------------------
 
-def compter(rangees, colonnes, cartes, nom):
-    """Les votes d'une semaine. Une réponse compte si elle nomme au moins une carte sans se contredire."""
+def compter(rangees, colonnes, cartes, nom, jeu=()):
+    """Les votes d'une semaine. Une réponse compte si elle nomme une carte à chaque question, et pas la même.
+
+    `jeu` : les titres du jeu, les seuls qu'un refus recopie. Le reste peut être du texte libre d'un votant.
+    """
     noms = {cle(c): c for c in cartes}
     votes = {c: {"facile": 0, "dure": 0, "drole": 0} for c in cartes}
-    bilan = {"retenues": 0, "vides": 0, "contradictoires": 0, "drole": "drole" in colonnes}
+    bilan = {"retenues": 0, "vides": 0, "incompletes": 0, "contradictoires": 0, "drole": "drole" in colonnes}
     inconnues = {}
-    for rangee in rangees:
+    for numero, rangee in enumerate(rangees, 1):
         choix = {}
         for question, i in colonnes.items():
             valeur = cle(rangee[i]) if i < len(rangee) else ""
             if not valeur:
                 continue
             if valeur not in noms:
-                inconnues[valeur] = inconnues.get(valeur, 0) + 1
+                inconnues.setdefault(valeur, []).append(numero)
                 continue
             choix[question] = noms[valeur]
         if "facile" not in choix and "dure" not in choix:
             bilan["vides"] += 1
-        elif choix.get("facile") == choix.get("dure"):
+        elif "facile" not in choix or "dure" not in choix:
+            bilan["incompletes"] += 1
+        elif choix["facile"] == choix["dure"]:
             bilan["contradictoires"] += 1
         else:
             bilan["retenues"] += 1
             for question, carte in choix.items():
                 votes[carte][question] += 1
     if inconnues:
-        exemples = ", ".join(f"« {v} » ({n})" for v, n in sorted(inconnues.items(), key=lambda x: -x[1])[:5])
-        raise Refus(f"{nom} : {sum(inconnues.values())} vote(s) pour une carte absente du paquet : {exemples}. "
+        exemples = ", ".join((f"« {v} »" if v in jeu else "un texte qui n'est pas une carte du jeu")
+                             + f" ({len(n)} ; réponse n° {', '.join(map(str, n[:5]))}{'…' if len(n) > 5 else ''})"
+                             for v, n in sorted(inconnues.items(), key=lambda x: -len(x[1]))[:5])
+        raise Refus(f"{nom} : {sum(map(len, inconnues.values()))} vote(s) pour une carte absente du paquet : {exemples}. "
                     "Mauvaise semaine, mauvais fichier, ou paquet à corriger.")
     return votes, bilan
 
@@ -209,7 +220,20 @@ def phrase_publique(votes, bilan, minimum):
     return phrase
 
 
-def rapport_semaine(semaine, paquet, votes, bilan, niveaux, minimum):
+def reserve(votes, bilan, minimum):
+    """Les cartes que la phrase publique met en tête alors que leurs propres votes ne les séparent pas."""
+    if bilan["retenues"] < minimum:
+        return []     # la phrase publique porte déjà sa réserve
+    incertaines = []
+    for question, attendu in (("facile", "plutôt facile"), ("dure", "plutôt dure")):
+        for carte in en_tete_du_vote(votes, question)[0]:
+            v = votes[carte]
+            if lecture(v["facile"], v["dure"], bilan["retenues"], len(votes), minimum) != attendu:
+                incertaines.append(f"{carte} ({v['facile']} fois la plus facile, {v['dure']} fois la plus dure)")
+    return incertaines
+
+
+def rapport_semaine(semaine, paquet, votes, bilan, niveaux, minimum, non_lues=()):
     cartes = paquet["cartes"]
     n = bilan["retenues"]
     du_paquet = [niveaux[cle(c)] for c in cartes]
@@ -217,11 +241,19 @@ def rapport_semaine(semaine, paquet, votes, bilan, niveaux, minimum):
     ecartees = []
     if bilan["contradictoires"]:
         ecartees.append(f"{bilan['contradictoires']} avec la même carte aux deux questions")
+    if bilan["incompletes"]:
+        ecartees.append(f"{bilan['incompletes']} à une seule des deux questions")
     if bilan["vides"]:
         ecartees.append(f"{bilan['vides']} sans choix")
     lignes += [f"{n} réponse(s) retenue(s)" + (f" ; écartées : {', '.join(ecartees)}" if ecartees else "") + ".", "",
-               f"**À publier** : {phrase_publique(votes, bilan, minimum)}", "",
-               "**Pour l'équipe** (le niveau donné par les auteurs ne se montre pas aux votants) :", "",
+               f"**À publier** : {phrase_publique(votes, bilan, minimum)}", ""]
+    incertaines = reserve(votes, bilan, minimum)
+    if incertaines:
+        lignes += ["⚠ Avant de publier : en tête, mais sans écart net : " + " ; ".join(incertaines)
+                   + ". Présenter la phrase comme le résultat d'un vote, pas comme une propriété de la carte.", ""]
+    if non_lues:
+        lignes += [f"Colonnes de l'export non lues : {' | '.join(non_lues)}", ""]
+    lignes += ["**Pour l'équipe** (le niveau donné par les auteurs ne se montre pas aux votants) :", "",
                "| Carte | Niveau des auteurs | Montrée | La plus facile | La plus dure |"
                + (" La plus drôle |" if bilan["drole"] else "") + " Ce qu'on peut en dire |",
                "|---|---:|---:|---:|---:|" + ("---:|" if bilan["drole"] else "") + "---|"]
@@ -263,7 +295,8 @@ def rapport_cumul(resultats, minimum):
     if not revues:
         return []
     lignes = ["## Cartes montrées plusieurs semaines", "",
-              "Chaque semaine la comparait à d'autres cartes : la plus facile d'un paquet dur n'est pas forcément facile.", "",
+              "Chaque semaine la comparait à d'autres cartes : la plus facile d'un paquet dur n'est pas forcément "
+              "facile. Ce tableau ne compare pas au niveau des auteurs ; chaque semaine le fait plus haut.", "",
               "| Carte | Semaines | Montrée | La plus facile | La plus dure | Ce qu'on peut en dire |",
               "|---|---|---:|---:|---:|---|"]
     for c in sorted(revues, key=lambda c: cle(c["nom"])):
@@ -283,8 +316,9 @@ def depouiller(exports, paquets, niveaux, imposees=None, minimum=MINIMUM):
         paquet = paquets[semaine]
         entetes, rangees = lire_csv(octets, nom)
         colonnes = trouver_colonnes(entetes, imposees or {}, nom)
-        resultats[semaine] = compter(rangees, colonnes, paquet["cartes"], nom)
-        lignes += rapport_semaine(semaine, paquet, *resultats[semaine], niveaux, minimum)
+        resultats[semaine] = compter(rangees, colonnes, paquet["cartes"], nom, niveaux)
+        lignes += rapport_semaine(semaine, paquet, *resultats[semaine], niveaux, minimum,
+                                  [e for i, e in enumerate(entetes) if i not in colonnes.values()])
     lignes += rapport_cumul(resultats, minimum)
     lignes += ["## Comment lire", "",
                f"- **Montrée** : le nombre de réponses retenues ; chaque réponse a vu tout le paquet.",

@@ -1368,7 +1368,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Banc d essai des cartes (#2652, P24-142)
-        # Banc hors ligne de tools/2652-banc-essai.py (votes du banc d essai, Epic #2652) : 20 verifications, 31 regles cassees une a une, hasard du test du signe compare a toutes les suites de pile ou face.
+        # Banc hors ligne de tools/2652-banc-essai.py (votes du banc d essai, Epic #2652) : verifications, regles cassees une a une, hasard du test du signe compare a toutes les suites de pile ou face.
         # Verifie aussi que les cartes de tools/2652-banc-essai-paquets.json sont dans le jeu et ont un niveau : un titre renomme dans la taxonomie met ce job au rouge, et c est ce fichier qu on corrige.
         run: python -I tools/test_2652-banc-essai.py
 

@@ -69,22 +69,58 @@ def refuse(m, extrait, appel):
 # --- vérifications ---------------------------------------------------------------------------------
 
 def compte_les_votes(m):
-    t = rapport(m, [[A, C]] * 3 + [[B, C]] * 2 + [[A, ""]])
+    t = rapport(m, [[A, C]] * 3 + [[B, C]] * 2 + [[A, B]])
     assert ligne_de(t, A)[1:5] == ["1", "6", "4", "0"], ligne_de(t, A)
-    assert ligne_de(t, B)[1:5] == ["4", "6", "2", "0"], ligne_de(t, B)
+    assert ligne_de(t, B)[1:5] == ["4", "6", "2", "1"], ligne_de(t, B)
     assert ligne_de(t, C)[1:5] == ["8", "6", "0", "5"], ligne_de(t, C)
     assert "6 réponse(s) retenue(s)." in t
 
 
 def ecarte_les_reponses_inutilisables(m):
-    t = rapport(m, [[A, C], [B, B], ["", ""], [" ", ""]])
-    assert "1 réponse(s) retenue(s) ; écartées : 1 avec la même carte aux deux questions, 2 sans choix." in t
+    t = rapport(m, [[A, C], [B, B], ["", ""], [" ", ""], [B, ""], ["", B], [B, " "]])
+    assert ("1 réponse(s) retenue(s) ; écartées : 1 avec la même carte aux deux questions, "
+            "3 à une seule des deux questions, 2 sans choix.") in t
     assert ligne_de(t, B)[2:5] == ["1", "0", "0"]
 
 
+def ne_classe_pas_une_question_sautee(m):
+    """Trente « facile » sans aucune « dure » : la question sautée n'est pas une voix opposée absente."""
+    t = rapport(m, [[A, ""]] * 30)
+    assert "plutôt" not in t.split("## Comment lire")[0] and "Aucune réponse exploitable" in t
+    assert ligne_de(t, A)[2:5] == ["0", "0", "0"]
+    t = rapport(m, [[A, C]] * 15 + [[A, ""]] * 30)
+    assert ligne_de(t, A)[2:4] == ["15", "15"] and ligne_de(t, A)[-1] == "trop peu de réponses"
+
+
 def arrete_sur_une_carte_inconnue(m):
-    refuse(m, "« carte d'une autre semaine » (2)",
-           lambda: rapport(m, [[A, C], ["Carte d'une autre semaine", C], ["Carte d’une autre semaine", C]]))
+    refuse(m, "2 vote(s) pour une carte absente du paquet : « coup de théâtre » (2 ; réponse n° 2, 3)",
+           lambda: rapport(m, [[A, B], [C, A], [A, C.upper()]], semaine="2"))
+
+
+def ne_recopie_pas_le_texte_libre_d_un_refus(m):
+    libre = f"autre : voir mon mail {INTRUS}"
+    refuse(m, "un texte qui n'est pas une carte du jeu (1 ; réponse n° 2)", lambda: rapport(m, [[A, C], [libre, C]]))
+    try:
+        rapport(m, [[A, C], [libre, C]])
+    except m.Refus as refus:
+        assert INTRUS not in str(refus) and "voir mon mail" not in str(refus)
+    refuse(m, "(7 ; réponse n° 1, 2, 3, 4, 5…)", lambda: rapport(m, [[libre, C]] * 7))
+
+
+def previent_quand_la_tete_n_est_pas_nette(m):
+    """31 réponses où chaque tête a aussi des voix contraires : la phrase est juste, le classement non."""
+    t = rapport(m, [[A, C]] * 7 + [[B, C]] * 6 + [[C, B]] * 18)
+    assert "la plus facile à placer : Coup de théâtre (18 voix) ; la plus dure : Bouc émissaire (18 voix)." in t
+    assert ("⚠ Avant de publier : en tête, mais sans écart net : Coup de théâtre (18 fois la plus facile, 13 fois la plus dure) ; "
+            "Bouc émissaire (6 fois la plus facile, 18 fois la plus dure).") in t
+    assert "Avant de publier" not in rapport(m, [[A, C]] * 40)
+    assert "Avant de publier" not in rapport(m, [[A, C], [C, A]]), "sous le minimum, la phrase porte déjà sa réserve"
+
+
+def nomme_les_colonnes_non_lues(m):
+    t = rapport(m, [[A, C, B]], entetes=ENTETES + ["Laquelle vous a fait le plus sourire ?"])
+    assert "Colonnes de l'export non lues : Horodateur | Adresse e-mail | Laquelle vous a fait le plus sourire ?\n" in t
+    assert "drôle" not in t
 
 
 def reconnait_un_titre_malgre_sa_forme(m):
@@ -178,7 +214,7 @@ def cumule_les_cartes_revues(m):
     t = m.depouiller(exports, PAQUETS, NIVEAUX)
     revues = t.split("## Cartes montrées plusieurs semaines")[1]
     assert ligne_de(revues, A) == [A, "1, 2", "35", "35", "0", "plutôt facile"]
-    assert C not in revues
+    assert C not in revues and "ne compare pas au niveau des auteurs" in revues
     refuse(m, "donnée deux fois", lambda: m.depouiller([exports[0], exports[0]], PAQUETS, NIVEAUX))
     refuse(m, "aucun paquet de ce nom", lambda: m.depouiller([("9", "a", exports[0][2])], PAQUETS, NIVEAUX))
 
@@ -245,7 +281,14 @@ MUTANTS = [
     ("intitule-ambigu", "if len(candidates) == 1:", "if candidates:"),
     ("intitule-double", "if len(set(colonnes.values())) != len(colonnes):", "if False:"),
     ("intitule-impose", "if imposees.get(question):", "if False:"),
-    ("contradiction-comptee", 'elif choix.get("facile") == choix.get("dure"):', "elif False:"),
+    ("contradiction-comptee", 'elif choix["facile"] == choix["dure"]:', "elif False:"),
+    ("incomplete-retenue", '        elif "facile" not in choix or "dure" not in choix:\n            bilan["incompletes"] += 1\n'
+     '        elif choix["facile"] == choix["dure"]:', '        elif choix.get("facile") == choix.get("dure"):'),
+    ("texte-libre-recopie", 'f"« {v} »" if v in jeu else', 'f"« {v} »" if True else'),
+    ("tete-sans-reserve", "    if incertaines:\n", "    if False:\n"),
+    ("reserve-toujours", '!= attendu:', '!= "":'),
+    ("reserve-sous-le-minimum", 'if bilan["retenues"] < minimum:\n        return []', 'if False:\n        return []'),
+    ("colonne-perdue", "    if non_lues:\n", "    if False:\n"),
     ("carte-inconnue-ignoree", "    if inconnues:\n", "    if False:\n"),
     ("vides-comptees", 'if "facile" not in choix and "dure" not in choix:', "if False:"),
     ("unilateral", "min(1.0, 2 * sum(", "min(1.0, sum("),
