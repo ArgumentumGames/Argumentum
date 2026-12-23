@@ -912,6 +912,18 @@ jobs:
 # --- slots 4c-4f ---
 # --- slots 50-53 ---
 # --- slots 54-57 ---
+  crosslink-obstructions-2539:
+    name: Cross-link obstructions vs known list (#2539)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cross-link obstructions vs known list (#2539)
+        # Std-lib, offline, lecture seule. Le contrat d'abord (corpus fabrique, CSV du depot modifies en memoire, mutants), puis le CSV du checkout.
+        # Rouge : 1 = un lien ajoute une obstruction de la grammaire ; 3 = une violation connue a disparu, reduire la liste (--write-reference) ; 2 = instrument aveugle.
+        run: python -I tools/test_2539-crosslink-obstructions-check.py && python -I tools/2539-crosslink-obstructions-check.py
+
 # --- slots 58-5b ---
   page-descriptions-contract:
     name: Page descriptions contract (#2586, P24-124)
@@ -924,6 +936,18 @@ jobs:
         # 40 cellules, 9 regles ; 23 mutants + temoin sain (--self-test), std-lib, hors ligne.
         # Lit le depot courant : le registre est commite (docs/dnn-localization/page-descriptions.csv). Aucun reseau, aucun artefact.
         run: python -I tools/test_2586-page-descriptions.py && python -I tools/test_2586-page-descriptions.py --self-test
+
+  served-addresses-vs-csv:
+    name: Mind maps and ontologies serve the CSV addresses (#2455, #2616)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Mind maps and ontologies serve the CSV addresses (#2455, #2616)
+        # Std-lib, offline, lecture seule : les 17 cartes et les 2 ontologies committees contre les colonnes link_* des deux CSV.
+        # Rouge apres une correction d'adresse = artefacts non regeneres : --regen-fallacy-mindmap-nodes, --regen-virtue-mindmap-nodes, --generate-owl, dans la meme PR.
+        run: python -I tools/2455-mindmap-links-vs-csv.py && python -I tools/2616-owl-seealso-vs-csv.py
 
 # --- slots 5c-5f ---
 # --- slots 60-63 ---

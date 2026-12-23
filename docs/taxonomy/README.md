@@ -506,6 +506,10 @@ applique la grille validée, sans la réécrire, à la famille « Erreur de rais
 20/12) a posé **trois réserves** ; la réponse de l'auteur (21/12, §9 du second pilote)
 **révise deux verdicts** (n° 04 et 18) et maintient le troisième (n° 07).
 
+Une PR de famille qui ajoute, retire ou requalifie un lien se vérifie avec
+`python tools/2539-crosslink-obstructions-check.py`, joué aussi en CI : il refuse une obstruction
+nouvelle, et demande de réduire la liste des violations connues quand la PR en corrige une.
+
 | Fichier | Daté | Statut | Ce que c'est |
 |---|---|---|---|
 | [`2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md`](2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md) | 2026-12-05 | `current` | Le **pilote** de la requalification : sens proposé des huit verbes (exemple et contre-exemple réels, direction et symétrie mesurées dans le code), **43** verdicts motivés sur la famille « Abus de langage », la lacune « inverser le sens » — lecture seule, aucune cellule modifiée. **§9 (contre-lecture po-2023, 06/12)** : 40 accords dont 2 réserves, **3 désaccords** (n° 16, 20, 35), corpus du §2/§6 reproduit au chiffre près |

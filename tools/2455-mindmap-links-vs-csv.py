@@ -33,7 +33,7 @@ CORPORA = {
 
 def load(name):
     """Lignes du CSV indexées par PK."""
-    text = (ROOT / "Cards" / "Fallacies" / CORPORA[name]).read_text(encoding="utf-8-sig", newline="")
+    text = (ROOT / "Cards" / "Fallacies" / CORPORA[name]).read_bytes().decode("utf-8-sig")
     rows = list(csv.DictReader(io.StringIO(text, newline="")))
     key = next(c for c in rows[0] if c.lower() == "pk")
     return {row[key]: row for row in rows}
