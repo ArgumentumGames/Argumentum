@@ -1255,6 +1255,19 @@ jobs:
 # --- slots cc-cf ---
 # --- slots d0-d3 ---
 # --- slots d4-d7 ---
+  p23-101-seo-sondes-selftest:
+    name: SEO probes self-test (#2586, P23-101)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: SEO probes self-test (#2586, P23-101)
+        # Condition d'execution : std-lib seule, OFFLINE, aucun artefact : le self-test n'ouvre qu'un serveur de boucle sur 127.0.0.1 (port ephemeral), retire les variables *_proxy le temps de sa duree puis les rend -- aucun paquet ne sort de la machine (mesure le 2026-12-23 : 59 connexions, toutes vers 127.0.0.1).
+        # Extraction HTML synthetique (descriptions, alternates, x-default, flux, repli og, piege <script>, attributs data-* et casse des attributs), verdict (2xx, U+FFFD, status -1), garde MSYS, suivi de redirection sur la boucle, 4 passes main() entieres ; ~1,1 s mesurees sous Windows le 2026-12-23.
+        # Batterie de mutants du 2026-12-23 (grain P23-101) : 19 mutants sur copies, 19 tues, dont 5 gardes qui survivaient avant ce lot (data-name, data-hreflang, casse NAME/REL, description_multiple) ; rouge = rc 1.
+        run: python -I tools/2586-seo-sondes.py --self-test
+
 # --- slots d8-db ---
   p24-97-sorted-insertion:
     name: Sorted insertion contract (#458 P24-97)
