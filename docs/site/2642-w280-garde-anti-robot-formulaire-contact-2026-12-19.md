@@ -1,7 +1,7 @@
-# W2-80 (#2642) — Garde anti-robot du formulaire de contact : préparation
+# W2-80 puis W2-96 (#2642) — Garde anti-robot du formulaire de contact : préparation
 
-**Lane** : web2 (`myia-web2:Argumentum`) · **Date** : 2026-12-19, mise au jour le 2026-12-20 · **Issue** : #2642 · **Portée** : préparation ; **aucune pose**, aucun envoi d'essai vers le formulaire vivant · **Décision du 19/12** : la garde est **en réserve**, sans pose (dernière section).
-**Instruments** : `tools/test_2642-w280-garde-anti-robot.py` (banc de la garde), `tools/2642-w280-pose.py` (outil de pose) et `tools/test_2642-w280-pose.py` (banc de cet outil).
+**Lane** : web2 (`myia-web2:Argumentum`) · **Date** : 2026-12-19, mise au jour le 2026-12-20 puis le **2026-12-23 (W2-96)** · **Issue** : #2642 · **Portée** : préparation ; **aucune pose**, aucun envoi d'essai vers le formulaire vivant · **Décision du 19/12** : la garde était **en réserve**, sans pose ; **elle est rouverte le 23/12** (W2-96, section finale).
+**Instruments** : `tools/test_2642-w280-garde-anti-robot.py` (banc de la garde **et du contrôleur** depuis W2-96), `tools/2642-w280-pose.py` (outil de pose) et `tools/test_2642-w280-pose.py` (banc de cet outil).
 
 ## La demande
 
@@ -156,3 +156,56 @@ Ce qui en découle :
 - la PR #2643 **reste ouverte et sans pose**. `pose --go` ne se joue que sur un feu vert nommé d'ai-01, après une reprise ; le témoin de pose ci-dessus a été complété en conséquence (parcours admis d'abord).
 - Le constat connexe (bouton actif pendant l'envoi) est accepté comme grain séparé : PR #2648. Priorité basse.
 - Le relais vers des tiers (`CustomerSend` à vrai, derrière le seul jeton) est gardé tel quel. Si un robot passe le reCAPTCHA, ce point est rouvert en même temps que la garde.
+
+---
+
+## W2-96 (23/12) — reprise : le robot passe le reCAPTCHA
+
+La condition de reprise de la décision du 19/12 (« la garde se rouvre au premier envoi de robot qui passe le reCAPTCHA ») **est remplie le 23/12**. Ordre d'ai-01 (#2643, commentaire `8001104920`) : cinq points. Cette section les décrit et dit ce qui est mesuré.
+
+### Le fait nouveau : trois rafales ont passé le reCAPTCHA le 23/12
+
+Lecture seule de la base servie (priorité `0x4000`, quatre lots, aucune écriture). Le corpus compte désormais **64 entités `ContactSimple`** : 20 de l'installation, 44 sur le module 600. Douze entités nouvelles depuis le corpus du 19/12, dont **neuf envois de robot**, en **trois rafales** et non une seule :
+
+| Rafale (heure DB) | Entités | Sujet (mesures) | Message (mesures) | Nom (mesures) |
+|---|---|---|---|---|
+| 23/12 10:29:46 | 12060, 12061, 12062 | 23 lettres, 11 maj. int., suite 12 | 16 lettres, 8 maj., suite **4** | 23 lettres, 13 maj., suite 5 |
+| 23/12 17:27:40→49 | 12064, 12066, 12068 | 21 lettres, 12 maj., suite 10 | 20 lettres, 8 maj., suite 9 | 22 lettres, 9 maj., suite 5 |
+| 23/12 19:37:10→20 | 12070, 12072, 12074 | 22 lettres, 8 maj., suite **4** (non déclencheur) | 19 lettres, 8 maj., suite 6 | 19 lettres, 7 maj., suite 11 |
+
+**MESURÉ** : ces neuf envois ont un jeton reCAPTCHA valide (ils sont enregistrés, donc passés), et leurs **titres `SystemProtocol` sont tous `Form <date>`** — la forme admise, pas un refus. L'outil exécute donc le JavaScript de la page et obtient un jeton : le reCAPTCHA seul ne l'arrête plus. C'est exactement le cas « qu'on n'a pas encore vu » de la décision du 19/12.
+
+Les trois entités 12050, 12052, 12054 sont des essais humains/ai-01 du 19/12 (champs en langue), admis.
+
+### Les cinq points de l'ordre, et leur traitement
+
+1. **Appliquer la règle au sujet et au nom, pas seulement au message.** `ChampsDuJeton = { "Subject", "Message", "SenderName" }` ; la règle s'appelle désormais `champ-sans-langue` (elle ne vise plus le seul message). **Un seul champ qui déclenche suffit** à refuser. **Le seuil de 5 consonnes sur le message n'est PAS baissé** — c'est lui qui protège les vrais mots. Les trois champs partagent le même jeu de seuils (≥12 lettres ASCII, ≥3 majuscules intérieures, suite ≥5 consonnes, au moins une minuscule) ; un espace, chiffre, accent ou autre alphabet fait échapper le champ.
+2. **Trois cas de banc de la forme du 23/12** (message à suite de 4, sujet et nom aléatoires), dont un où **seul le nom** déclenche et un où **seul le sujet** déclenche, plus un cas où sujet et nom propres laissent le message à suite de 4 **admis** (c'est ce cas qui interdit de « réparer » en baissant le seuil du message à 4). Un mutant **retire le nom**, un autre **retire le sujet** : les cas du 23/12 les tuent. Aucune valeur réelle n'est recopiée : les jetons sont **régénérés** dans leur forme (longueur, majuscules intérieures, suite de consonnes reproduites), et aucune adresse reçue n'apparaît.
+3. **Corpus réel rejoué** (`--corpus`, comptages seuls) : **15/15 envois de l'outil refusés** par `champ-sans-langue`, **49/49 autres admis** (20 installation + 29 humains/essais). Aucun envoi d'une personne n'est refusé, nom et sujet compris.
+4. **Refus déplacé AVANT la vérification reCAPTCHA.** Le refus ne lit **ni `Content.Recaptcha` ni le workflow** : lire la configuration sur une requête que le formulaire n'a pas envoyée lève en 2sxc (« Entity has no such property »), ce qui transformerait un refus en 500. L'envoi refusé laisse sa trace `SystemProtocol` (`Refus anti-robot (<règle>) <date>`, avec IP, horodatage, module et `RawData`) puis reçoit 400, **sans** appel à Google, **sans** lecture du workflow, **sans** entité de contenu, **sans** courriel.
+5. **Score Google noté dans la ligne de protocole, sans refus dessus.** `Recaptcha.cs` expose `Score` (`double?`, `[JsonProperty("score")]`) ; le contrôleur écrit `RecaptchaScore` dans la ligne `SystemProtocol`. `null` (option inactive) → « non verifie » ; vérifié sans score (clé v2) → « absent » ; sinon la valeur. **Aucun seuil n'est appliqué** : un seuil choisi sans chiffres refuserait de vrais visiteurs. Le score est **retiré avant** `App.Data.Create(workflow.ContentType, …)` car `ContactSimple` n'a pas cet attribut ; il n'entre ni dans le contenu enregistré ni dans les courriels.
+
+### Ce que les bancs mesurent maintenant (23/12, Windows, priorité basse, **MESURÉ**)
+
+`python -X utf8 -I tools/test_2642-w280-garde-anti-robot.py [--corpus …]` — `BANC VERT` :
+
+- **[1]** contrat de texte **13/13** ; **[2]** **12/12** mutations de ce texte vues. Le contrat exige l'ordre `trace < refus < lecture config < contenu`, le retrait du score avant le contenu, et que le score n'est retiré qu'une fois.
+- **[3]** garde saine **61/61** fixtures (C# 5) ; **[4]** **15/15** mutants de la garde tués — dont `sans-regle-du-nom` et `sans-regle-du-sujet`, tués par les cas du 23/12.
+- **[5]** corpus réel (comptages seuls) : `champ-sans-langue → champ-sans-langue : 15` ; `None → None : 49`.
+- **[6]** **exécution du contrôleur tel quel** (`FormController.cs` + `AntiRobot.cs` + `Recaptcha.cs` compilés sur une base 2sxc factice) : **14/14 cas conformes**. Effets mesurés, valeurs jamais relues : statut, nombre de protocoles/contacts/courriels, appels Google, lecture du workflow, présence du score dans le contenu, champs interdits dans le courriel. Un refus se fait **sans jeton** en configuration **non déclarée** : si le refus lisait la configuration, il mourrait en exception au lieu de rendre 400 — c'est la preuve d'exécution du point 4.
+- **[7]** **9/9 mutants d'exécution tués** : `refus-apres-recaptcha`, `refus-lit-la-configuration`, `verdict-conditionne-a-la-configuration`, `refus-sans-trace`, `score-garde-dans-le-contenu`, `score-utilise-pour-refuser`, `score-absent-lu-comme-zero`, `score-jamais-note`, `score-reintroduit-dans-le-courriel`.
+
+**Correction annexe trouvée par le banc** : le retrait de `RecaptchaScore` dans le `RemoveKeys` de fin (avant courriels) était devenu du **code mort** une fois la clé retirée avant `App.Data.Create` — le mutant qui le retirait survivait. La clé n'est donc retirée qu'**une fois**, avant l'enregistrement du contenu ; un mutant **réintroduit** le score avant les courriels pour prouver que le banc détecte toute fuite (`courriel_interdits` passerait à `RecaptchaScore`).
+
+### Pose W2-96
+
+La pose comptera **5 fichiers** (et non 4) : `Recaptcha.cs` s'ajoute aux quatre de W2-80. Pose **uniquement** après le compte rendu de W2-81 + W2-84, nuit du 24 au 25, sur **feu vert nommé** d'ai-01, avec **contre-revue po-2024**. web2 ne merge pas.
+
+Le témoin de pose change avec le point 4 : un envoi refusé reçoit 400 **avant** Google. Comme l'option reCAPTCHA est active, un envoi **sans** jeton reçoit 400 de toute façon ; le témoin discriminant reste donc un envoi **avec** jeton, leurre rempli, et la lecture de la ligne `SystemProtocol` « Refus anti-robot (pot-de-miel) … » — dont le champ `RecaptchaScore` vaut « refuse avant verification ».
+
+### Ce que W2-96 n'établit pas
+
+1. Que l'application servie relise les cinq fichiers sans recyclage reste **SUPPOSÉ** ; le témoin de pose l'établit, parcours admis d'abord.
+2. La branche Oqtane (`NETCOREAPP`) n'est ni compilée ni testée.
+3. Un spam rédigé en langue naturelle passe toujours. Une règle « envois répétés » n'est pas incluse.
+4. Le relais vers des tiers (`CustomerSend` à vrai) reste derrière le seul jeton : maintenant qu'un robot passe le reCAPTCHA, ce point est rouvert avec la garde — le refus avant Google l'arrête pour les envois que la garde reconnaît, pas pour un spam en langue.

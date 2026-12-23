@@ -13,8 +13,9 @@ using System.Collections.Generic;
 // 2026-12-01 and 2026-12-19 (every field filled with a random string, three posts at once).
 // They do NOT recognise spam written in plain language.
 //   pot-de-miel         the hidden decoy field has been filled
-//   message-sans-langue the message is a lone token: ASCII letters only, no space, three capital
-//                       letters inside the word, a run of five consonants
+//   champ-sans-langue   ONE of Subject, Message or SenderName is a lone token: ASCII letters
+//                       only, no space, three capital letters inside the word, a run of five
+//                       consonants. One such field is enough to refuse.
 //   agent-utilisateur   the User-Agent header contains a double quote (no browser sends one)
 // Verdict returns null when the submission is admitted, else the name of the rule that refuses it.
 public class AntiRobot : Custom.Hybrid.Code12
@@ -28,17 +29,24 @@ public class AntiRobot : Custom.Hybrid.Code12
 public static class AntiRobotRegles
 {
   public const string ReglePotDeMiel = "pot-de-miel";
-  public const string RegleMessageSansLangue = "message-sans-langue";
+  public const string RegleChampSansLangue = "champ-sans-langue";
   public const string RegleAgentUtilisateur = "agent-utilisateur";
 
   // Name of the decoy field WITHOUT the "-<ModuleId>" suffix: shared/_PotDeMiel.cshtml composes both.
   public const string PrefixeDuLeurre = "Website";
 
-  // Thresholds of the rule "message-sans-langue": minimum length of the message, minimum number of
-  // capital letters inside the word, minimum run of consonants. The capital-letter threshold is what
-  // keeps a compound word of the site's languages out of the rule: "Entschuldigung" has a run of five
-  // consonants, but no capital letter inside.
-  public const int LongueurMinimaleDuMessage = 12;
+  // The three text fields of the contact form the random-token rule looks at. One field that
+  // matches is enough (W2-96, #2642): on 2026-12-23 the tool passed the reCAPTCHA with a message
+  // whose longest run of consonants was 4 -- under the threshold -- while its subject and name
+  // were random tokens. The rule of the message alone would have admitted it.
+  public static readonly string[] ChampsDuJeton = { "Subject", "Message", "SenderName" };
+
+  // Thresholds of the rule "champ-sans-langue": minimum length of the field, minimum number of
+  // capital letters inside the word, minimum run of consonants -- ONE set of thresholds for the
+  // three fields. The run of five consonants stays what it is: it is what keeps a real word of the
+  // site's languages out of the rule. The capital-letter threshold keeps a compound word out:
+  // "Entschuldigung" has a run of five consonants, but no capital letter inside.
+  public const int LongueurMinimaleDuChamp = 12;
   public const int MajusculesInterieuresMinimales = 3;
   public const int SuiteMinimaleDeConsonnes = 5;
 
@@ -47,7 +55,10 @@ public static class AntiRobotRegles
   public static string Decider(IDictionary<string, object> champs, string agentUtilisateur, string nomDuLeurre)
   {
     if (EstRempli(Valeur(champs, nomDuLeurre))) return ReglePotDeMiel;
-    if (EstJetonAleatoire(Valeur(champs, "Message"))) return RegleMessageSansLangue;
+    foreach (var cle in ChampsDuJeton)
+    {
+      if (EstJetonAleatoire(Valeur(champs, cle))) return RegleChampSansLangue;
+    }
     if (agentUtilisateur != null && agentUtilisateur.IndexOf('"') >= 0) return RegleAgentUtilisateur;
     return null;
   }
@@ -59,7 +70,7 @@ public static class AntiRobotRegles
   {
     if (texte == null) return false;
     var t = texte.Trim();
-    if (t.Length < LongueurMinimaleDuMessage) return false;
+    if (t.Length < LongueurMinimaleDuChamp) return false;
 
     var suiteDeConsonnes = 0;
     var suiteMaximale = 0;
