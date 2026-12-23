@@ -988,6 +988,25 @@ def self_test() -> int:
         assert _probe_verify_fails()
         print("7 verificateur : mutation hors plan vue : OK")
 
+        # 7b a 7d. Les trois refus de FORME du verificateur -- BOM, nombre d'enregistrements,
+        # terminateur -- avaient chacun leur garde et aucun cas : la garde retiree, la suite
+        # restait verte (relecture d'ai-01 de #2679, 23/12, c.7974166550). Chaque sonde exige
+        # le refus NOMME ; les trois sont jouees avant l'assertion pour que les lignes
+        # impriment OK ou ROUGE par garde, et que la suite puisse exiger la ligne de chacune.
+        vus = [
+            ("BOM change", "le BOM a change", FIXTURE[len(BOM):]),
+            ("nombre d'enregistrements", "nombre d'enregistrements : 4 -> 5",
+             FIXTURE + b"4,/d,x,y\r\n"),
+            ("terminateur", "enregistrement 3 : terminateur 2 -> 1", FIXTURE[:-2] + b"\n"),
+        ]
+        resultats = [(quoi, _probe_verify_refuse(debut, after, True))
+                     for quoi, debut, after in vus]
+        for etiquette, (quoi, vu) in zip(("7b", "7c", "7d"), resultats):
+            print(f"{etiquette} verificateur : {quoi} vu : {'OK' if vu else 'ROUGE'}")
+        assert all(vu for _, vu in resultats), \
+            f"verificateur : refus non vu : {[quoi for quoi, vu in resultats if not vu]}"
+        print("7 verificateur : refus de forme (BOM, nombre d'enregistrements, terminateur) vus : OK")
+
         # 8. compte de lignes : un enregistrement a LF interne compte ses lignes
         open(path, "wb").write(FIXTURE)
         two = {"dataset": "Fallacies", "pk": "2", "column": "text_fr",
@@ -1080,6 +1099,22 @@ def _probe_verify_fails() -> bool:
         verify(FIXTURE, BOM + mutated, {(0, 2): "x"}, expected_bom=True)
     except AssertionError:
         return True
+    return False
+
+
+def _probe_verify_refuse(debut: str, after: bytes, expected_bom: bool) -> bool:
+    """Vrai si `verify(FIXTURE, after, {}, expected_bom)` leve une AssertionError dont le
+    message COMMENCE par `debut` -- le message de la garde eprouvee.
+
+    Un autre refus ne compte pas : c'est la garde nommee qui est sondee, pas le verificateur
+    en general. Quand la garde est retiree, `after` ne differe plus de `before` que par sa
+    forme (BOM, un enregistrement de plus, un terminateur plus court) et `verify` se tait :
+    la sonde rend False.
+    """
+    try:
+        verify(FIXTURE, after, {}, expected_bom=expected_bom)
+    except AssertionError as exc:
+        return str(exc).startswith(debut)
     return False
 
 

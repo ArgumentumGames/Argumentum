@@ -610,6 +610,34 @@ class Formes(Base):
         self.assertIn("champs manquants", r.stderr)
 
 
+class Verificateur(unittest.TestCase):
+    """Les trois refus de FORME du verificateur independant, un cas par garde.
+
+    La suite prend l'outil par la ligne de commande : elle ne peut pas tendre a `verify` un
+    fichier qu'un outil sain n'ecrit jamais (BOM change, un enregistrement de plus, un
+    terminateur change). C'est l'auto-test de l'outil qui les lui tend (son etape 7b a 7d) ;
+    chaque cas exige LA ligne de sa garde. Le code de sortie de `--self-test` est l'affaire de
+    `Formes.test_auto_test_de_l_outil_est_vert` : ici seule la ligne compte, pour que la garde
+    retiree rougisse SON cas et celui-la seul. Relecture d'ai-01 de #2679 (23/12,
+    c.7974166550) : chacune des trois gardes, retiree, laissait la suite entiere verte.
+    """
+
+    def _lignes_auto_test(self):
+        r = subprocess.run([sys.executable, "-I", TOOL, "--self-test"], capture_output=True,
+                           text=True, encoding="utf-8")
+        return r.stdout + r.stderr
+
+    def test_le_verificateur_refuse_un_bom_change(self):
+        self.assertIn("7b verificateur : BOM change vu : OK", self._lignes_auto_test())
+
+    def test_le_verificateur_refuse_un_enregistrement_de_plus(self):
+        self.assertIn("7c verificateur : nombre d'enregistrements vu : OK",
+                      self._lignes_auto_test())
+
+    def test_le_verificateur_refuse_un_terminateur_change(self):
+        self.assertIn("7d verificateur : terminateur vu : OK", self._lignes_auto_test())
+
+
 GIT = shutil.which("git")
 
 
@@ -1217,7 +1245,7 @@ class RejeuQuatreJeux(Base):
         lignes physiques dans Virtues (LF nu) et dans Scenarii (CRLF, sans BOM) accepte une
         proposition sur copie — deux par enregistrement, puis le lot unique — et le compte
         annonce est celui de `git diff --numstat`. Saute sous la batterie de mutants : environ
-        cinq secondes, que rejouerait chacun des vingt-sept mutants."""
+        cinq secondes, que rejouerait chacun des trente-deux mutants."""
         if os.environ.get(ENFANT):
             self.skipTest("suite jouee par la batterie : cas rejoue hors batterie (cout)")
         if not GIT:
@@ -1598,6 +1626,18 @@ MUTANTS = [
      '"key": "guid",', '"key": "ScenarioGuid",'),
     ("m29-raison-de-guid-retiree",
      '"guid": "cle de jointure",', '"guid": "sans raison",'),
+    # --- ajoutes le 2026-12-23 (relecture d'ai-01 de #2679, c.7974166550) : les trois refus de
+    # --- FORME du verificateur independant -- BOM, nombre d'enregistrements, terminateur --
+    # --- avaient chacun leur garde et aucun cas : la garde retiree, la suite entiere restait
+    # --- verte. Une garde, une sonde dans l'auto-test de l'outil (etape 7b a 7d), un cas dans
+    # --- `Verificateur`, un mutant ; chacun est tue par SON cas et par le cas de l'auto-test.
+    ("m30-garde-bom-du-verificateur-retiree",
+     'raise AssertionError("le BOM a change")', "pass"),
+    ("m31-garde-nombre-d-enregistrements-du-verificateur-retiree",
+     'raise AssertionError(f"nombre d\'enregistrements : {len(rb)} -> {len(ra)}")', "pass"),
+    ("m32-garde-terminateur-du-verificateur-retiree",
+     'raise AssertionError(f"enregistrement {i} : terminateur {x.term_len} -> {y.term_len}")',
+     "pass"),
 ]
 
 SELF = os.path.abspath(__file__)
