@@ -97,4 +97,33 @@ Gallery7 n'a **aucun** fichier `lib-2sxc-*.ts` (mesuré). Seules les copies Mobi
 
 PR #2657 ouverte le 21/12 (correctif `b2a6083e`, `Refs #2642`). Fusion : ai-01 / mainteneur ; contre-revue attendue (po-2024).
 
+**22/12** : PR #2657 fusionnée (`281f1941`) ; contre-revue de po-2024 favorable (commentaire du 21/12 16:01Z, un P3 → W2-88 ci-dessous). La pose W2-81 + W2-84 attend son feu vert nommé.
+
+*web2*
+
+---
+
+## Addendum du 22/12 (web2) — W2-88 : le contrat de source fixe aussi l'ordre d'`onerror` et d'`onabort`
+
+Le P3 mesuré par po-2024 sur #2657 (contre-revue du 21/12) : le contrat de source compare seulement `indexOf('reader.onload =')` à `indexOf('reader.readAsDataURL(file)')` ; pour `onerror` et `onabort` il compte les occurrences, sans regarder leur place. Ses deux lignes déplacées **après** la lecture laissaient, d'après son relevé, les deux bancs verts (13/13 et 10/10). Repris par ai-01 comme grain **W2-88** (#458, ordres web2 de la passe du 22/12 17:47Z) : dépôt seul, une PR à part après la fusion de #2657.
+
+**Changement** (`test_2642-w284-formulaire-utilisable-apres-erreur.cjs` seul ; ni les sources TS, ni les bundles) :
+
+- `checkSourceContract` prend le texte de `lib-2sxc-forms.ts` en paramètre (défaut : celui de l'arbre) ; l'ordre de chacun des **trois** gestionnaires est comparé à la lecture, et le nombre d'occurrences de `reader.readAsDataURL(file)` est fixé à 1.
+- **Sept mutants de source** ajoutés : `source-<gestionnaire>-apres-la-lecture` ×3, `source-<gestionnaire>-retire` ×3, `source-lecture-double`. La mutation se fait **dans le texte**, aucun fichier n'est écrit ; une ancre absente ou multiple est un défaut du banc (`FAIL`), pas un mutant tué. Le mutant d'`onload` est le témoin du lot : son ordre était déjà comparé, il doit mourir avec ou sans W2-88.
+
+**Mesures (MESURÉ le 22/12, Node v24.19.0, sur des copies minimales de l'app sous `.tmp/` : sources TS, bundles et bancs)** :
+
+| Passage | Résultat |
+|---|---|
+| Banc W2-88 sur la source de l'arbre | `BANC: 13/13 verifications OK \| mutants tues 15/15`, rc 0 |
+| Banc de `master` (`9b94a038`), source de l'arbre | `13/13 \| 8/8`, rc 0 |
+| Banc de `master`, source **déplacée** (`onerror` et `onabort` après la lecture) | **`13/13 \| 8/8`, rc 0 — l'angle mort est reproduit** |
+| Banc W2-88, source déplacée | **rc 1** : `ROUGE contrat-source-ts: onerror branche avant readAsDataURL (pose apres la lecture)` ; `12/13`, `14/15` |
+| Mutant du **banc** : la boucle des deux comparaisons ajoutées retirée, source de l'arbre | `13/13`, **13/15** : survivent exactement `source-onerror-apres-la-lecture` et `source-onabort-apres-la-lecture` (`SURVIT au contrat de source`) |
+
+Dans le passage « W2-88, source déplacée », le mutant `source-onabort-apres-la-lecture` échoue sur `ancre du mutant absente ou multiple : le texte mute est identique a la source` : la source y est déjà mutée de la même façon, et le banc le dit au lieu de compter un mort de plus.
+
+**Non vérifié** : ces bancs Node ne tournent pas en CI (aucun workflow ne cite `2642`, mesuré le 22/12 ; po-2024 a proposé le câblage dans un grain séparé). Aucun navigateur réel : le contrat compare des positions dans le texte de la source, il ne prouve rien sur le `FileReader` d'un navigateur. Le banc W2-81 n'a pas été rejoué sur la source déplacée par cette lane (le 10/10 de po-2024 est son relevé). Le bundle livré n'est pas retouché.
+
 *web2*
