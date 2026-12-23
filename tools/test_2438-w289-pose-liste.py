@@ -132,6 +132,10 @@ class Monde(object):
              "a/web.config": b"<conf cible />",
              "a/theme.ascx": b'<%@ Control %><a href="/en/terms" title="Imprint">mentions</a>'}
     SERVIS = [("a/cartes.html", "cartes.html"), ("a/donnees.svg", "sous/donnees.svg")]
+    # Litteraux du monde synthetique : ils ne valent que pour sa page. Sur le site reel, l'adresse du
+    # lien « apres » du pied de page est ABSOLUE (mesure du 23/12 : le lien de marque, rendu par le
+    # meme appel NavigateURL, vaut https://<site>/en/). La forme relative ci-dessous n'y serait jamais
+    # lue apres une pose reussie : la liste reelle prend la fin de la balise. Voir la fiche W2-89, §10.
     TEMOIN_AVANT = 'href="/terms" title="Imprint"'
     TEMOIN_APRES = 'href="/en/terms" title="Imprint"'
 
