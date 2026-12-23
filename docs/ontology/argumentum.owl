@@ -11,7 +11,7 @@
   </Annotation>
   <Annotation>
     <AnnotationProperty IRI="http://www.w3.org/2002/07/owl#versionInfo" />
-    <Literal>1.0.0</Literal>
+    <Literal>2.0.0</Literal>
   </Annotation>
   <Annotation>
     <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/creator" />

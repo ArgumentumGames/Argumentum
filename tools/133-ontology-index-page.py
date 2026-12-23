@@ -135,7 +135,7 @@ def _creator(text):
 
 
 def artefacts(folder):
-    """Les `.owl` du dossier, tries — les canoniques d'abord, puis l'instantane."""
+    """Les `.owl` du dossier, tries — les canoniques d'abord, puis les instantanes."""
     found = []
     for dirpath, dirnames, filenames in os.walk(folder):
         dirnames.sort()
@@ -181,6 +181,11 @@ def _artefact_html(rel, meta, level=3):
     return out
 
 
+def _version_key(folder):
+    """`v10.0.0` apres `v2.0.0` : l'ordre des nombres, pas celui des lettres."""
+    return [int(n) for n in re.findall(r"\d+", folder)]
+
+
 def render(folder):
     """La page, derivee des fichiers du dossier. Memes octets ⇒ meme page."""
     e = html.escape
@@ -222,13 +227,17 @@ def render(folder):
         out.append("  <p>No OWL file in this folder.</p>")
     for rel, full in current:
         out += _artefact_html(rel, read_artefact(full))
-    if snapshot:
-        out.append("  <h2>Versioned snapshot — %s</h2>" % e(snapshot[0][0].split("/")[0]))
-        out.append("  <p>Files kept under the version they were generated with. The")
-        out.append("  current generation is the one above; the snapshot is kept for")
-        out.append("  comparison, not as a reference.</p>")
+    # Un titre par dossier de version, la plus recente d'abord.
+    versions = sorted({rel.split("/")[0] for rel, _ in snapshot}, key=_version_key,
+                      reverse=True)
+    for version in versions:
+        out.append("  <h2>Versioned snapshot — %s</h2>" % e(version))
+        out.append("  <p>Frozen copies, kept under the version they were published with. The")
+        out.append("  addresses above always serve the latest generation; these files never")
+        out.append("  change.</p>")
         for rel, full in snapshot:
-            out += _artefact_html(rel, read_artefact(full))
+            if rel.split("/")[0] == version:
+                out += _artefact_html(rel, read_artefact(full))
     out += [
         "  <h2>Notes</h2>",
         "  <ul>",

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Épinglage de l'instantané `docs/ontology/v1.0.0/` — stdlib + `git`, hors ligne.
+"""Épinglage des instantanés `docs/ontology/v*/` — stdlib + `git`, hors ligne.
 
     python tools/test_133-owl-snapshot-pin.py
 
-POURQUOI. L'instantané `v1.0.0/` porte la génération d'OWL **servie avant** la
+POURQUOI. Chaque release garde une copie figée de ses deux ontologies : `v2.0.0/` est
+celle du tag `v2.0.0` (#134). L'instantané `v1.0.0/` porte la génération d'OWL **servie avant** la
 régénération Vertus du 24/11 (P24-37). C'est une pièce : elle ne doit plus bouger.
 Or rien ne la tenait — un octet changé dans un de ses deux fichiers passait sans
 bruit, et la page servie aurait alors été « l'instantané » d'autre chose. Le §6 du
@@ -15,8 +16,9 @@ CE QUI EST ÉPINGLÉ
   1. les deux oids — l'identité du blob committé (`git rev-parse HEAD:<chemin>`),
      pas un hachage du fichier de travail, qui dépend des fins de ligne de la
      machine qui a fait le checkout
-  2. l'ensemble exact des fichiers de l'instantané : deux, pas trois ; un fichier
-     ajouté ou retiré sous `v1.0.0/` rougit ici, même s'il est cité à l'index
+  2. l'ensemble exact des fichiers des instantanés : deux par version, pas trois ; un
+     fichier ajouté ou retiré sous un `v*/`, ou un dossier de version en plus, rougit
+     ici, même s'il est cité à l'index
   3. l'`ontologyIRI` déclaré : l'instantané et son fichier canonique portent le
      même, et il est non vide — c'est la phrase du §6 qui devient un cas
   4-5. contrôles inverses : le même instrument, appliqué aux octets du blob avec un
@@ -40,19 +42,21 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
-# Les deux blobs de l'instantané, mesurés le 2026-11-27 sur master `5ad16ebf`
-# (`git rev-parse HEAD:docs/ontology/v1.0.0/<fichier>`).
+# Les blobs des instantanés : `git rev-parse HEAD:docs/ontology/v<version>/<fichier>`.
+# v1.0.0 mesuré le 2026-11-27 sur master `5ad16ebf` ; v2.0.0 le 2026-12-23, régénération
+# du tag.
 PINS = {
     "docs/ontology/v1.0.0/argumentum.owl":
         "6ae370778a243ae67c40a1429169f1a9bd3ccb4f",
     "docs/ontology/v1.0.0/argumentum_virtues.owl":
         "a9f5b7ecea272325589b6124d1025081e271d72c",
+    "docs/ontology/v2.0.0/argumentum.owl":
+        "89bcfc402441b5d7e28b0a45a3943477e7542459",
+    "docs/ontology/v2.0.0/argumentum_virtues.owl":
+        "a7f236d7ed6ad6342291c4dfa4a4c75fcf746d4d",
 }
 # Chaque fichier de l'instantané regarde son canonique du même sujet.
-CANONICAL = {
-    "docs/ontology/v1.0.0/argumentum.owl": "docs/ontology/argumentum.owl",
-    "docs/ontology/v1.0.0/argumentum_virtues.owl": "docs/ontology/argumentum_virtues.owl",
-}
+CANONICAL = {path: "docs/ontology/" + path.rsplit("/", 1)[1] for path in PINS}
 IRI = re.compile(r'ontologyIRI="([^"]*)"')
 
 
@@ -82,19 +86,20 @@ def tree_paths(repo, folder):
 class SnapshotPin(unittest.TestCase):
     repo = ROOT
 
-    def test_1_the_two_snapshot_blobs_keep_their_pinned_oids(self):
+    def test_1_the_snapshot_blobs_keep_their_pinned_oids(self):
         for path, oid in sorted(PINS.items()):
             measured = git(self.repo, "rev-parse", "HEAD:" + path).strip().decode()
             self.assertEqual(
                 oid, measured,
-                "%s : l'instantané a bougé (épinglé %s, lu %s). v1.0.0/ est une pièce "
+                "%s : l'instantané a bougé (épinglé %s, lu %s). Un dossier v*/ est une pièce "
                 "figée : si le changement est voulu, c'est l'épinglage ET le §6 du "
                 "README qui changent, dans la même revue." % (path, oid, measured))
 
-    def test_2_the_snapshot_holds_exactly_these_two_files(self):
-        measured = tree_paths(self.repo, "docs/ontology/v1.0.0")
+    def test_2_the_snapshots_hold_exactly_these_files(self):
+        measured = [path for path in tree_paths(self.repo, "docs/ontology")
+                    if re.match(r"docs/ontology/v\d", path)]
         self.assertEqual(sorted(PINS), measured,
-                         "l'instantané doit contenir exactement ses deux artefacts ; lu : %r"
+                         "chaque instantané doit contenir exactement ses deux artefacts ; lu : %r"
                          % (measured,))
 
     def test_3_the_pin_sees_a_single_byte_change(self):
