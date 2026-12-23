@@ -1,0 +1,8 @@
+# W2-89 - lot de 4 (W2-81 + W2-84, #2642) : bundle de scripts du formulaire, volets live et staging.
+# Colonnes : chemin dans le depot | sha256 servi attendu | sha256 cible | chemin servi (relatif a la racine de l'arbre servi).
+# Les trois premieres colonnes sont celles de la liste publiee le 22/12 (lot-4.txt, sha256 da9ec27c7d938d93).
+# Cibles mesurees au commit 9b94a03829004821eaeada90d234426b28540a3a.
+DNNPlatform/Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js  7bf72fd8cb5502a7608c096a39e882110b9fb1e27df46dfa221ee726c1cdbbe7  38394b495b91bf50acaf2eea9caffa6cabee91eb44c8febe82d2dee437a5b9d7  Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js
+DNNPlatform/Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js.map  031b47ebf690a9d887bc81e1eb094137627b79e1399d078bb14d7e40854ead05  f1008011d62b4197d3c234b2fcbb19ba1e537f0954ebff5c6345c4d18c24b572  Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js.map
+DNNPlatform/Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js  7bf72fd8cb5502a7608c096a39e882110b9fb1e27df46dfa221ee726c1cdbbe7  38394b495b91bf50acaf2eea9caffa6cabee91eb44c8febe82d2dee437a5b9d7  Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js
+DNNPlatform/Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js.map  031b47ebf690a9d887bc81e1eb094137627b79e1399d078bb14d7e40854ead05  f1008011d62b4197d3c234b2fcbb19ba1e537f0954ebff5c6345c4d18c24b572  Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js.map
