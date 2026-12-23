@@ -41,11 +41,17 @@ namespace Argumentum.AssetConverter.Tests
 		/// in the TCP table, and the pool read 14 threads and 5 work items waiting.
 		/// </para>
 		/// <para>
-		/// The cure is the minimum, not the suite: below it the pool creates a thread AT ONCE for a
-		/// work item that has none. 256 leaves room for the parallel tests and for the blocked items
-		/// that provoke a reading (<c>TransportHardeningTests</c>,
-		/// <c>DnnResxGuardSocleTests</c>), which is what the witness of <c>TransportHardeningTests</c>
-		/// reddens without. The witness reads this constant: change them together.
+		/// The cure is the minimum, not the suite: below the minimum the pool creates a thread for a
+		/// work item that has none WITHOUT the throttle it applies above it. A thread still has to
+		/// get a processor: on the CI runner in Debug, inside the parallel lot (job 158348654802,
+		/// 2026-12-23), the witness saw the pool at 44 threads after 12.8 s with the minimum at 256
+		/// read back — the line removes the throttle, not the load. The witness
+		/// (<c>ThreadPoolMinimumWitnessTests</c>, collection <c>ThreadPoolWitnessCollection</c>,
+		/// <c>DisableParallelization = true</c>) therefore runs alone, and the benches of
+		/// <c>TransportHardeningTests</c> stay in the parallel lot: under that load a connection can
+		/// still wait. 256 leaves room for the parallel tests and for the blocked items that
+		/// provoke a reading (<c>TransportHardeningTests</c>, <c>DnnResxGuardSocleTests</c>), which
+		/// is what the witness reddens without. The witness reads this constant: change them together.
 		/// </para>
 		/// </summary>
 		internal const int MinimumWorkerThreads = 256;
@@ -57,7 +63,7 @@ namespace Argumentum.AssetConverter.Tests
 		/// <summary>
 		/// #2499 (P24-143): raise the pool's minimum of WORKER threads for the whole run — the line
 		/// the witness <c>StarvedThreadPool_ClientReachesTheBenchWithoutWaitingForAThread</c> of
-		/// <c>TransportHardeningTests</c> reddens without.
+		/// <c>ThreadPoolMinimumWitnessTests</c> reddens without.
 		/// <para>
 		/// Set ONCE, before any test, like the flag above: nothing in this assembly lowers it again.
 		/// The minimum of asynchronous I/O threads is left as it was found — the CI occurrence of

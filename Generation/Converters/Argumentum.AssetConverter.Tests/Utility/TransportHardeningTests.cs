@@ -962,187 +962,6 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		}
 		#pragma warning restore xUnit1031
 
-	// ─────────────────────────────────────────────────────────────────────────────────────
-	// #2499 (P24-143) — the WITNESS of the thread-pool starvation. The CI occurrence of
-	// 2026-12-22 (run 51207778219, job build (Debug) 158166516589) is not a defect of the
-	// transport: five seconds after the client had announced its attempt, no connection to the
-	// bench existed in the TCP table, and the pool read 14 threads and 5 work items waiting.
-	// HttpClient queues the opening of a connection on the pool; when the tests running in
-	// parallel hold more threads than the pool has, a work item that finds none waits for the
-	// throttled injection of .NET above the minimum. The cure is process-wide and set ONCE,
-	// before any test: the module initializer of TestProcessSetup raises the pool's minimum.
-	// This witness is what reddens without that line.
-	// ─────────────────────────────────────────────────────────────────────────────────────
-	/// <summary>
-	/// #2499 (P24-143): how long the bench is given to ACCEPT the connection of the witness
-	/// below, counted from the client's call. A budget, and the one duration this class
-	/// asserts: the provocation FORCES the two sides apart. With the minimum in effect the
-	/// pool hands the connect a thread at once; without it the connect waits behind
-	/// <see cref="StarvationBlockersBeyondCapacity"/> blocked items, and .NET adds threads
-	/// above the minimum one or two per second to begin with.
-	/// </summary>
-	private static readonly TimeSpan AcceptanceBudget = TimeSpan.FromSeconds(2);
-
-	/// <summary>
-	/// #2499 (P24-143): blocked work items the witness queues on the pool BEYOND its thread
-	/// count. They go to the pool's GLOBAL queue before the client's connect, which is queued
-	/// after them: a thread the pool hands out takes a blocker first, the connect last. The
-	/// number is what keeps the witness red without the minimum on any runner: the connect
-	/// waits for as many injections, and the CI runner had 14 threads when it went red
-	/// (measured 2026-12-22).
-	/// </summary>
-	private const int StarvationBlockersBeyondCapacity = 64;
-
-	/// <summary>#2499 (P24-143): the longest a blocker holds its thread, whatever the test does.</summary>
-	private static readonly TimeSpan BlockerHold = TimeSpan.FromSeconds(20);
-
-	/// <summary>
-	/// #2499 (P24-143): how long the witness waits for a blocker to start before reading the pool:
-	/// a free thread of the pool takes a queued item at once, so this long without a new blocker
-	/// means no thread is free.
-	/// </summary>
-	private static readonly TimeSpan PoolSettle = TimeSpan.FromMilliseconds(200);
-
-	/// <summary>
-	/// #2499 (P24-143), the witness of the pool starvation — the cause of the CI occurrence of
-	/// 2026-12-22. The pool is occupied by blocked work items — more than the machine has
-	/// cores, fewer than <see cref="TestProcessSetup.MinimumWorkerThreads"/> — and the
-	/// production client calls a bench whose accept and serving run on dedicated threads. The
-	/// bench must accept the connection within <see cref="AcceptanceBudget"/>.
-	/// <para>
-	/// The two sides of the control, measured on a 16-core workstation (2026-12-23), the witness
-	/// alone and inside the whole suite:
-	/// </para>
-	/// <list type="bullet">
-	/// <item>WITHOUT the minimum — the line <c>ThreadPool.SetMinThreads</c> removed from
-	/// <c>TestProcessSetup</c> — the witness is RED both times: the pool stays at 16 threads
-	/// (31 inside the suite), the connect is queued behind the blockers — 67 of them (85 inside
-	/// the suite) — and the bench accepted NO connection within 20 s;</item>
-	/// <item>WITH it, all 80 blockers start at once, the pool growing from 16 to 84 threads, and
-	/// the bench accepted after 45 ms, then 47 ms on a second run (two runs alone).</item>
-	/// </list>
-	/// The number of blockers follows the pool: every thread it has when the witness begins is
-	/// taken by one blocker, and the others stay queued. It is capped below the minimum, so
-	/// that the connect never asks for a thread ABOVE it — where the pool injects at its
-	/// throttled rate again. On a machine with as many cores as that cap leaves room for, the
-	/// provocation is impossible and the witness says so rather than passing green over nothing.
-	/// <para>
-	/// The blocked items are released as soon as the bench has accepted, or the budget has run
-	/// out. The saturation is bounded and self-released, as in the control above; no disposable
-	/// is shared with them, so an item the pool starts after the witness has ended touches
-	/// nothing of it.
-	/// </para>
-	/// </summary>
-	#pragma warning disable xUnit1031 // the bounded blocking waits ARE the mechanism: a synchronous test must not depend on the pool it saturates
-	[Fact]
-	public void StarvedThreadPool_ClientReachesTheBenchWithoutWaitingForAThread()
-	{
-		ThreadPool.GetMinThreads(out var minimumRead, out _);
-		var cores = Environment.ProcessorCount;
-		cores.Should().BeLessThan(TestProcessSetup.MinimumWorkerThreads - StarvationBlockersBeyondCapacity,
-			"the provocation needs more blocked items than the machine has cores, and fewer than the minimum " +
-			$"{TestProcessSetup.MinimumWorkerThreads}: on a machine of {cores} core(s) there is no such number — raise the minimum");
-
-		// Read before the blockers are queued, on the test thread: the thread count the pool has
-		// at that instant is the number of blockers it can start without delay.
-		var poolThreads = Math.Max(ThreadPool.ThreadCount, cores);
-		var blockerCount = Math.Min(poolThreads + StarvationBlockersBeyondCapacity, TestProcessSetup.MinimumWorkerThreads - StarvationBlockersBeyondCapacity);
-		var started = 0;
-		var finished = 0;
-		var released = 0;
-
-		using var server = new FlakyServer(_ => (200, "{\"name\":\"ok\"}"));
-		try
-		{
-			for (var i = 0; i < blockerCount; i++)
-			{
-				ThreadPool.QueueUserWorkItem(_ =>
-				{
-					// An item the pool starts only once the blockers are released has nothing left to hold.
-					if (Volatile.Read(ref released) == 1)
-					{
-						return;
-					}
-					Interlocked.Increment(ref started);
-					try
-					{
-						var hold = Stopwatch.StartNew();
-						while (Volatile.Read(ref released) == 0 && hold.Elapsed < BlockerHold)
-						{
-							Thread.Sleep(1);
-						}
-					}
-					finally
-					{
-						Interlocked.Increment(ref finished);
-					}
-				});
-			}
-
-			// The reading is taken once the blockers have stopped starting. A thread of the pool that
-			// is free takes one at once, so a moment without a new blocker means every thread is
-			// held — by a blocker or by the work of another test. What protects the reading is the
-			// ORDER of the queue, not that state: the blockers are queued before the connect, and a
-			// thread freed meanwhile takes a blocker first.
-			var sinceLastStart = Stopwatch.StartNew();
-			var lastStarted = 0;
-			WaitUntil(() =>
-			{
-				if (started == lastStarted)
-				{
-					return started == blockerCount || sinceLastStart.Elapsed > PoolSettle;
-				}
-				lastStarted = started;
-				sinceLastStart.Restart();
-				return false;
-			}, TimeSpan.FromSeconds(10));
-			var startedWhenCalled = started;
-			var poolWhenCalled = ThreadPool.ThreadCount;
-			var pendingWhenCalled = ThreadPool.PendingWorkItemCount;
-
-			var stopwatch = Stopwatch.StartNew();
-			var download = server.Url.GetDocumentPayload(Array.Empty<TimeSpan>());
-			var accepted = WaitUntil(() => server.ConnectionCount >= 1, AcceptanceBudget);
-			// Beyond the budget, the delay itself is worth reading: the bench is given the blockers'
-			// whole hold to say when the connection finally reached it.
-			var acceptedLate = accepted || WaitUntil(() => server.ConnectionCount >= 1, BlockerHold);
-			var acceptedAfter = stopwatch.Elapsed;
-			// Released as soon as the bench has accepted — or the budget has run out.
-			Volatile.Write(ref released, 1);
-			var heldWhenReleased = started;
-
-			var joined = WaitUntil(() => finished >= heldWhenReleased, TimeSpan.FromSeconds(10));
-			download.Wait(TimeSpan.FromSeconds(30)).Should().BeTrue($"the download completes once the blockers are released ({server.Describe()})");
-			DocumentPayload? payload = download.Result;
-
-			var acceptance = accepted
-				? $"after {acceptedAfter.TotalMilliseconds:F0} ms"
-				: acceptedLate ? $"ONLY after {acceptedAfter.TotalSeconds:F1} s" : "not within 20 s";
-			var readings =
-				$"the pool read {minimumRead} worker thread(s) as its minimum, and had {poolThreads} thread(s) on {cores} core(s) when the witness " +
-				$"began; {blockerCount} blocked work item(s) were queued: {startedWhenCalled} had started when the client called, " +
-				$"{pendingWhenCalled} work item(s) were pending and the pool then had {poolWhenCalled} thread(s); the bench accepted a connection " +
-				$"{acceptance}; {server.Describe()}";
-			// A green run says what it read: its own output, read in a TRX or with
-			// `dotnet test --logger "console;verbosity=detailed"`.
-			_output.WriteLine(readings);
-
-			joined.Should().BeTrue($"the blockers started before the release have let go of their thread ({readings})");
-			accepted.Should().BeTrue(
-				$"the bench accepts the connection within {AcceptanceBudget.TotalSeconds:F0} s: below the minimum the pool creates a thread at " +
-				$"once for a work item that has none, so the client's connect does not wait for the injection .NET throttles above the minimum — " +
-				$"the wait of the CI occurrence of 2026-12-22 ({readings})");
-			payload.Should().NotBeNull($"the request is read and answered once the connection is accepted ({readings})");
-			server.AnsweredCount.Should().Be(1, $"one request, one answer ({readings})");
-			minimumRead.Should().Be(TestProcessSetup.MinimumWorkerThreads,
-				$"the minimum the module initializer of TestProcessSetup fixed is in effect ({readings})");
-		}
-		finally
-		{
-			Volatile.Write(ref released, 1);
-		}
-	}
-	#pragma warning restore xUnit1031
 
 		// ─────────────────────────────────────────────────────────────────────────────────────
 		// #2499 (P24-119) — the probe of the transport, its two provoked controls, and the guard
@@ -1700,7 +1519,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// the attempts the client announced, and those whose request the bench read, in the order it
 		/// read them. The difference of the two lists is the set of attempts ABSENT from the bench.
 		/// </summary>
-		private sealed class CallLedger
+		internal sealed class CallLedger
 		{
 			public IReadOnlyList<int> Announced { get; init; } = Array.Empty<int>();
 
@@ -1711,7 +1530,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		}
 
 		/// <summary>Polls the bench's own state; false when the timeout ran out.</summary>
-		private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
+		internal static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
 		{
 			var stopwatch = Stopwatch.StartNew();
 			while (!condition())
@@ -1819,7 +1638,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		///     retry is never replayed here on a kept-alive connection, as it usually is in
 		///     production (5/10/20 s backoff) — that path is no longer exercised.
 		/// </summary>
-		private sealed class FlakyServer : IDisposable
+		internal sealed class FlakyServer : IDisposable
 		{
 			private readonly TcpListener _listener;
 			private readonly Thread _acceptThread;
