@@ -3763,18 +3763,24 @@ namespace Argumentum.AssetConverter.VisualTests
         ///
         /// Unlike Cap26, a face that FAILED is accepted: these cases compare two readings of one
         /// state, so they need a state that no longer moves, not the loaded one.
+        ///
+        /// <paramref name="beforeNavigate"/> runs on the fresh page before any of its requests
+        /// leaves: P24-141's witness installs there the route that holds the sheet's own faces
+        /// back (Cap27's route), then checks that this method does not return while they are held.
         /// </summary>
-        private async Task<IPage> OpenFrameCaseAsync(string lang, string svgFileName, string variant)
+        private async Task<IPage> OpenFrameCaseAsync(string lang, string svgFileName, string variant,
+            Func<IPage, Task>? beforeNavigate = null)
         {
             IPage page;
             if (variant == "ext")
             {
-                page = await OpenExternalAsync(lang, svgFileName, ViewportWidth, ViewportHeight);
+                page = await OpenExternalAsync(lang, svgFileName, ViewportWidth, ViewportHeight, beforeNavigate);
                 await WaitForExternalNavigationAsync(page);
             }
             else
             {
-                page = await OpenPageAsync(await ComposeIncludedAsync(lang, svgFileName));
+                page = await OpenPageAtAsync(await ComposeIncludedAsync(lang, svgFileName),
+                    ViewportWidth, ViewportHeight, beforeNavigate);
                 await WaitForViewportSettledAsync(page);
             }
             var inFlight = await page.EvaluateAsync<string[]>(SettleWebFontsJs, SettleMaxWaitMs);
@@ -4291,6 +4297,290 @@ namespace Argumentum.AssetConverter.VisualTests
             finally
             {
                 await page.CloseAsync();
+            }
+        }
+
+        // ---- #2654 (P24-141) : le témoin de l'attente des polices -----------------------------
+
+        /// <summary>P24-141 — the `document.fonts` state of the page, face by face (`family weight=status`).
+        /// Unlike <see cref="SettleWebFontsJs"/> it requests nothing: it reads what is in flight now.</summary>
+        private const string P2654FontFacesJs =
+            "() => Array.from(document.fonts).map((f) => f.family + ' ' + f.weight + '=' + f.status)";
+
+        /// <summary>
+        /// P24-141 — two sheets of the map, each opened and read alone: the first relation-bearing
+        /// sheet <see cref="P2654FrameSweepJs"/> opens (its `first`) and the first sheet without
+        /// relations (its `lonely`, the sheet Cap31Inverse compares with itself). The sweep walks
+        /// every sheet in seconds; this reads two in milliseconds, so a witness can read them
+        /// several times while fonts are held. Returns the number of sheets found, then per sheet
+        /// `key, label, text L R T B, relations frame L R T B, card width` — 11 fields. The count
+        /// is 0, 1 or 2: a map with no relation-bearing sheet, or no sheet without relations,
+        /// returns fewer.
+        /// </summary>
+        private const string P2654TwoSheetsJs = @"() => {
+            const nav = window.__mmNav;
+            const card = document.querySelector('card');
+            const rel = card.querySelector('.relations'), texte = card.querySelector('.texte');
+            const R = (el) => el.getBoundingClientRect();
+            const involved = new Set();
+            nav.linkRecs.forEach(l => { involved.add(l.source); involved.add(l.target); });
+            const num = (k) => (isNaN(Number(k)) ? 1e9 : Number(k));
+            const keys = Object.keys(nav.byPk).sort(
+                (a, b) => num(a) - num(b) || (a < b ? -1 : a > b ? 1 : 0));
+            const out = [];
+            const read = (key, rec) => {
+                const t = R(texte), r = R(rel);
+                out.push(key, rec.label || '', t.left, t.right, t.top, t.bottom,
+                         r.left, r.right, r.top, r.bottom, R(card).width);
+            };
+            let lonely = null, lonelyKey = '';
+            for (const k of keys) {
+                const rec = nav.byPk[k];
+                if (!rec.path) continue;
+                if (involved.has(rec.path)) {
+                    if (out.length) continue;
+                    nav.focusNode(rec);
+                    if (rel.classList.contains('hidden') || R(rel).width === 0) continue;
+                    read(k, rec);
+                } else if (!lonely) {
+                    lonely = rec; lonelyKey = k;
+                }
+            }
+            if (lonely) { nav.focusNode(lonely); read(lonelyKey, lonely); }
+            card.dispatchEvent(new MouseEvent('mouseleave'));
+            return [String(out.length / 11)].concat(out.map(String));
+        }";
+
+        private static readonly string[] P2654BoxFields =
+        {
+            "text left", "text right", "text top", "text bottom",
+            "frame left", "frame right", "frame top", "frame bottom", "card width"
+        };
+
+        /// <summary>The tolerance Cap31Inverse compares its two sweeps to.</summary>
+        private const double P2654ControlTolerance = 0.01;
+
+        private static (string Key, string Label, double[] Box)[] ReadTwoSheets(string[] s)
+        {
+            Assert.NotNull(s);
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            var found = int.Parse(s[0], ci);
+            Assert.True(s.Length == 1 + 11 * found,
+                $"the #2654 two-sheet read must return its count and 11 fields per sheet, got {s.Length} fields for {found}");
+            return Enumerable.Range(0, found)
+                .Select((i) => (s[1 + 11 * i], s[2 + 11 * i],
+                    s.Skip(3 + 11 * i).Take(9).Select((v) => double.Parse(v, ci)).ToArray()))
+                .ToArray();
+        }
+
+        /// <summary>
+        /// The fields by which two readings of one sheet differ beyond <see cref="P2654ControlTolerance"/>:
+        /// empty when the sheet did not move.
+        /// </summary>
+        private static string[] Moves(double[] from, double[] to)
+        {
+            var moved = new List<string>();
+            for (var i = 0; i < from.Length; i++)
+                if (Math.Abs(from[i] - to[i]) > P2654ControlTolerance)
+                    moved.Add($"{P2654BoxFields[i]} {from[i]:F2} -> {to[i]:F2} ({to[i] - from[i]:+0.00;-0.00;0.00} px)");
+            return moved.ToArray();
+        }
+
+        /// <summary>
+        /// P24-141 — the witness of the web-font settle #2673 added to <see cref="OpenFrameCaseAsync"/>.
+        /// The four Cap31 cases read the map as soon as the case hands them the page, and the inverse
+        /// control reads it TWICE — the fixed sweep, then the same sweep with the rule reverted by
+        /// CSS — comparing the sheet without relations to 0.01 px (Cap31Inverse). A DINPro face that
+        /// landed between the two readings moved that sheet by 5 to 12 px and blamed the rule:
+        /// `behaviour` red on #2665, which touches no wrapper. The settle is the answer; this is its
+        /// witness. It holds the sheet's own faces back as Cap27 does — Bold (700) and Black (900),
+        /// the two the page does not request while it loads, so `load` is still reached — through a
+        /// route installed before the navigation, opens a real frame case with it, and checks the
+        /// property the four cases rely on: while the faces are held, the case does NOT hand the
+        /// page back. With the settle removed, the case returns at once, on the fallback metrics.
+        /// The witness then lets the faces through: the case returns, no declared face is in flight
+        /// any more, and two consecutive readings of the returned page read the same geometry.
+        ///
+        /// NOT walked here: a face that never answers — the loud branch of the settle (15 s), the
+        /// route below always releases; and a face that FAILS is accepted by the settle by design,
+        /// so the offset between the held page and the settled one is measured and reported, never
+        /// asserted (on `fr` the sheet without relations does not move when these two faces arrive,
+        /// while the first relation-bearing sheet's text and frame move by 49.14 px — 2026-12-22).
+        /// </summary>
+        [Theory]
+        [InlineData("fr", "Fallacies_fr.content.svg", "inline")]
+        [InlineData("fr", "Fallacies_fr.content.svg", "ext")]
+        public async Task Cap31Inverse_SheetFacesHeld_TheCaseWaitsForThem_AndTheDoubleReadFindsOneState(
+            string lang, string svgFileName, string variant)
+        {
+            string[] sheetFaces = { "**/DINPro-Bold*", "**/DINPro-Black*" };
+            // The grace an early return needs to show itself: the settled case stays pending on the
+            // held route for as long as the route holds it — seconds, far beyond this grace.
+            const int earlyReturnGraceMs = 1000;
+            var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var held = new int[1];
+            IPage? captured = null;
+            Func<IPage, Task> holdFonts = async p =>
+            {
+                captured = p;
+                foreach (var glob in sheetFaces)
+                {
+                    await p.RouteAsync(glob, async route =>
+                    {
+                        Interlocked.Increment(ref held[0]);
+                        await gate.Task;
+                        await route.ContinueAsync();
+                    });
+                }
+            };
+
+            var opening = OpenFrameCaseAsync(lang, svgFileName, variant, holdFonts);
+            try
+            {
+                // The route sees the page before it is navigated, so the witness reaches it long
+                // before the case does — and must read nothing there. The first run (2026-12-22)
+                // measured the two ways this goes wrong:
+                //   - a readiness wait replayed on the witness's own account ended about a second
+                //     before the case reached its own: `load` had not fired (Medium still
+                //     `loading`), the route had seen no request, and a case pending behind `load`
+                //     proves nothing about the settle;
+                //   - on `_ext`, evaluating that page read "execution context was destroyed": the
+                //     case was still navigating it.
+                // The witness therefore watches only what the case cannot feign: the route's own
+                // counter, and the case's own completion. The settle is the one place a frame case
+                // requests EVERY declared face; without it the case returns without asking.
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                while (held[0] == 0 && !opening.IsCompleted && sw.ElapsedMilliseconds < SettleMaxWaitMs)
+                    await Task.Delay(25);
+                var returnedEarly = opening.IsCompleted;
+                if (opening.IsFaulted)
+                    Assert.Fail($"#2654 P24-141 [{lang}/{variant}]: OpenFrameCaseAsync failed instead of handing a page " +
+                                $"back: {opening.Exception!.InnerException!.Message}");
+                // The settle is running on faces the route holds. A case that does not wait for
+                // them returns well within this grace.
+                if (!returnedEarly)
+                {
+                    await Task.Delay(earlyReturnGraceMs);
+                    returnedEarly = opening.IsCompleted;
+                }
+                var returnedAtMs = returnedEarly ? sw.ElapsedMilliseconds : -1;
+                var askedByTheCase = held[0];
+                string[]? facesAtHandOver = null;
+                Assert.True(returnedEarly || askedByTheCase >= 1,
+                    $"#2654 P24-141 [{lang}/{variant}]: {sw.ElapsedMilliseconds} ms after the route was installed the " +
+                    "case had neither returned nor asked for DINPro Bold or Black — the witness could not reach the " +
+                    "held state");
+
+                if (askedByTheCase == 0)
+                {
+                    // The case handed the page back before anything asked for the sheet's own faces. A
+                    // Cap31 case would read the map now; so does the witness — the first relation-bearing
+                    // sheet lays out its depth badge and its description, and laying them out is what asks.
+                    facesAtHandOver = await captured!.EvaluateAsync<string[]>(P2654FontFacesJs);
+                    await captured!.EvaluateAsync<string[]>(P2654TwoSheetsJs);
+                    while (held[0] == 0 && sw.ElapsedMilliseconds < SettleMaxWaitMs) await Task.Delay(25);
+                    Assert.True(held[0] >= 1,
+                        $"#2654 P24-141 [{lang}/{variant}]: the case returned without asking for DINPro Bold or Black, " +
+                        "and neither did the sheets read first — no request, no swap to walk");
+                }
+                var facesWhileHeld = await captured!.EvaluateAsync<string[]>(P2654FontFacesJs);
+                // Two instruments must agree that a face is in flight: the route's counter, and the
+                // document's own reading of its faces.
+                Assert.Contains(facesWhileHeld, (f) => f.EndsWith("=loading"));
+
+                // The held page, read as a Cap31 case would read it had it returned: read TWICE, so
+                // a later difference is the faces arriving and not a page that never settles. Two
+                // sheets only — the first relation-bearing sheet and the first sheet without
+                // relations, the one Cap31Inverse compares with itself: the sweep that opens every
+                // sheet of the map would spend seconds per reading here.
+                var cold = ReadTwoSheets(await captured!.EvaluateAsync<string[]>(P2654TwoSheetsJs));
+                Assert.True(cold.Length == 2,
+                    $"#2654 P24-141 [{lang}/{variant}]: the fixture offers no sheet without relations — " +
+                    $"{cold.Length} sheet(s) read, the control of Cap31Inverse needs one");
+                var coldAgain = ReadTwoSheets(await captured!.EvaluateAsync<string[]>(P2654TwoSheetsJs));
+                // The faces are still held: a case that has returned by now did not wait for them.
+                if (opening.IsCompleted)
+                {
+                    returnedEarly = true;
+                    if (returnedAtMs < 0) returnedAtMs = sw.ElapsedMilliseconds;
+                }
+                gate.TrySetResult(true);
+                var page = await opening;
+
+                // After an early return the released faces land on their own clock: nothing is read
+                // again before the document has no font load in flight.
+                while (sw.ElapsedMilliseconds < 2 * SettleMaxWaitMs
+                       && (await page.EvaluateAsync<string[]>(P2654FontFacesJs)).Any((f) => f.EndsWith("=loading")))
+                    await Task.Delay(50);
+                var warmFaces = await page.EvaluateAsync<string[]>(P2654FontFacesJs);
+                var warm = ReadTwoSheets(await page.EvaluateAsync<string[]>(P2654TwoSheetsJs));
+                var again = ReadTwoSheets(await page.EvaluateAsync<string[]>(P2654TwoSheetsJs));
+                _output.WriteLine($"[{lang}/{variant} P24-141] the case {(returnedEarly ? "had returned" : "was still waiting")} " +
+                                  $"while the route held {held[0]} request(s), {askedByTheCase} of them asked by the case; " +
+                                  $"faces while held: {string.Join(", ", facesWhileHeld)}; after the release: " +
+                                  $"{string.Join(", ", warmFaces)}" +
+                                  (facesAtHandOver == null ? "" : $"; at the hand-over: {string.Join(", ", facesAtHandOver)}"));
+                // The settle's contract, read by this witness and not by the settle itself: a case that
+                // waited hands back a page with no declared face in flight or unrequested. On a case that
+                // did not wait, the faces are whatever the release left.
+                if (!returnedEarly)
+                    Assert.DoesNotContain(warmFaces, (f) => f.EndsWith("=loading") || f.EndsWith("=unloaded"));
+
+                // The swap is measured, never assumed. The held page is read twice and must already
+                // be still — otherwise a difference seen later could not be given to the faces. The
+                // returned page is read twice and must be still. And the first relation-bearing sheet
+                // must sit elsewhere once the faces have landed: a witness on a page no swap moves
+                // would stay green with nothing in flight. The sheet without relations is reported
+                // only — on `fr` it does not move when Bold and Black arrive.
+                var swap = new List<string>();
+                Assert.Equal(cold.Length, warm.Length);
+                Assert.Equal(cold.Length, again.Length);
+                for (var i = 0; i < cold.Length; i++)
+                {
+                    Assert.Equal(cold[i].Key, coldAgain[i].Key);
+                    Assert.Equal(cold[i].Key, warm[i].Key);
+                    Assert.Equal(cold[i].Key, again[i].Key);
+                    var role = i == 0 ? "the first sheet with relations" : "the sheet without relations, Cap31Inverse's own";
+                    var name = $"'{cold[i].Label}' (#{cold[i].Key}), {role}";
+                    var driftWhileHeld = Moves(cold[i].Box, coldAgain[i].Box);
+                    var landed = Moves(coldAgain[i].Box, warm[i].Box);
+                    var driftAfter = Moves(warm[i].Box, again[i].Box);
+                    _output.WriteLine($"[{lang}/{variant} P24-141] {name}");
+                    _output.WriteLine($"    held, read twice: {(driftWhileHeld.Length == 0 ? "still" : string.Join("; ", driftWhileHeld))}");
+                    _output.WriteLine($"    held, then returned: {(landed.Length == 0 ? "did not move" : string.Join("; ", landed))}");
+                    _output.WriteLine($"    returned, read twice: {(driftAfter.Length == 0 ? "still" : string.Join("; ", driftAfter))}");
+                    Assert.True(driftWhileHeld.Length == 0,
+                        $"#2654 P24-141 [{lang}/{variant}] {name} read differently twice while its faces were held: " +
+                        $"{string.Join("; ", driftWhileHeld)}. A page that does not hold still hands the swap a difference " +
+                        "of its own.");
+                    Assert.True(driftAfter.Length == 0,
+                        $"#2654 P24-141 [{lang}/{variant}] {name} read differently twice on the page the case handed back, " +
+                        $"past the {P2654ControlTolerance} px Cap31Inverse allows: {string.Join("; ", driftAfter)}");
+                    if (landed.Length > 0) swap.Add($"{name}: {string.Join(", ", landed)}");
+                    if (i == 0)
+                        Assert.True(landed.Length > 0,
+                            $"#2654 P24-141 [{lang}/{variant}] {name} sits at the same place with the sheet's faces held " +
+                            $"and with them loaded (faces after the release: {string.Join(", ", warmFaces)}) — no swap " +
+                            "reached this sheet, and the witness would pass on a page that never had the defect");
+                }
+
+                // The verdict comes last, so that its red carries the measurement: a Cap31 case reads
+                // such a page on both sides of the swap.
+                var how = askedByTheCase == 0
+                    ? $"{returnedAtMs} ms after the route was installed, before anything had asked for the sheet's own " +
+                      $"faces (then: {string.Join(", ", facesAtHandOver!)})"
+                    : $"{returnedAtMs} ms after the route was installed, with the {held[0]} request(s) it had asked for " +
+                      $"still held (faces: {string.Join(", ", facesWhileHeld)})";
+                Assert.False(returnedEarly,
+                    $"#2654 P24-141 [{lang}/{variant}]: OpenFrameCaseAsync handed the page back {how}. Read as a Cap31 " +
+                    $"case reads it, then again once the faces had landed: {string.Join(" | ", swap)}. That is the double " +
+                    "measure the inverse control blamed on the rule; the settle is what makes the case wait for every " +
+                    "declared face.");
+            }
+            finally
+            {
+                gate.TrySetResult(true);
+                if (captured != null) { try { await captured.CloseAsync(); } catch { /* already closed */ } }
             }
         }
     }

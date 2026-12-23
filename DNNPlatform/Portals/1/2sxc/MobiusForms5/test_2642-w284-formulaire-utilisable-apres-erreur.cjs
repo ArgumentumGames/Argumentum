@@ -240,18 +240,27 @@ async function scenarioSuccesSansCorpsJson(text = bundleText) {
 
 // ------------------------------------------------------------------- contrats de source
 
-function checkSourceContract() {
+function checkSourceContract(formsText = sourceForms) {
   const count = (src, needle) => src.split(needle).length - 1;
   // enableInputs : removeAttribute, jamais disabled="false"
-  assert.equal(count(sourceForms, "elem.setAttribute('disabled', 'false')"), 0, 'enableInputs ne pose plus disabled="false"');
-  assert.equal(count(sourceForms, "elem.removeAttribute('disabled')"), 1, 'enableInputs retire l attribut disabled');
+  assert.equal(count(formsText, "elem.setAttribute('disabled', 'false')"), 0, 'enableInputs ne pose plus disabled="false"');
+  assert.equal(count(formsText, "elem.removeAttribute('disabled')"), 1, 'enableInputs retire l attribut disabled');
   // lecture de fichier : rejets branches, gestionnaires poses avant readAsDataURL
-  assert.equal(count(sourceForms, 'reader.onerror ='), 1, 'onerror branche');
-  assert.equal(count(sourceForms, 'reader.onabort ='), 1, 'onabort branche');
-  assert.ok(sourceForms.includes("(error) => reject(error)"), 'promiseFileMap propage le rejet');
-  const onload = sourceForms.indexOf('reader.onload =');
-  const read = sourceForms.indexOf('reader.readAsDataURL(file)');
+  assert.equal(count(formsText, 'reader.onerror ='), 1, 'onerror branche');
+  assert.equal(count(formsText, 'reader.onabort ='), 1, 'onabort branche');
+  assert.ok(formsText.includes("(error) => reject(error)"), 'promiseFileMap propage le rejet');
+  assert.equal(count(formsText, 'reader.readAsDataURL(file)'), 1, 'une seule lecture, readAsDataURL(file)');
+  const onload = formsText.indexOf('reader.onload =');
+  const read = formsText.indexOf('reader.readAsDataURL(file)');
   assert.ok(onload >= 0 && onload < read, 'les gestionnaires sont poses avant readAsDataURL');
+  // W2-88 (#2642) : les deux autres gestionnaires aussi — compter leurs occurrences ne voit pas
+  // un onerror/onabort deplace apres la lecture (P3 mesure de po-2024 sur #2657 : le banc restait
+  // vert). Les trois mutants de source ci-dessous epinglent l'ordre reel.
+  for (const handler of ['onerror', 'onabort']) {
+    const at = formsText.indexOf(`reader.${handler} =`);
+    assert.ok(at >= 0, `${handler} branche avant readAsDataURL (introuvable dans la source)`);
+    assert.ok(at < read, `${handler} branche avant readAsDataURL (pose apres la lecture)`);
+  }
   // alerte gardee sur la presence de l element
   assert.ok(sourceAlerts.includes('if (message) message.style.display = \'block\';'), 'showAlert est gardee sur la presence de l element');
   // handler : try/catch externe ; rendu du bouton, puis des champs, puis alerte
@@ -368,6 +377,63 @@ async function runMutant(mutant) {
   throw new Error('SURVIT au scenario cible (le mutant reste vert)');
 }
 
+// W2-88 (#2642) : mutants de SOURCE. Les mutants ci-dessus portent sur le texte du bundle, et le
+// FileReader factice delivre son evenement en differe : aucun scenario ne voit l ORDRE des
+// branchements dans la source. Ici le texte de lib-2sxc-forms.ts est mute DANS LE TEXTE seulement
+// (aucun fichier n est ecrit) et passe au contrat de source, qui doit rougir :
+//   - apres-la-lecture : la ligne `reader.<gestionnaire> = …` est retiree de sa place et replacee
+//     juste apres readAsDataURL(file) ;
+//   - retire : la ligne du gestionnaire est retiree (le compte des occurrences doit rougir) ;
+//   - lecture-double : la lecture apparait deux fois (le compte des lectures doit rougir).
+// `onload` est le temoin du lot pour l ordre : sa place etait deja comparee, son mutant doit
+// mourir avec ou sans W2-88 ; `onerror` et `onabort` sont les deux que la comparaison d avant
+// laissait passer (controle de po-2024 du 21/12 : 13/13 sur une copie deplacee). En TEMOIN, comme
+// les autres, ils ne sont pas joues.
+const SOURCE_MUTANTS = [];
+for (const handler of ['onload', 'onerror', 'onabort']) {
+  SOURCE_MUTANTS.push(
+    { name: `source-${handler}-apres-la-lecture`, action: 'deplace', handler },
+    { name: `source-${handler}-retire`, action: 'retire', handler },
+  );
+}
+SOURCE_MUTANTS.push({ name: 'source-lecture-double', action: 'double', handler: null });
+
+// La ligne du gestionnaire, et la ligne de lecture. Ancres multiples ou absentes => le banc est
+// accuse, pas le mutant (la mutation doit etre reelle pour que « SURVIT » signifie quelque chose).
+function mutateSource(formsText, mutant) {
+  const ligne = h => new RegExp(`^[ \\t]*reader\\.${h} = [^\\r\\n]*\\r?\\n`, 'mg');
+  const lecture = /^[ \t]*reader\.readAsDataURL\(file\);\r?\n/mg;
+  if (mutant.action === 'double') {
+    const m = formsText.match(lecture);
+    if (!m || m.length !== 1) throw new Error('readAsDataURL(file) : ancre absente ou multiple');
+    return formsText.replace(lecture, m[0] + m[0]);
+  }
+  const trouve = formsText.match(ligne(mutant.handler));
+  if (!trouve || trouve.length !== 1) throw new Error(`reader.${mutant.handler} = : ancre absente ou multiple`);
+  const texte = formsText.replace(ligne(mutant.handler), '');
+  if (mutant.action === 'retire') return texte;
+  const lu = texte.match(lecture);
+  if (!lu || lu.length !== 1) throw new Error('readAsDataURL(file) : ancre absente ou multiple');
+  return texte.replace(lecture, `${lu[0]}${trouve[0]}`);
+}
+
+function runSourceMutant(mutant) {
+  let mutated;
+  try {
+    mutated = mutateSource(sourceForms, mutant);
+  } catch (error) {
+    throw new Error(`ancre du mutant absente ou multiple : ${error.message}`);
+  }
+  if (mutated === sourceForms) throw new Error('ancre du mutant absente ou multiple : le texte mute est identique a la source');
+  try {
+    checkSourceContract(mutated);
+  } catch (error) {
+    if (error instanceof assert.AssertionError) return; // le contrat de source rougit : mutant tue
+    throw error;
+  }
+  throw new Error('SURVIT au contrat de source (le contrat ne voit pas l ordre)');
+}
+
 // ------------------------------------------------------------------------------- execution
 
 async function main() {
@@ -405,21 +471,24 @@ async function main() {
   }
 
   let killed = 0;
+  const mutantsTotal = MUTANTS.length + SOURCE_MUTANTS.length;
   if (!TEMOIN) {
-    for (const mutant of MUTANTS) {
-      try {
-        await runMutant(mutant);
-        console.log(`OK mutant ${mutant.name} tue`);
-        killed += 1;
-      } catch (error) {
-        failures.push(`mutant:${mutant.name}`);
-        console.log(`FAIL mutant ${mutant.name} : ${error.message}`);
+    for (const [mutants, run] of [[MUTANTS, runMutant], [SOURCE_MUTANTS, m => { runSourceMutant(m); }]]) {
+      for (const mutant of mutants) {
+        try {
+          await run(mutant);
+          console.log(`OK mutant ${mutant.name} tue`);
+          killed += 1;
+        } catch (error) {
+          failures.push(`mutant:${mutant.name}`);
+          console.log(`FAIL mutant ${mutant.name} : ${error.message}`);
+        }
       }
     }
   }
 
   const total = verifications.length;
-  console.log(`BANC: ${okCount}/${total} verifications OK | mutants tues ${killed}/${TEMOIN ? 0 : MUTANTS.length}`);
+  console.log(`BANC: ${okCount}/${total} verifications OK | mutants tues ${killed}/${TEMOIN ? 0 : mutantsTotal}`);
   process.exit(failures.length ? 1 : 0);
 }
 
