@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 36 cases, std-lib only.
 
-Run without argument: the 36 cases (28 to 31 read the two committed exports and their
+Run without argument: the 36 cases (28 to 31 read the committed exports that carry a key and their
 CSV: the `pk` command of #2581; 32 compares what the plan says of that key with them). Run with --self-test: the file turns
 against the tool with 20 mutants (scope widened to deleted entities or types,
 dimensions of another zone counted, every dimension row taken for a language,

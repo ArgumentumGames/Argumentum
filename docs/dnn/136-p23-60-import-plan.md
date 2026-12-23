@@ -116,7 +116,7 @@ Rejouable sans base : `python tools/136-p23-60-counts.py pk` (code 0 si tout tie
 - **À quoi elle ne sert pas.** L'importeur ne la lit pas pour reconnaître une entité : il ne connaît que le GUID (5.1). Avec ou sans `Pk`, les entités créées et réécrites sont les mêmes.
 - **Ce qu'elle rend visible.** Le GUID dérive du `path`. Un nœud déplacé dans l'arbre change donc de GUID : au prochain import, l'importeur crée une **seconde** entité, et l'ancienne reste avec `ClearEntities = None` (CALCULÉ, à partir de la règle LUE). Les deux portent alors le même `Pk`. Un compte des `Pk` en double, après chaque import, trouve ces nœuds.
 - **Type du champ : `String`.** Décision de coordination du 23/12, révisable par l'owner. C'est le type de `Proposition.Pk`, qui reçoit aussi le GUID d'un scénario : les deux se comparent sans conversion. Et la clé `0` existe, c'est la racine : lue comme un nombre, une clé absente peut se confondre avec elle (SUPPOSÉ pour 2sxc, non testé) ; lue comme un texte, non.
-- **Les scénarios** : le CSV a sa colonne `guid` depuis le 18/12 (#2628), mais l'export des scénarios n'écrit pas encore `ScenarioGuid` (LU dans `Dnn2sxcConfig.cs`). Ce plan ne porte que sur les sophismes ; l'import des scénarios attend cette écriture.
+- **Les scénarios** : leur clé vient de la colonne `guid` du CSV (18/12, #2628). C'est le grain P24-146 (#2581) qui l'écrit dans `ScenarioGuid`. La racine et les 28 groupes n'en portent pas : ils n'ont pas de rangée au CSV. Ce plan ne porte que sur les sophismes ; l'import des scénarios attend ce grain.
 
 ## 6. Ce que fait l'importeur (LU)
 

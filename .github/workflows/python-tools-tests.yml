@@ -282,9 +282,9 @@
 #        PAS execute ici. Attendues ecrites a la main, jamais par l'outil. Epingle
 #        les chiffres de l'export Fallacies commite que publie le plan P23-60
 #        (docs/dnn/136-p23-60-import-plan.md), l'origine de ses GUID comprise.
-#        Les cas 28 a 31 jouent aussi la commande pk (#2581) : chaque bloc des
-#        deux exports commites porte sa cle, egale a celle du CSV, et la jointure
-#        de chaque entite sur sa cle tient (les rangees du CSV lues ici).
+#        Les cas 28 a 31 jouent aussi la commande pk (#2581) : chaque rangee du CSV
+#        a sa cle sur tous les blocs de son entite, dans les exports commites, et la
+#        jointure de chaque entite sur sa cle tient (les rangees du CSV lues ici).
 #        Le cas 32 compare a ces chiffres ce que le plan dit de la cle.
 #        Condition d'execution documentee dans la docstring du fichier.
 #    23. tools/test_2173-recette-articles-production.py -- std-lib, OFFLINE. Charge
