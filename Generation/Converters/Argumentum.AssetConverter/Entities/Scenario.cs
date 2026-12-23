@@ -73,6 +73,9 @@ namespace Argumentum.AssetConverter.Entities
         public string edition_fevrier_2022 { get; set; }
         public string print_and_play_fevrier_2022 { get; set; }
         public string print_and_play { get; set; }
+        // #2581 : la clé de jointure du scénario, frappée une fois dans la colonne `guid` du CSV
+        // (P24-122). L'export Dnn2sxc l'écrit dans l'élément `ScenarioGuid` (P24-146).
+        public string guid { get; set; }
     }
 
     public sealed class ScenarioClassMap : ClassMap<Scenario>
@@ -145,6 +148,9 @@ namespace Argumentum.AssetConverter.Entities
             Map(m => m.edition_fevrier_2022).Name("édition février 2022");
             Map(m => m.print_and_play_fevrier_2022).Name("print_&_play_fevrier_2022");
             Map(m => m.print_and_play).Name("print_and_play").Optional();
+            // Optionnel pour la même raison que ar/fa/zh : des CSV étroits (fixtures) ne la portent
+            // pas. Le corpus réel, si : le contrat commun de l'export rougit dès qu'une clé manque.
+            Map(m => m.guid).Name("guid").Optional();
         }
     }
 }

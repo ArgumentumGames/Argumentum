@@ -878,14 +878,27 @@ class Export(Shared, unittest.TestCase):
         self.assertEqual(1013 - len(origin['guids_kept_from_the_fixture']), 1010)
 
     def test_28_pk_of_the_committed_exports_matches_the_csv(self):
-        """P24-121 (#2581): every block of the two committed exports carries its `Pk`, and the
-        distinct keys equal the CSV keys. Figures written by hand: 11264 blocks / 1408 keys for
-        Fallacies, 1784 blocks / 223 keys for Virtues (measured 17/12 on the regenerated files)."""
+        """P24-121 and P24-146 (#2581): every block of the three committed exports carries its key,
+        and the distinct keys equal the CSV keys. Figures written by hand: 11264 blocks / 1408 keys
+        for Fallacies, 1784 blocks / 223 keys for Virtues (measured 17/12 on the regenerated files),
+        1568 blocks / 167 keys for Scenarii, whose 29 nodes without a CSV row (the root, 7
+        categories, 21 subcategories) carry none (measured 23/12)."""
         out = run('pk')
         self.assertEqual(out.returncode, 0, out.stderr)
         report = json.loads(out.stdout)
         self.assertTrue(report['ok'])
-        fallacies, virtues = report['fallacies'], report['virtues']
+        fallacies, virtues, scenarii = report['fallacies'], report['virtues'], report['scenarii']
+        self.assertEqual(
+            (scenarii['blocks'], scenarii['entities'], scenarii['distinct_keys_in_export'],
+             scenarii['keys_in_csv'], scenarii['distinct_keys_in_csv']),
+            (1568, 196, 167, 167, 167))
+        self.assertEqual(
+            {name: (block['key_element'], block['nodes_without_a_csv_row'],
+                    block['nodes_without_a_csv_row_absent_from_export'],
+                    block['blocks_of_these_nodes_carrying_a_key'])
+             for name, block in report.items() if name != 'ok'},
+            {'fallacies': ('Pk', 0, [], 0), 'virtues': ('Pk', 0, [], 0),
+             'scenarii': ('ScenarioGuid', 29, [], 0)})
         self.assertEqual(
             (fallacies['blocks'], fallacies['entities'], fallacies['distinct_keys_in_export'],
              fallacies['keys_in_csv'], fallacies['distinct_keys_in_csv']),
@@ -894,7 +907,7 @@ class Export(Shared, unittest.TestCase):
             (virtues['blocks'], virtues['entities'], virtues['distinct_keys_in_export'],
              virtues['keys_in_csv'], virtues['distinct_keys_in_csv']),
             (1784, 223, 223, 223, 223))
-        for name in ('fallacies', 'virtues'):
+        for name in ('fallacies', 'virtues', 'scenarii'):
             block = report[name]
             self.assertEqual(
                 (block['blocks_without_the_key'], block['blocks_with_an_empty_key'],
@@ -1031,6 +1044,43 @@ class Export(Shared, unittest.TestCase):
                     self.assertEqual(cmd.returncode, 1, label)
                     self.assertFalse(json.loads(cmd.stdout)['ok'], label)
 
+        # The nodes without a CSV row (Scenarii), on the committed export itself: they are told from
+        # the `path` column, never from the absence of the key, so a leaf that lost its key is seen.
+        config = m.KEYED_TAXONOMIES['scenarii']
+        keys, rows = m.csv_table(config['csv'], config['column'])
+        without = m.nodes_without_a_row(rows, 'Scenario')
+        self.assertEqual(without, {m.deterministic_guid('Scenario', path) for path in (
+            {'0'} | {row['path'].split('.')[0] for row in rows}
+            | {row['path'].rsplit('.', 1)[0] for row in rows})})
+        leaf, node = m.deterministic_guid('Scenario', '1.1.1'), m.deterministic_guid('Scenario', '1.1')
+
+        def scenarii(change):
+            items = m.read_blocks(config['xml'], 'Scenario')
+            change(items)
+            return m.pk_report(items, keys, config['entities'], rows, 'ScenarioGuid', without)
+
+        def strip(items):
+            for block in items[leaf].values():
+                del block['ScenarioGuid']
+
+        def add(items):
+            items[node]['ru-RU']['ScenarioGuid'] = items[leaf]['ru-RU']['ScenarioGuid']
+
+        self.assertTrue(scenarii(lambda items: None)['ok'])
+        for label, change, want in (
+                ('a leaf without a key, in every language', strip, {'blocks_without_the_key': 8}),
+                ('a key on one block of a node without a row', add,
+                 {'blocks_of_these_nodes_carrying_a_key': 1}),
+                ('a node without a row absent from the export', lambda items: items.pop(node),
+                 {'nodes_without_a_csv_row_absent_from_export': [node]})):
+            with self.subTest(label):
+                report = scenarii(change)
+                self.assertFalse(report['ok'], label)
+                for field, value in want.items():
+                    self.assertEqual(report[field], value, (label, field))
+        with self.assertRaises(ValueError):
+            m.nodes_without_a_row([{'guid': 'x'}], 'Scenario')          # no `path`: refused, not empty
+
     def test_30_pk_readers_refuse_bad_input(self):
         """Wrong type, missing key column, missing file, incomplete languages, unknown
         taxonomy name: each is exit 1 with the cause on stderr, never a silent pass."""
@@ -1162,7 +1212,19 @@ class Export(Shared, unittest.TestCase):
                 (stale['entities_whose_names_are_in_no_csv_row'],
                  stale['entities_whose_names_are_in_the_row_of_another_key'], stale['ok']), (1, 0, True))
 
-            # The witness on the committed exports.
+            # The witness on the committed exports. Scenarii first: a GUID has no successor, so each
+            # leaf takes the key of the next CSV row. All 167 are named (no homonym among the leaves;
+            # measured 23/12).
+            config = m.KEYED_TAXONOMIES['scenarii']
+            keys, rows = m.csv_table(config['csv'], config['column'])
+            items = m.read_blocks(config['xml'], config['type'])
+            following = dict(zip(keys, keys[1:] + keys[:1]))
+            per_entity = {guid_: {following[block['ScenarioGuid']] for block in languages.values()}
+                          for guid_, languages in items.items() if 'ScenarioGuid' in languages['fr-FR']}
+            crossed, nowhere = m.key_join_report(items, per_entity, keys, rows)
+            self.assertEqual((len(per_entity), len(crossed), len(nowhere)), (167, 167, 0))
+
+            # The two other ones: every key plus one.
             for name, seen, homonyms in (('fallacies', 1317, 91), ('virtues', 164, 59)):
                 config = m.KEYED_TAXONOMIES[name]
                 keys, rows = m.csv_table(config['csv'], config['column'])
@@ -1375,8 +1437,8 @@ REAL_CSV_TABLE = m.csv_table
 
 def join_blind():
     """A report that receives the rows and drops them: the join is not checked."""
-    def mutated(items, keys, expected_entities, rows=None):
-        return REAL_PK_REPORT(items, keys, expected_entities)
+    def mutated(items, keys, expected_entities, rows=None, *rest):
+        return REAL_PK_REPORT(items, keys, expected_entities, None, *rest)
     return mock.patch.object(m, 'pk_report', mutated)
 
 
