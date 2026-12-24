@@ -64,9 +64,9 @@ $p = Start-Process -FilePath $exe -ArgumentList "--pdf-cmyk" -WorkingDirectory "
 
 - **`--pdf-cmyk` en args[0]** (les entrées args[0] sont immunisées contre le crash `Console.ReadKey` headless, piège 4).
 - **Détaché obligatoire** (`Start-Process` sur l'exe, pas `dotnet run`) : une passe attachée à une session meurt avec elle — exit 1073807364 (0x40010004, kill) / -1073741502 (0xC0000142, DLL init failed) = signature de cascade de mort de session parente (piège 5). Re-convertir des PDF déjà convertis est sûr (idempotent, en place).
-- Ghostscript (`gswin64c`) doit être sur `PATH`, sinon **chaque PDF est skippé avec un simple warning** — panne silencieuse RGB.
+- Ghostscript (`gswin64c`) doit être sur `PATH`. Une passe qui laisse un seul PDF en RGB sort en `1` et dit pourquoi ; un convertisseur antérieur à `CmykPassIncompleteException` sort en `0` même s'il n'a rien converti.
 
-**Contrôle = le LOG, jamais l'exit code** :
+**Contrôle = le LOG** (le code de sortie ne suffit pas avec un ancien convertisseur) :
 
 1. Bannière `PDF CMYK post-process: N PDF(s) to convert` (N=80) — confirme que le log est celui du run courant.
 2. Compter `[Success]` → **80/80**.

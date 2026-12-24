@@ -43,9 +43,10 @@ Defaults: **OFF in Debug**, ON in Release (`EnabledDebug=false`, `EnabledRelease
 | `IsEnabled` | `true` | Master toggle. |
 | `EnabledDebug` | `false` | OFF in Debug (preview-only). |
 | `EnabledRelease` | `true` | ON in Release (printer quality). |
-| `GhostscriptPath` | `"gswin64c"` | Binary name (PATH) or absolute path. Stage skips with a warning if absent. |
+| `GhostscriptPath` | `"gswin64c"` | Binary name (PATH) or absolute path. The pass fails if it is not usable. |
+| `ProbeTimeoutSeconds` | `60` | Timeout of the `--version` probe that looks for the binary on PATH. |
 | `IccProfilePath` | `null` | Custom ICC. When null, extracted at runtime from `ImageMagick.ColorProfiles.USWebCoatedSWOP` — the same profile as the per-image `ConvertToCmyk` conversion, so the OutputIntent is color-consistent with the source pipeline (zero new licensing). |
-| `TimeoutSeconds` | `180` | Per-PDF Ghostscript timeout. |
+| `TimeoutSeconds` | `900` | Per-PDF Ghostscript timeout. |
 
 ## Ghostscript install (no admin)
 
@@ -56,8 +57,11 @@ conda create -n gs -c conda-forge ghostscript
 # then set GhostscriptPath to ~/miniconda3/envs/gs/Scripts/gswin64c.exe (or envs/gs/bin/gs)
 ```
 
-If the binary is absent, the stage logs a warning and skips every PDF — it never crashes the
-pipeline.
+The pass succeeds only when **every** PDF under `Target/` was converted. Ghostscript absent, too slow
+to answer or refusing, no `Target/` next to the executable (the converter always moves to its own
+folder, wherever it is launched from), no PDF in it, or one failed conversion:
+the run ends with exit code `1` and names the cause. The other PDFs are still converted, and the
+originals of the failed ones are kept, so the pass can be run again on the same directory.
 
 ## Files
 
@@ -65,7 +69,8 @@ pipeline.
 - `PdfCmykPostProcessor.cs` — discovers PDFs under `Target/`, extracts ICC, generates
   `PDFX_def.ps`, invokes Ghostscript, replaces the original atomically on success.
 - Tests: `Argumentum.AssetConverter.Tests/PdfCmykPostProcess/PdfCmykPostProcessTests.cs` —
-  gating, argument/PDFX_def contracts, ICC extraction, graceful-skip-when-absent (no GS required).
+  gating, argument/PDFX_def contracts, ICC extraction, and the failures of an incomplete pass (a stand-in
+  script plays Ghostscript, none needs to be installed).
 
 ## Legacy note
 

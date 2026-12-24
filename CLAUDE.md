@@ -21,7 +21,7 @@ Most of these raise no error at all: a green run, an exit code 0, an empty resul
 | re-derive mind maps | every committed HTML wrapper is **skipped** unless `OverwriteExistingHtmlMaps = true`: the SVGs are repaired, the wrappers still inline the old ones, and one INFO line is all there is to show for it | `pipeline.md` § *Pipeline Stages*, item 3 |
 | export mind-map SVGs | `FreeMind.exe` not found ⇒ warning, XSLT fallback (dead) ⇒ the SHA-diff check fails silently | same |
 | count mind-map files, wrappers or thumbnails | the tree holds 43 SVG and 34 wrappers, not "20 per language"; half of the wrappers carry nothing by construction; thumbnails are inline base64, so a search for `.png` returns 0 | same, and `status-and-history.md` § *État actuel par CardSet* |
-| expect CMYK from `-c Release` | it ships RGB: the CMYK pass sits behind the `Mode` flag and only runs through `--pdf-cmyk`; without Ghostscript on `PATH` it skips every PDF with a warning | `build-modes-and-cmyk.md` |
+| expect CMYK from `-c Release` | it ships RGB: the CMYK pass sits behind the `Mode` flag and only runs through `--pdf-cmyk`, on the `Target/` next to the executable; a build older than `CmykPassIncompleteException` exits 0 even when it converted nothing | `build-modes-and-cmyk.md` |
 | validate a card-template fix with a Release render | Release downloads the template from `master`: the branch fix is never read, and the render is byte-identical run after run | `regeneration.md` § *A branch fix to a card template…* |
 | read a template's CSS with a regex | the CSS is an escaped JSON string: a regex over the raw bytes captures nothing, which reads as "this declaration is empty" | same section, last paragraph |
 | set `UseLocalCardpen = false` | asset URLs resolve to GitHub Pages ⇒ HTTP 404 ⇒ 0 images ⇒ 0 PDF | `regeneration.md` § *Local CardPen is mandatory…* |
@@ -30,6 +30,7 @@ Most of these raise no error at all: a green run, an exit code 0, an empty resul
 | add or change a card set or a dataset | a missing `CsvType`, a forced `RowsetNb`, or CSV content altered before injection ⇒ empty cards, no error | `card-templates.md` |
 | rename or search a Virtues family | a missing CSS class gives a white card; an old family name returns 0 rows — an instrument failure, not an absence | `card-templates.md` § *Classes CSS Familles* |
 | bump a NuGet package | QuestPDF is licence-pinned; audit warnings appear on `restore --force`, not on an incremental build | `dependencies.md` |
+| publish a GitHub release | the 64 links of the site's Downloads page point to `releases/latest/download/<name>`: a release marked "latest" that lacks one of the files, or renames it, breaks the page for every visitor, with no error on our side; publish a partial release without that mark | run `tools/135-downloads-assets-table.py --release <tag>` (exit 1 if a file is missing) |
 | read artefacts from `Target/` | the Debug and Release trees are independent, so one of them is stale; the PNGs sit two levels under `{lang}/Images/` | `pipeline.md` § *Output Directories* |
 | quote a card count or a test count, or pick a "next step" | the status tables are dated snapshots; two unstruck list items pointed at closed issues, and one produced a false dispatch | `status-and-history.md`, then the issue itself (`AGENTS.md` §5) |
 

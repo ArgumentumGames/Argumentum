@@ -32,8 +32,8 @@ namespace Argumentum.AssetConverter.PdfCmykPostProcess
         /// <summary>
         /// Ghostscript executable name/path. Defaults to "gswin64c" (Windows GS console,
         /// resolves via PATH). Override with an absolute path (e.g. a conda-forge user-scope
-        /// install) when GS is not on PATH. If the binary cannot be found, the stage
-        /// skips every PDF with a warning rather than crashing.
+        /// install) when GS is not on PATH. If the binary is not usable, the pass
+        /// fails (non-zero exit) and names the reason: the PDFs left behind would be RGB.
         /// </summary>
         public string GhostscriptPath { get; set; } = "gswin64c";
 
@@ -44,6 +44,12 @@ namespace Argumentum.AssetConverter.PdfCmykPostProcess
         /// GS OutputIntent is color-consistent with the source pipeline (zero new licensing).
         /// </summary>
         public string IccProfilePath { get; set; }
+
+        /// <summary>
+        /// Timeout of the <c>--version</c> probe that looks for Ghostscript on PATH, in seconds. Was a fixed 10 s:
+        /// on a loaded machine the first launch took longer, and a present binary was reported as absent.
+        /// </summary>
+        public int ProbeTimeoutSeconds { get; set; } = 60;
 
         /// <summary>Per-PDF Ghostscript timeout in seconds (default 900).</summary>
         // #632 follow-up (2026-07-03): raised 180→900s. Large TarotCards/P&P/Poker PDFs

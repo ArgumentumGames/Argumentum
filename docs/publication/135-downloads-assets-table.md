@@ -2,13 +2,13 @@
 
 - **Source de dérivation** : `DocumentName` + `Translations` de `WebBasedGeneratorConfig.cs` (jamais tapé à la main).
 - **Forme publiée** : GitHub réécrit `&` → `.` (`Print&Play` → `Print.Play`) — appliquée.
-- **Confrontation** : release `v2.1.0-review` en lecture seule (80 assets lus).
+- **Confrontation** : release `v2.0.0` en lecture seule (105 assets lus).
 - **Langues dérivées** : ar, en, es, fa, fr, pt, ru, zh.
 - **Documents PDF dérivés** : 10 stems × 8 langues = 80 assets.
 - **Documents `Enabled = false` exclus par dérivation** : `Argumentum_TarotCards_2_fr.pdf`, `Argumentum_TarotCards_3_fr.pdf` (fractionnés historiques, hors périmètre de la page).
-- **Absents sur la release** : 0 (voir table).
+- **PDF absents sur la release** : 0 (voir table).
 
-| Document (dérivé de la config) | langue | nom publié attendu | confronté à v2.1.0-review |
+| Document (dérivé de la config) | langue | nom publié attendu | confronté à v2.0.0 |
 |---|---|---|---|
 | `Argumentum_Fallacies_Web_A0` | ar | `Argumentum_Fallacies_Web_A0_ar.pdf` | ✅ présent |
 | `Argumentum_Fallacies_Web_A0` | en | `Argumentum_Fallacies_Web_A0_en.pdf` | ✅ présent |
@@ -91,10 +91,8 @@
 | `Argumentum_TarotCards_Virtues` | ru | `Argumentum_TarotCards_Virtues_ru.pdf` | ✅ présent |
 | `Argumentum_TarotCards_Virtues` | zh | `Argumentum_TarotCards_Virtues_zh.pdf` | ✅ présent |
 
-## Zips à construire au tag (tools/135-build-download-zips.py)
+## Archives (tools/135-build-download-zips.py)
 
-Ces noms sont dérivés du code de l'outil (jamais publiés à ce jour) : 24 noms (`Argumentum_Cards_PNG[_light]_<lang>.zip`, `Argumentum_MindMaps_<lang>.zip`).
+24 noms attendus (`Argumentum_Cards_PNG[_light]_<lang>.zip`, `Argumentum_MindMaps_<lang>.zip`) ; absents sur `v2.0.0` : aucun.
 
-⛔ Rien n'est publié par cet outil. La page se remplira le jour du tag.
-
-*po-2023*
+Les liens de la page Téléchargements visent la dernière release publiée. À relancer sur toute release marquée « latest », avant de la publier.

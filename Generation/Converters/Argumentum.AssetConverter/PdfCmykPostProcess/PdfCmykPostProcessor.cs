@@ -20,39 +20,39 @@ namespace Argumentum.AssetConverter.PdfCmykPostProcess
             _config = config;
         }
 
-        /// <summary>Discovers every <c>*.pdf</c> under the Target root and converts each via Ghostscript.</summary>
+        /// <summary>
+        /// Discovers every <c>*.pdf</c> under the Target root and converts each via Ghostscript.
+        /// Throws <see cref="CmykPassIncompleteException"/> unless every one of them came out in CMYK:
+        /// a PDF left as it was is still a valid RGB file, and nothing downstream tells the two apart.
+        /// </summary>
         public async Task ProcessAllAsync(AssetConverterConfig masterConfig)
         {
-            var gsResolved = ResolveGhostscript();
+            var gsResolved = ResolveGhostscript(out var notResolvedReason);
             if (gsResolved == null)
             {
-                Logger.LogWarning(
-                    $"PDF CMYK post-process: Ghostscript binary '{_config.GhostscriptPath}' not found "
-                    + "(not on PATH and not an absolute existing path). Skipping the whole stage. "
-                    + "Install Ghostscript (e.g. conda-forge user-scope) or set GhostscriptPath to enable CMYK+OutputIntent conversion.");
-                return;
+                throw new CmykPassIncompleteException(
+                    $"PDF CMYK post-process: Ghostscript '{_config.GhostscriptPath}' is not usable ({notResolvedReason}). "
+                    + "No PDF was converted. Put Ghostscript on PATH (e.g. conda-forge user-scope) or set GhostscriptPath.");
             }
 
             var targetRoot = Path.Combine(Environment.CurrentDirectory, masterConfig.BaseTargetDirectoryName);
             if (!Directory.Exists(targetRoot))
             {
-                Logger.LogWarning($"PDF CMYK post-process: Target root '{targetRoot}' does not exist — nothing to convert.");
-                return;
+                throw new CmykPassIncompleteException(
+                    $"PDF CMYK post-process: Target root '{targetRoot}' does not exist, no PDF was converted. The converter reads the folder next to its own executable, wherever it is launched from.");
             }
 
             var pdfs = DiscoverPdfs(targetRoot);
             if (pdfs.Count == 0)
             {
-                Logger.Log($"PDF CMYK post-process: no PDFs found under '{targetRoot}'. Nothing to convert.");
-                return;
+                throw new CmykPassIncompleteException($"PDF CMYK post-process: no PDF found under '{targetRoot}'.");
             }
 
             // Prepare the ICC profile once (custom path or extracted from Magick.NET).
             var iccPath = ResolveIccProfile();
             if (iccPath == null)
             {
-                Logger.LogWarning("PDF CMYK post-process: ICC profile could not be resolved. Skipping the whole stage.");
-                return;
+                throw new CmykPassIncompleteException("PDF CMYK post-process: the ICC profile could not be resolved. No PDF was converted.");
             }
 
             Logger.Log($"PDF CMYK post-process: {pdfs.Count} PDF(s) to convert, GS='{gsResolved}', ICC='{iccPath}'.");
@@ -64,8 +64,13 @@ namespace Argumentum.AssetConverter.PdfCmykPostProcess
                 if (ok) converted++; else failed++;
             }
 
-            Logger.LogSuccess(
-                $"PDF CMYK post-process complete: {converted}/{pdfs.Count} converted" + (failed > 0 ? $", {failed} failed (originals preserved)." : "."));
+            if (failed > 0)
+            {
+                throw new CmykPassIncompleteException(
+                    $"PDF CMYK post-process INCOMPLETE: {converted}/{pdfs.Count} converted, {failed} failed and still RGB (originals preserved, named above).");
+            }
+
+            Logger.LogSuccess($"PDF CMYK post-process complete: {converted}/{pdfs.Count} converted.");
         }
 
         /// <summary>Recursively enumerates PDFs under the Target root.</summary>
@@ -121,21 +126,27 @@ namespace Argumentum.AssetConverter.PdfCmykPostProcess
             }
         }
 
-        /// <summary>Resolves the GS binary: absolute existing path, else PATH probe. Null if not found.</summary>
-        public string ResolveGhostscript()
+        /// <summary>
+        /// Resolves the GS binary: absolute existing path, else PATH probe. Null if not usable, and
+        /// <paramref name="reason"/> then says which of the three it was: absent, too slow to answer, or refusing.
+        /// </summary>
+        public string ResolveGhostscript(out string reason)
         {
+            reason = null;
             var path = _config.GhostscriptPath;
             if (File.Exists(path)) return path;
 
             // "gswin64c" / "gs" — probe whether the shell can find it.
             try
             {
-                var (exitCode, _) = RunProcessAsync(path, "--version", 10).GetAwaiter().GetResult();
+                var (exitCode, stderr) = RunProcessAsync(path, "--version", _config.ProbeTimeoutSeconds).GetAwaiter().GetResult();
                 if (exitCode == 0) return path;
+                reason = $"'--version' exited with {exitCode}: {stderr}";
             }
-            catch (Exception)
+            catch (Exception e)
             {
                 // Win32Exception when the binary is absent from PATH.
+                reason = $"not on PATH and not an existing path: {e.Message}";
             }
             return null;
         }
@@ -234,5 +245,11 @@ namespace Argumentum.AssetConverter.PdfCmykPostProcess
             try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
             catch { /* best-effort */ }
         }
+    }
+
+    /// <summary>The CMYK pass ended with at least one PDF still in RGB, or found none to convert.</summary>
+    public class CmykPassIncompleteException : Exception
+    {
+        public CmykPassIncompleteException(string message) : base(message) { }
     }
 }
