@@ -7,7 +7,11 @@ réécrit ``&`` en ``.``), **dérivé** des ``DocumentName`` + ``Translations`` 
 ``WebBasedGeneratorConfig.cs`` — jamais tapé à la main — puis **confronté** aux
 noms publiés de la release (lecture seule, ``gh release view``).
 
-Sortie : JSON + table Markdown. Exit 1 si un nom dérivé n'est pas confrontable.
+Les 24 archives (noms de ``135-build-download-zips.py``) sont confrontées de même.
+
+Sortie : JSON + table Markdown. Exit 1 si un PDF ou une archive manque sur la release.
+Les liens du site visent la dernière release publiée : à lancer sur toute release
+marquée « latest », avant de la publier.
 ⛔ Lecture seule : aucun upload, aucune écriture de release.
 """
 import argparse
@@ -73,8 +77,8 @@ def gh_asset_names(release: str) -> set:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--release", default="v2.1.0-review",
-                    help="release de confrontation en lecture seule (défaut : v2.1.0-review)")
+    ap.add_argument("--release", default="v2.0.0",
+                    help="release de confrontation en lecture seule (défaut : v2.0.0)")
     ap.add_argument("--json-out", type=Path,
                     default=REPO / ".tmp/135-zips/downloads-table.json")
     ap.add_argument("--md-out", type=Path,
@@ -124,6 +128,9 @@ def main() -> int:
         zips += [f"Argumentum_Cards_PNG_{lg}.zip",
                  f"Argumentum_Cards_PNG_light_{lg}.zip",
                  f"Argumentum_MindMaps_{lg}.zip"]
+    # Les liens du site visent la dernière release publiée : une archive absente ou renommée
+    # casse la page autant qu'un PDF (P24-101).
+    zips_absents = sorted(set(zips) - published)
 
     report = {
         "release_confronted": args.release,
@@ -132,7 +139,8 @@ def main() -> int:
         "pdf_cells": len(docs),
         "disabled_documents_excluded": sorted(disabled),
         "pdf_missing_on_release": sorted(missing),
-        "zips_to_build_at_tag": zips,
+        "zips_expected": zips,
+        "zips_missing_on_release": zips_absents,
         "assets": docs,
     }
     args.json_out.parent.mkdir(parents=True, exist_ok=True)
@@ -151,26 +159,26 @@ def main() -> int:
         f"- **Documents `Enabled = false` exclus par dérivation** : "
         f"{', '.join('`' + d + '`' for d in sorted(set(disabled))) or 'aucun'} "
         "(fractionnés historiques, hors périmètre de la page).",
-        f"- **Absents sur la release** : {len(missing)} (voir table).",
+        f"- **PDF absents sur la release** : {len(missing)} (voir table).",
         "",
         *lines,
         "",
-        "## Zips à construire au tag (tools/135-build-download-zips.py)",
+        "## Archives (tools/135-build-download-zips.py)",
         "",
-        "Ces noms sont dérivés du code de l'outil (jamais publiés à ce jour) : "
-        + f"{len(zips)} noms (`Argumentum_Cards_PNG[_light]_<lang>.zip`, "
-        "`Argumentum_MindMaps_<lang>.zip`).",
+        f"{len(zips)} noms attendus (`Argumentum_Cards_PNG[_light]_<lang>.zip`, "
+        f"`Argumentum_MindMaps_<lang>.zip`) ; absents sur `{args.release}` : "
+        + (", ".join(f"`{z}`" for z in zips_absents) or "aucun") + ".",
         "",
-        "⛔ Rien n'est publié par cet outil. La page se remplira le jour du tag.",
-        "",
-        "*po-2023*",
+        "Les liens de la page Téléchargements visent la dernière release publiée. À relancer sur "
+        "toute release marquée « latest », avant de la publier.",
     ]
     args.md_out.parent.mkdir(parents=True, exist_ok=True)
     args.md_out.write_text("\n".join(md) + "\n", encoding="utf-8")
 
     print(f"documents dérivés : {len(stem_to_assets)} stems, {len(docs)} assets sur {len(langs)} langues")
     print(f"assets lus sur {args.release} : {len(published)}")
-    print(f"ABSENTS : {len(missing)}")
+    missing += zips_absents
+    print(f"ABSENTS : {len(missing)} (dont {len(zips_absents)} archive(s) sur {len(zips)})")
     for m in sorted(missing)[:20]:
         print("  -", m)
     print(f"table : {args.md_out}")

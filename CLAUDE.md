@@ -30,6 +30,7 @@ Most of these raise no error at all: a green run, an exit code 0, an empty resul
 | add or change a card set or a dataset | a missing `CsvType`, a forced `RowsetNb`, or CSV content altered before injection ⇒ empty cards, no error | `card-templates.md` |
 | rename or search a Virtues family | a missing CSS class gives a white card; an old family name returns 0 rows — an instrument failure, not an absence | `card-templates.md` § *Classes CSS Familles* |
 | bump a NuGet package | QuestPDF is licence-pinned; audit warnings appear on `restore --force`, not on an incremental build | `dependencies.md` |
+| publish a GitHub release | the 64 links of the site's Downloads page point to `releases/latest/download/<name>`: a release marked "latest" that lacks one of the files, or renames it, breaks the page for every visitor, with no error on our side; publish a partial release without that mark | run `tools/135-downloads-assets-table.py --release <tag>` (exit 1 if a file is missing) |
 | read artefacts from `Target/` | the Debug and Release trees are independent, so one of them is stale; the PNGs sit two levels under `{lang}/Images/` | `pipeline.md` § *Output Directories* |
 | quote a card count or a test count, or pick a "next step" | the status tables are dated snapshots; two unstruck list items pointed at closed issues, and one produced a false dispatch | `status-and-history.md`, then the issue itself (`AGENTS.md` §5) |
 
