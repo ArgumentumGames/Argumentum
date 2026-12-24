@@ -17,6 +17,9 @@
     @FieldBuilder.Text("SenderName", false)
     @FieldBuilder.EMail("SenderMail", true)
 
+    @* W2-80 (issue #2642): decoy field against robots *@
+    @Html.Partial("shared/_PotDeMiel.cshtml")
+
     @* Show/Hide features like Terms, Gdpr, Recaptcha *@
     @if (Settings.TermsEnabled)       { @Html.Partial("shared/_Terms.cshtml") }
     @if (Settings.GdprEnabled)        { @Html.Partial("shared/_GDPR.cshtml") }

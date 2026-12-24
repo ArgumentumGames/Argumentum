@@ -98,9 +98,9 @@ Correspondance **tranchée** ([c.6650903268](https://github.com/ArgumentumGames/
 | **Print & Play** | 4 PDF P&P par langue (standard + Light) | 204,7..217,3 Mo | `Argumentum_{Tarot,Poker}Cards_Print.Play[_Light]_A4_<lang>.pdf` |
 | **Affiche A0** | poster des 175 sophismes | 22,6..28,1 Mo | `Argumentum_Fallacies_Web_A0_<lang>.pdf` (remplace l'ancien zip FR seul) |
 | **Planches A4** | poster A4 + planche de vignettes | 22,0..29,0 Mo | `Argumentum_Fallacies_Web_{A4,Thumbnails_A4}_<lang>.pdf` |
-| **Cartes numériques** | 175 cartes PNG par langue | `[PLACEHOLDER — à mesurer au packaging]` | `Argumentum_Cards_PNG_<lang>.zip` (construit au tag, joint à la release) |
-| **Cartes légères** | 175 PNG densité légère | `[PLACEHOLDER — à mesurer]` | `Argumentum_Cards_PNG_light_<lang>.zip` **si** l'arbre de la release porte cette densité ; sinon le paquet disparaît, remplacé par la planche `Argumentum_Fallacies_Web_Thumbnails_A4_<lang>.pdf` |
-| **Cartes mentales** | SVG Fallacies + Virtues par langue | `[PLACEHOLDER — à mesurer au packaging (SVG du dépôt)]` | `Argumentum_MindMaps_<lang>.zip` + lien vers la page du site qui les affiche |
+| **Cartes numériques** | 175 cartes carrées par langue, PNG de 779 pixels de côté | 19,2..24,1 Mo MESURÉ le 23/12 | `Argumentum_Cards_PNG_<lang>.zip` (construit au tag, joint à la release) |
+| **Cartes légères** | les mêmes 175 cartes, PNG de 590 pixels de côté ; l'archive **n'est pas plus légère** que l'autre, seules les images sont plus petites | 22,3..23,8 Mo MESURÉ le 23/12 | `Argumentum_Cards_PNG_light_<lang>.zip` |
+| **Cartes mentales** | SVG Fallacies + Virtues par langue | 0,8..3,2 Mo MESURÉ le 23/12 | `Argumentum_MindMaps_<lang>.zip` + lien vers la page du site qui les affiche |
 | **Ontologie — sophismes** | OWL des 175 sophismes (SKOS + AIF), **servie par le site** | `[PLACEHOLDER — taille à mesurer]` | `/argumentum_fallacies.owl` (racine du site) |
 | **Ontologie — vertus** | OWL des vertus (SKOS + AIF), **servie par le site** | `[PLACEHOLDER — taille à mesurer]` | `/argumentum_virtues.owl` (racine du site) |
 
@@ -130,7 +130,7 @@ Les PDF d'impression professionnelle sont convertis en **DeviceCMYK avec OutputI
 - [ ] **#134** — Tag `v2.0.0` + GitHub Release avec **80 assets frais** (pas une pré-release ; nommage
       `Print.Play`, tranché).
 - [ ] **Zips construits au tag** (`tools/135-build-download-zips.py`) : `Argumentum_Cards_PNG_<lang>.zip`
-      ×8 (+ `light` ×8 **si** l'arbre la porte) et `Argumentum_MindMaps_<lang>.zip` ×8, joints à la
+      ×8 (cartes carrées), `Argumentum_Cards_PNG_light_<lang>.zip` ×8 (les mêmes, plus petites) et `Argumentum_MindMaps_<lang>.zip` ×8, joints à la
       release finale (po-2023 construit, ai-01 joint — c.6650903268), puis leurs tailles relevées.
 - [ ] Remplacer tous les `[PLACEHOLDER]` : URLs des paquets, événement analytics, meta description,
       tailles des paquets cartes + mind maps + ontologie (mesurées au packaging), re-mesure des tailles zip.

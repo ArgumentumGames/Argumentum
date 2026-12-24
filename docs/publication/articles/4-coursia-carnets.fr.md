@@ -2,7 +2,7 @@
 
 ![Les cinq carnets CoursIA, leur dossier et leur commit](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/1c426377/docs/publication/articles/illustrations/4a-cinq-carnets.png)
 
-*Illustration : `docs/publication/articles/illustrations/4a-cinq-carnets.png`, dépôt Argumentum, commit `1c426377` — montage typographique d’après le dépôt CoursIA au commit `7eea21ebefe` : les cinq carnets qui consomment le corpus, dans leur dossier réel, avec l’épingle du sous-module.*
+*Les cinq carnets de cours qui lisent le jeu, tels qu’ils sont rangés dans le dépôt CoursIA. La dernière ligne dit quelle version du jeu ils utilisent.*
 
 CoursIA, un dépôt public de supports de cours en intelligence artificielle, consacre une série de carnets à l’analyse argumentative. Cinq d’entre eux prennent le corpus d’Argumentum pour terrain — taxonomie, ontologie, liens transverses, vertus — sur une version du dépôt du jeu expressément figée pour eux.
 

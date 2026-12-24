@@ -9,6 +9,9 @@ public class Recaptcha : Custom.Hybrid.Code12
 {
   public bool Validate(string encodedResponse)
   {
+    // W2-96 (#2642): the score Google returned is kept, so api/FormController.cs can write it into
+    // the SystemProtocol line of the submission. It is a MEASUREMENT ONLY: nothing is refused on it.
+    Score = null;
     // Log what's happening in case we run into problems
     var wrapLog = Log.Call();
 
@@ -32,9 +35,16 @@ public class Recaptcha : Custom.Hybrid.Code12
       throw new Exception("bad recaptcha '" + status + "'" );
     }
 
+    // A v2 key returns no score: the line of protocol then says "recaptcha-score absent".
+    Score = captchaResponse.Score;
+    Log.Add("recaptcha score: " + (Score.HasValue ? Score.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "absent"));
+
     wrapLog("ok");
     return status && isSameSite;
   }
+
+  // Score of the last call to Validate, or null when the response carried none. Never used to refuse.
+  public double? Score { get; private set; }
 
 }
 
@@ -64,4 +74,9 @@ public class RecaptchaResponse {
     set { m_Hostname = value; }
   }
   private string m_Hostname;
+
+  // Present with a reCAPTCHA v3 key only ("score":0.9). A double?: an absent score stays absent,
+  // it is never read as 0.0 -- a threshold set on a missing value would refuse real visitors.
+  [JsonProperty("score")]
+  public double? Score { get; set; }
 }
