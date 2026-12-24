@@ -25,6 +25,7 @@ OUTIL = os.path.join(ICI, "134-p24-150-espaces-insecables.py")
 RACINE = os.path.dirname(ICI)
 DECK = os.path.join(RACINE, "Cards", "Rules", "Argumentum Rules - Cards.csv")
 PP = os.path.join(RACINE, "Cards", "Rules", "Argumentum Rules - Cards Print and Play.csv")
+VERTUS = os.path.join(RACINE, "Cards", "Fallacies", "Argumentum Virtues - Taxonomy.csv")
 
 with open(OUTIL, encoding="utf-8") as fh:
     SRC = fh.read()
@@ -433,35 +434,41 @@ def batterie(m, prefixe):
     # Le temoin portable ne depend pas de l'historique git : en CI, HEAD est le
     # commit teste, la forme ref:chemin y aligne donc deux fichiers identiques
     # (0 substitution) ; la non-vacuite vient du temoin.
-    for cle_reel, libelle_reel, chemin_reel in (("deck", "deck", DECK), ("pp", "P&P", PP)):
+    # Chaque CSV reel declare ses colonnes francaises : une seule pour les Regles
+    # (Text), trois pour les Vertus (title_fr, description_fr, remark_fr).
+    for cle_reel, libelle_reel, chemin_reel, colonnes_reel in (
+            ("deck", "deck", DECK, ["Text"]),
+            ("pp", "P&P", PP, ["Text"]),
+            ("vertus", "Vertus", VERTUS, ["title_fr", "description_fr", "remark_fr"])):
+        col_args = [a for c in colonnes_reel for a in ("--column", c)]
         present = os.path.isfile(chemin_reel)
-        rc, out, err = cli(m, ["check", "--file", chemin_reel, "--column", "Text"])
+        rc, out, err = cli(m, ["check", "--file", chemin_reel] + col_args)
         check("check sur le CSV reel (%s) : code 0, CONFORME" % libelle_reel,
               present and rc == 0 and "CONFORME" in out, (present, rc, out[:200]))
 
         rel = os.path.relpath(chemin_reel, RACINE).replace(os.sep, "/")
         rc, out, err = cli(m, ["prove", "--before", "HEAD:" + rel, "--after", chemin_reel,
-                               "--column", "Text", "--repo", RACINE])
+                               "--repo", RACINE] + col_args)
         check("prove sur le CSV reel (%s, forme ref:chemin lue par git show) : code 0" % libelle_reel,
               present and rc == 0, (present, rc, out[:200], err[:200]))
 
         donnees = lire(chemin_reel) if present else b""
         nb = donnees.count(NBSP_B)
         sans = fichier("reel-%s-sans.csv" % cle_reel, donnees.replace(NBSP_B, b" "))
-        rc, out, err = cli(m, ["prove", "--before", sans, "--after", chemin_reel, "--column", "Text"])
+        rc, out, err = cli(m, ["prove", "--before", sans, "--after", chemin_reel] + col_args)
         check("prove sur le CSV reel (%s, temoin sans U+00A0) : code 0, %d substitution(s)"
               % (libelle_reel, nb),
               present and nb >= 1 and rc == 0
               and nombre(out, r"(\d+) substitution\(s\) U\+0020 -> U\+00A0") == nb,
               (present, rc, out[:300], err[:200]))
 
-        rc, out, err = cli(m, ["check", "--file", sans, "--column", "Text"])
+        rc, out, err = cli(m, ["check", "--file", sans] + col_args)
         check("CSV reel (%s) : sans U+00A0, le controle nomme les espaces ordinaires" % libelle_reel,
               present and nb >= 1 and rc == 1 and "espace ordinaire devant le signe" in out,
               (rc, out[:300]))
 
         avec = fichier("reel-%s-tout.csv" % cle_reel, donnees.replace(b" ", NBSP_B))
-        rc, out, err = cli(m, ["check", "--file", avec, "--column", "Text"])
+        rc, out, err = cli(m, ["check", "--file", avec] + col_args)
         check("CSV reel (%s) : une U+00A0 entre deux mots est nommee mal placee" % libelle_reel,
               present and rc == 1 and "U+00A0 mal place" in out, (rc, out[:300]))
 

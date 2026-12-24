@@ -1223,8 +1223,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Espaces insecables devant les signes doubles (#134, P24-150)
-        # Condition d'execution : std-lib seule, OFFLINE, aucun artefact, aucun reseau, aucune base. Les CSV de Regles sont lus dans le checkout (toujours presents) ; l'outil ne lit que le depot et n'ecrit rien.
-        # Banc hors ligne de tools/test_134-p24-150-espaces-insecables.py : 76 controles et 36 mutants joues (mesure Windows du 24/12, Python 3.13.16 sur le poste). Chaque mutant est joue sur une COPIE en memoire de l'outil, jamais sur le fichier du depot. Un mutant n est credite tue que par un controle VERT sur l outil sain : un controle deja rouge chez le sain ne distingue pas le mutant du sain (regle appliquee, deux faux zero mutants reveles par elle).
+        # Condition d'execution : std-lib seule, OFFLINE, aucun artefact, aucun reseau, aucune base. Les CSV de Regles et des Vertus sont lus dans le checkout (toujours presents) ; l'outil ne lit que le depot et n'ecrit rien.
+        # Banc hors ligne de tools/test_134-p24-150-espaces-insecables.py : 81 controles et 36 mutants joues (mesure Windows du 24/12, Python 3.13.16 sur le poste ; 76 controles avant l'extension aux Vertus). Chaque mutant est joue sur une COPIE en memoire de l'outil, jamais sur le fichier du depot. Un mutant n est credite tue que par un controle VERT sur l outil sain : un controle deja rouge chez le sain ne distingue pas le mutant du sain (regle appliquee, deux faux zero mutants reveles par elle).
         # Le controle permanent est le fichier lui-meme : une espace ordinaire devant un signe double, une espace ordinaire apres un guillemet ouvrant, ou une U+00A0 mal placee sont nommes un par un (code 1) ; l espace change, aucun mot ne bouge (commande prove).
         # Commande de la fiche docs/quality/134-p24-150-espaces-insecables-2026-12-24.md : -X utf8 (sortie en UTF-8 quel que soit l hote), -I (mode isole).
         run: |
@@ -1250,10 +1250,11 @@ jobs:
           test "${BASH_REMATCH[5]}" -eq 0
 
       - name: Espaces insecables, controle permanent (#134, P24-150)
-        # La porte elle-meme, hors banc : check doit rendre 0 (conforme) sur la colonne francaise des deux CSV de Regles. 1 = au moins un ecart nomme, 2 = refus nomme (fichier illisible, colonne absente, lecture differente de la reference) : jamais lus comme un vert.
+        # La porte elle-meme, hors banc : check doit rendre 0 (conforme) sur la colonne francaise des deux CSV de Regles (Text) et sur les trois colonnes francaises du CSV des Vertus (title_fr, description_fr, remark_fr). 1 = au moins un ecart nomme, 2 = refus nomme (fichier illisible, colonne absente, lecture differente de la reference) : jamais lus comme un vert.
         run: |
           python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Rules/Argumentum Rules - Cards.csv" --column Text
           python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Rules/Argumentum Rules - Cards Print and Play.csv" --column Text
+          python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" --column title_fr --column description_fr --column remark_fr
 
 # --- slots 88-8b ---
 # --- slots 8c-8f ---
