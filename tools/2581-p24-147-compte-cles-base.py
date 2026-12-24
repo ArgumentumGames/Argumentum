@@ -35,7 +35,15 @@ P23-69 (`tools/2457-p23-69-app60-schema.py`) : un point-virgule, un commentaire,
 un mot-cle reserve hors du vocabulaire de lecture, un caractere hors grammaire :
 refuses, avec la raison. La porte des colonnes refuse d'imprimer une requete dont
 une colonne requise n'est pas dans le rowset des colonnes, et NOMME la colonne
-manquante ; elle ne se rabat jamais sur un autre nommage.
+manquante ; elle ne se rabat jamais sur un autre nommage. Le releve des colonnes
+est filtre au schema par defaut de l'operateur et a `dbo` (`TABLE_SCHEMA IN
+(SCHEMA_NAME(), 'dbo')`) : un tableau homonyme d'un autre schema n'entre pas.
+
+LE COMPTAGE DES CLES DISTINCTES est fait en Python sur le texte lu (`str(val)`),
+donc SENSIBLE A LA CASSE ET AUX ESPACES DE FIN. Un `COUNT(DISTINCT ...)` joue
+sur SQL Server sous la collation par defaut du serveur (souvent insensible a la
+casse) peut rendre un autre nombre : la valeur de reference se prend sur le meme
+pied que ce releve, pas sur l'autre.
 
 L'ECART ATTENDU : une meme cle est portee par les variantes de langue d'une meme
 rangee du CSV (huit langues). Une cle portee par PLUS d'entites que `--langs`
@@ -47,9 +55,11 @@ SQLite en memoire construite ici (le T-SQL lui-meme n'est pas execute : aucun SQ
 Server n'est joignable hors ligne). Les mutants de l'outil sont joues par
 `tools/test_2581-p24-147-compte-cles-base.py`, qui mute une COPIE du fichier.
 
-Codes de sortie : `sql` 0 (imprime), 2 (refus nomme) ; `report` 0 (aucun ecart),
-1 (au moins un ecart nomme), 2 (entree manquante ou illisible) ; `--self-test` 0
-(tous les controles verts), 1 (un rouge).
+Codes de sortie : `sql` 0 (imprime), 2 (refus nomme, y compris colonnes-json
+illisible) ; `report` 0 (aucun ecart), 1 (au moins un ecart nomme), 2 (entree
+manquante ou illisible, `--attendu` mal forme ou nom de type inconnu) ;
+`--self-test` 0 (tous les controles verts), 1 (un rouge), 2 (outil incomplet :
+garde P23-69 absente ou illisible).
 """
 import argparse
 import collections
@@ -95,8 +105,8 @@ REQUIRED = {
     'types': {'TsDynDataContentType': ('ContentTypeId', 'Name', 'StaticName', 'AppId', 'TransDeletedId'),
               'TsDynDataEntity': ('EntityId', 'ContentTypeId', 'AppId', 'TransDeletedId')},
     'attributes': {'TsDynDataContentType': ('ContentTypeId', 'Name', 'AppId', 'TransDeletedId'),
-                   'TsDynDataAttribute': ('AttributeId', 'StaticName', 'Type', 'ContentTypeId',
-                                          'TransDeletedId')},
+                   'TsDynDataAttribute': ('AttributeId', 'StaticName', 'Type', 'SortOrder',
+                                          'ContentTypeId', 'TransDeletedId')},
 }
 for _type, _field in TYPES_CLES:
     REQUIRED['cles-' + slug(_type)] = REQUIRED['columns']
@@ -106,18 +116,44 @@ class Refusal(Exception):
     """Refus nomme : sortie 2 de main(), rien n'est ecrit."""
 
 
+# La note qui accompagne le rapport : le compte des cles distinctes est fait en
+# Python, sur le texte lu. Elle est dans la SORTIE, pas seulement dans l'en-tete
+# de l'outil : c'est l'operateur qui lit le rapport qui doit savoir que son
+# comparaison a une reference qui n'est pas celle d'un COUNT(DISTINCT ...) SQL.
+NOTE_CASSE = ('NB : cles distinctes comptees en Python sur le texte lu, donc sensibles a la casse '
+              'et aux espaces de fin ; un COUNT(DISTINCT ...) joue sur SQL Server (collation souvent '
+              'insensible a la casse) peut rendre un autre nombre.')
+
+
 # --------------------------------------------------------- garde « SELECT nu » P23-69
 _LECTEUR = None
+
+
+def charger_garde(chemin):
+    """La garde de P23-69, chargee depuis son fichier : une seule source. Son
+    absence ou son illisibilite est un REFUS NOMME (code 2), jamais un traceback
+    qui sortirait 1 — le code d'un controle rouge — alors qu'aucun controle n'a
+    tourne."""
+    chemin = pathlib.Path(chemin)
+    if not chemin.is_file():
+        raise Refusal("garde P23-69 absente : %s (l'outil doit rester a cote de %s)"
+                      % (chemin, LECTEUR_P2369))
+    spec = importlib.util.spec_from_file_location("lecteur_p2369", str(chemin))
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception as exc:                                  # noqa: BLE001 - nomme le refus
+        raise Refusal("garde P23-69 illisible : %s (%s: %s)" % (chemin, type(exc).__name__, exc))
+    if not callable(getattr(module, 'single_statement_problem', None)):
+        raise Refusal("garde P23-69 incomplete : %s ne porte pas single_statement_problem" % chemin)
+    return module
 
 
 def lecteur():
     """La garde de P23-69, chargee depuis son fichier : une seule source."""
     global _LECTEUR
     if _LECTEUR is None:
-        spec = importlib.util.spec_from_file_location("lecteur_p2369", str(ICI / LECTEUR_P2369))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        _LECTEUR = module
+        _LECTEUR = charger_garde(ICI / LECTEUR_P2369)
     return _LECTEUR
 
 
@@ -145,6 +181,7 @@ def query_columns(dialect="tsql"):
         "       ORDINAL_POSITION AS ordinal, IS_NULLABLE AS is_nullable\n"
         "FROM INFORMATION_SCHEMA.COLUMNS\n"
         "WHERE TABLE_NAME IN (%s)\n"
+        "  AND TABLE_SCHEMA IN (SCHEMA_NAME(), 'dbo')\n"
         "ORDER BY TABLE_NAME, ORDINAL_POSITION" % names)
 
 
@@ -192,6 +229,24 @@ def query_cles(type_name, field, app=APP_ID):
 def noms_requetes():
     """Les noms de requetes, dans l'ordre d'emission."""
     return ['columns', 'types', 'attributes'] + ['cles-' + slug(t) for t, _ in TYPES_CLES]
+
+
+# L'alias sous lequel chaque requete lit chaque table EAV : ce que la requete lit
+# sous cet alias doit etre dans REQUIRED[nom][table], sinon la porte des colonnes
+# laisse passer une requete qu'un rowset incomplet fera echouer cote serveur.
+ALIAS_TABLES = {
+    'types': {'ct': 'TsDynDataContentType', 'e': 'TsDynDataEntity'},
+    'attributes': {'ct': 'TsDynDataContentType', 'a': 'TsDynDataAttribute'},
+}
+for _type, _field in TYPES_CLES:
+    ALIAS_TABLES['cles-' + slug(_type)] = {
+        'ct': 'TsDynDataContentType', 'e': 'TsDynDataEntity',
+        'a': 'TsDynDataAttribute', 'v': 'TsDynDataValue'}
+
+
+def colonnes_lues(sql, alias):
+    """Les colonnes que `sql` lit sous `alias` (`a.X`, `ct.Y`...)."""
+    return set(re.findall(r'\b%s\.([A-Za-z_][A-Za-z_0-9]*)' % re.escape(alias), sql))
 
 
 # ------------------------------------------------------------------- portes et emission
@@ -244,26 +299,56 @@ def emit(only, seen, dialect="tsql"):
 
 # ------------------------------------------------------------------------- report
 
-def read_jsonl(path):
+def decoder(octets, nom):
+    """Le texte d'un rowset : de l'UTF-8 (un BOM UTF-8 en tete est tolerate).
+    Tout autre encodage est un REFUS NOMME : `Out-File` et `>` de PowerShell 5.1
+    ecrivent en UTF-16, et rien n'est alors lu en silence."""
+    try:
+        return octets.decode('utf-8-sig')
+    except UnicodeDecodeError as exc:
+        raise Refusal("%s : le fichier n'est pas de l'UTF-8 (%s) ; un rowset ecrit par "
+                      "Out-File ou `>` de PowerShell 5.1 est en UTF-16 : le re-ecrire "
+                      "en UTF-8" % (nom, exc))
+
+
+def lignes_json(texte, nom):
+    """Chaque ligne non vide est un OBJET JSON. Une ligne qui n'en est pas un
+    (`null`, une chaine, un nombre, un tableau) est refusee ici, nommee : sinon
+    elle sort plus tard en `AttributeError`, c'est-a-dire en code 1 — le code
+    d'un ecart nomme — alors qu'aucun compte n'a ete rendu."""
     rows = []
-    with path.open(encoding='utf-8') as fh:
-        for n, line in enumerate(fh, 1):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rows.append(json.loads(line))
-            except ValueError as exc:
-                raise Refusal('%s:%d : JSON invalide (%s)' % (path, n, exc))
+    for n, line in enumerate(texte.splitlines(), 1):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError as exc:
+            raise Refusal('%s:%d : JSON invalide (%s)' % (nom, n, exc))
+        if not isinstance(obj, dict):
+            raise Refusal("%s:%d : la ligne n'est pas un objet JSON (lu : %s)"
+                          % (nom, n, type(obj).__name__))
+        rows.append(obj)
     return rows
 
 
+def read_jsonl(path):
+    """Un rowset enregistre, une ligne JSON par ligne d'un rowset."""
+    return lignes_json(decoder(path.read_bytes(), path), path)
+
+
+def types_vivants(types_rows, nom):
+    """Les types VIVANTS portant ce nom affiche, dans l'ordre du rowset. Un type
+    supprime ne compte pas."""
+    return [t for t in types_rows
+            if (t.get('type_name') or '') == nom and not t.get('deleted_id')]
+
+
 def type_vivant(types_rows, nom):
-    """Le type vivant portant ce nom affiche, ou None. Un type supprime ne compte pas."""
-    for t in types_rows:
-        if (t.get('type_name') or '') == nom and not t.get('deleted_id'):
-            return t
-    return None
+    """Le type vivant portant ce nom affiche, ou None ; None aussi si le nom est
+    porte par plusieurs types vivants (voir `compte_type`)."""
+    vivants = types_vivants(types_rows, nom)
+    return vivants[0] if len(vivants) == 1 else None
 
 
 def champs_vivants(attributes_rows, type_id):
@@ -282,7 +367,22 @@ def compte_type(type_name, field, types_rows, attributes_rows, keys_rows, langs,
     partiel) est DISTINTE d'une entite sans cle : elle rend le compte non
     interpretable."""
     ecarts = []
-    t = type_vivant(types_rows, type_name)
+    vivants = types_vivants(types_rows, type_name)
+    if len(vivants) > 1:
+        # Deux types VIVANTS portent ce nom affiche. La requete des cles joint sur
+        # `ct.Name` : elle lit les entites des DEUX, alors qu'un seul serait
+        # compte ici — d'ou une fausse alerte de releve partiel. Le compte n'a pas
+        # d'objet tant que l'operateur n'a pas resolu l'homonymie : il est nomme.
+        ids = ', '.join(str(v.get('type_id')) for v in vivants)
+        return {'type': type_name, 'champ': field, 'statut': 'TYPE AMBIGU : %d types vivants portent ce nom'
+                % len(vivants),
+                'ecarts': ['homonymes : %d types vivants de l\'app %d portent le nom «%s» (type_id %s) ; '
+                           'la requete des cles les lit tous et le compte n\'a pas d\'objet tant '
+                           'que l\'homonymie n\'est pas resolue'
+                           % (len(vivants), APP_ID, type_name, ids)],
+                'entites': 0, 'avec_cle': 0, 'absentes': 0, 'vides': 0, 'multi': 0, 'distinctes': 0,
+                'clefs': {}, 'max_par_cle': 0, 'repartition': {}, 'cles_partagees': {}}
+    t = vivants[0] if vivants else None
     if t is None:
         # Le type n'est pas dans le releve : soit il n'existe pas encore en base
         # (W2-70 doit creer `Virtue`), soit il porte un autre nom. Le compte est
@@ -391,9 +491,21 @@ def charger(dossier):
     return sets
 
 
+def valider_attendus(attendus):
+    """Un `--attendu` dont le nom n'est pas un type de `TYPES_CLES` est REFUSE
+    (sortie 2) : sans ce controle, `rapport` le chercherait en vain et
+    l'ignorerait en silence — code 0, comme si l'attente etait tenue."""
+    connus = [t for t, _f in TYPES_CLES]
+    inconnus = [n for n in (attendus or {}) if n not in connus]
+    if inconnus:
+        raise Refusal("--attendu : type inconnu %s (types connus : %s)"
+                      % (", ".join("«%s»" % n for n in sorted(inconnus)), ", ".join(connus)))
+
+
 def rapport(sets, langs=8, attendus=None):
     """Le document du compte, et son code de sortie."""
     attendus = attendus or {}
+    valider_attendus(attendus)
     lignes = []
     ecarts = []
     for type_name, field in TYPES_CLES:
@@ -404,6 +516,7 @@ def rapport(sets, langs=8, attendus=None):
 
     out = []
     out.append('== compte des cles en base (app %d, %d langue(s) par rangee) ==' % (APP_ID, langs))
+    out.append(NOTE_CASSE)
     for c in lignes:
         out.append('')
         out.append('-- %s (champ «%s») : %s' % (c['type'], c['champ'], c['statut']))
@@ -647,6 +760,133 @@ def self_test():
     check('porte des colonnes : une colonne manquante est refusee et nommee',
           refuse and 'Value' in msg, msg)
 
+    # 9b. la porte des colonnes tient pour CHAQUE colonne requise, une par une :
+    #     amputee de l'une d'elles, la requete n'est pas emise et la colonne
+    #     absente est NOMMEE. Une colonne lue par une requete mais oubliee de
+    #     cette liste passait la porte : c'est SQL Server qui s'en apercevait,
+    #     en « Invalid column name », hors du contrat de la fiche.
+    rates = []
+    essais = 0
+    for nom_q in ('columns', 'types', 'attributes', 'cles-fallacy'):
+        for table, cols in sorted(REQUIRED[nom_q].items()):
+            for c in cols:
+                essais += 1
+                vue = {k: set(v) for k, v in seen.items()}
+                vue.setdefault(table, set()).discard(c)
+                try:
+                    emit(nom_q, vue, 'sqlite')
+                    rates.append('%s : %s.%s passe' % (nom_q, table, c))
+                except Refusal as exc:
+                    if '%s.%s' % (table, c) not in str(exc):
+                        rates.append('%s : %s.%s refusee sans etre nommee' % (nom_q, table, c))
+    check('porte des colonnes : chaque colonne requise amputee est refusee ET nommee (%d essais)' % essais,
+          not rates, rates[:6])
+
+    # 9c. aucune requete ne lit une colonne que sa liste de colonnes requises ne
+    #     nomme pas : l'invariant qui rend la porte etinche.
+    hors_liste = []
+    for nom_q, alias in sorted(ALIAS_TABLES.items()):
+        sql = emit(nom_q, seen, 'sqlite')[0][1]
+        for al, table in sorted(alias.items()):
+            for c in sorted(colonnes_lues(sql, al) - set(REQUIRED[nom_q][table])):
+                hors_liste.append('%s : %s.%s' % (nom_q, table, c))
+    check('aucune requete ne lit une colonne absente de sa liste de colonnes requises',
+          not hors_liste, hors_liste[:6])
+
+    # 9d. le releve des colonnes est filtre au schema : un tableau homonyme d'un
+    #     autre schema n'entre pas dans le rowset.
+    check('requete des colonnes : filtre au schema (SCHEMA_NAME() et dbo)',
+          "TABLE_SCHEMA IN (SCHEMA_NAME(), 'dbo')" in query_columns('tsql')
+          and lecteur().single_statement_problem(query_columns('tsql')) is None, query_columns('tsql'))
+
+    # 9e. un --attendu dont le nom de type est inconnu est REFUSE, pas ignore
+    refuse, msg = False, ''
+    try:
+        rapport(sain, langs=8, attendus={'Falacy': 99})
+    except Refusal as exc:
+        refuse, msg = True, str(exc)
+    check('--attendu sur un type inconnu : refuse et nomme, pas ignore en silence',
+          refuse and 'Falacy' in msg and 'Fallacy' in msg, msg)
+
+    # 9f. un rowset illisible est un REFUS NOMME (code 2), jamais un traceback
+    #     qui sortirait 1 — le code d'un ecart nomme — alors qu'aucun compte
+    #     n'a ete rendu.
+    for libelle, texte in (('nulle', 'null\n'), ('une chaine', '"abc"\n'),
+                           ('un nombre', '42\n'), ('un tableau', '[1,2]\n')):
+        refuse, msg = False, ''
+        try:
+            lignes_json(texte, '<rowset>')
+        except Refusal as exc:
+            refuse, msg = True, str(exc)
+        check('rowset : une ligne qui est %s est un refus nomme' % libelle,
+              refuse and 'objet JSON' in msg and '<rowset>:1' in msg, msg)
+    refuse, msg = False, ''
+    try:
+        decoder('{"a": 1}\n'.encode('utf-16'), '<rowset>')     # ce qu'ecrit Out-File (BOM)
+    except Refusal as exc:
+        refuse, msg = True, str(exc)
+    check('rowset : un fichier UTF-16 (Out-File, > de PowerShell 5.1) est un refus nomme',
+          refuse and 'UTF-8' in msg, msg)
+    check('rowset : un UTF-8 avec BOM est lu (Set-Content -Encoding UTF8 de PowerShell 5.1)',
+          decoder(b'\xef\xbb\xbf{"a": 1}\n', '<rowset>') == '{"a": 1}\n')
+    check('rowset temoin : des lignes valides sont lues',
+          lignes_json('{"a": 1}\r\n\n{"a": 2}\n', '<rowset>') == [{'a': 1}, {'a': 2}])
+
+    # 9g. la garde P23-69 absente est un refus nomme, pas un traceback. Le nom du
+    #     fichier temoin ne contient pas « absente » : sinon un mutant qui
+    #     remplacerait le refus « absente » par « illisible » passerait pour
+    #     correct, et le banc ne verrait plus la difference.
+    refuse, msg = False, ''
+    try:
+        charger_garde(ICI / 'garde-p23-69-temoin-inconnu.py')
+    except Refusal as exc:
+        refuse, msg = True, str(exc)
+    check('garde P23-69 absente : refus nomme (pas un traceback)', refuse and 'absente' in msg, msg)
+
+    # 9h. deux types VIVANTS homonymes : nommes, sans fausse alerte de releve
+    #     partiel (la requete des cles joint sur `ct.Name` : elle les lit tous).
+    homonymes = list(sain['types']) + [
+        {'type_id': 377, 'type_name': 'Fallacy', 'static_name': 'fallacy2',
+         'deleted_id': None, 'entities': 2}]
+    homonymes_attr = list(sain['attributes']) + [
+        {'type_id': 377, 'type_name': 'Fallacy', 'attribute_id': 15, 'attribute_name': 'Pk',
+         'attribute_type': 'String', 'sort_order': 1, 'deleted_id': None}]
+    homonymes_cles = list(sain['cles-fallacy']) + [
+        {'type_name': 'Fallacy', 'entity_id': 11, 'value_id': 3, 'key_value': '77'},
+        {'type_name': 'Fallacy', 'entity_id': 12, 'value_id': 4, 'key_value': '77'}]
+    ch = compte_type('Fallacy', 'Pk', homonymes, homonymes_attr, homonymes_cles, langs=8, attendu=None)
+    check('deux types vivants homonymes : nommes (TYPE AMBIGU), sans fausse alerte de releve partiel',
+          ch['statut'].startswith('TYPE AMBIGU')
+          and any('homonymes' in e and '376' in e and '377' in e for e in ch['ecarts'])
+          and not any('PARTIEL' in e for e in ch['ecarts']), (ch['statut'], ch['ecarts']))
+    cs = compte_type('Fallacy', 'Pk',
+                     list(sain['types']) + [dict(homonymes[-1], deleted_id=5)],
+                     sain['attributes'], sain['cles-fallacy'], langs=8, attendu=None)
+    check('temoin : un homonyme SUPPRIME ne rend pas le type ambigu', cs['statut'] == 'ok',
+          (cs['statut'], cs['ecarts']))
+
+    # 9i. la note sur la casse des cles distinctes est dans la SORTIE du rapport :
+    #     c'est l'operateur qui lit le rapport qui doit savoir que le compte est
+    #     fait en Python, pas par un COUNT(DISTINCT ...) de SQL Server.
+    check('rapport : la note sur le comptage des cles distinctes est dans la sortie',
+          NOTE_CASSE in texte_sain and 'COUNT(DISTINCT' in texte_sain, texte_sain[:160])
+
+    # 4c. la BORNE du seuil : une cle portee par exactement `langs` entites est
+    #     une variante de langue, pas une collision ; a `langs` + 1, c'est une
+    #     collision nommee. Sans ce controle, le mutant `>` -> `>=` passait.
+    huit_types = [dict(x, entities=8) if x.get('type_id') == 376 else x for x in sain['types']]
+    huit = [{'type_name': 'Fallacy', 'entity_id': i, 'value_id': i, 'key_value': '88'}
+            for i in range(1, 9)]
+    cb = compte_type('Fallacy', 'Pk', huit_types, sain['attributes'], huit, langs=8, attendu=1)
+    check("seuil : une cle portee par exactement `langs` entites n'est PAS une collision",
+          cb['statut'] == 'ok' and not cb['ecarts'], cb['ecarts'])
+    neuf = huit + [{'type_name': 'Fallacy', 'entity_id': 9, 'value_id': 9, 'key_value': '88'}]
+    cb1 = compte_type('Fallacy', 'Pk',
+                      [dict(x, entities=9) if x.get('type_id') == 376 else x for x in sain['types']],
+                      sain['attributes'], neuf, langs=8, attendu=1)
+    check('seuil : une cle portee par `langs` + 1 entites EST une collision nommee',
+          any('au-dela des variantes' in e for e in cb1['ecarts']), cb1['ecarts'])
+
     # 10. la garde des instructions refuse un DML derriere le SELECT
     check('garde des instructions : un DML derriere le SELECT est refuse',
           lecteur().single_statement_problem(query_cles('Fallacy', 'Pk') + '; UPDATE t SET a = 1')
@@ -681,7 +921,13 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     if args.self_test:
-        return self_test()
+        try:
+            return self_test()
+        except Refusal as exc:
+            # Outil incomplet (garde P23-69 absente ou illisible) : aucun controle
+            # n'a tourne, donc pas de code 1 — qui veut dire « un controle rouge ».
+            print('REFUS: %s' % exc, file=sys.stderr)
+            return 2
 
     if args.cmd == 'sql':
         try:
@@ -698,6 +944,9 @@ def main(argv=None):
             rows = read_jsonl(pathlib.Path(args.columns_json))
             emitted = emit(args.only, columns_by_table(rows), args.dialect)
         except Refusal as exc:
+            print('REFUS: %s' % exc, file=sys.stderr)
+            return 2
+        except OSError as exc:
             print('REFUS: %s' % exc, file=sys.stderr)
             return 2
         for name, sql in emitted:
@@ -726,6 +975,11 @@ def main(argv=None):
             except ValueError:
                 print('REFUS: --attendu attend un nombre, lu «%s»' % value, file=sys.stderr)
                 return 2
+        try:
+            valider_attendus(attendus)
+        except Refusal as exc:
+            print('REFUS: %s' % exc, file=sys.stderr)
+            return 2
         texte, code = rapport(sets, langs=args.langs, attendus=attendus)
         print(texte)
         return code

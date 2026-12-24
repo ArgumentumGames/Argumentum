@@ -31,12 +31,14 @@ def mutant(nom, aiguille, remplacement, n=1):
     MUT[nom] = (aiguille, remplacement, n)
 
 
-def instrument(src):
+def instrument(src, ou=None):
     """Le fichier, execute dans son propre module (le mutant n'est jamais ecrit sur
-    le disque)."""
+    le disque). `ou` permet de faire croire a l'outil qu'il est seul dans un
+    dossier : la garde de P23-69 devient introuvable, ce qui doit etre un refus
+    nomme et non un traceback."""
     m = types.ModuleType("compte_cles_2581")
-    m.__file__ = OUTIL
-    exec(compile(src, OUTIL, "exec"), m.__dict__)
+    m.__file__ = ou or OUTIL
+    exec(compile(src, m.__file__, "exec"), m.__dict__)
     return m
 
 
@@ -79,6 +81,21 @@ mutant("type-absent-ignore", "    if t is None:", "    if False:")
 mutant("dml-derriere-le-select", "ORDER BY e.EntityId\"", "ORDER BY e.EntityId; UPDATE TsDynDataValue SET Value = NULL\"")
 mutant("attendu-ignore", "    if attendu is not None and distinctes != attendu:",
        "    if False:")
+# --- mutants de la revue structurelle du 23/12 (0 P1 / 3 P2 / 3 P3) -------
+mutant("attendu-type-inconnu-ignore", "    if inconnus:", "    if False:")
+mutant("seuil-collision-inclusif", "if len(v) > langs}", "if len(v) >= langs}")
+mutant("sortorder-non-requise",
+       "'TsDynDataAttribute': ('AttributeId', 'StaticName', 'Type', 'SortOrder',\n"
+       "                                          'ContentTypeId', 'TransDeletedId')},",
+       "'TsDynDataAttribute': ('AttributeId', 'StaticName', 'Type',\n"
+       "                                          'ContentTypeId', 'TransDeletedId')},")
+mutant("porte-colonnes-muette", "                missing.append('%s.%s' % (table, c))", "                pass")
+mutant("ligne-non-objet-toleree", "        if not isinstance(obj, dict):", "        if False:")
+mutant("non-utf8-tolere", "    except UnicodeDecodeError as exc:", "    except LookupError as exc:")
+mutant("garde-absente-silencieuse", "    if not chemin.is_file():", "    if False:")
+mutant("homonymes-ignores", "    if len(vivants) > 1:", "    if False:")
+mutant("schema-non-filtre", "  AND TABLE_SCHEMA IN (SCHEMA_NAME(), 'dbo')\\n", "")
+mutant("note-casse-absente", "    out.append(NOTE_CASSE)", "    pass")
 
 
 def main():
@@ -116,6 +133,26 @@ def main():
     rc, out, err = cli(sain, ['report', '--dir', os.path.join(ICI, 'dossier-inexistant')])
     check('CLI report sur un dossier absent : code 2, refus nomme',
           rc == 2 and 'REFUS' in err, (rc, err[:120]))
+
+    # l'outil SEUL dans son dossier : la garde de P23-69 est introuvable. Cela
+    # doit etre un refus nomme (code 2), jamais un traceback qui sortirait 1 —
+    # le code d'un controle rouge, alors qu'aucun controle n'a tourne.
+    seul = instrument(SRC, os.path.join(ICI, 'dossier-sans-garde', os.path.basename(OUTIL)))
+    rc, out, err = cli(seul, ['--self-test'])
+    check('outil sans la garde P23-69 : refus nomme (code 2), pas un traceback',
+          rc == 2 and 'REFUS' in err and 'Traceback' not in err, (rc, err[:160]))
+    rc, out, err = cli(seul, ['sql', '--only', 'columns'])
+    check('outil sans la garde P23-69 : sql --only columns refuse en nommant la garde',
+          rc == 2 and 'REFUS' in err and 'P23-69' in err, (rc, err[:160]))
+
+    # un --attendu dont le nom de type est inconnu : refuse, pas ignore en silence
+    refuse, msg = False, ''
+    try:
+        sain.valider_attendus({'Falacy': 99})
+    except sain.Refusal as exc:
+        refuse, msg = True, str(exc)
+    check('--attendu sur un type inconnu : refus nomme (le type est nomme)',
+          refuse and 'Falacy' in msg and 'Fallacy' in msg, msg[:160])
 
     failed = [c for c in checks if not c[1]]
     for label, ok, detail in checks:
