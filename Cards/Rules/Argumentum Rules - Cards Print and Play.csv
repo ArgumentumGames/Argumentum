@@ -8,7 +8,7 @@ RulesPP_01,"# Argumentum
 ## La escuela de los mentirosos","# Argumentum
 ## 说谎者学校","# Argumentum
 ## مدرسهٔ دروغ‌پردازان"
-RulesPP_02,"*Règles du jeu : de 3 à 10 joueurs*
+RulesPP_02,"*Règles du jeu : de 3 à 10 joueurs*
 
 ## Matériel
 
@@ -117,7 +117,7 @@ RulesPP_03,"## Installation
 
 Selon le nombre de joueurs et le niveau de difficulté souhaité, vous constituez la pioche des cartes d’arguments fallacieux en ajoutant les niveaux indiqués en bas à droite des cartes, par ordre croissant. Il en faut au minimum 7 × le nombre de joueurs.
 
-Vous choisissez la durée de la partie. Celle-ci comprend une succession de manches d’environ 7 minutes. À l’issue du temps imparti, vous terminez la manche en cours : le joueur qui a le plus de points remporte la partie. Mélangez les cartes d’arguments fallacieux, ainsi que les cartes scénario.
+Vous choisissez la durée de la partie. Celle-ci comprend une succession de manches d’environ 7 minutes. À l’issue du temps imparti, vous terminez la manche en cours : le joueur qui a le plus de points remporte la partie. Mélangez les cartes d’arguments fallacieux, ainsi que les cartes scénario.
 
 Constituez 2 pioches de cartes scénario et placez-les au milieu de la table. Distribuez à chaque joueur 5 cartes d’arguments fallacieux, qu’il garde pour lui. Le reste des cartes constitue la réserve.
 
@@ -319,7 +319,7 @@ RulesPP_05,"### 4. Le jury
 
 Tous les joueurs, sauf le baratineur, constituent le jury, piocheur compris. À la fin de la saynète, chaque juré choisit, parmi ses propres cartes, celle qui se rapproche le plus de l’argumentation entendue et la pose face cachée avec celle du baratineur. À 3 ou 4 joueurs, les jurés choisissent 2 cartes.
 
-Le baratineur ramasse les cartes, les mélange et les révèle au milieu de la table. Les jurés prennent connaissance des cartes révélées ; un juré peut les lire à haute voix. Chaque juré lève le doigt pour signaler qu’il est prêt à voter.
+Le baratineur ramasse les cartes, les mélange et les révèle au milieu de la table. Les jurés prennent connaissance des cartes révélées ; un juré peut les lire à haute voix. Chaque juré lève le doigt pour signaler qu’il est prêt à voter.
 
 Quand le jury est prêt, sans concertation, chacun de ses membres désigne simultanément la carte qu’il pense avoir été jouée par le baratineur, en y posant son petit objet unique (ou, à défaut, son doigt).
 
@@ -422,7 +422,7 @@ En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜�
 در صورت تساوی (🥈👇👇≟🥈👇👇)، چرب‌زبان برنده می‌شود (✅🎭➜🎭🏆)، و اگر چرب‌زبان در میان افرادِ مساوی نباشد (❌🎭)، داورانِ پررأی که کارتِ چرب‌زبان را درست تشخیص داده‌اند همگی برنده اعلام می‌شوند (✅👇🎭➜👇🏆). اگر هیچ‌یک از داورانِ مربوطه آن را درست تشخیص نداده باشند، چرب‌زبان برنده می‌شود (❌👇🎭➜🎭🏆)."
 RulesPP_06,"### 6. Les pioches
 
-Une fois le vainqueur désigné, les joueurs piochent dans la réserve un certain nombre de cartes :
+Une fois le vainqueur désigné, les joueurs piochent dans la réserve un certain nombre de cartes :
 
 * Le vainqueur de la manche ne pioche pas de nouvelle carte. (✅🏆➜❌0🎴)
 * Tous les autres joueurs piochent une carte (❌🏆➜✅1🎴), ou 2 cartes à 3 ou 4 joueurs.
@@ -431,13 +431,13 @@ Une fois le vainqueur désigné, les joueurs piochent dans la réserve un certai
 * Les cartes jouées sont remises dans la réserve.
 * Le voisin de gauche du vainqueur devient le piocheur de la manche suivante.
 
-## Variantes :
+## Variantes :
 
-* À 5 joueurs et plus, si la carte du baratineur est désignée par l’ensemble du jury, il ne remporte pas la manche ; chacun pioche une carte dans la réserve, à l’exception du baratineur.
-* Au cours de la saynète, n’importe quel membre du jury peut utiliser une carte de son jeu pour intervenir dans le rôle du piocheur. Si son intervention illustre bien sa carte, il en repioche une et sera désigné comme prochain piocheur ; sinon, il perd sa carte et la partie reprend son cours.
+* À 5 joueurs et plus, si la carte du baratineur est désignée par l’ensemble du jury, il ne remporte pas la manche ; chacun pioche une carte dans la réserve, à l’exception du baratineur.
+* Au cours de la saynète, n’importe quel membre du jury peut utiliser une carte de son jeu pour intervenir dans le rôle du piocheur. Si son intervention illustre bien sa carte, il en repioche une et sera désigné comme prochain piocheur ; sinon, il perd sa carte et la partie reprend son cours.
 * Le piocheur a le droit de désigner directement le baratineur de la manche.
 * Si le piocheur gagne, il gagne également la carte du baratineur.
-* Le baratineur peut poser plusieurs cartes. Autant de vainqueurs que le baratineur a posé de cartes sont déclarés, dans l’ordre du nombre de votes ; il peut ainsi remporter tout ou partie de ses cartes.
+* Le baratineur peut poser plusieurs cartes. Autant de vainqueurs que le baratineur a posé de cartes sont déclarés, dans l’ordre du nombre de votes ; il peut ainsi remporter tout ou partie de ses cartes.
 * Le vainqueur de la partie doit incarner le baratineur dans un ultime scénario où il doit mettre en jeu toutes les cartes qu’il a gagnées au cours de la partie.","### 6. The draws
 
 Once the winner has been designated, players draw a certain number of cards from the reserve:

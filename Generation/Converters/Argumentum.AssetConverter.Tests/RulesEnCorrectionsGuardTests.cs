@@ -43,7 +43,11 @@ namespace Argumentum.AssetConverter.Tests
 		/// </summary>
 		private static readonly (string Path, string Column, string Sha256, string Why)[] Fixed =
 		{
-			("Rules_13", "Text", "ccbe33dfadba74970aa234104663f7faf9cf6e1786c75dd405dfa98d2617b28d", "«Une sélection de 32 cartes» -> 28 : la contradiction interne 32/28 (GO owner 05/10)"),
+			// Rules_13 Text (fr) re-pinned with P24-150 (#134, 24/12, method of #2702): the one
+			// ordinary space before a double sign in this cell becomes U+00A0 — no word moved
+			// (tools/134-p24-150-espaces-insecables.py prove). Full-cell pin, re-derived from the
+			// corrected CSV in the same commit.
+			("Rules_13", "Text", "76efcfc743b3ae6fc964ea6343a7d7cdc9881e68769d14f907b7da6734cf394d", "«Une sélection de 32 cartes» -> 28 : la contradiction interne 32/28 (GO owner 05/10)"),
 			// Rules_13 en/pt/es re-pinned with the piocheur term swap (reader/leitor/lector ->
 			// drawer/comprador/robador, dispatch ai-01 22/10 17:17): the full-cell pin reddens on
 			// ANY byte change — re-derived from the corrected CSV in the same commit.

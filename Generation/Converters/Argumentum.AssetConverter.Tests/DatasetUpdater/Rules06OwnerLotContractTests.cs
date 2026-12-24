@@ -81,6 +81,16 @@ namespace Argumentum.AssetConverter.Tests.DatasetUpdater
 		private const string DrawMarkerBroken = "➜✅ 1🎴"; // space before 1 — pre-lot form on the two "+1" draw lines
 		private const string DrawMarkerFixed = "➜✅+1🎴";  // target form (ru already conformed)
 
+		/// <summary>
+		/// Une espace insecable (U+00A0, U+202F, U+2009) n'est pas une difference de mots.
+		/// La typographie se corrige sans question (#134, P24-150 : l'espace ordinaire devant
+		/// un signe double devient insecable) : cette garde compare le LOT decide par l'owner,
+		/// pas la maniere dont les espaces sont ecrits. Sans cette normalisation, le passage
+		/// a l'espace insecable fait rougir une garde qui n'a rien a dire du lot.
+		/// </summary>
+		private static string SansEspaceTypographique(string value) =>
+			value.Replace('\u00A0', ' ').Replace('\u202F', ' ').Replace('\u2009', ' ');
+
 		private static string RepoRoot() => TestRepoRoot.Find();
 
 		private static Dictionary<(string file, string pk), Dictionary<string, string>> LoadCells()
@@ -161,7 +171,7 @@ namespace Argumentum.AssetConverter.Tests.DatasetUpdater
 			var cells = LoadCells();
 			foreach (var ((file, pk), byLang) in cells)
 			{
-				var fr = byLang["fr"];
+				var fr = SansEspaceTypographique(byLang["fr"]);
 				fr.Should().Contain(NewFrSeveralCards,
 					"[{0}/{1}] the 1a sentence is the owner's decision text (c.6098939191)", file, pk);
 				fr.Should().Contain(NewFrUnanimityPrefix,
