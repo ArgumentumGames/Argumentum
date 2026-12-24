@@ -96,6 +96,7 @@ mutant("garde-absente-silencieuse", "    if not chemin.is_file():", "    if Fals
 mutant("homonymes-ignores", "    if len(vivants) > 1:", "    if False:")
 mutant("schema-non-filtre", "  AND TABLE_SCHEMA IN (SCHEMA_NAME(), 'dbo')\\n", "")
 mutant("note-casse-absente", "    out.append(NOTE_CASSE)", "    pass")
+mutant("utf-16-sans-bom-tolere", "    if '\\x00' in texte:", "    if False:")
 
 
 def main():

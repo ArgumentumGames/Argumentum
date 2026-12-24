@@ -304,11 +304,20 @@ def decoder(octets, nom):
     Tout autre encodage est un REFUS NOMME : `Out-File` et `>` de PowerShell 5.1
     ecrivent en UTF-16, et rien n'est alors lu en silence."""
     try:
-        return octets.decode('utf-8-sig')
+        texte = octets.decode('utf-8-sig')
     except UnicodeDecodeError as exc:
         raise Refusal("%s : le fichier n'est pas de l'UTF-8 (%s) ; un rowset ecrit par "
                       "Out-File ou `>` de PowerShell 5.1 est en UTF-16 : le re-ecrire "
                       "en UTF-8" % (nom, exc))
+    if '\x00' in texte:
+        # De l'UTF-16 SANS marque d'ordre se decode en UTF-8 « avec succes » : chaque
+        # caractere est suivi d'un octet nul. Sans ce controle le refus tombait plus
+        # loin, en « JSON invalide », et envoyait l'operateur chercher une erreur de
+        # JSON la ou le fichier est seulement dans un autre encodage.
+        raise Refusal("%s : le fichier contient %d octet(s) nul(s) : c'est un texte en UTF-16 "
+                      "sans marque d'ordre (Out-File ou `>` de PowerShell 5.1) ; le re-ecrire "
+                      "en UTF-8" % (nom, texte.count('\x00')))
+    return texte
 
 
 def lignes_json(texte, nom):
@@ -827,6 +836,13 @@ def self_test():
         refuse, msg = True, str(exc)
     check('rowset : un fichier UTF-16 (Out-File, > de PowerShell 5.1) est un refus nomme',
           refuse and 'UTF-8' in msg, msg)
+    refuse, msg = False, ''
+    try:
+        decoder('{"a": 1}\n'.encode('utf-16-le'), '<rowset>')   # UTF-16 SANS marque d'ordre
+    except Refusal as exc:
+        refuse, msg = True, str(exc)
+    check('rowset : un fichier UTF-16 SANS marque d ordre est un refus qui nomme l encodage',
+          refuse and 'nul' in msg and 'UTF-16' in msg and 'JSON' not in msg, msg)
     check('rowset : un UTF-8 avec BOM est lu (Set-Content -Encoding UTF8 de PowerShell 5.1)',
           decoder(b'\xef\xbb\xbf{"a": 1}\n', '<rowset>') == '{"a": 1}\n')
     check('rowset temoin : des lignes valides sont lues',
