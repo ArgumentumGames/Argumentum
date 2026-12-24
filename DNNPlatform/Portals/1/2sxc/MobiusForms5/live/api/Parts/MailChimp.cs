@@ -38,7 +38,7 @@ public class MailChimp : Custom.Hybrid.Code12
 
     var SenderName = (contactFormRequest.ContainsKey("SenderName") ? contactFormRequest["SenderName"].ToString() : "");
     var SenderLastName = (contactFormRequest.ContainsKey("SenderLastName") ? contactFormRequest["SenderLastName"].ToString() : "");
-    Log.Add("Name:" + SenderName + ", LastName:" + SenderLastName);
+    // 2026-12-24: the visitor's name is no longer written to the log (W2-83)
     var msg = SubscribeToMailChimp(App.Settings.MailchimpServer, App.Settings.MailchimpListId, App.Settings.MailchimpAPIKey, contactFormRequest["SenderMail"].ToString(), SenderName, SenderLastName);
     if (msg != "OK")
     {
@@ -63,7 +63,7 @@ public class MailChimp : Custom.Hybrid.Code12
     };
 
     // First check if user is already in list
-    var response = MailchimpRequest(subscriberUrl, "GET", "", apiKey);
+    var response = MailchimpRequest(subscriberUrl, "GET", "", apiKey, baseUrl);
     if (response.StatusCode == HttpStatusCode.OK)
     {
       var currentStatus = Convert.Json.To<dynamic>(response.Response).status;
@@ -72,11 +72,11 @@ public class MailChimp : Custom.Hybrid.Code12
       if (currentStatus == "subscribed") return "OK";
 
       // Update existing subscriber
-      return MailchimpRequest(subscriberUrl, "PUT", Convert.Json.ToJson(body), apiKey).StatusCode.ToString();
+      return MailchimpRequest(subscriberUrl, "PUT", Convert.Json.ToJson(body), apiKey, baseUrl).StatusCode.ToString();
     }
     else
     {
-      return MailchimpRequest(baseUrl, "POST", Convert.Json.ToJson(body), apiKey).StatusCode.ToString();
+      return MailchimpRequest(baseUrl, "POST", Convert.Json.ToJson(body), apiKey, baseUrl).StatusCode.ToString();
     }
   }
 
@@ -108,12 +108,14 @@ public class MailChimp : Custom.Hybrid.Code12
     }
   }
 
-  private MailchimpResponse MailchimpRequest(string url, string method, string body, string apiKey)
+  private MailchimpResponse MailchimpRequest(string url, string method, string body, string apiKey, string logUrl)
   {
-    var platformLogService = GetService<ILogService>();
+    // 2026-12-24: ISystemLogService replaces ILogService, absent from the 2sxc 22 graph (W2-83)
+    var platformLogService = GetService<ISystemLogService>();
 
     var logTimeStamp = DateTime.Now;
-    platformLogService.Add("Mailchimp controller", logTimeStamp + " - will send " + method + " request to " + url + " with body " + body);
+    // 2026-12-24: logs the method and the list address, never the body (W2-83)
+    platformLogService.Add("Mailchimp controller", logTimeStamp + " - will send " + method + " request to " + logUrl);
 
     String encodedApiKey = System.Convert.ToBase64String(System.Text.Encoding.GetEncoding("ISO-8859-1").GetBytes("anystring" + ":" + apiKey));
 
@@ -136,7 +138,8 @@ public class MailChimp : Custom.Hybrid.Code12
       StatusCode = responseMessage.StatusCode,
       Response = response
     };
-    platformLogService.Add("Mailchimp controller", logTimeStamp + " - got response: " + r.StatusCode + " with content " + r.Response);
+    // 2026-12-24: logs the status code only, the content carried the subscriber (W2-83)
+    platformLogService.Add("Mailchimp controller", logTimeStamp + " - got response: " + r.StatusCode);
     return r;
   }
 }
