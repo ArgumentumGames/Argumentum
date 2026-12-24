@@ -705,9 +705,17 @@ class Banc(unittest.TestCase):
                 self.assertEqual(wd.dossiers_sauvegarde(), [], libelle)
                 self.assertEqual(wd.ecritures, [], libelle)
             wd.acl_fn, wd.sddl_fn = None, None
+            # Le nom porte l'heure du geste, a la seconde : on l'encadre par une lecture avant et une
+            # apres. Une seule lecture, prise apres, rougissait des que la seconde changeait entre les deux.
+            nom_date = lambda: "w286-%s" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+            avant = nom_date()
             code, out = wd.apply("fallacies_fr.html")
+            apres = nom_date()
             self.assertEqual(code, 0, out)
-            self.assertEqual(wd.dossiers_sauvegarde(), ["w286-%s" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())])
+            dossiers = wd.dossiers_sauvegarde()
+            self.assertEqual(len(dossiers), 1, dossiers)
+            self.assertEqual(len(dossiers[0]), len(avant), dossiers)
+            self.assertTrue(avant <= dossiers[0] <= apres, "%s <= %s <= %s" % (avant, dossiers[0], apres))
 
     def test_apply_droits_non_lisibles(self):
         self.cas_apply_droits_non_lisibles(charger())
