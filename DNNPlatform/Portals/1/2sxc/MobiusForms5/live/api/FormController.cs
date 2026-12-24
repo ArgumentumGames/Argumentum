@@ -34,11 +34,18 @@ public class FormController : Custom.Hybrid.Api12
     // No entity in the workflow's content-type, no file, no mail, no reCAPTCHA call; the client gets a 400.
     if(regleAntiRobot != null) {
       AjouterContexte(contactFormRequest);
-      if(!contactFormRequest.ContainsKey("Title")) {
-        contactFormRequest.Add("Title", "Refus anti-robot (" + regleAntiRobot + ") " + DateTime.Now.ToString("s"));
-      }
-      contactFormRequest.Add("RawData", CreateRawDataEntry(contactFormRequest));
-      contactFormRequest.Add("RecaptchaScore", "refuse avant verification");
+      // W2-96, P2 : le score est note dans la ligne de protocole, mais le type servi
+      // SystemProtocol ne porte PAS d'attribut RecaptchaScore (mesure du 24/12 sur l'instance de
+      // production) : une cle racine serait ignoree par 2sxc et le score se perdrait. Il voyage
+      // donc dans RawData, que le type porte. La cle reste dans le dictionnaire : elle ne coute
+      // rien, et deviendrait un attribut le jour ou le type en gagnerait un.
+      contactFormRequest["RecaptchaScore"] = "refuse avant verification";
+      // le RawData est calcule APRES le score : il le contient, et il garde la demande entiere.
+      contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);
+      // Le titre du refus est IMPOSE : le code sait qu'il refuse. Un client qui envoie son propre
+      // Title ne doit pas pouvoir rendre la ligne de protocole indistinguable (P3 po-2024).
+      // Le titre du client, lui, reste dans le RawData, calcule juste avant.
+      contactFormRequest["Title"] = "Refus anti-robot (" + regleAntiRobot + ") " + DateTime.Now.ToString("s");
       Log.Add("anti-robot: submission refused (" + regleAntiRobot + "), before the recaptcha check");
       App.Data.Create("SystemProtocol", contactFormRequest);
       throw new HttpResponseException(System.Net.HttpStatusCode.BadRequest);
@@ -67,13 +74,15 @@ public class FormController : Custom.Hybrid.Api12
     // if you add fields to your content-type, just make sure they are
     // in the request with the correct name, they will be added automatically
     AjouterContexte(contactFormRequest);
+    // the score, for the protocol line only (W2-96): never a reason to refuse.
+    // Meme raison que sur le refus : le type servi ne porte pas d'attribut RecaptchaScore, donc
+    // le score voyage dans le RawData, calcule juste apres.
+    contactFormRequest["RecaptchaScore"] = scoreRecaptcha ?? "non verifie";
     // add raw-data, in case the content-type has a "RawData" field
-    contactFormRequest.Add("RawData", CreateRawDataEntry(contactFormRequest));
-    // the score, for the protocol line only (W2-96): never a reason to refuse
-    contactFormRequest.Add("RecaptchaScore", scoreRecaptcha ?? "non verifie");
+    contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);
     // add Title (if non given), in case the Content-Type would benefit of an automatic title
     var addTitle = !contactFormRequest.ContainsKey("Title");
-    if(addTitle) contactFormRequest.Add("Title", "Form " + DateTime.Now.ToString("s"));
+    if(addTitle) contactFormRequest["Title"] = "Form " + DateTime.Now.ToString("s");
 
     // Automatically full-save each request into a system-protocol content-type
     // This helps to debug or find submissions in case something wasn't configured right
@@ -82,7 +91,8 @@ public class FormController : Custom.Hybrid.Api12
 
     // Add guid to identify entity after saving (because we need to find it afterwards)
     var guid = Guid.NewGuid();
-    contactFormRequest.Add("EntityGuid", guid);
+    // Indexeur, pas Add : meme raison que dans AjouterContexte -- le client peut porter la cle.
+    contactFormRequest["EntityGuid"] = guid;
     // W2-96: the score belongs to the protocol line only. ContactSimple has no such attribute:
     // keeping it here would throw on create. Remove it BEFORE the workflow entity is saved.
     contactFormRequest.Remove("RecaptchaScore");
@@ -120,7 +130,7 @@ public class FormController : Custom.Hybrid.Api12
 
     // remove App informations from data-package
     // (RecaptchaScore is NOT listed here: it was already removed before App.Data.Create, since
-    // ContactSimple has no such attribute. The protocol line kept it; the e-mails never see it.)
+    // ContactSimple has no such attribute. The protocol line keeps it inside RawData; the e-mails never see it.)
     RemoveKeys(contactFormRequest, new string[] { "EntityGuid", "ModuleId",  "SenderIP", "Timestamp" });
 
     // sending Mails
@@ -141,15 +151,19 @@ public class FormController : Custom.Hybrid.Api12
   // Split out so the refusal can record its trace without reading the form configuration (W2-96).
   private void AjouterContexte(Dictionary<string,object> formRequest)
   {
-    formRequest.Add("Timestamp", DateTime.Now);
+    // Indexeur, pas Add : la demande vient du client, qui peut porter ces cles. Add leverait
+    // (ArgumentException) et transformerait un envoi en 500 au lieu de 400, en perdant la trace
+    // du refus (P3 po-2024). L'ecrasement est aussi la seule garantie qu'un client ne forge
+    // ni l'horodatage, ni l'IP, ni le module.
+    formRequest["Timestamp"] = DateTime.Now;
     // Add the SenderIP in case we need to track down abuse
     #if NETCOREAPP
-      formRequest.Add("SenderIP", Request.HttpContext.Connection.RemoteIpAddress?.ToString());
+      formRequest["SenderIP"] = Request.HttpContext.Connection.RemoteIpAddress?.ToString();
     #else
-      formRequest.Add("SenderIP", System.Web.HttpContext.Current.Request.UserHostAddress);
+      formRequest["SenderIP"] = System.Web.HttpContext.Current.Request.UserHostAddress;
     #endif
     // Add the ModuleId to assign each sent form to a specific module
-    formRequest.Add("ModuleId", CmsContext.Module.Id);
+    formRequest["ModuleId"] = CmsContext.Module.Id;
   }
 
   // User-Agent declared by the client (issue #2642)

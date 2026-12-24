@@ -144,8 +144,25 @@ namespace Newtonsoft.Json.Linq {
 public class DonneesFaux {
   public Dictionary<string, List<Dictionary<string, object>>> Enregistres = new Dictionary<string, List<Dictionary<string, object>>>();
   public IEnumerable<object> this[string type] { get { Banc.LectureWorkflow++; return new List<object> { Banc.Workflow }; } }
+  // Les attributs REELS du type servi, mesures le 24/12 sur l'instance de production
+  // (SystemProtocol, ContentTypeId 315) : Title, RawData, Technical, Timestamp, SenderIP,
+  // ModuleId. 2sxc 22.01 IGNORE les cles que le type ne porte pas : le controleur SERVI passe
+  // deja Subject, Message, SenderName, SenderMail et MailChimp -- qui ne sont pas des attributs --
+  // et les lignes de protocole s'ecrivent quand meme. Le factice le reproduit, sinon il laisse
+  // croire qu'une cle racine se persiste : c'est precisement ce qui a fait passer le P2 du
+  // 23/12 (contre-revue po-2024). Les types non mesures (ContactSimple) restent permissifs.
+  public static readonly Dictionary<string, string[]> AttributsParType = new Dictionary<string, string[]> {
+    { "SystemProtocol", new string[] { "Title", "RawData", "Technical", "Timestamp", "SenderIP", "ModuleId" } },
+  };
   public void Create(string type, Dictionary<string, object> champs) {
     var copie = new Dictionary<string, object>(champs, StringComparer.OrdinalIgnoreCase);
+    if (AttributsParType.ContainsKey(type)) {
+      var connus = AttributsParType[type];
+      var gardes = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+      foreach (var kv in copie) if (Array.IndexOf(connus, kv.Key) >= 0) gardes[kv.Key] = kv.Value;
+      Banc.ClefsIgnorees += copie.Count - gardes.Count;
+      copie = gardes;
+    }
     if (!Enregistres.ContainsKey(type)) Enregistres[type] = new List<Dictionary<string, object>>();
     Enregistres[type].Add(copie);
   }
@@ -168,6 +185,8 @@ public static class Banc {
   public static int AppelsGoogle = 0;
   public static int AppelsMailChimp = 0;
   public static List<string> ChampsDuCourriel = new List<string>();
+  // Nombre de cles ecartees parce que le type cible ne les porte pas (2sxc 22.01 les ignore).
+  public static int ClefsIgnorees = 0;
   public static string ReponseGoogle = "{\"success\":true,\"hostname\":\"exemple.org\"}";
   public static bool? RecaptchaActif = true;
   public static DonneesFaux Donnees = new DonneesFaux();
@@ -176,6 +195,7 @@ public static class Banc {
   public static void Reinit(string reponse, string actif) {
     LectureWorkflow = 0; Courriels = 0; AppelsGoogle = 0; AppelsMailChimp = 0;
     ChampsDuCourriel = new List<string>();
+    ClefsIgnorees = 0;
     ReponseGoogle = reponse;
     RecaptchaActif = actif == "x" ? (bool?)null : (actif == "1");
     Donnees = new DonneesFaux(); Workflow = new WorkflowFaux();
@@ -252,7 +272,20 @@ namespace Custom { namespace Hybrid {
 public static class Convert {
   public static string ToString(object o) { return global::System.Convert.ToString(o); }
   public static class Json {
-    public static string ToJson(object o) { return "json-factice"; }
+    // Serialisation fidele pour le banc : le RawData doit PORTER le score, pour qu'il soit lu
+    // la ou il se trouve reellement -- dans l'attribut RawData, pas dans une cle racine que le
+    // type servi ignore (2sxc 22.01). Aucun analyseur JSON n'est necessaire : le banc lit une
+    // forme simple, et les valeurs ne sont jamais relues.
+    public static string ToJson(object o) {
+      var d = o as IDictionary<string, object>;
+      if (d == null) return "json-factice";
+      var morceaux = new List<string>();
+      foreach (var kv in d) {
+        var valeur = global::System.Convert.ToString(kv.Value) ?? "";
+        morceaux.Add("\"" + kv.Key + "\":\"" + valeur.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"");
+      }
+      return "{" + string.Join(",", morceaux.ToArray()) + "}";
+    }
     public static T To<T>(string texte) {
       var reponse = new RecaptchaResponse();
       foreach (var morceau in texte.Trim().Trim('{', '}').Split(',')) {
@@ -291,6 +324,10 @@ public static class HarnaisControleur {
       if (leurre != null) champs.Add("Website-600", leurre);
       var jeton = Decoder(f[3]);
       if (jeton != null) champs.Add("Recaptcha", jeton);
+      // Champs supplementaires envoyes par le client : paires cle/valeur apres les dix champs du
+      // cas. Ils servent a envoyer une cle RESERVEE (Title, Timestamp, SenderIP, ModuleId,
+      // RawData...) et a prouver que le controleur l'ecrase au lieu de lever. Valeurs jamais affichees.
+      for (var i = 10; i + 1 < f.Length; i += 2) champs[f[i]] = Decoder(f[i + 1]);
       System.Web.HttpContext.Current.Request.UserAgent = Decoder(f[4]);
       var controleur = new FormController();
       string statut;
@@ -304,15 +341,29 @@ public static class HarnaisControleur {
       }
       var protocoles = Banc.Donnees.Enregistres.ContainsKey("SystemProtocol") ? Banc.Donnees.Enregistres["SystemProtocol"] : new List<Dictionary<string, object>>();
       var contacts = Banc.Donnees.Enregistres.ContainsKey("ContactSimple") ? Banc.Donnees.Enregistres["ContactSimple"] : new List<Dictionary<string, object>>();
-      string titre = "-", score = "-", moduleProtocole = "-", titreContact = "-";
+      string titre = "-", score = "-", moduleProtocole = "-", titreContact = "-", clesProtocole = "-";
       if (protocoles.Count > 0) {
         var p = protocoles[0];
         var t = p.ContainsKey("Title") ? System.Convert.ToString(p["Title"]) : "";
         // On ne sort JAMAIS une valeur saisie : seulement la nature du titre et sa regle.
         titre = t.StartsWith("Refus anti-robot") ? t.Substring(0, Math.Min(t.IndexOf(')') >= 0 ? t.IndexOf(')') + 1 : 40, t.Length))
               : (t.StartsWith("Form ") ? "Form <date>" : (p.ContainsKey("Title") ? "AUTRE" : "ABSENT"));
-        score = p.ContainsKey("RecaptchaScore") ? System.Convert.ToString(p["RecaptchaScore"]) : "ABSENT";
+        // Le score est note dans le RawData : le type servi ne porte pas d'attribut
+        // RecaptchaScore (mesure du 24/12 sur l'instance de production) et 2sxc ignore la cle
+        // racine. On le lit donc la ou il se trouve reellement.
+        score = "ABSENT";
+        if (p.ContainsKey("RawData")) {
+          var brut = System.Convert.ToString(p["RawData"]) ?? "";
+          var trouve = System.Text.RegularExpressions.Regex.Match(brut, "\"RecaptchaScore\":\"([^\"]*)\"");
+          if (trouve.Success) score = trouve.Groups[1].Value;
+        }
         moduleProtocole = p.ContainsKey("ModuleId") && p.ContainsKey("SenderIP") && p.ContainsKey("Timestamp") ? "oui" : "non";
+        // Les attributs de la ligne de protocole TELLE QUE 2sxc la garde : des noms de cles, jamais
+        // de valeurs. Attendu : les attributs du type servi, et PAS RecaptchaScore (qui voyage dans
+        // RawData). C'est la preuve d'execution que le score atteint la ligne.
+        var nomsCles = new List<string>(p.Keys);
+        nomsCles.Sort(StringComparer.Ordinal);
+        clesProtocole = string.Join(";", nomsCles.ToArray());
       }
       if (contacts.Count > 0) {
         titreContact = contacts[0].ContainsKey("Title") ? "oui" : "non";
@@ -339,6 +390,8 @@ public static class HarnaisControleur {
         "contact_score=" + (contacts.Count > 0 && contacts[0].ContainsKey("RecaptchaScore") ? 1 : 0),
         "contact_rawdata=" + (contacts.Count > 0 && contacts[0].ContainsKey("RawData") ? 1 : 0),
         "courriel_interdits=" + interditsDansCourriel,
+        "cles_protocole=" + clesProtocole,
+        "cles_ignorees=" + Banc.ClefsIgnorees,
       }));
     }
     return 0;
@@ -568,18 +621,31 @@ JETON_FACTICE = "jeton-factice-du-banc"
 
 def _controleur(id, attendus, actif="1", reponse=GOOGLE_V3, jeton=JETON_FACTICE,
                 sujet="Commande de deux jeux", message=BONJOUR, nom="Marie Durand",
-                courriel=COURRIEL, leurre=None, agent=AGENT_NAVIGATEUR):
+                courriel=COURRIEL, leurre=None, agent=AGENT_NAVIGATEUR, extras=None):
     # actif : "1" = reCAPTCHA declare actif ; "0" = declare inactif ; "x" = NON declare (lire leve).
     # Les cas REFUSES utilisent "x" : si le refus lisait la configuration, il mourrait en EXC
     # au lieu de rendre 400 -- c'est la preuve d'execution que le refus precede toute config.
-    return (id, actif, reponse, jeton, agent, sujet, message, nom, courriel, leurre, attendus)
+    # extras : cles supplementaires envoyees par le client (une cle reservee, en general).
+    return (id, actif, reponse, jeton, agent, sujet, message, nom, courriel, leurre,
+            dict(extras or {}), attendus)
 
 
-REFUS = {"statut": "400", "protocoles": 1, "contacts": 0, "courriels": 0, "google": 0,
-         "mailchimp": 0, "workflow_lu": 0, "score": "refuse avant verification", "contexte": "oui"}
+# W2-96, P2 po-2024 (mesure du 24/12 sur l'instance de production) : le type servi SystemProtocol
+# porte Title, RawData, Technical, Timestamp, SenderIP, ModuleId -- et PAS RecaptchaScore. 2sxc
+# 22.01 ignore une cle que le type ne porte pas. Cinq cles de la demande sont donc ecartees par la
+# ligne de protocole (Subject, Message, SenderName, SenderMail, RecaptchaScore) : le score n'y
+# survit que parce qu'il est note AVANT le RawData.
+# Les attributs qui restent sont ceux que la ligne porte reellement : c'est l'attendu
+# "cles_protocole", mesure a l'execution. Le score n'y figure pas -- il est dans le RawData.
+CLES_PROTOCOLE = "ModuleId;RawData;SenderIP;Timestamp;Title"
+
+REFUS_CAS = {"statut": "400", "protocoles": 1, "contacts": 0, "courriels": 0, "google": 0,
+         "mailchimp": 0, "workflow_lu": 0, "score": "refuse avant verification", "contexte": "oui",
+         "cles_protocole": CLES_PROTOCOLE}
 ADMIS_V3 = {"statut": "204", "protocoles": 1, "contacts": 1, "courriels": 1, "google": 1,
             "mailchimp": 1, "workflow_lu": 1, "score": "0.9", "contexte": "oui",
-            "contact_score": 0, "contact_titre": "oui", "contact_rawdata": 1, "courriel_interdits": "aucun"}
+            "contact_score": 0, "contact_titre": "oui", "contact_rawdata": 1, "courriel_interdits": "aucun",
+            "cles_protocole": CLES_PROTOCOLE}
 
 CAS_CONTROLEUR = [
     # W2-96 coeur : le refus a lieu AVANT Google ET AVANT toute lecture de la configuration.
@@ -588,18 +654,18 @@ CAS_CONTROLEUR = [
     # Google n'est JAMAIS appele. Un visiteur refuse par erreur reste recuperable : la trace porte
     # IP, horodatage, module (contexte=oui), et RawData.
     _controleur("refus-nom-seul-sans-jeton",
-                dict(REFUS, titre="Refus anti-robot (champ-sans-langue)"),
+                dict(REFUS_CAS, titre="Refus anti-robot (champ-sans-langue)"),
                 actif="x", jeton=None, sujet="Question sur le jeu", message=_jeton_aleatoire(2301, 16, 4, 8),
                 nom=_jeton_aleatoire(2302, 23, 5, 13)),
     _controleur("refus-sujet-seul-sans-jeton",
-                dict(REFUS, titre="Refus anti-robot (champ-sans-langue)"),
+                dict(REFUS_CAS, titre="Refus anti-robot (champ-sans-langue)"),
                 actif="x", jeton=None, sujet=_jeton_aleatoire(2303, 23, 12, 11),
                 message=_jeton_aleatoire(2304, 16, 4, 8)),
     _controleur("refus-leurre-sans-jeton",
-                dict(REFUS, titre="Refus anti-robot (pot-de-miel)"),
+                dict(REFUS_CAS, titre="Refus anti-robot (pot-de-miel)"),
                 actif="x", jeton=None, leurre="http://exemple.org/"),
     _controleur("refus-agent-sans-jeton",
-                dict(REFUS, titre="Refus anti-robot (agent-utilisateur)"),
+                dict(REFUS_CAS, titre="Refus anti-robot (agent-utilisateur)"),
                 actif="x", jeton=None, agent=AGENT_ENTRE_GUILLEMETS),
     # Le meme envoi, sujet et nom propres : ADMIS, et le score de Google est note, sans refus dessus.
     _controleur("admis-score-v3", dict(ADMIS_V3)),
@@ -633,6 +699,24 @@ CAS_CONTROLEUR = [
                 sujet="UtilisationDeVotreJeuDansUnSpectacle",
                 message="Bonjour, puis-je utiliser votre jeu dans un spectacle ?", nom="Claire Martin"),
     _controleur("admis-nom-compose", dict(ADMIS_V3), nom="JeanPierreDeLaFontaine"),
+    # W2-96, P3 po-2024 : un client peut envoyer une cle que le controleur croyait reservee. Avec
+    # Dictionary.Add, il levait ArgumentException : un 500 a la place du 400 ou du 204, et la
+    # trace du refus perdue. Le controleur ECRASE ces cles. Un titre envoye par un robot ne rend
+    # pas sa ligne de protocole indistinguable d'un envoi admis. Adresses de documentation (RFC
+    # 5737), jamais une adresse d'un visiteur.
+    _controleur("refus-titre-du-client",
+                dict(REFUS_CAS, titre="Refus anti-robot (pot-de-miel)"),
+                actif="x", jeton=None, leurre="http://exemple.org/",
+                extras={"Title": "Titre envoye par le client"}),
+    _controleur("refus-cles-reservees-du-client",
+                dict(REFUS_CAS, titre="Refus anti-robot (champ-sans-langue)"),
+                actif="x", jeton=None, sujet="Question sur le jeu",
+                message=_jeton_aleatoire(2305, 16, 4, 8), nom=_jeton_aleatoire(2306, 23, 5, 13),
+                extras={"Timestamp": "2020-01-01T00:00:00", "SenderIP": "192.0.2.1",
+                        "ModuleId": "1", "RawData": "fabrique par le client"}),
+    _controleur("admis-cles-reservees-du-client", dict(ADMIS_V3),
+                extras={"Timestamp": "2020-01-01T00:00:00", "SenderIP": "192.0.2.1",
+                        "ModuleId": "1", "EntityGuid": "11111111-1111-1111-1111-111111111111"}),
 ]
 
 # Mutants d'EXECUTION : chacun change un comportement que seul le deroulement revele.
@@ -659,13 +743,38 @@ MUTATIONS_CONTROLEUR = [
     ("score-absent-lu-comme-zero", "recaptcha",
      "    Score = captchaResponse.Score;", "    Score = captchaResponse.Score ?? 0.0;"),
     ("score-jamais-note", "controleur",
-     '    contactFormRequest.Add("RecaptchaScore", scoreRecaptcha ?? "non verifie");\n', ""),
+     '    contactFormRequest["RecaptchaScore"] = scoreRecaptcha ?? "non verifie";\n', ""),
     # Reintroduit le score dans le paquet juste avant les courriels : le banc doit voir
     # courriel_interdits passer de « aucun » a « RecaptchaScore ». C'est le controle inverse de
     # « le score n'entre pas dans les courriels » -- sans lui, l'absence serait un non-controle.
     ("score-reintroduit-dans-le-courriel", "controleur",
      '    var sendMail = CreateInstance("Parts/SendMail.cs");',
-     '    contactFormRequest.Add("RecaptchaScore", scoreRecaptcha ?? "non verifie");\n    var sendMail = CreateInstance("Parts/SendMail.cs");'),
+     '    contactFormRequest["RecaptchaScore"] = scoreRecaptcha ?? "non verifie";\n    var sendMail = CreateInstance("Parts/SendMail.cs");'),
+    # W2-96, P3 po-2024 : une cle RESERVEE que le client a deja envoyee ne doit pas faire lever le
+    # controleur. Dictionary.Add leve ArgumentException : 500 au lieu de 400/204, trace perdue.
+    ("cle-reservee-ajoutee", "controleur",
+     '    formRequest["Timestamp"] = DateTime.Now;\n',
+     '    formRequest.Add("Timestamp", DateTime.Now);\n'),
+    # Le titre du refus est IMPOSE : un titre envoye par le client ne doit pas le remplacer.
+    ("titre-de-refus-conditionne", "controleur",
+     '      contactFormRequest["Title"] = "Refus anti-robot (" + regleAntiRobot + ") " + DateTime.Now.ToString("s");\n',
+     '      if(!contactFormRequest.ContainsKey("Title")) contactFormRequest["Title"] = "Refus anti-robot (" + regleAntiRobot + ") " + DateTime.Now.ToString("s");\n'),
+    # Le score est note AVANT le RawData, sinon il n'y entre pas : le type servi ne porte pas
+    # d'attribut RecaptchaScore et la cle racine est ignoree par 2sxc.
+    ("score-note-apres-le-rawdata", "controleur",
+     '    contactFormRequest["RecaptchaScore"] = scoreRecaptcha ?? "non verifie";\n'
+     '    // add raw-data, in case the content-type has a "RawData" field\n'
+     '    contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);\n',
+     '    // add raw-data, in case the content-type has a "RawData" field\n'
+     '    contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);\n'
+     '    contactFormRequest["RecaptchaScore"] = scoreRecaptcha ?? "non verifie";\n'),
+    ("score-du-refus-note-apres-le-rawdata", "controleur",
+     '      contactFormRequest["RecaptchaScore"] = "refuse avant verification";\n'
+     '      // le RawData est calcule APRES le score : il le contient, et il garde la demande entiere.\n'
+     '      contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);\n',
+     '      // le RawData est calcule AVANT le score : il ne le contient pas.\n'
+     '      contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);\n'
+     '      contactFormRequest["RecaptchaScore"] = "refuse avant verification";\n'),
 ]
 
 # Mutations de la garde : (nom, texte a remplacer, remplacement, None). Un mutant est tue des qu'UNE
@@ -731,7 +840,7 @@ MUTATIONS_TEXTE = [
      "      throw new HttpResponseException(System.Net.HttpStatusCode.BadRequest);\n", "",
      "le controleur refuse avant la verification reCAPTCHA, apres la trace du protocole, avant le contenu"),
     ("controleur-sans-titre-de-refus", "controleur",
-     '        contactFormRequest.Add("Title", "Refus anti-robot (" + regleAntiRobot + ") " + DateTime.Now.ToString("s"));\n',
+     '      contactFormRequest["Title"] = "Refus anti-robot (" + regleAntiRobot + ") " + DateTime.Now.ToString("s");\n',
      "", "le controleur marque le titre du refus"),
     # Inverse l'ordre : la trace SystemProtocol et le refus viendraient APRES la lecture de
     # Content.Recaptcha. La verification d'ordre du contrat doit le voir (index(REFUS) > index(LECTURE)).
@@ -740,8 +849,37 @@ MUTATIONS_TEXTE = [
      "    if(Content.Recaptcha ?? false) { var __premature = 1; }\n    if(regleAntiRobot != null) {",
      "le controleur refuse avant la verification reCAPTCHA, apres la trace du protocole, avant le contenu"),
     ("controleur-sans-score", "controleur",
-     '    contactFormRequest.Add("RecaptchaScore", scoreRecaptcha ?? "non verifie");\n',
+     '    contactFormRequest["RecaptchaScore"] = scoreRecaptcha ?? "non verifie";\n',
      "", "le controleur note le score dans la ligne de protocole"),
+    # W2-96, P3 po-2024 : une cle RESERVEE envoyee par le client ne doit pas faire lever le
+    # controleur (Dictionary.Add -> ArgumentException -> 500 au lieu de 400/204).
+    ("controleur-cle-reservee-ajoutee", "controleur",
+     '    formRequest["Timestamp"] = DateTime.Now;\n',
+     '    formRequest.Add("Timestamp", DateTime.Now);\n',
+     "les cles que le controleur ecrit sont assignees, jamais ajoutees"),
+    # Le titre du refus est IMPOSE : un titre envoye par le client ne le remplace pas.
+    ("controleur-titre-de-refus-conditionne", "controleur",
+     '      contactFormRequest["Title"] = "Refus anti-robot (" + regleAntiRobot + ") " + DateTime.Now.ToString("s");\n',
+     '      if(!contactFormRequest.ContainsKey("Title")) contactFormRequest["Title"] = "Refus anti-robot (" + regleAntiRobot + ") " + DateTime.Now.ToString("s");\n',
+     "le titre du refus est impose, sans condition"),
+    # Le score est note AVANT le RawData : sinon il n'y entre pas (le type servi ne porte pas
+    # d'attribut RecaptchaScore et 2sxc ignore la cle racine).
+    ("controleur-score-note-apres-le-rawdata", "controleur",
+     '    contactFormRequest["RecaptchaScore"] = scoreRecaptcha ?? "non verifie";\n'
+     '    // add raw-data, in case the content-type has a "RawData" field\n'
+     '    contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);\n',
+     '    // add raw-data, in case the content-type has a "RawData" field\n'
+     '    contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);\n'
+     '    contactFormRequest["RecaptchaScore"] = scoreRecaptcha ?? "non verifie";\n',
+     "le score est note avant le RawData, qui le porte jusqu'a la ligne de protocole"),
+    ("controleur-score-du-refus-note-apres-le-rawdata", "controleur",
+     '      contactFormRequest["RecaptchaScore"] = "refuse avant verification";\n'
+     '      // le RawData est calcule APRES le score : il le contient, et il garde la demande entiere.\n'
+     '      contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);\n',
+     '      // le RawData est calcule AVANT le score : il ne le contient pas.\n'
+     '      contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);\n'
+     '      contactFormRequest["RecaptchaScore"] = "refuse avant verification";\n',
+     "le score est note avant le RawData, qui le porte jusqu'a la ligne de protocole"),
     ("controleur-score-reste-dans-le-contenu", "controleur",
      '    contactFormRequest.Remove("RecaptchaScore");\n', "",
      "le score est retire avant la creation de l'entite du workflow"),
@@ -769,6 +907,19 @@ def contrat(textes):
     # la verification reCAPTCHA, APRES la trace du protocole, AVANT l'enregistrement du contenu.
     ordre_valide = all(morceau in controleur for morceau in (TRACE, REFUS, CONTENU, LECTURE_CONFIGURATION)) and \
         controleur.index(TRACE) < controleur.index(REFUS) < controleur.index(LECTURE_CONFIGURATION) < controleur.index(CONTENU)
+    # W2-96, P2 po-2024 : le type servi SystemProtocol ne porte pas d'attribut RecaptchaScore
+    # (mesure du 24/12). Le score doit donc etre note AVANT le RawData, sur les deux parcours,
+    # pour voyager dedans. Aiguilles avec leur retrait de ligne : la ligne du refus (6 espaces)
+    # contient celle de l'admis (4 espaces) comme sous-chaine, l'inverse non.
+    score_admis = '\n    contactFormRequest["RecaptchaScore"] = scoreRecaptcha ?? "non verifie";\n'
+    brut_admis = '\n    contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);\n'
+    score_refus = '\n      contactFormRequest["RecaptchaScore"] = "refuse avant verification";\n'
+    brut_refus = '\n      contactFormRequest["RawData"] = CreateRawDataEntry(contactFormRequest);\n'
+    titre_refus = '\n      contactFormRequest["Title"] = "Refus anti-robot (" + regleAntiRobot + ") " + DateTime.Now.ToString("s");\n'
+
+    def avant(premier, second):
+        return premier in controleur and second in controleur and controleur.index(premier) < controleur.index(second)
+
     return [
         ("la garde declare le prefixe du leurre", prefixe is not None),
         ("le gabarit compose le nom du leurre avec l'identifiant du module", nom_du_gabarit is not None),
@@ -781,10 +932,28 @@ def contrat(textes):
         ("le controleur refuse avant la verification reCAPTCHA, apres la trace du protocole, avant le contenu", ordre_valide),
         ("le controleur marque le titre du refus",
          '"Refus anti-robot (" + regleAntiRobot + ") "' in controleur),
+        # W2-96, P3 po-2024 : le titre du refus est impose, sans condition. Un client qui envoie
+        # son propre Title ne rend pas sa ligne indistinguable d'un envoi admis.
+        ("le titre du refus est impose, sans condition",
+         titre_refus in controleur
+         and 'if(!contactFormRequest.ContainsKey("Title")) contactFormRequest["Title"] = "Refus anti-robot (' not in controleur),
+        # W2-96, P3 po-2024 : la demande vient du client, qui peut porter une cle reservee.
+        # Dictionary.Add leverait (500 au lieu de 400/204, trace perdue) : le controleur assigne.
+        ("les cles que le controleur ecrit sont assignees, jamais ajoutees",
+         "contactFormRequest.Add(" not in controleur and "formRequest.Add(" not in controleur),
         ("le gabarit du formulaire inclut le champ leurre",
          'Html.Partial("shared/_PotDeMiel.cshtml")' in formulaire),
         ("le controleur note le score dans la ligne de protocole",
-         'contactFormRequest.Add("RecaptchaScore", scoreRecaptcha' in controleur),
+         'contactFormRequest["RecaptchaScore"] = scoreRecaptcha ?? "non verifie";' in controleur),
+        # W2-96, P2 po-2024 : le type servi ne porte pas RecaptchaScore ; 2sxc ignore la cle
+        # racine. Le score n'atteint la ligne que s'il est note AVANT le RawData, sur les deux
+        # parcours. Prouve aussi a l'execution : le banc lit le score DANS le RawData garde.
+        ("le score est note avant le RawData, qui le porte jusqu'a la ligne de protocole",
+         avant(score_admis, brut_admis) and avant(score_refus, brut_refus)),
+        # Le banc doit rester fidele au type servi : sinon il laisse croire qu'une cle racine se
+        # persiste. Les six attributs mesures le 24/12 sur l'instance de production (ContentTypeId 315).
+        ("le banc reproduit les attributs du type de protocole servi",
+         'new string[] { "Title", "RawData", "Technical", "Timestamp", "SenderIP", "ModuleId" }' in HARNAIS_CONTROLEUR),
         ("le score est retire avant la creation de l'entite du workflow",
          'contactFormRequest.Remove("RecaptchaScore");' in controleur
          and CONTENU in controleur
@@ -871,9 +1040,12 @@ def compiler_controleur(sortie, textes, nom):
 def ecrire_cas_controleur(chemin, cas):
     lignes = []
     for c in cas:
-        id, actif, reponse, jeton, agent, sujet, message, nom, courriel, leurre, _ = c
-        lignes.append("\t".join([id, actif, b64(reponse), b64(jeton), b64(agent),
-                                 b64(sujet), b64(message), b64(nom), b64(courriel), b64(leurre)]))
+        id, actif, reponse, jeton, agent, sujet, message, nom, courriel, leurre, extras, _ = c
+        ligne = [id, actif, b64(reponse), b64(jeton), b64(agent),
+                 b64(sujet), b64(message), b64(nom), b64(courriel), b64(leurre)]
+        for cle in sorted(extras):
+            ligne += [cle, b64(extras[cle])]
+        lignes.append("\t".join(ligne))
     chemin.write_text("\n".join(lignes) + "\n", encoding="utf-8", newline="\n")
 
 
