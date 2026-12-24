@@ -23,7 +23,7 @@ namespace Argumentum.AssetConverter.Mindmapper
 	/// <item>otherwise (children on that side, or wrapped label): the frame is kept, and the line is
 	/// condensed with <c>textLength</c> only if the badge no longer fits.</item>
 	/// </list>
-	/// A title change is out of scope: it still calls for the FreeMind pass.
+	/// Single-line title changes use the same frame geometry; tree and wrapped-title changes require FreeMind.
 	/// </summary>
 	internal static class MindMapSvgBadgeReconciler
 	{
@@ -84,6 +84,60 @@ namespace Argumentum.AssetConverter.Mindmapper
 			}
 
 			return new Outcome(rewritten, unresolved);
+		}
+
+		internal sealed record TitleChange(string Transform, string OldText, IMindMapItem Item, string NewTitle, string Badge);
+
+		internal static List<TitleChange> PlanTitles(XDocument content, IList<IMindMapItem> items,
+			XNamespace ns, Func<IMindMapItem, string> titleFunc)
+		{
+			var byId = items.Where(i => !string.IsNullOrEmpty(i.Pk)).ToDictionary(i => i.Pk, StringComparer.Ordinal);
+			var plan = new List<TitleChange>();
+			foreach (var node in content.Descendants(ns + "g").Where(g => g.Elements(ns + "text").Any()))
+			{
+				var id = (string)node.Attribute("pk");
+				if (id == null || !byId.TryGetValue(id, out var item)) continue;
+				var text = MindMapSvgItemPairing.SvgNodeText(node, ns);
+				var title = titleFunc(item) ?? "";
+				if (KnownBadges.Any(b => text == title + b)) continue;
+				var badge = KnownBadges.Skip(1).FirstOrDefault(b => text.EndsWith(b, StringComparison.Ordinal)) ?? "";
+				plan.Add(new TitleChange((string)node.Attribute("transform"), text, item, title, badge));
+			}
+			return plan;
+		}
+
+		internal static void ApplyTitles(XDocument doc, IList<IMindMapItem> items, XNamespace ns,
+			Func<IMindMapItem, string> titleFunc, IReadOnlyList<TitleChange> plan, string fileName)
+		{
+			var nodes = doc.Descendants(ns + "g").Where(g => g.Elements(ns + "text").Any()).ToList();
+			var rootItem = items.FirstOrDefault(i => i.Depth == 0);
+			var rootText = rootItem == null ? null : plan.FirstOrDefault(p => p.Item == rootItem)?.OldText ?? titleFunc(rootItem);
+			var root = nodes.FirstOrDefault(g => MindMapSvgItemPairing.SvgNodeText(g, ns) == rootText);
+			foreach (var change in plan)
+			{
+				var matches = nodes.Where(n => (string)n.Attribute("transform") == change.Transform
+					&& MindMapSvgItemPairing.SvgNodeText(n, ns) == change.OldText).ToList();
+				if (matches.Count != 1)
+				{
+					Logger.LogProblem($"Title node {change.Item.Pk} ({change.Item.Path}) not uniquely found in {fileName}.");
+					continue;
+				}
+				var node = matches[0];
+				var lines = node.Elements(ns + "text").ToList();
+				if (lines.Count != 1)
+				{
+					Logger.LogProblem($"Wrapped title for node {change.Item.Pk} ({change.Item.Path}) left unchanged in {fileName}.");
+					continue;
+				}
+				var text = lines[0];
+				var bold = (string)node.Attribute("font-weight") == "bold";
+				var fontSize = ParseNumber((string)node.Attribute("font-size"));
+				var replacement = change.NewTitle + change.Badge;
+				var delta = (int)Math.Ceiling(MeasureText(replacement, fontSize, bold) - MeasureText(change.OldText, fontSize, bold));
+				text.Value = replacement;
+				if (IsLeaf(change.Item, items) && root != null && TryResizeFrame(node, change.Item.Path, text, delta, root, ns)) continue;
+				CondenseIfOverflowing(text, fontSize, bold, doc, ns);
+			}
 		}
 
 		private static bool IsLeaf(IMindMapItem item, IEnumerable<IMindMapItem> items)
