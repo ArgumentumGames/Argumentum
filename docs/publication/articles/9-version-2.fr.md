@@ -1,10 +1,10 @@
 # Argumentum 2.0 : le jeu entier, dans votre langue
 
-![La carte « Fausse piste » dans les huit langues du jeu : français, anglais, espagnol, portugais, russe, arabe, persan et chinois](illustrations/9a-fausse-piste-huit-langues.png)
+![La carte « Fausse piste » dans les huit langues du jeu : français, anglais, espagnol, portugais, russe, arabe, persan et chinois](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/4688e130/docs/publication/articles/illustrations/9a-fausse-piste-huit-langues.png)
 
 *Une même carte dans les huit langues du jeu. Le dessin et la ruse ne changent pas ; le nom, si.*
 
-La boîte d’Argumentum n’existe qu’en français. La version 2.0 offre le jeu entier au téléchargement en huit langues : on choisit la sienne, on imprime, on découpe, et la partie commence.
+La version 2.0 d’Argumentum offre le jeu entier au téléchargement en huit langues : on choisit la sienne, on imprime, on découpe, et la partie commence.
 
 ## Une ruse, huit noms
 
@@ -14,7 +14,7 @@ Le procédé se retrouve partout ; le nom, lui, appartient à chaque langue. Tr
 
 ## Commencer ce soir
 
-La page [Téléchargements](https://www.argumentum.games/Téléchargements) propose le jeu à imprimer sur des feuilles A4 ordinaires, sous deux formes.
+La page [Téléchargements](https://www.argumentum.games/T%C3%A9l%C3%A9chargements) propose le jeu à imprimer sur des feuilles A4 ordinaires, sous deux formes.
 
 La version allégée suffit pour une première partie : une sélection de cartes d’arguments fallacieux avec la règle et le mémo, et une sélection de scénarios. La version complète contient toutes les cartes du jeu.
 
@@ -29,7 +29,7 @@ Cette première règle s’appelle *L’école des menteurs*. Quatre autres jeux
 - *Le moulin à baratin* est une course contre la montre : trois minutes pour illustrer le plus de cartes possible.
 - *La parlote coinchée* s’adresse aux joueurs de cartes : deux équipes, des enchères et des atouts.
 
-La page [Règles](https://www.argumentum.games/Règles) détaille les cinq jeux.
+La page [Règles](https://www.argumentum.games/R%C3%A8gles) détaille les cinq jeux.
 
 ## Au mur, à l’écran, en classe
 
@@ -37,7 +37,7 @@ Une affiche réunit tous les arguments fallacieux du jeu sur une seule feuille, 
 
 ## Une version qui continue de vivre
 
-« 2.0 » ne veut pas dire « terminé ». Les traductions ont été contrôlées, mais toutes n’ont pas été relues par une personne dont c’est la langue maternelle. Une carte sonne faux ? Une expression plus juste vous vient ? [Dites-le-nous](https://github.com/ArgumentumGames/Argumentum/issues), dans votre langue, ou écrivez à l’adresse indiquée au bas de chaque page.
+« 2.0 » ne veut pas dire « terminé ». Les traductions ont été contrôlées, mais toutes n’ont pas été relues par une personne dont c’est la langue maternelle. Une carte sonne faux ? Une expression plus juste vous vient ? [Dites-le-nous](https://github.com/ArgumentumGames/Argumentum/issues), dans votre langue, ou écrivez-nous avec le formulaire de contact du site.
 
 Les corrections paraîtront dans les versions suivantes, et la page Téléchargements donnera toujours la plus récente. Une nouvelle édition du jeu se prépare aussi ; nous en reparlerons ici.
 

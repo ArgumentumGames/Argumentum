@@ -1,5 +1,7 @@
 # Artículo de anuncio — Argumentum v2.0.0 (espejo español del borrador canónico francés)
 
+> **Reemplazado el 23/12/2026** por [articles/9-version-2.fr.md](articles/9-version-2.fr.md) (P24-152, #135). Se conserva como archivo; nada de este archivo se publica.
+
 > **Estado: BORRADOR (espejo español, 03/12/2026, P24-80).** Este archivo traduce la parte pública del
 > artículo canónico francés [news-article-v2.0.0.fr.md](news-article-v2.0.0.fr.md). El aparato de trabajo —
 > lista de verificación de publicación, fuentes — vive en los archivos francés e inglés. **La publicación

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Témoin d'image avant/après pour la montée de Magick.NET (15.0.0 -> 15.1.2).
+       Hors solution : ce projet n'est pas construit par la CI (elle ne construit que
+       "Argumentum Converters.sln"). Il se lance par tools/2625-magick-witness/run-witness.sh.
+       Voir docs/quality/2625-magick-net-15-1-2-temoin-2026-12-24.md. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <RootNamespace>MagickWitness</RootNamespace>
+    <AssemblyName>MagickWitness</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Generation\Converters\Argumentum.AssetConverter\Argumentum.AssetConverter.csproj" />
+  </ItemGroup>
+
+</Project>

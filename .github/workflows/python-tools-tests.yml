@@ -969,6 +969,44 @@ jobs:
         run: python -I tools/2471-p23-97-news-creation.py --selftest
 
 # --- slots 4c-4f ---
+  p24-147-compte-cles-base:
+    name: Compte des cles en base (#2581, P24-147)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compte des cles en base bench (#2581, P24-147)
+        # Banc hors ligne de tools/test_2581-p24-147-compte-cles-base.py : std-lib seule, aucune base reelle, aucun reseau, aucune ecriture. Le jeu fictif est une base SQLite en memoire, jouee par les requetes TELLES QUE l outil les imprime (garde des instructions et porte des colonnes de P23-69 traverses).
+        # Chaque verification est jouee sur l outil sain (VERT attendu) puis sur une version mutee de la ligne qu elle regarde (ROUGE attendu) : un mutant qui SURVIT est NOMME et met le banc a 1. Un mutant n est credite tue que par une verification verte sur l outil sain.
+        # Commande de la fiche docs/dnn/2581-p24-147-compte-cles-base-2026-12-23.md : -X utf8 (sortie en UTF-8 quel que soit l hote), -I (mode isole). Mesure Windows du 24/12 (Python 3.13.16) : BANC: PASS (29 controles, 0 rouges, 22 mutants joues, 0 survivants) ; AUTOTEST de l outil : PASS (44 controles, 0 rouges).
+        run: |
+          python --version
+          python -X utf8 -I tools/test_2581-p24-147-compte-cles-base.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+
+      - name: Compte des cles en base bench summary, pinned (#2581, P24-147)
+        # Ce pas lit le BILAN du banc, jamais un compte recopie par le banc : la ligne existe, a la forme attendue, tous les controles sont OK, aucun mutant n a survecu.
+        # PLANCHERS, pas de comptes : au moins 29 controles, au moins 22 mutants joues, exactement 0 rouge et exactement 0 survivant.
+        shell: bash
+        run: |
+          ligne=$(grep '^BANC: ' banc.log || true)
+          echo "${ligne:-ABSENT : le banc n a pas ecrit sa ligne de bilan}"
+          test -n "$ligne"
+          re='^BANC: (PASS|ROUGE) \(([0-9]+) controles, ([0-9]+) rouges, ([0-9]+) mutants joues, ([0-9]+) survivants\)$'
+          [[ "$ligne" =~ $re ]] || { echo "FORME INATTENDUE du bilan"; exit 1; }
+          echo "controles ${BASH_REMATCH[2]} (plancher 29) | rouges ${BASH_REMATCH[3]} (exactement 0) | mutants joues ${BASH_REMATCH[4]} (plancher 22) | survivants ${BASH_REMATCH[5]} (exactement 0)"
+          test "${BASH_REMATCH[2]}" -ge 29
+          test "${BASH_REMATCH[3]}" -eq 0
+          test "${BASH_REMATCH[4]}" -ge 22
+          test "${BASH_REMATCH[5]}" -eq 0
+          test "$(grep -c '^FAIL ' banc.log)" -eq 0
+
+      - name: Compte des cles en base self-test (#2581, P24-147)
+        # L outil joue son propre auto-test : 44 controles, dont la porte des colonnes (une colonne manquante est refusee et nommee, colonne par colonne), la garde des instructions (un DML derriere le SELECT est refuse), le refus nomme d une entree illisible et le refus nomme d un type de cle inconnu.
+        run: python -X utf8 -I tools/2581-p24-147-compte-cles-base.py --self-test
+
 # --- slots 50-53 ---
 # --- slots 54-57 ---
   crosslink-obstructions-2539:
@@ -1497,14 +1535,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Run the derive-run-registry contract (#458 P23-30, arbitrage option iii)
-        # 11 cas, std-lib, offline : epingle la copie d'execution du registre officiel.
-        # P24-109 (#458 l.123) : 673 -> 3 retirees -> 670 conservees ; les 3 rangees
-        # |Link des entites de lien Print and Play restent retirees (les URL de
-        # pre-release n'entrent pas), leurs 18 rangees de texte restent dans la copie.
-        # P24-81 : les deux liens de cartes autorisent leurs 16 URL -review exactes,
-        # tout autre -review est refuse.
-        # Les controles inverses eprouvent l'empreinte et la garde des URL.
+      - name: Run the derive-run-registry contract (#458 P23-30, #135 P24-101)
+        # 7 cas, std-lib, offline : la copie que les outils de pose lisent porte les memes
+        # rangees que le registre. Les 64 liens de la page Telechargements sont ceux de la
+        # derniere release publiee ; une pre-version, un lien d'une autre langue, une carte
+        # absente ou en double sont refuses, sans rien ecrire. Aucune empreinte du registre
+        # n'est epinglee ici.
         run: python -I tools/test_458-derive-run-registry.py
 
       - name: Run the six-pages-fr contract (#2472 P24-95)
