@@ -16,7 +16,9 @@ Ce que le banc prouve :
   3. aucun refus (die, raise Arret, raise Ecart, ecarts.append) ne vit hors d'une garde nommee,
      sauf la panne de l'instrument git ;
   4. le geste : originaux + manifeste relu + journal reserve AVANT la premiere ecriture, ecriture
-     en place, relecture, HTTP = disque, retour par copie.
+     en place, relecture, HTTP = disque, retour par copie ;
+  5. les mutations de COMPORTEMENT jouees par ai-01 sur #2704 (une source publiee au milieu d'une
+     reponse ; lower() retire) font aussi ROUGIR le test qui les couvre (test_zz_mutants_comportement).
 
 Monde synthetique : depot git (commit « avant », commit « cible », ref origin/master), arbre servi,
 dossier hors depot. Les instruments de l'outil (heure, siege, HTTP, droits, ecriture) sont remplaces
@@ -103,6 +105,28 @@ def mutant(nom):
     neuve = re.sub(r"^([ \t]*)(?:if|elif) .+?:([ \t]{2,}# GARDE %s)$" % re.escape(nom), r"\1if False:\2", ligne)
     assert neuve != ligne and texte.count(ligne) == 1, nom
     return compile_source(texte.replace(ligne, neuve, 1))
+
+
+# Mutations de COMPORTEMENT (une branche de l'outil, pas une garde neutralisee) : ce sont celles qu'ai-01
+# a jouees sur #2704 et qui ont survécu au banc ; chacune doit rougir le test qui la couvre.
+MUTATIONS_COMPORTEMENT = {
+    "source-in-corps": ("source in corps retire",
+                        "sha(corps) == sha(source) or source in corps",
+                        "sha(corps) == sha(source)",
+                        "test_non_rendu_source"),
+    "lower": ("lower() retire",
+              "return chemin.lower().endswith(NON_RENDUS)",
+              "return chemin.endswith(NON_RENDUS)",
+              "test_flux_extension_majuscule_non_rendue"),
+}
+
+
+def mutant_comportement(nom):
+    """L'outil avec UNE mutation de comportement ; tout le reste identique."""
+    _, ancien, neuf, _ = MUTATIONS_COMPORTEMENT[nom]
+    texte = source()
+    assert texte.count(ancien) == 1, nom
+    return compile_source(texte.replace(ancien, neuf, 1))
 
 
 def COUVERTURE():
@@ -356,7 +380,7 @@ class MondeNonRendu(Monde):
                                          self.PAGE, self.TEMOIN_AVANT, self.TEMOIN_APRES)]
 
     def page_en(self, _rel=None):
-        source, servi = [x for x in self.SERVIS if self.m.non_rendu(x[0])][-1]
+        source, servi = self.SERVIS[-1]
         texte = self.TEMOIN_APRES if self.lu(servi) == self.CIBLE[source] else self.TEMOIN_AVANT
         return 200, {}, ("<main><a %s>mentions</a></main>" % texte).encode()
 
@@ -365,9 +389,28 @@ class MondeNonRendu(Monde):
         self.appels_http.append(rel)
         if rel == self.PAGE:
             return self.reponse(rel) if self.reponse else self.page_en()
-        if rel.endswith(self.m.NON_RENDUS):
+        if rel.lower().endswith(self.m.NON_RENDUS):
             return self.reponse_fichier(rel) if self.reponse_fichier else (404, {}, b"")
         return super(MondeNonRendu, self).http(adresse)
+
+
+class MondeCsInchange(MondeNonRendu):
+    """W2-97 : un source .cs que rien ne rend ; sa page temoin porte un texte qui ne bouge pas.
+
+    La liste porte la declaration INCHANGE : le texte avant et le texte apres sont le meme litteral."""
+    ANCIEN = dict(Monde.ANCIEN)
+    CIBLE = dict(Monde.CIBLE)
+    ANCIEN["a/parts/SendMail.cs"] = b"class SendMail { int Journal = 0; }\n"
+    CIBLE["a/parts/SendMail.cs"] = b"class SendMail { int Journal = 1; }\n"
+    SERVIS = [("a/parts/SendMail.cs", "api/Parts/SendMail.cs")]
+    PAGE = "en/"
+    TEXTE = 'href="/terms" title="Imprint"'
+
+    def lignes(self):
+        return ["%s | /%s | %s | %s | INCHANGE" % (Monde.lignes(self)[0], self.PAGE, self.TEXTE, self.TEXTE)]
+
+    def page_en(self, _rel=None):
+        return 200, {}, ("<main><a %s>mentions</a></main>" % self.TEXTE).encode()
 
 
 def monde_non_rendu(test, m, extension):
@@ -384,9 +427,15 @@ def monde_non_rendu(test, m, extension):
 
 class Banc(unittest.TestCase):
     garde_mutant = None
+    comportement = None
 
     def setUp(self):
-        self.m = mutant(self.garde_mutant) if self.garde_mutant else charge()
+        if self.garde_mutant:
+            self.m = mutant(self.garde_mutant)
+        elif self.comportement:
+            self.m = mutant_comportement(self.comportement)
+        else:
+            self.m = charge()
 
     # ---- temoins
     def arret(self, w, argv, raison, code=2):
@@ -847,7 +896,7 @@ class Banc(unittest.TestCase):
 
     def test_liste_temoin_forme(self):
         with MondeNonRendu(self, self.m) as w:
-            for suffixe in (" | /en/ | seulement avant", " | /en/ | ancien | nouveau | extra",
+            for suffixe in (" | /en/ | seulement avant", " | /en/ | ancien | nouveau | INCHANGE | extra",
                             " | /en/ |  | nouveau"):
                 w.ecrit_liste([super(MondeNonRendu, w).lignes()[0] + suffixe])
                 self.arret(w, w.argv_verifier(), "separateurs")
@@ -873,17 +922,40 @@ class Banc(unittest.TestCase):
             w.ecrit_liste([w.lignes()[0].replace("controls/theme-body.ascx", "controls/theme-body.html")])
             self.arret(w, w.argv_verifier(), "types differents")
 
+    # ---- W2-97 : la declaration INCHANGE (page temoin qui ne change pas), sur un .cs seul
+    def test_liste_temoin_declaration(self):
+        """Une cinquieme part qui n'est pas INCHANGE n'est pas une declaration."""
+        with MondeCsInchange(self, self.m) as w:
+            w.ecrit_liste([w.lignes()[0].replace("| INCHANGE", "| AUTRE")])
+            self.arret(w, w.argv_verifier(), "declaration inconnue")
+
+    def test_liste_temoin_inchange(self):
+        """La declaration INCHANGE est reservee aux .cs : une vue .ascx la refuse."""
+        with MondeNonRendu(self, self.m) as w:
+            w.ecrit_liste([w.lignes()[0] + " | INCHANGE"])
+            self.arret(w, w.argv_verifier(), "n'est acceptee que pour un fichier .cs")
+
+    def test_liste_temoin_inchange_textes(self):
+        """Sous INCHANGE, le texte avant et le texte apres sont le meme litteral."""
+        with MondeCsInchange(self, self.m) as w:
+            w.ecrit_liste(["%s | /en/ | ancien | nouveau | INCHANGE" % Monde.lignes(w)[0]])
+            self.arret(w, w.argv_verifier(), "doivent etre identiques")
+
     def test_non_rendu_statut(self):
         with MondeNonRendu(self, self.m) as w:
             w.reponse_fichier = lambda rel: (500, {}, b"fichier expose")
             self.arret(w, w.argv_check(), "HTTP 404 attendu")
 
     def test_non_rendu_source(self):
-        """Une reponse 404 qui porterait un source — l'ancien ou le cible — est un ecart a elle seule."""
+        """Une reponse 404 qui porterait un source — l'ancien ou le cible — est un ecart a elle seule.
+
+        Le source peut etre seul dans le corps, ou entoure d'autre chose : les deux formes sont vues
+        (mutation « source in corps » retiree, sur #2704 : elle surviviait a ce banc)."""
         with MondeNonRendu(self, self.m) as w:
             for source in (w.ANCIEN["a/theme.ascx"], w.CIBLE["a/theme.ascx"]):
-                w.reponse_fichier = lambda rel, source=source: (404, {}, source)
-                self.arret(w, w.argv_check(), "source du fichier non rendu publie par HTTP")
+                for corps in (source, b"<html>" + source + b"</html>"):
+                    w.reponse_fichier = lambda rel, corps=corps: (404, {}, corps)
+                    self.arret(w, w.argv_check(), "source du fichier non rendu publie par HTTP")
 
     def test_temoin_avant_statut(self):
         with MondeNonRendu(self, self.m) as w:
@@ -919,13 +991,23 @@ class Banc(unittest.TestCase):
             self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
 
     def test_non_rendu_apres_source(self):
-        with MondeNonRendu(self, self.m) as w:
-            w.reponse_fichier = lambda rel: (404, {}, w.lu("controls/theme-body.ascx")) if w.ecritures else (404, {}, b"")
-            bacas = w.bacas()
-            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
-            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
-            self.assertIn("publie par HTTP apres la pose", sortie)
-            self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+        """Le source publie apres la pose est un ecart, seul dans le corps ou entoure d'autre chose.
+
+        Un monde par forme : le compteur d'ecritures du monde conditionne la reponse, et il ne
+        repart pas a zero entre deux poses."""
+        for entoure in (False, True):
+            with MondeNonRendu(self, self.m) as w:
+                def reponse(rel, entoure=entoure):
+                    if not w.ecritures:
+                        return (404, {}, b"")
+                    source = w.lu("controls/theme-body.ascx")
+                    return (404, {}, b"<html>" + source + b"</html>" if entoure else source)
+                w.reponse_fichier = reponse
+                bacas = w.bacas()
+                code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+                self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+                self.assertIn("publie par HTTP apres la pose", sortie)
+                self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
 
     def test_temoin_apres_statut(self):
         with MondeNonRendu(self, self.m) as w:
@@ -1236,6 +1318,45 @@ class Banc(unittest.TestCase):
                 self.assertEqual(sorted(w.appels_http), sorted(["en/"] * 4 + [servi] * 4))
                 self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
 
+    def test_flux_extension_majuscule_non_rendue(self):
+        """Une extension en majuscules reste un fichier non rendu : 404 a son adresse, page temoin a part."""
+        with monde_non_rendu(self, self.m, "ASCX") as w:
+            servi = w.SERVIS[0][1]
+            self.assertEqual(w.lance(w.argv_check())[0], 0)
+            self.assertEqual(w.lance(w.argv_temoin("servi"))[0], 0)
+            self.pose(w)
+            self.assertEqual(w.lu(servi), w.CIBLE[w.SERVIS[0][0]])
+            self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+
+    def test_flux_temoin_inchange_cs(self):
+        """W2-97 : un .cs pose sous une page temoin qui ne bouge pas — 200 et le meme texte avant et apres."""
+        with MondeCsInchange(self, self.m) as w:
+            self.assertEqual(w.lance(w.argv_check())[0], 0)
+            self.assertEqual(w.lance(w.argv_temoin("servi"))[0], 0)
+            bacas = self.pose(w)
+            self.assertEqual(len(w.ecritures), 1)
+            self.assertEqual(w.lu("api/Parts/SendMail.cs"), w.CIBLE["a/parts/SendMail.cs"])
+            self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+            self.assertEqual(w.lance(w.argv_temoin("servi"))[0], 2)      # le disque n'est plus celui d'avant
+            code, sortie = w.lance(w.argv_retour(bacas=bacas))
+            self.assertEqual(code, 0, sortie)
+            self.assertEqual(w.lu("api/Parts/SendMail.cs"), w.ANCIEN["a/parts/SendMail.cs"])
+
+    def test_flux_temoin_inchange_cs_retour(self):
+        """Le texte declare INCHANGE disparait, ou la page tombe : le lot est remis par copie."""
+        for reponse, raison in (((200, {}, b"<main>page sans le texte</main>"), "texte INCHANGE absent apres la pose"),
+                                ((500, {}, b"template ne compile pas"), "page temoin HTTP 500 apres la pose")):
+            with MondeCsInchange(self, self.m) as w:
+                original = w.page_en
+                def fautive(rel, original=original, reponse=reponse):
+                    return reponse if w.ecritures else original(rel)
+                w.reponse = fautive
+                bacas = w.bacas()
+                code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+                self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+                self.assertIn(raison, sortie)
+                self.assertEqual(w.lu("api/Parts/SendMail.cs"), w.ANCIEN["a/parts/SendMail.cs"])
+
     def test_flux_lot_mixte_rendu_et_non_rendu(self):
         """Un lot peut melanger les deux contrats HTTP : 200 = disque pour le rendu, 404 + page temoin pour l'autre."""
         class MondeMixte(MondeNonRendu):
@@ -1401,6 +1522,18 @@ class Banc(unittest.TestCase):
         for attr in dir(Banc):
             if attr.startswith("test_") and not attr.startswith(("test_flux_", "test_zz_")):
                 self.assertIn(attr, COUVERTURE().values(), "test sans garde : " + attr)
+
+    def test_zz_mutants_comportement(self):
+        """Les mutations de comportement d'ai-01 (#2704) doivent rougir le test qui les couvre."""
+        survivants = []
+        for nom, (libelle, _, _, test) in sorted(MUTATIONS_COMPORTEMENT.items()):
+            cas = Banc(test)
+            cas.comportement = nom
+            resultat = unittest.TestResult()
+            cas.run(resultat)
+            if resultat.wasSuccessful():
+                survivants.append(libelle)
+        self.assertEqual(survivants, [], "MUTANTS DE COMPORTEMENT SURVIVANTS : %s" % survivants)
 
     def test_zz_mutants(self):
         survivants = []
