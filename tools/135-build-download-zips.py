@@ -3,7 +3,10 @@
 
 Table de correspondance DÉCIDÉE (#135 c.6650903268, ai-01 05/11) — ce script l'exécute :
 
-- **Cartes numériques** : un zip par langue des PNG de ``density-0/Fallacies``.
+- **Cartes numériques** : un zip par langue des PNG du jeu **carré**,
+  ``density-0/Fallacies-Web`` (779 × 779), et non du jeu Tarot ``density-0/Fallacies``
+  (826 × 1417), que ce script prenait jusqu'au 23/12. La page dit « Déclinées en format
+  carré », et l'archive servie depuis le 18/08 vient de ``Fallacies-Web/``.
   Le nombre de faces attendues est DÉRIVÉ du CSV (colonne ``carte`` non vide) —
   jamais codé en dur (#1288 : le compte fait partie du contrat, il bouge avec le CSV).
   **Identité dérivée (11/11, pool #458 c.6788623855)** : chaque fichier PNG est
@@ -13,13 +16,15 @@ Table de correspondance DÉCIDÉE (#135 c.6650903268, ai-01 05/11) — ce script
   CSV et son état ``carte``** (arbre pré-#1288 : ``1.2.2..`` = PK 96, retiré du
   deck le 05/09). Un compte juste ne suffit pas : un arbre de 175 dont le deck
   est faux doit rougir.
-  Le dos partagé (``card_001.png``) est requis.
+  Le jeu carré n'a pas de dos : tout PNG du dossier est une face du deck.
 - **Manifeste** (``--build``) : ``manifest.json`` + ``manifest.md`` avec tailles
   et sha256 de chaque zip et de chaque fichier, deck dérivé, HEAD du dépôt.
-- **Cartes légères** : uniquement si l'arbre de la release porte une ``density-1``.
-  Sinon le paquet DISPARAÎT et la planche ``Fallacies_Web_Thumbnails_A4`` de chaque
-  langue le remplace (décision de la table) — le signal « absent » est un résultat,
-  pas une erreur de l'instrument.
+- **Cartes légères** : un zip par langue des PNG de ``density-0/Fallacies-Web-Thumbnails``
+  (590 × 590) : les mêmes cartes, même gabarit, rendues plus petit. Ce jeu est dans tout
+  arbre de release ; son absence bloque donc ``--build``. (Le script cherchait une
+  ``density-1`` qui n'existe plus, et concluait que le paquet disparaissait.)
+- **Format** : chaque PNG des deux jeux est carré, et le jeu léger est plus petit que le
+  grand. C'est la garde qui aurait vu les faces Tarot.
 - **Cartes mentales** : les SVG du DÉPÔT (``Cards/Fallacies/Mindmaps/<lang>/``),
   5 par langue : 3 Fallacies (main + content + links) + 2 Virtues (content + links).
 
@@ -40,9 +45,11 @@ import csv
 import hashlib
 import json
 import re
+import struct
 import sys
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path
 
 LANGS = ["ar", "en", "es", "fa", "fr", "pt", "ru", "zh"]
@@ -58,6 +65,11 @@ MINDMAP_PATTERNS = [
     "Argumentum_Virtues_MindMap_{lang}.links.svg",
 ]
 
+# Dossiers de l'arbre de génération, sous <lang>/ : noms des jeux de cartes
+# (KnownCardSets.FallaciesWeb et FallaciesWebThumbnails, CardSetInfo.cs).
+CARDS_DIR = "Images/density-0/Fallacies-Web"
+LIGHT_DIR = "Images/density-0/Fallacies-Web-Thumbnails"
+
 TAXONOMY_CSV = Path("Cards/Fallacies") / "Argumentum Fallacies - Taxonomy.csv"
 
 
@@ -67,7 +79,12 @@ def expected_faces(repo: Path) -> int:
         return sum(1 for r in csv.DictReader(f) if (r.get("carte") or "").strip())
 
 
-FACE_RE = re.compile(r"^argumentum_fallacies_(?P<rest>.+)_face\.png$")
+# Nom d'une carte des deux jeux carrés : « argumentum_fallacies_<path>..<nom>.png ».
+# Le convertisseur n'ajoute « _face » que si le document a un dos (ImageFileGenerator.cs,
+# ``if (!configDocument.NoBack)``) : c'est le cas du Tarot, pas de ces deux jeux. Un nom en
+# « _face » est donc une image d'un autre jeu, et il est refusé. (Aucun nom de carte ne finit
+# par « face » dans les 8 langues.)
+FACE_RE = re.compile(r"^argumentum_fallacies_(?P<rest>.+)(?<!_face)\.png$")
 
 
 def sha256_file(p: Path) -> str:
@@ -126,7 +143,7 @@ def _annotate(rest: str, full_map) -> str:
 def match_faces(deck: dict, face_names: list, full_map=None, want_slug: dict = None):
     """Joint les noms de fichiers aux codes ``path`` du deck (plus long préfixe ``..``).
 
-    Format mesuré : ``argumentum_fallacies_<path>..<slug>_face.png`` (double point).
+    Format mesuré : ``argumentum_fallacies_<path>..<slug>.png`` (double point).
     Retourne (matched, extra, missing, collisions) — extra = [(nom, annotation PK)] ;
     collisions indécidables = le fichier doit rougir, jamais deviner.
     """
@@ -163,22 +180,30 @@ def match_faces(deck: dict, face_names: list, full_map=None, want_slug: dict = N
     return matched, extra, missing, collisions
 
 
-def survey_cards(tree: Path, lang: str, density: str) -> dict:
-    """Inventorie density-N/Fallacies d'une langue. Signale, ne devine pas."""
-    d = tree / lang / "Images" / density / "Fallacies"
+def png_size(p: Path) -> tuple[int, int] | None:
+    """(largeur, hauteur) lues dans l'en-tête ; None si ce n'est pas un PNG."""
+    with p.open("rb") as f:
+        head = f.read(24)
+    if head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return struct.unpack(">II", head[16:24])
+
+
+def survey_cards(tree: Path, lang: str, sub: str) -> dict:
+    """Inventorie un jeu de cartes d'une langue. Signale, ne devine pas."""
+    d = tree / lang / sub
     pngs = sorted(d.glob("*.png")) if d.is_dir() else []
-    faces = [p for p in pngs if p.name != "card_001.png"]
-    back = d / "card_001.png"
-    named = [p.name for p in faces if FACE_RE.match(p.name)]
+    named = [p.name for p in pngs if FACE_RE.match(p.name)]
+    sizes = {p.name: png_size(p) for p in pngs}
     return {
         "dir": str(d),
         "exists": d.is_dir(),
-        "faces": len(faces),
-        "back": back.is_file(),
-        "files": len(pngs),
+        "faces": len(pngs),
         "bytes": sum(p.stat().st_size for p in pngs),
         "named_faces": named,
-        "unnamed": len(faces) - len(named),
+        "unnamed": sorted(set(sizes) - set(named)),
+        "not_square": sorted(n for n, wh in sizes.items() if wh is None or wh[0] != wh[1]),
+        "widths": sorted({wh[0] for wh in sizes.values() if wh}),
     }
 
 
@@ -203,12 +228,11 @@ def survey(tree: Path, repo: Path, langs: list[str]) -> dict:
     full_map = derive_full_map(repo)
     cards, light, mind = {}, {}, {}
     for lang in langs:
-        c = survey_cards(tree, lang, "density-0")
+        c = survey_cards(tree, lang, CARDS_DIR)
         c["expected_faces"] = want
         c["face_delta"] = c["faces"] - want
         cards[lang] = c
-        # densité légère : SA présence est une mesure, pas une évidence
-        light[lang] = survey_cards(tree, lang, "density-1")
+        light[lang] = survey_cards(tree, lang, LIGHT_DIR)
         light[lang]["expected_faces"] = want
         light[lang]["face_delta"] = light[lang]["faces"] - want
         mind[lang] = survey_mindmaps(repo, lang)
@@ -222,62 +246,47 @@ def survey(tree: Path, repo: Path, langs: list[str]) -> dict:
     }
 
 
-def light_verdict(light: dict, langs: list[str]) -> str:
-    """Absence de density-1 = résultat tranché par la table, pas une panne."""
-    carrying = [l for l in langs if light[l]["exists"]]
-    if not carrying:
-        return "ABSENT de l'arbre -> le paquet disparaît, Fallacies_Web_Thumbnails_A4 le remplace (décision table)"
-    if len(carrying) != len(langs):
-        return f"PARTIEL ({len(carrying)}/{len(langs)}) -> incohérent, à trancher avant build"
-    return "PRÉSENT sur toutes les langues"
+def card_failures(c: dict, sub: str, lang: str, s: dict) -> list[str]:
+    """Ce qui bloque --build pour UN jeu de cartes d'une langue."""
+    where = f"{lang}: {sub}"
+    if not c["exists"]:
+        return [f"{where} absent"]
+    out = []
+    if c["face_delta"] != 0:
+        out.append(f"{where} : {c['faces']} faces != {c['expected_faces']} attendues (CSV)")
+    if c["not_square"]:
+        out.append(f"{where} : {len(c['not_square'])} PNG non carrés ou illisibles, "
+                   f"dont {c['not_square'][0]}")
+    if c["unnamed"]:
+        out.append(f"{where} : nom hors du motif des faces : {', '.join(c['unnamed'][:4])}")
+    # Identité dérivée (11/11) : jointure path→PNG, annotation PK.
+    want_slug = {p: (row.get("text_" + lang) or "").strip().lower().replace(" ", "_")
+                 for p, row in s["deck"].items()}
+    _m, extra, missing, collisions = match_faces(
+        s["deck"], c["named_faces"], s["full_map"], want_slug)
+    for name, why in extra:
+        out.append(f"{where} : PNG hors deck : {name} ({why})")
+    if missing:
+        out.append(f"{where} : rangées deck sans PNG : "
+                   + ", ".join(missing[:8]) + ("…" if len(missing) > 8 else ""))
+    for p, names in sorted(collisions.items()):
+        out.append(f"{where} : collision indécidable sur path {p} : {names}")
+    return out
 
 
 def hard_failures(s: dict, langs: list[str]) -> list[str]:
     """Ce qui bloque --build (exit 2). Le dry-run n'échoue pas sur ces points."""
     out = []
     for lang in langs:
-        c = s["cards_png"][lang]
-        if not c["exists"]:
-            out.append(f"{lang}: density-0/Fallacies absente")
-            continue
-        if c["face_delta"] != 0:
-            out.append(f"{lang}: {c['faces']} faces != {c['expected_faces']} attendues (CSV)")
-        if not c["back"]:
-            out.append(f"{lang}: dos partagé card_001.png manquant")
-        # Identité dérivée (11/11) : jointure path→PNG, annotation PK.
-        # Tollérance : si AUCUN fichier ne suit le motif canonique (corpus synthétique,
-        # arbre historique), on retombe sur les gardes de compte — le self-test les couvre.
-        named = c.get("named_faces", [])
-        if named:
-            want_slug = {p: (row.get("text_" + lang) or "").strip().lower().replace(" ", "_")
-                         for p, row in s["deck"].items()}
-            _m, extra, missing, collisions = match_faces(
-                s["deck"], named, s["full_map"], want_slug)
-            for name, why in extra:
-                out.append(f"{lang}: PNG hors deck : {name} ({why})")
-            if missing:
-                out.append(f"{lang}: rangées deck sans PNG : "
-                           + ", ".join(missing[:8]) + ("…" if len(missing) > 8 else ""))
-            for p, names in sorted(collisions.items()):
-                out.append(f"{lang}: collision indécidable sur path {p} : {names}")
+        c, lt = s["cards_png"][lang], s["cards_light"][lang]
+        out += card_failures(c, CARDS_DIR, lang, s)
+        out += card_failures(lt, LIGHT_DIR, lang, s)
+        if c["widths"] and lt["widths"] and max(lt["widths"]) >= min(c["widths"]):
+            out.append(f"{lang}: le jeu léger ({max(lt['widths'])} px) n'est pas plus petit "
+                       f"que le grand ({min(c['widths'])} px)")
         holes = s["mindmaps"][lang]["holes"]
         if holes:
             out.append(f"{lang}: SVG mindmap manquants : {', '.join(holes)}")
-        lt = s["cards_light"][lang]
-        if lt["exists"] and lt["face_delta"] != 0:
-            out.append(f"{lang}: density-1 {lt['faces']} faces != {lt['expected_faces']} (CSV)")
-        if lt["exists"] and lt.get("named_faces"):
-            want_slug_l = {p: (row.get("text_" + lang) or "").strip().lower().replace(" ", "_")
-                           for p, row in s["deck"].items()}
-            _ml, extra_l, missing_l, coll_l = match_faces(
-                s["deck"], lt["named_faces"], s["full_map"], want_slug_l)
-            for name, why in extra_l:
-                out.append(f"{lang}: density-1 PNG hors deck : {name} ({why})")
-            if missing_l:
-                out.append(f"{lang}: density-1 deck sans PNG : "
-                           + ", ".join(missing_l[:8]) + ("…" if len(missing_l) > 8 else ""))
-            for p, names in sorted(coll_l.items()):
-                out.append(f"{lang}: density-1 collision sur path {p} : {names}")
     return out
 
 
@@ -321,15 +330,11 @@ def build_zips(s: dict, tree: Path, repo: Path, langs: list[str], out: Path) -> 
     out.mkdir(parents=True, exist_ok=True)
     written = []
     for lang in langs:
-        zpath = out / f"Argumentum_Cards_PNG_{lang}.zip"
-        with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
-            for p in sorted((tree / lang / "Images/density-0/Fallacies").glob("*.png")):
-                z.write(p, arcname=f"{lang}/{p.name}")
-        written.append(zpath)
-        if s["cards_light"][lang]["exists"]:
-            zpath = out / f"Argumentum_Cards_PNG_light_{lang}.zip"
+        for stem, sub in (("Argumentum_Cards_PNG", CARDS_DIR),
+                          ("Argumentum_Cards_PNG_light", LIGHT_DIR)):
+            zpath = out / f"{stem}_{lang}.zip"
             with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
-                for p in sorted((tree / lang / "Images/density-1/Fallacies").glob("*.png")):
+                for p in sorted((tree / lang / sub).glob("*.png")):
                     z.write(p, arcname=f"{lang}/{p.name}")
             written.append(zpath)
         zpath = out / f"Argumentum_MindMaps_{lang}.zip"
@@ -347,25 +352,18 @@ def render(s: dict, langs: list[str]) -> str:
     lines = []
     lines.append(f"Faces attendues (CSV 'carte' non vide) : {s['expected_faces_from_csv']}")
     lines.append("")
-    lines.append("## Cartes numériques (density-0/Fallacies)")
-    lines.append("| langue | faces | attendu | écart | dos | taille |")
-    lines.append("|---|---:|---:|---:|---|---:|")
-    for lang in langs:
-        c = s["cards_png"][lang]
-        lines.append(
-            f"| {lang} | {c['faces']} | {c['expected_faces']} | {c['face_delta']:+d} "
-            f"| {'oui' if c['back'] else 'MANQUANT'} | {c['bytes']:,} o |"
-        )
-    lines.append("")
-    lines.append(f"## Cartes légères (density-1) — {light_verdict(s['cards_light'], langs)}")
-    lines.append("| langue | présente | faces | écart |")
-    lines.append("|---|---|---:|---:|")
-    for lang in langs:
-        lt = s["cards_light"][lang]
-        lines.append(
-            f"| {lang} | {'oui' if lt['exists'] else 'non'} | {lt['faces']} | {lt['face_delta']:+d} |"
-        )
-    lines.append("")
+    for title, key, sub in (("Cartes numériques", "cards_png", CARDS_DIR),
+                            ("Cartes légères", "cards_light", LIGHT_DIR)):
+        lines.append(f"## {title} ({sub})")
+        lines.append("| langue | faces | attendu | écart | côté (px) | taille |")
+        lines.append("|---|---:|---:|---:|---:|---:|")
+        for lang in langs:
+            c = s[key][lang]
+            side = ", ".join(map(str, c["widths"])) or "—"
+            lines.append(f"| {lang} | {c['faces'] if c['exists'] else 'ABSENT'} "
+                         f"| {c['expected_faces']} | {c['face_delta']:+d} | {side} "
+                         f"| {c['bytes']:,} o |")
+        lines.append("")
     lines.append("## Cartes mentales (SVG du dépôt, 5/langue)")
     lines.append("| langue | présents | manquants | taille |")
     lines.append("|---|---:|---|---:|")
@@ -377,154 +375,142 @@ def render(s: dict, langs: list[str]) -> str:
     return "\n".join(lines)
 
 
+def _png(w: int, h: int) -> bytes:
+    """Un vrai PNG gris de w × h, pour les corpus de l'essai."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data)))
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress((b"\0" + b"\x80" * w) * h))
+            + chunk(b"IEND", b""))
+
+
+# Deck de l'essai : trois cartes, plus un nœud sans carte (PK 96) dont l'image traîne
+# dans les vieux arbres.
+_DECK_CSV = ("pk,path,carte,text_fr,text_en\n"
+             "70,1.2,1,Préjugé,Prejudice\n"
+             "96,1.2.2,,,\n"
+             "108,1.2.2.4,1,Appel à la nature,Appeal to nature\n"
+             "200,1.3,1,Faux dilemme,False dilemma\n")
+_FACES = ["argumentum_fallacies_1.2..préjugé.png",
+          "argumentum_fallacies_1.2.2.4..appel_à_la_nature.png",
+          "argumentum_fallacies_1.3..faux_dilemme.png"]
+_HORS_DECK = "argumentum_fallacies_1.2.2..appel_à_la_nature.png"
+
+
+def _corpus(root: Path, langs: list[str]) -> tuple[Path, Path]:
+    """(arbre, dépôt) sains : les deux jeux carrés et les cinq SVG de chaque langue."""
+    repo, tree = root / "repo", root / "tree"
+    (repo / TAXONOMY_CSV).parent.mkdir(parents=True)
+    (repo / TAXONOMY_CSV).write_text(_DECK_CSV, encoding="utf-8-sig")
+    for lang in langs:
+        for sub, side in ((CARDS_DIR, 12), (LIGHT_DIR, 9)):
+            d = tree / lang / sub
+            d.mkdir(parents=True)
+            for n in _FACES:
+                (d / n).write_bytes(_png(side, side))
+        m = repo / "Cards/Fallacies/Mindmaps" / lang
+        m.mkdir(parents=True)
+        for pat in MINDMAP_PATTERNS:
+            (m / pat.format(lang=lang)).write_text("<svg/>")
+    return tree, repo
+
+
 def self_test() -> int:
-    """Corpus synthétiques avec trous connus — chaque trou DOIT être signalé."""
+    """Un corpus sain, puis un défaut planté à la fois — chacun DOIT être signalé,
+    dans la langue et le jeu où il est, et nulle part ailleurs."""
     import shutil
 
-    tmp = Path(tempfile.mkdtemp(prefix="135-selftest-"))
+    langs = ["en", "fr"]
     fails = []
+
+    def case(name: str, plant, want: list[str]) -> None:
+        tmp = Path(tempfile.mkdtemp(prefix="135-selftest-"))
+        try:
+            tree, repo = _corpus(tmp, langs)
+            plant(tree, repo)
+            hf = hard_failures(survey(tree, repo, langs), langs)
+            for w in want:
+                if not any(w in h for h in hf):
+                    fails.append(f"{name} : « {w} » n'est PAS signalé : {hf}")
+            if any(h.startswith("en") for h in hf):
+                fails.append(f"{name} : langue saine signalée à tort : {hf}")
+            if not want and hf:
+                fails.append(f"{name} : corpus sain signalé à tort : {hf}")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def portrait(sub: str):
+        def plant(tree: Path, repo: Path) -> None:
+            for n in _FACES:
+                (tree / "fr" / sub / n).write_bytes(_png(7, 12))
+        return plant
+
+    def same_size(tree: Path, repo: Path) -> None:
+        for n in _FACES:
+            (tree / "fr" / LIGHT_DIR / n).write_bytes(_png(12, 12))
+
+    def drop_light(tree: Path, repo: Path) -> None:
+        shutil.rmtree(tree / "fr" / LIGHT_DIR)
+
+    def swap(tree: Path, repo: Path) -> None:
+        d = tree / "fr" / CARDS_DIR
+        (d / _FACES[2]).unlink()
+        (d / _HORS_DECK).write_bytes(_png(12, 12))
+
+    # une face Tarot remise au carré garde son nom : c'est lui qui la dénonce, à compte égal
+    def tarot_name(tree: Path, repo: Path) -> None:
+        d = tree / "fr" / CARDS_DIR
+        (d / _FACES[2]).rename(d / _FACES[2].replace(".png", "_face.png"))
+
+    case("sain", lambda t, r: None, [])
+    case("SVG manquant",
+         lambda t, r: (r / "Cards/Fallacies/Mindmaps/fr/Fallacies_fr.links.svg").unlink(),
+         ["Fallacies_fr.links.svg"])
+    case("face manquante", lambda t, r: (t / "fr" / LIGHT_DIR / _FACES[0]).unlink(),
+         [f"fr: {LIGHT_DIR} : 2 faces != 3", "sans PNG : 1.2"])
+    # même COMPTE que le deck, une carte retirée et une image étrangère : l'identité tranche
+    case("image étrangère, compte juste", swap, ["PNG hors deck", "PK 96", "sans PNG : 1.3"])
+    case("dos ou planche dans le dossier",
+         lambda t, r: (t / "fr" / CARDS_DIR / "card_001.png").write_bytes(_png(12, 12)),
+         ["4 faces != 3", "nom hors du motif des faces : card_001.png"])
+    case("nom d'un autre jeu, compte juste", tarot_name,
+         ["nom hors du motif des faces : argumentum_fallacies_1.3..faux_dilemme_face.png",
+          "sans PNG : 1.3"])
+    # le défaut du 23/12 : des faces Tarot (portrait) à la place des cartes carrées
+    case("faces portrait (grand jeu)", portrait(CARDS_DIR), [f"{CARDS_DIR} : 3 PNG non carrés"])
+    case("faces portrait (jeu léger)", portrait(LIGHT_DIR), [f"{LIGHT_DIR} : 3 PNG non carrés"])
+    case("PNG illisible",
+         lambda t, r: (t / "fr" / CARDS_DIR / _FACES[0]).write_bytes(b"x" * 10),
+         ["1 PNG non carrés ou illisibles"])
+    case("jeu léger aussi grand que l'autre", same_size, ["n'est pas plus petit"])
+    case("jeu léger absent", drop_light, [f"fr: {LIGHT_DIR} absent"])
+
+    # build_zips() sur le corpus sain : zips complets, lisibles, bien nommés, et chaque zip
+    # de cartes vient du bon jeu (la taille des images le dit).
+    tmp = Path(tempfile.mkdtemp(prefix="135-selftest-"))
     try:
-        # ── corpus A : sain côté cartes, trou côté mindmap + densité légère absente
-        repo = tmp / "repo"
-        tax = repo / TAXONOMY_CSV
-        tax.parent.mkdir(parents=True)
-        tax.write_text("pk,carte\n1,oui\n2,oui\n3,oui\n", encoding="utf-8")
-        tree = tmp / "tree"
-        for lang in ["fr", "en"]:
-            d = tree / lang / "Images/density-0/Fallacies"
-            d.mkdir(parents=True)
-            for i in (1, 2, 3):
-                (d / f"f{i:03d}_face.png").write_bytes(b"x" * 10)
-            (d / "card_001.png").write_bytes(b"x" * 10)
-            mdir = repo / "Cards/Fallacies/Mindmaps" / lang
-            mdir.mkdir(parents=True)
-            for pat in MINDMAP_PATTERNS:
-                (mdir / pat.format(lang=lang)).write_text("<svg/>")
-        # trou planté : un SVG manquant en 'en'
-        (repo / "Cards/Fallacies/Mindmaps" / "en" / "Fallacies_en.links.svg").unlink()
-        s = survey(tree, repo, ["fr", "en"])
-        hf = hard_failures(s, ["fr", "en"])
-        if not any("Fallacies_en.links.svg" in h for h in hf):
-            fails.append("A: le SVG manquant n'est PAS signalé")
-        if any("fr" in h for h in hf):
-            fails.append("A: langue saine signalée à tort")
-
-        # ── corpus B : dos manquant + écart de compte (doit être signalé, pas construit)
-        (tree / "fr/Images/density-0/Fallacies/card_001.png").unlink()
-        s = survey(tree, repo, ["fr", "en"])
-        hf = hard_failures(s, ["fr", "en"])
-        if not any("card_001.png" in h for h in hf):
-            fails.append("B: le dos manquant n'est PAS signalé")
-        (tree / "fr/Images/density-0/Fallacies/f004_face.png").write_bytes(b"x" * 10)
-        s = survey(tree, repo, ["fr", "en"])
-        hf = hard_failures(s, ["fr", "en"])
-        if not any("faces != 3" in h for h in hf):
-            fails.append("B: l'écart 4 faces / 3 attendues n'est PAS signalé")
-
-        # ── corpus C : density-1 présente mais incohérente -> signalée
-        d1 = tree / "fr/Images/density-1/Fallacies"
-        d1.mkdir(parents=True)
-        (d1 / "f001_face.png").write_bytes(b"x")
-        s = survey(tree, repo, ["fr", "en"])
-        hf = hard_failures(s, ["fr", "en"])
-        if not any("density-1" in h for h in hf):
-            fails.append("C: la density-1 incohérente n'est PAS signalée")
-
-        # ── corpus D : SAIN -> build_zips() écrit des zips complets, lisibles, bien nommés
-        #    (remarque relecture #2154 : la fonction d'écriture n'était jamais exécutée par
-        #    l'essai à blanc — seuls survey/hard_failures l'étaient.)
-        repo2 = tmp / "repo2"
-        (repo2 / TAXONOMY_CSV).parent.mkdir(parents=True)
-        (repo2 / TAXONOMY_CSV).write_text("pk,carte\n1,oui\n2,oui\n3,oui\n", encoding="utf-8")
-        tree2 = tmp / "tree2"
-        d = tree2 / "fr/Images/density-0/Fallacies"
-        d.mkdir(parents=True)
-        for i in (1, 2, 3):
-            (d / f"f{i:03d}_face.png").write_bytes(b"x" * 10)
-        (d / "card_001.png").write_bytes(b"x" * 10)
-        d1 = tree2 / "fr/Images/density-1/Fallacies"
-        d1.mkdir(parents=True)
-        for i in (1, 2, 3):
-            (d1 / f"f{i:03d}_face.png").write_bytes(b"x" * 10)
-        (d1 / "card_001.png").write_bytes(b"x" * 10)
-        mdir = repo2 / "Cards/Fallacies/Mindmaps/fr"
-        mdir.mkdir(parents=True)
-        for pat in MINDMAP_PATTERNS:
-            (mdir / pat.format(lang="fr")).write_text("<svg/>")
-        s = survey(tree2, repo2, ["fr"])
-        hf = hard_failures(s, ["fr"])
-        if hf:
-            fails.append(f"D: corpus sain signalé à tort : {hf}")
-        else:
-            out = tmp / "zips"
-            written = build_zips(s, tree2, repo2, ["fr"], out)
-            names = sorted(p.name for p in written)
-            want_names = sorted([
-                "Argumentum_Cards_PNG_fr.zip",
-                "Argumentum_Cards_PNG_light_fr.zip",
-                "Argumentum_MindMaps_fr.zip",
-            ])
-            if names != want_names:
-                fails.append(f"D: zips écrits {names} != {want_names} (le zip léger n'existe que si density-1 existe)")
-            want_cards = sorted(f"fr/{n}" for n in [
-                "f001_face.png", "f002_face.png", "f003_face.png", "card_001.png"])
-            want_mind = sorted(f"fr/{pat.format(lang='fr')}" for pat in MINDMAP_PATTERNS)
-            for zname, want_entries in (
-                ("Argumentum_Cards_PNG_fr.zip", want_cards),
-                ("Argumentum_Cards_PNG_light_fr.zip", want_cards),
-                ("Argumentum_MindMaps_fr.zip", want_mind),
-            ):
-                with zipfile.ZipFile(out / zname) as z:
-                    bad = z.testzip()
-                    if bad:
-                        fails.append(f"D: {zname} entrée corrompue : {bad}")
-                        continue
-                    got = sorted(z.namelist())
-                    if got != want_entries:
-                        fails.append(f"D: {zname} contenu {got} != {want_entries}")
-        # ── corpus E : identité dérivée (11/11) — même COMPTE que le deck mais
-        #    un PNG hors deck doit être nommé avec son PK ; retrait d'un PNG du
-        #    deck doit être nommé comme manquant. Aucune langue saine signalée.
-        repo3 = tmp / "repo3"
-        tax3 = repo3 / TAXONOMY_CSV
-        tax3.parent.mkdir(parents=True)
-        tax3.write_text(
-            "pk,path,carte,text_fr\n"
-            "70,1.2,1,Préjugé\n"
-            "96,1.2.2,,\n"
-            "108,1.2.2.4,1,Appel à la nature\n"
-            "200,1.3,1,Faux dilemme\n",
-            encoding="utf-8-sig",
-        )
-        tree3 = tmp / "tree3"
-        d3 = tree3 / "fr/Images/density-0/Fallacies"
-        d3.mkdir(parents=True)
-        for fn in ["argumentum_fallacies_1.2..préjugé_face.png",
-                   "argumentum_fallacies_1.2.2..appel_à_la_nature_face.png",
-                   "argumentum_fallacies_1.2.2.4..appel_à_la_nature_face.png",
-                   "argumentum_fallacies_1.3..faux_dilemme_face.png",
-                   "card_001.png"]:
-            (d3 / fn).write_bytes(b"x" * 10)
-        mdir3 = repo3 / "Cards/Fallacies/Mindmaps/fr"
-        mdir3.mkdir(parents=True)
-        for pat in MINDMAP_PATTERNS:
-            (mdir3 / pat.format(lang="fr")).write_text("<svg/>")
-        s3 = survey(tree3, repo3, ["fr"])
-        hf3 = hard_failures(s3, ["fr"])
-        # le compte est 4 faces vs 3 attendues ET l'extra doit être nommé PK 96
-        if not any("PK 96" in h for h in hf3):
-            fails.append(f"E: le PNG hors deck (arbre pré-#1288) n'est pas nommé PK 96 : {hf3}")
-        if not any("hors deck" in h for h in hf3):
-            fails.append("E: aucun 'PNG hors deck' signalé")
-        # contrôle inverse : retirer un PNG du deck -> 'sans PNG' nommé
-        (d3 / "argumentum_fallacies_1.3..faux_dilemme_face.png").unlink()
-        (d3 / "argumentum_fallacies_1.2.2..appel_à_la_nature_face.png").unlink()
-        s3 = survey(tree3, repo3, ["fr"])
-        hf3 = hard_failures(s3, ["fr"])
-        if not any("sans PNG" in h and "1.3" in h for h in hf3):
-            fails.append(f"E: le retrait d'un PNG du deck n'est pas signalé 'sans PNG 1.3' : {hf3}")
-        if any("hors deck" in h for h in hf3):
-            fails.append(f"E: extra signalé alors qu'il a été retiré : {hf3}")
+        tree, repo = _corpus(tmp, langs)
+        written = build_zips(survey(tree, repo, langs), tree, repo, langs, tmp / "zips")
+        want_zips = {}
+        for lang in langs:
+            faces = sorted(f"{lang}/{n}" for n in _FACES)
+            want_zips[f"Argumentum_Cards_PNG_{lang}.zip"] = (faces, 12)
+            want_zips[f"Argumentum_Cards_PNG_light_{lang}.zip"] = (faces, 9)
+            want_zips[f"Argumentum_MindMaps_{lang}.zip"] = (
+                sorted(f"{lang}/{pat.format(lang=lang)}" for pat in MINDMAP_PATTERNS), None)
+        names = sorted(p.name for p in written)
+        if names != sorted(want_zips):
+            fails.append(f"build : zips écrits {names} != {sorted(want_zips)}")
+        for zname, (entries, side) in want_zips.items():
+            with zipfile.ZipFile(tmp / "zips" / zname) as z:
+                if z.testzip():
+                    fails.append(f"build : {zname} entrée corrompue")
+                if sorted(z.namelist()) != entries:
+                    fails.append(f"build : {zname} contenu {sorted(z.namelist())} != {entries}")
+                if side and any(z.read(n) != _png(side, side) for n in z.namelist()):
+                    fails.append(f"build : {zname} ne vient pas du jeu de {side} px")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -532,7 +518,8 @@ def self_test() -> int:
         print(f"SELF-TEST FAIL — {f}")
     if fails:
         return 1
-    print("SELF-TEST PASS — trous plantés (SVG, dos, écart de faces, density-1 incohérente) tous signalés, langue saine jamais signalée ; build_zips() vérifié sur corpus sain (zips complets, lisibles, bien nommés)")
+    print("SELF-TEST PASS — dix défauts plantés un à un, chacun signalé dans sa langue et "
+          "son jeu ; corpus sain muet ; build_zips() : zips complets, chacun de son jeu")
     return 0
 
 
