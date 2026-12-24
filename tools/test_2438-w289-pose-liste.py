@@ -25,6 +25,7 @@ dossier hors depot. Les instruments de l'outil (heure, siege, HTTP, droits, ecri
 par des temoins mesurables ; git, le systeme de fichiers et la liste ne le sont pas.
 """
 import contextlib
+import gzip
 import hashlib
 import io
 import json
@@ -38,6 +39,7 @@ import tempfile
 import types
 import unittest
 import urllib.parse
+import zlib
 from datetime import datetime, timezone
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -117,7 +119,7 @@ MUTATIONS_COMPORTEMENT = {
     "lower": ("lower() retire",
               "return chemin.lower().endswith(NON_RENDUS)",
               "return chemin.endswith(NON_RENDUS)",
-              "test_flux_extension_majuscule_non_rendue"),
+              "test_liste_temoin_casse"),
 }
 
 
@@ -413,14 +415,14 @@ class MondeCsInchange(MondeNonRendu):
         return 200, {}, ("<main><a %s>mentions</a></main>" % self.TEXTE).encode()
 
 
-def monde_non_rendu(test, m, extension):
-    """Le meme monde, avec une vue .cshtml ou un source .cs a la place du .ascx."""
-    source = "a/theme." + extension
+def monde_non_rendu(test, m, extension, nom="theme-body"):
+    """Le meme monde, avec une vue .cshtml ou un source .cs a la place du .ascx ; `nom`, le nom du fichier."""
+    source = "a/%s.%s" % (nom, extension)
 
     class MondeUneExtension(MondeNonRendu):
         ANCIEN = {source: Monde.ANCIEN["a/theme.ascx"]}
         CIBLE = {source: Monde.CIBLE["a/theme.ascx"]}
-        SERVIS = [(source, "controls/theme-body." + extension)]
+        SERVIS = [(source, "controls/%s.%s" % (nom, extension))]
 
     return MondeUneExtension(test, m)
 
@@ -922,6 +924,24 @@ class Banc(unittest.TestCase):
             w.ecrit_liste([w.lignes()[0].replace("controls/theme-body.ascx", "controls/theme-body.html")])
             self.arret(w, w.argv_verifier(), "types differents")
 
+    def test_liste_temoin_casse(self):
+        """Un fichier non rendu porte son extension en minuscules dans le chemin servi (#2715, P3-1).
+
+        Refuser .CS comme .cs depend de l'hote, et l'outil ne parie pas. Ici l'hote repond 200 et
+        le source a l'adresse en majuscules : sans la garde, les trois formes ci-dessous seraient
+        acceptees — la premiere comme un fichier RENDU (200 = disque, lot juge posable, source publie)."""
+        for extension in ("ASCX", "Ascx", "CSHTML", "cS"):
+            with monde_non_rendu(self, self.m, extension) as w:
+                servi = "controls/theme-body." + extension
+                ligne = Monde.lignes(w)[0]
+                self.assertTrue(ligne.endswith("  " + servi), ligne)       # la premise : l'extension est en majuscules
+                w.reponse_fichier = lambda rel, servi=servi: (200, {}, w.lu(servi))
+                for forme in (ligne, ligne + " | /en/ | ancien | nouveau",
+                              ligne + " | /en/ | meme | meme | INCHANGE"):
+                    w.ecrit_liste([forme])
+                    self.arret(w, w.argv_check(),
+                               "l'extension du chemin servi s'ecrit en minuscules (%s)" % servi.rsplit("/", 1)[-1])
+
     # ---- W2-97 : la declaration INCHANGE (page temoin qui ne change pas), sur un .cs seul
     def test_liste_temoin_declaration(self):
         """Une cinquieme part qui n'est pas INCHANGE n'est pas une declaration."""
@@ -956,6 +976,20 @@ class Banc(unittest.TestCase):
                 for corps in (source, b"<html>" + source + b"</html>"):
                     w.reponse_fichier = lambda rel, corps=corps: (404, {}, corps)
                     self.arret(w, w.argv_check(), "source du fichier non rendu publie par HTTP")
+
+    def test_non_rendu_encodage(self):
+        """Un corps encode a l'adresse d'un fichier non rendu est un ecart a lui seul (#2715, P3-2).
+
+        Compresse, le source n'y est plus lisible par octets : sans la garde, 404 et source
+        introuvable dans le corps liraient « rien publie ». Temoin positif : identity."""
+        with MondeNonRendu(self, self.m) as w:
+            for encodage, compresse in (("gzip", gzip.compress), ("deflate", zlib.compress)):
+                corps = compresse(w.ANCIEN["a/theme.ascx"])
+                self.assertNotIn(w.ANCIEN["a/theme.ascx"], corps)          # la premise : le controle par octets est muet
+                w.reponse_fichier = lambda rel, encodage=encodage, corps=corps: (404, {"Content-Encoding": encodage}, corps)
+                self.arret(w, w.argv_check(), "corps HTTP encode %s" % encodage)
+            w.reponse_fichier = lambda rel: (404, {"Content-Encoding": "identity"}, b"")
+            self.assertEqual(w.lance(w.argv_check())[0], 0)
 
     def test_temoin_avant_statut(self):
         with MondeNonRendu(self, self.m) as w:
@@ -1318,15 +1352,34 @@ class Banc(unittest.TestCase):
                 self.assertEqual(sorted(w.appels_http), sorted(["en/"] * 4 + [servi] * 4))
                 self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
 
-    def test_flux_extension_majuscule_non_rendue(self):
-        """Une extension en majuscules reste un fichier non rendu : 404 a son adresse, page temoin a part."""
-        with monde_non_rendu(self, self.m, "ASCX") as w:
+    def test_flux_nom_majuscule_extension_minuscule_non_rendu(self):
+        """La garde liste-temoin-casse ne porte que sur l'extension : un NOM en majuscules reste un
+        fichier non rendu — 404 a son adresse, page temoin a part, pose et retour comme les autres."""
+        with monde_non_rendu(self, self.m, "ascx", "Theme-Body") as w:
             servi = w.SERVIS[0][1]
+            self.assertEqual(servi, "controls/Theme-Body.ascx")
             self.assertEqual(w.lance(w.argv_check())[0], 0)
             self.assertEqual(w.lance(w.argv_temoin("servi"))[0], 0)
-            self.pose(w)
+            bacas = self.pose(w)
             self.assertEqual(w.lu(servi), w.CIBLE[w.SERVIS[0][0]])
             self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+            self.assertEqual(w.lance(w.argv_retour(bacas=bacas))[0], 0)
+            self.assertEqual(w.lu(servi), w.ANCIEN[w.SERVIS[0][0]])
+
+    def test_flux_non_rendu_encodage_apres_pose(self):
+        """Apres la pose, un corps encode a l'adresse du fichier non rendu remet le lot par copie :
+        le source pose pourrait y etre, et le controle par octets ne le voit pas."""
+        with MondeNonRendu(self, self.m) as w:
+            def reponse(rel):
+                if not w.ecritures:
+                    return (404, {}, b"")
+                return (404, {"Content-Encoding": "gzip"}, gzip.compress(w.lu("controls/theme-body.ascx")))
+            w.reponse_fichier = reponse
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("corps HTTP encode gzip", sortie)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
 
     def test_flux_temoin_inchange_cs(self):
         """W2-97 : un .cs pose sous une page temoin qui ne bouge pas — 200 et le meme texte avant et apres."""

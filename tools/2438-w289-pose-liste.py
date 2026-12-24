@@ -13,6 +13,10 @@ LA LISTE (UTF-8, lignes vides et commentaires # ignores) :
     <memes 4 champs> | <page temoin, chemin absolu sur le site> | <texte avant> | <texte apres>
   Les trois temoins sont separes par « | », delimites puis debarrasses des espaces de bord ; aucun
   ne contient « | ». Les textes sont des litteraux UTF-8, sensibles a la casse, cherches dans le corps.
+  Le chemin servi d'un fichier non rendu porte son extension en MINUSCULES (.ascx, .cshtml, .cs) ; le
+  nom et les dossiers gardent leur casse. En majuscules (.CS), la ligne est refusee : refuser .CS
+  comme .cs depend de l'hote, et l'outil ne parie pas — le 404 attendu a cette adresse se mesure sur
+  la seule forme dont le site est connu.
   Cas INCHANGE (W2-97) : un fichier .cs, que rien ne rend, dont la page temoin ne change pas — un
   CINQUIEME champ, | INCHANGE, et le texte avant identique au texte apres :
     <memes 4 champs> | <page temoin> | <texte> | <texte> | INCHANGE
@@ -45,9 +49,10 @@ CE QU'IL FAIT (pose) : le check complet, puis COPIE des originaux + manifeste re
 reserve AVANT la premiere ecriture, puis fichier par fichier : relecture du servi, ecriture EN
 PLACE (meme fichier : memes droits, meme proprietaire ; jamais de fichier temporaire renomme),
 relecture (disque = cible), droits avant/apres, HTTP = disque (6 essais).
-Fichier non rendu (.ascx/.cshtml/.cs) : son adresse repond 404 et JAMAIS son source, avant et apres ;
-sa page temoin repond 200, texte avant avant la pose, texte apres apres. Aucun essai differe apres
-l'ecriture : le premier ecart declenche le retour par copie.
+Fichier non rendu (.ascx/.cshtml/.cs) : son adresse repond 404, corps non encode, et JAMAIS son
+source, avant et apres (un corps encode est un ecart a lui seul : compresse, un source publie y
+serait illisible par octets) ; sa page temoin repond 200, texte avant avant la pose, texte apres
+apres. Aucun essai differe apres l'ecriture : le premier ecart declenche le retour par copie.
 Cas INCHANGE (fichier .cs) : sa page temoin repond 200 et porte le meme texte avant et apres la pose ;
 si le texte disparait ou si la page cesse de repondre 200, le lot est remis par copie.
 
@@ -296,7 +301,8 @@ def parse_temoin(numero, corps, champs):
 
     Reduit `champs` aux quatre premiers champs. Rend (page, avant, apres, statique), ou
     (None, None, None, False) pour un fichier rendu. `statique` dit que la page temoin ne change
-    pas : la ligne porte alors un cinquieme champ, INCHANGE, et un seul texte pour avant et apres."""
+    pas : la ligne porte alors un cinquieme champ, INCHANGE, et un seul texte pour avant et apres.
+    Un fichier non rendu porte son extension en minuscules dans le chemin servi."""
     surcharge = "|" in corps
     inchange = False
     if surcharge:
@@ -314,6 +320,9 @@ def parse_temoin(numero, corps, champs):
         inchange = len(parties) == 5
     if non_rendu(champs[0]) != non_rendu(champs[3]):           # GARDE liste-temoin-type
         die("liste ligne %d : chemin de depot et chemin servi de types differents (rendu / non rendu)" % numero)
+    if non_rendu(champs[3]) and not champs[3].endswith(NON_RENDUS):   # GARDE liste-temoin-casse
+        die("liste ligne %d : fichier non rendu : l'extension du chemin servi s'ecrit en minuscules (%s)"
+            % (numero, champs[3].rsplit("/", 1)[-1]))
     if not non_rendu(champs[3]) and (surcharge or len(champs) != 4):   # GARDE liste-temoin-sur-rendu
         die("liste ligne %d : un fichier rendu porte exactement 4 champs (chemin depot, sha256 servi, "
             "sha256 cible, chemin servi)" % numero)
@@ -326,7 +335,7 @@ def parse_temoin(numero, corps, champs):
     if not page_temoin_valide(page):                          # GARDE liste-temoin-page
         die("liste ligne %d : page temoin : chemin absolu sur le site attendu, sans requete, "
             "fragment, parent ni caractere de controle" % numero)
-    if inchange and not champs[3].lower().endswith(".cs"):    # GARDE liste-temoin-inchange
+    if inchange and not champs[3].endswith(".cs"):            # GARDE liste-temoin-inchange
         die("liste ligne %d : la declaration %s n'est acceptee que pour un fichier .cs" % (numero, INCHANGE))
     if inchange and avant != apres:                          # GARDE liste-temoin-inchange-textes
         die("liste ligne %d : declaration %s : le texte avant et le texte apres doivent etre identiques"
@@ -552,9 +561,14 @@ def url_temoin(page):
 
 
 def controle_non_rendu(e, octets, cible=None, apres=False):
-    """Un fichier non rendu repond 404 et ne publie ni l'ancien ni le nouveau source."""
+    """Un fichier non rendu repond 404, corps non encode, et ne publie ni l'ancien ni le nouveau source.
+
+    Un corps encode est un ecart a lui seul : compresse, un source publie y echappe au controle par octets."""
     statut, en_tetes, corps = http(url_de(e.servi))
     ecarts = []
+    encodage = en_tetes.get("Content-Encoding")
+    if encodage not in (None, "identity"):                   # GARDE non-rendu-encodage
+        ecarts.append("adresse d'un fichier non rendu : corps HTTP encode %s" % encodage)
     source_publie = any(source and (sha(corps) == sha(source) or source in corps)
                         for source in (octets, cible))
     if apres and statut != 404:                              # GARDE non-rendu-apres-statut
