@@ -14,10 +14,31 @@ pre-release URLs of that card and C50AC298|Link, each in its language column.
 Official registry is never modified. Usage: python -I derive_run_registry.py <official.csv> <out.csv>
 
 Auto-checks (each one a STOP, exit non nul) :
-  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``60364f183bcd4dff``,
-    état du 09/12 : P24-100 (#2471) écrit les 16 cellules de l'article 6 — `Teaser` et
-    `Content` de 8EC968E1, colonne `fr` et 7 traductions (+19 222 octets sur le registre ;
-    les deux rangées sont CONSERVÉES, la sortie suit de +19 222) ; avant : ``e60489f028609693``
+  - l'empreinte d'entrée est celle du registre officiel (sha256[:16] ``aed105acc5a2c07c``,
+    état du 23/12 : P24-137 (#2471) réécrit 84 cellules, toutes en rangées CONSERVÉES : la
+    légende des 8 articles dans les 8 langues, l'article 8 révisé par #2663 (`Title`, `Teaser`,
+    `Image`, `Content`), l'image de l'article 6 et deux ligatures (-2 947 octets sur le registre,
+    679 rangées inchangées ; la sortie suit de -2 947) ; avant : ``eb0800b4a1db0a1f``,
+    état du 18/12 : P24-112 (#2472) remplace les 105 cellules des 7 colonnes hors `fr`
+    (15 clés × 7 langues) par la sortie de la chaîne de #2182, vérifiée cellule par cellule
+    puis contre-relue (+16 480 octets sur le registre, 679 rangées inchangées ; les 105
+    cellules sont en rangées CONSERVÉES, la sortie suit de +16 480) ; avant : ``ba68f79b60d7e41c``,
+    état du 16/12 : la passe 2 de P24-120 (#2471) remplace les 21 traductions de l'article 8
+    (20 par la sortie de la chaîne de #2182 avec le glossaire du site, 1 cellule de séance
+    gardée : `Content` zh) et retire la note d'illustration des 8 `Content` (-30 octets sur
+    le registre, 679 rangées inchangées ; les 22 cellules sont en rangées CONSERVÉES, la
+    sortie suit de -30) ; avant : ``5b3f413d303ab5e6`` (état du 15/12 : la chaîne de P24-120
+    (#2471) remplace 4 des 21 traductions de l'article 8
+    par la sortie de la chaîne de #2182 (`Title` en et es, `Teaser` en et pt ; +15 octets sur
+    le registre, 679 rangées inchangées ; les 4 cellules sont en rangées CONSERVÉES, la sortie
+    suit de +15) ; avant : ``24dbc622b050415f`` (état du 15/12 : P24-120 (#2471) écrit les 27
+    cellules de l'article 8 — 6 rangées
+    nouvelles d'une entité News (`Title`, `Image`, `CropAnchor`, `Teaser`, `Content`, `UrlKey`
+    ; +65 146 octets sur le registre, 673 -> 679 rangées ; les 6 sont CONSERVÉES, la sortie
+    suit de +65 146) ; avant : ``60364f183bcd4dff`` (état du 09/12 : P24-100 (#2471) écrit
+    les 16 cellules de l'article 6 — `Teaser` et `Content` de 8EC968E1, colonne `fr` et
+    7 traductions (+19 222 octets sur le registre ; les deux rangées sont CONSERVÉES, la
+    sortie suit de +19 222)) ; avant : ``e60489f028609693``
     (P24-107 (#2472) écrit dans 39622E28|Text, à l'octet près, la valeur `fr` de
     22735AB5|Text — les deux entités servent la même page d'accueil, la seconde était restée au
     texte d'avant la réécriture (-136 octets, une seule cellule, rangée conservée : la sortie
@@ -41,7 +62,7 @@ Auto-checks (each one a STOP, exit non nul) :
     ``7f1fb16617e1ec53`` (#2399, 26/11),
     ``caab704810924fb0`` (P23-36, 25/11), ``fc23b9a748ce3758`` (P24-32), ``277aac83e0b71e64``) ;
   - pas de BOM ;
-  - 673 lignes de corps -> 3 retirées (les ``|Link`` des 3 entités P&P) -> 670 conservées ;
+  - 679 lignes de corps -> 3 retirées (les ``|Link`` des 3 entités P&P) -> 676 conservées ;
   - les 3 ``|Description`` des 3 entités P&P sont dans la copie (l'auto-check épingle leur
     présence ; l'identité au registre est une conséquence du filtrage par rangée — l'outil ne
     transforme jamais une cellule — et c'est la suite qui l'épingle, tests 2 et 3) ;
@@ -49,17 +70,62 @@ Auto-checks (each one a STOP, exit non nul) :
     garde est ce qui refuse les liens de pré-release des 3 entités si leur ``|Link`` entrait ;
   - l'aller-retour du parse est identique.
 
-Empreinte de sortie attendue (P24-109, 10/12) :
-  sha256 = 6fa7a1e8e464601474e69d82f81a970a42f17c5d1899a9b86d452c5ce915a198 (1 111 205 octets),
-  673 -> 3 -> 670, sur l'entrée ``60364f18…`` (1 113 822 octets — l'entrée a bougé le 09/12
-  par P24-100, #2571 : les 16 cellules de l'article 6 ; P24-109 ne touche, lui, aucun octet du
-  registre officiel, seule la dérivation change).
+Empreinte de sortie attendue (entrée de P24-137, 23/12 ; dérivation de P24-109, 10/12) :
+  sha256 = 8b97c652e5e303cdfa6e29c6958571002074b0db2f38cce5bc6177b8706aee15 (1 189 875 octets),
+  679 -> 3 -> 676, sur l'entrée ``aed105ac…`` (1 192 486 octets — l'entrée a bougé le 23/12
+  par P24-137, #2471 : 84 cellules de texte, le tout en rangées conservées) ; sur l'entrée
+  ``eb0800b4…`` de P24-112 (1 195 433 octets), même outil : ``02bef458…``, 1 192 822 octets
+  (l'entrée avait bougé le 18/12 par P24-112, #2472 : les 105 traductions des six pages dans les 7 langues hors fr
+  (15 clés × 7 langues), le tout en rangées conservées ; sur l'entrée ``ba68f79b…`` de la
+  passe 2 de P24-120 (1 178 953 octets — l'entrée avait bougé le 16/12
+  par la passe 2 de P24-120, #2471 : les 21 traductions de l'article 8 remplacées et la
+  note d'illustration retirée des 8 `Content`, le tout en rangées conservées), même
+  outil : ``9ae50b73…``, 1 176 342 octets ; sur
+  l'entrée ``5b3f413d…`` de la chaîne de P24-120 (1 178 983 octets), même outil :
+  ``9243ce0d…``, 1 176 372 octets ; sur l'entrée ``24dbc622…`` de P24-120 (1 178 968
+  octets), même outil : ``14e390df…``, 1 176 357 octets ; sur l'entrée ``60364f18…`` de P24-100
+  (1 113 822 octets), même outil : ``6fa7a1e8…``, 1 111 205 octets, 673 -> 3 -> 670 ;
+  P24-109, lui, ne touche aucun octet du registre officiel, seule la dérivation change).
 Historique, une empreinte de sortie par empreinte d'entrée — et, depuis P24-109, par version de
 l'outil. Les entrées qui suivent la première ont été mesurées avec l'outil de leur époque, qui
 retirait les 21 rangées des 3 entités P&P : rejoué aujourd'hui, le même registre d'entrée donne
 une autre sortie.
-  - 60364f18… (1 113 822 octets) : P24-100 (#2471, 09/12), l'entrée en tête. Mesurée avec
-    l'outil d'alors (21 rangées retirées) : sortie 1 085 322 -> 1 104 544 (+19 222),
+  - eb0800b4… (1 195 433 octets) : P24-112 (#2472, 18/12), l'entrée en tête — les 105 cellules
+    des 7 colonnes hors `fr` (15 clés × 7 langues : les 14 `WRITTEN` du grain P24-95 et la
+    dérivée 8BF57CB5|Description) remplacées par la sortie de la chaîne de #2182, vérifiée
+    cellule par cellule puis contre-relue ; toutes en rangées conservées : sortie 1 176 342 ->
+    1 192 822 (+16 480) ; 679 -> 3 -> 676 inchangé ; contrôle cellule à cellule des deux
+    dérivées (celle d'avant P24-112, sur le registre d'avant, contre celle d'ici) : 15 rangées
+    modifiées (105 cellules), 0 ajoutée, 0 retirée, 676 communes identiques, dans le même
+    ordre ;
+  - ba68f79b… (1 178 953 octets) : la passe 2 de P24-120 (#2471, 16/12), l'entrée en tête avant
+    P24-112 —
+    les 21 traductions de l'article 8 remplacées (20 par la sortie de la chaîne de #2182
+    avec le glossaire du site, 1 cellule de séance gardée : `Content` zh) et la note
+    d'illustration retirée des 8 `Content` (-30 octets), le tout en rangées conservées :
+    sortie 1 176 372 -> 1 176 342 (-30) ; 679 -> 3 -> 676 inchangé ; contrôle cellule à
+    cellule des deux dérivées (celle d'avant la passe 2, sur le registre de la chaîne de
+    P24-120, contre celle d'ici) : 3 rangées modifiées (22 cellules : les 21 traductions et
+    le `fr` du `Content`), 0 ajoutée, 0 retirée, 673 communes identiques, dans le même
+    ordre ;
+  - 5b3f413d… (1 178 983 octets) : la chaîne de P24-120 (#2471, 15/12), celle en tête avant
+    la passe 2 — 4
+    cellules de traduction de l'article 8 remplacées par la sortie de la chaîne de #2182
+    (`Title` en et es, `Teaser` en et pt ; +15 octets), toutes en rangées conservées : sortie
+    1 176 357 -> 1 176 372 (+15) ; 679 -> 3 -> 676 inchangé ; contrôle cellule à cellule des
+    deux dérivées (celle d'avant la chaîne, sur le registre de P24-120, contre celle d'ici) :
+    2 rangées modifiées (4 cellules, les 4 du grain), 0 ajoutée, 0 retirée, 674 communes
+    identiques, dans le même ordre ;
+  - 24dbc622… (1 178 968 octets) : P24-120 (#2471, 15/12), celle en tête avant la chaîne —
+    6 rangées
+    nouvelles pour l'article 8 (une entité News : Title, Image, CropAnchor, Teaser, Content,
+    UrlKey ; 27 cellules, +65 146 octets), toutes conservées : sortie 1 111 205 -> 1 176 357
+    (+65 152 = +65 146 et 6 fins de rangée de plus) ; 673 -> 3 -> 670 devient 679 -> 3 -> 676 ;
+    contrôle cellule à cellule des deux dérivées (celle de ``master`` sur l'entrée d'avant,
+    contre celle d'ici) : 6 rangées ajoutées, 0 retirée, 0 modifiée, 670 communes identiques,
+    dans le même ordre ;
+  - 60364f18… (1 113 822 octets) : P24-100 (#2471, 09/12), celle en tête avant P24-120. Mesurée
+    avec l'outil d'alors (21 rangées retirées) : sortie 1 085 322 -> 1 104 544 (+19 222),
     673 -> 21 -> 652, contrôle cellule à cellule des deux dérivées : 16 cellules, les 16 du
     grain. Rejouée avec l'outil P24-109 sur CETTE entrée : 1 104 544 -> 1 111 205 (+6 661),
     673 -> 21 -> 652 devient 673 -> 3 -> 670 ; diff des deux dérivées (celle de ``master``
@@ -160,7 +226,7 @@ import csv, hashlib, io, sys
 src, dst = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read()
 print('input sha256[:16]', hashlib.sha256(raw).hexdigest()[:16], 'bytes', len(raw))
-assert hashlib.sha256(raw).hexdigest()[:16] == '60364f183bcd4dff', 'STOP: input is not the official registry'
+assert hashlib.sha256(raw).hexdigest()[:16] == 'aed105acc5a2c07c', 'STOP: input is not the official registry'
 assert not raw.startswith(b'\xef\xbb\xbf')
 rows = list(csv.reader(io.StringIO(raw.decode('utf-8'), newline='')))
 hdr, body = rows[0], rows[1:]
@@ -176,7 +242,7 @@ CHAMP_LIEN = 'Link'
 drop = lambda r: r[gi].upper() in ENTITES_PP and r[fi] == CHAMP_LIEN
 kept = [r for r in body if not drop(r)]
 gone = [r[ki] for r in body if drop(r)]
-assert len(body) == 673 and len(gone) == 3 and len(kept) == 670, (len(body), len(gone), len(kept))
+assert len(body) == 679 and len(gone) == 3 and len(kept) == 676, (len(body), len(gone), len(kept))
 assert sum(1 for r in kept if r[gi].upper() in ENTITES_PP and r[fi] == 'Description') == 3
 # P24-81 (#135 c.7345303588) : les seules cellules -review admises sont les URL
 # exactes de ces deux cartes, chacune dans la colonne de sa langue.

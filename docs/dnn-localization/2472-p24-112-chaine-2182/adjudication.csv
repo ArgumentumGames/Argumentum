@@ -1,0 +1,106 @@
+key,lang,cr_verdict,decision,note
+6A24AE92-8177-44EF-841B-6A7C41937597|Description,en,FIX,FIX accepté,modèle unique : poker == tarot à deux substitutions près
+6A24AE92-8177-44EF-841B-6A7C41937597|Description,ru,OK,OK conservé,
+6A24AE92-8177-44EF-841B-6A7C41937597|Description,pt,FIX,FIX accepté,modèle unique : poker == tarot à deux substitutions près
+6A24AE92-8177-44EF-841B-6A7C41937597|Description,es,FIX,"FIX accepté, retouché",modèle unique : poker == tarot à deux substitutions près
+6A24AE92-8177-44EF-841B-6A7C41937597|Description,ar,FIX,"FIX accepté, retouché",modèle unique : poker == tarot à deux substitutions près
+6A24AE92-8177-44EF-841B-6A7C41937597|Description,fa,FIX,"FIX accepté, retouché",modèle unique : poker == tarot à deux substitutions près
+6A24AE92-8177-44EF-841B-6A7C41937597|Description,zh,OK,OK harmonisé,"phrase harmonisée avec la proposition acceptée pour l’autre cellule (même phrase, deux substitutions)"
+8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description,en,FIX,"FIX accepté, retouché",modèle unique : poker == tarot à deux substitutions près
+8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description,ru,OK,OK conservé,
+8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description,pt,FIX,"FIX accepté, retouché",modèle unique : poker == tarot à deux substitutions près
+8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description,es,FIX,"FIX accepté, retouché",modèle unique : poker == tarot à deux substitutions près
+8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description,ar,FIX,"FIX accepté, retouché",modèle unique : poker == tarot à deux substitutions près
+8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description,fa,FIX,"FIX accepté, retouché",modèle unique : poker == tarot à deux substitutions près
+8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Description,zh,FIX,FIX accepté,modèle unique : poker == tarot à deux substitutions près
+494AB453-EC8B-4372-A6F7-A4A13A142153|Description,en,OK,OK conservé,
+494AB453-EC8B-4372-A6F7-A4A13A142153|Description,ru,FIX,FIX décliné,« Прежде чем подарить себе Argumentum » : idiomatique et fidèle à « vous offrir » ; « приобрести для себя » écarté
+494AB453-EC8B-4372-A6F7-A4A13A142153|Description,pt,FIX,FIX accepté,« vous offrir » rendu par la forme réflexive ; appliqué aux deux cellules identiques
+494AB453-EC8B-4372-A6F7-A4A13A142153|Description,es,FIX,FIX accepté,« vous offrir » rendu par la forme réflexive ; appliqué aux deux cellules identiques
+494AB453-EC8B-4372-A6F7-A4A13A142153|Description,ar,FIX,FIX accepté,« vous offrir » rendu par la forme réflexive ; appliqué aux deux cellules identiques
+494AB453-EC8B-4372-A6F7-A4A13A142153|Description,fa,OK,OK conservé,
+494AB453-EC8B-4372-A6F7-A4A13A142153|Description,zh,FIX,FIX accepté,« vous offrir » rendu par la forme réflexive ; appliqué aux deux cellules identiques
+AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description,en,OK,OK conservé,
+AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description,ru,OK,OK conservé,
+AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description,pt,OK,aligné sur poker_full,AA9754AF jugée OK par la contre-lecture mais texte identique à 494AB453
+AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description,es,OK,aligné sur poker_full,AA9754AF jugée OK par la contre-lecture mais texte identique à 494AB453
+AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description,ar,OK,aligné sur poker_full,AA9754AF jugée OK par la contre-lecture mais texte identique à 494AB453
+AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description,fa,OK,OK conservé,
+AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description,zh,OK,aligné sur poker_full,AA9754AF jugée OK par la contre-lecture mais texte identique à 494AB453
+C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description,en,OK,OK conservé,
+C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description,ru,FIX,FIX accepté,"« карточку за карточкой » (la carte du jeu, pas la carte mentale), « карту в браузере »"
+C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description,pt,FIX,FIX accepté,« pacote » (et non « arquivo compactado » : le fr ne dit pas « compressé »)
+C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description,es,FIX,FIX accepté,"« paquete », « en vez de hacerlo carta por carta »"
+C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description,ar,FIX,FIX accepté,« مرسوم » au nominatif (attribut de تصنيف)
+C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description,fa,OK,OK conservé,
+C0CAF546-D178-4E1C-BA6E-33E8AA692516|Description,zh,FIX,FIX accepté,« 文件包 » (et non 压缩包 : pas de compression dans le fr)
+C50AC298-0283-46F8-A86D-72E5115F7BF5|Description,en,FIX,FIX accepté,"« decorate » (et non le calque « dress »), « at a glance »"
+C50AC298-0283-46F8-A86D-72E5115F7BF5|Description,ru,FIX,FIX accepté,"« масштаб таксономии », « с помощью онлайн-сервиса »"
+C50AC298-0283-46F8-A86D-72E5115F7BF5|Description,pt,FIX,FIX accepté,"« decorar », « abrangência », « para impressão »"
+C50AC298-0283-46F8-A86D-72E5115F7BF5|Description,es,OK,OK conservé,
+C50AC298-0283-46F8-A86D-72E5115F7BF5|Description,ar,FIX,FIX accepté,phrase après les deux-points rattachée au sujet ; « مستند PDF واحد »
+C50AC298-0283-46F8-A86D-72E5115F7BF5|Description,fa,FIX,FIX accepté,« آراست » pour « habiller » ; « رده‌بندی » conservé ; phrase rattachée
+C50AC298-0283-46F8-A86D-72E5115F7BF5|Description,zh,FIX,FIX accepté,« 分类体系的广度 » (sans redondance)
+D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description,en,OK,OK conservé,
+D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description,ru,FIX,FIX accepté,"« со стороной 566 пикселей », « в том размере, в котором их отображают »"
+D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description,pt,OK,OK conservé,
+D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description,es,OK,OK conservé,
+D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description,ar,FIX,FIX accepté,« بالحجم الذي تُعرض به » (et non « المطلوب »)
+D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description,fa,OK,OK conservé,
+D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Description,zh,OK,OK conservé,
+22735AB5-C812-4F51-8EC6-D6D361F26562|Text,en,FIX,"FIX accepté, retouché","AmE « grade », « provides an occasion for » (et non « basis »), « materials » au pluriel, fin de phrase du fr"
+22735AB5-C812-4F51-8EC6-D6D361F26562|Text,ru,FIX,"FIX accepté, retouché","« ставит участников в ситуацию », « служит поводом », « для проверки » ; « группу » (évite « аудиторию » deux fois)"
+22735AB5-C812-4F51-8EC6-D6D361F26562|Text,pt,FIX,FIX accepté,"« trabalha com um público », « grupo de pares », « em uma situação » : registre pt-BR"
+22735AB5-C812-4F51-8EC6-D6D361F26562|Text,es,FIX,FIX accepté,« pone a los participantes en situación » (fr : met les participants en situation)
+22735AB5-C812-4F51-8EC6-D6D361F26562|Text,ar,FIX,FIX accepté,"tanween « بدلًا », « موقف » singulier (comme le fr), « ذريعةً » pour « prétexte » ; registre singulier du registre"
+22735AB5-C812-4F51-8EC6-D6D361F26562|Text,fa,FIX,"FIX accepté, retouché","« در موقعیتی », « بی‌آنکه چیزی برای تصحیح باقی بگذارد » ; « موضعی » pour « une cause »"
+22735AB5-C812-4F51-8EC6-D6D361F26562|Text,zh,OK,OK conservé,
+39622E28-FD7B-4262-8FC8-0AD395C5B203|Text,en,FIX,"FIX accepté, aligné sur teachers_a",fr identique à 22735AB5
+39622E28-FD7B-4262-8FC8-0AD395C5B203|Text,ru,FIX,"FIX accepté, aligné sur teachers_a",fr identique à 22735AB5
+39622E28-FD7B-4262-8FC8-0AD395C5B203|Text,pt,FIX,"FIX accepté, aligné sur teachers_a",fr identique à 22735AB5
+39622E28-FD7B-4262-8FC8-0AD395C5B203|Text,es,OK,OK harmonisé,fr identique à 22735AB5
+39622E28-FD7B-4262-8FC8-0AD395C5B203|Text,ar,FIX,"FIX accepté, aligné sur teachers_a",fr identique à 22735AB5
+39622E28-FD7B-4262-8FC8-0AD395C5B203|Text,fa,FIX,"FIX accepté, aligné sur teachers_a",fr identique à 22735AB5
+39622E28-FD7B-4262-8FC8-0AD395C5B203|Text,zh,OK,OK conservé,fr identique à 22735AB5
+2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text,en,FIX,"FIX accepté, retouché","« with » (pas « using »), « presents », « getting started », « materials », « suggest », « Feel free » ; titre du jeu en minuscules (cellule Title) et « The rule … is that of » au singulier (fr : la règle … c'est celle de)"
+2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text,ru,FIX,FIX accepté,"corrections de forme acceptées (« вводящий в заблуждение », « воспользуйтесь правилами », « порядок игры »)"
+2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text,pt,OK,OK conservé,
+2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text,es,FIX,"FIX accepté, retouché","« argumentos falaces » ; titre gardé tel que publié (minuscule, cellule Title)"
+2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text,ar,FIX,"FIX accepté, retouché","grammaire acceptée (« للبدء والتعرّف إلى البطاقات، يمكنك اعتماد قواعد », « وتستهدف كل لعبة جمهورًا مختلفًا ») ; registre singulier du registre gardé"
+2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text,fa,FIX,"FIX accepté, retouché","Corrections acceptées, dont « از پیشنهاد … دریغ نکنید ! » ; nom du paquet gardé tel que publié (cellule Title : کارت‌های استدلال‌های مغالطی)"
+2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text,zh,OK,OK conservé,
+3D017BC3-9694-4E2B-B86D-6020B293B24D|Text,en,FIX,"FIX accepté, retouché",« by repeatedly defending » ; lien d'achat gardé tel que mesuré au registre (identique dans les 8 langues)
+3D017BC3-9694-4E2B-B86D-6020B293B24D|Text,ru,FIX,FIX décliné,"rôle « Софист » mesuré (14+ occurrences, pages de règles) contre « болтун » (0 hors la cellule remplacée) ; lien d'achat non localisé au registre"
+3D017BC3-9694-4E2B-B86D-6020B293B24D|Text,pt,FIX,FIX décliné,rôle « embromador » mesuré (18 occurrences) contre « enrolador » (0 hors la cellule remplacée) ; lien d'achat non localisé au registre
+3D017BC3-9694-4E2B-B86D-6020B293B24D|Text,es,FIX,FIX décliné,"seul changement proposé : /es/ sur le lien d'achat, non localisé au registre (identique dans les 8 langues)"
+3D017BC3-9694-4E2B-B86D-6020B293B24D|Text,ar,FIX,FIX décliné,rôle « المغالِط » mesuré (15+ occurrences) contre « المراوغ » (0 hors la cellule remplacée) ; lien d'achat non localisé au registre
+3D017BC3-9694-4E2B-B86D-6020B293B24D|Text,fa,FIX,"FIX accepté, retouché",« موضع » pour « une cause » ; lien d'achat gardé tel que mesuré au registre
+3D017BC3-9694-4E2B-B86D-6020B293B24D|Text,zh,FIX,"FIX accepté, retouché",« 公共存储库 » (et non 代码库) ; rôle « 诡辩者 » mesuré (17 occurrences) gardé ; lien d'achat gardé
+5451FB78-16F8-4653-B602-8890F81439BE|Text,en,OK,OK conservé,
+5451FB78-16F8-4653-B602-8890F81439BE|Text,ru,FIX,FIX accepté,"« приступы смеха не заставляют себя ждать », « после игры вы сможете назвать приёмы »"
+5451FB78-16F8-4653-B602-8890F81439BE|Text,pt,OK,OK conservé,
+5451FB78-16F8-4653-B602-8890F81439BE|Text,es,OK,OK conservé,
+5451FB78-16F8-4653-B602-8890F81439BE|Text,ar,FIX,"FIX accepté, retouché","« وأنت تعرف كيف تسمّي » ; « جولة » gardé (terme mesuré du site, 26 occurrences)"
+5451FB78-16F8-4653-B602-8890F81439BE|Text,fa,FIX,"FIX accepté, retouché","« موضع » pour « une cause » ; « در یک دور بازی » gardé (partie = دور au site : « هر دور », « یک دور »)"
+5451FB78-16F8-4653-B602-8890F81439BE|Text,zh,FIX,FIX accepté,fin de phrase précisée : « 该如何称呼话语中那些…的手法 »
+89A1007F-D665-4EAE-8BF5-F46D142E1258|Text,en,FIX,FIX accepté,"« learning it by heart », « in the opposing side’s argument or in a ruling », « before a real case arises »"
+89A1007F-D665-4EAE-8BF5-F46D142E1258|Text,ru,FIX,FIX accepté,"« фарсовые », « не путём заучивания », « вырабатывает », « реальности »"
+89A1007F-D665-4EAE-8BF5-F46D142E1258|Text,pt,OK,OK conservé,
+89A1007F-D665-4EAE-8BF5-F46D142E1258|Text,es,OK,OK conservé,
+89A1007F-D665-4EAE-8BF5-F46D142E1258|Text,ar,FIX,FIX accepté,"« هذا الحسّ », « تصادف حالة مماثلة في الواقع »"
+89A1007F-D665-4EAE-8BF5-F46D142E1258|Text,fa,FIX,FIX accepté,« واکنش غریزی » (emprunt رفلکس écarté)
+89A1007F-D665-4EAE-8BF5-F46D142E1258|Text,zh,OK,OK conservé,
+BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text,en,OK,OK conservé,
+BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text,ru,FIX,FIX accepté,« вы читаете тексты более уверенно » (calque « читаются уверенным взглядом » écarté)
+BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text,pt,OK,OK conservé,
+BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text,es,OK,OK conservé,
+BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text,ar,OK,OK conservé,
+BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text,fa,OK,OK conservé,
+BD9C25CE-07D7-48A8-8D63-C0A1E1F8B9BC|Text,zh,OK,OK conservé,
+8A8636A4-069A-4692-A139-4773B161931B|Text,en,OK,OK conservé,
+8A8636A4-069A-4692-A139-4773B161931B|Text,ru,REJECTED,FIX décliné,proposition REJECTED par validate() de la chaîne (URLs differ) ; le texte relu reste
+8A8636A4-069A-4692-A139-4773B161931B|Text,pt,OK,OK conservé,
+8A8636A4-069A-4692-A139-4773B161931B|Text,es,OK,OK conservé,
+8A8636A4-069A-4692-A139-4773B161931B|Text,ar,OK,OK conservé,
+8A8636A4-069A-4692-A139-4773B161931B|Text,fa,OK,OK conservé,
+8A8636A4-069A-4692-A139-4773B161931B|Text,zh,OK,OK conservé,

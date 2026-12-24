@@ -8,12 +8,12 @@ Ce README est un **index of record** : chaque fichier suivi du dossier est cité
 
 | Artefact | Namespace IRI | Size | Subjects | Statut |
 |---|---|---|---:|---|
-| [`argumentum.owl`](argumentum.owl) | `https://www.argumentum.games/argumentum_fallacies.owl#` | 6 019 161 B (mesurés 2026-11-19) | 1408 fallacies | `current` |
-| [`argumentum_virtues.owl`](argumentum_virtues.owl) | `https://www.argumentum.games/argumentum_virtues.owl#` | 1 088 889 B (mesurés 2026-11-24) | 223 virtues | `current` |
+| [`argumentum.owl`](argumentum.owl) | `https://www.argumentum.games/argumentum_fallacies.owl#` | 6 010 302 B (mesurés 2026-12-22) | 1408 fallacies | `current` |
+| [`argumentum_virtues.owl`](argumentum_virtues.owl) | `https://www.argumentum.games/argumentum_virtues.owl#` | 1 087 446 B (mesurés 2026-12-22) | 223 virtues | `current` |
 
 L'OWL Vertus a été **régénéré le 24/11** (P24-37) : le gel institué le 17/11 (révisé le 21/11) tombe parce que son motif a disparu — le remède d'épinglage des IRI (P24-34, §6.1) tient sur le corpus réel, la régénération ne déplace **aucune** IRI servie (224 → 224 classes, 0 perdue) et ses 114 clés changées sont toutes rattachées à un changement du CSV, `seeAlso` compris (78 retirés / 61 ajoutés, solde −17) — constat [`133-owl-virtues-regen-2026-11-24.md`](133-owl-virtues-regen-2026-11-24.md), empreinte `884be0f3…` ; la prédiction inverse (rupture d'IRI) reste lisible dans [`133-owl-virtues-peremption-mesuree-2026-10-09.md`](133-owl-virtues-peremption-mesuree-2026-10-09.md). L'OWL Fallacies avait été régénéré le 17/11 (#2295).
 
-**Version:** 1.0.0 · **License:** CC BY-SA 4.0 (see root [`LICENSE-CONTENT.md`](../../LICENSE-CONTENT.md) §1 — derived artefacts of the CC BY-SA taxonomies, decision Q-15a 2026-09-24; the C# generator itself remains LGPL-3.0) · **Format:** OWL/XML.
+**Version:** 2.0.0 · **License:** CC BY-SA 4.0 (see root [`LICENSE-CONTENT.md`](../../LICENSE-CONTENT.md) §1 — derived artefacts of the CC BY-SA taxonomies, decision Q-15a 2026-09-24; the C# generator itself remains LGPL-3.0) · **Format:** OWL/XML.
 
 ---
 
@@ -121,6 +121,11 @@ dotnet run --project Generation/Converters/Argumentum.AssetConverter/Argumentum.
 
 `Program.cs:397` routes `--generate-owl` to `Mode = ConverterMode.OwlGenerator`, which reads the Fallacies + Virtues CSV datasets and emits both OWL files to `Target/<lang>/Ontology/`. The committed artefacts in this directory are the canonical copies staged from that run.
 
+Every correction of a `link_fr` / `link_en` cell changes the `rdfs:seeAlso` of the OWL, and nothing regenerates it on its own.
+`python tools/2616-owl-seealso-vs-csv.py` compares the committed files with the two CSVs (exit 1: at least one address differs) and runs in CI;
+`--before <folder>` also proves that a regeneration moved nothing but the addresses. After copying the two files, rewrite
+[`index.html`](index.html) with `python tools/133-ontology-index-page.py`: it prints their sizes and digests.
+
 ---
 
 ## 5. Known limitations
@@ -128,7 +133,7 @@ dotnet run --project Generation/Converters/Argumentum.AssetConverter/Argumentum.
 - **Bilingual only** (FR + EN) — see §1 scope note.
 - **Layer C not covered** — ~1263 fallacy leaves without a skos signature are not AIF-typed (generative pass deferred). See the P1 closure report.
 - **OWLSharp round-trip bug** (#133): the `rdf:type` / `skos:inScheme` assertions are dropped by the OWL/XML round-trip. Readers are scoped on the surviving annotations (`prefLabel`, `broader`, the 3 relational layers). This does not affect the generated artefact.
-- **`versionInfo` = 1.0.0** — bump to the release tag at publication time (**v2.0.0**, ex-v0.9.0 — re-scoped 2026-08-06, #999). The bump is a **config diff** (recipe in §6.1), pinned by `OwlVersionInfoContractTests` — nothing else may move this value.
+- **`versionInfo` = 2.0.0** — the number of the release tag (#134), and it only moves with the next one. The bump is a **config diff** (recipe in §6.1), pinned by `OwlVersionInfoContractTests` — nothing else may move this value.
 
 ---
 
@@ -146,16 +151,19 @@ step: regenerating the OWL, committing it and merging republishes it.
 
 CardPen keeps its position at the artifact **root**, so its served URLs are unchanged.
 
-**The `v1.0.0/` snapshot is served too, and it declares the same `ontologyIRI`.** `static.yml` mounts
+**The snapshots (`v1.0.0/`, `v2.0.0/`) are served too, and they declare the same `ontologyIRI`.** `static.yml` mounts
 all of `docs/ontology/`, so `…/docs/ontology/v1.0.0/argumentum.owl` and `…/argumentum_virtues.owl`
 answer as well — measured 2026-11-28: `200`, `application/rdf+xml`, body byte-identical to the
 committed blobs (sha256 `e6da4eb8…` / `d4099c79…`, 6 019 161 and 1 094 832 bytes). Both declare the
 `ontologyIRI` of their canonical counterpart (`https://www.argumentum.games/argumentum_fallacies.owl#`
 / `…_virtues.owl#`). **Accepted** (ai-01 arbitration, 2026-11-27): these are the bytes the site served
 until the 24/11 Virtues regeneration, and a readable versioned snapshot is normal use — the canonical
-path serves the **latest** generation and the version lives in `owl:versionInfo` (§6.1). The snapshot
-is frozen: [`tools/test_133-owl-snapshot-pin.py`](../../tools/test_133-owl-snapshot-pin.py) pins its two
-oids (`6ae37077…` / `a9f5b7ec…`) and the shared `ontologyIRI`, so one changed byte reddens the CI.
+path serves the **latest** generation and the version lives in `owl:versionInfo` (§6.1).
+[`v2.0.0/`](v2.0.0/) is the frozen copy of the release: the same two blobs as the canonical files on the
+day of the tag (`89bcfc40…` / `a7f236d7…`, 6 010 302 and 1 087 446 bytes). Every snapshot
+is frozen: [`tools/test_133-owl-snapshot-pin.py`](../../tools/test_133-owl-snapshot-pin.py) pins the two
+oids of each folder (`6ae37077…` / `a9f5b7ec…` for `v1.0.0/`) and the shared `ontologyIRI`, so one changed
+byte reddens the CI.
 
 A readable page sits at the entry of the folder: [`index.html`](index.html) is the human-readable
 index of what is served here — which file, under which namespace IRI, at which version, with which
@@ -216,17 +224,22 @@ version lives **in the file** via `owl:versionInfo`; snapshot copies under `v{se
 **release tags only**. Nothing freezes between updates.
 
 **The bump is a config diff, not a code edit.** The version is a property of the two document configs —
-`OwlGeneratorConfig.cs` and `VirtueOwlGeneratorConfig.cs`, `Version = new Version(1,0,0)` (the C#
-initializers **are** the configuration, `SkipConfigFile = true`). At the tag:
+`OwlGeneratorConfig.cs` and `VirtueOwlGeneratorConfig.cs`, `Version = new Version(2,0,0)` (the C#
+initializers **are** the configuration, `SkipConfigFile = true`; **two** initializers per file). At each tag:
 
-1. Bump `Version` in **both** initializers (e.g. `new Version(2,0,0)` for #134) — one reviewed commit;
+1. Bump `Version` in **both** configs (`new Version(2,0,0)` was done this way for #134) — one reviewed commit;
 2. Regenerate: `--generate-owl` (§4) and commit both artefacts — the emitted `owl:versionInfo` follows
-   the config (pinned by `OwlVersionInfoContractTests`: defaults at 1.0.0 until this diff, emission
+   the config (pinned by `OwlVersionInfoContractTests`: defaults at the release number, emission
    carries the configured value, literal survives the OWL2XML reload, **no Argumentum-namespace IRI
    moves** — A/B control);
 3. Copy each artefact to `v{semver}/argumentum[_virtues].owl` (the versioned snapshot — a new tracked
    directory per tag; its line in the §8 index-of-record comes with the copy). The canonical path is
-   left untouched: latest stays latest.
+   left untouched: latest stays latest. ⚠️ With `core.autocrlf=true`, `git add` turns the CRLF of a
+   **new** file into LF, so the copy silently stops being the published bytes: stage it with
+   `git -c core.autocrlf=false add docs/ontology/v{semver}` and check that `git ls-files -s` shows the
+   same oid for the copy and the canonical file;
+4. Add the two oids to `PINS` in `tools/test_133-owl-snapshot-pin.py` and regenerate `index.html`
+   (`python tools/133-ontology-index-page.py`).
 
 **Why the Virtues freeze outlives this recipe** (décision #133 du 17/11, **révisée le 21/11**,
 c.7062194283) : regenerating `argumentum_virtues.owl` renames **2 already-served IRIs**
@@ -271,8 +284,7 @@ The `.owl` files stay tracked, so nothing is lost. No database, no server, no CS
 
 ### Still staged (not done here)
 
-`owl:versionInfo` stays `1.0.0`; the bump and snapshot gesture at the release tag (v2.0.0, ex-v0.9.0 —
-re-scoped 2026-08-06, #999) now have their **recipe** (§6.1, P24-05) — the execution belongs to the tag.
+The bump to `2.0.0` and its snapshot are **done** (§6.1 executed for the `v2.0.0` tag, #134).
 The download link in the root `README.md`, a WebVOWL index page, and cross-linking from the Walton AIF
 portal / LOV remain follow-ups.
 
@@ -283,7 +295,12 @@ portal / LOV remain follow-ups.
 - **Generated by:** `Argumentum.AssetConverter` — `Ontology/OwlGeneratorConfig.cs` (Fallacies) and `Ontology/VirtueOwlGeneratorConfig.cs` (Virtues), using the [OWLSharp](https://github.com/mdesalvo/owlsharp) serializer.
 - **Source data:** `Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv` (1408 rows × 104 cols) and `Cards/Fallacies/Argumentum Virtues - Taxonomy.csv` (223 rows × 81 cols).
 - **Methodology:** AIF reconciliation tier-par-confiance documented in [`docs/taxonomy/498-reconciliation-p1-closure.md`](../taxonomy/498-reconciliation-p1-closure.md) (P1 skos-only back-fill, 7 tranches, 0 token fabricated, deterministic ASPIC+ node map #707 §4).
-- **Last change to the artefacts** (re-mesuré 2026-11-24) : `argumentum.owl` 2026-11-17 (`7a39d9ad`,
+- **Last change to the artefacts** (re-mesuré 2026-12-23) : **les deux fichiers, 2026-12-23 (#134)** —
+  `owl:versionInfo` passe de `1.0.0` à `2.0.0` ; la régénération ne change aucun autre octet.
+  Avant cela : **les deux fichiers, 2026-12-22 (#2616)** — les
+  adresses corrigées dans les CSV depuis #2611, #2614, #2617 et #2620 : `argumentum.owl` 26 `seeAlso` retirés
+  et 24 ajoutés, `argumentum_virtues.owl` 7 retirés et 3 ajoutés ; déclarations et autres annotations
+  identiques. Avant cela : `argumentum.owl` 2026-12-14 (`16ac3d12`, #2438 — 18 liens entre sophismes) et 2026-11-17 (`7a39d9ad`,
   #2295 — régénération : schéma imité (a) + questions critiques (c) + `seeAlso`, contrôle « 0 IRI
   disparue ») ; avant cela 2026-09-15 (`2b572787`, #1379 — PK 511 IRI `nonverbalCommunication`,
   PK 598 `hastyInduction`). `argumentum_virtues.owl` **2026-11-24 (P24-37 — régénération sur corpus
@@ -314,8 +331,8 @@ ci-dessous, et c'est ce tableau qui fait foi — un total écrit ici serait faux
   merge, Pages republie et le sha servi doit suivre — le smoke est la mesure, à rejouer après le
   merge.** Anomalie concomitante : le témoin mort (chemin absent) reçoit
   **503** au lieu de 404, deux exécutions de suite — comportement de l'hôte, sans effet sur
-  l'identité des artefacts, à re-vérifier avant de citer un « 404 propre » n'importe où. L'état
-  vivant (bump `versionInfo` v2.0.0, snapshots `v{semver}/`, pont IRI↔endpoint) vit sur
+  l'identité des artefacts, à re-vérifier avant de citer un « 404 propre » n'importe où. Le bump
+  `versionInfo` 2.0.0 et l'instantané `v2.0.0/` sont faits (23/12) ; l'état vivant vit sur
   [#133](https://github.com/ArgumentumGames/Argumentum/issues/133).
 - **Chantier AIF #498 (clos le 17/11/2026).** Les constats ci-dessous sont les enregistrements
   datés du chantier ; la méthodologie de réconciliation citée en §7 vit dans
@@ -332,6 +349,7 @@ ci-dessous, et c'est ce tableau qui fait foi — un total écrit ici serait faux
 | [`133-owl-virtues-regen-2026-11-24.md`](133-owl-virtues-regen-2026-11-24.md) | 2026-11-24 | `current` | Régénération de l'OWL Vertus (P24-37) : 0 IRI perdue, 114 clés changées toutes rattachées au CSV, `seeAlso` 78 retirés / 61 ajoutés, empreinte `884be0f3…` — la mesure vive, rejouable par [`tools/133-owl-regen-delta.py`](../../tools/133-owl-regen-delta.py) |
 | [`133-owl-note-de-version-brouillon-2026-11-28.md`](133-owl-note-de-version-brouillon-2026-11-28.md) | 2026-11-28 | `current` | **Brouillon** de note de version de l'ontologie (P24-47, reprend CL-06) : les changements de sens entre le blob servi (`v1.0.0/`) et le blob de master, **classés par IRI**, chaque changement rattaché au commit qui a changé la cellule CSV responsable. Généré par [`tools/133-owl-release-note.py`](../../tools/133-owl-release-note.py) à partir du delta de [`tools/133-owl-regen-delta.py`](../../tools/133-owl-regen-delta.py) ; son contrôle `--check` relit l'historique du CSV (câblage CI à faire). **Rien n'est publié** par ce document |
 | [`v1.0.0/`](v1.0.0/) | 2026-11-24 | `superseded` | Instantané de la génération **servie avant** la régénération P24-37 (2 fichiers, blobs `e6da4eb8…` / `d4099c79…` — les octets que le site servait, mesuré) — recours de comparaison ; le successeur est la génération canonique courante, décidée sur [#133](https://github.com/ArgumentumGames/Argumentum/issues/133) |
+| [`v2.0.0/`](v2.0.0/) | 2026-12-23 | `current` | Copie figée des deux ontologies publiées avec le tag `v2.0.0` (2 fichiers, mêmes blobs que les fichiers canoniques du jour du tag : `89bcfc40…` / `a7f236d7…`) ; ne change plus, les fichiers canoniques continuent d'avancer |
 | [`498-cadrage-exceptions-schemes-2026-09-21.md`](498-cadrage-exceptions-schemes-2026-09-21.md) | 2026-09-21 | `historical` | Cadrage « sophismes comme exceptions à des schemes » — **ses chiffres d'héritage sont retirés depuis le 06/11** (avertissement en tête du fichier : l'instrument découpait `decimal_path` aux virgules) ; pièce à citer, jamais chiffre à reprendre |
 | [`498-instrument-path-2026-11-06.md`](498-instrument-path-2026-11-06.md) | 2026-11-06 | `historical` | Correctif d'instrument : la hiérarchie se lit dans `path`, pas `decimal_path` — l'instrument corrigé ([`tools/498-aif-cadrage-measure.py`](../../tools/498-aif-cadrage-measure.py)) reste en usage |
 | [`498-grain9-cadrage-scheme-imite-2026-11-10.md`](498-grain9-cadrage-scheme-imite-2026-11-10.md) | 2026-11-10 | `historical` | Cadrage du schéma imité (a) pour les 7 groupes restants — a préparé les tranches P3 mergées du 14 au 16/11 ; #498 clos le 17/11 |
@@ -362,4 +380,6 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `ab` | [`2634-w278-liens-owl-servis-2026-12-18.md`](2634-w278-liens-owl-servis-2026-12-18.md) | 2026-12-18 | `current` | Recensement des liens du site vers le .owl brut (128 pages, 6 cibles, 18/12 ; premiere lecture corrigee le meme jour) et proposition en forme fermee : (a) via l'index Pages, (a2) l'article AIF, (b) XSLT cote pipeline, (c) statu quo ; revue NanoClaw du 18/12 (banc seul change, 19/12 : mutant non distinguable selon l'hote, trois mutants et quatre fixtures de plus, mutant mal forme refuse — 51/51, 41 mutants). |
+| `ff` | [`2634-w279-repointage-menu-owl-2026-12-19.md`](2634-w279-repointage-menu-owl-2026-12-19.md) | 2026-12-19 | `current` | Préparation W2-79 : repointer l'onglet de menu `nav-171` par la seule colonne `Tabs.Url` vers la page lisible de l'ontologie — outil, essai à blanc joué sur la ligne servie, retour arrière, témoin servi dans les 8 langues, cache d'onglets glissant ; aucune pose, feu vert nommé attendu |
 <!-- grain-fiches:end -->

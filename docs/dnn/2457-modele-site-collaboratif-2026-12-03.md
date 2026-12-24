@@ -61,7 +61,7 @@ Niveau 2 — sous-entités rattachées par un champ de relation 2sxc
 
 | Champ 2sxc | Type 2sxc | Source | Ce qu'il porte, et la règle |
 |---|---|---|---|
-| `Pk` | Number | MESURÉ | La clé. 1 408 valeurs décimales 0–1407, uniques. **Jamais `path`** : le `path` bouge à chaque réorganisation, et des renommages sont en cours (#136). |
+| `Pk` | String (note du 23/12 : `Number` à l'origine, voir `136-p23-60-import-plan.md` § 5.4) | MESURÉ | La clé. 1 408 valeurs décimales 0–1407, uniques. **Jamais `path`** : le `path` bouge à chaque réorganisation, et des renommages sont en cours (#136). |
 | `Name` | String, `isTitle` | LU + MESURÉ | Le titre dans la langue de la dimension. Aujourd'hui dans l'app : `Name`, `Description`, `Example` renseignés sur 1 013 entités, aucune valeur ne porte de langue (RAPPORTÉ, `docs/dnn/136-explorateur-sophismes-app-data-2026-11-30.md`). |
 | `Description` | String | LU + MESURÉ | idem. |
 | `Example` | String | LU + MESURÉ | idem. |

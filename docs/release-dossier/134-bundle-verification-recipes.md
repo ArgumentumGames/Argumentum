@@ -81,8 +81,8 @@ Le contrôle est **le log du post-traitement**, jamais le code de sortie :
   `PDF CMYK post-process complete: N/80 converted` — **N = 80** attendu, **0 warning**.
 - Sur le PDF : présence de `/DeviceCMYK` et de `/OutputIntent` (2 par fichier).
 
-⛔ Ghostscript absent ⇒ **warning par PDF et exit 0** : un exit 0 est vert que la passe ait
-converti 80 fichiers ou zéro.
+⛔ Avec un convertisseur antérieur à `CmykPassIncompleteException`, Ghostscript absent ou trop lent à répondre ⇒
+**exit 0**, que la passe ait converti 80 fichiers ou zéro. Depuis, toute passe incomplète sort en `1`.
 
 ### 3.3 Provenance (manifeste)
 

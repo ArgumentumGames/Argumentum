@@ -67,4 +67,21 @@
   <data name="ToTop.Text" xml:space="preserve">
     <value>العودة إلى الأعلى</value>
   </data>
+  <!-- #2586 W2-82 : une description par sous-page (theme-body.ascx lit Meta.Description.Tab<ID>
+       avant Meta.Description). Source : docs/dnn-localization/page-descriptions.csv. -->
+  <data name="Meta.Description.Tab169" xml:space="preserve">
+    <value>الحِجاج، وما يجعل الحجة متينة، وتصنيف Argumentum للحجج المغلوطة ضمن سبع عائلات، إلى جانب خريطته الذهنية وأنطولوجيا OWL الخاصة به.</value>
+  </data>
+  <data name="Meta.Description.Tab152" xml:space="preserve">
+    <value>خمس طرق للعب Argumentum باستخدام بطاقات الحجج المغلوطة نفسها: قواعد كل لعبة وموادها ومراحلها، بما في ذلك مدرسة الكاذبين.</value>
+  </data>
+  <data name="Meta.Description.Tab150" xml:space="preserve">
+    <value>نزّل Argumentum: نسختي «اطبع والعب» المخففة والكاملة، والبطاقات الرقمية، وملصق بحجم A0، وخريطة ذهنية لتصنيف الحجج المغلوطة.</value>
+  </data>
+  <data name="Meta.Description.Tab151" xml:space="preserve">
+    <value>أصدقاء Argumentum:‏ Chiasma وLe Drenche وLes Petits Débrouillards، وهي جمعيات ووسائل إعلام تساعد المشروع وتنشره وتحفّزه منذ نشأته.</value>
+  </data>
+  <data name="Meta.Description.Tab148" xml:space="preserve">
+    <value>آخر أخبار Argumentum: مقالات معمّقة، وإصدارات، وفعاليات، ومقاطع فيديو حول اللعبة وتصنيف الحجج المغلوطة واستخداماته.</value>
+  </data>
 </root>

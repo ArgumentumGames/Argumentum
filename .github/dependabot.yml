@@ -15,17 +15,25 @@
 # tooling). To restore surveillance, git-revert the #942 PR — do NOT re-add the blocks by
 # hand (the per-directory list drifted once already).
 #
+# 2026-12-23 (P24-145): #942 stopped the VERSION updates of those trees. It could not stop the
+# SECURITY updates: they are a repository setting, they need no block here, and without a group
+# they come one per package PER TREE (92 pull requests from 2026-09-02 to 12-23; cross-spawn
+# alone, 11 in one week). Block 4 groups them and restores nothing else:
+# `open-pull-requests-limit: 0` keeps the version updates off, and its directory is a glob, so
+# there is no list to drift.
+#
 # Policy summary:
 #   1. nuget (our .NET pipeline)         -> group + ignore the load-bearing pins (see `ignore` below)
 #   2. npm our trees (CardPen, pdf-val)   -> group + ignore majors
 #   3. github-actions (.github/workflows) -> group; this is what keeps the SHA pins alive (#1616)
+#   4. npm vendored site trees (DNNPlatform) -> SECURITY updates only, one group; no version updates
 #
 # Why groups: collapses multiple same-directory bumps into ONE pull request. The repo saw
 # ~34 dependabot PRs in a single cycle (mostly the same package bumped across many 2sxc
 # module trees, e.g. loader-utils x5). `groups` turns N-per-dir into 1-per-dir.
 #
-# Escape hatch: if a CVE is ever fixable ONLY inside a vendored DNN tree, restore that
-# tree's block by reverting #942 — do not merge a hand-crafted bump bypassing this policy.
+# Escape hatch: a CVE fixable ONLY inside a vendored DNN tree arrives through block 4 — do not
+# merge a hand-crafted bump bypassing this policy.
 #
 # Why the nuget `ignore` list is NOT "all majors": grouping is all-or-nothing, so one unmergeable
 # package holds the whole group hostage (#941 bundled 24 updates around 3 bad ones). The list names
@@ -227,3 +235,27 @@ updates:
       include: "scope"
     labels:
       - "dependencies"
+
+  # --- 4. npm: the vendored site trees (DNNPlatform) — SECURITY updates only (P24-145) ---
+  # Three settings carry this block, and each one fails in silence if it goes:
+  #   - `open-pull-requests-limit: 0` disables the version updates #942 removed. It has no effect
+  #     on security updates, which have their own fixed limit of 10 open pull requests;
+  #   - `applies-to: security-updates` — without it a group covers version updates, i.e. nothing
+  #     here, and the security updates come back one by one;
+  #   - `directories` (plural): only the plural key accepts a glob.
+  # `schedule` is required by the schema; security updates follow the advisories, not a calendar.
+  - package-ecosystem: "npm"
+    directories:
+      - "/DNNPlatform/**/*"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 0
+    groups:
+      vendored-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    labels:
+      - "dependencies"
+      - "npm"
+      - "vendored"

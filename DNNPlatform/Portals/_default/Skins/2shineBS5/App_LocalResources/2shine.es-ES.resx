@@ -67,4 +67,21 @@
   <data name="ToTop.Text" xml:space="preserve">
     <value>Volver arriba</value>
   </data>
+  <!-- #2586 W2-82 : une description par sous-page (theme-body.ascx lit Meta.Description.Tab<ID>
+       avant Meta.Description). Source : docs/dnn-localization/page-descriptions.csv. -->
+  <data name="Meta.Description.Tab169" xml:space="preserve">
+    <value>La argumentación, lo que hace sólido un argumento y la taxonomía Argumentum de los argumentos falaces en siete familias, junto con su mapa mental y su ontología OWL.</value>
+  </data>
+  <data name="Meta.Description.Tab152" xml:space="preserve">
+    <value>Cinco formas de jugar a Argumentum con las mismas cartas de argumentos falaces: reglas, materiales y desarrollo de cada juego, incluida La escuela de los mentirosos.</value>
+  </data>
+  <data name="Meta.Description.Tab150" xml:space="preserve">
+    <value>Descarga Argumentum: versiones Print and Play reducida y completa, cartas digitales, póster A0 y mapa mental de la taxonomía de los argumentos falaces.</value>
+  </data>
+  <data name="Meta.Description.Tab151" xml:space="preserve">
+    <value>Los amigos de Argumentum: Chiasma, Le Drenche y Les Petits Débrouillards, asociaciones y medios de comunicación que ayudan, difunden e impulsan el proyecto desde sus inicios.</value>
+  </data>
+  <data name="Meta.Description.Tab148" xml:space="preserve">
+    <value>La actualidad de Argumentum: artículos en profundidad, lanzamientos, eventos y vídeos sobre el juego, la taxonomía de los argumentos falaces y sus usos.</value>
+  </data>
 </root>

@@ -505,7 +505,8 @@
         /* #2400 (2e passe) — l'insigne du pied de page recouvrait le coin du texte sur 703 fiches
            sur 1408 (1280x900, fr et ar) : a 4 vh il deborde la bande de bordure (2,8 vh). Il est
            ramene a la largeur de la bordure, et `card .relations` garde sa marge basse a la meme
-           valeur pour qu'aucune rangee ne passe dessous. */
+           valeur pour qu'aucune rangee ne passe dessous (dans la fiche, le bloc #2654 passe 2 la
+           rend en `padding-bottom` blanc et ne garde que 4 px de marge). */
         .footer {
             position: absolute;
             bottom: 0;
@@ -687,7 +688,11 @@
         card .relations {
             max-height: 12vh;
             overflow-y: auto;
-            padding: 4px 10px;
+            /* #2654 : 2 px de marge interieure basse rendus a la fiche. La regle du bloc #2654 plus
+               bas donne au cadre une marge haute de 1 % prise sur la fiche ; sans ces 2 px, a la
+               fiche mediane de Cap26 (#pk=71, `fr`, 512x360), le cadre montrait 42 px pour 44 px
+               de contenu (passe de cession #2403, `max-height` 34,375 px). */
+            padding: 4px 10px 2px;
             font: 12px/1.35 'DINPro', sans-serif;
         }
 
@@ -750,6 +755,66 @@
         card .relations {
             flex-shrink: 0;
             margin-bottom: max(2.8vh, 14px);
+        }
+
+        /* #2654 — depuis #2190 lot 2, un cadre `.relations` suit le texte dans la fiche. Le texte
+           porte les marges negatives du gabarit des cartes imprimees (`0% -1% -1% -1%` : il y est
+           le DERNIER element, elles le collent a la bordure), le cadre non : il restait dans la
+           largeur du corps, plus etroit que le texte de chaque cote, et le texte recouvrait son
+           bord haut (mesure ai-01 : 4,3 px de chaque cote, 4,4 px sur le haut, #pk=469, `fr`,
+           1124x990 ; meme defaut mesure ici sur #pk=71, `fr`, 512x360 : 1,45 px de chaque cote et
+           sur le haut). Le cadre prend ici les marges du texte : il a exactement sa largeur, et
+           sa marge haute rend au texte celle qu'il gardait sur lui. Le texte ne change pas de
+           largeur : le retrecir de 2 % (la regle essayee en direct sur #2654) lui faisait perdre
+           une ligne sur les fiches les plus longues a la fenetre 512x360 — 13 fiches entieres de
+           moins et 19 textes coupes de plus en `fr` (mesure po-2024 : suite `behaviour`, balayage
+           des 1 408 fiches du corpus). La regle ne vaut que si le cadre est affiche : une fiche
+           sans relations garde son rendu.
+
+           Passe 2 (verdict ai-01, 2026-12-21T09:10Z). Aligner la BOITE ne suffisait pas : le cadre
+           n'avait ni fond ni bordure, la zone blanche visible sous l'exemple restait donc bornee
+           par le bord interieur de la bordure du corps (2,8vh), 1 % de contenu de moins par cote
+           que l'exemple qui, lui, deborde de 1 %. Mesure au pixel, #pk=469, `fr`, 1400x900 :
+           blanc 513..885 (373 px) a la hauteur de l'exemple, 517..882 (366 px) a celle des
+           relations ET sous elles. Le cadre porte maintenant un fond blanc ; sa boite descend
+           jusqu'a 4 px du bord interieur de la bordure (`margin-bottom: 4px`) et le
+           `padding-bottom` rend a la fiche la place que la marge d'avant donnait
+           (max(2.8vh, 14px) - 2px ; la regle de base y mettait 2 px). Le blanc continue 1 % plus
+           bas, dans la bordure basse, comme l'exemple deborde de 1 % : une `box-shadow` sans flou
+           ni etalement est une copie de la boite decalee vers le bas, peinte hors de sa boite.
+           `box-shadow` n'accepte pas de pourcentage : le 1 % est celui de la largeur utile du
+           corps (carte 80vh x 69,85/120,65, moins les deux bordures de 2,8vh), ecrit en vh.
+           Pourquoi pas `margin-bottom: -1%` (essai de la passe 2) : la suite `behaviour` compare
+           le rectangle de `.relations` a celui de `.footer` (`relationsUnderFooter`, balayage
+           Cap20/21/24/25). L'insigne est pose en bas a droite de `safe`, dont le bas est celui
+           de `.body` ; son rectangle (25,19 px de cote, 883,23..908,41 x 784,58..809,77 a
+           1400x900) commence au bord interieur de la bordure. Un cadre qui passe sous ce bord
+           entre dans ce rectangle : 20 cas rouges sur l'essai V3 (Cap25 x8, Cap20 x6, Cap21 x4,
+           Cap24 x2), tous `relationsUnderFooter`. Avec 4 px de marge, le cadre s'arrete au-dessus
+           du rectangle de l'insigne (minimum mesure sur le corpus `fr`, cinq fenetres : 2,66 px
+           a 390x844) et le blanc va quand meme jusqu'a 1 % sous le bord interieur.
+           Hauteur + marges du cadre, ce que `neededHeight()` additionne, restent celles d'avant :
+           4 + rangees + (max(2.8vh, 14px) - 2px) + 4 = 4 + rangees + max(2.8vh, 14px) + 2. La
+           marge d'avant etait lue en chaine (« 25.2px » pour 25,1875 px de mise en page) : le
+           total est plus petit de 0,0125 px. Balayage `fr`, 702 fiches a relation, polices
+           DINPro chargees : a 512x360, 640x450 et 390x844, memes textes coupes, memes cadres
+           defilants, memes hauteurs de corps, fiche par fiche ; a 1400x900 et 1280x900, six
+           fiches (#607, #609, #638, #663, #675, #837) s'arretent un cran plus haut dans la
+           boucle de `fitCard` (corps 720 px au lieu de 678,5 a 706,5 ; texte entier, meme cadre
+           fixe) : le +1 px de tolerance de la boucle tombe pile a l'egalite. #pk=71 a 512x360 :
+           texte inchange, cadre fixe 52,4 px au lieu de 57,8 (V3), blanc 148 px aux trois
+           hauteurs. Mesure au pixel, #pk=469, `fr`, 1400x900 : blanc 513..885 aux trois lignes,
+           y compris a 2 px du bord interieur ; le blanc entre dans la bordure jusqu'a y=788
+           (bord interieur a 784,6). Fiche sans relations (#pk=0) : rendu inchange, blanc 373 px
+           aux trois lignes. */
+        card .texte + .relations:not(.hidden) {
+            background: #fff;
+            margin-left: -1%;
+            margin-right: -1%;
+            margin-top: 1%;
+            margin-bottom: 4px;
+            padding-bottom: calc(max(2.8vh, 14px) - 2px);
+            box-shadow: 0 calc(4px + (80vh * 69.85 / 120.65 - 5.6vh) * 0.01) 0 0 #fff;
         }
 
         /* `.hidden` (0,1,0) perdait contre `#externalLink` (1,0,0) : le lien restait affiche
@@ -9317,8 +9382,8 @@
 		<g fill="rgb(0,84,164)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(965,6814)" stroke="rgb(0,84,164)">
 			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath43)" x2="195" y1="36" />
 		</g>
-		<g font-size="25" transform="translate(965,6814)" fill="rgb(0,44,87)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(0,44,87)" id="816" class="node" family="语言误导" subfamily="不准确的定义" subsubfamily="任意词义" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您要求您的对话者必须支持或反对您。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;如果你不支持我们的提议，你就选择了共和国的敌人一方。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="_ou_vous_%C3%AAtes_contre_nous" depth="6" familyclass="Abusdelangage" pk="816" path="5.1.2.2.4.2">
-			<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="28" clip-path="url(#clipPath43)" stroke="none">两极分化 (en)</text>
+		<g font-size="25" transform="translate(965,6814)" fill="rgb(0,44,87)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(0,44,87)" id="816" class="node" family="语言误导" subfamily="不准确的定义" subsubfamily="任意词义" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您要求您的对话者必须支持或反对您。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;如果你不支持我们的提议，你就选择了共和国的敌人一方。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://fr.wikipedia.org/wiki/Ou_vous_%C3%AAtes_avec_nous%2C_ou_vous_%C3%AAtes_contre_nous" depth="6" familyclass="Abusdelangage" pk="816" path="5.1.2.2.4.2">
+			<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="28" clip-path="url(#clipPath43)" stroke="none">两极分化 (fr)</text>
 		</g>
 		<g fill="rgb(0,84,164)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(965,6774)" stroke="rgb(0,84,164)">
 			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath43)" x2="195" y1="36" />
@@ -9785,7 +9850,7 @@
 		<g font-size="30" transform="translate(1359,5228)" fill="rgb(141,200,1)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(141,200,1)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath45)" x2="293" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(1359,5228)" fill="rgb(75,108,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(75,108,0)" font-weight="bold" id="755" class="node" family="逻辑错误" subfamily="虚假组合" subsubfamily="模态逻辑谬误" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您在必要、义务、禁止、可能和允许的事情之间没有区分清楚。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;如果你能做一百个俯卧撑，那么你必须每天早上都做。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Deontic_logic&#xA;" depth="4" familyclass="Erreurderaisonnement" pk="755" path="4.2.3.4">
+		<g font-size="30" transform="translate(1359,5228)" fill="rgb(75,108,0)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(75,108,0)" font-weight="bold" id="755" class="node" family="逻辑错误" subfamily="虚假组合" subsubfamily="模态逻辑谬误" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您在必要、义务、禁止、可能和允许的事情之间没有区分清楚。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;如果你能做一百个俯卧撑，那么你必须每天早上都做。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Deontic_logic" depth="4" familyclass="Erreurderaisonnement" pk="755" path="4.2.3.4">
 			<text text-rendering="geometricPrecision" x="6" xml:space="preserve" y="33" clip-path="url(#clipPath45)" stroke="none">义务模式谬误 (en)</text>
 		</g>
 		<g fill="rgb(141,200,1)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(1084,5226)" stroke="rgb(141,200,1)">
@@ -11186,19 +11251,19 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(4331,16040)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath481)" x2="173" y1="33" />
 		</g>
-		<g font-size="23" transform="translate(4331,16040)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="585" class="node" family="影响力" subfamily="心理操纵" subsubfamily="非语言沟通" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您显示出不确定或紧张，不知道如何处理您的手。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;我的双手在讲台上从一个地方移到另一个地方，暴露出我明显的紧张。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#.C3.8Atre_encombr.C3.A9_par_ses_mains" depth="7" familyclass="Influence" pk="585" path="2.3.3.4.2.7.5">
+		<g font-size="23" transform="translate(4331,16040)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="585" class="node" family="影响力" subfamily="心理操纵" subsubfamily="非语言沟通" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您显示出不确定或紧张，不知道如何处理您的手。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;我的双手在讲台上从一个地方移到另一个地方，暴露出我明显的紧张。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#.C3.8Atre_encombr.C3.A9_par_ses_mains" depth="7" familyclass="Influence" pk="585" path="2.3.3.4.2.7.5">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath481)" stroke="none">手的不适 (fr)</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(4331,16003)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath483)" x2="150" y1="33" />
 		</g>
-		<g font-size="23" transform="translate(4331,16003)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="584" class="node" family="影响力" subfamily="心理操纵" subsubfamily="非语言沟通" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您把手放在脸上，通常表示深思、惊讶或情感。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;听到同事令人惊讶的消息时，我目瞪口呆地双手掩面。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Mains_port.C3.A9es_au_visage" depth="7" familyclass="Influence" pk="584" path="2.3.3.4.2.7.4">
+		<g font-size="23" transform="translate(4331,16003)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="584" class="node" family="影响力" subfamily="心理操纵" subsubfamily="非语言沟通" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您把手放在脸上，通常表示深思、惊讶或情感。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;听到同事令人惊讶的消息时，我目瞪口呆地双手掩面。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Mains_port.C3.A9es_au_visage" depth="7" familyclass="Influence" pk="584" path="2.3.3.4.2.7.4">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath483)" stroke="none">手掩面 (fr)</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(4331,15966)" stroke="rgb(255,102,235)">
 			<line y2="33" fill="none" x1="0" clip-path="url(#clipPath481)" x2="173" y1="33" />
 		</g>
-		<g font-size="23" transform="translate(4331,15966)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="583" class="node" family="影响力" subfamily="心理操纵" subsubfamily="非语言沟通" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您握紧拳头，通常表示愤怒、决心或沮丧。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;我握紧拳头，以控制自己面对不公平评论时的沮丧情绪。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Serrer_les_poings" depth="7" familyclass="Influence" pk="583" path="2.3.3.4.2.7.3">
+		<g font-size="23" transform="translate(4331,15966)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="583" class="node" family="影响力" subfamily="心理操纵" subsubfamily="非语言沟通" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您握紧拳头，通常表示愤怒、决心或沮丧。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;我握紧拳头，以控制自己面对不公平评论时的沮丧情绪。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Serrer_les_poings" depth="7" familyclass="Influence" pk="583" path="2.3.3.4.2.7.3">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="26" clip-path="url(#clipPath481)" stroke="none">握紧拳头 (fr)</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="23" font-family="'Dialog'" transform="translate(4331,15929)" stroke="rgb(255,102,235)">
@@ -12929,13 +12994,13 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(4003,9501)" stroke="rgb(255,102,235)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath30)" x2="225" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(4003,9501)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="353" class="node" family="影响力" subfamily="诉诸情感" subsubfamily="诉诸后果" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您支持或拒绝某个提议，不是因为它是合理的，而是因为它满足了报复的欲望。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;我们应该停止购买他们的产品，这样他们就会因为关闭我们镇上的工厂而得到教训！&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=16" depth="5" familyclass="Influence" pk="353" path="2.2.3.3.2">
+		<g font-size="30" transform="translate(4003,9501)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="353" class="node" family="影响力" subfamily="诉诸情感" subsubfamily="诉诸后果" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您支持或拒绝某个提议，不是因为它是合理的，而是因为它满足了报复的欲望。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;我们应该停止购买他们的产品，这样他们就会因为关闭我们镇上的工厂而得到教训！&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=16" depth="5" familyclass="Influence" pk="353" path="2.2.3.3.2">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath30)" stroke="none">报复诉求 (en)</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(4003,9455)" stroke="rgb(255,102,235)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath30)" x2="225" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(4003,9455)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="352" class="node" family="影响力" subfamily="诉诸情感" subsubfamily="诉诸后果" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您提议为您的对话者提供服务，以换取他们对您的论点的支持。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;如果你支持我这个有争议的项目，我这个周末就替你值班，这样我们就扯平了。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=15" depth="5" familyclass="Influence" pk="352" path="2.2.3.3.1">
+		<g font-size="30" transform="translate(4003,9455)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="352" class="node" family="影响力" subfamily="诉诸情感" subsubfamily="诉诸后果" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您提议为您的对话者提供服务，以换取他们对您的论点的支持。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;如果你支持我这个有争议的项目，我这个周末就替你值班，这样我们就扯平了。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=15" depth="5" familyclass="Influence" pk="352" path="2.2.3.3.1">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath30)" stroke="none">互惠诉求 (en)</text>
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(3702,9325)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(255,102,235)">
@@ -12979,7 +13044,7 @@
 		<g font-size="30" transform="translate(3752,9237)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(255,102,235)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath25)" x2="231" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(3752,9237)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" font-weight="bold" id="341" class="node" family="影响力" subfamily="诉诸情感" subsubfamily="诉诸后果" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    你声称你威胁报复的行为足以证明你观点的正确性。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;如果你继续对委员会的决定提出异议，你的晋升前景可能会受到不利影响。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20210109083616/http://www.don-lindsay-archive.org/skeptic/arguments.html#force&#xA;https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm" depth="4" familyclass="Influence" pk="341" path="2.2.3.1">
+		<g font-size="30" transform="translate(3752,9237)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" font-weight="bold" id="341" class="node" family="影响力" subfamily="诉诸情感" subsubfamily="诉诸后果" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    你声称你威胁报复的行为足以证明你观点的正确性。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;如果你继续对委员会的决定提出异议，你的晋升前景可能会受到不利影响。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20210109083616/http://www.don-lindsay-archive.org/skeptic/arguments.html#force" depth="4" familyclass="Influence" pk="341" path="2.2.3.1">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath25)" stroke="none">诉诸武力 (en)</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(4003,9329)" stroke="rgb(255,102,235)">
@@ -13243,7 +13308,7 @@
 		<g font-size="30" transform="translate(3752,8240)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(255,102,235)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath25)" x2="231" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(3752,8240)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" font-weight="bold" id="303" class="node" family="影响力" subfamily="诉诸情感" subsubfamily="默契" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您的论点基于听众的愿望。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;当然您的城市值得举办奥运会，想象一下这将给全体市民带来的兴奋和活力！&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=6" depth="4" familyclass="Influence" pk="303" path="2.2.1.2">
+		<g font-size="30" transform="translate(3752,8240)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" font-weight="bold" id="303" class="node" family="影响力" subfamily="诉诸情感" subsubfamily="默契" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    您的论点基于听众的愿望。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;当然您的城市值得举办奥运会，想象一下这将给全体市民带来的兴奋和活力！&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=6" depth="4" familyclass="Influence" pk="303" path="2.2.1.2">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath25)" stroke="none">诉诸欲望 (en)</text>
 		</g>
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(4003,8363)" stroke="rgb(255,102,235)">
@@ -13986,7 +14051,7 @@
 		<g fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(4137,5621)" stroke="rgb(255,102,235)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath35)" x2="285" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(4137,5621)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="217" class="node" family="影响力" subfamily="修辞手法" subsubfamily="煽动性语言" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    你为反对某种观点而使用侮辱性的、贬低性的语言，旨在影响听众的判断。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;拒绝这些环保习惯，不正是对我们孩子未来的蔑视吗？&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Judgmental_language" depth="5" familyclass="Influence" pk="217" path="2.1.1.6.3">
+		<g font-size="30" transform="translate(4137,5621)" fill="rgb(191,0,168)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(191,0,168)" id="217" class="node" family="影响力" subfamily="修辞手法" subsubfamily="煽动性语言" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    你为反对某种观点而使用侮辱性的、贬低性的语言，旨在影响听众的判断。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;拒绝这些环保习惯，不正是对我们孩子未来的蔑视吗？&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="http://web.archive.org/web/20250130154714/https://en.wikipedia.org/wiki/Judgmental_language" depth="5" familyclass="Influence" pk="217" path="2.1.1.6.3">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath35)" stroke="none">道德说教语言 (en)</text>
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(4087,5525)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(255,102,235)">
@@ -15407,7 +15472,7 @@
 		<g fill="rgb(134,5,171)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(4216,1052)" stroke="rgb(134,5,171)">
 			<line y2="36" fill="none" x1="0" clip-path="url(#clipPath100)" x2="270" y1="36" />
 		</g>
-		<g font-size="25" transform="translate(4216,1052)" fill="rgb(71,3,90)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(71,3,90)" id="39" class="node" family="不足" subfamily="草率论点" subsubfamily="琐碎的理由" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    你假设你的观点是正确的，仅仅因为它没有被反驳，而没有提供具体证据。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;我放很大声的音乐，我的邻居从不抱怨，所以他一定喜欢我的音乐品味。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/The_squeaky_wheel_gets_the_grease*" depth="6" familyclass="Insuffisance" pk="39" path="1.1.2.1.3.2">
+		<g font-size="25" transform="translate(4216,1052)" fill="rgb(71,3,90)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(71,3,90)" id="39" class="node" family="不足" subfamily="草率论点" subsubfamily="琐碎的理由" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    你假设你的观点是正确的，仅仅因为它没有被反驳，而没有提供具体证据。&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;我放很大声的音乐，我的邻居从不抱怨，所以他一定喜欢我的音乐品味。&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/The_squeaky_wheel_gets_the_grease" depth="6" familyclass="Insuffisance" pk="39" path="1.1.2.1.3.2">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="28" clip-path="url(#clipPath100)" stroke="none">吱吱作响的轮子 (en)</text>
 		</g>
 		<g fill="rgb(134,5,171)" text-rendering="optimizeSpeed" font-size="25" font-family="'Dialog'" transform="translate(4216,1012)" stroke="rgb(134,5,171)">

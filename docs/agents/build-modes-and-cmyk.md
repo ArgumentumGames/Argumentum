@@ -29,7 +29,7 @@ The pipeline uses `UseDebugParams` / `UseReleaseParams` (the `AssetConverterConf
 dotnet run -c Release --project Generation/Converters/Argumentum.AssetConverter/Argumentum.AssetConverter.csproj -- --pdf-cmyk
 ```
 
-Ghostscript must be resolvable on `PATH`; if it is not, the stage skips every PDF **with a warning rather than crashing** — a silent-RGB failure mode, so check the log, not just the exit code.
+Ghostscript must be resolvable on `PATH`. The pass exits `0` only if **every** PDF was converted: Ghostscript unusable, no `Target/` next to the executable (the converter moves to its own folder, wherever it is launched from), no PDF found, or one failed conversion ⇒ exit `1`, cause in the log. (A build older than `CmykPassIncompleteException` exits `0` in all these cases and leaves RGB files behind: with such a build, read the log.)
 
 **⚠️ CMYK oxymore (resolved by #632, round-trip retired by #1111)**: the per-image `ConvertToCmyk` (`DocumentCardSet.cs`) used to run under Release, but the image is then written as **PNG** which cannot carry CMYK — Magick re-encodes to RGB on the write, so the per-image conversion was effectively a no-op for the PNG path that still shifted pixels through the sRGB→CMYK→RGB round-trip. Since #1111, `ConvertToCmykRelease` defaults to **false** and a standard Release run writes RGB PNGs at every stage; the pixel delta vs the GO v0.9.0 bundle is covered by a fresh visual verdict on the next regen. The **authoritative CMYK path is the Ghostscript post-process** (`PdfCmykPostProcess`, new flag `ConverterMode.PdfCmykPostProcess = 1<<15`): it converts the final PDF to DeviceCMYK and embeds the SWOP OutputIntent. See `PdfCmykPostProcess/README.md`.
 

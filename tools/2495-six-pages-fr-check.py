@@ -19,11 +19,17 @@ CE QUI EST ÉPINGLÉ
   3. Les 4 points RÉSERVÉS à l'owner : l'empreinte de leur valeur `fr`, celle que le site
      sert aujourd'hui. Le grain ne les touche pas — les modifier, c'est inventer un fait ou
      un droit que l'owner n'a pas donné.
-  4. Les 7 colonnes autres que `fr`, sur les 673 enregistrements, dans un digest unique :
-     le grain n'écrit qu'en français ; toute autre colonne qui bouge est un accident.
-  5. Les 655 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
-     673 enregistrements − 17 écrites − 1 dérivée. Sur le registre d'avant P24-107, le même
-     décompte donnait 656 (673 − 16 − 1) : le « 658 » que cette ligne portait était une broche
+  4. Les 7 colonnes autres que `fr`, sur les 679 enregistrements, dans un digest unique :
+     le grain d'origine n'écrit qu'en français ; toute autre colonne qui bouge est un
+     accident. Depuis P24-100 puis P24-120 (#2471), 35 traductions y sont entrées par
+     décision — 14 de l'article 6, 21 de l'article 8. Puis P24-112 (#2472) : les 105
+     cellules (15 clés × 7 langues : les 14 cellules `WRITTEN` du grain et la cellule
+     dérivée `8BF57CB5…|Description`) traduites par la chaîne de #2182 — 35 + 105 = 140.
+  5. Les 653 valeurs `fr` non écrites, dans un digest unique : rien d'autre n'a bougé.
+     679 enregistrements − 25 écrites − 1 dérivée. Sur le registre d'avant P24-120, le même
+     décompte donnait aussi 653 (673 − 19 − 1) : les 6 rangées de l'article 8 sont épinglées
+     une à une, et ce digest n'a pas bougé. Sur le registre d'avant P24-107, il donnait 656
+     (673 − 16 − 1) : le « 658 » que cette ligne portait était une broche
      périmée, pas un état du registre. Une cellule de moins dans ce digest n'est pas une valeur
      disparue : c'est une cellule désormais épinglée une à une (`WRITTEN`).
   6. La FORME des valeurs écrites : pas de `**` (marquage markdown resté dans le HTML),
@@ -52,8 +58,10 @@ CE QUI EST ÉPINGLÉ
 
 CE QUI N'EST PAS ÉPINGLÉ (et le reste ailleurs)
   - Le rendu de la page servie : aucune base n'est lue, aucun site n'est demandé.
-  - Les 7 autres langues des 14 cellules : elles gardent le texte d'aujourd'hui, la
-    chaîne de traduction (#2182) les reprendra. Ce n'est pas un oubli, c'est un report.
+  - Le détail des 7 autres langues des 15 clés traduites : P24-112 (#2472) les a reprises
+    par la chaîne de #2182 (105 cellules) ; elles vivent dans le digest 4 et, pour les quatre
+    cartes de téléchargement, dans la garde C# DnnDownloadCardsCanonGuardTests — pas cellule
+    à cellule ici.
   - Le contenu de la fiche `docs/dnn-localization/2472-p24-95-six-pages-fr-2026-12-06.md`.
 
 CONTRÔLES INVERSES (--self-test). Chaque règle est éprouvée sur un registre MUTÉ, et
@@ -65,8 +73,10 @@ serait pas nécessaire ne verrait pas la différence.
     une cellule écrite modifiée d'un caractère   1 (sha)          oui
     la cellule dérivée modifiée d'un caractère   2 (sha)          oui
     une description du jeu complet modifiée     1 (sha)          oui
+    une cellule de l'article 8 modifiée         1 (sha)          oui
     une cellule réservée modifiée                3 (sha)          oui
     une colonne autre que `fr` modifiée          4 (digest)       oui
+    une traduction de l'article 8 modifiée      4 (digest)       oui
     une valeur `fr` non écrite modifiée          5 (digest)       oui
     `**` laissé dans une cellule écrite          6 (forme)        oui
     balisage HTML cassé dans une cellule écrite  6 (forme)        oui
@@ -98,7 +108,7 @@ HEADER = ["key", "app_id", "content_type", "entity_guid", "field", "field_type",
           "value_kind", "fr", "en", "ru", "pt", "es", "ar", "fa", "zh"]
 FR = "fr"
 LANGS = ("en", "ru", "pt", "es", "ar", "fa", "zh")
-RECORDS = 673
+RECORDS = 679
 
 # Les 14 cellules écrites par le grain P24-95 (colonne `fr` seulement), plus les deux
 # descriptions du jeu complet écrites par P24-103 (les quatre descriptions présentent
@@ -133,7 +143,7 @@ WRITTEN = {
     "2538A3F0-9785-458E-9F8A-EDF4001B1BBE|Text": "5d78ae37141b09b3",
     "F94D9E30-C4B6-4A5C-98D1-3C14F369BE50|Text": "193a27f94e211888",
     "3FEDE42F-E494-4BE6-BFB6-08C1CE79F910|Summary": "e72770141464550e",
-    "8A8636A4-069A-4692-A139-4773B161931B|Text": "5576c452b2d15b8a",
+    "8A8636A4-069A-4692-A139-4773B161931B|Text": "4e2119293c8200c8",
     "AA9754AF-86D8-4F5F-BEA9-C0DD6FCDBA4F|Description": "00f2616244357f20",
     "494AB453-EC8B-4372-A6F7-A4A13A142153|Description": "00f2616244357f20",
     # Ajoutées au grain P24-100 (#2471, 2026-12-09) : les deux cellules de l'article 6 que le
@@ -142,7 +152,31 @@ WRITTEN = {
     # comme « le reste de la colonne », donc une dérive y aurait été absorbée à la première
     # ré-épingle. Les voici nommées, avec leur empreinte.
     "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Teaser": "906b50ea90ae60dd",
-    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Content": "20738620c8c55a30",
+    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Content": "617d058f67c13077",
+    # Ajoutées au grain P24-120 (#2471, 2026-12-15) : l'article 8 entre au registre — une entité
+    # News, 6 rangées nouvelles, 27 cellules. Les 6 valeurs `fr` sont épinglées ici, une à une,
+    # dès l'écriture ; les 21 traductions (7 langues × Title, Teaser, Content) sont dans
+    # `DIGEST_OTHER`. Même raison qu'au grain P24-100 : une cellule que rien ne nomme vit dans
+    # le « reste de la colonne », et une dérive y serait absorbée à la première ré-épingle.
+    "B9492027-7B72-44CE-82C0-937C491B44EC|Title": "9ee815793a515cbc",
+    "B9492027-7B72-44CE-82C0-937C491B44EC|Image": "f9bc6e79ea10dd4d",
+    "B9492027-7B72-44CE-82C0-937C491B44EC|CropAnchor": "3ad07da36ffde6b0",
+    "B9492027-7B72-44CE-82C0-937C491B44EC|Teaser": "b3ed04009e966225",
+    "B9492027-7B72-44CE-82C0-937C491B44EC|Content": "9664fb23efbad5b6",
+    "B9492027-7B72-44CE-82C0-937C491B44EC|UrlKey": "1535293ecd84f804",
+    # Ajoutées au grain P24-137 (#2471, 2026-12-23) : les cellules `fr` que ce grain écrit et que
+    # rien ne nommait encore — l'image de l'article 6, les corps des articles 1 à 5 et 7 (leur
+    # légende dit ce que montre l'image, plus le chemin du fichier) et `C43A15A6…|Content`
+    # (« cœurs »). Les 6 clés déjà nommées que le grain touche sont ré-épinglées à leur place :
+    # 4 de l'article 8, le corps de l'article 6, `8A8636A4…|Text` (« mise en œuvre »).
+    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Image": "421b002e2e5ce94a",
+    "D6A2A0CF-B256-4545-AAFC-DF8D222E282B|Content": "003a63c8d87327b4",
+    "39355C1D-4E9E-47F3-822E-92B1B9880770|Content": "15ef57481fd2384a",
+    "F2D87598-EEC5-44DA-A10B-E4CFEC2B8491|Content": "767dfaa283291cf3",
+    "84094BAE-CA49-4881-A99E-9F11E83671B1|Content": "d3a31a6b040ec493",
+    "3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content": "3890842b9a73a940",
+    "2E10F534-92EC-41FD-A9BE-767FD992DB78|Content": "cd27df068fa74627",
+    "C43A15A6-63C3-47F5-A392-D86ABEEFD57D|Content": "9bab668f5cfaf1b0",
 }
 
 # La cellule écrite PAR SUITE, sur décision owner du 07/12/2026 (deux jeux, allégé et complet,
@@ -169,8 +203,32 @@ KEPT = {
 # vivaient. Les deux sont désormais dans `WRITTEN` : le digest a été RECALCULÉ APRÈS leur
 # entrée dans l'ensemble exclu, pas avant — sinon épingler une cellule ne la retirerait pas
 # du « reste » et deux contrôles se recouvriraient.
-DIGEST_OTHER = "2ecc87e3443c404bb7c4579fcccc49b45cb351c4045be441daba0836c94e4825"
-DIGEST_FR_KEPT = "56b459e596f058c066b44dd33c5a90385f2f716fc3204bb457fcb0c090a26780"
+# Re-épinglé au grain de la chaîne de P24-120 (#2471, 2026-12-15) — le grain P24-120
+# lui-même est décrit au bloc de `DIGEST_FR_KEPT` ci-dessous : 4 des 21 traductions de
+# l'article 8 y sont remplacées par la sortie de la chaîne de #2182 (`Title` en et es,
+# `Teaser` en et pt), les 17 autres restent celles de la séance. Seul CE digest bouge
+# (mesuré : un seul défaut, le digest des colonnes hors `fr`).
+# Re-épinglé à la passe 2 de P24-120 (#2471, 2026-12-16) : les 21 traductions de
+# l'article 8 sont remplacées (20 par la sortie de la chaîne de #2182 avec le glossaire
+# du site, 1 cellule de séance gardée : `Content` zh) et la note d'illustration quitte
+# les 8 `Content` — dont le `fr`, dont l'épingle `WRITTEN` bouge elle aussi (mesuré : 2
+# défauts avant ré-épinglage, cette épingle et CE digest ; `DIGEST_FR_KEPT` inchangé).
+# Re-épinglé au grain P24-112 (#2472, 2026-12-18) : les 105 cellules des 7 colonnes hors `fr`
+# (15 clés × 7 langues) sont remplacées par la sortie de la chaîne de #2182, vérifiée cellule
+# par cellule puis contre-relue. Mesuré avant ré-épinglage : UN SEUL défaut, ce digest ;
+# `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés (aucune cellule `fr` touchée).
+# Re-épinglé au grain P24-137 (#2471, 2026-12-23) : 70 cellules hors `fr` — la légende des
+# 8 articles et les titres, chapôs et corps de l'article 8, dans les 7 langues.
+DIGEST_OTHER = "62777ec56c968002335490487819b28dc96ef8275f158d760b04e1d63f497228"
+# Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
+# `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
+# RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même
+# valeur qu'avant le grain) : aucun `fr` d'avant n'a bougé, et les 6 rangées nouvelles n'y
+# vivent pas.
+# P24-137 (2026-12-23) : RECALCULÉ APRÈS l'entrée de 8 clés de plus dans `WRITTEN`. Il bouge
+# parce que ces 8 cellules en sortent, et pour cette seule raison : recalculé sur le registre
+# d'avant avec les mêmes clés exclues, il redonne la même valeur (mesuré).
+DIGEST_FR_KEPT = "ac2c11d73eb3d1d17014aa4389d0ac2b6133ff3d5bd56244a3b241e04a579de9"
 
 # PAIRES : deux clés dont la valeur `fr` doit rester IDENTIQUE (P24-107, 2026-12-08).
 # La page d'accueil du site est portée par deux entités — `22735AB5…` et `39622E28…` — qui
@@ -503,6 +561,17 @@ def selftest():
     full_key = "494AB453-EC8B-4372-A6F7-A4A13A142153|Description"
     m1c = mutant_rows(rows, hdr, full_key, FR, by_key[full_key][i_fr] + " ")
     cases.append(("description du jeu complet modifiée", m1c, {}, True, True))
+
+    # M1d (P24-120) — une cellule `fr` de l'article 8, rangées nouvelles de ce grain, modifiée
+    # d'un caractère (règle 1) : les 6 clés ajoutées sont tenues, pas seulement présentes.
+    art8_key = "B9492027-7B72-44CE-82C0-937C491B44EC|Content"
+    m1d = mutant_rows(rows, hdr, art8_key, FR, by_key[art8_key][i_fr] + " ")
+    cases.append(("cellule de l'article 8 modifiée", m1d, {}, True, True))
+
+    # M3b (P24-120) — une traduction de l'article 8 modifiée (règle 4) : les 21 cellules non
+    # `fr` de ces rangées tiennent par le digest, pas par leur seule présence au registre.
+    m3b = mutant_rows(rows, hdr, art8_key, "zh", by_key[art8_key][hdr.index("zh")] + " ")
+    cases.append(("traduction de l'article 8 modifiée", m3b, {}, True, True))
 
     # M2 — une cellule réservée modifiée (règle 2).
     m2 = mutant_rows(rows, hdr, kept_key, FR, by_key[kept_key][i_fr] + " ")

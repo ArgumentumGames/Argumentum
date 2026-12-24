@@ -144,7 +144,7 @@
           <span itemprop="addressCountry">France</span>
         </span>
       </li>
-        <li><a href="tel:+33689156807" style="white-space:nowrap;">+33 6 89 15 68 07</a></li>
+        <li><a href="tel:+33689156807" dir="ltr" style="white-space:nowrap;">+33 6 89 15 68 07</a></li>
       <li>
         <span data-madr1="contact" data-madr2="argumentum" data-madr3="games" data-linktext=""></span>
       </li>
@@ -154,8 +154,8 @@
         <%-- 
           Terms and Privacy Links are set in "Site Settings" > "Site Behavior"
         --%>
-        <a href="/terms" title="<%= LocalizeString("Imprint.Text") %>"><%= LocalizeString("Imprint.Text") %></a> | 
-        <a href="/privacy" title="<%= LocalizeString("Privacy.Text") %>"><%= LocalizeString("Privacy.Text") %></a>
+        <a href="<%= LegalUrl("terms") %>" title="<%= LocalizeString("Imprint.Text") %>"><%= LocalizeString("Imprint.Text") %></a> | 
+        <a href="<%= LegalUrl("privacy") %>" title="<%= LocalizeString("Privacy.Text") %>"><%= LocalizeString("Privacy.Text") %></a>
     </div>
   </div>
 </footer>
@@ -177,6 +177,15 @@
   protected bool IsRtl
   {
     get { return System.Threading.Thread.CurrentThread.CurrentCulture.TextInfo.IsRightToLeft; }
+  }
+
+  // #2472: /terms and /privacy are DNN core routes, not tabs, and they answer under every culture
+  // prefix (/en/terms, /ar/privacy...). A literal "/terms" always lands on the default language, so
+  // the target starts from the home URL, which carries the visitor's prefix - the navbar logo
+  // serves that same URL.
+  protected string LegalUrl(string route)
+  {
+    return DotNetNuke.Common.Globals.NavigateURL(PortalSettings.HomeTabId).TrimEnd('/') + "/" + route;
   }
 
   protected override void OnLoad(EventArgs e)
@@ -238,10 +247,13 @@
   // (keys Meta.Description / Meta.Keywords). Replaces only values the page already serves —
   // a page without a description keeps none. fr-FR carries no Meta.* keys on purpose (its pages
   // serve native meta from Tabs.138 / PortalLocalization), so CultureString returns nothing there.
+  // #2586 W2-82: per-tab description. OnPreRender asks for Meta.Description.Tab<TabID> first
+  // (one per sub-page, in the 7 non-fr culture files) and falls back to Meta.Description —
+  // the home text — so a tab without its own key keeps serving what it served before.
   protected override void OnPreRender(EventArgs e)
   {
     base.OnPreRender(e);
-    LocalizeMetaTag("description", "Meta.Description");
+    LocalizeMetaTag("description", "Meta.Description.Tab" + PortalSettings.ActiveTab.TabID, "Meta.Description");
     LocalizeMetaTag("keywords", "Meta.Keywords");
     EmitLanguageAlternates();
     LocalizeBreadcrumb();
@@ -501,7 +513,7 @@
     catch { /* chrome only: never break the page on it */ }
   }
 
-  private void LocalizeMetaTag(string metaName, string resxKey)
+  private void LocalizeMetaTag(string metaName, string resxKey, string fallbackKey = null)
   {
     try
     {
@@ -513,7 +525,8 @@
         if (meta == null || !string.Equals(meta.Name, metaName, StringComparison.OrdinalIgnoreCase)) { continue; }
         if (string.IsNullOrWhiteSpace(meta.Content)) { continue; }
         var s = CultureString(resxKey);
-        if (!string.IsNullOrWhiteSpace(s) && s != resxKey) { meta.Content = s; }
+        if (string.IsNullOrWhiteSpace(s) && fallbackKey != null) { s = CultureString(fallbackKey); }
+        if (!string.IsNullOrWhiteSpace(s) && s != resxKey && s != fallbackKey) { meta.Content = s; }
       }
     }
     catch { /* SEO only: never break the page on it */ }

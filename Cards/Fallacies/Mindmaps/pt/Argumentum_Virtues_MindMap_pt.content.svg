@@ -71,6 +71,9 @@
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath22">
 				<path d="M0 0 L0 43 L320 43 L320 0 Z" />
 			</clipPath>
+			<clipPath clipPathUnits="userSpaceOnUse" id="clipPathBadge273x43">
+				<path d="M0 0 L0 43 L273 43 L273 0 Z" />
+			</clipPath>
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath23">
 				<path d="M0 0 L0 145 L904 145 L904 0 Z" />
 			</clipPath>
@@ -196,6 +199,9 @@
 			</clipPath>
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath64">
 				<path d="M0 0 L0 43 L609 43 L609 0 Z" />
+			</clipPath>
+			<clipPath clipPathUnits="userSpaceOnUse" id="clipPathBadge562x43">
+				<path d="M0 0 L0 43 L562 43 L562 0 Z" />
 			</clipPath>
 			<clipPath clipPathUnits="userSpaceOnUse" id="clipPath65">
 				<path d="M0 0 L0 143 L676 143 L676 0 Z" />
@@ -1344,10 +1350,10 @@
 			<text text-rendering="geometricPrecision" x="42" xml:space="preserve" y="33" clip-path="url(#clipPath20)" stroke="none">Equidade no diálogo</text>
 		</g>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(5879,5787)" stroke="rgb(220,15,10)">
-			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath22)" x2="320" y1="42" />
+			<line y2="42" fill="none" x1="0" clip-path="url(#clipPathBadge273x43)" x2="273" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(5879,5787)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="220" class="node" family="Troca enriquecedora" subfamily="Respeito pela pessoa" subsubfamily="Cortesia na divergência" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &amp;#201; importante deixar que cada participante se exprima sem ser interrompido, para permitir uma express&amp;#227;o completa e uma escuta atenta.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://www.cairn.info/revue-de-psychotherapie-psychanalytique-de-groupe-2006-1-page-111.htm" depth="5" familyclass="Échangeenrichissant" pk="220" path="7.3.3.2.1">
-			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath22)" stroke="none">Não interromper (fr)</text>
+		<g font-size="30" transform="translate(5879,5787)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="220" class="node" family="Troca enriquecedora" subfamily="Respeito pela pessoa" subsubfamily="Cortesia na divergência" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &amp;#201; importante deixar que cada participante se exprima sem ser interrompido, para permitir uma express&amp;#227;o completa e uma escuta atenta.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="" depth="5" familyclass="Échangeenrichissant" pk="220" path="7.3.3.2.1">
+			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPathBadge273x43)" stroke="none">Não interromper</text>
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(5470,5689)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(220,15,10)">
 			<path fill="none" d="M440 94 C452 94 441 92 461 92" clip-path="url(#clipPath23)" />
@@ -1560,10 +1566,10 @@
 			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath26)" stroke="none">Princípio da falibilidade</text>
 		</g>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(6098,4998)" stroke="rgb(220,15,10)">
-			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath64)" x2="609" y1="42" />
+			<line y2="42" fill="none" x1="0" clip-path="url(#clipPathBadge562x43)" x2="562" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(6098,4998)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="195" class="node" family="Troca enriquecedora" subfamily="Contribuição positiva" subsubfamily="Disponibilidade para o diálogo" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Identifica&amp;#231;&amp;#227;o e comunica&amp;#231;&amp;#227;o das limita&amp;#231;&amp;#245;es do pr&amp;#243;prio ponto de vista para uma melhor apreens&amp;#227;o dos debates.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://blogs.lse.ac.uk/businessreview/2018/05/22/knowing-your-cognitive-limits-can-improve-your-decision-making/" depth="5" familyclass="Échangeenrichissant" pk="195" path="7.1.3.3.3">
-			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath64)" stroke="none">Consciência dos limites do argumento (fr)</text>
+		<g font-size="30" transform="translate(6098,4998)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="195" class="node" family="Troca enriquecedora" subfamily="Contribuição positiva" subsubfamily="Disponibilidade para o diálogo" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Identifica&amp;#231;&amp;#227;o e comunica&amp;#231;&amp;#227;o das limita&amp;#231;&amp;#245;es do pr&amp;#243;prio ponto de vista para uma melhor apreens&amp;#227;o dos debates.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="" depth="5" familyclass="Échangeenrichissant" pk="195" path="7.1.3.3.3">
+			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPathBadge562x43)" stroke="none">Consciência dos limites do argumento</text>
 		</g>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(6098,4952)" stroke="rgb(220,15,10)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath66)" x2="576" y1="42" />
@@ -1643,7 +1649,7 @@
 		<g font-size="30" transform="translate(5500,4672)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(220,15,10)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath87)" x2="443" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(5500,4672)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" font-weight="bold" id="183" class="node" family="Troca enriquecedora" subfamily="Contribuição positiva" subsubfamily="Explicações suficientes" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Apresenta&amp;#231;&amp;#227;o de justifica&amp;#231;&amp;#245;es explicativas e convincentes para sustentar uma proposta ou um argumento.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://halshs.archives-ouvertes.fr/halshs-02193571v2/document" depth="4" familyclass="Échangeenrichissant" pk="183" path="7.1.2.1">
+		<g font-size="30" transform="translate(5500,4672)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" font-weight="bold" id="183" class="node" family="Troca enriquecedora" subfamily="Contribuição positiva" subsubfamily="Explicações suficientes" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Apresenta&amp;#231;&amp;#227;o de justifica&amp;#231;&amp;#245;es explicativas e convincentes para sustentar uma proposta ou um argumento.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://hal.univ-lorraine.fr/hal-02193571/document" depth="4" familyclass="Échangeenrichissant" pk="183" path="7.1.2.1">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath87)" stroke="none">Justificativas explícitas (en)</text>
 		</g>
 		<g stroke-linecap="butt" font-size="40" transform="translate(5000,4561)" fill="rgb(249,122,119)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(249,122,119)" font-weight="bold" stroke-width="5">
@@ -1652,9 +1658,9 @@
 		<g font-size="40" transform="translate(5000,4561)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(220,15,10)" font-weight="bold">
 			<rect x="0" y="0" clip-path="url(#clipPath89)" fill="none" width="648" rx="5" ry="5" height="107" />
 		</g>
-		<g text-rendering="optimizeSpeed" font-size="40" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(5000,4561)" id="181" class="node" family="Troca enriquecedora" subfamily="Contribuição positiva" subsubfamily="Reconhecimento de uma realidade objectiva" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Admiss&amp;#227;o e utiliza&amp;#231;&amp;#227;o de fatos objectivos como fundamento de uma argumenta&amp;#231;&amp;#227;o s&amp;#243;lida.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://www.cairn.info/revue-savoirs-2008-2-page-115.htm" depth="3" familyclass="Échangeenrichissant" pk="181" path="7.1.1">
+		<g text-rendering="optimizeSpeed" font-size="40" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(5000,4561)" id="181" class="node" family="Troca enriquecedora" subfamily="Contribuição positiva" subsubfamily="Reconhecimento de uma realidade objectiva" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Admiss&amp;#227;o e utiliza&amp;#231;&amp;#227;o de fatos objectivos como fundamento de uma argumenta&amp;#231;&amp;#227;o s&amp;#243;lida.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="" depth="3" familyclass="Échangeenrichissant" pk="181" path="7.1.1">
 			<text x="40" y="45" clip-path="url(#clipPath89)" text-rendering="geometricPrecision" font-family="sans-serif" stroke="none" xml:space="preserve">Reconhecimento de uma </text>
-			<text x="40" y="97" clip-path="url(#clipPath89)" text-rendering="geometricPrecision" font-family="sans-serif" stroke="none" xml:space="preserve">realidade objectiva (fr)</text>
+			<text x="40" y="97" clip-path="url(#clipPath89)" text-rendering="geometricPrecision" font-family="sans-serif" stroke="none" xml:space="preserve">realidade objectiva</text>
 		</g>
 		<g stroke-linecap="butt" font-size="11" transform="translate(-50,2725)" fill="rgb(255,195,7)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(255,195,7)" stroke-width="10">
 			<path fill="none" d="M2461 536 C2449 536 2460 153 2440 153" clip-path="url(#clipPath90)" />

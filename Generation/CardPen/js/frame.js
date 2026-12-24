@@ -191,6 +191,77 @@ function autoFitFamilyGrid(cardNode, minFontPx) {
 }
 
 
+// ---------------------------------------------------------------------------
+// Auto-shrink d'une carte Scénario (#2634, P23-107)
+// Titre sur plusieurs lignes + texte long : la carte demandait plus de hauteur
+// qu'elle n'en a, et le bandeau du titre recouvrait la première ligne du texte
+// (mesuré en fr, en, es, pt et ru ; aucune en ar, fa, zh). En russe, un
+// nom de rôle long sortait aussi de la carte par la droite, et un titre d'un
+// seul mot touchait les bords du bandeau.
+// Le corps est dimensionné en em : réduire la police de .body rétrécit la carte
+// d'un bloc et garde ses proportions. Suppose que le gabarit interdit au bandeau
+// et au texte de se comprimer (flex-shrink: 0) : sinon ils se recouvrent au lieu
+// de déborder, et rien ne se mesure.
+// No-op si la carte tient déjà, et sur toute carte sans .body > .roles.
+// ---------------------------------------------------------------------------
+
+// Vrai si le dernier bloc du corps s'arrête avant la marge basse.
+// scrollHeight ne suffit pas : il ne compte pas la marge basse, la citation
+// descendait jusqu'au cadre (mesuré : 0,2 px).
+function scenarioBodyFits(body) {
+    var style = window.getComputedStyle(body);
+    var limit = body.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth);
+    return body.lastElementChild.getBoundingClientRect().bottom <= limit + 0.5;
+}
+
+// Vrai si la plus longue ligne du titre tient entre les marges du bandeau.
+// titleContentFits ne le voit pas : un texte centré déborde des deux côtés dans
+// les marges avant d'agrandir scrollWidth.
+function scenarioTitleFits(title) {
+    var style = window.getComputedStyle(title);
+    var range = document.createRange();
+    range.selectNodeContents(title);
+    return range.getBoundingClientRect().width <= title.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 1;
+}
+
+// Plus grande taille de police (px) de el, sous sa taille courante, pour laquelle
+// fits() est vrai. La taille retenue est posée en em : elle suit le parent.
+function shrinkFontUntil(el, fits, minFontPx) {
+    if (fits()) return;
+    var parentPx = parseFloat(window.getComputedStyle(el.parentNode).fontSize);
+    var lo = minFontPx;
+    var hi = parseFloat(window.getComputedStyle(el).fontSize);
+    var best = lo;
+    for (var iter = 0; iter < 10; iter++) {
+        var mid = (lo + hi) / 2;
+        el.style.fontSize = (mid / parentPx) + 'em';
+        if (fits()) {
+            best = mid;   // tient → viser plus grand
+            lo = mid;
+        } else {
+            hi = mid;     // déborde → réduire
+        }
+    }
+    el.style.fontSize = (best / parentPx) + 'em';
+}
+
+// À appeler après autoFitCardTitles, qui remet le titre à la taille du gabarit.
+function autoFitScenarioCard(cardNode) {
+    var roles = cardNode.querySelector('.body > .roles');
+    if (!roles) return;
+    var body = roles.parentNode;
+    var title = body.querySelector('.title');
+    // Repartir des tailles du gabarit (idempotent si rappelé).
+    body.style.fontSize = '';
+    roles.style.fontSize = '';
+    if (title) {
+        shrinkFontUntil(title, function () { return scenarioTitleFits(title); }, 8);
+    }
+    shrinkFontUntil(roles, function () { return titleContentFits(roles); }, 8);
+    shrinkFontUntil(body, function () { return scenarioBodyFits(body); }, 9);
+}
+
+
 async function generateImages() {
     var zipButton = document.getElementById('zipButton');
     if (zipButton) {
@@ -205,6 +276,7 @@ async function generateImages() {
     nodes = document.getElementsByTagName("card");
        for (var n = 0; n < nodes.length; n++) {
            autoFitCardTitles(nodes[n]);   // Option B (#316) : ajuster les titres débordants avant capture
+           autoFitScenarioCard(nodes[n]); // #2634 : carte Scénario trop haute, titre ou nom de rôle trop large (après les titres)
            autoFitBodyText(nodes[n]);     // Issue #190 : ajuster le corps de texte si débordement vertical
            autoFitFamilyGrid(nodes[n]);   // QA 2026-06-10 : grille Mémo Back qui déborde verticalement (RU)
            await imaginerSync(nodes[n], n);

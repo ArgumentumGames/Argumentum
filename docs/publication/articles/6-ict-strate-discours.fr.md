@@ -1,8 +1,8 @@
 # La dette d’irréversibilité du discours : une prédiction posée sur le corpus d’Argumentum
 
-![Les cartes « Faux dilemme » et « Juste milieu », reliées par une double flèche « est le miroir de »](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/1c426377/docs/publication/articles/illustrations/6c-deux-cartes-un-miroir.png)
+![Trois carrés : un motif de taches dont un quart est effacé, le même motif reconstruit, puis un carré vide](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/370b2338/docs/publication/articles/illustrations/6d-une-blessure-deux-suites.png)
 
-*Illustration : `docs/publication/articles/illustrations/6c-deux-cartes-un-miroir.png`, dépôt Argumentum, commit `1c426377` — montage des rendus réels des cartes « Faux dilemme » (rangée `5.1.2.2.4`) et « Juste milieu » (rangée `3.3.1.2.2`). Deux cartes du jeu : la matière que la prédiction attend, et non un extrait des carnets. Illustration héritée de la version précédente, qui parlait des liens transverses ; son remplacement est à l’arbitrage de l’owner.*
+*Même effacement, deux suites. À gauche, un quart du motif vient d’être effacé. Au centre, un milieu qui réagit le fait repousser ; à droite, un milieu qui ne fait que diffuser le perd pour de bon. Simulation de Gray-Scott, tirée du [carnet ICT-05b](https://github.com/jsboige/CoursIA/blob/main/MyIA.AI.Notebooks/IIT/ICT-Series/ICT-05b-AgencyRegeneration-Python.ipynb) de CoursIA : une expérience voisine, pas une mesure faite sur le discours.*
 
 Une série de recherche de CoursIA a posé, avant de la mesurer, une prédiction sur le discours : un régime rhétorique manipulateur laisserait une trace mesurable, une dette d’irréversibilité. Ses carnets ont repris cette question sur des régimes synthétiques, des fables, des témoins de Chaplin et deux discours historiques ; ils disent ce qui y tient, ce qui recule, et ce qui reste à mesurer sur le corpus du jeu.
 
@@ -46,7 +46,7 @@ La « jonction Argumentum » des carnets ne porte pas sur le jeu : elle dési
 
 Le jeu apporte la matière et sa traçabilité : la taxonomie des sophismes, son ontologie — la description formelle des arguments et de leurs attaques —, et l’export daté qui en dérive. Un script du dépôt produit, à partir des sources, un jeu de tables dont la notice nomme chaque source et son commit, et désigne la série ICT parmi ses consommateurs : une déclaration d’usage, pas une mesure. C’est ce qui permet à un carnet de travailler sur une référence stable plutôt que sur un corpus qui bouge.
 
-La différence entre le graphe d’attaques et celui des liens transverses a son article : « Ce qu’un sophisme fait à un autre : les liens transverses ».
+La différence entre le graphe d’attaques et celui des liens transverses a son article : « Au-delà de l’arbre : les liens transverses entre sophismes ».
 
 ## Le rôle du projet
 

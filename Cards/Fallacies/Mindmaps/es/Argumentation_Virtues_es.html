@@ -505,7 +505,8 @@
         /* #2400 (2e passe) — l'insigne du pied de page recouvrait le coin du texte sur 703 fiches
            sur 1408 (1280x900, fr et ar) : a 4 vh il deborde la bande de bordure (2,8 vh). Il est
            ramene a la largeur de la bordure, et `card .relations` garde sa marge basse a la meme
-           valeur pour qu'aucune rangee ne passe dessous. */
+           valeur pour qu'aucune rangee ne passe dessous (dans la fiche, le bloc #2654 passe 2 la
+           rend en `padding-bottom` blanc et ne garde que 4 px de marge). */
         .footer {
             position: absolute;
             bottom: 0;
@@ -687,7 +688,11 @@
         card .relations {
             max-height: 12vh;
             overflow-y: auto;
-            padding: 4px 10px;
+            /* #2654 : 2 px de marge interieure basse rendus a la fiche. La regle du bloc #2654 plus
+               bas donne au cadre une marge haute de 1 % prise sur la fiche ; sans ces 2 px, a la
+               fiche mediane de Cap26 (#pk=71, `fr`, 512x360), le cadre montrait 42 px pour 44 px
+               de contenu (passe de cession #2403, `max-height` 34,375 px). */
+            padding: 4px 10px 2px;
             font: 12px/1.35 'DINPro', sans-serif;
         }
 
@@ -750,6 +755,66 @@
         card .relations {
             flex-shrink: 0;
             margin-bottom: max(2.8vh, 14px);
+        }
+
+        /* #2654 — depuis #2190 lot 2, un cadre `.relations` suit le texte dans la fiche. Le texte
+           porte les marges negatives du gabarit des cartes imprimees (`0% -1% -1% -1%` : il y est
+           le DERNIER element, elles le collent a la bordure), le cadre non : il restait dans la
+           largeur du corps, plus etroit que le texte de chaque cote, et le texte recouvrait son
+           bord haut (mesure ai-01 : 4,3 px de chaque cote, 4,4 px sur le haut, #pk=469, `fr`,
+           1124x990 ; meme defaut mesure ici sur #pk=71, `fr`, 512x360 : 1,45 px de chaque cote et
+           sur le haut). Le cadre prend ici les marges du texte : il a exactement sa largeur, et
+           sa marge haute rend au texte celle qu'il gardait sur lui. Le texte ne change pas de
+           largeur : le retrecir de 2 % (la regle essayee en direct sur #2654) lui faisait perdre
+           une ligne sur les fiches les plus longues a la fenetre 512x360 — 13 fiches entieres de
+           moins et 19 textes coupes de plus en `fr` (mesure po-2024 : suite `behaviour`, balayage
+           des 1 408 fiches du corpus). La regle ne vaut que si le cadre est affiche : une fiche
+           sans relations garde son rendu.
+
+           Passe 2 (verdict ai-01, 2026-12-21T09:10Z). Aligner la BOITE ne suffisait pas : le cadre
+           n'avait ni fond ni bordure, la zone blanche visible sous l'exemple restait donc bornee
+           par le bord interieur de la bordure du corps (2,8vh), 1 % de contenu de moins par cote
+           que l'exemple qui, lui, deborde de 1 %. Mesure au pixel, #pk=469, `fr`, 1400x900 :
+           blanc 513..885 (373 px) a la hauteur de l'exemple, 517..882 (366 px) a celle des
+           relations ET sous elles. Le cadre porte maintenant un fond blanc ; sa boite descend
+           jusqu'a 4 px du bord interieur de la bordure (`margin-bottom: 4px`) et le
+           `padding-bottom` rend a la fiche la place que la marge d'avant donnait
+           (max(2.8vh, 14px) - 2px ; la regle de base y mettait 2 px). Le blanc continue 1 % plus
+           bas, dans la bordure basse, comme l'exemple deborde de 1 % : une `box-shadow` sans flou
+           ni etalement est une copie de la boite decalee vers le bas, peinte hors de sa boite.
+           `box-shadow` n'accepte pas de pourcentage : le 1 % est celui de la largeur utile du
+           corps (carte 80vh x 69,85/120,65, moins les deux bordures de 2,8vh), ecrit en vh.
+           Pourquoi pas `margin-bottom: -1%` (essai de la passe 2) : la suite `behaviour` compare
+           le rectangle de `.relations` a celui de `.footer` (`relationsUnderFooter`, balayage
+           Cap20/21/24/25). L'insigne est pose en bas a droite de `safe`, dont le bas est celui
+           de `.body` ; son rectangle (25,19 px de cote, 883,23..908,41 x 784,58..809,77 a
+           1400x900) commence au bord interieur de la bordure. Un cadre qui passe sous ce bord
+           entre dans ce rectangle : 20 cas rouges sur l'essai V3 (Cap25 x8, Cap20 x6, Cap21 x4,
+           Cap24 x2), tous `relationsUnderFooter`. Avec 4 px de marge, le cadre s'arrete au-dessus
+           du rectangle de l'insigne (minimum mesure sur le corpus `fr`, cinq fenetres : 2,66 px
+           a 390x844) et le blanc va quand meme jusqu'a 1 % sous le bord interieur.
+           Hauteur + marges du cadre, ce que `neededHeight()` additionne, restent celles d'avant :
+           4 + rangees + (max(2.8vh, 14px) - 2px) + 4 = 4 + rangees + max(2.8vh, 14px) + 2. La
+           marge d'avant etait lue en chaine (« 25.2px » pour 25,1875 px de mise en page) : le
+           total est plus petit de 0,0125 px. Balayage `fr`, 702 fiches a relation, polices
+           DINPro chargees : a 512x360, 640x450 et 390x844, memes textes coupes, memes cadres
+           defilants, memes hauteurs de corps, fiche par fiche ; a 1400x900 et 1280x900, six
+           fiches (#607, #609, #638, #663, #675, #837) s'arretent un cran plus haut dans la
+           boucle de `fitCard` (corps 720 px au lieu de 678,5 a 706,5 ; texte entier, meme cadre
+           fixe) : le +1 px de tolerance de la boucle tombe pile a l'egalite. #pk=71 a 512x360 :
+           texte inchange, cadre fixe 52,4 px au lieu de 57,8 (V3), blanc 148 px aux trois
+           hauteurs. Mesure au pixel, #pk=469, `fr`, 1400x900 : blanc 513..885 aux trois lignes,
+           y compris a 2 px du bord interieur ; le blanc entre dans la bordure jusqu'a y=788
+           (bord interieur a 784,6). Fiche sans relations (#pk=0) : rendu inchange, blanc 373 px
+           aux trois lignes. */
+        card .texte + .relations:not(.hidden) {
+            background: #fff;
+            margin-left: -1%;
+            margin-right: -1%;
+            margin-top: 1%;
+            margin-bottom: 4px;
+            padding-bottom: calc(max(2.8vh, 14px) - 2px);
+            box-shadow: 0 calc(4px + (80vh * 69.85 / 120.65 - 5.6vh) * 0.01) 0 0 #fff;
         }
 
         /* `.hidden` (0,1,0) perdait contre `#externalLink` (1,0,0) : le lien restait affiche
@@ -2174,10 +2239,10 @@
 			<text text-rendering="geometricPrecision" x="42" xml:space="preserve" y="33" clip-path="url(#clipPath20)" stroke="none">Equidad en el diálogo</text>
 		</g>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(6016,5813)" stroke="rgb(220,15,10)">
-			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath22)" x2="296" y1="42" />
+			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath378)" x2="249" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(6016,5813)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="220" class="node" family="Intercambio enriquecedor" subfamily="Respeto de la persona" subsubfamily="Cortesía en la divergencia" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Importancia de dejar que cada participante se exprese sin ser interrumpido para permitir una expresi&amp;#243;n completa y una escucha atenta.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://www.cairn.info/revue-de-psychotherapie-psychanalytique-de-groupe-2006-1-page-111.htm" depth="5" familyclass="Échangeenrichissant" pk="220" path="7.3.3.2.1">
-			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath22)" stroke="none">No interrumpir (fr)</text>
+		<g font-size="30" transform="translate(6016,5813)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="220" class="node" family="Intercambio enriquecedor" subfamily="Respeto de la persona" subsubfamily="Cortesía en la divergencia" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Importancia de dejar que cada participante se exprese sin ser interrumpido para permitir una expresi&amp;#243;n completa y una escucha atenta.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="" depth="5" familyclass="Échangeenrichissant" pk="220" path="7.3.3.2.1">
+			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath378)" stroke="none">No interrumpir</text>
 		</g>
 		<g font-size="11" stroke-linecap="butt" transform="translate(5592,5715)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(220,15,10)">
 			<path fill="none" d="M521 94 C533 94 522 92 542 92" clip-path="url(#clipPath23)" />
@@ -2388,10 +2453,10 @@
 			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath68)" stroke="none">Principio de falibilidad</text>
 		</g>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(6006,5024)" stroke="rgb(220,15,10)">
-			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath70)" x2="634" y1="42" />
+			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath244)" x2="587" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(6006,5024)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="195" class="node" family="Intercambio enriquecedor" subfamily="Contribución positiva" subsubfamily="Disponibilidad al diálogo" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Identificaci&amp;#243;n y comunicaci&amp;#243;n de las limitaciones del propio punto de vista para una mejor comprensi&amp;#243;n de los debates.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://blogs.lse.ac.uk/businessreview/2018/05/22/knowing-your-cognitive-limits-can-improve-your-decision-making/" depth="5" familyclass="Échangeenrichissant" pk="195" path="7.1.3.3.3">
-			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath70)" stroke="none">Conciencia de los límites del argumento (fr)</text>
+		<g font-size="30" transform="translate(6006,5024)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" id="195" class="node" family="Intercambio enriquecedor" subfamily="Contribución positiva" subsubfamily="Disponibilidad al diálogo" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Identificaci&amp;#243;n y comunicaci&amp;#243;n de las limitaciones del propio punto de vista para una mejor comprensi&amp;#243;n de los debates.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="" depth="5" familyclass="Échangeenrichissant" pk="195" path="7.1.3.3.3">
+			<text text-rendering="geometricPrecision" x="54" xml:space="preserve" y="33" clip-path="url(#clipPath244)" stroke="none">Conciencia de los límites del argumento</text>
 		</g>
 		<g fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-size="30" font-family="'Dialog'" transform="translate(6006,4978)" stroke="rgb(220,15,10)">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath72)" x2="613" y1="42" />
@@ -2471,7 +2536,7 @@
 		<g font-size="30" transform="translate(5593,4698)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(220,15,10)" font-weight="bold">
 			<line y2="42" fill="none" x1="0" clip-path="url(#clipPath92)" x2="406" y1="42" />
 		</g>
-		<g font-size="30" transform="translate(5593,4698)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" font-weight="bold" id="183" class="node" family="Intercambio enriquecedor" subfamily="Contribución positiva" subsubfamily="Explicaciones suficientes" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Presentaci&amp;#243;n de justificaciones explicativas y convincentes para respaldar una proposici&amp;#243;n o un argumento.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://halshs.archives-ouvertes.fr/halshs-02193571v2/document" depth="4" familyclass="Échangeenrichissant" pk="183" path="7.1.2.1">
+		<g font-size="30" transform="translate(5593,4698)" fill="rgb(118,9,5)" text-rendering="optimizeSpeed" font-family="'Dialog'" shape-rendering="crispEdges" stroke="rgb(118,9,5)" font-weight="bold" id="183" class="node" family="Intercambio enriquecedor" subfamily="Contribución positiva" subsubfamily="Explicaciones suficientes" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Presentaci&amp;#243;n de justificaciones explicativas y convincentes para respaldar una proposici&amp;#243;n o un argumento.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://hal.univ-lorraine.fr/hal-02193571/document" depth="4" familyclass="Échangeenrichissant" pk="183" path="7.1.2.1">
 			<text text-rendering="geometricPrecision" x="38" xml:space="preserve" y="33" clip-path="url(#clipPath92)" stroke="none">Justificaciones explícitas</text>
 		</g>
 		<g stroke-linecap="butt" font-size="40" transform="translate(5059,4587)" fill="rgb(249,122,119)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(249,122,119)" font-weight="bold" stroke-width="5">
@@ -2480,9 +2545,9 @@
 		<g font-size="40" transform="translate(5059,4587)" fill="rgb(220,15,10)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(220,15,10)" font-weight="bold">
 			<rect x="0" y="0" clip-path="url(#clipPath94)" fill="none" width="648" rx="5" ry="5" height="107" />
 		</g>
-		<g text-rendering="optimizeSpeed" font-size="40" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(5059,4587)" id="181" class="node" family="Intercambio enriquecedor" subfamily="Contribución positiva" subsubfamily="Reconocimiento de una realidad objetiva" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Admisi&amp;#243;n y utilizaci&amp;#243;n de hechos objetivos como fundamento de una argumentaci&amp;#243;n s&amp;#243;lida.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://www.cairn.info/revue-savoirs-2008-2-page-115.htm" depth="3" familyclass="Échangeenrichissant" pk="181" path="7.1.1">
+		<g text-rendering="optimizeSpeed" font-size="40" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(5059,4587)" id="181" class="node" family="Intercambio enriquecedor" subfamily="Contribución positiva" subsubfamily="Reconocimiento de una realidad objetiva" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Admisi&amp;#243;n y utilizaci&amp;#243;n de hechos objetivos como fundamento de una argumentaci&amp;#243;n s&amp;#243;lida.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="" depth="3" familyclass="Échangeenrichissant" pk="181" path="7.1.1">
 			<text x="40" y="45" clip-path="url(#clipPath94)" text-rendering="geometricPrecision" font-family="sans-serif" stroke="none" xml:space="preserve">Reconocimiento de una </text>
-			<text x="40" y="97" clip-path="url(#clipPath94)" text-rendering="geometricPrecision" font-family="sans-serif" stroke="none" xml:space="preserve">realidad objetiva (fr)</text>
+			<text x="40" y="97" clip-path="url(#clipPath94)" text-rendering="geometricPrecision" font-family="sans-serif" stroke="none" xml:space="preserve">realidad objetiva</text>
 		</g>
 		<g stroke-linecap="butt" font-size="11" transform="translate(-50,2719)" fill="rgb(255,195,7)" text-rendering="optimizeSpeed" font-family="'Tahoma'" stroke="rgb(255,195,7)" stroke-width="10">
 			<path fill="none" d="M2518 553 C2506 553 2517 153 2497 153" clip-path="url(#clipPath95)" />
@@ -3578,8 +3643,8 @@
 		<g font-size="50" transform="translate(4483,1698)" fill="rgb(255,102,235)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(255,102,235)" font-weight="bold">
 			<rect x="0" y="0" clip-path="url(#clipPath287)" fill="none" width="642" rx="5" ry="5" height="67" />
 		</g>
-		<g text-rendering="optimizeSpeed" font-size="50" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(4483,1698)" id="55" class="node" family="Presentación íntegra" subfamily="Comunicación auténtica" subsubfamily="" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Fomentar un intercambio respetuoso y constructivo mediante la escucha activa, la atenci&amp;#243;n a los argumentos del otro y la sinceridad de las propias posiciones.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://www.solen.ca/communication/conseils-et-astuces/7-attitudes-constructives-en-communication/" depth="2" familyclass="Présentationintègre" pk="55" path="2.3">
-			<text text-rendering="geometricPrecision" x="56" xml:space="preserve" y="53" clip-path="url(#clipPath287)" stroke="none">Comunicación auténtica</text>
+		<g text-rendering="optimizeSpeed" font-size="50" shape-rendering="crispEdges" font-family="'Dialog'" font-weight="bold" transform="translate(4483,1698)" id="55" class="node" family="Presentación íntegra" subfamily="Comunicación auténtica" subsubfamily="" description="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    Fomentar un intercambio respetuoso y constructivo mediante la escucha activa, la atenci&amp;#243;n a los argumentos del otro y la sinceridad de las propias posiciones.&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" example="&#xD;&#xA;&lt;p&gt;&#xD;&#xA;    &lt;i&gt;&lt;/i&gt;&#xD;&#xA;&lt;/p&gt;&#xD;&#xA;" link="https://en.wikipedia.org/wiki/Communication" depth="2" familyclass="Présentationintègre" pk="55" path="2.3">
+			<text text-rendering="geometricPrecision" x="56" xml:space="preserve" y="53" clip-path="url(#clipPath287)" stroke="none" textLength="578" lengthAdjust="spacingAndGlyphs">Comunicación auténtica (en)</text>
 		</g>
 		<g stroke-linecap="butt" font-size="40" transform="translate(5146,1763)" fill="rgb(255,176,245)" text-rendering="optimizeSpeed" font-family="'Dialog'" stroke="rgb(255,176,245)" font-weight="bold" stroke-width="5">
 			<rect x="0" y="0" clip-path="url(#clipPath289)" width="411" rx="5" ry="5" height="55" stroke="none" />

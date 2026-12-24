@@ -1,0 +1,36 @@
+{
+  "1": {
+    "titre": "la famille Obstruction",
+    "cartes": [
+      "Argumentum ad nauseam",
+      "Complication exagérée",
+      "Homme de paille",
+      "Noyer le poisson",
+      "Refus du débat",
+      "Tu quoque"
+    ]
+  },
+  "2": {
+    "titre": "la famille Insuffisance",
+    "cartes": [
+      "Appel à la majorité",
+      "Appel à la nature",
+      "Appel à la tradition",
+      "Préjugé",
+      "Preuve anecdotique",
+      "Sauvetage ad hoc"
+    ]
+  },
+  "3": {
+    "titre": "sept familles, une carte chacune",
+    "cartes": [
+      "Appel à la majorité",
+      "Argument par l'insinuation",
+      "Généralisation hâtive",
+      "Noyer le poisson",
+      "Pétition de principe",
+      "Question piège",
+      "Solution parfaite"
+    ]
+  }
+}

@@ -11,7 +11,7 @@
   </Annotation>
   <Annotation>
     <AnnotationProperty IRI="http://www.w3.org/2002/07/owl#versionInfo" />
-    <Literal>1.0.0</Literal>
+    <Literal>2.0.0</Literal>
   </Annotation>
   <Annotation>
     <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/creator" />
@@ -12162,7 +12162,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#theSqueakyWheel</IRI>
-    <Literal xml:lang="en">https://en.wikipedia.org/wiki/The_squeaky_wheel_gets_the_grease*</Literal>
+    <Literal xml:lang="en">https://en.wikipedia.org/wiki/The_squeaky_wheel_gets_the_grease</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -16064,8 +16064,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToNature</IRI>
-    <Literal xml:lang="en">https://en.wikipedia.org/wiki/Appeal_to_nature
-https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
+    <Literal xml:lang="en">https://en.wikipedia.org/wiki/Appeal_to_nature</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
@@ -16710,7 +16709,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#elitism</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Elitisme</Literal>
+    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/%C3%89litisme</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -22295,7 +22294,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#judgementalLanguage</IRI>
-    <Literal xml:lang="en">https://en.wikipedia.org/wiki/Judgmental_language</Literal>
+    <Literal xml:lang="en">http://web.archive.org/web/20250130154714/https://en.wikipedia.org/wiki/Judgmental_language</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -27440,7 +27439,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToDesire</IRI>
-    <Literal xml:lang="en">http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=6</Literal>
+    <Literal xml:lang="en">http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=6</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -28245,7 +28244,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#exclusivityAppeal</IRI>
-    <Literal xml:lang="fr">http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=17</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=17</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -29645,8 +29644,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToForce</IRI>
-    <Literal xml:lang="en">http://web.archive.org/web/20210109083616/http://www.don-lindsay-archive.org/skeptic/arguments.html#force
-https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
+    <Literal xml:lang="en">http://web.archive.org/web/20210109083616/http://www.don-lindsay-archive.org/skeptic/arguments.html#force</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -30266,7 +30264,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#reciprocation</IRI>
-    <Literal xml:lang="en">http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=15</Literal>
+    <Literal xml:lang="en">http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=15</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -30321,7 +30319,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#revenge</IRI>
-    <Literal xml:lang="en">http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=16</Literal>
+    <Literal xml:lang="en">http://web.archive.org/web/20181223095003/http://www.cogsci.rpi.edu/~heuveb/teaching/CriticalThinking/Web/Presentations/EmotionalAppeals.pdf#page=16</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -42831,7 +42829,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#handRubbing</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Se_frotter_les_mains</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Se_frotter_les_mains</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -42891,7 +42889,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#fistRaise</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Tendre_le_poing_serr.C3.A9_vers_le_ciel</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Tendre_le_poing_serr.C3.A9_vers_le_ciel</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -43241,7 +43239,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#snap</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Claquer_des_doigts</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Claquer_des_doigts</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -43301,7 +43299,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#cuckooSign</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Tourner_ou_frapper_son_index_contre_sa_tempe</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Tourner_ou_frapper_son_index_contre_sa_tempe</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -43361,7 +43359,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#donkeyEars</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Oreilles_d.27.C3.A2ne</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Oreilles_d.27.C3.A2ne</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -43421,7 +43419,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#thumbsDown</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Pouce</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Pouce</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -43591,7 +43589,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#thumbTwiddling</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Pouce</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Pouce</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -43646,7 +43644,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#fistClench</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Serrer_les_poings</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Serrer_les_poings</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -43701,7 +43699,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#handsOverFace</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Mains_port.C3.A9es_au_visage</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#Mains_port.C3.A9es_au_visage</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -43756,7 +43754,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#handsInDiscomfort</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#.C3.8Atre_encombr.C3.A9_par_ses_mains</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20150915081400/https://fr.wikipedia.org/wiki/Gestuelle_des_doigts_et_des_mains#.C3.8Atre_encombr.C3.A9_par_ses_mains</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -53533,8 +53531,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#deonticFallacy</IRI>
-    <Literal xml:lang="en">https://en.wikipedia.org/wiki/Deontic_logic
-</Literal>
+    <Literal xml:lang="en">https://en.wikipedia.org/wiki/Deontic_logic</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
@@ -55029,8 +55026,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#kettleLogic</IRI>
-    <Literal xml:lang="en">https://en.wikipedia.org/wiki/Kettle_logic
-</Literal>
+    <Literal xml:lang="en">https://en.wikipedia.org/wiki/Kettle_logic</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
@@ -57032,12 +57028,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#polarizing</IRI>
-    <Literal xml:lang="en">_ou_vous_%C3%AAtes_contre_nous</Literal>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#polarizing</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Ou_vous_%C3%AAtes_avec_nous</Literal>
+    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Ou_vous_%C3%AAtes_avec_nous%2C_ou_vous_%C3%AAtes_contre_nous</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -63002,7 +62993,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#smearCampaign</IRI>
-    <Literal xml:lang="fr">https://fr.wikipedia.org/wiki/Campagne_de_d%C3%A9nigrement</Literal>
+    <Literal xml:lang="fr">http://web.archive.org/web/20230212191800/https://fr.wikipedia.org/wiki/Campagne_de_d%C3%A9nigrement</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -64675,11 +64666,6 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#literalism</IRI>
     <Literal xml:lang="en">https://en.wiktionary.org/wiki/literalism</Literal>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#literalism</IRI>
-    <Literal xml:lang="fr">http://www.cs.oswego.edu/~blue/xhx/books/semiotics/glossaryL/section31/main.html</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#narrower" />
@@ -82963,9 +82949,7 @@ https://utminers.utep.edu/omwilliamson/ENGL1311/fallacies.htm</Literal>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#totalitarianism</IRI>
-    <Literal xml:lang="en">https://en.wikipedia.org/wiki/Totalitarianism
-
-</Literal>
+    <Literal xml:lang="en">https://en.wikipedia.org/wiki/Totalitarianism</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2000/01/rdf-schema#seeAlso" />

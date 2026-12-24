@@ -1,0 +1,67 @@
+# #2438 / #2642 — bench of the W2-89 list-driven pose tool, executed in CI.
+#
+# The tool (tools/2438-w289-pose-liste.py) rewrites files of the served tree from a canonical
+# list, puts a lot back by copy on failure and refuses outside a named green light. Its bench
+# plays 101 tests — one per named guard (85), the whole-gesture flows (13) and three closing
+# controls — and kills 85 mutants, one per guard, each a copy of the tool with one protection
+# removed. Until this workflow the bench only ran by hand, on the seat of whoever edited the
+# tool (376 s measured on web2, 2026-12-23).
+#
+# Windows only, like the W2-77 bench: `test_flux_droits_reels` exercises real NTFS rights
+# (icacls / SDDL). Elsewhere it is skipped with its skip message.
+#
+# What the job plays: every case except the rehearsal on a copy of the real served tree
+# (`--reel-servi`, `--reel-depot`), which needs the production root and the repository checkout
+# and is skipped with an explicit skip line when the two options are absent. The 85 mutants ARE
+# played here.
+#
+# Path-filtered, unlike the Python suites of python-tools-tests.yml: the bench depends on the
+# files listed below and on nothing else, and it holds a Windows runner for several minutes. It
+# is NOT a required check: a required check that a path filter skips would stay pending forever.
+#
+# No `continue-on-error`: a red run means a protection of the tool is gone, or the bench cannot play.
+name: W2-89 list-driven pose bench
+
+on:
+  pull_request:
+    branches: ["master"]
+    paths:
+      - "tools/2438-w289-pose-liste.py"
+      - "tools/2438-w289-lot-40.txt"
+      - "tools/2642-w289-lot-4.txt"
+      - "tools/test_2438-w289-pose-liste.py"
+      - ".github/workflows/w289-pose-liste.yml"
+  push:
+    branches: ["master"]
+    paths:
+      - "tools/2438-w289-pose-liste.py"
+      - "tools/2438-w289-lot-40.txt"
+      - "tools/2642-w289-lot-4.txt"
+      - "tools/test_2438-w289-pose-liste.py"
+      - ".github/workflows/w289-pose-liste.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  w289-pose-liste:
+    name: W2-89 pose tool bench (#2438, #2642)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Play the bench
+        shell: cmd
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python -I -u tools/test_2438-w289-pose-liste.py > "%RUNNER_TEMP%\w289-bench.log" 2>&1
+          set BENCH_RC=%ERRORLEVEL%
+          type "%RUNNER_TEMP%\w289-bench.log"
+          exit /b %BENCH_RC%

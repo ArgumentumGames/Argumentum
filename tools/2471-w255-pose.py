@@ -78,16 +78,18 @@ BLOQUANTES = {
     "apres": ("hote", "dossier", "fichiers", "registre", "garde", "blanc", "sauvegardes"),
 }
 # Empreintes des BLOBS (git show HEAD:<chemin>) et du registre de course derive, lues sur
-# fbae47ec le 2026-12-13. Un outil, un registre ou une derivation qui change est un nouveau
-# plan : la porte refuse, l'essai a blanc se republie.
+# fbae47ec le 2026-12-13, puis re-lues sur 981b126f le 2026-12-18, apres la fusion de P24-120
+# (#2618), puis sur ffc6261d le 2026-12-20, apres la fusion de P24-112 (#2639) : derive, officiel
+# et course ont bouge a chaque fois, outil et export sont inchanges. Un outil, un registre ou une
+# derivation qui change est un nouveau plan : la porte refuse, l'essai a blanc se republie.
 REFERENCE = {
     "fichiers": (
         ("outil", OUTIL, {"sha16": "dedc48d5d48e8c46", "octets": 108740}),
-        ("derive", DERIVE, {"sha16": "04c827e499431c3d", "octets": 15966}),
+        ("derive", DERIVE, {"sha16": "3ad4d9463ca14b5e", "octets": 20988}),
         ("export", EXPORT, {"sha16": "1719ac7c02f968bc", "octets": 36317}),
-        ("officiel", REG_REL, {"sha16": "60364f183bcd4dff", "octets": 1113822}),
+        ("officiel", REG_REL, {"sha16": "eb0800b4a1db0a1f", "octets": 1195433}),
     ),
-    "course": {"sha16": "6fa7a1e8e4646014", "octets": 1111205, "lignes": 670},
+    "course": {"sha16": "02bef4584974a376", "octets": 1192822, "lignes": 676},
 }
 
 

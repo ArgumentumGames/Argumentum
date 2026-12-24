@@ -962,6 +962,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		}
 		#pragma warning restore xUnit1031
 
+
 		// ─────────────────────────────────────────────────────────────────────────────────────
 		// #2499 (P24-119) — the probe of the transport, its two provoked controls, and the guard
 		// of the bench's patience. The probe is an INSTRUMENT: it reads the machine while an
@@ -1260,6 +1261,75 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		}
 
 		/// <summary>
+		/// #2499 (P24-123), provoked control — a second request for an attempt the bench has
+		/// ALREADY read is closed without an answer and consumes no entry. The double-reservation
+		/// guard (<c>_readAttempts.Contains(announcedAttempt)</c>) is what refuses it; with the guard
+		/// neutralised that second connection would be booked to attempt #1 a second time and served
+		/// entry #1 again — the ledger then reads [1, 1]. Attempt #2, announced afterwards, would still
+		/// be served entry #2: the script is chosen by the attempt a connection carries
+		/// (<c>_scriptByAttempt[announcedAttempt - 1]</c>), which the mutation leaves alone (erratum of
+		/// 2026-12-18: this summary said attempt #2 would receive entry #1 too; measured under the
+		/// mutation: first, first, second). This control goes red on the SECOND answer and stops
+		/// there: it never reads the answer of attempt #2. No other control provokes two reads for
+		/// one announced attempt, which is why the mutation of this guard survived the class until
+		/// now (ai-01's mutation A1 on #2598).
+		/// Two connections are accepted while attempt #1 is announced, so both carry the stamp of
+		/// attempt #1 (<see cref="FlakyServer.AttemptAnnounced"/>); the request of the first is read
+		/// and answered BEFORE the second one is written, so the booking order is fixed by the test.
+		/// </summary>
+		[Fact]
+		public void FlakyServer_SecondRequestForASeenAttempt_IsClosedWithoutAnswer_AndConsumesNoEntry()
+		{
+			var server = new FlakyServer();
+			try
+			{
+				server.ReplayPerAttempt(FlakyServer.Answer(200, "{\"name\":\"first\"}"), FlakyServer.Answer(200, "{\"name\":\"second\"}"));
+				server.AttemptAnnounced(1);
+				using var first = OpenRawConnection(server.Port);
+				WaitUntil(() => server.ConnectionCount >= 1, TimeSpan.FromSeconds(10)).Should().BeTrue(
+					$"the bench accepts the first connection of attempt #1 ({server.Describe()})");
+				using var second = OpenRawConnection(server.Port);
+				WaitUntil(() => server.ConnectionCount >= 2, TimeSpan.FromSeconds(10)).Should().BeTrue(
+					$"a second connection is accepted while attempt #1 is still announced: both carry the same attempt ({server.Describe()})");
+
+				TryWriteRequest(first, server.Port).Should().BeTrue("the request of the first connection is written");
+				var firstResponse = ReadRawResponse(first);
+				firstResponse.Should().Contain("\"name\":\"first\"",
+					$"the first request for attempt #1 is served entry #1 ({server.Describe()})");
+				server.Ledger.ReadAttempts.Should().Equal(new[] { 1 }, "one request for attempt #1, one booking");
+				server.AnsweredCount.Should().Be(1, "one request answered so far");
+
+				TryWriteRequest(second, server.Port).Should().BeTrue("the request of the second connection is written in its turn");
+				var secondResponse = ReadRawResponse(second);
+				secondResponse.Should().BeEmpty(
+					$"a second request for an attempt the bench has already read is closed without an answer — it is not served entry #1 again ({server.Describe()}; " +
+					$"booked to attempts [{string.Join(", ", server.Ledger.ReadAttempts)}], {server.UnscriptedReads} unscripted read(s))");
+				server.UnscriptedReads.Should().Be(1, "the second request for attempt #1 is counted as unscripted, once");
+				server.LateReads.Should().Be(0, "both connections were accepted during the call in progress");
+				server.Ledger.ReadAttempts.Should().Equal(new[] { 1 }, "the refused request consumed no entry and booked nothing");
+				server.AnsweredCount.Should().Be(1, "the refused request was not answered");
+
+				server.AttemptAnnounced(2);
+				using var third = OpenRawConnection(server.Port);
+				WaitUntil(() => server.ConnectionCount >= 3, TimeSpan.FromSeconds(10)).Should().BeTrue(
+					$"the bench accepts the connection of attempt #2 ({server.Describe()})");
+				TryWriteRequest(third, server.Port).Should().BeTrue("the request of attempt #2 is written");
+				var thirdResponse = ReadRawResponse(third);
+				thirdResponse.Should().Contain("\"name\":\"second\"",
+					$"attempt #2 keeps entry #2: the refused request took nothing from it ({server.Describe()}; booked to attempts " +
+					$"[{string.Join(", ", server.Ledger.ReadAttempts)}])");
+				server.Ledger.ReadAttempts.Should().Equal(new[] { 1, 2 }, "one booking per attempt, in the order the requests were read");
+				server.AnsweredCount.Should().Be(2, "two answered requests: attempt #1 and attempt #2");
+				server.RequestCount.Should().Be(3,
+					$"three requests read: 2 booked + {server.LateReads} late + {server.UnscriptedReads} unscripted ({server.Describe()})");
+			}
+			finally
+			{
+				server.Dispose();
+			}
+		}
+
+		/// <summary>
 		/// #2499 (correctif a, suite), read on literals — the two readings of the CI occurrence of
 		/// 2026-12-13 22:37Z (run 49173020519, job 151267990736), where C11 went red on a runner
 		/// whose client had not reached the network at +2 s. The probe read "no connection to port
@@ -1449,7 +1519,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// the attempts the client announced, and those whose request the bench read, in the order it
 		/// read them. The difference of the two lists is the set of attempts ABSENT from the bench.
 		/// </summary>
-		private sealed class CallLedger
+		internal sealed class CallLedger
 		{
 			public IReadOnlyList<int> Announced { get; init; } = Array.Empty<int>();
 
@@ -1460,7 +1530,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		}
 
 		/// <summary>Polls the bench's own state; false when the timeout ran out.</summary>
-		private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
+		internal static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
 		{
 			var stopwatch = Stopwatch.StartNew();
 			while (!condition())
@@ -1568,7 +1638,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		///     retry is never replayed here on a kept-alive connection, as it usually is in
 		///     production (5/10/20 s backoff) — that path is no longer exercised.
 		/// </summary>
-		private sealed class FlakyServer : IDisposable
+		internal sealed class FlakyServer : IDisposable
 		{
 			private readonly TcpListener _listener;
 			private readonly Thread _acceptThread;

@@ -43,6 +43,15 @@ namespace Argumentum.AssetConverter
 
 				Logger.LogExplanations("You can control most things that the application does through a large configuration file. \nDefault configuration has pretty much everything enabled for generation, which should take a little north of 1h.");
 
+				// #134 (P23-102): an argument no run would read is refused HERE. Below, a first argument
+				// that matches no sub-command falls through to the full generation, option or not.
+				if (!CommandLineVocabulary.TryAccept(args, out var commandLineError))
+				{
+					Logger.Log(commandLineError, MessageType.Problem);
+					Environment.ExitCode = 1; // #1609: a run that failed must EXIT non-zero.
+					return;
+				}
+
 				// Vérifier si des arguments de ligne de commande sont fournis
 				if (args.Length > 0)
 				{
@@ -381,8 +390,8 @@ namespace Argumentum.AssetConverter
 						// point of this entry point is to apply Release-quality CMYK to a bundle regenerated
 						// on a machine WITHOUT Ghostscript, from the one machine that has GS. Ghostscript must
 						// be resolvable: either on PATH, or prepend the GS bin dir to PATH before launching
-						// (the .NET child process inherits it). If GS cannot be found, the stage skips every
-						// PDF with a warning rather than crashing.
+						// (the .NET child process inherits it). Unless every PDF is converted, the pass throws and
+						// the run exits non-zero: a skipped PDF is a valid RGB file that nothing else would tell apart.
 						Logger.LogTitle("Mode post-traitement CMYK des PDF (#632)");
 						
 						var cmykConfigFileName = Path.Combine(Environment.CurrentDirectory, "AssetConverterConfig.json");
@@ -468,6 +477,10 @@ namespace Argumentum.AssetConverter
 
 							var nodeCount = await localizedMap.RegenerateInteractiveContentSvgAsync(fallacyItems, contentSvgPath, regenConfig, lang);
 							Logger.LogSuccess($"[{lang}] injected {nodeCount} class=\"node\" -> {contentSvgPath}");
+
+							// #2455 (P23-105): the links map carries the same link_* column as <a xlink:href>.
+							RegenerateLinksSvgIfPresent(Path.Combine(repoRoot, "Cards", "Fallacies", "Mindmaps", lang, $"Fallacies_{lang}.links.svg"),
+								lang, path => localizedMap.RegenerateLinksSvg(fallacyItems, path, lang));
 						}
 
 						// #2190 lot 2 — the FR-only cards variant (same 1408 nodes and 581 crosslinks as the
@@ -491,11 +504,69 @@ namespace Argumentum.AssetConverter
 
 								var cardsNodeCount = await localizedCardsMap.RegenerateInteractiveContentSvgAsync(fallacyItems, cardsContentSvgPath, regenConfig, "fr");
 								Logger.LogSuccess($"[fr-cards] injected {cardsNodeCount} class=\"node\" -> {cardsContentSvgPath}");
+
+								RegenerateLinksSvgIfPresent(Path.Combine(repoRoot, "Cards", "Fallacies", "Mindmaps", "fr", "Argumentum_Fallacies_MindMap_cards_fr.links.svg"),
+									"fr-cards", path => localizedCardsMap.RegenerateLinksSvg(fallacyItems, path, "fr"));
 							}
 							else
 							{
 								Logger.LogWarning($"[fr-cards] content.svg missing, skipped: {cardsContentSvgPath}");
 							}
+						}
+
+						return;
+					}
+					else if (args[0].Equals("--regen-virtue-mindmap-nodes", StringComparison.OrdinalIgnoreCase))
+					{
+						// #2455 (P23-105) - Virtues twin of --regen-fallacy-mindmap-nodes: re-injects the CSV columns
+						// (link_* first of all) into the EXISTING content.svg and links.svg of the 8 languages, then
+						// rewrites the two HTML wrappers of each. No FreeMind, no harvest: only valid when neither a
+						// label (text_*) nor the tree moved since the last FreeMind pass. Run in Debug (local templates).
+						Logger.LogTitle("Mode regen interactivite et liens mindmaps Virtues (#2455)");
+
+						var virtueNodesConfigFileName = Path.Combine(Environment.CurrentDirectory, "AssetConverterConfig.json");
+						var virtueNodesConfig = AssetConverterConfig.GetConfig(virtueNodesConfigFileName, out var _);
+						virtueNodesConfig.OverwriteExistingHtmlMaps = true; // force HTML wrappers to be rewritten from the injected SVG
+
+						var virtueNodesRepoRoot = AppContext.BaseDirectory;
+						while (virtueNodesRepoRoot != null && !Directory.Exists(Path.Combine(virtueNodesRepoRoot, "Cards", "Fallacies", "Mindmaps")))
+						{
+							virtueNodesRepoRoot = Directory.GetParent(virtueNodesRepoRoot)?.FullName;
+						}
+						if (virtueNodesRepoRoot == null)
+						{
+							throw new DirectoryNotFoundException("Could not locate repo root (Cards/Fallacies/Mindmaps).");
+						}
+
+						var virtueDataSet = virtueNodesConfig.DataSets.First(d => d.Name == KnownDataSets.VirtuesTaxonomy);
+						var virtueItems = (await Virtue.LoadAsync(virtueDataSet, virtueNodesConfig.UseDebugParams))
+							.Cast<IMindMapItem>().ToList();
+						Logger.Log($"Loaded {virtueItems.Count} Virtue items for node injection.");
+
+						var virtueMapTemplate = virtueNodesConfig.VirtueMindMapCreatorConfig.DocumentConfigs
+							.First(d => d.SVGMaps.Any(m => m.SetSVGNodeAttributes));
+
+						foreach (var lang in new[] { "fr", "en", "ru", "pt", "es", "ar", "fa", "zh" })
+						{
+							var langDir = Path.Combine(virtueNodesRepoRoot, "Cards", "Fallacies", "Mindmaps", lang);
+							var contentSvgPath = Path.Combine(langDir, $"Argumentum_Virtues_MindMap_{lang}.content.svg");
+							if (!File.Exists(contentSvgPath))
+							{
+								Logger.LogWarning($"[{lang}] content.svg missing, skipped: {contentSvgPath}");
+								continue;
+							}
+
+							var localizedMap = virtueMapTemplate.CloneMindMap();
+							foreach (var documentLocalization in virtueNodesConfig.LocalizationConfig.MindMapLocalization)
+							{
+								documentLocalization.DoReflectionTranslate(localizedMap, lang);
+							}
+
+							var nodeCount = await localizedMap.RegenerateInteractiveContentSvgAsync(virtueItems, contentSvgPath, virtueNodesConfig, lang);
+							Logger.LogSuccess($"[{lang}] injected {nodeCount} class=\"node\" -> {contentSvgPath}");
+
+							RegenerateLinksSvgIfPresent(Path.Combine(langDir, $"Argumentum_Virtues_MindMap_{lang}.links.svg"),
+								lang, path => localizedMap.RegenerateLinksSvg(virtueItems, path, lang));
 						}
 
 						return;
@@ -597,7 +668,7 @@ namespace Argumentum.AssetConverter
 
 				// #134 (P23-89): the harvest parallelism is read BEFORE the configuration file, so a
 				// malformed --harvest-parallelism stops the run before any file is written or any
-				// harvest starts. The sub-commands above return earlier; none of them reads this option.
+				// harvest starts. The sub-commands above return earlier; the option is refused after them.
 				if (!HarvestParallelismArgument.TryParse(args, out var harvestParallelism, out var harvestParallelismError))
 				{
 					Logger.Log(harvestParallelismError, MessageType.Problem);
@@ -695,6 +766,16 @@ namespace Argumentum.AssetConverter
 			}
 		}
 
+		/// <summary>#2455 (P23-105): refreshes a links.svg in place, or says that it is missing.</summary>
+		private static void RegenerateLinksSvgIfPresent(string linksSvgPath, string label, Func<string, int> regenerate)
+		{
+			if (!File.Exists(linksSvgPath))
+			{
+				Logger.LogWarning($"[{label}] links.svg missing, skipped: {linksSvgPath}");
+				return;
+			}
+			Logger.LogSuccess($"[{label}] refreshed {regenerate(linksSvgPath)} links -> {linksSvgPath}");
+		}
 
 	}
 }

@@ -1,0 +1,8 @@
+key,field,lang,verdict,reason,fixed
+/Téléchargements,Description,en,OK,"Faithful, natural American English; all listed downloads are preserved.",
+/Téléchargements,Description,ru,OK,Faithful and grammatical; the download types and taxonomy are all retained.,
+/Téléchargements,Description,pt,OK,Natural Brazilian Portuguese with appropriate vocabulary and complete meaning.,
+/Téléchargements,Description,es,OK,Faithful Peninsular Spanish; wording is grammatical and preserves every item.,
+/Téléchargements,Description,ar,OK,Accurate and natural Arabic; all download items are preserved in order.,
+/Téléchargements,Description,fa,OK,Natural Iranian Persian; the two editions and all other resources are retained.,
+/Téléchargements,Description,zh,OK,Natural Simplified Chinese; all resources and the taxonomy meaning are preserved.,
