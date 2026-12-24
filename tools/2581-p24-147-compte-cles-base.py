@@ -30,6 +30,12 @@ et le nombre d'entites du type dans le rowset des types : si le rowset des cles
 en rend moins, le releve est dit PARTIEL et le compte ne vaut rien. Aucun chiffre
 n'est recopie d'un document : tout vient des rowset.
 
+LES ROWSET ENREGISTRES SONT VERIFIES AVANT LE COMPTE. Chaque ligne doit porter les
+colonnes que le compte lit — `entities` dans `types.jsonl` entre autres : sans
+elle, le releve partiel ne serait pas vu — et chaque ligne d'un fichier de cles
+doit porter le nom du type du fichier. Un rowset incomplet ou incoherent est
+REFUSE (code 2), nomme : il ne devient jamais un compte.
+
 LES REQUETES. Une seule par type, en `SELECT` nu, et lisible par la garde de
 P23-69 (`tools/2457-p23-69-app60-schema.py`) : un point-virgule, un commentaire,
 un mot-cle reserve hors du vocabulaire de lecture, un caractere hors grammaire :
@@ -57,18 +63,23 @@ Server n'est joignable hors ligne). Les mutants de l'outil sont joues par
 
 Codes de sortie : `sql` 0 (imprime), 2 (refus nomme, y compris colonnes-json
 illisible) ; `report` 0 (aucun ecart), 1 (au moins un ecart nomme), 2 (entree
-manquante ou illisible, `--attendu` mal forme ou nom de type inconnu) ;
+manquante, illisible, incomplete ou incoherente, `--attendu` mal forme ou nom de
+type inconnu) ;
 `--self-test` 0 (tous les controles verts), 1 (un rouge), 2 (outil incomplet :
 garde P23-69 absente ou illisible).
 """
 import argparse
 import collections
+import contextlib
 import importlib.util
+import io
 import json
 import pathlib
 import re
+import shutil
 import sqlite3
 import sys
+import tempfile
 
 ICI = pathlib.Path(__file__).resolve().parent
 LECTEUR_P2369 = "2457-p23-69-app60-schema.py"
@@ -110,6 +121,22 @@ REQUIRED = {
 }
 for _type, _field in TYPES_CLES:
     REQUIRED['cles-' + slug(_type)] = REQUIRED['columns']
+
+
+# Les colonnes que chaque ROWSET ENREGISTRE doit porter, LIGNE PAR LIGNE : le
+# compte les lit, et un controle qui ne peut pas tourner ne se voit pas. C'est la
+# porte jumelle de REQUIRED : celle-ci lit le rowset des colonnes AVANT l'emission
+# d'une requete, celle-la lit les rowset enregistres APRES l'execution. Sans
+# `entities` dans `types.jsonl`, le controle du releve partiel ne tournait pas et
+# le rapport disait « ok » d'un releve qu'il n'avait pas regarde ; sans
+# `deleted_id`, un type supprime comptait comme vivant (constat P24-155,
+# contre-revue de #2709 du 24/12).
+COLONNES_ROWSET = {
+    'types': ('type_id', 'type_name', 'deleted_id', 'entities'),
+    'attributes': ('type_id', 'type_name', 'attribute_name', 'deleted_id'),
+}
+for _type, _field in TYPES_CLES:
+    COLONNES_ROWSET['cles-' + slug(_type)] = ('type_name', 'entity_id', 'key_value')
 
 
 class Refusal(Exception):
@@ -247,6 +274,12 @@ for _type, _field in TYPES_CLES:
 def colonnes_lues(sql, alias):
     """Les colonnes que `sql` lit sous `alias` (`a.X`, `ct.Y`...)."""
     return set(re.findall(r'\b%s\.([A-Za-z_][A-Za-z_0-9]*)' % re.escape(alias), sql))
+
+
+def colonnes_produites(sql):
+    """Les colonnes qu'une requete de l'outil PRODUIT : ses alias de sortie
+    (`... AS nom`)."""
+    return set(re.findall(r'\bAS\s+([a-z_][a-z_0-9]*)', sql))
 
 
 # ------------------------------------------------------------------- portes et emission
@@ -511,8 +544,42 @@ def valider_attendus(attendus):
                       % (", ".join("«%s»" % n for n in sorted(inconnus)), ", ".join(connus)))
 
 
+def controler_rowsets(sets):
+    """Les rowset enregistres sont-ils lisibles par le compte ? Deux refus nommes
+    (sortie 2), l'un par ligne. (1) Une colonne que le compte LIT manque a une
+    ligne : le controle qui s'appuie dessus ne peut pas tourner, et son absence
+    fait lire un zero la ou il n'y a rien a lire. (2) Une ligne d'un fichier de
+    cles porte le nom d'un AUTRE type : un rowset enregistre sous le nom d'un
+    autre type compterait les cles d'un autre type sans que rien ne le dise.
+
+    Un rowset VIDE est lu : un type sans entite (Virtue avant W2-70) rend zero
+    ligne, et une colonne ne peut pas manquer a une ligne qui n'existe pas."""
+    for nom in noms_requetes():
+        if nom == 'columns':
+            continue
+        colonnes = COLONNES_ROWSET[nom]
+        for rang, r in enumerate(sets.get(nom) or [], 1):
+            manquantes = [c for c in colonnes if c not in r]
+            if manquantes:
+                raise Refusal("%s.jsonl, rang %d : colonne(s) absente(s) : %s ; le compte lit "
+                              "chacune de ces colonnes, et un controle qui ne peut pas tourner "
+                              "ne se voit pas (sans `entities`, le releve partiel n'est pas "
+                              "controle ; sans `deleted_id`, un type supprime compte comme "
+                              "vivant). Re-enregistrer le rowset avec la requete imprimee par "
+                              "l'outil." % (nom, rang, ', '.join(manquantes)))
+    for type_name, _field in TYPES_CLES:
+        nom = 'cles-' + slug(type_name)
+        for rang, ligne in enumerate(sets.get(nom) or [], 1):
+            if ligne.get('type_name') != type_name:
+                raise Refusal("%s.jsonl, rang %d : la ligne porte le type «%s» ; ce fichier est "
+                              "celui des cles de «%s». Un rowset enregistre sous le nom d'un "
+                              "autre type compterait les cles d'un autre type sans que rien ne "
+                              "le dise." % (nom, rang, ligne.get('type_name'), type_name))
+
+
 def rapport(sets, langs=8, attendus=None):
     """Le document du compte, et son code de sortie."""
+    controler_rowsets(sets)
     attendus = attendus or {}
     valider_attendus(attendus)
     lignes = []
@@ -643,6 +710,20 @@ def self_test():
     def check(label, ok, detail=''):
         checks.append((label, bool(ok), detail))
 
+    def issue_rapport(jeu, **kw):
+        """L'ISSUE de rapport() sur un jeu : ('ok', texte, code) | ('refus', exc,
+        None) | ('plante', "Type: texte", None). La porte des rowset (P24-155)
+        donne a rapport() une nouvelle facon de refuser : sur un jeu SAIN, ce
+        refus doit rougir ICI le controle qui attendait un compte — par son nom —
+        et non arreter l'autotest avant ses autres controles."""
+        try:
+            texte, code = rapport(jeu, **kw)
+        except Refusal as exc:
+            return ('refus', exc, None)
+        except Exception as exc:                                  # noqa: BLE001 - nomme le plantage
+            return ('plante', '%s: %s' % (type(exc).__name__, exc), None)
+        return ('ok', texte, code)
+
     db, sets = fixture_sets()
     types = sets['types']
     attrs = sets['attributes']
@@ -720,12 +801,16 @@ def self_test():
     check('releve partiel detecte et nomme',
           any('PARTIEL' in e for e in cp['ecarts']), cp['ecarts'])
 
-    # 7. le rapport : code 1 sur ecart, code 0 sur un etat sain
-    texte, code = rapport(sets, langs=8)
+    # 7. le rapport : code 1 sur ecart, code 0 sur un etat sain. Chaque appel
+    #    passe par issue_rapport() : un jeu sain que la porte refuserait rougit
+    #    le controle, sans arrete de l'autotest.
+    nature, texte, code = issue_rapport(sets, langs=8)
     check('rapport : code 1 sur le jeu qui porte des ecarts',
-          code == 1 and 'RESULTAT: 1' in texte, code)
+          nature == 'ok' and code == 1 and 'RESULTAT: 1' in texte,
+          (nature, code, str(texte)[:200]))
     check('rapport : les ecarts sont nommes dans le document',
-          'ECART :' in texte and 'sans cle' in texte)
+          nature == 'ok' and 'ECART :' in texte and 'sans cle' in texte,
+          (nature, str(texte)[:200]))
 
     sain = {
         'types': [{'type_id': 376, 'type_name': 'Fallacy', 'static_name': 'fallacy',
@@ -748,14 +833,15 @@ def self_test():
         'cles-virtue': [],
         'cles-scenario': [],
     }
-    texte_sain, code_sain = rapport(sain, langs=8)
-    check('rapport : code 0 sur un etat sain', code_sain == 0 and 'RESULTAT: 0' in texte_sain,
-          (code_sain, texte_sain[-200:]))
+    nature_sain, texte_sain, code_sain = issue_rapport(sain, langs=8)
+    check('rapport : code 0 sur un etat sain',
+          nature_sain == 'ok' and code_sain == 0 and 'RESULTAT: 0' in texte_sain,
+          (nature_sain, code_sain, str(texte_sain)[-200:]))
 
     # 8. le nombre de cles distinctes compare a l'attendu
-    _t, code_att = rapport(sain, langs=8, attendus={'Fallacy': 3})
+    nature_att, _t, code_att = issue_rapport(sain, langs=8, attendus={'Fallacy': 3})
     check('rapport : un compte de cles different de l\'attendu est un ecart',
-          code_att == 1, code_att)
+          nature_att == 'ok' and code_att == 1, (nature_att, code_att))
 
     # 9. la porte des colonnes refuse et nomme
     seen = columns_by_table(sets['columns'])
@@ -885,7 +971,8 @@ def self_test():
     #     c'est l'operateur qui lit le rapport qui doit savoir que le compte est
     #     fait en Python, pas par un COUNT(DISTINCT ...) de SQL Server.
     check('rapport : la note sur le comptage des cles distinctes est dans la sortie',
-          NOTE_CASSE in texte_sain and 'COUNT(DISTINCT' in texte_sain, texte_sain[:160])
+          nature_sain == 'ok' and NOTE_CASSE in texte_sain and 'COUNT(DISTINCT' in texte_sain,
+          (nature_sain, str(texte_sain)[:160]))
 
     # 4c. la BORNE du seuil : une cle portee par exactement `langs` entites est
     #     une variante de langue, pas une collision ; a `langs` + 1, c'est une
@@ -903,10 +990,180 @@ def self_test():
     check('seuil : une cle portee par `langs` + 1 entites EST une collision nommee',
           any('au-dela des variantes' in e for e in cb1['ecarts']), cb1['ecarts'])
 
+    # 11. les ROWSET ENREGISTRES (constat P24-155, contre-revue de #2709) : une
+    #     colonne que le compte LIT ne peut pas manquer a une ligne, et le
+    #     `type_name` d'un fichier de cles est celui du type du fichier.
+    sans = dict(sain)
+    sans['types'] = [{k: v for k, v in t.items() if k != 'entities'} for t in sain['types']]
+    refuse, msg = False, ''
+    try:
+        rapport(sans, langs=8)
+    except Refusal as exc:
+        refuse, msg = True, str(exc)
+    check('rowset : un types.jsonl sans la colonne entities est REFUSE et nomme (aucun rapport rendu)',
+          refuse and 'entities' in msg and 'types' in msg, msg)
+
+    rates = []
+    essais = 0
+    for nom_q, colonnes in sorted(COLONNES_ROWSET.items()):
+        lignes_q = sets.get(nom_q) or []
+        if not lignes_q:
+            continue          # un rowset vide n'a pas de ligne a qui une colonne puisse manquer
+        for c in colonnes:
+            essais += 1
+            vue = dict(sets)
+            vue[nom_q] = [dict((k, v) for k, v in r.items() if k != c) if i == 0 else r
+                          for i, r in enumerate(lignes_q)]
+            try:
+                rapport(vue, langs=8)
+                rates.append('%s : sans %s, un rapport est rendu' % (nom_q, c))
+            except Refusal as exc:
+                if c not in str(exc) or nom_q not in str(exc):
+                    rates.append('%s : %s refusee sans etre nommee' % (nom_q, c))
+            except Exception as exc:                              # noqa: BLE001 - un plantage est un rate
+                rates.append('%s : sans %s, plantage %s: %s' % (nom_q, c, type(exc).__name__, exc))
+    check('porte des rowset : chaque colonne lue, absente d une ligne, est refusee ET nommee (%d essais)'
+          % essais, not rates, rates[:6])
+
+    hors = []
+    for nom_q, colonnes in sorted(COLONNES_ROWSET.items()):
+        sql = emit(nom_q, seen, 'sqlite')[0][1]
+        for c in sorted(set(colonnes) - colonnes_produites(sql)):
+            hors.append('%s : %s' % (nom_q, c))
+    check('porte des rowset : toute colonne exigee est produite par la requete de l outil '
+          '(un rowset enregistre par l outil n est jamais refuse)', not hors, hors[:6])
+
+    permute = dict(sain)
+    permute['cles-fallacy'] = [dict(r, type_name='Virtue') for r in sain['cles-fallacy']]
+    refuse, msg = False, ''
+    try:
+        rapport(permute, langs=8)
+    except Refusal as exc:
+        refuse, msg = True, str(exc)
+    check('rowset : un fichier de cles dont les lignes portent un AUTRE type est refuse, '
+          'le fichier et les deux types nommes',
+          refuse and 'cles-fallacy' in msg and 'Virtue' in msg and 'Fallacy' in msg, msg)
+
+    mixte = dict(sain)
+    mixte['cles-fallacy'] = [sain['cles-fallacy'][0], dict(sain['cles-fallacy'][1], type_name='Virtue')]
+    refuse, msg = False, ''
+    try:
+        rapport(mixte, langs=8)
+    except Refusal as exc:
+        refuse, msg = True, str(exc)
+    check('rowset : UNE SEULE ligne d un autre type dans un fichier de cles est refusee, son rang nomme',
+          refuse and 'Virtue' in msg and 'rang 2' in msg, msg)
+
+    temoin_jeu, temoin_sain = issue_rapport(sets, langs=8), issue_rapport(sain, langs=8)
+    check('rowset temoin : les rowset des requetes de l outil passent la porte, '
+          'et un fichier de cles VIDE aussi (sain : cles-virtue a %d ligne(s))' % len(sain['cles-virtue']),
+          not sain['cles-virtue'] and temoin_jeu[0] == 'ok' and temoin_jeu[2] == 1
+          and temoin_sain[0] == 'ok' and temoin_sain[2] == 0,
+          (len(sain['cles-virtue']), temoin_jeu[0], temoin_jeu[2], temoin_sain[0], temoin_sain[2],
+           str(temoin_jeu[1])[:200], str(temoin_sain[1])[:200]))
+
+    # Sans `deleted_id` dans le rowset des types, un type SUPPRIME se compte comme
+    # vivant : `types_vivants` lit la cle avec .get(). La porte doit donc la
+    # reclamer — c'est ce qui fait rougir le mutant « type-supprime-tolere ».
+    # (La ligne ci-dessous porte TOUTES les colonnes du rowset : la porte refuse
+    # une ligne qui n'en porterait pas, l'experience a ete faite en l'ecrivant.)
+    types_supprimes = list(sain['types']) + [
+        {'type_id': 377, 'type_name': 'Fallacy', 'static_name': 'fallacy2', 'deleted_id': 5,
+         'entities': 0}]
+    sans_deleted = dict(sain)
+    sans_deleted['types'] = [{k: v for k, v in t.items() if k != 'deleted_id'}
+                             for t in types_supprimes]
+    refuse, msg = False, ''
+    try:
+        rapport(sans_deleted, langs=8)
+    except Refusal as exc:
+        refuse, msg = True, str(exc)
+    check('rowset : un types.jsonl sans deleted_id est REFUSE (un type supprime compterait vivant)',
+          refuse and 'deleted_id' in msg, msg)
+    temoin_supprime = issue_rapport(dict(sain, types=types_supprimes), langs=8)
+    check('rowset temoin : un homonyme SUPPRIME, son deleted_id present, ne rend pas le type ambigu '
+          '(code 0 du rapport)', temoin_supprime[0] == 'ok' and temoin_supprime[2] == 0,
+          (temoin_supprime[0], temoin_supprime[2], str(temoin_supprime[1])[-300:]))
+
+    # Les autres types de cle suivent la MEME regle : un rowset de Virtue sous
+    # cles-scenario.jsonl doit etre refuse, pas seulement sous cles-fallacy.jsonl.
+    autre = dict(sain)
+    autre['cles-scenario'] = [dict(r, type_name='Virtue') for r in sain['cles-fallacy']]
+    refuse, msg = False, ''
+    try:
+        rapport(autre, langs=8)
+    except Refusal as exc:
+        refuse, msg = True, str(exc)
+    check('rowset : le controle du type vaut pour CHAQUE fichier de cles (ici cles-scenario)',
+          refuse and 'cles-scenario' in msg and 'Virtue' in msg and 'Scenario' in msg, msg)
+
+    # Témoin inverse de la porte : elle exige les colonnes LUES, elle n'interdit
+    # pas les autres. Un rowset qui porte des colonnes supplementaires (celles
+    # que la requete produit sans que le compte les lise : static_name,
+    # sort_order, value_id...) doit rester lu — sinon l'outil se refuserait a ses
+    # propres releves enrichis.
+    enrichi = {nom: [dict(r, colonne_ope=1) for r in lignes] for nom, lignes in sain.items()}
+    check('rowset temoin : une colonne SUPPLEMENTAIRE (non lue par le compte) est acceptee',
+          issue_rapport(enrichi, langs=8)[0] == 'ok' and issue_rapport(enrichi, langs=8)[2] == 0,
+          str(issue_rapport(enrichi, langs=8)[1])[:200])
+
     # 10. la garde des instructions refuse un DML derriere le SELECT
     check('garde des instructions : un DML derriere le SELECT est refuse',
           lecteur().single_statement_problem(query_cles('Fallacy', 'Pk') + '; UPDATE t SET a = 1')
           is not None)
+
+    # 12. le CHEMIN DE COMMANDE, pas seulement rapport() : `report --dir` doit
+    #     rendre le refus d'un rowset en CODE 2, nomme — un Refusal qui traverse
+    #     main() sortirait en traceback. L'autotest appelle rapport() partout
+    #     ailleurs : sans ce bloc, le code de sortie du refus n'est prouve par
+    #     aucun controle de l'outil (constat du banc : le mutant qui mute le
+    #     `except Refusal` de la branche report y restait vert).
+    def ecrire_rowsets(dossier, jeu):
+        pathlib.Path(dossier).mkdir(parents=True, exist_ok=True)
+        for nom, lignes in jeu.items():
+            with open(pathlib.Path(dossier) / (nom + '.jsonl'), 'w', encoding='utf-8', newline='\n') as fh:
+                for r in lignes:
+                    fh.write(json.dumps(r, ensure_ascii=False) + '\n')
+        return dossier
+
+    def issue_main(argv):
+        """L'ISSUE d'un appel main() : (nature, rc, out, err) — un refus nomme se
+        distingue d'un plantage, qui ne doit jamais etre pris pour un refus."""
+        out, err = io.StringIO(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                rc = main(argv)
+        except SystemExit as exc:
+            rc = exc.code
+        except Exception as exc:                                  # noqa: BLE001 - nomme le plantage
+            return ('plante', None, out.getvalue(),
+                    err.getvalue() + '\nPLANTE : %s: %s' % (type(exc).__name__, exc))
+        return ({0: 'ok', 1: 'ecart', 2: 'refus'}.get(rc, 'plante'), rc, out.getvalue(), err.getvalue())
+
+    tmp_cli = tempfile.mkdtemp(prefix='p24147-autotest-')
+    try:
+        dossier_sain = ecrire_rowsets(pathlib.Path(tmp_cli) / 'sain', sain)
+        nature, rc, out_cli, err_cli = issue_main(['report', '--dir', str(dossier_sain)])
+        check('CLI report --dir : un etat sans ecart sort en CODE 0 (temoin des refus)',
+              nature == 'ok' and rc == 0 and 'RESULTAT: 0' in out_cli,
+              (nature, rc, err_cli[:200], out_cli[-160:]))
+        # Le scenario de la contre-revue : sans `entities` ET une ligne de cles
+        # perdue, l'etat sans ecart passait en code 0. Desormais refuse, nomme.
+        scenario = dict(sain)
+        scenario['types'] = [{k: v for k, v in t.items() if k != 'entities'} for t in sain['types']]
+        scenario['cles-fallacy'] = sain['cles-fallacy'][:-1]
+        for libelle, jeu, mots in (
+                ('types sans entities + une ligne de cles perdue', scenario, ('types', 'entities')),
+                ('cles-fallacy au nom de Virtue', permute, ('cles-fallacy', 'Virtue', 'Fallacy'))):
+            d = ecrire_rowsets(pathlib.Path(tmp_cli) / 'fautif', jeu)
+            nature, rc, out_cli, err_cli = issue_main(['report', '--dir', str(d)])
+            check('CLI report --dir : %s -> code 2, refus NOMME, aucun compte rendu' % libelle,
+                  nature == 'refus' and rc == 2 and all(m in err_cli for m in mots)
+                  and 'Traceback' not in err_cli and 'RESULTAT' not in out_cli,
+                  (nature, rc, err_cli[:200], out_cli[:120]))
+            shutil.rmtree(d, ignore_errors=True)
+    finally:
+        shutil.rmtree(tmp_cli, ignore_errors=True)
 
     failed = [c for c in checks if not c[1]]
     for label, ok, detail in checks:
@@ -996,7 +1253,13 @@ def main(argv=None):
         except Refusal as exc:
             print('REFUS: %s' % exc, file=sys.stderr)
             return 2
-        texte, code = rapport(sets, langs=args.langs, attendus=attendus)
+        try:
+            texte, code = rapport(sets, langs=args.langs, attendus=attendus)
+        except Refusal as exc:
+            # Un rowset enregistre incomplet ou incoherent : aucun compte n'a ete
+            # rendu, donc pas de code 1 — qui veut dire « un ecart nomme ».
+            print('REFUS: %s' % exc, file=sys.stderr)
+            return 2
         print(texte)
         return code
 
