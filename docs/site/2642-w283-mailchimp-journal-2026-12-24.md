@@ -1,7 +1,7 @@
 # W2-83 (#2642) — `MailChimp.cs` : le bon service de journal, et plus de données du visiteur dans le journal
 
 **Lane** : web2 (`myia-web2:Argumentum`) · **Date** : 2026-12-24 · **Issue** : #2642 · **Portée** : préparation dans le dépôt ; **aucune pose**, aucun envoi vers Mailchimp, aucun envoi vers le formulaire vivant.
-**Instrument** : `tools/test_2642-w283-mailchimp-journal.py` (banc std-lib, hors ligne ; 12 cas dont 2 de compilation contre les assemblages 2sxc servis).
+**Instrument** : `tools/test_2642-w283-mailchimp-journal.py` (banc std-lib, hors ligne ; **24 cas** dont 2 de compilation contre les assemblages 2sxc servis).
 
 ## La demande
 
@@ -73,37 +73,71 @@ La formulation de l'ordre — « `ILogService` a été retiré de 2sxc 22 » —
 
 | # | Vérification | Attendu |
 |---|---|---|
-| 1 | le service demandé | `GetService<ISystemLogService>()` présent, `GetService<ILogService>()` absent |
-| 2 | journal de la requête | porte `method` et `logUrl` ; ne porte ni `body`, ni `url`, ni `r.Response`, ni `email`, ni `apiKey` |
-| 3 | journal de la réponse | porte `r.StatusCode` ; ne porte ni `r.Response`, ni `body`, ni `url`, ni `email` |
-| 4 | nom du visiteur | aucune écriture de journal ne porte `SenderName`, `SenderLastName` ou `SenderMail` |
+| 1 | le service demandé | **une seule** déclaration `var x = GetService<ISystemLogService>();` ; `ILogService` banni du code, sous **tout** nom (qualifié compris) ; les commentaires ne comptent pas |
+| 2 | journal de la requête (« will send ») | **liste fermée** : `logTimeStamp`, `method`, `logUrl` et rien d'autre ; `method` et `logUrl` doivent y être |
+| 3 | journal de la réponse (« got response ») | **liste fermée** : `logTimeStamp` et `r.StatusCode`, rien d'autre ; `r.StatusCode` doit y être |
+| 4 | toute autre écriture de journal | **constantes seules** ; est une écriture de journal tout appel d'une méthode sur un enregistreur : `Log`, une variable issue de `GetService<...>()`, et leurs alias (`var journal = ...`) |
 | 5 | adresse journalisée | chaque appel à `MailchimpRequest` donne `baseUrl` (et non `subscriberUrl`) ; la déclaration porte `string logUrl` |
-| 6 | appel intact | l'empreinte MD5 de l'adresse est toujours construite, la requête part toujours à `url` (pas à `logUrl`), `SendAsync` toujours présent |
+| 6 | appel intact | l'empreinte MD5 de l'adresse est toujours construite, la requête part toujours à `url` (pas à `logUrl`), `SendAsync` toujours présent ; les appels **PUT et POST** rendent le code de statut seul — c'est `msg`, qui part dans le message de l'exception |
 | 7 | miroir | une fois la qualification `System.Net.Http.` retirée, les deux copies sont identiques |
-| 8 | compilation | les deux copies compilent **sans erreur** contre les assemblages 2sxc servis (`.NET Framework 4`, `csc.exe`) ; un mutant (membre inexistant) **échoue** (`error CS0246`) |
+| 8 | **périmètre des données** | l'adresse, les noms, le corps, l'adresse du membre, le contenu de la réponse, la clé et `msg` ne figurent que dans les lignes listées dans `LIGNES_AUTORISEES`, et **chacune de ces lignes est dans le code** : une ligne nouvelle qui touche une de ces données est un défaut, où qu'elle aille ensuite |
+| C | compilation (hors règles numérotées) | les deux copies compilent **sans erreur** contre les assemblages 2sxc servis (`.NET Framework 4`, `csc.exe`) ; un mutant (membre inexistant) **échoue** (`error CS0246`) |
 
-Mesures du 24/12 :
+Pourquoi des listes fermées : le banc d'avant épinglait des **orthographes** (`body`, `url`,
+`r.Response`, `SenderName`…). Une régression qui remet la même donnée sous un autre nom
+passait : **huit mutants sur huit survivaient** (contre-revue po-2024 du 24/12, c.8037912183).
+Les listes fermées et le périmètre (règles 1 à 4 et 8) jugent le **contenu** de l'écriture, plus
+son nom. Le banc lit le code source : une chaîne littérale n'y est qu'une chaîne, un
+commentaire n'y est qu'un commentaire, et une **chaîne interpolée** (`$"…{x}…"`) y est
+refusée dans une écriture de journal (elle porte des données sans les écrire en arguments).
 
-- arbre courant : **12/12 OK** (dont les 2 cas de compilation, 2,4 s) ;
-- **contrôle inverse** : chacun des 8 mutants (retour à `ILogService`, corps réintroduit, adresse du membre réintroduite, contenu réintroduit, nom réintroduit, adresse journalisée = adresse du membre, empreinte MD5 supprimée, requête détournée vers `logUrl`, copies divergentes) est tué par la règle qu'il vise ;
-- **arbre antérieur** (les deux fichiers de master extraits dans un arbre de travail) : **ROUGE**, 24 défauts (règles 1 à 5 sur les deux copies) ;
+Mesures du 24/12 (banc resserré, 21:00–21:03Z, poste web2, Python 3.14.7) :
+
+- **arbre courant** : **24 cas, 22 joués, 2 sautés** (les 2 de compilation) → **exit 0** ;
+  avec `--bin-2sxc` pointé sur les assemblages **servis** (le dossier `bin` de l'arbre servi) :
+  **24 joués, 0 saut, exit 0**, 13,0 s (unittest), priorité `BELOW_NORMAL` ;
+- **contrôle inverse** : **21 mutants** sont tués par la règle qu'ils visent — et **par elle
+  seule** : le banc exige que les défauts nouveaux soient exactement ceux des règles attendues
+  (ni une de moins : le mutant aurait survécu ; ni une de plus : une règle tirerait à côté) ;
+  les 9 mutants de l'auteur, les **9 de la contre-revue po-2024** (les huit qui survivaient au
+  banc d'avant, et la variante POST de M-I) et **3 ajouts de web2** (enregistreur sous un alias ;
+  chaîne interpolée dans une écriture de journal ; donnée dans une chaîne interpolée) ;
+- **arbre antérieur** (master `0b3d28b5`, mesuré par `--racine`) : **ROUGE**, **48 défauts**
+  (24 par copie : règle 1 ×3, 2 ×2, 3 ×1, 4 ×1, 5 ×4, 6 ×2, 8 ×11) ; le banc **d'avant**
+  (`99d6dbc4`) y donne **22 défauts** (11 par copie) — le « 24 » de la première version de
+  cette fiche n'est pas reproduit, c'est **22** qu'il faut lire ;
+- **preuve géométrique** : chaque garde neuve a été **neutralisée dans une copie du banc**, puis
+  la copie rejouée (`w283-preuve-geometrique.py`) — témoin vert ; règle 8 neutralisée → **17 cas
+  rouges** dont celui dont le mutant **survit** ; alias d'enregistreur non suivis → 1 cas rouge ;
+  règle 1 remise à sa forme d'avant (chaînes exactes, commentaires compris) → le cas de
+  l'interface ancienne sous son nom qualifié **survit** ; règles 2 et 3 remises à leurs listes
+  de mots interdits → **9 cas rouges**, dont le corps sous un alias, le contenu par autre nom et
+  la chaîne interpolée. Une garde neutralisée qui laisserait la suite verte ne prouverait rien ;
 - compilation : les deux copies **avant** compilent aussi → la compilation ne distingue pas l'ancien du nouveau ; c'est le contrat qui distingue, et il le fait.
 
-**Câblage CI — écrit, non poussé.** Le job existe (`w283-mailchimp-journal`, slot `99`, section `ci-suites` de `python-tools-tests.yml`) et exige 10 cas joués + 2 sautés, pour qu'un saut de contrat ne passe pas inaperçu. Il **n'est pas** dans cette PR : le jeton `jsboige` de ce siège n'a pas la portée `workflow`, et Git refuse le push qui touche un workflow avec un jeton OAuth sans cette portée (refus mesuré le 24/12). Le câblage attend soit l'autorisation de portée sur ce compte, soit le push par une lane qui l'a. Le banc tourne en attendant, sur le poste de l'auteur.
+**Câblage CI — écrit, non poussé (P2-1 de la revue NanoClaw : reste ouvert).** Le job existe (`w283-mailchimp-journal`, slot `99`, section `ci-suites` de `python-tools-tests.yml`) et exige **10 cas joués + 2 sautés**, pour qu'un saut de contrat ne passe pas inaperçu. Il **n'est pas** dans cette PR : le jeton `jsboige` de ce siège n'a pas la portée `workflow`, et Git refuse le push qui touche un workflow avec un jeton OAuth sans cette portée (refus mesuré le 24/12). Le câblage attend soit l'autorisation de portée sur ce compte, soit le push par une lane qui l'a.
+
+Ce que le banc resserré change pour ce job :
+
+- **les compteurs** : 24 cas au total, dont les 2 de compilation — **22 joués + 2 sautés** en CI (les assemblages 2sxc servis ne sont pas sur le poste de CI). Le job exige encore 10 + 2 : il faut le mettre à jour **avant** le câblage, sinon le job échoue sur son propre compteur ;
+- **les 2 cas de compilation resteront sautés en CI** (P2-1) : c'est pourtant le seul cas qui attrape un membre inexistant. Sur le poste de l'auteur, ils ont été joués **contre les assemblages servis** (le dossier `bin` de l'arbre servi, par `--bin-2sxc`) : 24 joués, 0 saut, exit 0. Une option est de pointer `--bin-2sxc` sur des assemblages 2sxc mis en cache par le job ;
+- tant que le job n'est pas poussé, **le contrat ne vit que sur le poste de l'auteur** : une réédition qui remettrait `with body` ou l'URL du membre passerait verte. C'est le point à traiter avant fusion.
 
 ## Constats voisins, non corrigés (hors grain)
 
-- `DNNPlatform/Portals/1/2sxc/EventsAndCourses6/api/Parts/SendMail.cs:70` : `GetService<ILogService>().Add("SendMail", message);` — **autre application**, même appel. Signalé, non corrigé ici.
-- Le journal DNN enregistre, pour chaque envoi, une ligne « Send Mail » (From / To / Reply / Subject) : l'adresse saisie par le visiteur atterrit donc dans la table `EventLog` du site. Comportement DNN, hors grain ; à dire au coordinateur.
+- `DNNPlatform/Portals/1/2sxc/EventsAndCourses6/api/Parts/SendMail.cs:70` : `GetService<ILogService>().Add("SendMail", message);` — **autre application**, même appel, la correction tient en une ligne. Signalé par les deux revues du 24/12 (P3-2 de la revue NanoClaw) ; **non corrigé ici** : c'est un lot distinct, à nommer par ai-01.
+- Le journal DNN enregistre, pour chaque envoi, une ligne « Send Mail » (From / To / Reply / Subject) : l'adresse saisie par le visiteur atterrit donc dans la table `EventLog` du site. Comportement DNN, hors grain ; à dire au coordinateur. **Le titre de la présente fiche vaut pour ce fichier seulement** (P3-1 de la revue NanoClaw) : si #2642 doit être close côté vie privée, il faut un lot distinct.
+- **Observation d'owner** (po-2024, 24/12) : `msg` — qui part dans le message de l'exception, donc dans l'`EventLog` — n'est plus que le code de statut. Mailchimp renvoie un `title` et un `detail` dans son corps d'erreur, qui ne contiennent pas l'enregistrement de l'abonné : les journaliser **à la place** du corps entier garderait la cause de l'échec sans la donnée du visiteur. C'est un **choix d'owner** (le même arbitrage que pour le journal d'événements DNN), pas une correction : **rien n'est fait ici**.
 
 ## Ce qui n'est pas fait
 
 - **Aucune pose**, aucun appel à Mailchimp, aucun envoi vers le formulaire vivant.
-- **Le témoin de pose reste à trancher** (question fermée au § « État ») : l'outil de pose W2-89 exige, pour un fichier non rendu, une page témoin et les textes avant/après ; or `MailChimp.cs` **ne rend aucune page** — aucun texte de page ne change. Le témoin possible est un contrôle de contenu du fichier servi (sha256 + présence de `ISystemLogService`), que l'outil ne sait pas faire aujourd'hui, ou un témoin fonctionnel qui suppose de rallumer la connexion Mailchimp (décision owner).
+- **Le témoin de pose est tranché par W2-97 (#2715)** : la liste de l'outil de pose W2-89 accepte **`| INCHANGE`** — la pose exige que la page témoin soit **inchangée** avant et après, ce qui est le résultat attendu pour un fichier qui ne rend aucune page. La pose, elle, reste **suspendue** à un feu vert nommé d'ai-01.
+- **Ce que le témoin n'établit pas** (P3-3 de la revue NanoClaw) : le témoin atteste le **contenu du fichier servi**, pas que `GetService<ISystemLogService>()` rend un enregistreur sur le site. Mailchimp étant éteinte, `MailchimpRequest` n'est jamais atteinte : rien n'observe le service rendu. À écrire dans la **trace de pose**, pour que « posé » ne se lise pas « vérifié ».
 - Le banc n'exécute pas 2sxc : il n'établit pas que `GetService<ISystemLogService>()` rend un enregistreur **sur le site** — il établit ce que le fichier demande et écrit.
 
 ## État
 
-PR à ouvrir sur `fix/2642-w283-mailchimp-journal`, signée `*web2*`, contre-revue demandée à po-2024. Pose **suspendue** à un feu vert nommé d'ai-01, avec le témoin à trancher ci-dessous.
+PR **#2712** ouverte sur `fix/2642-w283-mailchimp-journal`, signée `*web2*`, contre-revue demandée à po-2024. Les deux revues du 24/12 (revue NanoClaw 15:14Z, contre-revue po-2024 15:29Z) sont **répondues point par point** dans le fil de la PR ; les deux chiffres erronés de la fiche (22 défauts, pas 24 ; 9 tests de mutation) sont corrigés ci-dessus. Le banc resserré (**24 cas**) est poussé dans cette PR ; **le câblage CI reste à faire** (P2-1 : le job attend une lane ayant la portée `workflow`, et ses compteurs passent de 10 + 2 à **22 + 2**). Pose **suspendue** à un feu vert nommé d'ai-01.
 
-**Question au coordinateur (forme fermée)** — *attendu* : un témoin de pose pour un fichier non rendu. *Comment vérifier qu'elle est morte* : une pose sans témoin nommé, ou le retour « pose sans témoin, assumée et tracée ». *Conséquence sans réponse* : aucune pose ; le grain reste au dépôt. *Recommandation web2* : (a) witness de contenu du fichier servi (sha256 + `ISystemLogService`), si l'outil de pose l'accepte ; à défaut (b) témoin fonctionnel, qui suppose de rallumer la connexion Mailchimp — décision owner ; à défaut (c) pose sans témoin, tracée comme telle.
+**Question au coordinateur (forme fermée) — répondue par W2-97 (#2715).** *Attendu* : un témoin de pose pour un fichier non rendu. *Réponse (W2-97, PR #2715)* : la liste de l'outil de pose W2-89 accepte **`| INCHANGE`** — la pose exige que la page témoin soit **inchangée** avant et après, ce qui est le résultat attendu pour un fichier qui ne rend aucune page. *Recommandation web2* : poser sous W2-97 avec le témoin `| INCHANGE`, **en écrivant dans la trace de pose** ce que ce témoin n'établit pas (ni que le service est rendu, ni que l'appel est atteint).

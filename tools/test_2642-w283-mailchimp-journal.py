@@ -17,23 +17,39 @@ est compile a la volee par 2sxc, et nul banc hors ligne ne peut rejouer le conte
 services du site. Il epingle donc ce que le fichier **demande** et ce qu'il **ecrit**, et
 chaque regle voit son defaut par mutation (une regle qui ne peut pas rougir ne prouve rien).
 
-CE QUI EST EPINGLE :
-  1. Le service de journal est demande par `ISystemLogService` ; `GetService<ILogService>()`
-     a disparu.
-  2. Le journal de la requete porte la methode et l'adresse de la liste, jamais le corps, ni
-     l'adresse du membre (son segment est l'empreinte MD5 de l'adresse du visiteur).
-  3. Le journal de la reponse porte le code de statut seul, jamais le contenu.
-  4. Aucune ecriture de journal ne porte le nom ni l'adresse du visiteur.
+CE QUI EST EPINGLE — par listes fermees : ce qui n'est pas nomme est refuse. Une liste de mots
+interdits ne garde que l'orthographe des defauts deja vus ; une donnee reintroduite sous un
+autre nom passe (contre-revue po-2024 du 24/12 : huit mutants survivaient au banc d'avant).
+  1. Le service de journal est demande par `ISystemLogService`, une seule fois, par une
+     declaration `var x = GetService<ISystemLogService>();`. `ILogService` est banni du code,
+     sous tout nom (qualifie compris). Les commentaires ne comptent pas.
+  2. Le journal de la requete (« will send ») ne porte que `logTimeStamp`, `method` et
+     `logUrl` (l'adresse de la liste) ; `method` et `logUrl` doivent y etre.
+  3. Le journal de la reponse (« got response ») ne porte que `logTimeStamp` et
+     `r.StatusCode`, qui doit y etre.
+  4. Toute autre ecriture de journal ne porte que des constantes. Est une ecriture de journal
+     tout appel d'une methode sur un enregistreur : `Log`, une variable issue de
+     `GetService<...>()`, et leurs alias (`var journal = ...`).
   5. Chaque appel a `MailchimpRequest` donne l'adresse de la liste comme adresse journalisee.
   6. L'appel a Mailchimp reste intact : la requete part toujours a l'adresse du membre
-     (empreinte MD5 comprise), jamais a l'adresse journalisee.
-  7. Les deux copies sont un miroir : une fois la qualification `System.Net.Http.` retirees,
+     (empreinte MD5 comprise), jamais a l'adresse journalisee ; les appels PUT et POST
+     rendent le code de statut seul — c'est `msg`, qui part dans le message de l'exception.
+  7. Les deux copies sont un miroir : une fois la qualification `System.Net.Http.` retiree,
      elles sont identiques octet pour octet.
+  8. Perimetre des donnees : l'adresse, les noms, le corps, l'adresse du membre, le contenu
+     de la reponse, la cle et `msg` ne figurent que dans les lignes de `LIGNES_AUTORISEES`,
+     et chacune de ces lignes est dans le code. Une ligne nouvelle qui touche une de ces
+     donnees est un defaut, ou qu'elle aille ensuite.
+
+Une chaine interpolee (`$"...{x}..."`) dans une ecriture de journal est un defaut : elle porte
+des donnees sans les ecrire comme des arguments.
 
 CE QUE CE TEST NE PROUVE PAS : que `GetService<ILogService>()` leve sur le site. Mesure du
 24/12 sur les assemblages servis (2sxc 22.1.0.0) : les deux fichiers compilent, l'interface
 `ILogService` existe encore et n'est referencee par aucun assemblage servi. La levee est le
-constat du 19/12 sur `SendMail.cs`, meme application, meme appel.
+constat du 19/12 sur `SendMail.cs`, meme application, meme appel. La regle 8 epingle des
+NOMS de ce fichier : une donnee lue par un autre chemin (un parametre nouveau, la requete
+HTTP) n'est vue que si elle arrive dans une ecriture de journal (regles 2 a 4).
 """
 import argparse
 import os
@@ -51,12 +67,183 @@ CHEMINS = [str(DOSSIER / v / "api/Parts/MailChimp.cs") for v in ("live", "stagin
 
 OPTIONS = {"racine": HERE.parent, "bin_2sxc": None, "csc": None}
 
+# Les donnees du visiteur, la cle, et ce qui part dans le message de l'exception (regle 8).
+SENSIBLES = (
+    "email", "fname", "lname",                       # adresse et noms du visiteur
+    "body", "url", "subscriberUrl",                  # corps de la requete ; adresse du membre (empreinte MD5)
+    "response", "Response",                          # contenu de la reponse : l'enregistrement de l'abonne
+    "SenderName", "SenderLastName", "SenderMail", "contactFormRequest",
+    "apiKey", "encodedApiKey",                       # la cle
+    "msg",                                           # rendu a `Subscribe`, donc au message de l'exception
+)
+
+# Les seules lignes du fichier qui ont le droit de toucher une de ces donnees (regle 8).
+LIGNES_AUTORISEES = frozenset((
+    'public void SubscribeIfEnabled(Dictionary<string, object> contactFormRequest)',
+    'if (contactFormRequest.ContainsKey("MailChimp"))',
+    'if (contactFormRequest["MailChimp"].ToString() == "True")',
+    'Subscribe(contactFormRequest);',
+    'public string Subscribe(Dictionary<string, object> contactFormRequest)',
+    'var SenderName = (contactFormRequest.ContainsKey("SenderName") ? contactFormRequest["SenderName"].ToString() : "");',
+    'var SenderLastName = (contactFormRequest.ContainsKey("SenderLastName") ? contactFormRequest["SenderLastName"].ToString() : "");',
+    'var msg = SubscribeToMailChimp(App.Settings.MailchimpServer, App.Settings.MailchimpListId, App.Settings.MailchimpAPIKey, contactFormRequest["SenderMail"].ToString(), SenderName, SenderLastName);',
+    'if (msg != "OK")',
+    'throw new Exception("Mailchimp registration failed - check EventLog - msg was " + msg);',
+    'private string SubscribeToMailChimp(string srv, string listId, string apiKey, string email, string fname, string lname)',
+    'var subscriberUrl = baseUrl + "/" + CreateMD5(email.ToLower());',
+    'var body = new',
+    'email_address = email,',
+    'merge_fields = new { FNAME = fname, LNAME = lname }',
+    'var response = MailchimpRequest(subscriberUrl, "GET", "", apiKey, baseUrl);',
+    'if (response.StatusCode == HttpStatusCode.OK)',
+    'var currentStatus = Convert.Json.To<dynamic>(response.Response).status;',
+    'return MailchimpRequest(subscriberUrl, "PUT", Convert.Json.ToJson(body), apiKey, baseUrl).StatusCode.ToString();',
+    'return MailchimpRequest(baseUrl, "POST", Convert.Json.ToJson(body), apiKey, baseUrl).StatusCode.ToString();',
+    'public string Response;',
+    'private MailchimpResponse MailchimpRequest(string url, string method, string body, string apiKey, string logUrl)',
+    'String encodedApiKey = System.Convert.ToBase64String(System.Text.Encoding.GetEncoding("ISO-8859-1").GetBytes("anystring" + ":" + apiKey));',
+    'var requestMessage = new HttpRequestMessage(httpMethod, url);',
+    'requestMessage.Headers.Add("Authorization", "Basic " + encodedApiKey);',
+    'requestMessage.Content = new StringContent(body);',
+    'var response = responseMessage.Content.ReadAsStringAsync().Result;',
+    'Response = response',
+))
+
 
 # ---------------------------------------------------------------- outils de lecture
 
 
 def lire(chemin):
     return (OPTIONS["racine"] / chemin).read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
+
+
+def decoder(texte):
+    """Trois vues de `texte`, de meme longueur : un index ou une ligne designe le meme endroit.
+
+    `litteraux` : les commentaires sont vides ; tout le reste est tel quel.
+    `code`      : de plus le contenu des chaines est vide. Il n'y reste que du code :
+                  un mot qui s'y trouve est une variable, une methode, un type.
+    `a_tele`    : de plus le contenu des chaines interpolees (`$"...{x}..."`) est garde :
+                  c'est par la qu'une donnee entre dans un texte sans etre ecrite en argument.
+
+    Chaines, chaines verbatim (`@"..."`), chaines interpolees et caracteres sont reconnus :
+    le `//` de "https://..." n'ouvre pas un commentaire. Une chaine interpolee est marquee
+    `§...§` dans `code` et `a_tele`.
+    """
+    litteraux, code, a_tele = [], [], []
+    etat, profondeur, sous_chaine = "code", 0, False
+    vide = lambda c: c if c == "\n" else " "
+    i, n = 0, len(texte)
+    while i < n:
+        c = texte[i]
+        if etat == "code":
+            if texte[i:i + 2] == "//":
+                etat = "ligne"
+                litteraux.append(" "), code.append(" "), a_tele.append(" ")
+                i += 1
+                continue
+            if texte[i:i + 2] == "/*":
+                etat = "bloc"
+                litteraux.append(" "), code.append(" "), a_tele.append(" ")
+                i += 1
+                continue
+            if c == "'":
+                etat = "caractere"
+            elif c == '"':
+                etat = "chaine"
+            elif c in "$@":
+                j = i
+                while j < n and texte[j] in "$@":
+                    j += 1
+                if j < n and texte[j] == '"':
+                    litteraux.extend(texte[i:j + 1])
+                    code.extend(texte[i:j])
+                    a_tele.extend(texte[i:j])
+                    code.append("§" if "$" in texte[i:j] else '"')
+                    a_tele.append("§" if "$" in texte[i:j] else '"')
+                    etat = "interpolee" if "$" in texte[i:j] else "verbatim" if "@" in texte[i:j] else "chaine"
+                    i, profondeur, sous_chaine = j + 1, 0, False
+                    continue
+            litteraux.append(c), code.append(c), a_tele.append(c)
+            i += 1
+            continue
+        if etat == "ligne":
+            litteraux.append(vide(c)), code.append(vide(c)), a_tele.append(vide(c))
+            i += 1
+            if c == "\n":
+                etat = "code"
+            continue
+        if etat == "bloc":
+            if texte[i:i + 2] == "*/":
+                litteraux.extend("  "), code.extend("  "), a_tele.extend("  ")
+                i, etat = i + 2, "code"
+                continue
+            litteraux.append(vide(c)), code.append(vide(c)), a_tele.append(vide(c))
+            i += 1
+            continue
+        if etat == "caractere":
+            litteraux.append(c), code.append(c), a_tele.append(c)
+            i += 1
+            if c == "\\" and i < n:
+                litteraux.append(texte[i]), code.append(" "), a_tele.append(" ")
+                i += 1
+            elif c == "'":
+                etat = "code"
+            continue
+        if etat == "chaine":
+            litteraux.append(c), code.append(vide(c)), a_tele.append(vide(c))
+            i += 1
+            if c == "\\" and i < n:
+                litteraux.append(texte[i]), code.append(" "), a_tele.append(" ")
+                i += 1
+            elif c == '"':
+                code[-1] = a_tele[-1] = '"'
+                etat = "code"
+            continue
+        if etat == "verbatim":
+            litteraux.append(c), code.append(vide(c)), a_tele.append(vide(c))
+            i += 1
+            if c == '"' and i < n and texte[i] == '"':
+                litteraux.append('"'), code.append(" "), a_tele.append(" ")
+                i += 1
+            elif c == '"':
+                code[-1] = a_tele[-1] = '"'
+                etat = "code"
+            continue
+        # etat == "interpolee" : le texte est vide dans `code` ; ce qui est entre accolades
+        # simples est du code, il est garde.
+        if c == "\n":
+            litteraux.append(c), code.append(c), a_tele.append(c)
+            i, etat = i + 1, "code"
+            continue
+        if sous_chaine:
+            if c == "\\" and i + 1 < n:
+                litteraux.extend((c, texte[i + 1])), code.extend("  "), a_tele.extend("  ")
+                i += 2
+                continue
+            sous_chaine = c != '"'
+            litteraux.append(c), code.append(vide(c)), a_tele.append(vide(c))
+            i += 1
+            continue
+        if texte[i:i + 2] in ("{{", "}}"):
+            litteraux.extend(texte[i:i + 2]), code.extend("  "), a_tele.extend("  ")
+            i += 2
+            continue
+        if c == "{":
+            profondeur += 1
+        elif c == "}":
+            profondeur -= 1
+        elif c == '"' and profondeur == 0:
+            litteraux.append(c), code.append("§"), a_tele.append("§")
+            i, etat = i + 1, "code"
+            continue
+        elif c == '"':
+            sous_chaine = True
+        litteraux.append(c)
+        code.append(c if profondeur > 0 else vide(c))
+        a_tele.append(c if profondeur > 0 else vide(c))
+        i += 1
+    return "".join(litteraux), "".join(code), "".join(a_tele)
 
 
 def fermante(texte, ouverture):
@@ -123,52 +310,82 @@ def decouper(arguments):
 # ---------------------------------------------------------------- les regles (rendent une liste de defauts)
 
 
-def regle_service(texte):
+def regle_service(code):
     defauts = []
-    if "GetService<ISystemLogService>()" not in texte:
-        defauts.append("regle 1 : l'appel GetService<ISystemLogService>() manque")
-    if "GetService<ILogService>()" in texte:
-        defauts.append("regle 1 : l'appel GetService<ILogService>() subsiste")
+    if re.search(r"\bILogService\b", code):
+        defauts.append("regle 1 : ILogService figure dans le code, sous un nom quelconque")
+    demandes = re.findall(r"\bGetService\s*<\s*([^<>]*?)\s*>\s*\(", code)
+    if demandes != ["ISystemLogService"]:
+        defauts.append(f"regle 1 : appels a GetService<...> lus : {demandes} (attendu, une seule fois : ISystemLogService)")
+    if len(re.findall(r"\bvar\s+\w+\s*=\s*GetService\s*<\s*ISystemLogService\s*>\s*\(\s*\)\s*;", code)) != 1:
+        defauts.append("regle 1 : il faut une declaration `var x = GetService<ISystemLogService>();` (une seule)")
     return defauts
 
 
-def _journal(texte, marqueur, attendus, interdits, numero):
-    defauts = []
-    trouves = [a for a in appels(texte, ".Add") if marqueur in a]
-    if len(trouves) != 1:
-        return [f"regle {numero} : {len(trouves)} ecritures de journal portant {marqueur!r} (attendu 1)"]
-    for attendu in attendus:
-        if not re.search(r"\b" + re.escape(attendu) + r"\b", trouves[0]):
-            defauts.append(f"regle {numero} : {attendu} manque dans le journal {marqueur!r}")
-    for interdit in interdits:
-        if re.search(interdit, trouves[0]):
-            defauts.append(f"regle {numero} : {interdit} figure dans le journal {marqueur!r}")
+def enregistreurs(code):
+    """Les noms par lesquels le fichier ecrit dans un journal : `Log`, toute variable issue
+    d'un `GetService<...>()`, et leurs alias (`var journal = <enregistreur>;`)."""
+    noms = {"Log"}
+    noms.update(re.findall(r"\bvar\s+(\w+)\s*=\s*GetService\s*<[^<>]*>\s*\(", code))
+    alias = re.compile(r"\bvar\s+(\w+)\s*=\s*(\w+)\s*(?:\.\s*\w+\s*(?:\([^()]*\)\s*)?)?;")
+    nouveau = True
+    while nouveau:
+        nouveau = False
+        for cible, source in alias.findall(code):
+            if source in noms and cible not in noms:
+                noms.add(cible)
+                nouveau = True
+    return noms
+
+
+def ecritures_journal(code):
+    """Chaque appel d'une methode sur un enregistreur : (receveur, methode, debut des arguments, fin)."""
+    noms = enregistreurs(code)
+    motif = re.compile(r"\b(" + "|".join(sorted(map(re.escape, noms))) + r")\b\s*(?:\.\s*(\w+)\s*)?\(")
+    for m in motif.finditer(code):
+        fin = fermante(code, m.end() - 1)
+        if fin >= 0:
+            yield m.group(1), m.group(2) or "", m.end(), fin
+
+
+# Marqueur du journal -> (regle, noms permis, noms requis).
+MARQUEURS = {
+    "will send": (2, {"logTimeStamp", "method", "logUrl"}, {"method", "logUrl"}),
+    "got response": (3, {"logTimeStamp", "r", "StatusCode"}, {"r", "StatusCode"}),
+}
+
+
+def regles_journal(code, litteraux):
+    """Regles 2, 3 et 4 : ce que chaque ecriture de journal a le droit de porter."""
+    defauts, vus = [], dict.fromkeys(MARQUEURS, 0)
+    for receveur, methode, debut, fin in ecritures_journal(code):
+        arguments, noms = litteraux[debut:fin], set(re.findall(r"[A-Za-z_]\w*", code[debut:fin]))
+        marqueur = next((m for m in MARQUEURS if m in arguments), None)
+        if marqueur is None:
+            if noms:
+                defauts.append(
+                    f"regle 4 : l'ecriture de journal {receveur + '.' + methode if methode else receveur}"
+                    f" porte autre chose que des constantes : {', '.join(sorted(noms))}")
+            continue
+        numero, permis, requis = MARQUEURS[marqueur]
+        vus[marqueur] += 1
+        if "§" in code[debut:fin]:
+            defauts.append(f"regle {numero} : chaine interpolee dans le journal {marqueur!r}")
+        for nom in sorted(requis - noms):
+            defauts.append(f"regle {numero} : {nom} manque dans le journal {marqueur!r}")
+        importuns = sorted(noms - permis)
+        if importuns:
+            defauts.append(
+                f"regle {numero} : {', '.join(importuns)} figure dans le journal {marqueur!r} (permis : {', '.join(sorted(permis))})")
+    for marqueur, (numero, _, _) in MARQUEURS.items():
+        if vus[marqueur] != 1:
+            defauts.append(f"regle {numero} : {vus[marqueur]} ecritures de journal portant {marqueur!r} (attendu 1)")
     return defauts
 
 
-def regle_journal_requete(texte):
-    return _journal(
-        texte, "will send", ["method", "logUrl"],
-        [r"\bbody\b", r"\burl\b", r"\br\.Response\b", r"\bemail\b", r"\bapiKey\b"], 2)
-
-
-def regle_journal_reponse(texte):
-    return _journal(
-        texte, "got response", ["r.StatusCode"],
-        [r"\br\.Response\b", r"\bbody\b", r"\burl\b", r"\bemail\b"], 3)
-
-
-def regle_nom_visiteur(texte):
+def regle_adresse_journalisee(litteraux):
     defauts = []
-    for arguments in appels(texte, ".Add"):
-        if re.search(r"\bSender(Name|LastName|Mail)\b", arguments):
-            defauts.append("regle 4 : une ecriture de journal porte le nom ou l'adresse du visiteur : " + arguments[:60])
-    return defauts
-
-
-def regle_adresse_journalisee(texte):
-    defauts = []
-    for arguments in appels(texte, "MailchimpRequest"):
+    for arguments in appels(litteraux, "MailchimpRequest"):
         morceaux = decouper(arguments)
         if morceaux and morceaux[0].startswith("string "):
             if len(morceaux) != 5 or morceaux[4] != "string logUrl":
@@ -178,29 +395,31 @@ def regle_adresse_journalisee(texte):
             defauts.append(f"regle 5 : appel a MailchimpRequest a {len(morceaux)} arguments (attendu 5)")
         elif morceaux[4] != "baseUrl":
             defauts.append(f"regle 5 : l'adresse journalisee est {morceaux[4]!r}, attendu `baseUrl`")
-    if not defauts and len(appels(texte, "MailchimpRequest")) != 4:
+    if not defauts and len(appels(litteraux, "MailchimpRequest")) != 4:
         defauts.append("regle 5 : il doit y avoir la declaration et trois appels a MailchimpRequest")
     return defauts
 
 
-def regle_appel_intact(texte):
+def regle_appel_intact(litteraux):
     defauts = []
     for attendu in (
         'var subscriberUrl = baseUrl + "/" + CreateMD5(email.ToLower());',
         'MailchimpRequest(subscriberUrl, "GET"',
         "var requestMessage = new HttpRequestMessage(httpMethod, url);",
         "client.SendAsync(requestMessage)",
+        'return MailchimpRequest(subscriberUrl, "PUT", Convert.Json.ToJson(body), apiKey, baseUrl).StatusCode.ToString();',
+        'return MailchimpRequest(baseUrl, "POST", Convert.Json.ToJson(body), apiKey, baseUrl).StatusCode.ToString();',
     ):
-        if attendu not in texte:
+        if attendu not in litteraux:
             defauts.append(f"regle 6 : manque {attendu!r}")
     return defauts
 
 
-def regle_miroir(live, staging):
+def regle_miroir(brut_live, brut_staging):
     """Les deux copies ne doivent differer que par la qualification `System.Net.Http.`."""
-    normalise = live.replace("System.Net.Http.", "")
-    if normalise != staging:
-        a, b = normalise.split("\n"), staging.split("\n")
+    normalise = brut_live.replace("System.Net.Http.", "")
+    if normalise != brut_staging:
+        a, b = normalise.split("\n"), brut_staging.split("\n")
         for n, (x, y) in enumerate(zip(a, b), 1):
             if x != y:
                 return [f"regle 7 : live et staging different ligne {n}"]
@@ -208,18 +427,40 @@ def regle_miroir(live, staging):
     return []
 
 
-REGLES = [
-    regle_service, regle_journal_requete, regle_journal_reponse, regle_nom_visiteur,
-    regle_adresse_journalisee, regle_appel_intact,
-]
-
-
-def verifier(texte_live, texte_staging):
+def regle_perimetre(litteraux, a_tele):
+    """Regle 8 : les donnees epinglees ne figurent que dans `LIGNES_AUTORISEES`."""
     defauts = []
-    for variante, texte in (("live", texte_live), ("staging", texte_staging)):
-        for regle in REGLES:
-            defauts += [f"{variante} : {d}" for d in regle(texte)]
-    return defauts + regle_miroir(texte_live, texte_staging)
+    ecrites = [ligne.strip() for ligne in litteraux.split("\n")]
+    lues = [ligne.strip() for ligne in a_tele.split("\n")]
+    for numero, (texte, portee) in enumerate(zip(ecrites, lues), 1):
+        touches = [s for s in SENSIBLES if re.search(r"\b" + s + r"\b", portee)]
+        if touches and texte not in LIGNES_AUTORISEES:
+            defauts.append(
+                f"regle 8 : la ligne {numero} porte une donnee du visiteur ou la cle ({', '.join(sorted(touches))})"
+                f" hors des lignes autorisees : {texte[:60]}")
+    presentes = set(ecrites)
+    for texte in sorted(LIGNES_AUTORISEES):
+        if texte not in presentes:
+            defauts.append(f"regle 8 : ligne autorisee absente du code (le fichier a change, la liste est a relire) : {texte[:60]}")
+    return defauts
+
+
+def verifier(brut_live, brut_staging):
+    defauts = []
+    for variante, brut in (("live", brut_live), ("staging", brut_staging)):
+        litteraux, code, a_tele = decoder(brut)
+        defauts += [f"{variante} : {d}" for d in regle_service(code)]
+        defauts += [f"{variante} : {d}" for d in regles_journal(code, litteraux)]
+        defauts += [f"{variante} : {d}" for d in regle_adresse_journalisee(litteraux)]
+        defauts += [f"{variante} : {d}" for d in regle_appel_intact(litteraux)]
+        defauts += [f"{variante} : {d}" for d in regle_perimetre(litteraux, a_tele)]
+    return defauts + regle_miroir(brut_live, brut_staging)
+
+
+def etiquette(defaut):
+    """La regle d'un defaut : `live : regle 2 : ...` ou `regle 7 : ...`."""
+    m = re.match(r"(?:[^:]* : )?regle (\d+)", defaut)
+    return f"regle {m.group(1)}" if m else defaut
 
 
 def muter(texte, avant, apres):
@@ -240,52 +481,60 @@ class ContratDuJournal(unittest.TestCase):
 
 
 class ControlesInverses(unittest.TestCase):
-    """Chaque regle voit son defaut : la mutation est appliquee aux deux copies, le defaut attendu doit apparaitre."""
+    """Chaque regle voit son defaut : les mutations sont appliquees aux deux copies, et les
+    defauts NOUVEAUX sont exactement ceux des regles attendues — ni une de moins (le mutant
+    aurait survecu), ni une de plus (une regle tirerait a cote)."""
 
-    def verifier_mutation(self, avant, apres, regle_attendue):
-        for chemin in CHEMINS:
-            if avant not in lire(chemin):
-                self.skipTest(f"l'ancre de mutation n'est pas presente dans {chemin} (arbre anterieur)")
-        deja = set(verifier(lire(CHEMINS[0]), lire(CHEMINS[1])))
-        apres = set(verifier(muter(lire(CHEMINS[0]), avant, apres), muter(lire(CHEMINS[1]), avant, apres)))
-        nouveaux = apres - deja
-        self.assertTrue(nouveaux, "la mutation n'a produit aucun defaut nouveau")
-        self.assertTrue(
-            all(d.split(" : ")[1].startswith(regle_attendue) for d in nouveaux),
-            f"defauts inattendus pour {regle_attendue} : {sorted(nouveaux)}")
+    def verifier_mutation(self, regles_attendues, *mutations):
+        textes = [lire(chemin) for chemin in CHEMINS]
+        for avant, _ in mutations:
+            if any(avant not in texte for texte in textes):
+                self.skipTest("une ancre de mutation n'est pas presente dans l'arbre examine (arbre anterieur)")
+        deja = set(verifier(*textes))
+        for avant, apres in mutations:
+            textes = [muter(texte, avant, apres) for texte in textes]
+        nouveaux = set(verifier(*textes)) - deja
+        self.assertTrue(nouveaux, "la mutation n'a produit aucun defaut nouveau : le mutant SURVIT")
+        regles = {etiquette(d) for d in nouveaux}
+        self.assertEqual(regles, set(regles_attendues), f"defauts nouveaux : {sorted(nouveaux)}")
+
+
+# ---- les mutations de l'auteur (24/12) : les defauts de l'arbre anterieur
 
     def test_1_ancienne_interface(self):
-        self.verifier_mutation("GetService<ISystemLogService>()", "GetService<ILogService>()", "regle 1")
+        self.verifier_mutation(("regle 1",), ("GetService<ISystemLogService>()", "GetService<ILogService>()"))
 
     def test_2_corps_dans_le_journal(self):
         self.verifier_mutation(
-            '+ " request to " + logUrl);', '+ " request to " + logUrl + " with body " + body);', "regle 2")
+            ("regle 2", "regle 8"),
+            ('+ " request to " + logUrl);', '+ " request to " + logUrl + " with body " + body);'))
 
     def test_2_adresse_du_membre_dans_le_journal(self):
-        self.verifier_mutation('+ " request to " + logUrl);', '+ " request to " + url);', "regle 2")
+        self.verifier_mutation(("regle 2", "regle 8"), ('+ " request to " + logUrl);', '+ " request to " + url);'))
 
     def test_3_contenu_dans_le_journal(self):
         self.verifier_mutation(
-            '+ " - got response: " + r.StatusCode);', '+ " - got response: " + r.StatusCode + " with content " + r.Response);',
-            "regle 3")
+            ("regle 3", "regle 8"),
+            ('+ " - got response: " + r.StatusCode);', '+ " - got response: " + r.StatusCode + " with content " + r.Response);'))
 
     def test_4_nom_dans_le_journal(self):
         self.verifier_mutation(
-            "    // 2026-12-24: the visitor's name is no longer written to the log (W2-83)\n",
-            '    Log.Add("Name:" + SenderName + ", LastName:" + SenderLastName);\n', "regle 4")
+            ("regle 4", "regle 8"),
+            ("    // 2026-12-24: the visitor's name is no longer written to the log (W2-83)\n",
+             '    Log.Add("Name:" + SenderName + ", LastName:" + SenderLastName);\n'))
 
     def test_5_adresse_du_membre_comme_adresse_journalisee(self):
         self.verifier_mutation(
-            'MailchimpRequest(subscriberUrl, "GET", "", apiKey, baseUrl)',
-            'MailchimpRequest(subscriberUrl, "GET", "", apiKey, subscriberUrl)', "regle 5")
+            ("regle 5", "regle 8"),
+            ('MailchimpRequest(subscriberUrl, "GET", "", apiKey, baseUrl)',
+             'MailchimpRequest(subscriberUrl, "GET", "", apiKey, subscriberUrl)'))
 
     def test_6_empreinte_absente(self):
-        self.verifier_mutation(
-            'CreateMD5(email.ToLower())', 'email.ToLower()', "regle 6")
+        self.verifier_mutation(("regle 6", "regle 8"), ('CreateMD5(email.ToLower())', 'email.ToLower()'))
 
     def test_6_requete_envoyee_a_l_adresse_journalisee(self):
         self.verifier_mutation(
-            "new HttpRequestMessage(httpMethod, url)", "new HttpRequestMessage(httpMethod, logUrl)", "regle 6")
+            ("regle 6", "regle 8"), ("new HttpRequestMessage(httpMethod, url)", "new HttpRequestMessage(httpMethod, logUrl)"))
 
     def test_7_copies_qui_divergent(self):
         if "logs the status code only" not in lire(CHEMINS[1]):
@@ -294,7 +543,89 @@ class ControlesInverses(unittest.TestCase):
         apres = set(verifier(
             lire(CHEMINS[0]), muter(lire(CHEMINS[1]), "logs the status code only", "logs the status")))
         nouveaux = apres - deja
-        self.assertTrue(any(d.startswith("regle 7") for d in nouveaux), f"aucun defaut regle 7 : {sorted(apres)}")
+        self.assertTrue(nouveaux, "la mutation n'a produit aucun defaut nouveau : le mutant SURVIT")
+        self.assertEqual({etiquette(d) for d in nouveaux}, {"regle 7"}, f"defauts nouveaux : {sorted(nouveaux)}")
+
+
+# ---- les mutations de la contre-revue po-2024 (24/12, c.8037912183) : la donnee
+#      revient sous une orthographe que les listes de mots interdits ne connaissaient pas
+
+    ANCRE_TEMPS = "    var logTimeStamp = DateTime.Now;\n"
+    ANCRE_COMPTE_RENDU = "    // 2026-12-24: logs the status code only, the content carried the subscriber (W2-83)\n"
+
+    def test_4_formulaire_entier_dans_le_log_2sxc(self):
+        self.verifier_mutation(
+            ("regle 4", "regle 8"),
+            ("var wrapLog = Log.Call();\n",
+             'var wrapLog = Log.Call();\n    Log.Add("requete: " + Convert.Json.ToJson(contactFormRequest));\n'))
+
+    def test_4_adresse_et_corps_dans_le_log_2sxc(self):
+        self.verifier_mutation(
+            ("regle 4", "regle 8"),
+            ("    // First check if user is already in list\n",
+             '    Log.Add("mail " + email + " corps " + Convert.Json.ToJson(body));\n    // First check if user is already in list\n'))
+
+    def test_4_enregistrement_de_l_abonne_dans_le_journal(self):
+        self.verifier_mutation(
+            ("regle 4", "regle 8"),
+            (self.ANCRE_COMPTE_RENDU, '    platformLogService.Add("Mailchimp controller", "contenu: " + response);\n' + self.ANCRE_COMPTE_RENDU))
+
+    def test_3_contenu_par_autre_nom(self):
+        self.verifier_mutation(
+            ("regle 3", "regle 8"),
+            ('+ " - got response: " + r.StatusCode);', '+ " - got response: " + r.StatusCode + " with content " + response);'))
+
+    def test_4_adresse_du_membre_dans_le_log_2sxc(self):
+        self.verifier_mutation(
+            ("regle 4", "regle 8"), (self.ANCRE_TEMPS, '    Log.Add("membre " + subscriberUrl);\n' + self.ANCRE_TEMPS))
+
+    def test_2_corps_sous_un_alias(self):
+        self.verifier_mutation(
+            ("regle 2", "regle 8"),
+            (self.ANCRE_TEMPS, "    var copie = body;\n" + self.ANCRE_TEMPS),
+            ('+ " request to " + logUrl);', '+ " request to " + copie);'))
+
+    def test_1_interface_ancienne_sous_son_nom_qualifie(self):
+        self.verifier_mutation(
+            ("regle 1",),
+            ("    // 2026-12-24: ISystemLogService replaces ILogService, absent from the 2sxc 22 graph (W2-83)\n"
+             "    var platformLogService = GetService<ISystemLogService>();\n",
+             "    // 2026-12-24: the expected call is kept here for reference\n"
+             "    // var platformLogService = GetService<ISystemLogService>();\n"
+             "    var platformLogService = GetService<ToSic.Sxc.Services.ILogService>();\n"))
+
+    def test_6_le_put_rend_le_contenu_dans_msg(self):
+        self.verifier_mutation(
+            ("regle 6", "regle 8"),
+            ('return MailchimpRequest(subscriberUrl, "PUT", Convert.Json.ToJson(body), apiKey, baseUrl).StatusCode.ToString();',
+             'return MailchimpRequest(subscriberUrl, "PUT", Convert.Json.ToJson(body), apiKey, baseUrl).Response;'))
+
+    def test_6_le_post_rend_le_contenu_dans_msg(self):
+        self.verifier_mutation(
+            ("regle 6", "regle 8"),
+            ('return MailchimpRequest(baseUrl, "POST", Convert.Json.ToJson(body), apiKey, baseUrl).StatusCode.ToString();',
+             'return MailchimpRequest(baseUrl, "POST", Convert.Json.ToJson(body), apiKey, baseUrl).Response;'))
+
+
+# ---- trois mutations de plus (web2) : les issues que les listes fermees laissaient encore
+
+    def test_4_enregistreur_sous_un_alias(self):
+        self.verifier_mutation(
+            ("regle 4", "regle 8"),
+            (self.ANCRE_TEMPS, "    var journal = platformLogService;\n" + self.ANCRE_TEMPS),
+            (self.ANCRE_COMPTE_RENDU, '    journal.Add("mail " + email);\n' + self.ANCRE_COMPTE_RENDU))
+
+    def test_2_chaine_interpolee(self):
+        self.verifier_mutation(
+            ("regle 2",),
+            ('platformLogService.Add("Mailchimp controller", logTimeStamp + " - will send " + method + " request to " + logUrl);',
+             'platformLogService.Add("Mailchimp controller", $"{logTimeStamp} - will send {method} request to {logUrl}");'))
+
+    def test_8_donnee_dans_une_chaine_interpolee(self):
+        self.verifier_mutation(
+            ("regle 8",),
+            ("    // First check if user is already in list\n",
+             '    var copie = $"{email}";\n    // First check if user is already in list\n'))
 
 
 class Compilation(unittest.TestCase):

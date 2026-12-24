@@ -22,7 +22,7 @@ public class MailChimp : Custom.Hybrid.Code12
       }
       else
       {
-        Log.Add("...MailChimp - not wanted by user, won't add");
+        Log.Add("...MailChimp - not enabled on this form (module setting), won't add");
       }
     }
     else
