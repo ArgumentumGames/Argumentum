@@ -105,6 +105,21 @@ bilan → **1**.
 celui de la dernière commande, et un plancher ne mord plus — un rejeu qui ne reproduit pas les
 drapeaux du runner ne mesure pas le runner.
 
+## Le seul rouge du run : une rangée d'index écrite à la main
+
+Le run `51706168287` compte un job rouge, et ce n'est pas le banc : `Sorted insertion contract
+(#458 P24-97)` rendait `index : slot f7 faux pour 134-p24-150-vertus-espaces-insecables-2026-12-24.md
+(attendu 37)`. La rangée de cette fiche dans `docs/quality/README.md` avait été écrite à la main, avec
+pour slot le successeur de celui de la fiche des Règles ; or le slot est les deux premiers chiffres
+hexadécimaux du SHA-256 du nom du fichier — `37` ici — et le rang de la rangée en découle. La rangée est
+retirée puis reposée par l'outil officiel (`python -I tools/458-p24-97-insert.py index-row …`), qui
+calcule l'un et l'autre ; son texte est inchangé, et `git diff --numstat` rend 1 / 1.
+
+**Leçon.** Une rangée d'index ne s'écrit jamais à la main : l'outil la pose, et
+`python -X utf8 -I tools/test_458-p24-97-insert.py` (le job CI, 12 tests) se rejoue avant toute poussée
+qui touche un index. Sur une demande empilée, aucun événement `pull_request` ne le fait à la place de
+l'auteur : le défaut est resté invisible jusqu'au run `workflow_dispatch`.
+
 ## L'export 2sxc des Vertus suit le CSV
 
 `Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/2sxcContentExport_Argumentum_Virtues_0.0.1.xml`
@@ -213,19 +228,20 @@ par les points d'entrée du pipeline (`--generate-owl`) et par substitution chir
 - **Les autres configurations.** Seule la suite xUnit Debug est rejouée ici ; la CI exécute aussi Release,
   la garde de taille des blobs et `behaviour` (cartes mentales) — ce dernier ne lit pas le CSV des Vertus
   converti ici (les cartes mentales des Vertus ne sont pas régénérées par ce grain).
-- **Le job sous Linux.** Les pas sont simulés sous Windows avec leurs codes de sortie réels. Sur la tête
-  corrigée de #2717 (`6bff3b46`, identifiant `p24-150-espaces-insecables`), les quatre workflows tirés
-  par la demande d'ajout sont verts — `Build`, `Large blob guard`, `Mindmap wrapper behaviour` et
-  `Python tools - offline tests` (mesuré le 25/12). La tête d'avant (`095608f3`) n'avait fait tourner
-  aucun job de ce dernier workflow : un identifiant de job invalide rend le workflow inanalysable.
-- **Le présent état sous Linux.** La base de cette demande n'est pas `master` : l'événement
-  `pull_request` ne déclenche aucun workflow, et le workflow qui porte le banc **n'a jamais tourné sur
-  cette branche** — le seul run qui y figure (tête `323a973e`, événement `push`) est celui que
-  l'identifiant invalide avait fait échouer, à 0 job. Les trois workflows des checks requis ont tourné
-  par `workflow_dispatch` sur la tête `323a973e` (verts, mesuré) ; depuis, le delta ne touche aucun
-  fichier qu'ils lisent (dérivé de `git diff --stat 323a973e..3ad25f87`). Le workflow qui porte le banc
-  est relancé sur cette tête par `workflow_dispatch` ; le verdict mesuré est posté en commentaire sur
-  la PR.
+- **Le job sous Linux — mesuré.** Le job `p24-150-espaces-insecables` a tourné sur le runner par
+  `workflow_dispatch` (run
+  [51706168287](https://github.com/ArgumentumGames/Argumentum/actions/runs/51706168287/job/159838983331),
+  tête `f59fcff1`, 25/12) : **vert**, 47 s — banc 32 s, `BANC: PASS (101 controles, 0 rouges, 39 mutants
+  joues, 0 survivants)` ; pas de bilan vert aux planchers (96 contrôles, 39 mutants, 0 rouge, 0 survivant) ;
+  contrôle permanent des trois fichiers `CONFORME`. La simulation sous Windows (section précédente) est
+  confirmée par le runner. La tête d'avant (`095608f3`) n'avait fait tourner aucun job de ce workflow : un
+  identifiant de job invalide rend le workflow inanalysable.
+- **La base de cette demande n'est pas `master`.** L'événement `pull_request` ne déclenche aucun workflow :
+  les verdicts Linux de cette branche viennent de `workflow_dispatch`. Sur `f59fcff1`, le workflow
+  `Python tools - offline tests` rend **49 jobs verts sur 50** — le cinquantième est la rangée d'index
+  corrigée ci-dessus. Les trois workflows des checks requis sont verts sur `323a973e`, et le delta depuis ne
+  touche aucun fichier qu'ils lisent (dérivé de `git diff --stat`). Le verdict de fusion se lira sur la tête
+  retargetée vers `master` après la fusion de #2717.
 - **Les sept autres langues.** Hors périmètre de l'ordre (français) : ni relevé, ni correction.
 - **Les Sophismes.** Non traités ici : après #2636 (ordre d'ai-01).
 
