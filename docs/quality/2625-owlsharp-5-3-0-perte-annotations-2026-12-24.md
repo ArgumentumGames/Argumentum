@@ -55,6 +55,37 @@ et la régression suffit à écarter la version.
 - Décider si OWLSharp 5.3.0 peut être reprise après régénération de l'ontologie, ou si elle doit
   rester écartée.
 
+## La règle dependabot (grain P24-156, 25/12/2026)
+
+La version écartée l'était **seulement** dans la PR #2625 : rien n'empêchait dependabot de la
+reproposer la semaine suivante. La règle d'écart vit désormais dans `.github/dependabot.yml`
+(bloc nuget) :
+
+```yaml
+- dependency-name: "OWLSharp"
+  update-types: ["version-update:semver-minor", "version-update:semver-major"]
+- dependency-name: "OWLSharp.Extensions"
+  update-types: ["version-update:semver-minor", "version-update:semver-major"]
+```
+
+Trois points, tous mesurés :
+
+1. **La classe est la mineure.** 5.1.0 → 5.3.0 est un *minor* : une entrée en `semver-major`
+   (comme celles de `CsvHelper` ou `System.Management`) l'aurait laissée passer. C'est le piège
+   déjà payé sur `Microsoft.Playwright`, dont l'entrée `semver-major` était inopérante parce que
+   le paquet n'a jamais franchi son major.
+2. **Les deux paquets.** `OWLSharp.Extensions` dépend d'`OWLSharp` : une montée du seul
+   `OWLSharp.Extensions` résoudrait `OWLSharp` en 5.3.0 **par transitivité**, sans qu'aucune
+   mention du chargeur rouge n'apparaisse dans la pull request.
+3. **La règle tient.** Le contrôle `tools/test_2605-dependabot-owlsharp.py` (19 contrôles, std-lib
+   seule, hors ligne) relit la règle et le pin du `.csproj`, vérifie que 5.3.0 est écarté, que le
+   correctif 5.1.1 passe, et **retire l'entrée pour la contre-épreuve** : sans elle, 5.3.0
+   reviendrait. Le job CI `p24-156-dependabot-owlsharp` le joue à chaque push.
+
+**Ce que la règle ne dit pas** : elle n'identifie toujours pas la cause de la perte de 3
+annotations (le changement du lecteur RDF/XML entre 5.1.0 et 5.3.0 reste non isolé). Lever le
+pin demandera la matrice de P24-126 verte sur la version candidate — et la cause connue.
+
 ## Reproductibilité
 
 Le worktree de mesure est retiré en fin de cycle ; la reproduction tient en trois lignes : changer
