@@ -592,11 +592,13 @@ def batterie(m, prefixe):
     # commit teste, la forme ref:chemin y aligne donc deux fichiers identiques
     # (0 substitution) ; la non-vacuite vient du temoin.
     # Chaque CSV reel declare ses colonnes francaises : une seule pour les Regles
-    # (Text), trois pour les Vertus (title_fr, description_fr, remark_fr).
+    # (Text), quatre pour les Vertus (title_fr, description_fr, remark_fr et
+    # AIF_criticalQuestion : cette derniere ne porte pas le suffixe _fr, mais elle
+    # est bien de la prose francaise, P24-159).
     for cle_reel, libelle_reel, chemin_reel, colonnes_reel in (
             ("deck", "deck", DECK, ["Text"]),
             ("pp", "P&P", PP, ["Text"]),
-            ("vertus", "Vertus", VERTUS, ["title_fr", "description_fr", "remark_fr"])):
+            ("vertus", "Vertus", VERTUS, ["title_fr", "description_fr", "remark_fr", "AIF_criticalQuestion"])):
         col_args = [a for c in colonnes_reel for a in ("--column", c)]
         present = os.path.isfile(chemin_reel)
         rc, out, err = cli(m, ["check", "--file", chemin_reel] + col_args)
