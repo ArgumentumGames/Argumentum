@@ -63537,7 +63537,7 @@
   <Entity Type="Fallacy">
     <Guid>56b9e87c-1857-9a91-f088-2be0e84f18c5</Guid>
     <Language>ru-RU</Language>
-    <Name>Анонимные недомолвки</Name>
+    <Name>Анонимный слив</Name>
     <Description>Вы распространяете слухи или информацию, не называя вовлеченных лиц, часто чтобы избежать юридических последствий.</Description>
     <Example>Известный актер, которого я не буду называть, якобы имел тайный роман.</Example>
     <Parent>793635fd-a24e-1e3f-1da6-f4956931624a</Parent>
@@ -63681,9 +63681,9 @@
   <Entity Type="Fallacy">
     <Guid>d2ec891a-99f9-0f03-942f-0c267b203dcd</Guid>
     <Language>ru-RU</Language>
-    <Name>Кампания шёпота</Name>
+    <Name>Раздувание слухов</Name>
     <Description>Вы распространяете вредные слухи или намеки о цели, избегая обнаружения.</Description>
-    <Example>В офисе начинается кампания на ушко против Мартина. Его коллеги анонимно распространяют слухи о его предполагаемой некомпетентности и отсутствии этики, вызывая недоверие среди его коллег без какого-либо прямого конфликта.</Example>
+    <Example>В офисе начинается раздувание слухов против Мартина. Его коллеги анонимно распространяют слухи о его предполагаемой некомпетентности и отсутствии этики, вызывая недоверие среди его коллег без какого-либо прямого конфликта.</Example>
     <Parent>da925019-db71-aa52-f52d-32f9770b7526</Parent>
     <Pk>882</Pk>
   </Entity>
@@ -64617,7 +64617,7 @@
   <Entity Type="Fallacy">
     <Guid>1d30bf96-e88a-5e18-9424-90977940b292</Guid>
     <Language>ru-RU</Language>
-    <Name>Амплификация и минимизация</Name>
+    <Name>Преувеличение и преуменьшение</Name>
     <Description>Вы преувеличиваете важность проблем или уменьшаете значение своих достижений.</Description>
     <Example>Мой успех в этом проекте не так важен, а то, что вы называете незначительным провалом, для меня — полная катастрофа.</Example>
     <Parent>abd22987-9eee-9893-b8e1-e7dd0fd789d9</Parent>
@@ -64761,7 +64761,7 @@
   <Entity Type="Fallacy">
     <Guid>5284b8b6-aa7c-c712-8db9-bffa2f080ec6</Guid>
     <Language>ru-RU</Language>
-    <Name>Благочестивый обман</Name>
+    <Name>Святая ложь</Name>
     <Description>Вы намеренно прибегаете к обману, утверждая, что цель оправдывает средства.</Description>
     <Example>Переговоры были сложными, но в конце концов мы пришли к взаимовыгодному соглашению, даже если это потребовало от нас взять на себя некоторые обязательства, которые мы не выполним.</Example>
     <Parent>f7b1ff68-dfb6-3503-96e6-62f8c6e107d7</Parent>
@@ -66273,9 +66273,9 @@
   <Entity Type="Fallacy">
     <Guid>692dc0f7-b195-9812-8351-393a473d8e74</Guid>
     <Language>ru-RU</Language>
-    <Name>Кампания шёпота</Name>
+    <Name>Раздувание слухов</Name>
     <Description>Вы распространяете вредоносные слухи или намеки о цели, стараясь избежать обнаружения.</Description>
-    <Example>В офисе начинается кампания шепота против Мартина. Его коллеги анонимно распространяют слухи о его якобы некомпетентности и отсутствии этики, вызывая недоверие среди его коллег без какого-либо прямого столкновения.</Example>
+    <Example>В офисе начинается раздувание слухов против Мартина. Его коллеги анонимно распространяют слухи о его якобы некомпетентности и отсутствии этики, вызывая недоверие среди его коллег без какого-либо прямого столкновения.</Example>
     <Parent>0f2d581e-5b84-801f-8c6a-1d55ce662bdd</Parent>
     <Pk>918</Pk>
   </Entity>
@@ -66705,7 +66705,7 @@
   <Entity Type="Fallacy">
     <Guid>45dd4606-a109-073b-b01f-f6fb86d24e41</Guid>
     <Language>ru-RU</Language>
-    <Name>Анонимные недомолвки</Name>
+    <Name>Анонимный слив</Name>
     <Description>Вы распространяете слухи или информацию, не называя вовлеченных лиц, часто чтобы избежать юридических последствий.</Description>
     <Example>Известный актер, которого я не буду называть, якобы имел секретный роман.</Example>
     <Parent>db78cf25-2753-b3bb-1832-c24a915d4681</Parent>
@@ -66849,7 +66849,7 @@
   <Entity Type="Fallacy">
     <Guid>6e648113-5f4b-7ae0-ef63-ccfaa508fa2d</Guid>
     <Language>ru-RU</Language>
-    <Name>Городской миф</Name>
+    <Name>Городская легенда</Name>
     <Description>Ваш аргумент опирается на историю с сомнительным происхождением.</Description>
     <Example>Мой друг сказал, что в канализации Нью-Йорка живут крокодилы.</Example>
     <Parent>6c4890cd-b26c-42a5-5983-f24e7b24aebc</Parent>
@@ -67641,7 +67641,7 @@
   <Entity Type="Fallacy">
     <Guid>84ec0967-fe8f-0e10-a1c3-a291081c8ab4</Guid>
     <Language>ru-RU</Language>
-    <Name>Создание</Name>
+    <Name>Сфабрикованность</Name>
     <Description>По ходу обсуждения вы придумываете причины, чтобы подкрепить свой вывод.</Description>
     <Example>Мы знаем, что в этой стране есть оружие массового уничтожения: это подтверждают несколько конфиденциальных докладов.</Example>
     <Parent>b0decafe-a5ee-a5a6-a333-f4c1b8057d28</Parent>
@@ -72408,7 +72408,7 @@
   <Entity Type="Fallacy">
     <Guid>a692378d-8e61-f265-71e5-873b024e0e64</Guid>
     <Language>fr-FR</Language>
-    <Name>Des erreurs ont été comises</Name>
+    <Name>Des erreurs ont été commises</Name>
     <Description>Vous admettez des erreurs en évitant soigneusement de vous en attribuer la responsabilité.</Description>
     <Example>Je regrette amèrement que mes services aient pu faire preuve de légèreté dans le traitement des dossiers de nos clients, mais, dans le monde compétitif d’aujourd’hui, il est difficile de définir les limites de l’utilisation de l’information.</Example>
     <Parent>670ce821-3f6f-122d-96be-a2b277c715fd</Parent>
@@ -79545,7 +79545,7 @@
   <Entity Type="Fallacy">
     <Guid>a60164fd-38b6-9a23-1be7-f070b04ab6a5</Guid>
     <Language>ru-RU</Language>
-    <Name>Увеличение и уменьшение</Name>
+    <Name>Преувеличение и преуменьшение</Name>
     <Description>Вы преувеличиваете важность проблем или уменьшаете важность ваших успехов.</Description>
     <Example>Мой успех в этом проекте не так важен, а то, что вы называете незначительным провалом, для меня — полная катастрофа.</Example>
     <Parent>09f6ab92-145a-61d7-0dc2-ae7c8df86d75</Parent>

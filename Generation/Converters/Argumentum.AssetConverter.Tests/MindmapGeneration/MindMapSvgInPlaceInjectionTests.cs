@@ -88,6 +88,99 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             return (doc, MindMapSvgBadgeReconciler.Reconcile(doc, items, Svg, i => ((Fallacy)i).TextEn, language));
         }
 
+        private static XDocument Content(string svg = null)
+        {
+            var doc = XDocument.Parse(svg ?? Map());
+            foreach (var (text, id) in new[] { ("Root", "0"), ("Branch", "1"), ("Right", "2"), ("Two lines", "3"), ("Left", "4") })
+                Label(doc, text == "Right" && svg != null && svg.Contains("Right (fr)") ? "Right (fr)" : text).SetAttributeValue("pk", id);
+            return doc;
+        }
+
+        private static List<MindMapSvgBadgeReconciler.TitleChange> TitlePlan(XDocument doc, List<IMindMapItem> items)
+            => MindMapSvgBadgeReconciler.PlanTitles(doc, items, Svg, i => ((Fallacy)i).TextEn);
+
+        private static void Apply(XDocument doc, List<IMindMapItem> items, List<MindMapSvgBadgeReconciler.TitleChange> plan, string fileName = "test.svg")
+            => MindMapSvgBadgeReconciler.ApplyTitles(doc, items, Svg, i => ((Fallacy)i).TextEn, plan, fileName);
+
+        [Fact]
+        public void ChangedTitles_ResizeBothSides_KeepBadgeAndMoveCrossLink()
+        {
+            var content = Content(Map(right: "Right (fr)").Replace("</svg>",
+                "<g class=\"crosslink\" data-crosslink-source=\"1.1\"><path d=\"M1750 78 C1900 78 600 118 700 118\" /></g></svg>"));
+            Label(content, "Right (fr)").SetAttributeValue("pk", "2");
+            var links = new XDocument(content);
+            foreach (var node in links.Descendants(Svg + "g")) node.SetAttributeValue("pk", null);
+            var items = Items();
+            ((Fallacy)items[2]).TextEn = "A longer right title";
+            ((Fallacy)items[4]).TextEn = "A longer left title";
+            var plan = TitlePlan(content, items);
+            plan.Should().HaveCount(2);
+            Apply(content, items, plan);
+            Apply(links, items, plan);
+            foreach (var doc in new[] { content, links })
+            {
+                var right = Label(doc, "A longer right title (fr)");
+                var rightWidth = (int)Frame(right).Element(Svg + "line").Attribute("x2");
+                rightWidth.Should().BeGreaterThan(150);
+                ((string)right.Attribute("transform")).Should().Be("translate(1600,60)");
+                var left = Label(doc, "A longer left title");
+                var leftWidth = (int)Frame(left).Element(Svg + "line").Attribute("x2");
+                leftWidth.Should().BeGreaterThan(150);
+                ((string)left.Attribute("transform")).Should().Be($"translate({700 - (leftWidth - 150)},100)");
+                ((string)doc.Descendants(Svg + "path").Single(p => ((string)p.Attribute("d") ?? "").StartsWith("M1750") == false && ((string)p.Attribute("d") ?? "").StartsWith("M") && p.Parent.Attribute("class")?.Value == "crosslink").Attribute("d"))
+                    .Should().StartWith($"M{1600 + rightWidth} 78 C{1900 + rightWidth - 150} 78");
+            }
+        }
+
+        [Fact]
+        public void ChangedBranch_KeepsFrameAndCondenses()
+        {
+            var doc = Content();
+            var items = Items();
+            ((Fallacy)items[1]).TextEn = "A very long branch title that cannot fit";
+            Apply(doc, items, TitlePlan(doc, items));
+            var node = Label(doc, ((Fallacy)items[1]).TextEn);
+            ((int)Frame(node).Element(Svg + "rect").Attribute("width")).Should().Be(150);
+            ((double?)node.Element(Svg + "text").Attribute("textLength")).Should().Be(135);
+        }
+
+        [Fact]
+        public void Homonyms_AreMatchedByOriginalPositionInBothMaps()
+        {
+            var doc = Content();
+            Label(doc, "Left").Element(Svg + "text").Value = "Right";
+            var links = new XDocument(doc);
+            var items = Items();
+            ((Fallacy)items[2]).TextEn = "New right";
+            ((Fallacy)items[4]).TextEn = "New left";
+            var plan = TitlePlan(doc, items);
+            Apply(doc, items, plan);
+            Apply(links, items, plan);
+            foreach (var map in new[] { doc, links })
+            {
+                ((string)Label(map, "New right").Attribute("transform")).Should().Be("translate(1600,60)");
+                ((string)Label(map, "New left").Attribute("transform")).Should().StartWith("translate(");
+                ((int)Frame(Label(map, "New left")).Element(Svg + "line").Attribute("x2")).Should().NotBe(150);
+            }
+        }
+
+        [Fact]
+        public void UpToDateAndWrappedTitles_AreNotRewritten()
+        {
+            var doc = Content();
+            var items = Items();
+            TitlePlan(doc, items).Should().BeEmpty();
+            ((Fallacy)items[3]).TextEn = "Changed wrapped title";
+            var before = new XDocument(doc);
+            var plan = TitlePlan(doc, items);
+            plan.Should().ContainSingle();
+            var fileName = Guid.NewGuid() + ".svg";
+            Apply(doc, items, plan, fileName);
+            XNode.DeepEquals(doc, before).Should().BeTrue();
+            using var log = new StreamReader(new FileStream(Logger.LogFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            log.ReadToEnd().Should().Contain($"Wrapped title for node 3 (1.2) left unchanged in {fileName}.");
+        }
+
         [Fact]
         public void LabelsInLineWithTheCsv_LeaveTheDocumentUntouched()
         {

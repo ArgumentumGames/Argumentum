@@ -90,7 +90,7 @@ CSV Data → [Harvesting] → PNG Images → [PDF Assembly] → Print-ready PDFs
    python tools/2455-mindmap-links-vs-csv.py                       # 14 456 nodes against the CSV cascade: exit 0
    ```
 
-   Both take under a minute and rewrite only the nodes whose cell changed. A link change can also change a **label**: the « (en) » / « (fr) » badge of `MindMapLinkBadge` follows the cell that serves the link, so `MindMapSvgBadgeReconciler` rewrites it and resizes the frame of the node. Not covered: a changed `text_*` or a moved node (FreeMind pass), a stale badge on a title shared by several nodes (reported, left as is), and the 9 base `Fallacies_*.svg`, whose labels are paths and carry no address.
+   Both take under a minute and rewrite only the nodes whose cell changed. A link change can also change a **label**: the « (en) » / « (fr) » badge of `MindMapLinkBadge` follows the cell that serves the link, so `MindMapSvgBadgeReconciler` rewrites it and resizes the frame of the node. Single-line title changes are also reconciled in both SVG variants. Not covered: a changed wrapped title or a moved node (FreeMind pass), a stale badge on a title shared by several nodes (reported, left as is), and the 9 base `Fallacies_*.svg`, whose labels are paths and carry no address.
 
    ⚠️ Corollary for any conclusion drawn from a config default: **a default describes what is possible, not what is practised.** Reading `false` here yields "the wrappers are never rewritten" — which the artefact history refutes (`4bd53c81` touches 9 `.svg` + 3 `.html`; `f5acc7be` 27 + 9 — one inlining wrapper per language touched). Confront a default with `git show --name-only` on the commits that performed the gesture before concluding.
 

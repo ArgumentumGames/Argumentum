@@ -16,8 +16,8 @@ namespace Argumentum.AssetConverter.Mindmapper
 	///
 	/// A change that only touches columns carried as node attributes or link targets (<c>link_*</c>,
 	/// descriptions, examples) needs neither FreeMind nor the canonical <c>.svg</c>. The one label it
-	/// can move is the fallback badge, which <see cref="MindMapSvgBadgeReconciler"/> rewrites in place.
-	/// A change of <c>text_*</c> or of the tree redraws the map, and still calls for the FreeMind pass.
+	/// can move includes the fallback badge and single-line titles, which are rewritten in place.
+	/// Tree changes and wrapped-title changes still require the FreeMind pass.
 	/// </summary>
 	internal static class MindMapSvgInPlaceInjection
 	{
@@ -30,7 +30,8 @@ namespace Argumentum.AssetConverter.Mindmapper
 
 		/// <summary>Injects the items into <paramref name="svgPath"/>, rewrites the file and returns the document written.</summary>
 		public static XDocument Inject(SVGFreemindMap svgMap, IList<IMindMapItem> items, string svgPath,
-			string language, Func<IMindMapItem, string> titleFunc, SvgUpdater update)
+			string language, Func<IMindMapItem, string> titleFunc, SvgUpdater update,
+			IReadOnlyList<MindMapSvgBadgeReconciler.TitleChange> titles = null)
 		{
 			if (!File.Exists(svgPath))
 				throw new FileNotFoundException($"Text-bearing SVG not found: {svgPath}");
@@ -40,7 +41,10 @@ namespace Argumentum.AssetConverter.Mindmapper
 			// ignores the declaration on an already-decoded string.
 			var svgDoc = XDocument.Parse(File.ReadAllText(svgPath));
 
-			// The badge first: the pairing reads the label a FreeMind pass would write today.
+			if (titles != null)
+				MindMapSvgBadgeReconciler.ApplyTitles(svgDoc, items, SvgNamespace, titleFunc, titles, Path.GetFileName(svgPath));
+
+			// Titles and badges precede pairing, which reads the label FreeMind would write today.
 			var badges = MindMapSvgBadgeReconciler.Reconcile(svgDoc, items, SvgNamespace, titleFunc, language);
 			if (badges.Rewritten > 0)
 				Logger.Log($"{badges.Rewritten} link badge(s) brought back in line in {Path.GetFileName(svgPath)}.");

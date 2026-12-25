@@ -521,7 +521,7 @@ namespace Argumentum.AssetConverter
 						// #2455 (P23-105) - Virtues twin of --regen-fallacy-mindmap-nodes: re-injects the CSV columns
 						// (link_* first of all) into the EXISTING content.svg and links.svg of the 8 languages, then
 						// rewrites the two HTML wrappers of each. No FreeMind, no harvest: only valid when neither a
-						// label (text_*) nor the tree moved since the last FreeMind pass. Run in Debug (local templates).
+						// tree nor a wrapped title moved since the last FreeMind pass. Run in Debug (local templates).
 						Logger.LogTitle("Mode regen interactivite et liens mindmaps Virtues (#2455)");
 
 						var virtueNodesConfigFileName = Path.Combine(Environment.CurrentDirectory, "AssetConverterConfig.json");
