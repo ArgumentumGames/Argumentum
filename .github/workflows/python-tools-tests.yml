@@ -1393,7 +1393,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Sorted insertion contract (#458 P24-97)
-        # 11 cas, dont deux branches temoins fusionnees dans les deux ordres (git merge-tree) et le temoin inverse : sans le tri, les deux branches ecrivent au meme endroit et CONFLICTENT.
+        # 15 cas, dont deux branches temoins fusionnees dans les deux ordres (git merge-tree) et le temoin inverse : sans le tri, les deux branches ecrivent au meme endroit et CONFLICTENT. Trois cas sont ajoutes le 2026-12-25 (P24-160) : l'outil refuse un identifiant de job que GitHub Actions refuse (une lettre ou `_` en tete) et un identifiant deja present, et `check` nomme les deux.
         # Std-lib seule, hors ligne, git present. Les detecteurs de liens sont ceux du contrat d'index.
         run: python tools/test_458-p24-97-insert.py
 
