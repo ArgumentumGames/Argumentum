@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Garde du correctif W2-100 (#2472) - stdlib, hors ligne.
+
+    python tools/test_2472-w2-100-mobile-articles.py
+
+POURQUOI CE FICHIER EXISTE. W2-100 est un grain de la lane web2 : deux defauts
+mesures sur le site servi (`https://www.argumentum.games`), le 25/12 :
+
+  1. sur telephone (390 px), la fiche produit « Acheter le jeu » debordait de 27 px
+     (le bouton « Retour » dans une colonne `col-3` de 33 px de contenu pour un bouton
+     de 73 px) et le ruban « Pas de stock disponible » recouvrait le titre du produit
+     (le ruban est en `position:absolute` alors qu'aucun ancetre de la fiche produit
+     n'est positionne : il se posait sur le titre au lieu de l'image) ;
+  2. sur les articles, l'agrandissement des images au clic echouait avec
+     « Fancybox is not defined » : `turnOn` n'attendait que `window.appNews5`, alors que
+     la bibliotheque fancybox arrive du CDN apres le script de l'app.
+
+Ce test n'a pas besoin du site : il verifie que les DEUX fichiers corriges restent
+corriges, et que le gabarit qui les rend ne bouge pas sous eux. Chaque garde a son
+controle inverse (une mutation qui doit la faire echouer) : une garde qui ne sait pas
+echouer ne prouve rien.
+
+CE QUI EST ÉPINGLÉ :
+  1. `DNNPlatform/Portals/1/2sxc/News5/bs5/_Assets.cshtml` : les attentes de `turnOn`
+     contiennent `window.Fancybox` ET `window.appNews5` ;
+  2. `DNNPlatform/DesktopModules/NBright/NBrightBuy/Themes/Bootstrap4/css/bootstrap4.css` :
+     le bloc image de la fiche produit est positionne (l'ancre du ruban) ;
+  3. le meme CSS : sur ecran etroit, la colonne du bouton « Retour » prend une ligne
+     entiere ;
+  4. `DNNPlatform/Portals/1/Themes/Bootstrap4/Default/ProductDisplayDetail.cshtml` :
+     le bloc `flags` reste DANS le bloc `image` (l'ancre CSS suppose ce gabarit) et la
+     colonne `col-3` du bouton « Retour » reste sous `.purchasing > .row` (le selecteur
+     CSS suppose ce gabarit).
+
+CE QUI N'EST PAS ÉPINGLÉ : le rendu servi. Une pose peut casser sans que ce test
+rouge : il faut le temoin navigateur sur `https://www.argumentum.games` apres la pose
+(le temoin reste hors du depot, il ne lit pas la base).
+"""
+import pathlib
+import re
+import shutil
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = HERE.parent
+
+ASSETS = pathlib.Path("DNNPlatform/Portals/1/2sxc/News5/bs5/_Assets.cshtml")
+CSS = pathlib.Path("DNNPlatform/DesktopModules/NBright/NBrightBuy/Themes/Bootstrap4/css/bootstrap4.css")
+GABARIT = pathlib.Path("DNNPlatform/Portals/1/Themes/Bootstrap4/Default/ProductDisplayDetail.cshtml")
+
+# --- les quatre gardes, une par fichier -------------------------------
+#
+# Chaque garde lit UN fichier et rend (ok, message). Elles prennent la racine en
+# argument pour que le controle inverse puisse les eprouver sur une copie mutee.
+
+
+def _texte(root, relatif):
+    return (root / relatif).read_text(encoding="utf-8")
+
+
+def garde_attente_fancybox(root):
+    """G1 : turnOn attend le global fancybox (charge par le CDN) et appNews5."""
+    texte = _texte(root, ASSETS)
+    trouve = re.search(r'"await"\s*:\s*\[([^\]]*)\]', texte)
+    if not trouve:
+        return False, "aucune liste d'attente dans le turn-on"
+    attentes = re.findall(r'"([^"]+)"', trouve.group(1))
+    if "window.Fancybox" not in attentes:
+        return False, "turnOn n'attend pas window.Fancybox : l'erreur « Fancybox is not defined » revient"
+    if "window.appNews5" not in attentes:
+        return False, "turnOn n'attend plus window.appNews5"
+    return True, "attentes = %s" % (attentes,)
+
+
+def garde_ruban_ancre_image(root):
+    """G2 : le bloc image de la fiche produit est positionne (ancre du ruban)."""
+    texte = _texte(root, CSS)
+    motif = re.compile(r"\.nbs\s+\.productdetail\s+\.image\s*\{[^}]*position\s*:\s*relative", re.S)
+    if not motif.search(texte):
+        return False, "le bloc .image de la fiche produit n'est pas positionne : le ruban retombe sur le titre"
+    return True, "ancre du ruban presente"
+
+
+def garde_retour_ligne_entiere(root):
+    """G3 : sur ecran etroit, la colonne du bouton « Retour » prend une ligne entiere."""
+    texte = _texte(root, CSS)
+    media = re.findall(r"@media[^{]*\{", texte)
+    if not media:
+        return False, "aucune requete de media dans le CSS du theme"
+    for bloc in re.finditer(r"@media\s*\(max-width\s*:\s*575\.98px\)\s*\{(.*?)\n\}", texte, re.S):
+        corps = bloc.group(1)
+        if re.search(r"\.purchasing\s*>\s*\.row\s*>\s*\.col-3\s*\{[^}]*width\s*:\s*100%", corps, re.S):
+            return True, "colonne du bouton Retour a 100% sur ecran etroit"
+    return False, "la colonne du bouton « Retour » deborde toujours sur telephone"
+
+
+def garde_ruban_dans_le_bloc_image(root):
+    """G4 : le gabarit conserve le bloc flags DANS le bloc image."""
+    texte = _texte(root, GABARIT)
+    depart = texte.find('class="image"')
+    if depart < 0:
+        return False, "le gabarit ne contient plus de bloc image"
+    fenetre = texte[depart:depart + 2000]
+    position_image = fenetre.find('class="image"')
+    position_flags = fenetre.find('class="flags"')
+    if position_flags < 0:
+        return False, "le gabarit ne contient plus de bloc flags"
+    if position_flags > position_image and "class=\"gallery\"" in fenetre[position_image:position_flags]:
+        return False, "le bloc flags a quitte le bloc image : l'ancre CSS ne s'y applique plus"
+    return True, "flags dans le bloc image"
+
+
+def garde_colonne_retour_du_gabarit(root):
+    """G5 : le gabarit garde la colonne col-3 du bouton « Retour » sous .purchasing."""
+    texte = _texte(root, GABARIT)
+    if not re.search(r'class="purchasing[^"]*"[\s\S]{0,2000}?class="row"[\s\S]{0,600}?class="col-3"', texte):
+        return False, "la colonne col-3 du bouton « Retour » n'est plus sous .purchasing > .row"
+    if 'class="text-right return"' not in texte:
+        return False, "le bouton « Retour » a disparu du gabarit"
+    return True, "colonne du bouton Retour intacte"
+
+
+GARDES = {
+    "garde-attente-fancybox": garde_attente_fancybox,
+    "garde-ruban-ancre-image": garde_ruban_ancre_image,
+    "garde-retour-ligne-entiere": garde_retour_ligne_entiere,
+    "garde-ruban-dans-le-bloc-image": garde_ruban_dans_le_bloc_image,
+    "garde-colonne-retour-du-gabarit": garde_colonne_retour_du_gabarit,
+}
+
+# --- les controles inverses -------------------------------------------
+#
+# Chaque mutation reecrit UN fichier dans une copie jetable de l'arbre ; la garde
+# nommee doit alors echouer. Une mutation qui laisse passer sa garde prouve que
+# la garde ne regarde pas ce qu'elle pretend regarder.
+
+
+def _copie_des_fichiers(tmp):
+    for relatif in (ASSETS, CSS, GABARIT):
+        cible = tmp / relatif
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / relatif, cible)
+
+
+MUTATIONS = {
+    "garde-attente-fancybox": (ASSETS, '"window.appNews5", "window.Fancybox"', '"window.appNews5"'),
+    "garde-ruban-ancre-image": (CSS, ".nbs .productdetail .image {position:relative;}", ".nbs .productdetail .image {position:static;}"),
+    "garde-retour-ligne-entiere": (CSS, ".nbs .productdetail .purchasing > .row > .col-3 {width:100%;}", ".nbs .productdetail .purchasing > .row > .col-3 {width:25%;}"),
+    "garde-ruban-dans-le-bloc-image": (GABARIT, '<div class="flags">', '<div class="flagsX">'),
+    "garde-colonne-retour-du-gabarit": (GABARIT, 'class="col-3"', 'class="col-4"'),
+}
+
+
+class TestW2100(unittest.TestCase):
+    """Les quatre gardes du correctif W2-100."""
+
+    def test_chaque_garde_passe_sur_le_depot(self):
+        for nom, garde in sorted(GARDES.items()):
+            with self.subTest(garde=nom):
+                ok, message = garde(REPO)
+                self.assertTrue(ok, "%s : %s" % (nom, message))
+
+    def test_chaque_controle_inverse_failit_sa_garde(self):
+        """La mutation de chaque garde doit la faire echouer."""
+        for nom, (relatif, avant, apres) in sorted(MUTATIONS.items()):
+            with self.subTest(garde=nom):
+                garde = GARDES[nom]
+                with tempfile.TemporaryDirectory() as dossier:
+                    tmp = pathlib.Path(dossier)
+                    _copie_des_fichiers(tmp)
+                    cible = tmp / relatif
+                    texte = cible.read_text(encoding="utf-8")
+                    self.assertIn(avant, texte, "le motif a muter est absent de %s" % relatif)
+                    cible.write_text(texte.replace(avant, apres, 1), encoding="utf-8")
+                    ok, message = garde(tmp)
+                    self.assertFalse(ok, "%s n'a pas vu sa mutation : %s" % (nom, message))
+
+    def test_zz_chaque_mutation_est_couverte_par_une_garde_nommee(self):
+        """Chaque mutation doit viser une garde existante, et chaque garde une mutation."""
+        self.assertEqual(sorted(MUTATIONS), sorted(GARDES))
+        for nom, (relatif, avant, apres) in MUTATIONS.items():
+            with self.subTest(gararde=nom):
+                self.assertIn(relatif, (ASSETS, CSS, GABARIT))
+                self.assertNotEqual(avant, apres)
+
+
+if __name__ == "__main__":
+    unittest.main()
