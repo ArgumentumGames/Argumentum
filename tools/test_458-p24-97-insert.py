@@ -26,6 +26,9 @@ CE QUI EST ÉPINGLÉ
       témoin inverse, sans quoi le « sans conflit » ne prouverait rien
    6. limite — une section VIDE n'a qu'un intervalle : les deux premiers ajouts concurrents
       se rencontrent. Mesuré, pas caché
+   7. identifiants — un identifiant de job que GitHub Actions refuse (une lettre ou `_` en
+      tête) est vu par `check`, et l'outil refuse de l'écrire ; un identifiant déjà présent
+      dans le workflow est refusé aussi (mesuré le 25/12, P24-160)
 
 Les 5 et 6 sont des témoins inverses : l'instrument doit voir un conflit quand il y en a un.
 Condition d'execution : std-lib seule, `git` present, hors ligne, aucun artefact.
@@ -307,6 +310,52 @@ class Mecanisme(unittest.TestCase):
         self.assertTrue(un < deux < job < run < anchor,
                         "le job neuf doit suivre le dernier pas du job precedent, pas le couper")
 
+    def test_16_the_tool_refuses_a_job_key_github_actions_refuses(self):
+        """Defaut mesure le 2026-12-25 (P24-160) : un identifiant de job qui commence par un
+        chiffre n'est pas « un job casse », c'est un workflow que GitHub Actions n'analyse pas
+        (le run meurt sans aucun job). L'outil l'acceptait et l'ecrivait."""
+        text = seeded_workflow()
+        with self.assertRaises(ValueError):
+            ins.insert_ci_job(text, "134-p24-160-banc", "Temoin", "echo temoin", [],
+                              "actions/checkout@0000000")
+        # rien n'a ete ecrit : le fichier de depart est intact
+        self.assertEqual(text, seeded_workflow())
+
+    def test_17_the_tool_refuses_a_job_key_already_present(self):
+        """Defaut mesure le 2026-12-25 (P24-160) : `ci-job` ecrivait un second bloc sous un
+        identifiant deja present. Le lecteur YAML garde la seconde declaration : le job reel
+        disparaissait sans lever d'erreur. Rien n'est ecrit, et le refus le nomme."""
+        text = seeded_workflow()
+        premier, _ = two_buckets()
+        with self.assertRaises(ValueError) as caught:
+            ins.insert_ci_job(text, premier, "Temoin", "echo temoin", [],
+                              "actions/checkout@0000000")
+        self.assertIn(premier, str(caught.exception))
+
+    def test_18_check_names_an_invalid_key_and_a_duplicate(self):
+        """Defaut mesure le 2026-12-25 (P24-160) : `check` ne voyait ni un identifiant que
+        GitHub Actions refuse, ni deux jobs de meme identifiant — 0 probleme dans les deux cas."""
+        text = seeded_workflow()
+        self.assertEqual(ins.ci_problems(text, LEGACY_JOBS), [])
+        lines = text.split("\n")
+        # M6 : un identifiant refuse par GitHub Actions, pose la ou l'outil l'aurait
+        # pose (devant l'ancre de son seau) : sans la garde, `check` rendait VERT.
+        refuse = "134-p24-160-banc"
+        ancre = next(i for i, l in enumerate(lines)
+                     if l.strip() == "# --- slots %s ---" % ins.bucket_of_name(refuse))
+        invalide = lines[:ancre] + ["  %s:" % refuse, "    runs-on: ubuntu-latest",
+                                    "    steps:"] + lines[ancre:]
+        problemes = ins.ci_problems("\n".join(invalide), LEGACY_JOBS)
+        self.assertEqual(len(problemes), 1, problemes)
+        self.assertIn(refuse, problemes[0])
+        self.assertIn("refuse par GitHub Actions", problemes[0])
+        # M7 : deux jobs de meme identifiant
+        job, name = ins.workflow_jobs(lines)[0]
+        doublon = lines[:job + 1] + lines[job:]
+        problemes = ins.ci_problems("\n".join(doublon), LEGACY_JOBS)
+        self.assertEqual(len(problemes), 1, problemes)
+        self.assertIn("%s est declare deux fois" % name, problemes[0])
+
 
 # --- les témoins : deux branches, les deux ordres, et l'ancienne façon -------------------
 
@@ -391,9 +440,13 @@ class Temoins(unittest.TestCase):
             if files:
                 break
         jobs = None
+        # Les cles deja posees dans le workflow de base ne sont pas candidates : depuis P24-160
+        # l'outil refuse un identifiant deja present (avant, le temoin doublait `p24-97-a` et
+        # `p24-97-b` sans le savoir).
+        presentes = set(name for _, name in ins.workflow_jobs(base_workflow.split("\n")))
         for a in CANDIDATE_JOBS:
             for b in CANDIDATE_JOBS:
-                if a >= b:
+                if a >= b or a in presentes or b in presentes:
                     continue
                 if ins.bucket_of_name(a) == ins.bucket_of_name(b):
                     continue

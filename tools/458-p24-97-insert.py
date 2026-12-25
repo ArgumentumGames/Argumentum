@@ -58,6 +58,12 @@ ROW = re.compile(r"^\|\s*`([0-9a-f]{2})`\s*\|\s*\[`([^`]+)`\]\(([^)]+)\)\s*\|")
 JOB = re.compile(r"^  ([A-Za-z0-9][A-Za-z0-9._-]*):\s*$")
 ANCHOR = re.compile(r"^# --- slots ([0-9a-f]{2})-([0-9a-f]{2}) ---$")
 JOBS_KEY = re.compile(r"^jobs:\s*$")
+# Ce que GitHub Actions accepte comme identifiant de job (`jobs.<job_id>`) : une lettre ou `_`
+# en tete, puis lettres, chiffres, `-` ou `_`. Un identifiant refuse n'est pas une erreur de
+# job : le workflow n'est pas analyse, le run meurt sans AUCUN job (mesure #2717, 24/12 : un
+# identifiant en `134-` a laisse un push en echec a la seconde). Le motif JOB reste plus large
+# a dessein : il doit RECONNAITRE un identifiant refuse pour que `check` le nomme.
+JOB_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 
 STATUSES = ("current", "historical", "superseded")
 BUCKET_WIDTH = 4          # 4 slots par ancre -> 64 ancres dans la section CI
@@ -185,7 +191,13 @@ def insert_index_row(text, name, date, status, what):
 
 
 def insert_ci_job(text, name, title, run_cmd, comments, checkout):
-    """Le texte apres insertion du job `name`, devant l'ancre de son seau."""
+    """Le texte apres insertion du job `name`, devant l'ancre de son seau — refuse un
+    identifiant que GitHub Actions refuse, et un identifiant deja present : rien n'est ecrit."""
+    if not JOB_KEY.match(name):
+        raise ValueError("identifiant de job refuse par GitHub Actions (une lettre ou `_` en tete, "
+                         "puis lettres, chiffres, `-` ou `_`) : %s" % name)
+    if any(other == name for _, other in workflow_jobs(text.split("\n"))):
+        raise ValueError("le job %s est deja dans le workflow : rien ecrit" % name)
     lines = text.split("\n")
     begin, end = find_section(lines, CI_BEGIN, CI_END)
     label = bucket_of_name(name)
@@ -315,6 +327,25 @@ def ci_problems(text, legacy=()):
         if name in legacy:
             problems.append("ci : le job %s est dans la section ET dans la liste des anciens : "
                             "il n'y a qu'une place" % name)
+    # Les identifiants de TOUT le workflow (la section et les anciens) : un identifiant qui
+    # commence par un chiffre arrete GitHub Actions avant le premier job, et deux jobs de meme
+    # identifiant ne font lever aucune erreur au lecteur YAML : la seconde declaration remplace
+    # la premiere (mesure P24-160, PyYAML safe_load : 53 jobs avant et apres un doublon, le job
+    # reel devenu le bloc d'appel). L'un et l'autre etaient muents pour 'check' (mesure : 0
+    # probleme sur un workflow porteant l'un puis l'autre).
+    try:
+        seen = {}
+        for i, name in workflow_jobs(lines):
+            if not JOB_KEY.match(name):
+                problems.append("ci : identifiant de job refuse par GitHub Actions en ligne %d : %s "
+                                "(une lettre ou `_` en tete : le workflow n'est pas analyse)"
+                                % (i + 1, name))
+            if name in seen:
+                problems.append("ci : le job %s est declare deux fois (lignes %d et %d)"
+                                % (name, seen[name] + 1, i + 1))
+            seen[name] = i
+    except ValueError as exc:
+        problems.append(str(exc))
     return problems
 
 
@@ -437,8 +468,8 @@ def main():
             print("index : %s ecrit dans %s (slot %s)" % (args.file, args.path, slot_of(args.file)))
             return 0
         if args.cmd == "ci-job":
-            if not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*$", args.name):
-                raise ValueError("cle de job refusee : %s" % args.name)
+            # La garde vit dans insert_ci_job (une seule place) : identifiant que GitHub Actions
+            # refuse, identifiant deja present. Un refus n'ecrit rien.
             text = read(args.path)
             write(args.path, insert_ci_job(text, args.name, args.title, args.run_cmd,
                                            args.comment, checkout_line(text)))
