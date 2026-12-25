@@ -52,6 +52,10 @@ par ai-01 le 25/12 ; ordre P24-150, « une PR par CSV » ; le compte et la comma
 tableau des mesures, et le commentaire du pas CI de contrôle permanent nomme la colonne laissée
 dehors) : l'ajouter ici élargirait la demande au-delà du périmètre que ce grain mesure et prouve.
 
+**Fait par P24-159** — fiche [`134-p24-159-vertus-question-critique-2026-12-25.md`](134-p24-159-vertus-question-critique-2026-12-25.md)
+(222 substitutions ; l'ontologie des Vertus régénérée ; l'export 2sxc inchangé, gardé par #2730) :
+le pas de contrôle permanent du job nomme désormais la colonne.
+
 ## La preuve : l'espace change, aucun mot ne bouge
 
 L'outil `tools/134-p24-150-espaces-insecables.py` est celui de #2717, **inchangé** : il est générique
