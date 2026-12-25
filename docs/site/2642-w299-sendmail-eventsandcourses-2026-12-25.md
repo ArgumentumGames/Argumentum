@@ -51,7 +51,7 @@ Conséquence du défaut : le mail **part**, puis la levée survient au moment de
 
 ### Le banc : `tools/test_2642-w299-sendmail-service.py`
 
-Dérivé du banc de #2712 (`tools/test_2642-w283-mailchimp-journal.py`), avec les listes fermées et les deux corrections que po-2024 avait proposedes mais pas écrites (variantes A et B).
+Dérivé du banc de #2712 (`tools/test_2642-w283-mailchimp-journal.py`), avec les listes fermées et les deux corrections que po-2024 avait proposées mais pas écrites (variantes A et B).
 
 | règle | ce qui est épinglé |
 |---|---|
@@ -92,8 +92,10 @@ La question « quelle page sert de témoin à la pose ? » a été tranchée par
 
 | mesure | résultat | nature |
 |---|---|---|
-| applications 2sxc de la zone 3 (= « Argumentum (Portal 1) ») | l'application `EventsAndCourses6` existe bien : dossier **`EventsAndCourses6`**, libellé « Events, Courses and Registration », avec ses données (3 `Event`, 7 `EventDate`, 4 `EventSettings`, 2 `Categories`, 2 `Registration`) | mesuré |
-| blocs de contenu posés sur les pages (réglages `TsDynDataContentGroup` des modules 2sxc) | **23 modules** ; tous leurs blocs appartiennent aux applications 33, 35, 47, 49, 52 et 60 — **aucun** à l'application `EventsAndCourses6` | mesuré |
+| applications 2sxc de la zone 3 (= « Argumentum (Portal 1) ») | l'application `EventsAndCourses6` existe bien : dossier **`EventsAndCourses6`**, libellé « Events, Courses and Registration », avec ses données (3 `Event`, 7 `EventDate`, 4 `EventSettings`, 2 `Categories`, 0 `Registration`) | mesuré |
+| blocs de contenu posés sur les pages (réglages `TsDynDataContentGroup` des modules 2sxc) | **23 réglages**, un par module ; les **22** qui désignent un bloc existant appartiennent aux applications 33, 35, 47, 49, 52 et 60 — **aucun** à l'application `EventsAndCourses6` ; le 23ᵉ (module « test », instance supprimée) ne désigne plus aucun bloc | mesuré |
+| blocs posés qui en référencent un autre (attribut `ContentGroupReference`) | **aucun** sur les 22 | mesuré |
+| la propre référence de bloc de l'application (son entité `ContentGroupReference`) | un **gabarit vide** : `App` = « Default », `Title` vide, `ShowTemplateChooser` = vrai — aucune vue n'y est placée | mesuré |
 | réglages `TsDynDataApp` des modules 2sxc (12 valeurs) | **aucune** ne désigne l'application `EventsAndCourses6` | mesuré |
 | adresses sondées sur le site de production | 12 adresses de pages + 4 routes d'API de l'application : **404** pour les seize | mesuré |
 | marqueur de l'application dans la page d'accueil | absent (0 occurrence) | mesuré |
