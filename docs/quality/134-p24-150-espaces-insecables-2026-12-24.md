@@ -144,6 +144,11 @@ La régénération fait donc deux choses dans cette demande : elle porte les 15 
 resynchronise 30 cellules (`git diff --numstat` : 81 / 81). Après elle, l'artefact committé est de
 nouveau égal octet pour octet à la régénération.
 
+**Comblé le 25/12** (P24-161, #2724) : le fait `Dnn2sxcCommonExportContractTests.Regeneration_Matches_The_Committed_Export_Byte_For_Byte`
+exige cette égalité pour chaque taxonomie câblée — Sophismes, Vertus, Scénarios, Règles. Rejoué sur
+l'état d'avant cette demande (`0b3d28b5`, CSV et export des Règles) : rouge sur les seules Règles,
+30 écarts lus.
+
 ## Deux gardes C# voient l'insécable
 
 1. **`RulesEnCorrectionsGuardTests`** épingle le sha256 de cellules pleines. Une seule épingle porte
