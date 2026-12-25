@@ -67,7 +67,7 @@ public class SendMail : Custom.Hybrid.Code12
       .ToString();
 
 
-    GetService<ILogService>().Add("SendMail", message);
+    GetService<ISystemLogService>().Add("SendMail", message); // 2026-12-25: ILogService removed in 2sxc 22 (threw after the mail was sent) (W2-99)
     wrapLog("ok");
 
     return true;

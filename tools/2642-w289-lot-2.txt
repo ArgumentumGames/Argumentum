@@ -1,0 +1,9 @@
+# W2-83 (#2642, PR #2712) : MailChimp.cs, volets live et staging - deux lignes, un fichier par volet.
+# Colonnes : chemin dans le depot | sha256 servi attendu | sha256 cible | chemin servi (relatif a la racine de l'arbre servi).
+# Fichier non rendu (.cs) : la ligne se poursuit par | page temoin | texte avant | texte apres | INCHANGE.
+# Emploits servis mesures le 25/12 04:56Z ; cibles mesurees au commit ef7bb1cb70434046f067e2d2723fb8d94047a93e.
+# Le fichier servi porte des fins de ligne CRLF, la cible est le blob LF du depot : la pose ecrit en place les octets LF.
+# Page temoin /en/ : le formulaire de contact y est rendu (bouton app-mobius5-send), HTTP 200.
+# La declaration INCHANGE dit que la page temoin ne bouge pas : MailChimp.cs n'est atteint que si le module Mailchimp est active (il est eteint).
+DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/Parts/MailChimp.cs  c1d67c8f7debaa78207d1c58fb8ad032dba9d598c69c55859034f1062c928451  fc89d23ae5ac92cb89b243440c1e6201e619eef54bf5298a36a08c6df3eef023  Portals/1/2sxc/MobiusForms5/live/api/Parts/MailChimp.cs | /en/ | <button app-mobius5-send type="button" | <button app-mobius5-send type="button" | INCHANGE
+DNNPlatform/Portals/1/2sxc/MobiusForms5/staging/api/Parts/MailChimp.cs  cbb3bb1d23bd67b7e7e07f9119d10e2fee22e98623df5f9d8cd9887bd664cf1a  e9459b3b1f3b9ca8d0cd8a09a8711e744015d947e70edca90f6c74b85ae9aa56  Portals/1/2sxc/MobiusForms5/staging/api/Parts/MailChimp.cs | /en/ | <button app-mobius5-send type="button" | <button app-mobius5-send type="button" | INCHANGE

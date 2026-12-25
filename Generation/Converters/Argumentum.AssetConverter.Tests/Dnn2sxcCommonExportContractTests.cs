@@ -381,6 +381,9 @@ namespace Argumentum.AssetConverter.Tests
 	/// d'un export couvrent le <b>même jeu de Guid</b> (une traduction s'attache par Guid — un Guid
 	/// manquant laisse une entité non traduite côté site), exactement <b>une racine par culture</b>,
 	/// et l'ensemble des cultures exportées est <b>exactement</b> celui de la config.</para>
+	/// <para><b>Ajouté le 25/12</b> (#2724, P24-161) : l'export <b>committé</b> de chaque taxonomie
+	/// est égal octet pour octet à sa régénération. Les autres faits mesurent l'export généré, qui
+	/// reste vert quand l'artefact committé prend du retard sur le CSV.</para>
 	/// <para><b>Mesuré avant d'asserter</b> (29/10, sur les 4 exports committés) : jeu de Guid
 	/// identique dans les 8 cultures partout (1408 / 223 / 196 / 16 Guid), 1 racine par culture
 	/// partout, 0 Name vide, 0 marqueur <c>[]</c>, 0 <c>&amp;#</c>. Les faits ci-dessous ne font que
@@ -476,6 +479,83 @@ namespace Argumentum.AssetConverter.Tests
 				File.Delete(first);
 				File.Delete(second);
 			}
+		}
+
+		[Theory]
+		[MemberData(nameof(WiredTaxonomies))]
+		public void Regeneration_Matches_The_Committed_Export_Byte_For_Byte(string taxonomy)
+		{
+			// #2724 (P24-161). Les autres faits de cette suite mesurent l'export GÉNÉRÉ : ils restent
+			// verts quand un CSV est corrigé sans que l'artefact committé soit régénéré — or c'est
+			// lui qui part vers 2sxc. Mesuré pour #2717 : l'export committé des Règles avait 30
+			// cellules traduites de retard sur le CSV de master, et rien dans le dépôt ne l'avait vu.
+			// Cette égalité n'était gardée que pour les Sophismes (Dnn2sxcExportContractTests) ;
+			// elle l'est ici pour chaque taxonomie câblée, l'ensemble étant dérivé de la config.
+			var regeneratedPath = _exports.Export(taxonomy);
+			var committedPath = TaxonomyProbe.CommittedExportPath(taxonomy);
+
+			List<string> differences;
+			try
+			{
+				differences = DifferingCells(regeneratedPath, committedPath);
+			}
+			catch (Exception exception) when (exception is System.Xml.XmlException or ArgumentException or InvalidOperationException)
+			{
+				// Le diagnostic ne remplace jamais la comparaison d'octets : il s'efface.
+				differences = new List<string> { "comparaison cellule par cellule impossible : " + exception.Message };
+			}
+
+			_output.WriteLine($"{taxonomy} : {differences.Count} écart(s) lu(s) entre la régénération et l'export committé");
+			foreach (var difference in differences.Take(5))
+			{
+				_output.WriteLine("   " + difference);
+			}
+
+			File.ReadAllBytes(regeneratedPath).Should().Equal(File.ReadAllBytes(committedPath),
+				"la régénération de {0} doit reproduire l'export committé « {1} » à l'octet — sinon son CSV a changé "
+				+ "sans que l'artefact soit régénéré, ou l'exporteur a dérivé ; {2} écart(s) lu(s), ex. {3}",
+				taxonomy, Path.GetFileName(committedPath), differences.Count,
+				differences.Count == 0 ? "aucun : l'écart est hors cellule (fin de ligne, encodage, texte hors d'un bloc)" : differences[0]);
+		}
+
+		/// <summary>
+		/// Blocs (culture, Guid, champ) dont la valeur diffère entre deux exports, dans l'ordre du
+		/// premier. De quoi nommer l'écart quand la comparaison d'octets rougit : l'index du premier
+		/// octet différent ne dit ni quelle entité ni quel champ.
+		/// </summary>
+		private static List<string> DifferingCells(string regeneratedPath, string committedPath)
+		{
+			static Dictionary<string, Dictionary<string, string>> Blocks(string path) => XDocument.Load(path).Root!
+				.Elements("Entity")
+				.GroupBy(e => TaxonomyProbe.Val(e, "Language") + " " + TaxonomyProbe.Val(e, "Guid"), StringComparer.Ordinal)
+				.ToDictionary(
+					group => group.Key,
+					group => group.Last().Elements()
+						.GroupBy(element => element.Name.LocalName, StringComparer.Ordinal)
+						.ToDictionary(field => field.Key, field => field.Last().Value, StringComparer.Ordinal),
+					StringComparer.Ordinal);
+
+			var regenerated = Blocks(regeneratedPath);
+			var committed = Blocks(committedPath);
+			var differences = new List<string>();
+
+			foreach (var pair in regenerated)
+			{
+				if (!committed.TryGetValue(pair.Key, out var other))
+				{
+					differences.Add(pair.Key + " : absent de l'export committé");
+					continue;
+				}
+				differences.AddRange(pair.Value.Keys.Union(other.Keys, StringComparer.Ordinal)
+					.Where(field => !pair.Value.TryGetValue(field, out var value)
+						|| !other.TryGetValue(field, out var otherValue)
+						|| !string.Equals(value, otherValue, StringComparison.Ordinal))
+					.Select(field => pair.Key + " <" + field + ">"));
+			}
+
+			differences.AddRange(committed.Keys.Except(regenerated.Keys, StringComparer.Ordinal)
+				.Select(key => key + " : absent de la régénération"));
+			return differences;
 		}
 
 		[Theory]

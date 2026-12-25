@@ -4734,7 +4734,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#hanlonsRazor</IRI>
-    <Literal xml:lang="fr">Principe d’interprétation : ne pas attribuer à la malveillance ce qui s’explique raisonnablement par l’incompétence ou l’ignorance.</Literal>
+    <Literal xml:lang="fr">Principe d’interprétation : ne pas attribuer à la malveillance ce qui s’explique raisonnablement par l’incompétence ou l’ignorance.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -6084,7 +6084,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#emotionalNeutrality</IRI>
-    <Literal xml:lang="fr">Éviter de rechercher l’adhésion par la complicité émotionnelle ; privilégier la transparence dans l’échange d’idées.</Literal>
+    <Literal xml:lang="fr">Éviter de rechercher l’adhésion par la complicité émotionnelle ; privilégier la transparence dans l’échange d’idées.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -8934,7 +8934,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#formalValidity</IRI>
-    <Literal xml:lang="fr">Évaluer un raisonnement selon sa forme logique, indépendamment du contenu ; une forme valide ne garantit une conclusion vraie que si les prémisses le sont.</Literal>
+    <Literal xml:lang="fr">Évaluer un raisonnement selon sa forme logique, indépendamment du contenu ; une forme valide ne garantit une conclusion vraie que si les prémisses le sont.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -9074,7 +9074,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#inference:ModusPonens</IRI>
-    <Literal xml:lang="fr">Inférence : modus ponens</Literal>
+    <Literal xml:lang="fr">Inférence : modus ponens</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
@@ -9084,7 +9084,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#inference:ModusPonens</IRI>
-    <Literal xml:lang="fr">Raisonnement déductif : si un premier énoncé en implique un second, et que le premier est vrai, alors le second est vrai.</Literal>
+    <Literal xml:lang="fr">Raisonnement déductif : si un premier énoncé en implique un second, et que le premier est vrai, alors le second est vrai.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -9149,7 +9149,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#inference:ModusTollens</IRI>
-    <Literal xml:lang="fr">Inférence : modus tollens</Literal>
+    <Literal xml:lang="fr">Inférence : modus tollens</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
@@ -9159,7 +9159,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#inference:ModusTollens</IRI>
-    <Literal xml:lang="fr">Raisonnement déductif : si une implication est vraie et que sa conclusion est fausse, alors sa prémisse est fausse.</Literal>
+    <Literal xml:lang="fr">Raisonnement déductif : si une implication est vraie et que sa conclusion est fausse, alors sa prémisse est fausse.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -9224,7 +9224,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#inference:ConjunctionIntroduction</IRI>
-    <Literal xml:lang="fr">Inférence : conjonction</Literal>
+    <Literal xml:lang="fr">Inférence : conjonction</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
@@ -9284,7 +9284,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#inference:ConjunctionElimination</IRI>
-    <Literal xml:lang="fr">Inférence : élimination de la conjonction</Literal>
+    <Literal xml:lang="fr">Inférence : élimination de la conjonction</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
@@ -9359,7 +9359,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#inference:DoubleNegation</IRI>
-    <Literal xml:lang="fr">Inférence : double négation</Literal>
+    <Literal xml:lang="fr">Inférence : double négation</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
@@ -9434,7 +9434,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#inference:ReductioAdAbsurdum</IRI>
-    <Literal xml:lang="fr">Inférence : reductio ad absurdum</Literal>
+    <Literal xml:lang="fr">Inférence : reductio ad absurdum</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
@@ -9494,7 +9494,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#inference:UnitResolution</IRI>
-    <Literal xml:lang="fr">Inférence : résolution unitaire</Literal>
+    <Literal xml:lang="fr">Inférence : résolution unitaire</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
@@ -9569,7 +9569,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#inference:Resolution</IRI>
-    <Literal xml:lang="fr">Inférence : résolution</Literal>
+    <Literal xml:lang="fr">Inférence : résolution</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
@@ -9729,7 +9729,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#perfectModeSyllogism</IRI>
-    <Literal xml:lang="fr">Syllogisme qui respecte les règles des formes A, E, I ou O : chacun des trois termes apparaît deux fois, comme sujet ou comme prédicat.</Literal>
+    <Literal xml:lang="fr">Syllogisme qui respecte les règles des formes A, E, I ou O : chacun des trois termes apparaît deux fois, comme sujet ou comme prédicat.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -9804,7 +9804,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#barbaraSyllogism</IRI>
-    <Literal xml:lang="fr">Syllogisme parfait de forme A : deux propositions affirmatives universelles mènent à une conclusion affirmative universelle.</Literal>
+    <Literal xml:lang="fr">Syllogisme parfait de forme A : deux propositions affirmatives universelles mènent à une conclusion affirmative universelle.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -9879,7 +9879,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#celarentSyllogism</IRI>
-    <Literal xml:lang="fr">Syllogisme parfait de forme E : une proposition négative universelle et une affirmative universelle mènent à une conclusion négative universelle.</Literal>
+    <Literal xml:lang="fr">Syllogisme parfait de forme E : une proposition négative universelle et une affirmative universelle mènent à une conclusion négative universelle.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -9954,7 +9954,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#dariiSyllogism</IRI>
-    <Literal xml:lang="fr">Syllogisme affirmatif de la première figure : si tous les B sont A et que certains C sont B, alors certains C sont A.</Literal>
+    <Literal xml:lang="fr">Syllogisme affirmatif de la première figure : si tous les B sont A et que certains C sont B, alors certains C sont A.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -10249,7 +10249,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#camestresSyllogism</IRI>
-    <Literal xml:lang="fr">Syllogisme de deuxième figure : une majeure universelle affirmative et une mineure universelle négative mènent à une conclusion universelle négative.</Literal>
+    <Literal xml:lang="fr">Syllogisme de deuxième figure : une majeure universelle affirmative et une mineure universelle négative mènent à une conclusion universelle négative.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -10324,7 +10324,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#festinoSyllogism</IRI>
-    <Literal xml:lang="fr">Syllogisme de deuxième figure : une majeure universelle négative et une mineure particulière affirmative mènent à une conclusion particulière négative.</Literal>
+    <Literal xml:lang="fr">Syllogisme de deuxième figure : une majeure universelle négative et une mineure particulière affirmative mènent à une conclusion particulière négative.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
@@ -10399,7 +10399,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
     <IRI>https://www.argumentum.games/argumentum_virtues.owl#barocoSyllogism</IRI>
-    <Literal xml:lang="fr">Syllogisme de deuxième figure : une majeure universelle affirmative et une mineure particulière négative mènent à une conclusion particulière négative.</Literal>
+    <Literal xml:lang="fr">Syllogisme de deuxième figure : une majeure universelle affirmative et une mineure particulière négative mènent à une conclusion particulière négative.</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#definition" />
