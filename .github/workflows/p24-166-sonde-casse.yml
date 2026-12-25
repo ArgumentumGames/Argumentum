@@ -1,0 +1,31 @@
+# P24-166 (#458) — sonde JETABLE. Question : GitHub Actions distingue-t-il la casse des
+# identifiants de job ? Deux jobs dont les identifiants ne different que par une lettre, et
+# un temoin. La reponse est le nombre de jobs du run :
+#   3 jobs  -> la casse est distinguee ;
+#   2 jobs  -> elle ne l'est pas (la seconde declaration remplace la premiere) ;
+#   run refuse -> GitHub refuse les deux identifiants dans un meme workflow.
+# Aucune pull request ne porte cette branche : elle est supprimee apres la lecture du run.
+name: P24-166 sonde casse (jetable)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  p24-166-Sonde:
+    name: Majuscule
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "identifiant p24-166-Sonde"
+  p24-166-sonde:
+    name: Minuscule
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "identifiant p24-166-sonde"
+  p24-166-temoin:
+    name: Temoin
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "identifiant p24-166-temoin"
