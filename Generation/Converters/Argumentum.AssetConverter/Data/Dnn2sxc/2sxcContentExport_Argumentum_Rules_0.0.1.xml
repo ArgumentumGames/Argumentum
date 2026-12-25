@@ -137,7 +137,7 @@ Argumentum is based on a classification of these fallacious arguments, arranged 
     <Guid>344edb9e-1f2c-e4ed-7447-f7d32b00fcfd</Guid>
     <Language>fr-FR</Language>
     <Name>Rules_02</Name>
-    <Description>*Règles du jeu : de 3 à 10 joueurs*
+    <Description>*Règles du jeu : de 3 à 10 joueurs*
 
 ## Matériel
 
@@ -304,7 +304,7 @@ Each player takes a small unique object (coin, bean, etc.) for voting. The first
 
 Selon le nombre de joueurs et le niveau de difficulté souhaité, vous constituez la pioche des cartes d’arguments fallacieux en ajoutant les niveaux indiqués en bas à droite des cartes, par ordre croissant. Il en faut au minimum 7 × le nombre de joueurs.
 
-Vous choisissez la durée de la partie. Celle-ci comprend une succession de manches d’environ 7 minutes. À l’issue du temps imparti, vous terminez la manche en cours : le joueur qui a le plus de points remporte la partie. Mélangez les cartes d’arguments fallacieux, ainsi que les cartes scénario.
+Vous choisissez la durée de la partie. Celle-ci comprend une succession de manches d’environ 7 minutes. À l’issue du temps imparti, vous terminez la manche en cours : le joueur qui a le plus de points remporte la partie. Mélangez les cartes d’arguments fallacieux, ainsi que les cartes scénario.
 
 Constituez 2 pioches de cartes scénario et placez-les au milieu de la table. Distribuez à chaque joueur 5 cartes d’arguments fallacieux, qu’il garde pour lui. Le reste des cartes constitue la réserve.
 
@@ -364,7 +364,7 @@ Se decide la duración de la partida. Esta consta de una sucesión de rondas de 
 
 Se forman 2 mazos de cartas de escenario colocados en el centro de la mesa. Se reparten a cada jugador 5 cartas de argumentos falaces que conserva para sí. El resto de las cartas constituye la reserva.
 
-Cada jugador se equipa con un pequeño objeto único (moneda, alubia...) para la votación. El primer robador es quien recuerde primero un argumento engañoso.</Description>
+Cada jugador se equipa con un pequeño objeto único (moneda, alubia…) para la votación. El primer robador es quien recuerde primero un argumento engañoso.</Description>
     <Example />
     <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
@@ -380,7 +380,7 @@ Cada jugador se equipa con un pequeño objeto único (moneda, alubia...) para la
 
 تُشكَّل رُزمتان من بطاقات السيناريو وتوضعان في وسط الطاولة. ويُوزَّع على كل لاعب 5 بطاقات من بطاقات الحجج المغلوطة يحتفظ بها لنفسه. أما بقية البطاقات فتشكّل المخزون.
 
-يأخذ كل لاعب معه شيئًا صغيرًا مميزًا وفريدًا (عملة معدنية، حبة فاصوليا...) للتصويت. والساحب الأول هو اللاعب الذي يتذكر أولًا حجةً خادعة.</Description>
+يأخذ كل لاعب معه شيئًا صغيرًا مميزًا وفريدًا (عملة معدنية، حبة فاصوليا…) للتصويت. والساحب الأول هو اللاعب الذي يتذكر أولًا حجةً خادعة.</Description>
     <Example />
     <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
@@ -518,17 +518,17 @@ O embromador expõe os seus argumentos e o comprador responde a ele sem tentar d
     <Name>Rules_04</Name>
     <Description>## Desarrollo de la ronda
 
-### 1.       El robador
+### 1. El robador
 
 El robador toma una carta de escenario de entre los dos mazos disponibles y la lee en voz alta, salvo la última frase en cursiva al final de la carta.
 
-### 2.       El embaucador
+### 2. El embaucador
 
 El embaucador será el encargado de conducir la argumentación del escenario, para ilustrar una de sus cartas de argumento falaz. Su objetivo será hacer adivinar esa carta a la mayoría de los demás jugadores.
 
 El papel de embaucador se asigna al primer jugador que coloca, boca abajo, la carta de argumento falaz que piensa jugar. En su defecto, el jugador a la izquierda del robador es designado embaucador y coloca su carta.
 
-### 3.       La escena
+### 3. La escena
 
 El robador inicia el debate como quiera. Puede retomar la sugerencia de primera réplica en cursiva al final de la carta de escenario. El embaucador y el robador disponen entonces de un máximo de un minuto para improvisar una conversación durante la cual el embaucador tratará de utilizar el tipo de argumento indicado por la carta que ha elegido. 
 
@@ -542,17 +542,17 @@ El embaucador expone sus argumentos y el robador le responde sin intentar monopo
     <Name>Rules_04</Name>
     <Description>## سير الجولة
 
-### 1.       الساحب
+### 1. الساحب
 
 يسحب الساحب بطاقة سيناريو من بين مجموعتي السحب المتاحتين ويقرأها بصوت عالٍ، باستثناء الجملة الأخيرة المكتوبة بالخط المائل في أسفل البطاقة.
 
-### 2.       المغالِط
+### 2. المغالِط
 
 يتولى المغالِط قيادة المحاججة حول السيناريو، لتجسيد إحدى بطاقات الحُجج المغلوطة لديه. وهدفه أن يجعل أغلبية اللاعبين الآخرين تخمّن هذه البطاقة.
 
 يُسنَد دور المغالِط إلى أول لاعب يضع، مقلوبًا ومخفيًا، بطاقة الحجة المغلوطة التي يعتزم لعبها. وإلا، فإن اللاعب الذي يجلس إلى يسار الساحب يُعيَّن مغالِطًا ويضع بطاقته.
 
-### 3.       المشهد التمثيلي
+### 3. المشهد التمثيلي
 
 يفتتح الساحب النقاش بالطريقة التي يشاء. ويمكنه أن يستند إلى العبارة الافتتاحية المقترحة المكتوبة بالخط المائل في أسفل بطاقة السيناريو. ثم يُتاح للمغالِط والساحب حدٌّ أقصى قدره دقيقة واحدة لارتجال حوار، يسعى خلاله المغالِط إلى استخدام نوع الحجة المشار إليه في البطاقة التي اختارها. 
 
@@ -566,17 +566,17 @@ El embaucador expone sus argumentos y el robador le responde sin intentar monopo
     <Name>Rules_04</Name>
     <Description>## روند دور
 
-### 1.       کارت‌کش
+### 1. کارت‌کش
 
 کارت‌کش یک کارت سناریو را از میان دو دسته‌ی موجود برمی‌دارد و آن را با صدای بلند می‌خواند، به‌استثنای جمله‌ی پایانیِ مورب در پایین کارت.
 
-### 2.       چرب‌زبان
+### 2. چرب‌زبان
 
 چرب‌زبان مسئول پیش بردن استدلالِ سناریو خواهد بود تا یکی از کارت‌های استدلالِ مغالطه‌آمیز خود را به نمایش بگذارد. هدف او این است که اکثریتِ بازیکنان دیگر این کارت را حدس بزنند.
 
 نقشِ چرب‌زبان به نخستین بازیکنی داده می‌شود که کارتِ استدلالِ مغالطه‌آمیزی را که قصد بازی کردنش را دارد، به‌صورتِ رو به پایین می‌گذارد. در غیر این صورت، بازیکنِ سمت چپِ کارت‌کش به‌عنوان چرب‌زبان تعیین می‌شود و کارت خود را می‌گذارد.
 
-### 3.       نمایش کوتاه
+### 3. نمایش کوتاه
 
 کارت‌کش بحث را هرطور که بخواهد آغاز می‌کند. او می‌تواند پیشنهادِ نخستین دیالوگ را که به‌صورت مورب در پایینِ کارت سناریو آمده است، به کار بگیرد. سپس چرب‌زبان و کارت‌کش حداکثر یک دقیقه فرصت دارند تا گفت‌وگویی بداهه اجرا کنند؛ در این مدت، چرب‌زبان تلاش می‌کند از نوع استدلالی که کارتِ انتخابی‌اش مشخص کرده استفاده کند. 
 
@@ -590,17 +590,17 @@ El embaucador expone sus argumentos y el robador le responde sin intentar monopo
     <Name>Rules_04</Name>
     <Description>## 本轮流程
 
-### 1.       抽牌者
+### 1. 抽牌者
 
 抽牌者从两个可用牌堆中抽取一张情景牌，并大声朗读，除了牌面底部斜体字的最后一句。
 
-### 2.       诡辩者
+### 2. 诡辩者
 
 诡辩者负责推动该情景中的论辩，用来演绎自己的一张谬误论证牌。其目标是让多数其他玩家猜出这张牌。
 
 诡辩者这一角色由第一个将自己打算使用的谬误论证牌面朝下放出的玩家担任。若无人这样做，则由抽牌者左侧的玩家被指定为诡辩者，并放出自己的牌。
 
-### 3.       即兴短剧
+### 3. 即兴短剧
 
 抽牌者按自己想要的方式引出辩论。也可以采用情景牌底部斜体字中的第一句台词建议。随后，诡辩者和抽牌者最多有一分钟时间即兴对话，在此期间诡辩者要尽量使用其所选牌面所示的论证类型。 
 
@@ -637,7 +637,7 @@ In the event of a tie (🥈👇👇≟🥈👇👇), the smooth talker wins (✅
 
 Tous les joueurs, sauf le baratineur, constituent le jury, piocheur compris. À la fin de la saynète, chaque juré choisit, parmi ses propres cartes, celle qui se rapproche le plus de l’argumentation entendue et la pose face cachée avec celle du baratineur. À 3 ou 4 joueurs, les jurés choisissent 2 cartes.
 
-Le baratineur ramasse les cartes, les mélange et les révèle au milieu de la table. Les jurés prennent connaissance des cartes révélées ; un juré peut les lire à haute voix. Chaque juré lève le doigt pour signaler qu’il est prêt à voter.
+Le baratineur ramasse les cartes, les mélange et les révèle au milieu de la table. Les jurés prennent connaissance des cartes révélées ; un juré peut les lire à haute voix. Chaque juré lève le doigt pour signaler qu’il est prêt à voter.
 
 Quand le jury est prêt, sans concertation, chacun de ses membres désigne simultanément la carte qu’il pense avoir été jouée par le baratineur, en y posant son petit objet unique (ou, à défaut, son doigt).
 
@@ -696,7 +696,7 @@ Em caso de empate (🥈👇👇≟🥈👇👇), ganha o embromador (✅🎭➜�
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
     <Language>es-ES</Language>
     <Name>Rules_05</Name>
-    <Description>### 4.       El jurado
+    <Description>### 4. El jurado
 
 Todos los jugadores, salvo el embaucador, pero incluido el robador, constituyen el jurado. Al final de la escena, cada jurado elige entre sus propias cartas aquella que mejor se acerca a la argumentación escuchada y la coloca boca abajo junto con la del embaucador. A 3 o 4 jugadores, los jurados eligen 2 cartas.
 
@@ -704,7 +704,7 @@ El embaucador recoge las cartas, las mezcla y las revela en el centro de la mesa
 
 Cuando el jurado esté listo, sin ponerse de acuerdo, cada uno de sus miembros señala simultáneamente la carta que cree que ha sido jugada por el embaucador, colocando sobre ella su pequeño objeto único (o, en su defecto, poniendo el dedo).
 
-### 5.       El recuento
+### 5. El recuento
 
 El vencedor de la ronda es aquel cuya carta haya obtenido el mayor número de votos, embaucador o miembro del jurado (🥇👇👇…➜🏆). 
 Entonces se queda con su carta, que vale 1 punto, y la coloca boca arriba delante de él.
@@ -717,7 +717,7 @@ En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜�
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
     <Language>ar-SA</Language>
     <Name>Rules_05</Name>
-    <Description>### 4.       هيئة المحلّفين
+    <Description>### 4. هيئة المحلّفين
 
 جميع اللاعبين باستثناء المغالِط، بما في ذلك الساحب، يشكّلون هيئة المحلّفين. في نهاية المشهد، يختار كل محلف من بين بطاقاته الخاصة البطاقة التي تقترب أكثر ما يكون من المحاججة التي سمعها، ويضعها مقلوبةً مع بطاقة المغالِط. وعند 3 أو 4 لاعبين، يختار المحلفون بطاقتين.
 
@@ -725,7 +725,7 @@ En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜�
 
 عندما تكون هيئة المحلّفين مستعدة، ومن دون تشاور، يعيّن كل عضو فيها في الوقت نفسه البطاقة التي يظن أنها كانت هي البطاقة التي لعبها المغالِط، وذلك بوضع غرضه الصغير المميز عليها (أو، عند عدم توافره، بوضع إصبعه عليها).
 
-### 5.       احتساب النقاط
+### 5. احتساب النقاط
 
 الفائز بالجولة هو صاحب البطاقة التي نالت أكبر عدد من الأصوات، سواء كان المغالِط أو أحد أعضاء هيئة المحلّفين (🥇👇👇…➜🏆). 
 وعندئذٍ يحتفظ ببطاقته التي تساوي نقطة واحدة، ويضعها أمامه مكشوفة.
@@ -738,7 +738,7 @@ En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜�
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
     <Language>fa-IR</Language>
     <Name>Rules_05</Name>
-    <Description>### 4.       هیئت داوران
+    <Description>### 4. هیئت داوران
 
 همه‌ی بازیکنان به‌جز چرب‌زبان، اما از جمله کارت‌کش، هیئت داوران را تشکیل می‌دهند. در پایانِ نمایش کوتاه، هر داور از میان کارت‌های خودش کارتی را برمی‌گزیند که بیشترین نزدیکی را به استدلال شنیده‌شده دارد و آن را همراه با کارتِ چرب‌زبان به‌صورت رو به پایین می‌گذارد. در بازیِ ۳ یا ۴ نفره، داوران ۲ کارت برمی‌گزینند.
 
@@ -746,7 +746,7 @@ En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜�
 
 وقتی هیئت داوران آماده شد، بدون هیچ مشورتی، هر یک از اعضا هم‌زمان کارتی را که فکر می‌کند توسط چرب‌زبان بازی شده است با گذاشتنِ شیء کوچکِ منحصربه‌فردِ خود روی آن مشخص می‌کند (یا در صورت نبودِ آن، با گذاشتنِ انگشت).
 
-### 5.       شمارش امتیاز
+### 5. شمارش امتیاز
 
 برنده‌ی دور کسی است که کارتش بیشترین تعداد رأی را به‌دست آورده باشد، چه چرب‌زبان باشد چه یکی از اعضای هیئت داوران (🥇👇👇…➜🏆). 
 سپس کارت خود را که ۱ امتیاز دارد نگه می‌دارد و آن را به‌صورت رو به بالا جلوی خود می‌گذارد.
@@ -759,7 +759,7 @@ En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜�
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
     <Language>zh-CN</Language>
     <Name>Rules_05</Name>
-    <Description>### 4.       评审团
+    <Description>### 4. 评审团
 
 除诡辩者外的所有玩家（包括抽牌者）都构成评审团。短剧结束时，每位评审从自己的手牌中选出一张最接近刚才听到的论证的牌，并与诡辩者的牌一起面朝下放出。若为 3 人或 4 人游戏，评审需选择 2 张牌。
 
@@ -767,7 +767,7 @@ En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜�
 
 当评审团准备就绪后，无需商量，每位成员同时指出自己认为是诡辩者打出的那张牌，并把自己的小独特物件放在该牌上（或者在无法使用物件时，用手指指向它）。
 
-### 5.       计分
+### 5. 计分
 
 本轮获胜者是其牌获得最多票数的人，无论是诡辩者还是评审团成员（🥇👇👇…➜🏆）。
 然后他保留这张牌，计 1 分，并将其正面朝上放在自己面前。
@@ -808,7 +808,7 @@ Once the winner has been designated, players draw a certain number of cards from
     <Name>Rules_06</Name>
     <Description>### 6. Les pioches
 
-Une fois le vainqueur désigné, les joueurs piochent dans la réserve un certain nombre de cartes :
+Une fois le vainqueur désigné, les joueurs piochent dans la réserve un certain nombre de cartes :
 
 * Le vainqueur de la manche ne pioche pas de nouvelle carte. (✅🏆➜❌0🎴)
 * Tous les autres joueurs piochent une carte (❌🏆➜✅1🎴), ou 2 cartes à 3 ou 4 joueurs.
@@ -817,13 +817,13 @@ Une fois le vainqueur désigné, les joueurs piochent dans la réserve un certai
 * Les cartes jouées sont remises dans la réserve.
 * Le voisin de gauche du vainqueur devient le piocheur de la manche suivante.
 
-## Variantes :
+## Variantes :
 
-* À 5 joueurs et plus, si la carte du baratineur est désignée par l’ensemble du jury, il ne remporte pas la manche ; chacun pioche une carte dans la réserve, à l’exception du baratineur.
-* Au cours de la saynète, n’importe quel membre du jury peut utiliser une carte de son jeu pour intervenir dans le rôle du piocheur. Si son intervention illustre bien sa carte, il en repioche une et sera désigné comme prochain piocheur ; sinon, il perd sa carte et la partie reprend son cours.
+* À 5 joueurs et plus, si la carte du baratineur est désignée par l’ensemble du jury, il ne remporte pas la manche ; chacun pioche une carte dans la réserve, à l’exception du baratineur.
+* Au cours de la saynète, n’importe quel membre du jury peut utiliser une carte de son jeu pour intervenir dans le rôle du piocheur. Si son intervention illustre bien sa carte, il en repioche une et sera désigné comme prochain piocheur ; sinon, il perd sa carte et la partie reprend son cours.
 * Le piocheur a le droit de désigner directement le baratineur de la manche.
 * Si le piocheur gagne, il gagne également la carte du baratineur.
-* Le baratineur peut poser plusieurs cartes. Autant de vainqueurs que le baratineur a posé de cartes sont déclarés, dans l’ordre du nombre de votes ; il peut ainsi remporter tout ou partie de ses cartes.
+* Le baratineur peut poser plusieurs cartes. Autant de vainqueurs que le baratineur a posé de cartes sont déclarés, dans l’ordre du nombre de votes ; il peut ainsi remporter tout ou partie de ses cartes.
 * Le vainqueur de la partie doit incarner le baratineur dans un ultime scénario où il doit mettre en jeu toutes les cartes qu’il a gagnées au cours de la partie.</Description>
     <Example />
     <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
@@ -887,7 +887,7 @@ Uma vez declarado o vencedor, os jogadores compram da reserva um certo número d
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
     <Language>es-ES</Language>
     <Name>Rules_06</Name>
-    <Description>### 6.       El robo de cartas
+    <Description>### 6. El robo de cartas
 
 Una vez designado el vencedor, los jugadores roban de la reserva un cierto número de cartas:
 
@@ -913,7 +913,7 @@ Una vez designado el vencedor, los jugadores roban de la reserva un cierto núme
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
     <Language>ar-SA</Language>
     <Name>Rules_06</Name>
-    <Description>### 6.       السحوبات
+    <Description>### 6. السحوبات
 
 بعد تحديد الفائز، يسحب اللاعبون من الرصيد عددًا معينًا من البطاقات:
 
@@ -939,7 +939,7 @@ Una vez designado el vencedor, los jugadores roban de la reserva un cierto núme
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
     <Language>fa-IR</Language>
     <Name>Rules_06</Name>
-    <Description>### 6.       برداشت کارت‌ها
+    <Description>### 6. برداشت کارت‌ها
 
 پس از تعیین برنده، بازیکنان از ذخیره تعداد مشخصی کارت برمی‌دارند:
 
@@ -965,14 +965,14 @@ Una vez designado el vencedor, los jugadores roban de la reserva un cierto núme
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
     <Language>zh-CN</Language>
     <Name>Rules_06</Name>
-    <Description>### 6.       补牌
+    <Description>### 6. 补牌
 
 一旦获胜者确定，玩家便从牌库中抽取若干张牌:
 
 * 本轮获胜者不抽新牌。 (✅🏆➜❌0🎴)
 * 其他所有玩家抽 1 张牌（❌🏆➜✅1🎴），或在 3 人或 4 人游戏中抽 2 张牌
-* 获得投票的评审团成员额外抽 1 张牌（✅🧲👇➜✅+1🎴)
-* 找出诡辩者所出牌的评审额外抽 1 张牌（✅👇🎭➜✅+1🎴)
+* 获得投票的评审团成员额外抽 1 张牌（✅🧲👇➜✅+1🎴）
+* 找出诡辩者所出牌的评审额外抽 1 张牌（✅👇🎭➜✅+1🎴）
 * 已打出的牌放回牌库。
 * 获胜者左侧的邻座成为下一轮的抽牌者。
 
@@ -1019,7 +1019,7 @@ Each player reads their cards, lays them out while trying to keep them as well i
     <Name>Rules_07</Name>
     <Description>## Le Bingo mixologie argumentative
 
-*Règles du jeu : de 1 à 20 joueurs*
+*Règles du jeu : de 1 à 20 joueurs*
 
 ## Matériel
 
@@ -1433,7 +1433,7 @@ The first drawer is the player who was most recently influenced by an appeal to 
     <Name>Rules_09</Name>
     <Description>## Le dernier beau parleur
 
-*Règles du jeu : de 1 à 8 joueurs*
+*Règles du jeu : de 1 à 8 joueurs*
 
 ## Matériel
 
@@ -1749,18 +1749,18 @@ Caso contrário, a partida termina após o número de rodadas inicialmente previ
     <Name>Rules_10</Name>
     <Description>## Desarrollo de la ronda
 
-### 1.       El robador
+### 1. El robador
 
 El robador saca una carta de escenario de entre los dos mazos disponibles y la lee en voz alta, con la excepción de la última frase en cursiva que aparece en la parte inferior de la carta.
 
 
-### 2.       La ronda de argumentos
+### 2. La ronda de argumentos
 
 Empezando por el jugador situado a la izquierda del robador, cada jugador debe proponer un argumento que responda a la consigna del escenario. Si un jugador reconoce una de sus cartas en un argumento dado, se la entrega al jugador que la ha utilizado y la aparta de la ronda.  
 Si un jugador no encuentra ningún argumento nuevo al cabo de 10 segundos, roba una nueva carta y queda excluido de la ronda.
 
 
-### 3.       Fin de la ronda
+### 3. Fin de la ronda
 
 La ronda termina cuando solo queda una persona en juego. El jugador situado a la izquierda del robador se convierte en el nuevo robador y saca el escenario de la siguiente ronda.  
 
@@ -1778,18 +1778,18 @@ Si no, la partida termina al cabo del número de rondas previsto inicialmente. E
     <Name>Rules_10</Name>
     <Description>## سير الجولة
 
-### 1.       الساحب
+### 1. الساحب
 
 يسحب الساحب بطاقة سيناريو من بين مجموعتي السحب المتاحتين ويقرأها بصوت عالٍ، باستثناء الجملة الأخيرة المكتوبة بالخط المائل في أسفل البطاقة.
 
 
-### 2.       جولة الحجج
+### 2. جولة الحجج
 
 ابتداءً من الجار الأيسر للساحب، يجب على كل لاعب أن يقترح حجة تستجيب لأمر السيناريو. إذا لاحظ لاعب إحدى بطاقاته ضمن الحجج المقدَّمة، فإنه يعطي بطاقته لمن استخدمها ويخرجها من الجولة.  
 إذا لم يعد لاعب يجد حجة جديدة بعد 10 ثوانٍ، فإنه يسحب بطاقة جديدة ويُستبعَد من الجولة.
 
 
-### 3.       نهاية الجولة
+### 3. نهاية الجولة
 
 تتوقف الجولة عندما لا يبقى في اللعب سوى شخص واحد. يصبح الجار الأيسر للساحب هو الساحب الجديد، ويسحب سيناريو الجولة التالية.  
 
@@ -1807,18 +1807,18 @@ Si no, la partida termina al cabo del número de rondas previsto inicialmente. E
     <Name>Rules_10</Name>
     <Description>## روند دور
 
-### 1.       کارت‌کش
+### 1. کارت‌کش
 
 کارت‌کش از میان دو دستهٔ موجود، یک کارتِ سناریو می‌کشد و آن را با صدای بلند می‌خواند، به‌جز آخرین جملهٔ ایتالیکِ پایینِ کارت.
 
 
-### 2.       دورِ استدلال‌ها
+### 2. دورِ استدلال‌ها
 
 با شروع از همسایهٔ سمتِ چپِ کارت‌کش، هر بازیکن باید استدلالی ارائه دهد که به دستورِ سناریو پاسخ بدهد. اگر بازیکنی یکی از کارت‌های خودش را در استدلال‌های گفته‌شده تشخیص دهد، کارتِ خود را به کسی می‌دهد که از آن استفاده کرده و آن را از این دور کنار می‌گذارد.  
 اگر بازیکنی پس از ۱۰ ثانیه دیگر هیچ استدلالِ تازه‌ای پیدا نکند، یک کارتِ جدید می‌کشد و از این دور کنار گذاشته می‌شود.
 
 
-### 3.       پایان دور
+### 3. پایان دور
 
 دور زمانی تمام می‌شود که فقط یک نفر در بازی باقی بماند. همسایهٔ سمتِ چپِ کارت‌کش، کارت‌کشِ جدید می‌شود و سناریوی دورِ بعد را می‌کشد.  
 
@@ -1836,18 +1836,18 @@ Si no, la partida termina al cabo del número de rondas previsto inicialmente. E
     <Name>Rules_10</Name>
     <Description>## 回合流程
 
-### 1.       抽牌者
+### 1. 抽牌者
 
 抽牌者从两个可用牌堆中抽一张情景牌，并大声朗读，唯独牌面底部斜体的最后一句除外。
 
 
-### 2.       论点轮
+### 2. 论点轮
 
 从抽牌者左手边的玩家开始，每位玩家都必须提出一个符合情景指令的论点。若某位玩家在他人给出的论点中认出自己的某张牌，他就把那张牌交给使用它的人，并将其从本回合中移除。  
 如果某位玩家在10秒内再也想不出新的论点，他就抽一张新牌，并被排除出本回合。
 
 
-### 3.       回合结束
+### 3. 回合结束
 
 当场上只剩下一名玩家时，本回合结束。抽牌者左手边的玩家成为新的抽牌者，并抽取下一回合的情景牌。  
 
@@ -1894,7 +1894,7 @@ The first drawer is the player who most recently conceded an argument through sh
     <Name>Rules_11</Name>
     <Description>## Le moulin à baratin
 
-*Règles du jeu : de 2 à 8 joueurs*
+*Règles du jeu : de 2 à 8 joueurs*
 
 ## Matériel
 
@@ -2139,7 +2139,7 @@ Le piocheur tire une carte de scénario parmi les deux pioches disponibles et la
 Le voisin de gauche du piocheur est le baratineur.
 Préparez un minuteur de 3 minutes.
 
-Le baratineur commence à piocher des cartes d’argument fallacieux. Pour chaque carte, il doit proposer un argument qui illustre la carte afin d’acter le scénario. S’il y parvient, il remporte la carte ; sinon, il peut passer, dans la limite de 3 jokers par manche, puis piocher la suivante.
+Le baratineur commence à piocher des cartes d’argument fallacieux. Pour chaque carte, il doit proposer un argument qui illustre la carte afin d’acter le scénario. S’il y parvient, il remporte la carte ; sinon, il peut passer, dans la limite de 3 jokers par manche, puis piocher la suivante.
 
 ### 3. Fin de la manche
 
@@ -2172,7 +2172,7 @@ Le premier joueur à atteindre 20 points remporte la partie.
 
 Софист начинает по одной брать карты с софизмами. Для каждой карты с софизмом он должен предложить аргумент, который иллюстрирует карту и позволяет разыграть сценарий. Если у него получилось, он забирает карту, если нет, то в течение трех минут у него есть три «джокера» (не приведя пример, он может вытянуть следующую карту).
 
-### 3.      Конец раунда
+### 3. Конец раунда
 
 Раунд прекращается, когда время вышло. Софист получает столько баллов, сколько карт он выиграл в течение раунда. Он становится берущим карту следующего раунда. 
 
@@ -2225,12 +2225,12 @@ O primeiro jogador a atingir 20 pontos ganha a partida.
     <Name>Rules_12</Name>
     <Description>## Desarrollo de la ronda
 
-### 1.       El robador
+### 1. El robador
 
 El robador saca una carta de escenario de entre los dos mazos disponibles y la lee en voz alta, con la excepción de la última frase en cursiva situada en la parte inferior de la carta.
 
 
-### 2.       La carrera de velocidad
+### 2. La carrera de velocidad
 
 El jugador a la izquierda del robador es el embaucador.
 Se prepara un temporizador de 3 minutos.
@@ -2238,7 +2238,7 @@ Se prepara un temporizador de 3 minutos.
 Empieza a robar cartas de argumento falaz. Por cada carta, debe proponer un argumento que ilustre la carta para representar el escenario. Si lo consigue, se lleva la carta; si no, también puede pasar, con un límite de 3 comodines por ronda, y robar la siguiente.
 
 
-### 3.       Fin de la ronda
+### 3. Fin de la ronda
 
 La ronda termina cuando se agota el tiempo. El embaucador obtiene como puntos el número de cartas ganadas durante la ronda. Pasa a ser el robador de la siguiente ronda.
 
@@ -2260,12 +2260,12 @@ El primer jugador que llegue a 20 puntos gana la partida.
     <Name>Rules_12</Name>
     <Description>## سير الجولة
 
-### 1.       الساحب
+### 1. الساحب
 
 يسحب الساحب بطاقة سيناريو من بين الرزمتين المتاحتين ويقرأها بصوت عالٍ، باستثناء الجملة الأخيرة المكتوبة بالخط المائل في أسفل البطاقة.
 
 
-### 2.       سباق السرعة
+### 2. سباق السرعة
 
 جار الساحب على اليسار هو المغالِط.
 يُضبط مؤقّت على 3 دقائق.
@@ -2273,7 +2273,7 @@ El primer jugador que llegue a 20 puntos gana la partida.
 يبدأ بسحب بطاقات الحجج المغلوطة. ولكل بطاقة، عليه أن يقدّم حجةً تُجسّد البطاقة لتنفيذ السيناريو. فإذا نجح في ذلك، فاز بالبطاقة؛ وإلا فبوسعه أيضًا أن يمرّ، بحدّ أقصى 3 جكرات في كل جولة، ثم يسحب البطاقة التالية.
 
 
-### 3.       نهاية الجولة
+### 3. نهاية الجولة
 
 تنتهي الجولة عند انقضاء الوقت المحدد، ويحصل المغالِط على عدد البطاقات التي كسبها في هذه الجولة كنقاط. ثم يصبح هو الساحب في الجولة التالية.
 
@@ -2295,12 +2295,12 @@ El primer jugador que llegue a 20 puntos gana la partida.
     <Name>Rules_12</Name>
     <Description>## روند دور
 
-### 1.       کارت‌کش
+### 1. کارت‌کش
 
 کارت‌کش از میان دو دستهٔ موجود، یک کارت سناریو برمی‌دارد و آن را با صدای بلند می‌خواند، به‌جز آخرین جملهٔ ایتالیک در پایین کارت.
 
 
-### 2.       مسابقهٔ سرعت
+### 2. مسابقهٔ سرعت
 
 بازیکنِ سمتِ چپِ کارت‌کش، چرب‌زبان است.
 یک زمان‌سنج ۳ دقیقه‌ای آماده می‌شود.
@@ -2308,7 +2308,7 @@ El primer jugador que llegue a 20 puntos gana la partida.
 او شروع به کشیدن کارت‌های استدلالِ مغالطه‌آمیز می‌کند. برای هر کارت، باید استدلالی ارائه کند که آن کارت را برای اجرای سناریو به‌خوبی نشان دهد. اگر موفق شود، آن کارت را می‌برد؛ در غیر این صورت، می‌تواند در هر دور حداکثر ۳ بار از جوکر استفاده کند، نوبت آن کارت را رد کند و کارت بعدی را بردارد.
 
 
-### 3.       پایان دور
+### 3. پایان دور
 
 دور با پایان زمانِ تعیین‌شده متوقف می‌شود، و چرب‌زبان به تعداد کارت‌هایی که در آن دور برده است امتیاز می‌گیرد. او در دور بعدی کارت‌کش می‌شود.
 
@@ -2330,12 +2330,12 @@ El primer jugador que llegue a 20 puntos gana la partida.
     <Name>Rules_12</Name>
     <Description>## 回合流程
 
-### 1.       抽牌者
+### 1. 抽牌者
 
 抽牌者从两叠可用的牌堆中抽取一张情景卡，并大声读出，除去卡片底部斜体字的最后一句。
 
 
-### 2.       速度比拼
+### 2. 速度比拼
 
 抽牌者左边的玩家是诡辩者。
 准备一个3分钟计时器。
@@ -2343,7 +2343,7 @@ El primer jugador que llegue a 20 puntos gana la partida.
 他开始抽取“论证谬误”卡。每抽到一张卡，他都必须提出一个能体现该卡内容、并使情景成立的论证。如果成功，他就赢得这张卡；否则，他也可以选择跳过，每轮最多可使用3次跳过，然后继续抽下一张。
 
 
-### 3.       回合结束
+### 3. 回合结束
 
 回合在规定时间结束后停止。诡辩者获得本轮赢得的卡牌数量作为分数。下一回合，他成为抽牌者。
 
@@ -2394,7 +2394,7 @@ The first drawer is the player who lied most recently.</Description>
     <Name>Rules_13</Name>
     <Description>## La parlote coinchée
 
-*Règles du jeu : 4 joueurs*
+*Règles du jeu : 4 joueurs*
 
 ## Matériel
 
@@ -2635,7 +2635,7 @@ En commençant par le voisin de gauche du piocheur, les joueurs choisissent ou n
 
 La mise aux enchères des atouts commence à 80, puis les enchères montent de 10 en 10.
 
-À tout moment, l’un des deux membres d’une équipe peut dire « je coinche » pour mettre fin aux enchères et doubler l’enjeu de la manche.
+À tout moment, l’un des deux membres d’une équipe peut dire « je coinche » pour mettre fin aux enchères et doubler l’enjeu de la manche.
 
 Quand plus personne ne surenchérit, les deux couleurs d’atout sont désignées pour la manche et la phase de jeu peut commencer.</Description>
     <Example />
@@ -2689,12 +2689,12 @@ Quando ninguém mais dá um lance maior, os dois naipes de trunfo ficam designad
     <Name>Rules_14</Name>
     <Description>## Inicio de la ronda
 
-### 1.       El robador
+### 1. El robador
 
 El robador saca una carta de escenario de entre los dos mazos disponibles y la lee en voz alta, con excepción de la última frase en cursiva situada al pie de la carta.
 Después baraja y reparte las 28 cartas de argumentos falaces entre los 4 jugadores.
 
-### 2.       La subasta de triunfo
+### 2. La subasta de triunfo
 
 Empezando por el vecino de la izquierda del robador, los jugadores deciden si pujan o no para designar los 2 colores de triunfo de la ronda. Las cartas de triunfo permiten ganar frente a otros tipos de cartas, y además valen más puntos en el recuento de la ronda.
 La puja inicial de triunfo es de 80 y las pujas suben de 10 en 10. 
@@ -2711,12 +2711,12 @@ Cuando nadie puja más, se designan los dos colores de triunfo para la ronda y p
     <Name>Rules_14</Name>
     <Description>## بداية الجولة
 
-### 1.       الساحب
+### 1. الساحب
 
 يسحب الساحب بطاقة سيناريو من بين رزمتي السحب المتاحتين ويقرأها بصوت عالٍ، باستثناء الجملة الأخيرة المكتوبة بالخط المائل في أسفل البطاقة.
 ثم يخلط بطاقات الحجج المغلوطة الـ28 ويوزّعها على اللاعبين الأربعة.
 
-### 2.       مزايدة الحكم
+### 2. مزايدة الحكم
 
 بدءًا من اللاعب الجالس على يسار الساحب، يختار اللاعبون ما إذا كانوا سيزايدون أم لا لتحديد لونَي الحكم في هذه الجولة. تتيح بطاقات الحكم التفوق على أنواع أخرى من البطاقات، كما تكون قيمتها أكبر عند احتساب نقاط الجولة.
 تبدأ مزايدة الحكم عند 80، وتزداد المزايدات بمقدار 10 في كل مرة. 
@@ -2733,12 +2733,12 @@ Cuando nadie puja más, se designan los dos colores de triunfo para la ronda y p
     <Name>Rules_14</Name>
     <Description>## آغاز دور
 
-### 1.       کارت‌کش
+### 1. کارت‌کش
 
 کارت‌کش یک کارتِ سناریو از میان دو دستهٔ کارتِ موجود می‌کشد و آن را با صدای بلند می‌خواند، به‌جز آخرین جملهٔ ایتالیک در پایین کارت.
 سپس ۲۸ کارتِ استدلالِ مغالطه‌آمیز را بر می‌زند و بین ۴ بازیکن توزیع می‌کند.
 
-### 2.       مزایدهٔ اَتو
+### 2. مزایدهٔ اَتو
 
 با شروع از همسایهٔ سمت چپِ کارت‌کش، بازیکنان می‌توانند برای تعیین ۲ رنگِ اَتوِ این دور، مزایده را ادامه دهند یا نه. کارت‌های اَتو می‌توانند بر انواع دیگر کارت‌ها غلبه کنند و همچنین در شمارش امتیازِ دور، ارزش بیشتری دارند.
 حداقل پیشنهاد برای مزایدهٔ اَتو ۸۰ است و پیشنهادها هر بار ۱۰ تا ۱۰ بالا می‌رود. 
@@ -2755,12 +2755,12 @@ Cuando nadie puja más, se designan los dos colores de triunfo para la ronda y p
     <Name>Rules_14</Name>
     <Description>## 回合开始
 
-### 1.       抽牌者
+### 1. 抽牌者
 
 抽牌者从可用的两叠场景牌中抽取一张场景牌，并大声读出，但不读卡牌底部斜体的最后一句话。
 然后他将 28 张谬误论证卡洗匀，并发给 4 名玩家。
 
-### 2.       王牌叫价
+### 2. 王牌叫价
 
 从抽牌者左手边的玩家开始，玩家选择是否继续加价，以确定本回合的 2 种王牌颜色。王牌卡可以战胜其他类型的卡牌，并且在本回合计分时也价值更高。
 王牌叫价从 80 开始，每次加价增加 10。 
@@ -2983,7 +2983,7 @@ Gana el primer equipo que supera los 1000 puntos.</Description>
     <Guid>4afd1b7f-7503-f8ce-ec09-24d090345b83</Guid>
     <Language>ar-SA</Language>
     <Name>Rules_15</Name>
-    <Description>### 3.       أدوار اللعب
+    <Description>### 3. أدوار اللعب
 
 على مدى 7 أدوار متتالية، يواجه كل لاعب السيناريو ببطاقة واحدة من بطاقات الحجج المغلوطة.
 وبدءًا من اللاعب الجالس على يسار الساحب، يجب على كل لاعب أن يقدّم بطاقة وأن يعرض حجةً توضيحية تستجيب لتوجيه السيناريو. 
@@ -3000,7 +3000,7 @@ Gana el primer equipo que supera los 1000 puntos.</Description>
 
   
 
-### 4.       احتساب نتيجة الجولة
+### 4. احتساب نتيجة الجولة
 
 تنتهي الجولة عندما تُلعب جميع اللَّفات.
 
@@ -3023,7 +3023,7 @@ Gana el primer equipo que supera los 1000 puntos.</Description>
     <Guid>4afd1b7f-7503-f8ce-ec09-24d090345b83</Guid>
     <Language>fa-IR</Language>
     <Name>Rules_15</Name>
-    <Description>### 3.       نوبت‌های بازی
+    <Description>### 3. نوبت‌های بازی
 
 در طول ۷ نوبتِ پیاپی، هر بازیکن ۱ کارتِ استدلالِ مغالطه‌آمیز را در برابر سناریو قرار می‌دهد.
 با شروع از همسایهٔ سمت چپِ کارت‌کش، هر بازیکن باید یک کارت پیشنهاد کند و یک استدلالِ مثالی بازی کند که به دستورِ سناریو پاسخ می‌دهد. 
@@ -3040,7 +3040,7 @@ Gana el primer equipo que supera los 1000 puntos.</Description>
 
   
 
-### 4.       شمارش امتیاز دور
+### 4. شمارش امتیاز دور
 
 دور وقتی تمام می‌شود که همهٔ دست‌ها بازی شده باشند.
 
@@ -3063,7 +3063,7 @@ Gana el primer equipo que supera los 1000 puntos.</Description>
     <Guid>4afd1b7f-7503-f8ce-ec09-24d090345b83</Guid>
     <Language>zh-CN</Language>
     <Name>Rules_15</Name>
-    <Description>### 3.       出牌回合
+    <Description>### 3. 出牌回合
 
 在连续 7 个出牌回合中，玩家将各自用 1 张谬误论证卡来应对该场景。
 从抽牌者左手边的玩家开始，每位玩家必须出一张牌，并提出一个符合场景要求的示例性论证。 
@@ -3080,7 +3080,7 @@ Gana el primer equipo que supera los 1000 puntos.</Description>
 
   
 
-### 4.       牌局计分
+### 4. 牌局计分
 
 当所有墩都已打完时，本局结束。
 
