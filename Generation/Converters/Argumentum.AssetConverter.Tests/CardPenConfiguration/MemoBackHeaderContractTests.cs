@@ -24,7 +24,8 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 	/// départage : la règle de l'accroche (.header .subtitle, deux classes) est plus spécifique que la règle
 	/// d'écriture (.argu-lang-ar, une classe) — sans !important, c'est la police de l'accroche qui s'applique ;
 	/// et une règle d'écriture en !important l'emporte sur toute règle normale, y compris celle du titre : le
-	/// titre garde donc DINPro, la police de marque, par une règle elle aussi en !important ;</item>
+	/// titre garde donc sa propre police, par une règle elle aussi en !important. Le nom de cette police n'est
+	/// pas épinglé : #1485 remplace les polices de marque ;</item>
 	/// <item><b>une déclaration écrite avec d'autres espaces</b> : le gabarit écrit « align-items:center » et
 	/// « text-align:center ». Une lecture littérale ne voit pas la première et fait rougir la seconde sur un
 	/// simple reformatage. La lecture passe donc par <see cref="Declaration"/>, insensible aux espaces ;</item>
@@ -147,8 +148,10 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 			Declaration(Declarations(css, ".header .subtitle"), "font-family").Should().NotContain("!important",
 				"entre deux déclarations en !important, la spécificité tranche : la règle de l'accroche l'emporterait sur la règle d'écriture.");
 			var titre = Declaration(Declarations(css, $".argu-lang-{lang} .header .title"), "font-family");
-			titre.Should().Contain("DINPro",
-				"le titre garde la police de marque (ARGUMENTUM) : c'est le seul texte que l'on ne traduit pas.");
+			titre.Should().NotBeEmpty(
+				"le titre garde sa propre police (ARGUMENTUM est le seul texte que l'on ne traduit pas) : sans règle propre, c'est la règle d'écriture qui s'applique.");
+			titre.Should().NotContain(police,
+				"le titre ne doit pas être rendu dans la police de l'écriture : c'est l'accroche qui est traduite.");
 			titre.Should().Contain("!important",
 				"la règle d'écriture (.argu-lang-xx *) est en !important : une règle de titre normale perdrait, quelle que soit sa spécificité.");
 		}
