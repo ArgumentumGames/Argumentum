@@ -27,6 +27,14 @@ cas de valeur interpolee est l'UrlKey fr, dans le lot de LECTURE de `etat_des_li
 elle est refusee par `_RE_URLKEY` des son chargement (`charger_registre`), et `--guid` /
 `--source-guid` par `_RE_GUID`, avant toute connexion (revue web2 du 2026-12-14, #2602).
 
+AVANT tout processus fils, chaque etape de l'ecrivain est verifiee dans Python (P24-168) : une
+etape qui ouvre par SELECT passe la garde des lectures ; une etape d'ecriture n'emploie, hors de
+ses chaines et de ses variables, que le vocabulaire des deux lots ecrits par l'outil
+(`_VOCABULAIRE_ECRITURE`), chacune de ses variables y est declaree ou liee par parametre,
+`INTO` suit `INSERT` seul, aucun `DELETE` sans `WHERE` hors parentheses ; `mode` vaut
+`rollback` ou `commit`, rien d'autre. Ce que cette garde ne lit pas : le sens d'un lot ecrit
+avec ce vocabulaire.
+
 CE QUE CET OUTIL NE PROUVE PAS : la semantique 2sxc des lignes (un nom de colonne
 n'est pas un comportement) ; le rendu servi (releve HTTP a part) ; qu'une creation par
 l'interface ecrive les memes lignes.
@@ -81,6 +89,40 @@ _VOCABULAIRE = frozenset((
 # en `1` puis `INTO`, la garde le lit d'une piece et le refuse.
 _RE_JETON = re.compile(r"(?P<vide> +)|(?P<chaine>'(?:[^']|'')*')|(?P<signe>[(),.;=*])"
                        r"|(?P<mot>[0-9A-Za-z_@#$]+)")
+# Les SEULS mots que porte un lot d'ECRITURE hors de ses chaines et de ses variables : ceux des
+# deux lots que l'outil ecrit lui-meme (`lot_creation`, `lot_retour_arriere`), et rien d'autre
+# (P24-168 : le filtre des etapes ne lisait que le premier mot). L'auto-test compare cet ensemble
+# aux deux lots reels : un mot en plus ou en moins rougit. Les variables (`@eid`, `@v0`...) n'en
+# sont pas : l'une d'elles doit etre declaree par un `DECLARE` du lot ou liee par parametre.
+# `@@ROWCOUNT` y est comme variable systeme nommee : une autre est refusee.
+_VOCABULAIRE_ECRITURE = frozenset((
+    # T-SQL
+    "AND AS BEGIN CAST DECLARE DELETE END EXISTS FROM IF IN INSERT INT INTO IS NOT NULL OR "
+    "SCOPE_IDENTITY SELECT SET THROW VALUES WHERE "
+    # systeme
+    "@@ROWCOUNT "
+    # tables
+    "TSDYNDATACONTENTTYPE TSDYNDATAENTITY TSDYNDATAHISTORY TSDYNDATARELATIONSHIP "
+    "TSDYNDATATRANSACTION TSDYNDATAVALUE TSDYNDATAVALUEDIMENSION "
+    # colonnes
+    "APPID ATTRIBUTEID CHILDENTITYID CONTENTTYPEID DIMENSIONID ENTITYGUID ENTITYID ISPUBLISHED "
+    "NAME OWNER PARENTENTITYID READONLY SORTORDER SOURCEID TARGETTYPEID TIMESTAMP TRANSACTIONID "
+    "TRANSCREATEDID TRANSMODIFIEDID USER VALUE VALUEID VERSION "
+    # alias des comptes rendus par le lot de retour arriere
+    "DIMENSIONS ENTITES RELATIONS TRANSACTIONS VALEURS").split())
+# Les mots par lesquels une instruction de ces deux lots commence, ni plus ni moins (epingle par
+# l'auto-test sur les deux lots reels).
+_TETES_ECRITURE = frozenset("DECLARE INSERT SET IF SELECT DELETE END".split())
+# Le filtre des etapes d'ecriture accepte ces QUATRE mots en tete d'etape, et aucun autre.
+# L'auto-test relit le motif compile et le compare a cette liste (P24-168).
+_MOTS_TETE_ETAPE = ("INSERT", "SELECT", "DELETE", "DECLARE")
+_RE_TETE_ETAPE = re.compile(r"(?is)^\s*(" + "|".join(_MOTS_TETE_ETAPE) + r")\b")
+# Un jeton d'ecriture : espace ou fin de ligne (les deux seuls blancs des deux lots), chaine
+# `'...'` (`''` double compris), un des 9 signes des deux lots (`<>` lu d'une piece), ou un MOT.
+# Les signes et les blancs sont epingles par l'auto-test comme les mots (P24-168) : un point,
+# une etoile, un signe d'operation ne font pas partie des deux lots et sont refuses.
+_RE_JETON_ECRITURE = re.compile(r"(?P<vide> +|\n)|(?P<chaine>'(?:[^']|'')*')"
+                                r"|(?P<signe><>|[(),;=\[\]])|(?P<mot>[0-9A-Za-z_@#$]+)")
 
 # ------------------------------------------------------------------ harnais PowerShell
 # Un lecteur : N SELECT, UNE transaction READ UNCOMMITTED, TOUJOURS annulee.
@@ -252,14 +294,122 @@ def run_select(cs, sql):
         return data["results"]
 
 
-def run_ecriture(cs, mode, steps):
-    """Joue les etapes dans UNE transaction ; `mode` = rollback | commit."""
+def tete_etape(sql):
+    """Le mot par lequel une etape d'ecriture commence, s'il est l'un des quatre que le filtre
+    accepte (`_MOTS_TETE_ETAPE`), en majuscules ; `None` sinon. Le mot doit ouvrir l'etape (des
+    blancs exceptes) et finir a une frontiere de mot : ni `INSERTION`, ni `xINSERT`."""
+    m = _RE_TETE_ETAPE.match(sql)
+    return m.group(1).upper() if m else None
+
+
+def verifie_ecriture_seule(sql, params):
+    """Refus AVANT la base : hors de ses chaines et de ses variables, un lot d'ecriture n'emploie
+    que ce que portent les deux lots que l'outil ecrit lui-meme. Lecture de GAUCHE A DROITE, un
+    jeton apres l'autre ; est refuse : un caractere hors de ces deux lots (tabulation, retour
+    chariot, commentaire, guillemet double, `*`, `.`...) ; un mot hors de
+    `_VOCABULAIRE_ECRITURE` (`UPDATE`, `DROP`, `EXEC`...) ; `INTO` ailleurs que juste apres
+    `INSERT` ; une variable qui n'est ni liee par `params` ni declaree avant son emploi, a casse
+    identique (la declare un `DECLARE` de son instruction, ou une de ses virgules hors
+    parentheses : `DECLARE @a int = @b` n'en declare qu'une) ; une variable systeme autre que
+    `@@ROWCOUNT` ; une instruction vide, ou qui n'ouvre pas par un des mots des deux lots ; un
+    `DELETE` qu'aucun `WHERE` hors parentheses ne suit avant la fin de son instruction
+    (P24-168) ; des parentheses non equilibrees."""
+    def refus(raison):
+        raise SystemExit(raison)
+
+    liees, declarees = set(params), set()
+    # `tete` : premier mot de l'instruction en cours ; `precedent` : dernier mot lu ; un signe
+    # ou une chaine l'efface ; `delete_ouvert` : un DELETE attend son WHERE hors parentheses
+    tete, precedent, apres_virgule, delete_ouvert = None, None, False, False
+    profondeur, instructions = 0, 0
+
+    def cloture():
+        nonlocal tete, precedent, apres_virgule, delete_ouvert, instructions
+        if tete is None:
+            refus("instruction sans mot dans un lot d'ecriture")
+        if delete_ouvert:
+            refus("DELETE sans WHERE hors parentheses dans un lot d'ecriture")
+        instructions += 1
+        tete, precedent, apres_virgule, delete_ouvert = None, None, False, False
+
+    pos = 0
+    while pos < len(sql):
+        m = _RE_JETON_ECRITURE.match(sql, pos)
+        if m is None:
+            refus("caractere hors des deux lots d'ecriture: %r" % sql[pos])
+        pos = m.end()
+        if m.group("vide"):
+            continue
+        if m.group("signe") == ";":
+            cloture()
+            continue
+        mot = m.group("mot")
+        if not mot:  # une chaine ou un signe : ce qui suit n'est ni `INSERT INTO`, ni une declaration
+            signe = m.group("signe")
+            profondeur += (signe == "(") - (signe == ")")
+            precedent, apres_virgule = None, signe == ","
+            continue
+        maj = mot.upper()
+        if mot.startswith("@@"):
+            if maj not in _VOCABULAIRE_ECRITURE:
+                refus("variable systeme hors des deux lots d'ecriture: %s" % mot)
+        elif mot.startswith("@"):
+            if tete == "DECLARE" and profondeur == 0 and (precedent == "DECLARE" or apres_virgule):
+                declarees.add(mot)
+            elif mot not in declarees and mot not in liees:
+                refus("variable ni declaree ni liee par parametre: %s" % mot)
+        elif not mot.isdigit() and maj not in _VOCABULAIRE_ECRITURE:
+            refus("mot hors des deux lots d'ecriture: %s" % mot)
+        if maj == "INTO" and precedent != "INSERT":
+            refus("INTO ailleurs que juste apres INSERT")
+        if tete is None:
+            tete = maj
+            if maj not in _TETES_ECRITURE:
+                refus("instruction qui n'ouvre pas par un des mots des deux lots d'ecriture: %s" % mot)
+        if maj == "DELETE":
+            delete_ouvert = True
+        elif maj == "WHERE" and profondeur == 0:
+            delete_ouvert = False
+        precedent, apres_virgule = maj, False
+    if tete is not None:  # derniere instruction non fermee par `;`
+        cloture()
+    if profondeur != 0:  # une fermante de trop fait descendre la profondeur sous zero
+        refus("parentheses non equilibrees dans un lot d'ecriture")
+    if instructions == 0:
+        refus("lot d'ecriture vide")
+
+
+def verifie_etapes_ecriture(steps):
+    """Refus AVANT tout processus fils, etape par etape (P24-168). Le premier mot decide la
+    garde : une etape qui ouvre par `SELECT` est une lecture de l'ecrivain (les six de
+    `lectures_controle`) et passe la garde des lectures, entiere ; une etape qui ouvre par
+    `INSERT`, `DELETE` ou `DECLARE` est un lot d'ecriture et son corps passe
+    `verifie_ecriture_seule`. Dans les deux cas, aucune valeur liee par parametre ne se
+    retrouve dans le SQL."""
     for s in steps:
-        if not re.match(r"(?is)^\s*(INSERT|SELECT|DELETE|DECLARE)\b", s["sql"]):
-            raise SystemExit("REFUS: etape d'ecriture inattendue: " + s["label"])
-        for v in (s.get("params") or {}).values():
-            if v is not None and len(str(v)) >= 4 and str(v) in s["sql"]:
+        params = s.get("params") or {}
+        sql = s["sql"]
+        tete = tete_etape(sql)
+        try:
+            if tete is None:
+                raise SystemExit("le premier mot n'est pas l'un des quatre acceptes")
+            if tete == "SELECT":
+                verifie_select_seuls(sql)
+            else:
+                verifie_ecriture_seule(sql, params)
+        except SystemExit as exc:
+            raise SystemExit("REFUS: etape d'ecriture inattendue (%s): %s"
+                             % (s["label"], str(exc).replace("REFUS: ", "", 1))) from None
+        for v in params.values():
+            if v is not None and len(str(v)) >= 4 and str(v) in sql:
                 raise SystemExit("REFUS: une valeur est interpolee dans le SQL (etape %s)" % s["label"])
+
+
+def run_ecriture(cs, mode, steps):
+    """Joue les etapes dans UNE transaction ; `mode` = rollback | commit, aucun autre mot."""
+    if mode not in ("rollback", "commit"):
+        raise SystemExit("REFUS: mode d'ecriture inattendu: %r" % mode)
+    verifie_etapes_ecriture(steps)
     plan = {"mode": mode, "steps": steps}
     with tempfile.TemporaryDirectory(prefix="p2397-ecr-") as tmp:
         plan_file = pathlib.Path(tmp) / "plan.json"
@@ -475,6 +625,28 @@ def lot_creation(plan):
     return "\n".join(lignes), params
 
 
+def lot_retour_arriere(eid, tx):
+    """Le lot de retour arriere : dimensions, valeurs, relation, entite, puis la transaction si
+    plus rien ne la reference. Deux entiers seulement y sont interpoles, lus dans la base et
+    convertis par `int()` ; les comptes sont rendus par le SELECT final. Rend le SQL."""
+    return (
+        "DECLARE @eid int = %d, @tx int = %s, @nd int, @nv int, @nr int, @ne int, @nt int;\n"
+        "IF EXISTS (SELECT 1 FROM TsDynDataHistory WHERE SourceId = @eid) "
+        "THROW 50001, 'historique present : retour arriere refuse', 1;\n"
+        "DELETE FROM TsDynDataValueDimension WHERE ValueId IN "
+        "(SELECT ValueId FROM TsDynDataValue WHERE EntityId = @eid); SET @nd = @@ROWCOUNT;\n"
+        "DELETE FROM TsDynDataValue WHERE EntityId = @eid; SET @nv = @@ROWCOUNT;\n"
+        "DELETE FROM TsDynDataRelationship WHERE ParentEntityId = @eid; SET @nr = @@ROWCOUNT;\n"
+        "DELETE FROM TsDynDataEntity WHERE EntityId = @eid; SET @ne = @@ROWCOUNT;\n"
+        "SET @nt = 0;\n"
+        "IF @tx IS NOT NULL AND NOT EXISTS (SELECT 1 FROM TsDynDataEntity WHERE "
+        "TransCreatedId = @tx OR TransModifiedId = @tx)\n"
+        "BEGIN DELETE FROM TsDynDataTransaction WHERE TransactionId = @tx; SET @nt = @@ROWCOUNT; END\n"
+        "SELECT @eid AS EntityId, @nd AS Dimensions, @nv AS Valeurs, @nr AS Relations, "
+        "@ne AS Entites, @nt AS Transactions;"
+    ) % (eid, tx if tx is not None else "NULL")
+
+
 def lectures_controle(plan):
     """Lectures de controle DANS la transaction, par GUID (jamais par identite locale)."""
     g = plan["guid"]
@@ -630,7 +802,8 @@ def selftest():
         if cond:
             ok += 1
         else:
-            print("ECHEC:", nom)
+            # la ligne source du controle : un rouge se lit sur ce qu'il verifie, pas sur sa forme
+            print("ECHEC: (ligne %d) %s" % (sys._getframe(1).f_lineno, nom))
 
     guid = "11111111-2222-4333-8444-555555555555"
     fixture = ("key,app_id,content_type,entity_guid,field,field_type,value_kind,"
@@ -992,10 +1165,22 @@ def selftest():
                 env_e = kw_ecr.get("env") or {}
                 plan_e = json.loads(pathlib.Path(env_e["W97_PLAN"]).read_text(encoding="utf-8"))
                 ecritures_vues.append(plan_e)
+                resultats_e = []
+                for s in plan_e["steps"]:
+                    entree_e = {"label": s["label"], "collect": s["collect"]}
+                    if s["collect"] == "rows":
+                        entree_e["rows"] = [{"EntityId": "12019", "TransactionId": "894",
+                                             "Dimensions": "21", "Valeurs": "32", "Relations": "1",
+                                             "Entites": "1", "Transactions": "1"}]
+                    else:
+                        # les lectures de controle de la repetition : l'attendu du plan a 32 valeurs
+                        entree_e["value"] = {
+                            "nb_valeurs": "32", "nb_dimensions": "21", "nb_relations": "1",
+                            "relecture_title_fr": "Title-fr", "relecture_title_en": "Title-en",
+                            "nb_historique": "0"}.get(s["label"])
+                    resultats_e.append(entree_e)
                 pathlib.Path(env_e["W97_OUT"]).write_text(json.dumps(
-                    {"ok": True, "mode": plan_e["mode"],
-                     "results": [{"label": s["label"], "collect": s["collect"], "value": None}
-                                 for s in plan_e["steps"]]}), encoding="utf-8")
+                    {"ok": True, "mode": plan_e["mode"], "results": resultats_e}), encoding="utf-8")
                 return subprocess.CompletedProcess(cmd, 0, "", "")
 
             def etape_ecriture(sql):
@@ -1020,21 +1205,36 @@ def selftest():
             vrai_run = subprocess.run
             try:
                 subprocess.run = run_ecriture_factice
-                for mot in ("INSERT", "SELECT", "DELETE", "DECLARE"):
-                    check("ecriture : %s accepte en tete d'etape" % mot, etape_acceptee("%s 1;" % mot))
-                for mot in ("insert", "select"):
+                # P24-168 : un corps qui passe la garde du corps pour chacun des quatre mots
+                # (`DELETE 1;` n'a plus de WHERE, une tabulation n'est plus un blanc accepte).
+                # Un mot de plus dans `_MOTS_TETE_ETAPE` est juge par les controles du filtre
+                # (epingle du motif, liste des mots refuses), pas ici : l'auto-test ne plante pas.
+                corps_de_tete = {"INSERT": "INSERT INTO TsDynDataValue (EntityId, AttributeId, Value) "
+                                           "VALUES (1, 2, 'x');",
+                                 "SELECT": "SELECT 1;",
+                                 "DELETE": "DELETE FROM TsDynDataValue WHERE EntityId = 1;",
+                                 "DECLARE": "DECLARE @vid int;"}
+                for mot in _MOTS_TETE_ETAPE:
+                    if mot in corps_de_tete:
+                        check("ecriture : %s accepte en tete d'etape" % mot, etape_acceptee(corps_de_tete[mot]))
+                for mot, sql in (("insert", "insert into TsDynDataValue (EntityId) VALUES (1);"),
+                                 ("select", "select 1;")):
                     check("ecriture : %s en minuscules accepte (mot-cle non sensible a la casse)" % mot,
-                          etape_acceptee("%s 1;" % mot))
-                check("ecriture : espaces et tabulation avant le mot-cle acceptes",
-                      etape_acceptee("  \tINSERT 1;"))
-                for mot in ("UPDATE", "MERGE", "DROP", "ALTER", "CREATE", "TRUNCATE", "EXEC",
-                            "EXECUTE", "GRANT", "REVOKE", "DENY", "BACKUP", "RESTORE", "REINDEX",
-                            "WAITFOR", "KILL", "SHUTDOWN", "DBCC", "WRITETEXT", "UPDATETEXT",
-                            "READTEXT", "USE", "RECONFIGURE", "CHECKPOINT", "RAISERROR", "THROW",
-                            "SET", "IF", "WHILE", "BEGIN", "COMMIT", "ROLLBACK", "SAVE", "GOTO",
-                            "RETURN", "OPEN", "CLOSE", "FETCH", "DEALLOCATE", "REVERT", "SETUSER",
-                            "BULK", "ENABLE", "DISABLE", "ADD", "SEND", "RECEIVE", "END", "MOVE",
-                            "GET", "WITH", "NEXT", "GO"):
+                          etape_acceptee(sql))
+                check("ecriture : espaces avant le mot-cle acceptes", etape_acceptee("  INSERT 1;"))
+                # les 53 mots du grain P24-162, et les quatre par lesquels ai-01 a fait survivre le
+                # filtre (c.8070393791), et trois passerelles vers une autre base
+                mots_refuses_en_tete = (
+                    "UPDATE MERGE DROP ALTER CREATE TRUNCATE EXEC EXECUTE GRANT REVOKE DENY BACKUP "
+                    "RESTORE REINDEX WAITFOR KILL SHUTDOWN DBCC WRITETEXT UPDATETEXT READTEXT USE "
+                    "RECONFIGURE CHECKPOINT RAISERROR THROW SET IF WHILE BEGIN COMMIT ROLLBACK SAVE "
+                    "GOTO RETURN OPEN CLOSE FETCH DEALLOCATE REVERT SETUSER BULK ENABLE DISABLE ADD "
+                    "SEND RECEIVE END MOVE GET WITH NEXT GO "
+                    "PRINT DUMP SP_EXECUTESQL XP_CMDSHELL OPENROWSET OPENQUERY OPENDATASOURCE").split()
+                check("auto-test : la liste des mots refuses en tete compte 60 mots, tous distincts, aucun des quatre acceptes",
+                      len(mots_refuses_en_tete) == len(set(mots_refuses_en_tete)) == 60
+                      and not set(mots_refuses_en_tete) & set(_MOTS_TETE_ETAPE))
+                for mot in mots_refuses_en_tete:
                     check("ecriture : %s refuse en tete d'etape" % mot, etape_refusee("%s 1;" % mot))
                 for etiquette, sql in (
                         ("mot colle a un suffixe (INSERTION)", "INSERTION 1;"),
@@ -1043,12 +1243,373 @@ def selftest():
                         ("lot vide", ""),
                         ("point-virgule en tete", "; INSERT 1;"),
                         ("commentaire en tete", "/* x */ INSERT 1;"),
-                        ("mot en minuscules refuse", "drop 1;")):
+                        ("mot en minuscules refuse", "drop 1;"),
+                        ("tabulation avant le mot-cle", "\tINSERT 1;"),
+                        ("espace insecable avant le mot-cle", "\xa0INSERT 1;")):
                     check("ecriture : refuse (%s)" % etiquette, etape_refusee(sql))
             finally:
                 subprocess.run = vrai_run
             check("ecriture : seules les 7 etapes acceptees atteignent le processus fils (temoin)",
                   len(ecritures_vues) == 7)
+            # --- grain P24-168 (#2471) : les six survivants et les cinq textes de corps de la
+            # contre-revue d'ai-01 sur #2732 (c.8070393791). (a) le filtre epingle a ses quatre
+            # mots ; (b) la garde d'interpolation temoinee des deux cotes de son seuil ; (c) le
+            # corps des deux lots d'ecriture epingle au leur, ni plus ni moins ; (d) `mode` refuse
+            # s'il n'est ni rollback ni commit. Meme enfant factice : un refus tombe avant lui.
+            def texte_refus(fn):
+                try:
+                    fn()
+                except SystemExit as exc:
+                    return str(exc)
+                return None
+
+            def sans_fils(fn):
+                n_avant = len(ecritures_vues)
+                return texte_refus(fn) is not None and len(ecritures_vues) == n_avant
+
+            def atteint_le_fils(fn):
+                n_avant = len(ecritures_vues)
+                return texte_refus(fn) is None and len(ecritures_vues) == n_avant + 1
+
+            def etape_avec(sql, params=None):
+                return run_ecriture("cs-factice", "rollback", [
+                    {"label": "t", "collect": "scalar", "sql": sql, "params": params or {}}])
+
+            def jouer(mode, etiquette_lot, sql, params):
+                return run_ecriture("cs-factice", mode, [
+                    {"label": etiquette_lot, "collect": "rows", "sql": sql, "params": params}])
+
+            # (a) le filtre, seul : ses quatre mots, et aucun autre
+            motif_tete = re.fullmatch(r"\(\?is\)\^\\s\*\(([^)]*)\)\\b", _RE_TETE_ETAPE.pattern)
+            check("filtre d'ecriture : le motif accepte exactement INSERT SELECT DELETE DECLARE, ni un de plus",
+                  motif_tete is not None
+                  and motif_tete.group(1).split("|") == list(_MOTS_TETE_ETAPE)
+                  == ["INSERT", "SELECT", "DELETE", "DECLARE"])
+            for mot in _MOTS_TETE_ETAPE:
+                check("filtre d'ecriture : %s accepte en tete d'etape" % mot,
+                      tete_etape("%s 1;" % mot) == mot)
+            check("filtre d'ecriture : minuscules, espaces, tabulation et fin de ligne avant le mot acceptes",
+                  tete_etape(" \t\ninsert 1;") == "INSERT")
+            for mot in mots_refuses_en_tete:
+                check("filtre d'ecriture : %s refuse en tete d'etape" % mot,
+                      tete_etape("%s 1;" % mot) is None)
+            for etiquette, sql in (
+                    ("suffixe colle (INSERTION)", "INSERTION 1;"),
+                    ("suffixe colle (SELECTED)", "SELECTED 1;"),
+                    ("suffixe colle (DECLARED)", "DECLARED 1;"),
+                    ("suffixe colle (DELETED)", "DELETED 1;"),
+                    ("prefixe colle (xINSERT)", "xINSERT 1;"),
+                    ("prefixe colle (reINSERT)", "reINSERT 1;"),
+                    ("lot vide", ""),
+                    ("blancs seuls", " \t\n"),
+                    ("point-virgule en tete", "; INSERT 1;"),
+                    ("parenthese en tete", "(INSERT 1);"),
+                    ("commentaire de bloc en tete", "/* x */ INSERT 1;"),
+                    ("commentaire de ligne en tete", "-- x\nINSERT 1;"),
+                    ("BOM en tete", "\ufeffINSERT 1;"),
+                    ("chaine en tete", "'INSERT'")):
+                check("filtre d'ecriture : refuse (%s)" % etiquette, tete_etape(sql) is None)
+            fn_tete = fonction("tete_etape")
+            check("filtre d'ecriture : tete_etape lit le motif compile et n'en compile aucun autre",
+                  fn_tete is not None
+                  and any(isinstance(n, ast.Name) and n.id == "_RE_TETE_ETAPE" for n in ast.walk(fn_tete))
+                  and not any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                              and n.func.attr == "compile" for n in ast.walk(fn_tete)))
+            sql_crea, params_crea = lot_creation(plan)
+            sql_retour = lot_retour_arriere(12019, 894)
+            corps_delete = "DELETE FROM TsDynDataValue WHERE EntityId = 1;"
+            corps_insert = "INSERT INTO TsDynDataValue (EntityId, AttributeId, Value) VALUES (1, 2, 'x')"
+            vrai_run = subprocess.run
+            try:
+                subprocess.run = run_ecriture_factice
+                # (b) la garde d'interpolation : une valeur liee qui se retrouve dans le SQL
+                for etiquette, valeur in (("4 caracteres, au seuil", "abcd"),
+                                          ("10 caracteres", "0123456789")):
+                    n_avant = len(ecritures_vues)
+                    texte = texte_refus(lambda v=valeur: etape_avec(
+                        "DELETE FROM TsDynDataValue WHERE Value = '%s';" % v, {"@v": v}))
+                    check("interpolation : une valeur de %s ecrite dans le SQL est refusee par la garde, "
+                          "sans fils" % etiquette,
+                          texte is not None and "interpolee" in texte
+                          and len(ecritures_vues) == n_avant)
+                check("interpolation : temoin, la meme etape avec 3 caracteres atteint le fils (sous le seuil)",
+                      atteint_le_fils(lambda: etape_avec(
+                          "DELETE FROM TsDynDataValue WHERE Value = 'abc';", {"@v": "abc"})))
+                check("interpolation : temoin, la valeur de 4 caracteres liee par parametre atteint le fils",
+                      atteint_le_fils(lambda: etape_avec(
+                          "DELETE FROM TsDynDataValue WHERE Value = @v;", {"@v": "abcd"})))
+                check("interpolation : temoin, un nombre court et une valeur nulle lies atteignent le fils",
+                      atteint_le_fils(lambda: etape_avec(corps_delete, {"@app": 52, "@nul": None})))
+                # (c) le corps des deux lots d'ecriture : ce qu'ils portent, ni plus ni moins
+                check("ecriture : le lot de creation reel et ses valeurs liees atteignent le fils",
+                      atteint_le_fils(lambda: jouer("rollback", "creation", sql_crea, params_crea))
+                      and ecritures_vues[-1]["steps"][0]["sql"] == sql_crea)
+                for etiquette, mode, sql in (
+                        ("avec sa transaction, en commit", "commit", sql_retour),
+                        ("sans transaction, en commit", "commit", lot_retour_arriere(12019, None)),
+                        ("en rollback", "rollback", sql_retour)):
+                    check("ecriture : le lot de retour arriere reel atteint le fils (%s)" % etiquette,
+                          atteint_le_fils(lambda m=mode, s=sql: jouer(m, "retour-arriere", s, {}))
+                          and ecritures_vues[-1]["mode"] == mode)
+                check("ecriture : les 6 lectures de controle de l'ecrivain atteignent le fils",
+                      atteint_le_fils(lambda: run_ecriture("cs-factice", "rollback",
+                                                           lectures_controle(plan)))
+                      and len(ecritures_vues[-1]["steps"]) == 6)
+                # les cinq textes de corps d'ai-01, puis une paire refus / temoin par regle : le
+                # temoin est le meme texte sans l'element refuse, et il atteint le fils
+                for etiquette, texte, temoin in (
+                        ("un DECLARE suivi de SQL dynamique",
+                         "DECLARE @s nvarchar(4000); SET @s = 'DROP TABLE TsDynDataValue'; EXEC (@s);",
+                         "DECLARE @vid int; SET @vid = 1;"),
+                        ("SELECT 1; DROP TABLE t;", "SELECT 1; DROP TABLE t;", "SELECT 1; SELECT 2;"),
+                        ("SELECT * INTO une table",
+                         "SELECT * INTO TsDynDataEntity FROM TsDynDataEntity;",
+                         "SELECT EntityId FROM TsDynDataEntity;"),
+                        ("INSERT puis UPDATE sans point-virgule",
+                         corps_insert + " UPDATE TsDynDataValue SET Value = 'y'", corps_insert + ";"),
+                        ("un DELETE sans WHERE", "DELETE FROM TsDynDataValue;", corps_delete),
+                        ("INTO ailleurs que juste apres INSERT",
+                         corps_delete + " SELECT EntityId INTO TsDynDataEntity FROM TsDynDataEntity;",
+                         corps_delete + " SELECT EntityId FROM TsDynDataEntity;"),
+                        ("un DELETE sans WHERE derriere un point-virgule",
+                         "DECLARE @vid int; DELETE FROM TsDynDataValue;",
+                         "DECLARE @vid int; DELETE FROM TsDynDataValue WHERE EntityId = 1;"),
+                        # apres IF, BEGIN ou END, un DELETE sans WHERE ne fait pas d'instruction a lui
+                        ("un DELETE sans WHERE derriere un IF",
+                         "DECLARE @vid int; IF 1 = 1 DELETE FROM TsDynDataValue;",
+                         "DECLARE @vid int; IF 1 = 1 DELETE FROM TsDynDataValue WHERE EntityId = 1;"),
+                        ("un DELETE sans WHERE dans un bloc BEGIN END",
+                         "DECLARE @vid int; IF 1 = 1 BEGIN DELETE FROM TsDynDataValue END",
+                         "DECLARE @vid int; IF 1 = 1 BEGIN DELETE FROM TsDynDataValue "
+                         "WHERE EntityId = 1 END"),
+                        ("un DELETE sans WHERE apres la fin d'un bloc, sans point-virgule",
+                         "DECLARE @vid int; IF 1 = 1 BEGIN SET @vid = 1 END DELETE FROM TsDynDataValue;",
+                         "DECLARE @vid int; IF 1 = 1 BEGIN SET @vid = 1 END "
+                         "DELETE FROM TsDynDataValue WHERE EntityId = 1;"),
+                        ("un DELETE dont le seul WHERE est entre parentheses",
+                         "DELETE FROM TsDynDataValue (WHERE EntityId = 1);", corps_delete),
+                        ("une parenthese non fermee",
+                         "DELETE FROM TsDynDataValue WHERE EntityId IN (SELECT 1;",
+                         "DELETE FROM TsDynDataValue WHERE EntityId IN (SELECT 1);"),
+                        ("UPDATE apres un point-virgule",
+                         corps_insert + "; UPDATE TsDynDataValue SET Value = 'y';", corps_insert + ";"),
+                        ("DROP apres un point-virgule", "DECLARE @vid int; DROP TABLE TsDynDataValue;",
+                         "DECLARE @vid int;"),
+                        ("EXEC apres un point-virgule", "DECLARE @vid int; EXEC ('SELECT 1');",
+                         "DECLARE @vid int;"),
+                        ("TRUNCATE apres un point-virgule",
+                         "DECLARE @vid int; TRUNCATE TABLE TsDynDataValue;", "DECLARE @vid int;"),
+                        ("PRINT dans le corps", corps_delete + " PRINT 1;", corps_delete),
+                        ("DUMP dans le corps", "DECLARE @vid int; DUMP DATABASE TsDynDataValue;",
+                         "DECLARE @vid int;"),
+                        ("SP_EXECUTESQL dans le corps", "DECLARE @vid int; SP_EXECUTESQL 'SELECT 1';",
+                         "DECLARE @vid int;"),
+                        ("XP_CMDSHELL dans le corps", "DECLARE @vid int; XP_CMDSHELL 'dir';",
+                         "DECLARE @vid int;"),
+                        ("un mot colle a un nombre (1UPDATE)", "DECLARE @vid int; SET @vid = 1UPDATE;",
+                         "DECLARE @vid int; SET @vid = 1;"),
+                        ("une variable non declaree",
+                         "INSERT INTO TsDynDataValue (EntityId, AttributeId, Value) VALUES (@eid, 1, 'x');",
+                         "INSERT INTO TsDynDataValue (EntityId, AttributeId, Value) VALUES (1, 2, 'x');"),
+                        ("une variable declaree d'une autre casse",
+                         "DECLARE @EID int; INSERT INTO TsDynDataValue (EntityId) VALUES (@eid);",
+                         "DECLARE @eid int; INSERT INTO TsDynDataValue (EntityId) VALUES (@eid);"),
+                        ("une variable declaree apres son emploi",
+                         "INSERT INTO TsDynDataValue (EntityId) VALUES (@eid); DECLARE @eid int;",
+                         "INSERT INTO TsDynDataValue (EntityId) VALUES (1); DECLARE @eid int;"),
+                        ("une variable employee a sa propre declaration",
+                         "DECLARE @vid int = @autre;", "DECLARE @vid int = 1;"),
+                        ("une variable employee par la declaration d'une autre variable",
+                         "DECLARE @vid int, @autre int = @tiers;",
+                         "DECLARE @vid int, @autre int; DELETE FROM TsDynDataValue WHERE EntityId = @autre;"),
+                        ("une variable systeme autre que @@ROWCOUNT",
+                         "DELETE FROM TsDynDataValue WHERE EntityId = @@VERSION;",
+                         "DECLARE @vid int; DELETE FROM TsDynDataValue WHERE EntityId = 1; "
+                         "SET @vid = @@ROWCOUNT;"),
+                        ("un arobase isole", "DELETE FROM TsDynDataValue WHERE EntityId = @;",
+                         "DECLARE @eid int; DELETE FROM TsDynDataValue WHERE EntityId = @eid;"),
+                        ("une instruction qui ouvre par VALUES", corps_delete + " VALUES (1);", corps_delete),
+                        ("une instruction qui ouvre par BEGIN", corps_delete + " BEGIN END", corps_delete),
+                        ("une instruction qui ouvre par un nom de table",
+                         corps_delete + " TsDynDataValue;", corps_delete),
+                        ("une instruction qui ouvre par un nombre", corps_delete + " 1;", corps_delete),
+                        ("une instruction qui ouvre par @@ROWCOUNT",
+                         corps_delete + " @@ROWCOUNT;", corps_delete),
+                        ("une instruction vide en tete", "; " + corps_delete, "  " + corps_delete),
+                        ("une instruction vide en fin", corps_delete + ";", corps_delete),
+                        ("un lot sans mot", " ", corps_delete)):
+                    check("ecriture : refuse (corps : %s), sans fils" % etiquette, etape_refusee(texte))
+                    check("ecriture : temoin (corps : %s) : sans l'element refuse, l'etape atteint le fils"
+                         % etiquette, etape_acceptee(temoin))
+                # un caractere que les deux lots ne portent pas : le lot temoin est `corps_delete`
+                for etiquette, texte in (
+                        ("une tabulation", corps_delete.replace(" WHERE", "\tWHERE")),
+                        ("un retour chariot", corps_delete.replace(" WHERE", "\rWHERE")),
+                        ("une espace insecable", "\xa0" + corps_delete),
+                        ("une lettre hors ASCII", corps_delete.replace("TsDynDataValue", "TsDynDataValu\u00e9")),
+                        ("un commentaire de bloc", "DELETE FROM TsDynDataValue /* x */ WHERE EntityId = 1;"),
+                        ("un commentaire de ligne", "DELETE FROM TsDynDataValue -- x\nWHERE EntityId = 1;"),
+                        ("des guillemets doubles", 'DELETE FROM "TsDynDataValue" WHERE EntityId = 1;'),
+                        ("une etoile", "DELETE FROM TsDynDataValue WHERE EntityId = 1 * 1;"),
+                        ("un point", "DELETE FROM TsDynDataValue WHERE v.EntityId = 1;"),
+                        ("un plus", "DELETE FROM TsDynDataValue WHERE EntityId = 1 + 1;"),
+                        ("un moins", "DELETE FROM TsDynDataValue WHERE EntityId = 1 - 1;"),
+                        ("une barre oblique", "DELETE FROM TsDynDataValue WHERE EntityId = 1 / 1;"),
+                        ("un pourcent", "DELETE FROM TsDynDataValue WHERE EntityId = 1 % 1;"),
+                        ("un inferieur isole", "DELETE FROM TsDynDataValue WHERE EntityId < 1;"),
+                        ("un superieur isole", "DELETE FROM TsDynDataValue WHERE EntityId > 1;"),
+                        ("une accolade", "DELETE FROM TsDynDataValue WHERE EntityId = {1};"),
+                        ("deux-points", "DELETE FROM TsDynDataValue WHERE EntityId = :1;"),
+                        ("un diese (table temporaire)", "DELETE FROM #t WHERE EntityId = 1;"),
+                        ("une chaine non fermee", "DELETE FROM TsDynDataValue WHERE Value = 'x;")):
+                    check("ecriture : refuse (corps : %s), sans fils" % etiquette, etape_refusee(texte))
+                # la garde du corps, appelee seule : dans `run_ecriture`, le filtre refuse avant
+                # elle une etape sans mot
+                check("ecriture : la garde du corps refuse seule un lot sans mot",
+                      "vide" in (texte_refus(lambda: verifie_ecriture_seule(" ", {})) or ""))
+                check("ecriture : la garde du corps accepte seule le corps de DELETE (temoin)",
+                      texte_refus(lambda: verifie_ecriture_seule(corps_delete, {})) is None)
+                # (d) `mode` : rollback ou commit, rien d'autre ; les deux atteignent le fils
+                for etiquette, mode in (("Commit, avec une majuscule", "Commit"),
+                                        ("COMMIT, en majuscules", "COMMIT"),
+                                        ("commit suivi d'une espace", "commit "),
+                                        ("une espace puis commit", " commit"),
+                                        ("une chaine vide", ""),
+                                        ("aucun mode", None)):
+                    check("ecriture : mode refuse (%s), sans fils" % etiquette,
+                          sans_fils(lambda m=mode: run_ecriture("cs-factice", m, [])))
+                for mode in ("commit", "rollback"):
+                    check("ecriture : mode %s atteint le processus fils (temoin)" % mode,
+                          atteint_le_fils(lambda m=mode: run_ecriture("cs-factice", m, []))
+                          and ecritures_vues[-1]["mode"] == mode)
+                # les deux chemins d'ecriture de `main`, de bout en bout, enfants factices
+                def run_factice_complet(cmd, **kw_c):
+                    if "W97_PLAN" in (kw_c.get("env") or {}):
+                        return run_ecriture_factice(cmd, **kw_c)
+                    return run_factice(cmd, **kw_c)
+
+                compteur_lu = [[{"n": "0"}] for _ in range(5)]
+                erreur_main, rc_applique = None, None
+                try:
+                    subprocess.run = run_factice_complet
+                    reponses[:] = [[list(r) for r in etat_lots],
+                                   [[{"EntityId": "12019", "TransCreatedId": "894"}]],
+                                   compteur_lu, compteur_lu]
+                    n_avant = len(ecritures_vues)
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        rc_applique = main(["retour-arriere", "--config", cfg.name, "--guid", guid,
+                                            "--registre", chemin, "--remplissage", "--appliquer"])
+                except SystemExit as exc:
+                    erreur_main = str(exc)
+                finally:
+                    subprocess.run = vrai_run
+                if erreur_main:
+                    print("  detail:", erreur_main)
+                check("retour-arriere --appliquer : le lot de lot_retour_arriere part en commit, "
+                      "atteint le fils, rc 0",
+                      erreur_main is None and rc_applique == 0 and len(ecritures_vues) == n_avant + 1
+                      and ecritures_vues[-1]["mode"] == "commit"
+                      and ecritures_vues[-1]["steps"] == [
+                          {"label": "retour-arriere", "collect": "rows", "sql": sql_retour, "params": {}}])
+                categorie_lue = [[{"EntityId": "11896", "EntityGuid": guid, "UrlKey": "evolution"}]]
+                for etiquette, drapeaux, deja, mode_attendu in (
+                        ("repetition, transaction annulee", [], "0", "rollback"),
+                        ("repetition --commit", ["--commit"], "1", "commit")):
+                    etat_final = [list(r) for r in etat_lots]
+                    etat_final[5] = [{"n": deja}]
+                    erreur_r, rc_r = None, None
+                    try:
+                        subprocess.run = run_factice_complet
+                        reponses[:] = [[list(r) for r in etat_lots], categorie_lue, compteur_lu,
+                                       compteur_lu, etat_final]
+                        n_avant = len(ecritures_vues)
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            rc_r = main(["repetition", "--config", cfg.name, "--guid", guid,
+                                         "--registre", chemin, "--remplissage"] + drapeaux)
+                    except SystemExit as exc:
+                        erreur_r = str(exc)
+                    finally:
+                        subprocess.run = vrai_run
+                    if erreur_r:
+                        print("  detail:", erreur_r)
+                    check("%s : les 7 etapes de l'ecrivain atteignent le fils, mode %s, rc 0"
+                          % (etiquette, mode_attendu),
+                          erreur_r is None and rc_r == 0 and len(ecritures_vues) == n_avant + 1
+                          and len(ecritures_vues[-1]["steps"]) == 7
+                          and ecritures_vues[-1]["mode"] == mode_attendu
+                          and ecritures_vues[-1]["steps"][0]["sql"] == sql_crea)
+            finally:
+                subprocess.run = vrai_run
+
+            def mots_du_lot(sql):
+                # les mots du lot hors de ses chaines, relus sans la garde (comme les 8 lots de lecture)
+                return [m for m in re.split(r"[^0-9A-Za-z_@#$]+", " ".join(sql.split("'")[::2])) if m]
+
+            def tetes_du_lot(sql):
+                tetes_lues = []
+                for instruction in re.sub(r"'(?:[^']|'')*'", "'x'", sql).split(";"):
+                    m = re.search(r"[A-Za-z_@#$][0-9A-Za-z_@#$]*", instruction)
+                    if m:
+                        tetes_lues.append(m.group(0).upper())
+                return tetes_lues
+
+            mots_reels_e = set()
+            for lot in (sql_crea, sql_retour, lot_retour_arriere(12019, None)):
+                mots_reels_e.update(m.upper() for m in mots_du_lot(lot) if not m.isdigit())
+            variables_reelles = {m for m in mots_reels_e if m.startswith("@") and not m.startswith("@@")}
+            check("ecriture : vocabulaire = les mots des deux lots d'ecriture reels, ni plus ni moins "
+                  "(les variables gerees a part)",
+                  len(variables_reelles) > 0
+                  and mots_reels_e - variables_reelles == set(_VOCABULAIRE_ECRITURE))
+            check("ecriture : les instructions des deux lots reels ouvrent par les mots de "
+                  "_TETES_ECRITURE, ni plus ni moins",
+                  set(tetes_du_lot(sql_crea)) | set(tetes_du_lot(sql_retour)) == set(_TETES_ECRITURE))
+            # l'alphabet du tokenizeur (signes, blancs) est epingle comme les mots : dans le lot,
+            # ce qui n'est ni une chaine, ni un mot, ni un blanc est un signe
+            signes_reels, blancs_reels = set(), set()
+            for lot in (sql_crea, sql_retour, lot_retour_arriere(12019, None)):
+                hors_chaines = " ".join(lot.split("'")[::2])
+                signes_reels.update(c for c in hors_chaines if not c.isalnum() and c not in "@_$# \n")
+                blancs_reels.update(c for c in hors_chaines if c.isspace())
+            classe_signes = re.search(r"\(\?P<signe>(.*?)\)\|\(\?P<mot>", _RE_JETON_ECRITURE.pattern)
+            classe_blancs = re.search(r"\(\?P<vide>(.*?)\)\|\(\?P<chaine>", _RE_JETON_ECRITURE.pattern)
+            check("ecriture : les signes admis sont ceux des deux lots reels, ni plus ni moins",
+                  classe_signes is not None and len(signes_reels) >= 8
+                  and set(classe_signes.group(1).replace("\\[", "[").replace("\\]", "]")) - {"|"}
+                  == signes_reels)
+            check("ecriture : les blancs admis sont l'espace et la fin de ligne, seuls blancs des "
+                  "deux lots reels",
+                  classe_blancs is not None and classe_blancs.group(1) == " +|\\n"
+                  and blancs_reels == {" ", "\n"})
+            source_168 = pathlib.Path(__file__).read_text(encoding="utf-8")
+            fn_ecr = fonction("run_ecriture")
+            # la docstring n'est pas une instruction
+            corps_ecr = [n for n in fn_ecr.body if not (
+                isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)
+                and isinstance(n.value.value, str))] if fn_ecr is not None else []
+            test_mode = corps_ecr[0].test if len(corps_ecr) > 0 and isinstance(corps_ecr[0], ast.If) else None
+            chaines_mode = [n.value for n in ast.walk(test_mode)
+                            if isinstance(n, ast.Constant) and isinstance(n.value, str)] if test_mode else []
+            check("ecriture : run_ecriture refuse un mode autre que rollback ou commit, en premier",
+                  chaines_mode == ["rollback", "commit"]
+                  and any(isinstance(n, ast.Name) and n.id == "mode" for n in ast.walk(test_mode)))
+            check("ecriture : la garde des etapes vient en second dans run_ecriture, avant tout processus fils",
+                  len(corps_ecr) > 1 and isinstance(corps_ecr[1], ast.Expr)
+                  and isinstance(corps_ecr[1].value, ast.Call)
+                  and nom_appele(corps_ecr[1].value) == "verifie_etapes_ecriture")
+            source_garde = ast.get_source_segment(source_168, fonction("verifie_etapes_ecriture")) or ""
+            appels_garde = [nom_appele(n) for n in ast.walk(fonction("verifie_etapes_ecriture"))
+                            if isinstance(n, ast.Call)]
+            check("ecriture : la garde d'interpolation vit dans la garde des etapes",
+                  "interpolee" in source_garde)
+            check("ecriture : une etape SELECT passe la garde des lectures, une autre la garde du corps",
+                  {"tete_etape", "verifie_select_seuls", "verifie_ecriture_seule"} <= set(appels_garde))
+            for nom in ("tete_etape", "verifie_ecriture_seule", "verifie_etapes_ecriture"):
+                check("%s n'atteint ni la base ni un processus fils" % nom,
+                      fonction(nom) is not None
+                      and "subprocess" not in (ast.get_source_segment(source_168, fonction(nom)) or "")
+                      and not atteint(fonction(nom), "run_select")
+                      and not atteint(fonction(nom), "run_ecriture"))
             # remarque 2 : le lecteur est PowerShell + PS_LECTEUR, jamais sqlcmd. Le SQL voyage par
             # un fichier, lu par ReadAllText et pose sur $cmd.CommandText : PowerShell n'evalue
             # `$(x)` que dans le texte du script, jamais dans un CommandText de SqlCommand.
@@ -1321,22 +1882,7 @@ def main(argv=None):
             raise SystemExit("entite absente: rien a defaire")
         eid = int(ent[0][0]["EntityId"])
         tx = int(ent[0][0]["TransCreatedId"]) if ent[0][0]["TransCreatedId"] else None
-        sql = (
-            "DECLARE @eid int = %d, @tx int = %s, @nd int, @nv int, @nr int, @ne int, @nt int;\n"
-            "IF EXISTS (SELECT 1 FROM TsDynDataHistory WHERE SourceId = @eid) "
-            "THROW 50001, 'historique present : retour arriere refuse', 1;\n"
-            "DELETE FROM TsDynDataValueDimension WHERE ValueId IN "
-            "(SELECT ValueId FROM TsDynDataValue WHERE EntityId = @eid); SET @nd = @@ROWCOUNT;\n"
-            "DELETE FROM TsDynDataValue WHERE EntityId = @eid; SET @nv = @@ROWCOUNT;\n"
-            "DELETE FROM TsDynDataRelationship WHERE ParentEntityId = @eid; SET @nr = @@ROWCOUNT;\n"
-            "DELETE FROM TsDynDataEntity WHERE EntityId = @eid; SET @ne = @@ROWCOUNT;\n"
-            "SET @nt = 0;\n"
-            "IF @tx IS NOT NULL AND NOT EXISTS (SELECT 1 FROM TsDynDataEntity WHERE "
-            "TransCreatedId = @tx OR TransModifiedId = @tx)\n"
-            "BEGIN DELETE FROM TsDynDataTransaction WHERE TransactionId = @tx; SET @nt = @@ROWCOUNT; END\n"
-            "SELECT @eid AS EntityId, @nd AS Dimensions, @nv AS Valeurs, @nr AS Relations, "
-            "@ne AS Entites, @nt AS Transactions;"
-        ) % (eid, tx if tx is not None else "NULL")
+        sql = lot_retour_arriere(eid, tx)
         if not args.appliquer:
             prevu = run_select(cs, (
                 "SELECT (SELECT COUNT(*) FROM TsDynDataValue WHERE EntityId = e.EntityId) AS Valeurs, "
