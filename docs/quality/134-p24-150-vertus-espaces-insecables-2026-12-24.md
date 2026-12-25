@@ -13,7 +13,7 @@ Vertus, puis durcissement multi-colonnes) et le pas de contrôle du job CI.
 
 ## Ce que change
 
-Dans les trois colonnes françaises du CSV des Vertus (`title_fr`, `description_fr`, `remark_fr`),
+Dans les trois colonnes `*_fr` de prose du CSV des Vertus (`title_fr`, `description_fr`, `remark_fr`),
 l'espace ordinaire qui **précède un signe double** (`?`, `!`, `:`, `;`, `»`) et celle qui **suit un
 guillemet ouvrant** (`«`) devient U+00A0 (espace insécable). Rien d'autre ne bouge : ni mot, ni
 ponctuation, ni BOM, ni fin de ligne.
@@ -23,7 +23,7 @@ ponctuation, ni BOM, ni fin de ligne.
 | `Cards/Fallacies/Argumentum Virtues - Taxonomy.csv` | 299 | 133 | 115 / 115 | 931 520 → 931 819 |
 
 Répartition mesurée (`scan`) : `title_fr` 8 (8 devant `:`), `description_fr` 12 (10 devant `:`, 2
-devant `;`), `remark_fr` 279 (95 devant `:`, 72 devant `;`, 56 devant `»`, 56 après `«`). Les trois
+devant `;`), `remark_fr` 279 (95 devant `:`, 72 devant `;`, 56 devant `»`, 56 après `«`). Les quatre
 autres colonnes `*_fr` (`family_fr`, `subfamily_fr`, `subsubfamily_fr`, `link_fr`) sont à zéro : les
 noms de famille ne portent pas de signe double précédé d'une espace. 0 U+00A0 présente avant la
 conversion, 0 U+202F, 0 U+2009 (mesuré).
@@ -38,6 +38,15 @@ comptait les espaces **devant un signe double** seules ; les 56 espaces **après
 (`«`) de `remark_fr` s'y ajoutent (8 + 12 + 223 = 243 devant, + 56 après = 299). Aucune U+00A0 ne se
 trouve hors des trois colonnes visées (mesuré). Les sept autres colonnes de langue sont hors du
 périmètre de l'ordre, qui vise le français.
+
+**Constat hors grain : une quatrième colonne de prose française.** `AIF_criticalQuestion` ne porte pas
+le suffixe `_fr`. L'ordre P24-150 (« en français, l'espace ordinaire devant les signes doubles devient
+insécable », « une PR par CSV ») **ne nomme aucune colonne** : le périmètre retenu ici est celui des
+sept colonnes `*_fr` de prose du CSV des Vertus. `AIF_criticalQuestion` est elle aussi de la prose
+française — re-mesuré le 25/12 par `scan` : **222 cellules, 222 espaces ordinaires devant `?`**, 0
+U+00A0 déjà présente ; toutes les autres colonnes non `*_fr` du fichier (les autres `AIF_*`, `card`,
+`KIDZ`, `path`, `update`, `locked`) sont à zéro. Elle attend son propre grain (signalée par la relecture
+de #2718) : l'ajouter ici élargirait la demande au-delà du périmètre que ce grain mesure et prouve.
 
 ## La preuve : l'espace change, aucun mot ne bouge
 
@@ -173,6 +182,7 @@ preuve par le blob d'origine se rejoue telle quelle.
 | substitutions | 299 dans 133 cellules, code 0 | mesuré | `python -X utf8 -I tools/134-p24-150-espaces-insecables.py prove --before "0b3d28b5:Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" --after "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" --column title_fr --column description_fr --column remark_fr` |
 | conformité (contrôle permanent) | `CONFORME`, code 0 | mesuré | `python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" --column title_fr --column description_fr --column remark_fr` |
 | lignes de `git diff` | 115 / 115 ; chaque ligne remplacée ne diffère que par U+0020 → U+00A0 | mesuré | `git diff --numstat -- "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv"` |
+| hors grain, `AIF_criticalQuestion` | 222 cellules, 222 espaces ordinaires devant `?`, 0 U+00A0 ; toutes les autres colonnes non `*_fr` du fichier sont à zéro | mesuré (25/12) | `python -X utf8 -I tools/134-p24-150-espaces-insecables.py scan --file "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" --column AIF_criticalQuestion --column AIF_skosDirectRef --column AIF_skosExceptionRef --column AIF_skosOther --column AIF_skosMappingType --column AIF_attackType --column AIF_attackedNode --column card --column KIDZ --column path --column update --column locked` |
 | banc généralisé et durci | `BANC: PASS (101 controles, 0 rouges, 39 mutants joues, 0 survivants)`, 58 s | mesuré (25/12) | `python -X utf8 -I tools/test_134-p24-150-espaces-insecables.py` ; la ligne de chaque mutant porte le libellé du contrôle qui le tue |
 | témoin inverse du durcissement | les 3 mutants « dernière colonne ignorée » survivent au banc de `c8c32645` (0 contrôle rouge chez le mutant) | mesuré (25/12) | le banc de `c8c32645` est lu par `git show c8c32645:tools/test_134-p24-150-espaces-insecables.py` et exécuté comme module avec le chemin du vrai banc ; les trois mutants du banc nouveau sont joués contre sa batterie (44 contrôles, 0 rouge chez le sain) |
 | compte du mutant `check` sur la copie des Vertus | 20 écarts annoncés (outil sain : 299) | mesuré (25/12) | `check --file <copie sans U+00A0> --column title_fr --column description_fr --column remark_fr`, sur la copie en mémoire de l'outil muté |
@@ -208,9 +218,14 @@ par les points d'entrée du pipeline (`--generate-owl`) et par substitution chir
   par la demande d'ajout sont verts — `Build`, `Large blob guard`, `Mindmap wrapper behaviour` et
   `Python tools - offline tests` (mesuré le 25/12). La tête d'avant (`095608f3`) n'avait fait tourner
   aucun job de ce dernier workflow : un identifiant de job invalide rend le workflow inanalysable.
-- **Le présent état sous Linux.** Le banc à 101 contrôles, les planchers relevés et le `check` Vertus du
-  pas de contrôle n'ont pas tourné sur un runner au moment d'écrire ces lignes : le verdict mesuré est
-  dans la demande d'ajout.
+- **Le présent état sous Linux.** La base de cette demande n'est pas `master` : l'événement
+  `pull_request` ne déclenche aucun workflow, et le workflow qui porte le banc **n'a jamais tourné sur
+  cette branche** — le seul run qui y figure (tête `323a973e`, événement `push`) est celui que
+  l'identifiant invalide avait fait échouer, à 0 job. Les trois workflows des checks requis ont tourné
+  par `workflow_dispatch` sur la tête `323a973e` (verts, mesuré) ; depuis, le delta ne touche aucun
+  fichier qu'ils lisent (dérivé de `git diff --stat 323a973e..3ad25f87`). Le workflow qui porte le banc
+  est relancé sur cette tête par `workflow_dispatch` ; le verdict mesuré est posté en commentaire sur
+  la PR.
 - **Les sept autres langues.** Hors périmètre de l'ordre (français) : ni relevé, ni correction.
 - **Les Sophismes.** Non traités ici : après #2636 (ordre d'ai-01).
 
