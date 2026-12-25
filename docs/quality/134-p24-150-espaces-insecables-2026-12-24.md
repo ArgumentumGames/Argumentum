@@ -60,7 +60,7 @@ texte.
 
 Il tient dans deux places :
 
-- le job CI `134-p24-150-espaces-insecables` (slot `8b` de `python-tools-tests.yml`) : le banc, son
+- le job CI `p24-150-espaces-insecables` (slot `36` de `python-tools-tests.yml`) : le banc, son
   bilan épinglé (planchers, pas de comptes : au moins 76 contrôles, au moins 36 mutants joués,
   exactement 0 rouge, exactement 0 survivant), puis `check` sur les deux CSV ;
 - le banc `tools/test_134-p24-150-espaces-insecables.py`, qui joue sur les CSV réels du checkout :

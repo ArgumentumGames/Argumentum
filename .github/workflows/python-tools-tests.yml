@@ -861,6 +861,47 @@ jobs:
           test $rc -eq 0 && python -I tools/test_2585-theme-example-text-guard.py
           exit $rc
 
+  p24-150-espaces-insecables:
+    name: Espaces insecables devant les signes doubles (#134, P24-150)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Espaces insecables devant les signes doubles (#134, P24-150)
+        # Condition d'execution : std-lib seule, OFFLINE, aucun artefact, aucun reseau, aucune base. Les CSV de Regles et des Vertus sont lus dans le checkout (toujours presents) ; l'outil ne lit que le depot et n'ecrit rien.
+        # Banc hors ligne de tools/test_134-p24-150-espaces-insecables.py : 81 controles et 36 mutants joues (mesure Windows du 24/12, Python 3.13.16 sur le poste ; 76 controles avant l'extension aux Vertus). Chaque mutant est joue sur une COPIE en memoire de l'outil, jamais sur le fichier du depot. Un mutant n est credite tue que par un controle VERT sur l outil sain : un controle deja rouge chez le sain ne distingue pas le mutant du sain (regle appliquee, deux faux zero mutants reveles par elle).
+        # Le controle permanent est le fichier lui-meme : une espace ordinaire devant un signe double, une espace ordinaire apres un guillemet ouvrant, ou une U+00A0 mal placee sont nommes un par un (code 1) ; l espace change, aucun mot ne bouge (commande prove).
+        # Commande de la fiche docs/quality/134-p24-150-espaces-insecables-2026-12-24.md : -X utf8 (sortie en UTF-8 quel que soit l hote), -I (mode isole).
+        run: |
+          python --version
+          python -X utf8 -I tools/test_134-p24-150-espaces-insecables.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+
+      - name: Espaces insecables bench summary, pinned (#134, P24-150)
+        # Ce pas lit le BILAN du banc, jamais un compte recopie par le banc : la ligne existe, a la forme attendue, aucun rouge, aucun survivant.
+        # PLANCHERS, pas de comptes : au moins 76 controles, au moins 36 mutants joues, exactement 0 rouge et exactement 0 survivant.
+        shell: bash
+        run: |
+          ligne=$(grep '^BANC: ' banc.log || true)
+          echo "${ligne:-ABSENT : le banc n a pas ecrit sa ligne de bilan}"
+          test -n "$ligne"
+          re='^BANC: (PASS|FAIL) \(([0-9]+) controles, ([0-9]+) rouges, ([0-9]+) mutants joues, ([0-9]+) survivants\)$'
+          [[ "$ligne" =~ $re ]] || { echo "FORME INATTENDUE du bilan"; exit 1; }
+          echo "controles ${BASH_REMATCH[2]} (plancher 76) | rouges ${BASH_REMATCH[3]} (exactement 0) | mutants joues ${BASH_REMATCH[4]} (plancher 36) | survivants ${BASH_REMATCH[5]} (exactement 0)"
+          test "${BASH_REMATCH[2]}" -ge 76
+          test "${BASH_REMATCH[3]}" -eq 0
+          test "${BASH_REMATCH[4]}" -ge 36
+          test "${BASH_REMATCH[5]}" -eq 0
+
+      - name: Espaces insecables, controle permanent (#134, P24-150)
+        # La porte elle-meme, hors banc : check doit rendre 0 (conforme) sur la colonne francaise des deux CSV de Regles (Text) et sur les trois colonnes francaises du CSV des Vertus (title_fr, description_fr, remark_fr). 1 = au moins un ecart nomme, 2 = refus nomme (fichier illisible, colonne absente, lecture differente de la reference) : jamais lus comme un vert.
+        run: |
+          python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Rules/Argumentum Rules - Cards.csv" --column Text
+          python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Rules/Argumentum Rules - Cards Print and Play.csv" --column Text
+          python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" --column title_fr --column description_fr --column remark_fr
+
 # --- slots 34-37 ---
   p24-78-proposition-pr:
     name: Proposition -> PR contract (#2457, P24-78)
@@ -1214,47 +1255,6 @@ jobs:
         # Banc hors ligne de scripts/triage/reponse-due.py (organe reponse due, Epic #2652) : 20 verifications + 19 mutants (P24-136 : repli au dernier commentaire, priorite du commentaire, liste par defaut avec jsboigeEpita et MyIA-Web1), temoin #2630 rejoue au 2026-12-19T04:30:00Z (attente 32.0 h), std-lib, hors ligne, aucun appel reseau.
         # Le banc charge la source de l organe et eprouve chaque regle par un mutant : un mutant qui survit met le banc a 1. L organe n est pas execute par le job.
         run: python -I tools/test_2652-reponse-due.py
-
-  134-p24-150-espaces-insecables:
-    name: Espaces insecables devant les signes doubles (#134, P24-150)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Espaces insecables devant les signes doubles (#134, P24-150)
-        # Condition d'execution : std-lib seule, OFFLINE, aucun artefact, aucun reseau, aucune base. Les CSV de Regles et des Vertus sont lus dans le checkout (toujours presents) ; l'outil ne lit que le depot et n'ecrit rien.
-        # Banc hors ligne de tools/test_134-p24-150-espaces-insecables.py : 81 controles et 36 mutants joues (mesure Windows du 24/12, Python 3.13.16 sur le poste ; 76 controles avant l'extension aux Vertus). Chaque mutant est joue sur une COPIE en memoire de l'outil, jamais sur le fichier du depot. Un mutant n est credite tue que par un controle VERT sur l outil sain : un controle deja rouge chez le sain ne distingue pas le mutant du sain (regle appliquee, deux faux zero mutants reveles par elle).
-        # Le controle permanent est le fichier lui-meme : une espace ordinaire devant un signe double, une espace ordinaire apres un guillemet ouvrant, ou une U+00A0 mal placee sont nommes un par un (code 1) ; l espace change, aucun mot ne bouge (commande prove).
-        # Commande de la fiche docs/quality/134-p24-150-espaces-insecables-2026-12-24.md : -X utf8 (sortie en UTF-8 quel que soit l hote), -I (mode isole).
-        run: |
-          python --version
-          python -X utf8 -I tools/test_134-p24-150-espaces-insecables.py > banc.log 2>&1 && rc=0 || rc=$?
-          cat banc.log
-          test $rc -eq 0
-
-      - name: Espaces insecables bench summary, pinned (#134, P24-150)
-        # Ce pas lit le BILAN du banc, jamais un compte recopie par le banc : la ligne existe, a la forme attendue, aucun rouge, aucun survivant.
-        # PLANCHERS, pas de comptes : au moins 76 controles, au moins 36 mutants joues, exactement 0 rouge et exactement 0 survivant.
-        shell: bash
-        run: |
-          ligne=$(grep '^BANC: ' banc.log || true)
-          echo "${ligne:-ABSENT : le banc n a pas ecrit sa ligne de bilan}"
-          test -n "$ligne"
-          re='^BANC: (PASS|FAIL) \(([0-9]+) controles, ([0-9]+) rouges, ([0-9]+) mutants joues, ([0-9]+) survivants\)$'
-          [[ "$ligne" =~ $re ]] || { echo "FORME INATTENDUE du bilan"; exit 1; }
-          echo "controles ${BASH_REMATCH[2]} (plancher 76) | rouges ${BASH_REMATCH[3]} (exactement 0) | mutants joues ${BASH_REMATCH[4]} (plancher 36) | survivants ${BASH_REMATCH[5]} (exactement 0)"
-          test "${BASH_REMATCH[2]}" -ge 76
-          test "${BASH_REMATCH[3]}" -eq 0
-          test "${BASH_REMATCH[4]}" -ge 36
-          test "${BASH_REMATCH[5]}" -eq 0
-
-      - name: Espaces insecables, controle permanent (#134, P24-150)
-        # La porte elle-meme, hors banc : check doit rendre 0 (conforme) sur la colonne francaise des deux CSV de Regles (Text) et sur les trois colonnes francaises du CSV des Vertus (title_fr, description_fr, remark_fr). 1 = au moins un ecart nomme, 2 = refus nomme (fichier illisible, colonne absente, lecture differente de la reference) : jamais lus comme un vert.
-        run: |
-          python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Rules/Argumentum Rules - Cards.csv" --column Text
-          python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Rules/Argumentum Rules - Cards Print and Play.csv" --column Text
-          python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" --column title_fr --column description_fr --column remark_fr
 
 # --- slots 88-8b ---
 # --- slots 8c-8f ---
