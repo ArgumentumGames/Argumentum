@@ -834,6 +834,17 @@ jobs:
 # --- slots 18-1b ---
 # --- slots 1c-1f ---
 # --- slots 20-23 ---
+  w279-menu-owl-bench:
+    name: OWL menu link pose bench (#2634, W2-79)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: OWL menu link pose bench (#2634, W2-79)
+        # Banc hors ligne de tools/2634-w279-repointe-menu-owl.py (lien du menu vers l'ontologie, #2634), std-lib : table Tabs SQLite en memoire et reponses HTTP simulees, ni base ni reseau. 27 verifications et 51 mutants.
+        run: python -I tools/test_2634-w279-repointe-menu-owl.py
+
 # --- slots 24-27 ---
 # --- slots 28-2b ---
 # --- slots 2c-2f ---
@@ -1429,6 +1440,17 @@ jobs:
 # --- slots e8-eb ---
 # --- slots ec-ef ---
 # --- slots f0-f3 ---
+  w282-pose-descriptions-bench:
+    name: Page descriptions pose bench (#2586, W2-82)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Page descriptions pose bench (#2586, W2-82)
+        # Banc hors ligne de tools/2586-w282-pose.py (pose des descriptions de pages, #2586), std-lib : table Tabs SQLite en memoire et fichiers de skin en dossier temporaire, ni base ni reseau. 18 verifications et 42 mutants. Lit docs/dnn-localization/page-descriptions.csv du checkout : une modification de ce registre sans nouvelle epingle met le job en rouge.
+        run: python -I tools/test_2586-w282-pose.py
+
 # --- slots f4-f7 ---
 # --- slots f8-fb ---
 # --- slots fc-ff ---
