@@ -77,10 +77,25 @@ Trois points, tous mesurés :
 2. **Les deux paquets.** `OWLSharp.Extensions` dépend d'`OWLSharp` : une montée du seul
    `OWLSharp.Extensions` résoudrait `OWLSharp` en 5.3.0 **par transitivité**, sans qu'aucune
    mention du chargeur rouge n'apparaisse dans la pull request.
-3. **La règle tient.** Le contrôle `tools/test_2605-dependabot-owlsharp.py` (19 contrôles, std-lib
-   seule, hors ligne) relit la règle et le pin du `.csproj`, vérifie que 5.3.0 est écarté, que le
-   correctif 5.1.1 passe, et **retire l'entrée pour la contre-épreuve** : sans elle, 5.3.0
-   reviendrait. Le job CI `p24-156-dependabot-owlsharp` le joue à chaque push.
+3. **La règle tient.** Le contrôle `tools/test_2605-dependabot-owlsharp.py` (26 contrôles, std-lib
+   seule, hors ligne) relit la règle et le pin du `.csproj`, vérifie que 5.3.0 et 6.0.0 sont
+   écartés, que le correctif 5.1.1 passe, et **retire l'entrée pour la contre-épreuve** : sans
+   elle, 5.3.0 reviendrait. Le job CI `p24-156-dependabot-owlsharp` le joue à chaque push.
+   Depuis le grain P24-167 (25/12), le lecteur ne retient que les entrées **sous `ignore:` du
+   bloc nuget de `directory: "/"`** (deux blocs nuget, ou une clé `ignore:` absente, le font
+   rougir), reconnaît trois écritures YAML équivalentes (`update-types` en liste à puces, noms
+   entre guillemets simples, commentaire en fin de ligne) et compare chaque candidat à sa
+   **classe attendue** (5.1.1 → patch, 5.2.0 / 5.3.0 / 5.4.0 → minor, 6.0.0 → major).
+
+**Les correctifs de sécurité ne sont pas retenus par cette règle.** `dependabot-core`
+(`common/lib/dependabot/config/ignore_condition.rb`, `ignored_versions`) commence par
+`return versions if security_updates_only` : pour une mise à jour de sécurité, seules les entrées
+`versions:` d'une règle `ignore` comptent, `update-types` est ignoré. La règle OWLSharp n'a pas de
+`versions:` : une alerte de sécurité sur OWLSharp 5.1.0 serait donc proposée de nouveau (hors du
+groupe `dotnet`), et `LoadedOntology_CrossLinkAndAifCounts_MatchTheCorpusExactly` rougirait dans
+cette PR. Pour retenir une version de sécurité donnée, l'inscrire dans `versions:`. C'est une
+**lecture de code** de dependabot-core, pas une mesure sur ce dépôt (le service hébergé n'a pas
+été observé).
 
 **Ce que la règle ne dit pas** : elle n'identifie toujours pas la cause de la perte de 3
 annotations (le changement du lecteur RDF/XML entre 5.1.0 et 5.3.0 reste non isolé). Lever le
