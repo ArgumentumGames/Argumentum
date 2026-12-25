@@ -1,5 +1,7 @@
 # Announcement article — Argumentum v2.0.0 (EN mirror draft)
 
+> **Superseded on 2026-12-23** by [articles/9-version-2.fr.md](articles/9-version-2.fr.md) (P24-152, #135). Kept as an archive; nothing here is published.
+
 > **Status: DRAFT (#135 prep, #999 rework; updated 2026-12-03, P24-80).** Public-facing announcement article
 > for the **v2.0.0** release (re-scoped v0.9.0 → v2.0.0, the owner 2026-08-06), to be published on the DNN portal
 > **News5** module. **English mirror** of the FR canonical

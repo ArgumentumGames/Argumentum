@@ -1,5 +1,7 @@
 # Artigo de anúncio — Argumentum v2.0.0 (espelho português do rascunho canónico francês)
 
+> **Substituído em 23/12/2026** por [articles/9-version-2.fr.md](articles/9-version-2.fr.md) (P24-152, #135). Mantido como arquivo; nada deste ficheiro é publicado.
+
 > **Estado: RASCUNHO (espelho português, 03/12/2026, P24-80).** Este ficheiro traduz a parte pública do
 > artigo canónico francês [news-article-v2.0.0.fr.md](news-article-v2.0.0.fr.md). O aparelho de trabalho —
 > lista de verificação de publicação, fontes — vive nos ficheiros francês e inglês. **A publicação continua
