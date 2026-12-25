@@ -843,7 +843,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: OWL menu link pose bench (#2634, W2-79)
         # Banc hors ligne de tools/2634-w279-repointe-menu-owl.py (lien du menu vers l'ontologie, #2634), std-lib : table Tabs SQLite en memoire et reponses HTTP simulees, ni base ni reseau. 27 verifications et 51 mutants.
-        run: python -I tools/test_2634-w279-repointe-menu-owl.py
+        # Le bilan est lu : un banc vide de ses cas ou de ses mutants rougit. Ce sont des planchers : en ajouter ne demande rien ici.
+        shell: bash
+        run: |
+          python -I tools/test_2634-w279-repointe-menu-owl.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          [[ "$(grep '^BANC: ' banc.log)" =~ ^BANC:\ ([0-9]+)/([0-9]+)\ verifications\ OK\ \|\ mutants\ tues\ ([0-9]+)/([0-9]+)$ ]] || { echo 'BILAN ABSENT OU ILLISIBLE'; exit 1; }
+          echo "verifications ${BASH_REMATCH[1]} (plancher 27) | mutants tues ${BASH_REMATCH[3]} (plancher 51)"
+          test "${BASH_REMATCH[1]}" -ge 27
+          test "${BASH_REMATCH[3]}" -ge 51
 
 # --- slots 24-27 ---
 # --- slots 28-2b ---
@@ -1291,6 +1300,30 @@ jobs:
 
 # --- slots 90-93 ---
 # --- slots 94-97 ---
+  w283-mailchimp-journal:
+    name: Mailchimp journal without visitor data (#2642, W2-83)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Mailchimp journal without visitor data (#2642, W2-83)
+        # Banc hors ligne de MailChimp.cs (#2642, W2-83), std-lib : lit les deux copies live/ et staging/ du checkout, ni base, ni reseau, ni appel a Mailchimp.
+        # 24 cas : 22 joues ici, 2 sautes (compilation contre les assemblages 2sxc du site, absents du depot). Un troisieme cas saute rougit.
+        # Le bilan est lu : un banc vide de ses cas ou de ses mutants rougit. Ce sont des planchers : en ajouter ne demande rien ici.
+        shell: bash
+        run: |
+          python -I tools/test_2642-w283-mailchimp-journal.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          [[ "$(grep "^Ran " banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo "BILAN ABSENT"; exit 1; }
+          cas=${BASH_REMATCH[1]}
+          [[ "$(tail -n 1 banc.log)" =~ ^OK(\ \(skipped=([0-9]+)\))?$ ]] || { echo "VERDICT ILLISIBLE"; exit 1; }
+          sautes=${BASH_REMATCH[2]:-0}
+          echo "joues $((cas - sautes)) (plancher 22) | sautes $sautes (plafond 2)"
+          test $((cas - sautes)) -ge 22
+          test "$sautes" -le 2
+
 # --- slots 98-9b ---
 # --- slots 9c-9f ---
   p23-84-releve-csp:
@@ -1502,7 +1535,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Page descriptions pose bench (#2586, W2-82)
         # Banc hors ligne de tools/2586-w282-pose.py (pose des descriptions de pages, #2586), std-lib : table Tabs SQLite en memoire et fichiers de skin en dossier temporaire, ni base ni reseau. 18 verifications et 42 mutants. Lit docs/dnn-localization/page-descriptions.csv du checkout : une modification de ce registre sans nouvelle epingle met le job en rouge.
-        run: python -I tools/test_2586-w282-pose.py
+        # Le bilan est lu : un banc vide de ses cas ou de ses mutants rougit. Ce sont des planchers : en ajouter ne demande rien ici.
+        shell: bash
+        run: |
+          python -I tools/test_2586-w282-pose.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          [[ "$(grep '^BANC: ' banc.log)" =~ ^BANC:\ ([0-9]+)/([0-9]+)\ verifications\ OK\ \|\ mutants\ tues\ ([0-9]+)/([0-9]+)$ ]] || { echo 'BILAN ABSENT OU ILLISIBLE'; exit 1; }
+          echo "verifications ${BASH_REMATCH[1]} (plancher 18) | mutants tues ${BASH_REMATCH[3]} (plancher 42)"
+          test "${BASH_REMATCH[1]}" -ge 18
+          test "${BASH_REMATCH[3]}" -ge 42
 
 # --- slots f4-f7 ---
 # --- slots f8-fb ---
