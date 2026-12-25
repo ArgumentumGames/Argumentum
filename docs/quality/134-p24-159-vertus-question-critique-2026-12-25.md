@@ -119,7 +119,7 @@ prises sur cette branche (CSV converti, ontologie régénérée).
 | suite #1460 | `OK` | mesuré | `python -I tools/test_1460-structure-charpente-pilot.py` |
 | round-trip i18n | `ROUND-TRIP DoD PASS` | mesuré | `python -I tools/dnn_i18n/test_roundtrip.py` |
 | garde #458 | `OK` | mesuré | `python -I tools/test_458-eav-export-guards.py` |
-| suite xUnit Debug, entière | 0 échec, 5 116 réussites, 6 ignorées, 5 122 tests (3 min 06 s) | mesuré | `dotnet test Generation/Converters/Argumentum.AssetConverter.Tests/Argumentum.AssetConverter.Tests.csproj` |
+| suite xUnit Debug, entière, **sur l'arbre final** (master fusionné) | 0 échec, 5 128 réussites, 6 ignorées, 5 134 tests (3 min 22 s) | mesuré | `dotnet test Generation/Converters/Argumentum.AssetConverter.Tests/Argumentum.AssetConverter.Tests.csproj` |
 | hors grain : Sophismes | `AIF_criticalQuestion` : 26 cellules, 26 espaces ordinaires devant `?`, 0 U+00A0 | mesuré | `python -X utf8 -I tools/134-p24-150-espaces-insecables.py scan --file "Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv" --column AIF_criticalQuestion` |
 
 ## Ce qui n'a pas été vérifié
