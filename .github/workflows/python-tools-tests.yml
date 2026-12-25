@@ -1273,6 +1273,17 @@ jobs:
         run: python -I tools/458-eav-translate.py --apps 59 --dry-run --self-test
 
 # --- slots b8-bb ---
+  p24-140-owl-seealso-par-entite:
+    name: Comparaison des adresses servies par noeud (#2616, P24-140)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Comparaison des adresses servies par noeud (#2616, P24-140)
+        # 60 controles, 24 mutants, std-lib, hors ligne, lecture seule : les adresses servies sont comparees noeud par noeud (table d'epinglage OwlIriRegistry.cs + colonnes link_* des CSV). Un echange de deux adresses entre deux noeuds passe le decompte global et doit rougir ici.
+        run: python -X utf8 -I tools/test_2616-owl-seealso-vs-csv.py
+
 # --- slots bc-bf ---
 # --- slots c0-c3 ---
 # --- slots c4-c7 ---
