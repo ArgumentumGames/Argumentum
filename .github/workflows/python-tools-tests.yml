@@ -897,6 +897,7 @@ jobs:
 
       - name: Espaces insecables, controle permanent (#134, P24-150)
         # La porte elle-meme, hors banc : check doit rendre 0 (conforme) sur la colonne francaise des deux CSV de Regles (Text) et sur les trois colonnes francaises du CSV des Vertus (title_fr, description_fr, remark_fr). 1 = au moins un ecart nomme, 2 = refus nomme (fichier illisible, colonne absente, lecture differente de la reference) : jamais lus comme un vert.
+        # Colonne laissee dehors, NOMMEE : AIF_criticalQuestion du CSV des Vertus (prose francaise sans suffixe _fr ; 222 cellules portent une espace ordinaire devant un point d interrogation, mesure du 25/12 par scan). Ce pas ne la lit pas : un CONFORME ici ne dit rien d elle. Elle attend son propre grain (ordre P24-150, une PR par CSV) ; le compte et la commande de rejeu sont dans la fiche docs/quality/134-p24-150-vertus-espaces-insecables-2026-12-24.md.
         run: |
           python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Rules/Argumentum Rules - Cards.csv" --column Text
           python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Rules/Argumentum Rules - Cards Print and Play.csv" --column Text

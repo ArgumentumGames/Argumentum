@@ -42,11 +42,14 @@ périmètre de l'ordre, qui vise le français.
 **Constat hors grain : une quatrième colonne de prose française.** `AIF_criticalQuestion` ne porte pas
 le suffixe `_fr`. L'ordre P24-150 (« en français, l'espace ordinaire devant les signes doubles devient
 insécable », « une PR par CSV ») **ne nomme aucune colonne** : le périmètre retenu ici est celui des
-sept colonnes `*_fr` de prose du CSV des Vertus. `AIF_criticalQuestion` est elle aussi de la prose
+trois colonnes `*_fr` de prose du CSV des Vertus, les quatre autres (`family_fr`, `subfamily_fr`,
+`subsubfamily_fr`, `link_fr`) restant à zéro. `AIF_criticalQuestion` est elle aussi de la prose
 française — re-mesuré le 25/12 par `scan` : **222 cellules, 222 espaces ordinaires devant `?`**, 0
 U+00A0 déjà présente ; toutes les autres colonnes non `*_fr` du fichier (les autres `AIF_*`, `card`,
-`KIDZ`, `path`, `update`, `locked`) sont à zéro. Elle attend son propre grain (signalée par la relecture
-de #2718) : l'ajouter ici élargirait la demande au-delà du périmètre que ce grain mesure et prouve.
+`KIDZ`, `path`, `update`, `locked`) sont à zéro. Elle attend son propre grain, **numéroté par ai-01**
+(ordre P24-150, « une PR par CSV » ; le compte et la commande de rejeu sont au tableau des mesures, et
+le commentaire du pas CI de contrôle permanent nomme la colonne laissée dehors) : l'ajouter ici
+élargirait la demande au-delà du périmètre que ce grain mesure et prouve.
 
 ## La preuve : l'espace change, aucun mot ne bouge
 
@@ -237,11 +240,15 @@ par les points d'entrée du pipeline (`--generate-owl`) et par substitution chir
   confirmée par le runner. La tête d'avant (`095608f3`) n'avait fait tourner aucun job de ce workflow : un
   identifiant de job invalide rend le workflow inanalysable.
 - **La base de cette demande n'est pas `master`.** L'événement `pull_request` ne déclenche aucun workflow :
-  les verdicts Linux de cette branche viennent de `workflow_dispatch`. Sur `f59fcff1`, le workflow
-  `Python tools - offline tests` rend **49 jobs verts sur 50** — le cinquantième est la rangée d'index
-  corrigée ci-dessus. Les trois workflows des checks requis sont verts sur `323a973e`, et le delta depuis ne
-  touche aucun fichier qu'ils lisent (dérivé de `git diff --stat`). Le verdict de fusion se lira sur la tête
-  retargetée vers `master` après la fusion de #2717.
+  les verdicts Linux de cette branche viennent de `workflow_dispatch`. Sur `f59fcff1` (25/12 02:30Z), la tête
+  porte **51 contextes de check** — 50 jobs du workflow `Python tools - offline tests` (49 verts, le seul rouge
+  étant la rangée d'index corrigée ci-dessus) et la revue GitGuardian. Le run relancé sur `1464e1ba`
+  ([51711544598](https://github.com/ArgumentumGames/Argumentum/actions/runs/51711544598), 25/12
+  02:44:16 → 02:48:20Z) rend **50 jobs verts sur 50**, `Sorted insertion contract` compris (28 s) et le job de
+  ce grain (39 s). Les trois workflows des checks requis (Build, Large blob guard, Mindmap wrapper behaviour)
+  sont verts sur `323a973e`, et le delta depuis ne touche aucun fichier qu'ils lisent (dérivé de
+  `git diff --stat`) ; ils sont néanmoins relancés sur `1464e1ba` par `workflow_dispatch`, verdict en
+  commentaire. Le verdict de fusion se lira sur la tête retargetée vers `master` après la fusion de #2717.
 - **Les sept autres langues.** Hors périmètre de l'ordre (français) : ni relevé, ni correction.
 - **Les Sophismes.** Non traités ici : après #2636 (ordre d'ai-01).
 
