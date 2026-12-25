@@ -29,7 +29,8 @@ autre nom passe (contre-revue po-2024 du 24/12 : huit mutants survivaient au ban
      `r.StatusCode`, qui doit y etre.
   4. Toute autre ecriture de journal ne porte que des constantes. Est une ecriture de journal
      tout appel d'une methode sur un enregistreur : `Log`, une variable issue de
-     `GetService<...>()`, et leurs alias (`var journal = ...`).
+     `GetService<...>()`, et leurs alias — quelle que soit la forme de la declaration
+     (`var journal = ...`, `dynamic journal = ...`, `ISystemLogService journal = ...`).
   5. Chaque appel a `MailchimpRequest` donne l'adresse de la liste comme adresse journalisee.
   6. L'appel a Mailchimp reste intact : la requete part toujours a l'adresse du membre
      (empreinte MD5 comprise), jamais a l'adresse journalisee ; les appels PUT et POST
@@ -37,12 +38,23 @@ autre nom passe (contre-revue po-2024 du 24/12 : huit mutants survivaient au ban
   7. Les deux copies sont un miroir : une fois la qualification `System.Net.Http.` retiree,
      elles sont identiques octet pour octet.
   8. Perimetre des donnees : l'adresse, les noms, le corps, l'adresse du membre, le contenu
-     de la reponse, la cle et `msg` ne figurent que dans les lignes de `LIGNES_AUTORISEES`,
-     et chacune de ces lignes est dans le code. Une ligne nouvelle qui touche une de ces
-     donnees est un defaut, ou qu'elle aille ensuite.
+     de la reponse, la requete et la reponse HTTP, le statut de l'abonne, la cle et `msg` ne
+     figurent que dans les lignes de `LIGNES_AUTORISEES`, et chacune de ces lignes est dans
+     le code. Une ligne nouvelle qui touche une de ces donnees est un defaut, ou qu'elle aille
+     ensuite.
 
 Une chaine interpolee (`$"...{x}..."`) dans une ecriture de journal est un defaut : elle porte
 des donnees sans les ecrire comme des arguments.
+
+LIMITES MESUREES (25/12, d'apres le P3 de po-2024 sur #2712) : un alias d'enregistreur est suivi
+quelle que soit la forme de sa declaration (`var`, `dynamic`, type ecrit). Un enregistreur qui
+arrive comme PARAMETRE d'une methode auxiliaire n'est pas reconnu par la regle 4 : son ecriture
+n'est vue que par la regle 8, et seulement si elle porte une donnee de `SENSIBLES`. Un alias
+DECLARE PUIS AFFECTE (`T journal; journal = enregistreur;`) n'est vu par aucune regle 4 non
+plus : il n'est vu que par la regle 8, et seulement avec une donnee sensible. Mesure : ecriture
+sensible, vu par la regle 8 ; ecriture NON sensible (un horodatage), SURVIT ; enregisteur passe
+en argument avec une donnee non sensible, SURVIT. C'est la limite d'un contrat textuel, a nommer
+plutot qu'a croire couverte.
 
 CE QUE CE TEST NE PROUVE PAS : que `GetService<ILogService>()` leve sur le site. Mesure du
 24/12 sur les assemblages servis (2sxc 22.1.0.0) : les deux fichiers compilent, l'interface
@@ -75,6 +87,8 @@ SENSIBLES = (
     "SenderName", "SenderLastName", "SenderMail", "contactFormRequest",
     "apiKey", "encodedApiKey",                       # la cle
     "msg",                                           # rendu a `Subscribe`, donc au message de l'exception
+    "responseMessage", "requestMessage",             # contenu de la reponse, corps de la requete
+    "currentStatus",                                 # statut de l'abonne, extrait de la reponse
 )
 
 # Les seules lignes du fichier qui ont le droit de toucher une de ces donnees (regle 8).
@@ -97,6 +111,11 @@ LIGNES_AUTORISEES = frozenset((
     'var response = MailchimpRequest(subscriberUrl, "GET", "", apiKey, baseUrl);',
     'if (response.StatusCode == HttpStatusCode.OK)',
     'var currentStatus = Convert.Json.To<dynamic>(response.Response).status;',
+    'if (currentStatus == "subscribed") return "OK";',
+    'requestMessage.Content.Headers.Remove("Content-Type");',
+    'requestMessage.Content.Headers.Add("Content-Type", "application/json; charset=utf-8");',
+    'var responseMessage = client.SendAsync(requestMessage).Result;',
+    'StatusCode = responseMessage.StatusCode,',
     'return MailchimpRequest(subscriberUrl, "PUT", Convert.Json.ToJson(body), apiKey, baseUrl).StatusCode.ToString();',
     'return MailchimpRequest(baseUrl, "POST", Convert.Json.ToJson(body), apiKey, baseUrl).StatusCode.ToString();',
     'public string Response;',
@@ -324,10 +343,11 @@ def regle_service(code):
 
 def enregistreurs(code):
     """Les noms par lesquels le fichier ecrit dans un journal : `Log`, toute variable issue
-    d'un `GetService<...>()`, et leurs alias (`var journal = <enregistreur>;`)."""
+    d'un `GetService<...>()`, et leurs alias — quelle que soit la forme de la declaration
+    (`var`, `dynamic`, type ecrit ; la fermeture est transitive)."""
     noms = {"Log"}
     noms.update(re.findall(r"\bvar\s+(\w+)\s*=\s*GetService\s*<[^<>]*>\s*\(", code))
-    alias = re.compile(r"\bvar\s+(\w+)\s*=\s*(\w+)\s*(?:\.\s*\w+\s*(?:\([^()]*\)\s*)?)?;")
+    alias = re.compile(r"\b(?:var|dynamic|[A-Za-z_][\w.]*)\s+(\w+)\s*=\s*(\w+)\s*(?:\.\s*\w+\s*(?:\([^()]*\)\s*)?)?;")
     nouveau = True
     while nouveau:
         nouveau = False
@@ -626,6 +646,42 @@ class ControlesInverses(unittest.TestCase):
             ("regle 8",),
             ("    // First check if user is already in list\n",
              '    var copie = $"{email}";\n    // First check if user is already in list\n'))
+
+
+# ---- quatre mutations de la contre-revue po-2024 du 24/12 sur #2712 (P3, c.8047730223) : un nom
+#      d'enregistreur hors de `var` n'etait pas un enregistreur. Elles survivent au banc d'avant ;
+#      ici la regle 4 suit l'alias quelle que soit la forme de sa declaration, et la regle 8
+#      epingle aussi la requete, la reponse HTTP et le statut de l'abonne.
+
+    ANCRE_REPONSE = "    var responseMessage = client.SendAsync(requestMessage).Result;\n"
+    ANCRE_STATUT = "      var currentStatus = Convert.Json.To<dynamic>(response.Response).status;\n"
+    ECRITURE_CONTENU = '    journal.Add("Mailchimp controller", "contenu: " + responseMessage.Content.ReadAsStringAsync().Result);\n'
+
+    def test_4_alias_de_type_ecrit(self):
+        self.verifier_mutation(
+            ("regle 4", "regle 8"),
+            (self.ANCRE_REPONSE, self.ANCRE_REPONSE + "    ISystemLogService journal = platformLogService;\n" + self.ECRITURE_CONTENU))
+
+    def test_4_alias_dynamique(self):
+        self.verifier_mutation(
+            ("regle 4", "regle 8"),
+            (self.ANCRE_REPONSE, self.ANCRE_REPONSE + "    dynamic journal = platformLogService;\n" + self.ECRITURE_CONTENU))
+
+    def test_8_enregistreur_passe_en_argument(self):
+        # L'enregistreur arrive comme parametre d'une methode auxiliaire : la regle 4 ne le
+        # reconnait pas, la regle 8 voit la donnee sur la ligne de l'appel.
+        self.verifier_mutation(
+            ("regle 8",),
+            (self.ANCRE_REPONSE,
+             self.ANCRE_REPONSE + '    Journaliser(platformLogService, "contenu: " + responseMessage.Content.ReadAsStringAsync().Result);\n'),
+            ("    return r;\n  }\n",
+             "    return r;\n  }\n\n"
+             '  private static void Journaliser(ISystemLogService journal, string texte) { journal.Add("Mailchimp controller", texte); }\n'))
+
+    def test_4_alias_dynamique_de_log(self):
+        self.verifier_mutation(
+            ("regle 4", "regle 8"),
+            (self.ANCRE_STATUT, self.ANCRE_STATUT + '      dynamic journal = Log;\n      journal.Add("statut: " + currentStatus);\n'))
 
 
 class Compilation(unittest.TestCase):
