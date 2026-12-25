@@ -6,7 +6,7 @@ Welcome to Argumentum, a captivating card game that celebrates the intricate art
 
 Argumentum is a dual-deck card game, with gameplay revolving around drawing a small card, followed by players competing to play and identify fallacy large cards from their hand or a common pot.
 
-Discover more about the game on the project's [website](https://www.argumentum.games). The game materials (cards, mind maps, ontology) are generated in **8 languages**: French, English, Russian, Portuguese, Spanish, Arabic, Farsi, and Chinese.
+Discover more about the game on the project's [website](https://www.argumentum.games). The cards and the mind maps are generated in **8 languages**: French, English, Russian, Portuguese, Spanish, Arabic, Farsi, and Chinese. The ontologies are in French and English.
 
 
 ## Repository Structure
@@ -157,24 +157,26 @@ That class makes use of the following components:
 
 ## Download
 
-Pre-built game materials are available on the [releases page](https://github.com/ArgumentumGames/Argumentum/releases).
+The whole game, ready to print, is on the [latest release](https://github.com/ArgumentumGames/Argumentum/releases/latest). The [download page of the website](https://www.argumentum.games/en/T%C3%A9l%C3%A9chargements) offers what most players need: the files to play at home, the poster, the card pictures and the mind maps. The files for a print shop, the A4 sheets and the small pictures of the fallacies are on the release only.
 
-### Packages (v2.0.0)
+Every file of the release exists in 8 languages. The language is at the end of its name: `_fr`, `_en`, `_es`, `_pt`, `_ru`, `_ar`, `_fa`, `_zh`.
 
-> **Version note (2026-09-13, #999)**: this release was first announced as ~~v0.9.0~~ and re-scoped to **v2.0.0** (jsboige 2026-08-06). Full inventory of the remaining `v0.9.0` mentions: [`docs/release-dossier/999-inventaire-v0.9.0-2026-09-13.md`](docs/release-dossier/999-inventaire-v0.9.0-2026-09-13.md).
+| You want to… | Files |
+|---|---|
+| **play at home**, with a selection of cards | `Argumentum_TarotCards_Print.Play_Light_A4` (fallacies and rules), `Argumentum_PokerCards_Print.Play_Light_A4` (scenarios) |
+| **play at home**, with the complete game | `Argumentum_TarotCards_Print.Play_A4`, `Argumentum_PokerCards_Print.Play_A4` |
+| **put the fallacies on a wall** | `Argumentum_Fallacies_Web_A0` (poster), `Argumentum_Fallacies_Web_A4` (sheets), `Argumentum_Fallacies_Web_Thumbnails_A4` (small pictures) |
+| **have the cards printed** by a print shop, one card side per page | `Argumentum_TarotCards` (fallacies, rules, memo), `Argumentum_PokerCards` (scenarios), `Argumentum_TarotCards_Virtues` (the Virtues extension) |
+| **show the cards on a screen** | `Argumentum_Cards_PNG_<language>.zip`, or with smaller pictures: `Argumentum_Cards_PNG_light_<language>.zip` |
+| **use the mind maps** (SVG) | `Argumentum_MindMaps_<language>.zip` |
+| **use the ontologies** (OWL, French and English) | [`docs/ontology/`](docs/ontology/) in this repository |
 
-| Package | Contents | Languages |
-|---------|----------|-----------|
-| **Full Package** | All materials (Tarot, Poker, Print&Play, FallaciesWeb A0/A4) | FR · EN · RU · PT · ES · AR · FA · ZH |
-| **Print & Play** | Print&Play A4 PDFs only (home printing, recto-verso) | all 8 |
-| **Per Language** | Complete materials for one language | pick one |
-| **Mind Maps** | Fallacies + Virtues SVG mind maps | FR · EN · RU · PT · ES · AR · FA · ZH |
-| **Ontology** | `argumentum.owl` + `argumentum_virtues.owl` (SKOS + AIF) | FR · EN |
+All PDFs use print colours (CMYK). `manifest-v2.0.0.md`, in the release, lists the SHA-256 of every file. It lists each PDF as `<language>/<name>` and writes `Print&Play` where the file name has `Print.Play`: `en/TarotCards_Print&Play_A4` is `Argumentum_TarotCards_Print.Play_A4_en.pdf`.
 
 ### Printing instructions (Print & Play)
 
 - Print **recto-verso** (duplex, flip on long edge) on A4 heavy paper (160–250 g/m²).
-- `TarotCards_Print&Play_A4` = Rules + Memo + Fallacies; `PokerCards_Print&Play_A4` = Scenarii.
+- In the complete game, `TarotCards_Print.Play_A4` holds the rules, the memo and the fallacies; `PokerCards_Print.Play_A4` holds the scenarios.
 - Cut along the card edges after printing.
 
 

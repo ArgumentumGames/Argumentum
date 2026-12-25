@@ -25,9 +25,10 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
     /// leaf, root, right branch with two leaves) drawn with the shapes FreeMind/Batik ships: a frame
     /// group (<c>line</c> or <c>rect</c>) followed by the label group, both cut by a clipping path that
     /// every frame of the same size shares.
-    /// #2634 (P24-158) — the same pass carries a changed title into the frames, and the node commands
-    /// reach both variants of a map; the tests that pin the value of the frame offset and that wiring
-    /// sit at the end of the class.
+    /// #2634 (P24-158, P24-169) — the same pass carries a changed title into the frames, and the two
+    /// configuration methods the node commands call reach both variants of a map; the tests that pin the
+    /// value of the frame offset, the metrics of the meter and the wiring of the commands sit at the end
+    /// of the class.
     /// </summary>
     public sealed class MindMapSvgInPlaceInjectionTests : IDisposable
     {
@@ -363,13 +364,16 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         }
 
         // ─────────────────────────────────────────────────────────────────────────────────────
-        // #2634 (P24-158) — the two tests the counter-review of 24/12 found missing: the VALUE of the
-        // frame offset (the title tests above only check that the frame moved), and the wiring between
-        // the node commands and the retitling of both variants, Sophisms and Vertus alike.
+        // #2634 (P24-158, P24-169) — the two tests the counter-review of 24/12 found missing: the VALUE
+        // of the frame offset (the title tests above only check that the frame moved), and the wiring
+        // between the node commands and the retitling of both variants, Sophisms and Vertus alike.
         // Mutation protocol of the witnesses below (verified RED then restored before commit — backups by
         // file copy, never <c>git checkout --</c>): offset fixed to 1, halved, rounded down; the bold flag
         // dropped from the measure; <c>ApplyTitles</c> never called; the links twin, then the Virtue twin,
         // given no plan; the links map regenerated before the content map in <c>Program.Main</c>.
+        // P24-169 added the mutants of the counter-review of 25/12: the links twin of the Fallacies map
+        // on a clone, then on the clone of the cards map, then never regenerated, then on a cast, then
+        // through <c>?.</c>; the offset one unit too wide; the two widths of the meter off by one unit.
         // ─────────────────────────────────────────────────────────────────────────────────────
 
         private const int LabelX = 6;      // where every label of the fixture starts
@@ -391,6 +395,37 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             return graphics.MeasureString(text, font, System.Drawing.PointF.Empty, format).Width * fontSize / 1000;
         }
 
+        /// <summary>
+        /// Two widths of Arial, in SVG units, at the font size of a FreeMind export (30):
+        /// « Right (fr) » and « A longer right title (fr) », the two labels of the witness below. They pin the
+        /// meter of this class to an image. Without them, a drift common to this meter and to the meter of
+        /// production — the metrics of the font of the image, its GDI+, a substituted font — would move every
+        /// frame width at once, and the test would follow it silently. The values are the ones GDI+ gives for
+        /// Arial 10.0.0.0 on a Windows image; the tolerance (half a unit, a sixtieth of the em) covers the
+        /// rounding that separates two images shipping the same Arial, and the job <c>build</c> of the
+        /// <c>Build</c> workflow (<c>windows-latest</c>) is where the image of the repository asserts them: a
+        /// drift of the font metrics is then read here, instead of being agreed with by both sides at once. The
+        /// smallest change that matters — the weight, the size, the font itself — moves a width by more than
+        /// three units.
+        /// </summary>
+        private const double WidthOfRightAt30 = 116.6748046875;
+        private const double WidthOfLongerRightAt30 = 280.0927734375;
+
+        /// <summary>
+        /// The meter of this class is a copy, line for line, of the meter of production. These two widths, pinned
+        /// by the constants above, are what tells the two apart: on the image that runs this test — the CI image
+        /// included — a drift of the font metrics is seen here, instead of being agreed with by both sides at
+        /// once. The image that does not give them within half a unit fails here and says so.
+        /// </summary>
+        [Fact]
+        public void Meter_GivesTheTwoPinnedWidthsOfArial()
+        {
+            ArialWidth("Right (fr)", 30, false).Should().BeApproximately(WidthOfRightAt30, 0.5,
+                "the metrics of Arial of the image running this test: « Right (fr) » at 30");
+            ArialWidth("A longer right title (fr)", 30, false).Should().BeApproximately(WidthOfLongerRightAt30, 0.5,
+                "the metrics of Arial of the image running this test: « A longer right title (fr) » at 30");
+        }
+
         /// <summary>A root and one leaf at <paramref name="x"/>, its frame <paramref name="width"/> wide and cut by a clipping path of its own.</summary>
         private static string LeafMap(int x, int width, string label) =>
             "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><defs>"
@@ -402,7 +437,7 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         /// The value of the frame offset. The quantity judged is the one <c>CondenseIfOverflowing</c> computes:
         /// the room of a label, frame width − x − the 9 units FreeMind leaves after it. What is left of that
         /// room once the new label is drawn must be what was left with the old one — never less (the offset is
-        /// rounded up), and never more than the two roundings can add.
+        /// rounded up), and never more than what the two roundings can add, that is less than one unit.
         /// </summary>
         [Theory]
         // Font size, bold, width of the original frame (0 = fitted to its old label), leaf on the left half, new title shorter
@@ -444,8 +479,8 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             var spare = width - LabelX - RightMargin - ArialWidth(newLabel, fontSize, bold);
             spare.Should().BeGreaterThanOrEqualTo(spareBefore,
                 "the frame must give the new label at least the room it gave the old one: its offset is the width the label gained, rounded up");
-            spare.Should().BeLessThan(spareBefore + 2,
-                "the frame must move by that width and by nothing else: no more than the two roundings separate it from the label");
+            spare.Should().BeLessThan(spareBefore + 1,
+                "the frame must move by that width and by nothing else: the offset is the width the label gained, rounded up — a frame one unit wider would leave the label one unit more room than it had");
             if (shorter) width.Should().BeLessThan(oldWidth, "a shorter title narrows its frame");
             else width.Should().BeGreaterThan(oldWidth, "a longer title widens its frame");
             if (onTheLeft)
@@ -506,8 +541,13 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             new Virtue { Pk = "4", Path = "2", Depth = 1, FamilyFr = "Famille", TitleEn = "Left", LinkFr = Fr + "4", LinkEn = En + "4" },
         };
 
+        /// <summary>
+        /// The two configuration methods the <c>--regen-fallacy-mindmap-nodes</c> command calls, in the order it
+        /// calls them: this test does not run the command (a run of <c>Program.Main</c> on the committed maps
+        /// cannot be executed here) — the wiring of the command itself is the source contract below.
+        /// </summary>
         [Fact]
-        public async Task FallacyNodeCommand_CarriesAChangedTitleIntoBothSvgVariants()
+        public async Task FallacyConfigMethods_CarriesAChangedTitleIntoBothSvgVariants()
         {
             var items = Items();
             ((Fallacy)items[2]).TextEn = "A longer right title";
@@ -524,8 +564,13 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             BothVariantsCarryTheNewTitle(paths);
         }
 
+        /// <summary>
+        /// The two configuration methods the <c>--regen-virtue-mindmap-nodes</c> command calls, in the order it
+        /// calls them: this test does not run the command (a run of <c>Program.Main</c> on the committed maps
+        /// cannot be executed here) — the wiring of the command itself is the source contract below.
+        /// </summary>
         [Fact]
-        public async Task VirtueNodeCommand_CarriesAChangedTitleIntoBothSvgVariants()
+        public async Task VirtueConfigMethods_CarriesAChangedTitleIntoBothSvgVariants()
         {
             var items = VirtueItems();
             ((Virtue)items[2]).TitleEn = "A longer right title";
@@ -546,7 +591,9 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         /// A source contract, in the form of <see cref="CommandLineVocabularyContractTests"/>: a run of
         /// <c>Program.Main</c> on the committed maps cannot be executed here. The plan of the retitling is kept by
         /// the map that regenerated the content variant; the links twin, which carries no <c>pk</c>, is retitled
-        /// from that plan — so it must come after, on the same map.
+        /// from that plan — so it must come after, on the very map whose content was regenerated, once per map.
+        /// A twin called on anything else — the clone of a map, a cast, a conditional access — carries no plan at
+        /// all, and the map it regenerates keeps the stale title.
         /// </summary>
         [Theory]
         [InlineData("--regen-fallacy-mindmap-nodes")]
@@ -560,16 +607,63 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             var next = dispatch.IndexOf("else if (args[0].Equals(", StringComparison.Ordinal);
             var block = next < 0 ? dispatch : dispatch[..next];
 
-            var twins = Regex.Matches(block, @"(\w+)\.RegenerateLinksSvg\(").Cast<Match>().ToList();
-            twins.Should().NotBeEmpty("{0} regenerates the links twin as well as the content map", command);
-            foreach (var twin in twins)
+            var contents = Calls(block, "RegenerateInteractiveContentSvgAsync");
+            var twins = Calls(block, "RegenerateLinksSvg");
+
+            contents.Rejected.Should().BeEmpty(
+                "{0}: the content map is regenerated on « {1} » — not a plain name: the plan of the retitling would sit on a map the command never names",
+                command, string.Join(", ", contents.Rejected));
+            twins.Rejected.Should().BeEmpty(
+                "{0}: the links twin is regenerated on « {1} » — not a plain name: a clone, a cast or a conditional access carries no plan of retitling, and the map it regenerates keeps the stale title",
+                command, string.Join(", ", twins.Rejected));
+            twins.Plain.Should().NotBeEmpty("{0} regenerates the links twin as well as the content map", command);
+            twins.Plain.Select(call => call.Receiver).OrderBy(receiver => receiver, StringComparer.Ordinal)
+                .Should().Equal(contents.Plain.Select(call => call.Receiver).OrderBy(receiver => receiver, StringComparer.Ordinal),
+                    "{0}: the maps whose links are regenerated are the maps whose content was regenerated, as many times as the other",
+                    command);
+
+            var ranks = new Dictionary<string, int>();
+            foreach (var twin in twins.Plain)
             {
-                var map = twin.Groups[1].Value;
-                var planned = block.IndexOf($"{map}.RegenerateInteractiveContentSvgAsync(", StringComparison.Ordinal);
-                planned.Should().BeInRange(0, twin.Index - 1,
+                var rank = ranks.TryGetValue(twin.Receiver, out var seen) ? seen : 0;
+                ranks[twin.Receiver] = rank + 1;
+                var planned = contents.Plain.Where(call => call.Receiver == twin.Receiver).Skip(rank).ToList();
+                planned.Should().HaveCount(1,
+                    "{0}: {1} is regenerated as a links twin {2} time(s) but as a content map fewer times",
+                    command, twin.Receiver, rank + 1);
+                planned[0].Index.Should().BeLessThan(twin.Index,
                     "{0}: the links map {1} is retitled from the plan made while regenerating its content — before, or on another map, it keeps the stale title",
-                    command, map);
+                    command, twin.Receiver);
             }
+        }
+
+        /// <summary>
+        /// The calls of <paramref name="method"/> in a block of C#, with the plain name each one is made on. Every
+        /// occurrence is counted: a call made on anything else — the result of a clone, a cast, a conditional
+        /// access — has no plain name, and is reported apart instead of quietly disappearing from the list.
+        /// </summary>
+        private static (List<(string Receiver, int Index)> Plain, List<string> Rejected) Calls(string block, string method)
+        {
+            var plain = new List<(string, int)>();
+            var rejected = new List<string>();
+            var code = string.Join("\n", block.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+            foreach (Match call in Regex.Matches(code, $@"\b{method}\s*\("))
+            {
+                var before = code[..call.Index];
+                var receiver = Regex.Match(before, @"(?:^|[^\w.?)\]])\s*([A-Za-z_]\w*)\s*\.\s*$");
+                if (receiver.Success)
+                    plain.Add((receiver.Groups[1].Value, call.Index));
+                else
+                    rejected.Add(Expression(before));
+            }
+            return (plain, rejected);
+        }
+
+        /// <summary>The expression a call is made on, as far as it can be read backwards from the dot.</summary>
+        private static string Expression(string before)
+        {
+            var expression = Regex.Match(before, @"[\w?.()\[\]]+$");
+            return expression.Success ? expression.Value : before.TrimEnd();
         }
     }
 }
