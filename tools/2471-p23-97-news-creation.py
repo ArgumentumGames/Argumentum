@@ -701,8 +701,11 @@ def selftest():
             check("garde : DELETE refuse en lecture", False)
         except SystemExit:
             check("garde : DELETE refuse en lecture", True)
-        verifie_select_seuls("SELECT 1; SELECT 2")
-        check("garde : deux SELECT acceptes", True)
+        try:
+            verifie_select_seuls("SELECT 1; SELECT 2")
+            check("garde : deux SELECT acceptes", True)
+        except SystemExit:
+            check("garde : deux SELECT acceptes", False)
         check("URLKey du registre conforme", _RE_URLKEY.match(champs["UrlKey"]["fr"]) is not None)
         # --- revue web2 du 2026-12-14 (#2602) : UrlKey et GUID verifies avant tout SQL
         def refuse(fn):
@@ -980,6 +983,163 @@ def selftest():
                     r"[^0-9A-Za-z_@#$]+", " ".join(lot.split("'")[::2])) if m and not m.isdigit())
             check("garde : vocabulaire = les mots des 8 lots reels, ni plus ni moins",
                   len(mots_reels) > 0 and mots_reels == set(_VOCABULAIRE))
+            # --- grain P24-162 (ex-P23-109, #2471) : les quatre remarques de la relecture de #2691
+            # remarque 1 : le filtre des etapes d'ecriture (run_ecriture), mot par mot. Un enfant
+            # factice tient la place de PowerShell ; un refus doit tomber AVANT lui.
+            ecritures_vues = []
+
+            def run_ecriture_factice(cmd, **kw_ecr):
+                env_e = kw_ecr.get("env") or {}
+                plan_e = json.loads(pathlib.Path(env_e["W97_PLAN"]).read_text(encoding="utf-8"))
+                ecritures_vues.append(plan_e)
+                pathlib.Path(env_e["W97_OUT"]).write_text(json.dumps(
+                    {"ok": True, "mode": plan_e["mode"],
+                     "results": [{"label": s["label"], "collect": s["collect"], "value": None}
+                                 for s in plan_e["steps"]]}), encoding="utf-8")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            def etape_ecriture(sql):
+                return [{"label": "t", "collect": "scalar", "sql": sql, "params": {}}]
+
+            def etape_acceptee(sql):
+                try:
+                    run_ecriture("cs-factice", "rollback", etape_ecriture(sql))
+                    return True
+                except SystemExit:
+                    return False
+
+            def etape_refusee(sql):
+                n_avant = len(ecritures_vues)
+                try:
+                    run_ecriture("cs-factice", "rollback", etape_ecriture(sql))
+                except SystemExit as exc:
+                    return ("etape d'ecriture inattendue" in str(exc)
+                            and len(ecritures_vues) == n_avant)
+                return False
+
+            vrai_run = subprocess.run
+            try:
+                subprocess.run = run_ecriture_factice
+                for mot in ("INSERT", "SELECT", "DELETE", "DECLARE"):
+                    check("ecriture : %s accepte en tete d'etape" % mot, etape_acceptee("%s 1;" % mot))
+                for mot in ("insert", "select"):
+                    check("ecriture : %s en minuscules accepte (mot-cle non sensible a la casse)" % mot,
+                          etape_acceptee("%s 1;" % mot))
+                check("ecriture : espaces et tabulation avant le mot-cle acceptes",
+                      etape_acceptee("  \tINSERT 1;"))
+                for mot in ("UPDATE", "MERGE", "DROP", "ALTER", "CREATE", "TRUNCATE", "EXEC",
+                            "EXECUTE", "GRANT", "REVOKE", "DENY", "BACKUP", "RESTORE", "REINDEX",
+                            "WAITFOR", "KILL", "SHUTDOWN", "DBCC", "WRITETEXT", "UPDATETEXT",
+                            "READTEXT", "USE", "RECONFIGURE", "CHECKPOINT", "RAISERROR", "THROW",
+                            "SET", "IF", "WHILE", "BEGIN", "COMMIT", "ROLLBACK", "SAVE", "GOTO",
+                            "RETURN", "OPEN", "CLOSE", "FETCH", "DEALLOCATE", "REVERT", "SETUSER",
+                            "BULK", "ENABLE", "DISABLE", "ADD", "SEND", "RECEIVE", "END", "MOVE",
+                            "GET", "WITH", "NEXT", "GO"):
+                    check("ecriture : %s refuse en tete d'etape" % mot, etape_refusee("%s 1;" % mot))
+                for etiquette, sql in (
+                        ("mot colle a un suffixe (INSERTION)", "INSERTION 1;"),
+                        ("mot colle a un suffixe (SELECTED)", "SELECTED 1;"),
+                        ("mot colle a un suffixe (DECLARED)", "DECLARED 1;"),
+                        ("lot vide", ""),
+                        ("point-virgule en tete", "; INSERT 1;"),
+                        ("commentaire en tete", "/* x */ INSERT 1;"),
+                        ("mot en minuscules refuse", "drop 1;")):
+                    check("ecriture : refuse (%s)" % etiquette, etape_refusee(sql))
+            finally:
+                subprocess.run = vrai_run
+            check("ecriture : seules les 7 etapes acceptees atteignent le processus fils (temoin)",
+                  len(ecritures_vues) == 7)
+            # remarque 2 : le lecteur est PowerShell + PS_LECTEUR, jamais sqlcmd. Le SQL voyage par
+            # un fichier, lu par ReadAllText et pose sur $cmd.CommandText : PowerShell n'evalue
+            # `$(x)` que dans le texte du script, jamais dans un CommandText de SqlCommand.
+            source_outil = pathlib.Path(__file__).read_text(encoding="utf-8")
+            fn_rs = fonction("run_select")
+            check("lecteur : sqlcmd n'apparait ni dans run_select ni dans les deux scripts PowerShell",
+                  "sqlcmd" not in (ast.get_source_segment(source_outil, fn_rs) or "").lower()
+                  and "sqlcmd" not in PS_LECTEUR.lower() and "sqlcmd" not in PS_ECRIVAIN.lower())
+            argv_rs = None
+            if fn_rs is not None:
+                for n in ast.walk(fn_rs):
+                    if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                            and n.func.attr == "run"
+                            and isinstance(n.func.value, ast.Name) and n.func.value.id == "subprocess"
+                            and n.args and isinstance(n.args[0], ast.List)):
+                        argv_rs = n.args[0].elts
+                        break
+            check("lecteur : run_select lance [powershell, -NoProfile, -NonInteractive, -Command, "
+                  "PS_LECTEUR], aucun SQL dans la ligne de commande",
+                  argv_rs is not None and len(argv_rs) == 5
+                  and all(isinstance(e, ast.Constant) for e in argv_rs[:4])
+                  and [e.value for e in argv_rs[:4]]
+                  == ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
+                  and isinstance(argv_rs[4], ast.Name) and argv_rs[4].id == "PS_LECTEUR")
+            check("lecteur : le SQL est lu d'un fichier et pose sur $cmd.CommandText",
+                  "$sql = [System.IO.File]::ReadAllText($env:W97_SQL_FILE)" in PS_LECTEUR
+                  and "$cmd.CommandText = $sql" in PS_LECTEUR)
+            check("lecteur : ni Invoke-Expression ni Start-Process dans PS_LECTEUR",
+                  "Invoke-Expression" not in PS_LECTEUR and "Start-Process" not in PS_LECTEUR)
+            argv_lus = []
+
+            def run_lecture_factice(cmd, **kw_lec):
+                argv_lus.append(list(cmd))
+                env_l = kw_lec.get("env") or {}
+                pathlib.Path(env_l["W97_OUT"]).write_text(
+                    json.dumps({"ok": True, "results": [[]]}), encoding="utf-8")
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            vrai_run = subprocess.run
+            try:
+                subprocess.run = run_lecture_factice
+                res_lu = run_select("cs-factice", "SELECT '$(x)' AS n")
+            finally:
+                subprocess.run = vrai_run
+            check("lecteur : $(x) reste dans le fichier SQL, jamais dans la ligne de commande",
+                  res_lu == [[]] and len(argv_lus) == 1 and argv_lus[0][0] == "powershell"
+                  and argv_lus[0][4] == PS_LECTEUR
+                  and all("$(x)" not in str(a) for a in argv_lus[0]))
+            # remarque 4 : --json part en UTF-8, quelle que soit la console (cp1252 ici)
+            tampon_t = io.BytesIO()
+            console_t = io.TextIOWrapper(tampon_t, encoding="cp1252", errors="strict", newline="")
+            vrai_stdout = sys.stdout
+            try:
+                sys.stdout = console_t
+                try:
+                    print("Привет")
+                    temoin_cp = False
+                except UnicodeEncodeError:
+                    temoin_cp = True
+            finally:
+                sys.stdout = vrai_stdout
+            check("json : console cp1252 stricte, temoin -- print refuse un caractere hors page",
+                  temoin_cp)
+            tampon_j = io.BytesIO()
+            console_j = io.TextIOWrapper(tampon_j, encoding="cp1252", errors="strict", newline="")
+            try:
+                sys.stdout = console_j
+                ecrit_json({"titre": "Привет — 中文", "entite_visée": "é"})
+            finally:
+                sys.stdout = vrai_stdout
+            octets_j = tampon_j.getvalue()
+            try:
+                relu_j = json.loads(octets_j.decode("utf-8"))
+            except Exception:
+                relu_j = None
+            check("json : UTF-8 sur une console cp1252 (octets decodables, texte entier)",
+                  isinstance(relu_j, dict) and relu_j.get("titre") == "Привет — 中文"
+                  and relu_j.get("entite_visée") == "é")
+            fn_main = fonction("main")
+            branches_json = [n for n in ast.walk(fn_main) if isinstance(n, ast.If)
+                             and isinstance(n.test, ast.Attribute) and n.test.attr == "json"] \
+                if fn_main is not None else []
+
+            def appelle_dans(noeuds, nom):
+                return any(isinstance(m, ast.Call) and isinstance(m.func, ast.Name)
+                           and m.func.id == nom for noeud in noeuds for m in ast.walk(noeud))
+
+            check("json : les trois branches --json appellent ecrit_json, aucune print",
+                  len(branches_json) == 3 and all(
+                      appelle_dans(b.body, "ecrit_json") and not appelle_dans(b.body, "print")
+                      for b in branches_json))
         finally:
             os.unlink(cfg.name)
         # remplissage
@@ -993,6 +1153,20 @@ def selftest():
 
 
 # ------------------------------------------------------------------ CLI
+def ecrit_json(obj):
+    """`--json` : le JSON part en UTF-8 sur stdout, quelle que soit la console (cp1252,
+    cp850...) -- un `print` echouerait sur un caractere hors de sa page de code. Les
+    sorties texte (sans --json) restent sur `print`."""
+    texte = json.dumps(obj, ensure_ascii=False, indent=1) + "\n"
+    tampon = getattr(sys.stdout, "buffer", None)
+    if tampon is None:
+        sys.stdout.write(texte)
+        return
+    sys.stdout.flush()
+    tampon.write(texte.encode("utf-8"))
+    tampon.flush()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Creation de l'entite News de l'article 8 (P23-97).")
     ap.add_argument("mode", nargs="?", default="selftest",
@@ -1031,7 +1205,7 @@ def main(argv=None):
     if args.mode == "inventaire":
         news, cats = inventaire(cs)
         if args.json:
-            print(json.dumps({"news": news, "categories": cats}, ensure_ascii=False, indent=1))
+            ecrit_json({"news": news, "categories": cats})
         else:
             viv, sup = compte_vivantes(news)
             print("NEWS (%d ligne(s) : %d vivante(s), %d supprimee(s))" % (len(news), viv, sup))
@@ -1076,7 +1250,7 @@ def main(argv=None):
                            "categorie": {"EntityId": cat_id, "EntityGuid": cat_guid}},
                   "plan": apercu_plan(plan)}
         if args.json:
-            print(json.dumps(sortie, ensure_ascii=False, indent=1))
+            ecrit_json(sortie)
         else:
             print("PLAN P23-97 -- aucune ecriture")
             print("  base: zone=%s type=%s -> categorie %s (%s)"
@@ -1122,7 +1296,7 @@ def main(argv=None):
             "guid_absent_apres": guid_absent,
         }
         if args.json:
-            print(json.dumps(rapport, ensure_ascii=False, indent=1))
+            ecrit_json(rapport)
         else:
             print("REPETITION P23-97 -- transaction %s" % str(data.get("mode")).upper())
             print("  entite: %s" % ids)
