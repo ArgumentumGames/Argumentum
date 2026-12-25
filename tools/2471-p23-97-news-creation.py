@@ -31,7 +31,8 @@ AVANT tout processus fils, chaque etape de l'ecrivain est verifiee dans Python (
 etape qui ouvre par SELECT passe la garde des lectures ; une etape d'ecriture n'emploie, hors de
 ses chaines et de ses variables, que le vocabulaire des deux lots ecrits par l'outil
 (`_VOCABULAIRE_ECRITURE`), chacune de ses variables y est declaree ou liee par parametre,
-`INTO` suit `INSERT` seul, aucun `DELETE` sans `WHERE` hors parentheses ; `mode` vaut
+`INTO` suit `INSERT` seul, aucun `DELETE` sans `WHERE` hors parentheses avant la fin de son
+instruction, les parentheses sont equilibrees ; `mode` vaut
 `rollback` ou `commit`, rien d'autre. Ce que cette garde ne lit pas : le sens d'un lot ecrit
 avec ce vocabulaire.
 
@@ -313,7 +314,8 @@ def verifie_ecriture_seule(sql, params):
     parentheses : `DECLARE @a int = @b` n'en declare qu'une) ; une variable systeme autre que
     `@@ROWCOUNT` ; une instruction vide, ou qui n'ouvre pas par un des mots des deux lots ; un
     `DELETE` qu'aucun `WHERE` hors parentheses ne suit avant la fin de son instruction
-    (P24-168) ; des parentheses non equilibrees."""
+    (P24-168) — un `WHERE` qui appartient a l'instruction suivante ne compte pas ; des
+    parentheses non equilibrees (une fermante de trop est refusee la ou elle survient)."""
     def refus(raison):
         raise SystemExit(raison)
 
@@ -347,6 +349,8 @@ def verifie_ecriture_seule(sql, params):
         if not mot:  # une chaine ou un signe : ce qui suit n'est ni `INSERT INTO`, ni une declaration
             signe = m.group("signe")
             profondeur += (signe == "(") - (signe == ")")
+            if profondeur < 0:  # une fermante de trop : refusee la ou elle survient, pas en fin de lot
+                refus("parentheses non equilibrees dans un lot d'ecriture")
             precedent, apres_virgule = None, signe == ","
             continue
         maj = mot.upper()
@@ -366,6 +370,11 @@ def verifie_ecriture_seule(sql, params):
             tete = maj
             if maj not in _TETES_ECRITURE:
                 refus("instruction qui n'ouvre pas par un des mots des deux lots d'ecriture: %s" % mot)
+        # Un DELETE qui attend encore son WHERE, suivi d'une autre instruction : le WHERE qui
+        # vient alors appartient a CETTE autre instruction, pas au DELETE. Mesure P24-168 (revue
+        # NanoClaw du 25/12) : `DELETE FROM t SELECT 1 WHERE 1 = 1;` etait accepte.
+        if delete_ouvert and profondeur == 0 and (maj in _TETES_ECRITURE or maj == "BEGIN"):
+            refus("instruction ouverte avant le WHERE d'un DELETE")
         if maj == "DELETE":
             delete_ouvert = True
         elif maj == "WHERE" and profondeur == 0:
@@ -1388,9 +1397,25 @@ def selftest():
                          "DELETE FROM TsDynDataValue WHERE EntityId = 1;"),
                         ("un DELETE dont le seul WHERE est entre parentheses",
                          "DELETE FROM TsDynDataValue (WHERE EntityId = 1);", corps_delete),
+                        # un DELETE suivi d'une autre instruction : le WHERE qui vient alors
+                        # appartient a CETTE instruction, pas au DELETE (revue NanoClaw du 25/12)
+                        ("un DELETE suivi d'un SELECT, dont le WHERE est a l'autre instruction",
+                         "DELETE FROM TsDynDataEntity SELECT 1 WHERE 1 = 1;",
+                         "DELETE FROM TsDynDataEntity WHERE EntityId = 1;"),
+                        ("un DELETE suivi d'un IF, dont le WHERE est a l'autre instruction",
+                         "DELETE FROM TsDynDataEntity IF 1 = 1 SELECT 1 WHERE 1 = 1;",
+                         "DELETE FROM TsDynDataEntity WHERE EntityId = 1;"),
+                        ("un DELETE suivi d'un BEGIN, dont le WHERE est a l'autre instruction",
+                         "DELETE FROM TsDynDataEntity BEGIN SELECT 1 WHERE 1 = 1 END;",
+                         "DELETE FROM TsDynDataEntity WHERE EntityId = 1;"),
                         ("une parenthese non fermee",
                          "DELETE FROM TsDynDataValue WHERE EntityId IN (SELECT 1;",
                          "DELETE FROM TsDynDataValue WHERE EntityId IN (SELECT 1);"),
+                        # une fermante de trop, puis une ouvrante de trop : le solde de fin de lot
+                        # est nul, la ferme est refusee la ou elle survient (revue NanoClaw du 25/12)
+                        ("une fermante de trop, puis une ouvrante de trop",
+                         "INSERT INTO TsDynDataValue (EntityId) VALUES (1) ) (;",
+                         "INSERT INTO TsDynDataValue (EntityId) VALUES (1);"),
                         ("UPDATE apres un point-virgule",
                          corps_insert + "; UPDATE TsDynDataValue SET Value = 'y';", corps_insert + ";"),
                         ("DROP apres un point-virgule", "DECLARE @vid int; DROP TABLE TsDynDataValue;",
@@ -1419,6 +1444,11 @@ def selftest():
                          "INSERT INTO TsDynDataValue (EntityId) VALUES (1); DECLARE @eid int;"),
                         ("une variable employee a sa propre declaration",
                          "DECLARE @vid int = @autre;", "DECLARE @vid int = 1;"),
+                        # une declaration ne declare que ses variables, hors parentheses : la
+                        # condition `profondeur == 0` est fixee par ce controle (revue NanoClaw du 25/12)
+                        ("une variable declaree dans une parenthese",
+                         "DECLARE @a int = (SELECT 1, @b); SET @b = 1;",
+                         "DECLARE @a int = (SELECT 1); SET @a = 1;"),
                         ("une variable employee par la declaration d'une autre variable",
                          "DECLARE @vid int, @autre int = @tiers;",
                          "DECLARE @vid int, @autre int; DELETE FROM TsDynDataValue WHERE EntityId = @autre;"),
