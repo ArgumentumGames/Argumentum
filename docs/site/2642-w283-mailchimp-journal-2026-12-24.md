@@ -158,6 +158,7 @@ La contre-revue de po-2024 sur #2712 (c.8047730223) avait nommé, **sans rien bl
 | banc avec les assemblages 2sxc servis | **28 joués, 0 saut**, exit 0 | mesuré |
 | arbre d'avant (`0b3d28b5` et `51a6469f`, tous deux avant la fusion de #2712) | exit 1 — **48 défauts** (24 par copie) : règle 1 ×6, 2 ×4, 3 ×2, 4 ×2, 5 ×8, 6 ×4, 8 ×22 ; règle 7 : 0 | mesuré |
 | les quatre mutants | alias de type écrit, alias `dynamic`, `dynamic journal = Log` → règles **4 et 8** ; enregistreur passé en argument → règle **8** | mesuré |
+| témoins : les mêmes quatre mutants contre le banc **fusionné** (celui de `master`) | les quatre **survivent** — aucun défaut nouveau | mesuré |
 | preuve géométrique | règle 4 neutralisée → **9** tests rouges, ceux qui l'attendent (9) ; règle 8 neutralisée → **21**, ceux qui l'attendent (21) ; témoin sans neutralisation → 0 | mesuré |
 
 **Limites mesurées** (écrites dans l'en-tête du banc) : un alias **déclaré puis affecté** (`ISystemLogService journal2; journal2 = platformLogService;`) n'est pas suivi par la règle 4 — avec une donnée sensible, la règle 8 le voit ; avec un horodatage, il **survit**. Un enregistreur passé en argument avec une donnée non sensible **survit** aussi. C'est la limite d'un contrat textuel.
