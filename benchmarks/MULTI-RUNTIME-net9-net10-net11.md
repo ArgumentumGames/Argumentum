@@ -55,7 +55,7 @@ $env:DOTNET_ROLL_FORWARD = "LatestMajor"; Remove-Item Env:DOTNET_ROOT -ErrorActi
 & $exe -f "*"
 
 # Jambe net11 (root isole : Microsoft.NETCore.App + Microsoft.WindowsDesktop.App 11.0.0-rc.3)
-$env:DOTNET_ROOT = "D:\dev\tools\dotnet11rc"; $env:DOTNET_ROLL_FORWARD = "Major"
+$env:DOTNET_ROOT = "<racine du runtime 11-rc>"; $env:DOTNET_ROLL_FORWARD = "Major"
 & $exe --info   # doit lire .NET 11.0.0 (11.0.0-rc.3...)
 & $exe -f "*"
 ```
