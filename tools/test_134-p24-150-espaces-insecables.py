@@ -13,6 +13,7 @@ a la main pour chaque mutant.
     python -I tools/test_134-p24-150-espaces-insecables.py
 """
 import contextlib
+import csv
 import io
 import os
 import re
@@ -33,6 +34,9 @@ with open(OUTIL, encoding="utf-8") as fh:
 NBSP = "\u00a0"
 BOM = b"\xef\xbb\xbf"
 NBSP_B = NBSP.encode("utf-8")
+
+SIGNES = "?!:;\u00bb"   # les signes doubles de l'outil (les memes, ecrits ici)
+GUILL = "\u00ab"        # le guillemet ouvrant de l'outil
 
 MUT = {}
 DEFENSE = {}
@@ -70,6 +74,28 @@ def octets_f0_sans_terminateur():
     """Meme fixture, mais le texte s'arrete SUR une virgule (pas de fin de ligne) :
     la derniere rangee garde son champ vide final."""
     return BOM + "\r\n".join(F0_LIGNES).encode("utf-8")
+
+
+# Deux fixtures a DEUX colonnes, ou le defaut est dans l'une ou l'autre.
+# Une requete a deux colonnes qui n'en traiterait qu'une doit se voir ici :
+# F1 porte le defaut dans la PREMIERE colonne, F2 dans la DERNIERE.
+F1_LIGNES = [
+    "pk,Text,Text2",
+    'A,"un mot : deux",rien',
+    'B,"rien ici",la fin',
+]
+
+F2_LIGNES = [
+    "pk,Text,Text2",
+    'A,"un mot",deux : trois',
+    'B,"rien ici","\u00ab bonjour \u00bb et quoi ?"',
+]
+
+
+def octets_lignes(lignes):
+    """Un CSV synthetique : BOM, CRLF, texte en UTF-8."""
+    corps = "\r\n".join(lignes) + "\r\n"
+    return BOM + corps.encode("utf-8")
 
 
 TMP = tempfile.mkdtemp(prefix="p24-150-")
@@ -113,6 +139,44 @@ def cli(m, argv):
 def nombre(out, motif):
     m = re.search(motif, out)
     return int(m.group(1)) if m else None
+
+
+def comptes_sur_copie_sans(chemin, colonnes):
+    """(attendu par colonne, total) : le nombre d'ecarts que l'outil DOIT
+    nommer sur la copie ou toutes les U+00A0 sont devenues des espaces
+    ordinaires.
+
+    Mesure INDEPENDANTE de l'outil : le lecteur `csv` de la bibliotheque
+    standard relit le fichier original, et chaque caractere d'espace
+    (ordinaire ou insecable) qui precede un signe double ou qui suit un
+    guillemet ouvrant devient une espace ordinaire dans la copie -- et une
+    espace ordinaire devant un signe double est un ecart. Tout autre
+    caractere d'espace n'en devient pas un.
+    """
+    with open(chemin, encoding="utf-8-sig", newline="") as fh:
+        lignes = list(csv.reader(fh))
+    if not lignes:
+        return {}, 0
+    entete = lignes[0]
+    par_colonne = {}
+    for c in colonnes:
+        if c not in entete:
+            raise AssertionError("colonne absente de l'en-tete : %s" % c)
+        j = entete.index(c)
+        n = 0
+        for rang in lignes[1:]:
+            if j >= len(rang):
+                continue
+            cellule = rang[j]
+            for k, ch in enumerate(cellule):
+                if ch != " " and ch != NBSP:
+                    continue
+                if k + 1 < len(cellule) and cellule[k + 1] in SIGNES:
+                    n += 1
+                if k > 0 and cellule[k - 1] == GUILL:
+                    n += 1
+        par_colonne[c] = n
+    return par_colonne, sum(par_colonne.values())
 
 
 # ------------------------------------------------------------------------ mutants
@@ -226,6 +290,43 @@ mutant("automate-virgule-finale-ignoree",
 mutant("bom-non-detecte",
        '        self.bom = data[:3] == b"\\xef\\xbb\\xbf"',
        '        self.bom = data[:3] == b"\\xef\\xbb\\xbfZ"')
+# Une requete a PLUSIEURS colonnes qui n'en traiterait que les premieres
+# laisse la derniere colonne hors controle : le fichier parait conforme.
+# Le controle qui tue ces mutants porte un defaut dans la DERNIERE colonne
+# d'une requete a deux colonnes (F2).
+mutant("scan-derniere-colonne-ignoree",
+       "    for c in colonnes:\n"
+       "        j = entete.index(c)\n"
+       "        cellules = avant = apres = deja = mal = 0",
+       "    for c in (colonnes[:-1] if len(colonnes) > 1 else colonnes):\n"
+       "        j = entete.index(c)\n"
+       "        cellules = avant = apres = deja = mal = 0")
+mutant("apply-derniere-colonne-ignoree",
+       "    for c in args.column:\n"
+       "        j = entete.index(c)\n"
+       "        for pk_v, _i, champs in f.donnees(pk):\n"
+       "            if j >= len(champs):\n"
+       "                continue\n"
+       "            d, fin = champs[j]",
+       "    for c in (args.column[:-1] if len(args.column) > 1 else args.column):\n"
+       "        j = entete.index(c)\n"
+       "        for pk_v, _i, champs in f.donnees(pk):\n"
+       "            if j >= len(champs):\n"
+       "                continue\n"
+       "            d, fin = champs[j]")
+mutant("check-derniere-colonne-ignoree",
+       "    for c in args.column:\n"
+       "        j = entete.index(c)\n"
+       "        for pk_v, _i, champs in f.donnees(pk):\n"
+       "            if j >= len(champs):\n"
+       "                continue\n"
+       "            v = f.valeur(champs, j)",
+       "    for c in (args.column[:-1] if len(args.column) > 1 else args.column):\n"
+       "        j = entete.index(c)\n"
+       "        for pk_v, _i, champs in f.donnees(pk):\n"
+       "            if j >= len(champs):\n"
+       "                continue\n"
+       "            v = f.valeur(champs, j)")
 
 # Le tri des positions de `apply` etait du code mort (une substitution remplace un
 # caractere par un caractere : aucune position ne bouge, l'ordre d'application est
@@ -430,6 +531,62 @@ def batterie(m, prefixe):
     check("en-tete a colonnes homonymes : code 2, refus nomme",
           rc == 2 and "REFUS" in out and "homonymes" in out, (rc, out[:200]))
 
+    # --- requete a deux colonnes ----------------------------------------------
+    # Le defaut de F1 est dans la PREMIERE colonne, celui de F2 dans la
+    # DERNIERE. Une requete a deux colonnes qui n'en traiterait qu'une se voit
+    # ici (F2), et les deux ordres de colonnes doivent donner le meme compte.
+    f1 = fichier("f1.csv", octets_lignes(F1_LIGNES))
+    rc, out, err = cli(m, ["check", "--file", f1, "--column", "Text", "--column", "Text2"])
+    check("check sur deux colonnes : le defaut de la premiere colonne est nomme (1 ecart)",
+          rc == 1 and "1 ecart(s)" in out and out.count("  ECART ") == 1
+          and out.count(" / Text / ") == 1 and out.count(" / Text2 / ") == 0,
+          (rc, out[:300], err[:200]))
+
+    f2 = fichier("f2.csv", octets_lignes(F2_LIGNES))
+    rc, out, err = cli(m, ["check", "--file", f2, "--column", "Text", "--column", "Text2"])
+    check("check sur deux colonnes : le defaut de la derniere colonne est nomme (4 ecarts, tous Text2)",
+          rc == 1 and "4 ecart(s)" in out and out.count("  ECART ") == 4
+          and out.count(" / Text2 / ") == 4 and out.count(" / Text / ") == 0,
+          (rc, out[:400], err[:200]))
+
+    rc, out, err = cli(m, ["check", "--file", f2, "--column", "Text2", "--column", "Text"])
+    check("check sur deux colonnes : l'ordre des colonnes ne change pas le compte",
+          rc == 1 and "4 ecart(s)" in out and out.count("  ECART ") == 4
+          and out.count(" / Text2 / ") == 4, (rc, out[:400]))
+
+    rc, out, err = cli(m, ["check", "--file", f2, "--column", "Text"])
+    check("check sur deux colonnes : la premiere colonne seule est conforme",
+          rc == 0 and "CONFORME" in out, (rc, out[:200]))
+
+    # --- apply sur deux colonnes ----------------------------------------------
+    f1a = fichier("f1a.csv", octets_lignes(F1_LIGNES))
+    rc, out, err = cli(m, ["apply", "--file", f1a, "--column", "Text", "--column", "Text2"])
+    check("apply sur deux colonnes : le defaut de la premiere colonne est converti (1 espace)",
+          rc == 0 and "TOTAL : 1 espace(s) converti(s)" in out and "ECRIT ET RELU" in out
+          and lire(f1a).count(NBSP_B) == 1, (rc, out[:300], err[:200]))
+
+    f2a = fichier("f2a.csv", octets_lignes(F2_LIGNES))
+    rc, out, err = cli(m, ["apply", "--file", f2a, "--column", "Text", "--column", "Text2"])
+    check("apply sur deux colonnes : le defaut de la derniere colonne est converti (4 espaces)",
+          rc == 0 and "TOTAL : 4 espace(s) converti(s)" in out and "ECRIT ET RELU" in out
+          and lire(f2a).count(NBSP_B) == 4, (rc, out[:300], err[:200]))
+    rc2, out2, _ = cli(m, ["check", "--file", f2a, "--column", "Text", "--column", "Text2"])
+    check("apply sur deux colonnes : le fichier relu est conforme",
+          rc2 == 0 and "CONFORME" in out2, (rc2, out2[:200]))
+
+    # --- scan sur deux colonnes -----------------------------------------------
+    rc, out, err = cli(m, ["scan", "--file", f2, "--column", "Text", "--column", "Text2"])
+    lignes_text2 = [l for l in out.splitlines() if l.startswith("  Text2 ")]
+    check("scan sur deux colonnes : une ligne par colonne, TOTAL 4",
+          rc == 0 and nombre(out, r"TOTAL a convertir : (\d+)") == 4
+          and out.count("  Text ") == 1 and out.count("  Text2 ") == 1,
+          (rc, out[:400], err[:200]))
+    check("scan sur deux colonnes : la derniere colonne est relevee (avant=3, apres=1)",
+          len(lignes_text2) == 1
+          and re.search(r"avant=\s*3\b", lignes_text2[0])
+          and re.search(r"apres=\s*1\b", lignes_text2[0]),
+          lignes_text2)
+
     # --- les CSV reels du checkout (lecture seule) ----------------------------
     # Le temoin portable ne depend pas de l'historique git : en CI, HEAD est le
     # commit teste, la forme ref:chemin y aligne donc deux fichiers identiques
@@ -466,6 +623,27 @@ def batterie(m, prefixe):
         check("CSV reel (%s) : sans U+00A0, le controle nomme les espaces ordinaires" % libelle_reel,
               present and nb >= 1 and rc == 1 and "espace ordinaire devant le signe" in out,
               (rc, out[:300]))
+
+        # Le nombre EXACT d'ecarts, mesure par un recomptage independant
+        # (le lecteur `csv` de la bibliotheque standard, colonne par colonne),
+        # puis compare a la sortie de l'outil. Une requete a plusieurs colonnes
+        # qui n'en traiterait qu'une s'y voit : le compte tombe.
+        attendu, total_attendu = comptes_sur_copie_sans(chemin_reel, colonnes_reel) if present else ({c: 0 for c in colonnes_reel}, 0)
+        rc, out, err = cli(m, ["check", "--file", sans] + col_args)
+        check("CSV reel (%s) : sans U+00A0, %d ecart(s) nommes (compte mesure par colonne)"
+              % (libelle_reel, total_attendu),
+              present and rc == 1 and total_attendu >= 1
+              and nombre(out, r"(\d+) ecart\(s\)") == total_attendu,
+              (rc, out[:300], attendu, total_attendu))
+
+        # Un temoin PAR COLONNE : mesure a part, un compte par colonne ne peut
+        # pas etre tronque par la limite d'affichage des 200 lignes.
+        for c in colonnes_reel:
+            rc_c, out_c, _ = cli(m, ["check", "--file", sans, "--column", c])
+            check("CSV reel (%s) : temoin par colonne %s, %d ecart(s)"
+                  % (libelle_reel, c, attendu[c]),
+                  present and rc_c == 1 and nombre(out_c, r"(\d+) ecart\(s\)") == attendu[c],
+                  (rc_c, out_c[:200], attendu[c]))
 
         avec = fichier("reel-%s-tout.csv" % cle_reel, donnees.replace(b" ", NBSP_B))
         rc, out, err = cli(m, ["check", "--file", avec] + col_args)
@@ -533,7 +711,10 @@ def main():
         if not rouges:
             survivants.append("%s : SURVIVANT (%d controle(s) rouge(s), aucun vert chez le sain)"
                               % (nom, len([1 for l, v, _d in res if not v])))
-        checks.append(("mutant %s : rouge" % nom, bool(rouges), rouges[0] if rouges else ""))
+        # Le libelle du premier controle qui tue est imprime : un rouge est nomme,
+        # jamais un plantage muet.
+        checks.append(("mutant %s : rouge (%s)" % (nom, rouges[0][0]) if rouges
+                       else "mutant %s : rouge" % nom, bool(rouges), rouges[0] if rouges else ""))
 
     failed = [(l, d) for l, ok, d in checks if not ok]
     for label, ok, detail in checks:

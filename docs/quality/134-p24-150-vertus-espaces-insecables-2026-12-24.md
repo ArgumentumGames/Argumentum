@@ -4,9 +4,12 @@
 · **Méthode :** celle de #2702 (P24-149) et de #2717 (Règles) — « l'espace change, aucun mot ne bouge, et le contrôle le prouve »
 
 Cette demande prolonge #2717 (Règles) au CSV des Vertus. Elle est basée sur la branche de #2717
-(`fix/134-p24-150-regles-espaces-insecables`, tête `095608f3`) pour réutiliser l'outil et le banc
-génériques qui y sont livrés, et pour éviter un conflit sur le fichier de l'outil : seuls le CSV des
-Vertus, son export 2sxc, le cas réel du banc et le pas de contrôle du job CI changent ici.
+(`fix/134-p24-150-regles-espaces-insecables`) pour réutiliser l'outil et le banc génériques qui y sont
+livrés, et pour éviter un conflit sur le fichier de l'outil. La branche a suivi la correction de #2717
+par une **fusion** (`c8c32645`, après `6bff3b46`), jamais par un rebasage suivi d'un push forcé : le job
+y porte l'identifiant `p24-150-espaces-insecables` (celui que #2717 avait d'abord, `134-…`, n'est pas
+accepté par GitHub Actions). Ici changent le CSV des Vertus, son export 2sxc, le banc (cas réel des
+Vertus, puis durcissement multi-colonnes) et le pas de contrôle du job CI.
 
 ## Ce que change
 
@@ -50,15 +53,48 @@ inchangées. Le banc porte un témoin portable sans historique git : en CI, `HEA
 identiques (0 substitution), la non-vacuité vient du témoin qui aligne le fichier réel avec sa copie où
 toute U+00A0 est ramenée à U+0020 et exige exactement 299 substitutions.
 
-## Le banc généralisé
+## Le banc généralisé, puis durci
 
-`BANC: PASS (81 controles, 0 rouges, 36 mutants joues, 0 survivants)` — 5 contrôles de plus que les 76
-de #2717 : le cas réel des Vertus ajoute un `check` CONFORME, un `prove` par la forme `ref:chemin`, un
-`prove` par le témoin sans U+00A0 (exactement 299 substitutions), un `check` qui nomme les espaces
-ordinaires sur la copie sans U+00A0, un `check` qui nomme une U+00A0 mal placée sur la copie où toutes
-les espaces sont insécables. Les 36 mutants de #2717 sont rejoués à l'identique, tous tués. Le job CI
-épinglant le bilan garde ses **planchers** (au moins 76 contrôles, au moins 36 mutants, exactement 0
-rouge et 0 survivant) : 81 ≥ 76, le plancher reste valide sans retouche.
+`BANC: PASS (101 controles, 0 rouges, 39 mutants joues, 0 survivants)` (mesuré le 25/12, 58 s sous
+Windows), en deux temps.
+
+**Généralisé aux Vertus (+5 contrôles).** Le cas réel des Vertus ajoute un `check` CONFORME, un `prove`
+par la forme `ref:chemin`, un `prove` par le témoin sans U+00A0 (exactement 299 substitutions), un
+`check` qui nomme les espaces ordinaires sur la copie sans U+00A0, un `check` qui nomme une U+00A0 mal
+placée sur la copie où toutes les espaces sont insécables.
+
+**Durci après la relecture de #2718 (+17 contrôles de batterie, +3 mutants).** Le banc ne portait
+aucune fixture à plusieurs colonnes : trois mutants « ignore la dernière colonne dès que la requête en
+porte deux ou plus » (`scan`, `apply`, `check`) y survivaient. Mesuré contre le banc d'avant
+(`c8c32645`) : **3 survivants, 0 contrôle rouge**. Désormais :
+
+- deux fixtures à deux colonnes, le défaut dans la **première** (F1) ou la **dernière** (F2) : `check`
+  nomme 1 puis 4 écarts, tous rattachés à leur colonne, l'ordre des colonnes ne change pas le compte,
+  la première colonne de F2 seule est conforme ; `apply` convertit 1 puis 4 espaces et le fichier relu
+  est conforme ; `scan` rend une ligne par colonne, total 4 ;
+- le **nombre exact** d'écarts sur la copie sans U+00A0 de chaque CSV réel, recompté **hors de l'outil**
+  par le lecteur `csv` de la bibliothèque standard : 15 (deck), 8 (P&P), 299 (Vertus) ;
+- un **témoin par colonne**, mesuré à part pour que la limite d'affichage de 200 lignes ne tronque
+  aucun compte : `Text` 15 (deck), `Text` 8 (P&P), `title_fr` 8, `description_fr` 12, `remark_fr` 279.
+
+Chacun des trois mutants rougit par deux contrôles nommés, tous verts chez l'outil sain : `apply` rend
+`TOTAL : 0 espace(s) converti(s)` et `RIEN A ECRIRE` sur F2 ; `check` rend `CONFORME` sur F2 et
+annonce 20 écarts sur la copie des Vertus au lieu de 299 (`remark_fr` n'est plus lu : mesuré) ; `scan`
+rend une seule ligne et `TOTAL a convertir : 0`. Les planchers du job CI sont relevés en conséquence
+(au moins 96 contrôles, au moins 39 mutants joués, exactement 0 rouge et 0 survivant).
+
+## Le job rejoué avec l'invocation du runner
+
+Les trois blocs `run:` du job `p24-150-espaces-insecables` sont rejoués depuis la racine du dépôt avec
+les drapeaux que GitHub Actions utilise sur Linux (documentation GitHub, section `shell`) : `bash -e {0}`
+par défaut, `bash --noprofile --norc -eo pipefail {0}` pour le pas `shell: bash`. Les trois pas rendent
+**0**. Le pas du bilan est ensuite mis en défaut sept fois, sur un journal synthétique : 95 contrôles →
+**1**, 96 → 0, 38 mutants joués → **1**, 39 → 0, un rouge → **1**, un survivant → **1**, pas de ligne de
+bilan → **1**.
+
+*Le drapeau compte.* Sans `-e`, un `test` qui échoue n'arrête pas le pas : le code de sortie rendu est
+celui de la dernière commande, et un plancher ne mord plus — un rejeu qui ne reproduit pas les
+drapeaux du runner ne mesure pas le runner.
 
 ## L'export 2sxc des Vertus suit le CSV
 
@@ -128,7 +164,8 @@ grain de re-dérivation.
 ## Mesures (reproductibles)
 
 Mesurées le 24/12/2026 depuis la racine du dépôt (Windows, Python 3.13.16, .NET 9), base `095608f3`
-(tête de #2717, elle-même sur `origin/master` `0b3d28b5`). `0b3d28b5` est un ancêtre de `master` : la
+(tête de #2717, elle-même sur `origin/master` `0b3d28b5`), sauf les lignes datées du 25/12 (base
+`c8c32645`, la fusion de la branche corrigée de #2717). `0b3d28b5` est un ancêtre de `master` : la
 preuve par le blob d'origine se rejoue telle quelle.
 
 | Mesure | Valeur | Nature | Commande |
@@ -136,7 +173,9 @@ preuve par le blob d'origine se rejoue telle quelle.
 | substitutions | 299 dans 133 cellules, code 0 | mesuré | `python -X utf8 -I tools/134-p24-150-espaces-insecables.py prove --before "0b3d28b5:Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" --after "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" --column title_fr --column description_fr --column remark_fr` |
 | conformité (contrôle permanent) | `CONFORME`, code 0 | mesuré | `python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv" --column title_fr --column description_fr --column remark_fr` |
 | lignes de `git diff` | 115 / 115 ; chaque ligne remplacée ne diffère que par U+0020 → U+00A0 | mesuré | `git diff --numstat -- "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv"` |
-| banc généralisé | `BANC: PASS (81 controles, 0 rouges, 36 mutants joues, 0 survivants)` | mesuré | `python -X utf8 -I tools/test_134-p24-150-espaces-insecables.py` |
+| banc généralisé et durci | `BANC: PASS (101 controles, 0 rouges, 39 mutants joues, 0 survivants)`, 58 s | mesuré (25/12) | `python -X utf8 -I tools/test_134-p24-150-espaces-insecables.py` ; la ligne de chaque mutant porte le libellé du contrôle qui le tue |
+| témoin inverse du durcissement | les 3 mutants « dernière colonne ignorée » survivent au banc de `c8c32645` (0 contrôle rouge chez le mutant) | mesuré (25/12) | le banc de `c8c32645` est lu par `git show c8c32645:tools/test_134-p24-150-espaces-insecables.py` et exécuté comme module avec le chemin du vrai banc ; les trois mutants du banc nouveau sont joués contre sa batterie (44 contrôles, 0 rouge chez le sain) |
+| compte du mutant `check` sur la copie des Vertus | 20 écarts annoncés (outil sain : 299) | mesuré (25/12) | `check --file <copie sans U+00A0> --column title_fr --column description_fr --column remark_fr`, sur la copie en mémoire de l'outil muté |
 | export 2sxc, effet du grain | 133 cellules fr-FR, toutes espace → insécable, 0 autre différence | mesuré | comparaison cellule par cellule (Guid+langue+champ) entre deux régénérations de l'exporteur, CSV corrigé contre CSV non corrigé |
 | export 2sxc, retard préexistant | 0 cellule : l'artefact versionné était égal à une régénération depuis le CSV non corrigé | mesuré | même instrument, artefact versionné contre régénération depuis le CSV non corrigé |
 | contrat d'octets des CSV | 26 tests, `OK` | mesuré | `python -I tools/test_dataset-byte-contract.py` |
@@ -164,9 +203,14 @@ par les points d'entrée du pipeline (`--generate-owl`) et par substitution chir
 - **Les autres configurations.** Seule la suite xUnit Debug est rejouée ici ; la CI exécute aussi Release,
   la garde de taille des blobs et `behaviour` (cartes mentales) — ce dernier ne lit pas le CSV des Vertus
   converti ici (les cartes mentales des Vertus ne sont pas régénérées par ce grain).
-- **Le job sous Linux.** Les pas sont simulés sous Windows avec leurs codes de sortie réels ; le premier
-  passage du `check` Vertus sur le runner est celui de cette demande (le banc, lui, tourne déjà sous
-  Linux pour #2717).
+- **Le job sous Linux.** Les pas sont simulés sous Windows avec leurs codes de sortie réels. Sur la tête
+  corrigée de #2717 (`6bff3b46`, identifiant `p24-150-espaces-insecables`), les quatre workflows tirés
+  par la demande d'ajout sont verts — `Build`, `Large blob guard`, `Mindmap wrapper behaviour` et
+  `Python tools - offline tests` (mesuré le 25/12). La tête d'avant (`095608f3`) n'avait fait tourner
+  aucun job de ce dernier workflow : un identifiant de job invalide rend le workflow inanalysable.
+- **Le présent état sous Linux.** Le banc à 101 contrôles, les planchers relevés et le `check` Vertus du
+  pas de contrôle n'ont pas tourné sur un runner au moment d'écrire ces lignes : le verdict mesuré est
+  dans la demande d'ajout.
 - **Les sept autres langues.** Hors périmètre de l'ordre (français) : ni relevé, ni correction.
 - **Les Sophismes.** Non traités ici : après #2636 (ordre d'ai-01).
 
