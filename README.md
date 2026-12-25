@@ -6,7 +6,7 @@ Welcome to Argumentum, a captivating card game that celebrates the intricate art
 
 Argumentum is a dual-deck card game, with gameplay revolving around drawing a small card, followed by players competing to play and identify fallacy large cards from their hand or a common pot.
 
-Discover more about the game on the project's [website](https://www.argumentum.games). The game materials (cards, mind maps, ontology) are generated in **8 languages**: French, English, Russian, Portuguese, Spanish, Arabic, Farsi, and Chinese.
+Discover more about the game on the project's [website](https://www.argumentum.games). The cards and the mind maps are generated in **8 languages**: French, English, Russian, Portuguese, Spanish, Arabic, Farsi, and Chinese. The ontologies are in French and English.
 
 
 ## Repository Structure
@@ -157,9 +157,9 @@ That class makes use of the following components:
 
 ## Download
 
-The whole game, ready to print, is on the [latest release](https://github.com/ArgumentumGames/Argumentum/releases/latest) and on the [download page of the website](https://www.argumentum.games/en/T%C3%A9l%C3%A9chargements).
+The whole game, ready to print, is on the [latest release](https://github.com/ArgumentumGames/Argumentum/releases/latest). The [download page of the website](https://www.argumentum.games/en/T%C3%A9l%C3%A9chargements) offers what most players need: the files to play at home, the poster, the card pictures and the mind maps. The files for a print shop, the A4 sheets and the small pictures of the fallacies are on the release only.
 
-Every file exists in 8 languages. The language is at the end of its name: `_fr`, `_en`, `_es`, `_pt`, `_ru`, `_ar`, `_fa`, `_zh`.
+Every file of the release exists in 8 languages. The language is at the end of its name: `_fr`, `_en`, `_es`, `_pt`, `_ru`, `_ar`, `_fa`, `_zh`.
 
 | You want to… | Files |
 |---|---|
@@ -167,11 +167,11 @@ Every file exists in 8 languages. The language is at the end of its name: `_fr`,
 | **play at home**, with the complete game | `Argumentum_TarotCards_Print.Play_A4`, `Argumentum_PokerCards_Print.Play_A4` |
 | **put the fallacies on a wall** | `Argumentum_Fallacies_Web_A0` (poster), `Argumentum_Fallacies_Web_A4` (sheets), `Argumentum_Fallacies_Web_Thumbnails_A4` (small pictures) |
 | **have the cards printed** by a print shop, one card side per page | `Argumentum_TarotCards` (fallacies, rules, memo), `Argumentum_PokerCards` (scenarios), `Argumentum_TarotCards_Virtues` (the Virtues extension) |
-| **show the cards on a screen** | `Argumentum_Cards_PNG_<language>.zip`, or smaller: `Argumentum_Cards_PNG_light_<language>.zip` |
+| **show the cards on a screen** | `Argumentum_Cards_PNG_<language>.zip`, or with smaller pictures: `Argumentum_Cards_PNG_light_<language>.zip` |
 | **use the mind maps** (SVG) | `Argumentum_MindMaps_<language>.zip` |
-| **use the ontologies** (OWL) | [`docs/ontology/`](docs/ontology/) in this repository |
+| **use the ontologies** (OWL, French and English) | [`docs/ontology/`](docs/ontology/) in this repository |
 
-All PDFs use print colours (CMYK). `manifest-v2.0.0.md`, in the release, lists the SHA-256 of every file.
+All PDFs use print colours (CMYK). `manifest-v2.0.0.md`, in the release, lists the SHA-256 of every file. It lists each PDF as `<language>/<name>` and writes `Print&Play` where the file name has `Print.Play`: `en/TarotCards_Print&Play_A4` is `Argumentum_TarotCards_Print.Play_A4_en.pdf`.
 
 ### Printing instructions (Print & Play)
 
