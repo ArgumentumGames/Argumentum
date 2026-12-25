@@ -78,7 +78,7 @@
     <Language>fr-FR</Language>
     <Name>Argument pertinent</Name>
     <Description>Argument adapté au contexte, appuyé par des preuves utiles à la conclusion.</Description>
-    <Example>Un argument pertinent relie directement ses prémisses à sa conclusion : citer une étude sur le tabac est pertinent pour discuter de santé publique, pas pour parler de météo.</Example>
+    <Example>Un argument pertinent relie directement ses prémisses à sa conclusion : citer une étude sur le tabac est pertinent pour discuter de santé publique, pas pour parler de météo.</Example>
     <Parent>4c6d9994-71c6-04bd-41e1-d58eee4517a6</Parent>
     <Pk>1</Pk>
   </Entity>
@@ -150,7 +150,7 @@
     <Language>fr-FR</Language>
     <Name>Argument fondé</Name>
     <Description>Argument bien structuré, appuyé sur des faits ou des raisonnements solides.</Description>
-    <Example>Un argument fondé s’appuie sur des données probantes : par exemple, défendre une mesure en citant des chiffres fiables et en expliquant le lien avec la conclusion.</Example>
+    <Example>Un argument fondé s’appuie sur des données probantes : par exemple, défendre une mesure en citant des chiffres fiables et en expliquant le lien avec la conclusion.</Example>
     <Parent>707b506c-7289-418f-469c-c10488b7bc76</Parent>
     <Pk>2</Pk>
   </Entity>
@@ -222,7 +222,7 @@
     <Language>fr-FR</Language>
     <Name>Argument réel</Name>
     <Description>Argument fondé sur des éléments concrets et vérifiables, plutôt que sur des opinions ou des suppositions.</Description>
-    <Example>Un argument réel s’appuie sur des faits avérés : statistiques vérifiables, études scientifiques ou exemples historiques documentés.</Example>
+    <Example>Un argument réel s’appuie sur des faits avérés : statistiques vérifiables, études scientifiques ou exemples historiques documentés.</Example>
     <Parent>5a12fe1c-3644-c6f0-9da8-2ecea507eafa</Parent>
     <Pk>3</Pk>
   </Entity>
@@ -294,7 +294,7 @@
     <Language>fr-FR</Language>
     <Name>Argument déductif</Name>
     <Description>Argument qui déduit logiquement une conclusion de prémisses tenues pour vraies.</Description>
-    <Example>Si « Tous les hommes sont mortels » et « Socrate est un homme », alors « Socrate est mortel » découle nécessairement des prémisses.</Example>
+    <Example>Si « Tous les hommes sont mortels » et « Socrate est un homme », alors « Socrate est mortel » découle nécessairement des prémisses.</Example>
     <Parent>bfbfbace-4391-b184-2982-275d8a27f04d</Parent>
     <Pk>4</Pk>
   </Entity>
@@ -1158,7 +1158,7 @@
     <Language>fr-FR</Language>
     <Name>Publication scientifique</Name>
     <Description>Information appuyée par une publication scientifique évaluée par des pairs indépendants.</Description>
-    <Example>Une étude publiée dans une revue à comité de lecture est plus fiable qu’une simple opinion : des experts en ont examiné la méthode, les données et les conclusions.</Example>
+    <Example>Une étude publiée dans une revue à comité de lecture est plus fiable qu’une simple opinion : des experts en ont examiné la méthode, les données et les conclusions.</Example>
     <Parent>4d229a64-2d2a-2f00-ca33-82cb2ff2dfc6</Parent>
     <Pk>16</Pk>
   </Entity>
@@ -1734,7 +1734,7 @@
     <Language>fr-FR</Language>
     <Name>Hypothèse plausible</Name>
     <Description>Argument fondé sur des hypothèses plausibles et nécessaires.</Description>
-    <Example>Une hypothèse solide repose sur des données vérifiables, sans supposition arbitraire. Par exemple : « Le changement climatique pourrait accroître les conflits liés à l’accès à l’eau » s’appuie sur des données scientifiques.</Example>
+    <Example>Une hypothèse solide repose sur des données vérifiables, sans supposition arbitraire. Par exemple : « Le changement climatique pourrait accroître les conflits liés à l’accès à l’eau » s’appuie sur des données scientifiques.</Example>
     <Parent>270dab4c-b996-1a67-baf6-d64559a2902f</Parent>
     <Pk>24</Pk>
   </Entity>
@@ -2094,7 +2094,7 @@
     <Language>fr-FR</Language>
     <Name>Complexité adaptée</Name>
     <Description>L’argumentation doit refléter la complexité réelle du sujet, sans la sous-estimer ni la surévaluer.</Description>
-    <Example>Une bonne argumentation trouve le juste niveau de complexité : trop simplifier une question environnementale écarte des facteurs essentiels ; trop détailler noie le message principal.</Example>
+    <Example>Une bonne argumentation trouve le juste niveau de complexité : trop simplifier une question environnementale écarte des facteurs essentiels ; trop détailler noie le message principal.</Example>
     <Parent>51fff9ff-9a30-2d03-74e6-f3926e5cbd0e</Parent>
     <Pk>29</Pk>
   </Entity>
@@ -2381,7 +2381,7 @@
     <Guid>95465d5a-d194-08ae-95b2-fcbbe0a2b1f3</Guid>
     <Language>fr-FR</Language>
     <Name>Rasoir de Hanlon</Name>
-    <Description>Principe d’interprétation : ne pas attribuer à la malveillance ce qui s’explique raisonnablement par l’incompétence ou l’ignorance.</Description>
+    <Description>Principe d’interprétation : ne pas attribuer à la malveillance ce qui s’explique raisonnablement par l’incompétence ou l’ignorance.</Description>
     <Example>Avant d’accuser quelqu’un de sabotage, vérifiez si une erreur, une maladresse ou un manque d’information suffit à expliquer les faits.</Example>
     <Parent>322c3429-95f3-3977-e2af-f0011a6e2986</Parent>
     <Pk>33</Pk>
@@ -2454,7 +2454,7 @@
     <Language>fr-FR</Language>
     <Name>Présentation intègre</Name>
     <Description>Principe d’une argumentation transparente et honnête, sans sophismes ni manipulations.</Description>
-    <Example>Exposez clairement vos sources, vos limites et vos incertitudes : vous convaincrez mieux sans orienter artificiellement le jugement de l’auditoire.</Example>
+    <Example>Exposez clairement vos sources, vos limites et vos incertitudes : vous convaincrez mieux sans orienter artificiellement le jugement de l’auditoire.</Example>
     <Parent>4c6d9994-71c6-04bd-41e1-d58eee4517a6</Parent>
     <Pk>34</Pk>
   </Entity>
@@ -2526,7 +2526,7 @@
     <Language>fr-FR</Language>
     <Name>Rhétorique acceptable</Name>
     <Description>Usage éthique et approprié des procédés stylistiques, sans manipulation ni vindicte.</Description>
-    <Example>Une métaphore peut éclairer un argument ; elle devient fautive si elle sert surtout à masquer une faiblesse ou à déclencher une réaction émotionnelle.</Example>
+    <Example>Une métaphore peut éclairer un argument ; elle devient fautive si elle sert surtout à masquer une faiblesse ou à déclencher une réaction émotionnelle.</Example>
     <Parent>d9b2bf1e-8535-3a82-2f81-6076fab73bee</Parent>
     <Pk>35</Pk>
   </Entity>
@@ -2598,7 +2598,7 @@
     <Language>fr-FR</Language>
     <Name>Rhétorique éloquente</Name>
     <Description>Usage de techniques rhétoriques pour présenter un argument avec clarté, élégance et force, sans manipulation.</Description>
-    <Example>Une rhétorique éloquente persuade sans tromper : elle s’appuie sur la logique, l’éthique et des procédés adaptés à l’auditoire.</Example>
+    <Example>Une rhétorique éloquente persuade sans tromper : elle s’appuie sur la logique, l’éthique et des procédés adaptés à l’auditoire.</Example>
     <Parent>ce0cc101-2ec4-0a1d-368f-76bfac9e6f69</Parent>
     <Pk>36</Pk>
   </Entity>
@@ -2742,7 +2742,7 @@
     <Language>fr-FR</Language>
     <Name>Vocabulaire approprié</Name>
     <Description>Choix précis des termes pour renforcer la clarté et l’exactitude de l’argument.</Description>
-    <Example>Préférez « publication évaluée par des pairs » à « article » lorsque vous parlez d’écrits scientifiquement validés.</Example>
+    <Example>Préférez « publication évaluée par des pairs » à « article » lorsque vous parlez d’écrits scientifiquement validés.</Example>
     <Parent>5af084ad-2fce-ad28-b1e0-f6d39f4ad78c</Parent>
     <Pk>38</Pk>
   </Entity>
@@ -2958,7 +2958,7 @@
     <Language>fr-FR</Language>
     <Name>Vocabulaire neutre</Name>
     <Description>Adopter un vocabulaire objectif et impartial pour éviter les connotations biaisées et présenter les faits avec équilibre.</Description>
-    <Example>Dire « personnes sans emploi » plutôt que « chômeurs » peut éviter une nuance négative injustifiée dans l’argumentation.</Example>
+    <Example>Dire « personnes sans emploi » plutôt que « chômeurs » peut éviter une nuance négative injustifiée dans l’argumentation.</Example>
     <Parent>1505974a-11e0-7512-23c0-1a67b1b3895c</Parent>
     <Pk>41</Pk>
   </Entity>
@@ -3030,7 +3030,7 @@
     <Language>fr-FR</Language>
     <Name>Langage respectueux</Name>
     <Description>Employer un langage clair, respectueux et accessible à l’ensemble de l’auditoire, adapté au sujet traité.</Description>
-    <Example>Adaptez votre registre à votre public : un jargon inutile ou un ton méprisant peut obscurcir votre message et aliéner l’auditoire.</Example>
+    <Example>Adaptez votre registre à votre public : un jargon inutile ou un ton méprisant peut obscurcir votre message et aliéner l’auditoire.</Example>
     <Parent>5af084ad-2fce-ad28-b1e0-f6d39f4ad78c</Parent>
     <Pk>42</Pk>
   </Entity>
@@ -3534,7 +3534,7 @@
     <Language>fr-FR</Language>
     <Name>Éloquence véridique</Name>
     <Description>Employer les ressources stylistiques pour exprimer l’argument avec clarté et précision, sans déformer le message initial.</Description>
-    <Example>Un orateur éloquent utilise la rhétorique non pour embrouiller son audience, mais pour rendre ses idées plus accessibles : par exemple, une métaphore peut éclairer une notion abstraite. Le style doit servir le fond de l’argumentation.</Example>
+    <Example>Un orateur éloquent utilise la rhétorique non pour embrouiller son audience, mais pour rendre ses idées plus accessibles : par exemple, une métaphore peut éclairer une notion abstraite. Le style doit servir le fond de l’argumentation.</Example>
     <Parent>5d0e41b8-1738-9770-4fe6-19ba3ca66a33</Parent>
     <Pk>49</Pk>
   </Entity>
@@ -3749,8 +3749,8 @@
     <Guid>9f128977-eb6e-80f1-0076-1395c6626ca1</Guid>
     <Language>fr-FR</Language>
     <Name>Neutralité émotionnelle</Name>
-    <Description>Éviter de rechercher l’adhésion par la complicité émotionnelle ; privilégier la transparence dans l’échange d’idées.</Description>
-    <Example>Le discours n’invite pas l’auditeur à s’identifier affectivement au locuteur : il s’appuie sur les idées plutôt que sur la connivence.</Example>
+    <Description>Éviter de rechercher l’adhésion par la complicité émotionnelle ; privilégier la transparence dans l’échange d’idées.</Description>
+    <Example>Le discours n’invite pas l’auditeur à s’identifier affectivement au locuteur : il s’appuie sur les idées plutôt que sur la connivence.</Example>
     <Parent>ee716459-3dfb-b033-d6a9-0a8e8aeb878f</Parent>
     <Pk>52</Pk>
   </Entity>
@@ -3894,7 +3894,7 @@
     <Language>fr-FR</Language>
     <Name>Sans chantage aux conséquences</Name>
     <Description>Refuser de manipuler l’interlocuteur par des menaces ou des promesses liées aux conséquences.</Description>
-    <Example>« Si vous n’acceptez pas, tout sera de votre faute » : ce type de pression remplace l’argumentation par la peur ou la culpabilité.</Example>
+    <Example>« Si vous n’acceptez pas, tout sera de votre faute » : ce type de pression remplace l’argumentation par la peur ou la culpabilité.</Example>
     <Parent>ee716459-3dfb-b033-d6a9-0a8e8aeb878f</Parent>
     <Pk>54</Pk>
   </Entity>
@@ -3966,7 +3966,7 @@
     <Language>fr-FR</Language>
     <Name>Communication authentique</Name>
     <Description>Favoriser un échange respectueux et constructif par l’écoute active, l’attention aux arguments de l’autre et la sincérité de ses propres positions.</Description>
-    <Example>Vous reconnaissez un argument valable chez l’autre sans cacher vos désaccords : la discussion cherche une solution juste, pas la victoire à tout prix.</Example>
+    <Example>Vous reconnaissez un argument valable chez l’autre sans cacher vos désaccords : la discussion cherche une solution juste, pas la victoire à tout prix.</Example>
     <Parent>d9b2bf1e-8535-3a82-2f81-6076fab73bee</Parent>
     <Pk>55</Pk>
   </Entity>
@@ -4110,7 +4110,7 @@
     <Language>fr-FR</Language>
     <Name>Neutralité bienveillante</Name>
     <Description>Adopter une position respectueuse des intérêts de l’autre, sans stratégie d’emprise ni ascendant psychologique.</Description>
-    <Example>Vous ne cherchez pas à prendre l’avantage par le ton, le statut ou la pression : vous laissez les arguments être évalués équitablement.</Example>
+    <Example>Vous ne cherchez pas à prendre l’avantage par le ton, le statut ou la pression : vous laissez les arguments être évalués équitablement.</Example>
     <Parent>35ddafa1-12d5-b7e6-e8aa-fcc1ba2332d0</Parent>
     <Pk>57</Pk>
   </Entity>
@@ -4470,7 +4470,7 @@
     <Language>fr-FR</Language>
     <Name>Prise en compte des exceptions</Name>
     <Description>Une généralisation justifiée doit intégrer les exceptions pertinentes.</Description>
-    <Example>Dire « les cygnes sont blancs » ignore les cygnes noirs : une exception suffit parfois à nuancer, voire réfuter, une règle générale.</Example>
+    <Example>Dire « les cygnes sont blancs » ignore les cygnes noirs : une exception suffit parfois à nuancer, voire réfuter, une règle générale.</Example>
     <Parent>0b723ad1-3f9c-1895-ad8e-181acfc187fd</Parent>
     <Pk>62</Pk>
   </Entity>
@@ -4614,7 +4614,7 @@
     <Language>fr-FR</Language>
     <Name>Interprétation rigoureuse des données</Name>
     <Description>Interpréter les données avec méthode, en évitant les biais et les erreurs statistiques.</Description>
-    <Example>Analysez les données avec esprit critique et méthodes adaptées : évitez les régressions trompeuses et le cum hoc ergo propter hoc, qui confond corrélation et causalité.</Example>
+    <Example>Analysez les données avec esprit critique et méthodes adaptées : évitez les régressions trompeuses et le cum hoc ergo propter hoc, qui confond corrélation et causalité.</Example>
     <Parent>e4d35660-0404-bc78-4720-dffae49ce56b</Parent>
     <Pk>64</Pk>
   </Entity>
@@ -4686,7 +4686,7 @@
     <Language>fr-FR</Language>
     <Name>Corrélations avérées</Name>
     <Description>Identifier des corrélations statistiques fiables pour fonder l’interprétation des données sur des preuves.</Description>
-    <Example>Avant de conclure à une causalité, cherchez les facteurs cachés : les noyades et les ventes de glaces augmentent ensemble, mais la cause commune est souvent la chaleur.</Example>
+    <Example>Avant de conclure à une causalité, cherchez les facteurs cachés : les noyades et les ventes de glaces augmentent ensemble, mais la cause commune est souvent la chaleur.</Example>
     <Parent>34c99d5a-7b80-6a63-b733-b3abcb317169</Parent>
     <Pk>65</Pk>
   </Entity>
@@ -4830,7 +4830,7 @@
     <Language>fr-FR</Language>
     <Name>Probabilités maîtrisées</Name>
     <Description>Utiliser correctement les principes probabilistes pour évaluer les données et soutenir une argumentation rigoureuse.</Description>
-    <Example>Distinguez probabilités indépendantes et conditionnelles : un test positif ne donne pas à lui seul la probabilité réelle d’être malade, sans tenir compte du taux de base.</Example>
+    <Example>Distinguez probabilités indépendantes et conditionnelles : un test positif ne donne pas à lui seul la probabilité réelle d’être malade, sans tenir compte du taux de base.</Example>
     <Parent>34c99d5a-7b80-6a63-b733-b3abcb317169</Parent>
     <Pk>67</Pk>
   </Entity>
@@ -5046,7 +5046,7 @@
     <Language>fr-FR</Language>
     <Name>Support fini</Name>
     <Description>Espace d’événements comportant un nombre fini de résultats possibles pour une expérience aléatoire.</Description>
-    <Example>Un support fini permet de représenter simplement une distribution de probabilité : par exemple, un dé à six faces n’a que six issues possibles.</Example>
+    <Example>Un support fini permet de représenter simplement une distribution de probabilité : par exemple, un dé à six faces n’a que six issues possibles.</Example>
     <Parent>34c99d5a-7b80-6a63-b733-b3abcb317169</Parent>
     <Pk>70</Pk>
   </Entity>
@@ -5118,7 +5118,7 @@
     <Language>fr-FR</Language>
     <Name>Résultats valides</Name>
     <Description>Production de résultats fiables, reproductibles et cohérents avec les données et les méthodes employées.</Description>
-    <Example>Un résultat scientifique solide doit résister à la vérification par d’autres chercheurs : reproductibilité et cohérence en sont les piliers.</Example>
+    <Example>Un résultat scientifique solide doit résister à la vérification par d’autres chercheurs : reproductibilité et cohérence en sont les piliers.</Example>
     <Parent>e4d35660-0404-bc78-4720-dffae49ce56b</Parent>
     <Pk>71</Pk>
   </Entity>
@@ -5190,7 +5190,7 @@
     <Language>fr-FR</Language>
     <Name>Mesures précises</Name>
     <Description>Les mesures sont effectuées avec un degré de précision adapté aux objectifs de l’étude, afin d’éviter les erreurs significatives.</Description>
-    <Example>Une balance au gramme près suffit pour une recette ; une expérience de chimie peut exiger une précision au milligramme.</Example>
+    <Example>Une balance au gramme près suffit pour une recette ; une expérience de chimie peut exiger une précision au milligramme.</Example>
     <Parent>b4d3df34-3a3d-9b34-75fe-53204b699491</Parent>
     <Pk>72</Pk>
   </Entity>
@@ -5478,7 +5478,7 @@
     <Language>fr-FR</Language>
     <Name>Justesse géométrique</Name>
     <Description>Les figures géométriques doivent être tracées avec précision, selon les règles de la géométrie classique, pour garantir la validité des résultats.</Description>
-    <Example>Une figure mal dessinée peut fausser l’argumentation : une superficie de terrain mal estimée peut, par exemple, influencer à tort une décision d’urbanisme.</Example>
+    <Example>Une figure mal dessinée peut fausser l’argumentation : une superficie de terrain mal estimée peut, par exemple, influencer à tort une décision d’urbanisme.</Example>
     <Parent>8d5af7b1-091e-4766-0ac6-02d2e0be4921</Parent>
     <Pk>76</Pk>
   </Entity>
@@ -5550,7 +5550,7 @@
     <Language>fr-FR</Language>
     <Name>Exactitude topologique</Name>
     <Description>Prise en compte rigoureuse des structures et des formes d’un espace afin d’obtenir des résultats conformes à la réalité.</Description>
-    <Example>L’exactitude topologique consiste à bien comprendre les espaces évoqués dans le raisonnement et leur structure : connexions, frontières, continuités ou voisinages doivent être vérifiés avec méthode.</Example>
+    <Example>L’exactitude topologique consiste à bien comprendre les espaces évoqués dans le raisonnement et leur structure : connexions, frontières, continuités ou voisinages doivent être vérifiés avec méthode.</Example>
     <Parent>8d5af7b1-091e-4766-0ac6-02d2e0be4921</Parent>
     <Pk>77</Pk>
   </Entity>
@@ -5694,7 +5694,7 @@
     <Language>fr-FR</Language>
     <Name>Inférence maîtrisée</Name>
     <Description>Méthode rigoureuse qui articule des prémisses acceptables et des règles d’inférence valides pour aboutir à une conclusion cohérente et justifiée.</Description>
-    <Example>Un raisonnement valide avance étape par étape : il part de prémisses solides, tient compte des données pertinentes et vérifie chaque inférence avant de conclure.</Example>
+    <Example>Un raisonnement valide avance étape par étape : il part de prémisses solides, tient compte des données pertinentes et vérifie chaque inférence avant de conclure.</Example>
     <Parent>4c6d9994-71c6-04bd-41e1-d58eee4517a6</Parent>
     <Pk>79</Pk>
   </Entity>
@@ -5766,7 +5766,7 @@
     <Language>fr-FR</Language>
     <Name>Causalités bien identifiées</Name>
     <Description>Capacité à distinguer clairement les causes des effets dans un ensemble d’événements liés.</Description>
-    <Example>Ne confondez pas corrélation et causalité : si les ventes de crème solaire augmentent quand les coups de soleil diminuent, cela ne prouve pas que la crème solaire en est la cause directe.</Example>
+    <Example>Ne confondez pas corrélation et causalité : si les ventes de crème solaire augmentent quand les coups de soleil diminuent, cela ne prouve pas que la crème solaire en est la cause directe.</Example>
     <Parent>b1d68e23-cb5b-9cc6-74d1-b90494745c95</Parent>
     <Pk>80</Pk>
   </Entity>
@@ -5838,7 +5838,7 @@
     <Language>fr-FR</Language>
     <Name>Indépendance des prémisses</Name>
     <Description>Les prémisses doivent soutenir la conclusion sans la présupposer.</Description>
-    <Example>Dire « cette peinture est belle parce qu’elle est esthétiquement plaisante » ne donne pas de raison indépendante : la conclusion est déjà contenue dans la prémisse.</Example>
+    <Example>Dire « cette peinture est belle parce qu’elle est esthétiquement plaisante » ne donne pas de raison indépendante : la conclusion est déjà contenue dans la prémisse.</Example>
     <Parent>7f239431-68be-f803-5b70-265c374b08ad</Parent>
     <Pk>81</Pk>
   </Entity>
@@ -5910,7 +5910,7 @@
     <Language>fr-FR</Language>
     <Name>Causalité bien orientée</Name>
     <Description>Capacité à reconnaître la direction correcte d’une relation causale entre deux ou plusieurs phénomènes.</Description>
-    <Example>Ne prenez pas l’effet pour la cause : le chant du coq précède le lever du soleil, mais il ne le provoque pas.</Example>
+    <Example>Ne prenez pas l’effet pour la cause : le chant du coq précède le lever du soleil, mais il ne le provoque pas.</Example>
     <Parent>7f239431-68be-f803-5b70-265c374b08ad</Parent>
     <Pk>82</Pk>
   </Entity>
@@ -5982,7 +5982,7 @@
     <Language>fr-FR</Language>
     <Name>Exclusion des causes alternatives</Name>
     <Description>Analyse méthodique visant à écarter les explications causales concurrentes pour retenir la plus plausible.</Description>
-    <Example>Avant d’attribuer une panne à une mise à jour récente, vérifiez aussi le matériel, la configuration et les usages : une coïncidence temporelle ne suffit pas à prouver la cause.</Example>
+    <Example>Avant d’attribuer une panne à une mise à jour récente, vérifiez aussi le matériel, la configuration et les usages : une coïncidence temporelle ne suffit pas à prouver la cause.</Example>
     <Parent>7f239431-68be-f803-5b70-265c374b08ad</Parent>
     <Pk>83</Pk>
   </Entity>
@@ -6198,7 +6198,7 @@
     <Language>fr-FR</Language>
     <Name>Énoncés quantifiés</Name>
     <Description>Usage rigoureux des quantificateurs pour préciser la portée des énoncés dans l’argumentation.</Description>
-    <Example>En logique du premier ordre, distinguez « certains » de « tous », l’ordre des quantificateurs et leur combinaison avec la négation pour éviter les erreurs d’interprétation.</Example>
+    <Example>En logique du premier ordre, distinguez « certains » de « tous », l’ordre des quantificateurs et leur combinaison avec la négation pour éviter les erreurs d’interprétation.</Example>
     <Parent>600c9604-cc4c-0029-b409-e87c581df54f</Parent>
     <Pk>86</Pk>
   </Entity>
@@ -6270,7 +6270,7 @@
     <Language>fr-FR</Language>
     <Name>Modalités adéquates</Name>
     <Description>Usage pertinent des modalités, comme le nécessaire et le suffisant, pour préciser et renforcer l’argumentation.</Description>
-    <Example>La lumière solaire peut être suffisante à la croissance d’une plante, sans être nécessaire : certaines plantes vivent sans exposition directe au soleil.</Example>
+    <Example>La lumière solaire peut être suffisante à la croissance d’une plante, sans être nécessaire : certaines plantes vivent sans exposition directe au soleil.</Example>
     <Parent>600c9604-cc4c-0029-b409-e87c581df54f</Parent>
     <Pk>87</Pk>
   </Entity>
@@ -6414,7 +6414,7 @@
     <Language>fr-FR</Language>
     <Name>Raisonnement jalonné</Name>
     <Description>Raisonnement progressif fondé sur une série d’inférences intermédiaires menant à une conclusion rigoureuse.</Description>
-    <Example>Chaque inférence sert de marche : elle s’appuie sur la précédente et prépare la suivante, jusqu’à une conclusion solide.</Example>
+    <Example>Chaque inférence sert de marche : elle s’appuie sur la précédente et prépare la suivante, jusqu’à une conclusion solide.</Example>
     <Parent>669642c8-a187-1843-d093-c61dccee6591</Parent>
     <Pk>89</Pk>
   </Entity>
@@ -6486,7 +6486,7 @@
     <Language>fr-FR</Language>
     <Name>Démonstration cohérente</Name>
     <Description>Enchaînement rigoureux d’arguments, sans incohérence entre ses différentes parties.</Description>
-    <Example>Une démonstration cohérente avance étape par étape : aucune proposition ne contredit les précédentes ni ne crée de faille logique.</Example>
+    <Example>Une démonstration cohérente avance étape par étape : aucune proposition ne contredit les précédentes ni ne crée de faille logique.</Example>
     <Parent>669642c8-a187-1843-d093-c61dccee6591</Parent>
     <Pk>90</Pk>
   </Entity>
@@ -6558,7 +6558,7 @@
     <Language>fr-FR</Language>
     <Name>Cohérence des prémisses</Name>
     <Description>Garantit que les prémisses d’un raisonnement sont vérifiables et compatibles entre elles, sans conflit interne.</Description>
-    <Example>Dans « S’il pleut, les rues sont mouillées. Il pleut. Donc les rues sont mouillées », les prémisses sont cohérentes et soutiennent validement la conclusion.</Example>
+    <Example>Dans « S’il pleut, les rues sont mouillées. Il pleut. Donc les rues sont mouillées », les prémisses sont cohérentes et soutiennent validement la conclusion.</Example>
     <Parent>b09699c4-1198-fe81-6995-4307243bbcc2</Parent>
     <Pk>91</Pk>
   </Entity>
@@ -6630,7 +6630,7 @@
     <Language>fr-FR</Language>
     <Name>Cohérence interne</Name>
     <Description>Un raisonnement est valide si ses prémisses et sa conclusion ne se contredisent pas.</Description>
-    <Example>Si vous affirmez « tous les cygnes sont blancs » puis « certains cygnes sont noirs », vos prémisses se contredisent.</Example>
+    <Example>Si vous affirmez « tous les cygnes sont blancs » puis « certains cygnes sont noirs », vos prémisses se contredisent.</Example>
     <Parent>b09699c4-1198-fe81-6995-4307243bbcc2</Parent>
     <Pk>92</Pk>
   </Entity>
@@ -6702,7 +6702,7 @@
     <Language>fr-FR</Language>
     <Name>Raisonnement concluant</Name>
     <Description>Application rigoureuse de la logique déductive pour parvenir à une conclusion nécessaire.</Description>
-    <Example>Si vous admettez que « tous les humains sont mortels » et que « Socrate est humain », vous devez conclure que Socrate est mortel.</Example>
+    <Example>Si vous admettez que « tous les humains sont mortels » et que « Socrate est humain », vous devez conclure que Socrate est mortel.</Example>
     <Parent>669642c8-a187-1843-d093-c61dccee6591</Parent>
     <Pk>93</Pk>
   </Entity>
@@ -6773,8 +6773,8 @@
     <Guid>0bad4b96-26f8-b6d7-60db-fdac1e68f0db</Guid>
     <Language>fr-FR</Language>
     <Name>Validité formelle</Name>
-    <Description>Évaluer un raisonnement selon sa forme logique, indépendamment du contenu ; une forme valide ne garantit une conclusion vraie que si les prémisses le sont.</Description>
-    <Example>Même avec des termes absurdes, la forme « Si A alors B ; A ; donc B » reste valide.</Example>
+    <Description>Évaluer un raisonnement selon sa forme logique, indépendamment du contenu ; une forme valide ne garantit une conclusion vraie que si les prémisses le sont.</Description>
+    <Example>Même avec des termes absurdes, la forme « Si A alors B ; A ; donc B » reste valide.</Example>
     <Parent>41e47543-a4cd-578c-f47e-a2a41ab53729</Parent>
     <Pk>94</Pk>
   </Entity>
@@ -6846,7 +6846,7 @@
     <Language>fr-FR</Language>
     <Name>Inférence simple</Name>
     <Description>Tirer une conclusion valide à partir d’une seule prémisse confirmée, selon une règle logique fiable.</Description>
-    <Example>Si vous savez que « tout carré a quatre côtés », vous pouvez conclure qu’une figure carrée a quatre côtés.</Example>
+    <Example>Si vous savez que « tout carré a quatre côtés », vous pouvez conclure qu’une figure carrée a quatre côtés.</Example>
     <Parent>0bad4b96-26f8-b6d7-60db-fdac1e68f0db</Parent>
     <Pk>95</Pk>
   </Entity>
@@ -6916,9 +6916,9 @@
   <Entity Type="Virtue">
     <Guid>9a6a8e42-e4ee-2b30-1c43-3623545a0b7d</Guid>
     <Language>fr-FR</Language>
-    <Name>Inférence : modus ponens</Name>
-    <Description>Raisonnement déductif : si un premier énoncé en implique un second, et que le premier est vrai, alors le second est vrai.</Description>
-    <Example>Exemple : « S’il pleut, la rue sera mouillée. Il pleut. Donc la rue est mouillée. » La conclusion découle logiquement des prémisses.</Example>
+    <Name>Inférence : modus ponens</Name>
+    <Description>Raisonnement déductif : si un premier énoncé en implique un second, et que le premier est vrai, alors le second est vrai.</Description>
+    <Example>Exemple : « S’il pleut, la rue sera mouillée. Il pleut. Donc la rue est mouillée. » La conclusion découle logiquement des prémisses.</Example>
     <Parent>b1c825ec-85c6-d39c-ad73-f8a211398784</Parent>
     <Pk>96</Pk>
   </Entity>
@@ -6988,9 +6988,9 @@
   <Entity Type="Virtue">
     <Guid>e202ed3a-1a7c-0b45-37a5-e74a826c8271</Guid>
     <Language>fr-FR</Language>
-    <Name>Inférence : modus tollens</Name>
-    <Description>Raisonnement déductif : si une implication est vraie et que sa conclusion est fausse, alors sa prémisse est fausse.</Description>
-    <Example>Exemple : « Si le gazon est sec, il n’a pas plu. Or, le gazon est mouillé. Donc le gazon n’est pas sec. » On rejette la prémisse en rejetant la conclusion.</Example>
+    <Name>Inférence : modus tollens</Name>
+    <Description>Raisonnement déductif : si une implication est vraie et que sa conclusion est fausse, alors sa prémisse est fausse.</Description>
+    <Example>Exemple : « Si le gazon est sec, il n’a pas plu. Or, le gazon est mouillé. Donc le gazon n’est pas sec. » On rejette la prémisse en rejetant la conclusion.</Example>
     <Parent>b1c825ec-85c6-d39c-ad73-f8a211398784</Parent>
     <Pk>97</Pk>
   </Entity>
@@ -7060,9 +7060,9 @@
   <Entity Type="Virtue">
     <Guid>4a5edd94-cf40-c63e-05d4-28a74cd9c229</Guid>
     <Language>fr-FR</Language>
-    <Name>Inférence : conjonction</Name>
+    <Name>Inférence : conjonction</Name>
     <Description>Règle logique qui permet de combiner deux propositions vraies en une proposition conjointe.</Description>
-    <Example>Si « Le ciel est bleu » est vrai et « Le gazon est vert » est vrai, alors « Le ciel est bleu et le gazon est vert » est vrai.</Example>
+    <Example>Si « Le ciel est bleu » est vrai et « Le gazon est vert » est vrai, alors « Le ciel est bleu et le gazon est vert » est vrai.</Example>
     <Parent>b1c825ec-85c6-d39c-ad73-f8a211398784</Parent>
     <Pk>98</Pk>
   </Entity>
@@ -7132,9 +7132,9 @@
   <Entity Type="Virtue">
     <Guid>1f6b81d1-d345-b2e4-89c3-449d772edc51</Guid>
     <Language>fr-FR</Language>
-    <Name>Inférence : élimination de la conjonction</Name>
+    <Name>Inférence : élimination de la conjonction</Name>
     <Description>Règle logique qui permet, à partir d’une proposition conjointe vraie, d’établir que chacune de ses composantes est vraie.</Description>
-    <Example>Si « Le ciel est bleu et le gazon est vert » est vrai, alors vous pouvez affirmer séparément : « Le ciel est bleu » et « Le gazon est vert ».</Example>
+    <Example>Si « Le ciel est bleu et le gazon est vert » est vrai, alors vous pouvez affirmer séparément : « Le ciel est bleu » et « Le gazon est vert ».</Example>
     <Parent>b1c825ec-85c6-d39c-ad73-f8a211398784</Parent>
     <Pk>99</Pk>
   </Entity>
@@ -7204,9 +7204,9 @@
   <Entity Type="Virtue">
     <Guid>e1d270f4-f3d3-41e5-3f6d-d4a81c5291c9</Guid>
     <Language>fr-FR</Language>
-    <Name>Inférence : double négation</Name>
+    <Name>Inférence : double négation</Name>
     <Description>Principe qui transforme une double négation en affirmation équivalente.</Description>
-    <Example>« Je ne peux pas ne pas vous voir » revient à dire : « Je peux vous voir ».</Example>
+    <Example>« Je ne peux pas ne pas vous voir » revient à dire : « Je peux vous voir ».</Example>
     <Parent>b1c825ec-85c6-d39c-ad73-f8a211398784</Parent>
     <Pk>100</Pk>
   </Entity>
@@ -7276,9 +7276,9 @@
   <Entity Type="Virtue">
     <Guid>4096e8dd-f524-1d33-91fb-a76c69aad70c</Guid>
     <Language>fr-FR</Language>
-    <Name>Inférence : reductio ad absurdum</Name>
+    <Name>Inférence : reductio ad absurdum</Name>
     <Description>Technique qui établit une proposition en montrant que son contraire mène à une contradiction.</Description>
-    <Example>Pour prouver que √2 est irrationnel, supposez qu’il soit rationnel : cette hypothèse conduit à une contradiction.</Example>
+    <Example>Pour prouver que √2 est irrationnel, supposez qu’il soit rationnel : cette hypothèse conduit à une contradiction.</Example>
     <Parent>b1c825ec-85c6-d39c-ad73-f8a211398784</Parent>
     <Pk>101</Pk>
   </Entity>
@@ -7348,9 +7348,9 @@
   <Entity Type="Virtue">
     <Guid>89499ce0-cfa6-78e4-a47d-892aaa163ca6</Guid>
     <Language>fr-FR</Language>
-    <Name>Inférence : résolution unitaire</Name>
+    <Name>Inférence : résolution unitaire</Name>
     <Description>Règle d’inférence qui simplifie une clause dès qu’un littéral unitaire en impose la valeur.</Description>
-    <Example>Si vous savez que A est vrai, la clause « ¬A ou B » se réduit immédiatement à B.</Example>
+    <Example>Si vous savez que A est vrai, la clause « ¬A ou B » se réduit immédiatement à B.</Example>
     <Parent>b1c825ec-85c6-d39c-ad73-f8a211398784</Parent>
     <Pk>102</Pk>
   </Entity>
@@ -7420,9 +7420,9 @@
   <Entity Type="Virtue">
     <Guid>8c0ca520-c355-d778-e599-260560039484</Guid>
     <Language>fr-FR</Language>
-    <Name>Inférence : résolution</Name>
+    <Name>Inférence : résolution</Name>
     <Description>Règle d’inférence qui combine deux clauses opposées pour en déduire une nouvelle.</Description>
-    <Example>De « A ou B » et « non A ou C », vous pouvez déduire « B ou C » par résolution.</Example>
+    <Example>De « A ou B » et « non A ou C », vous pouvez déduire « B ou C » par résolution.</Example>
     <Parent>b1c825ec-85c6-d39c-ad73-f8a211398784</Parent>
     <Pk>103</Pk>
   </Entity>
@@ -7494,7 +7494,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme valide</Name>
     <Description>Structure logique composée de deux prémisses quantifiées et d’une conclusion qui en découle.</Description>
-    <Example>Un syllogisme est valide si la conclusion découle nécessairement des prémisses. Exemple classique : Tous les hommes sont mortels. Socrate est un homme. Donc Socrate est mortel.</Example>
+    <Example>Un syllogisme est valide si la conclusion découle nécessairement des prémisses. Exemple classique : Tous les hommes sont mortels. Socrate est un homme. Donc Socrate est mortel.</Example>
     <Parent>0bad4b96-26f8-b6d7-60db-fdac1e68f0db</Parent>
     <Pk>104</Pk>
   </Entity>
@@ -7565,7 +7565,7 @@
     <Guid>15ed706f-ea1c-e450-b92f-f734fb817749</Guid>
     <Language>fr-FR</Language>
     <Name>Syllogisme de mode parfait</Name>
-    <Description>Syllogisme qui respecte les règles des formes A, E, I ou O : chacun des trois termes apparaît deux fois, comme sujet ou comme prédicat.</Description>
+    <Description>Syllogisme qui respecte les règles des formes A, E, I ou O : chacun des trois termes apparaît deux fois, comme sujet ou comme prédicat.</Description>
     <Example>Dans un syllogisme parfait, chaque terme est placé avec rigueur afin de garantir une conclusion logiquement nécessaire.</Example>
     <Parent>f1399727-cc0f-4620-c004-c7a53c6b03c4</Parent>
     <Pk>105</Pk>
@@ -7637,8 +7637,8 @@
     <Guid>ab354c20-b4d8-faeb-c1f2-50f73682c270</Guid>
     <Language>fr-FR</Language>
     <Name>Syllogisme Barbara</Name>
-    <Description>Syllogisme parfait de forme A : deux propositions affirmatives universelles mènent à une conclusion affirmative universelle.</Description>
-    <Example>Forme : Tout M est P ; tout S est M ; donc tout S est P. Exemple : Tous les félidés sont sympathiques ; tous les chats sont des félidés ; donc tous les chats sont sympathiques.</Example>
+    <Description>Syllogisme parfait de forme A : deux propositions affirmatives universelles mènent à une conclusion affirmative universelle.</Description>
+    <Example>Forme : Tout M est P ; tout S est M ; donc tout S est P. Exemple : Tous les félidés sont sympathiques ; tous les chats sont des félidés ; donc tous les chats sont sympathiques.</Example>
     <Parent>15ed706f-ea1c-e450-b92f-f734fb817749</Parent>
     <Pk>106</Pk>
   </Entity>
@@ -7709,8 +7709,8 @@
     <Guid>db9d9ef1-d630-aa54-63ae-449644d0ba3e</Guid>
     <Language>fr-FR</Language>
     <Name>Syllogisme Celarent</Name>
-    <Description>Syllogisme parfait de forme E : une proposition négative universelle et une affirmative universelle mènent à une conclusion négative universelle.</Description>
-    <Example>Forme : Aucun M n’est P ; tout S est M ; donc aucun S n’est P. Exemple : Aucun oiseau n’a de dents ; tous les perroquets sont des oiseaux ; donc aucun perroquet n’a de dents.</Example>
+    <Description>Syllogisme parfait de forme E : une proposition négative universelle et une affirmative universelle mènent à une conclusion négative universelle.</Description>
+    <Example>Forme : Aucun M n’est P ; tout S est M ; donc aucun S n’est P. Exemple : Aucun oiseau n’a de dents ; tous les perroquets sont des oiseaux ; donc aucun perroquet n’a de dents.</Example>
     <Parent>15ed706f-ea1c-e450-b92f-f734fb817749</Parent>
     <Pk>107</Pk>
   </Entity>
@@ -7781,8 +7781,8 @@
     <Guid>8e5ecbed-0615-0992-bf3a-030b1a799db0</Guid>
     <Language>fr-FR</Language>
     <Name>Syllogisme Darii</Name>
-    <Description>Syllogisme affirmatif de la première figure : si tous les B sont A et que certains C sont B, alors certains C sont A.</Description>
-    <Example>Tous les êtres humains respirent ; certains alpinistes sont des êtres humains ; donc certains alpinistes respirent.</Example>
+    <Description>Syllogisme affirmatif de la première figure : si tous les B sont A et que certains C sont B, alors certains C sont A.</Description>
+    <Example>Tous les êtres humains respirent ; certains alpinistes sont des êtres humains ; donc certains alpinistes respirent.</Example>
     <Parent>15ed706f-ea1c-e450-b92f-f734fb817749</Parent>
     <Pk>108</Pk>
   </Entity>
@@ -7854,7 +7854,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Ferio</Name>
     <Description>Syllogisme de la première figure qui conclut à une exclusion partielle à partir d’une universelle négative et d’une particulière affirmative.</Description>
-    <Example>Aucun poisson n’est un mammifère ; certains animaux marins sont des poissons ; donc certains animaux marins ne sont pas des mammifères.</Example>
+    <Example>Aucun poisson n’est un mammifère ; certains animaux marins sont des poissons ; donc certains animaux marins ne sont pas des mammifères.</Example>
     <Parent>15ed706f-ea1c-e450-b92f-f734fb817749</Parent>
     <Pk>109</Pk>
   </Entity>
@@ -7926,7 +7926,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme de deuxième figure</Name>
     <Description>Syllogisme où le terme moyen est prédicat dans les deux prémisses, permettant de conclure par opposition.</Description>
-    <Example>Exemple : aucun chat n’est un reptile ; tous les serpents sont des reptiles ; donc aucun serpent n’est un chat.</Example>
+    <Example>Exemple : aucun chat n’est un reptile ; tous les serpents sont des reptiles ; donc aucun serpent n’est un chat.</Example>
     <Parent>f1399727-cc0f-4620-c004-c7a53c6b03c4</Parent>
     <Pk>110</Pk>
   </Entity>
@@ -7998,7 +7998,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Cesare</Name>
     <Description>Syllogisme de la deuxième figure qui conclut qu’aucun sujet d’une catégorie n’appartient à une autre catégorie opposée.</Description>
-    <Example>Aucun poisson n’a de poumons ; tous les mammifères ont des poumons ; donc aucun poisson n’est un mammifère.</Example>
+    <Example>Aucun poisson n’a de poumons ; tous les mammifères ont des poumons ; donc aucun poisson n’est un mammifère.</Example>
     <Parent>c3480a9a-c155-d001-91db-040819eeb81a</Parent>
     <Pk>111</Pk>
   </Entity>
@@ -8069,8 +8069,8 @@
     <Guid>f4254abb-a8bc-78e3-69c4-0e1ae32c4896</Guid>
     <Language>fr-FR</Language>
     <Name>Syllogisme Camestres</Name>
-    <Description>Syllogisme de deuxième figure : une majeure universelle affirmative et une mineure universelle négative mènent à une conclusion universelle négative.</Description>
-    <Example>Exemple : tous les cétacés sont des mammifères ; aucun poisson n’est un mammifère ; donc aucun poisson n’est un cétacé.</Example>
+    <Description>Syllogisme de deuxième figure : une majeure universelle affirmative et une mineure universelle négative mènent à une conclusion universelle négative.</Description>
+    <Example>Exemple : tous les cétacés sont des mammifères ; aucun poisson n’est un mammifère ; donc aucun poisson n’est un cétacé.</Example>
     <Parent>c3480a9a-c155-d001-91db-040819eeb81a</Parent>
     <Pk>112</Pk>
   </Entity>
@@ -8141,8 +8141,8 @@
     <Guid>e22d8bb6-5923-5b4a-789b-9165742954d8</Guid>
     <Language>fr-FR</Language>
     <Name>Syllogisme Festino</Name>
-    <Description>Syllogisme de deuxième figure : une majeure universelle négative et une mineure particulière affirmative mènent à une conclusion particulière négative.</Description>
-    <Example>Exemple : aucun poisson n’est un mammifère ; certains animaux marins sont des mammifères ; donc certains animaux marins ne sont pas des poissons.</Example>
+    <Description>Syllogisme de deuxième figure : une majeure universelle négative et une mineure particulière affirmative mènent à une conclusion particulière négative.</Description>
+    <Example>Exemple : aucun poisson n’est un mammifère ; certains animaux marins sont des mammifères ; donc certains animaux marins ne sont pas des poissons.</Example>
     <Parent>c3480a9a-c155-d001-91db-040819eeb81a</Parent>
     <Pk>113</Pk>
   </Entity>
@@ -8213,8 +8213,8 @@
     <Guid>7171ef58-f234-979f-5a27-c1bd976dc328</Guid>
     <Language>fr-FR</Language>
     <Name>Syllogisme Baroco</Name>
-    <Description>Syllogisme de deuxième figure : une majeure universelle affirmative et une mineure particulière négative mènent à une conclusion particulière négative.</Description>
-    <Example>Exemple : tous les cétacés sont des mammifères ; certains animaux marins ne sont pas des mammifères ; donc certains animaux marins ne sont pas des cétacés.</Example>
+    <Description>Syllogisme de deuxième figure : une majeure universelle affirmative et une mineure particulière négative mènent à une conclusion particulière négative.</Description>
+    <Example>Exemple : tous les cétacés sont des mammifères ; certains animaux marins ne sont pas des mammifères ; donc certains animaux marins ne sont pas des cétacés.</Example>
     <Parent>c3480a9a-c155-d001-91db-040819eeb81a</Parent>
     <Pk>114</Pk>
   </Entity>
@@ -8286,7 +8286,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme de 3e figure</Name>
     <Description>Raisonnement syllogistique où le terme moyen est sujet dans les deux prémisses, produisant généralement une conclusion particulière.</Description>
-    <Example>Dans Darapti : tout M est P ; tout M est S ; donc certains S sont P. Utile pour établir une vérité partielle à partir d’un cas commun.</Example>
+    <Example>Dans Darapti : tout M est P ; tout M est S ; donc certains S sont P. Utile pour établir une vérité partielle à partir d’un cas commun.</Example>
     <Parent>f1399727-cc0f-4620-c004-c7a53c6b03c4</Parent>
     <Pk>115</Pk>
   </Entity>
@@ -8358,7 +8358,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Darapti</Name>
     <Description>Syllogisme où les deux prémisses sont des énoncés universels affirmatifs et la conclusion est un énoncé particulier affirmatif.</Description>
-    <Example>Darapti relève de la troisième figure : tous les M sont P, tous les M sont S, donc certains S sont P. Exemple : tous les médecins sont des professionnels ; tous les médecins sont diplômés ; donc certains diplômés sont des professionnels.</Example>
+    <Example>Darapti relève de la troisième figure : tous les M sont P, tous les M sont S, donc certains S sont P. Exemple : tous les médecins sont des professionnels ; tous les médecins sont diplômés ; donc certains diplômés sont des professionnels.</Example>
     <Parent>2e5852bf-1ee2-bc70-be81-ada345122264</Parent>
     <Pk>116</Pk>
   </Entity>
@@ -8430,7 +8430,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Felapton</Name>
     <Description>Syllogisme composé d’une majeure universelle négative, d’une mineure universelle affirmative et d’une conclusion particulière négative.</Description>
-    <Example>Felapton suit la forme : aucun M n’est P, tout M est S, donc certains S ne sont pas P. Exemple : aucun animal n’est un esprit ; tout animal est une substance ; donc certaines substances ne sont pas des esprits.</Example>
+    <Example>Felapton suit la forme : aucun M n’est P, tout M est S, donc certains S ne sont pas P. Exemple : aucun animal n’est un esprit ; tout animal est une substance ; donc certaines substances ne sont pas des esprits.</Example>
     <Parent>2e5852bf-1ee2-bc70-be81-ada345122264</Parent>
     <Pk>117</Pk>
   </Entity>
@@ -8502,7 +8502,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Disamis</Name>
     <Description>Syllogisme comprenant une majeure particulière affirmative, une mineure universelle affirmative et une conclusion particulière affirmative.</Description>
-    <Example>Disamis suit la forme : certains M sont P, tous les M sont S, donc certains S sont P. Exemple : certains chiens s’appellent Médor ; tous les chiens sont des mammifères ; donc certains mammifères s’appellent Médor.</Example>
+    <Example>Disamis suit la forme : certains M sont P, tous les M sont S, donc certains S sont P. Exemple : certains chiens s’appellent Médor ; tous les chiens sont des mammifères ; donc certains mammifères s’appellent Médor.</Example>
     <Parent>2e5852bf-1ee2-bc70-be81-ada345122264</Parent>
     <Pk>118</Pk>
   </Entity>
@@ -8574,7 +8574,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Datisi</Name>
     <Description>Syllogisme comprenant une majeure universelle affirmative, une mineure particulière affirmative et une conclusion particulière affirmative.</Description>
-    <Example>Datisi suit la forme : tous les M sont P, certains M sont S, donc certains S sont P. Exemple : tous les serviteurs de Dieu sont rois ; certains serviteurs de Dieu sont pauvres ; donc certains pauvres sont rois.</Example>
+    <Example>Datisi suit la forme : tous les M sont P, certains M sont S, donc certains S sont P. Exemple : tous les serviteurs de Dieu sont rois ; certains serviteurs de Dieu sont pauvres ; donc certains pauvres sont rois.</Example>
     <Parent>2e5852bf-1ee2-bc70-be81-ada345122264</Parent>
     <Pk>119</Pk>
   </Entity>
@@ -8646,7 +8646,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Bocardo</Name>
     <Description>Syllogisme composé d’une majeure particulière négative, d’une mineure universelle affirmative et d’une conclusion particulière négative.</Description>
-    <Example>Forme : « Quelque P n’est pas S ; or tout P est F ; donc quelque F n’est pas S. » Exemple : certaines volailles ne volent pas ; or toute volaille est un oiseau ; donc certains oiseaux ne volent pas.</Example>
+    <Example>Forme : « Quelque P n’est pas S ; or tout P est F ; donc quelque F n’est pas S. » Exemple : certaines volailles ne volent pas ; or toute volaille est un oiseau ; donc certains oiseaux ne volent pas.</Example>
     <Parent>2e5852bf-1ee2-bc70-be81-ada345122264</Parent>
     <Pk>120</Pk>
   </Entity>
@@ -8718,7 +8718,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Ferison</Name>
     <Description>Syllogisme où la majeure est universelle négative, la mineure particulière affirmative et la conclusion particulière négative.</Description>
-    <Example>Forme : « Aucun M n’est P ; or quelque M est S ; donc quelque S n’est pas P. » Exemple : aucun boxeur n’est vraiment pacifiste ; certains boxeurs pratiquent la philosophie ; donc certains philosophes ne sont pas pacifistes.</Example>
+    <Example>Forme : « Aucun M n’est P ; or quelque M est S ; donc quelque S n’est pas P. » Exemple : aucun boxeur n’est vraiment pacifiste ; certains boxeurs pratiquent la philosophie ; donc certains philosophes ne sont pas pacifistes.</Example>
     <Parent>2e5852bf-1ee2-bc70-be81-ada345122264</Parent>
     <Pk>121</Pk>
   </Entity>
@@ -8862,7 +8862,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Camenes</Name>
     <Description>Syllogisme de quatrième figure à deux prémisses universelles, produisant une conclusion universelle.</Description>
-    <Example>Forme : « Tous les P sont M ; or aucun M n’est S ; donc aucun S n’est P. » Exemple : tous les cygnes sont des oiseaux ; or aucun oiseau n’est un mammifère ; donc aucun mammifère n’est un cygne.</Example>
+    <Example>Forme : « Tous les P sont M ; or aucun M n’est S ; donc aucun S n’est P. » Exemple : tous les cygnes sont des oiseaux ; or aucun oiseau n’est un mammifère ; donc aucun mammifère n’est un cygne.</Example>
     <Parent>f233be6e-c7a0-5241-b28c-be6d93aff211</Parent>
     <Pk>123</Pk>
   </Entity>
@@ -8934,7 +8934,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Dimatis</Name>
     <Description>Forme de raisonnement où l’on déduit une conclusion particulière à partir de deux prémisses affirmatives.</Description>
-    <Example>Structure : certains P sont M ; tout M est S ; donc certains S sont P. Exemple : certains peintres sont amateurs ; tous les amateurs sont passionnés ; donc certains passionnés sont peintres.</Example>
+    <Example>Structure : certains P sont M ; tout M est S ; donc certains S sont P. Exemple : certains peintres sont amateurs ; tous les amateurs sont passionnés ; donc certains passionnés sont peintres.</Example>
     <Parent>f233be6e-c7a0-5241-b28c-be6d93aff211</Parent>
     <Pk>124</Pk>
   </Entity>
@@ -9006,7 +9006,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Fesapo</Name>
     <Description>Syllogisme qui tire une conclusion particulière négative à partir de deux prémisses universelles.</Description>
-    <Example>Structure : aucun P n’est M ; tout M est S ; donc certains S ne sont pas P. Exemple : aucun repas n’est gratuit ; tout ce qui est gratuit attire du monde ; donc certaines choses qui attirent du monde ne sont pas des repas.</Example>
+    <Example>Structure : aucun P n’est M ; tout M est S ; donc certains S ne sont pas P. Exemple : aucun repas n’est gratuit ; tout ce qui est gratuit attire du monde ; donc certaines choses qui attirent du monde ne sont pas des repas.</Example>
     <Parent>f233be6e-c7a0-5241-b28c-be6d93aff211</Parent>
     <Pk>125</Pk>
   </Entity>
@@ -9078,7 +9078,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Fresison</Name>
     <Description>Syllogisme où une prémisse universelle négative et une prémisse universelle affirmative mènent à une conclusion particulière négative.</Description>
-    <Example>Structure : aucun P n’est M ; tous les S sont M ; donc certains S ne sont pas P. Exemple : aucun métal n’est isolant ; tous les cuivres sont des métaux ; donc certains cuivres ne sont pas isolants.</Example>
+    <Example>Structure : aucun P n’est M ; tous les S sont M ; donc certains S ne sont pas P. Exemple : aucun métal n’est isolant ; tous les cuivres sont des métaux ; donc certains cuivres ne sont pas isolants.</Example>
     <Parent>f233be6e-c7a0-5241-b28c-be6d93aff211</Parent>
     <Pk>126</Pk>
   </Entity>
@@ -9150,7 +9150,7 @@
     <Language>fr-FR</Language>
     <Name>Syllogisme Bamalip</Name>
     <Description>Syllogisme composé de deux prémisses universelles affirmatives et d’une conclusion particulière affirmative.</Description>
-    <Example>Structure : tout P est S ; tout F est P ; donc certains S sont F. Exemple : tous les marathoniens sont coureurs ; tous les coureurs sont sportifs ; donc certains sportifs sont marathoniens.</Example>
+    <Example>Structure : tout P est S ; tout F est P ; donc certains S sont F. Exemple : tous les marathoniens sont coureurs ; tous les coureurs sont sportifs ; donc certains sportifs sont marathoniens.</Example>
     <Parent>f233be6e-c7a0-5241-b28c-be6d93aff211</Parent>
     <Pk>127</Pk>
   </Entity>
@@ -9222,7 +9222,7 @@
     <Language>fr-FR</Language>
     <Name>Logique informelle solide</Name>
     <Description>Raisonnement valable selon des critères non formels, comme la cohérence, la vraisemblance ou la force persuasive.</Description>
-    <Example>Un argument peut être solide sans syllogisme formel : s’il reste cohérent, pertinent et compréhensible, il peut convaincre légitimement.</Example>
+    <Example>Un argument peut être solide sans syllogisme formel : s’il reste cohérent, pertinent et compréhensible, il peut convaincre légitimement.</Example>
     <Parent>41e47543-a4cd-578c-f47e-a2a41ab53729</Parent>
     <Pk>128</Pk>
   </Entity>
@@ -9654,7 +9654,7 @@
     <Language>fr-FR</Language>
     <Name>Justesse lexicale</Name>
     <Description>Usage précis et approprié du langage pour éviter les ambiguïtés et les erreurs de communication.</Description>
-    <Example>Définissez clairement les termes que vous employez : le mot « théorie » n’a pas toujours le même sens dans une conversation courante et dans un contexte scientifique.</Example>
+    <Example>Définissez clairement les termes que vous employez : le mot « théorie » n’a pas toujours le même sens dans une conversation courante et dans un contexte scientifique.</Example>
     <Parent>4c6d9994-71c6-04bd-41e1-d58eee4517a6</Parent>
     <Pk>134</Pk>
   </Entity>
@@ -9726,7 +9726,7 @@
     <Language>fr-FR</Language>
     <Name>Définitions claires</Name>
     <Description>Des définitions précises et conformes à l’usage évitent les confusions et les malentendus.</Description>
-    <Example>Avant de débattre de « liberté », assurez-vous que vous et votre interlocuteur parlez du même concept : liberté politique, morale ou individuelle.</Example>
+    <Example>Avant de débattre de « liberté », assurez-vous que vous et votre interlocuteur parlez du même concept : liberté politique, morale ou individuelle.</Example>
     <Parent>d75be53f-3e0a-c1d8-c056-8e91e51e19aa</Parent>
     <Pk>135</Pk>
   </Entity>
@@ -9798,7 +9798,7 @@
     <Language>fr-FR</Language>
     <Name>Acceptions claires</Name>
     <Description>Acceptions et termes précis, sans équivoque, pour garantir une compréhension univoque.</Description>
-    <Example>Une définition précise prévient les malentendus : le mot « liberté » peut être compris de multiples façons si son sens n’est pas clairement fixé dans l’argument.</Example>
+    <Example>Une définition précise prévient les malentendus : le mot « liberté » peut être compris de multiples façons si son sens n’est pas clairement fixé dans l’argument.</Example>
     <Parent>c22c0e28-705e-4fdd-a7f8-873c5046905f</Parent>
     <Pk>136</Pk>
   </Entity>
@@ -9870,7 +9870,7 @@
     <Language>fr-FR</Language>
     <Name>Langage précis</Name>
     <Description>Usage cohérent de la terminologie pour maintenir une compréhension stable et éviter les doubles sens.</Description>
-    <Example>Employer les termes de façon constante évite les confusions : la « force » en physique ne doit pas être confondue avec la force sociale ou émotionnelle.</Example>
+    <Example>Employer les termes de façon constante évite les confusions : la « force » en physique ne doit pas être confondue avec la force sociale ou émotionnelle.</Example>
     <Parent>5f9a2489-6a93-dcca-01bb-6e7592750628</Parent>
     <Pk>137</Pk>
   </Entity>
@@ -9942,7 +9942,7 @@
     <Language>fr-FR</Language>
     <Name>Langage concis</Name>
     <Description>Définitions brèves mais complètes, pour éviter la surcharge cognitive et l’ambiguïté.</Description>
-    <Example>La concision transmet l’essentiel sans noyer l’idée : « démocratie » peut se définir comme un « système politique où le pouvoir est exercé par le peuple ».</Example>
+    <Example>La concision transmet l’essentiel sans noyer l’idée : « démocratie » peut se définir comme un « système politique où le pouvoir est exercé par le peuple ».</Example>
     <Parent>5f9a2489-6a93-dcca-01bb-6e7592750628</Parent>
     <Pk>138</Pk>
   </Entity>
@@ -10014,7 +10014,7 @@
     <Language>fr-FR</Language>
     <Name>Définition conforme</Name>
     <Description>Définition fondée sur une acception précise et conforme à l’usage établi par les experts du domaine.</Description>
-    <Example>Dans un débat sur les énergies renouvelables, le terme « durable » doit être défini selon les critères admis par les spécialistes de l’écologie.</Example>
+    <Example>Dans un débat sur les énergies renouvelables, le terme « durable » doit être défini selon les critères admis par les spécialistes de l’écologie.</Example>
     <Parent>c22c0e28-705e-4fdd-a7f8-873c5046905f</Parent>
     <Pk>139</Pk>
   </Entity>
@@ -10086,7 +10086,7 @@
     <Language>fr-FR</Language>
     <Name>Terminologie technique</Name>
     <Description>Emploi correct des termes propres à un domaine pour communiquer avec précision et sans ambiguïté.</Description>
-    <Example>En médecine, employer « hypertension » ou « glycémie » avec précision permet aux soignants de parler clairement d’un diagnostic ou d’un traitement.</Example>
+    <Example>En médecine, employer « hypertension » ou « glycémie » avec précision permet aux soignants de parler clairement d’un diagnostic ou d’un traitement.</Example>
     <Parent>707d6caa-8266-5f32-6ea5-4d7f2accb857</Parent>
     <Pk>140</Pk>
   </Entity>
@@ -10158,7 +10158,7 @@
     <Language>fr-FR</Language>
     <Name>Définition cohérente</Name>
     <Description>Définition claire et non contradictoire qui fixe sans ambiguïté le sens d’un terme ou d’une expression.</Description>
-    <Example>En droit, des définitions cohérentes de « contrat » ou de « négligence » sont indispensables pour formuler des arguments juridiques et interpréter les lois.</Example>
+    <Example>En droit, des définitions cohérentes de « contrat » ou de « négligence » sont indispensables pour formuler des arguments juridiques et interpréter les lois.</Example>
     <Parent>c22c0e28-705e-4fdd-a7f8-873c5046905f</Parent>
     <Pk>141</Pk>
   </Entity>
@@ -10302,7 +10302,7 @@
     <Language>fr-FR</Language>
     <Name>Comparaison adéquate</Name>
     <Description>Comparaison qui met en lumière des similitudes significatives entre les éléments comparés et facilite la compréhension de l’argument.</Description>
-    <Example>Dire qu’un débat est comme une partie d’échecs peut aider si l’on souligne la stratégie ; cela devient trompeur si l’on oublie que les participants peuvent aussi coopérer.</Example>
+    <Example>Dire qu’un débat est comme une partie d’échecs peut aider si l’on souligne la stratégie ; cela devient trompeur si l’on oublie que les participants peuvent aussi coopérer.</Example>
     <Parent>a2512c08-6445-8d88-4c9d-a030303e5f19</Parent>
     <Pk>143</Pk>
   </Entity>
@@ -10446,7 +10446,7 @@
     <Language>fr-FR</Language>
     <Name>Association pertinente</Name>
     <Description>Lien logique entre concepts ou idées qui éclaire un argument, à l’inverse d’une comparaison fallacieuse.</Description>
-    <Example>Associer deux politiques publiques parce qu’elles poursuivent le même objectif peut être pertinent ; les rapprocher seulement parce qu’elles portent le même nom serait trompeur.</Example>
+    <Example>Associer deux politiques publiques parce qu’elles poursuivent le même objectif peut être pertinent ; les rapprocher seulement parce qu’elles portent le même nom serait trompeur.</Example>
     <Parent>a2512c08-6445-8d88-4c9d-a030303e5f19</Parent>
     <Pk>145</Pk>
   </Entity>
@@ -10518,7 +10518,7 @@
     <Language>fr-FR</Language>
     <Name>Clarté linguistique</Name>
     <Description>Usage d’un langage accessible et non ambigu, qui permet une compréhension simple et univoque.</Description>
-    <Example>Dire « vous devez envoyer le dossier avant vendredi à 18 h » évite mieux les malentendus que « envoyez-le bientôt ».</Example>
+    <Example>Dire « vous devez envoyer le dossier avant vendredi à 18 h » évite mieux les malentendus que « envoyez-le bientôt ».</Example>
     <Parent>d75be53f-3e0a-c1d8-c056-8e91e51e19aa</Parent>
     <Pk>146</Pk>
   </Entity>
@@ -10590,7 +10590,7 @@
     <Language>fr-FR</Language>
     <Name>Syntaxe claire</Name>
     <Description>Organisation précise des phrases qui favorise une interprétation correcte et immédiate.</Description>
-    <Example>« Vous accusez Pierre, qui était absent » ne dit pas la même chose que « Vous accusez Pierre qui était absent » : la syntaxe guide le sens.</Example>
+    <Example>« Vous accusez Pierre, qui était absent » ne dit pas la même chose que « Vous accusez Pierre qui était absent » : la syntaxe guide le sens.</Example>
     <Parent>1da297be-c856-4fee-0052-57a176fb7afb</Parent>
     <Pk>147</Pk>
   </Entity>
@@ -10734,7 +10734,7 @@
     <Language>fr-FR</Language>
     <Name>Ponctuation correcte</Name>
     <Description>Emploi adapté des signes de ponctuation pour clarifier les relations logiques du texte.</Description>
-    <Example>Une virgule mal placée peut changer le sens d’une phrase ; deux-points et points-virgules structurent votre raisonnement.</Example>
+    <Example>Une virgule mal placée peut changer le sens d’une phrase ; deux-points et points-virgules structurent votre raisonnement.</Example>
     <Parent>e707f403-294b-4daf-c6a2-5f95e66974bf</Parent>
     <Pk>149</Pk>
   </Entity>
@@ -10806,7 +10806,7 @@
     <Language>fr-FR</Language>
     <Name>Expressions univoques</Name>
     <Description>Usage de termes clairs et précis pour transmettre un sens exact, sans double interprétation.</Description>
-    <Example>Choisir « probable » plutôt que « possible » peut préciser votre degré d’engagement et éviter l’équivoque.</Example>
+    <Example>Choisir « probable » plutôt que « possible » peut préciser votre degré d’engagement et éviter l’équivoque.</Example>
     <Parent>1da297be-c856-4fee-0052-57a176fb7afb</Parent>
     <Pk>150</Pk>
   </Entity>
@@ -10950,7 +10950,7 @@
     <Language>fr-FR</Language>
     <Name>Honnêteté intellectuelle</Name>
     <Description>Traiter honnêtement et avec neutralité vos sources, objectifs, positions et conclusions, afin de respecter les règles communes du débat ou de l’argumentation.</Description>
-    <Example>L’argumentation repose sur des règles tacites : exactitude des faits, identification claire des objectifs et des sources, et devoir d’impartialité entre les parties.</Example>
+    <Example>L’argumentation repose sur des règles tacites : exactitude des faits, identification claire des objectifs et des sources, et devoir d’impartialité entre les parties.</Example>
     <Parent>4c6d9994-71c6-04bd-41e1-d58eee4517a6</Parent>
     <Pk>152</Pk>
   </Entity>
@@ -11022,7 +11022,7 @@
     <Language>fr-FR</Language>
     <Name>Fidélité aux faits</Name>
     <Description>Veiller à l’exactitude, à la pertinence et à la complétude des faits présentés pour préserver l’intégrité de l’argumentation.</Description>
-    <Example>Appuyez-vous sur des sources fiables et vérifiez l’information : par exemple, citez des études scientifiques pour étayer une affirmation sur les changements climatiques.</Example>
+    <Example>Appuyez-vous sur des sources fiables et vérifiez l’information : par exemple, citez des études scientifiques pour étayer une affirmation sur les changements climatiques.</Example>
     <Parent>d34e7f0b-33d3-5296-523a-9ef6decbffd8</Parent>
     <Pk>153</Pk>
   </Entity>
@@ -11166,7 +11166,7 @@
     <Language>fr-FR</Language>
     <Name>Attribution juste</Name>
     <Description>Attribuer fidèlement les sources et les citations afin de préserver l’intégrité intellectuelle et le respect des auteurs.</Description>
-    <Example>Citez clairement l’origine d’une idée ou d’une citation : vous reconnaissez ainsi le travail d’autrui sans vous l’approprier ni le déformer.</Example>
+    <Example>Citez clairement l’origine d’une idée ou d’une citation : vous reconnaissez ainsi le travail d’autrui sans vous l’approprier ni le déformer.</Example>
     <Parent>cc8dc5a5-0c1f-70e5-6731-63f8029c7716</Parent>
     <Pk>155</Pk>
   </Entity>
@@ -11598,7 +11598,7 @@
     <Language>fr-FR</Language>
     <Name>Charge de la preuve</Name>
     <Description>Principe selon lequel celui qui avance une affirmation doit en démontrer la véracité, plutôt que d’exiger qu’on la réfute.</Description>
-    <Example>Dans un débat rationnel, l’auteur d’une affirmation doit fournir des preuves ou des raisons ; à défaut, son affirmation peut être tenue pour non fondée.</Example>
+    <Example>Dans un débat rationnel, l’auteur d’une affirmation doit fournir des preuves ou des raisons ; à défaut, son affirmation peut être tenue pour non fondée.</Example>
     <Parent>f3491e49-3b15-f2d1-21f4-305fca814b4d</Parent>
     <Pk>161</Pk>
   </Entity>
@@ -11670,7 +11670,7 @@
     <Language>fr-FR</Language>
     <Name>Niveau de preuve approprié</Name>
     <Description>Exigence de critères clairs, mesurables et équitables pour évaluer la réussite d’une argumentation.</Description>
-    <Example>Par exemple, demander des données fiables sur un effet mesurable est raisonnable ; exiger une certitude absolue avant toute conclusion ne l’est pas.</Example>
+    <Example>Par exemple, demander des données fiables sur un effet mesurable est raisonnable ; exiger une certitude absolue avant toute conclusion ne l’est pas.</Example>
     <Parent>f3491e49-3b15-f2d1-21f4-305fca814b4d</Parent>
     <Pk>162</Pk>
   </Entity>
@@ -11742,7 +11742,7 @@
     <Language>fr-FR</Language>
     <Name>Positionnement clair</Name>
     <Description>Clarification de votre position dès le début du débat, afin d’éviter les malentendus et de rendre l’échange constructif.</Description>
-    <Example>Un positionnement clair fixe les bornes du débat : par exemple, commencer par énoncer la problématique, vos hypothèses et ce que vous cherchez à établir.</Example>
+    <Example>Un positionnement clair fixe les bornes du débat : par exemple, commencer par énoncer la problématique, vos hypothèses et ce que vous cherchez à établir.</Example>
     <Parent>15be4a31-5c1a-f2b9-136b-4083b1e51239</Parent>
     <Pk>163</Pk>
   </Entity>
@@ -11814,7 +11814,7 @@
     <Language>fr-FR</Language>
     <Name>Objectif non complaisant</Name>
     <Description>Fixez-vous le même niveau d’exigence qu’à votre adversaire, avec des critères clairs, mesurables et bien définis.</Description>
-    <Example>Un objectif équitable et réaliste se définit dès le départ : critères mesurables, seuil de réussite clair, échéance précise. Vous évitez ainsi de le revoir à la baisse au cours de l’argumentation.</Example>
+    <Example>Un objectif équitable et réaliste se définit dès le départ : critères mesurables, seuil de réussite clair, échéance précise. Vous évitez ainsi de le revoir à la baisse au cours de l’argumentation.</Example>
     <Parent>15be4a31-5c1a-f2b9-136b-4083b1e51239</Parent>
     <Pk>164</Pk>
   </Entity>
@@ -11886,7 +11886,7 @@
     <Language>fr-FR</Language>
     <Name>Identifier les points de vigilance</Name>
     <Description>Anticipez les risques et prévoyez des mesures préventives pour atteindre vos objectifs.</Description>
-    <Example>Comme un chef de projet, repérez les obstacles possibles avant qu’ils ne surviennent : manque de sources, objection prévisible, ambiguïté des termes. Préparez alors les ressources ou corrections nécessaires.</Example>
+    <Example>Comme un chef de projet, repérez les obstacles possibles avant qu’ils ne surviennent : manque de sources, objection prévisible, ambiguïté des termes. Préparez alors les ressources ou corrections nécessaires.</Example>
     <Parent>79770bf7-5776-49bf-79cc-794a709f21fc</Parent>
     <Pk>165</Pk>
   </Entity>
@@ -11958,7 +11958,7 @@
     <Language>fr-FR</Language>
     <Name>Conflits d’intérêts</Name>
     <Description>Reconnaissez les conflits d’intérêts susceptibles d’influencer votre position afin de préserver votre indépendance et votre objectivité.</Description>
-    <Example>Un chercheur qui publie sur les bienfaits d’un médicament doit indiquer s’il est financé par une société pharmaceutique : le lecteur peut alors évaluer ce possible biais.</Example>
+    <Example>Un chercheur qui publie sur les bienfaits d’un médicament doit indiquer s’il est financé par une société pharmaceutique : le lecteur peut alors évaluer ce possible biais.</Example>
     <Parent>2fe33ca2-158a-6488-88eb-c7848203eb2c</Parent>
     <Pk>166</Pk>
   </Entity>
@@ -12318,7 +12318,7 @@
     <Language>fr-FR</Language>
     <Name>Conscience interculturelle</Name>
     <Description>Une pensée objective suppose de tenir compte des différences culturelles pour éviter l’ethnocentrisme.</Description>
-    <Example>Une pratique peut sembler étrange hors de son contexte ; la comprendre selon ses propres normes révèle souvent une logique cohérente.</Example>
+    <Example>Une pratique peut sembler étrange hors de son contexte ; la comprendre selon ses propres normes révèle souvent une logique cohérente.</Example>
     <Parent>d0f91661-955f-0a67-afc7-b639add68509</Parent>
     <Pk>171</Pk>
   </Entity>
@@ -12462,7 +12462,7 @@
     <Language>fr-FR</Language>
     <Name>Comprendre les biais culturels d’autrui</Name>
     <Description>Prendre en compte les biais culturels d’autrui pour mieux comprendre leurs perspectives et leurs discours.</Description>
-    <Example>Dans un échange interculturel, ne ramenez pas les propos de l’autre à vos propres standards : cherchez leur logique culturelle.</Example>
+    <Example>Dans un échange interculturel, ne ramenez pas les propos de l’autre à vos propres standards : cherchez leur logique culturelle.</Example>
     <Parent>3ecf0771-f5c9-3335-58c6-bce89a7e2f3d</Parent>
     <Pk>173</Pk>
   </Entity>
@@ -12606,7 +12606,7 @@
     <Language>fr-FR</Language>
     <Name>Reconnaître ses biais idéologiques</Name>
     <Description>Reconnaître vos biais idéologiques — convictions, croyances, préjugés ou stéréotypes — susceptibles d’influencer votre jugement.</Description>
-    <Example>Si vous privilégiez toujours les analyses proches de vos convictions, votre raisonnement risque de devenir partiel : exercez-vous à l’auto-évaluation critique.</Example>
+    <Example>Si vous privilégiez toujours les analyses proches de vos convictions, votre raisonnement risque de devenir partiel : exercez-vous à l’auto-évaluation critique.</Example>
     <Parent>7dbef7aa-e9a6-15c8-0ea5-a3dfc9bb1002</Parent>
     <Pk>175</Pk>
   </Entity>
@@ -12750,7 +12750,7 @@
     <Language>fr-FR</Language>
     <Name>Acceptation de l’incertitude</Name>
     <Description>Reconnaître que certaines questions restent incertaines et exigent parfois de décider selon les probabilités plutôt que sur des certitudes.</Description>
-    <Example>En médecine, une décision repose souvent sur une balance bénéfice-risque : vous avancez prudemment, sans garantie absolue, en choisissant l’option la mieux étayée.</Example>
+    <Example>En médecine, une décision repose souvent sur une balance bénéfice-risque : vous avancez prudemment, sans garantie absolue, en choisissant l’option la mieux étayée.</Example>
     <Parent>7dbef7aa-e9a6-15c8-0ea5-a3dfc9bb1002</Parent>
     <Pk>177</Pk>
   </Entity>
@@ -12822,7 +12822,7 @@
     <Language>fr-FR</Language>
     <Name>Démarche scientifique</Name>
     <Description>Méthode objective, systématique et empirique visant à comprendre la réalité.</Description>
-    <Example>La démarche scientifique écarte les préférences personnelles pour tester des hypothèses vérifiables : les résultats les confirment ou les infirment.</Example>
+    <Example>La démarche scientifique écarte les préférences personnelles pour tester des hypothèses vérifiables : les résultats les confirment ou les infirment.</Example>
     <Parent>60f7aa29-9575-7b0c-90c7-aa81a8389af8</Parent>
     <Pk>178</Pk>
   </Entity>
@@ -12894,7 +12894,7 @@
     <Language>fr-FR</Language>
     <Name>Échange enrichissant</Name>
     <Description>Dialogue structuré où l’écoute active et la considération mutuelle font progresser vers une entente ou une compréhension plus fine.</Description>
-    <Example>Dans un débat respectueux, vous exposez clairement vos arguments tout en écoutant ceux d’autrui : chacun peut alors affiner sa pensée.</Example>
+    <Example>Dans un débat respectueux, vous exposez clairement vos arguments tout en écoutant ceux d’autrui : chacun peut alors affiner sa pensée.</Example>
     <Parent>4c6d9994-71c6-04bd-41e1-d58eee4517a6</Parent>
     <Pk>179</Pk>
   </Entity>
@@ -13038,7 +13038,7 @@
     <Language>fr-FR</Language>
     <Name>Réalité objective</Name>
     <Description>Appui sur des faits objectifs pour fonder un argumentaire solide.</Description>
-    <Example>S’appuyer sur des preuves vérifiables crée une base commune : chacun peut discuter des mêmes faits avant d’en tirer des conclusions.</Example>
+    <Example>S’appuyer sur des preuves vérifiables crée une base commune : chacun peut discuter des mêmes faits avant d’en tirer des conclusions.</Example>
     <Parent>e11a7e57-a472-be53-e62a-29c0a0b78995</Parent>
     <Pk>181</Pk>
   </Entity>
@@ -13254,7 +13254,7 @@
     <Language>fr-FR</Language>
     <Name>Preuves suffisantes</Name>
     <Description>Quiconque affirme une proposition doit pouvoir fournir des preuves suffisantes pour convaincre son interlocuteur.</Description>
-    <Example>Le fardeau de la preuve revient à celui qui affirme : des preuves doivent être assez solides et nombreuses pour étayer chaque étape du raisonnement.</Example>
+    <Example>Le fardeau de la preuve revient à celui qui affirme : des preuves doivent être assez solides et nombreuses pour étayer chaque étape du raisonnement.</Example>
     <Parent>acbf2bd8-0b43-7c65-34e0-ddeb9ac696c9</Parent>
     <Pk>184</Pk>
   </Entity>
@@ -13326,7 +13326,7 @@
     <Language>fr-FR</Language>
     <Name>Prémisses réfutables</Name>
     <Description>Les prémisses d’un argument doivent pouvoir être contestées, afin de permettre un débat constructif et d’éviter les affirmations irréfutables.</Description>
-    <Example>Une thèse non falsifiable bloque la discussion : si aucune observation ne peut la contredire, elle mène à une impasse argumentative.</Example>
+    <Example>Une thèse non falsifiable bloque la discussion : si aucune observation ne peut la contredire, elle mène à une impasse argumentative.</Example>
     <Parent>acbf2bd8-0b43-7c65-34e0-ddeb9ac696c9</Parent>
     <Pk>185</Pk>
   </Entity>
@@ -13830,7 +13830,7 @@
     <Language>fr-FR</Language>
     <Name>Principe de faillibilité</Name>
     <Description>Conscience qu’aucune position n’est absolue ni infaillible, favorisant l’échange constructif et l’évolution des idées.</Description>
-    <Example>Reconnaître votre propre faillibilité vous aide à débattre avec humilité et ouverture : vos connaissances peuvent évoluer grâce aux apports d’autrui.</Example>
+    <Example>Reconnaître votre propre faillibilité vous aide à débattre avec humilité et ouverture : vos connaissances peuvent évoluer grâce aux apports d’autrui.</Example>
     <Parent>10ab40d4-b59b-25a9-041a-99d41aeee052</Parent>
     <Pk>192</Pk>
   </Entity>
@@ -13974,7 +13974,7 @@
     <Language>fr-FR</Language>
     <Name>Reconnaître ses erreurs</Name>
     <Description>Admettre vos erreurs pour favoriser une discussion honnête et constructive.</Description>
-    <Example>Dire « vous avez raison, je me suis trompé » recentre le débat sur les faits plutôt que sur l’ego.</Example>
+    <Example>Dire « vous avez raison, je me suis trompé » recentre le débat sur les faits plutôt que sur l’ego.</Example>
     <Parent>06d15a6b-b445-386f-9a36-2f221a1e5f61</Parent>
     <Pk>194</Pk>
   </Entity>
@@ -14406,7 +14406,7 @@
     <Language>fr-FR</Language>
     <Name>Respect du sujet</Name>
     <Description>Garder l’argumentation centrée sur le sujet afin de préserver la pertinence et l’efficacité de l’échange.</Description>
-    <Example>Revenir à la question posée évite la dispersion : si le débat porte sur une mesure précise, n’élargissez pas aussitôt à tout le système.</Example>
+    <Example>Revenir à la question posée évite la dispersion : si le débat porte sur une mesure précise, n’élargissez pas aussitôt à tout le système.</Example>
     <Parent>5f0f6521-71eb-dd26-fd77-b7e939ce8a97</Parent>
     <Pk>200</Pk>
   </Entity>
@@ -14622,7 +14622,7 @@
     <Language>fr-FR</Language>
     <Name>Concentration sur l’essentiel</Name>
     <Description>Aider les participants à cerner et discuter les éléments essentiels pour rendre l’échange plus efficace.</Description>
-    <Example>Avant de débattre d’une réforme, identifiez les deux ou trois enjeux décisifs : coût, effets attendus et faisabilité.</Example>
+    <Example>Avant de débattre d’une réforme, identifiez les deux ou trois enjeux décisifs : coût, effets attendus et faisabilité.</Example>
     <Parent>5f0f6521-71eb-dd26-fd77-b7e939ce8a97</Parent>
     <Pk>203</Pk>
   </Entity>
@@ -14766,7 +14766,7 @@
     <Language>fr-FR</Language>
     <Name>Principe de charité</Name>
     <Description>Interpréter les arguments de votre interlocuteur dans leur version la plus forte et la plus cohérente.</Description>
-    <Example>Au lieu d’attaquer une version affaiblie d’un argument — un « homme de paille » —, reformulez-le de façon loyale avant d’y répondre.</Example>
+    <Example>Au lieu d’attaquer une version affaiblie d’un argument — un « homme de paille » —, reformulez-le de façon loyale avant d’y répondre.</Example>
     <Parent>5f0f6521-71eb-dd26-fd77-b7e939ce8a97</Parent>
     <Pk>205</Pk>
   </Entity>
@@ -15198,7 +15198,7 @@
     <Language>fr-FR</Language>
     <Name>Réfutation respectueuse</Name>
     <Description>Réfuter les arguments contraires avec précision, sans les altérer, les dénaturer ni les caricaturer.</Description>
-    <Example>Avant de répondre, restituez fidèlement l’argument adverse : votre réfutation n’en sera que plus ciblée et plus juste.</Example>
+    <Example>Avant de répondre, restituez fidèlement l’argument adverse : votre réfutation n’en sera que plus ciblée et plus juste.</Example>
     <Parent>d0438025-af46-c3eb-8048-1be8c957266f</Parent>
     <Pk>211</Pk>
   </Entity>
@@ -15342,7 +15342,7 @@
     <Language>fr-FR</Language>
     <Name>Principe de non-disqualification</Name>
     <Description>Éviter de disqualifier d’emblée un interlocuteur ou ses arguments en raison de son origine ou de ses affiliations.</Description>
-    <Example>Ne rejetez pas un argument parce qu’il vient d’un militant, d’un expert ou d’un novice : jugez-le sur sa solidité propre.</Example>
+    <Example>Ne rejetez pas un argument parce qu’il vient d’un militant, d’un expert ou d’un novice : jugez-le sur sa solidité propre.</Example>
     <Parent>d92d28f1-cc39-4846-34f8-abaa341e3aee</Parent>
     <Pk>213</Pk>
   </Entity>
@@ -15630,7 +15630,7 @@
     <Language>fr-FR</Language>
     <Name>Éviter les attaques personnelles</Name>
     <Description>Se concentrer sur l’argumentation concrète plutôt que critiquer, insulter ou ridiculiser son interlocuteur.</Description>
-    <Example>Vous attaquez une idée sans vous en prendre à la personne qui la défend : le débat reste rigoureux et respectueux.</Example>
+    <Example>Vous attaquez une idée sans vous en prendre à la personne qui la défend : le débat reste rigoureux et respectueux.</Example>
     <Parent>d32ec5f2-58e0-8ed5-3073-048004c5379b</Parent>
     <Pk>217</Pk>
   </Entity>
@@ -15918,7 +15918,7 @@
     <Language>fr-FR</Language>
     <Name>Ton respectueux</Name>
     <Description>Exprimez votre point de vue avec un ton cordial et non agressif.</Description>
-    <Example>Un ton respectueux invite à l’écoute ; un ton agressif transforme vite un désaccord en attaque personnelle.</Example>
+    <Example>Un ton respectueux invite à l’écoute ; un ton agressif transforme vite un désaccord en attaque personnelle.</Example>
     <Parent>d32ec5f2-58e0-8ed5-3073-048004c5379b</Parent>
     <Pk>221</Pk>
   </Entity>
