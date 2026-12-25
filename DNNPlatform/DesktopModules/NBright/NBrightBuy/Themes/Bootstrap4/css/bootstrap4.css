@@ -55,6 +55,23 @@ height: 100%;
 .nbs .productdetail  span.outofstockflag {background:#395876;}
 .nbs .productdetail  span.outofstockflag:after {border-color:#395876 transparent #395876 #395876;}
 
+/* W2-100 (#2472): the flags are absolutely positioned, but no ancestor of the product
+   detail is positioned, so the ribbon used to land on the product title instead of
+   the product image (measured on the served site at 390 px: ribbon at top 390 px,
+   title at top 393 px - the ribbon covered the first line of the title).
+   Anchoring the flags on the image, as the list view does, keeps the ribbon off
+   the title; the ribbon then follows the width of the image and wraps on a
+   narrow screen. */
+.nbs .productdetail .image {position:relative;}
+
+/* W2-100 (#2472): on a 390 px screen the "Retour" button sits in a col-3 whose
+   content box is 33 px wide while the button needs 73 px, so the page scrolled
+   27 px past the viewport (measured: scrollWidth 402 px for a 375 px viewport).
+   On a narrow screen the column takes a whole line of its own. */
+@media (max-width:575.98px) {
+  .nbs .productdetail .purchasing > .row > .col-3 {width:100%;}
+}
+
 /* .nbs .productlist .product .price .from {font-size:12px;} */
 .nbs .productlist .product .price .from {font-size: 0.7em;}
 .nbs .productlist .product .price .old {background:#395876;color:white;text-decoration:line-through;}

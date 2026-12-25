@@ -61,8 +61,11 @@ texte.
 Il tient dans deux places :
 
 - le job CI `p24-150-espaces-insecables` (slot `36` de `python-tools-tests.yml`) : le banc, son
-  bilan épinglé (planchers, pas de comptes : au moins 76 contrôles, au moins 36 mutants joués,
+  bilan épinglé (planchers, pas de comptes : au moins 96 contrôles, au moins 39 mutants joués,
   exactement 0 rouge, exactement 0 survivant), puis `check` sur les deux CSV ;
+  *planchers relevés depuis : le banc partagé a été étendu aux CSV des Vertus (#2718) puis durci
+  (fixtures à plusieurs colonnes, compte exact par CSV réel, témoin par colonne) — voir la fiche
+  [`134-p24-150-vertus-espaces-insecables-2026-12-24.md`](134-p24-150-vertus-espaces-insecables-2026-12-24.md) ;*
 - le banc `tools/test_134-p24-150-espaces-insecables.py`, qui joue sur les CSV réels du checkout :
   `check` rend `CONFORME` ; un témoin **sans historique git** aligne le fichier réel avec sa copie où
   toute U+00A0 est ramenée à U+0020 et exige exactement le nombre d'insécables du fichier (15 pour le
@@ -141,6 +144,11 @@ La régénération fait donc deux choses dans cette demande : elle porte les 15 
 resynchronise 30 cellules (`git diff --numstat` : 81 / 81). Après elle, l'artefact committé est de
 nouveau égal octet pour octet à la régénération.
 
+**Comblé le 25/12** (P24-161, #2724) : le fait `Dnn2sxcCommonExportContractTests.Regeneration_Matches_The_Committed_Export_Byte_For_Byte`
+exige cette égalité pour chaque taxonomie câblée — Sophismes, Vertus, Scénarios, Règles. Rejoué sur
+l'état d'avant cette demande (`0b3d28b5`, CSV et export des Règles) : rouge sur les seules Règles,
+30 écarts lus.
+
 ## Deux gardes C# voient l'insécable
 
 1. **`RulesEnCorrectionsGuardTests`** épingle le sha256 de cellules pleines. Une seule épingle porte
@@ -177,14 +185,14 @@ commandes se rejouent telles quelles.
 | conformité (contrôle permanent) | `CONFORME`, code 0, deux fois | mesuré | `python -X utf8 -I tools/134-p24-150-espaces-insecables.py check --file <csv> --column Text` |
 | lignes de `git diff` | 14 / 14 et 8 / 8 ; chaque ligne remplacée ne diffère que par U+0020 → U+00A0 | mesuré | `git diff -U0 0b3d28b5 -- "Cards/Rules/"` |
 | parité deck ↔ Print & Play | 6 paires, 8 colonnes, 0 écart (témoin : 4 contre le Print & Play de `0b3d28b5`) | mesuré | instrument de session (module `csv`, comparaison colonne à colonne des clés communes) ; la garde permanente est le fait `RulesPrintAndPlay_Text_Is_ByteForByte_The_Deck_Text_Across_8_Languages` |
-| banc | `BANC: PASS (76 controles, 0 rouges, 36 mutants joues, 0 survivants)` | mesuré | `python -X utf8 -I tools/test_134-p24-150-espaces-insecables.py` |
+| banc | `BANC: PASS (76 controles, 0 rouges, 36 mutants joues, 0 survivants)` — mesure du grain Règles ; le banc partagé est depuis à 101 contrôles et 39 mutants (extension aux Vertus puis durcissement multi-colonnes, #2718) | mesuré | `python -X utf8 -I tools/test_134-p24-150-espaces-insecables.py` |
 | suite xUnit Debug, entière | 0 échec, 5 108 réussites, 6 ignorées, 5 114 tests (3 min 25 s) | mesuré | `dotnet test Generation/Converters/Argumentum.AssetConverter.Tests/Argumentum.AssetConverter.Tests.csproj` |
 | contrat d'octets des CSV | 26 tests, `OK` | mesuré | `python -I tools/test_dataset-byte-contract.py` |
 | suite P24-78 | 65 tests, `OK` ; `--corpus` `VERT` | mesuré | `python -I tools/test_2457-p24-78-proposition-pr.py` |
 | contrat d'index des fiches | 10 tests, `OK` | mesuré | `python -I tools/test_docs-index-contract.py` |
 | garde #1502 | 9 tests, `OK` | mesuré | `python -I tools/test_1502-r-site-git-s-verdict.py` |
 | insertion par slot | `check : VERT` ; contrat de l'outil `OK` | mesuré | `python -I tools/458-p24-97-insert.py check .github/workflows/python-tools-tests.yml` ; `python -I tools/test_458-p24-97-insert.py` |
-| job CI, trois pas simulés | banc 0 ; bilan épinglé 0 ; `check` 0 et 0 | mesuré | les trois blocs `run:` du job, rejoués sur le poste |
+| job CI, trois pas rejoués | les trois blocs `run:` rendent **0**, avec les drapeaux du runner Linux (`bash -e {0}` par défaut, `bash --noprofile --norc -eo pipefail {0}` pour le pas `shell: bash`) ; le pas du bilan mis en défaut sept fois : 95 contrôles → 1, 96 → 0, 38 mutants → 1, 39 → 0, un rouge → 1, un survivant → 1, bilan absent → 1 | mesuré (25/12, planchers de la fiche des Vertus) | les blocs `run:` du job, rejoués depuis la racine du dépôt ; le pas du bilan, rejoué sur un journal synthétique |
 | épingles sha256 de `Rules_13` / `Text` | ancienne `ccbe33dfadba7497…` reproduite depuis le blob `0b3d28b5` ; nouvelle `76efcfc743b3ae6f…` sur l'arbre | mesuré | lecture de la cellule (module `csv`, BOM retirée, fins de ligne brutes) puis sha256 des octets UTF-8 ; la nouvelle se rejoue par `dotnet test … --filter "FullyQualifiedName~Corrected_Cells_Match_Their_Sha_Pins"` |
 | garde `Rules_06`, deux témoins | normalisation désactivée : 1 non réussi sur 1 ; un mot changé dans la phrase attendue : 1 non réussi sur 1 ; fichier restauré : 1 réussi, 0 échec | mesuré | `dotnet test … --filter "FullyQualifiedName~OwnerLot_FrSource_MatchesOwnerDecision"`, mutation du fichier de test puis restauration par copie |
 
@@ -196,8 +204,13 @@ commandes se rejouent telles quelles.
 - **Les autres configurations.** Seule la suite xUnit Debug est rejouée ici ; la CI exécute aussi
   Release, la garde de taille des blobs et `behaviour` (cartes mentales) — le dernier ne lit pas les
   CSV de Règles.
-- **Le job sous Linux.** Les trois pas sont simulés sous Windows, avec leurs codes de sortie réels ;
-  le premier passage sur le runner est celui de cette demande.
+- **Le job sous Linux.** Les trois pas sont simulés sous Windows, avec leurs codes de sortie réels. Le
+  premier passage sur le runner est celui de cette demande, sur sa tête corrigée `6bff3b46`
+  (identifiant de job `p24-150-espaces-insecables`) : les quatre workflows tirés par la demande d'ajout
+  y sont verts, « Python tools - offline tests » compris (mesuré le 25/12). La tête d'avant, `095608f3`,
+  portait un identifiant que GitHub Actions refuse (`134-…` : un identifiant commence par une lettre ou
+  `_`) : le workflow n'était pas analysé, et le `push` de cette branche est resté en échec sans aucun
+  job.
 - **Les sept autres langues.** Hors périmètre de l'ordre (français) : ni relevé, ni correction.
 - **Sophismes et Vertus.** Non traités ici : Vertus dans une demande suivante, Sophismes après #2636
   (ordre d'ai-01).
