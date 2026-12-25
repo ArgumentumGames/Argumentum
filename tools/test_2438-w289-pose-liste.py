@@ -120,6 +120,10 @@ MUTATIONS_COMPORTEMENT = {
               "return chemin.lower().endswith(NON_RENDUS)",
               "return chemin.endswith(NON_RENDUS)",
               "test_liste_temoin_casse"),
+    "entites-html": ("rendu decode ignore",
+                     "return litteral in texte or litteral in rendu",
+                     "return litteral in texte",
+                     "test_flux_reperage_entites_html"),
 }
 
 
@@ -1449,6 +1453,79 @@ class Banc(unittest.TestCase):
             w.ecrit_liste(w.lignes())
             self.pose(w)
             self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+
+    # ---- page temoin : entites HTML (25/12)
+    ENTITES = (("é", "&#233;"), ("à", "&#224;"))
+
+    def encode(self, texte):
+        """Le texte que la page servie enverrait : les accents encodes en entites HTML."""
+        for lettre, entite in self.ENTITES:
+            texte = texte.replace(lettre, entite)
+        return texte.encode("utf-8")
+
+    def test_flux_reperage_entites_html(self):
+        """La page servie encode ses accents en entites : le litteral attendu est lu dans le RENDU DECODE.
+
+        Mesure du 25/12 sur la production (/Acheterlejeu) : « boite » y est servi « bo&#238;te » — 4 fois,
+        0 fois en litteral. Un temoin qui ne lit que le corps brut declare la page non conforme ; apres
+        une pose, ce meme ecart fait retourner la pose correcte par copie."""
+        with MondeNonRendu(self, self.m) as w:
+            w.TEMOIN_AVANT, w.TEMOIN_APRES = 'title="Crédits anciens"', 'title="Crédits à jour"'
+            w.ecrit_liste(w.lignes())
+            original = w.page_en
+
+            def encodee(rel):
+                statut, en_tetes, corps = original(rel)
+                return statut, en_tetes, self.encode(corps.decode("utf-8"))
+
+            w.reponse = encodee
+            self.assertEqual(w.lance(w.argv_check())[0], 0)          # AVANT : litteral accentue, corps encode
+            bacas = self.pose(w)                                       # APRES : pas de retour par copie
+            self.assertEqual(len(w.ecritures), 1)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.CIBLE["a/theme.ascx"])
+            self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+
+    def test_flux_reperage_entites_html_ecart_reel(self):
+        """Le decode n'efface pas un ecart reel : un litteral absent du rendu decode reste absent."""
+        with MondeNonRendu(self, self.m) as w:
+            w.TEMOIN_AVANT, w.TEMOIN_APRES = 'title="Crédits anciens"', 'title="Crédits à jour"'
+            w.ecrit_liste(w.lignes())
+            original = w.page_en
+
+            def encodee(rel):
+                statut, en_tetes, corps = original(rel)
+                return statut, en_tetes, self.encode(corps.decode("utf-8").replace("anciens", "ancien"))
+
+            w.reponse = encodee
+            self.arret(w, w.argv_check(), "texte AVANT absent")
+
+    def test_flux_reperage_entites_html_neuf(self):
+        """Le texte APRES, encode, est deja porte par la page AVANT : la pose est refusee."""
+        with MondeNonRendu(self, self.m) as w:
+            w.TEMOIN_AVANT, w.TEMOIN_APRES = 'title="Crédits anciens"', 'title="Crédits à jour"'
+            w.ecrit_liste(w.lignes())
+            w.reponse = lambda rel: (200, {}, self.encode("<main>%s</main>" % w.TEMOIN_APRES))
+            self.arret(w, w.argv_check(), "texte APRES deja present avant la pose")
+
+    def test_flux_reperage_entites_html_apres_ancien(self):
+        """Le texte AVANT, encode, est encore porte apres la pose : la pose est retournee par copie."""
+        with MondeNonRendu(self, self.m) as w:
+            w.TEMOIN_AVANT, w.TEMOIN_APRES = 'title="Crédits anciens"', 'title="Crédits à jour"'
+            w.ecrit_liste(w.lignes())
+
+            def encodee(rel):
+                if w.ecritures:
+                    corps = "<main>%s puis %s</main>" % (w.TEMOIN_APRES, w.TEMOIN_AVANT)
+                else:
+                    corps = "<main>%s</main>" % w.TEMOIN_AVANT
+                return 200, {}, self.encode(corps)
+
+            w.reponse = encodee
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("texte AVANT encore present apres la pose", sortie)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
 
     def test_flux_reperage_entete_charset_http(self):
         import email.message
