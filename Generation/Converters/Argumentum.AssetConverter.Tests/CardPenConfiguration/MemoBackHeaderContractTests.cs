@@ -22,7 +22,7 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 	/// <item><b>la police réellement appliquée</b> en arabe, en persan et en chinois : la classe vérifiait que
 	/// l'accroche traduite n'a pas de font-family, pas que la police de son écriture s'impose. La cascade les
 	/// départage : la règle de l'accroche (.header .subtitle, deux classes) est plus spécifique que la règle
-	/// d'écriture (.argu-lang-ar, une classe) — sans !important, c'est la police de l'accroche qui s'applique ;
+	/// d'écriture (.argu-lang-ar *, une classe) — sans !important, c'est la police de l'accroche qui s'applique ;
 	/// et une règle d'écriture en !important l'emporte sur toute règle normale, y compris celle du titre : le
 	/// titre garde donc sa propre police, par une règle elle aussi en !important. Le nom de cette police n'est
 	/// pas épinglé : #1485 remplace les polices de marque ;</item>
@@ -34,6 +34,22 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 	/// <item><b>align-items: center</b> sur l'en-tête : le bandeau est une colonne flex, son axe transversal est
 	/// l'horizontale — c'est ce centrage-là qui place la boîte de l'accroche au milieu.</item>
 	/// </list>
+	///
+	/// P24-157, retouche d'ai-01 (c.8070880741) : trois lectures à corriger.
+	/// <list type="bullet">
+	/// <item><b>la règle qui donne la police au texte</b> : <c>.argu-lang-xx *</c> vise les éléments eux-mêmes ;
+	/// <c>.argu-lang-xx</c> ne vise que l'enveloppe, dont la police n'arrive à l'accroche que par héritage — et
+	/// l'héritage cède devant toute déclaration de l'élément, donc devant le <c>font-family</c> de
+	/// <c>.header .subtitle</c> ;</item>
+	/// <item><b>la dernière déclaration l'emporte</b> : dans une même règle comme entre deux règles de même
+	/// spécificité, c'est ce qu'applique le navigateur ;</item>
+	/// <item><b>« ! important » vaut « !important »</b> : l'espace que CSS accepte entre « ! » et le mot
+	/// compte.</item>
+	/// </list>
+	///
+	/// Limites assumées : le test LIT des règles, il ne calcule pas la cascade — une règle plus spécifique et
+	/// en !important, ajoutée plus bas, reste hors de portée ; il distingue les majuscules (« ALIGN-ITEMS:CENTER »
+	/// rougit à tort) ; il n'accepte pas « -.2em » comme « -0.2em ».
 	/// </summary>
 	public class MemoBackHeaderContractTests
 	{
@@ -67,13 +83,20 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 		/// La déclaration d'une propriété, lue sans dépendre de l'écriture des espaces : « align-items:center »,
 		/// « align-items: center » et « align-items :  center ; » lisent la même chose. La valeur est rendue
 		/// normalisée (« propriété: valeur »), sans le point-virgule final.
+		/// <para><b>La dernière déclaration, pas la première</b> (retouche d'ai-01, c.8070880741) : dans une
+		/// même règle, la dernière l'emporte ; entre deux règles de même spécificité, la dernière aussi. C'est
+		/// ce qu'applique le navigateur.</para>
+		/// <para><b>L'importance est reconnue avec ou sans l'espace</b> que CSS accepte entre « ! » et
+		/// « important » : « ! important » vaut « !important ».</para>
 		/// </summary>
 		private static string Declaration(string declarations, string propriete)
 		{
-			var m = Regex.Match(declarations, @"(?:^|[\s;])" + Regex.Escape(propriete) + @"\s*:\s*([^;]*)");
-			return m.Success
-				? propriete + ": " + Regex.Replace(m.Groups[1].Value.Trim(), @"\s+", " ")
-				: string.Empty;
+			var m = Regex.Matches(declarations, @"(?:^|[\s;])" + Regex.Escape(propriete) + @"\s*:\s*([^;]*)");
+			if (m.Count == 0)
+				return string.Empty;
+			var valeur = Regex.Replace(m[m.Count - 1].Groups[1].Value.Trim(), @"\s+", " ");
+			valeur = Regex.Replace(valeur, @"\s*!\s*important", " !important", RegexOptions.IgnoreCase);
+			return propriete + ": " + valeur;
 		}
 
 		/// <summary>La valeur en em d'une déclaration « margin-top: -0.2em ».</summary>
@@ -140,11 +163,16 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 		public void Script_font_wins_the_cascade_and_the_title_keeps_the_brand_font(string lang, string police)
 		{
 			var css = Css();
-			var ecriture = Declaration(Declarations(css, $".argu-lang-{lang}"), "font-family");
+			// La règle qui donne la police au TEXTE est celle qui vise les éléments eux-mêmes
+			// (.argu-lang-xx *) : une police déclarée sur l'enveloppe seule (.argu-lang-xx) se transmet
+			// par héritage, et l'héritage cède devant toute déclaration de l'élément — donc devant le
+			// font-family de .header .subtitle, même sans !important. Retouche demandée par ai-01
+			// (c.8070880741) : le test lisait la règle de l'enveloppe, pas celle du texte.
+			var ecriture = Declaration(Declarations(css, $".argu-lang-{lang} *"), "font-family");
 			ecriture.Should().Contain(police,
 				"l'accroche est traduite : sans la police de son écriture, le rendu dépend des polices de la machine.");
 			ecriture.Should().Contain("!important",
-				"la règle de l'accroche (.header .subtitle, deux classes) est plus spécifique que la règle d'écriture (.argu-lang-xx, une classe) : sans !important, la police de l'accroche s'applique, pas celle de l'écriture.");
+				"la règle de l'accroche (.header .subtitle, deux classes) est plus spécifique que la règle d'écriture (.argu-lang-xx *, une classe) : sans !important, la police de l'accroche s'applique, pas celle de l'écriture.");
 			Declaration(Declarations(css, ".header .subtitle"), "font-family").Should().NotContain("!important",
 				"entre deux déclarations en !important, la spécificité tranche : la règle de l'accroche l'emporterait sur la règle d'écriture.");
 			var titre = Declaration(Declarations(css, $".argu-lang-{lang} .header .title"), "font-family");
@@ -180,6 +208,23 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 				"« top » n'est pas « margin-top » : sinon la marge d'un autre élément serait lue comme celle du bandeau.");
 			Declaration("text-align:center", "align-items").Should().BeEmpty(
 				"une propriété absente se lit comme une chaîne vide, pas comme une autre valeur.");
+		}
+
+		/// <summary>
+		/// P24-157, retouche : c'est la DERNIÈRE déclaration qui s'applique (dans une même règle comme entre
+		/// deux règles de même spécificité), et l'importance s'écrit avec ou sans l'espace que CSS accepte.
+		/// </summary>
+		[Theory]
+		[InlineData("align-items:center; align-items:flex-start;", "align-items", "align-items: flex-start")]
+		[InlineData("align-items:center; align-items: flex-start ;", "align-items", "align-items: flex-start")]
+		[InlineData("margin-top: -0.2em; margin-top:-0.4em;", "margin-top", "margin-top: -0.4em")]
+		[InlineData("font-family:'A'; font-family:'B' !important;", "font-family", "font-family: 'B' !important")]
+		[InlineData("font-family:'A' ! important;", "font-family", "font-family: 'A' !important")]
+		[InlineData("font-family:'A' !IMPORTANT;", "font-family", "font-family: 'A' !important")]
+		public void Declaration_reads_the_last_one_and_the_importance_flag(string declarations, string propriete, string attendu)
+		{
+			Declaration(declarations, propriete).Should().Be(attendu,
+				"c'est la dernière déclaration qui s'applique, comme dans un navigateur ; et « ! important », écrit avec une espace, vaut « !important ».");
 		}
 
 		/// <summary>
