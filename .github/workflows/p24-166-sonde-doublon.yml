@@ -1,0 +1,30 @@
+# P24-166 (#458) — sonde JETABLE, seconde question : deux jobs de MEME identifiant.
+# Le parseur de GitHub a refuse la sonde de casse (422 "is already defined"). La meme
+# question pour le doublon EXACT : si le workflow est refuse lui aussi, alors le doublon
+# exact est refuse par GitHub Actions, comme la variante de casse.
+# La reponse est le message du parseur ; aucun run ne doit etre cree.
+# Aucune pull request ne porte cette branche : elle est supprimee apres la lecture.
+name: P24-166 sonde doublon exact (jetable)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  p24-166-doublon:
+    name: Premier
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "premiere declaration"
+  p24-166-doublon:
+    name: Second
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "seconde declaration"
+  p24-166-temoin:
+    name: Temoin
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "temoin"
