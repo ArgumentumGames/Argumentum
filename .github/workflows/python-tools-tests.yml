@@ -1309,7 +1309,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Le pin OWLSharp de dependabot tient (#2605, P24-156)
-        # 19 controles hors ligne, std-lib seule : le pin OWLSharp/OWLSharp.Extensions ecarte la montee MINEURE (5.3.0 est un mineur depuis 5.1.0) et la MAJEURE, le correctif 5.1.1 passe, et la CONTRE-EPREUVE retire l'entree pour montrer que 5.3.0 reviendrait ; 3 mutants joues le 2026-12-25, 0 survivant.
+        # 26 controles hors ligne, std-lib seule : le pin OWLSharp/OWLSharp.Extensions ecarte la montee MINEURE (5.3.0 est un mineur depuis 5.1.0) et la MAJEURE (6.0.0 aussi), le correctif 5.1.1 passe, et la CONTRE-EPREUVE retire l'entree pour montrer que 5.3.0 reviendrait ; le lecteur (P24-167) ne retient que les entrees sous `ignore:` du seul bloc nuget de directory "/" et relit trois ecritures YAML equivalentes ; 8 mutants joues le 2026-12-25, 0 survivant.
         # Grain P24-156 (#2605, mesures P24-126 de la fiche docs/quality/2625-owlsharp-5-3-0-perte-annotations-2026-12-24.md) : dependabot ne peut plus proposer OWLSharp 5.3.0, qui perd 3 annotations au chargement de l'ontologie.
         run: python -X utf8 -I tools/test_2605-dependabot-owlsharp.py
 

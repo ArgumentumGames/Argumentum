@@ -181,8 +181,16 @@ updates:
       # loader without any mention of it in the pull request.
       # To lift this pin: the matrix of P24-126 (same worktree, only the version changes, the
       # test above) must be green on the candidate version, and the cause of the loss (still
-      # unisolated as of 24/12) must be known. A security fix that only exists in a 5.x minor
-      # lands by hand, with that matrix.
+      # unisolated as of 24/12) must be known.
+      # SECURITY updates do NOT obey `update-types`. READ in dependabot-core
+      # (`common/lib/dependabot/config/ignore_condition.rb`, `ignored_versions`): the method opens
+      # with `return versions if security_updates_only`, so a security update only looks at the
+      # rule's `versions:` key and `update-types` is skipped. This rule lists no `versions:`: a
+      # security advisory on OWLSharp 5.1.0 would therefore be proposed again (outside the
+      # `dotnet` group), and `LoadedOntology_CrossLinkAndAifCounts_MatchTheCorpusExactly` would go
+      # RED in that PR. To hold a given security version, name it in a `versions:` entry. A
+      # security fix that only exists in a 5.x minor is taken by hand, with the matrix of P24-126.
+      # (Code reading of dependabot-core, not a measurement of the hosted service.)
       - dependency-name: "OWLSharp"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: "OWLSharp.Extensions"
