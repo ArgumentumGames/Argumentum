@@ -152,4 +152,5 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `16` | [`2634-p24-129-relecture-russe-2026-12-18.md`](2634-p24-129-relecture-russe-2026-12-18.md) | 2026-12-18 | `current` | P24-129 (#2634): the native Russian review of the Fallacies labels written into the CSV — 12 cells on 10 non-deck nodes (1 French typo, 5 terms from the reviewer, 4 cells carrying the native reviewer's own terms, decided on 2026-12-20 — neither proposal of 2026-12-18 was kept), the committed DNN 2sxc export mirrored on 12 lines and proven byte-identical to its regeneration, `argumentum.owl` regenerated from the branch CSV (1 label line + 40 `seeAlso` catch-up lines); the fr and ru mind maps follow the new titles since 2026-12-24: ai-01's delta `5fb6d9de` retitles the nodes in place, without FreeMind (measured 2026-12-25: 44 occurrences of the retired labels in 12 files before it, 10 left in the 3 unserved base FreeMind exports — section 9); the two test additions asked by the counter-review of 2026-12-24 remain open |
 <!-- grain-fiches:end -->

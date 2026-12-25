@@ -1,0 +1,101 @@
+# #2642 / #2654 — offline benches of three production-site instruments, executed in CI.
+#
+# Until this workflow these benches only ran by hand, on the seat of whoever edited the tool:
+#   - w280-garde : compiles the served contact-form sources AS THEY ARE (AntiRobot.cs,
+#     FormController.cs, Recaptcha.cs) with the .NET Framework C# 5 compiler, then plays refused and
+#     accepted submissions against simulated services. Without csc.exe the bench exits 3
+#     ("not applicable"): on this runner that is a red, on purpose — the compiler is part of the image.
+#   - w280-pose  : removes each guard line of the pose tool in turn; its own self-test must then fail.
+#     One mutant (rights compared) only exists under Windows.
+#   - w286-pose  : same method for the mind-map page pose tool; exercises icacls / SDDL reading.
+#     `test_epingles_reelles` needs the pinned git blobs: on a shallow clone it is skipped, with
+#     its message, when they are absent.
+#
+# No database, no production file, no secret: every tree is synthetic and temporary.
+#
+# Path-filtered, like the W2-89 bench: each job holds a Windows runner for several minutes and
+# depends on the files listed below only. NOT a required check: a required check that a path
+# filter skips would stay pending forever.
+#
+# No `continue-on-error`: a red run means a guard is gone, or the bench cannot play.
+name: Production-site instruments (Windows benches)
+
+on:
+  pull_request:
+    branches: ["master"]
+    paths:
+      - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/_Contact Form.cshtml"
+      - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/shared/_PotDeMiel.cshtml"
+      - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/FormController.cs"
+      - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/Parts/AntiRobot.cs"
+      - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/Parts/Recaptcha.cs"
+      - "tools/2642-w280-pose.py"
+      - "tools/test_2642-w280-pose.py"
+      - "tools/test_2642-w280-garde-anti-robot.py"
+      - "tools/2654-w286-pose.py"
+      - "tools/test_2654-w286-pose.py"
+      - ".github/workflows/web2-windows-benches.yml"
+  push:
+    branches: ["master"]
+    paths:
+      - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/_Contact Form.cshtml"
+      - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/shared/_PotDeMiel.cshtml"
+      - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/FormController.cs"
+      - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/Parts/AntiRobot.cs"
+      - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/Parts/Recaptcha.cs"
+      - "tools/2642-w280-pose.py"
+      - "tools/test_2642-w280-pose.py"
+      - "tools/test_2642-w280-garde-anti-robot.py"
+      - "tools/2654-w286-pose.py"
+      - "tools/test_2654-w286-pose.py"
+      - ".github/workflows/web2-windows-benches.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  w280-garde-anti-robot:
+    name: Contact form anti-robot guard (#2642, W2-80 and W2-96)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Play the bench
+        shell: cmd
+        run: python -I -X utf8 -u tools/test_2642-w280-garde-anti-robot.py
+
+  w280-pose:
+    name: Contact form pose tool (#2642, W2-80)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Play the bench
+        shell: cmd
+        run: python -I -X utf8 -u tools/test_2642-w280-pose.py
+
+  w286-pose:
+    name: Mind-map page pose tool (#2654, W2-86)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Play the bench
+        shell: cmd
+        run: python -I -X utf8 -u tools/test_2654-w286-pose.py

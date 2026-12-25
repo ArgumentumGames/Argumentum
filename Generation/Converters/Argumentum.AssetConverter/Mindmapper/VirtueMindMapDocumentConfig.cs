@@ -475,6 +475,9 @@ namespace Argumentum.AssetConverter.Mindmapper
 			}
 		}
 
+		// Titles found stale in the content SVG; its links twin carries no pk and is retitled from this plan.
+		private List<MindMapSvgBadgeReconciler.TitleChange> pendingTitleChanges;
+
 		/// <summary>
 		/// Resolves the thumbnail path embedded in the .mm for <paramref name="item"/>, relative to
 		/// the document directory. #1197: routes at a bounded variant — see
@@ -620,7 +623,9 @@ namespace Argumentum.AssetConverter.Mindmapper
 			IList<IMindMapItem> items, string contentSvgPath, AssetConverterConfig config, string language)
 		{
 			var contentMap = MindMapSvgInPlaceInjection.RequireMap(SVGMaps, m => m.SetSVGNodeAttributes, "SetSVGNodeAttributes", DocumentName);
-			var svgDoc = MindMapSvgInPlaceInjection.Inject(contentMap, items, contentSvgPath, language, TitleFunc, UpdateSvgWithItems);
+			var source = XDocument.Parse(File.ReadAllText(contentSvgPath));
+			pendingTitleChanges = MindMapSvgBadgeReconciler.PlanTitles(source, items, source.Root.Name.Namespace, TitleFunc);
+			var svgDoc = MindMapSvgInPlaceInjection.Inject(contentMap, items, contentSvgPath, language, TitleFunc, UpdateSvgWithItems, pendingTitleChanges);
 
 			await MindMapSvgWrapperWriter.GenerateHtmlSvgWrappers(contentMap, config, contentSvgPath,
 				() => Task.FromResult(GetSvgContent(svgDoc)), language);
@@ -633,7 +638,7 @@ namespace Argumentum.AssetConverter.Mindmapper
 		{
 			var linksMap = MindMapSvgInPlaceInjection.RequireMap(SVGMaps, m => m.WrapNodeByLink, "WrapNodeByLink", DocumentName);
 			return MindMapSvgInPlaceInjection.CountLinkedNodes(
-				MindMapSvgInPlaceInjection.Inject(linksMap, items, linksSvgPath, language, TitleFunc, UpdateSvgWithItems));
+				MindMapSvgInPlaceInjection.Inject(linksMap, items, linksSvgPath, language, TitleFunc, UpdateSvgWithItems, pendingTitleChanges));
 		}
 
 		private static async Task DisplaySvgFileNotFoundMessage(string svgFilePath)

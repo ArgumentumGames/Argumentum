@@ -13,8 +13,18 @@ LA LISTE (UTF-8, lignes vides et commentaires # ignores) :
     <memes 4 champs> | <page temoin, chemin absolu sur le site> | <texte avant> | <texte apres>
   Les trois temoins sont separes par « | », delimites puis debarrasses des espaces de bord ; aucun
   ne contient « | ». Les textes sont des litteraux UTF-8, sensibles a la casse, cherches dans le corps.
-  Le sha256 de la liste est celui de ses octets, fins de ligne ramenees a LF : celui du blob git,
-  quel que soit core.autocrlf. C'est la valeur que le feu vert nomme.
+  Le chemin servi d'un fichier non rendu porte son extension en MINUSCULES (.ascx, .cshtml, .cs) ; le
+  nom et les dossiers gardent leur casse. En majuscules (.CS), la ligne est refusee : refuser .CS
+  comme .cs depend de l'hote, et l'outil ne parie pas — le 404 attendu a cette adresse se mesure sur
+  la seule forme dont le site est connu.
+  Cas INCHANGE (W2-97) : un fichier .cs, que rien ne rend, dont la page temoin ne change pas — un
+  CINQUIEME champ, | INCHANGE, et le texte avant identique au texte apres :
+    <memes 4 champs> | <page temoin> | <texte> | <texte> | INCHANGE
+  La declaration n'est acceptee que pour un .cs ; elle dit que la page temoin ne bouge pas, et
+  l'outil l'exige : 200 et le meme texte avant ET apres la pose, sinon retour par copie. Elle ne
+  prouve PAS que les octets de la page sont identiques : un changement ailleurs dans la page passe
+  inapercu. Le sha256 de la liste est celui de ses octets, fins de ligne ramenees a LF : celui du
+  blob git, quel que soit core.autocrlf. C'est la valeur que le feu vert nomme.
 
 L'AUTORISATION (JSON, en ligne ou @fichier ; ecrite depuis le commentaire du feu vert d'ai-01) :
     {"lane": "myia-web2", "par": "ai-01", "feu_vert": "<adresse du commentaire>",
@@ -39,9 +49,12 @@ CE QU'IL FAIT (pose) : le check complet, puis COPIE des originaux + manifeste re
 reserve AVANT la premiere ecriture, puis fichier par fichier : relecture du servi, ecriture EN
 PLACE (meme fichier : memes droits, meme proprietaire ; jamais de fichier temporaire renomme),
 relecture (disque = cible), droits avant/apres, HTTP = disque (6 essais).
-Fichier non rendu (.ascx/.cshtml/.cs) : son adresse repond 404 et JAMAIS son source, avant et apres ;
-sa page temoin repond 200, texte avant avant la pose, texte apres apres. Aucun essai differe apres
-l'ecriture : le premier ecart declenche le retour par copie.
+Fichier non rendu (.ascx/.cshtml/.cs) : son adresse repond 404, corps non encode, et JAMAIS son
+source, avant et apres (un corps encode est un ecart a lui seul : compresse, un source publie y
+serait illisible par octets) ; sa page temoin repond 200, texte avant avant la pose, texte apres
+apres. Aucun essai differe apres l'ecriture : le premier ecart declenche le retour par copie.
+Cas INCHANGE (fichier .cs) : sa page temoin repond 200 et porte le meme texte avant et apres la pose ;
+si le texte disparait ou si la page cesse de repondre 200, le lot est remis par copie.
 
 APRES LE DEBUT D'UNE ECRITURE : servi modifie, ecriture en erreur, disque different de la cible,
 HTTP non 200, adresse non rendue non 404 ou qui publie le source, page temoin en ecart -> les
@@ -94,6 +107,7 @@ CHEMIN_OUTIL = "tools/" + os.path.basename(__file__)
 REFUS_NOMS = frozenset(("bin", "app_code", "app_globalresources", "app_browsers", "app_webreferences"))
 REFUS_EXTENSIONS = (".config", ".asax", ".dll", ".exe")
 NON_RENDUS = (".ascx", ".cshtml", ".cs")
+INCHANGE = "INCHANGE"                      # declaration : la page temoin ne change pas (W2-97, .cs seul)
 RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 RE_OID = re.compile(r"^[0-9a-f]{40}$")
 RE_FEU_VERT = re.compile(
@@ -101,7 +115,7 @@ RE_FEU_VERT = re.compile(
 FILE_ATTRIBUTE_READONLY = 0x1
 FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 
-Entree = namedtuple("Entree", "servi depot servi_sha cible_sha temoin avant apres")
+Entree = namedtuple("Entree", "servi depot servi_sha cible_sha temoin avant apres statique")
 
 
 class Arret(Exception):
@@ -285,19 +299,30 @@ def page_temoin_valide(page):
 def parse_temoin(numero, corps, champs):
     """Surcharge d'une ligne non rendue : page temoin | texte avant | texte apres, sur la meme ligne.
 
-    Reduit `champs` aux quatre premiers champs. Rend (page, avant, apres), ou (None, None, None)
-    pour un fichier rendu."""
+    Reduit `champs` aux quatre premiers champs. Rend (page, avant, apres, statique), ou
+    (None, None, None, False) pour un fichier rendu. `statique` dit que la page temoin ne change
+    pas : la ligne porte alors un cinquieme champ, INCHANGE, et un seul texte pour avant et apres.
+    Un fichier non rendu porte son extension en minuscules dans le chemin servi."""
     surcharge = "|" in corps
+    inchange = False
     if surcharge:
         parties = [partie.strip() for partie in corps.split("|")]
-        if len(parties) != 4 or not all(parties):             # GARDE liste-temoin-forme
-            die("liste ligne %d : quatre champs puis page temoin | texte avant | texte apres ; trois "
-                "separateurs, aucun champ vide, et aucun « | » dans un texte" % numero)
+        if len(parties) not in (4, 5) or not all(parties):   # GARDE liste-temoin-forme
+            die("liste ligne %d : quatre champs puis page temoin | texte avant | texte apres [| %s] ; "
+                "quatre separateurs au plus, aucun champ vide, et aucun « | » dans un texte"
+                % (numero, INCHANGE))
         champs[:] = parties[0].split()
         if len(champs) != 4:                                 # GARDE liste-forme-non-rendu
             die("liste ligne %d : %d champ(s) avant le premier |, 4 attendus" % (numero, len(champs)))
+        if len(parties) == 5 and parties[4] != INCHANGE:      # GARDE liste-temoin-declaration
+            die("liste ligne %d : declaration inconnue %r : la seule declaration acceptee est %s"
+                % (numero, parties[4], INCHANGE))
+        inchange = len(parties) == 5
     if non_rendu(champs[0]) != non_rendu(champs[3]):           # GARDE liste-temoin-type
         die("liste ligne %d : chemin de depot et chemin servi de types differents (rendu / non rendu)" % numero)
+    if non_rendu(champs[3]) and not champs[3].endswith(NON_RENDUS):   # GARDE liste-temoin-casse
+        die("liste ligne %d : fichier non rendu : l'extension du chemin servi s'ecrit en minuscules (%s)"
+            % (numero, champs[3].rsplit("/", 1)[-1]))
     if not non_rendu(champs[3]) and (surcharge or len(champs) != 4):   # GARDE liste-temoin-sur-rendu
         die("liste ligne %d : un fichier rendu porte exactement 4 champs (chemin depot, sha256 servi, "
             "sha256 cible, chemin servi)" % numero)
@@ -305,14 +330,19 @@ def parse_temoin(numero, corps, champs):
         if non_rendu(champs[3]):                             # GARDE liste-temoin-obligatoire
             die("liste ligne %d : fichier non rendu (.ascx/.cshtml/.cs) : page temoin | texte avant | "
                 "texte apres obligatoires" % numero)
-        return None, None, None
-    page, avant, apres = parties[1:]
+        return None, None, None, False
+    page, avant, apres = parties[1:4]
     if not page_temoin_valide(page):                          # GARDE liste-temoin-page
         die("liste ligne %d : page temoin : chemin absolu sur le site attendu, sans requete, "
             "fragment, parent ni caractere de controle" % numero)
-    if avant == apres:                                        # GARDE liste-temoin-textes
+    if inchange and not champs[3].endswith(".cs"):            # GARDE liste-temoin-inchange
+        die("liste ligne %d : la declaration %s n'est acceptee que pour un fichier .cs" % (numero, INCHANGE))
+    if inchange and avant != apres:                          # GARDE liste-temoin-inchange-textes
+        die("liste ligne %d : declaration %s : le texte avant et le texte apres doivent etre identiques"
+            % (numero, INCHANGE))
+    if avant == apres and not inchange:                       # GARDE liste-temoin-textes
         die("liste ligne %d : textes avant et apres identiques : le temoin ne discrimine pas" % numero)
-    return page, avant, apres
+    return page, avant, apres, inchange
 
 
 def parse_liste(octets):
@@ -333,7 +363,7 @@ def parse_liste(octets):
         if len(champs) < 4:                                   # GARDE liste-forme
             die("liste ligne %d : %d champ(s), 4 attendus (chemin depot, sha256 servi, sha256 cible, "
                 "chemin servi)" % (numero, len(champs)))
-        page, avant, apres = parse_temoin(numero, corps, champs)
+        page, avant, apres, statique = parse_temoin(numero, corps, champs)
         depot, servi_sha, cible_sha, servi = champs[:4]
         if not RE_SHA256.match(servi_sha) or not RE_SHA256.match(cible_sha):   # GARDE liste-sha256
             die("liste ligne %d : sha256 mal forme (64 caracteres hexadecimaux minuscules)" % numero)
@@ -346,7 +376,7 @@ def parse_liste(octets):
                 "App_Code, App_GlobalResources, App_Browsers, App_WebReferences) : %r" % (numero, servi))
         if servi_sha == cible_sha:                           # GARDE liste-sans-effet
             die("liste ligne %d : sha256 servi = sha256 cible : ligne sans effet" % numero)
-        entrees.append(Entree(servi, depot, servi_sha, cible_sha, page, avant, apres))
+        entrees.append(Entree(servi, depot, servi_sha, cible_sha, page, avant, apres, statique))
     if not entrees:                                          # GARDE liste-vide
         die("liste : aucune ligne")
     if len({e.servi.lower() for e in entrees}) != len(entrees):   # GARDE liste-doublon-servi
@@ -531,9 +561,14 @@ def url_temoin(page):
 
 
 def controle_non_rendu(e, octets, cible=None, apres=False):
-    """Un fichier non rendu repond 404 et ne publie ni l'ancien ni le nouveau source."""
+    """Un fichier non rendu repond 404, corps non encode, et ne publie ni l'ancien ni le nouveau source.
+
+    Un corps encode est un ecart a lui seul : compresse, un source publie y echappe au controle par octets."""
     statut, en_tetes, corps = http(url_de(e.servi))
     ecarts = []
+    encodage = en_tetes.get("Content-Encoding")
+    if encodage not in (None, "identity"):                   # GARDE non-rendu-encodage
+        ecarts.append("adresse d'un fichier non rendu : corps HTTP encode %s" % encodage)
     source_publie = any(source and (sha(corps) == sha(source) or source in corps)
                         for source in (octets, cible))
     if apres and statut != 404:                              # GARDE non-rendu-apres-statut
@@ -549,7 +584,10 @@ def controle_non_rendu(e, octets, cible=None, apres=False):
 
 
 def controle_temoin(e, phase):
-    """Page temoin : HTTP 200, corps non encode et decodable, texte attendu present, l'autre absent."""
+    """Page temoin : HTTP 200, corps non encode et decodable, texte attendu present, l'autre absent.
+
+    Cas INCHANGE (e.statique) : avant et apres sont le meme litteral ; la page doit repondre 200 et
+    le porter dans les deux phases. Les deux controles « l'autre texte » n'ont pas de sens ici."""
     statut, en_tetes, corps = http(url_temoin(e.temoin))
     ecarts, avant = [], phase == "AVANT"
     if avant and statut != 200:                              # GARDE temoin-avant-statut
@@ -571,10 +609,11 @@ def controle_temoin(e, phase):
     if avant and attendu not in texte:                       # GARDE temoin-avant-texte
         ecarts.append("page temoin : texte AVANT absent")
     if not avant and attendu not in texte:                   # GARDE temoin-apres-texte
-        ecarts.append("page temoin : texte APRES absent")
-    if avant and autre in texte:                             # GARDE temoin-avant-neuf
+        ecarts.append("page temoin : texte INCHANGE absent apres la pose" if e.statique
+                      else "page temoin : texte APRES absent")
+    if avant and autre in texte and not e.statique:          # GARDE temoin-avant-neuf
         ecarts.append("page temoin : texte APRES deja present avant la pose")
-    if not avant and autre in texte:                         # GARDE temoin-apres-ancien
+    if not avant and autre in texte and not e.statique:      # GARDE temoin-apres-ancien
         ecarts.append("page temoin : texte AVANT encore present apres la pose")
     return "PAGE HTTP %d, texte %s" % (statut, "AVANT" if avant else "APRES"), ecarts
 

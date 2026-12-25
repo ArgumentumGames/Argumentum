@@ -67929,7 +67929,7 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#mistakesWereMade</IRI>
-    <Literal xml:lang="fr">Des erreurs ont été comises</Literal>
+    <Literal xml:lang="fr">Des erreurs ont été commises</Literal>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="http://www.w3.org/2004/02/skos/core#prefLabel" />
