@@ -41,6 +41,15 @@ aucun PDF n'est donc à re-dériver.
    régénéré dans la même passe et reste **inchangé** (`cmp`, code 0) : son CSV n'est pas touché ici.
    La page `docs/ontology/index.html` est re-dérivée (`tools/133-ontology-index-page.py`, taille +
    sha256) — 2 lignes changent, `--check` rend 0, page de 7 364 octets.
+
+   **Le delta, mesuré par un oracle dérivé du CSV.** `tools/133-owl-regen-delta.py` (P24-37) rejoue
+   la projection des deux côtés et compare les deux générations : calibration **0 écart** sur
+   l'ancienne face comme sur la nouvelle, 2 901 clés OWL projetées depuis le CSV, **222 clés
+   changées, toutes `comment[fr]`, pour 222 entrées CSV changées**, 0 clé hors oracle, 0 IRI
+   perdue (`224 → 224` classes déclarées), 0 changement OWL sans cause CSV, 0 CSV changé sans
+   effet OWL — `VERDICT : coherent`. Autrement dit : l'ontologie régénérée diffère de l'artefact
+   versionné exactement là où le CSV diffère, et nulle part ailleurs. L'instrument ne tourne pas
+   en CI : c'est une **mesure** de cette demande, pas une garde permanente.
 2. **L'export 2sxc des Vertus** est **inchangé** : la colonne n'y est pas. Mesuré deux fois — 0
    occurrence de la question critique du pk 71 dans
    `Data/Dnn2sxc/2sxcContentExport_Argumentum_Virtues_0.0.1.xml`, et la garde de #2730
@@ -103,6 +112,7 @@ prises sur cette branche (CSV converti, ontologie régénérée).
 | export 2sxc des Vertus | inchangé (0 occurrence de la question critique ; garde #2730 verte) | mesuré | `dotnet test … --filter "FullyQualifiedName~Dnn2sxcCommonExportContractTests"` (44 tests, 0 échec) |
 | ontologie des Vertus | 222 lignes changées ; 1 087 466 → 1 087 688 octets ; sha256 `ce31fce2…` → `657e0356…` | mesuré | `dotnet run --project … -- --generate-owl`, puis `diff` contre l'artefact versionné |
 | ontologie des Sophismes | inchangée (`cmp` code 0) | mesuré | `cmp` entre la sortie de la passe et l'artefact versionné |
+| delta OWL, oracle dérivé du CSV | `VERDICT: coherent` — 222 clés `comment[fr]` changées pour 222 entrées CSV changées ; 0 IRI perdue ; 0 clé hors oracle ; 0 sans cause ; 0 sans effet | mesuré | `git show 4e4477f8:docs/ontology/argumentum_virtues.owl > ancien.owl` puis `python -X utf8 -I tools/133-owl-regen-delta.py --old ancien.owl --new docs/ontology/argumentum_virtues.owl --csv-old 4e4477f8 --csv-new HEAD` |
 | page d'index des ontologies | re-dérivée, `--check` code 0, 7 364 octets | mesuré | `python -X utf8 -I tools/133-ontology-index-page.py --check` |
 | contrat d'octets des CSV | `OK` | mesuré | `python -I tools/test_dataset-byte-contract.py` |
 | contrat d'index des fiches | `OK` | mesuré | `python -I tools/test_docs-index-contract.py` |
