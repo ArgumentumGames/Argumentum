@@ -1,0 +1,9 @@
+# W2-100 (#2472, PR #2729) : fiche produit et course Fancybox - deux fichiers.
+# Colonnes : chemin dans le depot | sha256 servi attendu | sha256 cible | chemin servi (relatif a la racine de l'arbre servi).
+# Emploits servis mesures le 25/12 15:45Z ; cibles mesurees au commit 6685a2a0 (branche de la PR #2729 : les memes octets au blob apres sa fusion au squash).
+# Le fichier .cshtml servi porte des fins de ligne CRLF (30), la cible est le blob LF du depot : la pose ecrit en place les octets LF.
+# Le css est servi tel quel : son adresse repond 200 et son corps est identique au disque. Le .cshtml n'est pas rendu : son adresse repond 404.
+# Page temoin : /actus/details/ce-qu-un-sophisme-fait-a-un-autre-les-liens-transverses (HTTP 200) porte le litteral du turnOn avant la pose ; le litteral d'apres y est absent.
+# La pose du .cshtml peut demander un recyclage du domaine d'application pour etre prise en compte : geste a nommer, hors de cette liste.
+DNNPlatform/DesktopModules/NBright/NBrightBuy/Themes/Bootstrap4/css/bootstrap4.css  5891328af1aee498fde2e1fb2d8197ca55bf68b7a4b445d00792dbaf23b5ea53  a82d6f1d1d3191fde55deed44135282d11e26e6dbdd73eb047da0d320f4e729f  DesktopModules/NBright/NBrightBuy/Themes/Bootstrap4/css/bootstrap4.css
+DNNPlatform/Portals/1/2sxc/News5/bs5/_Assets.cshtml  2f866d317e64fb0ef2608d3a23082cd7555f80ea0f9487b1a02eb6394daf8b29  f223c26cf83a7bb6d07f2d83be7570319b5b80e9985d6bf09b853fb0deaf3448  Portals/1/2sxc/News5/bs5/_Assets.cshtml | /actus/details/ce-qu-un-sophisme-fait-a-un-autre-les-liens-transverses | "await": ["window.appNews5"] | "await": ["window.appNews5", "window.Fancybox"]

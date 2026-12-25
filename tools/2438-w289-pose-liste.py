@@ -12,7 +12,9 @@ LA LISTE (UTF-8, lignes vides et commentaires # ignores) :
   Fichier jamais rendu par HTTP (.ascx, .cshtml, .cs) : la ligne se poursuit, sans saut de ligne :
     <memes 4 champs> | <page temoin, chemin absolu sur le site> | <texte avant> | <texte apres>
   Les trois temoins sont separes par « | », delimites puis debarrasses des espaces de bord ; aucun
-  ne contient « | ». Les textes sont des litteraux UTF-8, sensibles a la casse, cherches dans le corps.
+  ne contient « | ». Les textes sont des litteraux UTF-8, sensibles a la casse, cherches dans le corps
+  brut puis, s'il ne les porte pas, dans le corps DECODE (les entites HTML resolues : une page
+  servie encode les caracteres accentues, « boite » -> « bo&#238;te »).
   Le chemin servi d'un fichier non rendu porte son extension en MINUSCULES (.ascx, .cshtml, .cs) ; le
   nom et les dossiers gardent leur casse. En majuscules (.CS), la ligne est refusee : refuser .CS
   comme .cs depend de l'hote, et l'outil ne parie pas — le 404 attendu a cette adresse se mesure sur
@@ -81,6 +83,7 @@ Usage :
 import argparse
 import datetime
 import hashlib
+import html
 import json
 import os
 import re
@@ -583,6 +586,26 @@ def controle_non_rendu(e, octets, cible=None, apres=False):
     return "HTTP %d %d/%s (non rendu)" % (statut, len(corps), sha(corps)[:12]), ecarts
 
 
+def texte_decode(texte):
+    """Le texte tel que le navigateur le lit : les entites HTML sont resolues.
+
+    Une page servie encode les caracteres accentues : « boite » y parait « bo&#238;te ». Comparer le
+    litteral attendu au seul corps BRUT declare un ecart sur une page conforme ; apres la pose, ce
+    meme ecart fait retourner une pose CORRECTE par copie (garde temoin-apres-texte)."""
+    try:
+        return html.unescape(texte)
+    except (TypeError, ValueError):
+        return texte
+
+
+def present(litteral, texte, rendu):
+    """Le litteral est-il porte par la page : dans le corps brut, ou dans le rendu decode ?
+
+    Le brut d'abord : quand il porte le litteral, le rendu ne change rien au resultat ; le decode
+    ne sert que lorsque le brut ne le porte pas."""
+    return litteral in texte or litteral in rendu
+
+
 def controle_temoin(e, phase):
     """Page temoin : HTTP 200, corps non encode et decodable, texte attendu present, l'autre absent.
 
@@ -606,14 +629,15 @@ def controle_temoin(e, phase):
     if not avant and encodage not in (None, "identity"):     # GARDE temoin-apres-encodage
         ecarts.append("page temoin : corps HTTP encode ou charset illisible (%s)" % encodage)
     attendu, autre = (e.avant, e.apres) if avant else (e.apres, e.avant)
-    if avant and attendu not in texte:                       # GARDE temoin-avant-texte
+    rendu = texte_decode(texte)
+    if avant and not present(attendu, texte, rendu):         # GARDE temoin-avant-texte
         ecarts.append("page temoin : texte AVANT absent")
-    if not avant and attendu not in texte:                   # GARDE temoin-apres-texte
+    if not avant and not present(attendu, texte, rendu):     # GARDE temoin-apres-texte
         ecarts.append("page temoin : texte INCHANGE absent apres la pose" if e.statique
                       else "page temoin : texte APRES absent")
-    if avant and autre in texte and not e.statique:          # GARDE temoin-avant-neuf
+    if avant and present(autre, texte, rendu) and not e.statique:   # GARDE temoin-avant-neuf
         ecarts.append("page temoin : texte APRES deja present avant la pose")
-    if not avant and autre in texte and not e.statique:      # GARDE temoin-apres-ancien
+    if not avant and present(autre, texte, rendu) and not e.statique:   # GARDE temoin-apres-ancien
         ecarts.append("page temoin : texte AVANT encore present apres la pose")
     return "PAGE HTTP %d, texte %s" % (statut, "AVANT" if avant else "APRES"), ecarts
 

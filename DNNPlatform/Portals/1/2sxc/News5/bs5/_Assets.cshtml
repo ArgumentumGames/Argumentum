@@ -25,6 +25,12 @@
     // Activate turnOn and Fancybox4 - see https://r.2sxc.org/turnon - fancybox4 is a standard WebResources in 2sxc
     page.Activate("turnOn", "fancybox4");
     <script type="text/javascript" src="@App.Path/bs5/dist/scripts.min.js" data-enableoptimizations="bottom"></script>
-    <turnOn turn-on='{"await": ["window.appNews5"], "run": "window.appNews5.activateFancybox()", "data": { "groupId": "@CmsContext.Module.Id" }}'></turnOn>
+    @* W2-100 (#2472) : the fancybox library is loaded from the CDN by 2sxc, i.e. AFTER this
+       app's own script. turnOn only waited for window.appNews5, so activateFancybox() could
+       run before window.Fancybox existed and threw "Fancybox is not defined" (measured on the
+       served site: 7 article pages out of 10 in French). We now wait for both globals;
+       turnOn gives up after 100 attempts of 100 ms (10 s) if the CDN never answers.
+       See docs/site/2472-w2-100-mobile-articles-2026-12-25.md *@
+    <turnOn turn-on='{"await": ["window.appNews5", "window.Fancybox"], "run": "window.appNews5.activateFancybox()", "data": { "groupId": "@CmsContext.Module.Id" }}'></turnOn>
   }
 }

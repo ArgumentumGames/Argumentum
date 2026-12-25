@@ -163,6 +163,30 @@ updates:
       # with 0 warning. semver-major only, until the projects move to net10.
       - dependency-name: "System.Management"
         update-types: ["version-update:semver-major"]
+      # OWLSharp 5.1.0 is the loader of the published ontology (`OWLSharp` +
+      # `OWLSharp.Extensions`, `Argumentum.AssetConverter.csproj`). MEASURED (P24-126, #2625,
+      # fiche `docs/quality/2625-owlsharp-5-3-0-perte-annotations-2026-12-24.md`, 24/12, in a
+      # detached worktree at `origin/master` where ONLY the OWLSharp version changes): 5.0.0 green,
+      # 5.1.0 green, **5.3.0 RED** — the loader drops 3 annotations (`#leverages` 311 instead of
+      # 314) in `LoadedOntology_CrossLinkAndAifCounts_MatchTheCorpusExactly`. The versioned
+      # ontology is NOT stale (the .owl of 23/12 descends from the taxonomy CSV of 16/12), so the
+      # loss is the loader's, not the artefact's.
+      # The bump that carries 5.3.0 is a MINOR (5.1.0 -> 5.3.0) — the class the entries above
+      # (semver-major) do not cover — and the group is all-or-nothing: one red member holds the
+      # whole `dotnet` group hostage (#941). Hence semver-minor is ignored here, and the major too
+      # (a 6.x would move the same loader again): the pin is on the LOADER, not on a version
+      # number. Patches of the 5.1.x line keep flowing (same minor line, same measured behaviour).
+      # OWLSharp.Extensions is ignored WITH it: it depends on OWLSharp, so bumping the extensions
+      # alone would resolve OWLSharp transitively to the higher 5.3.0 and reintroduce the red
+      # loader without any mention of it in the pull request.
+      # To lift this pin: the matrix of P24-126 (same worktree, only the version changes, the
+      # test above) must be green on the candidate version, and the cause of the loss (still
+      # unisolated as of 24/12) must be known. A security fix that only exists in a 5.x minor
+      # lands by hand, with that matrix.
+      - dependency-name: "OWLSharp"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "OWLSharp.Extensions"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     commit-message:
       prefix: "chore(deps)"
       include: "scope"
