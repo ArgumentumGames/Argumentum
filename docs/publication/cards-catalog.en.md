@@ -1,7 +1,7 @@
 # Argumentum Card Catalog — Publishable Formats
 
 > **Source of truth.** [`WebBasedGeneratorConfig.cs`](../../Generation/Converters/Argumentum.AssetConverter/WebBasedGenerator/WebBasedGeneratorConfig.cs) — `CardSetDocuments` section.
-> **Inventory date.** 2026‑05‑30 (branch `master`).
+> **Inventory date.** 2026‑05‑30 (branch `master`); colour column corrected 2026‑12‑25 against release v2.0.0 (note ¹).
 
 Argumentum is a **dual‑deck** game: a large‑card deck (fallacies/virtues) and a small‑card deck (scenarios). The repository's generation produces **eight PDF deliverables** enabled by default, from the same CSV sources (`Cards/Fallacies/`, `Cards/Scenarii/`, `Cards/Rules/`).
 
@@ -19,13 +19,15 @@ CSV data is populated for all 8 languages, but the rendering of **non‑Latin sc
 | **Professional Tarot** (`Argumentum_TarotCards_fr.pdf`) | Rules + Memo×7 + Fallacies | 60×113 | ✅ | Tarot trim | Pro print / publisher |
 | **Virtues Tarot** (`Argumentum_TarotCards_Virtues_fr.pdf`) | Virtues | 60×113 | ✅ | Tarot trim | Pro print / publisher |
 | **Scenarios Poker** (`Argumentum_PokerCards_fr.pdf`) | Scenarii | 63.5×88.9 (2.5″×3.5″ standard) | ✅ | Poker trim | Pro print / publisher |
-| **Print&Play Tarot A4** (`Argumentum_TarotCards_Print&Play_A4_fr.pdf`) | Rules + Fallacies + Virtues + Memo×5 | 60×113 | RGB | A4 | Player, home printer |
-| **Print&Play Poker A4** (`Argumentum_PokerCards_Print&Play_A4_fr.pdf`) | Scenarii | 63.5×88.9 | RGB | A4 | Player, home printer |
-| **Web A4 — Fallacies** (`Argumentum_Fallacies_Web_A4_fr.pdf`) | FallaciesWeb (no back) | 66×66 | RGB | A4 | Discovery / pedagogy |
+| **Print&Play Tarot A4** (`Argumentum_TarotCards_Print&Play_A4_fr.pdf`) | Rules + Fallacies + Virtues + Memo×5 | 60×113 | ✅ (release)¹ | A4 | Player, home printer |
+| **Print&Play Poker A4** (`Argumentum_PokerCards_Print&Play_A4_fr.pdf`) | Scenarii | 63.5×88.9 | ✅ (release)¹ | A4 | Player, home printer |
+| **Web A4 — Fallacies** (`Argumentum_Fallacies_Web_A4_fr.pdf`) | FallaciesWeb (no back) | 66×66 | ✅ (release)¹ | A4 | Discovery / pedagogy |
 | **A0 Poster — Fallacies** (`Argumentum_Fallacies_Web_A0_fr.pdf`) | FallaciesWeb (no back) | 69×69 — 12 columns — header logo+QR | ✅ | A0 (841×1189) | Wall display / education |
-| **A4 Thumbnails** (`Argumentum_Fallacies_Web_Thumbnails_A4_fr.pdf`) | FallaciesWebThumbnails | 50×50 (front) / 72×72 (back) | RGB | A4 | Visual index / reference |
+| **A4 Thumbnails** (`Argumentum_Fallacies_Web_Thumbnails_A4_fr.pdf`) | FallaciesWebThumbnails | 50×50 (front) / 72×72 (back) | ✅ (release)¹ | A4 | Visual index / reference |
 
 > Two additional deliverables (`TarotCards_2`, `TarotCards_3`) exist in code but are **disabled** (`Enabled = false`). They correspond to future taxonomy extensions (`Fallacies2`, `Fallacies3`).
+
+> ¹ **CMYK in the release, RGB in the build tree.** The inventory of 2026‑05‑30 read these four cells « RGB »: true of what `dotnet run` writes, and still of a regeneration launched without the `--pdf-cmyk` pass ([`build-modes-and-cmyk.md`](../agents/build-modes-and-cmyk.md); not re-measured here). The published release **v2.0.0** ships them converted. Measured on 2026‑12‑25 on the `fr` asset of each of the four — Print&Play Tarot A4, Print&Play Poker A4, Web A4, A4 Thumbnails, in table order — (sha256 equal to the bundle manifest; tokens counted on the raw bytes of the file with Python `bytes.count`, which reads nothing inside a compressed stream): `/DeviceCMYK` 325 · 175 · 176 · 176; `/DeviceRGB` and `/DeviceGray` 0 in all four, where the same count reads 8 and 10 on two RGB files of `Cards/Packaging/`; one `GTS_PDFX` output intent each; producer `GPL Ghostscript 10.07.1`. Not measured: the 28 other files of these four types (derived: 8 languages × 4 types − 4; the bundle manifest declares the 80 files as one CMYK bundle) and the build tree.
 
 ## Per‑deliverable details
 
@@ -52,20 +54,20 @@ CSV data is populated for all 8 languages, but the rendering of **non‑Latin sc
 ### 4. Print&Play Tarot A4 — `Argumentum_TarotCards_Print&Play_A4_fr.pdf`
 
 - **Cards**: Rules (P&P) + Fallacies (P&P) + Virtues + Memo (×5 P&P).
-- **Card dimensions**: 60×113 mm, **RGB** with no CMYK conversion.
+- **Card dimensions**: 60×113 mm. **Colour**: RGB in the build tree, CMYK in the release (note ¹).
 - **Page**: A4.
 - **Use**: print at home (laser/inkjet), cut, play.
 
 ### 5. Print&Play Poker A4 — `Argumentum_PokerCards_Print&Play_A4_fr.pdf`
 
 - **Cards**: Scenarii (P&P).
-- **Card dimensions**: 63.5×88.9 mm, RGB.
+- **Card dimensions**: 63.5×88.9 mm. **Colour**: RGB in the build tree, CMYK in the release (note ¹).
 - **Page**: A4.
 
 ### 6. Web A4 — Fallacies — `Argumentum_Fallacies_Web_A4_fr.pdf`
 
 - **Cards**: FallaciesWeb (web variant, no back).
-- **Dimensions**: 66×66 mm, RGB, no back (`NoBack = true`).
+- **Dimensions**: 66×66 mm, no back (`NoBack = true`). **Colour**: RGB in the build tree, CMYK in the release (note ¹).
 - **Use**: pedagogical printable on A4, square format, for handing out in class or training.
 
 ### 7. A0 Poster — Fallacies — `Argumentum_Fallacies_Web_A0_fr.pdf`
@@ -78,7 +80,7 @@ CSV data is populated for all 8 languages, but the rendering of **non‑Latin sc
 ### 8. A4 Thumbnails — `Argumentum_Fallacies_Web_Thumbnails_A4_fr.pdf`
 
 - **Cards**: FallaciesWebThumbnails (mini thumbnails).
-- **Dimensions**: 50×50 mm (front), 72×72 mm (back), RGB, back not published.
+- **Dimensions**: 50×50 mm (front), 72×72 mm (back), back not published. **Colour**: RGB in the build tree, CMYK in the release (note ¹).
 - **Use**: compact visual index, reference sheet for a binder.
 
 ## Game rules ("booklet")
@@ -96,7 +98,7 @@ Argumentum's **rulebook** is not a separate document: the rules are printed as *
 
 | Audience | Channel | Recommended format | Reason |
 |---|---|---|---|
-| Curious player | Web / download | **Print&Play Tarot A4** + **Print&Play Poker A4** | Home‑printable, RGB, standard A4 |
+| Curious player | Web / download | **Print&Play Tarot A4** + **Print&Play Poker A4** | Home‑printable, standard A4; CMYK in the release (note ¹) |
 | Teacher / trainer | Classroom | **Web A4 Fallacies** + **A4 Thumbnails** | Pedagogical, hand‑outable, no back |
 | Educational institution | Wall / room | **A0 Poster Fallacies** | Persistent reference, QR to resources |
 | Publisher / commercial partner | Industry | **Tarot** + **Virtues Tarot** + **Scenarios Poker** | CMYK, pro print dimensions |
