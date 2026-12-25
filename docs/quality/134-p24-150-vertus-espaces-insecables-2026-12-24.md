@@ -3,13 +3,14 @@
 **Date :** 2026-12-24 · **Lane :** `myia-po-2024:Argumentum` · **Grain :** issue #134, P24-150 (pool #458)
 · **Méthode :** celle de #2702 (P24-149) et de #2717 (Règles) — « l'espace change, aucun mot ne bouge, et le contrôle le prouve »
 
-Cette demande prolonge #2717 (Règles) au CSV des Vertus. Elle est basée sur la branche de #2717
-(`fix/134-p24-150-regles-espaces-insecables`) pour réutiliser l'outil et le banc génériques qui y sont
-livrés, et pour éviter un conflit sur le fichier de l'outil. La branche a suivi la correction de #2717
-par une **fusion** (`c8c32645`, après `6bff3b46`), jamais par un rebasage suivi d'un push forcé : le job
-y porte l'identifiant `p24-150-espaces-insecables` (celui que #2717 avait d'abord, `134-…`, n'est pas
-accepté par GitHub Actions). Ici changent le CSV des Vertus, son export 2sxc, le banc (cas réel des
-Vertus, puis durcissement multi-colonnes) et le pas de contrôle du job CI.
+Cette demande prolonge #2717 (Règles) au CSV des Vertus. Elle a suivi la correction de #2717 par une
+**fusion** (`c8c32645`, après `6bff3b46`), jamais par un rebasage suivi d'un push forcé, pour réutiliser
+l'outil et le banc génériques qui y sont livrés et éviter un conflit sur le fichier de l'outil ; depuis,
+`master` a été **fusionné dans la branche** (commit de fusion `a92681de`, 25/12 05:24Z), lui aussi sans
+rebasage ni poussée forcée : **la base de cette demande est `master`**, et les checks `pull_request`
+tournent enfin sur elle. Le job y porte l'identifiant `p24-150-espaces-insecables` (celui que #2717 avait
+d'abord, `134-…`, n'est pas accepté par GitHub Actions). Ici changent le CSV des Vertus, son export 2sxc,
+le banc (cas réel des Vertus, puis durcissement multi-colonnes) et le pas de contrôle du job CI.
 
 ## Ce que change
 
@@ -46,10 +47,10 @@ trois colonnes `*_fr` de prose du CSV des Vertus, les quatre autres (`family_fr`
 `subsubfamily_fr`, `link_fr`) restant à zéro. `AIF_criticalQuestion` est elle aussi de la prose
 française — re-mesuré le 25/12 par `scan` : **222 cellules, 222 espaces ordinaires devant `?`**, 0
 U+00A0 déjà présente ; toutes les autres colonnes non `*_fr` du fichier (les autres `AIF_*`, `card`,
-`KIDZ`, `path`, `update`, `locked`) sont à zéro. Elle attend son propre grain, **numéroté par ai-01**
-(ordre P24-150, « une PR par CSV » ; le compte et la commande de rejeu sont au tableau des mesures, et
-le commentaire du pas CI de contrôle permanent nomme la colonne laissée dehors) : l'ajouter ici
-élargirait la demande au-delà du périmètre que ce grain mesure et prouve.
+`KIDZ`, `path`, `update`, `locked`) sont à zéro. Elle attend son propre grain, **P24-159** (numéro donné
+par ai-01 le 25/12 ; ordre P24-150, « une PR par CSV » ; le compte et la commande de rejeu sont au
+tableau des mesures, et le commentaire du pas CI de contrôle permanent nomme la colonne laissée
+dehors) : l'ajouter ici élargirait la demande au-delà du périmètre que ce grain mesure et prouve.
 
 ## La preuve : l'espace change, aucun mot ne bouge
 
@@ -182,8 +183,8 @@ c'est bien ce grain qui les fait rougir (mesuré : 9/9 avant, 2 échecs sans ré
 
 **Constat hors grain (re-dérivation des titres).** La réécriture du texte d'un titre périmé sans FreeMind
 n'existe pas sur `master` : `VirtueMindMapDocumentConfig.UpdateSvgMatch` (l. 706) ne pose que les
-attributs, jamais le `<text>`. #2636 ajoute cette re-dérivation pour les **Sophismes** seulement (tête
-`5fb6d9de`, non fusionnée) ; les Vertus attendent leur grain (P23-105). Ici, la substitution chirurgicale
+attributs, jamais le `<text>`. #2636 ajoute cette re-dérivation pour les **Sophismes** seulement (fusionnée
+le 25/12, `5bf9a6b1`) ; les Vertus attendent leur grain (P23-105). Ici, la substitution chirurgicale
 suffit parce que la correction ne change **ni la longueur ni la largeur** des 8 titres : elle ne re-dérive
 rien, elle aligne un caractère. Une future correction qui changerait la longueur d'un titre demanderait le
 grain de re-dérivation.
@@ -192,8 +193,8 @@ grain de re-dérivation.
 
 Mesurées le 24/12/2026 depuis la racine du dépôt (Windows, Python 3.13.16, .NET 9), base `095608f3`
 (tête de #2717, elle-même sur `origin/master` `0b3d28b5`), sauf les lignes datées du 25/12 (base
-`c8c32645`, la fusion de la branche corrigée de #2717). `0b3d28b5` est un ancêtre de `master` : la
-preuve par le blob d'origine se rejoue telle quelle.
+`c8c32645`, la fusion de la branche corrigée de #2717, puis `a92681de`, la fusion de `master` dans la
+branche). `0b3d28b5` est un ancêtre de `master` : la preuve par le blob d'origine se rejoue telle quelle.
 
 | Mesure | Valeur | Nature | Commande |
 |---|---|---|---|
@@ -221,6 +222,36 @@ La suite xUnit Debug entière est rejouée avec le CSV corrigé et les trois art
 temporaire, `ZzRegenVirtuesExport`) est retiré avant commit ; l'OWL et la carte mentale sont régénérés
 par les points d'entrée du pipeline (`--generate-owl`) et par substitution chirurgicale, sans harnais.
 
+## Les checks `pull_request` de la tête fusionnée (mesurés le 25/12)
+
+`master` est fusionné dans la branche (commit de fusion `a92681de`, 25/12 05:24Z) : la base de la demande
+est `master`, et l'événement `pull_request` déclenche les workflows — ce qu'aucune tête empilée n'avait
+jamais obtenu. Sur `a92681de`, lu le 25/12 entre 05:59Z et 06:05Z :
+
+| Workflow | Run | Verdict |
+|---|---|---|
+| Build | [51731510465](https://github.com/ArgumentumGames/Argumentum/actions/runs/51731510465) | success — `build (Debug)` 6 min 6 s, `build (Release)` 6 min 58 s |
+| Large blob guard | [51731510694](https://github.com/ArgumentumGames/Argumentum/actions/runs/51731510694) | success, 52 s |
+| Mindmap wrapper behaviour | [51731510630](https://github.com/ArgumentumGames/Argumentum/actions/runs/51731510630) | success, 10 min 27 s |
+| Python tools - offline tests | [51731511488](https://github.com/ArgumentumGames/Argumentum/actions/runs/51731511488) | success — 53 jobs, 53 verts |
+
+`gh pr checks 2718` y compte **58 contextes, 58 pass**. Le job de ce grain y est vert en 52 s
+([job 159921406808](https://github.com/ArgumentumGames/Argumentum/actions/runs/51731511488/job/159921406808)) ;
+`Sorted insertion contract` l'est aussi en 24 s (job 159921407031) — le seul rouge de la tête `f59fcff1` est
+levé. Ce job avait été mesuré une première fois sur le runner par `workflow_dispatch` (run
+[51706168287](https://github.com/ArgumentumGames/Argumentum/actions/runs/51706168287/job/159838983331),
+tête `f59fcff1`, 25/12) : **vert**, 47 s — banc 32 s, `BANC: PASS (101 controles, 0 rouges, 39 mutants
+joues, 0 survivants)` ; pas de bilan vert aux planchers (96 contrôles, 39 mutants, 0 rouge, 0 survivant) ;
+contrôle permanent des trois fichiers `CONFORME`. La simulation sous Windows (section « Le job rejoué avec
+l'invocation du runner ») est confirmée par le runner. La tête d'avant (`095608f3`) n'avait fait tourner
+aucun job de ce workflow : un identifiant de job invalide rend le workflow inanalysable.
+
+*Avant la fusion* (lu le 25/12 à 02:30Z) : sur `f59fcff1`, la tête portait 51 contextes — 50 jobs du
+workflow `Python tools - offline tests` (49 verts, le seul rouge étant la rangée d'index corrigée
+ci-dessus) et la revue GitGuardian ; le run relancé sur `1464e1ba`
+([51711544598](https://github.com/ArgumentumGames/Argumentum/actions/runs/51711544598), 02:44:16 →
+02:48:20Z) rendait 50 jobs verts sur 50. Ces verdicts `workflow_dispatch` ne sont plus la référence.
+
 ## Ce qui n'a pas été vérifié
 
 - **Le rendu.** Aucune régénération de cartes ni de PDF lancée (poste d'agent) : l'effet de l'insécable
@@ -231,30 +262,16 @@ par les points d'entrée du pipeline (`--generate-owl`) et par substitution chir
 - **Les autres configurations.** Seule la suite xUnit Debug est rejouée ici ; la CI exécute aussi Release,
   la garde de taille des blobs et `behaviour` (cartes mentales) — ce dernier ne lit pas le CSV des Vertus
   converti ici (les cartes mentales des Vertus ne sont pas régénérées par ce grain).
-- **Le job sous Linux — mesuré.** Le job `p24-150-espaces-insecables` a tourné sur le runner par
-  `workflow_dispatch` (run
-  [51706168287](https://github.com/ArgumentumGames/Argumentum/actions/runs/51706168287/job/159838983331),
-  tête `f59fcff1`, 25/12) : **vert**, 47 s — banc 32 s, `BANC: PASS (101 controles, 0 rouges, 39 mutants
-  joues, 0 survivants)` ; pas de bilan vert aux planchers (96 contrôles, 39 mutants, 0 rouge, 0 survivant) ;
-  contrôle permanent des trois fichiers `CONFORME`. La simulation sous Windows (section précédente) est
-  confirmée par le runner. La tête d'avant (`095608f3`) n'avait fait tourner aucun job de ce workflow : un
-  identifiant de job invalide rend le workflow inanalysable.
-- **La base de cette demande n'est pas `master`.** L'événement `pull_request` ne déclenche aucun workflow :
-  les verdicts Linux de cette branche viennent de `workflow_dispatch`. Sur `f59fcff1` (25/12 02:30Z), la tête
-  porte **51 contextes de check** — 50 jobs du workflow `Python tools - offline tests` (49 verts, le seul rouge
-  étant la rangée d'index corrigée ci-dessus) et la revue GitGuardian. Le run relancé sur `1464e1ba`
-  ([51711544598](https://github.com/ArgumentumGames/Argumentum/actions/runs/51711544598), 25/12
-  02:44:16 → 02:48:20Z) rend **50 jobs verts sur 50**, `Sorted insertion contract` compris (28 s) et le job de
-  ce grain (39 s). Les trois workflows des checks requis (Build, Large blob guard, Mindmap wrapper behaviour)
-  sont verts sur `323a973e`, et le delta depuis ne touche aucun fichier qu'ils lisent (dérivé de
-  `git diff --stat`) ; ils sont néanmoins relancés sur `1464e1ba` par `workflow_dispatch`, verdict en
-  commentaire. Le verdict de fusion se lira sur la tête retargetée vers `master` après la fusion de #2717.
+- **La suite xUnit entière et les autres suites Python sur la tête fusionnée.** Mesurées **avant** la
+  fusion de `master` (tableau « Mesures »). Sur l'arbre fusionné, rejoués à la main : les deux bancs, `check`,
+  les deux contrats d'index (12 et 10 tests) et les trois blocs du job. Le reste n'y est couvert que par la
+  CI (section précédente).
 - **Les sept autres langues.** Hors périmètre de l'ordre (français) : ni relevé, ni correction.
-- **Les Sophismes.** Non traités ici : après #2636 (ordre d'ai-01).
+- **Les Sophismes.** Non traités ici : grain séparé, après #2636 (fusionnée le 25/12, ordre d'ai-01).
 
 ## Liens
 
-- Ordre et méthode : #134 (P24-150), #2702 (P24-149), #2717 (Règles, base de cette demande).
+- Ordre et méthode : #134 (P24-150), #2702 (P24-149), #2717 (Règles, dont cette demande est la suite).
 - Outil (inchangé) et banc (étendu) : [`tools/134-p24-150-espaces-insecables.py`](../../tools/134-p24-150-espaces-insecables.py),
   [`tools/test_134-p24-150-espaces-insecables.py`](../../tools/test_134-p24-150-espaces-insecables.py).
-- Fiche du grain Règles (base) : [`134-p24-150-espaces-insecables-2026-12-24.md`](134-p24-150-espaces-insecables-2026-12-24.md).
+- Fiche du grain Règles, dont celle-ci est la suite : [`134-p24-150-espaces-insecables-2026-12-24.md`](134-p24-150-espaces-insecables-2026-12-24.md).
