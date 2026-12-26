@@ -67,7 +67,9 @@ export function validateForm(formWrapper: Element): boolean {
 
 export function sendForm(formData: any, submitButtom: HTMLButtonElement, endpoint: string = "Form/ProcessForm"): Promise<unknown> {
   const sxc = $2sxc(submitButtom);
-  return sxc.webApi.fetch(endpoint, formData)
+  // W2-105 (#2642): same correction as the MobiusForms5 copy. The served 2sxc 22.01 `fetch` reads the
+  // body as JSON (`fetchJson`) and rejects on a 204; `fetchRaw` returns the response with its `.ok`.
+  return sxc.webApi.fetchRaw(endpoint, formData)
 }
 
 export function disableInputs(wrapper: Element, state: boolean) {

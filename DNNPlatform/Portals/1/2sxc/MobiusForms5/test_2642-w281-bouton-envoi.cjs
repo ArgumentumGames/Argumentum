@@ -6,11 +6,17 @@
 // Le banc exécute le bundle réellement livré (`live/dist/scripts.min.js` ; et vérifie que
 // `staging/dist/scripts.min.js` est le même octet pour octet) dans un bac à sable `node:vm`,
 // avec un DOM factice minimal : aucun réseau, aucun navigateur, aucun `npm install`, aucun
-// artefact. Il lit aussi `src/ts/index.ts` (gardes et rendus du bouton).
+// artefact. Il lit aussi `src/ts/index.ts` (gardes et rendus du bouton) et `src/ts/lib-2sxc-forms.ts`
+// (`sendForm`).
+//
+// Le faux `$2sxc` suit la bibliothèque servie (2sxc 22.01, `webApi` de `2sxc.api.min.js`) :
+// `webApi.fetch` lit le corps en JSON (`fetchJson`) et rejette sur un corps vide, `webApi.fetchRaw`
+// rend la réponse brute dont l'appelant lit `.ok` (W2-105, #2642). Pour rejouer le bundle d'une
+// autre révision (témoin), `MF5_BUNDLE` désigne un `scripts.min.js` hors dépôt.
 //
 // Comportement éprouvé :
 //   - dès le clic, le bouton d'envoi est désactivé ; un second envoi pendant le vol est ignoré
-//     (un seul appel à `webApi.fetch`) ;
+//     (un seul appel à `webApi.fetchRaw`) ;
 //   - après un enregistrement réussi, le bouton RESTE désactivé ;
 //   - après une issue non enregistrée (validation, reCAPTCHA sans jeton ou en exception,
 //     réponse en erreur, rejet de la requête, exception de `sendForm`), le bouton est RENDU
@@ -43,12 +49,14 @@ const APP = __dirname;
 const BUNDLE_LIVE = path.join(APP, 'live', 'dist', 'scripts.min.js');
 const BUNDLE_STAGING = path.join(APP, 'staging', 'dist', 'scripts.min.js');
 const SOURCE_TS = path.join(APP, 'src', 'ts', 'index.ts');
+const SOURCE_FORMS = path.join(APP, 'src', 'ts', 'lib-2sxc-forms.ts');
 const DOM_ATTRIBUTE = 'mobius-600';
 const ENDPOINT = 'app/auto/Edition/api/Form/ProcessForm?workflowId=ContactDefault';
 const MESSAGE = 'Bonjour, je souhaite commander deux jeux.';
 const ALERT_IDS = ['msgIncomplete', 'msgRecap', 'msgError', 'msgSending', 'msgOk'];
 
-const bundleText = fs.readFileSync(BUNDLE_LIVE, 'utf8');
+// Témoin (W2-105) : MF5_BUNDLE désigne un bundle hors dépôt (l'ancien) ; les scénarios courent dessus.
+const bundleText = fs.readFileSync(process.env.MF5_BUNDLE || BUNDLE_LIVE, 'utf8');
 
 // Un rejet non gere (bundle d'avant, mutant sans gestion du rejet) ne doit pas tuer le
 // processus : il est consigne, et le bilan du scenario exige qu'il n'y en ait aucun.
@@ -227,18 +235,23 @@ function mountApp(text, options = {}) {
   const recaptcha = { calls: [], behavior: () => Promise.resolve(null) };
   let sxcThrows = null;
 
+  // The fake follows the served 2sxc 22.01 library (DNNPlatform/DesktopModules/ToSic.Sxc/js/2sxc.api.min.js):
+  // `webApi.fetch` → `fetchJson` → `fetchRaw(...).then(r => r.json())` (a 204 has no body: the read throws)
+  // and `webApi.fetchRaw` → the raw Response, whose `.ok` the caller reads (W2-105, #2642).
   const $2sxc = () => {
     if (sxcThrows) throw sxcThrows;
-    return {
-      webApi: {
-        fetch(endpoint, formData) {
-          const call = { endpoint, formData };
-          fetchCtl.calls.push(call);
-          if (fetchCtl.behavior) return fetchCtl.behavior(call);
-          return Promise.resolve({ ok: true, status: 200, json: () => ({ saved: true }) });
-        },
+    const webApi = {
+      fetch(endpoint, formData) {
+        return webApi.fetchRaw(endpoint, formData).then(response => response.json());
+      },
+      fetchRaw(endpoint, formData) {
+        const call = { endpoint, formData };
+        fetchCtl.calls.push(call);
+        if (fetchCtl.behavior) return fetchCtl.behavior(call);
+        return Promise.resolve({ ok: true, status: 200, json: () => ({ saved: true }) });
       },
     };
+    return { webApi };
   };
   const grecaptcha = {
     execute: (sitekey, opts) => { recaptcha.calls.push({ sitekey, opts }); return recaptcha.behavior(); },
@@ -301,7 +314,8 @@ async function scenarioSucces(text = bundleText) {
   await app.settle();
   assert.equal(app.fetchCtl.calls.length, 1, 'le second clic pendant le vol est ignore (1 seul fetch)');
 
-  flight.resolve({ ok: true, status: 200, json: () => ({ saved: true }) });
+  // the accepted response as the server sends it: 204, empty body — reading it as JSON rejects
+  flight.resolve({ ok: true, status: 204, json() { throw new SyntaxError('Unexpected end of JSON input'); } });
   await app.settle();
   assert.equal(app.button.disabled, true, 'apres un enregistrement reussi, le bouton RESTE desactive');
   assert.deepEqual(app.visibleAlerts(), ['msgOk'], 'msgOk affiche apres succes');
@@ -442,6 +456,14 @@ function checkSourceContract() {
   const firstAwait = src.indexOf('await getFormValues');
   assert.ok(handler >= 0 && disable > handler && disable < firstAwait,
     'la desactivation precede le premier await du gestionnaire');
+
+  // W2-105 (#2642): sendForm reads the response through webApi.fetchRaw — the served 2sxc 22.01
+  // `fetch` is deprecated, reads the body as JSON (`fetchJson`) and rejects on the empty 204.
+  const forms = fs.readFileSync(SOURCE_FORMS, 'utf8');
+  const formsCount = needle => forms.split(needle).length - 1;
+  assert.equal(formsCount('sxc.webApi.fetchRaw(endpoint, formData)'), 1,
+    'sendForm appelle sxc.webApi.fetchRaw');
+  assert.equal(formsCount('sxc.webApi.fetch('), 0, 'sendForm n appelle plus sxc.webApi.fetch');
 }
 
 function checkBundleContract() {
@@ -455,6 +477,9 @@ function checkBundleContract() {
     'le bundle porte six retraits : les cinq rendus du bouton, et celui des champs (enableInputs, W2-84)');
   assert.equal(text.split('setAttribute("disabled","")').length - 1, 2,
     'le bundle porte la desactivation a l entree et au succes');
+  assert.equal(text.split('webApi.fetchRaw(').length - 1, 1,
+    'le bundle appelle webApi.fetchRaw (W2-105)');
+  assert.equal(text.split('webApi.fetch(').length - 1, 0, 'le bundle n appelle plus webApi.fetch');
 }
 
 // ------------------------------------------------------------------------------- mutants
