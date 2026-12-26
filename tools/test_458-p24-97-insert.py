@@ -32,9 +32,16 @@ CE QUI EST ÉPINGLÉ
       sépare (cas 25)
    6. limite — une section VIDE SANS ANCRES n'a qu'un intervalle : les deux premiers ajouts concurrents
       se rencontrent. Mesuré, pas caché
-   7. identifiants — un identifiant de job que GitHub Actions refuse (une lettre ou `_` en
-      tête) est vu par `check`, et l'outil refuse de l'écrire ; un identifiant déjà présent
-      dans le workflow est refusé aussi (mesuré le 25/12, P24-160)
+   7. identifiants — un identifiant de job que GitHub Actions refuse (qui ne commence pas par
+      une lettre ou `_`) est vu par `check`, et l'outil refuse de l'écrire ; un identifiant déjà
+      présent dans le workflow est refusé aussi (mesuré le 25/12, P24-160)
+   8. lecteur — le lecteur de jobs voit tout identifiant que `JOB_KEY` accepte (`_` en tête
+      compris), voit un job écrit en une ligne `cle: {…}`, et s'arrête à la fin du bloc `jobs:`
+      (mesuré le 25/12, P24-166)
+   9. casse — la casse ne distingue pas les identifiants de job : GitHub Actions REFUSE un
+      workflow qui déclare deux jobs dont l'identifiant ne diffère que par la casse (mesuré le
+      25/12, P24-166 : le parseur de GitHub répond 422 « is already defined »). `check` le
+      signale, et `ci-job` refuse d'écrire la seconde
 
 Les 5 et 6 sont des témoins inverses : l'instrument doit voir un conflit quand il y en a un.
 Condition d'execution : std-lib seule, `git` present, hors ligne, aucun artefact.
@@ -229,6 +236,20 @@ def job_line_at(text, name):
     return None
 
 
+def lines_after(text, marker, extra):
+    """Le texte avec les lignes `extra` insérées juste après la première ligne égale à `marker`."""
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if line == marker:
+            return "\n".join(lines[:i + 1] + extra + lines[i + 1:])
+    raise AssertionError("ligne absente du témoin : %r" % marker)
+
+
+def keys_of(text):
+    """Les clés des jobs que le lecteur voit, dans l'ordre du fichier."""
+    return [name for _, name in ins.workflow_jobs(text.split("\n"))]
+
+
 class Mecanisme(unittest.TestCase):
     """L'insertion triée : placement, refus, et ce qu'elle voit mal."""
 
@@ -383,6 +404,99 @@ class Mecanisme(unittest.TestCase):
         problemes = ins.ci_problems("\n".join(doublon), LEGACY_JOBS)
         self.assertEqual(len(problemes), 1, problemes)
         self.assertIn("%s est declare deux fois" % name, problemes[0])
+
+    def test_19_the_reader_sees_a_key_that_starts_with_an_underscore(self):
+        """Défaut mesuré le 2026-12-25 (P24-166) : le motif JOB ne reconnaissait pas un
+        identifiant qui commence par `_`, alors que GitHub Actions l'accepte — JOB_KEY le dit.
+        Un tel job était invisible : `check` ne le comptait pas, et `ci-job` en écrivait un
+        second du même nom — la seconde déclaration remplace la première (P24-160)."""
+        text = seeded_workflow()
+        pose = lines_after(text, "jobs:", ["  _p24-166-sous-tiret:", "    runs-on: ubuntu-latest",
+                                          "    steps:"])
+        self.assertIn("_p24-166-sous-tiret", keys_of(pose))
+        with self.assertRaises(ValueError) as caught:
+            ins.insert_ci_job(pose, "_p24-166-sous-tiret", "Témoin", "echo temoin", [],
+                              "actions/checkout@0000000")
+        self.assertIn("_p24-166-sous-tiret", str(caught.exception))
+        # L'outil écrit un tel identifiant quand il n'est pas là : GitHub Actions l'accepte
+        # (regle de sa documentation — le refus d'un chiffre en tete est, lui, mesure, #2717).
+        new = ins.insert_ci_job(text, "_p24-166-sous-tiret", "Témoin", "echo temoin", [],
+                                "actions/checkout@0000000")
+        self.assertEqual(ins.ci_problems(new, LEGACY_JOBS), [])
+
+    def test_20_the_reader_sees_a_job_declared_on_one_line(self):
+        """Défaut mesuré le 2026-12-25 (P24-166) : un job écrit en une ligne, `cle: {…}`,
+        était invisible. Un identifiant refusé et un doublon sous cette forme passaient `check`."""
+        text = seeded_workflow()
+        une_ligne = "  p24-166-inline: {name: T, runs-on: ubuntu-latest, steps: [{run: echo un}]}"
+        pose = lines_after(text, "jobs:", [une_ligne])
+        self.assertIn("p24-166-inline", keys_of(pose))
+        refuse = lines_after(pose, "jobs:", ["  134-p24-166-inline: {runs-on: ubuntu-latest}"])
+        problemes = ins.ci_problems(refuse, LEGACY_JOBS)
+        self.assertEqual(len(problemes), 1, problemes)
+        self.assertIn("134-p24-166-inline", problemes[0])
+        self.assertIn("refuse par GitHub Actions", problemes[0])
+        doublon = lines_after(pose, "jobs:", [une_ligne])
+        problemes = ins.ci_problems(doublon, LEGACY_JOBS)
+        self.assertEqual(len(problemes), 1, problemes)
+        self.assertIn("p24-166-inline est declare deux fois", problemes[0])
+        # Dans la section, un job en une ligne est placé et compté comme les autres.
+        lines = text.split("\n")
+        ancres = [(i, l.strip()) for i, l in enumerate(lines) if ins.ANCHOR.match(l)]
+        sienne = "# --- slots %s ---" % ins.bucket_of_name("p24-166-inline")
+        sien = next(i for i, l in ancres if l == sienne)
+        autre = next(i for i, l in ancres if l != sienne)
+        mal_pose = lines[:autre] + [une_ligne] + lines[autre:]
+        problemes = ins.ci_problems("\n".join(mal_pose), LEGACY_JOBS)
+        self.assertEqual(len(problemes), 1, problemes)
+        self.assertIn("p24-166-inline mal pose", problemes[0])
+        bien_pose = "\n".join(lines[:sien] + [une_ligne] + lines[sien:])
+        self.assertEqual(ins.ci_problems(bien_pose, LEGACY_JOBS), [])
+        ancien = ins.ci_problems(bien_pose, LEGACY_JOBS + ("p24-166-inline",))
+        self.assertEqual(len(ancien), 1, ancien)
+        self.assertIn("p24-166-inline est dans la section ET dans la liste des anciens", ancien[0])
+
+    def test_21_the_reader_stops_at_the_end_of_the_jobs_block(self):
+        """Défaut mesuré le 2026-12-25 (P24-166) : le lecteur allait jusqu'à la FIN du fichier.
+        Un bloc de premier niveau écrit après `jobs:` (`env:`, `concurrency:`…) a, lui aussi,
+        des clés en retrait de deux espaces : une clé sans valeur était lue comme un job."""
+        text = seeded_workflow()
+        # Témoin : dans le bloc `jobs:`, la clé est vue.
+        dans = lines_after(text, "jobs:", ["  p24-166-dans-le-bloc:", "    runs-on: ubuntu-latest"])
+        self.assertIn("p24-166-dans-le-bloc", keys_of(dans))
+        # Après un bloc de premier niveau, la même clé n'est pas un job.
+        apres = dans + "\nenv:\n  P24_166_LANG: fr\n  p24-166-hors-du-bloc:\n"
+        cles = keys_of(apres)
+        self.assertIn("p24-166-dans-le-bloc", cles)
+        self.assertNotIn("p24-166-hors-du-bloc", cles)
+        self.assertEqual([p for p in ins.ci_problems(apres, LEGACY_JOBS)
+                          if "p24-166-hors-du-bloc" in p], [])
+
+    def test_22_two_keys_that_differ_only_by_case_are_the_same_job(self):
+        """Mesuré le 2026-12-26 (P24-166) : GitHub Actions ne distingue pas la casse des
+        identifiants de job. Une sonde jetable portant `p24-166-Sonde` et `p24-166-sonde` a été
+        REFUSÉE par le parseur de GitHub (422 : « 'p24-166-sonde' is already defined »). Deux
+        clés qui ne diffèrent que par la casse sont donc le même job : `check` doit le dire, et
+        `ci-job` doit refuser d'écrire la seconde — le workflow ne serait pas analysé."""
+        text = seeded_workflow()
+        majuscule = ["  p24-166-Casse:", "    runs-on: ubuntu-latest"]
+        minuscule = ["  p24-166-casse:", "    runs-on: ubuntu-latest"]
+        pose = lines_after(text, "jobs:", majuscule + minuscule)
+        problemes = [p for p in ins.ci_problems(pose, LEGACY_JOBS) if "p24-166-casse" in p]
+        self.assertEqual(len(problemes), 1, problemes)
+        self.assertIn("ne different que par la casse", problemes[0])
+        self.assertIn("p24-166-Casse", problemes[0])
+        # Témoin : la même clé écrite deux fois reste le doublon exact, et lui seul.
+        doublon = lines_after(text, "jobs:", majuscule + majuscule)
+        problemes = [p for p in ins.ci_problems(doublon, LEGACY_JOBS) if "p24-166-Casse" in p]
+        self.assertEqual(len(problemes), 1, problemes)
+        self.assertIn("est declare deux fois", problemes[0])
+        # `ci-job` refuse d'écrire la variante de casse d'un job déjà là.
+        with self.assertRaises(ValueError) as caught:
+            ins.insert_ci_job(pose, "p24-166-casse", "Témoin", "echo temoin", [],
+                              "actions/checkout@0000000")
+        self.assertIn("p24-166-casse", str(caught.exception))
+        self.assertIn("p24-166-Casse", str(caught.exception))
 
 
 # --- les témoins : deux branches, les deux ordres, et l'ancienne façon -------------------

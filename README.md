@@ -159,7 +159,7 @@ That class makes use of the following components:
 
 The whole game, ready to print, is on the [latest release](https://github.com/ArgumentumGames/Argumentum/releases/latest). The [download page of the website](https://www.argumentum.games/en/T%C3%A9l%C3%A9chargements) offers what most players need: the files to play at home, the poster, the card pictures and the mind maps. The files for a print shop, the A4 sheets and the small pictures of the fallacies are on the release only.
 
-Every file of the release exists in 8 languages. The language is at the end of its name: `_fr`, `_en`, `_es`, `_pt`, `_ru`, `_ar`, `_fa`, `_zh`.
+Every PDF and archive of the release exists in 8 languages. The language is at the end of its name: `_fr`, `_en`, `_es`, `_pt`, `_ru`, `_ar`, `_fa`, `_zh`.
 
 | You want to… | Files |
 |---|---|

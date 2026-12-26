@@ -47,11 +47,20 @@ CE QUI EST ÉPINGLÉ, par fichier (table `DATASETS`) :
 CE QUI N'EST PAS ÉPINGLÉ, exprès : le nombre de lignes, le nombre de colonnes, le contenu.
 Ils changent légitimement ; les épingler ferait de chaque grain de données une PR rouge.
 
+LES 4 EXPORTS DNN 2sxc (`EXPORTS`) : le contrat ne compare pas leurs octets — ce sont des
+XML régénérés, dont la forme est celle du sérialiseur — mais il ÉPINGLE que git ne les
+convertit jamais (règle `-text` de `.gitattributes`), dans les deux sens : chacun des 4 est
+`-text`, et aucun autre XML suivi du dossier ne l'est (le dossier en porte un 5ᵉ, qui n'est
+pas un export). `-text` EMPÊCHE une conversion, il ne RÉPARE rien.
+
 CE QUE LE CONTRAT NE VOIT PAS :
   - QUEL champ manque à un enregistrement court. Il compte les champs : un champ perdu
     au milieu d'un enregistrement nommé (et le dernier présent) a le même compte ;
-  - un fichier de données qui ne figure pas dans `DATASETS` — sauf s'il tombe sous un
-    motif `-text` de `.gitattributes`, auquel cas la classe `GitAttributes` rougit ;
+  - un fichier de données qui ne figure pas dans `DATASETS` — la classe `GitAttributes`
+    ne regarde que les 5 CSV de `DATASETS` et les 4 exports : un fichier marqué `-text`
+    en dehors d'eux n'est vu par personne (le motif des 5 CSV ne déborde pas sur les
+    autres CSV de `Cards/`, et celui des exports ne déborde pas sur les autres XML du
+    dossier de l'export) ;
   - sous `--ref`, la classe `GitAttributes` lit quand même le `.gitattributes` et
     l'index de L'ARBRE DE TRAVAIL, pas ceux de la ref ;
   - hors d'un dépôt git (archive), la classe `GitAttributes` se SAUTE au lieu
@@ -94,6 +103,16 @@ DATASETS = [
 ]
 
 REF = None  # posé par --ref ; None = arbre de travail
+
+# Les 4 exports DNN 2sxc : artefacts régénérés par le pipeline, dont les octets ne sont pas
+# comparés ici mais dont la REGLE `-text` l'est (git ne doit jamais les convertir).
+EXPORT_DIR = "Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc"
+EXPORTS = [
+    EXPORT_DIR + "/2sxcContentExport_Argumentum_Fallacies_0.0.1.xml",
+    EXPORT_DIR + "/2sxcContentExport_Argumentum_Rules_0.0.1.xml",
+    EXPORT_DIR + "/2sxcContentExport_Argumentum_Scenarii_0.0.1.xml",
+    EXPORT_DIR + "/2sxcContentExport_Argumentum_Virtues_0.0.1.xml",
+]
 
 
 def read_bytes(rel, ref=None):
@@ -299,7 +318,7 @@ CHECK_ATTR = ["git", "-C", REPO, "-c", "core.ignorecase=false", "check-attr"]
 
 
 class GitAttributes(unittest.TestCase):
-    """`.gitattributes` empêche-t-il encore git de convertir ces 5 fichiers, et eux seuls ?"""
+    """`.gitattributes` empêche-t-il encore git de convertir les 5 CSV, les 4 exports, et eux seuls ?"""
 
     def setUp(self):
         try:
@@ -337,6 +356,35 @@ class GitAttributes(unittest.TestCase):
                            "aucun autre CSV suivi sous Cards/ : ce cas ne prouve plus rien")
         self.assertEqual(sorted(path for path, value in answers if value == "unset"),
                          sorted(rel for rel, _, _ in DATASETS))
+
+    def test_each_export_is_marked_minus_text(self):
+        # Les 4 exports DNN 2sxc sont régénérés puis commités : sans `-text`, un `git add`
+        # sur une machine en core.autocrlf=true normalise leurs CRLF en LF et le diff de
+        # l'export régénéré devient la taille du fichier.
+        for rel in EXPORTS:
+            with self.subTest(export=rel):
+                done = subprocess.run(CHECK_ATTR + ["text", "--", rel],
+                                      capture_output=True, text=True, encoding="utf-8")
+                self.assertTrue(done.stdout.strip().endswith("text: unset"),
+                                "attendu `text: unset` (règle `-text` de .gitattributes), "
+                                "obtenu : %r" % done.stdout.strip())
+
+    def test_no_other_tracked_xml_of_the_export_folder_is_marked_minus_text(self):
+        # L'autre sens : la règle ne déborde pas sur les autres XML du dossier. Le dossier
+        # en porte un 5ᵉ, suivi, qui n'est pas un export : sans lui ce cas ne prouverait
+        # rien (une règle qui couvre tout serait indiscernable d'une règle juste).
+        listed = subprocess.run(["git", "-C", REPO, "ls-files", "-z", "--", EXPORT_DIR + "/*.xml"],
+                                capture_output=True)
+        self.assertEqual(listed.returncode, 0, listed.stderr.decode("utf-8", "replace"))
+        done = subprocess.run(CHECK_ATTR + ["-z", "--stdin", "text"],
+                              input=listed.stdout, capture_output=True)
+        self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace"))
+        fields = done.stdout.decode("utf-8").split("\0")
+        answers = [(fields[i], fields[i + 2]) for i in range(0, len(fields) - 2, 3)]
+        self.assertGreater(len(answers), len(EXPORTS),
+                           "aucun autre XML suivi dans le dossier : ce cas ne prouve plus rien")
+        self.assertEqual(sorted(path for path, value in answers if value == "unset"),
+                         sorted(EXPORTS))
 
 
 class InverseControls(unittest.TestCase):

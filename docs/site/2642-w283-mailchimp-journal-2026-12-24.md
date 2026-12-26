@@ -1,7 +1,7 @@
 # W2-83 (#2642) — `MailChimp.cs` : le bon service de journal, et plus de données du visiteur dans le journal
 
 **Lane** : web2 (`myia-web2:Argumentum`) · **Date** : 2026-12-24 · **Issue** : #2642 · **Portée** : préparation dans le dépôt ; **aucune pose**, aucun envoi vers Mailchimp, aucun envoi vers le formulaire vivant.
-**Instrument** : `tools/test_2642-w283-mailchimp-journal.py` (banc std-lib, hors ligne ; **24 cas** dont 2 de compilation contre les assemblages 2sxc servis).
+**Instrument** : `tools/test_2642-w283-mailchimp-journal.py` (banc std-lib, hors ligne ; **28 cas** depuis le complément du 25/12 — 24 cas à la fusion — dont 2 de compilation contre les assemblages 2sxc servis).
 
 ## La demande
 
@@ -141,3 +141,26 @@ Ce que le banc resserré change pour ce job :
 PR **#2712** ouverte sur `fix/2642-w283-mailchimp-journal`, signée `*web2*`, contre-revue demandée à po-2024. Les deux revues du 24/12 (revue NanoClaw 15:14Z, contre-revue po-2024 15:29Z) sont **répondues point par point** dans le fil de la PR ; les deux chiffres erronés de la fiche (22 défauts, pas 24 ; 9 tests de mutation) sont corrigés ci-dessus. Le banc resserré (**24 cas**) est poussé dans cette PR ; **le câblage CI reste à faire** (P2-1 : le job attend une lane ayant la portée `workflow`, et ses compteurs passent de 10 + 2 à **22 + 2**). Pose **suspendue** à un feu vert nommé d'ai-01.
 
 **Question au coordinateur (forme fermée) — répondue par W2-97 (#2715).** *Attendu* : un témoin de pose pour un fichier non rendu. *Réponse (W2-97, PR #2715)* : la liste de l'outil de pose W2-89 accepte **`| INCHANGE`** — la pose exige que la page témoin soit **inchangée** avant et après, ce qui est le résultat attendu pour un fichier qui ne rend aucune page. *Recommandation web2* : poser sous W2-97 avec le témoin `| INCHANGE`, **en écrivant dans la trace de pose** ce que ce témoin n'établit pas (ni que le service est rendu, ni que l'appel est atteint).
+
+## Complément du 25/12 — le banc ferme les quatre mutants du P3 (W2-99, grain voisin)
+
+La contre-revue de po-2024 sur #2712 (c.8047730223) avait nommé, **sans rien bloquer**, quatre mutants valides qui survivaient au banc fusionné : un nom d'enregistreur déclaré hors de `var` n'était pas un enregistreur. Le grain voisin de W2-99 reprend ses variantes A et B et les quatre cas qu'il proposait.
+
+| variante | ce qui change dans `tools/test_2642-w283-mailchimp-journal.py` |
+|---|---|
+| A | `enregistreurs()` suit un alias quelle que soit la forme de sa déclaration — `var`, `dynamic`, type écrit |
+| B | `SENSIBLES` épingle aussi `responseMessage` et `requestMessage` (contenu de la réponse, corps de la requête) et `currentStatus` (statut de l'abonné) ; `LIGNES_AUTORISEES` gagne les cinq lignes saines qui les portent |
+| cas | quatre contrôles inverses de plus : alias de type écrit, alias `dynamic`, enregistreur passé en argument, `dynamic journal = Log` |
+
+| mesure | résultat | nature |
+|---|---|---|
+| banc sur l'arbre sain | **28 cas, 26 joués + 2 sautés**, exit 0 | mesuré |
+| banc avec les assemblages 2sxc servis | **28 joués, 0 saut**, exit 0 | mesuré |
+| arbre d'avant (`0b3d28b5` et `51a6469f`, tous deux avant la fusion de #2712) | exit 1 — **48 défauts** (24 par copie) : règle 1 ×6, 2 ×4, 3 ×2, 4 ×2, 5 ×8, 6 ×4, 8 ×22 ; règle 7 : 0 | mesuré |
+| les quatre mutants | alias de type écrit, alias `dynamic`, `dynamic journal = Log` → règles **4 et 8** ; enregistreur passé en argument → règle **8** | mesuré |
+| témoins : les mêmes quatre mutants contre le banc **fusionné** (celui de `master`) | les quatre **survivent** — aucun défaut nouveau | mesuré |
+| preuve géométrique | règle 4 neutralisée → **9** tests rouges, ceux qui l'attendent (9) ; règle 8 neutralisée → **21**, ceux qui l'attendent (21) ; témoin sans neutralisation → 0 | mesuré |
+
+**Limites mesurées** (écrites dans l'en-tête du banc) : un alias **déclaré puis affecté** (`ISystemLogService journal2; journal2 = platformLogService;`) n'est pas suivi par la règle 4 — avec une donnée sensible, la règle 8 le voit ; avec un horodatage, il **survit**. Un enregistreur passé en argument avec une donnée non sensible **survit** aussi. C'est la limite d'un contrat textuel.
+
+**Compteur CI** : le job `w283-mailchimp-journal` passe de 22 + 2 à **26 + 2** (28 cas dont 2 de compilation) — à porter par la lane qui câble le job.

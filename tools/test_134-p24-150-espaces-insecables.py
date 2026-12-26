@@ -27,6 +27,15 @@ RACINE = os.path.dirname(ICI)
 DECK = os.path.join(RACINE, "Cards", "Rules", "Argumentum Rules - Cards.csv")
 PP = os.path.join(RACINE, "Cards", "Rules", "Argumentum Rules - Cards Print and Play.csv")
 VERTUS = os.path.join(RACINE, "Cards", "Fallacies", "Argumentum Virtues - Taxonomy.csv")
+SOPHISMES = os.path.join(RACINE, "Cards", "Fallacies", "Argumentum Fallacies - Taxonomy.csv")
+
+# Les neuf colonnes de prose francaise du CSV des Sophismes (P24-150). Six ne
+# portent pas le suffixe _fr, et l'une porte une espace dans son nom
+# ("exemple politique"). Toutes les U+00A0 du fichier vivent dans ces
+# colonnes : la copie "sans U+00A0" du banc les retire donc toutes.
+COLONNES_SOPHISMES = [
+    "text_fr", "desc_fr", "example_fr", "nom_vulgaris\xe9", "Remarques", "latin1",
+    "exemple politique", "proverbe", "AIF_criticalQuestion"]
 
 with open(OUTIL, encoding="utf-8") as fh:
     SRC = fh.read()
@@ -594,11 +603,13 @@ def batterie(m, prefixe):
     # Chaque CSV reel declare ses colonnes francaises : une seule pour les Regles
     # (Text), quatre pour les Vertus (title_fr, description_fr, remark_fr et
     # AIF_criticalQuestion : cette derniere ne porte pas le suffixe _fr, mais elle
-    # est bien de la prose francaise, P24-159).
+    # est bien de la prose francaise, P24-159), neuf pour les Sophismes
+    # (COLONNES_SOPHISMES, P24-150).
     for cle_reel, libelle_reel, chemin_reel, colonnes_reel in (
             ("deck", "deck", DECK, ["Text"]),
             ("pp", "P&P", PP, ["Text"]),
-            ("vertus", "Vertus", VERTUS, ["title_fr", "description_fr", "remark_fr", "AIF_criticalQuestion"])):
+            ("vertus", "Vertus", VERTUS, ["title_fr", "description_fr", "remark_fr", "AIF_criticalQuestion"]),
+            ("sophismes", "Sophismes", SOPHISMES, COLONNES_SOPHISMES)):
         col_args = [a for c in colonnes_reel for a in ("--column", c)]
         present = os.path.isfile(chemin_reel)
         rc, out, err = cli(m, ["check", "--file", chemin_reel] + col_args)
@@ -647,7 +658,13 @@ def batterie(m, prefixe):
                   present and rc_c == 1 and nombre(out_c, r"(\d+) ecart\(s\)") == attendu[c],
                   (rc_c, out_c[:200], attendu[c]))
 
-        avec = fichier("reel-%s-tout.csv" % cle_reel, donnees.replace(b" ", NBSP_B))
+        # L'en-tete est conserve octet pour octet. Un nom de colonne qui porte
+        # une espace ("exemple politique") disparaitrait sinon de la copie, et
+        # l'outil refuserait (code 2, colonne absente) au lieu de nommer le
+        # defaut : le temoin aurait mesure le refus, pas la detection.
+        fin_entete = donnees.index(b"\n") + 1 if donnees else 0
+        avec = fichier("reel-%s-tout.csv" % cle_reel,
+                       donnees[:fin_entete] + donnees[fin_entete:].replace(b" ", NBSP_B))
         rc, out, err = cli(m, ["check", "--file", avec] + col_args)
         check("CSV reel (%s) : une U+00A0 entre deux mots est nommee mal placee" % libelle_reel,
               present and rc == 1 and "U+00A0 mal place" in out, (rc, out[:300]))

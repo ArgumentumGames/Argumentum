@@ -48,8 +48,17 @@ seule sur sa ligne, et elle apparaît exactement une fois par fichier.
   CI    :  # === ci-suites:begin ===      …   # === ci-suites:end ===
 
 Dans la section d'index, une rangée est `| \`<slot>\` | [\`<nom>\`](<nom>) | <date> | \`<statut>\` | <texte> |`.
-Dans la section CI, un job est `  <cle>:` ; tout ce qui precede le premier job (commentaires)
-reste en tête de section. Un ajout deja présent est refusé (rien n'est ecrit), jamais double.
+Dans la section CI, un job est `  <cle>:` ou `  <cle>: {…}` en une ligne ; tout ce qui precede
+le premier job (commentaires) reste en tête de section. Un ajout deja présent est refusé (rien
+n'est ecrit), jamais double. L'outil ne lit une cle de job que sous ces deux ecritures, a deux
+espaces d'indentation, sans commentaire de fin de ligne ni guillemets. Mesure P24-166 : dix
+ecritures d'une cle de job sur douze ne sont pas vues ; un job ainsi ajouté à la main n'est ni vu
+ni compté (la liste est dans la fiche du grain).
+
+La casse ne distingue pas les identifiants de job : deux cles qui ne different que par la casse
+sont le meme job pour GitHub Actions, qui refuse alors le workflow entier (mesure P24-166 du
+25/12 : le parseur de GitHub repond 422 "is already defined"). `check` le signale, et `ci-job`
+refuse d'ecrire la seconde.
 
 CE QUE L'OUTIL NE FAIT PAS : il ne déplace rien d'existant, ne trie pas une section qui ne
 l'est pas (il le dit, `check` sort 1), n'ecrit ni dans une base ni sur le site. Il ne lit
@@ -74,14 +83,21 @@ INDEX_ANCHOR = re.compile(r"^\| `([0-9a-f]{2})-([0-9a-f]{2})` \| <!-- slots \1-\
 ANCHOR_HINT = re.compile(r"<!--\s*slots")   # une ligne qui veut etre une ancre
 
 ROW = re.compile(r"^\|\s*`([0-9a-f]{2})`\s*\|\s*\[`([^`]+)`\]\(([^)]+)\)\s*\|")
-JOB = re.compile(r"^  ([A-Za-z0-9][A-Za-z0-9._-]*):\s*$")
+# Un job se declare en bloc, `  cle:` seul sur sa ligne (JOB), ou en une ligne, `  cle: {…}`
+# (JOB_INLINE) : deux ecritures du meme noeud YAML. P24-166 : le lecteur ne voyait que la
+# premiere — un doublon ou un identifiant refuse ecrit en une ligne passait `check`.
+JOB_HEAD = r"[A-Za-z0-9_][A-Za-z0-9._-]*"
+JOB = re.compile(r"^  (%s):\s*$" % JOB_HEAD)
+JOB_INLINE = re.compile(r"^  (%s):\s*\{.*\}\s*$" % JOB_HEAD)
 ANCHOR = re.compile(r"^# --- slots ([0-9a-f]{2})-([0-9a-f]{2}) ---$")
 JOBS_KEY = re.compile(r"^jobs:\s*$")
 # Ce que GitHub Actions accepte comme identifiant de job (`jobs.<job_id>`) : une lettre ou `_`
 # en tete, puis lettres, chiffres, `-` ou `_`. Un identifiant refuse n'est pas une erreur de
 # job : le workflow n'est pas analyse, le run meurt sans AUCUN job (mesure #2717, 24/12 : un
-# identifiant en `134-` a laisse un push en echec a la seconde). Le motif JOB reste plus large
-# a dessein : il doit RECONNAITRE un identifiant refuse pour que `check` le nomme.
+# identifiant en `134-` a laisse un push en echec a la seconde). Les motifs JOB et JOB_INLINE
+# reconnaissent TOUT ce que JOB_KEY accepte (P24-166 : `_` en tete manquait a JOB, un identifiant
+# que GitHub Actions accepte) et seulement du large en plus, a dessein : ils doivent RECONNAITRE
+# un identifiant refuse pour que `check` le nomme.
 JOB_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 
 STATUSES = ("current", "historical", "superseded")
@@ -175,31 +191,50 @@ def index_rows(lines):
     return rows
 
 
+def job_key_of(line):
+    """La cle du job qu'une ligne declare, ou None — les deux formes, en bloc ou en une ligne."""
+    match = JOB.match(line)
+    if match:
+        return match.group(1)
+    match = JOB_INLINE.match(line)
+    if match:
+        return match.group(1)
+    return None
+
+
 def ci_jobs(lines):
     """[(indice, cle)] des jobs de la section CI, dans l'ordre du fichier."""
     begin, end = find_section(lines, CI_BEGIN, CI_END)
     jobs = []
     for i in range(begin + 1, end):
-        match = JOB.match(lines[i])
-        if match:
-            jobs.append((i, match.group(1)))
+        key = job_key_of(lines[i])
+        if key:
+            jobs.append((i, key))
     return jobs
 
 
-def workflow_jobs(lines):
-    """[(indice, cle)] de TOUS les jobs du workflow — la region apres `jobs:`."""
-    start = None
+def jobs_block_range(lines):
+    """(premiere, arret) des lignes du bloc `jobs:` : de la ligne qui suit la cle jusqu'a la
+    fin du fichier ou a la premiere ligne de premier niveau rencontree (ni espace ni commentaire
+    en tete) — un bloc `env:` ou `permissions:` ecrit APRES `jobs:` n'est pas fait de jobs
+    (P24-166)."""
     for i, line in enumerate(lines):
         if JOBS_KEY.match(line):
-            start = i + 1
-            break
-    if start is None:
-        raise ValueError("aucune cle `jobs:` dans le workflow")
+            for j in range(i + 1, len(lines)):
+                if lines[j] and not lines[j][0].isspace() and not lines[j].startswith("#"):
+                    return i + 1, j
+            return i + 1, len(lines)
+    raise ValueError("aucune cle `jobs:` dans le workflow")
+
+
+def workflow_jobs(lines):
+    """[(indice, cle)] de TOUS les jobs du workflow — le bloc `jobs:`, et rien apres lui."""
+    start, stop = jobs_block_range(lines)
     jobs = []
-    for i in range(start, len(lines)):
-        match = JOB.match(lines[i])
-        if match:
-            jobs.append((i, match.group(1)))
+    for i in range(start, stop):
+        key = job_key_of(lines[i])
+        if key:
+            jobs.append((i, key))
     return jobs
 
 
@@ -261,8 +296,20 @@ def insert_ci_job(text, name, title, run_cmd, comments, checkout):
     if not JOB_KEY.match(name):
         raise ValueError("identifiant de job refuse par GitHub Actions (une lettre ou `_` en tete, "
                          "puis lettres, chiffres, `-` ou `_`) : %s" % name)
-    if any(other == name for _, other in workflow_jobs(text.split("\n"))):
-        raise ValueError("le job %s est deja dans le workflow : rien ecrit" % name)
+    deja = [other for _, other in workflow_jobs(text.split("\n"))
+            if other.lower() == name.lower()]
+    if deja:
+        if deja[0] == name:
+            raise ValueError("le job %s est deja dans le workflow : rien ecrit "
+                             "(GitHub Actions refuse un workflow qui declare deux fois le meme job)"
+                             % name)
+        # La casse ne distingue pas les identifiants de job (mesure P24-166 du 25/12 : le
+        # parseur de GitHub refuse le workflow, 422 "is already defined"). Ecrire la variante
+        # de casse serait poser deux fois le meme job.
+        raise ValueError("le job %s est deja dans le workflow sous le nom %s : rien ecrit "
+                         "(la casse ne distingue pas les identifiants de job : GitHub Actions "
+                         "refuse le workflow)"
+                         % (name, deja[0]))
     lines = text.split("\n")
     begin, end = find_section(lines, CI_BEGIN, CI_END)
     label = bucket_of_name(name)
@@ -436,9 +483,8 @@ def ci_problems(text, legacy=()):
         if match:
             current = "%s-%s" % (match.group(1), match.group(2))
             continue
-        job = JOB.match(lines[i])
-        if job:
-            name = job.group(1)
+        name = job_key_of(lines[i])
+        if name:
             want = bucket_of_name(name)
             # le job est dans le seau de l'ancre qui le suit
             following = None
@@ -460,6 +506,11 @@ def ci_problems(text, legacy=()):
     # la premiere (mesure P24-160, PyYAML safe_load : 53 jobs avant et apres un doublon, le job
     # reel devenu le bloc d'appel). L'un et l'autre etaient muents pour 'check' (mesure : 0
     # probleme sur un workflow porteant l'un puis l'autre).
+    # La casse ne distingue pas les identifiants de job : deux jobs dont l'identifiant ne
+    # differe que par la casse sont le meme job pour GitHub Actions, qui refuse alors le
+    # workflow (mesure P24-166 du 25/12 : le parseur de GitHub repond 422 "is already
+    # defined" sur une sonde portant les deux ecritures). 'check' le nomme, et 'ci-job'
+    # refuse d'ecrire la seconde.
     try:
         seen = {}
         for i, name in workflow_jobs(lines):
@@ -467,10 +518,24 @@ def ci_problems(text, legacy=()):
                 problems.append("ci : identifiant de job refuse par GitHub Actions en ligne %d : %s "
                                 "(une lettre ou `_` en tete : le workflow n'est pas analyse)"
                                 % (i + 1, name))
-            if name in seen:
-                problems.append("ci : le job %s est declare deux fois (lignes %d et %d)"
-                                % (name, seen[name] + 1, i + 1))
-            seen[name] = i
+            # La comparaison est INSENSIBLE a la casse : GitHub Actions ne distingue pas les
+            # identifiants de job (mesure P24-166 du 25/12 : le parseur de GitHub refuse le
+            # workflow, 422 "is already defined"). Deux cles qui ne different que par la casse
+            # sont le meme job — et le workflow ne serait pas analyse.
+            clef = name.lower()
+            if clef in seen:
+                premiere, ligne = seen[clef]
+                if premiere == name:
+                    problems.append("ci : le job %s est declare deux fois (lignes %d et %d) : "
+                                    "GitHub Actions refuse le workflow (mesure du 25/12 : "
+                                    "422 \"is already defined\")"
+                                    % (name, ligne + 1, i + 1))
+                else:
+                    problems.append("ci : les jobs %s (ligne %d) et %s (ligne %d) ne different que "
+                                    "par la casse : GitHub Actions refuse le workflow (mesure du "
+                                    "25/12 : 422 \"is already defined\")"
+                                    % (premiere, ligne + 1, name, i + 1))
+            seen[clef] = (name, i)
     except ValueError as exc:
         problems.append(str(exc))
     return problems
