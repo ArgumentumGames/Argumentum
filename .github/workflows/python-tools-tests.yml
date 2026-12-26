@@ -1433,6 +1433,49 @@ jobs:
         # Batterie de mutants du 2026-12-23 (grain P23-101) : 19 mutants sur copies, 19 tues, dont 5 gardes qui survivaient avant ce lot (data-name, data-hreflang, casse NAME/REL, description_multiple) ; rouge = rc 1.
         run: python -I tools/2586-seo-sondes.py --self-test
 
+  p24-176-package-names:
+    name: Noms des fichiers du bundle de release (#2724, P24-176)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Ensure a PowerShell shell is present (the packaging script is played under it)
+        # Le banc se SAUTE faute de PowerShell hors CI ; en CI il echoue. L image ubuntu-latest en
+        # porte un ; si elle change, cette etape l installe plutot que de laisser le job se taire.
+        run: |
+          if ! command -v pwsh >/dev/null 2>&1 && ! command -v powershell >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y powershell
+          fi
+          command -v pwsh || command -v powershell
+
+      - name: Noms des fichiers du bundle de release (#2724, P24-176)
+        # 27 cas, std-lib + un PowerShell (pwsh 7 ou powershell 5.1), OFFLINE, ~20 s sous Windows. Le script
+        # docs/release-dossier/package-v2.0.0.ps1 (empaquetage du bundle de release) est joue sur la liste MESUREE
+        # des 105 actifs de la release v2.0.0 (mode -NamesFile : attendu 80 / 80, aucun manquant, code 0) et sur des
+        # bundles synthetiques : noms publies (Print.Play), noms d avant upload (Print&Play), un document sous ses
+        # deux orthographes = AMBIGUOUS, manquant, inattendu, 80 empreintes. Grain P24-176 (#2724) : les cles du
+        # script ne correspondaient a aucun fichier publie -- GitHub reecrit & en . dans le nom d un actif ; joue
+        # sur les noms publies, le script d avant le grain annoncait 32 manquants et 32 inattendus (M1 le rejoue).
+        # 9 mutants (M1 a M9) : chaque garde neutralisee laisse passer le defaut qu elle arrete.
+        # Le bilan est lu (planchers) : un banc vide de ses cas, saute faute de PowerShell ou sans verdict rougit --
+        # un saut n est pas un vert. La liste MESUREE est une photographie du 2026-12-26 : la confrontation a la
+        # release en ligne reste tools/135-downloads-assets-table.py --release <tag>.
+        shell: bash
+        run: |
+          python -I -X utf8 tools/test_2724-package-names.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          [[ "$(grep "^Ran " banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo "BILAN ABSENT"; exit 1; }
+          cas=${BASH_REMATCH[1]}
+          [[ "$(tail -n 1 banc.log)" =~ ^OK(\ \(skipped=([0-9]+)\))?$ ]] || { echo "VERDICT ILLISIBLE"; exit 1; }
+          sautes=${BASH_REMATCH[2]:-0}
+          echo "joues $((cas - sautes)) (plancher 27) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 27
+          test "$sautes" -le 0
+
 # --- slots d8-db ---
   p24-97-sorted-insertion:
     name: Sorted insertion contract (#458 P24-97)
