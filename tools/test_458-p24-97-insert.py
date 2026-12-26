@@ -23,8 +23,14 @@ CE QUI EST ÉPINGLÉ
    5. témoins — deux branches qui ajoutent chacune une fiche, une rangée d'index et une
       suite CI fusionnent SANS CONFLIT dans les deux ordres (`git merge-tree`, sortie
       publiée) ; l'ancienne façon (rangée ajoutée au même endroit) CONFLITTE — le
-      témoin inverse, sans quoi le « sans conflit » ne prouverait rien
-   6. limite — une section VIDE n'a qu'un intervalle : les deux premiers ajouts concurrents
+      témoin inverse, sans quoi le « sans conflit » ne prouverait rien. Avec les ANCRES DE
+      SEAU de l'index (P24-165, #458 — une rangée du tableau par seau, les mêmes seaux que
+      la CI), deux rangées ajoutées à une section VIDE fusionnent dans les deux ordres, et
+      la paire du 25/12 — #2726 modifie la rangée `7c`, #2729 ajoute la rangée `dc` juste
+      derrière — aussi ; la même paire CONFLITTE sans les ancres. Ce qui reste : deux
+      rangées du MÊME seau se rencontrent encore quand aucune rangée de ce seau ne les
+      sépare (cas 25)
+   6. limite — une section VIDE SANS ANCRES n'a qu'un intervalle : les deux premiers ajouts concurrents
       se rencontrent. Mesuré, pas caché
    7. identifiants — un identifiant de job que GitHub Actions refuse (une lettre ou `_` en
       tête) est vu par `check`, et l'outil refuse de l'écrire ; un identifiant déjà présent
@@ -39,6 +45,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -152,22 +159,43 @@ class DepotReel(unittest.TestCase):
                                     "%s : la rangée de %s (%s) est hors de la section balisée"
                                     % (folder, subject, stamp))
 
+    def test_04_the_site_index_carries_its_64_bucket_anchors(self):
+        """P24-165 : le bloc `grain-fiches` de `docs/site/README.md` porte les ancres de seau
+        que la section CI a déjà. Sans elles, #2726 (modifie la rangée `7c`) et #2729 (ajoute
+        la rangée `dc` juste derrière) se sont heurtées le 25/12."""
+        raw = index_contract.read(ROOT, "docs/site/README.md")
+        labels = [label for _, label in ins.index_anchors(raw.split("\n"))]
+        self.assertEqual(labels, ins.bucket_labels())
+        self.assertEqual(len(labels), 64)
+        self.assertEqual(ins.index_problems(raw), [])
+
 
 # --- le mécanisme ----------------------------------------------------------------------
 
-def seeded_readme(rows=("a.md", "b.md", "c.md", "d.md", "e.md", "f.md")):
-    """Un index de témoin : trois fichiers cités, et la section deja peuplée (les
-    intervalles existent — une section VIDE n'en a qu'un, cf. le cas limite)."""
-    text = ("# Area\n\n" + index_contract.MARKER + "\n\n"
-            "| File | Status |\n|---|---|\n"
-            "| [a.md](a.md) | `current` |\n"
-            "| [b.md](b.md) | `current` |\n"
-            "| [c.md](c.md) | `current` |\n")
+README_HEAD = ("# Area\n\n" + index_contract.MARKER + "\n\n"
+                "| File | Status |\n|---|---|\n"
+                "| [a.md](a.md) | `current` |\n"
+                "| [b.md](b.md) | `current` |\n"
+                "| [c.md](c.md) | `current` |\n")
+
+# La prose d'un index ecrit avant P24-165 : son paragraphe de la limite est celui d'avant,
+# celui que `index-anchors` reconnait et remplace.
+LEGACY_PROSE = ins.INDEX_PROSE_HEAD + ins.INDEX_LIMIT_LEGACY + ins.INDEX_PROSE_TAIL
+
+
+def seeded_readme(rows=("a.md", "b.md", "c.md", "d.md", "e.md", "f.md"), anchored=False):
+    """Un index de témoin : trois fichiers cites, et la section deja peuplee.
+    anchored=False : la forme SANS ancres, celle des index ecrits avant P24-165 : ses
+    intervalles sont ses rangees, une section VIDE n'en a qu'un (cf. le cas limite).
+    anchored=True : la forme que `init-index` ecrit depuis P24-165 (64 ancres de seau),
+    obtenue par la migration de l'outil."""
+    text = README_HEAD
     body = ""
     for name in sorted(rows, key=lambda n: (ins.slot_of(n), n)):
         body += ins.row_line(name, "2026-12-01", "current", "graine") + "\n"
-    return text + ins.INDEX_PROSE + "\n" + ins.INDEX_BEGIN + "\n" + "\n".join(ins.INDEX_HEADER) + \
+    text += LEGACY_PROSE + "\n" + ins.INDEX_BEGIN + "\n" + "\n".join(ins.INDEX_HEADER) + \
         "\n" + body + ins.INDEX_END + "\n"
+    return ins.anchor_index(text) if anchored else text
 
 
 def seeded_workflow():
@@ -378,6 +406,220 @@ def two_buckets():
     raise AssertionError("aucune paire de cles dans deux seaux differents")
 
 
+def two_free_jobs(workflow):
+    """Deux cles de job dans deux seaux differents, absentes du workflow de base."""
+    present = set(name for _, name in ins.workflow_jobs(workflow.split("\n")))
+    for a in CANDIDATE_JOBS:
+        for b in CANDIDATE_JOBS:
+            if a < b and a not in present and b not in present \
+                    and ins.bucket_of_name(a) != ins.bucket_of_name(b):
+                return a, b
+    raise AssertionError("aucune paire de cles libres dans deux seaux differents")
+
+
+def two_bucket_names():
+    """Deux noms de fiche dans deux seaux differents (le seau decide de la ligne)."""
+    for a in CANDIDATE_FILES:
+        for b in CANDIDATE_FILES:
+            if a < b and ins.bucket_of_name(a) != ins.bucket_of_name(b):
+                return a, b
+    raise AssertionError("aucun couple de noms dans deux seaux differents")
+
+
+def same_bucket_names():
+    """Deux noms de fiche dans le MEME seau — la limite qui reste."""
+    for a in CANDIDATE_FILES:
+        for b in CANDIDATE_FILES:
+            if a < b and ins.bucket_of_name(a) == ins.bucket_of_name(b):
+                return a, b
+    raise AssertionError("aucun couple de noms dans le meme seau")
+
+
+# --- les ancres de seau de l'index (P24-165, #458) ------------------------------------------
+
+class Ancres(unittest.TestCase):
+    """La forme ancree : ce que l'outil ecrit, ce qu'il refuse, et ce que `check` voit."""
+
+    def test_30_init_index_writes_the_anchored_section(self):
+        text = ins.init_index(README_HEAD)
+        self.assertEqual(ins.index_problems(text), [])
+        lines = text.split("\n")
+        labels = [label for _, label in ins.index_anchors(lines)]
+        self.assertEqual(labels, ins.bucket_labels())
+        self.assertEqual(len(labels), 64)
+        self.assertEqual(labels[0], "00-03")
+        self.assertEqual(labels[-1], "fc-ff")
+        self.assertEqual(ins.index_rows(lines), [])
+        # 64 zones des le premier jour : les 24 candidates ne tombent pas au meme endroit.
+        # Mesure : 16 seaux distincts pour ces 24 noms.
+        where = set(row_line_at(text, name) for name in CANDIDATE_FILES)
+        self.assertEqual(len(where), 16)
+
+    def test_31_a_row_lands_in_its_bucket_in_front_of_its_anchor(self):
+        text = seeded_readme(anchored=True)
+        for name in CANDIDATE_FILES:
+            text = ins.insert_index_row(text, name, "2026-12-07", "current", "témoin")
+        self.assertEqual(ins.index_problems(text), [])
+        lines = text.split("\n")
+        rows = ins.index_rows(lines)
+        keys = [(slot, name) for _, slot, name, _ in rows]
+        self.assertEqual(keys, sorted(keys))
+        self.assertEqual(len(rows), 6 + len(CANDIDATE_FILES))
+        for i, slot, name, _ in rows:
+            following = next(label for j, label in ins.index_anchors(lines) if j > i)
+            self.assertEqual(following, ins.bucket_label(slot), name)
+
+    def test_32_check_sees_a_broken_anchor_set(self):
+        text = seeded_readme(anchored=True)
+        self.assertEqual(ins.index_problems(text), [])
+        lines = text.split("\n")
+        anchors = ins.index_anchors(lines)
+        held = [row[0] for row in ins.index_rows(lines)]
+        # Les mutations portent sur des zones VIDES : le defaut est alors le seul probleme.
+        free = [n for n in range(1, len(anchors) - 1)
+                if not any(anchors[n - 1][0] < i < anchors[n + 1][0] for i in held)]
+        self.assertTrue(free, "aucune paire de zones vides dans la section temoin")
+        n = free[0]
+        at, label = anchors[n]
+        # M8 : une ancre absente
+        problems = ins.index_problems("\n".join(lines[:at] + lines[at + 1:]))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn(label, problems[0])
+        self.assertIn("absentes", problems[0])
+        # M9 : toutes les ancres sont la, deux voisines sont interverties
+        swapped = list(lines)
+        swapped[anchors[n][0]], swapped[anchors[n + 1][0]] = lines[anchors[n + 1][0]], lines[at]
+        problems = ins.index_problems("\n".join(swapped))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn(label, problems[0])
+        self.assertIn("mauvais ordre", problems[0])
+        # M10 : une ancre en double
+        twice = lines[:at + 1] + [lines[at]] + lines[at + 1:]
+        problems = ins.index_problems("\n".join(twice))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn(label, problems[0])
+        self.assertIn("en double", problems[0])
+        # M11 : la derniere rangee, derriere la derniere ancre
+        last = held[-1]
+        moved = [line for i, line in enumerate(lines) if i != last]
+        moved.insert(anchors[-1][0], lines[last])
+        problems = ins.index_problems("\n".join(moved))
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("est hors de son seau", problems[0])
+        self.assertIn("apres la derniere", problems[0])
+        # M12 : l'ancre ecrite comme P24-97 craignait — un commentaire seul sur sa ligne,
+        # la forme qui coupe la table au rendu
+        cut = list(lines)
+        cut[at] = "<!-- slots %s -->" % label
+        problems = ins.index_problems("\n".join(cut))
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("ancre mal formee en ligne %d" % (at + 1), " ".join(problems))
+        self.assertIn("absentes ['%s']" % label, " ".join(problems))
+
+    def test_37_an_anchor_is_a_row_of_the_table(self):
+        """P24-97 n'avait pas mis d'ancres dans les index : un commentaire seul sur sa ligne
+        coupe la table au rendu GFM. L'ancre est donc une RANGEE — une barre en tete et en
+        queue, autant de cellules que l'en-tete — et le motif qui la relit l'exige."""
+        row = ins.anchor_row("00-03")
+        self.assertTrue(row.startswith("| ") and row.endswith(" |"), row)
+        self.assertEqual(row.count("|") - 1, ins.INDEX_HEADER[0].count("|") - 1)
+        self.assertEqual(ins.INDEX_ANCHOR.match(row).groups(), ("00", "03"))
+        # le commentaire seul sur sa ligne n'est PAS une ancre : il couperait la table
+        self.assertIsNone(ins.INDEX_ANCHOR.match("<!-- slots 00-03 -->"))
+        # une cellule de moins, une de plus : plus une rangée de CETTE table
+        self.assertIsNone(ins.INDEX_ANCHOR.match("| `00-03` | <!-- slots 00-03 --> | | |"))
+        self.assertIsNone(ins.INDEX_ANCHOR.match("| `00-03` | <!-- slots 00-03 --> | | | | |"))
+
+    def test_33_the_migration_keeps_every_line_and_adds_the_64_anchors(self):
+        old = seeded_readme()
+        new = ins.anchor_index(old)
+        # la prose : le paragraphe de la limite change de sens
+        prose = old.replace(ins.INDEX_LIMIT_LEGACY, ins.INDEX_LIMIT)
+        self.assertNotEqual(prose, old)
+        self.assertEqual(ins.index_problems(new), [])
+        self.assertEqual(len(new.split("\n")), len(prose.split("\n")) + 64)
+        stripped = "\n".join(line for line in new.split("\n") if not ins.INDEX_ANCHOR.match(line))
+        # Tout est a l'octet pres, sauf ce paragraphe.
+        self.assertEqual(stripped, prose)
+        # refus : la section porte deja ses ancres
+        with self.assertRaises(ValueError) as caught:
+            ins.anchor_index(new)
+        self.assertIn("deja ses ancres", str(caught.exception))
+        # refus : une section mal triee ne se migre pas
+        lines = old.split("\n")
+        first = next(i for i, line in enumerate(lines) if ins.ROW.match(line))
+        second = next(i for i, line in enumerate(lines) if i > first and ins.ROW.match(line))
+        lines[first], lines[second] = lines[second], lines[first]
+        with self.assertRaises(ValueError) as caught:
+            ins.anchor_index("\n".join(lines))
+        self.assertIn("pas saine", str(caught.exception))
+        # refus : pas de section du tout
+        with self.assertRaises(ValueError):
+            ins.anchor_index(README_HEAD)
+
+    def test_34_a_migrated_index_equals_a_fresh_one(self):
+        """Un index migre et un index neuf portent la meme forme : une seule facon d'etre
+        ancree, quelqu'en soit le chemin."""
+        names = list(CANDIDATE_FILES[:9])
+        fresh = ins.init_index(README_HEAD)
+        for name in names:
+            fresh = ins.insert_index_row(fresh, name, "2026-12-01", "current", "graine")
+        self.assertEqual(fresh, ins.anchor_index(seeded_readme(names)))
+
+    def test_35_nothing_is_written_without_the_anchor_of_its_bucket(self):
+        text = seeded_readme(anchored=True)
+        name = CANDIDATE_FILES[0]
+        label = ins.bucket_of_name(name)
+        lines = text.split("\n")
+        at = next(i for i, other in ins.index_anchors(lines) if other == label)
+        broken = "\n".join(lines[:at] + lines[at + 1:])
+        self.assertTrue(ins.index_problems(broken))
+        with self.assertRaises(ValueError) as caught:
+            ins.insert_index_row(broken, name, "2026-12-07", "current", "témoin")
+        self.assertIn(label, str(caught.exception))
+        self.assertIn("complete", str(caught.exception))
+        # par la ligne de commande : refus (code 2), et le fichier est intact
+        root = tempfile.mkdtemp(prefix="p24-165-refus-")
+        try:
+            path = os.path.join(root, "README.md")
+            with io.open(path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(broken)
+            out = subprocess.run([sys.executable, "-I", os.path.join(HERE, "458-p24-97-insert.py"),
+                                  "index-row", path, "--file", name, "--date", "2026-12-07",
+                                  "--status", "current", "--what", "temoin"],
+                                 capture_output=True, text=True)
+            self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+            with io.open(path, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), broken)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_36_the_command_line_migrates_once_then_refuses(self):
+        root = tempfile.mkdtemp(prefix="p24-165-migration-")
+        try:
+            path = os.path.join(root, "README.md")
+            with io.open(path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(seeded_readme())
+            tool = [sys.executable, "-I", os.path.join(HERE, "458-p24-97-insert.py")]
+            out = subprocess.run(tool + ["index-anchors", path], capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            self.assertIn("64 ancres de seau posees", out.stdout)
+            self.assertIn("6 rangees conservees", out.stdout)
+            self.assertNotIn("pas ete reconnu", out.stdout)
+            with io.open(path, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), ins.anchor_index(seeded_readme()))
+            out = subprocess.run(tool + ["check", path], capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            # une seconde migration est refusee, et n'ecrit rien
+            out = subprocess.run(tool + ["index-anchors", path], capture_output=True, text=True)
+            self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+            self.assertIn("deja ses ancres", out.stdout)
+            with io.open(path, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), ins.anchor_index(seeded_readme()))
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
 class Temoins(unittest.TestCase):
     """Deux branches témoins, dans les deux ordres — et le témoin inverse."""
 
@@ -526,7 +768,132 @@ class Temoins(unittest.TestCase):
         out = self.git("merge-tree", "--write-tree", heads[0], heads[1])
         self.assertNotEqual(out.returncode, 0,
                             "la limite mesuree n'a plus lieu d'etre : le tableau change de forme")
-        print("limite : deux premieres rangees dans une section vide -> conflit")
+        print("limite : deux premieres rangees dans une section vide SANS ANCRES -> conflit")
+
+    # --- P24-165 : la forme ancree ------------------------------------------------------
+
+    def codes_of_two_additions(self, readme, names, tag):
+        """Deux branches qui ajoutent chacune une rangee (et sa fiche) sur `readme` : les
+        codes de sortie de `git merge-tree --write-tree`, dans les deux ordres."""
+        self.git("checkout", "-q", "main")
+        self.write("docs/area/README.md", readme)
+        self.git("add", "-A")
+        self.commit("base-%s" % tag)
+        base = self.git("rev-parse", "HEAD").stdout.strip()
+        heads = []
+        for k, name in enumerate(names):
+            self.git("checkout", "-q", "-b", "%s-%d" % (tag, k), base)
+            self.write("docs/area/README.md", ins.insert_index_row(
+                self.read("docs/area/README.md"), name, "2026-12-26", "current", "temoin"))
+            self.write("docs/area/%s" % name, "# temoin\n")
+            self.git("add", "-A")
+            self.commit("%s-%d" % (tag, k))
+            heads.append(self.git("rev-parse", "HEAD").stdout.strip())
+        self.git("checkout", "-q", "main")
+        return [self.git("merge-tree", "--write-tree", one, two).returncode
+                for one, two in ((heads[0], heads[1]), (heads[1], heads[0]))]
+
+    def codes_of_a_modified_row_and_an_added_one(self, readme, mail, mobile, tag):
+        """La paire du 25/12 : une branche MODIFIE la rangee de `mail` (#2726), l'autre AJOUTE
+        celle de `mobile` par l'outil (#2729). Codes de sortie des deux ordres de fusion."""
+        self.git("checkout", "-q", "main")
+        self.write("docs/area/README.md", readme)
+        self.git("add", "-A")
+        self.commit("base-%s" % tag)
+        base = self.git("rev-parse", "HEAD").stdout.strip()
+        self.git("checkout", "-q", "-b", "%s-modifie" % tag, base)
+        lines = readme.split("\n")
+        at = next(i for i, line in enumerate(lines)
+                  if ins.ROW.match(line) and ins.ROW.match(line).group(2) == mail)
+        lines[at] = ins.row_line(mail, "2026-12-24 -> 12-27", "current", "W2-83 : la fiche a change")
+        self.write("docs/area/README.md", "\n".join(lines))
+        self.git("add", "-A")
+        self.commit("%s-modifie" % tag)
+        head_a = self.git("rev-parse", "HEAD").stdout.strip()
+        self.git("checkout", "-q", "-b", "%s-ajoute" % tag, base)
+        self.write("docs/area/README.md", ins.insert_index_row(
+            readme, mobile, "2026-12-25", "current", "W2-100 : temoin"))
+        self.write("docs/site/%s" % mobile, "# temoin\n")
+        self.git("add", "-A")
+        self.commit("%s-ajoute" % tag)
+        head_b = self.git("rev-parse", "HEAD").stdout.strip()
+        self.git("checkout", "-q", "main")
+        return [self.git("merge-tree", "--write-tree", one, two).returncode
+                for one, two in ((head_a, head_b), (head_b, head_a))]
+
+    def test_23_an_empty_anchored_section_no_longer_meets_two_rows_of_two_buckets(self):
+        """P24-165 : une section vide SANS ancres n'a qu'un intervalle (cas 22). Avec ses 64
+        ancres de seau elle en a 64 : deux rangees de deux seaux differents ne se rencontrent
+        plus. La MEME paire de noms — celle du cas 22 — conflitte sans les ancres."""
+        first, second = two_bucket_names()
+        self.assertEqual((first, second), ("2600-alpha.md", "2601-beta.md"))
+        legacy = seeded_readme([])
+        anchored = ins.anchor_index(legacy)
+        self.assertEqual(ins.index_problems(anchored), [])
+        self.assertNotEqual(ins.bucket_of_name(first), ins.bucket_of_name(second))
+        codes = self.codes_of_two_additions(legacy, (first, second), "vide-sans-ancres")
+        self.assertNotEqual(codes, [0, 0], "sans ancres, la section vide doit se rencontrer")
+        codes = self.codes_of_two_additions(anchored, (first, second), "vide-ancree")
+        self.assertEqual(codes, [0, 0],
+                         "deux seaux differents doivent fusionner dans les deux ordres")
+        print("temoin : section VIDE ancree, deux seaux differents -> sans conflit dans les deux ordres")
+
+    def test_24_the_pair_of_the_25th_no_longer_conflicts(self):
+        """La paire rapportee par ai-01 dans #458 : #2726 MODIFIE la rangee `7c`, #2729 AJOUTE
+        la rangee `dc`. Sans ancres, l'ajout tombe sur la ligne qui suit la rangee modifiee :
+        conflit. Avec les ancres, la rangee `dc` se pose dans son seau, `dc-df`, loin de `7c`."""
+        mail = "2642-w283-mailchimp-journal-2026-12-24.md"
+        mobile = "2472-w2-100-mobile-articles-2026-12-25.md"
+        base_names = ["2642-w280-garde-anti-robot-formulaire-contact-2026-12-19.md",
+                      "2642-w284-formulaire-utilisable-apres-erreur-2026-12-21.md",
+                      mail,
+                      "2642-w281-bouton-envoi-formulaire-contact-2026-12-20.md"]
+        self.assertEqual([ins.slot_of(name) for name in base_names], ["2f", "6f", "7c", "e4"])
+        self.assertEqual(ins.slot_of(mobile), "dc")
+        self.assertEqual((ins.bucket_of_name(mail), ins.bucket_of_name(mobile)),
+                         ("7c-7f", "dc-df"))
+        codes = self.codes_of_a_modified_row_and_an_added_one(
+            seeded_readme(base_names), mail, mobile, "paire-25-sans-ancres")
+        self.assertNotEqual(codes, [0, 0], "sans ancres, la paire du 25/12 doit se rencontrer")
+        codes = self.codes_of_a_modified_row_and_an_added_one(
+            seeded_readme(base_names, anchored=True), mail, mobile, "paire-25-ancree")
+        self.assertEqual(codes, [0, 0],
+                         "avec les ancres, la paire du 25/12 doit fusionner dans les deux ordres")
+        print("temoin : la paire du 25/12 (rangee modifiee + rangee ajoutee) -> sans conflit "
+              "dans les deux ordres avec les ancres, conflit sans")
+
+    def test_25_two_rows_of_the_same_bucket_still_meet(self):
+        """La limite qui RESTE, mesuree : deux rangees du MEME seau ecrivent sur la meme ligne
+        tant qu'aucune rangee de ce seau ne les separe — 1 paire sur 64, table vide."""
+        first, second = same_bucket_names()
+        anchored = ins.anchor_index(seeded_readme([]))
+        codes = self.codes_of_two_additions(anchored, (first, second), "meme-seau")
+        self.assertNotEqual(codes, [0, 0],
+                            "la limite mesuree n'a plus lieu d'etre : le tableau change de forme")
+        print("limite : deux rangees du MEME seau dans une section vide ancree -> conflit")
+
+    def test_26_the_two_witness_branches_merge_on_an_anchored_index_too(self):
+        """Le temoin du cas 20 sur la forme ancree : une fiche, une rangee d'index et une suite
+        CI par branche, sur un index deja peuple."""
+        file_a, file_b = two_bucket_names()
+        self.git("checkout", "-q", "main")
+        job_a, job_b = two_free_jobs(self.read(WORKFLOW))
+        self.write("docs/area/README.md", ins.anchor_index(self.read("docs/area/README.md")))
+        self.git("add", "-A")
+        self.commit("base-ancree")
+        self.git("checkout", "-q", "-b", "temoin-ancre-a")
+        readme_a, workflow_a = self.make_witness(file_a, job_a, file_b, job_b)
+        head_a = self.branch("temoin-ancre-a", readme_a, workflow_a)
+        self.git("checkout", "-q", "main")
+        readme_b, workflow_b = self.make_witness(file_b, job_b, file_a, job_a)
+        head_b = self.branch("temoin-ancre-b", readme_b, workflow_b)
+        self.git("checkout", "-q", "main")
+        for first, second in ((head_a, head_b), (head_b, head_a)):
+            out = self.git("merge-tree", "--write-tree", first, second)
+            self.assertEqual(out.returncode, 0,
+                             "merge-tree %s %s : %s" % (first[:8], second[:8], out.stdout))
+            self.assertNotIn("CONFLICT", out.stdout)
+            print("temoin : merge-tree %s %s (index ancree) -> sans conflit" % (first[:8], second[:8]))
 
 
 if __name__ == "__main__":
