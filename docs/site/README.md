@@ -51,21 +51,90 @@ so that two branches adding two files write to two different lines and merge in 
 python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
 ```
 
-The first column carries the slot, so the order of the table can be checked by eye. **The
-limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
-single one — its first two additions still meet on the same line (measured: 100 % of the
-pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
-resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+The first column carries the slot, so the order of the table can be checked by eye. The table
+also carries 64 **range rows** — `00-03`, `04-07` … up to `fc-ff` — one per bucket of four
+slots, the same buckets as the CI registry: the rows of a bucket stand above their range row.
+A range row renders as an almost blank line: its second cell is an HTML comment (on a line of
+its own, a comment would cut the table). Two branches adding two rows of two different buckets
+write to two different lines, an empty table included. **The limit**: two rows of the SAME
+bucket still write to the same line while no row of that bucket stands between them (measured:
+1.5 % of the pairs while the table is empty — 100 % without the range rows —, 1.2 % to 1.6 %
+with rows in it). A conflict is then resolved by keeping both rows and re-running `check`,
+which names the one to move. The rows
 of the tables above stay where they are.
 
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `00-03` | <!-- slots 00-03 --> | | | |
+| `04-07` | <!-- slots 04-07 --> | | | |
+| `08-0b` | <!-- slots 08-0b --> | | | |
+| `0c-0f` | <!-- slots 0c-0f --> | | | |
+| `10-13` | <!-- slots 10-13 --> | | | |
+| `14-17` | <!-- slots 14-17 --> | | | |
+| `18-1b` | <!-- slots 18-1b --> | | | |
+| `1c-1f` | <!-- slots 1c-1f --> | | | |
+| `20-23` | <!-- slots 20-23 --> | | | |
+| `24-27` | <!-- slots 24-27 --> | | | |
+| `28-2b` | <!-- slots 28-2b --> | | | |
 | `2f` | [`2642-w280-garde-anti-robot-formulaire-contact-2026-12-19.md`](2642-w280-garde-anti-robot-formulaire-contact-2026-12-19.md) | 2026-12-19 → 12-23 | `current` | W2-80 : garde anti-robot du formulaire de contact — préparation (garde, bancs, outil de pose), aucune pose. W2-96 (23/12, #2642) : règle `champ-sans-langue` étendue au sujet et au nom (seuil du message inchangé), refus avant la vérification reCAPTCHA, score Google noté dans la ligne de protocole sans refus dessus, banc exécutant le contrôleur et le reCAPTCHA tels quels, corpus 15/15 outil refusé et 49/49 admis, aucune pose |
+| `2c-2f` | <!-- slots 2c-2f --> | | | |
+| `30-33` | <!-- slots 30-33 --> | | | |
+| `34-37` | <!-- slots 34-37 --> | | | |
+| `38-3b` | <!-- slots 38-3b --> | | | |
+| `3c-3f` | <!-- slots 3c-3f --> | | | |
+| `40-43` | <!-- slots 40-43 --> | | | |
+| `44-47` | <!-- slots 44-47 --> | | | |
+| `48-4b` | <!-- slots 48-4b --> | | | |
+| `4c-4f` | <!-- slots 4c-4f --> | | | |
+| `50-53` | <!-- slots 50-53 --> | | | |
+| `54-57` | <!-- slots 54-57 --> | | | |
+| `58-5b` | <!-- slots 58-5b --> | | | |
+| `5c-5f` | <!-- slots 5c-5f --> | | | |
+| `60-63` | <!-- slots 60-63 --> | | | |
+| `64-67` | <!-- slots 64-67 --> | | | |
+| `68-6b` | <!-- slots 68-6b --> | | | |
 | `6f` | [`2642-w284-formulaire-utilisable-apres-erreur-2026-12-21.md`](2642-w284-formulaire-utilisable-apres-erreur-2026-12-21.md) | 2026-12-21 → 12-22 | `current` | W2-84 : formulaire de contact (MobiusForms5) utilisable après toute erreur — alerte gardée, champs rendus (`enableInputs`), lecture de fichier rejetée, catch externe ; banc Node 13/13 et 8 mutants tués, témoin 3/13, bundle reconstruit, aucune pose. Addendum du 22/12 (**W2-88**, #2642, dépôt seul) : le contrat de source compare désormais la place des **trois** gestionnaires à la lecture (P3 de po-2024 sur #2657 : `onerror`/`onabort` déplacés après `readAsDataURL` passaient) ; sept mutants de source, banc 13/13 et 15/15 mutants tués ; témoin : le banc de `master` reste vert sur la source déplacée, celui de W2-88 rougit |
+| `6c-6f` | <!-- slots 6c-6f --> | | | |
+| `70-73` | <!-- slots 70-73 --> | | | |
+| `74-77` | <!-- slots 74-77 --> | | | |
 | `7b` | [`2642-w289-temoin-entites-html-2026-12-25.md`](2642-w289-temoin-entites-html-2026-12-25.md) | 2026-12-25 | `current` | W2-89 : le temoin de pose lit le corps DECODE — une page servie encode ses accents en entites (« boite » -> « bo&#238;te »), le corps brut ne portait pas le litteral attendu ; quatre gardes de l'outil de pose corrigees, banc 4 tests et 1 mutation de comportement (non survivante) ; le blob de l'outil change, donc l'autorisation de W2-83 doit etre re-ecrite ou la pose jouee avant la fusion |
+| `78-7b` | <!-- slots 78-7b --> | | | |
 | `7c` | [`2642-w283-mailchimp-journal-2026-12-24.md`](2642-w283-mailchimp-journal-2026-12-24.md) | 2026-12-24 | `current` | W2-83 : MailChimp.cs (MobiusForms5, live + staging) demande ISystemLogService et ne journalise plus l'adresse du visiteur (corps de la requête), ni l'enregistrement de l'abonné (contenu de la réponse), ni le nom du visiteur — dépôt seul, banc 28 cas (26 joués + 2 de compilation) dont 25 mutants tués, l'arbre antérieur rouge (48 défauts) ; aucune pose, témoin de pose INCHANGE tranché par W2-97 (#2715), pose suspendue à un feu vert nommé. Complément du 25/12 (W2-99) : le banc ferme les quatre mutants du P3 de po-2024 (alias hors var, enregistreur passé en argument) |
+| `7c-7f` | <!-- slots 7c-7f --> | | | |
+| `80-83` | <!-- slots 80-83 --> | | | |
+| `84-87` | <!-- slots 84-87 --> | | | |
 | `89` | [`2642-w299-sendmail-eventsandcourses-2026-12-25.md`](2642-w299-sendmail-eventsandcourses-2026-12-25.md) | 2026-12-25 | `current` | W2-99 : SendMail.cs de l'application EventsAndCourses6 demande ISystemLogService au lieu de l'interface morte ILogService, avec un banc de cinq règles posé sur toute la famille 2sxc (51 sources) ; aucune pose — aucune page servie ne rend cette application (mesuré, lecture seule) |
+| `88-8b` | <!-- slots 88-8b --> | | | |
+| `8c-8f` | <!-- slots 8c-8f --> | | | |
+| `90-93` | <!-- slots 90-93 --> | | | |
+| `94-97` | <!-- slots 94-97 --> | | | |
+| `98-9b` | <!-- slots 98-9b --> | | | |
+| `9c-9f` | <!-- slots 9c-9f --> | | | |
+| `a0-a3` | <!-- slots a0-a3 --> | | | |
+| `a4-a7` | <!-- slots a4-a7 --> | | | |
+| `a8-ab` | <!-- slots a8-ab --> | | | |
+| `ac-af` | <!-- slots ac-af --> | | | |
+| `b0-b3` | <!-- slots b0-b3 --> | | | |
+| `b4-b7` | <!-- slots b4-b7 --> | | | |
+| `b8-bb` | <!-- slots b8-bb --> | | | |
+| `bc-bf` | <!-- slots bc-bf --> | | | |
+| `c0-c3` | <!-- slots c0-c3 --> | | | |
+| `c4-c7` | <!-- slots c4-c7 --> | | | |
+| `c8-cb` | <!-- slots c8-cb --> | | | |
+| `cc-cf` | <!-- slots cc-cf --> | | | |
+| `d0-d3` | <!-- slots d0-d3 --> | | | |
+| `d4-d7` | <!-- slots d4-d7 --> | | | |
+| `d8-db` | <!-- slots d8-db --> | | | |
 | `dc` | [`2472-w2-100-mobile-articles-2026-12-25.md`](2472-w2-100-mobile-articles-2026-12-25.md) | 2026-12-25 | `current` | W2-100 (#2472): the two defects measured on the served site on 25/12 - the product page overflowed by 27 px on a 390 px screen and its out-of-stock ribbon covered the title (the flags were absolutely positioned with no positioned ancestor), and the article pages raised 'Fancybox is not defined' on 7 pages out of 10 in French (turnOn waited for window.appNews5 but the CDN library arrives later). The measurements, the cause read in the CSSOM, the fix of the two files and the guard that locks it |
+| `dc-df` | <!-- slots dc-df --> | | | |
+| `e0-e3` | <!-- slots e0-e3 --> | | | |
 | `e4` | [`2642-w281-bouton-envoi-formulaire-contact-2026-12-20.md`](2642-w281-bouton-envoi-formulaire-contact-2026-12-20.md) | 2026-12-20 | `current` | W2-81 : bouton d'envoi du formulaire de contact (MobiusForms5) désactivé pendant l'envoi et rendu sur toute issue non enregistrée — préparation dans le dépôt, banc Node 10/10 et 9 mutants tués, aucune pose |
+| `e4-e7` | <!-- slots e4-e7 --> | | | |
+| `e8-eb` | <!-- slots e8-eb --> | | | |
+| `ec-ef` | <!-- slots ec-ef --> | | | |
+| `f0-f3` | <!-- slots f0-f3 --> | | | |
+| `f4-f7` | <!-- slots f4-f7 --> | | | |
+| `f8-fb` | <!-- slots f8-fb --> | | | |
+| `fc-ff` | <!-- slots fc-ff --> | | | |
 <!-- grain-fiches:end -->

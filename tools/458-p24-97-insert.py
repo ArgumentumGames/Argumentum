@@ -3,6 +3,7 @@
 r"""Insertion triee par slot — la fin des conflits d'index (P24-97, #458).
 
     python -I tools/458-p24-97-insert.py init-index <README.md>
+    python -I tools/458-p24-97-insert.py index-anchors <README.md>
     python -I tools/458-p24-97-insert.py index-row <README.md> --file <nom.md> --date <AAAA-MM-JJ> \
         --status <current|historical|superseded> --what "<une phrase>"
     python -I tools/458-p24-97-insert.py init-ci <workflow.yml>
@@ -17,15 +18,28 @@ deux insertions au même point ; il fusionne sans rien dire deux insertions en d
 differents. L'outil écrit donc chaque ajout à la place que lui donne SON NOM : le **slot**,
 les deux premiers chiffres hexadecimaux du SHA-256 du nom du fichier.
 
-  - index d'un dossier : la rangée d'une fiche va au rang que trie son slot, dans une section
-    balisée du README du dossier ; la colonne « Slot » porte la valeur, l'ordre se vérifie à
-    l'œil ;
+  - index d'un dossier : la rangée d'une fiche va au rang que trie son slot, dans la zone de
+    son seau — devant l'ancre de son seau, comme dans la CI —, dans une section balisée du
+    README du dossier ; la colonne « Slot » porte la valeur, l'ordre se vérifie à l'œil ;
   - CI : chaque suite ajoute SON job, devant l'ancre de son seau (4 slots par ancre, 64
     ancres), dans la section balisée du workflow.
 
 Deux branches qui ajoutent deux fiches de slots differents écrivent sur deux lignes
 différentes et fusionnent dans les deux ordres. Le contrat qui l'éprouve, branches témoins
 comprises, est `tools/test_458-p24-97-insert.py`.
+
+DEUX FORMES D'INDEX (P24-165, #458). Une section d'index SANS ancres — celle que l'outil
+écrivait jusqu'ici — n'est coupée en intervalles que par ses rangées : vide, elle n'en a qu'un,
+et ses deux premiers ajouts se rencontrent ; deux rangées voisines se heurtent aussi dès
+qu'une PR en modifie une et l'autre en ajoute une à côté (#2726 et #2729, 25/12). Une section
+AVEC ancres porte 64 rangées de seau, `00-03` … `fc-ff`, les mêmes seaux que la CI : la ligne
+d'insertion ne dépend plus des rangées voisines. L'ancre est une RANGÉE du tableau —
+`| \`<XX-YY>\` | <!-- slots <XX-YY> --> | | | |` —, pas un commentaire seul sur sa ligne
+(qui couperait le tableau au rendu GFM — la raison pour laquelle P24-97 n'en mettait pas) :
+elle rend une ligne presque vide. `init-index` écrit la forme
+ancrée, `index-anchors` migre une section saine qui ne l'est pas, `check` admet les deux.
+Ce que les ancres ne font pas : deux rangées du MÊME seau se rencontrent encore quand aucune
+rangée de ce seau ne les sépare (1 paire sur 64, table vide — la limite de la CI).
 
 BALISES. Une section commence par sa balise de début et finit par sa balise de fin, chacune
 seule sur sa ligne, et elle apparaît exactement une fois par fichier.
@@ -62,6 +76,11 @@ INDEX_BEGIN = "<!-- grain-fiches:begin -->"
 INDEX_END = "<!-- grain-fiches:end -->"
 CI_BEGIN = "# === ci-suites:begin ==="
 CI_END = "# === ci-suites:end ==="
+
+# Une ancre de seau de l'index : une RANGEE du tableau, la forme exacte que produit `anchor_row`.
+# Le commentaire vit dans une cellule — seul sur sa ligne, il couperait le tableau au rendu GFM.
+INDEX_ANCHOR = re.compile(r"^\| `([0-9a-f]{2})-([0-9a-f]{2})` \| <!-- slots \1-\2 --> \| \| \| \|$")
+ANCHOR_HINT = re.compile(r"<!--\s*slots")   # une ligne qui veut etre une ancre
 
 ROW = re.compile(r"^\|\s*`([0-9a-f]{2})`\s*\|\s*\[`([^`]+)`\]\(([^)]+)\)\s*\|")
 # Un job se declare en bloc, `  cle:` seul sur sa ligne (JOB), ou en une ligne, `  cle: {…}`
@@ -118,6 +137,47 @@ def find_section(lines, begin, end):
         raise ValueError("section %s absente, dupliquee ou mal fermee (debut %d, fin %d)"
                          % (begin, len(starts), len(stops)))
     return starts[0], stops[0]
+
+
+def bucket_labels():
+    """Les libelles des seaux, dans l'ordre — 4 slots par seau, 64 seaux."""
+    return ["%02x-%02x" % (i * BUCKET_WIDTH, i * BUCKET_WIDTH + BUCKET_WIDTH - 1)
+            for i in range(256 // BUCKET_WIDTH)]
+
+
+def anchor_row(label):
+    """La rangee d'ancre du seau `label` — une rangee du tableau : le commentaire est dans
+    une cellule, le rendu n'en montre que l'intervalle."""
+    return "| `%s` | <!-- slots %s --> | | | |" % (label, label)
+
+
+def index_anchors(lines):
+    """[(indice, libelle)] des ancres de seau de la section d'index, dans l'ordre du fichier.
+    Une liste vide = la section est de la forme sans ancres."""
+    begin, end = find_section(lines, INDEX_BEGIN, INDEX_END)
+    out = []
+    for i in range(begin + 1, end):
+        match = INDEX_ANCHOR.match(lines[i])
+        if match:
+            out.append((i, "%s-%s" % (match.group(1), match.group(2))))
+    return out
+
+
+def index_zone(lines, label):
+    """(premiere, derniere) : la zone du seau `label`, en indices de lignes — les rangees du
+    seau ont leur place de `premiere` compris a `derniere` non compris, et `derniere` est la
+    ligne de l'ancre du seau. Sans ancres, la zone est toute la section."""
+    begin, end = find_section(lines, INDEX_BEGIN, INDEX_END)
+    first = begin + 1 + len(INDEX_HEADER)
+    anchors = index_anchors(lines)
+    for i, other in anchors:
+        if other == label:
+            return first, i
+        first = i + 1
+    if anchors:
+        raise ValueError("aucune ancre pour le seau %s : la section d'index est-elle complete ?"
+                         % label)
+    return first, end
 
 
 def index_rows(lines):
@@ -200,7 +260,8 @@ def job_block(name, title, run_cmd, comments, checkout):
 
 
 def insert_index_row(text, name, date, status, what):
-    """Le texte apres insertion de la rangee de `name`, au rang que trie son slot."""
+    """Le texte apres insertion de la rangee de `name`, au rang que trie son slot — dans la
+    zone de son seau quand la section porte ses ancres, dans toute la section sinon."""
     if "/" in name or "\\" in name:
         raise ValueError("le nom est un nom de fichier du dossier, pas un chemin : %s" % name)
     if status not in STATUSES:
@@ -215,13 +276,17 @@ def insert_index_row(text, name, date, status, what):
     if any(row[2] == name for row in rows):
         raise ValueError("%s est deja dans la section : rien ecrit" % name)
     key = (slot_of(name), name)
+    first, stop = index_zone(lines, bucket_label(key[0]))
+    # Avec ancres : la rangee se pose a son rang parmi celles de son seau, devant l'ancre
+    # sinon. Sans ancres : a son rang dans la section, derriere la derniere sinon — la place
+    # d'avant P24-165, a l'octet pres.
     at = None
     for i, slot, other, _ in rows:
-        if (slot, other) > key:
+        if first <= i < stop and (slot, other) > key:
             at = i
             break
     if at is None:
-        at = rows[-1][0] + 1 if rows else find_section(lines, INDEX_BEGIN, INDEX_END)[1]
+        at = stop if index_anchors(lines) else (rows[-1][0] + 1 if rows else stop)
     return "\n".join(lines[:at] + [row_line(name, date, status, what)] + lines[at:])
 
 
@@ -268,12 +333,45 @@ def insert_ci_job(text, name, title, run_cmd, comments, checkout):
     return "\n".join(lines[:at] + block + lines[at:])
 
 
+def anchor_index(text):
+    """Le texte avec les 64 ancres de seau posees dans la section d'index : chaque rangee reste
+    a sa place et l'ancre de son seau vient derriere elle. Refuse une section absente, une
+    section qui porte deja ses ancres, et une section que `check` voit rouge — on ne migre
+    pas une section mal triee. Le paragraphe de la limite de la prose est remplace quand il
+    est encore l'ancien."""
+    problems = index_problems(text)
+    if problems:
+        raise ValueError("la section d'index n'est pas saine, rien ecrit : %s" % problems[0])
+    if index_anchors(text.split("\n")):
+        raise ValueError("la section d'index porte deja ses ancres : rien ecrit")
+    if INDEX_LIMIT_LEGACY in text:
+        text = text.replace(INDEX_LIMIT_LEGACY, INDEX_LIMIT)
+    lines = text.split("\n")
+    begin, end = find_section(lines, INDEX_BEGIN, INDEX_END)
+    labels = bucket_labels()
+    out = lines[:begin + 1 + len(INDEX_HEADER)]
+    n = 0
+    # Toute ligne d'origine est conservee, dans son ordre ; seules les ancres sont ajoutees.
+    # La section est triee (controle ci-dessus), donc ses seaux viennent dans l'ordre.
+    for i in range(begin + 1 + len(INDEX_HEADER), end):
+        match = ROW.match(lines[i])
+        if match:
+            label = bucket_label(match.group(1))
+            while n < len(labels) and labels[n] != label:
+                out.append(anchor_row(labels[n]))
+                n += 1
+        out.append(lines[i])
+    out.extend(anchor_row(label) for label in labels[n:])
+    return "\n".join(out + lines[end:])
+
+
 def init_index(text):
-    """Le texte avec la section d'index ajoutee — refuse si elle existe deja."""
+    """Le texte avec la section d'index ajoutee, ses 64 ancres comprises — refuse si elle
+    existe deja."""
     if INDEX_BEGIN in text:
         raise ValueError("la section d'index existe deja : rien ecrit")
     block = INDEX_PROSE + "\n" + INDEX_BEGIN + "\n" + "\n".join(INDEX_HEADER) + "\n" + INDEX_END + "\n"
-    return (text if text.endswith("\n") else text + "\n") + block
+    return anchor_index((text if text.endswith("\n") else text + "\n") + block)
 
 
 def init_ci(text):
@@ -313,8 +411,37 @@ def index_problems(text):
             problems.append("index : en-tete de section inattendu (attendu : %s)" % expected)
     for i in range(begin + 1 + len(INDEX_HEADER), end):
         line = lines[i]
-        if line.startswith("|") and not ROW.match(line):
+        if ROW.match(line) or INDEX_ANCHOR.match(line):
+            continue
+        if ANCHOR_HINT.search(line):
+            problems.append("index : ancre mal formee en ligne %d (une rangee du tableau : %s)"
+                            % (i + 1, anchor_row("XX-YY")))
+        elif line.startswith("|"):
             problems.append("index : rangee mal formee en ligne %d : %s" % (i + 1, line[:60]))
+    # La forme ancree : les 64 ancres, dans l'ordre, et chaque rangee devant l'ancre de son seau.
+    anchors = index_anchors(lines)
+    if anchors:
+        got = [label for _, label in anchors]
+        expected = bucket_labels()
+        if got != expected:
+            missing = [label for label in expected if label not in got]
+            extra = sorted(set(got) - set(expected))
+            twice = [label for label in expected if got.count(label) > 1]
+            if missing or extra or twice:
+                problems.append("index : ancres de seau absentes %s / en trop %s / en double %s"
+                                % (missing[:4], extra[:4], twice[:4]))
+            else:
+                rank = next(n for n, (a, b) in enumerate(zip(got, expected)) if a != b)
+                problems.append("index : ancres de seau dans le mauvais ordre (en position %d : %s "
+                                "au lieu de %s)" % (rank, got[rank], expected[rank]))
+        closing = anchors + [(end, None)]
+        for i, slot, name, _ in rows:
+            want = bucket_label(slot)
+            # la rangee est dans le seau de l'ancre qui la suit
+            following = next(label for j, label in closing if j > i)
+            if following != want:
+                problems.append("index : %s est hors de son seau (seau %s, il est devant l'ancre %s)"
+                                % (name, want, following or "aucune : apres la derniere"))
     for i, slot, name, target in rows:
         if slot != slot_of(name):
             problems.append("index : slot %s faux pour %s (attendu %s)" % (slot, name, slot_of(name)))
@@ -434,7 +561,27 @@ def ci_legacy_problems(text, legacy=()):
 
 # --- le texte des sections ------------------------------------------------------
 
-INDEX_PROSE = """
+# Le paragraphe de la limite, tel que P24-97 l'a ecrit dans chaque index (forme sans ancres) :
+# `index-anchors` le reconnait a l'octet pres et le remplace par INDEX_LIMIT. Il ne faut pas
+# le reformuler ici — un caractere de differencie et la prose d'un index migre mentirait.
+INDEX_LIMIT_LEGACY = """**The
+limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
+single one — its first two additions still meet on the same line (measured: 100 % of the
+pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
+resolved by keeping both rows and re-running `check`, which names the one to move."""
+
+INDEX_LIMIT = """The table
+also carries 64 **range rows** — `00-03`, `04-07` … up to `fc-ff` — one per bucket of four
+slots, the same buckets as the CI registry: the rows of a bucket stand above their range row.
+A range row renders as an almost blank line: its second cell is an HTML comment (on a line of
+its own, a comment would cut the table). Two branches adding two rows of two different buckets
+write to two different lines, an empty table included. **The limit**: two rows of the SAME
+bucket still write to the same line while no row of that bucket stands between them (measured:
+1.5 % of the pairs while the table is empty — 100 % without the range rows —, 1.2 % to 1.6 %
+with rows in it). A conflict is then resolved by keeping both rows and re-running `check`,
+which names the one to move."""
+
+INDEX_PROSE_HEAD = """
 ---
 
 ## Files added from 2026-12-07 on — inserted by slot
@@ -448,13 +595,13 @@ so that two branches adding two files write to two different lines and merge in 
 python -I tools/458-p24-97-insert.py index-row <this README> --file <name> --date <YYYY-MM-DD> --status <current|historical|superseded> --what "<one sentence>"
 ```
 
-The first column carries the slot, so the order of the table can be checked by eye. **The
-limit**: the rows already here are what cut the table into intervals, so an EMPTY table has a
-single one — its first two additions still meet on the same line (measured: 100 % of the
-pairs while the table is empty, 14 % after a dozen rows, 3 % after fifty). A conflict is then
-resolved by keeping both rows and re-running `check`, which names the one to move. The rows
+The first column carries the slot, so the order of the table can be checked by eye. """
+
+INDEX_PROSE_TAIL = """ The rows
 of the tables above stay where they are.
 """
+
+INDEX_PROSE = INDEX_PROSE_HEAD + INDEX_LIMIT + INDEX_PROSE_TAIL
 
 CI_PROSE = """# DEPUIS P24-97 (#458) : une suite NOUVELLE ajoute SON PROPRE job ici, pose par l'outil
 # devant l'ancre de son seau (les deux premiers chiffres hexadecimaux du SHA-256 de la cle du
@@ -493,6 +640,8 @@ def main():
     sub = parser.add_subparsers(dest="cmd", required=True)
     init = sub.add_parser("init-index")
     init.add_argument("path")
+    anchors = sub.add_parser("index-anchors")
+    anchors.add_argument("path")
     row = sub.add_parser("index-row")
     row.add_argument("path")
     row.add_argument("--file", required=True)
@@ -514,7 +663,16 @@ def main():
     try:
         if args.cmd == "init-index":
             write(args.path, init_index(read(args.path)))
-            print("index : section ajoutee dans %s" % args.path)
+            print("index : section ajoutee dans %s, 64 ancres de seau comprises" % args.path)
+            return 0
+        if args.cmd == "index-anchors":
+            text = read(args.path)
+            before = len(index_rows(text.split("\n")))
+            prose = INDEX_LIMIT_LEGACY in text
+            write(args.path, anchor_index(text))
+            print("index : 64 ancres de seau posees dans %s, %d rangees conservees%s"
+                  % (args.path, before, "" if prose else
+                     " ; le paragraphe de la limite n'a pas ete reconnu — relire la prose"))
             return 0
         if args.cmd == "init-ci":
             write(args.path, init_ci(read(args.path)))
