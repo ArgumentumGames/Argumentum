@@ -33,7 +33,7 @@ qui les porte.
    couche (§6.3, §6.4) ;
 4. il relève, **sans les trancher**, ce que la lecture des définitions impose de constater : des
    nœuds de même titre que le témoin joint ou non, un nœud dont la définition est identique à
-   celle d'un autre sous un autre titre, deux quasi-doublons entre frères (§6.4).
+   celle d'un autre sous un autre titre, trois quasi-doublons entre frères (§6.4).
 
 **Il ne fait pas :**
 
@@ -302,8 +302,8 @@ assumées, aucune flèche n'a de sens entre deux nœuds de même titre. **Grain 
 
 **Quatre liens forment deux paires réciproques sous un verbe dirigé** (18, 20 ; 33, 34) : l'épreuve
 de `exploite` ne peut pas être vraie dans les deux sens, et aucune des définitions de la paire 33 / 34
-ne dit que l'une repose sur l'autre (rencontre 2, §4). Le n° 30 tombe pour la même raison : c'est le
-retour `exploite` d'un `permet` (27) qui, lui, tient.
+ne dit que l'une repose sur l'autre (rencontre 2, §4). Le n° 30 n'entre pas dans ce compte : c'est le
+retour `exploite` d'un `permet` (27) qui, lui, tient ; il figure ci-dessous, parmi les treize.
 
 **Treize liens joignent des frères dont l'épreuve du verbe échoue** (02, 03, 08, 10, 11, 13, 23,
 24, 29, 30, 32, 35, 49) : tous sous `exploite`. Ce n'est pas la règle #1247 qui les condamne — elle ne vise que les verbes de ressemblance — mais
@@ -313,7 +313,8 @@ pas la possibilité, ou n'en occupe pas le pôle opposé. Et le verbe de remplac
 
 **Un lien hors hiérarchie ne laisse aucun verbe s'énoncer avec sa raison** (54) : la définition de
 la source et celle de la cible ne disent ni le même geste, ni le même défaut, ni un levier de l'un
-sur l'autre.
+sur l'autre. Les quatre causes partagent les 27 retraits sans reste : 9 + 4 + 13 + 1 = 27 (**dérivé**
+de la liste du §6.1).
 
 ### 6.3 La couche entière porte le même poids, mesuré hors pilote
 
@@ -369,17 +370,20 @@ différents sont ceux de la famille 7 (07 et 19 du troisième pilote), pas de la
 une requête de définition identique sous titres différents manque, comme le troisième pilote le
 notait déjà.
 
-**C. Deux quasi-doublons entre frères.** `Biais de confirmation` (3.1.1.2) — « Vous vous concentrez
+**C. Trois quasi-doublons entre frères.** `Biais de confirmation` (3.1.1.2) — « Vous vous concentrez
 uniquement sur les éléments qui renforcent votre argumentation, en écartant tout ce qui pourrait
 la contester. » — dit presque mot pour mot `Biais de sélection` (3.1.1.3) — « Vous sélectionnez ou
 mettez en avant des données spécifiques pour appuyer votre argumentation, tout en négligeant
 d’autres données pertinentes. » (lien 08, retiré). De même, `Défilé des horreurs` (3.3.1.3.2) —
 « Vous présentez des conséquences dramatiques et peu probables comme inévitables afin de
 dissuader d’une action. » — et `Pente glissante` (3.3.1.3.1) — « Vous rejetez une proposition en
-prédisant une série peu probable d’événements négatifs. » (lien 49, retiré). Le couple réciproque
-18 / 20 (`Sophisme de l’accident contraire` / `Généralisation excessive`) est du même ordre : sa
-paire tombe par l'épreuve d'`exploite`, et le quasi-doublon est relevé. **Relevé, non tranché** :
-deux positions pour un même mécanisme relèvent d'un grain « confluence » à nommer par l'owner.
+prédisant une série peu probable d’événements négatifs. » (lien 49, retiré). Le troisième couple
+est la paire réciproque 18 / 20 : `Sophisme de l’accident contraire` (3.1.2.2) — « Vous
+transformez une exception en règle générale. » — et `Généralisation excessive` (3.1.2.3) — « Vous
+accordez trop d’importance à des cas particuliers et les traitez comme s’ils constituaient une
+norme universelle. » ; ses deux liens tombent par l'épreuve d'`exploite` (§6.2), et le quasi-doublon
+est relevé ici. **Relevé, non tranché** : deux positions pour un même mécanisme relèvent d'un grain
+« confluence » à nommer par l'owner.
 
 **D. `+liens transverses`, une annotation qui recoupe parfois la couche.** 5 cellules non vides
 sur 102 dans la famille ; 8 jetons d'allure `path`, **0 périmé** (55 jetons et 8 périmés dans le
