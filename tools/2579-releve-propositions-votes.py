@@ -11,7 +11,9 @@ matiere que tools/2457-p24-78-proposition-pr.py (P24-78) lit.
 
   export   relit les rowset JSONL enregistres par un operateur autorise (types,
            attributes, values, relationships) et ecrit propositions.jsonl, une ligne
-           par proposition, au format d'entree de P24-78.
+           par proposition, au format d'entree de P24-78. Sans --out, le fichier va
+           DANS le dossier des rowsets (--dir) ; un --out relatif se lit depuis le
+           repertoire courant.
 
 Regles (issue #2579 ; plan docs/dnn/2457-p24-114-plan-increment-2026-12-10.md §5.3) :
   - seules les propositions d'etat `open` ou `threshold-reached` sont exportees ;
@@ -25,12 +27,18 @@ Regles (issue #2579 ; plan docs/dnn/2457-p24-114-plan-increment-2026-12-10.md §
     `votes` = nombre de votants « pour » distincts ;
   - tout ecart entre ce que types.jsonl annonce et ce que values.jsonl / relationships.jsonl
     montrent est NOMME en tete du rapport (lignes `ECART`, puis un bilan) : un releve partiel
-    n'arrete pas l'export, mais il ne passe plus en silence (revue du 20/12 sur #2649).
+    n'arrete pas l'export, mais il ne passe plus en silence (revue du 20/12 sur #2649) ;
+  - un bulletin sans valeur de vote est un ecart nomme, comme un bulletin sans votant
+    (P24-144) ;
+  - une entree mal formee est un REFUS nomme (sortie 2), jamais une trace Python : un fichier
+    qui n'est pas de l'UTF-8 (l'UTF-16 de PowerShell 5.1 compris), un octet hors UTF-8, une
+    ligne qui n'est pas un objet JSON. Le message ne recopie jamais le contenu d'une ligne.
 """
 import argparse
 import collections
 import decimal
 import importlib.util
+import io
 import json
 import pathlib
 import re
@@ -121,6 +129,18 @@ DIALECTES = ("tsql", "sqlite")
 EXPR_GUID = {"tsql": "CONVERT(nvarchar(64), e.EntityGuid)", "sqlite": "e.EntityGuid"}
 QUERIES = ("types", "attributes", "values", "relationships")
 ENTREES_EXPORT = ("types", "attributes", "values", "relationships")
+NOM_SORTIE = "propositions.jsonl"
+
+# Un rowset se lit en UTF-8, avec ou sans BOM. Tout autre encodage est un refus nomme (P24-144) :
+# `Out-File` et `>` sous PowerShell 5.1 ecrivent de l'UTF-16, et il sortait en trace Python.
+BOM_UTF8 = b"\xef\xbb\xbf"
+BOMS_MULTIOCTETS = (
+    (b"\xff\xfe\x00\x00", "UTF-32 LE"),
+    (b"\x00\x00\xfe\xff", "UTF-32 BE"),
+    (b"\xff\xfe", "UTF-16 LE"),
+    (b"\xfe\xff", "UTF-16 BE"),
+)
+ATTENDU_UTF8 = "-- attendu : UTF-8, avec ou sans BOM"
 
 
 class Refusal(Exception):
@@ -326,19 +346,56 @@ def emit(names, seen, dialect, types_rows=None, attributes_rows=None):
 
 # -------------------------------------------------------------------------- export
 
+def nature_json(v):
+    """Le nom JSON de la valeur d'une ligne -- jamais son contenu : un rowset brut porte des
+    identifiants de votant."""
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "un booleen"
+    if isinstance(v, (int, decimal.Decimal)):
+        return "un nombre"
+    if isinstance(v, str):
+        return "une chaine"
+    if isinstance(v, list):
+        return "une liste"
+    return "une valeur de type %s" % type(v).__name__
+
+
 def read_jsonl(path):
-    """Une ligne JSON par rangee. Un flottant JSON est lu en decimal EXACT (0.99999999999999999
-    ne doit pas devenir 1 par arrondi de la machine) ; une ligne invalide est un refus nomme."""
+    """Une ligne JSON par rangee, et cette ligne est un OBJET. Un flottant JSON est lu en decimal
+    EXACT (0.99999999999999999 ne doit pas devenir 1 par arrondi de la machine) ; une ligne
+    invalide est un refus nomme.
+
+    Trois entrees mal formees sortaient en trace Python, code 1 (P24-144) ; elles sont un refus
+    nomme, code 2 : un fichier qui n'est pas de l'UTF-8 (l'UTF-16 de PowerShell 5.1 compris), un
+    octet hors UTF-8, une ligne qui n'est pas un objet JSON (une liste, null, une chaine, un
+    nombre). Un BOM UTF-8 est tolere. Le message ne recopie JAMAIS le contenu d'une ligne."""
+    brut = pathlib.Path(path).read_bytes()
+    if brut.startswith(BOM_UTF8):
+        brut = brut[len(BOM_UTF8):]
+    for bom, nom in BOMS_MULTIOCTETS:
+        if brut.startswith(bom):
+            raise Refusal("%s : encodage %s detecte (BOM) %s" % (path, nom, ATTENDU_UTF8))
+    try:
+        texte = brut.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise Refusal("%s : octet hors UTF-8 a la position %d %s" % (path, exc.start, ATTENDU_UTF8))
+    if "\x00" in texte:
+        raise Refusal("%s : caractere NUL lu (un texte UTF-16 sans BOM ?) %s" % (path, ATTENDU_UTF8))
     rows = []
-    with open(path, encoding="utf-8-sig") as fh:
-        for n, line in enumerate(fh, 1):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rows.append(json.loads(line, parse_float=decimal.Decimal))
-            except ValueError as exc:
-                raise Refusal("%s:%d : JSON invalide (%s)" % (path, n, exc))
+    for n, line in enumerate(io.StringIO(texte, newline=None), 1):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line, parse_float=decimal.Decimal)
+        except ValueError as exc:
+            raise Refusal("%s:%d : JSON invalide (%s)" % (path, n, exc))
+        if not isinstance(row, dict):
+            raise Refusal("%s:%d : ligne mal formee : attendu un objet JSON, vu %s"
+                          % (path, n, nature_json(row)))
+        rows.append(row)
     return rows
 
 
@@ -431,6 +488,12 @@ def clef_votant(v):
     return " ".join(unicodedata.normalize("NFC", "" if v is None else str(v)).split()).casefold()
 
 
+def sans_valeur(v):
+    """Vrai d'un bulletin dont la ligne Value est absente (None), nulle ou blanche : il ne dit
+    pas sur quelle option il porte, comme un bulletin sans votant ne dit pas qui a vote."""
+    return v is None or (isinstance(v, str) and not v.strip(ESPACES_BORD))
+
+
 def compter_votes(ents, liens):
     """Compte les votants distincts par proposition. Rend ({pid: {pour, contre,
     contradictoires}}, stats). Aucune identite de votant n'en sort."""
@@ -444,7 +507,8 @@ def compter_votes(ents, liens):
         attrs = v["attrs"]
         brut = attrs.get(CHAMP_VOTANT)
         votant = clef_votant(brut)
-        sens = valeur_echelle(attrs.get(CHAMP_VALEUR_VOTE))
+        valeur = attrs.get(CHAMP_VALEUR_VOTE)
+        sens = valeur_echelle(valeur)
         cibles = liens.get(vid)
         if not cibles:
             stats["sans_lien"] += 1
@@ -458,6 +522,11 @@ def compter_votes(ents, liens):
                 continue
             if not votant:
                 stats["sans_votant"] += 1
+                continue
+            if sens is None and sans_valeur(valeur):
+                # P24-144 : un bulletin sans sa ligne Value etait compte « hors echelle », sans
+                # ligne ECART -- alors qu'un bulletin sans Voter en avait une.
+                stats["sans_valeur"] += 1
                 continue
             if sens is None:
                 stats["hors_echelle"] += 1
@@ -548,6 +617,9 @@ def lignes_ecarts(compte, vues, stats_votes):
     if stats_votes["sans_votant"]:
         out.append("ECART %s : %d bulletin(s) sans votant (attribut %s vide ou absent dans values.jsonl)"
                    % (TYPE_VOTE, stats_votes["sans_votant"], CHAMP_VOTANT))
+    if stats_votes["sans_valeur"]:
+        out.append("ECART %s : %d bulletin(s) sans valeur (attribut %s vide ou absent dans values.jsonl)"
+                   % (TYPE_VOTE, stats_votes["sans_valeur"], CHAMP_VALEUR_VOTE))
     return out
 
 
@@ -571,11 +643,11 @@ def construire_rapport(compte, vues, compter, stats_votes, stats_props, n_lignes
     pour = sum(len(r["pour"]) for r in compter.values())
     contre = sum(len(r["contre"]) for r in compter.values())
     lignes_r.append("  votes : %d entite(s) ; %d lien(s) lu(s) ; pour=%d, contre=%d, contradictoire=%d ; "
-                    "hors echelle=%d, sans votant=%d, orphelin=%d, sans lien=%d, vote inconnu=%d ; "
-                    "graphies rapprochees=%d, multi-cibles=%d"
+                    "hors echelle=%d, sans valeur=%d, sans votant=%d, orphelin=%d, sans lien=%d, "
+                    "vote inconnu=%d ; graphies rapprochees=%d, multi-cibles=%d"
                     % (stats_votes["votes"], stats_votes["liens"], pour, contre,
                        stats_votes["contradictoires"], stats_votes["hors_echelle"],
-                       stats_votes["sans_votant"], stats_votes["orphelins"],
+                       stats_votes["sans_valeur"], stats_votes["sans_votant"], stats_votes["orphelins"],
                        stats_votes["sans_lien"], stats_votes["vote_inconnu"],
                        stats_votes["graphies_rapprochees"], stats_votes["multi_cibles"]))
     lignes_r.append("  lignes ecrites : %d" % n_lignes)
@@ -600,8 +672,15 @@ def preparer_export(types_rows, attributes_rows, values_rows, rel_rows):
     return lignes, rapport
 
 
-def exporter_dossier(dossier, out):
-    """Lit les rowset du dossier, verifie que --out ne vise pas une entree, prepare
+def chemin_sortie(dossier, out=None):
+    """Chemin du fichier a ecrire. Sans --out, il va DANS le dossier des rowsets (P24-144 : le
+    defaut etait le repertoire courant, et la fiche disait l'inverse). Un --out relatif se lit
+    depuis le repertoire courant, comme tout chemin donne sur une ligne de commande."""
+    return pathlib.Path(out) if out else pathlib.Path(dossier) / NOM_SORTIE
+
+
+def exporter_dossier(dossier, out=None):
+    """Lit les rowset du dossier, verifie que la sortie ne vise pas une entree, prepare
     l'export, puis ecrit. Rend (lignes, rapport)."""
     d = pathlib.Path(dossier)
     if not d.is_dir():
@@ -612,10 +691,11 @@ def exporter_dossier(dossier, out):
         if not p.is_file():
             raise Refusal("%s.jsonl manquant dans %s" % (name, d))
         jeux[name] = read_jsonl(p)
-    cible = pathlib.Path(out).resolve()
+    out = chemin_sortie(d, out)
+    cible = out.resolve()
     for name in ENTREES_EXPORT:
         if (d / ("%s.jsonl" % name)).resolve() == cible:
-            raise Refusal("--out designe une entree (%s.jsonl) : ecrire l'ecraserait" % name)
+            raise Refusal("la sortie designe une entree (%s.jsonl) : ecrire l'ecraserait" % name)
     if not cible.parent.is_dir():
         raise Refusal("--out : repertoire parent introuvable : %s" % cible.parent)
     lignes, rapport = preparer_export(jeux["types"], jeux["attributes"],
@@ -831,9 +911,9 @@ def ecrire_sets(directory, sets):
         ecrire_jsonl(pathlib.Path(directory) / ("%s.jsonl" % name), sets.get(name, []))
 
 
-def run_cli(*argv):
+def run_cli(*argv, cwd=None):
     r = subprocess.run([sys.executable, "-I", "-X", "utf8", str(ICI / pathlib.Path(__file__).name)] + list(argv),
-                       capture_output=True, text=True, encoding="utf-8")
+                       capture_output=True, text=True, encoding="utf-8", cwd=cwd)
     return r.returncode, r.stdout, r.stderr
 
 
@@ -946,9 +1026,10 @@ def self_test():
           "ChangeProposal 6 entite(s) vivante(s)" in rapport
           and "Vote 25 entite(s) vivante(s)" in rapport
           and "valeurs vues : ChangeProposal 6 entite(s) ; Vote 25 entite(s)" in rapport, rapport)
-    check("sain : anomalies comptees (hors echelle=1, sans votant=1, orphelin=2, sans lien=1, vote inconnu=1)",
-          "hors echelle=1" in rapport and "sans votant=1" in rapport and "orphelin=2" in rapport
-          and "sans lien=1" in rapport and "vote inconnu=1" in rapport, rapport)
+    check("sain : anomalies comptees (hors echelle=1, sans valeur=0, sans votant=1, orphelin=2, sans lien=1,"
+          " vote inconnu=1)",
+          "hors echelle=1" in rapport and "sans valeur=0" in rapport and "sans votant=1" in rapport
+          and "orphelin=2" in rapport and "sans lien=1" in rapport and "vote inconnu=1" in rapport, rapport)
     check("sain : lignes pour=15, contre=1 et entite supprimee / News / valeur dimensionnee ecartees",
           "pour=15, contre=1" in rapport
           and all(l.get("proposal_id") != "11111111-1111-4111-8111-000000000007" for l in lignes)
@@ -1005,6 +1086,52 @@ def self_test():
           [valeur_echelle(r["value"]) for r in lus] == [None, VOTE_POUR, VOTE_POUR]
           and all(isinstance(r["value"], decimal.Decimal) for r in lus[:2]),
           [repr(r["value"]) for r in lus])
+
+    # --- P24-144 : un bulletin sans valeur de vote est un ecart nomme
+    vals_sans_valeur = [r for r in sets["values"]
+                        if not (str(r.get("entity_id")) == "102"
+                                and r.get("attribute_name") == CHAMP_VALEUR_VOTE)]
+    lignes_sv, rapport_sv = preparer_export(sets["types"], sets["attributes"], vals_sans_valeur,
+                                             sets["relationships"])
+    check("ecart : un bulletin sans sa ligne Value (bob sur P1) est un ecart nomme, comme un bulletin sans votant"
+          " — « sans valeur=1 » et sa ligne ECART ; il ne compte ni pour ni contre (P1 : 5 -> 4) et reste distinct"
+          " de « hors echelle » (1)",
+          "hors echelle=1, sans valeur=1, sans votant=1" in rapport_sv
+          and "  ECART Vote : 1 bulletin(s) sans valeur (attribut Value vide ou absent dans values.jsonl)"
+          in rapport_sv.splitlines()
+          and "  ecarts : 5 (" in rapport_sv and lignes_sv[0]["votes"] == 4,
+          rapport_sv.splitlines()[:8])
+
+    # --- P24-144 : une entree mal formee est un REFUS nomme, jamais une trace Python
+    def lire_entree(path):
+        """« LU » si l'entree est lue, « Refusal: message » si elle est refusee, sinon le nom de
+        l'exception qui s'est echappee (une trace Python n'est pas un refus)."""
+        try:
+            read_jsonl(path)
+            return "LU"
+        except Exception as exc:
+            return "%s: %s" % (type(exc).__name__, exc)
+
+    with tempfile.TemporaryDirectory() as td_ent:
+        sain = b'{"entity_id": 9, "value": "1"}\n'
+        p_ent = pathlib.Path(td_ent) / "v.jsonl"
+        p_ent.write_bytes(b"\xef\xbb\xbf" + sain)
+        vu = lire_entree(p_ent)
+        check("entree : un BOM UTF-8 est tolere — le rowset se lit (il l'etait deja avant P24-144)",
+              vu == "LU", vu)
+        p_ent.write_bytes(b"\xff\xfe" + sain.replace(b"\n", b"\r\n").decode("utf-8").encode("utf-16-le"))
+        vu = lire_entree(p_ent)
+        check("entree : un rowset en UTF-16 LE (Out-File et > sous PowerShell 5.1) -> Refus qui nomme l'encodage",
+              vu.startswith("Refusal:") and "UTF-16 LE" in vu, vu)
+        p_ent.write_bytes(sain + b'{"entity_id": 10, "value": "\xe9"}\n')
+        vu = lire_entree(p_ent)
+        check("entree : un octet hors UTF-8 -> Refus qui le nomme (aucune trace Python)",
+              vu.startswith("Refusal:") and "octet hors UTF-8" in vu, vu)
+        p_ent.write_bytes(sain + b'["alice", "bob"]\n')
+        vu = lire_entree(p_ent)
+        check("entree : une ligne qui est une liste -> Refus qui pointe la ligne 2, dit la nature vue et ne"
+              " recopie PAS son contenu",
+              vu.startswith("Refusal:") and ":2 :" in vu and "une liste" in vu and "alice" not in vu, vu)
 
     # --- revue du 20/12 sur #2649 (P3-2) : clef du votant normalisee
     graphies = ["Élise", "Élise", "ÉLISE", " élise ", "élise "]
@@ -1189,6 +1316,29 @@ def self_test():
               rc == 2 and err.startswith("REFUS: ") and "JSON invalide" in err
               and ":%d :" % (len(sets["values"]) + 1) in err and not jamais_invalide.exists(), (rc, err.strip()[:160]))
 
+        # --- P24-144 : sans --out, le fichier va dans --dir ; un rowset UTF-16 est un refus nomme
+        defaut_dir = tdir / "defaut"
+        defaut_dir.mkdir()
+        ecrire_sets(defaut_dir, sets)
+        ailleurs = tdir / "ailleurs"
+        ailleurs.mkdir()
+        attendu = defaut_dir / "propositions.jsonl"
+        rc, out, err = run_cli("export", "--dir", str(defaut_dir), cwd=str(ailleurs))
+        check("CLI export sans --out, lance d'un autre repertoire : code 0, le fichier est DANS --dir"
+              " (propositions.jsonl), le repertoire courant reste vide, et le rapport en donne le chemin",
+              rc == 0 and attendu.is_file() and not list(ailleurs.iterdir())
+              and ("ecrit : %s (3 ligne(s))" % attendu) in out, (rc, out[-200:], err.strip()[:200]))
+        utf16_dir = tdir / "utf16"
+        utf16_dir.mkdir()
+        ecrire_sets(utf16_dir, sets)
+        brut16 = (utf16_dir / "values.jsonl").read_bytes().decode("utf-8")
+        (utf16_dir / "values.jsonl").write_bytes(b"\xff\xfe" + brut16.replace("\n", "\r\n").encode("utf-16-le"))
+        rc, out, err = run_cli("export", "--dir", str(utf16_dir), "--out", str(utf16_dir / "p.jsonl"))
+        check("CLI export avec un rowset en UTF-16 (Out-File et > sous PowerShell 5.1) : code 2, REFUS qui nomme"
+              " l'encodage, aucune trace Python, rien d'ecrit",
+              rc == 2 and err.startswith("REFUS: ") and "UTF-16 LE" in err and "Traceback" not in err
+              and not (utf16_dir / "p.jsonl").exists(), (rc, err.strip()[:200]))
+
     failed = [c for c in checks if not c[1]]
     for label, ok, detail in checks:
         print("%s %s%s" % ("[OK]  " if ok else "[ROUGE]", label,
@@ -1213,7 +1363,7 @@ def main(argv=None):
     p_sql.add_argument("--attributes-json")
     p_exp = sub.add_parser("export", help="ecrire propositions.jsonl depuis les rowset JSONL")
     p_exp.add_argument("--dir", required=True)
-    p_exp.add_argument("--out", default="propositions.jsonl")
+    p_exp.add_argument("--out", help="chemin du fichier a ecrire ; par defaut, propositions.jsonl DANS --dir")
     args = ap.parse_args(argv)
 
     if args.self_test:
@@ -1267,7 +1417,7 @@ def main(argv=None):
             print("ERREUR : %s" % exc, file=sys.stderr)
             return 1
         print(rapport)
-        print("  ecrit : %s (%d ligne(s))" % (args.out, len(lignes)))
+        print("  ecrit : %s (%d ligne(s))" % (chemin_sortie(args.dir, args.out), len(lignes)))
         return 0
 
     ap.print_help()

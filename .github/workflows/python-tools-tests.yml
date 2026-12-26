@@ -1468,8 +1468,9 @@ jobs:
         # Banc hors ligne de tools/2579-releve-propositions-votes.py (#2579, T4 du plan P24-114) : std-lib seule, aucune base reelle, aucun reseau. Le jeu fictif est une base SQLite en memoire, jouee par les requetes TELLES QUE l outil les imprime (porte des colonnes et garde des instructions P23-69 traversees).
         # Chaque verification est jouee sur l outil sain (VERT attendu) puis sur une version mutee de la ligne qu elle regarde (ROUGE attendu) : un mutant qui SURVIT est NOMME (ligne FAIL mutant ... : SURVIT a ...) et met le banc a 1. Un mutant n est credite tue que par une verification verte sur l outil sain.
         # Bout a bout (Fini quand 2 et 3 de #2579) : jeu fictif, puis export, puis tools/2457-p24-78-proposition-pr.py en essai a blanc sur les CSV reels du depot (sortie 0, empreintes des 4 CSV inchangees), puis load_proposals et plan sur le fichier produit.
-        # Commande de la fiche docs/dnn/2457-2579-releve-propositions-votes-2026-12-20.md : -X utf8 (sortie en UTF-8 quel que soit l hote), -I (mode isole). Mesure Windows du 20/12 (Python 3.13.16) : BANC: 45/45 assertions OK, 6 verifications, mutants tues 37/37, non distinguables sur cet hote : 0 ; BOUT A BOUT: PASS.
-        # Mesure Linux du 20/12 (Ubuntu 24.04 sous WSL, Python 3.12.3) : meme ligne. Aucun mutant de ce banc ne depend de l hote (les deux mutants de fin de ligne portent sur l APPEL d ouverture du fichier de sortie, pas sur os.linesep) : la ligne de bilan porte donc 0 non distinguable, et le pas suivant l EXIGE.
+        # Commande de la fiche docs/dnn/2457-2579-releve-propositions-votes-2026-12-20.md : -X utf8 (sortie en UTF-8 quel que soit l hote), -I (mode isole). Mesure Windows du 26/12 (Python 3.13.16) : BANC: 140/140 assertions OK, 17 verifications, mutants tues 120/120, non distinguables sur cet hote : 0 ; BOUT A BOUT: PASS.
+        # Mesure Linux du 26/12 (Ubuntu 24.04 sous WSL, Python 3.12.3) : meme ligne, 120/120 tues. Mesure du 26/12 sous CPython 3.14.4, la version du runner (paquet embarque de python.org, sous Windows) : meme ligne, 120/120 tues, les trois pas a 0. Aucun mutant de ce banc ne depend de l hote (les deux mutants de fin de ligne portent sur l APPEL d ouverture du fichier de sortie, pas sur os.linesep ; aucun chemin de machine n est ecrit en dur dans le banc, tout part de __file__) : la ligne de bilan porte donc 0 non distinguable, et le pas suivant l EXIGE.
+        # Les temoins non plus ne dependent pas de l interpreteur, sur les trois versions mesurees (3.12.3, 3.13.16, 3.14.4). Un seul texte lu par une assertion du banc vient de la bibliotheque standard au lieu de l outil : le refus d argparse sur un choix hors liste (c_emission). Il l exige SANS les guillemets des choix : CPython 3.14.4 ne les ecrit pas (mesure ; gh-117766, puis gh-130750, restaure le 4 mai 2026), 3.12.3 et 3.13.16 les ecrivent (mesure). Jusqu au 26/12 elle exigeait la forme avec guillemets, et rougissait sur l outil sain sous le Python du runner : 135/136, 116/120, ce pas en echec, les pas 2 et 3 non joues.
         run: |
           python --version
           python -X utf8 -I tools/test_2579-releve-propositions-votes.py > banc.log 2>&1 && rc=0 || rc=$?
@@ -1479,7 +1480,7 @@ jobs:
       - name: Releve bench summary, pinned (#2579, T4)
         # Ce pas lit le BILAN du banc, jamais un compte recopie par le banc :
         #   - la ligne existe et a la forme attendue, tous les couples joues sont OK, le bout a bout est PASS, aucune ligne FAIL ni INFO (le code 0 du pas precedent le dit ; ici il est NOMME) ;
-        #   - PLANCHERS, pas de comptes : au moins 6 verifications, au moins 37 mutants declares dont 37 tues. Un mutant ou une verification AJOUTE au banc ne rougit pas ce job ; un banc qui s effondre, si ;
+        #   - PLANCHERS, pas de comptes : au moins 17 verifications, au moins 120 mutants declares dont 120 tues. Un mutant ou une verification AJOUTE au banc ne rougit pas ce job ; un banc qui s effondre, si ;
         #   - EXACTEMENT 0 non distinguable : la voie d un vert silencieux n existe pas dans ce banc, le pas ne l ouvre pas.
         shell: bash
         run: |
@@ -1488,11 +1489,11 @@ jobs:
           test -n "$ligne"
           re='^BANC: ([0-9]+)/([0-9]+) assertions OK [|] ([0-9]+) verifications [|] mutants tues ([0-9]+)/([0-9]+) [|] non distinguables sur cet hote : ([0-9]+)$'
           [[ "$ligne" =~ $re ]] || { echo "FORME INATTENDUE du bilan"; exit 1; }
-          echo "couples OK ${BASH_REMATCH[1]}/${BASH_REMATCH[2]} | verifications ${BASH_REMATCH[3]} (plancher 6) | mutants declares ${BASH_REMATCH[5]} (plancher 37), tues ${BASH_REMATCH[4]} (plancher 37) | non distinguables ${BASH_REMATCH[6]} (exactement 0)"
+          echo "couples OK ${BASH_REMATCH[1]}/${BASH_REMATCH[2]} | verifications ${BASH_REMATCH[3]} (plancher 17) | mutants declares ${BASH_REMATCH[5]} (plancher 120), tues ${BASH_REMATCH[4]} (plancher 120) | non distinguables ${BASH_REMATCH[6]} (exactement 0)"
           test "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}"
-          test "${BASH_REMATCH[3]}" -ge 6
-          test "${BASH_REMATCH[5]}" -ge 37
-          test "${BASH_REMATCH[4]}" -ge 37
+          test "${BASH_REMATCH[3]}" -ge 17
+          test "${BASH_REMATCH[5]}" -ge 120
+          test "${BASH_REMATCH[4]}" -ge 120
           test "${BASH_REMATCH[6]}" -eq 0
           grep -q '^BOUT A BOUT: PASS' banc.log
           test "$(grep -c '^FAIL ' banc.log)" -eq 0
