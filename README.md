@@ -171,7 +171,7 @@ Every PDF and archive of the release exists in 8 languages. The language is at t
 | **use the mind maps** (SVG) | `Argumentum_MindMaps_<language>.zip` |
 | **use the ontologies** (OWL, French and English) | [`docs/ontology/`](docs/ontology/) in this repository |
 
-All PDFs use print colours (CMYK). `manifest-v2.0.0.md`, in the release, lists the SHA-256 of every file. It lists each PDF as `<language>/<name>` and writes `Print&Play` where the file name has `Print.Play`: `en/TarotCards_Print&Play_A4` is `Argumentum_TarotCards_Print.Play_A4_en.pdf`.
+All PDFs use print colours (CMYK). `manifest-v2.0.0.md`, in the release, lists the SHA-256 of every file. It lists each PDF as `<language>/<name>` and writes `Print&Play` where the file name has `Print.Play`: `en/TarotCards_Print&Play_A4` is `Argumentum_TarotCards_Print.Play_A4_en.pdf`. A manifest written since #2724 by [`docs/release-dossier/package-v2.0.0.ps1`](docs/release-dossier/package-v2.0.0.ps1) names each PDF as the release does: `en/TarotCards_Print.Play_A4`.
 
 ### Printing instructions (Print & Play)
 

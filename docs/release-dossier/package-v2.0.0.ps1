@@ -9,8 +9,20 @@
     size and (optionally) sha256 per file, and emits manifest-v2.0.0.md (provenance, explicit A0
     section, langue x type inventory, fingerprints).
 
-    A freshness attestation is MANDATORY (-Freshness final|stale): the script refuses to run without
-    it, so a manifest titled v2.0.0 can never be produced without an explicit freshness statement.
+    File names: the 10 types are spelled as the published files are. GitHub rewrites '&' to '.' in an
+    asset name, so a type such as TarotCards_Print&Play_A4 on disk is TarotCards_Print.Play_A4 in a
+    release. Each of the 4 Print & Play types is looked up under both spellings; a document present
+    under BOTH fails the run (AMBIGUOUS), like a missing or an unexpected one, so the bundle still
+    holds exactly 80 PDFs. The manifest names every file by its published name (Print.Play).
+
+    -NamesFile <path> plays the same check on a LIST of names, one per line, as a release lists its
+    assets (Argumentum_<type>_<lang>.pdf, with or without a <lang>/ prefix): no bundle is read, no
+    manifest is written and -Freshness is not required. A line that does not end in .pdf (an archive,
+    the manifest itself) is not a bundle PDF: it is counted apart and ignored.
+
+    A freshness attestation is MANDATORY for a bundle run (-Freshness final|stale): the script refuses
+    to run without it, so a manifest titled v2.0.0 can never be produced without an explicit freshness
+    statement.
     -Freshness stale marks the manifest NON FINAL / STALE with a staleness section (-StaleNote
     documents the delta; a generic default note is used otherwise). -Freshness final is the
     operator's attestation that the bundle is the final release material (normal manifest).
@@ -19,8 +31,9 @@
     -ManifestPath. The manifest is written UTF-8 without BOM.
 
 .PARAMETER Freshness
-    Mandatory freshness attestation. 'stale' = bundle known non-final (manifest titled NON FINAL /
-    STALE + staleness section). 'final' = operator attests this is the final release bundle.
+    Mandatory for a bundle run (not asked with -NamesFile). 'stale' = bundle known non-final (manifest
+    titled NON FINAL / STALE + staleness section). 'final' = operator attests this is the final
+    release bundle.
 
 .PARAMETER BundleDir
     Root of the bundle to inventory. Default: the 06/09 run E bundle on the Drive mount (known
@@ -40,6 +53,14 @@
 .PARAMETER BaseCommit
     Provenance commit that generated the bundle (default 2a2e7b32 = run E base).
 
+.PARAMETER NamesFile
+    Dry run on a list: text file of file names, one per line (blank lines and lines starting with
+    '#' are ignored). No bundle is read, no manifest is written.
+
+.EXAMPLE
+    .\package-v2.0.0.ps1 -NamesFile v2.0.0-assets.txt
+    # dry run on the asset list of a release: published names, Print.Play
+
 .EXAMPLE
     .\package-v2.0.0.ps1 -Freshness stale -SkipHashes
     # fast size-only inventory of the historical (run E) bundle - manifest marked NON FINAL / STALE
@@ -50,42 +71,108 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
     [ValidateSet('final', 'stale')]
     [string]$Freshness,
     [string]$BundleDir   = "G:\Mon Drive\Argumentum\review-v2.0.0-regen-20260906",
     [string]$ManifestPath = "",
     [switch]$SkipHashes  = $false,
     [string]$StaleNote   = "",
-    [string]$BaseCommit  = "2a2e7b32"
+    [string]$BaseCommit  = "2a2e7b32",
+    [string]$NamesFile   = ""
 )
 
 $ErrorActionPreference = 'Stop'
 $langs = @('ar','en','es','fa','fr','pt','ru','zh')
+# The 10 types under the real (published) name of their file. GitHub rewrites '&' to '.' in an
+# asset name: the Print & Play PDFs are Print&Play in a bundle on disk, Print.Play in a release.
 $types = @(
     'TarotCards',
     'TarotCards_Virtues',
     'PokerCards',
-    'TarotCards_Print&Play_A4',
-    'TarotCards_Print&Play_Light_A4',
-    'PokerCards_Print&Play_A4',
-    'PokerCards_Print&Play_Light_A4',
+    'TarotCards_Print.Play_A4',
+    'TarotCards_Print.Play_Light_A4',
+    'PokerCards_Print.Play_A4',
+    'PokerCards_Print.Play_Light_A4',
     'Fallacies_Web_A0',
     'Fallacies_Web_A4',
     'Fallacies_Web_Thumbnails_A4'
 )
+$manifestName = 'manifest-v2.0.0.md'
 
+# Every spelling a type's file can carry: the published name, and before upload the same name
+# with '&' where the published one has '.'.
+function Get-Spellings([string]$t) {
+    if ($t.Contains('Print.Play')) { return @($t, $t.Replace('Print.Play', 'Print&Play')) }
+    return @($t)
+}
+
+$expected = $langs.Count * $types.Count
+# flat file name -> "<lang>/<type>", under both spellings (PowerShell hashtable keys ignore case)
+$expectedFlat = @{}
+foreach ($l in $langs) {
+    foreach ($t in $types) {
+        foreach ($s in (Get-Spellings $t)) { $expectedFlat["Argumentum_$s`_$l.pdf"] = "$l/$t" }
+    }
+}
+
+# ---- dry run on a list of names: no bundle read, no manifest written, no -Freshness asked ----
+if ($NamesFile) {
+    if (-not (Test-Path -LiteralPath $NamesFile)) {
+        Write-Host "[package-v2.0.0] NamesFile not found: $NamesFile"; exit 2
+    }
+    $lines = @(Get-Content -LiteralPath $NamesFile | ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -and -not $_.StartsWith('#') } | ForEach-Object { $_ -replace '\\', '/' })
+    $pdfNames = @($lines | Where-Object { $_ -match '\.pdf$' })
+    $other = $lines.Count - $pdfNames.Count
+    $present = @{}
+    $unexpected = @()
+    $ambiguous = @()
+    foreach ($n in $pdfNames) {
+        $flat = $n -replace '^[^/]+/', ''
+        $dir = if ($flat -ne $n) { $n.Substring(0, $n.Length - $flat.Length).TrimEnd('/') } else { '' }
+        if (-not $expectedFlat.ContainsKey($flat)) { $unexpected += $n; continue }
+        $key = $expectedFlat[$flat]
+        if ($dir -and $dir -ne ($key -split '/')[0]) { $unexpected += $n; continue }
+        if ($present.ContainsKey($key)) { $ambiguous += "$key ($($present[$key]) and $flat)" }
+        else { $present[$key] = $flat }
+    }
+    $missing = @()
+    foreach ($l in $langs) {
+        foreach ($t in $types) { if (-not $present.ContainsKey("$l/$t")) { $missing += "$l/$t" } }
+    }
+    Write-Host "[package-v2.0.0] names: $($lines.Count) read, $($pdfNames.Count) pdf, $other other (not bundle PDFs)"
+    Write-Host "[package-v2.0.0] files: $($present.Count) / $expected (pdf in list: $($pdfNames.Count))"
+    if ($missing.Count -gt 0 -or $unexpected.Count -gt 0 -or $ambiguous.Count -gt 0) {
+        if ($missing.Count -gt 0)    { Write-Host "[package-v2.0.0] MISSING $($missing.Count): $($missing -join ', ')" }
+        if ($ambiguous.Count -gt 0)  { Write-Host "[package-v2.0.0] AMBIGUOUS $($ambiguous.Count): $($ambiguous -join ', ')" }
+        if ($unexpected.Count -gt 0) { Write-Host "[package-v2.0.0] UNEXPECTED $($unexpected.Count): $($unexpected -join ', ')" }
+        exit 1
+    }
+    exit 0
+}
+
+# a bundle run needs the freshness attestation: no manifest without it
+if (-not $Freshness) {
+    Write-Host "[package-v2.0.0] -Freshness final|stale is required (or -NamesFile, for a dry run on a list)"
+    exit 2
+}
 if (-not (Test-Path $BundleDir)) { Write-Error "BundleDir not found: $BundleDir"; exit 2 }
-if (-not $ManifestPath) { $ManifestPath = Join-Path $BundleDir 'manifest-v2.0.0.md' }
+if (-not $ManifestPath) { $ManifestPath = Join-Path $BundleDir $manifestName }
 
 $missing = @()
+$ambiguous = @()
 $inventory = [ordered]@{}
 foreach ($l in $langs) {
     $langDir = Join-Path $BundleDir $l
     if (-not (Test-Path $langDir)) { $missing += "dir $l"; continue }
     foreach ($t in $types) {
-        $file = Join-Path $langDir "Argumentum_$t`_$l.pdf"
-        if (-not (Test-Path $file)) { $missing += "$l/$t"; continue }
+        # the spellings of this document that are on disk: exactly one is expected
+        $hits = @(foreach ($s in (Get-Spellings $t)) {
+            if (Test-Path (Join-Path $langDir "Argumentum_$s`_$l.pdf")) { $s }
+        })
+        if ($hits.Count -eq 0) { $missing += "$l/$t"; continue }
+        if ($hits.Count -gt 1) { $ambiguous += "$l/$t ($($hits -join ' and '))"; continue }
+        $file = Join-Path $langDir "Argumentum_$($hits[0])`_$l.pdf"
         $f = Get-Item $file
         $hash = 'n/a'
         if (-not $SkipHashes) { $hash = (Get-FileHash $file -Algorithm SHA256).Hash }
@@ -93,20 +180,24 @@ foreach ($l in $langs) {
     }
 }
 
-# exact set: unexpected PDFs fail the run just like missing ones
+# exact set: unexpected PDFs fail the run just like missing ones; both spellings of a type are expected
 $rootLen = (Get-Item $BundleDir).FullName.Length
 $foundRel = @(Get-ChildItem -Path $BundleDir -Recurse -Filter *.pdf | ForEach-Object {
     ($_.FullName.Substring($rootLen) -replace '^[\\/]+', '') -replace '\\', '/'
 })
 $expectedRel = @()
-foreach ($l in $langs) { foreach ($t in $types) { $expectedRel += "$l/Argumentum_$t`_$l.pdf" } }
+foreach ($l in $langs) {
+    foreach ($t in $types) {
+        foreach ($s in (Get-Spellings $t)) { $expectedRel += "$l/Argumentum_$s`_$l.pdf" }
+    }
+}
 $unexpected = @($foundRel | Where-Object { $expectedRel -notcontains $_ })
 
-$expected = $langs.Count * $types.Count
 $found = $inventory.Count
 Write-Host "[package-v2.0.0] files: $found / $expected (pdf on disk: $($foundRel.Count))"
-if ($missing.Count -gt 0 -or $unexpected.Count -gt 0) {
+if ($missing.Count -gt 0 -or $unexpected.Count -gt 0 -or $ambiguous.Count -gt 0) {
     if ($missing.Count -gt 0)    { Write-Host "[package-v2.0.0] MISSING $($missing.Count): $($missing -join ', ')" }
+    if ($ambiguous.Count -gt 0)  { Write-Host "[package-v2.0.0] AMBIGUOUS $($ambiguous.Count): $($ambiguous -join ', ')" }
     if ($unexpected.Count -gt 0) { Write-Host "[package-v2.0.0] UNEXPECTED $($unexpected.Count): $($unexpected -join ', ')" }
     exit 1
 }
