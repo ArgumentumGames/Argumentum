@@ -36,6 +36,21 @@ Cards/Rules/*Cards.csv -text
 Cards/Rules/*Play.csv -text
 Cards/Scenarii/*Cards.csv -text
 
+# The 4 DNN 2sxc export XMLs are byte-exact artefacts too: the pipeline writes
+# them with XmlSerializer, whose XmlWriterSettings default NewLineChars is CRLF
+# on every platform, and the committed blobs are CRLF (measured 2026-12-25 on
+# master 6493571b: 101486 CR in the Fallacies export, 3101 / 13858 / 16050 in
+# the Rules / Scenarii / Virtues ones; blob and working tree identical).
+# `-text` tells git never to convert them. Without it, a `git add` on a
+# core.autocrlf=true machine normalizes every CRLF to LF and the diff of a
+# regenerated export becomes the size of the file (6 214 504 o for Fallacies)
+# instead of the rows that actually changed - the defect the 5 CSVs above had.
+# Pinned BOTH WAYS by tools/test_dataset-byte-contract.py: each of the 4 files
+# is `-text`, and no other tracked XML of that folder is - the folder carries a
+# 5th tracked XML (`2sxc Fallacy  Data 20210212131131.xml`), which is not an
+# export. `-text` PREVENTS a conversion, it does not REPAIR one.
+Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/2sxcContentExport_Argumentum_*.xml -text
+
 # The 2shine skin twins and the auth-provider Login twins are resx files the
 # repo carries with LF-only blobs. The visible-residual langpack guard
 # (DnnVisibleResidualLangpackGuardTests, #457 P24-01) asserts byte-level
