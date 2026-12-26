@@ -19,8 +19,9 @@ cette fiche sont ceux du 26/12, sauf mention « le 20/12 » ou « à l'ouverture
   - `export` relit les rowsets enregistrés par cet opérateur et écrit `propositions.jsonl`, une ligne
     par proposition, au format d'entrée de P24-78.
   - `--self-test` : 60 contrôles nommés sur un jeu fictif (53 le 20/12 ; 42 à l'ouverture).
-- `tools/test_2579-releve-propositions-votes.py` (1 295 lignes, sha256 du blob `1ed3ffc3…61ea` ; 636 lignes et
-  `f42675c3…e81e` le 20/12 ; 471 lignes et `eb703e7e…bf33a` à l'ouverture) : le banc — 17 vérifications,
+- `tools/test_2579-releve-propositions-votes.py` (1 299 lignes, sha256 du blob `4dd2338c…e4d4e8` ; 1 295 lignes et
+  `1ed3ffc3…61ea` à la première tête de la PR, le 26/12 ; 636 lignes et `f42675c3…e81e` le 20/12 ; 471 lignes et
+  `eb703e7e…bf33a` à l'ouverture) : le banc — 17 vérifications,
   120 mutants, un bout à bout sur les CSV réels du dépôt (8 et 52 le 20/12 ; 6 et 37 à l'ouverture).
   Neuf vérifications et 68 mutants ont été ajoutés le 26/12 : le banc ne regardait pas la moitié de ce
   que l'outil protège (section de fin).
@@ -210,6 +211,12 @@ mutant antérieur au 26/12 n'a changé de liaison.
 | Autotest de l'outil | mesuré | `AUTOTEST: PASS (60 controles, 0 rouges)`, sortie 0 (Windows, Python 3.13.16, le 26/12) — 53 contrôles le 20/12, 42 à l'ouverture de la PR | `python -I -X utf8 tools/2579-releve-propositions-votes.py --self-test` |
 | Banc, hôte Windows | mesuré | `BANC: 140/140 assertions OK, 17 verifications, mutants tues 120/120, non distinguables sur cet hote : 0` ; `BOUT A BOUT: PASS` ; sortie 0 (Git Bash, Python 3.13.16, le 26/12) | `python -I -X utf8 tools/test_2579-releve-propositions-votes.py` |
 | Banc, hôte Linux | mesuré | ligne de bilan identique, sortie 0 (Ubuntu 24.04.3 LTS sous WSL, Python 3.12.3, le 26/12 ; dans ce WSL, `python` n'existe pas — le rejeu passe par une enveloppe vers `python3`) | idem, via les trois pas du job (ci-dessous) |
+| Banc, le Python du runner (CPython 3.14.4), **avant** la correction de `emission` | mesuré | `FAIL emission : AssertionError : usage: test_2579-releve-propositions-votes.py sql [-h] …` ; `BANC: 135/136 assertions OK, 17 verifications, mutants tues 116/120, non distinguables sur cet hote : 0` ; 4 mutants `NON CONCLUANT` (`dialect-sans-choices`, `emit-sans-garde-instructions`, `requete-inconnue-off`, `sql-sans-args-off`) ; `BOUT A BOUT: PASS` ; sortie 1 (le 26/12, paquet embarqué de python.org sous Windows, sur la tête `2362b610`) — les comptes du job `160460943260` de la CI, rouge sur cette tête | `python -X utf8 -I tools/test_2579-releve-propositions-votes.py` |
+| Banc, le Python du runner (3.14.4), **après** la correction | mesuré | `BANC: 140/140 assertions OK, 17 verifications, mutants tues 120/120, non distinguables sur cet hote : 0` ; `PASS emission` ; `BOUT A BOUT: PASS` ; sortie 0 ; les trois pas du job, rejoués tels quels sous ce Python : 0, 0, 0 | idem, puis les trois pas du job (ci-dessous) |
+| Refus d'argparse sur un choix hors liste, selon l'interpréteur | mesuré ; lu pour la cause | CPython 3.14.4 : `argument --dialect: invalid choice: 'oracle' (choose from tsql, sqlite)` ; CPython 3.13.16 et CPython 3.12.3 (Ubuntu sous WSL) : `argument --dialect: invalid choice: 'oracle' (choose from 'tsql', 'sqlite')` ; sortie 2 des trois fois. Rapporté par la contre-revue web2 (26/12, Python 3.14.7) : `PASS emission` sur le banc d'avant, qui exigeait les guillemets — 3.14.7 les écrit. Lu sur python/cpython : la PR `python/cpython#144983`, « Restore quoting of choices in argparse error messages », mergée sur `main` le 4 mai 2026 (`gh-130750`) ; elle dit que le retrait venait d'un `str()` au lieu de `repr()` sur les choix (`gh-117766`), et ses backports `python/cpython#149385` ([3.14]) et `python/cpython#149386` ([3.13]) sont mergés ; la version de sortie qui porte le correctif n'est dite sur aucune des deux pages | sonde hors du dépôt : un seul argument à `choices`, même source sous les trois interpréteurs ; pages de l'issue `python/cpython#130750` et de cette PR |
+| L'assertion corrigée de `emission` distingue encore (le 26/12) | mesuré | 5 mutants de session de l'outil, tous en sortie 2 avec une stdout vide (refus muet ; refus sans les choix ; choix inversés ; choix incomplets ; valeur refusée changée) : 5 rouges sur le banc corrigé, chacun à la ligne 655 de l'assertion ; 5 rouges sur le banc d'avant, ligne 652 ; 5 **verts** quand cette assertion est retirée — sous 3.12.3, 3.13.16 et 3.14.4. Sous 3.14.4, le banc d'avant est rouge sur l'outil sain avant toute sonde : ses 5 sondes n'y sont pas concluantes | sondes hors du dépôt, jouées contre trois bancs (corrigé, d'avant, sans l'assertion) ; sous WSL, le banc d'avant est lu depuis un fichier extrait (le `.git` du worktree porte un chemin Windows) |
+| Témoin d'inversion par assertion de `emission`, après la correction | mesuré | 5 assertions de garde, 5 voient au moins un mutant, aucune sans regard ; `dialect-sans-choices` est vu par deux assertions (le code, ligne 654, puis le message, ligne 655), comme avant ; aucune mort répétée, aucun mutant arrêté hors assertion, aucun non libéré | l'instrument d'inversion par assertion, restreint à `emission`, sur le banc final |
+| Libellés que lisent les assertions du banc | mesuré | 170 `assert` ; 305 chaînes de 2 caractères ou plus, dans l'attente comme dans le message d'échec : 51 ne se trouvent pas dans le source de l'outil (44 distinctes). Lues une à une : **une** vient de la bibliothèque standard (le refus d'argparse, dans `c_emission`) ; 16 sont des messages d'échec du banc ; 34 sont des attentes sans libellé externe — 30 lignes de rapport ou des refus que composent les outils de la lane (31 occurrences, dont deux textes de P24-78 : `changes`, « essai a blanc : aucun fichier modifie »), un mode d'ouverture (`rb`), une valeur de donnée (`alice` et `smith` séparés par une tabulation). La lecture ne voit ni les textes assemblés hors chaîne constante, ni les comportements de la bibliothèque standard (SQLite, JSON, Unicode) : ceux-là ne sont couverts que par les trois versions mesurées | lecture par AST du banc, chaque chaîne cherchée dans le source de l'outil ; même lecture au seuil de 4 caractères : mêmes absentes hors `rb`, et la même seule chaîne de la bibliothèque standard |
 | Les 140 comptes | dérivé | 17 vérifications vertes sur l'outil sain + 123 couples mutant × vérification (120 mutants, trois tués deux fois : `vote-pour`, `vote-contre`, `sortie-creee-avant-lecture`) | lecture du journal du banc |
 | Chaque mutant neuf meurt par l'assertion attendue (le 20/12) | mesuré | 15 mutants joués un à un contre leur vérification liée, cause de mort relevée (ex. `ecart-type-un-sens` par le cas « 1 de trop » ; `json-flottant-arrondi` par la lecture `['1.0', '1.0', '1']` ; `json-invalide-exit-1` par un `SystemExit` hors de `main()`) | rejeu ciblé du banc, sur l'outil muté, relevé dans le journal du cycle |
 | Les 15 mutants neufs contre l'autotest (le 20/12) | mesuré | 15/15 rouges, chacun sur un contrôle nommé — **après** l'ajout d'un contrôle : `json-flottant-arrondi` survivait à l'autotest (aucun contrôle ne lisait un flottant JSON par `read_jsonl`) | `--self-test` sur des copies mutées de l'outil, hors du dépôt |
@@ -217,12 +224,12 @@ mutant antérieur au 26/12 n'a changé de liaison.
 | Les 68 mutants neufs du 26/12 meurent au banc | mesuré | 17/17 vérifications vertes ; 123 couples joués, 123 tués, 0 survivant ; mort par exception : `AssertionError` 122, `Refusal` 1 (`dimension-off` × `export_sain`, un mutant du 20/12) ; ligne source de la mort relevée pour chaque couple | le banc, journal classé hors du dépôt |
 | Les 68 mutants neufs contre l'autotest seul | mesuré | 13/68 rougissent l'autotest (`bom-utf8-refuse`, `ecart-sans-valeur-off`, `gate-relationships-off`, `objet-exige-exit-1`, `objet-exige-off`, `objet-exige-recopie`, `octet-hors-utf8-trace`, `rapport-sans-valeur-off`, `sans-valeur-avec-hors-echelle`, `sans-valeur-compte-off`, `sans-valeur-dans-hors-echelle`, `sql-types-entite-supprimee-off`, `utf16-bom-accepte`) ; les 52 anciens : 45/52 | `--self-test` sur des copies mutées de l'outil, hors du dépôt |
 | Témoin d'inversion **par assertion** (le 26/12) | mesuré | sur les 12 vérifications que l'instrument a reprises : 89 assertions de garde (`export_sain` 22, `refus` 11, `sortie` 8, `colonnes` 3, `filtres_sql` 3, `supprimes` 6, `types` 7, `emission` 5, `entrees` 4, `sans_valeur` 5, `garde_export` 6, `dossier` 9) ; **chacune voit au moins un mutant seule** (« sans regard : [] » partout) ; aucun mutant vu par aucune assertion dans ces 12 vérifications, hors `dimension-off`, qu'un `Refusal` de l'outil arrête avant toute assertion | instrument d'inversion par assertion, hors du dépôt |
-| Les trois pas du job CI, texte extrait du YAML, rejoué sous Git Bash (Windows) puis sous bash Linux (WSL) | mesuré | 3 pas à 0 des deux fois (le 26/12) ; `couples OK 140/140, verifications 17 (plancher 17), mutants declares 120 (plancher 120), tues 120 (plancher 120), non distinguables 0 (exactement 0)` ; contrôle inverse : `FAIL mutant trace-off : SURVIT a export_sain`, un seul survivant, exit 1 | les pas du job `t4-releve-propositions-votes-bench`, tels quels depuis la racine du dépôt — seuls les deux noms de journal (`banc.log`, `rouge.log`) sont réécrits vers `.tmp/` |
+| Les trois pas du job CI, texte extrait du YAML, rejoué sous Git Bash (Windows) puis sous bash Linux (WSL) | mesuré | 3 pas à 0 des deux fois (le 26/12, à la première tête et sur l'arbre corrigé) ; `couples OK 140/140, verifications 17 (plancher 17), mutants declares 120 (plancher 120), tues 120 (plancher 120), non distinguables 0 (exactement 0)` ; contrôle inverse : `FAIL mutant trace-off : SURVIT a export_sain`, un seul survivant, exit 1 | les pas du job `t4-releve-propositions-votes-bench`, tels quels depuis la racine du dépôt — seuls les deux noms de journal (`banc.log`, `rouge.log`) sont réécrits vers `.tmp/` |
 | Bout à bout, propositions exportées | mesuré | 3 (`pk` 0, 1, 2 de `Fallacies`, colonne `text_fr`), 5 « pour » chacune ; P24-78 en essai à blanc : sortie 0, 3 cellules, « essai a blanc : aucun fichier modifie » | journal du banc, ligne `BOUT A BOUT` |
 | Empreintes des 4 CSV du dépôt avant et après l'essai à blanc | mesuré | identiques (sha256, comparées par le banc) | idem |
 | Cellules réelles visées par le jeu fictif | mesuré | `PK` 0 : `Argument fallacieux` (19 car.) ; `PK` 1 : `Insuffisance` (12) ; `PK` 2 : `Argument bâclé` (14) | `python -I -X utf8 tools/2457-p24-78-proposition-pr.py --propositions <fichier> --repo . --min-votes 5` |
 | `plan` de P24-78 sur le fichier produit | mesuré | 1 plan (`Fallacies`), 3 changements, avec et sans les deux champs de trace | idem, puis `plan(load_proposals(f), depot, 5, set())` dans le banc |
-| Contrôle inverse du job (troisième pas) : banc affaibli, la vérification `export_sain` ne regarde plus `proposal_id` | mesuré | `FAIL mutant trace-off : SURVIT a export_sain`, un seul survivant, `BANC: 139/140 … 119/120`, banc affaibli sortie 1, bout à bout reste `PASS` (le 26/12, sous Git Bash et sous WSL ; `61/62 … 51/52` le 20/12 ; `44/45 … 36/37` à l'ouverture) | idem, troisième pas du job |
+| Contrôle inverse du job (troisième pas) : banc affaibli, la vérification `export_sain` ne regarde plus `proposal_id` | mesuré | `FAIL mutant trace-off : SURVIT a export_sain`, un seul survivant, `BANC: 139/140 … 119/120`, banc affaibli sortie 1, bout à bout reste `PASS` (le 26/12, sous Git Bash, sous WSL et sous CPython 3.14.4 ; `61/62 … 51/52` le 20/12 ; `44/45 … 36/37` à l'ouverture) | idem, troisième pas du job |
 | Placement du job et de la ligne d'index | mesuré | `check : VERT` | `python -I tools/458-p24-97-insert.py check docs/dnn/README.md .github/workflows/python-tools-tests.yml` |
 | Contrats du dépôt sur les fichiers touchés (le 26/12) | mesuré | `test_458-p24-97-insert.py` : `Ran 15 tests … OK` ; `458-p24-97-insert.py check …` : `check : VERT` ; `test_docs-index-contract.py` : 10 OK ; `test_agent-docs-contract.py` : 13 OK ; `test_2190-crosslink-integrity.py` : `CONTRAT VERT` | ces cinq commandes, depuis la racine du dépôt |
 | Entrées mal formées, les deux sous-commandes, avant et après le 26/12 | mesuré, même instrument les deux fois | 96 cas (export 60, sql 36), 12 formes, témoin sain compris (BOM UTF-8 ; UTF-16 LE et BE avec BOM ; UTF-16 LE sans BOM ; octet Latin-1 hors UTF-8 ; ligne liste, `null`, chaîne, nombre ; objet fermé puis texte ; fichier vide), 8 témoins sains. Avant : **50 traces Python** (export 29, sql 21), codes de sortie {0 : 27, 1 : 50, 2 : 19}, et `export` sans `--out` lancé d'un autre répertoire écrivait dans le répertoire de travail (21 fois), jamais dans `--dir`. Après : **0 trace**, codes {0 : 27, 2 : 69}, écrit dans `--dir` 60 fois sur 60, dans le répertoire de travail 0 ; entrées laissées intactes 60/60 ; 19 codes 0 hors témoin sain, tous légitimes (BOM UTF-8 ×8 ; `columns.jsonl` mal formé pour `export` ×8 — `export` ne lit pas ce fichier ; fichier vide ×2) | table de cas jouée par la CLI en sous-processus, hors du dépôt |
@@ -244,7 +251,8 @@ dans le tableau. Les `current_value` du jeu fictif sont celles du CSV, et le bou
 - **Aucun mutant de ce banc ne dépend de l'hôte.** Les deux mutants de fin de ligne (`out-crlf`,
   `out-bom`) mutent l'appel d'ouverture du fichier de sortie, pas une lecture de `os.linesep` : ils
   meurent sous Windows et sous Linux. Le pas de bilan du job exige donc exactement 0 non distinguable —
-  un banc qui en déclarerait un jour ne passerait plus sans qu'on le décide.
+  un banc qui en déclarerait un jour ne passerait plus sans qu'on le décide. Les 120 meurent sous les
+  trois interpréteurs mesurés : 3.12.3 sous Linux, 3.13.16 et 3.14.4 sous Windows (section *Mesures*).
 - **Bilan épinglé, planchers et pas comptes** : le deuxième pas du job lit la ligne `BANC:` du journal
   (jamais un compte écrit par le banc), exige sa forme, tous les couples OK, au moins 17 vérifications,
   au moins 120 mutants déclarés dont 120 tués (6 et 37 jusqu'au 26/12), le bout à bout `PASS`, aucune
@@ -252,8 +260,21 @@ dans le tableau. Les `current_value` du jeu fictif sont celles du CSV, et le bou
   Un mutant ou une vérification ajouté au banc ne rougit pas le job ; un banc qui s'effondre, si.
 - **« Non distinguables sur cet hôte : 0 » est un zéro écrit en dur**, depuis l'ouverture : le banc ne
   connaît pas de mutant « non distinguable » et imprime `0` à cette place. Le pas 2 du job le lit et
-  l'exige égal à 0, ce que ce banc ne peut pas manquer. La preuve réelle que le banc ne dépend pas de
-  l'hôte, c'est la même ligne `120/120` sous Windows et sous Linux (section *Mesures*).
+  l'exige égal à 0, ce que ce banc ne peut pas manquer. La preuve que le banc ne dépend ni de l'hôte ni
+  de l'interpréteur **mesurés**, c'est la même ligne `120/120` sous Linux (3.12.3) et sous Windows
+  (3.13.16, 3.14.4) — trois interpréteurs, deux systèmes, et la limite nommée en fin de fiche.
+- **Un témoin dépendait de la version de l'interpréteur** (constat du 26/12, revue de cette PR).
+  `c_emission` exigeait le refus d'argparse mot pour mot, `(choose from 'tsql', 'sqlite')` guillemets
+  compris. CPython 3.14.4 n'écrit pas ces guillemets (mesuré ; le retrait vient d'un `str()` au lieu de
+  `repr()` sur les choix, `gh-117766`, restauré sur `main` le 4 mai 2026 par `gh-130750`), et le
+  runner `ubuntu-latest` porte 3.14.4 : sur l'outil sain, sous ce Python, `FAIL emission`, `135/136`,
+  `116/120`, et les pas 2 et 3 du job non joués. Les deux mesures d'avant (3.12.3, 3.13.16) portaient
+  toutes deux sur des versions qui écrivent ces guillemets : elles ne pouvaient pas le voir, et la
+  conclusion « même ligne sous Windows et sous Linux » ne disait rien du runner. L'assertion exige
+  maintenant ce qu'argparse écrit sur les trois versions mesurées — l'argument, la valeur refusée, la
+  mention des choix, les deux dialectes dans l'ordre — et non les guillemets des choix ; cinq sondes la
+  rougissent encore (section *Mesures*).
+  Le banc ne change ni de comptes ni de mutants : une assertion en remplace une.
 - **Contrôle inverse** (troisième pas) : le banc est joué depuis une copie affaiblie, hors du dépôt —
   source lue sur stdin, sa première ligne fixe `__file__` sur le vrai banc pour que ses chemins
   résolvent vers `tools/` et les CSV réels. La vérification `export_sain` y perd son seul regard sur
@@ -406,6 +427,15 @@ Ce que W2-90 montre, et ce qu'il ne montre pas :
 - **Deux vérifications n'ont pas de témoin d'inversion propre** : `sql` et `rapport_vide`. Le témoin
   par assertion du 26/12 en a repris douze autres ; `echelle`, `ecarts` et `votant` ont eu le leur le
   20/12 ; `export_sain` a celui du job.
+- **Les interpréteurs hors de 3.12.3, 3.13.16 et 3.14.4** ne sont pas mesurés, ni les systèmes hors de
+  Windows et d'Ubuntu. Un seul texte lu par une assertion du banc vient de la bibliothèque standard —
+  le refus d'argparse —, et il est mesuré sur ces trois versions ; la lecture qui l'établit ne voit ni
+  les textes assemblés, ni les comportements de la bibliothèque standard. La fenêtre exacte des
+  versions qui écrivent les choix sans guillemets n'est pas mesurée ici : la contre-revue web2 la
+  donne de 3.14.0 à 3.14.4, correctif dans 3.14.5 et plus (rapporté) ; les pages de `gh-130750` et de
+  la PR `python/cpython#144983`, lues ici, ne nomment aucune version de sortie. À la première tête de
+  la PR, l'assertion n'était mesurée que sur deux versions, et le runner, la troisième, l'a rougie
+  (*Gardes et témoins*).
 
 ## Mise à jour du 26/12 (P24-144)
 
@@ -477,7 +507,22 @@ Le T-SQL passe sur la base servie, et la base ne porte ni proposition ni vote : 
 *Ce que web2 joue*. Une limite en est sortie : 174 entités de l'app 60 portent le type d'une autre
 application, hors relevé par construction.
 
-### 8. Limites nommées
+### 8. Un témoin qui dépendait du Python du runner
+
+La revue de la PR a lu le job rouge sur la première tête (`2362b610`) : `FAIL emission`, et les pas 2
+et 3 non joués. La cause est une assertion de `c_emission` ajoutée par ce grain : elle exigeait les
+guillemets qu'argparse met autour des choix, et CPython 3.14.4 — le Python du runner — ne les écrit
+pas. Les deux mesures du banc (3.12.3, 3.13.16) portaient sur des versions qui les écrivent. Le retrait
+vient d'un `str()` au lieu de `repr()` sur les choix (`gh-117766`) ; la restauration (`gh-130750`, PR
+`python/cpython#144983`) est mergée sur `main` le 4 mai 2026, avec des backports en 3.13 et en 3.14
+(*Mesures*). L'assertion exige maintenant le reste du refus — l'argument, la valeur refusée, la
+mention des choix, les deux dialectes dans l'ordre — et non ces guillemets. Mesuré sous 3.14.4 avant et
+après, sous 3.13.16 et 3.12.3 après (*Mesures*) ; cinq sondes montrent qu'elle distingue encore un
+refus muet, un refus sans les choix, des choix inversés ou incomplets, une autre valeur refusée. Ce
+que disait la fiche a suivi : la preuve que le banc ne dépend pas de l'hôte nomme désormais ses
+interpréteurs, et sa limite est écrite ci-dessous.
+
+### 9. Limites nommées
 
 - Le banc compte un mutant tué dès qu'une vérification lève : `dimension-off` meurt d'un `Refusal`
   de l'outil, sans qu'aucune assertion ne le voie ; dix autres sont vus par une assertion, puis
@@ -499,3 +544,9 @@ application, hors relevé par construction.
   cette lane) : le premier relevé sur une base qui en porte est une découverte à qualifier avant
   toute PR. N'y sont donc pas mesurés : la ligne de bilan `ecarts` sur des données réelles, une
   valeur `Value` réelle, une relation `Vote.Proposal` réelle.
+- **Interpréteurs mesurés : 3.12.3, 3.13.16, 3.14.4 ; systèmes : Windows, Ubuntu.** Toute autre
+  version (3.13.15 et 3.14.7 : rapportés par la contre-revue, non mesurés ici) et tout autre système
+  ne sont pas mesurés. Le Python du
+  runner n'est pas épinglé par le job : il suit `ubuntu-latest`. Une dépendance de libellé nouvelle
+  ne se voit qu'en rejouant sous le Python du runner, sinon à la CI — c'est ainsi que celle de
+  `emission` est apparue (*Gardes et témoins*).
