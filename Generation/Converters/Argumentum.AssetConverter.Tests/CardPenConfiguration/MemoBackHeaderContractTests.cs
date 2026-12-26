@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -41,8 +40,8 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 	/// <c>.argu-lang-xx</c> ne vise que l'enveloppe, dont la police n'arrive à l'accroche que par héritage — et
 	/// l'héritage cède devant toute déclaration de l'élément, donc devant le <c>font-family</c> de
 	/// <c>.header .subtitle</c> ;</item>
-	/// <item><b>la dernière déclaration l'emporte</b> : dans une même règle comme entre deux règles de même
-	/// spécificité, c'est ce qu'applique le navigateur ;</item>
+	/// <item><b>la dernière déclaration l'emporte, à importance égale</b> : dans une même règle comme entre deux
+	/// règles de même spécificité, c'est ce qu'applique le navigateur ;</item>
 	/// <item><b>« ! important » vaut « !important »</b> : l'espace que CSS accepte entre « ! » et le mot
 	/// compte.</item>
 	/// </list>
@@ -50,6 +49,22 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 	/// Limites assumées : le test LIT des règles, il ne calcule pas la cascade — une règle plus spécifique et
 	/// en !important, ajoutée plus bas, reste hors de portée ; il distingue les majuscules (« ALIGN-ITEMS:CENTER »
 	/// rougit à tort) ; il n'accepte pas « -.2em » comme « -0.2em ».
+	///
+	/// P24-170, après la relecture de NanoClaw (#2734, revue 6509744416 : quatre P3) :
+	/// <list type="bullet">
+	/// <item><b>l'accroche porte bien une police</b> : « pas de !important » ne se vérifie que sur une règle qui
+	/// déclare un <c>font-family</c> — sur une règle qui l'a perdu, la lecture rend une chaîne vide, et l'absence
+	/// de « !important » y est vraie sans rien dire ;</item>
+	/// <item><b>la dernière l'emporte à importance égale seulement</b> : <see cref="Declaration"/> prend la
+	/// dernière occurrence sans regarder l'importance. Entre deux règles de même spécificité, « font-family:'A'
+	/// !important » suivie de « font-family:'B' » est lue « 'B' », alors qu'un navigateur applique « 'A' ». Sur
+	/// l'accroche, dont l'assertion est « pas de !important », ce cas verdit : limite, épinglée par
+	/// <see cref="Declaration_reads_the_last_one_at_equal_importance_only"/> ;</item>
+	/// <item><b>les blocs @ conditionnels sont lus à plat</b> : <see cref="Declarations"/> ne distingue pas la
+	/// règle d'un bloc <c>@media</c> d'une règle inconditionnelle, et la dernière occurrence l'emporte. Latent :
+	/// le gabarit du dos ne porte que <c>@import</c> et <c>@font-face</c>. Témoin :
+	/// <see cref="Conditional_at_rules_are_read_flat"/>.</item>
+	/// </list>
 	/// </summary>
 	public class MemoBackHeaderContractTests
 	{
@@ -84,8 +99,9 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 		/// « align-items: center » et « align-items :  center ; » lisent la même chose. La valeur est rendue
 		/// normalisée (« propriété: valeur »), sans le point-virgule final.
 		/// <para><b>La dernière déclaration, pas la première</b> (retouche d'ai-01, c.8070880741) : dans une
-		/// même règle, la dernière l'emporte ; entre deux règles de même spécificité, la dernière aussi. C'est
-		/// ce qu'applique le navigateur.</para>
+		/// même règle, la dernière l'emporte ; entre deux règles de même spécificité, la dernière aussi —
+		/// <b>à importance égale</b>. Une déclaration en !important l'emporte sur une normale quelle que soit sa
+		/// place ; le lecteur ne la regarde pas (P24-170).</para>
 		/// <para><b>L'importance est reconnue avec ou sans l'espace</b> que CSS accepte entre « ! » et
 		/// « important » : « ! important » vaut « !important ».</para>
 		/// </summary>
@@ -97,14 +113,6 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 			var valeur = Regex.Replace(m[m.Count - 1].Groups[1].Value.Trim(), @"\s+", " ");
 			valeur = Regex.Replace(valeur, @"\s*!\s*important", " !important", RegexOptions.IgnoreCase);
 			return propriete + ": " + valeur;
-		}
-
-		/// <summary>La valeur en em d'une déclaration « margin-top: -0.2em ».</summary>
-		private static double Ems(string declaration)
-		{
-			var m = Regex.Match(declaration, @"(-?\d+(?:[.,]\d+)?)em");
-			m.Success.Should().BeTrue("la declaration ne porte pas de valeur en em : " + declaration);
-			return double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
 		}
 
 		[Fact]
@@ -173,7 +181,10 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 				"l'accroche est traduite : sans la police de son écriture, le rendu dépend des polices de la machine.");
 			ecriture.Should().Contain("!important",
 				"la règle de l'accroche (.header .subtitle, deux classes) est plus spécifique que la règle d'écriture (.argu-lang-xx *, une classe) : sans !important, la police de l'accroche s'applique, pas celle de l'écriture.");
-			Declaration(Declarations(css, ".header .subtitle"), "font-family").Should().NotContain("!important",
+			var accroche = Declaration(Declarations(css, ".header .subtitle"), "font-family");
+			accroche.Should().StartWith("font-family:",
+				"la règle de l'accroche déclare la police de marque : sans ce font-family, « pas de !important » ne dirait plus rien.");
+			accroche.Should().NotContain("!important",
 				"entre deux déclarations en !important, la spécificité tranche : la règle de l'accroche l'emporterait sur la règle d'écriture.");
 			var titre = Declaration(Declarations(css, $".argu-lang-{lang} .header .title"), "font-family");
 			titre.Should().NotBeEmpty(
@@ -224,7 +235,40 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 		public void Declaration_reads_the_last_one_and_the_importance_flag(string declarations, string propriete, string attendu)
 		{
 			Declaration(declarations, propriete).Should().Be(attendu,
-				"c'est la dernière déclaration qui s'applique, comme dans un navigateur ; et « ! important », écrit avec une espace, vaut « !important ».");
+				"c'est la dernière déclaration qui s'applique, à importance égale, comme dans un navigateur ; et « ! important », écrit avec une espace, vaut « !important ».");
+		}
+
+		/// <summary>
+		/// P24-170 (P3-4 de NanoClaw) : la dernière déclaration ne l'emporte qu'À IMPORTANCE ÉGALE. <see cref="Declaration"/>
+		/// prend la dernière occurrence sans regarder l'importance : une déclaration importante suivie d'une normale est
+		/// lue normale, alors qu'un navigateur applique l'importante. Ce test épingle la limite ; si le lecteur apprend
+		/// à lire l'importance, c'est ici que la lecture doit changer.
+		/// </summary>
+		[Fact]
+		public void Declaration_reads_the_last_one_at_equal_importance_only()
+		{
+			Declaration("font-family:'A' !important; font-family:'B';", "font-family").Should().Be("font-family: 'B'",
+				"le lecteur prend la dernière occurrence, importance ignorée : un navigateur appliquerait « 'A' ».");
+			Declaration("font-family:'A'; font-family:'B' !important;", "font-family").Should().Be("font-family: 'B' !important",
+				"ici la dernière est aussi l'importante : le lecteur et le navigateur disent la même chose.");
+		}
+
+		/// <summary>
+		/// P24-170 (P3-2 de NanoClaw) : <see cref="Declarations"/> lit les blocs @ À PLAT. La règle d'un bloc
+		/// <c>@media</c> est lue comme une règle inconditionnelle, et la dernière occurrence l'emporte : un gabarit qui
+		/// réservait une marge à l'impression serait jugé sur la marge du bloc. Latent — le gabarit du dos ne porte que
+		/// <c>@import</c> et <c>@font-face</c>. Ce test épingle la limite.
+		/// </summary>
+		[Fact]
+		public void Conditional_at_rules_are_read_flat()
+		{
+			const string bloc = "@media print { .header .subtitle { margin-top: -0.1em; } }";
+			Declaration(Declarations(bloc + " .header .subtitle { margin-top: -0.4em; }", ".header .subtitle"), "margin-top")
+				.Should().Be("margin-top: -0.4em",
+					"la règle du bloc est lue comme les autres ; venue la première, elle cède à la règle commune.");
+			Declaration(Declarations(".header .subtitle { margin-top: -0.4em; } " + bloc, ".header .subtitle"), "margin-top")
+				.Should().Be("margin-top: -0.1em",
+					"la règle du bloc, lue comme inconditionnelle et venue en dernier, écrase la marge commune : c'est la limite.");
 		}
 
 		/// <summary>
@@ -243,8 +287,6 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 				"la règle commune remonte l'accroche de 0.4em vers le titre : c'est à cette valeur que l'écart de l'accroche cursive se lit.");
 			cursive.Should().Be("margin-top: -0.2em",
 				"l'accroche cursive n'est remontée que de 0.2em : à -0.4em, l'écart fixé par #2700 disparaît.");
-			Ems(cursive).Should().BeGreaterThan(Ems(commune),
-				"la marge de l'accroche cursive doit être plus grande (moins négative) que celle de la règle commune.");
 		}
 
 		/// <summary>

@@ -505,17 +505,277 @@ namespace Argumentum.AssetConverter.Tests
 				differences = new List<string> { "comparaison cellule par cellule impossible : " + exception.Message };
 			}
 
+			List<string> nonCell;
+			try
+			{
+				nonCell = NonCellDifferences(regeneratedPath, committedPath);
+			}
+			catch (Exception exception) when (exception is System.Xml.XmlException or ArgumentException or InvalidOperationException)
+			{
+				nonCell = new List<string>();
+			}
+
 			_output.WriteLine($"{taxonomy} : {differences.Count} écart(s) lu(s) entre la régénération et l'export committé");
 			foreach (var difference in differences.Take(5))
 			{
 				_output.WriteLine("   " + difference);
 			}
+			foreach (var difference in nonCell.Take(5))
+			{
+				_output.WriteLine("   " + difference);
+			}
 
-			File.ReadAllBytes(regeneratedPath).Should().Equal(File.ReadAllBytes(committedPath),
+			var regeneratedBytes = File.ReadAllBytes(regeneratedPath);
+			var committedBytes = File.ReadAllBytes(committedPath);
+			var cause = differences.Count > 0
+				? differences[0]
+				: nonCell.Count > 0
+					? "aucune cellule ne diffère, et l'écart n'est pas « hors cellule » : " + nonCell[0]
+					: "aucune cellule ne diffère : " + ByteDifference(regeneratedBytes, committedBytes);
+
+			regeneratedBytes.Should().Equal(committedBytes,
 				"la régénération de {0} doit reproduire l'export committé « {1} » à l'octet — sinon son CSV a changé "
 				+ "sans que l'artefact soit régénéré, ou l'exporteur a dérivé ; {2} écart(s) lu(s), ex. {3}",
-				taxonomy, Path.GetFileName(committedPath), differences.Count,
-				differences.Count == 0 ? "aucun : l'écart est hors cellule (fin de ligne, encodage, texte hors d'un bloc)" : differences[0]);
+				taxonomy, Path.GetFileName(committedPath), differences.Count, cause);
+		}
+
+		/// <summary>
+		/// Clef d'un bloc : culture + Guid. La comparaison cellule par cellule range les blocs dans
+		/// un dictionnaire et n'en garde que le DERNIER d'une clef répétée : ce que la forme du
+		/// fichier porte et qu'un dictionnaire perd est ici compté.
+		/// </summary>
+		private static string BlockKey(XElement entity)
+		{
+			return TaxonomyProbe.Val(entity, "Language") + " " + TaxonomyProbe.Val(entity, "Guid");
+		}
+
+		/// <summary>
+		/// Les écarts que la comparaison CELLULE par cellule ne voit pas, parce qu'ils ne sont pas
+		/// des cellules : un bloc RÉPÉTÉ (la même clef culture+Guid apparaît plusieurs fois), un attribut
+		/// <c>Type</c> CHANGÉ (la comparaison ne lit que les valeurs des éléments enfants), un ORDRE
+		/// DÉRIVÉ (les blocs, ou les champs d'un bloc, ne sont pas dans le même ordre).
+		/// <para>
+		/// Tant que ces trois-là n'étaient pas nommés, l'écart sans cellule-différente était annoncé
+		/// « hors cellule (fin de ligne, encodage, texte hors d'un bloc) » : un apologème qui
+		/// désignait trois causes qu'il ne distinguait pas.
+		/// </para>
+		/// </summary>
+		private static List<string> NonCellDifferences(string regeneratedPath, string committedPath)
+		{
+			static List<XElement> EntitiesOf(string path) => XDocument.Load(path).Root!.Elements("Entity").ToList();
+
+			var regenerated = EntitiesOf(regeneratedPath);
+			var committed = EntitiesOf(committedPath);
+			var findings = new List<string>();
+
+			// 1. Un bloc RÉPÉTÉ.
+			foreach (var side in new[] { ("régénération", regenerated), ("export committé", committed) })
+			{
+				foreach (var group in side.Item2.GroupBy(BlockKey, StringComparer.Ordinal))
+				{
+					if (group.Count() > 1)
+					{
+						findings.Add($"bloc répété : « {group.Key} » apparaît {group.Count()} fois dans l'export {side.Item1}");
+					}
+				}
+			}
+
+			// 2. Un attribut Type CHANGÉ.
+			static Dictionary<string, string> TypesOf(List<XElement> entities) => entities
+				.GroupBy(BlockKey, StringComparer.Ordinal)
+				.ToDictionary(group => group.Key,
+					group => group.Last().Attribute("Type")?.Value ?? string.Empty,
+					StringComparer.Ordinal);
+
+			var regeneratedTypes = TypesOf(regenerated);
+			var committedTypes = TypesOf(committed);
+			foreach (var key in regeneratedTypes.Keys.Intersect(committedTypes.Keys, StringComparer.Ordinal))
+			{
+				if (!string.Equals(regeneratedTypes[key], committedTypes[key], StringComparison.Ordinal))
+				{
+					findings.Add($"Type modifié : bloc « {key} » : Type « {regeneratedTypes[key]} » "
+						+ $"(régénération) → « {committedTypes[key]} » (export committé)");
+				}
+			}
+
+			// 3. Un ORDRE DÉRIVÉ : l'ordre des blocs, puis l'ordre des champs d'un bloc.
+			var regeneratedOrder = regenerated.Select(BlockKey).ToList();
+			var committedOrder = committed.Select(BlockKey).ToList();
+			if (!regeneratedOrder.SequenceEqual(committedOrder, StringComparer.Ordinal))
+			{
+				findings.Add($"ordre dérivé : les blocs ne sont pas dans le même ordre "
+					+ $"(régénération : {Preview(regeneratedOrder)} ; export committé : {Preview(committedOrder)})");
+			}
+
+			static Dictionary<string, List<string>> FieldOrdersOf(List<XElement> entities) => entities
+				.GroupBy(BlockKey, StringComparer.Ordinal)
+				.ToDictionary(group => group.Key,
+					group => group.Last().Elements().Select(element => element.Name.LocalName).ToList(),
+					StringComparer.Ordinal);
+
+			var regeneratedFields = FieldOrdersOf(regenerated);
+			var committedFields = FieldOrdersOf(committed);
+			foreach (var key in regeneratedFields.Keys.Intersect(committedFields.Keys, StringComparer.Ordinal))
+			{
+				if (!regeneratedFields[key].SequenceEqual(committedFields[key], StringComparer.Ordinal))
+				{
+					findings.Add($"ordre dérivé : bloc « {key} » : champs « {string.Join(", ", regeneratedFields[key])} » "
+						+ $"(régénération) → « {string.Join(", ", committedFields[key])} » (export committé)");
+				}
+			}
+
+			return findings;
+		}
+
+		/// <summary>Les trois premiers éléments d'une liste, pour un diagnostic qui reste lisible.</summary>
+		private static string Preview(List<string> values)
+		{
+			var head = string.Join(", ", values.Take(3));
+			return values.Count > 3 ? head + ", …" : head;
+		}
+
+		/// <summary>
+		/// L'écart en octets quand aucune cellule ne diffère : les DEUX longueurs, puis le premier
+		/// octet différent. Un index seul ne dit rien de lui-même ; la longueur et l'octet le placent.
+		/// </summary>
+		private static string ByteDifference(byte[] regenerated, byte[] committed)
+		{
+			var common = Math.Min(regenerated.Length, committed.Length);
+			for (var index = 0; index < common; index++)
+			{
+				if (regenerated[index] != committed[index])
+				{
+					return $"les deux fichiers ont {regenerated.Length} et {committed.Length} octets ; "
+						+ $"le premier octet différent est à l'offset {index} "
+						+ $"(régénération 0x{regenerated[index]:X2}, export committé 0x{committed[index]:X2})";
+				}
+			}
+			return $"les deux fichiers ont {regenerated.Length} et {committed.Length} octets ; "
+				+ $"les {common} premiers octets sont identiques : l'un des deux fichiers est un préfixe de l'autre";
+		}
+
+		/// <summary>Écrit un export de test dans un fichier jetable, sans BOM.</summary>
+		private static string WriteTempExport(string content)
+		{
+			var path = Path.Combine(Path.GetTempPath(), $"dnn2sxc-diag-{Guid.NewGuid():N}.xml");
+			File.WriteAllText(path, content, new UTF8Encoding(false));
+			return path;
+		}
+
+		[Fact]
+		public void The_Byte_Diagnostic_Names_The_Two_Lengths_And_The_First_Differing_Byte()
+		{
+			// L'écart sans cellule-différente ne se dit plus par « hors cellule » : il se dit en
+			// octets — les deux longueurs, puis le premier octet différent, et l'octet lui-même.
+			var body = "<SexyContentData><Entity Type=\"Rule\"><Guid>g</Guid>"
+				+ "<Language>fr-FR</Language><Name>n</Name></Entity></SexyContentData>";
+			var same = WriteTempExport(body);
+			var oneByteOff = WriteTempExport(body.Replace("<Name>n</Name>", "<Name>m</Name>"));
+			var longer = WriteTempExport(body + " ");
+			try
+			{
+				var message = ByteDifference(File.ReadAllBytes(same), File.ReadAllBytes(oneByteOff));
+				var length = File.ReadAllBytes(same).Length;
+				message.Should().Contain($"{length} et {length} octets", "les DEUX longueurs sont dites");
+				message.Should().Contain("premier octet différent est à l'offset", "le premier octet est situé");
+				message.Should().Contain("0x6E", "l'octet de la régénération est nommé");
+				message.Should().Contain("0x6D", "l'octet de l'export committé est nommé");
+
+				var prefix = ByteDifference(File.ReadAllBytes(same), File.ReadAllBytes(longer));
+				prefix.Should().Contain($"{length} et {length + 1} octets", "les DEUX longueurs sont dites");
+				prefix.Should().Contain("préfixe", "un préfixe n'est pas un octet différent : il se dit");
+			}
+			finally
+			{
+				foreach (var path in new[] { same, oneByteOff, longer })
+				{
+					File.Delete(path);
+				}
+			}
+		}
+
+		[Fact]
+		public void The_Diagnostic_Names_A_Repeated_Block_Instead_Of_Calling_It_Out_Of_Cell()
+		{
+			// Un bloc répété : la comparaison cellule par cellule garde le DERNIER bloc de la clef
+			// et n'en voit pas le doublon — l'écart ne doit donc pas être annoncé « hors cellule ».
+			var twice = "<SexyContentData>"
+				+ "<Entity Type=\"Rule\"><Guid>g</Guid><Language>fr-FR</Language><Name>n</Name></Entity>"
+				+ "<Entity Type=\"Rule\"><Guid>g</Guid><Language>fr-FR</Language><Name>n</Name></Entity>"
+				+ "</SexyContentData>";
+			var once = "<SexyContentData>"
+				+ "<Entity Type=\"Rule\"><Guid>g</Guid><Language>fr-FR</Language><Name>n</Name></Entity>"
+				+ "</SexyContentData>";
+			var regenerated = WriteTempExport(twice);
+			var committed = WriteTempExport(once);
+			try
+			{
+				var findings = NonCellDifferences(regenerated, committed);
+				findings.Should().Contain(finding => finding.Contains("bloc répété"), "le bloc répété est nommé");
+				findings.Should().Contain(finding => finding.Contains("fr-FR g"), "la clef du bloc est nommée");
+			}
+			finally
+			{
+				File.Delete(regenerated);
+				File.Delete(committed);
+			}
+		}
+
+		[Fact]
+		public void The_Diagnostic_Names_A_Changed_Type()
+		{
+			// L'attribut Type d'un bloc : la comparaison des cellules ne lit que les VALEURS des
+			// éléments enfants, un attribut n'y est pas.
+			var regenerated = WriteTempExport("<SexyContentData>"
+				+ "<Entity Type=\"Rule\"><Guid>g</Guid><Language>fr-FR</Language><Name>n</Name></Entity>"
+				+ "</SexyContentData>");
+			var committed = WriteTempExport("<SexyContentData>"
+				+ "<Entity Type=\"TaxonomyTerm\"><Guid>g</Guid><Language>fr-FR</Language><Name>n</Name></Entity>"
+				+ "</SexyContentData>");
+			try
+			{
+				var findings = NonCellDifferences(regenerated, committed);
+				findings.Should().Contain(finding => finding.Contains("Type modifié"), "le Type changé est nommé");
+				findings.Should().Contain(finding => finding.Contains("Rule"), "le Type de la régénération est nommé");
+				findings.Should().Contain(finding => finding.Contains("TaxonomyTerm"), "le Type de l'export committé est nommé");
+			}
+			finally
+			{
+				File.Delete(regenerated);
+				File.Delete(committed);
+			}
+		}
+
+		[Fact]
+		public void The_Diagnostic_Names_A_Derived_Order()
+		{
+			// L'ordre : des blocs, puis des champs dans un bloc. Un dictionnaire perd les deux.
+			var a = "<Entity Type=\"Rule\"><Guid>ga</Guid><Language>fr-FR</Language><Name>a</Name></Entity>";
+			var b = "<Entity Type=\"Rule\"><Guid>gb</Guid><Language>fr-FR</Language><Name>b</Name></Entity>";
+			var regenerated = WriteTempExport("<SexyContentData>" + a + b + "</SexyContentData>");
+			var committed = WriteTempExport("<SexyContentData>" + b + a + "</SexyContentData>");
+			var swapped = WriteTempExport("<SexyContentData>"
+				+ "<Entity Type=\"Rule\"><Guid>ga</Guid><Name>a</Name><Language>fr-FR</Language></Entity>"
+				+ "</SexyContentData>");
+			var swappedToo = WriteTempExport("<SexyContentData>"
+				+ "<Entity Type=\"Rule\"><Guid>ga</Guid><Language>fr-FR</Language><Name>a</Name></Entity>"
+				+ "</SexyContentData>");
+			try
+			{
+				var blocks = NonCellDifferences(regenerated, committed);
+				blocks.Should().Contain(finding => finding.Contains("ordre dérivé"), "l'ordre des blocs est nommé");
+
+				var fields = NonCellDifferences(swapped, swappedToo);
+				fields.Should().Contain(finding => finding.Contains("ordre dérivé"), "l'ordre des champs est nommé");
+				fields.Should().Contain(finding => finding.Contains("champs"), "l'ordre des champs se dit comme tel");
+			}
+			finally
+			{
+				foreach (var path in new[] { regenerated, committed, swapped, swappedToo })
+				{
+					File.Delete(path);
+				}
+			}
 		}
 
 		/// <summary>

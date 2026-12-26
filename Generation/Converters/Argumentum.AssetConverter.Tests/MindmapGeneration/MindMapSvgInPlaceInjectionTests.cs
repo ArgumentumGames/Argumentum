@@ -29,11 +29,25 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
     /// configuration methods the node commands call reach both variants of a map; the tests that pin the
     /// value of the frame offset, the metrics of the meter and the wiring of the commands sit at the end
     /// of the class.
+    /// #2724 (P24-170) — the source contract reads the commands without their comments, and pins what it
+    /// does not read: assignments, branches, strings.
     /// </summary>
     public sealed class MindMapSvgInPlaceInjectionTests : IDisposable
     {
         private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
         private static readonly XNamespace Xlink = "http://www.w3.org/1999/xlink";
+
+        /// <summary>
+        /// A string of C# that is either a comment or a string literal, read left to right: whichever opens first
+        /// wins, so the « // » of an address inside a string is not the start of a comment.
+        /// </summary>
+        private static readonly Regex CommentOrString = new(
+            @"@""(?:[^""]|"")*""          # a verbatim string: kept as it is
+              | ""(?:[^""\\\r\n]|\\.)*""   # an ordinary string: kept as it is
+              | //[^\r\n]*                 # a comment of end of line: blanked
+              | /\*.*?(?:\*/|\z)           # a block comment: blanked (to the end of the text if never closed)
+            ",
+            RegexOptions.Singleline | RegexOptions.IgnorePatternWhitespace | RegexOptions.Compiled);
 
         private readonly string _directory = Path.Combine(Path.GetTempPath(), "MindMapSvgInPlaceInjectionTests", Path.GetRandomFileName());
 
@@ -594,6 +608,11 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         /// from that plan — so it must come after, on the very map whose content was regenerated, once per map.
         /// A twin called on anything else — the clone of a map, a cast, a conditional access — carries no plan at
         /// all, and the map it regenerates keeps the stale title.
+        /// <para><b>Limits of a contract on the source text</b> (P24-170, counter-review of 25/12 on #2738): the
+        /// reader does not follow assignments — a map reassigned to a fresh clone between its content and its twin
+        /// stays green (N3); it does not follow branches — a twin call written in a branch that is never taken, or
+        /// under <c>#if false</c>, stays green (N4); a call written inside a string literal is counted. The comments
+        /// are blanked before the calls are read: <see cref="WithoutComments"/>.</para>
         /// </summary>
         [Theory]
         [InlineData("--regen-fallacy-mindmap-nodes")]
@@ -641,12 +660,13 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         /// The calls of <paramref name="method"/> in a block of C#, with the plain name each one is made on. Every
         /// occurrence is counted: a call made on anything else — the result of a clone, a cast, a conditional
         /// access — has no plain name, and is reported apart instead of quietly disappearing from the list.
+        /// The block is read without its comments: <see cref="WithoutComments"/>.
         /// </summary>
         private static (List<(string Receiver, int Index)> Plain, List<string> Rejected) Calls(string block, string method)
         {
             var plain = new List<(string, int)>();
             var rejected = new List<string>();
-            var code = string.Join("\n", block.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+            var code = WithoutComments(block);
             foreach (Match call in Regex.Matches(code, $@"\b{method}\s*\("))
             {
                 var before = code[..call.Index];
@@ -664,6 +684,47 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         {
             var expression = Regex.Match(before, @"[\w?.()\[\]]+$");
             return expression.Success ? expression.Value : before.TrimEnd();
+        }
+
+        /// <summary>
+        /// P24-170: the block with its comments blanked — block comments and comments of end of line — every other
+        /// character kept where it is, so that the order of the calls is the order of the text. The reader used to
+        /// drop only the lines that BEGIN with « // »: a call left in any other comment — a block comment on the
+        /// line of the call, a comment at the end of the line — was read as a call (N1, N2 and N5 of the
+        /// counter-review of 25/12 on this contract, #2738). A string literal is kept as it is: a call written
+        /// inside a string is counted — one of the limits pinned by <see cref="Calls_reads_the_code_not_its_comments"/>.
+        /// </summary>
+        private static string WithoutComments(string code) =>
+            CommentOrString.Replace(code, match => match.Value.StartsWith("/", StringComparison.Ordinal)
+                ? Regex.Replace(match.Value, @"[^\r\n]", " ")
+                : match.Value);
+
+        /// <summary>
+        /// P24-170: the reader of the calls reads the code, not its comments. A twin whose call was left in a
+        /// comment is a twin that is no longer called, and must read as absent: a block comment on the line of the
+        /// call, a block comment on its own line or over two lines, a comment at the end of the line (N1, N2 and
+        /// N5 of the counter-review of 25/12 on this contract, #2738). The « // » of an address and the « /* » of a
+        /// verbatim string open no comment. The last three rows pin limits: a call written inside a string literal,
+        /// under <c>#if false</c>, or after a reassignment of its receiver is counted — the reader reads text, it
+        /// does not execute it.
+        /// </summary>
+        [Theory]
+        [InlineData("lang, /* map.RegenerateLinksSvg(items, path, lang) */ path => 0);", 0, 0)]
+        [InlineData("lang, path => 0); // map.RegenerateLinksSvg(items, path, lang)", 0, 0)]
+        [InlineData("lang, path => 0);\r\n/* map.RegenerateLinksSvg(items, path, lang) */", 0, 0)]
+        [InlineData("lang, /* map.RegenerateLinksSvg(items, path,\r\n path, lang) */ path => 0);", 0, 0)]
+        [InlineData("lang, path => 0);\r\n/// map.RegenerateLinksSvg(items, path, lang)", 0, 0)]
+        [InlineData("Logger.Log(\"https://example.invalid/a//b\"); map.RegenerateLinksSvg(items, path, lang);", 1, 0)]
+        [InlineData("Logger.Log(\"https://example.invalid/a//b\"); ((MindMap)map).RegenerateLinksSvg(items, path, lang);", 0, 1)]
+        [InlineData("Logger.Log(@\"/* not a comment */\"); map.RegenerateLinksSvg(items, path, lang);", 1, 0)]
+        [InlineData("Logger.Log(\"map.RegenerateLinksSvg(items, path, lang)\");", 1, 0)]
+        [InlineData("#if false\r\nmap.RegenerateLinksSvg(items, path, lang);\r\n#endif", 1, 0)]
+        [InlineData("map = map.CloneMindMap(); map.RegenerateLinksSvg(items, path, lang);", 1, 0)]
+        public void Calls_reads_the_code_not_its_comments(string code, int plain, int rejected)
+        {
+            var calls = Calls(code, "RegenerateLinksSvg");
+            calls.Plain.Should().HaveCount(plain, "the calls are read in the code, not in its comments");
+            calls.Rejected.Should().HaveCount(rejected, "a call made on anything but a plain name is reported apart, comments or not");
         }
     }
 }
