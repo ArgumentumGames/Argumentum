@@ -46,7 +46,7 @@ namespace Argumentum.AssetConverter.Tests
 			{
 				"33", new Dictionary<string, string>
 				{
-					{ "fr", "Je conviens que votre calcul est correct. Mais votre raisonnement est insignifiant : ce détail ne change rien au problème de fond." },
+					{ "fr", "Je conviens que votre calcul est correct. Mais votre raisonnement est insignifiant\u00a0: ce détail ne change rien au problème de fond." },
 					{ "en", "I agree that your calculation is correct. But your reasoning is insignificant: this detail changes nothing about the underlying issue." },
 					{ "ru", "Я согласен, что ваш расчёт верен. Но ваше рассуждение несущественно: эта деталь ничего не меняет в основной проблеме." },
 					{ "pt", "Concordo que o seu cálculo está correto. Mas o seu raciocínio é insignificante: esse detalhe não muda em nada o problema de fundo." },
@@ -98,7 +98,7 @@ namespace Argumentum.AssetConverter.Tests
 			{
 				"658", new Dictionary<string, string>
 				{
-					{ "fr", "Cette affirmation est vraie. — Mais comment le savez-vous ? Je l’ai vérifiée. — Mais comment avez-vous vérifié cette vérification ? Et la vérification de cette vérification, comment l’avez-vous vérifiée ? …" },
+					{ "fr", "Cette affirmation est vraie. — Mais comment le savez-vous\u00a0? Je l’ai vérifiée. — Mais comment avez-vous vérifié cette vérification\u00a0? Et la vérification de cette vérification, comment l’avez-vous vérifiée\u00a0? …" },
 					{ "en", "This statement is true. — But how do you know? I verified it. — But how did you verify that verification? And how did you verify the verification of that verification? …" },
 					{ "ru", "Это утверждение истинно. — Но откуда вы это знаете? Я это проверил. — Но как вы проверили эту проверку? А проверку этой проверки — как вы проверили её? …" },
 					{ "pt", "Esta afirmação é verdadeira. — Mas como você sabe? Eu a verifiquei. — Mas como você verificou essa verificação? E a verificação dessa verificação, como você a verificou? …" },
@@ -124,7 +124,7 @@ namespace Argumentum.AssetConverter.Tests
 			{
 				"834", new Dictionary<string, string>
 				{
-					{ "fr", "Gérer une classe, c’est comme piloter une machine : si une pièce ralentit le système, il suffit de la remplacer." },
+					{ "fr", "Gérer une classe, c’est comme piloter une machine\u00a0: si une pièce ralentit le système, il suffit de la remplacer." },
 					{ "en", "Managing a class is like operating a machine: if one part slows down the system, you simply replace it." },
 					{ "ru", "Управлять классом — всё равно что управлять машиной: если какая-то деталь замедляет работу системы, достаточно её заменить." },
 					{ "pt", "Gerenciar uma turma é como operar uma máquina: se uma peça deixa o sistema mais lento, basta substituí-la." },
@@ -163,7 +163,7 @@ namespace Argumentum.AssetConverter.Tests
 			{
 				"1092", new Dictionary<string, string>
 				{
-					{ "fr", "Le rapport indique que la nouvelle politique a amélioré neuf indicateurs sur dix : moins d’accidents, moins de retards, moins de coûts et une meilleure satisfaction des usagers. Mais je la refuse, parce qu’un indicateur s’est légèrement dégradé." },
+					{ "fr", "Le rapport indique que la nouvelle politique a amélioré neuf indicateurs sur dix\u00a0: moins d’accidents, moins de retards, moins de coûts et une meilleure satisfaction des usagers. Mais je la refuse, parce qu’un indicateur s’est légèrement dégradé." },
 					{ "en", "The report indicates that the new policy improved nine out of ten indicators: fewer accidents, fewer delays, lower costs, and greater user satisfaction. But I reject it because one indicator declined slightly." },
 					{ "ru", "В отчёте указано, что новая политика улучшила девять показателей из десяти: стало меньше аварий, задержек и расходов, а удовлетворённость пользователей повысилась. Но я отвергаю её, потому что один показатель немного ухудшился." },
 					{ "pt", "O relatório indica que a nova política melhorou nove de dez indicadores: menos acidentes, menos atrasos, custos menores e maior satisfação dos usuários. Mas eu a rejeito porque um indicador piorou ligeiramente." },
@@ -191,7 +191,7 @@ namespace Argumentum.AssetConverter.Tests
 		/// <summary>PK 598 : l'exemple 2024 restaure x8 (source 3eb08fc6^).</summary>
 		public static readonly Dictionary<string, string> Pk598Expected = new()
 		{
-			{ "fr", "Avez-vous vu l’augmentation des cas de fraude chez les nouveaux employés ? La nouvelle génération n’est pas fiable." },
+			{ "fr", "Avez-vous vu l’augmentation des cas de fraude chez les nouveaux employés\u00a0? La nouvelle génération n’est pas fiable." },
 			{ "en", "Have you seen the increase in fraud cases among new employees? The new generation is unreliable." },
 			{ "ru", "Вы видели увеличение случаев мошенничества среди новых сотрудников? Новое поколение ненадежно." },
 			{ "pt", "Você viu o aumento dos casos de fraude entre os novos funcionários? A nova geração não é confiável." },
