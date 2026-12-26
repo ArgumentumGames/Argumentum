@@ -640,7 +640,11 @@ def c_emission(m):
         assert rc == 2 and out == "" \
             and err.startswith("REFUS: les requetes values et relationships demandent --types-json"), (rc, out, err)
         # un dialecte hors liste : argparse le refuse avant toute lecture -- usage sur stderr, rien
-        # sur stdout, sortie 2
+        # sur stdout, sortie 2. Le temoin ne lit que le squelette du refus : l argument, la valeur
+        # refusee, la mention des choix, les deux dialectes proposes dans l ordre -- mesure sur
+        # 3.12.3, 3.13.16 et 3.14.4. Les guillemets des choix ne sont pas exiges : CPython 3.14.4 ne
+        # les ecrit pas (mesure ; gh-117766, puis gh-130750, restaure le 4 mai 2026), 3.12.3 et
+        # 3.13.16 les ecrivent (mesure) -- les exiger rougit le temoin sur l outil sain, au runner
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
@@ -648,8 +652,8 @@ def c_emission(m):
             except SystemExit as exc:
                 code = exc.code
         assert code == 2 and out.getvalue() == "", (code, out.getvalue()[:200])
-        assert "argument --dialect: invalid choice: 'oracle' (choose from 'tsql', 'sqlite')" in err.getvalue(), \
-            err.getvalue()[:300]
+        assert re.search(r"argument --dialect: invalid choice: 'oracle' \(choose from '?tsql'?, '?sqlite'?\)",
+                         err.getvalue()), err.getvalue()[:300]
     # le piege : la requete relationships devient deux instructions ; emit() la refuse. La fonction
     # remplacee est remise en place : la verification laisse le module tel qu elle l a trouve
     # (main() le controle) -- un module piege laisse en place fait rougir toute verification jouee
