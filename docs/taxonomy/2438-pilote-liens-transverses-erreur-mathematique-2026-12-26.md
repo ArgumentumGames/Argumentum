@@ -2,6 +2,7 @@
 
 **Issue :** [#2438](https://github.com/ArgumentumGames/Argumentum/issues/2438) · **Lane :** po-2024 · **Date :** 2026-12-26
 **Base mesurée :** `master` `6493571b` · **Statut :** proposition en lecture seule — **aucune cellule du CSV n'est modifiée par ce dossier**.
+**Révision :** 2026-12-27 — réponse à la contre-lecture de po-2023 (réserves sur 40 / 42 et sur 48 : §4, §5) ; dernière puce du §8 corrigée sur un état mesuré ; apostrophe du libellé `s’oppose à`. Aucun verdict ne change.
 
 Ce dossier est le **quatrième pilote** de #2438, demandé à la lane par l'ordre du pool
 ([#458](https://github.com/ArgumentumGames/Argumentum/issues/458), point 10 de l'ordre po-2024) :
@@ -66,7 +67,7 @@ Le fichier lu est le blob `4f68bb6e30feee4c9211075cb1531cf2a24f0e05`, d'empreint
 | `crossLink_Inverts` | inverse | 6 |
 | `crossLink_PredatesOn` | précède | 5 |
 | `crossLink_Allows` | permet | 4 |
-| `crossLink_Opposes` | s'oppose à | 3 |
+| `crossLink_Opposes` | s’oppose à | 3 |
 | `crossLink_Denounces` | dénonce | 1 |
 | `crossLink_Mirrors` | reflète | 0 |
 | **total** | | **55** |
@@ -76,7 +77,7 @@ Les libellés sont ceux des cartes servies ; le test visuel les épingle mot pou
 l. 1856, dictionnaire `fr`).
 
 **Place des extrémités, mesuré :** 29 liens joignent deux **frères** (`exploite` 16, `inverse` 6,
-`permet` 4, `s'oppose à` 3) et 26 sont **hors hiérarchie** l'un de l'autre (`exploite` 10,
+`permet` 4, `s’oppose à` 3) et 26 sont **hors hiérarchie** l'un de l'autre (`exploite` 10,
 `est apparenté à` 10, `précède` 5, `dénonce` 1) ; aucun ne joint un ancêtre à son descendant, ni un
 nœud à lui-même ; aucun ne joint deux frères sous un verbe de ressemblance — c'est le test
 ([`CrossLinkSiblingRedundancyTests.cs`](../../Generation/Converters/Argumentum.AssetConverter.Tests/MindmapGeneration/CrossLinkSiblingRedundancyTests.cs),
@@ -84,7 +85,7 @@ l. 48 et 56). **Symétrie, mesuré :** 36 liens sous un verbe dirigé, 19 sous u
 Sept liens de la famille ont leur retour stocké au **même** verbe : trois paires internes
 (`Sophisme de l’accident` ↔ `Sophisme de l’accident contraire`, 16 ↔ 19, `inverse` ;
 `Erreur du parieur` ↔ `Erreur inverse du parieur`, 37 ↔ 38, `inverse` ;
-`Régression infinie vicieuse` ↔ `Mauvais argument de la régression infinie`, 40 ↔ 42, `s'oppose à`)
+`Régression infinie vicieuse` ↔ `Mauvais argument de la régression infinie`, 40 ↔ 42, `s’oppose à`)
 et `Juste milieu` ↔ `Faux dilemme` (5.1.2.2.4, 46, `est apparenté à`). Sous un **autre** verbe :
 05 et 25 (`précède` ↔ `est apparenté à` avec la position de même titre d'une autre famille),
 27 et 30 (`permet` ↔ `exploite`), 33 et 34 (`permet` ↔ `exploite`) ; une paire réciproque sous le
@@ -125,7 +126,7 @@ sans modification :
 | dénonce | « la source peut-elle se paraphraser "vous reprochez à votre adversaire de…" ? » |
 | exploite | « Le procédé de la source utilise la cible comme levier : il ne fonctionne pas sans elle, alors que la cible peut exister sans lui. L'épreuve : retirer la cible et demander si la source perd son mécanisme. » |
 | permet | « la réciproque doit être fausse » |
-| s'oppose à | « peut-on tenir les deux à la fois ? » |
+| s’oppose à | « peut-on tenir les deux à la fois ? » |
 | inverse | « nommer l'axe, puis montrer que chaque terme en occupe le pôle opposé » |
 | reflète | « même schéma inférentiel sous une autre surface » ; « L'épreuve : écrire le schéma commun et montrer la substitution. » |
 | est apparenté à | « Résidu honnête » ; « L'épreuve : lequel des sept autres verbes peut être énoncé avec sa raison ? Si un seul le peut, c'est lui qu'il faut écrire. » |
@@ -171,8 +172,8 @@ taux de base négligé d’un côté, deux probabilités conditionnelles confond
 définition ne dit que l’une repose sur l’autre. Le contraste fixe la frontière de `permet` : la
 source doit ouvrir la possibilité de la cible **et** la réciproque doit être fausse.
 
-**3. Trois `s'oppose à` entre frères sont des pôles, pas des contraires (36, 40, 42).** Le second
-pilote a changé ses trois `s'oppose à` en `inverse` (3 sur 3), tous jumeaux polaires. Ici :
+**3. Trois `s’oppose à` entre frères sont des pôles, pas des contraires (36, 40, 42).** Le second
+pilote a changé ses trois `s’oppose à` en `inverse` (3 sur 3), tous jumeaux polaires. Ici :
 `Erreur du parieur` (3.2.2.3.2) — « Vous supposez que des écarts statistiques vont forcément se
 compenser lors de futurs événements aléatoires. » — et `Main chaude` (3.2.2.3.1) — « Vous croyez
 que vos succès récents augmenteront vos chances de réussir à nouveau. » — occupent les deux pôles
@@ -181,9 +182,22 @@ répétition). `Régression infinie vicieuse` (3.2.3.2.1) — « Vous construise
 causalité infinie qui mène à une incohérence. » — et `Mauvais argument de la régression infinie`
 (3.2.3.2.2) — « Vous dénoncez à tort une régression infinie comme étant vicieuse. » — occupent les
 deux pôles de l’axe « la régression infinie est-elle vicieuse ? » ; la paire est stockée dans les
-deux sens sous `s'oppose à`, et les deux liens passent à `inverse` (réciproque admise, comme
-16 ↔ 19 et 37 ↔ 38). Le test de `s'oppose à` — « peut-on tenir les deux à la fois ? » — ne
+deux sens sous `s’oppose à`, et les deux liens passent à `inverse` (réciproque admise, comme
+16 ↔ 19 et 37 ↔ 38). Le test de `s’oppose à` — « peut-on tenir les deux à la fois ? » — ne
 s’applique pas à deux erreurs jumelles d’un même axe : chacune en occupe un pôle.
+
+**Réserve de la contre-lecture (po-2023, 26/12) sur 40 / 42.** Construire une chaîne vicieuse et
+dénoncer à tort une autre ne sont pas deux réponses opposées à la même question : la définition de
+la source ne dit pas qu’une régression n’est pas vicieuse. La réserve tient sur le texte de la
+source seul. L’axe se fonde sur la définition de leur parent, `Mauvais argument de la régression`
+(3.2.3.2) : « Votre argument repose sur une mauvaise appréciation d’une chaîne infinie de
+justifications. » — les deux enfants sont deux **appréciations fausses** de la valeur d’une chaîne
+infinie, et l’axe est cette valeur : vicieuse ou non. La source s’appuie, dans son argument, sur
+une chaîne « qui mène à une incohérence » : elle tient pour soutenable ce qui est vicieux ; la
+cible tient pour vicieuse, « à tort », ce qui ne l’est pas. Même défaut, polarité contraire — le
+vice non vu, le vice allégué à tort. **Condition de lecture** : le pôle de la source ne se lit qu’à
+travers le parent, sa propre définition ne le formule pas ; sans cette lecture, l’axe n’a qu’un
+pôle écrit et les deux liens se retirent.
 
 **4. Les six `inverse` gardés entre frères — deux paires réciproques, deux liens à sens unique
 (07, 21).** Quatre des six sont stockés en paire (16 ↔ 19, 37 ↔ 38) ; 07 et 21 le sont d’un seul
@@ -195,6 +209,22 @@ sens de l’inférence entre cas et règle — la source part du cas et en fait 
 universelle », la cible part de la règle et l’applique « sans tenir compte des exceptions
 pertinentes ». La grille ne dit pas qu’un verbe symétrique doit être écrit des deux côtés : le
 pilote garde les deux liens à sens unique et demande à la contre-lecture si l’axe tient.
+
+**Réserve de la contre-lecture (po-2023, 26/12) sur 48 — `Défilé des horreurs` (3.3.1.3.2)
+—exploite→ `Appel à la terreur` (2.2.2.4), verdict garder.** La définition parle de conséquences
+dramatiques présentées comme inévitables pour dissuader ; elle ne dit pas que provoquer la peur est
+indispensable, et une dissuasion par calcul paraît possible sans appel à la terreur : le critère
+fort d’`exploite` n’est pas établi par le seul texte. Réponse : l’épreuve de la grille est de
+retirer la cible et de demander si la source perd son mécanisme. Retiré, le caractère dramatique
+laisse la prédiction d’événements peu probables — la définition de la sœur, `Pente glissante`
+(3.3.1.3.1) : « Vous rejetez une proposition en prédisant une série peu probable d’événements
+négatifs. » — et le nœud n’a plus de mécanisme propre (quasi-doublon, n° 49 et §6.4 C). Le calcul
+ne porte pas la dissuasion dans la définition même, qui dit les conséquences « peu probables » ;
+ce qui les rend dissuasives est leur caractère dramatique, la crainte qu’elles inspirent. Si l’on
+décrit l’effet comme un calcul sur des conséquences crues inévitables, l’erreur est alors celle de
+la prédiction improbable, et le lien avec la cible ne se justifie plus. **Condition de lecture** :
+que le caractère dramatique soit un levier de crainte ; la définition ne nomme pas la peur. Un
+avis contraire retire le lien sans toucher au reste.
 
 ---
 
@@ -242,19 +272,19 @@ raison nomme la nouvelle.
 | 33 | Oubli de la fréquence de base (3.2.2.2.1) | `Allows` | Sophisme du procureur (3.2.2.2.3) | **retirer** | frères ; deux mécanismes distincts — négliger le taux de base (« statistiques de départ ») d’un côté, confondre « la probabilité qu’un événement se produise en général » et « celle qu’il se soit produit dans un cas particulier » de l’autre ; aucune définition ne dit que l’une repose sur l’autre ; la réciproque n’est pas fausse pour autant : `permet` ne s’énonce pas avec sa raison. Rencontre 2 (§4) ; le retour `exploite` (n° 34) tombe. |
 | 34 | Sophisme du procureur (3.2.2.2.3) | `Leverages` | Oubli de la fréquence de base (3.2.2.2.1) | **retirer** | réciproque du 33, même raison. |
 | 35 | Sophisme du procureur (3.2.2.2.3) | `Leverages` | Appel aux probabilités inversées (3.2.2.2.4) | **retirer** | frères ; « confondez la probabilité qu’un événement se produise en général avec la probabilité qu’il se soit produit dans un cas particulier » ne repose pas sur « inversez les probabilités en confondant la probabilité qu’un événement en implique un autre avec la probabilité inverse » : deux confusions conditionnelles distinctes ; épreuve en échec. |
-| 36 | Erreur du parieur (3.2.2.3.2) | `Opposes` | Main chaude (3.2.2.3.1) | **changer → inverse** | frères ; jumeaux polaires sur l’axe « ce que les résultats passés annoncent pour des tirages indépendants » : la source attend que « des écarts statistiques vont forcément se compenser », la cible que « vos succès récents augmenteront vos chances de réussir à nouveau » ; pôles opposés, `inverse` et non `s'oppose à`. Rencontre 3 (§4). |
+| 36 | Erreur du parieur (3.2.2.3.2) | `Opposes` | Main chaude (3.2.2.3.1) | **changer → inverse** | frères ; jumeaux polaires sur l’axe « ce que les résultats passés annoncent pour des tirages indépendants » : la source attend que « des écarts statistiques vont forcément se compenser », la cible que « vos succès récents augmenteront vos chances de réussir à nouveau » ; pôles opposés, `inverse` et non `s’oppose à`. Rencontre 3 (§4). |
 | 37 | Erreur du parieur (3.2.2.3.2) | `Inverts` | Erreur inverse du parieur (3.2.2.3.3) | **garder** | frères ; paire stockée dans les deux sens (n° 38) ; axe unique, le sens du raisonnement entre tirages passés et résultat : la source attend la compensation d’un écart, la cible voit dans « un événement peu probable » « le résultat de nombreuses tentatives précédentes » ; pôles opposés. Lecture d’axe. Rencontre 4 (§4). |
 | 38 | Erreur inverse du parieur (3.2.2.3.3) | `Inverts` | Erreur du parieur (3.2.2.3.2) | **garder** | réciproque du 37, même axe. |
 | 39 | Argument de la barbe (3.2.3.1.1) | `Leverages` | Argument de la barbe (5.3.2.1.2.1) | **retirer** | même titre, définitions à un mot près — « En affirmant » contre « En soutenant » ; homonyme. Grain nommé : confluence (§6.4 A). |
-| 40 | Régression infinie vicieuse (3.2.3.2.1) | `Opposes` | Mauvais argument de la régression infinie (3.2.3.2.2) | **changer → inverse** | frères ; paire stockée dans les deux sens sous `s'oppose à` (n° 42) ; axe unique, la valeur de la régression infinie : la source en construit une « chaîne de causalité infinie qui mène à une incohérence », la cible « dénonce à tort une régression infinie comme étant vicieuse » ; pôles opposés — `inverse` et non `s'oppose à`. Rencontre 3 (§4). |
+| 40 | Régression infinie vicieuse (3.2.3.2.1) | `Opposes` | Mauvais argument de la régression infinie (3.2.3.2.2) | **changer → inverse** | frères ; paire stockée dans les deux sens sous `s’oppose à` (n° 42) ; axe lu par la définition du parent : la valeur d’une chaîne infinie, vicieuse ou non — la source s’appuie, dans son argument, sur une chaîne « qui mène à une incohérence », la cible tient pour vicieuse, « à tort », ce qui ne l’est pas ; même défaut à polarité contraire : `inverse` et non `s’oppose à` ; réserve de la contre-lecture et condition de lecture : rencontre 3 (§4). |
 | 41 | Hypothèse de l’homoncule (3.2.3.2.1.1) | `IsRelatedTo` | Argument circulaire (4.1.1.1) | **garder** | hors hiérarchie ; « tentez d’expliquer un phénomène en le réduisant à une version plus simple de lui-même, ce qui mène à un raisonnement circulaire » et « raisonnez en cercle : chaque argument repose sur l’acceptation préalable de la conclusion » : même cercle, la source par réduction (homoncule), la cible par pétition ; `reflète` échoue — le particulier n’est pas substituable au générique —, `est apparenté à` est le résidu. |
-| 42 | Mauvais argument de la régression infinie (3.2.3.2.2) | `Opposes` | Régression infinie vicieuse (3.2.3.2.1) | **changer → inverse** | réciproque du 40, même axe. |
+| 42 | Mauvais argument de la régression infinie (3.2.3.2.2) | `Opposes` | Régression infinie vicieuse (3.2.3.2.1) | **changer → inverse** | réciproque du 40 : même axe, même réserve, même condition de lecture (§4). |
 | 43 | Justification infinie (3.2.3.2.2.1) | `Leverages` | Justification infinie (7.2.2.1.2) | **retirer** | même titre, définitions à une tournure près — « aboutir » contre « arriver » ; homonyme ; groupe de trois nœuds de même titre (3.2.3.2.2.1, 6.2.1.1.1.2, 7.2.2.1.2, le lien va au dernier). Grain nommé : confluence (§6.4 A). |
 | 44 | Fausse précision (3.3.1.1) | `Denounces` | Fausse précision (5.3.2.1.1) | **retirer** | même titre, définitions quasi identiques — « paraissent précises » contre « semblent précises » ; homonyme ; la même paire que le n° 28 du premier pilote (alors `Leverages`, de l’autre côté). Grain nommé : confluence (§6.4 A). |
 | 45 | Statistiques manipulées (3.3.1.1.1) | `Leverages` | Preuve par les grands nombres (2.1.1.5.2.1) | **changer → est apparenté à** | hors hiérarchie ; « présentez les données de manière biaisée pour soutenir votre argumentation » ne repose pas sur « impressionnez par des chiffres énormes pour masquer le manque de solidité de votre argument » : la source dit la présentation biaisée, la cible la taille des chiffres ; même défaut — des chiffres qui trompent —, `reflète` échoue, `est apparenté à` est le résidu. |
 | 46 | Juste milieu (3.3.1.2.2) | `IsRelatedTo` | Faux dilemme (5.1.2.2.4) | **garder** | hors hiérarchie ; paire stockée dans les deux sens (`Faux dilemme` 5.1.2.2.4 → `Juste milieu`) ; « face à deux positions antagonistes, affirmez que la solution réside dans le compromis » et « raisonnez à partir d’un choix limité à deux options » : même appauvrissement du champ des possibles, sans substitution ni levier ; la parenté est le résidu exact. |
 | 47 | Sophisme de la vitre cassée (3.3.1.2.4) | `IsRelatedTo` | Réductionnisme causal (4.1.3.1) | **garder** | hors hiérarchie ; « prétendez que la destruction d’un bien enrichit la société grâce à l’activité économique qu’elle engendre » et « attribuez des causes à un phénomène de façon trop simpliste, en négligeant l’ensemble des facteurs qui ont pu y contribuer » : même simplification causale — la source isole une cause bénéfique, la cible néglige les autres facteurs ; aucun verbe plus précis. |
-| 48 | Défilé des horreurs (3.3.1.3.2) | `Leverages` | Appel à la terreur (2.2.2.4) | **garder** | hors hiérarchie ; « présentez des conséquences dramatiques et peu probables comme inévitables afin de dissuader d’une action » : la cible dit le levier, « provoquez la peur chez votre auditoire pour le persuader, en délaissant les arguments raisonnables » ; la peur est le levier du défilé des horreurs, qui l’emploie sans le dire ; la cible existe sans lui. |
+| 48 | Défilé des horreurs (3.3.1.3.2) | `Leverages` | Appel à la terreur (2.2.2.4) | **garder** | hors hiérarchie ; « présentez des conséquences dramatiques et peu probables comme inévitables afin de dissuader d’une action » : la cible dit le levier, « provoquez la peur chez votre auditoire pour le persuader, en délaissant les arguments raisonnables » ; la peur est le levier du défilé des horreurs, qui l’emploie sans le dire ; la cible existe sans lui. Réserve de la contre-lecture et réponse : fin du §4. |
 | 49 | Défilé des horreurs (3.3.1.3.2) | `Leverages` | Pente glissante (3.3.1.3.1) | **retirer** | frères ; quasi-jumeaux — « présentez des conséquences dramatiques et peu probables comme inévitables » contre « rejetez une proposition en prédisant une série peu probable d’événements négatifs » : la source ne dit pas qu’elle repose sur la cible ; épreuve en échec et verbes de ressemblance interdits entre frères. Quasi-doublon (§6.4 C). |
 | 50 | Appel au paradoxe (3.3.2.2) | `IsRelatedTo` | Inconsistance (4.3.2) | **garder** | hors hiérarchie ; « utilisez un raisonnement paradoxal pour brouiller les pistes » et « votre raisonnement repose sur des affirmations qui se contredisent entre elles » : même famille, la contradiction interne ; la source en fait un procédé pour brouiller, la cible un état du raisonnement ; aucun verbe plus précis. |
 | 51 | Sophisme du cellophane (3.3.2.2.3) | `Leverages` | Définition trop large (5.1.2.1.1) | **garder** | hors hiérarchie ; « exagérez l’étendue d’un marché pour échapper à une accusation de monopole » : la cible dit le levier, « votre argument repose sur une définition trop large » ; la source emploie la définition élargie, elle ne fonctionne pas sans elle ; la cible existe sans le monopole. |
@@ -285,7 +315,7 @@ entre **frères**, 29 liens — 9 gardés, 3 changés (36, 40, 42), 17 retirés 
 
 Trois écarts avec les trois premiers pilotes : **`exploite` tient deux fois sur 26** (48, 51 ; le
 premier pilote en tenait 14 sur 27, le second 4 sur 12, le troisième 3 sur 35) ; **aucun `précède`
-ne tient** (0 sur 5, tous retirés ; le troisième en changeait son seul lien) ; **aucun `s'oppose à`
+ne tient** (0 sur 5, tous retirés ; le troisième en changeait son seul lien) ; **aucun `s’oppose à`
 ne tient** (0 sur 3, tous → `inverse`, comme le second pilote 3 sur 3) et **aucun `dénonce` ne
 tient** (0 sur 1). À l'inverse, **`permet` tient trois fois sur quatre** (26, 27, 52) et **`inverse`
 six fois sur six**.
@@ -432,7 +462,8 @@ mentales et de l'OWL, et la relecture des tests de couche (`CrossLinkArrowCountT
   inter-familles) ;
 - les verdicts 04, 07, 21, 26, 27, 36, 40, 42, 48, 51 et 52 sont des **lectures** : la grille n'y
   dit pas le dessein, ou l'axe est nommé par la lecture (rencontres 1, 3 et 4, §4). Un avis
-  contraire les retourne sans toucher le reste ;
+  contraire les retourne sans toucher le reste ; la contre-lecture du 26/12 en a réservé trois
+  (40, 42, 48) — réserve et réponse au §4 ;
 - les comptes propres à la famille 3 et les groupes du §6.4 viennent d'un instrument de lecture
   du blob **non versionné** : rejouables par la commande du §2 pour la couche entière, pas pour
   le détail par famille ;
@@ -440,8 +471,12 @@ mentales et de l'OWL, et la relecture des tests de couche (`CrossLinkArrowCountT
   des positions est une décision de taxonomie ;
 - il ne dit rien des **colonnes voisines** au-delà de ce qu'il en mesure : `+liens transverses`
   est une annotation libre, non relue ici comme une source de liens ;
-- il ne vérifie pas que les verdicts restent valables après l'application des trois premiers
-  pilotes : la couche appliquée au CSV n'est pas encore dans `master`.
+- il ne vérifie pas que ses verdicts restent valables après l'application des deuxième et
+  troisième pilotes, qui ne le sont pas encore ; le premier seul est appliqué, depuis `16ac3d12`
+  (#2546, 2026-12-14), et la couche des liens n'a pas bougé depuis — **mesuré** le 2026-12-27 :
+  568 liens de part et d'autre, aucune entrée des huit colonnes `crossLink_*` d'un seul côté,
+  entre ce commit et `master` `0de2e4dd` ; les 55 liens du §5 y sont tous stockés sous leur verbe
+  d'origine (55 sur 55).
 
 ---
 
