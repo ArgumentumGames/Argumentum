@@ -83,7 +83,10 @@ export function validateForm(formWrapper: Element): boolean {
 
 export function sendForm(formData: any, submitButtom: HTMLButtonElement, endpoint: string = "Form/ProcessForm"): Promise<unknown> {
   const sxc = $2sxc(submitButtom);
-  return sxc.webApi.fetch(endpoint, formData)
+  // W2-105 (#2642): in the served 2sxc 22.01, `webApi.fetch` is deprecated and reads the body as JSON
+  // (`fetchJson`); a 204 has no body, the read rejects, and the page shows "error" after an accepted
+  // send. `fetchRaw` returns the response itself, whose `.ok` the caller reads.
+  return sxc.webApi.fetchRaw(endpoint, formData)
 }
 
 export function disableInputs(wrapper: Element, state: boolean) {

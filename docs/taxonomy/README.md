@@ -5,10 +5,10 @@
 Ce dossier ne fait que grossir : chaque chantier y dépose ses rapports datés, ses
 annotations CSV et ses scripts compagnons. Rien ne s'y supprime — chaque fichier
 est une pièce. Ce README **est** l'index de record du dossier depuis le 23/11/2026 :
-il cite les **175 fichiers** suivis, à travers les tranches **#498** (65), **#141**
+il cite les **176 fichiers** suivis, à travers les tranches **#498** (65), **#141**
 (21), **#499** (37), **#847** (15), **#202**, **#299**, **#986** et les cinq
 documents non numérotés (9), puis **#192** (8), **#497** (9), **#600** (5),
-**#2438** (4) et **#2539** (1). La
+**#2438** (5) et **#2539** (1). La
 marque d'index a été posée avec la **dernière** tranche, conformément à
 [`docs/agents/consolidation.md`](../agents/consolidation.md) (§ *Procedure* :
 « Add the marker last »). À partir de maintenant **la CI tient la complétude** :
@@ -548,6 +548,7 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `12` | [`2438-pilote-liens-transverses-erreur-mathematique-2026-12-26.md`](2438-pilote-liens-transverses-erreur-mathematique-2026-12-26.md) | 2026-12-26 | `current` | Le **quatrième pilote** de la requalification : **55** verdicts motivés sur la famille « Erreur mathématique », grille du premier pilote appliquée sans la réécrire — 20 garder, 27 retirer, 7 changements de verbe, 1 descente de cible ; quatre rencontres à valider, 9 liens de même titre nommés, 3 quasi-doublons relevés ; la famille passe de 55 à 28 liens sortants ; couche mesurée 568 liens dont 314 entre frères — lecture seule, aucune cellule CSV modifiée. |
 | `28` | [`2438-pilote-liens-transverses-obstruction-2026-12-26.md`](2438-pilote-liens-transverses-obstruction-2026-12-26.md) | 2026-12-26 | `current` | Le **troisième pilote** de la requalification : **46** verdicts motivés sur la famille « Obstruction » (6 garder, 36 retirer, 4 changements de verbe), la grille du premier pilote appliquée sans la réécrire — 4 rencontres à valider, 9 confluences nommées, 2 quasi-doublons relevés ; la famille passe de 46 à 10 liens sortants (3 `exploite`, 1 `permet`, 1 `reflète`, 5 `est apparenté à`) ; couche mesurée 568 liens dont 314 entre frères — lecture seule, aucune cellule CSV modifiée. |
 | `64` | [`2438-pilote-liens-transverses-erreur-de-raisonnement-2026-12-19.md`](2438-pilote-liens-transverses-erreur-de-raisonnement-2026-12-19.md) | 2026-12-19 | `current` | Le **second pilote** de la requalification : **29** verdicts motivés sur la famille « Erreur de raisonnement », grille du premier pilote appliquée sans la réécrire — 11 garder, 13 retirer, 3 changements de verbe, 2 descentes de cible ; quatre rencontres à valider ; **§9 (réponse à la contre-lecture po-2023, 21/12)** : n° 04 et 18 révisés, n° 07 maintenu ; la couche porte 314 liens entre frères sur 568 — lecture seule, aucune cellule CSV modifiée. |
 | `dd` | [`2539-grammaire-liens-transverses-2026-12-15.md`](2539-grammaire-liens-transverses-2026-12-15.md) | 2026-12-15 | `current` | La grammaire des liens transverses : 38 propriétés candidates sur les 8 verbes (3 admises avec requête, compte, témoins et rétrogradation ; 1 en file d'attente ; 4 non observables ; 30 réfutées), les obstructions avec leurs liens violants, mesure de contrôle des Vertus — aucune cellule CSV modifiée. |

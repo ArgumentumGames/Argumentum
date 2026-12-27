@@ -97,6 +97,7 @@ of the tables above stay where they are.
 | `6f` | [`2642-w284-formulaire-utilisable-apres-erreur-2026-12-21.md`](2642-w284-formulaire-utilisable-apres-erreur-2026-12-21.md) | 2026-12-21 → 12-22 | `current` | W2-84 : formulaire de contact (MobiusForms5) utilisable après toute erreur — alerte gardée, champs rendus (`enableInputs`), lecture de fichier rejetée, catch externe ; banc Node 13/13 et 8 mutants tués, témoin 3/13, bundle reconstruit, aucune pose. Addendum du 22/12 (**W2-88**, #2642, dépôt seul) : le contrat de source compare désormais la place des **trois** gestionnaires à la lecture (P3 de po-2024 sur #2657 : `onerror`/`onabort` déplacés après `readAsDataURL` passaient) ; sept mutants de source, banc 13/13 et 15/15 mutants tués ; témoin : le banc de `master` reste vert sur la source déplacée, celui de W2-88 rougit |
 | `6c-6f` | <!-- slots 6c-6f --> | | | |
 | `70-73` | <!-- slots 70-73 --> | | | |
+| `76` | [`2472-w2-104-debordement-fiche-produit-2026-12-26.md`](2472-w2-104-debordement-fiche-produit-2026-12-26.md) | 2026-12-26 | `current` | W2-104 — 3 px de defilement horizontal sous 576 px sur la fiche produit : gouttiere de la ligne alignee sur le conteneur (--bs-gutter-x 1.5rem), mesure avant/apres, banc 3 gardes |
 | `74-77` | <!-- slots 74-77 --> | | | |
 | `7b` | [`2642-w289-temoin-entites-html-2026-12-25.md`](2642-w289-temoin-entites-html-2026-12-25.md) | 2026-12-25 | `current` | W2-89 : le temoin de pose lit le corps DECODE — une page servie encode ses accents en entites (« boite » -> « bo&#238;te »), le corps brut ne portait pas le litteral attendu ; quatre gardes de l'outil de pose corrigees, banc 4 tests et 1 mutation de comportement (non survivante) ; le blob de l'outil change, donc l'autorisation de W2-83 doit etre re-ecrite ou la pose jouee avant la fusion |
 | `78-7b` | <!-- slots 78-7b --> | | | |
@@ -109,6 +110,7 @@ of the tables above stay where they are.
 | `8c-8f` | <!-- slots 8c-8f --> | | | |
 | `90-93` | <!-- slots 90-93 --> | | | |
 | `94-97` | <!-- slots 94-97 --> | | | |
+| `9b` | [`2642-w2105-fetchraw-formulaire-contact-2026-12-26.md`](2642-w2105-fetchraw-formulaire-contact-2026-12-26.md) | 2026-12-26 | `current` | W2-105 (#2642) : le formulaire de contact lit la reponse par fetchRaw — webApi.fetch, deprecie dans le 2sxc 22.01 servi, lit le corps en JSON et rejette sur le 204 sans corps ; meme correction dans la copie EventsAndCourses6, bundles reconstruits (scripts +3 o, rien d'autre), banc dont le faux 2sxc suit la bibliotheque servie (temoin rouge sur l'envoi accepte, vert 10/10 et 13/13), liste de pose lot-5, aucune pose |
 | `98-9b` | <!-- slots 98-9b --> | | | |
 | `9c-9f` | <!-- slots 9c-9f --> | | | |
 | `a0-a3` | <!-- slots a0-a3 --> | | | |
