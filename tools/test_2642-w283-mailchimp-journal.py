@@ -28,9 +28,14 @@ autre nom passe (contre-revue po-2024 du 24/12 : huit mutants survivaient au ban
   3. Le journal de la reponse (« got response ») ne porte que `logTimeStamp` et
      `r.StatusCode`, qui doit y etre.
   4. Toute autre ecriture de journal ne porte que des constantes. Est une ecriture de journal
-     tout appel d'une methode sur un enregistreur : `Log`, une variable issue de
-     `GetService<...>()`, et leurs alias — quelle que soit la forme de la declaration
-     (`var journal = ...`, `dynamic journal = ...`, `ISystemLogService journal = ...`).
+     tout appel d'une methode sur un enregistreur : `Log` ; tout nom declare du type d'une
+     interface de journal (`ISystemLogService journal;`, `ISystemLogService? journal = ...`,
+     `global::...ISystemLogService journal = ...`, parametre `ISystemLogService journal`,
+     motif `is ISystemLogService journal`) ; le resultat de `GetService<ISystemLogService>()` ;
+     et leurs alias (`var journal = x;`, `dynamic journal = Log;`, cast `(T)x` ou `(T?)(x)`,
+     `x as T`, `Log.Call()`). L'appel peut s'ecrire `x.M()`, `x?.M()`, `(x).M()`,
+     `((T)x).M()`, `(x as T).M()`, `(x)?.M()` ou `x()` (enregistreur rendu par un delegue,
+     `Log.Call()`).
   5. Chaque appel a `MailchimpRequest` donne l'adresse de la liste comme adresse journalisee.
   6. L'appel a Mailchimp reste intact : la requete part toujours a l'adresse du membre
      (empreinte MD5 comprise), jamais a l'adresse journalisee ; les appels PUT et POST
@@ -38,23 +43,31 @@ autre nom passe (contre-revue po-2024 du 24/12 : huit mutants survivaient au ban
   7. Les deux copies sont un miroir : une fois la qualification `System.Net.Http.` retiree,
      elles sont identiques octet pour octet.
   8. Perimetre des donnees : l'adresse, les noms, le corps, l'adresse du membre, le contenu
-     de la reponse, la requete et la reponse HTTP, le statut de l'abonne, la cle et `msg` ne
-     figurent que dans les lignes de `LIGNES_AUTORISEES`, et chacune de ces lignes est dans
-     le code. Une ligne nouvelle qui touche une de ces donnees est un defaut, ou qu'elle aille
-     ensuite.
+     de la reponse, la requete et la reponse HTTP, le statut de l'abonne, la cle (`apiKey`,
+     `encodedApiKey`, et le reglage `MailchimpAPIKey` qui la porte) et `msg` ne figurent que
+     dans les lignes de `LIGNES_AUTORISEES`, et chacune de ces lignes est dans le code. Une
+     ligne nouvelle qui touche une de ces donnees est un defaut, ou qu'elle aille ensuite.
 
 Une chaine interpolee (`$"...{x}..."`) dans une ecriture de journal est un defaut : elle porte
 des donnees sans les ecrire comme des arguments.
 
-LIMITES MESUREES (25/12, d'apres le P3 de po-2024 sur #2712) : un alias d'enregistreur est suivi
-quelle que soit la forme de sa declaration (`var`, `dynamic`, type ecrit). Un enregistreur qui
-arrive comme PARAMETRE d'une methode auxiliaire n'est pas reconnu par la regle 4 : son ecriture
-n'est vue que par la regle 8, et seulement si elle porte une donnee de `SENSIBLES`. Un alias
-DECLARE PUIS AFFECTE (`T journal; journal = enregistreur;`) n'est vu par aucune regle 4 non
-plus : il n'est vu que par la regle 8, et seulement avec une donnee sensible. Mesure : ecriture
-sensible, vu par la regle 8 ; ecriture NON sensible (un horodatage), SURVIT ; enregisteur passe
-en argument avec une donnee non sensible, SURVIT. C'est la limite d'un contrat textuel, a nommer
-plutot qu'a croire couverte.
+LIMITES MESUREES (27/12, W2-102 ; contre les 21 sondes d'ai-01 sur #2726, c.8070099509, et
+onze formes de web2) : les alias par type nullable, cast, `as`, `(T?)(x)`, parametre type
+d'interface, motif `is`, declaration puis affectation, `Log.Call()` et les receveurs `?.`,
+entre parentheses, castes ou `as` sont suivis et tuent les sondes. Restent hors de portee du
+contrat textuel trois formes, chacune epinglee par un test de survie (`test_limite_...`) :
+  - un enregistreur dont le RECEVEUR est une expression calculee (`(x ?? x).Add(...)`) : le
+    receveur n'est pas un nom ; une donnee de `SENSIBLES` reste vue par la regle 8, une
+    ecriture non sensible (un horodatage) SURVIT ;
+  - un enregistreur rendu par une FABRIQUE (`var journal = Fabrique();`) : la regle 4 ne voit
+    pas `journal` ; meme limite ;
+  - un enregistreur passe a une methode auxiliaire par un parametre d'un TYPE PLUS LARGE
+    (`object journal`, `dynamic journal`) puis caste dans le corps : la regle 4 ne voit pas
+    l'ecriture ; une donnee sensible reste vue par la regle 8, sur la ligne de l'appel.
+La cle lue sous un autre nom (`var k = App.Settings.MailchimpAPIKey;`) est vue par la regle 8
+sur la ligne qui la lit ; son ecriture dans un journal est vue par la regle 4 (argument non
+constant). Le journal de la plateforme n'a pas ces limites : la regle 1 epingle la forme
+entiere de son ecriture.
 
 CE QUE CE TEST NE PROUVE PAS : que `GetService<ILogService>()` leve sur le site. Mesure du
 24/12 sur les assemblages servis (2sxc 22.1.0.0) : les deux fichiers compilent, l'interface
@@ -85,7 +98,7 @@ SENSIBLES = (
     "body", "url", "subscriberUrl",                  # corps de la requete ; adresse du membre (empreinte MD5)
     "response", "Response",                          # contenu de la reponse : l'enregistrement de l'abonne
     "SenderName", "SenderLastName", "SenderMail", "contactFormRequest",
-    "apiKey", "encodedApiKey",                       # la cle
+    "apiKey", "encodedApiKey", "MailchimpAPIKey",    # la cle : la variable et le reglage qui la porte
     "msg",                                           # rendu a `Subscribe`, donc au message de l'exception
     "responseMessage", "requestMessage",             # contenu de la reponse, corps de la requete
     "currentStatus",                                 # statut de l'abonne, extrait de la reponse
@@ -341,29 +354,121 @@ def regle_service(code):
     return defauts
 
 
+# Les interfaces du journal 2sxc : leur nom ecrit comme TYPE designe un enregistreur.
+JOURNAUX = r"(?:ISystemLogService|ILogService|ILog)\b"
+TYPE_JOURNAL = r"\b(?:global::)?(?:[A-Za-z_]\w*\s*\.\s*)*" + JOURNAUX
+MOTS_CLES = frozenset(("is", "as", "and", "or", "not", "null", "new", "var", "dynamic", "return", "else",
+                       "in", "out", "ref", "if", "for", "foreach", "while", "true", "false", "this", "base",
+                       "typeof", "nameof", "default", "switch", "case", "when"))
+
+
+def affectations(code):
+    """Chaque affectation simple `nom = expression` de la vue `code` : (nom, expression).
+
+    L'expression court jusqu'au `;` ou a la `,` de niveau superieur. `==`, `=>`, `<=`, `>=`,
+    `!=` et les affectations composees (`+=`, `??=`, ...) ne sont pas des affectations simples.
+    """
+    for m in re.finditer(r"(?<![=!<>+\-*/%&|^])=(?![=>])", code):
+        gauche = re.search(r"([A-Za-z_]\w*)\s*$", code[max(0, m.start() - 80):m.start()])
+        if not gauche:
+            continue
+        profondeur, j, n = 0, m.end(), len(code)
+        while j < n:
+            c = code[j]
+            if c in "([{":
+                profondeur += 1
+            elif c in ")]}":
+                if profondeur == 0:
+                    break
+                profondeur -= 1
+            elif c in ";," and profondeur == 0:
+                break
+            j += 1
+        yield gauche.group(1), code[m.end():j]
+
+
+def sans_parentheses(texte):
+    """`texte` sans les parentheses qui l'englobent entierement : `((x))` -> `x`, `(a)+(b)` inchange."""
+    while texte.startswith("("):
+        profondeur = 0
+        for k, c in enumerate(texte):
+            if c == "(":
+                profondeur += 1
+            elif c == ")":
+                profondeur -= 1
+                if profondeur == 0:
+                    break
+        if profondeur != 0 or k != len(texte) - 1:
+            break
+        texte = texte[1:-1]
+    return texte
+
+
+def designe(expression, noms):
+    """Vrai si l'expression (vue `code`) designe un enregistreur de `noms` : son nom, un cast
+    `(T)x` / `(T?)x`, un `x as T`, un appel ou un membre sur l'un d'eux (`Log.Call()`), ou le
+    resultat de `GetService<...>()` pour une interface de journal."""
+    e = re.sub(r"\(\s*" + TYPE_JOURNAL + r"\s*\??\s*\)", " ", expression)
+    e = re.sub(r"\s+as\s+" + TYPE_JOURNAL + r"\s*\??", " ", e)
+    e = sans_parentheses(re.sub(r"\s+", "", e))
+    alt = "|".join(re.escape(nom) for nom in sorted(noms, key=len, reverse=True))
+    if re.match(r"(?:" + alt + r")\b", e):
+        return True
+    return bool(re.match(r"GetService<" + TYPE_JOURNAL + r">\(", e))
+
+
 def enregistreurs(code):
-    """Les noms par lesquels le fichier ecrit dans un journal : `Log`, toute variable issue
-    d'un `GetService<...>()`, et leurs alias — quelle que soit la forme de la declaration
-    (`var`, `dynamic`, type ecrit ; la fermeture est transitive)."""
+    """Les noms par lesquels le fichier ecrit dans un journal.
+
+    `Log` ; tout nom declare du type d'une interface de journal (`ISystemLogService journal;`,
+    `ISystemLogService? journal = ...`, `global::...ISystemLogService journal = ...`, parametre
+    `ISystemLogService journal`, motif `is ISystemLogService journal`) ; et tout nom affecte
+    d'une expression qui en designe un (`var journal = x;`, `dynamic journal = Log;`, cast,
+    `as`, `(T?)(x)`, appel `Log.Call()`). La fermeture est transitive.
+    """
     noms = {"Log"}
-    noms.update(re.findall(r"\bvar\s+(\w+)\s*=\s*GetService\s*<[^<>]*>\s*\(", code))
-    alias = re.compile(r"\b(?:var|dynamic|[A-Za-z_][\w.]*)\s+(\w+)\s*=\s*(\w+)\s*(?:\.\s*\w+\s*(?:\([^()]*\)\s*)?)?;")
+    # le nom suit le type : pas une methode qui REND le type (`ISystemLogService Fabrique()`)
+    noms.update(n for n in re.findall(TYPE_JOURNAL + r"\s*\??\s+(\w+)\b(?!\s*\()", code) if n not in MOTS_CLES)
     nouveau = True
     while nouveau:
         nouveau = False
-        for cible, source in alias.findall(code):
-            if source in noms and cible not in noms:
-                noms.add(cible)
+        for nom, expression in affectations(code):
+            if nom not in noms and nom not in MOTS_CLES and designe(expression, noms):
+                noms.add(nom)
                 nouveau = True
     return noms
 
 
+def receveurs(code, noms):
+    """La vue `code` ou le receveur d'un appel est ramene a son nom : parentheses autour d'un
+    enregistreur, cast devant lui, `as T` apres lui — remplaces par des blancs, longueur gardee.
+    Repete jusqu'a stabilite (`((T)x).M()`, `((x)).M()`)."""
+    alt = "|".join(re.escape(nom) for nom in sorted(noms, key=len, reverse=True))
+    nom = r"(" + alt + r")"
+    blanc = lambda m: " " * len(m.group(0))
+    avant = None
+    while avant != code:
+        avant = code
+        code = re.sub(r"\(\s*" + TYPE_JOURNAL + r"\s*\??\s*\)\s*(?=" + nom + r"\b)", blanc, code)
+        code = re.sub(nom + r"\s+as\s+" + TYPE_JOURNAL + r"\s*\??\s*",
+                      lambda m: m.group(1) + " " * (len(m.group(0)) - len(m.group(1))), code)
+        code = re.sub(r"\(\s*" + nom + r"\s*\)",
+                      lambda m: " " + m.group(1) + " " * (len(m.group(0)) - len(m.group(1)) - 1), code)
+    return code
+
+
 def ecritures_journal(code):
-    """Chaque appel d'une methode sur un enregistreur : (receveur, methode, debut des arguments, fin)."""
+    """Chaque appel d'une methode sur un enregistreur : (receveur, methode, debut des arguments, fin).
+
+    L'appel peut s'ecrire `x.M(...)`, `x?.M(...)`, `(x).M(...)`, `((T)x).M(...)`,
+    `(x as T).M(...)`, `(x)?.M(...)`, `x.M<T>(...)` ou `x(...)` (delegue).
+    """
     noms = enregistreurs(code)
-    motif = re.compile(r"\b(" + "|".join(sorted(map(re.escape, noms))) + r")\b\s*(?:\.\s*(\w+)\s*)?\(")
-    for m in motif.finditer(code):
-        fin = fermante(code, m.end() - 1)
+    normalise = receveurs(code, noms)
+    alt = "|".join(re.escape(nom) for nom in sorted(noms, key=len, reverse=True))
+    motif = re.compile(r"\b(" + alt + r")\b\s*\??\s*(?:\.\s*(\w+)\s*(?:<[^<>()]*>)?\s*)?\(")
+    for m in motif.finditer(normalise):
+        fin = fermante(normalise, m.end() - 1)
         if fin >= 0:
             yield m.group(1), m.group(2) or "", m.end(), fin
 
@@ -505,7 +610,9 @@ class ControlesInverses(unittest.TestCase):
     defauts NOUVEAUX sont exactement ceux des regles attendues — ni une de moins (le mutant
     aurait survecu), ni une de plus (une regle tirerait a cote)."""
 
-    def verifier_mutation(self, regles_attendues, *mutations):
+    def defauts_nouveaux(self, *mutations):
+        """Les defauts nouveaux apres les mutations, appliquees aux deux copies (ancre absente
+        -> test saute : l'arbre examine est anterieur)."""
         textes = [lire(chemin) for chemin in CHEMINS]
         for avant, _ in mutations:
             if any(avant not in texte for texte in textes):
@@ -513,7 +620,10 @@ class ControlesInverses(unittest.TestCase):
         deja = set(verifier(*textes))
         for avant, apres in mutations:
             textes = [muter(texte, avant, apres) for texte in textes]
-        nouveaux = set(verifier(*textes)) - deja
+        return set(verifier(*textes)) - deja
+
+    def verifier_mutation(self, regles_attendues, *mutations):
+        nouveaux = self.defauts_nouveaux(*mutations)
         self.assertTrue(nouveaux, "la mutation n'a produit aucun defaut nouveau : le mutant SURVIT")
         regles = {etiquette(d) for d in nouveaux}
         self.assertEqual(regles, set(regles_attendues), f"defauts nouveaux : {sorted(nouveaux)}")
@@ -667,11 +777,12 @@ class ControlesInverses(unittest.TestCase):
             ("regle 4", "regle 8"),
             (self.ANCRE_REPONSE, self.ANCRE_REPONSE + "    dynamic journal = platformLogService;\n" + self.ECRITURE_CONTENU))
 
-    def test_8_enregistreur_passe_en_argument(self):
-        # L'enregistreur arrive comme parametre d'une methode auxiliaire : la regle 4 ne le
-        # reconnait pas, la regle 8 voit la donnee sur la ligne de l'appel.
+    def test_4_enregistreur_passe_en_argument_d_une_interface_de_journal(self):
+        # L'enregistreur arrive comme parametre d'une methode auxiliaire, type
+        # `ISystemLogService` : la regle 4 le reconnait (W2-102 ; c'etait une limite nommee
+        # avant) ; la regle 8 voit aussi la donnee sur la ligne de l'appel.
         self.verifier_mutation(
-            ("regle 8",),
+            ("regle 4", "regle 8"),
             (self.ANCRE_REPONSE,
              self.ANCRE_REPONSE + '    Journaliser(platformLogService, "contenu: " + responseMessage.Content.ReadAsStringAsync().Result);\n'),
             ("    return r;\n  }\n",
@@ -682,6 +793,146 @@ class ControlesInverses(unittest.TestCase):
         self.verifier_mutation(
             ("regle 4", "regle 8"),
             (self.ANCRE_STATUT, self.ANCRE_STATUT + '      dynamic journal = Log;\n      journal.Add("statut: " + currentStatus);\n'))
+
+
+# ---- W2-102 (27/12) : les 21 sondes d'ai-01 (PR #2726, c.8070099509), rejouees. Sept facons
+#      d'ecrire dans le journal sans passer par la declaration `var x = GetService<...>()`, x
+#      trois charges : le contenu de la reponse, la cle lue par `App.Settings.MailchimpAPIKey`,
+#      un horodatage. Mesure du 27/12 : contre le banc d'`origin/master` (63b12a2c), 10 des 21
+#      survivent (le tableau d'ai-01 sur sa tete) et 30 des 33 formes X ; ici, 0 et 0.
+#      ai-01 n'a pas colle le texte des sondes sur la PR (relu le 27/12 : corps, quatre
+#      commentaires, aucune ligne inline) : les formes sont RECONSTRUITES de son tableau et de
+#      sa phrase ; rejouee contre le banc d'`origin/master`, la reconstruction rend exactement
+#      ses dix survivantes. Les onze formes X sont de web2 (receveur entre parentheses, caste,
+#      `as`, modele `is`, parametre type, delegue `Log.Call()`, cle par `Log.Add`).
+
+    CHARGES_SONDE = (
+        ("contenu", '"contenu: " + response', ("regle 4", "regle 8")),
+        ("cle", '"k: " + App.Settings.MailchimpAPIKey', ("regle 4", "regle 8")),
+        ("horodatage", '"h: " + logTimeStamp', ("regle 4",)),
+    )
+
+    AUXILIAIRE_TYPEE = (
+        "    return r;\n  }\n",
+        "    return r;\n  }\n\n"
+        '  private static void Journaliser(ISystemLogService journal, string texte) { journal.Add("Mailchimp controller", texte); }\n')
+
+    def rejouer_sondes(self, formes, auxiliaire=None):
+        """Chaque forme, chacune des trois charges : la sonde est tuee et par les seules regles
+        attendues. `formes` : (nom, texte a inserer avant l'ancre du compte rendu, auxiliaire ?)."""
+        for nom, avant, apres, avec_auxiliaire in formes:
+            for charge, expression, attendues in self.CHARGES_SONDE:
+                with self.subTest(forme=nom, charge=charge):
+                    mutations = [(avant, apres % expression)]
+                    if avec_auxiliaire:
+                        mutations.append(auxiliaire or self.AUXILIAIRE_TYPEE)
+                    nouveaux = self.defauts_nouveaux(*mutations)
+                    self.assertTrue(nouveaux, f"la sonde SURVIT : {nom} / {charge}")
+                    regles = {etiquette(d) for d in nouveaux}
+                    self.assertEqual(regles, set(attendues), f"defauts nouveaux : {sorted(nouveaux)}")
+
+    def test_21_sondes_d_ai_01(self):
+        ancre = self.ANCRE_COMPTE_RENDU
+        lignes_journal = '    journal.Add("Mailchimp controller", %s);\n'
+        formes = [
+            ("F1 x?.M()", ancre, '    platformLogService?.Add("Mailchimp controller", %s);\n' + ancre, False),
+            ("F2 (x).M()", ancre, '    (platformLogService).Add("Mailchimp controller", %s);\n' + ancre, False),
+            ("F3 ISystemLogService? journal", ancre,
+             '    ISystemLogService? journal = platformLogService;\n' + lignes_journal + ancre, False),
+            ("F4 var journal = (T)x", ancre,
+             '    var journal = (ISystemLogService)platformLogService;\n' + lignes_journal + ancre, False),
+            ("F5 var journal = x as T", ancre,
+             '    var journal = platformLogService as ISystemLogService;\n' + lignes_journal + ancre, False),
+            ("F6 ISystemLogService journal", ancre,
+             '    ISystemLogService journal = platformLogService;\n' + lignes_journal + ancre, False),
+            ("F7 global::...ISystemLogService journal", ancre,
+             '    global::ToSic.Sxc.Services.ISystemLogService journal = platformLogService;\n' + lignes_journal + ancre, False),
+        ]
+        self.rejouer_sondes(formes)
+
+    def test_11_formes_X_de_web2(self):
+        ancre = self.ANCRE_COMPTE_RENDU
+        lignes_journal = '    journal.Add("Mailchimp controller", %s);\n'
+        formes = [
+            ("X1 ((x)).Add", ancre, '    ((platformLogService)).Add("Mailchimp controller", %s);\n' + ancre, False),
+            ("X2 ((T)x).Add", ancre, '    ((ISystemLogService)platformLogService).Add("Mailchimp controller", %s);\n' + ancre, False),
+            ("X3 (x as T).Add", ancre, '    (platformLogService as ISystemLogService).Add("Mailchimp controller", %s);\n' + ancre, False),
+            ("X4 (x)?.Add", ancre, '    (platformLogService)?.Add("Mailchimp controller", %s);\n' + ancre, False),
+            ("X5 var journal = (T?)(x)", ancre,
+             '    var journal = (ISystemLogService?)(platformLogService);\n' + lignes_journal + ancre, False),
+            ("X6 declare puis affecte", ancre,
+             '    ISystemLogService journal;\n    journal = platformLogService;\n' + lignes_journal + ancre, False),
+            ("X7 parametre de methode type", ancre, '    Journaliser(platformLogService, %s);\n' + ancre, True),
+            ("X8 delegue Log.Call<string>()", ancre,
+             '    System.Action<string> fin = Log.Call<string>();\n    fin(%s);\n' + ancre, False),
+            ("X9 motif is", ancre,
+             '    if (platformLogService is ISystemLogService journal2) { journal2.Add("Mailchimp controller", %s); }\n' + ancre, False),
+            ("X10 type qualifie nullable", ancre,
+             '    ToSic.Sxc.Services.ISystemLogService? journal = platformLogService;\n' + lignes_journal + ancre, False),
+            ("X11 Log.Add", ancre, '    Log.Add(%s);\n' + ancre, False),
+        ]
+        self.rejouer_sondes(formes)
+
+    def test_8_cle_du_reglage_hors_des_lignes_autorisees(self):
+        """La cle lue par son reglage, `App.Settings.MailchimpAPIKey`, est une donnee epinglee :
+        une ligne nouvelle qui la lit est un defaut (W2-102)."""
+        self.verifier_mutation(
+            ("regle 8",),
+            (self.ANCRE_TEMPS, "    var cle = App.Settings.MailchimpAPIKey;\n" + self.ANCRE_TEMPS))
+
+    def test_4_cle_journalisee(self):
+        self.verifier_mutation(
+            ("regle 4", "regle 8"),
+            (self.ANCRE_COMPTE_RENDU,
+             '    platformLogService.Add("Mailchimp controller", "k: " + App.Settings.MailchimpAPIKey);\n' + self.ANCRE_COMPTE_RENDU))
+
+
+# ---- les limites qui restent, nommees (W2-102) : chacune est epinglee par un test de survie,
+#      pour qu'une limite qui tombe se voie (le test rougit) et qu'aucune ne se croie couverte.
+
+    def test_limite_receveur_calcule(self):
+        """LIMITE NOMMEE : un receveur calcule, `(x ?? x)`, n'est pas ramene a son nom. Une
+        ecriture non sensible (un horodatage) SURVIT ; une donnee sensible reste vue (regle 8)."""
+        self.assertEqual(self.defauts_nouveaux(
+            (self.ANCRE_TEMPS,
+             '    (platformLogService ?? platformLogService).Add("Mailchimp controller", "h: " + logTimeStamp);\n'
+             + self.ANCRE_TEMPS)),
+            set(), "le mutant devait survivre : limite nommee, a reecrire si elle tombe")
+        regles = {etiquette(d) for d in self.defauts_nouveaux(
+            (self.ANCRE_TEMPS,
+             '    (platformLogService ?? platformLogService).Add("Mailchimp controller", "contenu: " + response);\n'
+             + self.ANCRE_TEMPS))}
+        self.assertEqual(regles, {"regle 8"})
+
+    def test_limite_enregistreur_rendu_par_une_fabrique(self):
+        """LIMITE NOMMEE : un enregistreur rendu par une fabrique (`var journal = Fabrique();`)
+        n'est pas suivi par la regle 4. Horodatage : SURVIT ; donnee sensible : regle 8."""
+        fabrique = "    ISystemLogService Fabrique() => platformLogService;\n    var journal = Fabrique();\n"
+        self.assertEqual(self.defauts_nouveaux(
+            (self.ANCRE_TEMPS, fabrique + '    journal.Add("Mailchimp controller", "h: " + logTimeStamp);\n'
+             + self.ANCRE_TEMPS)),
+            set(), "le mutant devait survivre : limite nommee, a reecrire si elle tombe")
+        regles = {etiquette(d) for d in self.defauts_nouveaux(
+            (self.ANCRE_TEMPS, fabrique + '    journal.Add("Mailchimp controller", "contenu: " + response);\n'
+             + self.ANCRE_TEMPS))}
+        self.assertEqual(regles, {"regle 8"})
+
+    def test_limite_parametre_d_un_type_plus_large(self):
+        """LIMITE NOMMEE : un enregistreur passe par un parametre `object` puis caste dans le
+        corps n'est pas suivi par la regle 4. Horodatage : SURVIT ; donnee sensible : regle 8,
+        sur la ligne de l'appel."""
+        auxiliaire = (
+            "    return r;\n  }\n",
+            "    return r;\n  }\n\n"
+            '  private static void JournaliserObject(object journal, string texte) { ((ISystemLogService)journal).Add("Mailchimp controller", texte); }\n')
+        self.assertEqual(self.defauts_nouveaux(
+            auxiliaire,
+            (self.ANCRE_TEMPS, '    JournaliserObject(platformLogService, "h: " + logTimeStamp);\n' + self.ANCRE_TEMPS)),
+            set(), "le mutant devait survivre : limite nommee, a reecrire si elle tombe")
+        regles = {etiquette(d) for d in self.defauts_nouveaux(
+            auxiliaire,
+            (self.ANCRE_TEMPS, '    JournaliserObject(platformLogService, "contenu: " + response);\n' + self.ANCRE_TEMPS))}
+        self.assertEqual(regles, {"regle 8"})
 
 
 class Compilation(unittest.TestCase):

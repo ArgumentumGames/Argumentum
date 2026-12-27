@@ -41,8 +41,19 @@ autre nom passe (contre-revue po-2024 du 24/12 : huit mutants survivaient au ban
      code. Une ligne nouvelle qui touche une de ces donnees est un defaut, ou qu'elle aille
      ensuite.
   5. Aucune application 2sxc du depot ne demande `ILogService`. La regle vaut pour toutes les
-     sources de `Portals/1/2sxc` — 51 au 25/12 (`git ls-files 'DNNPlatform/Portals/1/2sxc/**/*.cs'`),
-     pas pour un fichier : une application reparee ne repare pas ses jumelles.
+     sources de `Portals/1/2sxc` — 51 `.cs` et 257 gabarits `.cshtml` au 27/12
+     (`git ls-files 'DNNPlatform/Portals/1/2sxc/**/*.cs' '…/**/*.cshtml'`), pas pour un fichier :
+     une application reparee ne repare pas ses jumelles. Le C# d'un `.cshtml` est compile a la
+     volee par 2sxc comme celui d'un `.cs` : la regle lit donc aussi les gabarits (W2-102). Ce
+     qui en est lu est decide par `spans_razor` (ci-dessous), un scanneur eprouve contre le
+     parseur Razor du site — `System.Web.Razor` 3.0 (`System.Web.Razor.dll` 3.0.61130.707, sha256
+     `c76dc4744556edfb…`, le `RazorTemplateEngine` que `RazorEngine.dll` et `ToSic.Sxc.Dnn.Razor.dll`
+     servis chargent) : mesure du 27/12 sur les 257 gabarits, 0 erreur de parse, 214 650 caracteres
+     de code (blancs exclus) lus par l'oracle, 0 manque par le scanneur. Le scanneur lit en plus
+     62 049 caracteres de marqueur a l'interieur des corps de blocs (`@if { }`, `@helper { }`,
+     `@section { }`) comme du code : lecture conservatrice, qui ne peut pas manquer de C# mais
+     peut signaler un `ILogService` ecrit dans le TEXTE d'un bloc. 0 occurrence dans les 257
+     gabarits au 27/12 (le corpus ne porte aucun `@section`).
 
 Une chaine interpolee (`$"...{x}..."`) dans une ecriture de journal est un defaut : elle porte
 des donnees sans les ecrire comme des arguments.
@@ -61,8 +72,16 @@ seulement si elles ecrivent une donnee epinglee ; la meme ecriture portant une a
 (`"horodatage " + DateTime.Now`) n'est vue par aucune regle : c'est la limite d'un contrat
 textuel, a nommer plutot qu'a laisser croire couverte. Le journal de la plateforme n'a pas cette
 limite : la regle 1 epingle la forme entiere de son ecriture.
+
+LIMITE DE LA REGLE 5 SUR LES GABARITS (27/12) : le scanneur ne lit comme du C# que ce que le
+serveur execute — blocs `@{ }`, `@( )`, directives, fonctions, expressions implicites, corps
+des blocs de marqueur ; un commentaire Razor (`@* *@`), un commentaire HTML, un texte de
+marqueur ou une chaine ne demandent rien. Limite nommee : le marqueur a l'interieur d'un bloc
+(`@if (x) { <p>ILogService</p> }`) est lu comme du code (lecture conservatrice, ci-dessus) —
+un tel texte serait signale. Mesure : 0 occurrence dans les 257 gabarits au 27/12.
 """
 import argparse
+import functools
 import os
 import pathlib
 import re
@@ -322,6 +341,271 @@ def decouper(arguments):
     return [m.strip() for m in morceaux]
 
 
+# ---------------------------------------------------------------- lecture d'un gabarit Razor
+# Le C# d'un `.cshtml` est compile a la volee par 2sxc : la regle 5 doit le lire. Il n'est pas
+# reparti sur des lignes (`<p>@(x)</p>`) ni sur des delimiteurs C# : il commence a une transition
+# `@`. `spans_razor` rend les regions executees par le serveur ; `vue_razor` en fait une vue de
+# meme longueur que le texte (blancs sur le marqueur), que la regle 5 lit ligne par ligne.
+# Ce scanneur a ete eprouve contre `System.Web.Razor` 3.0, le parseur que le site charge (voir
+# l'en-tete du fichier) : mesure du 27/12, 257 gabarits, 0 caractere de code manque.
+
+RAZOR_IDENT = re.compile(r"[A-Za-z_]\w*")
+RAZOR_ALNUM = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+RAZOR_BLOCS = frozenset(("if", "else", "for", "foreach", "while", "do", "switch", "try", "catch",
+                         "finally", "lock", "using"))
+RAZOR_SUITES = {"if": ("else",), "else": ("else",), "try": ("catch", "finally"),
+                "catch": ("catch", "finally"), "do": ("while",)}
+RAZOR_DIRECTIVES = frozenset(("inherits", "model", "layout", "namespace", "page", "inject", "implements",
+                              "addTagHelper", "removeTagHelper", "assembly", "type", "preservewhitespace"))
+
+
+def _fin_de_chaine(texte, i):
+    """L'index d'apres une chaine C# dont le guillemet ouvrant est a `i` (ordinaire, verbatim,
+    interpolee, avec ou sans `@`). Les accolades d'un trou d'interpolation sont equilibrees."""
+    n = len(texte)
+    k = i - 1
+    while k >= 0 and texte[k] in "$@":
+        k -= 1
+    prefixe = texte[k + 1:i]
+    interpolee, verbatim = "$" in prefixe, "@" in prefixe
+    i += 1
+    while i < n:
+        c = texte[i]
+        if not verbatim and c == "\\":
+            i += 2
+        elif verbatim and c == '"' and texte[i + 1:i + 2] == '"':
+            i += 2
+        elif interpolee and texte[i:i + 2] in ("{{", "}}"):
+            i += 2
+        elif interpolee and c == "{":
+            i = fermante_csharp(texte, i)
+            if i < 0:
+                return n
+        elif c == '"':
+            return i + 1
+        elif not verbatim and c == "\n":
+            return i
+        else:
+            i += 1
+    return n
+
+
+def _sauter_csharp(texte, i):
+    """Si un commentaire, un caractere ou une chaine C# commence a `i` : l'index d'apres ; sinon -1."""
+    c, n = texte[i], len(texte)
+    if c == "/" and texte[i + 1:i + 2] == "/":
+        j = texte.find("\n", i + 2)
+        return n if j < 0 else j + 1
+    if c == "/" and texte[i + 1:i + 2] == "*":
+        j = texte.find("*/", i + 2)
+        return n if j < 0 else j + 2
+    if c == "'":
+        j = i + 1
+        while j < n and j - i <= 9 and texte[j] not in "'\n":
+            j += 2 if texte[j] == "\\" else 1
+        return j + 1 if j < n and texte[j] == "'" else -1
+    if c == '"':
+        return _fin_de_chaine(texte, i)
+    return -1
+
+
+def fermante_csharp(texte, ouverture):
+    """L'index d'apres l'accolade, la parenthese ou le crochet qui ferme celui ouvert a
+    `ouverture`, en lisant le C# (chaines, caracteres et commentaires ne comptent pas) ;
+    -1 si rien ne le ferme."""
+    fermante_ = {"{": "}", "(": ")", "[": "]"}[texte[ouverture]]
+    profondeur, i, n = 1, ouverture + 1, len(texte)
+    while i < n:
+        j = _sauter_csharp(texte, i)
+        if j >= 0:
+            i = j
+            continue
+        c = texte[i]
+        if c in "{([":
+            profondeur += 1
+        elif c in "})]":
+            profondeur -= 1
+            if profondeur == 0:
+                return i + 1 if c == fermante_ else -1
+        i += 1
+    return -1
+
+
+def _espaces(texte, i):
+    while i < len(texte) and texte[i].isspace():
+        i += 1
+    return i
+
+
+def _en_tete(texte, i):
+    """La fin de l'en-tete C# d'un bloc de marqueur (`else if (x) when (y)`), avant son `{` ou son `;`."""
+    n = len(texte)
+    while i < n:
+        j = _sauter_csharp(texte, i)
+        if j >= 0:
+            i = j
+            continue
+        c = texte[i]
+        if c == "{" or c == ";":
+            return i
+        if c == "(":
+            fin = fermante_csharp(texte, i)
+            if fin < 0:
+                return i
+            i = fin
+            continue
+        i += 1
+    return i
+
+
+def _bloc_et_suites(texte, i, k, genre, spans):
+    """Le bloc ouvert par l'accolade `k` (apres un en-tete de `genre`), puis ses suites
+    (`else`, `catch`, `finally`, `while` d'un `do`). Renvoie l'index apres son accolade fermante."""
+    fin = fermante_csharp(texte, k)
+    if fin <= k:
+        return k
+    spans.append((i, fin))
+    while True:
+        k2 = _espaces(texte, fin)
+        m = RAZOR_IDENT.match(texte, k2)
+        if not m or m.group(0) not in RAZOR_SUITES.get(genre, ()):
+            break
+        k3 = _en_tete(texte, _espaces(texte, m.end()))
+        if texte[k3:k3 + 1] == "{":
+            fin2 = fermante_csharp(texte, k3)
+            if fin2 <= k3:
+                break
+            spans.append((fin, fin2))
+            fin, genre = fin2, m.group(0)
+            continue
+        break
+    return fin
+
+
+def _transition_razor(texte, i, spans):
+    """Une transition `@` a `i` : ajoute ses regions a `spans`, renvoie l'index d'apres."""
+    n = len(texte)
+    j = i + 1
+    c = texte[j:j + 1]
+    if c == "{" or c == "(":
+        fin = fermante_csharp(texte, j)
+        if fin > j:
+            spans.append((i, fin))
+            return fin
+        return i
+    if c == '"':
+        fin = _fin_de_chaine(texte, j)
+        spans.append((i, fin))
+        return fin
+    m = RAZOR_IDENT.match(texte, j)
+    if not m:
+        return i
+    nom, k = m.group(0), _espaces(texte, m.end())
+    if nom in ("functions", "code") and texte[k:k + 1] == "{":
+        fin = fermante_csharp(texte, k)
+        if fin > k:
+            spans.append((i, fin))
+            return fin
+        return i
+    if nom in ("section", "helper"):
+        k = _en_tete(texte, k)
+        if texte[k:k + 1] == "{":
+            return _bloc_et_suites(texte, i, k, nom, spans)
+        return i
+    if nom in RAZOR_BLOCS:
+        if nom == "using" and texte[k:k + 1] != "(":          # @using Ns; : une directive
+            fin = texte.find("\n", k)
+            fin = n if fin < 0 else fin
+            spans.append((i, fin))
+            return fin
+        k = _en_tete(texte, k)
+        if texte[k:k + 1] == "{":
+            return _bloc_et_suites(texte, i, k, nom, spans)
+        if texte[k:k + 1] == ";":
+            spans.append((i, k + 1))
+            return k + 1
+        return i
+    if nom in RAZOR_DIRECTIVES:
+        fin = texte.find("\n", k)
+        fin = n if fin < 0 else fin
+        spans.append((i, fin))
+        return fin
+    # expression implicite : nom(.nom | (args) | [indice])*, sans blanc entre les morceaux
+    k = m.end()
+    while True:
+        if texte[k:k + 1] == ".":
+            m2 = RAZOR_IDENT.match(texte, k + 1)
+            if not m2:
+                break
+            k = m2.end()
+        elif texte[k:k + 1] in ("(", "["):
+            fin = fermante_csharp(texte, k)
+            if fin <= k:
+                break
+            k = fin
+        else:
+            break
+    spans.append((i, k))
+    return k
+
+
+def spans_razor(texte):
+    """Les regions ou le serveur execute du C# : liste de (debut, fin), fin exclue.
+
+    Sont du C# : les blocs `@{ }` et `@( )`, les directives (`@using`, `@inherits`...), les
+    fonctions (`@functions`, `@code`), les expressions implicites (`@Html.Partial(...)`, `@x.Y`),
+    et le corps entier d'un bloc de marqueur (`@if (x) { ... }`, `@helper ... { ... }`,
+    `@section ... { ... }`, avec leurs suites `else`/`catch`/`finally`/`while`) — marqueur
+    compris : lecture conservatrice, qui ne peut pas manquer de C#, mais lit aussi comme du code
+    le TEXTE d'un bloc. Le marqueur hors de ces corps, les commentaires Razor `@* *@` et HTML
+    ne sont pas du code. `@@` est un arobase litteral ; `a@b` et `1@b` sont des adresses, pas
+    des transitions (mesure : ces regles sont celles de l'oracle, 27/12).
+    """
+    spans, i, n = [], 0, len(texte)
+    while i < n:
+        c = texte[i]
+        if texte.startswith("<!--", i):
+            j = texte.find("-->", i + 4)
+            i = n if j < 0 else j + 3
+            continue
+        if texte.startswith("@*", i):
+            j = texte.find("*@", i + 2)
+            i = n if j < 0 else j + 2
+            continue
+        if c != "@":
+            i += 1
+            continue
+        if texte[i + 1:i + 2] == "@":
+            i += 2
+            continue
+        if i > 0 and texte[i - 1] in RAZOR_ALNUM and (texte[i + 1:i + 2].isalpha() or texte[i + 1:i + 2] == "_"):
+            i += 1
+            continue
+        j = _transition_razor(texte, i, spans)
+        i = j if j > i else i + 1
+    return spans
+
+
+@functools.lru_cache(maxsize=1024)
+def vue_razor(texte):
+    """La vue `code` d'un gabarit Razor : les regions que le serveur execute, leur C# vide de
+    ses chaines et de ses commentaires par `decoder`, le reste blanc. Meme longueur que le
+    texte : une ligne de la vue est la ligne du gabarit. Memorisee sur le texte : les tests de
+    mutation relisent 257 gabarits a chaque `verifier`, un seul change d'un appel a l'autre."""
+    vue = [c if c == "\n" else " " for c in texte]
+    for debut, fin in spans_razor(texte):
+        vue[debut:fin] = list(decoder(texte[debut:fin])[1])
+    return "".join(vue)
+
+
+def vue_code(chemin, texte):
+    """La vue `code` d'une source 2sxc : le C# d'un `.cs` (par `decoder`), celui d'un gabarit
+    `.cshtml` (par `vue_razor`). Meme longueur que le texte dans les deux cas."""
+    if chemin.endswith(".cshtml"):
+        return vue_razor(texte)
+    return decoder(texte)[1]
+
+
 # ---------------------------------------------------------------- les regles (rendent une liste de defauts)
 
 
@@ -431,11 +715,11 @@ def regle_perimetre(litteraux, a_tele):
 
 
 def regle_toutes_applications(arbre):
-    """Regle 5 : aucune application 2sxc du depot ne demande `ILogService`."""
+    """Regle 5 : aucune application 2sxc du depot ne demande `ILogService` — sources `.cs` et
+    gabarits `.cshtml` ensemble (le C# d'un gabarit est lu par `vue_razor`)."""
     defauts = []
     for chemin in sorted(arbre):
-        litteraux, code, a_tele = decoder(arbre[chemin])
-        for ligne in code.split("\n"):
+        for ligne in vue_code(chemin, arbre[chemin]).split("\n"):
             if re.search(r"\bILogService\b", ligne):
                 # Le defaut nomme la ligne, pas son numero : une ligne inseree au-dessus ne
                 # doit pas faire d'un defaut deja la un defaut « nouveau ».
@@ -474,15 +758,25 @@ def muter(texte, avant, apres):
 # ---------------------------------------------------------------- l'arbre
 
 
+@functools.lru_cache(maxsize=4096)
+def _source(chemin, mtime_ns, taille):
+    """Le texte d'une source, memoise sur (chemin, mtime, taille) : un fichier modifie est relu.
+    Les tests de mutation relisent le meme arbre une cinquantaine de fois."""
+    return pathlib.Path(chemin).read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
+
+
 def charger(racine):
-    """Les sources 2sxc de l'arbre : {chemin relatif : texte}."""
+    """Les sources 2sxc de l'arbre : {chemin relatif : texte} — les `.cs` et les gabarits
+    `.cshtml` (le C# d'un gabarit est compile a la volee par 2sxc, comme celui d'un `.cs`)."""
     base = racine / DOSSIER
     if not base.is_dir():
         return {}
     sources = {}
-    for chemin in sorted(base.rglob("*.cs")):
-        rel = str(chemin.relative_to(racine)).replace("\\", "/")
-        sources[rel] = chemin.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
+    for motif in ("*.cs", "*.cshtml"):
+        for chemin in sorted(base.rglob(motif)):
+            rel = str(chemin.relative_to(racine)).replace("\\", "/")
+            etat = chemin.stat()
+            sources[rel] = _source(str(chemin), etat.st_mtime_ns, etat.st_size)
     return sources
 
 
@@ -503,6 +797,10 @@ class ContratDuService(unittest.TestCase):
         self.assertIn(CHEMIN, arbre, "le fichier sous test n'est pas dans l'arbre lu")
         applications = {chemin[len(DOSSIER) + 1:].split("/")[0] for chemin in arbre}
         self.assertGreaterEqual(len(applications), 5, applications)
+        gabarits = [chemin for chemin in arbre if chemin.endswith(".cshtml")]
+        self.assertGreaterEqual(len(gabarits), 250, "les gabarits .cshtml ne sont pas dans l'arbre lu")
+        sources = [chemin for chemin in arbre if chemin.endswith(".cs")]
+        self.assertGreaterEqual(len(sources), 50, "les sources .cs ne sont pas dans l'arbre lu")
 
 
 class ControlesInverses(unittest.TestCase):
@@ -510,7 +808,8 @@ class ControlesInverses(unittest.TestCase):
     defauts NOUVEAUX sont exactement ceux des regles attendues — ni une de moins (le mutant
     aurait survecu), ni une de plus (une regle tirerait a cote)."""
 
-    def verifier_mutation(self, regles_attendues, chemin, *mutations):
+    def defauts_nouveaux(self, chemin, *mutations):
+        """Les defauts nouveaux apres les mutations (fichier ou ancre absents -> test saute)."""
         arbre = charger(OPTIONS["racine"])
         if chemin not in arbre:
             self.skipTest("le fichier %s n'est pas dans l'arbre examine" % chemin)
@@ -520,7 +819,10 @@ class ControlesInverses(unittest.TestCase):
         deja = set(verifier(arbre))
         for avant, apres in mutations:
             arbre[chemin] = muter(arbre[chemin], avant, apres)
-        nouveaux = set(verifier(arbre)) - deja
+        return set(verifier(arbre)) - deja
+
+    def verifier_mutation(self, regles_attendues, chemin, *mutations):
+        nouveaux = self.defauts_nouveaux(chemin, *mutations)
         self.assertTrue(nouveaux, "la mutation n'a produit aucun defaut nouveau : le mutant SURVIT")
         regles = {etiquette(d) for d in nouveaux}
         self.assertEqual(regles, set(regles_attendues), "defauts nouveaux : %s" % sorted(nouveaux))
@@ -639,6 +941,78 @@ class ControlesInverses(unittest.TestCase):
             "public class X { void F() { var s = GetService<ILogService>(); } }\n")
         defauts = [d for d in verifier(arbre) if d.startswith("regle 5") and "/Sonde/" in d]
         self.assertEqual(len(defauts), 1, defauts)
+
+    def test_l_instrument_voit_un_1_dans_un_gabarit(self):
+        """La regle 5 voit un 1 dans un `.cshtml` aussi : un gabarit synthetique est vu."""
+        arbre = charger(OPTIONS["racine"])
+        arbre["DNNPlatform/Portals/1/2sxc/Sonde/api/Parts/X.cshtml"] = (
+            "@inherits Custom.Hybrid.Razor12\n@{ var s = GetService<ILogService>(); }\n")
+        defauts = [d for d in verifier(arbre) if d.startswith("regle 5") and "/Sonde/" in d]
+        self.assertEqual(len(defauts), 1, defauts)
+
+    GABARIT = "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/shared/_Terms.cshtml"
+    ANCRE_GABARIT = "@* Sender AcceptTerms *@\n"
+
+    def test_5_gabarit_razor_fonction(self):
+        """Le C# d'un `@functions { }` d'un gabarit est du code : l'interface y est vue."""
+        self.verifier_mutation(
+            ("regle 5",), self.GABARIT,
+            (self.ANCRE_GABARIT,
+             self.ANCRE_GABARIT + "@functions { object Journal() { return GetService<ILogService>(); } }\n"))
+
+    def test_5_gabarit_razor_bloc_de_code(self):
+        """Le corps d'un `@if (x) { }` d'un gabarit est du code : l'interface y est vue."""
+        self.verifier_mutation(
+            ("regle 5",), self.GABARIT,
+            (self.ANCRE_GABARIT,
+             self.ANCRE_GABARIT + "@if (true) { var s = GetService<ILogService>(); }\n"))
+
+    def test_5_gabarit_razor_commentaires_marqueur_et_chaine_ne_demandent_rien(self):
+        """Un commentaire Razor, un commentaire HTML, un texte de marqueur, une chaine ou un
+        commentaire C# dans un bloc ne demandent pas l'interface : aucun defaut nouveau."""
+        for ajout in ("@* GetService<ILogService>() *@\n",
+                      "<!-- GetService<ILogService>() -->\n",
+                      "<p>ILogService</p>\n",
+                      '@{ var s = "ILogService"; }\n',
+                      "@{ // ILogService\n}\n"):
+            with self.subTest(ajout=ajout[:26]):
+                self.assertEqual(
+                    self.defauts_nouveaux(self.GABARIT, (self.ANCRE_GABARIT, self.ANCRE_GABARIT + ajout)),
+                    set())
+
+
+class LectureRazor(unittest.TestCase):
+    """Le scanneur qui decide ce qu'un gabarit execute. Chaque forme est celle que le parseur du
+    site (`System.Web.Razor` 3.0) lit comme du code ou comme du marqueur — mesure du 27/12 sur un
+    gabarit d'epreuve passe aux deux lectures (0 desaccord)."""
+
+    def demande(self, gabarit):
+        return "ILogService" in vue_razor(gabarit)
+
+    def test_formes_de_code(self):
+        for gabarit in ("@{ var s = GetService<ILogService>(); }\n",
+                        "@(GetService<ILogService>())\n",
+                        "@if (true) { var s = GetService<ILogService>(); }\n",
+                        "@foreach (var x in y) { var s = GetService<ILogService>(); }\n",
+                        "@try { var s = GetService<ILogService>(); } catch { }\n",
+                        "@helper H() { var s = GetService<ILogService>(); }\n",
+                        "@functions { object J() { return GetService<ILogService>(); } }\n",
+                        "@using Dynlist = System.Collections.Generic.IEnumerable<dynamic>;\n"
+                        "@{ var s = GetService<ILogService>(); }\n",
+                        "@if (true) { <p>@(GetService<ILogService>())</p> }\n"):
+            with self.subTest(gabarit=gabarit[:40]):
+                self.assertTrue(self.demande(gabarit))
+
+    def test_formes_de_marqueur(self):
+        for gabarit in ("@* GetService<ILogService>() *@\n",
+                        "<!-- GetService<ILogService>() -->\n",
+                        "<p>ILogService</p>\n",
+                        '<a href="mailto:a@b.com">ILogService</a>\n',
+                        "@{ var t = \"ILogService\"; }\n",
+                        "@{ /* ILogService */ var s = 1; }\n",
+                        "@{ // ILogService\n}\n"):
+            with self.subTest(gabarit=gabarit[:40]):
+                self.assertFalse(self.demande(gabarit))
 
 
 class Compilation(unittest.TestCase):
