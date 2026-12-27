@@ -5,10 +5,10 @@
 Ce dossier ne fait que grossir : chaque chantier y dépose ses rapports datés, ses
 annotations CSV et ses scripts compagnons. Rien ne s'y supprime — chaque fichier
 est une pièce. Ce README **est** l'index de record du dossier depuis le 23/11/2026 :
-il cite les **176 fichiers** suivis, à travers les tranches **#498** (65), **#141**
+il cite les **177 fichiers** suivis, ce README compris, à travers les tranches **#498** (65), **#141**
 (21), **#499** (37), **#847** (15), **#202**, **#299**, **#986** et les cinq
 documents non numérotés (9), puis **#192** (8), **#497** (9), **#600** (5),
-**#2438** (5) et **#2539** (1). La
+**#2438** (6) et **#2539** (1). La
 marque d'index a été posée avec la **dernière** tranche, conformément à
 [`docs/agents/consolidation.md`](../agents/consolidation.md) (§ *Procedure* :
 « Add the marker last »). À partir de maintenant **la CI tient la complétude** :
