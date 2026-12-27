@@ -136,9 +136,15 @@
                                 }
                             </div>
 
-                            @if (@product.Models.Count >= 2)
+                            @* W2-109 : le selecteur de modeles ne s'ecrit que si ModelsDropDown a rendu une option.
+                               Garde sur le resultat (IEncodedString.ToEncodedString() contient <option), pas sur une
+                               copie de la regle du module : le select vide (aucune option) n'est plus rendu. *@
+                            @{
+                                var listeModeles = product.Models.Count >= 2 ? ModelsDropDown(info, "class=\"custom-select\"") : null;
+                            }
+                            @if (listeModeles != null && listeModeles.ToEncodedString().Contains("<option"))
                             {
-                                <div class="models mt-3">@ModelsDropDown(info, "class=\"custom-select\"")</div>
+                                <div class="models mt-3">@listeModeles</div>
                             }
 
                             @if (@product.Options.Count >= 1)
