@@ -52,7 +52,8 @@ REPO = HERE.parent
 GABARIT = pathlib.Path("DNNPlatform/DesktopModules/NBright/NBrightBuy/Themes/Bootstrap4/Default/os_FrontOfficePageHeader.cshtml")
 FEUILLE = pathlib.Path("DNNPlatform/DesktopModules/NBright/NBrightBuy/Themes/Bootstrap4/css/bootstrap4.css")
 CHEMIN_SERVI = "/" + FEUILLE.as_posix().split("DNNPlatform/", 1)[1]
-RE_LIEN = re.compile(r'<link\s+href="([^"]+)"\s+rel="stylesheet"\s*/?>')
+RE_BALISE = re.compile(r"<link\b[^>]*>", re.I)
+RE_ATTRIBUT = re.compile(r"""([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 RE_VERSION = re.compile(r"^\?v=([0-9a-f]{8})$")
 
 
@@ -60,14 +61,27 @@ def _texte(root):
     return (root / GABARIT).read_bytes().decode("utf-8").replace("\r\n", "\n")
 
 
+def _attributs(balise):
+    """Les attributs d'une balise <link ...> : {nom minuscule : valeur}. L'ordre des
+    attributs et le type de guillemets (double ou simple) ne changent rien a la lecture
+    (P2-1 de NanoClaw : les lignes 20-21 du gabarit ecrivent `rel` avant `href`)."""
+    return {
+        m.group(1).lower(): (m.group(2) if m.group(2) is not None else m.group(3))
+        for m in RE_ATTRIBUT.finditer(balise.group(0))
+    }
+
+
 def _liens_feuille(root):
-    """Les balises <link ...> du gabarit dont l'adresse vise bootstrap4.css (chemin, avec ou sans ?v=)."""
+    """Les adresses des balises <link ...> du gabarit qui visent bootstrap4.css
+    (chemin, avec ou sans ?v=), lues quel que soit l'ordre des attributs."""
     trouves = []
-    for balise in RE_LIEN.finditer(_texte(root)):
-        adresse = balise.group(1)
+    for balise in RE_BALISE.finditer(_texte(root)):
+        adresse = _attributs(balise).get("href")
+        if not adresse:
+            continue
         chemin = adresse.split("?", 1)[0]
         if chemin == CHEMIN_SERVI or chemin.endswith("/bootstrap4.css"):
-            trouves.append(balise)
+            trouves.append(adresse)
     return trouves
 
 
@@ -82,7 +96,7 @@ def garde_lien_unique_versionne(root):
     liens = _liens_feuille(root)
     if len(liens) != 1:
         return False, "%d lien(s) vers bootstrap4.css dans le gabarit, 1 attendu" % len(liens)
-    adresse = liens[0].group(1)
+    adresse = liens[0]
     if adresse.count("?") != 1:
         return False, "adresse du lien sans numero de version (ou plusieurs « ? ») : %s" % adresse
     if not RE_VERSION.match("?" + adresse.split("?", 1)[1]):
@@ -95,7 +109,7 @@ def garde_version_egale_empreinte(root):
     liens = _liens_feuille(root)
     if len(liens) != 1:
         return False, "%d lien(s) vers bootstrap4.css dans le gabarit, 1 attendu" % len(liens)
-    adresse = liens[0].group(1)
+    adresse = liens[0]
     m = re.search(r"\?v=([0-9a-fA-F]+)$", adresse)
     if not m:
         return False, "l'adresse du lien ne porte pas ?v= : %s" % adresse
@@ -111,7 +125,7 @@ def garde_lien_vise_la_feuille(root):
     liens = _liens_feuille(root)
     if len(liens) != 1:
         return False, "%d lien(s) vers bootstrap4.css dans le gabarit, 1 attendu" % len(liens)
-    chemin = liens[0].group(1).split("?", 1)[0]
+    chemin = liens[0].split("?", 1)[0]
     if chemin != CHEMIN_SERVI:
         return False, "le lien vise %s, la feuille est servie a %s" % (chemin, CHEMIN_SERVI)
     return True, "le lien vise %s" % CHEMIN_SERVI
@@ -141,6 +155,15 @@ MUTATIONS = {
          lambda racine: "?v=" + empreinte_feuille(racine)[:8], lambda racine: "?v=" + empreinte_feuille(racine)[:8].upper()),
         ("gabarit-lien-en-double", GABARIT,
          lambda racine: '<link href="%s" rel="stylesheet">' % _lien_sain(racine), None),
+        # P2-1 de NanoClaw : l'autre ordre d'attributs et l'autre type de guillemets
+        ("gabarit-lien-en-double-rel-avant-href", GABARIT,
+         lambda racine: '<link href="%s" rel="stylesheet">' % _lien_sain(racine),
+         lambda racine: '<link rel="stylesheet" href="%s">\n<link href="%s" rel="stylesheet">'
+         % (_lien_sain(racine), _lien_sain(racine))),
+        ("gabarit-lien-en-double-guillemets-simples", GABARIT,
+         lambda racine: '<link href="%s" rel="stylesheet">' % _lien_sain(racine),
+         lambda racine: "<link href='%s' rel='stylesheet'>\n<link href=\"%s\" rel=\"stylesheet\">"
+         % (_lien_sain(racine), _lien_sain(racine))),
     ],
     "garde-version-egale-empreinte": [
         ("gabarit-version-perimee", GABARIT,
