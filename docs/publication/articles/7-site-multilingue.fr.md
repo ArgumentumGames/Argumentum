@@ -2,7 +2,7 @@
 
 ![La page d’accueil du site en arabe, lue de droite à gauche](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/1c426377/docs/publication/articles/illustrations/7b-accueil-arabe.png)
 
-*La page d’accueil du site en arabe, qui se lit de droite à gauche : les huit langues sont servies, pas seulement listées.*
+*La page d’accueil du site en arabe, qui se lit de droite à gauche : l’arabe est servi, pas seulement listé.*
 
 Le site d’Argumentum paraît désormais en huit langues, du français au persan, et chaque page porte le même choix de langue. Les cartes mentales et l’ontologie de la taxonomie y ont leur place, dans la langue de lecture de chacun.
 
@@ -14,7 +14,7 @@ Les pages d’accueil des huit langues répondent toutes, et la mise en page de 
 
 ## Les mêmes pages dans chaque langue
 
-La navigation ne change pas d’une langue à l’autre : Accueil, Actus, Règles, Argumentation, Acheter le jeu, Téléchargements, Amis. Mêmes pages, mêmes images, mêmes liens ; seuls les libellés changent. Les actualités, des plus anciennes aux plus récentes, sont servies dans les huit langues par la même mécanique.
+La navigation ne change pas d’une langue à l’autre : Accueil, Actus, Règles, Argumentation, Acheter le jeu, Téléchargements, Amis. Mêmes pages, mêmes images, mêmes liens ; seuls les libellés changent. Les actualités, de 2022 à aujourd’hui, sont servies dans les huit langues par la même mécanique.
 
 ## La carte mentale et l’ontologie
 
@@ -36,7 +36,7 @@ La relecture humaine a d’abord porté sur les textes français. Pour les sept 
 
 ## Les règles et les téléchargements
 
-La page Règles présente cinq jeux dans chaque langue, tous jouables avec les mêmes cartes. La page Téléchargements propose le jeu à imprimer, en version allégée ou complète, l’affiche et les images des cartes, dans la langue du visiteur.
+La page Règles présente cinq jeux dans chaque langue, tous jouables avec les mêmes cartes. La page Téléchargements propose le jeu à imprimer, en version allégée ou complète, et l’affiche, dans la langue du visiteur ; elle donne aussi les images des cartes.
 
 ## Ce qui est venu depuis
 

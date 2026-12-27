@@ -19,12 +19,16 @@ CE QUI EST ÉPINGLÉ
   3. Les 4 points RÉSERVÉS à l'owner : l'empreinte de leur valeur `fr`, celle que le site
      sert aujourd'hui. Le grain ne les touche pas — les modifier, c'est inventer un fait ou
      un droit que l'owner n'a pas donné.
-  4. Les 7 colonnes autres que `fr`, sur les 679 enregistrements, dans un digest unique :
+  4. Les 7 colonnes autres que `fr`, sur les 685 enregistrements, dans un digest unique :
      le grain d'origine n'écrit qu'en français ; toute autre colonne qui bouge est un
      accident. Depuis P24-100 puis P24-120 (#2471), 35 traductions y sont entrées par
      décision — 14 de l'article 6, 21 de l'article 8. Puis P24-112 (#2472) : les 105
      cellules (15 clés × 7 langues : les 14 cellules `WRITTEN` du grain et la cellule
      dérivée `8BF57CB5…|Description`) traduites par la chaîne de #2182 — 35 + 105 = 140.
+     Puis P24-137 (#2471) : 70 cellules (la légende des 8 articles, et titre, chapô, corps
+     de l'article 8) ; P24-101 (#135) : 77 cellules (liens et titres des cartes de
+     téléchargement) ; P24-184 (#2471, #135) : 42 cellules (les corps des articles 5, 7 et
+     8, et titre, chapô, corps de l'article 9).
   5. Toutes les valeurs `fr` non écrites (les enregistrements, moins les clés de `WRITTEN` et la
      cellule dérivée), dans un digest unique : rien d'autre n'a bougé. Leur nombre n'est pas
      écrit ici : cette ligne en a porté un périmé deux fois. Une cellule de moins dans ce
@@ -106,7 +110,7 @@ HEADER = ["key", "app_id", "content_type", "entity_guid", "field", "field_type",
           "value_kind", "fr", "en", "ru", "pt", "es", "ar", "fa", "zh"]
 FR = "fr"
 LANGS = ("en", "ru", "pt", "es", "ar", "fa", "zh")
-RECORDS = 679
+RECORDS = 685
 
 # Les 14 cellules écrites par le grain P24-95 (colonne `fr` seulement), plus les deux
 # descriptions du jeu complet écrites par P24-103 (les quatre descriptions présentent
@@ -160,7 +164,7 @@ WRITTEN = {
     "B9492027-7B72-44CE-82C0-937C491B44EC|Image": "f9bc6e79ea10dd4d",
     "B9492027-7B72-44CE-82C0-937C491B44EC|CropAnchor": "3ad07da36ffde6b0",
     "B9492027-7B72-44CE-82C0-937C491B44EC|Teaser": "b3ed04009e966225",
-    "B9492027-7B72-44CE-82C0-937C491B44EC|Content": "9664fb23efbad5b6",
+    "B9492027-7B72-44CE-82C0-937C491B44EC|Content": "e14ea6dadbc918c9",
     "B9492027-7B72-44CE-82C0-937C491B44EC|UrlKey": "1535293ecd84f804",
     # Ajoutées au grain P24-137 (#2471, 2026-12-23) : les cellules `fr` que ce grain écrit et que
     # rien ne nommait encore — l'image de l'article 6, les corps des articles 1 à 5 et 7 (leur
@@ -172,8 +176,11 @@ WRITTEN = {
     "39355C1D-4E9E-47F3-822E-92B1B9880770|Content": "15ef57481fd2384a",
     "F2D87598-EEC5-44DA-A10B-E4CFEC2B8491|Content": "767dfaa283291cf3",
     "84094BAE-CA49-4881-A99E-9F11E83671B1|Content": "d3a31a6b040ec493",
-    "3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content": "3890842b9a73a940",
-    "2E10F534-92EC-41FD-A9BE-767FD992DB78|Content": "cd27df068fa74627",
+    # Ré-épinglées au grain P24-184 (#2471, #135, 2026-12-27) : les légendes retouchées
+    # (P24-151, contre-revue de #2708) des articles 5 et 7, et les sources de l'article 8
+    # (pointeur `CrossLinkResolver.cs` rétabli) ; le corps de l'article 7 est repris de #2711.
+    "3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content": "602ece0e4c5e6712",
+    "2E10F534-92EC-41FD-A9BE-767FD992DB78|Content": "ead581f529dfe23d",
     "C43A15A6-63C3-47F5-A392-D86ABEEFD57D|Content": "9bab668f5cfaf1b0",
     # Ajoutées au grain P24-101 (#135) : les liens des huit cartes de téléchargement, vers la
     # dernière release publiée (leurs adresses exactes sont tenues par 458-derive-run-registry.py),
@@ -187,6 +194,17 @@ WRITTEN = {
     "494AB453-EC8B-4372-A6F7-A4A13A142153|Link": "b5527b5ea1f5f863",
     "8BF57CB5-4AC3-4E21-902C-32700B3C66BC|Link": "007b017ca2a5a0f5",
     "D19EAD6C-D6AB-46F3-ADB4-EC6FA0AFA360|Title": "6fb71f3af1a691fa",
+    # Ajoutées au grain P24-184 (#2471, #135, 2026-12-27) : l'article 9 (l'annonce de la
+    # version 2.0.0) entre au registre — une entité News, 6 rangées nouvelles, 27 cellules.
+    # Les 6 valeurs `fr` sont épinglées ici une à une (même raison qu'à P24-120) ; les 21
+    # traductions (7 langues × Title, Teaser, Content) sont dans `DIGEST_OTHER`. L'image de
+    # l'article est ré-épinglée sur le commit de fusion de #2711 (`b0dd38d8`).
+    "8241F383-3DEC-46E1-AA03-D5D1921F649E|Title": "b1e337ebd4695187",
+    "8241F383-3DEC-46E1-AA03-D5D1921F649E|Image": "2e72177afacd26f3",
+    "8241F383-3DEC-46E1-AA03-D5D1921F649E|CropAnchor": "3ad07da36ffde6b0",
+    "8241F383-3DEC-46E1-AA03-D5D1921F649E|Teaser": "ad8cf2cac758ca57",
+    "8241F383-3DEC-46E1-AA03-D5D1921F649E|Content": "3979c61f82f82cb5",
+    "8241F383-3DEC-46E1-AA03-D5D1921F649E|UrlKey": "0f2696ea6ffcaa22",
 }
 
 # La cellule écrite PAR SUITE, sur décision owner du 07/12/2026 (deux jeux, allégé et complet,
@@ -231,7 +249,20 @@ KEPT = {
 # 8 articles et les titres, chapôs et corps de l'article 8, dans les 7 langues.
 # Re-épinglé au grain P24-101 (#135) : 77 cellules hors `fr` — les liens des huit cartes de
 # téléchargement, un titre et deux descriptions, dans les 7 langues.
-DIGEST_OTHER = "6164b6f912873be5a84b1198725ce1a8578e66952b82b28f150cf267b8e0df82"
+# Re-épinglé au grain P24-184 (#2471, #135, 2026-12-27) : 42 cellules hors `fr` — les corps
+# des articles 5, 7 et 8 (21 cellules, qui remplacent leur traduction d'avant) et le titre,
+# le chapô et le corps de l'article 9 (21 cellules nouvelles). Mesuré avant ré-épinglage :
+# UN SEUL défaut, ce digest ; `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés
+# (les 3 `fr` touchés — corps des articles 5, 7 et 8 — étaient déjà nommés dans `WRITTEN` et
+# ré-épinglés à leur place ; aucune autre valeur `fr` ne bouge).
+# Re-épinglé au grain P24-185 (#2471, #135, 2026-12-27) : 14 cellules hors `fr` — les corps des
+# articles 8 et 9 dans les 7 langues. Deux corrections sur ces cellules : (1) leurs 35 liens de
+# page menaient aux pages françaises (`fallacies_fr.html`, `/Règles`, `/Téléchargements` sans
+# segment de langue) — ils prennent le segment de la cellule ; (2) seconde lecture indépendante
+# des 14 cellules (revue structurante de #2761) : 7 lectures acceptées, 1 acceptée en partie,
+# 1 refusée, 5 sans défaut. Mesuré avant ré-épinglage : UN SEUL défaut, ce digest ;
+# `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés (aucune cellule `fr` touchée).
+DIGEST_OTHER = "98c56e38ab18b0e73dfb2fd6ce65af68dedb717767bbb448e52c4addd82bc994"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même
@@ -242,6 +273,8 @@ DIGEST_OTHER = "6164b6f912873be5a84b1198725ce1a8578e66952b82b28f150cf267b8e0df82
 # d'avant avec les mêmes clés exclues, il redonne la même valeur (mesuré).
 # P24-101 : recalculé après l'entrée de 9 clés dans `WRITTEN` (8 liens, 1 titre) ; aucune autre
 # valeur `fr` ne bouge (même contrôle).
+# P24-184 (2026-12-27) : inchangé — les 3 `fr` touchés étaient déjà dans `WRITTEN`, les 6 clés
+# de l'article 9 y sont entrées avant le recalcul, et aucune autre valeur `fr` ne bouge.
 DIGEST_FR_KEPT = "168f4226a53dd7a9818e4ff06352807b80bee2abd26a994acc97799f2f40f09b"
 
 # PAIRES : deux clés dont la valeur `fr` doit rester IDENTIQUE (P24-107, 2026-12-08).

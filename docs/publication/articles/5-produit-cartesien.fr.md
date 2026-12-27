@@ -2,7 +2,7 @@
 
 ![Un dos de scénario « Histoire » et une carte de sophisme : les deux moitiés du produit](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/1c426377/docs/publication/articles/illustrations/5b-une-manche-deux-cartes.png)
 
-*Une manche du jeu en une image : à gauche, la gravure d’un scénario, ici du thème « Histoire » ; à droite, celle d’une carte de sophisme.*
+*Une manche du jeu en une image : à gauche, la gravure du dos des cartes de scénario du thème « Histoire » ; à droite, celle d’une carte de sophisme.*
 
 Tirer un scénario, jouer une carte de sophisme : chaque manche d’Argumentum combine les deux, et chaque combinaison est une consigne dont on connaît d’avance la réponse. La série « détection de sophismes » du projet CoursIA en fait un générateur d’exemples annotés qui couvre l’arbre de la taxonomie entier — une couverture que, selon la documentation de la série, aucun corpus de textes naturels ne donne.
 
