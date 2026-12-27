@@ -1359,6 +1359,47 @@ jobs:
 # --- slots a8-ab ---
 # --- slots ac-af ---
 # --- slots b0-b3 ---
+  p24-186-contre-lecture-trace:
+    name: Trace d un FIX refuse par la regle (contre-lecture EAV) (#2471, P24-186)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Trace d un FIX refuse par la regle (contre-lecture EAV) (#2471, P24-186)
+        # Condition d execution : std-lib seule, OFFLINE, aucun artefact, aucun reseau, aucune base, aucune cle. Les deux outils (458-eav-counterreview.py et 458-eav-translate.py) sont charges comme modules, jamais lances : main() est joue une seule fois, par le pilote de la suite, sur des cellules et une reponse en boite.
+        # Ce qui est epingle : un FIX refuse par la regle structurelle reste dans la trace (proposition dans fixed, motif du relecteur dans reason, message ENTIER de la regle dans validator) ; un FIX sans proposition est REJECTED ; CSV de sept colonnes, tableau de six ; l import des deux outils n appelle ni reseau, ni fichier, ni exit.
+        # Mesure du 2026-12-27 (git show des blobs) : avant ce correctif, les 15 cellules REJECTED de 5 traces committes avaient un fixed vide et un reason de exactement 140 caracteres (le message de la regle coupe, ecrit a la place du motif du relecteur).
+        run: python -X utf8 -I tools/test_458-eav-counterreview-trace.py
+
+      - name: Inverse control (#2471, P24-186) - quinze mutants, chacun doit allumer la suite
+        # Chaque mutant est applique a une COPIE de l'outil, hors de tout depot, avec la regle
+        # et la suite, puis la suite est rejouee : proposition refusee abandonnee (le defaut
+        # d origine), message de la regle coupe a 140, motif du relecteur remplace par celui
+        # de la regle, FIX sans proposition admis, refus sans changement de verdict, colonne
+        # validator absente du CSV, mauvaise langue a la regle, colonne Validateur absente du
+        # tableau, classe comptee une seule fois, import de l outil qui appelle le reseau
+        # (refuse avant d etre charge, jamais joue), main qui tend une regle muette, main qui
+        # n ecrit plus le CSV, motif du relecteur plus coupe, CSV ecrit avec CRLF, tableau
+        # sans la phrase qui dit ou est le motif entier. Un mutant n est TUE que par le FAIL
+        # du cas qu il nomme : une exception, une erreur de compilation ou un autre cas rouge
+        # n est pas un tue ; le temoin sain (outil non mute) est joue d abord. Le compte
+        # final est epingle ICI, hors de l outil : un mutant ajoute ou retire rougit ce pas,
+        # et la ligne s update dans le meme commit.
+        shell: bash
+        run: |
+          # `rc=0 ; commande || rc=$?` : sous `bash -e`, un `rc=$?` sur la ligne qui SUIT la
+          # commande n'est jamais atteint quand elle echoue, et les lignes de lecture du
+          # journal non plus (#2578).
+          rc=0
+          python -X utf8 -I tools/test_458-eav-counterreview-trace.py --mutants > mutants.log 2>&1 || rc=$?
+          tail -3 mutants.log
+          test $rc -eq 0
+          grep -q "BATTERIE : 15 mutants joues, 15 tues" mutants.log
+          # Le detail n est pas muet : la batterie imprime, pour chaque mutant tue, les
+          # lignes `FAIL:` du rapport unittest. Au moins une par mutant tue.
+          test "$(grep -c '^  FAIL:' mutants.log)" -ge 15
+
 # --- slots b4-b7 ---
   eav-translate-selftest:
     name: Run the EAV translator self-test (#2471, P24-120)
