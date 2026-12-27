@@ -341,19 +341,38 @@ def markers(s):
             if any(lo <= ord(c) <= hi for lo, hi in MARKER_RANGES)}
 
 
+# The game's own site: the only host whose pages carry the language segment
+# (`/<lang>/…`) and the language page names (`<page>_<lang>.html`).
+SITE = r"https?://www\.argumentum\.games"
+
+
 def _norm_url(u, lang):
-    """Erase exactly the two differences a correct localization is allowed to make.
+    """Erase exactly the differences a correct localization is allowed to make.
 
     (a) A localized page is addressed through the cell's own language segment:
-    `/en/Règles/…`, `/ru/Règles/…` (web2's W11, measured 23/10 — all 7 prefixes
-    answer 200 in the right language). Only the *cell's own* prefix is erased, so
-    a `/de/` or a foreign prefix is still a defect.
+    `/en/Règles/…`, `/ru/Règles/…` on a root-relative link (web2's W11, measured
+    23/10 — all 7 prefixes answer 200 in the right language), and
+    `https://www.argumentum.games/en/Règles/…` on an absolute link to the game's
+    own host (measured 27/12, #2471 P24-185 and P24-187: `Règles` and
+    `Téléchargements` in art. 9, `/en/Actus/…` in `8A8636A4…|Text`). Only the
+    *cell's own* prefix is erased, and only on the game's host, so a `/de/` or a
+    foreign prefix is still a defect, and a GitHub path that ends in the
+    language (`…/Mindmaps/fr`) is a folder name, not a prefix, and stays as is.
     (b) The FR source may spell the same path percent-encoded (`/R%C3%A8gles/…`)
     while another language keeps the literal character; both decode identically.
+    (c) The game's pages exist once per language and end in `_<lang>.html`:
+    `fallacies_<lang>.html` and `Virtues_<lang>.html` in the cell equal the
+    source's `fallacies_fr.html` and `Virtues_fr.html` (measured 27/12: the two
+    families, root-relative or absolute; `8A8636A4…|Text` was refused on its 7
+    languages for these links — a known limit recorded by
+    docs/dnn-localization/2472-p24-112-registre-7-langues-2026-12-18.md § 4).
     """
     u = urllib.parse.unquote(u)
     if lang and lang != "fr":
         u = re.sub(r"^/" + re.escape(lang) + r"/", "/", u)
+        u = re.sub(r"^(" + SITE + r")/" + re.escape(lang) + r"/", r"\1/", u)
+        u = re.sub(r"^(" + SITE + r"/|/)([A-Za-z0-9_.-]+)_" + re.escape(lang)
+                   + r"\.html(?=$|[?#])", r"\1\2_fr.html", u)
     return u
 
 
@@ -361,8 +380,9 @@ def validate(src, tgt, lang=None):
     """A cell is written only if the markup and the marker sequence survive intact.
 
     `lang` is the target language: pass it so that URL comparison tolerates that
-    language's own page prefix (see `_norm_url`). Leaving it None keeps the strict
-    byte-for-byte URL rule, which is what the counter-review importers rely on.
+    language's own page prefix, host segment and page names (see `_norm_url`).
+    Leaving it None keeps the strict byte-for-byte URL rule, which is what the
+    counter-review importers rely on.
     Returns a list of problems; an empty list means the translation is admissible.
     """
     if not tgt or not tgt.strip():
@@ -800,6 +820,19 @@ def main():
         # percent-encoded vs literal spelling of the same path — and prove with
         # inverse controls that the tolerance did not become a blank cheque.
         fr_cell = '<a href="/R%C3%A8gles/details/x">t</a>'
+        # The absolute link to the game's own host (P24-185/P24-187, measured on
+        # art. 9 and 8A8636A4) and the language page names (P24-112, P24-187).
+        abs_cell = '<a href="https://www.argumentum.games/R%C3%A8gles/details/x">t</a>'
+        gh_cell = ('<a href="https://github.com/ArgumentumGames/Argumentum/tree/master/'
+                   'Cards/Fallacies/Mindmaps/fr">t</a>')
+        page_cell = ('<a href="/fallacies_fr.html">t</a> '
+                     '<a href="https://www.argumentum.games/Virtues_fr.html">t</a>')
+        art9_fr = ('<a href="https://www.argumentum.games/R%C3%A8gles">t</a> '
+                   '<a href="https://www.argumentum.games/T%C3%A9l%C3%A9chargements">t</a> '
+                   '<a href="https://www.argumentum.games/fallacies_fr.html">t</a>')
+        art9_ar = ('<a href="https://www.argumentum.games/ar/R%C3%A8gles">ت</a> '
+                   '<a href="https://www.argumentum.games/ar/T%C3%A9l%C3%A9chargements">ت</a> '
+                   '<a href="https://www.argumentum.games/fallacies_ar.html">ت</a>')
         controls = [
             (validate(fr_cell, '<a href="/ru/Règles/details/x">т</a>', "ru"), False, "own prefix must pass"),
             (validate(fr_cell, '<a href="/Règles/details/x">т</a>', "ru"), False, "unprefixed target must pass"),
@@ -809,6 +842,45 @@ def main():
             (validate(fr_cell, "<b>т</b>", "ru"), True, "tag drift must fail"),
             (validate("<p>🥇➜🏆</p>", "<p>🥈➜🏆</p>", "ru"), True, "pictogram drift must fail"),
             (validate("<p>🥇➜🏆</p>", "<p>🥇➜🏆</p>", "ru"), False, "identical markup must pass"),
+            # Absolute link to the game's own host: the cell's own segment is
+            # the same page; a foreign one, another host or a look-alike host
+            # still fail.
+            (validate(abs_cell, '<a href="https://www.argumentum.games/ru/Règles/details/x">т</a>', "ru"),
+             False, "own absolute prefix must pass"),
+            (validate(abs_cell, '<a href="https://www.argumentum.games/Règles/details/x">т</a>', "ru"),
+             False, "unprefixed absolute target must pass"),
+            (validate(abs_cell, '<a href="https://www.argumentum.games/de/Règles/details/x">т</a>', "ru"),
+             True, "foreign absolute prefix must fail"),
+            (validate(abs_cell, '<a href="https://www.argumentum.games.evil.example/ru/Règles/details/x">т</a>', "ru"),
+             True, "look-alike host must fail"),
+            (validate(abs_cell, '<a href="https://github.com/ArgumentumGames/ru/Règles/details/x">т</a>', "ru"),
+             True, "another host keeps its path byte-for-byte"),
+            (validate(abs_cell, '<a href="https://www.argumentum.games/ru/Règles/details/x">т</a>'),
+             True, "lang=None keeps the strict rule on an absolute URL"),
+            (validate(gh_cell, '<a href="https://github.com/ArgumentumGames/Argumentum/tree/master/'
+                               'Cards/Fallacies/Mindmaps/ru">т</a>', "ru"),
+             True, "a GitHub folder named like a language must fail"),
+            # The language pages: the cell's own `_<lang>.html` equals the
+            # source's `_fr.html`, root-relative or absolute; a foreign
+            # suffix or another host is still a defect.
+            (validate(page_cell, '<a href="/fallacies_ru.html">т</a> '
+                                 '<a href="https://www.argumentum.games/Virtues_ru.html">т</a>', "ru"),
+             False, "own language pages must pass"),
+            (validate(page_cell, '<a href="/fallacies_de.html">т</a> '
+                                 '<a href="https://www.argumentum.games/Virtues_de.html">т</a>', "ru"),
+             True, "foreign language pages must fail"),
+            (validate(page_cell, '<a href="https://github.com/x/fallacies_ru.html">т</a> '
+                                 '<a href="https://www.argumentum.games/Virtues_ru.html">т</a>', "ru"),
+             True, "a page name on another host keeps its bytes"),
+            (validate(page_cell, page_cell, "ru"), False, "unchanged fr pages still pass"),
+            (validate(page_cell, '<a href="/fallacies_ru.html">т</a> '
+                                 '<a href="https://www.argumentum.games/Virtues_ru.html">т</a>'),
+             True, "lang=None keeps the strict rule on page names"),
+            # The measured art. 9 shape of P24-185, whole cell: three absolute
+            # links, two with the ar segment and the language page.
+            (validate(art9_fr, art9_ar, "ar"), False, "the measured art. 9 shape must pass"),
+            (validate(art9_fr, art9_ar.replace("/ar/", "/fr/"), "ar"),
+             True, "the fr segment in an ar cell must fail"),
         ]
         for problems, want_problems, why in controls:
             assert bool(problems) == want_problems, f"{why}: {problems}"
