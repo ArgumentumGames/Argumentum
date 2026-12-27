@@ -1,0 +1,9 @@
+# W2-105 - lot de 5 (MobiusForms5 + EventsAndCourses6, #2642) : bundle de scripts du formulaire (sendForm lit la reponse par fetchRaw), volets live et staging.
+# Colonnes : chemin dans le depot | sha256 servi attendu | sha256 cible | chemin servi (relatif a la racine de l'arbre servi).
+# Cibles mesurees au commit 3a9d3a450a0898e4be7eb1caa203b30782d0b66d.
+DNNPlatform/Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js  38394b495b91bf50acaf2eea9caffa6cabee91eb44c8febe82d2dee437a5b9d7  ff0db10159ab3201bc653b02f641dadc8235535974dc0e0e74ac577cc3dae093  Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js
+DNNPlatform/Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js.map  f1008011d62b4197d3c234b2fcbb19ba1e537f0954ebff5c6345c4d18c24b572  a3725bf7961864e12663d6a400efa408c517503f17b5ede89c567b7149bbc608  Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js.map
+DNNPlatform/Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js  38394b495b91bf50acaf2eea9caffa6cabee91eb44c8febe82d2dee437a5b9d7  ff0db10159ab3201bc653b02f641dadc8235535974dc0e0e74ac577cc3dae093  Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js
+DNNPlatform/Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js.map  f1008011d62b4197d3c234b2fcbb19ba1e537f0954ebff5c6345c4d18c24b572  a3725bf7961864e12663d6a400efa408c517503f17b5ede89c567b7149bbc608  Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js.map
+DNNPlatform/Portals/1/2sxc/EventsAndCourses6/live/dist/scripts.min.js  6caab1401ef7e1c579cff54f0dbc4e936f3587ff123eb9b272aa57e21b82cd7b  14bb6d5e34f66e272716b1429b96fe1cd0f37d23f651cb3458cd8040872a5a11  Portals/1/2sxc/EventsAndCourses6/live/dist/scripts.min.js
+DNNPlatform/Portals/1/2sxc/EventsAndCourses6/live/dist/scripts.min.js.map  937fa2445934c034f6b2b5c70278f3b642d202a0c9cfdcc84afb7f785648a9c8  f5a1084939d8de4641470312b0215f025815225b5e87f11242edda40d0f30429  Portals/1/2sxc/EventsAndCourses6/live/dist/scripts.min.js.map
