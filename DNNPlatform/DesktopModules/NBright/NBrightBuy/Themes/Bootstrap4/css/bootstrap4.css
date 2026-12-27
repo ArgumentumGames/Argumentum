@@ -72,6 +72,18 @@ height: 100%;
   .nbs .productdetail .purchasing > .row > .col-3 {width:100%;}
 }
 
+/* W2-104 (#2472): the skin sets .row --bs-gutter-x to 30px (so its margins are
+   -15 px) while the .container keeps Bootstrap 5's 1.5rem (12 px padding each
+   side). Below 576 px the container spans the viewport, so the row's right edge
+   hangs 3 px past it (measured on the served site at 390 px: scrollWidth 378 px
+   for a 375 px viewport, .row from -3 to 378). On a narrow screen the row takes
+   the container's own gutter, so its negative margins equal the container's
+   padding: the row spans 0..375 px and the content keeps its 12 px alignment
+   (image left 12, price right 363, unchanged). The overflow is removed, not hid. */
+@media (max-width:575.98px) {
+  .nbs .productdetail .row {--bs-gutter-x: 1.5rem;}
+}
+
 /* .nbs .productlist .product .price .from {font-size:12px;} */
 .nbs .productlist .product .price .from {font-size: 0.7em;}
 .nbs .productlist .product .price .old {background:#395876;color:white;text-decoration:line-through;}
