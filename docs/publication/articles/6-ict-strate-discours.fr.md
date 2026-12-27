@@ -1,6 +1,6 @@
 # La dette d’irréversibilité du discours : une prédiction posée sur le corpus d’Argumentum
 
-![Trois carrés : un motif de taches dont un quart est effacé, le même motif reconstruit, puis un carré vide](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/370b2338/docs/publication/articles/illustrations/6d-une-blessure-deux-suites.png)
+![Trois carrés : un motif clairsemé et irrégulier de taches allongées dont un quart est effacé, une trame plus dense et plus régulière, puis un carré vide](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/370b2338/docs/publication/articles/illustrations/6d-une-blessure-deux-suites.png)
 
 *Même effacement, deux suites. À gauche, un quart du motif vient d’être effacé. Au centre, un milieu qui réagit le fait repousser ; à droite, un milieu qui ne fait que diffuser le perd pour de bon. Simulation de Gray-Scott, tirée du [carnet ICT-05b](https://github.com/jsboige/CoursIA/blob/main/MyIA.AI.Notebooks/IIT/ICT-Series/ICT-05b-AgencyRegeneration-Python.ipynb) de CoursIA : une expérience voisine, pas une mesure faite sur le discours.*
 

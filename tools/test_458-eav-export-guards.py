@@ -329,7 +329,9 @@ class NewsAreCompleteInEightLanguages(unittest.TestCase):
         # 13 depuis P24-120 (#2471, 2026-12-15) : l'article 8 entre au registre. Mesuré sur
         # le registre d'avant : 12 actualités, 0 cellule manquante ; après : 13, 0 cellule
         # manquante. Une actualité de plus au registre doit bouger ce compte, jamais la garde.
-        self.assertEqual(count, 13)
+        # 14 depuis P24-184 (#2471, #135, 2026-12-27) : l'article 9 y entre, ses 21 cellules
+        # non-fr venues de la chaîne de #2182 (7 langues × Title, Teaser, Content).
+        self.assertEqual(count, 14)
 
     def test_empty_cells_in_registry_copy_fail_on_each_language_and_field(self):
         with tempfile.TemporaryDirectory(prefix="argumentum-2182-") as tmp:

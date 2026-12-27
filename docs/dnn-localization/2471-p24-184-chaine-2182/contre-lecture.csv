@@ -1,0 +1,245 @@
+passe,key,field,lang,verdict,reason,fixed
+A,3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content,Content,en,FIX,“This work is planned to be generated” is ungrammatical; the work is carried out through model generation.,"<p><em>One round of the game in a single image: on the left, the illustration on the back of the scenario cards from the “History” theme; on the right, the illustration on a fallacy card.</em></p>
+<h2>One turn, one prompt</h2>
+<p>The scenario deck describes 167 situations divided into seven themes—history, mythology, politics, pop culture, intimate relationships, personal life, and professional life—which can be identified by the backs of the cards. The rules summarize it as follows on the “Blather Mill” card:</p>
+<blockquote>
+<p>In each round, based on a randomly selected scenario, one of the players has a limited amount of time to come up with as many fallacious arguments as possible illustrating the cards drawn in succession.</p>
+</blockquote>
+<p>In this variant, the scenario stays the same while the card changes: each card drawn calls for a new argument—one that is fallacious, and fallacious <em>in that particular way</em>. Without realizing it, the player who tries to defend a scenario using the fallacy drawn creates a labeled example: the situation is the text, and the card is the label.</p>
+<p>This is exactly the form of a training dataset for a classifier, a program that assigns a text to a category: texts, each bearing the label of the category to which it belongs.</p>
+<h2>Two scales</h2>
+<p>The first scale is that of the game box. There are 167 scenarios and 175 fallacy cards, so the game offers 29,225 different playable prompts.</p>
+<p>The second scale is that of the tree. The taxonomy describes 1,408 nodes—from broad families to specific cases—only 175 of which have a card: not all of them warrant a printed copy. A mind map for each language depicts this entire tree. Each scenario is paired with every node in the tree, and the label of each pair is known in advance; the operation that enumerates “each element on one side with each element on the other” is what mathematicians call a Cartesian product.</p>
+<p>CoursIA does not stop at fallacies: it also pairs scenarios with the nodes for argumentative virtues. Each pair is an example whose label—the node—is known by construction: generating the label is trivial, as it is the second factor in the pair.</p>
+<h2>Why virtues matter</h2>
+<p>In the Cartesian product, each pair (scenario, fallacy node) bears a fallacy label: by construction, the table generated solely from fallacy nodes contains no examples of sound arguments.</p>
+<p>But a classifier exposed only to fallacies could not learn what sound reasoning is: it would know the names of diseases without ever having seen a healthy patient. That role falls to the virtue deck—relevant arguments, honest presentation, lexical accuracy, and so on—and the series documentation puts it this way: virtues give the classifier the “sound argument” class, without which it would see only fallacies.</p>
+<h2>What CoursIA does with it</h2>
+<p>The CoursIA project (a public repository) devotes a series of notebooks to fallacy detection—the “Fallacy Detector.” A Jupyter notebook is a document that combines text with code that can be run step by step; each step is displayed and can be rerun. The dataset-building notebook, together with a dedicated script, enumerates the 272,043 pairs and then draws three datasets from them (measurements from the CoursIA repository pinned to commit <code>7eea21eb</code>, on November 7, 2026):</p>
+<table>
+<thead>
+<tr>
+<th>Dataset</th>
+<th style=""text-align: right;"">Rows</th>
+<th>Coverage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Training</td>
+<td style=""text-align: right;"">14,000</td>
+<td>12,000 fallacies, 2,000 virtues</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td style=""text-align: right;"">1,629</td>
+<td>one pair per node</td>
+</tr>
+<tr>
+<td>Test</td>
+<td style=""text-align: right;"">3,258</td>
+<td>two pairs per node</td>
+</tr>
+</tbody>
+</table>
+<p>The split follows an anti-leakage rule: the three datasets use distinct scenarios. Otherwise, a model could recognize <em>the situation</em> rather than <em>the reasoning</em>: it would learn the scenario, not the fallacy. Validation is used for tuning without touching the test set; the test set measures performance, only at the end, on previously unseen data.</p>
+<p>Each draw is reproducible: the random generator seed, budgets, and proportions are recorded in a manifest, along with the fingerprints of the source files—the Argumentum CSV files are identified there by their SHA-1 fingerprints, and the regenerable training dataset by a SHA-256 fingerprint. The copy of the scenarios included in CoursIA is stored with its license and attribution: the corpus texts remain under Creative Commons BY-SA 4.0 and are credited to “Argumentum.”</p>
+<h2>What remains to be proven</h2>
+<p>The pair (scenario, node) provides the label, not the text: the argument illustrating each prompt still has to be written. This work is planned to be carried out through generation using a language model—and that must be stated plainly. At the cited commit, this generation and the human testing intended to review it are explicitly described as “forthcoming.” The announced safeguards mirror those of the game—multiple votes, just as multiple players judge an argument—and include testing by people outside the project.</p>
+<p>No detection performance is claimed here: no published measurement exists yet, and nothing is presented as an established result. What has been established, however, is the structure: for every node in the tree, in every dataset, prompts whose correct answer is certain—and a path connecting a draw of cards to a verifiable corpus.</p>
+<hr />
+<p><em>Sources: <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a> repository, commit <code>6da19683</code> (counts based on <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Scenarii/Argumentum%20Scenarii%20-%20Cards.csv""><code>Cards/Scenarii/Argumentum Scenarii - Cards.csv</code></a>, <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv""><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>, the virtue taxonomy, and <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv""><code>Cards/Rules/Argumentum Rules - Cards.csv</code></a>, on November 7, 2026). <a href=""https://github.com/jsboige/CoursIA"">CoursIA</a> repository, commit <a href=""https://github.com/jsboige/CoursIA/tree/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection""><code>7eea21eb</code></a>: <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/README.md"">series README</a>, <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/scripts/fallacy_detection/cartesian_dataset_builder.py"">build script</a>, and <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/data/phase2/manifest.json"">split manifest</a>. Tracking: <a href=""https://github.com/jsboige/CoursIA/issues/10355"">CoursIA Epic #10355</a>, external human testing <a href=""https://github.com/jsboige/CoursIA/issues/17578"">CoursIA #17578</a>.</em></p>"
+A,3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content,Content,ru,OK,"Смысл, грамматика, терминология и HTML-структура сохранены.",
+A,3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content,Content,pt,OK,"Tradução natural em pt-BR, fiel ao sentido e com toda a estrutura HTML preservada.",
+A,3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content,Content,es,OK,"Traducción natural en español de España; conserva el sentido, la terminología y la estructura.",
+A,3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content,Content,ar,OK,الترجمة سليمة وطبيعية، وتحافظ على المعنى والمصطلحات وبنية HTML كاملة.,
+A,3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content,Content,fa,OK,ترجمه از نظر معنا، دستور، اصطلاحات و ساختار HTML درست و طبیعی است.,
+A,3F913BF3-F0F7-47F7-AB49-6256F76AA55E|Content,Content,zh,FIX,标题把“一个回合”误作“一轮”；SHA-256 只能标识可再生训练集，不能用于重新生成它。,"<p><em>一张图看懂一轮游戏：左侧是“历史”主题情境卡背面的图案；右侧是一张谬误卡的图案。</em></p>
+<h2>一个回合，一项任务</h2>
+<p>情境牌组描述了 167 种情境，分为七个主题——历史、神话、政治、流行文化、亲密关系、个人生活、职业生活——可通过卡背加以识别。规则卡“胡扯磨坊”对此作了如下概括：</p>
+<blockquote>
+<p>每一轮都会随机抽取一个情境，其中一名玩家须在限定时间内，找出尽可能多的谬误论证，以分别体现依次抽到的卡牌。</p>
+</blockquote>
+<p>在这种玩法中，情境保持不变，卡牌不断更换：每抽一张卡，都需要提出一个新的论证——它不仅必须是谬误，还必须是<em>这一类谬误</em>。玩家尝试用抽到的谬误为某个情境辩护时，会在不知不觉中生成一个带标签的示例：情境是文本，卡牌是标签。</p>
+<p>这正是分类器训练数据集的形式。分类器是一种将文本归入某个类别的程序；数据集则由多段文本组成，每段文本都带有其所属类别的标签。</p>
+<h2>两种规模</h2>
+<p>第一种是游戏盒层面的规模。情境有 167 个，谬误卡有 175 张，因此游戏提供了 29,225 项各不相同的可玩任务。</p>
+<p>第二种是分类树层面的规模。该分类体系描述了 1,408 个节点——从大类到具体情形——其中只有 175 个节点拥有对应卡牌：并非每个节点都值得印制一张实体卡。每种语言都有一张思维导图，呈现这棵完整的树。每个情境都与树中的每个节点配对，而且每一对的标签都预先确定；这种枚举“一侧的每个元素与另一侧的每个元素”的运算，就是数学家所说的笛卡尔积。</p>
+<p>CoursIA 并不限于谬误：它还会与论证美德的节点进行配对。每一对都是一个示例，其标签——即节点——在构造时便已确定：标签的生成非常简单，就是取这一对中的第二个因子。</p>
+<h2>为什么需要美德</h2>
+<p>在笛卡尔积中，每一对（情境，谬误节点）都带有一个谬误标签：仅由谬误节点生成的数据表，按其构造方式，不会包含任何站得住脚的论证示例。</p>
+<p>然而，一个只见过谬误的分类器无法学会什么是健全的推理：它会叫出各种疾病的名称，却从未见过一个健康的病人。这一作用由美德牌组承担——包括相关的论证、诚信的表述、准确的措辞等——该系列的文档对此解释道：美德为分类器提供“健全论证”这一类别；没有它，分类器看到的就只有谬误。</p>
+<h2>CoursIA 如何使用这些数据</h2>
+<p>CoursIA 项目（公共代码库）用一系列笔记本研究谬误检测，即“谬误检测器”。Jupyter 笔记本是一种将文本与可逐步执行的代码结合起来的文档；其中每个步骤都清晰可见，并可重新运行。构建数据集的笔记本及其专用脚本会枚举 272,043 个配对，然后从中生成三个数据集（测量结果来自固定在 <code>7eea21eb</code> 提交版本的 CoursIA 代码库，日期为 2026 年 11 月 7 日）：</p>
+<table>
+<thead>
+<tr>
+<th>数据集</th>
+<th style=""text-align: right;"">行数</th>
+<th>覆盖范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>训练集</td>
+<td style=""text-align: right;"">14,000</td>
+<td>12,000 个谬误，2,000 个美德</td>
+</tr>
+<tr>
+<td>验证集</td>
+<td style=""text-align: right;"">1,629</td>
+<td>每个节点一个配对</td>
+</tr>
+<tr>
+<td>测试集</td>
+<td style=""text-align: right;"">3,258</td>
+<td>每个节点两个配对</td>
+</tr>
+</tbody>
+</table>
+<p>数据划分遵循防泄漏规则：三个数据集使用不同的情境。否则，模型可能识别的是<em>情境</em>，而不是<em>推理</em>：它学到的会是情境，而非谬误。验证集用于调优，同时不触碰测试集；测试集只在最后使用，以衡量模型在从未见过的数据上的表现。</p>
+<p>每次抽样都可复现：随机数生成器的种子、各项数量上限和比例均记录在清单中，同时还记录了源文件的哈希值——其中通过 SHA-1 哈希值标识 Argumentum 的 CSV 文件，而可重新生成的训练集则通过 SHA-256 哈希值标识。CoursIA 中内置的情境副本附带其许可证和署名信息：语料库中的文本仍采用 Creative Commons BY-SA 4.0 许可，并署名为“Argumentum”。</p>
+<h2>仍有待证明的内容</h2>
+<p>（情境，节点）这一配对给出的是标签，而不是文本：仍需编写能够体现每项任务要求的论证。按计划，这项工作将通过语言模型生成——必须如实说明这一点。在上述提交版本中，这项生成工作及其所需的人工检验均被明确标注为“即将开展”。项目公布的保障措施沿用了游戏中的做法——由多人投票，就像多名玩家共同评判一项论证一样——并由项目外部人员进行测试。</p>
+<p>此处没有宣称任何检测性能：目前尚无已发布的测量结果，也没有将任何成果宣称为既定事实。但已经确定的是其结构：对于分类树中的每个节点，每个数据集中都有答案确定的任务——以及一条将抽卡过程连接到可验证语料库的路径。</p>
+<hr />
+<p><em>来源：<a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a> 代码库，提交 <code>6da19683</code>（截至 2026 年 11 月 7 日，对 <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Scenarii/Argumentum%20Scenarii%20-%20Cards.csv""><code>Cards/Scenarii/Argumentum Scenarii - Cards.csv</code></a>、<a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv""><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>、美德分类体系及 <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv""><code>Cards/Rules/Argumentum Rules - Cards.csv</code></a> 的统计）。<a href=""https://github.com/jsboige/CoursIA"">CoursIA</a> 代码库，提交 <a href=""https://github.com/jsboige/CoursIA/tree/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection""><code>7eea21eb</code></a>：<a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/README.md"">系列 README</a>、<a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/scripts/fallacy_detection/cartesian_dataset_builder.py"">构建脚本</a>及<a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/data/phase2/manifest.json"">数据集划分清单</a>。进展跟踪：<a href=""https://github.com/jsboige/CoursIA/issues/10355"">CoursIA Epic #10355</a>，外部人工测试 <a href=""https://github.com/jsboige/CoursIA/issues/17578"">CoursIA #17578</a>。</em></p>"
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Title,Title,en,OK,"Accurate, natural en-US title with the full meaning preserved.",
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Title,Title,ru,OK,Natural Russian; «полная версия игры» accurately conveys the complete game.,
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Title,Title,pt,OK,Natural Brazilian Portuguese and faithful to the source.,
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Title,Title,es,OK,Natural Peninsular Spanish; meaning and informal game-site register are preserved.,
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Title,Title,ar,OK,Accurate and natural Arabic with no information added or omitted.,
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Title,Title,fa,OK,"Accurate, grammatical Iranian Persian suitable for a title.",
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Title,Title,zh,OK,Natural Simplified Chinese; 畅玩 idiomatically expresses playing the full game in the user's language.,
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Teaser,Teaser,en,OK,"Faithful, natural American English; the full sequence and meaning are preserved.",
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Teaser,Teaser,ru,OK,Faithful and natural; «материалы» clearly denotes the printable game contents.,
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Teaser,Teaser,pt,OK,Natural Brazilian Portuguese with the complete meaning and sequence preserved.,
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Teaser,Teaser,es,OK,"Natural Peninsular Spanish; meaning, register, and sequence are preserved.",
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Teaser,Teaser,ar,FIX,ضميرا «اطبعها وقصّها» يعودان نحويًا إلى اللغة، فيوحيان بطباعة اللغة وقصّها.,يتيح الإصدار 2.0 من Argumentum تنزيل اللعبة كاملة بثماني لغات: اختر لغتك، واطبع اللعبة، وقصّها، ثم ابدأ اللعب.
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Teaser,Teaser,fa,FIX,«آن» به «زبان» برمی‌گردد و معنای چاپ و بریدن زبان را می‌دهد، نه بازی را.,نسخهٔ ۲.۰ Argumentum امکان دانلود بازی کامل را به هشت زبان فراهم می‌کند: زبان خود را انتخاب کنید، بازی را چاپ و برش دهید و بازی را شروع کنید.
+A,8241F383-3DEC-46E1-AA03-D5D1921F649E|Teaser,Teaser,zh,FIX,“八种语言的完整游戏下载”修饰关系生硬且有歧义，应明确为八种语言版本供下载。,Argumentum 2.0 提供八种语言版本的完整游戏供下载：选择你的语言，打印并裁剪，然后开始游戏。
+B,2E10F534-92EC-41FD-A9BE-767FD992DB78|Content,Content,en,OK,"Accurate, natural en-US; all HTML and links are preserved.",
+B,2E10F534-92EC-41FD-A9BE-767FD992DB78|Content,Content,ru,FIX,"Replaces established site terms «ментальная карта», «софизм» and «Загрузки» with inconsistent alternatives.","<p><em>Главная страница сайта на арабском языке, который читается справа налево: арабская версия действительно предоставляется пользователям, а не просто значится в списке.</em></p>
+<h2>Восемь языков — выбор на каждой странице</h2>
+<p>Французский, английский, испанский, португальский, русский, китайский, арабский и персидский: всего восемь языков, два из которых — арабский и персидский — имеют направление письма справа налево. Переключатель языков в верхней части сайта одинаков на всех страницах: восемь кодов (FR, EN, ES, PT, RU, ZH, AR, FA), один щелчок — и язык всей страницы меняется, включая тексты, меню и сообщения интерфейса.</p>
+<p>Главные страницы на всех восьми языках доступны, а макет арабской страницы действительно перестраивается для чтения справа налево — это проверено на самой странице, предоставляемой пользователям, а не только в файлах.</p>
+<h2>Одинаковые страницы на всех языках</h2>
+<p>Навигация не меняется от языка к языку: Главная, Новости, Правила, Аргументация, Купить игру, Загрузки, Друзья. Те же страницы, изображения и ссылки; меняются только подписи. Новости с 2022 года по настоящее время предоставляются на всех восьми языках с помощью одного и того же механизма.</p>
+<h2>Ментальная карта и онтология</h2>
+<p>В меню «Аргументация» ментальная карта софизмов представлена на каждом языке: восемь страниц, по одной на язык, и все они проверены в один день. На каждой показано полное дерево таксономии — от крупных семейств до частных случаев — со связями между родственными узлами. На карте можно найти слово и перейти по ссылке от одного софизма к другому.</p>
+<p>Онтология описывает ту же таксономию, но в машиночитаемом виде: это файл OWL, то есть формальное описание понятий и связей между ними, благодаря которому программа может определить, к какому семейству относится софизм и как он связан с другими. Онтология опубликована в репозитории в виде двух файлов — для софизмов и добродетелей.</p>
+<h2>Как были созданы версии на восьми языках</h2>
+<p>Перевод сайта документирован в репозитории шаг за шагом, вместе с подтверждениями. Работа выполнялась в два слоя.</p>
+<p>Для интерфейса — меню, кнопок и системных сообщений — используются языковые пакеты платформы. Их установили, а затем дополнили ключ за ключом там, где переводов в пакете не хватало.</p>
+<p>Материалы — заголовки, слайд-шоу и новости — переводились языковой моделью, после чего каждый перевод проверяла вторая независимая модель, которая могла одобрить, исправить или отклонить его. Такая проверка выявляет реальные недостатки: в одном английском заголовке был скопирован порядок слов из французского оригинала («By category filtered news list»); при проверке был восстановлен естественный для английского языка порядок («News list filtered by category»). Новости за 2022 год прошли такую же двойную обработку: сначала перевод, затем независимую перепроверку.</p>
+<p>Каждое действие оставляет подтверждение целостности: инструмент, записывающий переводы, также умеет повторно считывать файл и воспроизводить его с точностью до байта. Поэтому любые различия в полученном файле относятся исключительно к изменённым ячейкам, а всё остальное остаётся без изменений.</p>
+<p>Сначала люди проверяли тексты на французском языке. Перевод на остальные семь языков в основном опирается на двойную обработку двумя моделями; проверка носителями языка уже началась, но пока охватывает не все материалы. Если перевод можно улучшить, об этом можно сообщить — исправления являются частью жизни сайта.</p>
+<h2>Правила и загрузки</h2>
+<p>На странице «Правила» на каждом языке представлены пять игр, и во все из них можно играть с одним и тем же набором карт. На странице «Загрузки» можно получить игру для печати в облегчённой или полной версии, а также плакат на языке посетителя; там же доступны изображения карт.</p>
+<h2>Что появилось с тех пор</h2>
+<p>Когда сайт открылся на восьми языках, в этой статье были анонсированы три задачи. Теперь они выполнены:</p>
+<ul>
+<li>у каждой игры есть полная отдельная страница, доступная со страницы «Правила»;</li>
+<li>страница «Аргументация» на каждом языке ведёт к ментальной карте и онтологии;</li>
+<li>на ментальной карте появились поиск и активные ссылки.</li>
+</ul>
+<p>Дальнейшая работа готовится в открытом репозитории, где за ней может следить любой желающий и где каждое действие по переводу или исправлению оставляет след вместе с подтверждением.</p>
+<hr />
+<p><em>Источники: репозиторий <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>, коммит <code>6da19683</code> — <a href=""https://github.com/ArgumentumGames/Argumentum/tree/6da19683/Cards/Fallacies/Mindmaps"">ментальные карты</a>, <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/docs/ontology/argumentum.owl"">онтология софизмов</a> и <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/docs/ontology/argumentum_virtues.owl"">онтология добродетелей</a>, <a href=""https://github.com/ArgumentumGames/Argumentum/tree/6da19683/docs/dnn-localization"">журнал действий по локализации</a>. Состояние сайта измерялось на страницах, предоставляемых пользователям: 7 ноября 2026 года — для главных страниц, переключателя языков и направления чтения; 23 декабря 2026 года — для правил, страницы «Аргументация» и ментальной карты. Проверка носителем языка: начата для русского языка и отслеживается в <a href=""https://github.com/ArgumentumGames/Argumentum/issues/2634"">#2634</a>.</em></p>"
+B,2E10F534-92EC-41FD-A9BE-767FD992DB78|Content,Content,pt,OK,"Accurate and natural pt-BR; terminology, HTML and links are preserved.",
+B,2E10F534-92EC-41FD-A9BE-767FD992DB78|Content,Content,es,FIX,"The navigation label must reuse the established site term «Novedades», not «Noticias».","<p><em>La página de inicio del sitio en árabe, que se lee de derecha a izquierda: el árabe está realmente disponible, no se limita a aparecer en la lista.</em></p>
+<h2>Ocho idiomas, una opción en cada página</h2>
+<p>Francés, inglés, español, portugués, ruso, chino, árabe y persa: ocho idiomas, dos de los cuales —el árabe y el persa— se escriben de derecha a izquierda. El selector de idioma, situado en la cabecera del sitio, es el mismo en todas las páginas: ocho códigos (FR, EN, ES, PT, RU, ZH, AR, FA), un clic y la página entera cambia de idioma —textos, menús y mensajes de la interfaz—.</p>
+<p>Las páginas de inicio de los ocho idiomas funcionan, y la maquetación de la página en árabe se invierte correctamente de derecha a izquierda —comprobado en la propia página publicada, no solo en los archivos—.</p>
+<h2>Las mismas páginas en todos los idiomas</h2>
+<p>La navegación no cambia de un idioma a otro: Inicio, Novedades, Reglas, Argumentación, Comprar el juego, Descargas, Amigos. Las mismas páginas, las mismas imágenes y los mismos enlaces; solo cambian las etiquetas. Las noticias, desde 2022 hasta hoy, se publican en los ocho idiomas mediante el mismo mecanismo.</p>
+<h2>El mapa mental y la ontología</h2>
+<p>En el menú Argumentación, el mapa mental de las falacias está trazado en cada idioma: ocho páginas, una por idioma, todas comprobadas el mismo día. Cada una representa el árbol completo de la taxonomía —desde las grandes familias hasta los casos particulares—, con sus enlaces entre nodos relacionados. Se puede buscar una palabra y hacer clic en un enlace para pasar de una falacia a otra.</p>
+<p>La ontología describe la misma taxonomía, esta vez para que pueda leerla una máquina: un archivo OWL, es decir, una descripción formal de los conceptos y sus relaciones que permite a un programa saber que una falacia pertenece a una familia y cómo se relaciona con las demás. Está publicada en el repositorio, en dos archivos —falacias y virtudes—.</p>
+<h2>Cómo se produjeron los ocho idiomas</h2>
+<p>La traducción del sitio está documentada paso a paso en el repositorio, junto con sus pruebas. Se realizó en dos capas.</p>
+<p>La interfaz —menús, botones y mensajes del sistema— utiliza los paquetes de idiomas de la plataforma, que se instalaron y después se completaron clave por clave allí donde el paquete no incluía una traducción.</p>
+<p>Los contenidos —títulos, presentación de diapositivas y noticias— fueron traducidos por un modelo de lenguaje; después, cada traducción fue revisada por un segundo modelo independiente, capaz de validarla, corregirla o rechazarla. Esta revisión detecta defectos reales: un título en inglés había copiado el orden de las palabras de la fuente francesa (« By category filtered news list »); la fase de revisión restableció el orden natural del inglés (« News list filtered by category »). Las noticias de 2022 siguieron el mismo proceso doble: se tradujeron y después se sometieron a una revisión independiente.</p>
+<p>Cada acción deja una prueba de integridad: la herramienta que escribe las traducciones también puede volver a leer el archivo y reproducirlo byte por byte —por tanto, cualquier diferencia en el archivo generado puede atribuirse únicamente a las celdas modificadas, sin que cambie nada más—.</p>
+<p>La revisión humana se centró primero en los textos en francés. En los otros siete idiomas, la traducción se basa principalmente en el proceso doble de los dos modelos; ya han comenzado las revisiones por parte de hablantes nativos, pero todavía no abarcan todo el contenido. Una traducción que puede mejorarse es una traducción que puede notificarse —las correcciones forman parte de la vida del sitio—.</p>
+<h2>Las reglas y las descargas</h2>
+<p>La página Reglas presenta cinco juegos en cada idioma, todos ellos jugables con las mismas cartas. La página Descargas ofrece el juego para imprimir, en versión simplificada o completa, y el cartel, en el idioma del visitante; también proporciona las imágenes de las cartas.</p>
+<h2>Lo que se ha hecho desde entonces</h2>
+<p>Cuando el sitio se lanzó en ocho idiomas, este artículo anunciaba tres trabajos. Ya están terminados:</p>
+<ul>
+<li>cada juego tiene su ficha completa, accesible desde la página Reglas;</li>
+<li>la página Argumentación conduce, en cada idioma, al mapa mental y a la ontología;</li>
+<li>el mapa mental dispone de buscador y enlaces en los que se puede hacer clic.</li>
+</ul>
+<p>Los próximos pasos se preparan en el repositorio público, donde cualquiera puede seguirlos —y donde cada acción de traducción o corrección deja constancia, junto con su prueba—.</p>
+<hr />
+<p><em>Fuentes: repositorio <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>, commit <code>6da19683</code> — <a href=""https://github.com/ArgumentumGames/Argumentum/tree/6da19683/Cards/Fallacies/Mindmaps"">mapas mentales</a>, <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/docs/ontology/argumentum.owl"">ontología de las falacias</a> y <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/docs/ontology/argumentum_virtues.owl"">ontología de las virtudes</a>, <a href=""https://github.com/ArgumentumGames/Argumentum/tree/6da19683/docs/dnn-localization"">carpeta de las acciones de localización</a>. Estado del sitio medido en las páginas publicadas: el 7 de noviembre de 2026 para las páginas de inicio, el selector de idioma y el sentido de lectura; el 23 de diciembre de 2026 para las reglas, la página Argumentación y el mapa mental. Revisión por parte de un hablante nativo: iniciada en ruso y registrada en <a href=""https://github.com/ArgumentumGames/Argumentum/issues/2634"">#2634</a>.</em></p>"
+B,2E10F534-92EC-41FD-A9BE-767FD992DB78|Content,Content,ar,OK,"Accurate and natural Arabic; all HTML, links and technical details are preserved.",
+B,2E10F534-92EC-41FD-A9BE-767FD992DB78|Content,Content,fa,FIX,"Canonical labels change («قواعد», «استدلال‌ورزی»), and «صفحه…راه می‌یابد» reverses the link relation.","<p><em>صفحهٔ اصلی وب‌سایت به زبان عربی که از راست به چپ خوانده می‌شود: عربی واقعاً ارائه شده است، نه اینکه فقط در فهرست آمده باشد.</em></p>
+<h2>هشت زبان، یک انتخاب در هر صفحه</h2>
+<p>فرانسوی، انگلیسی، اسپانیایی، پرتغالی، روسی، چینی، عربی و فارسی: هشت زبان که دو تای آن‌ها — عربی و فارسی — از راست به چپ نوشته می‌شوند. انتخاب‌گر زبان در بالای وب‌سایت در همهٔ صفحه‌ها یکسان است: هشت کد (FR، EN، ES، PT، RU، ZH، AR، FA)، یک کلیک، و زبان کل صفحه تغییر می‌کند — متن‌ها، منوها و پیام‌های رابط کاربری.</p>
+<p>صفحه‌های اصلی هر هشت زبان همگی در دسترس‌اند و چیدمان صفحهٔ عربی نیز به‌درستی از راست به چپ برمی‌گردد — این موضوع در خود صفحهٔ ارائه‌شده بررسی شده است، نه فقط در فایل‌ها.</p>
+<h2>صفحه‌های یکسان در هر زبان</h2>
+<p>پیمایش از زبانی به زبان دیگر تغییر نمی‌کند: خانه، اخبار، قواعد، استدلال‌ورزی، خرید بازی، دانلودها، دوستان. همان صفحه‌ها، همان تصاویر و همان پیوندها؛ فقط برچسب‌ها تغییر می‌کنند. اخبار از سال ۲۰۲۲ تا امروز با همان سازوکار در هر هشت زبان ارائه می‌شوند.</p>
+<h2>نقشهٔ ذهنی و هستی‌شناسی</h2>
+<p>زیر منوی استدلال‌ورزی، نقشهٔ ذهنی مغالطه‌ها در هر زبان ترسیم شده است: هشت صفحه، برای هر زبان یک صفحه، که همگی در یک روز بررسی شده‌اند. هر صفحه کل درخت رده‌بندی را — از خانواده‌های بزرگ تا موارد خاص — همراه با پیوندهای میان گره‌های مرتبط ترسیم می‌کند. می‌توان در آن واژه‌ای را جست‌وجو کرد و با کلیک روی یک پیوند از مغالطه‌ای به مغالطهٔ دیگر رفت.</p>
+<p>هستی‌شناسی همان رده‌بندی را توصیف می‌کند، اما این بار برای آنکه ماشین آن را بخواند: یک فایل OWL، یعنی توصیفی صوری از مفاهیم و روابط میان آن‌ها که به نرم‌افزار امکان می‌دهد بداند یک مغالطه به کدام خانواده تعلق دارد و چگونه با سایر مغالطه‌ها مرتبط است. این هستی‌شناسی در مخزن و در دو فایل — مغالطه‌ها و فضیلت‌ها — منتشر شده است.</p>
+<h2>هشت زبان چگونه آماده شدند</h2>
+<p>ترجمهٔ وب‌سایت گام‌به‌گام و همراه با شواهد آن در مخزن مستند شده است. این کار در دو لایه انجام شد.</p>
+<p>رابط کاربری — منوها، دکمه‌ها و پیام‌های سامانه — از بسته‌های زبانی پلتفرم استفاده می‌کند که نصب شدند و سپس هرجا بسته ناقص بود، کلیدبه‌کلید تکمیل شدند.</p>
+<p>محتوا — عنوان‌ها، نمایش اسلایدی و اخبار — با یک مدل زبانی ترجمه شد؛ سپس هر ترجمه را یک مدل مستقل دوم بازبینی کرد که می‌توانست آن را تأیید، اصلاح یا رد کند. این بازبینی ایرادهای واقعی را پیدا می‌کند: یک عنوان انگلیسی ترتیب واژه‌های منبع فرانسوی را عیناً تکرار کرده بود («By category filtered news list»)؛ مرحلهٔ بازبینی آن را به ترتیب طبیعی انگلیسی برگرداند («News list filtered by category»). اخبار سال ۲۰۲۲ نیز همین فرایند دومرحله‌ای را طی کردند: ابتدا ترجمه و سپس مقابله و بازبینی شدند.</p>
+<p>هر گام مدرکی برای یکپارچگی بر جا می‌گذارد: ابزاری که ترجمه‌ها را می‌نویسد می‌تواند فایل را دوباره بخواند و آن را بایت‌به‌بایت بازتولید کند — بنابراین هر تفاوتی در فایل خروجی فقط به خانه‌های تغییریافته مربوط است و هیچ چیز دیگری جابه‌جا نمی‌شود.</p>
+<p>بازبینی انسانی ابتدا بر متن‌های فرانسوی متمرکز بود. ترجمهٔ هفت زبان دیگر عمدتاً بر فرایند دومرحله‌ای دو مدل متکی است؛ بازبینی به‌دست افرادی که گویشور بومی این زبان‌ها هستند آغاز شده، اما هنوز همه‌چیز را پوشش نمی‌دهد. ترجمه‌ای که بتوان آن را بهتر کرد، ترجمه‌ای است که می‌توان گزارشش کرد — اصلاحات بخشی از زندگی وب‌سایت‌اند.</p>
+<h2>قواعد و دانلودها</h2>
+<p>صفحهٔ قواعد پنج بازی را در هر زبان معرفی می‌کند که همگی با همان کارت‌ها قابل بازی‌اند. صفحهٔ دانلودها بازی قابل چاپ را در نسخهٔ سبک یا کامل، و نیز پوستر را به زبان بازدیدکننده ارائه می‌کند؛ تصاویر کارت‌ها را نیز در اختیار می‌گذارد.</p>
+<h2>آنچه از آن زمان انجام شده است</h2>
+<p>هنگام راه‌اندازی وب‌سایت به هشت زبان، این مقاله از سه کار خبر داد. این کارها انجام شده‌اند:</p>
+<ul>
+<li>هر بازی صفحهٔ کامل خود را دارد که از صفحهٔ قواعد در دسترس است؛</li>
+<li>صفحهٔ استدلال‌ورزی در هر زبان به نقشهٔ ذهنی و هستی‌شناسی راه می‌دهد؛</li>
+<li>نقشهٔ ذهنی دارای قابلیت جست‌وجو و پیوندهای قابل‌کلیک است.</li>
+</ul>
+<p>مرحلهٔ بعدی در مخزن عمومی آماده می‌شود؛ جایی که همه می‌توانند آن را دنبال کنند — و هر گام ترجمه یا اصلاح، همراه با مدرکش، ردپایی بر جا می‌گذارد.</p>
+<hr />
+<p><em>منابع: مخزن <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>، کامیت <code>6da19683</code> — <a href=""https://github.com/ArgumentumGames/Argumentum/tree/6da19683/Cards/Fallacies/Mindmaps"">نقشه‌های ذهنی</a>، <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/docs/ontology/argumentum.owl"">هستی‌شناسی مغالطه‌ها</a> و <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/docs/ontology/argumentum_virtues.owl"">هستی‌شناسی فضیلت‌ها</a>، <a href=""https://github.com/ArgumentumGames/Argumentum/tree/6da19683/docs/dnn-localization"">پوشهٔ گام‌های بومی‌سازی</a>. وضعیت وب‌سایت در صفحه‌های ارائه‌شده اندازه‌گیری شد: ۷ نوامبر ۲۰۲۶ برای صفحه‌های اصلی، انتخاب‌گر زبان و جهت خواندن؛ ۲۳ دسامبر ۲۰۲۶ برای قواعد، صفحهٔ استدلال‌ورزی و نقشهٔ ذهنی. بازبینی به‌دست گویشور بومی: برای زبان روسی آغاز شده و در <a href=""https://github.com/ArgumentumGames/Argumentum/issues/2634"">#2634</a> پیگیری می‌شود.</em></p>"
+B,2E10F534-92EC-41FD-A9BE-767FD992DB78|Content,Content,zh,FIX,The navigation label must remain the established «动态»; repository terminology should remain «代码仓库».,"<p><em>网站的阿拉伯语首页，从右向左阅读：阿拉伯语不仅列在语言列表中，网站也确实提供了阿拉伯语内容。</em></p>
+<h2>八种语言，每个页面均可选择</h2>
+<p>法语、英语、西班牙语、葡萄牙语、俄语、中文、阿拉伯语和波斯语：共八种语言，其中两种——阿拉伯语和波斯语——从右向左书写。网站顶部的语言选择器在所有页面上均保持一致：八个代码（FR、EN、ES、PT、RU、ZH、AR、FA），点击一下，整个页面就会切换语言——包括正文、菜单和界面消息。</p>
+<p>八种语言的首页均可正常访问，阿拉伯语页面的布局也确实会切换为从右向左——这是在实际提供的页面上验证的，而不只是在文件中确认。</p>
+<h2>每种语言都有相同的页面</h2>
+<p>切换语言不会改变导航结构：首页、动态、规则、论证、购买游戏、下载、朋友。页面、图片和链接均相同；只有文字标签会改变。从2022年至今的新闻也通过同一套机制以八种语言提供。</p>
+<h2>思维导图与本体</h2>
+<p>在“论证”菜单下，每种语言都绘制了一份谬误思维导图：共八个页面，每种语言一个，均于同一天完成验证。每份导图都会绘制完整的分类树——从主要类别到具体案例——并显示相关节点之间的链接。用户可以在其中搜索词语，也可以点击链接，从一种谬误跳转到另一种。</p>
+<p>本体描述的是同一套分类法，但这次是供机器读取的：它是一个OWL文件，也就是对概念及其关系的形式化描述，使软件能够识别某种谬误属于哪个类别，以及它与其他谬误有何关联。本体已发布在代码仓库中，分为两个文件——谬误和美德。</p>
+<h2>八种语言是如何制作的</h2>
+<p>网站的翻译过程在代码仓库中逐步记录，并附有相应证据。整个过程分为两层。</p>
+<p>界面——菜单、按钮和系统消息——使用平台的语言包：先安装语言包，再对语言包中缺少的内容逐个补充键值。</p>
+<p>内容——标题、幻灯片和新闻——先由一个语言模型翻译，再由另一个独立模型审校；后者可以通过、修正或驳回译文。这种审校能够发现实际问题：一个英文标题曾照搬法语原文的词序（“By category filtered news list”）；审校阶段将其恢复为自然的英语词序（“News list filtered by category”）。2022年的新闻也采用了同样的双重流程：先翻译，再复核。</p>
+<p>每一步操作都会留下完整性证据：写入译文的工具也能重新读取文件，并逐字节复现文件——因此，生成文件中的任何差异都只能来自发生更改的单元格，其他内容一概不动。</p>
+<p>人工审校最先针对法语文本进行。其余七种语言的翻译主要依靠两个模型的双重流程；母语人士的审校已经开始，但尚未覆盖全部内容。可以改进的译文就可以提交反馈——修正也是网站持续发展的一部分。</p>
+<h2>规则与下载</h2>
+<p>“规则”页面以每种语言介绍五款游戏，所有游戏都可以使用同一套卡牌游玩。“下载”页面根据访问者的语言提供精简版或完整版的可打印游戏及海报；页面还提供卡牌图片。</p>
+<h2>此后完成的工作</h2>
+<p>网站以八种语言上线时，本文曾公布三项工作。它们现已完成：</p>
+<ul>
+<li>每款游戏都有完整的介绍页面，可从“规则”页面进入；</li>
+<li>每种语言的“论证”页面均可通往思维导图和本体；</li>
+<li>思维导图现已支持搜索，并提供可点击的链接。</li>
+</ul>
+<p>后续工作正在公共代码仓库中筹备，任何人都可以在那里跟进——每一次翻译或修正操作也都会留下记录及相应证据。</p>
+<hr />
+<p><em>来源：<a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a> 代码仓库，提交 <code>6da19683</code>——<a href=""https://github.com/ArgumentumGames/Argumentum/tree/6da19683/Cards/Fallacies/Mindmaps"">思维导图</a>、<a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/docs/ontology/argumentum.owl"">谬误本体</a>和<a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/docs/ontology/argumentum_virtues.owl"">美德本体</a>、<a href=""https://github.com/ArgumentumGames/Argumentum/tree/6da19683/docs/dnn-localization"">本地化操作记录目录</a>。网站状态依据实际提供的页面测量：2026年11月7日测量首页、语言选择器和阅读方向；2026年12月23日测量规则、“论证”页面和思维导图。母语人士审校：俄语审校已经开始，进度记录于 <a href=""https://github.com/ArgumentumGames/Argumentum/issues/2634"">#2634</a>。</em></p>"
+B,B9492027-7B72-44CE-82C0-937C491B44EC|Content,Content,en,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum', 'https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Ar",
+B,B9492027-7B72-44CE-82C0-937C491B44EC|Content,Content,ru,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum', 'https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Ar",
+B,B9492027-7B72-44CE-82C0-937C491B44EC|Content,Content,pt,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum', 'https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Ar",
+B,B9492027-7B72-44CE-82C0-937C491B44EC|Content,Content,es,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum', 'https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Ar",
+B,B9492027-7B72-44CE-82C0-937C491B44EC|Content,Content,ar,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum', 'https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Ar",
+B,B9492027-7B72-44CE-82C0-937C491B44EC|Content,Content,fa,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum', 'https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Ar",
+B,B9492027-7B72-44CE-82C0-937C491B44EC|Content,Content,zh,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum', 'https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Ar",
+B,8241F383-3DEC-46E1-AA03-D5D1921F649E|Content,Content,en,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv', 'https:",
+B,8241F383-3DEC-46E1-AA03-D5D1921F649E|Content,Content,ru,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv', 'https:",
+B,8241F383-3DEC-46E1-AA03-D5D1921F649E|Content,Content,pt,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv', 'https:",
+B,8241F383-3DEC-46E1-AA03-D5D1921F649E|Content,Content,es,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv', 'https:",
+B,8241F383-3DEC-46E1-AA03-D5D1921F649E|Content,Content,ar,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv', 'https:",
+B,8241F383-3DEC-46E1-AA03-D5D1921F649E|Content,Content,fa,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv', 'https:",
+B,8241F383-3DEC-46E1-AA03-D5D1921F649E|Content,Content,zh,REJECTED,"URLs differ: ['https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv', 'https:",

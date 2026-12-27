@@ -1,6 +1,6 @@
 # Argumentum 2.0 : le jeu entier, dans votre langue
 
-![La carte « Fausse piste » dans les huit langues du jeu : français, anglais, espagnol, portugais, russe, arabe, persan et chinois](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/4688e130/docs/publication/articles/illustrations/9a-fausse-piste-huit-langues.png)
+![La carte « Fausse piste » dans les huit langues du jeu : français, anglais, espagnol, portugais, russe, arabe, persan et chinois](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/b0dd38d8/docs/publication/articles/illustrations/9a-fausse-piste-huit-langues.png)
 
 *Une même carte dans les huit langues du jeu. Le dessin et la ruse ne changent pas ; le nom, si.*
 
