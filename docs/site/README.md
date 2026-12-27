@@ -125,6 +125,7 @@ of the tables above stay where they are.
 | `c4-c7` | <!-- slots c4-c7 --> | | | |
 | `c8-cb` | <!-- slots c8-cb --> | | | |
 | `cc-cf` | <!-- slots cc-cf --> | | | |
+| `d2` | [`2438-w2106-rattrapage-carte-fr-2026-12-26.md`](2438-w2106-rattrapage-carte-fr-2026-12-26.md) | 2026-12-26 | `current` | Liste de pose du rattrapage fr apres #2748 (2 fichiers), ecart links.svg, ontologie_fr.html a jour (W2-106) |
 | `d0-d3` | <!-- slots d0-d3 --> | | | |
 | `d4-d7` | <!-- slots d4-d7 --> | | | |
 | `d8-db` | <!-- slots d8-db --> | | | |

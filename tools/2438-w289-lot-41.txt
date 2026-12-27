@@ -1,0 +1,6 @@
+# W2-106 - lot de rattrapage fr (#2438, #2642 ; apres #2748 / P24-150) : carte mentale francaise des sophismes, pages servies a la racine.
+# Colonnes : chemin dans le depot | sha256 servi attendu | sha256 cible | chemin servi (relatif a la racine de l'arbre servi).
+# Servi attendu : lu par HTTP sur la production le 26/12 (et sur disque, identique) ; c'est l'etat pose par W2-87.
+# Cibles mesurees au commit 0de2e4dd59deb6916341f5bb32ccff7fa1cf393e (origin/master le 26/12, #2748 ea635dc4 inclus).
+Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html  a98b72e7a15f0b6e1ce79ed2fcb323d7ae264c5d296388fca97ad63a6bdd6e4c  af13890fcec64737370e4d7173f9c39090dbc766ddd94802af9edf2928a2739f  fallacies_fr.html
+Cards/Fallacies/Mindmaps/fr/Fallacies_fr.content.svg  7614e5732305efea7d66768cabbc1c3a3077c507fb45487b87dad126bfa9cd1d  31881b8ef2e05ac0240c33f56e68981c2d0f4f578f96c614618947a2229d21b4  Fallacies_fr.content.svg
