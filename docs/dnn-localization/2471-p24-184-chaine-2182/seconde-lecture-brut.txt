@@ -1,0 +1,311 @@
+##### DEBUT sortie-b9492027-en.txt | B9492027-7B72-44CE-82C0-937C491B44EC|Content | en | sha256 d5ecb5a10e7c641a077cb549620f1c08d9bdfed0ff66619f81067cc89f95c29c | 7125 octets
+VERDICT: FIX
+REASON: The common noun “Relations” is incorrectly capitalized; use “relations”.
+=== FIXED ===
+<p><em>The “False dilemma” offers only two choices; the “Golden mean fallacy” always places the solution between the two. The image shows them mirroring each other, as the corpus described them in November; the current review now calls them “related.”</em></p>
+<h2>The tree organizes, the links cross</h2>
+<p>A cross-link connects two fallacies, neither of which is an ancestor of the other. The definition is negative, and intentionally so: anything leading to a parent or child is already expressed by its place in the tree and does not need to be repeated. The game’s taxonomy records the other relations between fallacies in eight columns of its CSV file, one per verb.</p>
+<p>As measured across the corpus: of the taxonomy’s 1,408 nodes, 480 have at least one of these links, for a total of 568 relations. And none of the 568 goes up or down the tree—the layer expresses only what the hierarchy leaves unsaid.</p>
+<p>This has a useful property for a game in eight languages: the relation is recorded between two paths, not between two translations. The layer is therefore the same in all eight languages, and a French card can link to an Arabic card without the link needing to be translated again.</p>
+<h2>Eight verbs, a fixed vocabulary</h2>
+<p>The relations do not improvise their labels. Here they are, using the words from the mind-map legend: <em>precedes</em>, <em>denounces</em>, <em>exploits</em>, <em>allows</em>, <em>opposes</em>, <em>inverts</em>, <em>mirrors</em>, <em>is related to</em>. Eight verbs, and no more: a relation that does not fit any of them is not recorded.</p>
+<p>These verbs do not all express the same kind of thing. Four are directional: one fallacy <em>precedes</em>, <em>denounces</em>, <em>exploits</em>, or <em>allows</em> another, and the relation runs from the first to the second. The other four work both ways: when two fallacies <em>oppose</em>, <em>invert</em>, or <em>mirror</em> each other, or each <em>is related to</em> the other, the relation is the same when viewed from either one.</p>
+<p>The corpus uses them very unevenly, and that disparity is itself information. “Exploits” alone accounts for more than half of the relations: the idea that one fallacy relies on another to produce its effect. At the other extreme, “mirrors” appears only once: “Circular definition” mirrors “Begging the question.” The pair in the illustration also had that label until the review reclassified it under “is related to.”</p>
+<p>Three examples are enough to show what this vocabulary provides. “Anachronism” <em>inverts</em> “Archaism,” and vice versa. “Humiliation” <em>exploits</em> “Verbal abuse.” “No true Scotsman” <em>denounces</em> a second entry with the same name in another branch of the tree. None of these statements can be inferred from the nodes’ positions: they are read from the layer.</p>
+<h2>Reading an arrow on the map</h2>
+<p>Each language has a mind map of the entire tree published on the site: <a href="https://www.argumentum.games/fallacies_en.html">the fallacies mind map</a>. It draws each relation in color, with one hue per verb, and three interactions make the layer readable: the legend names the eight verbs and indicates their weight; hovering thickens an arrow and highlights both of its ends, showing which pair it connects; clicking opens a panel that spells out the relation and lets the reader go to either of the two fallacies, which remain highlighted in the background.</p>
+<p>None of this requires reading the CSV. The published map is the public version of the layer; the file is its source, and the two are corrected together.</p>
+<h2>A living layer, and therefore a subject of discussion</h2>
+<p>None of this is set in stone. A review is underway (#2438): it is proceeding family by family, has already changed some relations, and targets three types of errors.</p>
+<p>Some verbs are poorly chosen: a relation classified as “denounces” sometimes means only “not to be confused with,” which is not the same as one fallacy denouncing another. Some targets should be sought among ancestors or children: two child nodes may share a relation that was recorded at the parent node, in which case the arrow points too high. Finally, several dozen relations connect two nodes with the same name in two different branches: sometimes the relation is genuine, and the name indicates that it is the same fallacy viewed under two families; sometimes it is the name that needs to be corrected.</p>
+<p>An incorrect relation does not break the map: it sends the reader to the wrong place. That is why it is reviewed rather than left as is, and why this layer is presented here as a work in progress, not a finished dictionary.</p>
+<h2>What the article does not say</h2>
+<p>Two distinctions to prevent confusion.</p>
+<p>These links are not an attack graph. The attack—which argument refutes another—is recorded elsewhere, in the AIF export, and is described in article 2 of this series.</p>
+<p>And “exploits” describes a mechanism, not an intention. The corpus does not say that a speaker read the neighboring card before speaking; it says that one mechanism needs the other to take effect. One fallacy can exploit another without anyone naming it at the time.</p>
+<h2>Where to read it</h2>
+<ul>
+<li>the published mind map, with its cross-links, legend, and search: <a href="https://www.argumentum.games/fallacies_en.html">fallacies mind map</a>;</li>
+<li>its source in the repository, with one map per language: <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps"><code>Cards/Fallacies/Mindmaps</code> folder</a>;</li>
+<li>the taxonomy, with its eight <code>crossLink_*</code> columns: <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>.</li>
+</ul>
+<hr />
+<p><em>Sources: the <a href="https://github.com/ArgumentumGames/Argumentum">Argumentum</a> repository, <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv">fallacies taxonomy</a>, and <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr">French mind map</a>, accessed December 23, 2026. Counts measured using <code>tools/2173-liens-transverses.py</code>, a reproducible tool: 1,408 nodes, 568 relations, 480 nodes with at least one link, 0 relations to an ancestor or descendant. By verb: exploits 314, is related to 87, allows 60, inverts 41, precedes 31, opposes 25, denounces 9, mirrors 1. Relations whose two ends have the same label: 60; reciprocal pairs: 68. Directional and bidirectional verbs: <code>CrossLinkResolver.cs</code>. Verb labels quoted from the legend in <code>Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html</code>, where the hover interaction and click panel are described (#2190).</em></p>
+
+##### DEBUT sortie-b9492027-ru.txt | B9492027-7B72-44CE-82C0-937C491B44EC|Content | ru | sha256 fd2e64181c794fba6a61af757df8e42b99b2ebfe738dfff389a1c6ce2ffbc27d | 12104 octets
+VERDICT: FIX
+REASON: «связи пересекают» lacks its object «его»; mid-sentence «Связи» must be «связи».
+=== FIXED ===
+<p><em>«Ложная дилемма» предлагает только два варианта; «Золотая середина» всегда помещает решение между ними. На иллюстрации они отражают друг друга, как их описывал корпус в ноябре; в ходе текущей проверки они теперь обозначены как «родственен с».</em></p>
+<h2>Дерево упорядочивает, связи пересекают его</h2>
+<p>Поперечная связь соединяет два софизма, ни один из которых не является предком другого. Определение дано через отрицание, и это сделано намеренно: всё, что ведёт к родительскому или дочернему узлу, уже выражено положением в дереве и не нуждается в повторении. Таксономия игры фиксирует остальные связи между софизмами в восьми столбцах своего CSV-файла — по одному на каждый глагол.</p>
+<p>Результаты измерения по корпусу: из 1 408 узлов таксономии 480 имеют хотя бы одну такую связь, а всего насчитывается 568 связей. И ни одна из 568 не идёт вверх или вниз по дереву — этот слой сообщает только то, о чём умалчивает иерархия.</p>
+<p>У этого есть полезное свойство для игры на восьми языках: связь записывается между двумя путями, а не между двумя переводами. Поэтому слой одинаков во всех восьми языках, и французская карточка может ссылаться на арабскую без необходимости заново переводить связь.</p>
+<h2>Восемь глаголов, закрытый словарь</h2>
+<p>Названия отношений не выбираются произвольно. Вот они — словами из легенды интеллект-карты: <em>предшествует</em>, <em>разоблачает</em>, <em>использует</em>, <em>допускает</em>, <em>противостоит</em>, <em>переворачивает</em>, <em>отражает</em>, <em>родственен с</em>. Восемь глаголов, не больше: отношение, которое не относится ни к одному из них, не записывается.</p>
+<p>Не все эти глаголы обозначают одно и то же по характеру. Четыре из них задают направление: один софизм <em>предшествует</em> другому, <em>разоблачает</em>, <em>использует</em> или <em>допускает</em> его, и отношение направлено от первого ко второму. Остальные четыре действуют в обе стороны: если два софизма связаны отношением <em>противостоит</em>, <em>переворачивает</em>, <em>отражает</em> или <em>родственен с</em>, отношение остаётся тем же при взгляде с любой из сторон.</p>
+<p>В корпусе они используются крайне неравномерно, и эта неравномерность сама по себе информативна. На «использует» приходится больше половины всех отношений: один софизм опирается на другой, чтобы произвести свой эффект. На другом полюсе «отражает» встречается всего один раз: «Циркулярное обоснование» отражает «Предвосхищение основания». Пара на иллюстрации тоже имела такое обозначение, пока при проверке её не отнесли к «родственен с».</p>
+<p>Трёх примеров достаточно, чтобы увидеть пользу этого словаря. «Анахронизм» <em>переворачивает</em> «Архаизм», и наоборот. «Унижение» <em>использует</em> «Вербальное издевательство». «Софизм настоящего шотландца» <em>разоблачает</em> вторую запись с тем же названием в другой ветви дерева. Ни одно из этих утверждений нельзя вывести из положения узлов: они считываются из этого слоя.</p>
+<h2>Как читать стрелку на карте</h2>
+<p>Для каждого языка на сайте опубликована интеллект-карта всего дерева: <a href="https://www.argumentum.games/fallacies_ru.html">интеллект-карта софизмов</a>. Каждое отношение на ней показано цветом, по одному оттенку на глагол, а три действия помогают читать этот слой: легенда называет восемь глаголов и указывает их вес; при наведении стрелка становится толще, а оба её конца подсвечиваются, показывая, какую пару она соединяет; щелчок открывает панель с полным названием отношения и позволяет перейти к любому из двух софизмов, которые продолжают подсвечиваться на заднем плане.</p>
+<p>Для этого не нужно читать CSV. Опубликованная карта — общедоступная версия слоя; файл служит его источником, и исправления вносятся в оба одновременно.</p>
+<h2>Живой слой, а значит, предмет обсуждения</h2>
+<p>Ничто здесь не зафиксировано навсегда. Сейчас идёт проверка (#2438): она продвигается от семейства к семейству, уже привела к изменению некоторых отношений и направлена на три типа ошибок.</p>
+<p>Некоторые глаголы выбраны неудачно: отношение, отнесённое к «разоблачает», иногда означает лишь «не путать с», а это не то же самое, что один софизм разоблачает другой. Некоторые цели следует искать среди предков или дочерних узлов: два дочерних узла могут иметь общее отношение, которое было записано для родительского узла, и тогда стрелка указывает слишком высоко. Наконец, несколько десятков отношений соединяют два узла с одинаковым названием в разных ветвях: иногда отношение действительно существует, а название показывает, что это один и тот же софизм, рассматриваемый в двух семействах; иногда исправить нужно само название.</p>
+<p>Ошибочное отношение не ломает карту: оно направляет читателя не туда. Поэтому его перепроверяют, а не оставляют как есть, и поэтому этот слой представлен здесь как незавершённая работа, а не как готовый словарь.</p>
+<h2>О чём статья не говорит</h2>
+<p>Два уточнения во избежание путаницы.</p>
+<p>Эти связи не являются графом атак. Атака — какой аргумент опровергает другой — записана в другом месте, в экспорте формата AIF, и описана в статье 2 этого цикла.</p>
+<p>Кроме того, «использует» описывает механизм, а не намерение. Корпус не утверждает, что говорящий перед выступлением прочитал соседнюю карточку; он говорит, что механизму одного софизма нужен другой, чтобы сработать. Один софизм может использовать другой, даже если в тот момент никто его не назвал.</p>
+<h2>Где это прочитать</h2>
+<ul>
+<li>опубликованная интеллект-карта с поперечными связями, легендой и поиском: <a href="https://www.argumentum.games/fallacies_ru.html">интеллект-карта софизмов</a>;</li>
+<li>её исходники в репозитории, по одной карте на каждый язык: <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps">папка <code>Cards/Fallacies/Mindmaps</code></a>;</li>
+<li>таксономия с восемью столбцами <code>crossLink_*</code>: <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>.</li>
+</ul>
+<hr />
+<p><em>Источники: репозиторий <a href="https://github.com/ArgumentumGames/Argumentum">Argumentum</a>, <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv">таксономия софизмов</a> и <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr">французская интеллект-карта</a>, просмотренные 23 декабря 2026 года. Подсчёты выполнены с помощью воспроизводимого инструмента <code>tools/2173-liens-transverses.py</code>: 1 408 узлов, 568 отношений, 480 узлов хотя бы с одной связью, 0 отношений с предком или потомком. По глаголам: использует 314, родственен с 87, допускает 60, переворачивает 41, предшествует 31, противостоит 25, разоблачает 9, отражает 1. Отношения, у которых оба конца имеют одинаковое название: 60; взаимные пары: 68. Направленные и двунаправленные глаголы: <code>CrossLinkResolver.cs</code>. Названия глаголов приведены по легенде <code>Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html</code>, где описаны наведение и панель, открывающаяся щелчком (#2190).</em></p>
+##### DEBUT sortie-b9492027-pt.txt | B9492027-7B72-44CE-82C0-937C491B44EC|Content | pt | sha256 924aad1b0d2a9a68f0f56e0e9d724276ab0c32c1e33cae28f29382e554ed8652 | 7431 octets
+VERDICT: FIX
+REASON: Mid-sentence capitalization: « Relações entre sofismas » → « relações entre sofismas ».
+=== FIXED ===
+<p><em>O « Falso dilema » oferece apenas duas opções; o « Justo meio » sempre coloca a solução entre as duas. A imagem mostra-os como reflexos um do outro, tal como o corpus os descrevia em novembro; a revisão em curso agora os considera « aparentados ».</em></p>
+<h2>A árvore organiza, as ligações atravessam</h2>
+<p>Uma ligação transversal conecta dois sofismas sem que um seja ancestral do outro. A definição é negativa, e isso é intencional: tudo o que leva a um pai ou a um filho já está indicado pela posição na árvore e não precisa ser repetido. A taxonomia do jogo registra as demais relações entre sofismas em oito colunas de seu arquivo CSV, uma para cada verbo.</p>
+<p>Dados medidos no corpus: dos 1 408 nós da taxonomia, 480 têm pelo menos uma dessas ligações, totalizando 568 relações. E nenhuma das 568 sobe ou desce pela árvore — a camada só diz o que a hierarquia omite.</p>
+<p>Uma propriedade útil para um jogo em oito idiomas: a relação é escrita entre dois caminhos, não entre duas traduções. Portanto, a camada é a mesma nos oito idiomas, e uma carta em francês pode remeter a uma carta em árabe sem que seja necessário retraduzir a ligação.</p>
+<h2>Oito verbos, um vocabulário fechado</h2>
+<p>As relações não improvisam seus rótulos. Aqui estão elas, com as palavras da legenda do mapa mental: <em>precede</em>, <em>denuncia</em>, <em>explora</em>, <em>permite</em>, <em>opõe-se a</em>, <em>inverte</em>, <em>reflete</em>, <em>é aparentado com</em>. Oito verbos, nem um a mais: uma relação que não se encaixa em nenhum deles não é registrada.</p>
+<p>Esses verbos não expressam todos o mesmo tipo de coisa. Quatro são direcionais: um sofisma <em>precede</em>, <em>denuncia</em>, <em>explora</em> ou <em>permite</em> outro, e a relação vai do primeiro para o segundo. Os outros quatro funcionam nos dois sentidos: quando dois sofismas <em>se opõem</em>, <em>se invertem</em>, <em>se refletem</em> ou <em>são aparentados</em>, a relação é a mesma quando vista a partir de qualquer um deles.</p>
+<p>O corpus faz um uso muito desigual dessas relações, e essa desigualdade é uma informação. « Explora », sozinho, responde por mais da metade das relações: a ideia de que um sofisma se apoia em outro para produzir seu efeito. No extremo oposto, « reflete » aparece apenas uma vez: a « Definição circular » reflete a « Petição de princípio ». O par da ilustração também tinha essa relação, até que a revisão o classificou em « é aparentado com ».</p>
+<p>Três exemplos bastam para mostrar o que esse vocabulário proporciona. O « Anacronismo » <em>inverte</em> o « Arcaísmo », e vice-versa. A « Humilhação » <em>explora</em> o « Abuso verbal ». A « Falácia do verdadeiro escocês » <em>denuncia</em> uma segunda entrada com o mesmo nome, em outro ramo da árvore. Nenhuma dessas frases pode ser deduzida da posição dos nós: elas são lidas na camada.</p>
+<h2>Como ler uma seta no mapa</h2>
+<p>Cada idioma tem seu próprio mapa mental da árvore inteira, publicado no site: <a href="https://www.argumentum.games/fallacies_pt.html">o mapa mental dos sofismas</a>. Ele representa cada relação em uma cor, um tom para cada verbo, e três ações tornam a camada legível: a legenda nomeia os oito verbos e informa seu peso; passar o cursor engrossa uma seta e ilumina suas duas extremidades, mostrando qual par ela conecta; clicar abre um painel que informa o nome completo da relação e permite acessar qualquer um dos dois sofismas, que permanecem iluminados ao fundo.</p>
+<p>Nada disso exige a leitura do CSV. O mapa publicado é a versão pública da camada; o arquivo é sua fonte, e ambos são corrigidos em conjunto.</p>
+<h2>Uma camada viva e, portanto, discutida</h2>
+<p>Nada disso é definitivo. Uma revisão está em curso (#2438): ela avança família por família, já alterou algumas relações e busca três tipos de erro.</p>
+<p>Alguns verbos foram mal escolhidos: às vezes, uma relação classificada como « denuncia » quer dizer apenas « não confundir com », o que não é o mesmo que um sofisma denunciar outro. Alguns alvos devem ser procurados em um ancestral ou em um filho: dois nós filhos podem compartilhar a relação que havia sido registrada no nó pai, fazendo com que a seta aponte alto demais. Por fim, várias dezenas de relações conectam dois nós com o mesmo nome em dois ramos diferentes: às vezes a relação é real, e o nome indica que se trata do mesmo sofisma visto em duas famílias; em outros casos, é o nome que precisa ser corrigido.</p>
+<p>Uma relação incorreta não quebra o mapa: ela leva o leitor ao lugar errado. Por isso, ela é revisada em vez de permanecer como está, e é por isso que esta camada é apresentada aqui como um trabalho em andamento, não como um dicionário concluído.</p>
+<h2>O que o artigo não diz</h2>
+<p>Duas distinções para evitar confusões.</p>
+<p>Essas ligações não são um grafo de ataques. O ataque — qual argumento refuta outro — é registrado em outro lugar, na exportação em formato AIF, e é descrito no artigo 2 do dossiê.</p>
+<p>E « explora » descreve um mecanismo, não uma intenção. O corpus não diz que um falante leu a ficha vizinha antes de falar; diz que o mecanismo de um precisa do outro para surtir efeito. Um sofisma pode explorar outro sem que ninguém o tenha mencionado naquele momento.</p>
+<h2>Onde consultá-la</h2>
+<ul>
+<li>o mapa mental publicado, com suas ligações transversais, sua legenda e sua pesquisa: <a href="https://www.argumentum.games/fallacies_pt.html">mapa mental dos sofismas</a>;</li>
+<li>sua fonte no repositório, um mapa para cada idioma: <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps">pasta <code>Cards/Fallacies/Mindmaps</code></a>;</li>
+<li>a taxonomia, com suas oito colunas <code>crossLink_*</code>: <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>.</li>
+</ul>
+<hr />
+<p><em>Fontes: repositório <a href="https://github.com/ArgumentumGames/Argumentum">Argumentum</a>, <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv">taxonomia dos sofismas</a> e <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr">mapa mental em francês</a>, consultados em 23 de dezembro de 2026. Contagens medidas por <code>tools/2173-liens-transverses.py</code>, instrumento reproduzível: 1 408 nós, 568 relações, 480 nós com pelo menos uma ligação, 0 relação com um ancestral ou descendente. Por verbo: explora 314, é aparentado com 87, permite 60, inverte 41, precede 31, opõe-se a 25, denuncia 9, reflete 1. Relações cujas duas extremidades têm o mesmo rótulo: 60; pares recíprocos: 68. Verbos direcionais e verbos bidirecionais: <code>CrossLinkResolver.cs</code>. Rótulos dos verbos citados conforme a legenda de <code>Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html</code>, onde são descritos o recurso de passar o cursor e o painel aberto por clique (#2190).</em></p>
+
+##### DEBUT sortie-b9492027-es.txt | B9492027-7B72-44CE-82C0-937C491B44EC|Content | es | sha256 827d1d436d238db2219db0855d245f8ad5cfba952b4b7da8408b314bfecd740d | 7495 octets
+VERDICT: FIX
+REASON: «Relaciones» needs lowercase; «el de la otra» wrongly specifies its mechanism: use «la otra».
+=== FIXED ===
+<p><em>El « Falso dilema » solo ofrece dos opciones; la « Falacia del punto medio » siempre sitúa la solución entre ambas. La imagen las muestra como reflejos, tal como el corpus las describía en noviembre; la revisión en curso ahora las considera « emparentadas ».</em></p>
+<h2>El árbol ordena, los enlaces atraviesan</h2>
+<p>Un enlace transversal conecta dos falacias sin que ninguna sea antepasada de la otra. La definición es negativa, y es intencionado: todo lo que lleva hacia un padre o un hijo ya está indicado por la posición en el árbol y no hace falta repetirlo. La taxonomía del juego registra las demás relaciones entre falacias en ocho columnas de su archivo CSV, una por verbo.</p>
+<p>Datos medidos en el corpus: de los 1 408 nodos de la taxonomía, 480 tienen al menos uno de estos enlaces, con un total de 568 relaciones. Y ninguna de las 568 sube ni baja por el árbol: la capa solo dice lo que la jerarquía calla.</p>
+<p>Una propiedad útil para un juego en ocho idiomas: la relación se escribe entre dos rutas, no entre dos traducciones. Por tanto, la capa es la misma en los ocho idiomas, y una carta en francés puede remitir a una carta en árabe sin que haya que volver a traducir el enlace.</p>
+<h2>Ocho verbos, un vocabulario cerrado</h2>
+<p>Las relaciones no improvisan sus etiquetas. Estas son, con las palabras de la leyenda del mapa mental: <em>precede</em>, <em>denuncia</em>, <em>explota</em>, <em>permite</em>, <em>se opone a</em>, <em>invierte</em>, <em>refleja</em>, <em>está emparentado con</em>. Ocho verbos, ni uno más: una relación que no encaja en ninguno de ellos no se registra.</p>
+<p>Estos verbos no expresan todos el mismo tipo de cosa. Cuatro están orientados: una falacia <em>precede</em>, <em>denuncia</em>, <em>explota</em> o <em>permite</em> otra, y la relación va de la primera a la segunda. Los otros cuatro funcionan en ambos sentidos: cuando dos falacias <em>se oponen</em>, <em>se invierten</em>, <em>se reflejan</em> o <em>están emparentadas</em>, la relación es la misma vista desde cualquiera de ellas.</p>
+<p>El corpus hace un uso muy desigual de estas relaciones, y esa desigualdad aporta información. « Explota » representa por sí solo más de la mitad de las relaciones: la idea de que una falacia se apoya en otra para producir su efecto. En el extremo opuesto, « refleja » solo aparece una vez: la « Definición circular » refleja la « Petición de principio ». La pareja de la ilustración también tenía esa relación, hasta que la revisión la clasificó como « está emparentado con ».</p>
+<p>Tres ejemplos bastan para ver qué aporta este vocabulario. El « Anacronismo » <em>invierte</em> el « Arcaísmo », y viceversa. La « Humillación » <em>explota</em> el « Abuso verbal ». « Ningún verdadero escocés » <em>denuncia</em> una segunda entrada con el mismo nombre, situada en otra rama del árbol. Ninguna de estas frases se deduce de la posición de los nodos: se leen en la capa.</p>
+<h2>Cómo leer una flecha en el mapa</h2>
+<p>Cada idioma tiene su propio mapa mental del árbol completo, publicado en el sitio: <a href="https://www.argumentum.games/fallacies_es.html">el mapa mental de las falacias</a>. Representa cada relación con un color, un tono por verbo, y tres acciones hacen legible la capa: la leyenda nombra los ocho verbos e indica su peso; al pasar el cursor se engrosa una flecha y se iluminan sus dos extremos, lo que muestra qué pareja conecta; al hacer clic se abre un panel que muestra el nombre completo de la relación y permite acceder a cualquiera de las dos falacias, que permanecen iluminadas al fondo.</p>
+<p>Nada de esto exige leer el CSV. El mapa publicado es la versión pública de la capa; el archivo es su fuente, y ambos se corrigen conjuntamente.</p>
+<h2>Una capa viva y, por tanto, debatida</h2>
+<p>Nada de esto es definitivo. Hay una revisión en curso (#2438): avanza familia por familia, ya ha cambiado algunas relaciones y busca tres tipos de errores.</p>
+<p>Algunos verbos están mal escogidos: una relación clasificada como « denuncia » a veces solo quiere decir « no confundir con », lo que no es lo mismo que una falacia que denuncia otra. Algunos objetivos deben buscarse en un antepasado o en un hijo: dos nodos hijos pueden compartir la relación que se había registrado en el nodo padre, por lo que la flecha apunta demasiado arriba. Por último, varias decenas de relaciones conectan dos nodos con el mismo nombre en dos ramas distintas: a veces la relación es real, y el nombre indica que se trata de la misma falacia vista desde dos familias; otras veces, es el nombre lo que debe corregirse.</p>
+<p>Una relación errónea no rompe el mapa: envía al lector al lugar equivocado. Por eso se revisa en vez de dejarla como está, y por eso esta capa se presenta aquí como un trabajo en curso, no como un diccionario terminado.</p>
+<h2>Lo que el artículo no dice</h2>
+<p>Dos distinciones para evitar confusiones.</p>
+<p>Estos enlaces no son un grafo de ataques. El ataque —qué argumento refuta a otro— se registra en otro lugar, en la exportación en formato AIF, y se describe en el artículo 2 del dosier.</p>
+<p>Y « explota » describe un mecanismo, no una intención. El corpus no dice que un hablante haya leído la ficha contigua antes de hablar; dice que el mecanismo de una necesita la otra para surtir efecto. Una falacia puede explotar otra sin que nadie la haya nombrado en ese momento.</p>
+<h2>Dónde consultarla</h2>
+<ul>
+<li>el mapa mental publicado, con sus enlaces transversales, su leyenda y su buscador: <a href="https://www.argumentum.games/fallacies_es.html">mapa mental de las falacias</a>;</li>
+<li>su fuente en el repositorio, un mapa por idioma: <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps">carpeta <code>Cards/Fallacies/Mindmaps</code></a>;</li>
+<li>la taxonomía, con sus ocho columnas <code>crossLink_*</code>: <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>.</li>
+</ul>
+<hr />
+<p><em>Fuentes: repositorio <a href="https://github.com/ArgumentumGames/Argumentum">Argumentum</a>, <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv">taxonomía de las falacias</a> y <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr">mapa mental en francés</a>, consultados el 23 de diciembre de 2026. Recuentos obtenidos con <code>tools/2173-liens-transverses.py</code>, instrumento reproducible: 1 408 nodos, 568 relaciones, 480 nodos con al menos un enlace, 0 relaciones con un antepasado o un descendiente. Por verbo: explota 314, está emparentado con 87, permite 60, invierte 41, precede 31, se opone a 25, denuncia 9, refleja 1. Relaciones cuyos dos extremos tienen la misma etiqueta: 60; parejas recíprocas: 68. Verbos orientados y verbos bidireccionales: <code>CrossLinkResolver.cs</code>. Etiquetas de los verbos citados según la leyenda de <code>Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html</code>, donde se describen la función de pasar el cursor y el panel que se abre al hacer clic (#2190).</em></p>
+##### DEBUT sortie-b9492027-ar.txt | B9492027-7B72-44CE-82C0-937C491B44EC|Content | ar | sha256 270b8cee0f17f1af88309a47f46df9b1c503b58cda84c3598d08ff8a434592fb | 10062 octets
+VERDICT: FIX
+REASON: «يدخل ... في علاقة» and «تدخل في علاقة» omit direction; use «يستغل» and «تفضح» with explicit objects.
+=== FIXED ===
+<p><em>لا تتيح «مغالطة ثنائية زائفة» سوى خيارين؛ بينما يضع «الموقف الوسط» الحل دائمًا بينهما. تُظهرهما الصورة كأن أحدهما مرآة للآخر، كما وصفتهما المدونة في نوفمبر؛ أما المراجعة الجارية فتقول الآن إنهما «يرتبطان».</em></p>
+<h2>الشجرة ترتّب، والعلاقات بين المغالطات تعبرها</h2>
+<p>يربط رابط عابر بين مغالطتين لا تكون أي منهما سلفًا للأخرى. والتعريف بالنفي مقصود: فكل ما يتجه نحو أصل أو فرع يكون موضحًا بالفعل من خلال موضعه في الشجرة، ولا حاجة إلى تكراره. ويسجّل تصنيف اللعبة العلاقات الأخرى في ثمانية أعمدة من ملف CSV الخاص به، عمود لكل فعل.</p>
+<p>وفقًا للقياس على المدونة: من أصل 1 408 عقدة في التصنيف، تحمل 480 عقدة واحدة على الأقل من هذه الروابط، بإجمالي 568 علاقة. ولا تصعد أي من العلاقات الـ568 في الشجرة ولا تهبط فيها — فهذه الطبقة لا تعرض إلا ما لا يعبّر عنه التسلسل الهرمي.</p>
+<p>وهذه خاصية مفيدة للعبة متاحة بثماني لغات: تُكتب العلاقة بين مسارين، لا بين ترجمتين. لذلك تكون الطبقة نفسها في اللغات الثماني، ويمكن لبطاقة فرنسية أن تحيل إلى بطاقة عربية من دون الحاجة إلى إعادة ترجمة الرابط.</p>
+<h2>ثمانية أفعال، ومفردات مغلقة</h2>
+<p>لا ترتجل العلاقات تسمياتها. وفيما يلي كلمات مفتاح الخريطة الذهنية: <em>يسبق</em>، <em>يفضح</em>، <em>يستغل</em>، <em>يتيح</em>، <em>يعارض</em>، <em>يقلب</em>، <em>يعكس</em>، <em>يرتبط بـ</em>. ثمانية أفعال لا أكثر: فلا تُكتب أي علاقة لا تندرج تحت أحدها.</p>
+<p>لا تعبّر هذه الأفعال كلها عن النوع نفسه من الروابط. أربعة منها موجّهة: تدخل مغالطة مع أخرى في علاقة من نوع <em>يسبق</em> أو <em>يفضح</em> أو <em>يستغل</em> أو <em>يتيح</em>، وتتجه العلاقة من الأولى إلى الثانية. أما الأفعال الأربعة الأخرى فتسري في الاتجاهين: عندما تدخل مغالطتان في علاقة من نوع <em>يعارض</em> أو <em>يقلب</em> أو <em>يعكس</em> أو <em>يرتبط بـ</em>، تكون العلاقة واحدة سواء نُظر إليها من هذه المغالطة أو تلك.</p>
+<p>تستخدمها المدونة بدرجات متفاوتة جدًا، وهذا التفاوت معلومة في حد ذاته. يستأثر «يستغل» وحده بأكثر من نصف العلاقات: أي إن مغالطة تعتمد على أخرى لإحداث تأثيرها. وفي الطرف الآخر، لا يظهر «يعكس» إلا مرة واحدة: «التعريف الدائري» يعكس «المصادرة على المطلوب». وكان زوج المغالطتين في الرسم التوضيحي يحمل هذه العلاقة أيضًا، إلى أن صنّفته المراجعة تحت «يرتبط بـ».</p>
+<p>تكفي ثلاثة أمثلة لتوضيح فائدة هذه المفردات. تدخل «مغالطة المفاهيم التاريخية» مع «الكلاسيكية القديمة» في علاقة <em>يقلب</em>، والعكس صحيح. و«إذلال» <em>يستغل</em> «سوء المعاملة اللفظية». أما «مغالطة الاسكتلندي الحقيقي» فهي <em>تفضح</em> مدخلًا ثانيًا يحمل الاسم نفسه في فرع آخر من الشجرة. ولا يمكن استنتاج أي من هذه العبارات من مواضع العقد؛ بل تُقرأ في هذه الطبقة.</p>
+<h2>قراءة سهم على الخريطة</h2>
+<p>لكل لغة خريطتها الذهنية للشجرة بأكملها، وهي منشورة على الموقع: <a href="https://www.argumentum.games/fallacies_ar.html">الخريطة الذهنية للمغالطات</a>. وترسم كل علاقة بلون مختلف، لون لكل فعل، وتجعل ثلاثة إجراءات هذه الطبقة قابلة للقراءة: يسمّي المفتاح الأفعال الثمانية ويبيّن وزن كل منها؛ ويؤدي تمرير المؤشر إلى زيادة سماكة السهم وإضاءة طرفيه، ما يوضح الزوج الذي يربط بينه؛ وتؤدي النقرة إلى فتح لوحة تذكر العلاقة كاملة وتتيح الانتقال إلى أي من المغالطتين، اللتين تظلان مضاءتين خلفها.</p>
+<p>لا يتطلب أي من ذلك قراءة ملف CSV. فالخريطة المنشورة هي النسخة العامة من الطبقة؛ والملف هو مصدرها، ويُصحَّح كلاهما معًا.</p>
+<h2>طبقة حية، ولذلك فهي موضع نقاش</h2>
+<p>لا شيء من ذلك ثابت. فهناك مراجعة جارية (#2438): تتقدم عائلة تلو الأخرى، وقد غيّرت علاقات بالفعل، وتهدف إلى معالجة ثلاثة أنواع من الأخطاء.</p>
+<p>بعض الأفعال مختار على نحو غير مناسب: فعلاقة مصنفة تحت «يفضح» لا تعني أحيانًا سوى «يجب عدم الخلط بينهما»، وهذا لا يماثل أن تفضح مغالطةٌ مغالطةً أخرى. وبعض الأهداف ينبغي البحث عنها لدى سلف أو فرع: فقد تشترك عقدتان فرعيتان في العلاقة التي كنا قد كتبناها عند العقدة الأصل، وعندئذ يشير السهم إلى مستوى أعلى مما ينبغي. وأخيرًا، تربط عشرات العلاقات بين عقدتين تحملان الاسم نفسه في فرعين مختلفين: تكون العلاقة حقيقية أحيانًا، ويعني الاسم أنها المغالطة نفسها كما تُرى ضمن عائلتين؛ وفي أحيان أخرى يكون الاسم هو ما يحتاج إلى تصحيح.</p>
+<p>لا تؤدي العلاقة الخاطئة إلى تعطيل الخريطة، بل ترسل القارئ إلى المكان الخطأ. ولهذا تُراجع بدلًا من أن تبقى كما هي، ولهذا تُعرض هذه الطبقة هنا بوصفها عملًا جاريًا، لا قاموسًا مكتملًا.</p>
+<h2>ما لا يقوله المقال</h2>
+<p>هناك تمييزان لتجنب الالتباس.</p>
+<p>هذه الروابط ليست رسمًا بيانيًا للهجمات. فالهجوم — أي حجة تدحض حجة أخرى — مكتوب في موضع آخر، ضمن التصدير بتنسيق AIF، ويصفه المقال 2 من الملف.</p>
+<p>كما أن «يستغل» يصف آلية، لا نية. فلا تقول المدونة إن متحدثًا قرأ البطاقة المجاورة قبل أن يتكلم؛ بل تقول إن آلية إحداهما تحتاج إلى الأخرى لكي يكون لها أثر. ويمكن لمغالطة أن تستغل أخرى من دون أن يسمّيها أحد في حينه.</p>
+<h2>أين يمكن الاطلاع عليها</h2>
+<ul>
+<li>الخريطة الذهنية المنشورة، بما فيها من روابط عابرة ومفتاح وخاصية بحث: <a href="https://www.argumentum.games/fallacies_ar.html">الخريطة الذهنية للمغالطات</a>؛</li>
+<li>مصدرها في المستودع، خريطة لكل لغة: <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps">مجلد <code>Cards/Fallacies/Mindmaps</code></a>؛</li>
+<li>التصنيف، بأعمدته الثمانية <code>crossLink_*</code>: <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>.</li>
+</ul>
+<hr />
+<p><em>المصادر: مستودع <a href="https://github.com/ArgumentumGames/Argumentum">Argumentum</a>، و<a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv">تصنيف المغالطات</a>، و<a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr">الخريطة الذهنية الفرنسية</a>، وقد تم الاطلاع عليها في 23 ديسمبر 2026. أُجريت الحسابات باستخدام <code>tools/2173-liens-transverses.py</code>، وهي أداة قابلة لإعادة التشغيل: 1 408 عقدة، و568 علاقة، و480 عقدة تحمل رابطًا واحدًا على الأقل، و0 علاقة نحو سلف أو فرع. حسب الفعل: يستغل 314، يرتبط بـ 87، يتيح 60، يقلب 41، يسبق 31، يعارض 25، يفضح 9، يعكس 1. العلاقات التي يحمل طرفاها التسمية نفسها: 60؛ الأزواج المتبادلة: 68. الأفعال الموجّهة والأفعال ثنائية الاتجاه: <code>CrossLinkResolver.cs</code>. تسميات الأفعال المذكورة مأخوذة من مفتاح <code>Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html</code>، حيث يرد وصف تمرير المؤشر ولوحة النقر (#2190).</em></p>
+##### DEBUT sortie-b9492027-fa.txt | B9492027-7B72-44CE-82C0-937C491B44EC|Content | fa | sha256 77d3d8f14719eb17ed93ccf1e0a54f5b054a708633669913506e4f9a0fe6e1f5 | 11553 octets
+VERDICT: FIX
+REASON: «از مغلطه‌ای دیگر پیش می‌آید» is ungrammatical for precedes; use «پیش از مغلطه‌ای دیگر پیش می‌آید».
+=== FIXED ===
+<p><em>«دوگانه کاذب» فقط دو گزینه ارائه می‌دهد؛ «اشتباه میانه‌روی» همیشه راه‌حل را میان آن دو قرار می‌دهد. تصویر آن‌ها را همچون بازتاب یکدیگر نشان می‌دهد، همان‌گونه که پیکره در نوامبر توصیفشان می‌کرد؛ بازبینی در حال انجام اکنون آن‌ها را «هم‌خانواده» می‌داند.</em></p>
+<h2>درخت دسته‌بندی می‌کند، روابط میان مغلطه‌ها از آن می‌گذرند</h2>
+<p>یک پیوند عرضی دو مغلطه را به هم وصل می‌کند که هیچ‌یک نیای دیگری نیست. این تعریف سلبی است و عمدی هم هست: هر چیزی که به یک والد یا فرزند می‌رسد، از پیش با جایگاهش در درخت بیان شده است و نیازی به تکرار ندارد. رده‌بندی بازی روابط دیگر را در هشت ستون از فایل CSV خود ثبت می‌کند، یک ستون برای هر فعل.</p>
+<p>بر پایه اندازه‌گیری پیکره: از میان 1 408 گره رده‌بندی، 480 گره دست‌کم یکی از این پیوندها را دارند و در مجموع 568 رابطه وجود دارد. هیچ‌یک از این 568 رابطه نیز در درخت بالا یا پایین نمی‌رود — این لایه فقط چیزی را بیان می‌کند که سلسله‌مراتب درباره آن ساکت است.</p>
+<p>این ویژگی برای یک بازی هشت‌زبانه سودمند است: رابطه میان دو مسیر نوشته می‌شود، نه میان دو ترجمه. بنابراین لایه در هر هشت زبان یکسان است و یک کارت فرانسوی می‌تواند بدون نیاز به ترجمه دوباره پیوند، به یک کارت عربی ارجاع دهد.</p>
+<h2>هشت فعل، واژگانی بسته</h2>
+<p>برچسب روابط بداهه انتخاب نمی‌شود. این‌ها همان واژه‌های راهنمای نقشه ذهنی هستند: <em>پیش می‌آید</em>، <em>رسوا می‌کند</em>، <em>بهره می‌گیرد</em>، <em>ممکن می‌سازد</em>، <em>مخالفت می‌کند با</em>، <em>وارونه می‌کند</em>، <em>بازتاب می‌دهد</em>، <em>هم‌خانواده است با</em>. هشت فعل و نه بیشتر: رابطه‌ای که در هیچ‌یک از این دسته‌ها نگنجد، نوشته نمی‌شود.</p>
+<p>همه این فعل‌ها یک نوع رابطه را بیان نمی‌کنند. چهار فعل جهت‌دارند: یک مغلطه پیش از مغلطه‌ای دیگر <em>پیش می‌آید</em>، آن را <em>رسوا می‌کند</em>، از آن <em>بهره می‌گیرد</em> یا آن را <em>ممکن می‌سازد</em> و رابطه از اولی به دومی می‌رود. چهار فعل دیگر در هر دو جهت معتبرند: وقتی دو مغلطه <em>با هم مخالفت می‌کنند</em>، یکدیگر را <em>وارونه می‌کنند</em>، <em>بازتاب می‌دهند</em> یا <em>با هم هم‌خانواده‌اند</em>، رابطه از دید هر یک از آن‌ها یکسان است.</p>
+<p>کاربرد این فعل‌ها در پیکره بسیار نابرابر است و این نابرابری خود یک داده محسوب می‌شود. «بهره می‌گیرد» به‌تنهایی بیش از نیمی از روابط را در بر می‌گیرد: یعنی این ایده که یک مغلطه برای ایجاد اثر خود به مغلطه‌ای دیگر متکی است. در سوی دیگر، «بازتاب می‌دهد» فقط یک بار ظاهر می‌شود: «تعریف دوری»، «مصادره به مطلوب» را بازتاب می‌دهد. جفتِ موجود در تصویر نیز پیش‌تر همین رابطه را داشت، تا اینکه بازبینی آن را زیر عنوان «هم‌خانواده است با» قرار داد.</p>
+<p>سه نمونه برای نشان دادن فایده این واژگان کافی است. «بی‌هنجاری زمانی»، «باستان‌گرایی» را <em>وارونه می‌کند</em> و برعکس. «تحقیر» از «سوء استفاده کلامی» <em>بهره می‌گیرد</em>. «مغالطه اسکاتلندی واقعی» ورودی دومی با همین نام را در شاخه‌ای دیگر از درخت <em>رسوا می‌کند</em>. هیچ‌یک از این جمله‌ها از جایگاه گره‌ها استنباط نمی‌شود؛ آن‌ها را باید در این لایه خواند.</p>
+<h2>خواندن یک پیکان روی نقشه</h2>
+<p>هر زبان نقشه ذهنی خود را از کل درخت دارد که در وب‌سایت منتشر شده است: <a href="https://www.argumentum.games/fallacies_fa.html">نقشه ذهنی مغلطه‌ها</a>. این نقشه هر رابطه را با رنگی ترسیم می‌کند، یک رنگ‌مایه برای هر فعل، و سه کنش خواندن لایه را آسان می‌کند: راهنما نام هشت فعل و وزن آن‌ها را نشان می‌دهد؛ نگه‌داشتن نشانگر روی یک پیکان، آن را ضخیم‌تر و دو سرش را روشن می‌کند و نشان می‌دهد کدام جفت را به هم وصل کرده است؛ کلیک کردن پنلی را باز می‌کند که رابطه را به‌طور کامل نام می‌برد و امکان رفتن به هر یک از دو مغلطه را فراهم می‌کند؛ آن دو نیز در پس‌زمینه روشن می‌مانند.</p>
+<p>هیچ‌یک از این کارها به خواندن CSV نیاز ندارد. نقشه منتشرشده نسخه عمومی این لایه است؛ فایل منبع آن است و هر دو با هم اصلاح می‌شوند.</p>
+<h2>لایه‌ای زنده و در نتیجه محل بحث</h2>
+<p>هیچ‌یک از این موارد قطعی و ثابت نیست. یک بازبینی در حال انجام است (#2438): این بازبینی خانواده‌به‌خانواده پیش می‌رود، تاکنون برخی روابط را تغییر داده و سه نوع خطا را هدف قرار داده است.</p>
+<p>برخی فعل‌ها درست انتخاب نشده‌اند: رابطه‌ای که زیر «رسوا می‌کند» طبقه‌بندی شده، گاهی فقط می‌گوید «با هم اشتباه نشوند»؛ این با رسوا کردن یک مغلطه به‌وسیله مغلطه‌ای دیگر یکسان نیست. هدف بعضی روابط را باید نزد یک نیا یا فرزند جست‌وجو کرد: دو گره فرزند ممکن است رابطه‌ای را داشته باشند که پیش‌تر در گره والد نوشته شده بود و در این صورت پیکان بیش از حد بالا را نشان می‌دهد. سرانجام، چند ده رابطه دو گره هم‌نام را در دو شاخه متفاوت به هم وصل می‌کنند: گاهی رابطه واقعی است و نام نشان می‌دهد که این همان مغلطه است که در دو خانواده دیده می‌شود؛ گاهی نیز خود نام باید اصلاح شود.</p>
+<p>یک رابطه نادرست نقشه را از کار نمی‌اندازد؛ بلکه خواننده را به جای نادرست می‌فرستد. به همین دلیل، به‌جای اینکه بی‌تغییر باقی بماند، بازبینی می‌شود و به همین دلیل این لایه در اینجا کاری در حال انجام معرفی شده است، نه واژه‌نامه‌ای کامل.</p>
+<h2>آنچه مقاله نمی‌گوید</h2>
+<p>برای جلوگیری از سردرگمی باید دو تمایز را در نظر گرفت.</p>
+<p>این روابط میان مغلطه‌ها یک گراف حمله نیستند. حمله — اینکه کدام استدلال، استدلال دیگری را رد می‌کند — در جای دیگری، در خروجی با قالب AIF، نوشته شده و مقاله 2 این پرونده آن را شرح می‌دهد.</p>
+<p>همچنین «بهره می‌گیرد» یک سازوکار را توصیف می‌کند، نه یک قصد را. پیکره نمی‌گوید که گوینده پیش از صحبت کردن کارت کناری را خوانده است؛ بلکه می‌گوید سازوکار یکی برای اثرگذاری به دیگری نیاز دارد. یک مغلطه می‌تواند از مغلطه‌ای دیگر بهره بگیرد، بی‌آنکه کسی در همان لحظه نام آن را گفته باشد.</p>
+<h2>کجا می‌توان آن را خواند</h2>
+<ul>
+<li>نقشه ذهنی منتشرشده، همراه با پیوندهای عرضی، راهنما و قابلیت جست‌وجوی آن: <a href="https://www.argumentum.games/fallacies_fa.html">نقشه ذهنی مغلطه‌ها</a>؛</li>
+<li>منبع آن در مخزن، یک نقشه برای هر زبان: <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps">پوشه <code>Cards/Fallacies/Mindmaps</code></a>؛</li>
+<li>رده‌بندی، با هشت ستون <code>crossLink_*</code>: <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>.</li>
+</ul>
+<hr />
+<p><em>منابع: مخزن <a href="https://github.com/ArgumentumGames/Argumentum">Argumentum</a>، <a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv">رده‌بندی مغلطه‌ها</a> و <a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr">نقشه ذهنی فرانسوی</a>، مشاهده‌شده در 23 دسامبر 2026. شمارش‌ها با <code>tools/2173-liens-transverses.py</code>، ابزاری با قابلیت اجرای دوباره، انجام شده‌اند: 1 408 گره، 568 رابطه، 480 گره دارای دست‌کم یک پیوند، 0 رابطه به سوی نیا یا نواده. به تفکیک فعل: بهره می‌گیرد 314، هم‌خانواده است با 87، ممکن می‌سازد 60، وارونه می‌کند 41، پیش می‌آید 31، مخالفت می‌کند با 25، رسوا می‌کند 9، بازتاب می‌دهد 1. روابطی که هر دو سرشان برچسب یکسان دارد: 60؛ جفت‌های متقابل: 68. فعل‌های جهت‌دار و فعل‌های دوجهته: <code>CrossLinkResolver.cs</code>. برچسب فعل‌های ذکرشده بر اساس راهنمای <code>Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html</code> است که نگه‌داشتن نشانگر و پنل کلیک در آن توضیح داده شده‌اند (#2190).</em></p>
+
+##### DEBUT sortie-b9492027-zh.txt | B9492027-7B72-44CE-82C0-937C491B44EC|Content | zh | sha256 a4aeac14ff2bb4f01cf02e2024f4113ad52a18e76378bdfd942c031eb0da971d | 7209 octets
+VERDICT: FIX
+REASON: “归为‘同类于’” and “彼此对立于…同类于” lack objects; use “同类于彼此” and “对立于彼此”.
+=== FIXED ===
+<p><em>“错误二择一谬误”只提供两个选择；“黄金中道谬误”总是把解决方案置于两者之间。图中以镜像方式呈现二者，就像语料库在十一月对它们的描述一样；目前的审校则认为二者“同类于”彼此。</em></p>
+<h2>树状结构负责归类，链接则横向贯通</h2>
+<p>横向链接连接两个互不为祖先的谬误。这个定义采用否定形式，而这是有意为之：所有通向父节点或子节点的信息都已经由它们在树中的位置表达，无需重复。游戏的分类体系在其 CSV 文件的八列中记录其他谬误之间的关系，每个动词对应一列。</p>
+<p>对语料库的统计结果如下：分类体系的 1 408 个节点中，有 480 个至少带有一个此类链接，共计 568 个谬误之间的关系。这 568 个关系无一沿树向上或向下延伸——这一层只表达层级结构未曾说明的内容。</p>
+<p>对于一款支持八种语言的游戏来说，这种设计有一项实用特性：谬误之间的关系写在两条路径之间，而不是两种译文之间。因此，这一层在八种语言中完全相同；法语卡牌可以指向阿拉伯语卡牌，而无需重新翻译链接。</p>
+<h2>八个动词，一套封闭词汇</h2>
+<p>谬误之间的关系不会临时杜撰标签。以下是思维导图图例所使用的词语：<em>先于</em>、<em>揭露</em>、<em>利用</em>、<em>容许</em>、<em>对立于</em>、<em>颠倒</em>、<em>映照</em>、<em>同类于</em>。只有这八个动词，一个也不多：无法归入其中任何一类的关系不会被记录。</p>
+<p>这些动词所表达的关系类型并不完全相同。其中四个有方向性：一个谬误<em>先于</em>、<em>揭露</em>、<em>利用</em>或<em>容许</em>另一个谬误，关系从前者指向后者。另外四个则在两个方向上都成立：当两个谬误<em>对立于</em>彼此、彼此<em>颠倒</em>、<em>映照</em>或<em>同类于</em>彼此时，从任意一方来看，谬误之间的关系都相同。</p>
+<p>语料库对这些动词的使用极不均衡，而这种不均衡本身就是一项信息。仅“利用”一项就占谬误之间的关系总数的一半以上：它表示一个谬误借助另一个谬误来产生效果。另一端，“映照”只出现过一次：“循环定义”映照“循环论证”。插图中的那一对原本也属于这种关系，直到审校将其归入“同类于”。</p>
+<p>三个例子足以说明这套词汇带来的价值。“时代错误”<em>颠倒</em>“古旧谬误”，反之亦然。“羞辱”<em>利用</em>“言语虐待”。“真正的苏格兰人谬误”<em>揭露</em>树中另一分支里名称相同的第二个条目。这些陈述都无法从节点的位置推导出来；它们需要从这一层中读取。</p>
+<h2>在图中读懂箭头</h2>
+<p>网站为每种语言都发布了一张涵盖整棵树的思维导图：<a href="https://www.argumentum.games/fallacies_zh.html">谬误思维导图</a>。图中以不同颜色绘制每个谬误之间的关系，每个动词对应一种色调；三种交互方式让这一层清晰易读：图例列出八个动词并给出各自的权重；悬停时，箭头会变粗，两端也会高亮，从而显示它连接的是哪一对谬误；单击则会打开一个面板，用完整文字说明谬误之间的关系，并可前往两个谬误中的任意一个，而它们仍会在面板后方保持高亮。</p>
+<p>所有这些操作都不需要阅读 CSV。已发布的导图是这一层的公开版本；文件是其数据源，二者会同步修正。</p>
+<h2>持续演进，因此也持续讨论</h2>
+<p>这一切都不是固定不变的。目前正在进行一轮审校（#2438）：工作按谬误家族逐一推进，已经修改了一些谬误之间的关系，并着重处理三类错误。</p>
+<p>有些动词选择不当：被归为“揭露”的关系有时只是表示“不要混淆”，这与一个谬误揭露另一个谬误并不是一回事。有些目标应当在祖先节点或子节点中寻找：两个子节点可能共有原先写在父节点上的关系，此时箭头所指的位置就过高了。最后，还有几十个关系连接着位于不同分支、名称相同的两个节点：有时这个关系确实存在，而相同名称表示这是同一个谬误在两个家族中的不同呈现；有时则是名称需要修正。</p>
+<p>错误的关系不会破坏导图，却会把读者带到错误的位置。因此，应当对其进行审校，而不是维持原样；也正因如此，这一层在此被呈现为一项仍在进行中的工作，而不是一部已经完成的词典。</p>
+<h2>本文没有表达的内容</h2>
+<p>为避免混淆，需要区分两点。</p>
+<p>这些链接并不是攻击关系图。攻击——即哪个论证驳斥另一个论证——记录在别处，位于 AIF 格式的导出文件中，本系列的第 2 篇文章对此有所介绍。</p>
+<p>此外，“利用”描述的是一种机制，而不是一种意图。语料库并不是说某位发言者在开口前读过旁边的卡牌；它表示一种谬误的机制需要借助另一种谬误才能生效。一个谬误可以利用另一个谬误，即使当时没有人说出它们的名称。</p>
+<h2>在哪里查看</h2>
+<ul>
+<li>已发布的思维导图，其中包含横向链接、图例和搜索功能：<a href="https://www.argumentum.games/fallacies_zh.html">谬误思维导图</a>；</li>
+<li>代码库中的源文件，每种语言一张导图：<a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps"><code>Cards/Fallacies/Mindmaps</code> 文件夹</a>；</li>
+<li>分类体系及其八个 <code>crossLink_*</code> 列：<a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>。</li>
+</ul>
+<hr />
+<p><em>来源：<a href="https://github.com/ArgumentumGames/Argumentum">Argumentum</a> 代码库、<a href="https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv">谬误分类体系</a>和<a href="https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr">法语思维导图</a>，查阅于 2026 年 12 月 23 日。统计数据由可重复运行的工具 <code>tools/2173-liens-transverses.py</code> 测得：1 408 个节点、568 个关系、480 个至少带有一个链接的节点、0 个指向祖先或后代的关系。按动词统计：利用 314、同类于 87、容许 60、颠倒 41、先于 31、对立于 25、揭露 9、映照 1。两端标签相同的关系：60；互为反向的关系对：68。有方向性的动词和双向动词：<code>CrossLinkResolver.cs</code>。所引动词标签取自 <code>Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html</code> 的图例，其中也介绍了悬停效果和单击面板（#2190）。</em></p>
+
+##### DEBUT sortie-8241f383-en.txt | 8241F383-3DEC-46E1-AA03-D5D1921F649E|Content | en | sha256 45109ce5dbb57303700089a32349da1441157a89da8918a2e6d4d56b00c7ef29 | 50 octets
+VERDICT: OK
+REASON: No defect found.
+=== FIXED ===
+##### DEBUT sortie-8241f383-ru.txt | 8241F383-3DEC-46E1-AA03-D5D1921F649E|Content | ru | sha256 babf0dd73b7c633b21fb9f194936f388c68ef8aa77304aaf7e23437a188fd1f5 | 6799 octets
+VERDICT: FIX
+REASON: «не попасться на уловку» means not fall for it; «не использовать уловку» means not use it.
+=== FIXED ===
+<p><em>Одна и та же карта на восьми языках игры. Рисунок и уловка не меняются — меняется только название.</em></p>
+<h2>Одна уловка, восемь названий</h2>
+<p>Путешественник на иллюстрации читает указатель, который направляет его в другое место. Карта рассказывает о том же: кто-то уводит разговор в сторону, чтобы не отвечать. По-французски это «ложный след». По-английски — красная селёдка. По-испански — дымовая завеса. В китайском выражении говорится о том, чтобы затуманить зрение и слух.</p>
+<p>Сам приём встречается повсюду, но в каждом языке у него своё название. Поэтому дословного перевода игры было бы недостаточно. Для каждой карты мы ищем выражение, которым люди действительно пользуются, когда чувствуют, что их водят за нос.</p>
+<h2>Начните уже сегодня вечером</h2>
+<p>На странице <a href="https://www.argumentum.games/ru/T%C3%A9l%C3%A9chargements">«Материалы для скачивания»</a> игра представлена в двух вариантах для печати на обычных листах формата A4.</p>
+<p>Облегчённой версии достаточно для первой партии: в неё входит подборка карт с логическими уловками, правила и памятка, а также подборка сценариев. Полная версия содержит все карты игры.</p>
+<p>Правила можно объяснить за минуту. Один игрок зачитывает ситуацию. Другой отстаивает в ней свою позицию, незаметно вплетая в речь уловку, указанную на карте, которую он держит в секрете. Остальные должны угадать, что это за уловка. Чтобы играть, необязательно разбираться в софизмах: попадаясь на них, вы учитесь их распознавать.</p>
+<h2>Пять игр с одними и теми же картами</h2>
+<p>Первая игра называется <em>«Школа лжецов»</em>. С той же колодой можно сыграть ещё в четыре игры:</p>
+<ul>
+<li><em>«Бинго аргументативной миксологии»</em> проходит во время просмотра дебатов или выступления. Каждый получает карты и ждёт, когда кто-нибудь на экране или трибуне, сам того не сознавая, продемонстрирует одну из указанных на них уловок.</li>
+<li><em>«Последний краснобай»</em> устроен наоборот: игроки по очереди приводят доводы, стараясь не использовать уловку, карту с которой держит кто-то из остальных.</li>
+<li><em>«Мельница краснобайства»</em> — это гонка на время: за три минуты нужно проиллюстрировать как можно больше карт.</li>
+<li><em>«Болтовня с контрой»</em> предназначена для любителей карточных игр: две команды, торги и козыри.</li>
+</ul>
+<p>На странице <a href="https://www.argumentum.games/ru/R%C3%A8gles">«Правила»</a> подробно описаны все пять игр.</p>
+<h2>На стене, на экране, в классе</h2>
+<p>На одном плакате собраны все логические уловки из игры — его можно распечатать в большом формате. Каждая карта также доступна в виде квадратного изображения для слайда, урока или ответа на сообщение. А <a href="https://www.argumentum.games/fallacies_ru.html">интеллект-карта</a> на сайте показывает всё дерево, из которого происходят карты: на ней можно найти слово, а затем переходить по ссылкам от одного софизма к другому.</p>
+<h2>Версия, которая продолжает развиваться</h2>
+<p>«2.0» не означает «завершено». Переводы были проверены, но не все из них вычитаны носителями соответствующих языков. Какая-то карта звучит неестественно? Вам пришло в голову более точное выражение? <a href="https://github.com/ArgumentumGames/Argumentum/issues">Сообщите нам</a> на своём языке или напишите через контактную форму на сайте.</p>
+<p>Исправления войдут в следующие версии, а на странице «Материалы для скачивания» всегда будет доступна самая свежая из них. Мы также готовим новое издание игры и позже расскажем о нём здесь.</p>
+<hr />
+<p><em>Источники: <a href="https://github.com/ArgumentumGames/Argumentum/releases/tag/v2.0.0">версия 2.0.0</a> Argumentum, выпущенная 23 декабря 2026 года, и список её файлов; названия карт в <a href="https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv">таксономии софизмов</a> и тексты пяти игр на <a href="https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv">картах правил</a> этой версии.</em></p>
+##### DEBUT sortie-8241f383-pt.txt | 8241F383-3DEC-46E1-AA03-D5D1921F649E|Content | pt | sha256 45109ce5dbb57303700089a32349da1441157a89da8918a2e6d4d56b00c7ef29 | 50 octets
+VERDICT: OK
+REASON: No defect found.
+=== FIXED ===
+##### DEBUT sortie-8241f383-es.txt | 8241F383-3DEC-46E1-AA03-D5D1921F649E|Content | es | sha256 45109ce5dbb57303700089a32349da1441157a89da8918a2e6d4d56b00c7ef29 | 50 octets
+VERDICT: OK
+REASON: No defect found.
+=== FIXED ===
+##### DEBUT sortie-8241f383-ar.txt | 8241F383-3DEC-46E1-AA03-D5D1921F649E|Content | ar | sha256 a42c3c9f89720f7818776c373f1d947fdefda705b502d5649b75ee176a2af7c9 | 5532 octets
+VERDICT: FIX
+REASON: «مدسوسًا» wrongly describes the player as being slipped in; «داسًّا» makes him slip in the trick.
+=== FIXED ===
+<p><em>البطاقة نفسها بلغات اللعبة الثماني. لا يتغير الرسم ولا الحيلة؛ أما الاسم فيتغير.</em></p>
+<h2>حيلة واحدة، ثمانية أسماء</h2>
+<p>يقرأ المسافر في الرسم لافتة ترسله إلى مكان آخر. وتحكي البطاقة الشيء نفسه: شخص يحرف مسار الحديث حتى لا يضطر إلى الإجابة. بالفرنسية، تسمى «مسارًا زائفًا». وبالإنجليزية، رنجة حمراء. وبالإسبانية، ستارًا من الدخان. أما بالصينية، فيتحدث التعبير عن تشويش البصر والسمع.</p>
+<p>توجد هذه الحيلة في كل مكان؛ لكن اسمها يخص كل لغة. لذلك لم تكن ترجمة اللعبة كلمة بكلمة لتكفي. ففي كل بطاقة، نبحث عن التعبير الذي يستخدمه الناس فعلًا حين يشعرون بأن أحدًا يضللهم.</p>
+<h2>ابدأ هذا المساء</h2>
+<p>تتيح صفحة <a href="https://www.argumentum.games/ar/T%C3%A9l%C3%A9chargements">التنزيلات</a> اللعبة للطباعة على أوراق A4 عادية، في نسختين.</p>
+<p>تكفي النسخة المختصرة للعب أول جولة: مجموعة مختارة من بطاقات الحجج المغلوطة مع القاعدة والملخص، ومجموعة مختارة من السيناريوهات. أما النسخة الكاملة فتحتوي على جميع بطاقات اللعبة.</p>
+<p>يمكن شرح القاعدة في دقيقة واحدة. يقرأ أحد اللاعبين موقفًا. ثم يدافع لاعب آخر عن قضيته، داسًّا في كلامه الحيلة المكتوبة على بطاقة يبقيها مخفية. وعلى الآخرين تخمينها. لا حاجة إلى معرفة المغالطات المنطقية للعب: فمن خلال الوقوع في فخها نتعلم التعرف إليها.</p>
+<h2>خمس ألعاب بالبطاقات نفسها</h2>
+<p>تسمى هذه القاعدة الأولى <em>مدرسة الكاذبين</em>. ويمكن لعب أربع ألعاب أخرى بالمجموعة نفسها:</p>
+<ul>
+<li>تُلعب <em>بينغو خلط الحجج</em> أثناء مشاهدة مناظرة أو خطاب. يحصل كل شخص على بطاقات ويترقب اللحظة التي يجسد فيها شخص ما، على الشاشة أو المنصة، إحداها من دون أن يدري.</li>
+<li>تعكس <em>آخر متحدث لبق</em> الفكرة: على اللاعبين تقديم الحجج بالتناوب من دون الوقوع في حيلة يحمل الآخرون بطاقتها.</li>
+<li><em>طاحونة الكلام</em> سباق مع الزمن: ثلاث دقائق لتجسيد أكبر عدد ممكن من البطاقات.</li>
+<li><em>الثرثرة المزايدة</em> موجهة إلى محبي ألعاب الورق: فريقان، ومزايدات، وأوراق رابحة.</li>
+</ul>
+<p>تشرح صفحة <a href="https://www.argumentum.games/ar/R%C3%A8gles">القواعد</a> الألعاب الخمس بالتفصيل.</p>
+<h2>على الحائط، وعلى الشاشة، وفي الصف</h2>
+<p>يجمع ملصق واحد جميع الحجج المغلوطة في اللعبة على ورقة واحدة يمكن طباعتها بحجم كبير. وتتوفر كل بطاقة أيضًا في صورة مربعة، لاستخدامها في شريحة عرض أو درس أو رد على رسالة. كما تعرض <a href="https://www.argumentum.games/fallacies_ar.html">الخريطة الذهنية</a> للموقع الشجرة الكاملة التي تنحدر منها البطاقات: يمكن البحث فيها عن كلمة، ثم تتبع الروابط من مغالطة إلى أخرى.</p>
+<h2>نسخة تواصل التطور</h2>
+<p>لا تعني «2.0» أن العمل «انتهى». لقد روجعت الترجمات، لكن لم يراجعها جميعًا شخص يتحدث كل لغة منها بصفته ناطقًا أصليًا. هل تبدو إحدى البطاقات غير سليمة؟ هل خطر لكم تعبير أدق؟ <a href="https://github.com/ArgumentumGames/Argumentum/issues">أخبرونا</a>، بلغتكم، أو راسلونا باستخدام نموذج الاتصال في الموقع.</p>
+<p>ستظهر التصحيحات في الإصدارات التالية، وستوفر صفحة التنزيلات دائمًا أحدث إصدار. ويجري أيضًا إعداد طبعة جديدة من اللعبة؛ وسنتحدث عنها هنا لاحقًا.</p>
+<hr />
+<p><em>المصادر: <a href="https://github.com/ArgumentumGames/Argumentum/releases/tag/v2.0.0">الإصدار 2.0.0</a> من Argumentum، المنشور في 23 ديسمبر 2026، مع قائمة ملفاته؛ وأسماء البطاقات في <a href="https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv">تصنيف المغالطات</a>، ونصوص الألعاب الخمس في <a href="https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv">بطاقات القواعد</a> لهذا الإصدار.</em></p>
+##### DEBUT sortie-8241f383-fa.txt | 8241F383-3DEC-46E1-AA03-D5D1921F649E|Content | fa | sha256 1e79afc85f3ffb1b225af0e557bd3eb42994c73f7f722a785b62948dba0e3854 | 59 octets
+VERDICT: OK
+REASON: No concrete defect found.
+=== FIXED ===
+##### DEBUT sortie-8241f383-zh.txt | 8241F383-3DEC-46E1-AA03-D5D1921F649E|Content | zh | sha256 45109ce5dbb57303700089a32349da1441157a89da8918a2e6d4d56b00c7ef29 | 50 octets
+VERDICT: OK
+REASON: No defect found.
+=== FIXED ===

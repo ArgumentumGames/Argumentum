@@ -255,7 +255,14 @@ KEPT = {
 # UN SEUL défaut, ce digest ; `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés
 # (les 3 `fr` touchés — corps des articles 5, 7 et 8 — étaient déjà nommés dans `WRITTEN` et
 # ré-épinglés à leur place ; aucune autre valeur `fr` ne bouge).
-DIGEST_OTHER = "85db320b552c51e77ce4af566cd2494155c9327f80c341a3068e7c94ddd7d055"
+# Re-épinglé au grain P24-185 (#2471, #135, 2026-12-27) : 14 cellules hors `fr` — les corps des
+# articles 8 et 9 dans les 7 langues. Deux corrections sur ces cellules : (1) leurs 35 liens de
+# page menaient aux pages françaises (`fallacies_fr.html`, `/Règles`, `/Téléchargements` sans
+# segment de langue) — ils prennent le segment de la cellule ; (2) seconde lecture indépendante
+# des 14 cellules (revue structurante de #2761) : 7 lectures acceptées, 1 acceptée en partie,
+# 1 refusée, 5 sans défaut. Mesuré avant ré-épinglage : UN SEUL défaut, ce digest ;
+# `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés (aucune cellule `fr` touchée).
+DIGEST_OTHER = "98c56e38ab18b0e73dfb2fd6ce65af68dedb717767bbb448e52c4addd82bc994"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même
