@@ -19,6 +19,13 @@ cites something the repository names — a legend verb of the mind maps, a card 
 the taxonomy — the terms the translator was given (`site_terms` of
 `458-eav-translate.py`) travel in the payload, for the reviewed languages only.
 
+And it loses nothing of what it refuses (#2471 P24-186): a FIX the structural rule
+refuses stays in the CSV — the proposal in `fixed`, the reviewer's reason in
+`reason`, the whole message of the rule in `validator`. Before, the proposal was
+dropped and the message cut at 140 characters (measured 2026-12-27: the 14 REJECTED
+cells of the #2761 trace, 15 in the 5 committed traces).
+A FIX that proposes nothing is refused the same way: there is nothing to check.
+
 Usage
   python -I tools/458-eav-counterreview.py --rev HEAD \\
       --only 'DEA9410D.*RuleMemoCardDownload|2538A3F0.*\\|Text' --langs ar,fa,ru,pt,zh
@@ -37,6 +44,16 @@ import urllib.error
 import urllib.request
 
 TOOL = "tools/458-eav-translate.py"
+
+# Columns of the CSV written by --out, in order. `validator` is the message of the
+# structural rule that refused a FIX, WHOLE: it carries the URL lists of the cell, and a
+# message cut at 140 characters ended in the middle of one (#2471 P24-186). Empty for
+# every verdict the rule did not refuse.
+COLUMNS = ("key", "field", "lang", "verdict", "reason", "fixed", "validator")
+
+# The refusal of a FIX that carries no replacement cell: nothing in it can be checked
+# against the rule, so it is not an admissible FIX.
+NO_PROPOSAL = "FIX without a replacement: `fixed` is empty"
 
 
 def load_tool(path=TOOL):
@@ -150,6 +167,79 @@ def payload_for(r, b, changed, langs, eav, site_terms_of):
     return payload
 
 
+def judge(answer, changed, source_fr, validate, key, field):
+    """The verdict rows of one reviewed row, from the counter-reviewer's answer. Pure.
+
+    `answer` maps a language code to {verdict, reason, fixed}; `validate` is the
+    structural rule the translator's output had to survive — `validate(source, target,
+    lang)` returns a list of problems, empty when the target is admissible. Nothing here
+    reads a file, the network or the clock.
+
+    A FIX is admissible only if it survives that same rule, same language. Refused, it
+    is REJECTED and stays in the trace: the proposal in `fixed`, the reviewer's reason in
+    `reason` (at most 140 characters, the bound the prompt states), the rule's message
+    whole in `validator`. A FIX without a proposal is refused the same way.
+    """
+    rows = []
+    for lang in changed:
+        v = answer.get(lang) or {}
+        verdict = v.get("verdict", "?")
+        fixed = (v.get("fixed") or "").strip()
+        refused = ""
+        if verdict == "FIX":
+            if not fixed:
+                refused = NO_PROPOSAL
+            else:
+                bad = validate(source_fr, fixed, lang)
+                if bad:
+                    refused = "; ".join(bad)
+        rows.append({
+            "key": key,
+            "field": field or "",
+            "lang": lang,
+            "verdict": "REJECTED" if refused else verdict,
+            "reason": (v.get("reason") or "")[:140],
+            "fixed": fixed,
+            "validator": refused,
+        })
+    return rows
+
+
+def rule_head(message):
+    """What the markdown table shows of a refusal: the class of each problem of the rule.
+
+    The whole message — with the URL lists of the cell — is in the CSV (`validator`).
+    """
+    heads = [problem.split(":", 1)[0].strip() for problem in message.split("; ")]
+    counts = {}
+    for head in heads:
+        counts[head] = counts.get(head, 0) + 1
+    return "; ".join(head if n == 1 else "%s ×%d" % (head, n) for head, n in counts.items())
+
+
+def report(verdicts):
+    """The per-cell markdown table, ready for a PR body."""
+    print("\n| Rangée | Champ | Langue | Verdict | Motif | Validateur |")
+    print("|---|---|---|---|---|---|")
+    for v in verdicts:
+        shown = "**" + v["verdict"] + "**" if v["verdict"] != "OK" else v["verdict"]
+        print(f"| `{v['key'].split('|')[0][:8]}` | {v['field']} | {v['lang']} | {shown} | "
+              f"{v['reason']} | {rule_head(v['validator']) if v['validator'] else ''} |")
+    if any(v["verdict"] == "REJECTED" for v in verdicts):
+        print("\nREJECTED = FIX refused by the structural rule: the proposal is kept in `fixed`, "
+              "the whole message of the rule in `validator` (CSV of --out).")
+
+
+def write_csv(path, verdicts):
+    """The CSV of --out: one row per verdict, as wide as COLUMNS."""
+    with io.open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(COLUMNS)
+        for v in verdicts:
+            w.writerow([v[c] for c in COLUMNS])
+    print("written", path)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--in", dest="src", default="docs/dnn-localization/eav-content.csv")
@@ -221,34 +311,18 @@ def main():
         except (json.JSONDecodeError, KeyError):
             print("  !! non-JSON answer on", r["key"], file=sys.stderr)
             continue
-        for l in changed:
-            v = out.get(l) or {}
-            fixed = (v.get("fixed") or "").strip()
-            # A FIX is admissible only if it survives the same structural rule the
-            # translator's output had to survive — same language, same rule.
-            if v.get("verdict") == "FIX" and fixed:
-                bad = eav.validate(r.get("fr") or "", fixed, l)
-                if bad:
-                    verdicts.append((r["key"], r.get("field"), l, "REJECTED", "; ".join(bad)[:140], ""))
-                    continue
-            verdicts.append((r["key"], r.get("field"), l, v.get("verdict", "?"),
-                             (v.get("reason") or "")[:140], fixed))
+        # The same structural rule the translator's output had to survive, read on
+        # the `fr` source of the cell.
+        verdicts.extend(judge(out, changed, r.get("fr") or "", eav.validate, r["key"], r.get("field")))
 
-    print("\n| Rangée | Champ | Langue | Verdict | Motif |")
-    print("|---|---|---|---|---|")
-    for key_, field, l, v, why, _ in verdicts:
-        print(f"| `{key_.split('|')[0][:8]}` | {field} | {l} | {'**' + v + '**' if v != 'OK' else v} | {why} |")
-    ok = sum(1 for v in verdicts if v[3] == "OK")
-    fix = sum(1 for v in verdicts if v[3] == "FIX")
-    rej = sum(1 for v in verdicts if v[3] == "REJECTED")
+    report(verdicts)
+    ok = sum(1 for v in verdicts if v["verdict"] == "OK")
+    fix = sum(1 for v in verdicts if v["verdict"] == "FIX")
+    rej = sum(1 for v in verdicts if v["verdict"] == "REJECTED")
     spend = tin / 1e6 * pin + tout / 1e6 * pout
     print(f"\n{ok} OK · {fix} FIX · {rej} REJECTED — tokens in={tin} out={tout} spend=${spend:.4f} ({a.model})")
     if a.out:
-        with io.open(a.out, "w", encoding="utf-8", newline="") as f:
-            w = csv.writer(f, lineterminator="\n")
-            w.writerow(["key", "field", "lang", "verdict", "reason", "fixed"])
-            w.writerows(verdicts)
-        print("written", a.out)
+        write_csv(a.out, verdicts)
     return 0
 
 
