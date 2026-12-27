@@ -136,7 +136,9 @@
                                 }
                             </div>
 
-                            @if (@product.Models.Count >= 2)
+                            @* W2-109 : le selecteur de modeles ne s'affiche que si ModelsDropDown a une option a offrir
+                               (un modele affichable : txtqtyremaining > 0, ou stock non suivi) ; sinon le select sort vide. *@
+                            @if (@product.Models.Count >= 2 && product.Models.Any(m => !m.GetXmlPropertyBool("genxml/checkbox/chkstockon") || m.GetXmlPropertyDouble("genxml/textbox/txtqtyremaining") > 0))
                             {
                                 <div class="models mt-3">@ModelsDropDown(info, "class=\"custom-select\"")</div>
                             }
