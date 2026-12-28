@@ -19,30 +19,35 @@ reads them): the Fallacy export carries 14 elements and the type declares the 13
 so its key alone is missing; the Scenario export carries 5 and the type declares NONE of
 them (its nine fields are those of 2021: Title, Category, Subcategory, Original,
 Smooth talker, Drawer, Context, Issue, Suggestion); Virtue does not
-exist. The gesture is 13 rows in ONE transaction -- 1 `TsDynDataTransaction`, 1
-`TsDynDataContentType`, 11 `TsDynDataAttribute`:
+exist. The gesture is 9 rows in ONE transaction -- 1 `TsDynDataTransaction`, 1
+`TsDynDataContentType`, 7 `TsDynDataAttribute`:
 
   Fallacy    + Pk                        String, no title, order MAX(SortOrder) + 1
   Scenario   + ScenarioGuid              String, no title, order MAX(SortOrder) + 1
-             + Name, Description,        String, no title, the orders that follow
-               Example
-             + Parent                    Entity, no title
   Virtue     NEW, with the five elements its export carries, typed as Fallacy types its
              own: Name (String, title), Description, Example (String), Parent (Entity),
              Pk (String)
 
-Two choices of the plan are the lane's, not the coordination's, and are published as
-such in the dry run: the four elements added to `Scenario` (a key-only plan is a
-one-line change) and the GUID StaticName of the created type (eleven of the eleven
-content types 2sxc created in this application carry one; the 2sxc system types and
-the two types #2580 posed in SQL carry a readable name instead).
+The plan for `Scenario` is its KEY ALONE: the coordination's decision (the review of
+2026-12-28, D2 = (a)) -- the export speaks another language (the context in
+`Description`, the stake in `Example`) and loses three columns over the 167 scenarios;
+adding `Name`, `Description`, `Example` and `Parent` would open the import plan to an
+incomplete export. The export must change instead (P24-191). So `Scenario` receives
+`ScenarioGuid` and nothing else, and the four elements its export carries and its type
+does not declare are PINNED in `ABSENTS_SCENARIO` -- the comparator displays them, so a
+change of the export shows as an ecart instead of following silently.
+
+One choice of the plan is the lane's, not the coordination's, and is published as such in
+the dry run: the GUID StaticName of the created type (eleven of the eleven content types
+2sxc created in this application carry one; the 2sxc system types and the two types
+#2580 posed in SQL carry a readable name instead).
 
 The two EXISTING type rows are not written: their field list alone grows. That is the
 measured shape of a field 2sxc itself adds to a type in this base (App-Resources gained
 five fields between transactions 734 and 750: a row in TsDynDataAttribute, the type row
 untouched).
 
-  plan                              the 13 rows and the two T-SQL lots. No base, no
+  plan                              the 9 rows and the two T-SQL lots. No base, no
                                     connection string.
   inventaire  --config C --dir D    READ ONLY: counters, identity seeds, triggers, the
                                     rows of the three types the plan touches, the
@@ -56,8 +61,11 @@ untouched).
                                     counters must equal the ones read before.
   comparer    --avant A --apres B   OFFLINE: the two documents differ on the fields the
                                     plan appends and on ONE new type, Virtue; every other
-                                    type is unchanged field by field; each export's key
-                                    is declared and no element of any export is left out.
+                                    type is unchanged field by field. Criterion 3 of the
+                                    issue, per export: Fallacy and Virtue declare EVERY
+                                    element of their export (strict); Scenario declares
+                                    its key, and the elements it leaves out are exactly
+                                    ABSENTS_SCENARIO (pinned, displayed).
   retour-arriere --config C         what the rollback lot would delete; compiles it under
     [--dir D --avant A]             SET NOEXEC ON. With `--feu-vert REF --appliquer`, and
                                     `--dir D` REQUIRED: compiles the lot, executes it in one
@@ -73,14 +81,14 @@ untouched).
                                     committed lot.
 
 WHAT A ROLLED-BACK REHEARSAL LEAVES. Nothing persists -- except the identity seeds: one
-rehearsal consumes 1 type id, 11 attribute ids and 1 transaction id.
+rehearsal consumes 1 type id, 7 attribute ids and 1 transaction id.
 
 WHAT IT DOES NOT ESTABLISH. Whether the 2sxc application state sees a type written in SQL
 without a cache purge (a rolled-back rehearsal cannot show it; the two types posed by
 #2580 carried 0 entity when this was written). Whether `Virtue.Parent` must be restricted
 to `Virtue`: a row carries `Entity` and nothing else. What the absence of field-settings
 metadata means: the fields 2sxc created carry some (144 entities under 73 fields, target
-type 2), the 14 fields posed by #2580 none, and these 11 would carry none either.
+type 2), the 14 fields posed by #2580 none, and these 7 would carry none either.
 
 THE DOCUMENT IS THE READER'S (tools/2457-p23-69-app60-schema.py), read through the harness
 and the statement guards of tools/2580-types-proposition-vote.py. Neither is rewritten
@@ -122,17 +130,37 @@ PREFIXE = "p2581-w2-70-"
 # nvarchar(150); TsDynDataAttribute.StaticName and Type nvarchar(50) NOT NULL.
 LONGUEUR_MARQUE = 255
 
-# The elements of an export that are not a String: the exporter writes a Guid for a
-# parent (read in the committed XML, `<Parent>`). Every other element is a String.
+# The elements that are not a String: the exporter writes a Guid for a parent (read in
+# the committed XML, `<Parent>`). Every other element is a String. This table is read by
+# the fields of the type the pose CREATES and by the door of the plan (the other
+# elements of an existing export), so a change of it shows in the SQL the pose writes.
 ELEMENTS = {"Parent": "Entity"}
 
 # The two EXISTING types, located by Name (their StaticName is a GUID): the key each
 # export carries, then the OTHER elements of that export the type does not declare
 # (measured 2026-12-28 on the schema document: Fallacy declares its four, Scenario none),
 # in the order the exporter writes them. (type name, key element, other elements)
+#
+# Each existing type receives its KEY ALONE. For Fallacy that is the whole of its export
+# (the type of 2021 declares the thirteen others). For Scenario the coordination decided
+# so on 2026-12-28 (D2 = (a)): the export speaks another language and loses three columns
+# over the 167 scenarios, so nothing but its key is posed -- the export changes instead
+# (P24-191). A key-only plan is `()` here; the list stays the door for a later plan.
 EXISTANTS = (("Fallacy", "Pk", ()),
-             ("Scenario", "ScenarioGuid", ("Name", "Description", "Example", "Parent")))
+             ("Scenario", "ScenarioGuid", ()))
 CLE_TYPE = "String"
+
+# After the pose, the elements of the scenarii export that `Scenario` does NOT declare,
+# and that the import would lose without a word. PINNED here, in the code, and not derived
+# from the export: the comparator requires to find EXACTLY this list, so a change of the
+# export (an element more, an element fewer) shows as an ecart instead of following.
+# Measured 2026-12-28 (tools/136-p23-60-counts.py, committed XML): the export carries five
+# elements and the type of 2021 declares none of them.
+ABSENTS_SCENARIO = ("Description", "Example", "Name", "Parent")
+# The contract of criterion 3 AFTER the pose, per type: the elements of its export the
+# type does NOT declare, and that the import would lose without a word. A type absent
+# here declares EVERY element of its export: the rule is strict (Fallacy, Virtue).
+ABSENTS_ATTENDUS = {"Scenario": ABSENTS_SCENARIO}
 
 
 def type_element(nom):
@@ -159,8 +187,11 @@ def ajouts_de(nom):
 VIRTUE = {
     "StaticName": "9464c618-6e42-4907-b089-cb6260732a85",
     "Name": "Virtue",
-    "Fields": (("Name", "String", True), ("Description", "String", False), ("Example", "String", False),
-               ("Parent", "Entity", False), ("Pk", "String", False)),
+    "Fields": (("Name", type_element("Name"), True),
+               ("Description", type_element("Description"), False),
+               ("Example", type_element("Example"), False),
+               ("Parent", type_element("Parent"), False),
+               ("Pk", type_element("Pk"), False)),
 }
 N_CHAMPS = sum(len(ajouts_de(nom)) for nom, _c, _a in EXISTANTS) + len(VIRTUE["Fields"])
 N_LIGNES = 1 + 1 + N_CHAMPS
@@ -423,7 +454,7 @@ def lot_pose(marque, instant=None):
 
 def lot_retour_arriere():
     """ONE batch: refuses on anything that uses or depends on the pose, then deletes the
-    eleven fields it appended, the created type row, and the transaction row when nothing
+    seven fields it appended, the created type row, and the transaction row when nothing
     else refers to it. The two existing types stay. The usage guards are atomic (see
     inside)."""
     params = parametres_noms()
@@ -550,14 +581,9 @@ SQL_APPLICATION = "SELECT AppId, Name, ZoneId FROM TsDynDataApp WHERE AppId = @a
 # The rows the plan touches: the two existing types, and the type to create if it is there.
 def _sql_cible():
     """The rows the plan touches: the two existing types, and the type to create if it is
-    there. n_key<i> = fields of the type named as its key; n_ajouts<i> = fields of the type
-    named as another element of its export (the guard refuses both)."""
-    ajouts = ""
-    for i, (_nom, _cle, autres) in enumerate(EXISTANTS, 1):
-        if autres:
-            ajouts += (", (SELECT COUNT(*) FROM TsDynDataAttribute a WHERE a.ContentTypeId = ct.ContentTypeId "
-                       "AND ct.Name = @n%d AND a.StaticName IN (%s)) AS n_ajouts%d"
-                       % (i, ", ".join(_literal(n) for n in autres), i))
+    there. n_key<i> = fields of the type named as its key (the guard refuses them). The
+    plan poses the key alone (the coordination's D2 = (a)), so no other element of an
+    export is counted here any more."""
     return (
         "SELECT ct.ContentTypeId AS type_id, ct.StaticName AS static_name, ct.Name AS type_name, "
         "ct.TransCreatedId AS trans_created, ct.TransModifiedId AS trans_modified, ct.TransDeletedId AS trans_deleted, "
@@ -570,10 +596,10 @@ def _sql_cible():
         "(SELECT COUNT(*) FROM TsDynDataAttribute a WHERE a.ContentTypeId = ct.ContentTypeId AND a.StaticName = @k1 "
         "AND ct.Name = @n1) AS n_key1, "
         "(SELECT COUNT(*) FROM TsDynDataAttribute a WHERE a.ContentTypeId = ct.ContentTypeId AND a.StaticName = @k2 "
-        "AND ct.Name = @n2) AS n_key2%s "
+        "AND ct.Name = @n2) AS n_key2 "
         "FROM TsDynDataContentType ct "
         "WHERE ct.AppId = @app AND (ct.Name IN (@n1, @n2) OR ct.StaticName = @sv OR ct.Name = @nv) "
-        "ORDER BY ct.ContentTypeId" % ajouts)
+        "ORDER BY ct.ContentTypeId")
 
 
 SQL_CIBLE = _sql_cible()
@@ -716,9 +742,6 @@ def garde_avant_pose(inv):
         if lignes[0]["n_key%d" % i]:
             raise SystemExit("REFUS: le type %s porte deja %s champ(s) nomme(s) %s : rien ecrit"
                              % (nom, lignes[0]["n_key%d" % i], cle))
-        if lignes[0].get("n_ajouts%d" % i):
-            raise SystemExit("REFUS: le type %s porte deja %s champ(s) nomme(s) comme un element de son export : "
-                             "rien ecrit" % (nom, lignes[0]["n_ajouts%d" % i]))
 
 
 def ordre_attendu(inv, nom):
@@ -821,10 +844,21 @@ def etat_cle(texte, exps):
 
 
 def ecarts_cle(etat_avant, etat_apres, exps):
-    """After the pose: every export's key is declared by its type, and no element of any
-    export is left undeclared -- the import plan's own gate
-    (`export_elements_absent_from_type = []`, P23-60 l. 182). Before: the types the plan
-    touches declared none of the fields the plan appends to them."""
+    """Criterion 3 of the issue, per export, AFTER the pose.
+
+    Every export's key must be declared by its type. Then, per type, its own contract
+    (`ABSENTS_ATTENDUS`):
+      Scenario   the plan is its key ALONE, and its type leaves elements of its export
+                 undeclared ON PURPOSE: they must be EXACTLY the pinned ones, so a change
+                 of the export shows as an ecart instead of following silently;
+      Fallacy    the type of 2021 declares the thirteen other elements of its export and
+                 the pose adds the key: every element is declared -- STRICT;
+      Virtue     the type the pose creates declares the five elements of its export --
+                 STRICT.
+    For the strict ones the rule is the import plan's own gate
+    (`export_elements_absent_from_type = []`, P23-60 l. 182): one element left out and
+    the import loses it without a word. Before the pose: the types the plan touches
+    declared none of the fields the plan appends to them."""
     problemes = []
     for nom, ex in exps.items():
         a, b = etat_avant[nom], etat_apres[nom]
@@ -845,10 +879,29 @@ def ecarts_cle(etat_avant, etat_apres, exps):
             continue
         if not b["cle_declaree"]:
             problemes.append("ETAT CLE : le type %s ne declare pas %s apres la pose" % (ex["type"], ex["cle"]))
-        if b["absents_du_type"]:
+        attendus = ABSENTS_ATTENDUS.get(ex["type"])
+        if attendus is not None:
+            if tuple(b["absents_du_type"]) != attendus:
+                problemes.append("ETAT CLE : apres la pose, le type %s laisse %s hors de son type : l import les "
+                                 "perdrait sans un mot ; attendu %s"
+                                 % (ex["type"], ", ".join(b["absents_du_type"]) or "(rien)", ", ".join(attendus)))
+        elif b["absents_du_type"]:
             problemes.append("ETAT CLE : apres la pose, le type %s ne declare pas %s : l import le perdrait sans "
                              "un mot" % (ex["type"], ", ".join(b["absents_du_type"])))
     return problemes
+
+
+def notes_cle(etat_apres, exps):
+    """What criterion 3 leaves ON PURPOSE, said with its pinned list: for every type whose
+    contract allows undeclared elements, the elements its type does not declare after the
+    pose. Displayed on every comparison, so a change of the export is read, not inferred."""
+    notes = []
+    for nom, ex in exps.items():
+        attendus = ABSENTS_ATTENDUS.get(ex["type"])
+        if attendus and etat_apres[nom]["type_present"]:
+            notes.append("ETAT CLE : le type %s laisse %s hors de son type (la cle seule est posee) : l import les "
+                         "perdrait sans un mot" % (ex["type"], ", ".join(attendus)))
+    return notes
 
 
 def comparer_documents(avant, apres, exps):
@@ -859,8 +912,9 @@ def comparer_documents(avant, apres, exps):
     unchanged FIELD BY FIELD (name, type, order, title); its entity count and value marks
     are content: noted, never enforced. Outside the types: identical lines, but the
     header's living count (+1); the deleted count is compared on its own line. Then
-    criterion 3 of the issue: each export's key is declared, and no element of any
-    export is left undeclared."""
+    criterion 3 of the issue: each export's key is declared, and the elements of an
+    export a type leaves undeclared are exactly the ones its contract pins (for
+    Fallacy and Virtue: none; for Scenario: the four the export carries)."""
     a, b = analyser(avant), analyser(apres)
     problemes, notes = [], []
     if a["probleme"] or b["probleme"]:
@@ -913,6 +967,7 @@ def comparer_documents(avant, apres, exps):
             problemes.append("ENTITES NOUVELLES : %s porte %s entite(s), attendu 0" % (t["statique"], t["entites"]))
     etat_avant, etat_apres = etat_cle(a, exps), etat_cle(b, exps)
     problemes += ecarts_cle(etat_avant, etat_apres, exps)
+    notes += notes_cle(etat_apres, exps)
     return {"ok": not problemes, "problemes": problemes, "notes": notes,
             "nouveaux": [(i, b["types"][i]["nom"], len(b["types"][i]["champs"])) for i in nouveaux],
             "types_avant": len(a["types"]), "types_apres": len(b["types"]),
@@ -965,7 +1020,7 @@ def verdict_pose(dans, hors, codes, ecarts, rangees, ordres, ids, cree):
     documents compare as planned (in the transaction and after), the three reader runs
     are green (avant, in the transaction, after), the counters moved by the expected
     amount, the rows of the two existing types are untouched, the appended orders are the
-    ones the inventory predicted, the lot reported 11 fields, 11 distinct identities and
+    ones the inventory predicted, the lot reported 7 fields, 7 distinct identities and
     a new type, and that type is READ again outside the transaction: the identity the lot
     reported, its five fields, no entity, the pose's transaction."""
     return (dans["ok"] and hors["ok"] and list(codes) == [0, 0, 0] and not ecarts and rangees and ordres and cree
@@ -1012,8 +1067,13 @@ def plan_mode(sortie_json, exps):
               % (nom, ex["type"], ex["cle"], len(ex["elements"]), ", ".join(ex["elements"])))
         print("            %d entite(s) dans l export ; type declare apres la pose : %s"
               % (ex["n_entites"], ", ".join(champs_apres(ex["type"]))))
-    print("\n  Apres la pose, aucun element d un export n est non declare par son type (porte du plan")
-    print("  d import : export_elements_absent_from_type = []) ; la mesure en est donnee par `inventaire`.")
+        attendus = ABSENTS_ATTENDUS.get(ex["type"])
+        print("            apres la pose, elements de l export laisses hors du type : %s"
+              % (", ".join(attendus) if attendus else "aucun (regle stricte)"))
+    print("\n  Apres la pose, chaque cle est declaree par son type. Fallacy et Virtue declarant tous les elements de")
+    print("  leur export (porte du plan d import : export_elements_absent_from_type = []), la regle y est stricte ;")
+    print("  Scenario ne recoit que sa cle (decision de la coordination, D2 = (a)) et laisse exactement la liste")
+    print("  epinglee ABSENTS_ATTENDUS, affichee par le comparateur ; la mesure en est donnee par `inventaire`.")
     print("\nLOT DE POSE (les valeurs qui localisent sont des parametres @x, jamais des litteraux) :")
     print(sql_pose)
     print("\nLOT DE RETOUR ARRIERE (ecrit avant la pose) :")
@@ -1047,11 +1107,11 @@ def inventaire_mode(cs, lecteur, dossier, sortie_json, exps):
     texte, code, _cols = m.lire_document(cs, lecteur, dossier, meta)
     etat = etat_cle(texte, exps)
     cible_lignes = ["%s (id %s, statique %s) : %s champ(s) vivant(s) sur %s, ordre max %s -> cle a l ordre %s, "
-                    "%s entite(s), champ(s) cle : %s / %s, champ(s) du nom d un element : %s, transactions cree %s "
+                    "%s entite(s), champ(s) cle : %s / %s, transactions cree %s "
                     "modifie %s supprime %s"
                     % (r["type_name"], r["type_id"], r["static_name"], r["n_attributes_live"], r["n_attributes_all"],
                        r["max_order"], (r["max_order"] or 0) + 1 if r["max_order"] is not None else 0, r["entities"],
-                       r["n_key1"], r["n_key2"], r.get("n_ajouts2", 0), r["trans_created"], r["trans_modified"],
+                       r["n_key1"], r["n_key2"], r["trans_created"], r["trans_modified"],
                        r["trans_deleted"])
                     for r in inv["cible"]]
     if sortie_json:
@@ -1317,7 +1377,7 @@ CHAMPS_PROPOSITION = (("Dataset", "String", False), ("Pk", "String", False), ("C
 CHAMPS_VOTE = (("Proposal", "Entity", False), ("Voter", "String", True), ("Value", "Number", False),
                ("CreatedAt", "DateTime", False))
 ID_VIRTUE, ID_FALLACY, ID_SCENARIO = 396, 376, 380
-N_GARDES_POSE, N_GARDES_RETOUR = 28, 30
+N_GARDES_POSE, N_GARDES_RETOUR = 20, 22
 FEU = "#issuecomment-8135852922"
 
 
@@ -1393,7 +1453,7 @@ def _inventaire_fictif():
                "n_attributes_live": 14, "max_order": 13, "entities": 1013, "n_key1": 0, "n_key2": 0}
     scenario = {"type_id": ID_SCENARIO, "static_name": "7c936cb0-e125-4597-9fcf-cf0e244da5e0", "type_name": "Scenario",
                 "trans_created": 683, "trans_modified": None, "trans_deleted": None, "n_attributes_all": 9,
-                "n_attributes_live": 9, "max_order": 8, "entities": 0, "n_key1": 0, "n_key2": 0, "n_ajouts2": 0}
+                "n_attributes_live": 9, "max_order": 8, "entities": 0, "n_key1": 0, "n_key2": 0}
     return {"compteurs": {"entities": 12150, "n_values": 16500, "n_dimensions": 7000, "n_relationships": 2400,
                           "n_history": 12406, "n_transactions": 991, "n_types": 395, "n_attributes": 2117},
             "graines": {"type_seed": 394, "attribute_seed": 2146, "transaction_seed": 991, "db_name": "Fixture"},
@@ -1480,23 +1540,17 @@ MUTANTS_COMPARATEUR = (
     ("le type numero 2 ne gagne pas sa cle", lambda j: _ote(j, ID_SCENARIO, "ScenarioGuid"), "CHAMPS AJOUTES"),
     ("un champ du type numero 2 change de nom (celui qui porte un espace)",
      lambda j: _champ(j, ID_SCENARIO, "Smooth talker").__setitem__("attribute_name", "Smooth talker!"), "CHAMPS AJOUTES"),
-    ("le type numero 2 ne gagne pas l element Name de son export",
-     lambda j: _ote(j, ID_SCENARIO, "Name"), "CHAMPS AJOUTES"),
-    ("le type numero 2 ne gagne pas l element Example de son export",
-     lambda j: _ote(j, ID_SCENARIO, "Example"), "CHAMPS AJOUTES"),
-    ("le Parent ajoute au type numero 2 est un String",
-     lambda j: _champ(j, ID_SCENARIO, "Parent").__setitem__("attribute_type", "String"), "CHAMPS AJOUTES"),
-    ("le Name ajoute au type numero 2 devient le titre",
-     lambda j: (_champ(j, ID_SCENARIO, "Name").__setitem__("is_title", True),
-                _champ(j, ID_SCENARIO, "Title").__setitem__("is_title", False)),
-     "CHAMPS AJOUTES"),
-    ("le Name ajoute au type numero 2 passe avant la cle",
-     lambda j: (_champ(j, ID_SCENARIO, "ScenarioGuid").__setitem__("sort_order", 10),
-                _champ(j, ID_SCENARIO, "Name").__setitem__("sort_order", 9)),
-     "CHAMPS AJOUTES"),
-    ("le Parent ajoute au type numero 2 porte une marque de traduction",
-     lambda j: j["translations"].append({"type_id": ID_SCENARIO, "attribute_name": "Parent", "translated_values": 1,
+    ("la cle du type numero 2 devient le titre",
+     lambda j: _champ(j, ID_SCENARIO, "ScenarioGuid").__setitem__("is_title", True), "CHAMPS AJOUTES"),
+    ("la cle du type numero 2 est un nombre",
+     lambda j: _champ(j, ID_SCENARIO, "ScenarioGuid").__setitem__("attribute_type", "Number"), "CHAMPS AJOUTES"),
+    ("la cle du type numero 2 porte une marque de traduction",
+     lambda j: j["translations"].append({"type_id": ID_SCENARIO, "attribute_name": "ScenarioGuid", "translated_values": 1,
                                          "dimensions": 1}),
+     "CHAMPS AJOUTES"),
+    ("le type numero 2 declare un element de son export que le plan ne pose pas",
+     lambda j: j["attributes"].append({"attribute_id": 2303, "attribute_name": "Name", "attribute_type": "String",
+                                       "sort_order": 10, "is_title": False, "type_id": ID_SCENARIO, "deleted_id": None}),
      "CHAMPS AJOUTES"),
     ("le type numero 2 gagne un champ de trop",
      lambda j: j["attributes"].append({"attribute_id": 2302, "attribute_name": "Also", "attribute_type": "String",
@@ -1726,7 +1780,7 @@ def selftest():
     lignes = lignes_plan(marque)
     ajoutees = [l for l in lignes if l["table"] == "TsDynDataAttribute" and l["ContentTypeId"] != "<type Virtue>"]
     type_ligne = next(l for l in lignes if l["table"] == "TsDynDataContentType")
-    b.check("plan : 13 lignes = 1 transaction + 1 type + 11 champs", len(lignes) == N_LIGNES == 13 and N_CHAMPS == 11)
+    b.check("plan : 9 lignes = 1 transaction + 1 type + 7 champs", len(lignes) == N_LIGNES == 9 and N_CHAMPS == 7)
     b.check("plan : le type cree a exactement un titre, et c est Name",
             [n for n, _t, ti in VIRTUE["Fields"] if ti] == ["Name"])
     b.check("plan : noms de champs uniques par type",
@@ -1736,17 +1790,19 @@ def selftest():
             not ({ty for _n, ty, _x in VIRTUE["Fields"]} | {CLE_TYPE}
                  | {ty for _n, _c, _a in EXISTANTS for _n2, ty, _x in ajouts_de(_n)}) - set(m.TYPES_DECLARES)
             and ajouts_de("Intruder") == [])
-    b.check("plan : a Scenario, la cle puis les quatre elements de son export, dans l ordre de l export ; a Fallacy, la cle",
-            [n for n, _t, _x in ajouts_de("Scenario")] == ["ScenarioGuid", "Name", "Description", "Example", "Parent"]
-            and [ty for _n, ty, _x in ajouts_de("Scenario")] == ["String", "String", "String", "String", "Entity"]
-            and ajouts_de("Fallacy") == [("Pk", "String", False)])
+    b.check("plan : a Scenario comme a Fallacy, la cle SEULE : le plan ne pose que des cles (decision de la "
+            "coordination, D2 = (a)) ; les quatre elements que l export de Scenario porte en plus sont epingles "
+            "dans ABSENTS_SCENARIO",
+            [n for n, _t, _x in ajouts_de("Scenario")] == ["ScenarioGuid"]
+            and [ty for _n, ty, _x in ajouts_de("Scenario")] == ["String"]
+            and ajouts_de("Fallacy") == [("Pk", "String", False)]
+            and ABSENTS_SCENARIO == ("Description", "Example", "Name", "Parent")
+            and ABSENTS_ATTENDUS == {"Scenario": ABSENTS_SCENARIO})
     b.check("plan : chaque cle porte le type String et n est pas titre ; aucune ligne ajoutee a un type existant n est titre",
             all(ajouts_de(nom)[0] == (cle, "String", False) for nom, cle, _a in EXISTANTS)
             and not any(t for _n, _c, _a in EXISTANTS for _n2, _t2, t in ajouts_de(_n))
             and [(l["ContentTypeId"], l["StaticName"], l["Type"]) for l in ajoutees]
-            == [("<type Fallacy>", "Pk", "String"), ("<type Scenario>", "ScenarioGuid", "String"),
-                ("<type Scenario>", "Name", "String"), ("<type Scenario>", "Description", "String"),
-                ("<type Scenario>", "Example", "String"), ("<type Scenario>", "Parent", "Entity")])
+            == [("<type Fallacy>", "Pk", "String"), ("<type Scenario>", "ScenarioGuid", "String")])
     b.check("plan : le type cree porte exactement les cinq elements de l export des vertus ; son StaticName est un GUID "
             "epingle, son Name est Virtue",
             [n for n, _t, _x in VIRTUE["Fields"]] == ["Name", "Description", "Example", "Parent", "Pk"]
@@ -1761,18 +1817,18 @@ def selftest():
     b.check("plan : les ordres du type cree vont de 0 a 4 ; ceux des champs ajoutes suivent le dernier du type",
             [l["SortOrder"] for l in lignes if l["table"] == "TsDynDataAttribute" and l["ContentTypeId"] == "<type Virtue>"]
             == [0, 1, 2, 3, 4]
-            and [l["SortOrder"] for l in ajoutees] == ["<premier ordre libre>", "<premier ordre libre>",
-                                                       "<premier ordre libre> + 1", "<premier ordre libre> + 2",
-                                                       "<premier ordre libre> + 3", "<premier ordre libre> + 4"])
+            and [l["SortOrder"] for l in ajoutees] == ["<premier ordre libre>", "<premier ordre libre>"])
     declares_apres = {"Fallacy": {n for n, _t, _x in CHAMPS_FALLACY} | {n for n, _t, _x in ajouts_de("Fallacy")},
                       "Scenario": {n for n, _t, _x in CHAMPS_SCENARIO} | {n for n, _t, _x in ajouts_de("Scenario")},
                       "Virtue": {n for n, _t, _x in VIRTUE["Fields"]}}
-    b.check("plan : chaque cle est celle que son export porte ; apres la pose, aucun element d un export n est reste non "
-            "declare (sur la forme mesuree des types)",
+    b.check("plan : chaque cle est celle que son export porte ; apres la pose, Fallacy et Virtue declarent TOUS les "
+            "elements de leur export (regle stricte) et Scenario laisse exactement les quatre epingles",
             {(exps[n]["type"], exps[n]["cle"]) for n in exps} == {("Fallacy", "Pk"), ("Virtue", "Pk"),
                                                                    ("Scenario", "ScenarioGuid")}
             and {(n, c) for n, c, _a in EXISTANTS} == {("Fallacy", "Pk"), ("Scenario", "ScenarioGuid")}
-            and all(not set(exps[n]["elements"]) - declares_apres[exps[n]["type"]] for n in exps)
+            and not (set(exps["fallacies"]["elements"]) - declares_apres["Fallacy"])
+            and not (set(exps["virtues"]["elements"]) - declares_apres["Virtue"])
+            and set(exps["scenarii"]["elements"]) - declares_apres["Scenario"] == set(ABSENTS_SCENARIO)
             and exps["virtues"]["n_entites"] == 223 and exps["fallacies"]["n_entites"] == 1408
             and exps["scenarii"]["n_entites"] == 196)
     b.check("plan : l export des scenarii porte cinq elements, dont aucun n est declare par le type de 2021 (mesure hors ligne)",
@@ -1801,33 +1857,24 @@ def selftest():
         (5, "le type 2 est unique par son nom", "AND Name = @n2) <> 1 THROW"),
         (6, "le type 2 est vivant", "ContentTypeId = @ct2 AND TransDeletedId IS NOT NULL) THROW"),
         (7, "le type 2 ne porte pas deja un champ du nom de sa cle", "ContentTypeId = @ct2 AND StaticName = @k2) THROW"),
-        (8, "le type 2 ne porte pas deja de Name", "ContentTypeId = @ct2 AND StaticName = N'Name') THROW"),
-        (9, "le type 2 ne porte pas deja de Description", "ContentTypeId = @ct2 AND StaticName = N'Description') THROW"),
-        (10, "le type 2 ne porte pas deja d Example", "ContentTypeId = @ct2 AND StaticName = N'Example') THROW"),
-        (11, "le type 2 ne porte pas deja de Parent", "ContentTypeId = @ct2 AND StaticName = N'Parent') THROW"),
-        (12, "la transaction est creee", "IF @@ROWCOUNT <> 1 THROW"),
-        (13, "l identite de la transaction est lue", "IF @tx IS NULL THROW"),
-        (14, "le type est cree", "IF @@ROWCOUNT <> 1 THROW"),
-        (15, "l identite du type cree est lue", "IF @ctv IS NULL THROW"),
-        (16, "la cle du type 1 est relue comme prevu", _relire("@ct1", "@k1", "String", "@o1 + 0", 0)),
-        (17, "la cle du type 2 est relue comme prevu", _relire("@ct2", "@k2", "String", "@o2 + 0", 0)),
-        (18, "le Name ajoute au type 2 est relu comme prevu", _relire("@ct2", "N'Name'", "String", "@o2 + 1", 0)),
-        (19, "la Description ajoutee au type 2 est relue comme prevu",
-         _relire("@ct2", "N'Description'", "String", "@o2 + 2", 0)),
-        (20, "l Example ajoute au type 2 est relu comme prevu", _relire("@ct2", "N'Example'", "String", "@o2 + 3", 0)),
-        (21, "le Parent ajoute au type 2 est relu comme prevu", _relire("@ct2", "N'Parent'", "Entity", "@o2 + 4", 0)),
-        (22, "le Name du type cree est relu comme prevu", _relire("@ctv", "N'Name'", "String", "0", 1)),
-        (23, "la Description du type cree est relue comme prevu", _relire("@ctv", "N'Description'", "String", "1", 0)),
-        (24, "l Example du type cree est relu comme prevu", _relire("@ctv", "N'Example'", "String", "2", 0)),
-        (25, "le Parent du type cree est relu comme prevu", _relire("@ctv", "N'Parent'", "Entity", "3", 0)),
-        (26, "le Pk du type cree est relu comme prevu", _relire("@ctv", "@k1", "String", "4", 0)),
-        (27, "le type cree est relu comme prevu",
+        (8, "la transaction est creee", "IF @@ROWCOUNT <> 1 THROW"),
+        (9, "l identite de la transaction est lue", "IF @tx IS NULL THROW"),
+        (10, "le type est cree", "IF @@ROWCOUNT <> 1 THROW"),
+        (11, "l identite du type cree est lue", "IF @ctv IS NULL THROW"),
+        (12, "la cle du type 1 est relue comme prevu", _relire("@ct1", "@k1", "String", "@o1 + 0", 0)),
+        (13, "la cle du type 2 est relue comme prevu", _relire("@ct2", "@k2", "String", "@o2 + 0", 0)),
+        (14, "le Name du type cree est relu comme prevu", _relire("@ctv", "N'Name'", "String", "0", 1)),
+        (15, "la Description du type cree est relue comme prevu", _relire("@ctv", "N'Description'", "String", "1", 0)),
+        (16, "l Example du type cree est relu comme prevu", _relire("@ctv", "N'Example'", "String", "2", 0)),
+        (17, "le Parent du type cree est relu comme prevu", _relire("@ctv", "N'Parent'", "Entity", "3", 0)),
+        (18, "le Pk du type cree est relu comme prevu", _relire("@ctv", "@k1", "String", "4", 0)),
+        (19, "le type cree est relu comme prevu",
          "WHERE ContentTypeId = @ctv AND StaticName = @sv AND Name = @nv AND Scope = N'Default' AND AppId = @app "
          "AND IsGlobal = 0 AND TransCreatedId = @tx AND TransDeletedId IS NULL) THROW"),
-        (28, "le nombre de champs ecrits est celui du plan", "IF @n <> 11 THROW"),
+        (20, "le nombre de champs ecrits est celui du plan", "IF @n <> 7 THROW"),
     )
     codes_p = [int(x) for x in re.findall(r"THROW (\d+),", sql)]
-    b.check("pose : 28 gardes THROW, leurs codes vont de 51201 a 51228 sans doublon",
+    b.check("pose : 20 gardes THROW, leurs codes vont de 51201 a 51220 sans doublon",
             codes_p == list(range(51201, 51201 + N_GARDES_POSE)))
     for rang, nom, fragment in POSE_GARDES:
         b.check("pose : garde %2d -- %s" % (rang, nom), (fragment + " %d" % (51200 + rang)) in sql)
@@ -1835,10 +1882,6 @@ def selftest():
         ("la transaction", "INSERT INTO TsDynDataTransaction ([Timestamp], [User]) VALUES (@ts, @user);"),
         ("la cle du type 1", "VALUES (@k1, N'String', @tx, @ct1, @o1 + 0, 0);"),
         ("la cle du type 2", "VALUES (@k2, N'String', @tx, @ct2, @o2 + 0, 0);"),
-        ("le Name ajoute au type 2", "VALUES (N'Name', N'String', @tx, @ct2, @o2 + 1, 0);"),
-        ("la Description ajoutee au type 2", "VALUES (N'Description', N'String', @tx, @ct2, @o2 + 2, 0);"),
-        ("l Example ajoute au type 2", "VALUES (N'Example', N'String', @tx, @ct2, @o2 + 3, 0);"),
-        ("le Parent ajoute au type 2", "VALUES (N'Parent', N'Entity', @tx, @ct2, @o2 + 4, 0);"),
         ("le type cree",
          "INSERT INTO TsDynDataContentType (StaticName, Name, Scope, TransCreatedId, AppId, IsGlobal) "
          "VALUES (@sv, @nv, N'Default', @tx, @app, 0);"),
@@ -1850,19 +1893,22 @@ def selftest():
     )
     for nom, fragment in POSE_ECRITURES:
         b.check("pose : ecriture de %s -- les litteraux et les parametres du plan" % nom, sql.count(fragment) == 1)
-    b.check("pose : 1 INSERT transaction, 1 INSERT type, 11 INSERT champs",
+    b.check("pose : 1 INSERT transaction, 1 INSERT type, 7 INSERT champs -- aucune cle autre que celle de son type "
+            "n est ecrite sur un type existant (la cle seule, D2 = (a))",
             (sql.count("INSERT INTO TsDynDataTransaction"), sql.count("INSERT INTO TsDynDataContentType"),
-             sql.count("INSERT INTO TsDynDataAttribute")) == (1, 1, N_CHAMPS))
+             sql.count("INSERT INTO TsDynDataAttribute")) == (1, 1, N_CHAMPS)
+            and all(("VALUES (%s, N'String', @tx, @ct%d, " % (_literal(n), i)) not in sql
+                    for i in (1, 2) for n in ABSENTS_SCENARIO))
     b.check("pose : aucune ecriture hors INSERT",
             not re.search(r"\b(UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|EXEC|EXECUTE|GRANT|REVOKE|DENY)\b", sql, re.I))
     b.check("pose : la cle va au premier ordre libre du type, apres sa derniere ligne vivante ou supprimee",
             sql.count("= MAX(SortOrder) + 1 FROM TsDynDataAttribute WHERE ContentTypeId = @ct") == 2
             and sql.count("IF @o") == 2 and "@o1 IS NULL SET @o1 = 0;" in sql and "@o2 IS NULL SET @o2 = 0;" in sql)
     b.check("pose : aucun INSERT ne vient avant le dernier refus de localisation ; la transaction est la premiere ecriture",
-            "THROW 51211," in sql and _avant("THROW 51211,", "INSERT INTO TsDynDataTransaction", sql)
+            "THROW 51207," in sql and _avant("THROW 51207,", "INSERT INTO TsDynDataTransaction", sql)
             and _avant("INSERT INTO TsDynDataTransaction", "INSERT INTO TsDynDataAttribute (StaticName", sql)
-            and _avant("INSERT INTO TsDynDataContentType", "THROW 51216,", sql)
-            and _avant("THROW 51227,", "IF @n <> 11 THROW 51228", sql))
+            and _avant("INSERT INTO TsDynDataContentType", "THROW 51212,", sql)
+            and _avant("THROW 51219,", "IF @n <> 7 THROW 51220", sql))
     b.check("pose : le lot rend les identites et les ordres que le verdict lit",
             all(("AS %s" % a) in sql for a in ("TransactionId", "Type1Id", "Type2Id", "CreatedTypeId", "Order1", "Order2",
                                                "Attributes", "DistinctAttributeIds")))
@@ -1928,28 +1974,20 @@ def selftest():
         (9, "ce champ pose vient de la transaction de pose et n est pas deja marque", _de_la_pose(1, "@k1")),
         (10, "le type 2 porte exactement le champ ScenarioGuid pose", _exactement(2, "@k2")),
         (11, "ce champ vient de la pose et n est pas deja marque", _de_la_pose(2, "@k2")),
-        (12, "le type 2 porte exactement le champ Name pose", _exactement(2, "N'Name'")),
-        (13, "ce champ vient de la pose et n est pas deja marque", _de_la_pose(2, "N'Name'")),
-        (14, "le type 2 porte exactement le champ Description pose", _exactement(2, "N'Description'")),
-        (15, "ce champ vient de la pose et n est pas deja marque", _de_la_pose(2, "N'Description'")),
-        (16, "le type 2 porte exactement le champ Example pose", _exactement(2, "N'Example'")),
-        (17, "ce champ vient de la pose et n est pas deja marque", _de_la_pose(2, "N'Example'")),
-        (18, "le type 2 porte exactement le champ Parent pose", _exactement(2, "N'Parent'")),
-        (19, "ce champ vient de la pose et n est pas deja marque", _de_la_pose(2, "N'Parent'")),
-        (20, "le type cree porte exactement les cinq champs poses", "IF @n <> 5 THROW"),
-        (21, "les champs du type cree sont ceux de la pose", "IF @n <> 5 THROW"),
-        (22, "la transaction de pose n a cree qu un type", "WHERE TransCreatedId = @tx1) <> 1 THROW"),
-        (23, "la transaction de pose a cree 11 champs vivants", "IF @n <> 11 THROW"),
-        (24, "la transaction de pose n a cree que ces 11 champs", "TransCreatedId = @tx1) <> 11 THROW"),
-        (25, "aucun historique ne refere la pose", "IF @n <> 0 THROW"),
-        (26, "aucune metadata ne vise un champ pose ou le type cree", "IF @n <> 0 THROW"),
-        (27, "aucun champ pose ne porte de valeur ni de relation", "IF @@ROWCOUNT <> 11 THROW"),
-        (28, "le type cree ne porte aucune entite", "IF @@ROWCOUNT <> 1 THROW"),
-        (29, "les 11 champs sont supprimes", "IF @nd <> 11 THROW"),
-        (30, "le type cree est supprime", "IF @@ROWCOUNT <> 1 THROW"),
+        (12, "le type cree porte exactement les cinq champs poses", "IF @n <> 5 THROW"),
+        (13, "les champs du type cree sont ceux de la pose", "IF @n <> 5 THROW"),
+        (14, "la transaction de pose n a cree qu un type", "WHERE TransCreatedId = @tx1) <> 1 THROW"),
+        (15, "la transaction de pose a cree 7 champs vivants", "IF @n <> 7 THROW"),
+        (16, "la transaction de pose n a cree que ces 7 champs", "TransCreatedId = @tx1) <> 7 THROW"),
+        (17, "aucun historique ne refere la pose", "IF @n <> 0 THROW"),
+        (18, "aucune metadata ne vise un champ pose ou le type cree", "IF @n <> 0 THROW"),
+        (19, "aucun champ pose ne porte de valeur ni de relation", "IF @@ROWCOUNT <> 7 THROW"),
+        (20, "le type cree ne porte aucune entite", "IF @@ROWCOUNT <> 1 THROW"),
+        (21, "les 7 champs sont supprimes", "IF @nd <> 7 THROW"),
+        (22, "le type cree est supprime", "IF @@ROWCOUNT <> 1 THROW"),
     )
     codes_r = [int(x) for x in re.findall(r"THROW (\d+),", sql_r)]
-    b.check("retour : 30 gardes THROW, leurs codes vont de 52201 a 52230 sans doublon",
+    b.check("retour : 22 gardes THROW, leurs codes vont de 52201 a 52222 sans doublon",
             codes_r == list(range(52201, 52201 + N_GARDES_RETOUR)))
     for rang, nom, fragment in RETOUR_GARDES:
         b.check("retour : garde %2d -- %s" % (rang, nom), (fragment + " %d" % (52200 + rang)) in sql_r)
@@ -1962,20 +2000,20 @@ def selftest():
             and _avant(GARDE_PROVENANCE, "ContentTypeId = @ct1 AND StaticName = @k1) <> 1", sql_r)
             and _avant(GARDE_PROVENANCE, FLAG_CHAMPS, sql_r) and _avant(GARDE_PROVENANCE, SUPPR_CHAMPS, sql_r))
     b.check("retour : les champs du type cree sont cherches par leurs noms, sauf sa cle, cherchee comme celle de Fallacy",
-            sql_r.count(LISTE_CREES) == 1 and _avant("IF @n <> 5 THROW 52220", LISTE_CREES, sql_r)
-            and _avant(LISTE_CREES, "IF @n <> 5 THROW 52221", sql_r))
+            sql_r.count(LISTE_CREES) == 1 and _avant("IF @n <> 5 THROW 52212", LISTE_CREES, sql_r)
+            and _avant(LISTE_CREES, "IF @n <> 5 THROW 52213", sql_r))
     b.check("retour : les gardes d usage sont atomiques -- un champ est marque seulement s il n a ni valeur ni relation, "
             "dans UNE instruction, et le compte marque est exige juste apres",
             sql_r.count(FLAG_CHAMPS) == 1 and sql_r.count(FLAG_TYPE) == 1
-            and sql_r[sql_r.find(FLAG_CHAMPS) + len(FLAG_CHAMPS):].lstrip().startswith("IF @@ROWCOUNT <> 11 THROW 52227")
-            and sql_r[sql_r.find(FLAG_TYPE) + len(FLAG_TYPE):].lstrip().startswith("IF @@ROWCOUNT <> 1 THROW 52228")
+            and sql_r[sql_r.find(FLAG_CHAMPS) + len(FLAG_CHAMPS):].lstrip().startswith("IF @@ROWCOUNT <> 7 THROW 52219")
+            and sql_r[sql_r.find(FLAG_TYPE) + len(FLAG_TYPE):].lstrip().startswith("IF @@ROWCOUNT <> 1 THROW 52220")
             and _avant(GARDE_PROVENANCE, FLAG_CHAMPS, sql_r) and _avant(GARDE_METADATA, FLAG_CHAMPS, sql_r)
             and _avant(GARDE_HISTOIRE, FLAG_CHAMPS, sql_r) and _avant(FLAG_CHAMPS, FLAG_TYPE, sql_r))
-    b.check("retour : supprime 11 champs, 1 type, 1 transaction conditionnelle, et aucun des deux types existants",
+    b.check("retour : supprime 7 champs, 1 type, 1 transaction conditionnelle, et aucun des deux types existants",
             sql_r.count(SUPPR_CHAMPS) == 1 and sql_r.count(SUPPR_TYPE) == 1 and sql_r.count(QUEUE_TX) == 1
             and sql_r.count("DELETE FROM ") == 3
             and sql_r[sql_r.find(SUPPR_CHAMPS) + len(SUPPR_CHAMPS):].lstrip().startswith("SET @nd = @@ROWCOUNT;")
-            and sql_r[sql_r.find(SUPPR_TYPE) + len(SUPPR_TYPE):].lstrip().startswith("IF @@ROWCOUNT <> 1 THROW 52230")
+            and sql_r[sql_r.find(SUPPR_TYPE) + len(SUPPR_TYPE):].lstrip().startswith("IF @@ROWCOUNT <> 1 THROW 52222")
             and _avant(FLAG_TYPE, SUPPR_CHAMPS, sql_r) and _avant(SUPPR_CHAMPS, SUPPR_TYPE, sql_r)
             and _avant(SUPPR_TYPE, QUEUE_TX, sql_r)
             and "@ct1, @ctv" not in SUPPR_CHAMPS and "@ct2" not in SUPPR_CHAMPS)
@@ -2016,9 +2054,9 @@ def selftest():
                     [{"sql": SQL_PRESENCE}, {"sql": SQL_USAGE}]))
     b.rouge("lecture : une des lectures ou un mot d ecriture est refusee", m.verifie_select_seuls,
             SQL_CIBLE + "; UPDATE t SET a = 1")
-    b.check("lecture : la cible compte aussi, sur Scenario, les champs du nom d un autre element de son export ; "
-            "les homonymes sont cherches par StaticName ET par Name, celui du type a creer compris",
-            "AS n_ajouts2" in SQL_CIBLE and "a.StaticName IN (N'Name', N'Description', N'Example', N'Parent')" in SQL_CIBLE
+    b.check("lecture : la cible ne compte plus les elements d un export autres que la cle (le plan ne pose que des "
+            "cles) ; les homonymes sont cherches par StaticName ET par Name, celui du type a creer compris",
+            "n_ajouts" not in SQL_CIBLE and "a.StaticName IN (N'Name'" not in SQL_CIBLE
             and "AND ct.Name = @n2" in SQL_CIBLE and "ct.StaticName = @sv OR ct.Name = @nv" in SQL_CIBLE
             and "UPPER(@nv)" in SQL_HOMONYMES and "UPPER(StaticName) IN (UPPER(@sv), UPPER(@nv), UPPER(@n1)," in SQL_HOMONYMES)
     b.check("lecture : l usage compte les valeurs et les relations de TOUS les champs poses (par la transaction de la "
@@ -2115,8 +2153,6 @@ def selftest():
             ("garde : un des deux types existants supprime refuse", avec_type(0, trans_deleted=900), "est supprime"),
             ("garde : un type existant qui porte deja sa cle refuse", avec_type(0, n_key1=1), "porte deja 1 champ(s)"),
             ("garde : Scenario porte deja sa cle refuse", avec_type(1, n_key2=1), "porte deja 1 champ(s) nomme(s) ScenarioGuid"),
-            ("garde : Scenario porte deja un element de son export refuse", avec_type(1, n_ajouts2=1),
-             "element de son export"),
             ("garde : un declencheur sur les tables ecrites refuse",
              avec("declencheurs", [{"name": "t", "parent_class_desc": "OBJECT", "tbl": "TsDynDataAttribute",
                                    "is_disabled": False}]), "declencheur"),
@@ -2130,7 +2166,7 @@ def selftest():
     # ---- the counters of a committed pose
     base_c = fictif["compteurs"]
     pose_ok = dict(base_c, n_types=396, n_attributes=2117 + N_CHAMPS, n_transactions=992)
-    b.check("compteurs : une pose qui deplace les types (+1), les champs (+11) et les transactions (+1), rien d autre, "
+    b.check("compteurs : une pose qui deplace les types (+1), les champs (+7) et les transactions (+1), rien d autre, "
             "n est pas un ecart", ecarts_compteurs(base_c, pose_ok, DELTA_COMPTEURS) == [])
     for cle in sorted(base_c):
         derive = dict(pose_ok)
@@ -2146,9 +2182,9 @@ def selftest():
     apres = lecteur.build_report(jeux_fictifs(lecteur, True))[0]
     a, bdoc = analyser(avant), analyser(apres)
     b.check("analyseur : le champ dont le nom porte un espace est lu, et les quatre champs qui le suivent restent "
-            "du type (Scenario : 9 champs avant, 14 apres)",
+            "du type (Scenario : 9 champs avant, 10 apres -- la cle seule)",
             [c["nom"] for c in a["types"][ID_SCENARIO]["champs"]] == [n for n, _t, _x in CHAMPS_SCENARIO]
-            and len(bdoc["types"][ID_SCENARIO]["champs"]) == 14 and not a["illisible"] and not bdoc["illisible"])
+            and len(bdoc["types"][ID_SCENARIO]["champs"]) == 10 and not a["illisible"] and not bdoc["illisible"])
     b.check("analyseur : un nom de 26 caracteres est lu, et le Pk d un autre type reste sur son type",
             len("RuleMemoCardFileNamePrefix") == 26
             and [(c["nom"], c["ordre"]) for c in a["types"][369]["champs"] if c["ordre"] == 10] == [("RuleMemoCardFileNamePrefix", 10)]
@@ -2157,20 +2193,31 @@ def selftest():
     b.check("analyseur : le titre et les marques sont lus (titre · traduit ; relation, aucune valeur)",
             a["types"][369]["champs"][0]["titre"] and a["types"][369]["champs"][0]["marques"].startswith("titre · traduit")
             and a["types"][ID_FALLACY]["champs"][3]["marques"] == "relation, aucune valeur"
-            and bdoc["types"][ID_SCENARIO]["champs"][-1]["marques"] == "relation, aucune valeur")
+            and bdoc["types"][ID_VIRTUE]["champs"][3]["marques"] == "relation, aucune valeur"
+            and bdoc["types"][ID_VIRTUE]["champs"][0]["marques"] == "titre"
+            and bdoc["types"][ID_SCENARIO]["champs"][-1]["marques"] == "")
     c = comparer_documents(avant, apres, exps)
     b.check("comparateur : sain est vert, 5 types avant, 6 apres, 1 nouveau de 5 champs",
             c["ok"] and (c["types_avant"], c["types_apres"]) == (5, 6) and c["nouveaux"] == [(ID_VIRTUE, "Virtue", 5)]
-            and c["notes"] == [])
+            and c["notes"] == ["ETAT CLE : le type Scenario laisse Description, Example, Name, Parent hors de son type "
+                               "(la cle seule est posee) : l import les perdrait sans un mot"])
     b.check("etat cle : avant la pose, aucune des trois cles n est declaree et le type Virtue est absent",
             [c["etat_cle_avant"][n]["cle_declaree"] for n in exps] == [False, False, False]
             and not c["etat_cle_avant"]["virtues"]["type_present"]
             and c["etat_cle_avant"]["fallacies"]["absents_du_type"] == ["Pk"]
             and c["etat_cle_avant"]["scenarii"]["absents_du_type"] == ["Description", "Example", "Name", "Parent", "ScenarioGuid"]
             and c["etat_cle_avant"]["virtues"]["absents_du_type"] == ["Description", "Example", "Name", "Parent", "Pk"])
-    b.check("etat cle : apres la pose, les trois cles sont declarees et aucun element d un export n est non declare",
+    b.check("etat cle : apres la pose, les trois cles sont declarees ; Fallacy et Virtue ne laissent rien hors de leur "
+            "type (regle stricte) et Scenario laisse exactement les quatre epingles",
             all(c["etat_cle_apres"][n]["cle_declaree"] for n in exps)
-            and all(c["etat_cle_apres"][n]["absents_du_type"] == [] for n in exps))
+            and c["etat_cle_apres"]["fallacies"]["absents_du_type"] == []
+            and c["etat_cle_apres"]["virtues"]["absents_du_type"] == []
+            and c["etat_cle_apres"]["scenarii"]["absents_du_type"] == list(ABSENTS_SCENARIO))
+    b.check("etat cle : un export qui change se voit -- un element de plus dans l export de Scenario fait un ecart, "
+            "car la liste epinglee est celle du 28/12",
+            any(p.startswith("ETAT CLE : apres la pose, le type Scenario laisse")
+                for p in comparer_documents(avant, apres, {**exps, "scenarii": {
+                    **exps["scenarii"], "elements": sorted(exps["scenarii"]["elements"] + ["Note"])}})["problemes"]))
     def mute(nom, jeu):
         """Plays on `jeu` the set mutation named `nom`. False -- and a red control -- when
         the fixture no longer carries the field it names (a plan changed by a mutant:
@@ -2198,12 +2245,12 @@ def selftest():
     # (a set mutation turns two labels red; the key's alone is what the issue asks).
     for nom, etiquette in (
             ("le type numero 1 ne gagne pas sa cle", "ETAT CLE : le type Fallacy ne declare pas Pk apres la pose"),
-            ("le type numero 2 ne gagne pas sa cle", "ETAT CLE : le type Scenario ne declare pas ScenarioGuid"),
-            ("le type numero 2 ne gagne pas l element Name de son export",
-             "ETAT CLE : apres la pose, le type Scenario ne declare pas Name"),
-            ("le type numero 2 ne gagne pas l element Example de son export",
-             "ETAT CLE : apres la pose, le type Scenario ne declare pas Example : l import le perdrait"),
-            ("la cle du plan manque", "ETAT CLE : le type Virtue ne declare pas Pk apres la pose")):
+            ("le type numero 2 ne gagne pas sa cle", "ETAT CLE : le type Scenario ne declare pas ScenarioGuid apres la pose"),
+            ("le type numero 2 declare un element de son export que le plan ne pose pas",
+             "ETAT CLE : apres la pose, le type Scenario laisse Description, Example, Parent hors de son type"),
+            ("la cle du plan manque", "ETAT CLE : le type Virtue ne declare pas Pk apres la pose"),
+            ("un champ du plan manque",
+             "ETAT CLE : apres la pose, le type Virtue ne declare pas Example : l import le perdrait")):
         jeu = jeux_fictifs(lecteur, True)
         if not mute(nom, jeu):
             continue
@@ -2247,9 +2294,9 @@ def selftest():
                 and (nom != "l en-tete annonce un compte de vivants qui ne bouge pas"
                      or any(p.startswith("ILLISIBLE") for p in comparer_documents(avant, texte, exps)["problemes"])))
     # The plan already half there before the pose: the comparison must not bless it.
-    for nom, champ, type_id, etiquette in (("une cle deja declaree avant la pose", "Pk", ID_FALLACY, "declare deja Pk"),
-                                           ("un element de l export de Scenario deja declare avant la pose", "Name",
-                                            ID_SCENARIO, "declare deja Name")):
+    for nom, champ, type_id, etiquette in (
+            ("une cle deja declaree avant la pose", "Pk", ID_FALLACY, "declare deja Pk"),
+            ("la cle de Scenario deja declaree avant la pose", "ScenarioGuid", ID_SCENARIO, "declare deja ScenarioGuid")):
         deja = jeux_fictifs(lecteur, False)
         deja["attributes"].append({"attribute_id": 2200, "attribute_name": champ, "attribute_type": "String",
                                    "sort_order": 14 if champ == "Pk" else 9, "is_title": False, "type_id": type_id,
@@ -2299,18 +2346,18 @@ def selftest():
                     ("un lecteur rouge dans la transaction", dict(codes=(0, 1, 0, 0))),
                     ("un lecteur rouge apres le retour arriere", dict(codes=(0, 0, 1, 0))),
                     ("un lecteur rouge hors transaction", dict(codes=(0, 0, 0, 1))),
-                    ("10 champs poses", dict(pose=dict(i_pose, Attributes=10, DistinctAttributeIds=10))),
-                    ("10 champs poses mais 11 identites distinctes", dict(pose=dict(i_pose, Attributes=10))),
-                    ("deux identites de champ egales", dict(pose=dict(i_pose, DistinctAttributeIds=10))),
+                    ("6 champs poses", dict(pose=dict(i_pose, Attributes=6, DistinctAttributeIds=6))),
+                    ("6 champs poses mais 7 identites distinctes", dict(pose=dict(i_pose, Attributes=6))),
+                    ("deux identites de champ egales", dict(pose=dict(i_pose, DistinctAttributeIds=6))),
                     ("un type cree qui est un type existant", dict(pose=dict(i_pose, CreatedTypeId=376))),
                     ("une transaction non supprimee", dict(retour_ids=dict(i_retour, TransactionDeleted=0))),
                     ("deux transactions supprimees", dict(retour_ids=dict(i_retour, TransactionDeleted=2))),
-                    ("dix champs supprimes seulement", dict(retour_ids=dict(i_retour, AttributesDeleted=10)))):
+                    ("six champs supprimes seulement", dict(retour_ids=dict(i_retour, AttributesDeleted=6)))):
         b.check("verdict repetition : %s rend la repetition rouge" % nom, verdict(**kw) is False)
     apres_graines = _inventaire_fictif()
     apres_graines["graines"] = {"type_seed": 395, "attribute_seed": 2146 + N_CHAMPS, "transaction_seed": 992, "db_name": "Fixture"}
     ok, rap = verdict_repetition(sain, avant, avant, avant, _inventaire_fictif(), apres_graines, i_pose, i_retour, (0, 0, 0, 0))
-    b.check("verdict repetition : les graines d identite consommees sont dites (1, 11, 1) et le verdict reste vert",
+    b.check("verdict repetition : les graines d identite consommees sont dites (1, 7, 1) et le verdict reste vert",
             ok and rap["graines"]["consommees"] == {"type_seed": 1, "attribute_seed": N_CHAMPS, "transaction_seed": 1})
 
     b.check("verdict pose : saine est verte", verdict_pose(sain, sain, (0, 0, 0), [], True, True, i_pose, True))
@@ -2323,12 +2370,12 @@ def selftest():
             ("un compteur a derive", (sain, sain, (0, 0, 0), ["n_values : 1 -> 2"], True, True, i_pose, True)),
             ("la ligne d un type existant a change", (sain, sain, (0, 0, 0), [], False, True, i_pose, True)),
             ("un ordre pose n est pas l ordre attendu", (sain, sain, (0, 0, 0), [], True, False, i_pose, True)),
-            ("10 champs poses seulement", (sain, sain, (0, 0, 0), [], True, True, dict(i_pose, Attributes=10,
-                                                                                    DistinctAttributeIds=10), True)),
-            ("10 identites de champ distinctes", (sain, sain, (0, 0, 0), [], True, True,
-                                                  dict(i_pose, DistinctAttributeIds=10), True)),
-            ("10 champs poses pour 11 identites distinctes", (sain, sain, (0, 0, 0), [], True, True,
-                                                             dict(i_pose, Attributes=10), True)),
+            ("6 champs poses seulement", (sain, sain, (0, 0, 0), [], True, True, dict(i_pose, Attributes=6,
+                                                                                    DistinctAttributeIds=6), True)),
+            ("6 identites de champ distinctes", (sain, sain, (0, 0, 0), [], True, True,
+                                                  dict(i_pose, DistinctAttributeIds=6), True)),
+            ("6 champs poses pour 7 identites distinctes", (sain, sain, (0, 0, 0), [], True, True,
+                                                             dict(i_pose, Attributes=6), True)),
             ("le type cree est un type existant", (sain, sain, (0, 0, 0), [], True, True, dict(i_pose, CreatedTypeId=376), True)),
             ("le type cree a l identite 0", (sain, sain, (0, 0, 0), [], True, True, dict(i_pose, CreatedTypeId=0), True)),
             ("le type cree n a pas d identite", (sain, sain, (0, 0, 0), [], True, True, dict(i_pose, CreatedTypeId=None), True)),
@@ -2337,7 +2384,7 @@ def selftest():
     b.check("verdict retour : sain est vert, avec ou sans document d avant",
             verdict_retour(i_retour, [0], True) and verdict_retour(i_retour, [0], None) and verdict_retour(i_retour, [], None))
     for nom, ids, codes, identique in (
-            ("10 champs supprimes seulement", dict(i_retour, AttributesDeleted=10), [0], True),
+            ("6 champs supprimes seulement", dict(i_retour, AttributesDeleted=6), [0], True),
             ("le lecteur est rouge apres", i_retour, [1], True),
             ("le document d apres n est pas celui d avant", i_retour, [0], False),
             ("le type cree a l identite 0", dict(i_retour, CreatedTypeId=0), [0], True),
@@ -2384,9 +2431,9 @@ def selftest():
         b.check("%s appliquee : sans feu vert nomme, refusee avant de chercher une base" % fonction.__name__,
                 _erreur is not None and "feu vert" in _erreur and "EXECUTION" not in _erreur and "TRANSACTION" not in _erreur)
     _code, plan_json, _erreur = _sur_base_fictive(une_base(), plan_mode, True, exps)
-    b.check("plan : le mode plan rend 13 lignes et ses deux lots sans chercher une base",
-            "13 lignes" in _sur_base_fictive(une_base(), plan_mode, False, exps)[1]
-            and len(json.loads(plan_json)["lignes"]) == 13 and "THROW 51201" in plan_json and "THROW 52201" in plan_json
+    b.check("plan : le mode plan rend 9 lignes et ses deux lots sans chercher une base",
+            "9 lignes" in _sur_base_fictive(une_base(), plan_mode, False, exps)[1]
+            and len(json.loads(plan_json)["lignes"]) == 9 and "THROW 51201" in plan_json and "THROW 52201" in plan_json
             and json.loads(plan_json)["pose"] == sql and json.loads(plan_json)["retour_arriere"] == sql_r
             and _erreur is None)
     with tempfile.TemporaryDirectory() as tmp:
@@ -2415,7 +2462,7 @@ def selftest():
                 and "cle a l ordre 14" in sortie and "cle a l ordre 9" in sortie)
         b.check("inventaire : les elements non declares sont dits par export (Scenario : ses cinq)",
                 "elements non declares : Description, Example, Name, Parent, ScenarioGuid" in sortie
-                and "elements non declares : Pk" in sortie and "champ(s) du nom d un element : 0" in sortie)
+                and "elements non declares : Pk" in sortie and "champ(s) du nom d un element" not in sortie)
         code, sortie, erreur = inventaire_de(une_base(), json_sortie=True)
         b.check("inventaire : en JSON, la garde, la compilation et l etat des cles sont rendus",
                 code == 0 and json.loads(sortie)["garde_avant_pose"] == "PASSE"
@@ -2574,8 +2621,8 @@ def selftest():
             b.check("ligne de commande : %s sans --appliquer ne commite rien, meme avec un feu vert" % nom,
                     code == 0 and erreur is None and attendu in sortie and not any(j[0] == "commit" for j in base_c.journal))
         code, sortie, erreur = _sur_base_fictive(une_base(), main, ["plan", "--json"])
-        b.check("ligne de commande : plan --json rend les treize lignes sans chercher une base",
-                code == 0 and erreur is None and len(json.loads(sortie)["lignes"]) == 13)
+        b.check("ligne de commande : plan --json rend les neuf lignes sans chercher une base",
+                code == 0 and erreur is None and len(json.loads(sortie)["lignes"]) == 9)
 
         code, sortie, erreur = _sur_base_fictive(une_base(), retour_arriere_mode, "Server=none", lecteur, None, None, False,
                                                  False, "", exps)
@@ -2620,9 +2667,9 @@ def selftest():
                 erreur is not None and "--dir est exigee" in erreur)
         for k, (nom, base_y, avant_doc) in enumerate((
                 ("le document d apres n est pas celui d avant la pose", une_base(), doc_apres),
-                ("dix champs supprimes seulement", _BaseFictive(m, lecteur, {"avant": _inventaire_fictif(), "apres":
+                ("six champs supprimes seulement", _BaseFictive(m, lecteur, {"avant": _inventaire_fictif(), "apres":
                                                                             _inventaire_apres()}, i_pose,
-                                                                dict(i_retour, AttributesDeleted=10)), doc_avant))):
+                                                                dict(i_retour, AttributesDeleted=6)), doc_avant))):
             code, sortie, erreur = _sur_base_fictive(base_y, retour_arriere_mode, "Server=none", lecteur,
                                                      racine / ("retour-" + str(k)), avant_doc, True, False, FEU, exps)
             b.check("retour arriere applique : %s rend le retour rouge" % nom,

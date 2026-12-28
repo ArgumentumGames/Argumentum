@@ -45,8 +45,8 @@ import time
 
 ICI = pathlib.Path(__file__).resolve().parent
 OUTIL = ICI / "2581-w2-70-types-cle.py"
-CODES_POSE = range(51201, 51229)      # the 28 guards of the pose lot
-CODES_RETOUR = range(52201, 52231)    # the 30 guards of the rollback lot
+CODES_POSE = range(51201, 51221)      # the 20 guards of the pose lot
+CODES_RETOUR = range(52201, 52223)    # the 22 guards of the rollback lot
 LIGNE_ROUGE = re.compile(r"^\s*ROUGE(?: \([^()\n]*\))? : (.*)$")
 
 
@@ -263,8 +263,6 @@ TEXTE = (
      'if lignes[0]["trans_deleted"] is not None:', "if False:"),
     ("garde : un type existant qui porte deja sa cle passe", "garde_avant_pose",
      'if lignes[0]["n_key%d" % i]:', "if False:"),
-    ("garde : un type existant qui porte deja un element de son export passe", "garde_avant_pose",
-     'if lignes[0].get("n_ajouts%d" % i):', "if False:"),
     ("ordre attendu : la cle prend l ordre du dernier champ au lieu du suivant", "ordre_attendu",
      'return (r["max_order"] or 0) + 1 if r["max_order"] is not None else 0',
      'return (r["max_order"] or 0) if r["max_order"] is not None else 0'),
@@ -374,21 +372,24 @@ TEXTE = (
     ("pose : le verdict est force vert", "pose_mode", "return 0 if ok else 1", "return 0"),
     ("comparer : un lecteur rouge passe", "comparer_mode", 'ok = c["ok"] and ca == 0 and cb == 0', 'ok = c["ok"] and ca == 0'),
     ("comparer : un lecteur rouge avant passe", "comparer_mode", 'ok = c["ok"] and ca == 0 and cb == 0', 'ok = c["ok"] and cb == 0'),
-    # ---- the plan itself: what the pose appends, and the type it creates
-    ("plan : Scenario ne demande plus les elements de son export", None,
-     '("Scenario", "ScenarioGuid", ("Name", "Description", "Example", "Parent"))', '("Scenario", "ScenarioGuid", ())'),
-    ("plan : les elements de Scenario changent d ordre", None,
-     '("Scenario", "ScenarioGuid", ("Name", "Description", "Example", "Parent"))',
-     '("Scenario", "ScenarioGuid", ("Description", "Name", "Example", "Parent"))'),
+    # ---- the plan itself: what the pose appends, and the type it creates. The plan poses
+    # the KEY of each existing type and nothing else (the coordination's D2 = (a), 2026-12-28):
+    # the mutant that puts the four elements of the scenarii export back is the one that
+    # says so, and the list of what Scenario leaves outside its type is PINNED in the tool.
+    ("plan : Scenario redemande les elements de son export", None,
+     '("Scenario", "ScenarioGuid", ()))', '("Scenario", "ScenarioGuid", ("Name", "Description", "Example", "Parent")))'),
+    ("plan : la liste epinglee des absents de Scenario change d ordre", None,
+     'ABSENTS_SCENARIO = ("Description", "Example", "Name", "Parent")',
+     'ABSENTS_SCENARIO = ("Name", "Description", "Example", "Parent")'),
+    ("plan : la regle stricte est relachee pour Virtue", None,
+     'ABSENTS_ATTENDUS = {"Scenario": ABSENTS_SCENARIO}',
+     'ABSENTS_ATTENDUS = {"Scenario": ABSENTS_SCENARIO, "Virtue": ("Example",)}'),
     ("plan : Parent est un String et non une entite", None,
-     '("Parent", "Entity", False), ("Pk", "String", False)),', '("Parent", "String", False), ("Pk", "String", False)),'),
+     '("Parent", type_element("Parent"), False),', '("Parent", "String", False),'),
     ("plan : tous les elements d un export sont des String", None, 'ELEMENTS = {"Parent": "Entity"}', "ELEMENTS = {}"),
     ("plan : la cle ajoutee devient le titre du type existant", None,
      "return [(trouve[0], CLE_TYPE, False)] + [(n, type_element(n), False) for n in trouve[1]]",
      "return [(trouve[0], CLE_TYPE, True)] + [(n, type_element(n), False) for n in trouve[1]]"),
-    ("plan : un element ajoute devient le titre du type existant", None,
-     "return [(trouve[0], CLE_TYPE, False)] + [(n, type_element(n), False) for n in trouve[1]]",
-     "return [(trouve[0], CLE_TYPE, False)] + [(n, type_element(n), True) for n in trouve[1]]"),
     ("plan : la cle est un Number au lieu d un String", None, 'CLE_TYPE = "String"\n', 'CLE_TYPE = "Number"\n'),
     ("plan : les compteurs attendus ne bougent plus", None,
      'DELTA_COMPTEURS = {"n_types": 1, "n_attributes": N_CHAMPS, "n_transactions": 1}',
@@ -428,8 +429,14 @@ TEXTE = (
     ("lot de retour : le type cree est supprime sans sa marque", None,
      '"DELETE FROM TsDynDataContentType WHERE ContentTypeId = @ctv AND StaticName = @sv AND TransDeletedId = @tx1;",',
      '"DELETE FROM TsDynDataContentType WHERE TransDeletedId = @tx1;",'),
-    ("inventaire : la cible ne compte plus les elements deja portes", None, "        if autres:\n            ajouts +=",
-     "        if False:\n            ajouts +="),
+    # ---- criterion 3: the key of Scenario, the pinned list of what it leaves out, and
+    # the display of that list. Each rule has its own witness.
+    ("etat cle : la cle absente de Scenario passe pour declaree", "etat_cle",
+     '"cle_declaree": ex["cle"] in champs,', '"cle_declaree": ex["cle"] in champs or ex["type"] == "Scenario",'),
+    ("etat cle : la liste epinglee des absents de Scenario n est plus comparee", "ecarts_cle",
+     'if tuple(b["absents_du_type"]) != attendus:', "if False:"),
+    ("comparateur : la liste attendue des absents n est plus affichee", "comparer_documents",
+     "notes += notes_cle(etat_apres, exps)", "notes += []"),
 )
 
 
