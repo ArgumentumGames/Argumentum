@@ -30,18 +30,19 @@ CE QUI EST ÉPINGLÉ :
      entiere ;
   4. `DNNPlatform/Portals/1/Themes/Bootstrap4/Default/ProductDisplayDetail.cshtml` :
      le bloc `flags` reste DANS le bloc `image` (l'ancre CSS suppose ce gabarit) et la
-     colonne `col-3` du bouton « Retour » reste sous `.purchasing > .row` (le selecteur
-     CSS suppose ce gabarit).
+     colonne `col-3` du bouton « Retour » reste l'ENFANT DIRECT de la chaine
+     `.purchasing > .row > .col-3` (le selecteur CSS suppose ce gabarit).
 
 CE QUI N'EST PAS ÉPINGLÉ : le rendu servi. Une pose peut casser sans que ce test
 rouge : il faut le temoin navigateur sur `https://www.argumentum.games` apres la pose
 (le temoin reste hors du depot, il ne lit pas la base).
 
 W2-103 (#2472) : ce banc retire les commentaires AVANT de lire (CSS `/* */`,
-HTML `<!-- -->` et Razor `@* *@`) et verifie l'EMBOITEMENT du bloc `flags` dans
-le bloc `image` par la profondeur des `<div>`, plus par la distance de
-caracteres. Une garde qui lit le texte brut lit des blocs morts ; une garde qui
-mesure une distance lit une coincidence.
+HTML `<!-- -->` et Razor `@* *@`) et verifie l'EMBOITEMENT des blocs par la
+STRUCTURE des `<div>` : le bloc `flags` dans le bloc `image` (par la
+profondeur), le bouton « Retour » dans la chaine `col-3` > `row` > `purchasing`
+(par l'ENFANT DIRECT, comme le selecteur CSS). Une garde qui lit le texte brut
+lit des blocs morts ; une garde qui mesure une distance lit une coincidence.
 """
 import pathlib
 import re
@@ -128,14 +129,18 @@ def garde_retour_ligne_entiere(root):
 
 
 def _divs_imbriques(texte):
-    """Balises `<div>` ouvrantes du texte : (position, profondeur, classes).
+    """Balises `<div>` ouvrantes du texte : (position, profondeur, classes, ancetres).
 
     La profondeur est le nombre de `<div>` encore ouverts au moment de la
     balise : une balise imbriquee dans une autre a une profondeur SUPERIEURE,
     `</div>` referme le dernier ouvert. Les classes sont donnees en jetons
-    (`class="noimage"` ne contient pas le jeton `image`).
+    (`class="noimage"` ne contient pas le jeton `image`). Les ancetres sont
+    donnes du plus EXTERNE au plus interne : chacun est la liste de ses propres
+    jetons de classe. C'est ce qui permet de verifier un enfant DIRECT, comme
+    le fait un selecteur CSS `>`.
     """
     pile = []
+    classes_par_position = {}
     sortie = []
     for m in re.finditer(r"<(/?)div\b([^>]*)>", texte, re.I):
         if m.group(1):
@@ -146,16 +151,29 @@ def _divs_imbriques(texte):
         cm = re.search(r'class\s*=\s*"([^"]*)"', m.group(2))
         if cm:
             classes = cm.group(1).split()
-        sortie.append((m.start(), len(pile), classes))
+        ancetres = [classes_par_position[p] for p in pile]
+        sortie.append((m.start(), len(pile), classes, ancetres))
         pile.append(m.start())
+        classes_par_position[m.start()] = classes
     return sortie
 
 
 def _premier_div(divs, jeton):
     """Premier `<div>` dont les classes contiennent le jeton : (position, prof)."""
-    for position, profondeur, classes in divs:
+    for position, profondeur, classes, _ancetres in divs:
         if jeton in classes:
             return position, profondeur
+    return None
+
+
+def _premier_div_avec(divs, jetons):
+    """Premier `<div>` dont les classes contiennent TOUS les jetons.
+
+    Renvoie (position, profondeur, ancetres) ou None.
+    """
+    for position, profondeur, classes, ancetres in divs:
+        if all(jeton in classes for jeton in jetons):
+            return position, profondeur, ancetres
     return None
 
 
@@ -182,13 +200,34 @@ def garde_ruban_dans_le_bloc_image(root):
 
 
 def garde_colonne_retour_du_gabarit(root):
-    """G5 : le gabarit garde la colonne col-3 du bouton « Retour » sous .purchasing."""
+    """G5 : le bouton « Retour » est l'enfant direct de `col-3` > `row` > `purchasing`.
+
+    Le selecteur CSS est `.nbs .productdetail .purchasing > .row > .col-3` :
+    il ne s'applique que si le gabarit presente CETTE chaine, avec des enfants
+    DIRECTS. Une distance de caracteres ne dit rien de l'emboitement : une
+    chaine `.purchasing > .row > .col-3` posee ailleurs dans le gabarit
+    ferait valider un bouton mal place.
+
+    La garde reproduit donc le selecteur : le parent du bouton porte `col-3`,
+    son grand-parent `row`, l'arriere-grand-parent `purchasing`, et les
+    ancetres portent `nbs` et `productdetail`.
+    """
     texte = _texte(root, GABARIT)
-    if not re.search(r'class="purchasing[^"]*"[\s\S]{0,2000}?class="row"[\s\S]{0,600}?class="col-3"', texte):
-        return False, "la colonne col-3 du bouton « Retour » n'est plus sous .purchasing > .row"
-    if 'class="text-right return"' not in texte:
+    divs = _divs_imbriques(texte)
+    bouton = _premier_div_avec(divs, ("text-right", "return"))
+    if bouton is None:
         return False, "le bouton « Retour » a disparu du gabarit"
-    return True, "colonne du bouton Retour intacte"
+    ancetres = bouton[2]
+    proches = list(reversed(ancetres))  # du parent le plus proche au plus lointain
+    for rang, jeton in enumerate(("col-3", "row", "purchasing")):
+        if rang >= len(proches) or jeton not in proches[rang]:
+            return False, ("le bouton « Retour » n'est plus l'enfant direct de `%s` "
+                           "(chaine CSS .purchasing > .row > .col-3)" % jeton)
+    for jeton in ("nbs", "productdetail"):
+        if not any(jeton in classes for classes in ancetres):
+            return False, "le bouton « Retour » n'est plus sous `.%s`" % jeton
+    return True, ("colonne col-3 du bouton Retour sous "
+                  ".nbs .productdetail .purchasing > .row > .col-3")
 
 
 GARDES = {
@@ -336,6 +375,66 @@ class TestW2100(unittest.TestCase):
             self.assertTrue(ok, "un </div> commente a fait rougir l'ancrage : %s" % message)
             self.assertEqual(message, reference[1],
                              "un </div> commente a decale les profondeurs : %s" % message)
+
+    def test_la_colonne_du_bouton_retour_est_ancragee_par_la_structure(self):
+        """G5 doit mesurer l'EMBOITEMENT, pas la distance.
+
+        Le selecteur CSS `.nbs .productdetail .purchasing > .row > .col-3`
+        suppose que le bouton « Retour » est l'enfant DIRECT d'un `col-3`,
+        lui-meme enfant direct d'un `row`, lui-meme enfant direct de
+        `purchasing`. Une distance de caracteres ne dit rien de cet
+        emboitement : une chaine `purchasing > .row > .col-3` posee a
+        proximite du bouton ferait passer la garde pour un bouton mal place.
+
+        Trois situations, chacune doit ROUGIR :
+          - la vraie colonne devient `col-4` et une chaine complete est posee
+            a proximite (la garde par distance la validerait encore) ;
+          - le bloc `.purchasing` perd son nom ;
+          - la ligne `.row` qui porte la colonne perd son nom.
+        """
+        # G : la vraie colonne devient col-4, une chaine purchasing/row/col-3
+        #     est posee juste a cote => la garde doit rester ROUGE.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            avant = '<div class="col-3">'
+            self.assertIn(avant, texte, "la colonne du bouton Retour est absente de %s" % GABARIT)
+            lointaine = ('<div class="purchasing"><div class="row">'
+                         '<div class="col-3">lointain</div></div></div>')
+            cible.write_text(texte.replace(avant, '<div class="col-4">' + lointaine, 1),
+                             encoding="utf-8")
+            ok, message = garde_colonne_retour_du_gabarit(tmp)
+            self.assertFalse(ok, "une chaine purchasing/row/col-3 posee a cote a suffi "
+                                  "a valider le bouton : %s" % message)
+
+        # H : le bloc `.purchasing` perd son nom => la garde doit rougir.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            avant = '<div class="purchasing entryid@(info.ItemID)">'
+            self.assertIn(avant, texte, "le bloc .purchasing est absent de %s" % GABARIT)
+            cible.write_text(texte.replace(avant, '<div class="purchasingX entryid@(info.ItemID)">', 1),
+                             encoding="utf-8")
+            ok, message = garde_colonne_retour_du_gabarit(tmp)
+            self.assertFalse(ok, "un bloc .purchasing renomme a suffi a valider le bouton : %s" % message)
+
+        # I : la ligne `.row` qui porte la colonne perd son nom => la garde doit
+        #     rougir, meme si une autre ligne `.row` existe plus haut.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            nouveau, n = re.subn(r'<div class="row">(\s*)<div class="col-9">',
+                                 r'<div class="rowX">\1<div class="col-9">', texte, count=1)
+            self.assertEqual(n, 1, "la ligne .row qui porte la colonne du bouton est introuvable")
+            cible.write_text(nouveau, encoding="utf-8")
+            ok, message = garde_colonne_retour_du_gabarit(tmp)
+            self.assertFalse(ok, "une ligne .row renommee a suffi a valider le bouton : %s" % message)
 
     def test_zz_chaque_mutation_est_couverte_par_une_garde_nommee(self):
         """Chaque mutation doit viser une garde existante, et chaque garde une mutation."""
