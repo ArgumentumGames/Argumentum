@@ -37,11 +37,11 @@ CE QUI N'EST PAS ÉPINGLÉ : le rendu servi. Une pose peut casser sans que ce te
 rouge : il faut le temoin navigateur sur `https://www.argumentum.games` apres la pose
 (le temoin reste hors du depot, il ne lit pas la base).
 
-W2-103 (#2472) : ce banc retire les commentaires AVANT de lire (CSS `/* */` et
-Razor `@* *@`) et verifie l'EMBOITEMENT du bloc `flags` dans le bloc `image` par
-la profondeur des `<div>`, plus par la distance de caracteres. Une garde qui lit
-le texte brut lit des blocs morts ; une garde qui mesure une distance lit une
-coincidence.
+W2-103 (#2472) : ce banc retire les commentaires AVANT de lire (CSS `/* */`,
+HTML `<!-- -->` et Razor `@* *@`) et verifie l'EMBOITEMENT du bloc `flags` dans
+le bloc `image` par la profondeur des `<div>`, plus par la distance de
+caracteres. Une garde qui lit le texte brut lit des blocs morts ; une garde qui
+mesure une distance lit une coincidence.
 """
 import pathlib
 import re
@@ -63,19 +63,27 @@ GABARIT = pathlib.Path("DNNPlatform/Portals/1/Themes/Bootstrap4/Default/ProductD
 
 
 _RE_COMMENTAIRE_CSS = re.compile(r"/\*.*?\*/", re.S)
+_RE_COMMENTAIRE_HTML = re.compile(r"<!--.*?-->", re.S)
 _RE_COMMENTAIRE_RAZOR = re.compile(r"@\*.*?\*@", re.S)
 
 
 def _sans_commentaires(texte):
-    """Retire les commentaires CSS (`/* */`) et Razor (`@* *@`) d'un texte lu.
+    """Retire les commentaires CSS (`/* */`), HTML (`<!-- -->`) et Razor (`@* *@`).
 
     Un commentaire ne produit rien : le navigateur ne le rend pas. Le lire
     comme du balisage fait croire qu'un bloc existe (garde qui passe a tort)
-    ou qu'un bloc n'existe pas (garde qui rougit a tort). Le Razor d'abord :
-    un commentaire Razor peut contenir `/*`, que le passage CSS couperait en
-    laissant un `*@` orphelin.
+    ou qu'un bloc n'existe pas (garde qui rougit a tort).
+
+    L'HTML d'abord : un commentaire HTML peut contenir `/*` ou `@*`, que les
+    deux autres passages couperaient. Le Razor ensuite : un commentaire Razor
+    peut contenir `/*`, que le passage CSS couperait en laissant un `*@`
+    orphelin. Les trois syntaxes ne se chevauchent dans aucun des trois
+    fichiers lus (mesure : CSS 31 `/* */` et 0 `<!--` ; gabarit 13 `<!-- -->`
+    et 1 `@* *@` ; `_Assets.cshtml` 1 `@* *@`).
     """
-    return _RE_COMMENTAIRE_RAZOR.sub(" ", _RE_COMMENTAIRE_CSS.sub(" ", texte))
+    texte = _RE_COMMENTAIRE_HTML.sub(" ", texte)
+    texte = _RE_COMMENTAIRE_RAZOR.sub(" ", texte)
+    return _RE_COMMENTAIRE_CSS.sub(" ", texte)
 
 
 def _texte(root, relatif):
@@ -241,7 +249,7 @@ class TestW2100(unittest.TestCase):
     def test_les_commentaires_ne_font_pas_illusion(self):
         """Un commentaire est du code mort : il ne valide ni n'invalide une garde.
 
-        Quatre situations, deux directions :
+        Six situations, deux directions :
           - la regle REELLE commentee => la garde doit rougir (elle ne doit pas
             valider une regle qui n'est plus lue par le navigateur) ;
           - un faux bloc COMMENTE devant le vrai => la garde doit rester verte
@@ -296,6 +304,38 @@ class TestW2100(unittest.TestCase):
             cible.write_text(texte.replace(avant, faux + avant, 1), encoding="utf-8")
             ok, message = garde_ruban_dans_le_bloc_image(tmp)
             self.assertTrue(ok, "un bloc flags commente a change le verdict de l'ancrage : %s" % message)
+
+        # E : un faux bloc flags COMMENTE EN HTML devant le vrai => G4 reste verte.
+        #     Le gabarit se sert de `<!-- -->` pour ses notes de balisage (13
+        #     occurrences) : sans ce passage, un bloc commente y serait lu comme
+        #     du balisage et la garde rougirait a tort.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            avant = '<div class="image">'
+            self.assertIn(avant, texte, "le bloc image est absent de %s" % GABARIT)
+            faux = "<!-- <div class=\"flags\">faux</div> -->\n"
+            cible.write_text(texte.replace(avant, faux + avant, 1), encoding="utf-8")
+            ok, message = garde_ruban_dans_le_bloc_image(tmp)
+            self.assertTrue(ok, "un bloc flags commente en HTML a change le verdict de l'ancrage : %s" % message)
+
+        # F : un `</div>` commente en HTML ne doit pas decaler les profondeurs.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            reference = garde_ruban_dans_le_bloc_image(tmp)
+            self.assertTrue(reference[0], reference[1])
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            avant = '<div class="image">'
+            self.assertIn(avant, texte, "le bloc image est absent de %s" % GABARIT)
+            cible.write_text(texte.replace(avant, "<!-- </div> -->\n" + avant, 1), encoding="utf-8")
+            ok, message = garde_ruban_dans_le_bloc_image(tmp)
+            self.assertTrue(ok, "un </div> commente a fait rougir l'ancrage : %s" % message)
+            self.assertEqual(message, reference[1],
+                             "un </div> commente a decale les profondeurs : %s" % message)
 
     def test_zz_chaque_mutation_est_couverte_par_une_garde_nommee(self):
         """Chaque mutation doit viser une garde existante, et chaque garde une mutation."""
