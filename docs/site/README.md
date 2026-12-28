@@ -110,6 +110,7 @@ of the tables above stay where they are.
 | `8c-8f` | <!-- slots 8c-8f --> | | | |
 | `90-93` | <!-- slots 90-93 --> | | | |
 | `94-97` | <!-- slots 94-97 --> | | | |
+| `9a` | [`2472-w2-103-banc-fiche-telephone-2026-12-28.md`](2472-w2-103-banc-fiche-telephone-2026-12-28.md) | 2026-12-28 | `current` | W2-103 (#2472) : le banc de la fiche sur telephone lit SANS commentaires (CSS /* */ et Razor @* *@) et mesure l'emboitement du bloc flags dans le bloc image par la profondeur des div (au lieu d'une distance de caracteres) ; contre-epreuves : le defaut reintroduit fait echouer le controle correspondant ; banc 4 tests ; aucune pose |
 | `9b` | [`2642-w2105-fetchraw-formulaire-contact-2026-12-26.md`](2642-w2105-fetchraw-formulaire-contact-2026-12-26.md) | 2026-12-26 | `current` | W2-105 (#2642) : le formulaire de contact lit la reponse par fetchRaw — webApi.fetch, deprecie dans le 2sxc 22.01 servi, lit le corps en JSON et rejette sur le 204 sans corps ; meme correction dans la copie EventsAndCourses6, bundles reconstruits (scripts +3 o, rien d'autre), banc dont le faux 2sxc suit la bibliotheque servie (temoin rouge sur l'envoi accepte, vert 10/10 et 13/13), liste de pose lot-5, aucune pose |
 | `98-9b` | <!-- slots 98-9b --> | | | |
 | `9c-9f` | <!-- slots 9c-9f --> | | | |
