@@ -419,6 +419,31 @@ class MondeCsInchange(MondeNonRendu):
         return 200, {}, ("<main><a %s>mentions</a></main>" % self.TEXTE).encode()
 
 
+class MondeDiffere(MondeNonRendu):
+    """W2-110 : un gabarit .cshtml dont NBrightBuy garde la sortie en cache. Tant que le cache n'est
+    pas vide (`cache = True`), la page temoin rend le texte d'AVANT meme une fois le disque a la
+    cible ; apres recyclage (`cache = False`), elle rend celui d'APRES.
+
+    La liste porte la declaration DIFFERE, avec un texte avant et un texte apres differents."""
+    ANCIEN = {"a/vue/Detail.cshtml": b'<div class="models"><select id="ddlmodelsel"></select></div>\n'}
+    CIBLE = {"a/vue/Detail.cshtml": b'<div class="fiche sans liste"></div>\n'}
+    SERVIS = [("a/vue/Detail.cshtml", "Portals/1/Themes/Bootstrap4/Default/Detail.cshtml")]
+    PAGE = "Acheter-le-jeu/Detail/catid/140/eid/130/"
+    TEMOIN_AVANT = 'id="ddlmodelsel"'
+    TEMOIN_APRES = 'class="fiche sans liste"'
+    cache = True
+
+    def lignes(self):
+        return ["%s | /%s | %s | %s | DIFFERE" % (Monde.lignes(self)[-1], self.PAGE,
+                                                  self.TEMOIN_AVANT, self.TEMOIN_APRES)]
+
+    def page_en(self, _rel=None):
+        chemin, servi = self.SERVIS[-1]
+        neuf = self.lu(servi) == self.CIBLE[chemin] and not self.cache
+        texte = self.TEMOIN_APRES if neuf else self.TEMOIN_AVANT
+        return 200, {}, ("<main><b %s>fiche</b></main>" % texte).encode()
+
+
 def monde_non_rendu(test, m, extension, nom="theme-body"):
     """Le meme monde, avec une vue .cshtml ou un source .cs a la place du .ascx ; `nom`, le nom du fichier."""
     source = "a/%s.%s" % (nom, extension)
@@ -965,6 +990,14 @@ class Banc(unittest.TestCase):
             w.ecrit_liste(["%s | /en/ | ancien | nouveau | INCHANGE" % Monde.lignes(w)[0]])
             self.arret(w, w.argv_verifier(), "doivent etre identiques")
 
+    # ---- W2-110 : la declaration DIFFERE (sortie en cache chez NBrightBuy), sur un .cshtml seul
+    def test_liste_temoin_differe(self):
+        """La declaration DIFFERE est reservee aux .cshtml : une vue .ascx ou un source .cs la refuse."""
+        for extension in ("ascx", "cs"):
+            with monde_non_rendu(self, self.m, extension) as w:
+                w.ecrit_liste([w.lignes()[0] + " | DIFFERE"])
+                self.arret(w, w.argv_verifier(), "n'est acceptee que pour un fichier .cshtml")
+
     def test_non_rendu_statut(self):
         with MondeNonRendu(self, self.m) as w:
             w.reponse_fichier = lambda rel: (500, {}, b"fichier expose")
@@ -1100,6 +1133,23 @@ class Banc(unittest.TestCase):
             self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
             self.assertIn("texte AVANT encore present apres la pose", sortie)
             self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+
+    def test_temoin_differe_texte(self):
+        """DIFFERE : apres la pose, une page a 200 sans le texte d'avant NI celui d'apres est un ecart,
+        et le lot est remis par copie comme pour tout gabarit."""
+        with MondeDiffere(self, self.m) as w:
+            original = w.page_en
+            def reponse(rel):
+                if w.ecritures:
+                    return 200, {}, b"<main><b>autre fiche</b></main>"
+                return original(rel)
+            w.reponse = reponse
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("texte AVANT ou APRES attendu (TEMOIN DIFFERE)", sortie)
+            self.assertEqual(w.lu("Portals/1/Themes/Bootstrap4/Default/Detail.cshtml"),
+                             w.ANCIEN["a/vue/Detail.cshtml"])
 
     def test_non_rendu_apres(self):
         """Page en erreur, source publie ou page stale : un seul ecrit, puis retour par copie, exit 3."""
@@ -1413,6 +1463,80 @@ class Banc(unittest.TestCase):
                 self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
                 self.assertIn(raison, sortie)
                 self.assertEqual(w.lu("api/Parts/SendMail.cs"), w.ANCIEN["a/parts/SendMail.cs"])
+
+    # ---- W2-110 : DIFFERE, la page temoin d'un gabarit en sortie cachee
+    def test_flux_temoin_differe_cshtml(self):
+        """La page temoin d'un .cshtml en sortie cachee porte encore le texte d'avant apres la pose :
+        verdict TEMOIN DIFFERE, fichier pose non remis. temoin --attendu cible reste strict et ne
+        juge qu'apres le recyclage (page rendue avec le texte d'apres)."""
+        with MondeDiffere(self, self.m) as w:
+            servi = w.SERVIS[0][1]
+            self.assertEqual(w.lance(w.argv_check())[0], 0)
+            self.assertEqual(w.lance(w.argv_temoin("servi"))[0], 0)
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual(code, 0, sortie)
+            self.assertIn("TEMOIN DIFFERE 1/1", sortie)
+            self.assertEqual(w.lu(servi), w.CIBLE[w.SERVIS[0][0]])
+            journal = w.journal(bacas)
+            self.assertEqual([l["geste"] for l in journal], ["RESERVE", "POSE", "LOT"])
+            self.assertEqual((journal[1]["verdict"], journal[1]["ecarts"]), ("TEMOIN DIFFERE", []))
+            self.assertEqual((journal[-1]["verdict"], journal[-1]["poses"]), ("OK", 1))
+            code, sortie = w.lance(w.argv_temoin("cible"))
+            self.assertEqual(code, 2, sortie)                 # cache non vide : juge strict, rouge
+            w.cache = False                                   # recyclage : la page rend le texte d'apres
+            code, sortie = w.lance(w.argv_temoin("cible"))
+            self.assertEqual(code, 0, sortie)
+            self.assertEqual(w.lance(w.argv_temoin("servi"))[0], 2)
+            code, sortie = w.lance(w.argv_retour(bacas=bacas))
+            self.assertEqual(code, 0, sortie)
+            self.assertEqual(w.lu(servi), w.ANCIEN["a/vue/Detail.cshtml"])
+
+    def test_flux_temoin_differe_page_neuve(self):
+        """DIFFERE accepte aussi une page a 200 qui porte deja le texte d'apres (cache expire pendant
+        la pose) : verdict TEMOIN DIFFERE, fichier pose non remis."""
+        with MondeDiffere(self, self.m) as w:
+            w.avant_ecriture = lambda rang, dest, donnees: setattr(w, "cache", False)
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual(code, 0, sortie)
+            self.assertIn("TEMOIN DIFFERE 1/1", sortie)
+            self.assertEqual(w.journal(bacas)[1]["verdict"], "TEMOIN DIFFERE")
+            self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+            self.assertEqual(w.lu(w.SERVIS[0][1]), w.CIBLE["a/vue/Detail.cshtml"])
+
+    def test_flux_lot_mixte_rendu_et_differe(self):
+        """Le lot de W2-110 : la feuille rendue d'abord (OK), puis le gabarit DIFFERE (TEMOIN DIFFERE)."""
+        class MondeMixteDiffere(MondeDiffere):
+            ANCIEN = dict(MondeDiffere.ANCIEN)
+            ANCIEN["a/cartes.html"] = Monde.ANCIEN["a/cartes.html"]
+            CIBLE = dict(MondeDiffere.CIBLE)
+            CIBLE["a/cartes.html"] = Monde.CIBLE["a/cartes.html"]
+            SERVIS = Monde.SERVIS[:1] + MondeDiffere.SERVIS
+
+            def lignes(self):
+                rendu = "%s  %s  %s  %s" % ("a/cartes.html", sha(self.ANCIEN["a/cartes.html"]),
+                                            sha(self.CIBLE["a/cartes.html"]), "cartes.html")
+                return [rendu, super(MondeMixteDiffere, self).lignes()[0]]
+
+        with MondeMixteDiffere(self, self.m) as w:
+            avant = w.photo()
+            self.assertEqual(w.lance(w.argv_check())[0], 0)
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual(code, 0, sortie)
+            self.assertIn("OK 1/2 cartes.html", sortie)
+            self.assertIn("TEMOIN DIFFERE 2/2", sortie)
+            journal = w.journal(bacas)
+            self.assertEqual([l["verdict"] for l in journal if l["geste"] == "POSE"], ["OK", "TEMOIN DIFFERE"])
+            self.assertEqual(w.lu("cartes.html"), w.CIBLE["a/cartes.html"])
+            self.assertEqual(w.lu("Portals/1/Themes/Bootstrap4/Default/Detail.cshtml"),
+                             w.CIBLE["a/vue/Detail.cshtml"])
+            self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 2)
+            w.cache = False
+            self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+            self.assertEqual(w.lance(w.argv_retour(bacas=bacas))[0], 0)
+            self.assertEqual(w.photo(), avant)
 
     def test_flux_lot_mixte_rendu_et_non_rendu(self):
         """Un lot peut melanger les deux contrats HTTP : 200 = disque pour le rendu, 404 + page temoin pour l'autre."""
