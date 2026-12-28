@@ -20,6 +20,14 @@
     manifest is written and -Freshness is not required. A line that does not end in .pdf (an archive,
     the manifest itself) is not a bundle PDF: it is counted apart and ignored.
 
+    LIMITS OF THE LIST MODE, written down (P24-174): the other parameters are read and have NO effect
+    here -BundleDir, -ManifestPath, -SkipHashes, -StaleNote, -BaseCommit; a -Freshness passed along is
+    ignored too. And the spelling of a name is matched WITHOUT REGARD TO ITS CASE: the table of the
+    expected names is a hash table, whose keys ignore case. A list that writes
+    'argumentum_fallacies_web_a0_fr.pdf' or 'PokerCards' in lower case, or with the '.PDF'
+    extension in capitals, therefore passes, though no such file is published. The exact comparison
+    stays tools/135-downloads-assets-table.py --release <tag>.
+
     A freshness attestation is MANDATORY for a bundle run (-Freshness final|stale): the script refuses
     to run without it, so a manifest titled v2.0.0 can never be produced without an explicit freshness
     statement.
@@ -33,29 +41,34 @@
 .PARAMETER Freshness
     Mandatory for a bundle run (not asked with -NamesFile). 'stale' = bundle known non-final (manifest
     titled NON FINAL / STALE + staleness section). 'final' = operator attests this is the final
-    release bundle.
+    release bundle. Ignored with -NamesFile: a -Freshness passed along with a list has no effect.
 
 .PARAMETER BundleDir
     Root of the bundle to inventory. Default: the 06/09 run E bundle on the Drive mount (known
-    STALE: 24 Scenarii PDFs precede #1297/#1300/#1308/#1310).
+    STALE: 24 Scenarii PDFs precede #1297/#1300/#1308/#1310). Ignored with -NamesFile: list mode
+    reads no bundle.
 
 .PARAMETER ManifestPath
-    Where to write the manifest. Default: <BundleDir>\manifest-v2.0.0.md.
+    Where to write the manifest. Default: <BundleDir>\manifest-v2.0.0.md. Ignored with -NamesFile:
+    list mode writes no manifest.
 
 .PARAMETER SkipHashes
     Skip sha256 computation (useful on slow/network mounts). Sizes are always computed.
-    The manifest then carries 'n/a' hashes and is marked HASH-IMPERFECT.
+    The manifest then carries 'n/a' hashes and is marked HASH-IMPERFECT. Ignored with -NamesFile.
 
 .PARAMETER StaleNote
     Optional markdown note (single line) recorded in the staleness section when -Freshness stale
-    (generic default note when omitted). Ignored with -Freshness final.
+    (generic default note when omitted). Ignored with -Freshness final. Ignored with -NamesFile.
 
 .PARAMETER BaseCommit
-    Provenance commit that generated the bundle (default 2a2e7b32 = run E base).
+    Provenance commit that generated the bundle (default 2a2e7b32 = run E base). Ignored with
+    -NamesFile: list mode writes no manifest.
 
 .PARAMETER NamesFile
     Dry run on a list: text file of file names, one per line (blank lines and lines starting with
-    '#' are ignored). No bundle is read, no manifest is written.
+    '#' are ignored). No bundle is read, no manifest is written. The names are matched WITHOUT
+    REGARD TO THEIR CASE, and the other parameters are ignored in this mode: see LIMITS OF THE
+    LIST MODE in .DESCRIPTION.
 
 .EXAMPLE
     .\package-v2.0.0.ps1 -NamesFile v2.0.0-assets.txt
