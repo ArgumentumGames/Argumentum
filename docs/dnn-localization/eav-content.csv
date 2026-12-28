@@ -2267,7 +2267,7 @@ FB8CBFA6-77D1-4EEF-94D5-87B0B740E467|UrlKey,52,Category,FB8CBFA6-77D1-4EEF-94D5-
 <h2>كيف أُعدّت اللغات الثماني</h2>
 <p>وُثّقت ترجمة الموقع خطوة بخطوة في المستودع، مع أدلتها. وقد أُنجزت على طبقتين.</p>
 <p>تستخدم الواجهة — القوائم والأزرار ورسائل النظام — حزم اللغات الخاصة بالمنصة، التي ثُبّتت ثم استُكملت مفتاحًا بعد مفتاح حيثما كانت الحزمة ناقصة.</p>
-<p>أما المحتوى — العناوين وعرض الشرائح والأخبار — فقد ترجمه نموذج لغوي، ثم راجع كل ترجمة نموذج مستقل ثانٍ يمكنه اعتمادها أو تصحيحها أو رفضها. وتكشف هذه المراجعة عيوبًا حقيقية: فقد نسخ عنوان إنجليزي ترتيب كلمات المصدر الفرنسي (« By category filtered news list »)؛ ثم أعادته جولة المراجعة إلى الترتيب الطبيعي في الإنجليزية (« News list filtered by category »). وخضعت أخبار عام 2022 للجولتين نفسيهما: تُرجمت ثم خضعت لمراجعة مقابلة.</p>
+<p>أما المحتوى — العناوين وعرض الشرائح والأخبار — فقد ترجمه نموذج لغوي، ثم راجع كل ترجمة نموذج مستقل ثانٍ يمكنه اعتمادها أو تصحيحها أو رفضها. وتكشف هذه المراجعة عيوبًا حقيقية: فقد نسخ عنوان إنجليزي ترتيب كلمات المصدر الفرنسي (« By category filtered news list »)؛ ثم أعادته جولة المراجعة إلى الترتيب الطبيعي في الإنجليزية (« News list filtered by category »). وخضعت أخبار عام 2022 للجولتين نفسيهما: تُرجمت ثم خضعت لمراجعة مقابلة.</p>
 <p>تترك كل خطوة دليلًا على السلامة: فالأداة التي تكتب الترجمات تستطيع أيضًا إعادة قراءة الملف وإنتاجه مطابقًا بايتًا ببايت — ولذلك لا يمكن أن يُعزى أي اختلاف في الملف الناتج إلا إلى الخلايا التي تغيرت، ولا يتغير أي شيء آخر.</p>
 <p>تركزت المراجعة البشرية أولًا على النصوص الفرنسية. أما في اللغات السبع الأخرى، فتعتمد الترجمة أساسًا على الجولتين اللتين ينفذهما النموذجان؛ وقد بدأت مراجعات يجريها متحدثون أصليون بهذه اللغات، لكنها لا تشمل كل شيء بعد. وكل ترجمة قابلة للتحسين يمكن الإبلاغ عنها — فالتصحيحات جزء من حياة الموقع.</p>
 <h2>القواعد والتنزيلات</h2>
@@ -2612,7 +2612,7 @@ FB8CBFA6-77D1-4EEF-94D5-87B0B740E467|UrlKey,52,Category,FB8CBFA6-77D1-4EEF-94D5-
 <hr />
 <p><em>Sources : dépôt <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>, commit <code>6da19683</code> (comptes sur <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Scenarii/Argumentum%20Scenarii%20-%20Cards.csv""><code>Cards/Scenarii/Argumentum Scenarii - Cards.csv</code></a>, <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv""><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>, la taxonomie des vertus et <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv""><code>Cards/Rules/Argumentum Rules - Cards.csv</code></a>, le 7 novembre 2026). Dépôt <a href=""https://github.com/jsboige/CoursIA"">CoursIA</a>, commit <a href=""https://github.com/jsboige/CoursIA/tree/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection""><code>7eea21eb</code></a> : <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/README.md"">README de la série</a>, <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/scripts/fallacy_detection/cartesian_dataset_builder.py"">script de construction</a> et <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/data/phase2/manifest.json"">manifeste des splits</a>. Suivi : <a href=""https://github.com/jsboige/CoursIA/issues/10355"">Epic CoursIA #10355</a>, test humain externe <a href=""https://github.com/jsboige/CoursIA/issues/17578"">CoursIA #17578</a>.</em></p>","<p><em>One round of the game in a single image: on the left, the illustration on the back of the scenario cards from the “History” theme; on the right, the illustration on a fallacy card.</em></p>
 <h2>One turn, one prompt</h2>
-<p>The scenario deck describes 167 situations divided into seven themes—history, mythology, politics, pop culture, intimate relationships, personal life, and professional life—which can be identified by the backs of the cards. The rules summarize it as follows on the “Blather Mill” card:</p>
+<p>The scenario deck describes 167 situations divided into seven themes—history, mythology, politics, pop culture, intimate relationships, personal life, and professional life—which can be identified by the backs of the cards. The rules summarize it as follows on the “The Smooth-Talk Mill” card:</p>
 <blockquote>
 <p>In each round, based on a randomly selected scenario, one of the players has a limited amount of time to come up with as many fallacious arguments as possible illustrating the cards drawn in succession.</p>
 </blockquote>
@@ -2661,7 +2661,7 @@ FB8CBFA6-77D1-4EEF-94D5-87B0B740E467|UrlKey,52,Category,FB8CBFA6-77D1-4EEF-94D5-
 <hr />
 <p><em>Sources: <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a> repository, commit <code>6da19683</code> (counts based on <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Scenarii/Argumentum%20Scenarii%20-%20Cards.csv""><code>Cards/Scenarii/Argumentum Scenarii - Cards.csv</code></a>, <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv""><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>, the virtue taxonomy, and <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv""><code>Cards/Rules/Argumentum Rules - Cards.csv</code></a>, on November 7, 2026). <a href=""https://github.com/jsboige/CoursIA"">CoursIA</a> repository, commit <a href=""https://github.com/jsboige/CoursIA/tree/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection""><code>7eea21eb</code></a>: <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/README.md"">series README</a>, <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/scripts/fallacy_detection/cartesian_dataset_builder.py"">build script</a>, and <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/data/phase2/manifest.json"">split manifest</a>. Tracking: <a href=""https://github.com/jsboige/CoursIA/issues/10355"">CoursIA Epic #10355</a>, external human testing <a href=""https://github.com/jsboige/CoursIA/issues/17578"">CoursIA #17578</a>.</em></p>","<p><em>Один раунд игры на одном изображении: слева — иллюстрация на рубашке карточек сценариев по теме «История»; справа — иллюстрация на карточке софизма.</em></p>
 <h2>Один ход — одно задание</h2>
-<p>Колода сценариев описывает 167 ситуаций, разделенных на семь тем — история, мифология, политика, поп-культура, близкие отношения, личная жизнь и профессиональная жизнь, — которые можно определить по рубашкам карточек. На карточке «Мельница пустословия» правила сформулированы так:</p>
+<p>Колода сценариев описывает 167 ситуаций, разделенных на семь тем — история, мифология, политика, поп-культура, близкие отношения, личная жизнь и профессиональная жизнь, — которые можно определить по рубашкам карточек. На карточке «Мели, Емеля» правила сформулированы так:</p>
 <blockquote>
 <p>В каждом раунде один из игроков за ограниченное время придумывает на основе случайно выбранного сценария как можно больше ошибочных аргументов, иллюстрирующих последовательно вытягиваемые карточки.</p>
 </blockquote>
@@ -2710,7 +2710,7 @@ FB8CBFA6-77D1-4EEF-94D5-87B0B740E467|UrlKey,52,Category,FB8CBFA6-77D1-4EEF-94D5-
 <hr />
 <p><em>Источники: репозиторий <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>, коммит <code>6da19683</code> (подсчеты по <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Scenarii/Argumentum%20Scenarii%20-%20Cards.csv""><code>Cards/Scenarii/Argumentum Scenarii - Cards.csv</code></a>, <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv""><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>, таксономии добродетелей и <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv""><code>Cards/Rules/Argumentum Rules - Cards.csv</code></a> по состоянию на 7 ноября 2026 года). Репозиторий <a href=""https://github.com/jsboige/CoursIA"">CoursIA</a>, коммит <a href=""https://github.com/jsboige/CoursIA/tree/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection""><code>7eea21eb</code></a>: <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/README.md"">README серии</a>, <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/scripts/fallacy_detection/cartesian_dataset_builder.py"">скрипт построения</a> и <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/data/phase2/manifest.json"">манифест разделения</a>. Отслеживание: <a href=""https://github.com/jsboige/CoursIA/issues/10355"">эпик CoursIA #10355</a>, внешнее тестирование людьми <a href=""https://github.com/jsboige/CoursIA/issues/17578"">CoursIA #17578</a>.</em></p>","<p><em>Uma rodada do jogo em uma imagem: à esquerda, a ilustração do verso das cartas de cenário do tema “História”; à direita, a de uma carta de falácia.</em></p>
 <h2>Um turno de jogo, uma instrução</h2>
-<p>O baralho de cenários descreve 167 situações, distribuídas em sete temas — história, mitologia, política, cultura pop, relacionamento íntimo, vida pessoal, vida profissional — identificáveis no verso das cartas. As regras resumem assim, na carta “O moinho de conversa fiada”:</p>
+<p>O baralho de cenários descreve 167 situações, distribuídas em sete temas — história, mitologia, política, cultura pop, relacionamento íntimo, vida pessoal, vida profissional — identificáveis no verso das cartas. As regras resumem assim, na carta “O moinho de embromação”:</p>
 <blockquote>
 <p>Em cada rodada, a partir de um cenário sorteado, um dos jogadores encontra, em um tempo limitado, o maior número de argumentos falaciosos que ilustrem as cartas compradas sucessivamente.</p>
 </blockquote>
@@ -2759,7 +2759,7 @@ FB8CBFA6-77D1-4EEF-94D5-87B0B740E467|UrlKey,52,Category,FB8CBFA6-77D1-4EEF-94D5-
 <hr />
 <p><em>Fontes: repositório <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>, commit <code>6da19683</code> (contagens em <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Scenarii/Argumentum%20Scenarii%20-%20Cards.csv""><code>Cards/Scenarii/Argumentum Scenarii - Cards.csv</code></a>, <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv""><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>, a taxonomia das virtudes e <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv""><code>Cards/Rules/Argumentum Rules - Cards.csv</code></a>, em 7 de novembro de 2026). Repositório <a href=""https://github.com/jsboige/CoursIA"">CoursIA</a>, commit <a href=""https://github.com/jsboige/CoursIA/tree/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection""><code>7eea21eb</code></a>: <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/README.md"">README da série</a>, <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/scripts/fallacy_detection/cartesian_dataset_builder.py"">script de construção</a> e <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/data/phase2/manifest.json"">manifesto das divisões</a>. Acompanhamento: <a href=""https://github.com/jsboige/CoursIA/issues/10355"">Epic CoursIA #10355</a>, teste humano externo <a href=""https://github.com/jsboige/CoursIA/issues/17578"">CoursIA #17578</a>.</em></p>","<p><em>Una ronda del juego en una imagen: a la izquierda, la ilustración del reverso de las cartas de escenario del tema «Historia»; a la derecha, la de una carta de falacia.</em></p>
 <h2>Un turno de juego, una consigna</h2>
-<p>El mazo de escenarios describe 167 situaciones, repartidas en siete temas —historia, mitología, política, cultura pop, relaciones íntimas, vida personal y vida profesional—, identificables por el reverso de las cartas. Las reglas lo resumen así en la carta «El molino de palabrería»:</p>
+<p>El mazo de escenarios describe 167 situaciones, repartidas en siete temas —historia, mitología, política, cultura pop, relaciones íntimas, vida personal y vida profesional—, identificables por el reverso de las cartas. Las reglas lo resumen así en la carta «El molino de la palabrería»:</p>
 <blockquote>
 <p>En cada ronda, a partir de un escenario elegido al azar, uno de los jugadores encuentra, en un tiempo limitado, el mayor número de argumentos falaces que ilustren las cartas robadas sucesivamente.</p>
 </blockquote>
@@ -2808,7 +2808,7 @@ FB8CBFA6-77D1-4EEF-94D5-87B0B740E467|UrlKey,52,Category,FB8CBFA6-77D1-4EEF-94D5-
 <hr />
 <p><em>Fuentes: repositorio <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>, commit <code>6da19683</code> (recuentos en <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Scenarii/Argumentum%20Scenarii%20-%20Cards.csv""><code>Cards/Scenarii/Argumentum Scenarii - Cards.csv</code></a>, <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv""><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>, la taxonomía de las virtudes y <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv""><code>Cards/Rules/Argumentum Rules - Cards.csv</code></a>, el 7 de noviembre de 2026). Repositorio <a href=""https://github.com/jsboige/CoursIA"">CoursIA</a>, commit <a href=""https://github.com/jsboige/CoursIA/tree/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection""><code>7eea21eb</code></a>: <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/README.md"">README de la serie</a>, <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/scripts/fallacy_detection/cartesian_dataset_builder.py"">script de construcción</a> y <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/data/phase2/manifest.json"">manifiesto de las divisiones</a>. Seguimiento: <a href=""https://github.com/jsboige/CoursIA/issues/10355"">Epic CoursIA #10355</a>, prueba humana externa <a href=""https://github.com/jsboige/CoursIA/issues/17578"">CoursIA #17578</a>.</em></p>","<p><em>جولة من اللعبة في صورة واحدة: إلى اليسار، الرسم المحفور على ظهر بطاقات السيناريو ذات موضوع «التاريخ»؛ وإلى اليمين، الرسم المحفور على بطاقة مغالطة.</em></p>
 <h2>دور لعب، وتعليمة واحدة</h2>
-<p>تصف رزمة السيناريوهات 167 موقفًا موزعة على سبعة موضوعات — التاريخ، والأساطير، والسياسة، والثقافة الشعبية، والعلاقات الحميمة، والحياة الشخصية، والحياة المهنية — ويمكن تمييزها من ظهور البطاقات. وتلخص القواعد ذلك على النحو الآتي في بطاقة «طاحونة الكلام الفارغ»:</p>
+<p>تصف رزمة السيناريوهات 167 موقفًا موزعة على سبعة موضوعات — التاريخ، والأساطير، والسياسة، والثقافة الشعبية، والعلاقات الحميمة، والحياة الشخصية، والحياة المهنية — ويمكن تمييزها من ظهور البطاقات. وتلخص القواعد ذلك على النحو الآتي في بطاقة «طاحونة الثرثرة»:</p>
 <blockquote>
 <p>في كل جولة، وانطلاقًا من سيناريو يُسحب عشوائيًا، يجد أحد اللاعبين، خلال وقت محدود، أكبر عدد من الحجج المغلوطة التي تمثل البطاقات المسحوبة تباعًا.</p>
 </blockquote>
@@ -2857,7 +2857,7 @@ FB8CBFA6-77D1-4EEF-94D5-87B0B740E467|UrlKey,52,Category,FB8CBFA6-77D1-4EEF-94D5-
 <hr />
 <p><em>المصادر: مستودع <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>، الالتزام <code>6da19683</code> (إحصاءات مستندة إلى <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Scenarii/Argumentum%20Scenarii%20-%20Cards.csv""><code>Cards/Scenarii/Argumentum Scenarii - Cards.csv</code></a>، و<a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv""><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>، وتصنيف الفضائل، و<a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv""><code>Cards/Rules/Argumentum Rules - Cards.csv</code></a>، بتاريخ 7 نوفمبر 2026). مستودع <a href=""https://github.com/jsboige/CoursIA"">CoursIA</a>، الالتزام <a href=""https://github.com/jsboige/CoursIA/tree/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection""><code>7eea21eb</code></a>: <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/README.md"">ملف README للسلسلة</a>، و<a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/scripts/fallacy_detection/cartesian_dataset_builder.py"">برنامج الإنشاء النصي</a>، و<a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/data/phase2/manifest.json"">بيان التقسيمات</a>. المتابعة: <a href=""https://github.com/jsboige/CoursIA/issues/10355"">ملحمة CoursIA رقم 10355</a>، والاختبار البشري الخارجي <a href=""https://github.com/jsboige/CoursIA/issues/17578"">CoursIA رقم 17578</a>.</em></p>","<p><em>یک دور بازی در یک تصویر: در سمت چپ، نقش حک‌شدهٔ پشت کارت‌های سناریوی موضوع «تاریخ»؛ و در سمت راست، نقش حک‌شدهٔ یک کارت مغالطه.</em></p>
 <h2>یک نوبت بازی، یک دستور</h2>
-<p>دستهٔ سناریوها 167 موقعیت را توصیف می‌کند که در هفت موضوع — تاریخ، اسطوره‌شناسی، سیاست، فرهنگ عامه، رابطهٔ صمیمانه، زندگی شخصی و زندگی حرفه‌ای — تقسیم شده‌اند و از پشت کارت‌ها قابل تشخیص‌اند. قوانین در کارت «آسیاب یاوه‌بافی» آن را چنین خلاصه می‌کنند:</p>
+<p>دستهٔ سناریوها 167 موقعیت را توصیف می‌کند که در هفت موضوع — تاریخ، اسطوره‌شناسی، سیاست، فرهنگ عامه، رابطهٔ صمیمانه، زندگی شخصی و زندگی حرفه‌ای — تقسیم شده‌اند و از پشت کارت‌ها قابل تشخیص‌اند. قوانین در کارت «آسیابِ چرب‌زبانی» آن را چنین خلاصه می‌کنند:</p>
 <blockquote>
 <p>در هر دور، یکی از بازیکنان باید بر پایهٔ سناریویی که به‌تصادف کشیده شده است، در زمانی محدود بیشترین تعداد استدلال مغالطه‌آمیز را پیدا کند که کارت‌های پی‌درپی کشیده‌شده را نشان می‌دهند.</p>
 </blockquote>
@@ -2906,7 +2906,7 @@ FB8CBFA6-77D1-4EEF-94D5-87B0B740E467|UrlKey,52,Category,FB8CBFA6-77D1-4EEF-94D5-
 <hr />
 <p><em>منابع: مخزن <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>، کامیت <code>6da19683</code> (شمارش‌ها بر اساس <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Scenarii/Argumentum%20Scenarii%20-%20Cards.csv""><code>Cards/Scenarii/Argumentum Scenarii - Cards.csv</code></a>، <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv""><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>، رده‌بندی فضیلت‌ها و <a href=""https://github.com/ArgumentumGames/Argumentum/blob/6da19683/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv""><code>Cards/Rules/Argumentum Rules - Cards.csv</code></a>، در 7 نوامبر 2026). مخزن <a href=""https://github.com/jsboige/CoursIA"">CoursIA</a>، کامیت <a href=""https://github.com/jsboige/CoursIA/tree/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection""><code>7eea21eb</code></a>: <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/README.md"">README مجموعه</a>، <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/scripts/fallacy_detection/cartesian_dataset_builder.py"">اسکریپت ساخت</a> و <a href=""https://github.com/jsboige/CoursIA/blob/7eea21ebefe/MyIA.AI.Notebooks/GenAI/FallacyDetection/data/phase2/manifest.json"">مانیفست تقسیم‌بندی‌ها</a>. پیگیری: <a href=""https://github.com/jsboige/CoursIA/issues/10355"">Epic CoursIA #10355</a>، آزمون انسانی بیرونی <a href=""https://github.com/jsboige/CoursIA/issues/17578"">CoursIA #17578</a>.</em></p>","<p><em>一张图看懂一轮游戏：左侧是“历史”主题情境卡背面的图案；右侧是一张谬误卡的图案。</em></p>
 <h2>一个回合，一项任务</h2>
-<p>情境牌组描述了 167 种情境，分为七个主题——历史、神话、政治、流行文化、亲密关系、个人生活、职业生活——可通过卡背加以识别。规则卡“胡扯磨坊”对此作了如下概括：</p>
+<p>情境牌组描述了 167 种情境，分为七个主题——历史、神话、政治、流行文化、亲密关系、个人生活、职业生活——可通过卡背加以识别。规则卡“花言巧语磨坊”对此作了如下概括：</p>
 <blockquote>
 <p>每一轮都会随机抽取一个情境，其中一名玩家须在限定时间内，找出尽可能多的谬误论证，以分别体现依次抽到的卡牌。</p>
 </blockquote>
@@ -4387,7 +4387,7 @@ B9492027-7B72-44CE-82C0-937C491B44EC|Content,52,News,B9492027-7B72-44CE-82C0-937
 <li>la taxonomía, con sus ocho columnas <code>crossLink_*</code>: <a href=""https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv""><code>Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv</code></a>.</li>
 </ul>
 <hr />
-<p><em>Fuentes: repositorio <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>, <a href=""https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"">taxonomía de las falacias</a> y <a href=""https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr"">mapa mental en francés</a>, consultados el 23 de diciembre de 2026. Recuentos obtenidos con <code>tools/2173-liens-transverses.py</code>, instrumento reproducible: 1 408 nodos, 568 relaciones, 480 nodos con al menos un enlace, 0 relaciones con un antepasado o un descendiente. Por verbo: explota 314, está emparentado con 87, permite 60, invierte 41, precede 31, se opone a 25, denuncia 9, refleja 1. Relaciones cuyos dos extremos tienen la misma etiqueta: 60; parejas recíprocas: 68. Verbos orientados y verbos bidireccionales: <code>CrossLinkResolver.cs</code>. Etiquetas de los verbos citados según la leyenda de <code>Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html</code>, donde se describen la función de pasar el cursor y el panel que se abre al hacer clic (#2190).</em></p>","<p><em>لا تتيح «مغالطة ثنائية زائفة» سوى خيارين؛ بينما يضع «الموقف الوسط» الحل دائمًا بينهما. تُظهرهما الصورة كأن أحدهما مرآة للآخر، كما وصفتهما المدونة في نوفمبر؛ أما المراجعة الجارية فتقول الآن إنهما «يرتبطان».</em></p>
+<p><em>Fuentes: repositorio <a href=""https://github.com/ArgumentumGames/Argumentum"">Argumentum</a>, <a href=""https://github.com/ArgumentumGames/Argumentum/blob/master/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"">taxonomía de las falacias</a> y <a href=""https://github.com/ArgumentumGames/Argumentum/tree/master/Cards/Fallacies/Mindmaps/fr"">mapa mental en francés</a>, consultados el 23 de diciembre de 2026. Recuentos obtenidos con <code>tools/2173-liens-transverses.py</code>, instrumento reproducible: 1 408 nodos, 568 relaciones, 480 nodos con al menos un enlace, 0 relaciones con un antepasado o un descendiente. Por verbo: explota 314, está emparentado con 87, permite 60, invierte 41, precede 31, se opone a 25, denuncia 9, refleja 1. Relaciones cuyos dos extremos tienen la misma etiqueta: 60; parejas recíprocas: 68. Verbos orientados y verbos bidireccionales: <code>CrossLinkResolver.cs</code>. Etiquetas de los verbos citados según la leyenda de <code>Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html</code>, donde se describen la función de pasar el cursor y el panel que se abre al hacer clic (#2190).</em></p>","<p><em>لا تتيح « مغالطة ثنائية زائفة » سوى خيارين؛ بينما يضع « الموقف الوسط » الحل دائمًا بينهما. تُظهرهما الصورة كأن أحدهما مرآة للآخر، كما وصفتهما المدونة في نوفمبر؛ أما المراجعة الجارية فتقول الآن إنهما « يرتبطان ».</em></p>
 <h2>الشجرة ترتّب، والعلاقات بين المغالطات تعبرها</h2>
 <p>يربط رابط عابر بين مغالطتين لا تكون أي منهما سلفًا للأخرى. والتعريف بالنفي مقصود: فكل ما يتجه نحو أصل أو فرع يكون موضحًا بالفعل من خلال موضعه في الشجرة، ولا حاجة إلى تكراره. ويسجّل تصنيف اللعبة العلاقات الأخرى في ثمانية أعمدة من ملف CSV الخاص به، عمود لكل فعل.</p>
 <p>وفقًا للقياس على المدونة: من أصل 1 408 عقدة في التصنيف، تحمل 480 عقدة واحدة على الأقل من هذه الروابط، بإجمالي 568 علاقة. ولا تصعد أي من العلاقات الـ568 في الشجرة ولا تهبط فيها — فهذه الطبقة لا تعرض إلا ما لا يعبّر عنه التسلسل الهرمي.</p>
@@ -4395,19 +4395,19 @@ B9492027-7B72-44CE-82C0-937C491B44EC|Content,52,News,B9492027-7B72-44CE-82C0-937
 <h2>ثمانية أفعال، ومفردات مغلقة</h2>
 <p>لا ترتجل العلاقات تسمياتها. وفيما يلي كلمات مفتاح الخريطة الذهنية: <em>يسبق</em>، <em>يفضح</em>، <em>يستغل</em>، <em>يتيح</em>، <em>يعارض</em>، <em>يقلب</em>، <em>يعكس</em>، <em>يرتبط بـ</em>. ثمانية أفعال لا أكثر: فلا تُكتب أي علاقة لا تندرج تحت أحدها.</p>
 <p>لا تعبّر هذه الأفعال كلها عن النوع نفسه من الروابط. أربعة منها موجّهة: تدخل مغالطة مع أخرى في علاقة من نوع <em>يسبق</em> أو <em>يفضح</em> أو <em>يستغل</em> أو <em>يتيح</em>، وتتجه العلاقة من الأولى إلى الثانية. أما الأفعال الأربعة الأخرى فتسري في الاتجاهين: عندما تدخل مغالطتان في علاقة من نوع <em>يعارض</em> أو <em>يقلب</em> أو <em>يعكس</em> أو <em>يرتبط بـ</em>، تكون العلاقة واحدة سواء نُظر إليها من هذه المغالطة أو تلك.</p>
-<p>تستخدمها المدونة بدرجات متفاوتة جدًا، وهذا التفاوت معلومة في حد ذاته. يستأثر «يستغل» وحده بأكثر من نصف العلاقات: أي إن مغالطة تعتمد على أخرى لإحداث تأثيرها. وفي الطرف الآخر، لا يظهر «يعكس» إلا مرة واحدة: «التعريف الدائري» يعكس «المصادرة على المطلوب». وكان زوج المغالطتين في الرسم التوضيحي يحمل هذه العلاقة أيضًا، إلى أن صنّفته المراجعة تحت «يرتبط بـ».</p>
-<p>تكفي ثلاثة أمثلة لتوضيح فائدة هذه المفردات. تدخل «مغالطة المفاهيم التاريخية» مع «الكلاسيكية القديمة» في علاقة <em>يقلب</em>، والعكس صحيح. و«إذلال» <em>يستغل</em> «سوء المعاملة اللفظية». أما «مغالطة الاسكتلندي الحقيقي» فهي <em>تفضح</em> مدخلًا ثانيًا يحمل الاسم نفسه في فرع آخر من الشجرة. ولا يمكن استنتاج أي من هذه العبارات من مواضع العقد؛ بل تُقرأ في هذه الطبقة.</p>
+<p>تستخدمها المدونة بدرجات متفاوتة جدًا، وهذا التفاوت معلومة في حد ذاته. يستأثر « يستغل » وحده بأكثر من نصف العلاقات: أي إن مغالطة تعتمد على أخرى لإحداث تأثيرها. وفي الطرف الآخر، لا يظهر « يعكس » إلا مرة واحدة: « التعريف الدائري » يعكس « المصادرة على المطلوب ». وكان زوج المغالطتين في الرسم التوضيحي يحمل هذه العلاقة أيضًا، إلى أن صنّفته المراجعة تحت « يرتبط بـ ».</p>
+<p>تكفي ثلاثة أمثلة لتوضيح فائدة هذه المفردات. تدخل « مغالطة المفاهيم التاريخية » مع « الكلاسيكية القديمة » في علاقة <em>يقلب</em>، والعكس صحيح. و« إذلال » <em>يستغل</em> « سوء المعاملة اللفظية ». أما « مغالطة الاسكتلندي الحقيقي » فهي <em>تفضح</em> مدخلًا ثانيًا يحمل الاسم نفسه في فرع آخر من الشجرة. ولا يمكن استنتاج أي من هذه العبارات من مواضع العقد؛ بل تُقرأ في هذه الطبقة.</p>
 <h2>قراءة سهم على الخريطة</h2>
 <p>لكل لغة خريطتها الذهنية للشجرة بأكملها، وهي منشورة على الموقع: <a href=""https://www.argumentum.games/fallacies_ar.html"">الخريطة الذهنية للمغالطات</a>. وترسم كل علاقة بلون مختلف، لون لكل فعل، وتجعل ثلاثة إجراءات هذه الطبقة قابلة للقراءة: يسمّي المفتاح الأفعال الثمانية ويبيّن وزن كل منها؛ ويؤدي تمرير المؤشر إلى زيادة سماكة السهم وإضاءة طرفيه، ما يوضح الزوج الذي يربط بينه؛ وتؤدي النقرة إلى فتح لوحة تذكر العلاقة كاملة وتتيح الانتقال إلى أي من المغالطتين، اللتين تظلان مضاءتين خلفها.</p>
 <p>لا يتطلب أي من ذلك قراءة ملف CSV. فالخريطة المنشورة هي النسخة العامة من الطبقة؛ والملف هو مصدرها، ويُصحَّح كلاهما معًا.</p>
 <h2>طبقة حية، ولذلك فهي موضع نقاش</h2>
 <p>لا شيء من ذلك ثابت. فهناك مراجعة جارية (#2438): تتقدم عائلة تلو الأخرى، وقد غيّرت علاقات بالفعل، وتهدف إلى معالجة ثلاثة أنواع من الأخطاء.</p>
-<p>بعض الأفعال مختار على نحو غير مناسب: فعلاقة مصنفة تحت «يفضح» لا تعني أحيانًا سوى «يجب عدم الخلط بينهما»، وهذا لا يماثل أن تفضح مغالطةٌ مغالطةً أخرى. وبعض الأهداف ينبغي البحث عنها لدى سلف أو فرع: فقد تشترك عقدتان فرعيتان في العلاقة التي كنا قد كتبناها عند العقدة الأصل، وعندئذ يشير السهم إلى مستوى أعلى مما ينبغي. وأخيرًا، تربط عشرات العلاقات بين عقدتين تحملان الاسم نفسه في فرعين مختلفين: تكون العلاقة حقيقية أحيانًا، ويعني الاسم أنها المغالطة نفسها كما تُرى ضمن عائلتين؛ وفي أحيان أخرى يكون الاسم هو ما يحتاج إلى تصحيح.</p>
+<p>بعض الأفعال مختار على نحو غير مناسب: فعلاقة مصنفة تحت « يفضح » لا تعني أحيانًا سوى « يجب عدم الخلط بينهما »، وهذا لا يماثل أن تفضح مغالطةٌ مغالطةً أخرى. وبعض الأهداف ينبغي البحث عنها لدى سلف أو فرع: فقد تشترك عقدتان فرعيتان في العلاقة التي كنا قد كتبناها عند العقدة الأصل، وعندئذ يشير السهم إلى مستوى أعلى مما ينبغي. وأخيرًا، تربط عشرات العلاقات بين عقدتين تحملان الاسم نفسه في فرعين مختلفين: تكون العلاقة حقيقية أحيانًا، ويعني الاسم أنها المغالطة نفسها كما تُرى ضمن عائلتين؛ وفي أحيان أخرى يكون الاسم هو ما يحتاج إلى تصحيح.</p>
 <p>لا تؤدي العلاقة الخاطئة إلى تعطيل الخريطة، بل ترسل القارئ إلى المكان الخطأ. ولهذا تُراجع بدلًا من أن تبقى كما هي، ولهذا تُعرض هذه الطبقة هنا بوصفها عملًا جاريًا، لا قاموسًا مكتملًا.</p>
 <h2>ما لا يقوله المقال</h2>
 <p>هناك تمييزان لتجنب الالتباس.</p>
 <p>هذه الروابط ليست رسمًا بيانيًا للهجمات. فالهجوم — أي حجة تدحض حجة أخرى — مكتوب في موضع آخر، ضمن التصدير بتنسيق AIF، ويصفه المقال 2 من الملف.</p>
-<p>كما أن «يستغل» يصف آلية، لا نية. فلا تقول المدونة إن متحدثًا قرأ البطاقة المجاورة قبل أن يتكلم؛ بل تقول إن آلية إحداهما تحتاج إلى الأخرى لكي يكون لها أثر. ويمكن لمغالطة أن تستغل أخرى من دون أن يسمّيها أحد في حينه.</p>
+<p>كما أن « يستغل » يصف آلية، لا نية. فلا تقول المدونة إن متحدثًا قرأ البطاقة المجاورة قبل أن يتكلم؛ بل تقول إن آلية إحداهما تحتاج إلى الأخرى لكي يكون لها أثر. ويمكن لمغالطة أن تستغل أخرى من دون أن يسمّيها أحد في حينه.</p>
 <h2>أين يمكن الاطلاع عليها</h2>
 <ul>
 <li>الخريطة الذهنية المنشورة، بما فيها من روابط عابرة ومفتاح وخاصية بحث: <a href=""https://www.argumentum.games/fallacies_ar.html"">الخريطة الذهنية للمغالطات</a>؛</li>
@@ -4509,12 +4509,12 @@ B9492027-7B72-44CE-82C0-937C491B44EC|UrlKey,52,News,B9492027-7B72-44CE-82C0-937C
 <p>The lighter version is enough for a first game: a selection of fallacy cards with the rules and reference sheet, plus a selection of scenarios. The complete version contains all the cards in the game.</p>
 <p>The rules take one minute to explain. One player reads a situation. Another argues their case while slipping into their speech the trick written on a card they keep hidden. The others have to guess which one it is. You do not need to know anything about fallacies to play: you learn to recognize them by falling for them.</p>
 <h2>Five games with the same cards</h2>
-<p>This first ruleset is called <em>School for Liars</em>. Four other games can be played with the same deck:</p>
+<p>This first ruleset is called <em>The school of liars</em>. Four other games can be played with the same deck:</p>
 <ul>
-<li><em>Argument Mixology Bingo</em> is played while watching a debate or speech. Everyone receives cards and waits for someone on screen or at the podium to unwittingly illustrate them.</li>
+<li><em>Argumentative mixology bingo</em> is played while watching a debate or speech. Everyone receives cards and waits for someone on screen or at the podium to unwittingly illustrate them.</li>
 <li><em>The Last Smooth Talker</em> does the opposite: players take turns making arguments without falling into a trick held by one of the others.</li>
-<li><em>The Spin Mill</em> is a race against the clock: three minutes to illustrate as many cards as possible.</li>
-<li><em>Contract Chatter</em> is for card players: two teams, bidding, and trump cards.</li>
+<li><em>The Smooth-Talk Mill</em> is a race against the clock: three minutes to illustrate as many cards as possible.</li>
+<li><em>The Coinched Chat</em> is for card players: two teams, bidding, and trump cards.</li>
 </ul>
 <p>The <a href=""https://www.argumentum.games/en/R%C3%A8gles"">Rules</a> page explains all five games in detail.</p>
 <h2>On the wall, on screen, in the classroom</h2>
@@ -4528,23 +4528,23 @@ B9492027-7B72-44CE-82C0-937C491B44EC|UrlKey,52,News,B9492027-7B72-44CE-82C0-937C
 <p>Путешественник на иллюстрации читает указатель, который направляет его в другое место. Карта рассказывает о том же: кто-то уводит разговор в сторону, чтобы не отвечать. По-французски это «ложный след». По-английски — красная селёдка. По-испански — дымовая завеса. В китайском выражении говорится о том, чтобы затуманить зрение и слух.</p>
 <p>Сам приём встречается повсюду, но в каждом языке у него своё название. Поэтому дословного перевода игры было бы недостаточно. Для каждой карты мы ищем выражение, которым люди действительно пользуются, когда чувствуют, что их водят за нос.</p>
 <h2>Начните уже сегодня вечером</h2>
-<p>На странице <a href=""https://www.argumentum.games/ru/T%C3%A9l%C3%A9chargements"">«Материалы для скачивания»</a> игра представлена в двух вариантах для печати на обычных листах формата A4.</p>
+<p>На странице <a href=""https://www.argumentum.games/ru/T%C3%A9l%C3%A9chargements"">«Загрузки»</a> игра представлена в двух вариантах для печати на обычных листах формата A4.</p>
 <p>Облегчённой версии достаточно для первой партии: в неё входит подборка карт с логическими уловками, правила и памятка, а также подборка сценариев. Полная версия содержит все карты игры.</p>
 <p>Правила можно объяснить за минуту. Один игрок зачитывает ситуацию. Другой отстаивает в ней свою позицию, незаметно вплетая в речь уловку, указанную на карте, которую он держит в секрете. Остальные должны угадать, что это за уловка. Чтобы играть, необязательно разбираться в софизмах: попадаясь на них, вы учитесь их распознавать.</p>
 <h2>Пять игр с одними и теми же картами</h2>
 <p>Первая игра называется <em>«Школа лжецов»</em>. С той же колодой можно сыграть ещё в четыре игры:</p>
 <ul>
 <li><em>«Бинго аргументативной миксологии»</em> проходит во время просмотра дебатов или выступления. Каждый получает карты и ждёт, когда кто-нибудь на экране или трибуне, сам того не сознавая, продемонстрирует одну из указанных на них уловок.</li>
-<li><em>«Последний краснобай»</em> устроен наоборот: игроки по очереди приводят доводы, стараясь не попасться на уловку, карту с которой держит кто-то из остальных.</li>
-<li><em>«Мельница краснобайства»</em> — это гонка на время: за три минуты нужно проиллюстрировать как можно больше карт.</li>
-<li><em>«Болтовня с контрой»</em> предназначена для любителей карточных игр: две команды, торги и козыри.</li>
+<li><em>«Последний Софист»</em> устроен наоборот: игроки по очереди приводят доводы, стараясь не попасться на уловку, карту с которой держит кто-то из остальных.</li>
+<li><em>«Мели, Емеля»</em> — это гонка на время: за три минуты нужно проиллюстрировать как можно больше карт.</li>
+<li><em>«Косноязычное красноречие»</em> предназначено для любителей карточных игр: две команды, торги и козыри.</li>
 </ul>
 <p>На странице <a href=""https://www.argumentum.games/ru/R%C3%A8gles"">«Правила»</a> подробно описаны все пять игр.</p>
 <h2>На стене, на экране, в классе</h2>
 <p>На одном плакате собраны все логические уловки из игры — его можно распечатать в большом формате. Каждая карта также доступна в виде квадратного изображения для слайда, урока или ответа на сообщение. А <a href=""https://www.argumentum.games/fallacies_ru.html"">интеллект-карта</a> на сайте показывает всё дерево, из которого происходят карты: на ней можно найти слово, а затем переходить по ссылкам от одного софизма к другому.</p>
 <h2>Версия, которая продолжает развиваться</h2>
 <p>«2.0» не означает «завершено». Переводы были проверены, но не все из них вычитаны носителями соответствующих языков. Какая-то карта звучит неестественно? Вам пришло в голову более точное выражение? <a href=""https://github.com/ArgumentumGames/Argumentum/issues"">Сообщите нам</a> на своём языке или напишите через контактную форму на сайте.</p>
-<p>Исправления войдут в следующие версии, а на странице «Материалы для скачивания» всегда будет доступна самая свежая из них. Мы также готовим новое издание игры и позже расскажем о нём здесь.</p>
+<p>Исправления войдут в следующие версии, а на странице «Загрузки» всегда будет доступна самая свежая из них. Мы также готовим новое издание игры и позже расскажем о нём здесь.</p>
 <hr />
 <p><em>Источники: <a href=""https://github.com/ArgumentumGames/Argumentum/releases/tag/v2.0.0"">версия 2.0.0</a> Argumentum, выпущенная 23 декабря 2026 года, и список её файлов; названия карт в <a href=""https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"">таксономии софизмов</a> и тексты пяти игр на <a href=""https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv"">картах правил</a> этой версии.</em></p>","<p><em>Uma mesma carta nos oito idiomas do jogo. O desenho e o truque não mudam; o nome, sim.</em></p>
 <h2>Um truque, oito nomes</h2>
@@ -4557,10 +4557,10 @@ B9492027-7B72-44CE-82C0-937C491B44EC|UrlKey,52,News,B9492027-7B72-44CE-82C0-937C
 <h2>Cinco jogos com as mesmas cartas</h2>
 <p>Essa primeira regra se chama <em>A escola dos mentirosos</em>. Outros quatro jogos usam o mesmo baralho:</p>
 <ul>
-<li><em>O Bingo da mixologia argumentativa</em> é jogado enquanto se assiste a um debate ou discurso. Cada pessoa recebe cartas e fica atenta ao momento em que alguém, na tela ou na tribuna, as ilustra sem saber.</li>
-<li><em>O último bom de papo</em> faz o contrário: é preciso argumentar, cada um na sua vez, sem cair em um truque que os outros têm nas mãos.</li>
-<li><em>O moinho de conversa fiada</em> é uma corrida contra o relógio: três minutos para ilustrar o maior número possível de cartas.</li>
-<li><em>O papo com trunfo</em> é voltado aos jogadores de cartas: duas equipes, apostas e trunfos.</li>
+<li><em>O Bingo de mixologia argumentativa</em> é jogado enquanto se assiste a um debate ou discurso. Cada pessoa recebe cartas e fica atenta ao momento em que alguém, na tela ou na tribuna, as ilustra sem saber.</li>
+<li><em>O último boa-lábia</em> faz o contrário: é preciso argumentar, cada um na sua vez, sem cair em um truque que os outros têm nas mãos.</li>
+<li><em>O moinho de embromação</em> é uma corrida contra o relógio: três minutos para ilustrar o maior número possível de cartas.</li>
+<li><em>A conversa à sueca</em> é voltada aos jogadores de cartas: duas equipes, apostas e trunfos.</li>
 </ul>
 <p>A página <a href=""https://www.argumentum.games/pt/R%C3%A8gles"">Regras</a> explica em detalhes os cinco jogos.</p>
 <h2>Na parede, na tela, na sala de aula</h2>
@@ -4580,21 +4580,21 @@ B9492027-7B72-44CE-82C0-937C491B44EC|UrlKey,52,News,B9492027-7B72-44CE-82C0-937C
 <h2>Cinco juegos con las mismas cartas</h2>
 <p>Esta primera regla se llama <em>La escuela de los mentirosos</em>. Con la misma baraja se juega a otros cuatro juegos:</p>
 <ul>
-<li><em>El Bingo de mixología argumentativa</em> se juega mientras se presencia un debate o un discurso. Cada participante recibe cartas y espera el momento en que alguien, en la pantalla o en la tribuna, las ilustra sin saberlo.</li>
-<li><em>El último charlatán</em> hace lo contrario: hay que argumentar por turnos sin caer en una artimaña que los demás tienen en la mano.</li>
-<li><em>El molino de palabrería</em> es una carrera contrarreloj: tres minutos para ilustrar tantas cartas como sea posible.</li>
-<li><em>La charla contrada</em> está dirigida a los jugadores de cartas: dos equipos, subastas y triunfos.</li>
+<li><em>El bingo de la mixología argumentativa</em> se juega mientras se presencia un debate o un discurso. Cada participante recibe cartas y espera el momento en que alguien, en la pantalla o en la tribuna, las ilustra sin saberlo.</li>
+<li><em>El último gran orador</em> hace lo contrario: hay que argumentar por turnos sin caer en una artimaña que los demás tienen en la mano.</li>
+<li><em>El molino de la palabrería</em> es una carrera contrarreloj: tres minutos para ilustrar tantas cartas como sea posible.</li>
+<li><em>La charla trabada</em> está dirigida a los jugadores de cartas: dos equipos, subastas y triunfos.</li>
 </ul>
 <p>La página <a href=""https://www.argumentum.games/es/R%C3%A8gles"">Reglas</a> explica con detalle los cinco juegos.</p>
 <h2>En la pared, en la pantalla, en clase</h2>
 <p>Un cartel reúne todos los argumentos falaces del juego en una sola hoja, para imprimirla a gran tamaño. Cada carta también está disponible como imagen cuadrada, para una diapositiva, una clase o una respuesta a un mensaje. Y el <a href=""https://www.argumentum.games/fallacies_es.html"">mapa mental</a> del sitio muestra el árbol completo del que proceden las cartas: se puede buscar una palabra y después seguir los enlaces de una falacia a otra.</p>
 <h2>Una versión que sigue viva</h2>
-<p>« 2.0 » no significa « terminada ». Las traducciones se han comprobado, pero no todas han sido revisadas por una persona que tenga el idioma como lengua materna. ¿Alguna carta suena extraña? ¿Se le ocurre una expresión más adecuada? <a href=""https://github.com/ArgumentumGames/Argumentum/issues"">Cuéntenoslo</a>, en su idioma, o escríbanos mediante el formulario de contacto del sitio.</p>
+<p>« 2.0 » no significa « terminada ». Las traducciones se han comprobado, pero no todas han sido revisadas por una persona que tenga el idioma como lengua materna. ¿Alguna carta suena extraña? ¿Se te ocurre una expresión más adecuada? <a href=""https://github.com/ArgumentumGames/Argumentum/issues"">Cuéntanoslo</a>, en tu idioma, o escríbenos mediante el formulario de contacto del sitio.</p>
 <p>Las correcciones aparecerán en las siguientes versiones, y la página Descargas siempre ofrecerá la más reciente. También se está preparando una nueva edición del juego; volveremos a hablar de ella aquí.</p>
 <hr />
 <p><em>Fuentes: <a href=""https://github.com/ArgumentumGames/Argumentum/releases/tag/v2.0.0"">versión 2.0.0</a> de Argumentum, publicada el 23 de diciembre de 2026, con la lista de sus archivos; nombres de las cartas en la <a href=""https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"">taxonomía de las falacias</a> y textos de los cinco juegos en las <a href=""https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv"">cartas de reglas</a> de esta versión.</em></p>","<p><em>البطاقة نفسها بلغات اللعبة الثماني. لا يتغير الرسم ولا الحيلة؛ أما الاسم فيتغير.</em></p>
 <h2>حيلة واحدة، ثمانية أسماء</h2>
-<p>يقرأ المسافر في الرسم لافتة ترسله إلى مكان آخر. وتحكي البطاقة الشيء نفسه: شخص يحرف مسار الحديث حتى لا يضطر إلى الإجابة. بالفرنسية، تسمى «مسارًا زائفًا». وبالإنجليزية، رنجة حمراء. وبالإسبانية، ستارًا من الدخان. أما بالصينية، فيتحدث التعبير عن تشويش البصر والسمع.</p>
+<p>يقرأ المسافر في الرسم لافتة ترسله إلى مكان آخر. وتحكي البطاقة الشيء نفسه: شخص يحرف مسار الحديث حتى لا يضطر إلى الإجابة. بالفرنسية، تسمى « مسارًا زائفًا ». وبالإنجليزية، رنجة حمراء. وبالإسبانية، ستارًا من الدخان. أما بالصينية، فيتحدث التعبير عن تشويش البصر والسمع.</p>
 <p>توجد هذه الحيلة في كل مكان؛ لكن اسمها يخص كل لغة. لذلك لم تكن ترجمة اللعبة كلمة بكلمة لتكفي. ففي كل بطاقة، نبحث عن التعبير الذي يستخدمه الناس فعلًا حين يشعرون بأن أحدًا يضللهم.</p>
 <h2>ابدأ هذا المساء</h2>
 <p>تتيح صفحة <a href=""https://www.argumentum.games/ar/T%C3%A9l%C3%A9chargements"">التنزيلات</a> اللعبة للطباعة على أوراق A4 عادية، في نسختين.</p>
@@ -4603,16 +4603,16 @@ B9492027-7B72-44CE-82C0-937C491B44EC|UrlKey,52,News,B9492027-7B72-44CE-82C0-937C
 <h2>خمس ألعاب بالبطاقات نفسها</h2>
 <p>تسمى هذه القاعدة الأولى <em>مدرسة الكاذبين</em>. ويمكن لعب أربع ألعاب أخرى بالمجموعة نفسها:</p>
 <ul>
-<li>تُلعب <em>بينغو خلط الحجج</em> أثناء مشاهدة مناظرة أو خطاب. يحصل كل شخص على بطاقات ويترقب اللحظة التي يجسد فيها شخص ما، على الشاشة أو المنصة، إحداها من دون أن يدري.</li>
-<li>تعكس <em>آخر متحدث لبق</em> الفكرة: على اللاعبين تقديم الحجج بالتناوب من دون الوقوع في حيلة يحمل الآخرون بطاقتها.</li>
-<li><em>طاحونة الكلام</em> سباق مع الزمن: ثلاث دقائق لتجسيد أكبر عدد ممكن من البطاقات.</li>
-<li><em>الثرثرة المزايدة</em> موجهة إلى محبي ألعاب الورق: فريقان، ومزايدات، وأوراق رابحة.</li>
+<li>تُلعب <em>بينغو الخلط البلاغي الحِجاجي</em> أثناء مشاهدة مناظرة أو خطاب. يحصل كل شخص على بطاقات ويترقب اللحظة التي يجسد فيها شخص ما، على الشاشة أو المنصة، إحداها من دون أن يدري.</li>
+<li>تعكس <em>آخر متكلم بارع</em> الفكرة: على اللاعبين تقديم الحجج بالتناوب من دون الوقوع في حيلة يحمل الآخرون بطاقتها.</li>
+<li><em>طاحونة الثرثرة</em> سباق مع الزمن: ثلاث دقائق لتجسيد أكبر عدد ممكن من البطاقات.</li>
+<li><em>الثرثرة المتعثرة</em> موجهة إلى محبي ألعاب الورق: فريقان، ومزايدات، وأوراق رابحة.</li>
 </ul>
 <p>تشرح صفحة <a href=""https://www.argumentum.games/ar/R%C3%A8gles"">القواعد</a> الألعاب الخمس بالتفصيل.</p>
 <h2>على الحائط، وعلى الشاشة، وفي الصف</h2>
 <p>يجمع ملصق واحد جميع الحجج المغلوطة في اللعبة على ورقة واحدة يمكن طباعتها بحجم كبير. وتتوفر كل بطاقة أيضًا في صورة مربعة، لاستخدامها في شريحة عرض أو درس أو رد على رسالة. كما تعرض <a href=""https://www.argumentum.games/fallacies_ar.html"">الخريطة الذهنية</a> للموقع الشجرة الكاملة التي تنحدر منها البطاقات: يمكن البحث فيها عن كلمة، ثم تتبع الروابط من مغالطة إلى أخرى.</p>
 <h2>نسخة تواصل التطور</h2>
-<p>لا تعني «2.0» أن العمل «انتهى». لقد روجعت الترجمات، لكن لم يراجعها جميعًا شخص يتحدث كل لغة منها بصفته ناطقًا أصليًا. هل تبدو إحدى البطاقات غير سليمة؟ هل خطر لكم تعبير أدق؟ <a href=""https://github.com/ArgumentumGames/Argumentum/issues"">أخبرونا</a>، بلغتكم، أو راسلونا باستخدام نموذج الاتصال في الموقع.</p>
+<p>لا تعني « 2.0 » أن العمل « انتهى ». لقد روجعت الترجمات، لكن لم يراجعها جميعًا شخص يتحدث كل لغة منها بصفته ناطقًا أصليًا. هل تبدو إحدى البطاقات غير سليمة؟ هل خطر لكم تعبير أدق؟ <a href=""https://github.com/ArgumentumGames/Argumentum/issues"">أخبرونا</a>، بلغتكم، أو راسلونا باستخدام نموذج الاتصال في الموقع.</p>
 <p>ستظهر التصحيحات في الإصدارات التالية، وستوفر صفحة التنزيلات دائمًا أحدث إصدار. ويجري أيضًا إعداد طبعة جديدة من اللعبة؛ وسنتحدث عنها هنا لاحقًا.</p>
 <hr />
 <p><em>المصادر: <a href=""https://github.com/ArgumentumGames/Argumentum/releases/tag/v2.0.0"">الإصدار 2.0.0</a> من Argumentum، المنشور في 23 ديسمبر 2026، مع قائمة ملفاته؛ وأسماء البطاقات في <a href=""https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Fallacies/Argumentum%20Fallacies%20-%20Taxonomy.csv"">تصنيف المغالطات</a>، ونصوص الألعاب الخمس في <a href=""https://github.com/ArgumentumGames/Argumentum/blob/v2.0.0/Cards/Rules/Argumentum%20Rules%20-%20Cards.csv"">بطاقات القواعد</a> لهذا الإصدار.</em></p>","<p><em>یک کارت واحد به هشت زبان بازی. تصویر و ترفند تغییر نمی‌کنند؛ اما نام چرا.</em></p>
@@ -4624,12 +4624,12 @@ B9492027-7B72-44CE-82C0-937C491B44EC|UrlKey,52,News,B9492027-7B72-44CE-82C0-937C
 <p>نسخهٔ سبک برای نخستین دور بازی کافی است: مجموعه‌ای منتخب از کارت‌های استدلال‌های مغالطه‌آمیز همراه با قانون و برگهٔ یادآوری، و مجموعه‌ای منتخب از سناریوها. نسخهٔ کامل همهٔ کارت‌های بازی را در بر دارد.</p>
 <p>قانون بازی در یک دقیقه توضیح داده می‌شود. یک بازیکن موقعیتی را می‌خواند. بازیکن دیگری در آن موقعیت از موضع خود دفاع می‌کند و ترفند نوشته‌شده روی کارتی را که پنهان نگه داشته است، در میان حرف‌هایش می‌گنجاند. دیگران باید حدس بزنند کدام ترفند بوده است. برای بازی کردن لازم نیست مغالطه‌ها را بشناسید: با فریب خوردن است که یاد می‌گیریم آن‌ها را تشخیص دهیم.</p>
 <h2>پنج بازی با کارت‌های یکسان</h2>
-<p>نام این قانون نخست <em>مدرسهٔ دروغ‌گوها</em> است. چهار بازی دیگر نیز با همین دستهٔ کارت انجام می‌شوند:</p>
+<p>نام این قانون نخست <em>مدرسهٔ دروغ‌پردازان</em> است. چهار بازی دیگر نیز با همین دستهٔ کارت انجام می‌شوند:</p>
 <ul>
-<li><em>بینگوی ترکیب استدلال‌ها</em> هنگام تماشای یک مناظره یا سخنرانی انجام می‌شود. هرکس کارت‌هایی می‌گیرد و منتظر لحظه‌ای می‌ماند که فردی روی صفحه یا پشت تریبون، بی‌آنکه بداند، نمونه‌ای از آن‌ها را نشان دهد.</li>
-<li><em>آخرین خوش‌سخن</em> برعکس عمل می‌کند: بازیکنان باید به نوبت استدلال کنند، بی‌آنکه در دام ترفندی بیفتند که دیگران کارت آن را در دست دارند.</li>
-<li><em>آسیاب حرف‌بافی</em> مسابقه‌ای با زمان است: سه دقیقه فرصت دارید تا بیشترین تعداد کارت ممکن را به نمایش بگذارید.</li>
-<li><em>گپِ مزایده‌ای</em> برای علاقه‌مندان به بازی‌های ورق است: دو تیم، مزایده و خال حکم.</li>
+<li><em>بینگوی میکسولوژی استدلالی</em> هنگام تماشای یک مناظره یا سخنرانی انجام می‌شود. هرکس کارت‌هایی می‌گیرد و منتظر لحظه‌ای می‌ماند که فردی روی صفحه یا پشت تریبون، بی‌آنکه بداند، نمونه‌ای از آن‌ها را نشان دهد.</li>
+<li><em>آخرین چرب‌زبان</em> برعکس عمل می‌کند: بازیکنان باید به نوبت استدلال کنند، بی‌آنکه در دام ترفندی بیفتند که دیگران کارت آن را در دست دارند.</li>
+<li><em>آسیابِ چرب‌زبانی</em> مسابقه‌ای با زمان است: سه دقیقه فرصت دارید تا بیشترین تعداد کارت ممکن را به نمایش بگذارید.</li>
+<li><em>زبان‌بازیِ گره‌خورده</em> برای علاقه‌مندان به بازی‌های ورق است: دو تیم، مزایده و خال حکم.</li>
 </ul>
 <p>صفحهٔ <a href=""https://www.argumentum.games/fa/R%C3%A8gles"">قوانین</a> جزئیات هر پنج بازی را توضیح می‌دهد.</p>
 <h2>روی دیوار، روی صفحه، در کلاس</h2>
@@ -4647,12 +4647,12 @@ B9492027-7B72-44CE-82C0-937C491B44EC|UrlKey,52,News,B9492027-7B72-44CE-82C0-937C
 <p>精简版足以进行第一局游戏：其中精选了一组谬误论证卡牌，并附有规则和速查表，另有一组精选情景卡牌。完整版则包含游戏的全部卡牌。</p>
 <p>一分钟就能讲清规则。一名玩家读出一个情景。另一名玩家为自己的立场辩护，并在发言中悄悄使用一张藏起来的卡牌上所写的诡计。其他人必须猜出是哪一种。不需要事先了解逻辑谬误也能玩：正是在上当的过程中，我们学会了识别它们。</p>
 <h2>同一套卡牌，五种游戏</h2>
-<p>第一种玩法叫作<em>骗子学校</em>。同一副卡牌还可以玩另外四种游戏：</p>
+<p>第一种玩法叫作<em>说谎者学校</em>。同一副卡牌还可以玩另外四种游戏：</p>
 <ul>
-<li><em>论证调酒宾果</em>适合在观看辩论或演讲时玩。每个人都会拿到一些卡牌，等待屏幕上或讲台上的某个人无意间演示出其中的手法。</li>
-<li><em>最后的巧舌者</em>则反其道而行之：玩家必须轮流展开论证，同时避开其他人手中卡牌上的诡计。</li>
+<li><em>论证调配宾果</em>适合在观看辩论或演讲时玩。每个人都会拿到一些卡牌，等待屏幕上或讲台上的某个人无意间演示出其中的手法。</li>
+<li><em>最后的能言善辩者</em>则反其道而行之：玩家必须轮流展开论证，同时避开其他人手中卡牌上的诡计。</li>
 <li><em>花言巧语磨坊</em>是一场与时间赛跑的游戏：玩家要在三分钟内演示尽可能多的卡牌。</li>
-<li><em>加倍闲聊</em>面向纸牌玩家：两支队伍、叫牌和王牌。</li>
+<li><em>卡壳胡侃</em>面向纸牌玩家：两支队伍、叫牌和王牌。</li>
 </ul>
 <p><a href=""https://www.argumentum.games/zh/R%C3%A8gles"">规则</a>页面详细介绍了这五种游戏。</p>
 <h2>挂在墙上、显示在屏幕上、用于课堂中</h2>
