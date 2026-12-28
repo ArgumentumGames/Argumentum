@@ -881,6 +881,26 @@ def main():
             (validate(art9_fr, art9_ar, "ar"), False, "the measured art. 9 shape must pass"),
             (validate(art9_fr, art9_ar.replace("/ar/", "/fr/"), "ar"),
              True, "the fr segment in an ar cell must fail"),
+            # The bounds ai-01 asked to be PROVED (relecture of #2763, 27/12
+            # 20:39Z, c.8129957234). The two controls above — "another host
+            # keeps its path byte-for-byte" and "a page name on another host" —
+            # start from a source on the site's host and a target elsewhere: the
+            # refusal comes from the HOST difference, not from the bound. So
+            # replacing the site's host by any host, or dropping the end of the
+            # address, left the self-test green (ai-01 measured both). Here the
+            # source AND the target are on the same foreign host: only the bound
+            # itself can refuse them.
+            (validate('<a href="https://exemple.org/x">t</a>',
+                      '<a href="https://exemple.org/ru/x">т</a>', "ru"),
+             True, "a language segment on a foreign host must fail"),
+            (validate('<a href="https://exemple.org/a_fr.html">t</a>',
+                      '<a href="https://exemple.org/a_ru.html">т</a>', "ru"),
+             True, "a language page name on a foreign host must fail"),
+            # And the address must END after `.html`: `fallacies_ru.htmlx` is
+            # another file, not the language page.
+            (validate('<a href="/fallacies_fr.htmlx">t</a>',
+                      '<a href="/fallacies_ru.htmlx">т</a>', "ru"),
+             True, "the address must end after .html"),
         ]
         for problems, want_problems, why in controls:
             assert bool(problems) == want_problems, f"{why}: {problems}"
@@ -1652,8 +1672,9 @@ def main():
               + (f"; notes: {notes}" if notes else ""))
         print(f"self-test OK: round-trip content-identical (LF tree and CRLF checkout, "
               f"in-cell CRLF preserved), {len(rows)} rows, {len(todo)} to translate, "
-              f"{stats.get('demo', 0)} demo rows excluded; URL rule accepts the own prefix and "
-              f"rejects a foreign one; DEMO anchored on 14 inverse controls, 3 of them HTML "
+              f"{stats.get('demo', 0)} demo rows excluded; URL rule on {len(controls)} controls: "
+              f"accepts the own prefix, rejects a foreign one, holds the site's host and the "
+              f"end of the address; DEMO anchored on 14 inverse controls, 3 of them HTML "
               f"attribute names, the real newsletter form kept; Text admitted and "
               f"the demo legal page excluded on the real select; the 4 accounting "
               f"classes partition 6 fabricated answers; output-limit key per priced model "
