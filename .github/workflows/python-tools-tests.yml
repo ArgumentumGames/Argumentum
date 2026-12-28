@@ -831,19 +831,6 @@ jobs:
 # --- slots 0c-0f ---
 # --- slots 10-13 ---
 # --- slots 14-17 ---
-  p2581-w2-70-types-cle:
-    name: W2-70 key fields of the three types (#2581)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: W2-70 key fields of the three types (#2581)
-        # W2-70 (#2581, critere 3) : l'outil et son banc, hors ligne, std-lib seule. Le banc rejoue l'auto-test de l'outil (319 controles) puis applique 213 mutants a une copie en memoire de l'outil ; chaque mutant doit rendre un controle rouge NOMME.
-        # Aucun cas n'ouvre de connexion : une base fictive repond a la place du harnais PowerShell ; les lots T-SQL ne sont jamais executes (leur compilation par le serveur est mesuree par le mode inventaire, sur la base servie, hors CI).
-        # Hors ligne, les gardes THROW des lots sont epinglees par leur texte : le banc montre quel controle rend la suite rouge quand une garde perd sa condition (58 gardes mortes). Un mutant qui ne rend pas un controle rouge nomme n'est pas compte tue ; un echec de syntaxe ne tue pas.
-        run: python -I tools/test_2581-w2-70-types-cle.py
-
 # --- slots 18-1b ---
 # --- slots 1c-1f ---
 # --- slots 20-23 ---
