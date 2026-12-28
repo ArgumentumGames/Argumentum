@@ -49,7 +49,7 @@ python tools/2438-w289-pose-liste.py check    --liste tools/2438-w289-lot-42.txt
 
 `verifier` : 2 fichiers, cibles = blobs de `ffdae7a8` aux chemins nommés, `origin/master` porte les mêmes blobs, **exit 0**. `check` : les deux fichiers servis sont `SERVI` avec la bonne empreinte, HTTP 200 avec les mêmes octets, droits lisibles, **0 écart**, `LOT : POSABLE 2/2 (+9215 o)`. (+9 215 o = 16 601 + (−7 386), le total des deux écarts de taille — DÉRIVÉ.)
 
-**sha256 de la liste** (octets LF, celui du blob git) : `ee57d8e4e2514588bd24e2cfc32d37f610eb0d973f7a7452f9140e54ee0eb1cb` — c'est la valeur qu'un feu vert nommé doit nommer.
+**sha256 de la liste** (octets LF, celui du blob git) : `02049c01d4bd4a6c2e8ececcd1878eba1f6874f402fcf77cebaaff14682d8e1c` — c'est la valeur qu'un feu vert nommé doit nommer.
 
 ## Ce que la pose changerait : IRI et axiomes (mesuré)
 
