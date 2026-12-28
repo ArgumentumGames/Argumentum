@@ -228,17 +228,22 @@ def trouver_bash():
     raise Anomalie("bash introuvable : les essais n'ont pas ete joues")
 
 
+def ecrire_lf(chemin, contenu):
+    """Ecrit un fichier en LF explicite : sous Windows, `write_text` translating les fins
+    de ligne en CRLF, et bash ne lit pas un script CRLF."""
+    with open(str(chemin), "w", encoding="utf-8", newline="\n") as f:
+        f.write(contenu)
+
+
 def rejouer(bash, script, nom_banc, contenu, present):
     """Rejoue le script du bloc dans un repertoire a part ; rend (code, sortie)."""
     with tempfile.TemporaryDirectory(prefix="p24-178-") as brut:
         racine = Path(brut)
         (racine / "tools").mkdir(parents=True, exist_ok=True)
         if present:
-            (racine / "tools" / nom_banc).write_text(
-                contenu, encoding="utf-8", newline="\n"
-            )
+            ecrire_lf(racine / "tools" / nom_banc, contenu)
         fichier = racine / "bloc.sh"
-        fichier.write_text(script, encoding="utf-8", newline="\n")
+        ecrire_lf(fichier, script)
         proc = subprocess.run(
             [bash, "bloc.sh"],
             cwd=str(racine),
