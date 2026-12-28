@@ -1298,13 +1298,13 @@ jobs:
         run: python -I tools/test_2652-reponse-due.py
 
   p24-188-noms-jeux-garde:
-    name: Jeux du site : garde des noms (#2471, P24-188)
+    name: "Jeux du site : garde des noms (#2471, P24-188)"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Jeux du site : garde des noms (#2471, P24-188)
+      - name: "Jeux du site : garde des noms (#2471, P24-188)"
         # Condition d'execution : std-lib seule, OFFLINE, aucun artefact, aucune base -- le registre EAV et les cartes de regles sont lus dans le checkout, en lecture seule.
         # P24-188 (#2471, #135), 2026-12-28 : deux regles. 1) le Title de chacun des cinq jeux (app 60, Game Rule) est le titre de sa carte, dans les 8 langues (40 paires) ; 2) chaque article (News) cite chaque jeu sous le Title de sa langue, autant de fois que le fr (2 rangees concernees, 48 citations comptees). Rouge sur le registre d'avant le grain : 35 ecarts (28 dans l'article 9, 7 dans l'article 5).
         # Auto-test : 29 controles sur des donnees synthetiques (nom fautif, nom repete, jeu cite hors du fr, cellule vide, Title fautif, site et article qui changent ensemble, regles neutralisees, formes admises -- entites, casse, balise dans le nom, NFD, marques arabes --, instrument sans verdict), le dernier sur le registre et les cartes du depot. 17 mutants SOURCE joues le 2026-12-28, 0 survivant (fiche docs/dnn-localization/2471-p24-188-noms-jeux-cartes-2026-12-28.md).
