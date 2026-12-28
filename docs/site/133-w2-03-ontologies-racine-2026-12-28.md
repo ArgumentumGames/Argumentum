@@ -31,14 +31,16 @@ Cible de la liste `tools/2438-w289-lot-42.txt` :
 
 ## L'essai à blanc (lecture seule)
 
+```bash
+python tools/2438-w289-pose-liste.py verifier --liste tools/2438-w289-lot-42.txt --depot <depot> --commit ffdae7a8260df6a09088f4a0515af78b07318eb6
+python tools/2438-w289-pose-liste.py check    --liste tools/2438-w289-lot-42.txt --depot <depot> --servi <racine de l arbre servi> --commit ffdae7a8260df6a09088f4a0515af78b07318eb6
 ```
-python tools/2438-w289-pose-liste.py verifier --liste tools/2438-w289-lot-42.txt --depot C:/dev/Argumentum --commit ffdae7a8260df6a09088f4a0515af78b07318eb6
-python tools/2438-w289-pose-liste.py check    --liste tools/2438-w289-lot-42.txt --depot C:/dev/Argumentum --servi C:/Production/Argumentum/staging-1041/DNNPlatform --commit ffdae7a8260df6a09088f4a0515af78b07318eb6
-```
+
+(Le `check` lance un Windows PowerShell 5.1 pour lire les droits : lancé depuis un PowerShell 7, il faut réduire `PSModulePath` aux chemins de modules de 5.1, sinon `Get-Acl` ne se charge pas et l'outil rend `ECART (droits illisibles (icacls ou SDDL))` — rien n'est écrit.)
 
 `verifier` : 2 fichiers, cibles = blobs de `ffdae7a8` aux chemins nommés, `origin/master` porte les mêmes blobs, **exit 0**. `check` : les deux fichiers servis sont `SERVI` avec la bonne empreinte, HTTP 200 avec les mêmes octets, droits lisibles, **0 écart**, `LOT : POSABLE 2/2 (+9215 o)`. (+9 215 o = 16 601 + (−7 386), le total des deux écarts de taille — DÉRIVÉ.)
 
-**sha256 de la liste** (octets LF, celui du blob git) : `749ebe2225945684e2ef1e366303bbce235af45bfaa39a6c654e3482c4658be3` — c'est la valeur qu'un feu vert nommé doit nommer.
+**sha256 de la liste** (octets LF, celui du blob git) : `ee57d8e4e2514588bd24e2cfc32d37f610eb0d973f7a7452f9140e54ee0eb1cb` — c'est la valeur qu'un feu vert nommé doit nommer.
 
 ## L'arbitrage à nommer (mesuré, pas supposé)
 

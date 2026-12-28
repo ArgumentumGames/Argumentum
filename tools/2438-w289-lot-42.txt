@@ -8,8 +8,8 @@
 #   ce sont les fichiers d'avant la regeneration, qui declarent versionInfo 1.0.0.
 # Attention : `docs/ontology/argumentum.owl` sur origin/master n'est PLUS le blob du tag (4 commits
 #   l'ont change apres le tag : #2718, #2737, #2748, #2636 - 972 lignes divergentes sur les sophismes,
-#   484 sur les vertus). Ces octets-la sont la pourtrait du 23/12 et porteraient encore le label
-#   « 2.0.0 » pour un document different : c'est l'arbitrage d'ai-01, mesure et signalee sur #133.
+#   484 sur les vertus). Ces octets-la porteraient encore le label « 2.0.0 » pour un document
+#   different de celui qui a ete publie : c'est l'arbitrage d'ai-01, mesure et signale sur #133.
 #   Empreintes de l'autre choix (au cas ou) : 53fcae78c50dc27594c17de14267f19c1ad51ba3d38e34835b5ff6e24849cf1f
 #   (docs/ontology/argumentum.owl, 6 010 980 o) et 657e0356ce7aa7eb8df54ae1ce893efa4f502d5ba3f58a6380dccda0d75ae34f
 #   (docs/ontology/argumentum_virtues.owl, 1 087 688 o).
