@@ -69,6 +69,7 @@ of the tables above stay where they are.
 | `00-03` | <!-- slots 00-03 --> | | | |
 | `04-07` | <!-- slots 04-07 --> | | | |
 | `08-0b` | <!-- slots 08-0b --> | | | |
+| `0e` | [`133-w2-03-ontologies-racine-2026-12-28.md`](133-w2-03-ontologies-racine-2026-12-28.md) | 2026-12-28 | `current` | W2-03 (#133) : les deux ontologies a la racine du site servent encore la version 1.0.0 (mesure disque + HTTP) ; essai a blanc de la liste tools/2438-w289-lot-42.txt (cible = octets figes de la release v2.0.0) : verifier et check verts, LOT POSABLE 2/2 (+9215 o), 0 ecart ; sha256 de la liste a nommer par le feu vert ; arbitrage signale (master a bouge apres le tag) ; aucune pose |
 | `0c-0f` | <!-- slots 0c-0f --> | | | |
 | `10-13` | <!-- slots 10-13 --> | | | |
 | `14-17` | <!-- slots 14-17 --> | | | |
