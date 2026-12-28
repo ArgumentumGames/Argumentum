@@ -50,6 +50,10 @@ namespace Argumentum.AssetConverter.Tests
 		/// <summary>Config Scenarii seule (Fallacies/Virtues désactivées), export temporaire.</summary>
 		private static Dnn2sxcConfig NewConfig(string exportPath)
 		{
+			// La config PRODUCTION est reprise telle quelle (vocabulaire du type, relations,
+			// clé) : un test qui recopierait ses propres expressions testerait autre chose que
+			// l'artefact committé.
+			var production = new Dnn2sxcConfig().Scenarii;
 			return new Dnn2sxcConfig
 			{
 				Fallacies = new Dnn2sxcTaxonomyExportConfig(), // désactivée : CsvPath vide
@@ -57,13 +61,18 @@ namespace Argumentum.AssetConverter.Tests
 				Rules = new Dnn2sxcTaxonomyExportConfig(),     // désactivée : CsvPath vide (PR 4)
 				Scenarii = new Dnn2sxcTaxonomyExportConfig
 				{
-					EntityTypeName = "Scenario",
-					RootName = "Scenarii",
-					ContextKey = "scenario",
+					EntityTypeName = production.EntityTypeName,
+					RootName = production.RootName,
+					ContextKey = production.ContextKey,
 					CsvPath = CsvPath,
 					ImportPath = "", // pas de fixture d'époque — bootstrap de racine
 					ExportPath = exportPath,
-					Cultures = new Dnn2sxcConfig().Scenarii.Cultures,
+					KeyFieldName = production.KeyFieldName,
+					KeyExpression = production.KeyExpression,
+					FieldNames = production.FieldNames,
+					RootFieldName = production.RootFieldName,
+					Relations = production.Relations,
+					Cultures = production.Cultures,
 				},
 			};
 		}
@@ -134,10 +143,12 @@ namespace Argumentum.AssetConverter.Tests
 		}
 
 		[Fact]
-		public void Hierarchy_Parents_All_Resolve_Inside_The_Export()
+		public void Hierarchy_Relations_All_Resolve_Inside_The_Export()
 		{
-			// LA garde du choix de synthèse : sans les rangées de groupe, « 1.1.1 » chercherait
-			// son parent « 1.1 » inexistant et le moteur lèverait KeyNotFoundException.
+			// LA garde du choix de synthèse, sous le nouveau vocabulaire : le type `Scenario` de
+			// 2021 ne déclare pas `Parent` — la hiérarchie passe par les deux relations qu'il
+			// déclare, `Category` et `Subcategory`. Sans les rangées de groupe, « 1.1.1 » ne
+			// trouverait pas sa catégorie « 1 » et le moteur lèverait.
 			var exportPath = TempExportPath();
 			try
 			{
@@ -147,12 +158,12 @@ namespace Argumentum.AssetConverter.Tests
 				var guids = entities.Select(e => Val(e, "Guid")).ToHashSet();
 
 				var unresolved = entities
-					.Select(e => Val(e, "Parent"))
+					.SelectMany(e => new[] { Val(e, "Category"), Val(e, "Subcategory") })
 					.Where(p => !string.IsNullOrEmpty(p) && !guids.Contains(p))
 					.ToList();
 
 				unresolved.Should().BeEmpty(
-					"un Parent qui ne pointe aucun Guid de l'export casse l'arbre à l'import 2sxc — {0} non résolu(s)",
+					"une relation qui ne pointe aucun Guid de l'export casse l'arbre à l'import 2sxc — {0} non résolu(s)",
 					string.Join(", ", unresolved.Take(3)));
 			}
 			finally
@@ -191,16 +202,17 @@ namespace Argumentum.AssetConverter.Tests
 
 				var entities = ExportEntities(XDocument.Load(exportPath));
 				var masterRoots = entities.Where(e => Val(e, "Language") == MasterCulture
-					&& string.IsNullOrEmpty(Val(e, "Parent"))).ToList();
+					&& string.IsNullOrEmpty(Val(e, "Category"))
+					&& string.IsNullOrEmpty(Val(e, "Subcategory"))).ToList();
 				masterRoots.Should().HaveCount(1, "une seule racine, nommée par config (le CSV Scenarii n'a pas de rangée 0)");
-				Val(masterRoots[0], "Name").Should().Be(new Dnn2sxcConfig().Scenarii.RootName);
+				Val(masterRoots[0], "Title").Should().Be(new Dnn2sxcConfig().Scenarii.RootName);
 
 				// Témoins verbatim du corpus (mesurés avant la PR) : la catégorie 1 « histoire » et
 				// la première feuille « La mère de César et Cléopâtre ».
 				var fr = entities.Where(e => Val(e, "Language") == "fr-FR").ToList();
-				fr.Should().Contain(e => Val(e, "Name") == "histoire",
+				fr.Should().Contain(e => Val(e, "Title") == "histoire",
 					"la catégorie de niveau 1 porte le nom français de la colonne catégorie");
-				fr.Should().Contain(e => Val(e, "Name") == "La mère de César et Cléopâtre",
+				fr.Should().Contain(e => Val(e, "Title") == "La mère de César et Cléopâtre",
 					"témoin feuille verbatim du corpus");
 			}
 			finally
@@ -210,7 +222,7 @@ namespace Argumentum.AssetConverter.Tests
 		}
 
 		[Fact]
-		public void Every_Entity_Of_Every_Culture_Carries_A_Localized_Name()
+		public void Every_Entity_Of_Every_Culture_Carries_A_Localized_Title()
 		{
 			var exportPath = TempExportPath();
 			try
@@ -219,8 +231,8 @@ namespace Argumentum.AssetConverter.Tests
 
 				var entities = ExportEntities(XDocument.Load(exportPath));
 
-				entities.Where(e => string.IsNullOrEmpty(Val(e, "Name")))
-					.Should().BeEmpty("chaque entité, chaque culture, porte son Name localisé");
+				entities.Where(e => string.IsNullOrEmpty(Val(e, "Title")))
+					.Should().BeEmpty("chaque entité, chaque culture, porte son Title localisé");
 			}
 			finally
 			{
@@ -229,6 +241,159 @@ namespace Argumentum.AssetConverter.Tests
 		}
 
 		private const string NilGuid = "00000000-0000-0000-0000-000000000000";
+
+		/// <summary>
+		/// Les attributs que le type <c>Scenario</c> de 2021 déclare, mesurés sur la base servie
+		/// le 28/12/2026 par web2 (<c>tools/2581-w2-70-types-cle.py</c>, modèle
+		/// <c>CHAMPS_SCENARIO</c>) : <c>Title</c> (l'attribut titre), <c>Category</c> et
+		/// <c>Subcategory</c> (relations <c>Entity</c>), <c>Original</c> (relation), <c>Smooth
+		/// talker</c>, <c>Drawer</c>, <c>Context</c>, <c>Issue</c>, <c>Suggestion</c>. L'importeur
+		/// parcourt les attributs <b>du type</b> et cherche chacun dans le bloc : un élément d'un
+		/// autre nom n'est jamais lu — ni erreur, ni ligne de journal.
+		/// </summary>
+		private static readonly string[] AttributsDuType2021 =
+		{
+			"Title", "Category", "Subcategory", "Original", "Smooth talker", "Drawer",
+			"Context", "Issue", "Suggestion",
+		};
+
+		[Fact]
+		public void The_Export_Speaks_The_Vocabulary_Of_The_Type_Of_2021()
+		{
+			var exportPath = TempExportPath();
+			try
+			{
+				NewConfig(exportPath).Apply();
+
+				var entities = ExportEntities(XDocument.Load(exportPath));
+				var elements = entities
+					.SelectMany(e => e.Elements().Select(c => c.Name.LocalName))
+					.Where(n => n != "Guid" && n != "Language")
+					.ToHashSet(StringComparer.Ordinal);
+
+				elements.Should().NotContain(new[] { "Name", "Description", "Example", "Parent" },
+					"le type `Scenario` de 2021 ne déclare ni `Name`, ni `Description`, ni `Example`, ni "
+					+ "`Parent` : l'importeur les perdrait sans un message");
+
+				// Le seul écart qui reste est le NOM de l'attribut « Smooth talker » : un nom
+				// d'élément XML ne peut pas porter d'espace. Le fichier porte donc `SmoothTalker`,
+				// et le type devra déclarer ce nom (une pose, geste de web2) pour que la colonne
+				// arrive au site.
+				var absentsDuType = elements
+					.Except(AttributsDuType2021.Concat(new[] { "ScenarioGuid" }))
+					.OrderBy(n => n, StringComparer.Ordinal)
+					.ToList();
+				absentsDuType.Should().BeEquivalentTo(new[] { "SmoothTalker" },
+					"un seul écart, celui du nom de l'attribut « Smooth talker » (#2581, P24-191)");
+
+				var absentsDeLExport = AttributsDuType2021
+					.Except(elements)
+					.OrderBy(n => n, StringComparer.Ordinal)
+					.ToList();
+				absentsDeLExport.Should().BeEquivalentTo(new[] { "Original", "Smooth talker" },
+					"`Original` n'a pas de source au CSV ; `Smooth talker` est l'attribut dont le nom "
+					+ "ne peut pas être porté par un élément XML");
+			}
+			finally
+			{
+				File.Delete(exportPath);
+			}
+		}
+
+		[Fact]
+		public void Every_Leaf_Carries_Its_Suggestion_Its_Smooth_Talker_And_Its_Drawer_In_The_Eight_Cultures()
+		{
+			// Mesuré sur le CSV : les six colonnes projetées sont remplies sur les 167 rangées,
+			// dans les huit langues. Avant #2581 (P24-191) le fichier n'en portait que trois, et la
+			// suggestion n'y était pas du tout (0 suggestion sur 167).
+			var exportPath = TempExportPath();
+			try
+			{
+				NewConfig(exportPath).Apply();
+
+				var entities = ExportEntities(XDocument.Load(exportPath));
+				var cultures = new[] { "en-US", "fr-FR", "ru-RU", "pt-BR", "es-ES", "ar-SA", "fa-IR", "zh-CN" };
+
+				foreach (var culture in cultures)
+				{
+					var leaves = entities
+						.Where(e => Val(e, "Language") == culture && !string.IsNullOrEmpty(Val(e, "ScenarioGuid")))
+						.ToList();
+					leaves.Should().HaveCount(167, $"{culture} : 167 feuilles");
+					foreach (var field in new[] { "Title", "Context", "Issue", "Suggestion", "SmoothTalker", "Drawer" })
+					{
+						leaves.Where(e => string.IsNullOrEmpty(Val(e, field)))
+							.Should().BeEmpty($"{culture} : chaque feuille porte {field}");
+					}
+				}
+			}
+			finally
+			{
+				File.Delete(exportPath);
+			}
+		}
+
+		[Fact]
+		public void Every_Leaf_Points_To_Its_Category_And_Its_Subcategory()
+		{
+			// Les relations portent le GUID de l'entité visée : la catégorie (chemin « 1 ») et le
+			// groupe (« 1.1 »). Une feuille qui pointe un autre nœud romprait l'arborescence du
+			// site — et rien ne le dirait à l'import.
+			//
+			// Le libellé du nœud est celui de la PREMIÈRE rangée de son groupe (choix de synthèse
+			// documenté) : deux nœuds du corpus portent deux libellés pour leurs rangées — la
+			// famille « 4 » (vie personnelle / vie professionnelle) et le groupe « 7.2 » (famille
+			// et enfance / voisins et amis), mesuré sur le CSV. L'assertion porte donc sur
+			// l'ENSEMBLE des libellés du nœud, pas sur celui de la rangée : c'est le chemin qui
+			// fait la hiérarchie.
+			var exportPath = TempExportPath();
+			try
+			{
+				NewConfig(exportPath).Apply();
+
+				var entities = ExportEntities(XDocument.Load(exportPath));
+				var master = entities.Where(e => Val(e, "Language") == MasterCulture).ToList();
+				var titleByGuid = master
+					.Where(e => !string.IsNullOrEmpty(Val(e, "Guid")))
+					.ToDictionary(e => Val(e, "Guid"), e => Val(e, "Title"), StringComparer.Ordinal);
+
+				var csv = new HarvestCardIdsCsv(CsvPath);
+				var paths = csv.LoadColumn("path");
+				var guids = csv.LoadColumn("guid");
+				var categories = csv.LoadColumn("category");
+				var subcategories = csv.LoadColumn("subcategory");
+
+				var labelsByFamily = paths
+					.Select((path, index) => (family: path.Split('.')[0], label: categories[index]))
+					.GroupBy(x => x.family)
+					.ToDictionary(g => g.Key, g => g.Select(x => x.label).ToHashSet(StringComparer.Ordinal));
+				var labelsByGroup = paths
+					.Select((path, index) => (group: path.Substring(0, path.LastIndexOf('.')), label: subcategories[index]))
+					.GroupBy(x => x.group)
+					.ToDictionary(g => g.Key, g => g.Select(x => x.label).ToHashSet(StringComparer.Ordinal));
+
+				for (var i = 0; i < paths.Count; i++)
+				{
+					var leaf = master.Single(e => Val(e, "ScenarioGuid") == guids[i]);
+					var family = paths[i].Split('.')[0];
+					var group = paths[i].Substring(0, paths[i].LastIndexOf('.'));
+
+					titleByGuid.Should().ContainKey(Val(leaf, "Category"),
+						$"{paths[i]} : la relation Category vise une entité absente de l'export");
+					labelsByFamily[family].Should().Contain(titleByGuid[Val(leaf, "Category")],
+						$"{paths[i]} : la relation Category vise le nœud de la famille « {family} »");
+
+					titleByGuid.Should().ContainKey(Val(leaf, "Subcategory"),
+						$"{paths[i]} : la relation Subcategory vise une entité absente de l'export");
+					labelsByGroup[group].Should().Contain(titleByGuid[Val(leaf, "Subcategory")],
+						$"{paths[i]} : la relation Subcategory vise le nœud du groupe « {group} »");
+				}
+			}
+			finally
+			{
+				File.Delete(exportPath);
+			}
+		}
 
 		/// <summary>
 		/// Empreinte SHA-256 de la table ENTIÈRE <c>path;guid</c> du CSV des scénarios : les 167 lignes

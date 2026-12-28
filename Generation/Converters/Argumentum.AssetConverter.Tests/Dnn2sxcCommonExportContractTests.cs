@@ -40,6 +40,48 @@ namespace Argumentum.AssetConverter.Tests
 			"Generation", "Converters", "Argumentum.AssetConverter");
 
 		/// <summary>
+		/// La config d'une taxonomie, telle que la déclare le code (code = vérité).
+		/// </summary>
+		internal static Dnn2sxcTaxonomyExportConfig ConfigOf(string taxonomy)
+		{
+			var property = typeof(Dnn2sxcConfig).GetProperty(taxonomy)
+				?? throw new InvalidOperationException($"taxonomie inconnue : {taxonomy}");
+			return (Dnn2sxcTaxonomyExportConfig)property.GetValue(new Dnn2sxcConfig())!;
+		}
+
+		/// <summary>
+		/// L'élément qui porte le titre d'une entité : <c>Name</c> pour le dialecte historique,
+		/// l'attribut titre du vocabulaire déclaré (<c>Title</c> pour le type <c>Scenario</c> de
+		/// 2021) sinon (#2581, P24-191).
+		/// </summary>
+		internal static string TitleElement(Dnn2sxcTaxonomyExportConfig taxonomyConfig)
+		{
+			if (taxonomyConfig.FieldNames == null || taxonomyConfig.FieldNames.Count == 0)
+			{
+				return "Name";
+			}
+
+			return string.IsNullOrEmpty(taxonomyConfig.RootFieldName) ? "Title" : taxonomyConfig.RootFieldName;
+		}
+
+		/// <summary>
+		/// Les éléments qui portent un lien de hiérarchie : <c>Parent</c> (dialecte historique) et
+		/// les relations que la taxonomie déclare (<c>Category</c>, <c>Subcategory</c> pour le type
+		/// <c>Scenario</c> de 2021) — le type qui ne déclare pas <c>Parent</c> le perdrait sans un
+		/// mot à l'import (#2581, P24-191).
+		/// </summary>
+		internal static IReadOnlyList<string> HierarchyElements(Dnn2sxcTaxonomyExportConfig taxonomyConfig)
+		{
+			var elements = new List<string> { "Parent" };
+			foreach (var relation in taxonomyConfig.Relations ?? new List<Dnn2sxcRelationConfig>())
+			{
+				elements.Add(relation.ElementName);
+			}
+
+			return elements;
+		}
+
+		/// <summary>
 		/// Résout un chemin déclaré dans <see cref="Dnn2sxcConfig"/>, qui est <b>relatif au bin du
 		/// convertisseur</b>. La suite de tests a un autre répertoire courant (son propre bin), où le
 		/// même nombre de « .. » ne désigne pas le même dossier : le fixture 2021 n'était donc pas
@@ -280,7 +322,7 @@ namespace Argumentum.AssetConverter.Tests
 		/// </summary>
 		internal static List<string> EntitiesWhoseNamesAreNotInTheRowOfTheirKey(
 			IEnumerable<XElement> entities, IReadOnlyList<string[]> rows, string keyElement, string keyColumn,
-			IReadOnlyList<string> nameLanguages)
+			IReadOnlyList<string> nameLanguages, string nameElement = "Name")
 		{
 			if (rows.Count == 0)
 			{
@@ -318,7 +360,7 @@ namespace Argumentum.AssetConverter.Tests
 					continue;
 				}
 				var names = entity.Where(e => nameLanguages.Contains(Val(e, "Language")))
-					.Select(e => NormalizeCell(Val(e, "Name")))
+					.Select(e => NormalizeCell(Val(e, nameElement)))
 					.Where(name => name.Length > 0)
 					.ToList();
 				if (names.Count > 0 && !rowsOfKey.Any(cells => names.All(cells.Contains)))
@@ -868,11 +910,12 @@ namespace Argumentum.AssetConverter.Tests
 		public void Exactly_One_Root_Per_Culture(string taxonomy)
 		{
 			var entities = TaxonomyProbe.Entities(_exports.Export(taxonomy));
+			var hierarchy = TaxonomyProbe.HierarchyElements(TaxonomyProbe.ConfigOf(taxonomy));
 
 			foreach (var culture in entities.GroupBy(e => TaxonomyProbe.Val(e, "Language")))
 			{
 				var roots = culture
-					.Where(e => string.IsNullOrEmpty(TaxonomyProbe.Val(e, "Parent")))
+					.Where(e => hierarchy.All(h => string.IsNullOrEmpty(TaxonomyProbe.Val(e, h))))
 					.ToList();
 
 				roots.Should().HaveCount(1,
@@ -886,9 +929,10 @@ namespace Argumentum.AssetConverter.Tests
 		{
 			var entities = TaxonomyProbe.Entities(_exports.Export(taxonomy));
 			var guids = entities.Select(e => TaxonomyProbe.Val(e, "Guid")).ToHashSet();
+			var hierarchy = TaxonomyProbe.HierarchyElements(TaxonomyProbe.ConfigOf(taxonomy));
 
 			var unresolved = entities
-				.Select(e => TaxonomyProbe.Val(e, "Parent"))
+				.SelectMany(e => hierarchy.Select(h => TaxonomyProbe.Val(e, h)))
 				.Where(parent => !string.IsNullOrEmpty(parent) && !guids.Contains(parent))
 				.ToList();
 
@@ -909,9 +953,10 @@ namespace Argumentum.AssetConverter.Tests
 			// Et un double échappement HTML se rend « &#233; » au lieu de « é ».
 			var placeholders = PlaceholderLiterals;
 			var entities = TaxonomyProbe.Entities(_exports.Export(taxonomy));
+			var titleElement = TaxonomyProbe.TitleElement(TaxonomyProbe.ConfigOf(taxonomy));
 
-			entities.Where(e => string.IsNullOrEmpty(TaxonomyProbe.Val(e, "Name")))
-				.Should().BeEmpty("chaque entité, chaque culture, porte son Name");
+			entities.Where(e => string.IsNullOrEmpty(TaxonomyProbe.Val(e, titleElement)))
+				.Should().BeEmpty($"chaque entité, chaque culture, porte son {titleElement}");
 
 			// Portée = TOUS les champs texte sauf les identifiants, énumérés depuis l'export lui-même.
 			// La version initiale ne scannait que Name/Description/Example — les trois champs que la
@@ -1047,7 +1092,10 @@ namespace Argumentum.AssetConverter.Tests
 			keyless.Should().HaveCount(withoutARow.Count,
 				"seuls les nœuds de {0} que le CSV ne porte pas sortent sans {1} — ex. {2}",
 				taxonomy, keyElement, string.Join(", ", keyless.Take(3)));
-			var parents = entities.Select(e => TaxonomyProbe.Val(e, "Parent")).ToHashSet(StringComparer.Ordinal);
+			var hierarchy = TaxonomyProbe.HierarchyElements(taxonomyConfig);
+			var parents = entities
+				.SelectMany(e => hierarchy.Select(h => TaxonomyProbe.Val(e, h)))
+				.ToHashSet(StringComparer.Ordinal);
 			keyless.Where(guid => !parents.Contains(guid)).Should().BeEmpty(
 				"un nœud synthétisé de {0} a des enfants : une feuille sans {1} est une rangée CSV qui a perdu sa clé", taxonomy, keyElement);
 
@@ -1079,7 +1127,8 @@ namespace Argumentum.AssetConverter.Tests
 			// La jointure elle-même : l'ensemble des clés ne dit pas quelle entité porte quelle clé.
 			var nameLanguages = taxonomyConfig.Cultures.Select(c => c.Culture).Take(2).ToList();
 			var lost = TaxonomyProbe.EntitiesWhoseNamesAreNotInTheRowOfTheirKey(
-				entities, TaxonomyProbe.CsvRows(taxonomyConfig.CsvPath), keyElement, keyColumn, nameLanguages);
+				entities, TaxonomyProbe.CsvRows(taxonomyConfig.CsvPath), keyElement, keyColumn, nameLanguages,
+				TaxonomyProbe.TitleElement(taxonomyConfig));
 			lost.Should().BeEmpty(
 				"dans l'export de {0}, le nom ({1}) de chaque entité est une cellule de la rangée CSV de sa clé — {2} entité(s) fautive(s), ex. {3}",
 				taxonomy, string.Join(", ", nameLanguages), lost.Count, string.Join(", ", lost.Take(3)));
