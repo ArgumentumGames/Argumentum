@@ -27,7 +27,7 @@ Grain W2-103 de la feuille de route #458 : « le banc de la fiche sur téléphon
 python tools/test_2472-w2-100-mobile-articles.py     # 4 tests, OK, exit 0
 ```
 
-Contre-épreuves (instrument qui prouve que ses contrôles sont réels), script hors dépôt `C:\Temp\w2-w2103-20261228\contre-epreuves.py` :
+Contre-épreuves (instrument qui prouve que ses contrôles sont réels), script hors dépôt, rejoué à la main (le script n'est pas versionné) :
 
 | Défaut réintroduit | Effet mesuré |
 | --- | --- |
