@@ -11,7 +11,16 @@ Sauf mention contraire, chiffres **mesurés** le 28/12 depuis `master` `ffdae7a8
 | `argumentum_fallacies.owl` | 5 993 701 o | **1.0.0** | `85e4c593…` |
 | `argumentum_virtues.owl` | 1 094 832 o | **1.0.0** | `d4099c79…` |
 
-Les deux répondent **HTTP 200** en `application/xml`, corps **identique au disque** (mêmes sha256, cache-buster). C'est l'état d'avant la régénération : la décision d'ai-01 du 05/11 (c.6650903793) l'avait constaté — « la prod sert un `argumentum_fallacies.owl` qui n'est pas celui du dépôt » — et le geste était resté à poser.
+Les deux répondent **HTTP 200** en `application/xml`, corps **identique au disque** (mêmes sha256, cache-buster ; HTTP à 02:28Z, `check` à 02:29Z, le 28/12). C'est l'état d'avant la régénération : la décision d'ai-01 du 05/11 (c.6650903793) l'avait constaté — « la prod sert un `argumentum_fallacies.owl` qui n'est pas celui du dépôt » — et le geste était resté à poser.
+
+Où se trouve ce servi dans le dépôt (mesuré par sha256 sur les octets des blobs, `git show <ref>:<chemin> | sha256sum`) :
+
+| Document servi | Taille | sha256 | Égal à |
+|---|---:|---|---|
+| `argumentum_fallacies.owl` | 5 993 701 o | `85e4c593…` | `docs/ontology/argumentum.owl` **au tag `v2.1.0-review`** (26/10/2026, blob `0ddd7042`) |
+| `argumentum_virtues.owl` | 1 094 832 o | `d4099c79…` | `docs/ontology/argumentum_virtues.owl` **au même tag** (blob `a9f5b7ec`), et à la copie `docs/ontology/v1.0.0/argumentum_virtues.owl` (même blob) |
+
+La racine sert donc **les deux documents du tag `v2.1.0-review`**. Ni l'un ni l'autre ne se retrouve à ces chemins sur `master` aujourd'hui ; et la copie `docs/ontology/v1.0.0/argumentum.owl` n'est pas le document servi (blob `6ae37077`, `e6da4eb8…`, 6 019 161 o : une autre génération).
 
 ## La cible : le document figé de la release v2.0.0
 
@@ -42,22 +51,91 @@ python tools/2438-w289-pose-liste.py check    --liste tools/2438-w289-lot-42.txt
 
 **sha256 de la liste** (octets LF, celui du blob git) : `ee57d8e4e2514588bd24e2cfc32d37f610eb0d973f7a7452f9140e54ee0eb1cb` — c'est la valeur qu'un feu vert nommé doit nommer.
 
+## Ce que la pose changerait : IRI et axiomes (mesuré)
+
+Deux décisions d'ai-01 tiennent encore sur ces fichiers : le 17/11 (c.6933702198) et sa révision du 21/11 (c.7062194283) — **le gel des IRI** : aucune IRI déjà servie ne doit disparaître. La pose a donc été lue à ce niveau, servi contre cible, avec un instrument de lecture, `tools/133-owl-iri-delta.py` (dans cette branche ; std-lib seul, hors ligne, rien n'écrit) :
+
+```bash
+python tools/133-owl-iri-delta.py --self-test
+python tools/133-owl-iri-delta.py "<racine de l arbre servi>/argumentum_fallacies.owl" "gitshow:v2.0.0:docs/ontology/v2.0.0/argumentum.owl" --depot .
+python tools/133-owl-iri-delta.py "<racine de l arbre servi>/argumentum_virtues.owl" "gitshow:v2.0.0:docs/ontology/v2.0.0/argumentum_virtues.owl" --depot .
+```
+
+Les deux lectures rendent `VERDICT: AUCUNE IRI PERDUE` (code 0) ; l'auto-test rend **12 cas, 0 échec**, et ne passe plus quand on le mute — ignorer les pertes d'IRI déclarée, ou compter les axiomes comme un ensemble au lieu d'un multiensemble : chacun des deux mutants échoue sur le cas qui le vise. Le format lu est le RDF/XML structurel de l'API OWL : les entités portent un attribut `IRI="…"`, jamais `rdf:about` (un lecteur écrit pour `rdf:about` trouve **0 IRI** — c'est l'instrument, pas le document ; c'est en l'écrivant que je l'ai appris).
+
+| Mesure (servi → cible A) | `argumentum_fallacies.owl` | `argumentum_virtues.owl` |
+|---|---:|---:|
+| `versionInfo` déclarée | 1.0.0 → 2.0.0 | 1.0.0 → 2.0.0 |
+| IRI déclarées | 1 449 → 1 449 | 229 → 229 |
+| IRI déclarées perdues / nouvelles | **0 / 0** | **0 / 0** |
+| IRI référencées | 1 530 → 1 532 | 262 → 262 |
+| IRI référencées perdues / nouvelles | **0 / 2** | **0 / 0** |
+| dont espace `argumentum.games` | 1 446 → 1 446 | 228 → 228 |
+| sujets d'annotation (perdus) | 1 406 → 1 409 (**0**) | 247 → 247 (**0**) |
+| relations d'objet | 880 → 867 | 364 → 364 |
+| triplets absents de la cible / nouveaux | 21 / 9 | 0 / 0 |
+
+- **Le gel est respecté.** Aucune IRI ne disparaît dans un fichier comme dans l'autre. Les IRI nouvelles sont au nombre de deux, et ce sont des **propriétés**, pas des entités : `http://www.w3.org/2004/02/skos/core#relatedMatch` — le terme que po-2023 avait mesuré le 12/11 (c.6816940358) et déclaré légitime, **absent du servi** : la racine sert la génération d'avant le grain 11 (#2232) — et `rdfs:comment`, que la cible ajoute.
+- **L'instrument du projet le dit aussi, sur les vertus.** `tools/133-owl-regen-delta.py --old <servi> --new <cible> --csv-old v2.1.0-review --csv-new v2.0.0 --repo .` rend « surface … : 224 → 224 classes déclarées ; **perdues=0 gagnées=0** », et son oracle est construit depuis le CSV, pas depuis la sortie qu'il lit. Il sort en **4** (« OWL changé sans cause CSV » : 114 clés) et la cause en est lisible dans son propre rapport : la **face ancienne est mal calibrée** (114 écarts entre le document servi et le CSV de son propre tag), la face nouvelle est **parfaitement calibrée** (0 écart sur 2 901 clés projetées), « CSV changé sans effet OWL : 0 ». Autrement dit : le document servi **est en retard sur le corpus**, la cible **est** le CSV de la v2.0.0. Le seul hors-oracle est la clé `owl#versionInfo` (1.0.0 → 2.0.0), le changement voulu.
+- **Les deux renommages du 17/11 ne sont pas en jeu.** `acceptableInformalLogic` est citée **24 fois dans le servi et 24 fois dans la cible**, `solidInformalLogic` 0 et 0. Ce qui change, pour elle, est le libellé anglais (`skos:prefLabel` : « Acceptable informal logic » → « Solid informal logic »), **sous la même IRI**.
+- **Les relations d'objet des vertus ne bougent pas** (364 → 364 ; 0 triplet absent, 0 nouveau). L'instrument du projet y compte 121 clés OWL changées : 39 libellés français remplacés, 26 retirés, 15 ajoutés ; 27 anglais remplacés, 12 retirés, 2 ajoutés — des libellés (point final ajouté aux définitions anglaises), des URL `rdfs:seeAlso` corrigées, quelques `seeAlso` retirées ou ajoutées.
+- **Les relations d'objet des sophismes bougent un peu** (880 → 867, soit **13 de moins**). Par propriété : `leverages` 327 → 314, `mirrors` 4 → 2, `isRelatedTo` 172 → 174 ; `aifAttackedNode`, `allows`, `denounces`, `inverts`, `opposes`, `predatesOn` ne changent pas. Lu triplet par triplet, **21 triplets du servi disparaissent** et **9 apparaissent** ; parmi les 21, **11 gardent le couple relié mais changent de propriété** :
+
+  | Triplet du servi | Dans la cible |
+  |---|---|
+  | `isRelatedTo --baitingForTruth--> lying` | `leverages --baitingForTruth--> lying` |
+  | `isRelatedTo --lying--> baitingForTruth` | (le lien réciproque n'est plus asserté) |
+  | `isRelatedTo --beggingTheQuestion--> circularDefinition` | `mirrors --beggingTheQuestion--> circularDefinition` |
+  | `isRelatedTo --circularDefinition--> beggingTheQuestion` | `mirrors --circularDefinition--> beggingTheQuestion` |
+  | `mirrors --falseDilemma--> goldenMeanFallacy` (×2) | `isRelatedTo --falseDilemma--> goldenMeanFallacy` (×2) |
+  | `mirrors --goldenMeanFallacy--> falseDilemma` (×2) | `isRelatedTo --goldenMeanFallacy--> falseDilemma` (×2) |
+  | `leverages --buzzword--> proofByPrestigiousJargon` | `isRelatedTo --buzzword--> proofByPrestigiousJargon` |
+  | `leverages --weaselWord--> emotiveConjugation` | `isRelatedTo --weaselWord--> emotiveConjugation` |
+  | `leverages --emotiveConjugation--> emotiveConjugation` | `denounces --emotiveConjugation--> emotiveConjugation` |
+  | `leverages --falsePrecision--> falsePrecision` | `denounces --falsePrecision--> falsePrecision` |
+  | `leverages --persuasiveDefinition--> persuasiveDefinition` | `denounces --persuasiveDefinition--> persuasiveDefinition` |
+
+  Et **10 triplets ne sont plus reliés du tout** dans la cible (11 occurrences) : `isRelatedTo --quantifierShift--> quantifierShift` (×2), `leverages --baitingForTruth--> covertInterrogation`, `leverages --blackPropaganda--> grayPropaganda`, `leverages --doubleSpeak--> buzzword`, `leverages --doubleSpeak--> talkingPoints`, `leverages --grayPropaganda--> socialEngineering(politics)`, `leverages --jingleJangleFallacy--> homonym`, `leverages --philosophicalFallacy--> conflictingConditions`, `leverages --polysemyBySemanticChange--> polysemicLexicalShift`, `leverages --whisperingCampaign--> whisperingCampaign`.
+
+Ce dernier paragraphe n'est pas un défaut constaté : le servi est une génération plus ancienne, et le document 2.0.0 est celui que le dépôt et la release portent. La **cause** de ces déplacements n'a pas été recherchée (le grain 11, #2232, a reclassifié 56 liaisons de la carte — piste, pas une mesure) ; ils sont **nommés** parce que le contrôle de l'outil (« HTTP 200, corps = disque, sha256 = cible ») ne les voit pas : qui voudrait ces dix relations demanderait d'abord au dépôt, pas à la pose.
+
 ## L'arbitrage à nommer (mesuré, pas supposé)
 
-`docs/ontology/argumentum.owl` sur `origin/master` **n'est plus** le blob du tag : **quatre commits** l'ont changé après le tag — #2718, #2737, #2748 (espaces insécables) et #2636 (relecture native russe) — soit **972 lignes divergentes** sur les sophismes et **484** sur les vertus. Ces octets-là font 6 010 980 o et 1 087 688 o (`53fcae78…`, `657e0356…`).
+Le dépôt porte quatre tags : `v0.9.0-review`, `v2.0.0`, `v2.0.0-review`, `v2.1.0-review`. **Les octets servis viennent de `v2.1.0-review`** (26/10/2026), un tag de *revue* : je n'ai pas lu la décision qui l'a nommé, et je n'affirme donc pas qu'une `v2.1.0` est prévue (non établi).
 
-Deux choix, un seul gere par l'outillage :
+`docs/ontology/argumentum.owl` et `docs/ontology/argumentum_virtues.owl` sur `origin/master` **ne sont plus** les blobs du tag : **quatre commits** les ont changés après le tag — `5bf9a6b1` (#2636, relecture russe), `721e6458` (#2718), `bb6e103b` (#2737), `ea635dc4` (#2748) (espaces insécables). La copie `docs/ontology/v2.0.0/`, elle, porte toujours les blobs du tag (`89bcfc40`, `a7f236d7` — vérifié par `git rev-parse` des deux côtés).
+
+Ce que ces quatre commits changent, lu ligne à ligne au même rang, puis axiome par axiome (blancs normalisés) :
+
+| Mesure : tag (A) → `master` (B) | Sophismes | Vertus |
+|---|---:|---:|
+| lignes différentes au même rang | 486 | 242 |
+| dont blancs seulement | 485 | 242 |
+| dont contenu | **1** | **0** |
+| espaces insécables (U+00A0) | 0 → **677** | 0 → **242** |
+| IRI déclarées / référencées qui changent | 0 / 0 | 0 / 0 |
+| relations d'objet qui changent | 0 | 0 |
+| octets | 6 010 302 → 6 010 980 | 1 087 446 → 1 087 688 |
+
+La seule ligne de contenu vient de `5bf9a6b1` (#2636) : le `skos:prefLabel` français de `mistakesWereMade`, « Des erreurs ont été **comises** » (tag) → « … **commises** » (`master`). L'écart d'octets le confirme : une espace insécable vaut un octet de plus qu'une espace en UTF-8, plus une lettre (677 + 1 = 678) ; 242 de l'autre côté.
+
+Autrement dit : **B = A + de la typographie** (919 espaces insécables, une faute corrigée), rien d'autre — ni IRI, ni relation. Les 919 viennent de trois commits (#2718 : 20, #2737 : 222, #2748 : 677) ; de la relecture russe de #2636, une seule ligne a bougé dans l'OWL, et elle est française.
+
+Deux choix, un seul préparé par l'outillage :
 
 | Choix | Ce que la racine du site sert ensuite | Pour |
 |---|---|---|
-| **A — le tag (préparé)** | le document `2.0.0` figé à sa publication | l'IRI annonce un document daté ; les deux instructions d'ai-01 le nomment ; les octets du 23/12 22:23Z **étaient** ceux de `master` à cette minute (mesuré : 6 010 302 o) |
-| **B — `master` aujourd'hui** | un document plus récent, qui **porte encore le label `2.0.0`** | le critère de fermeture de #133 dit « les mêmes octets que le dépôt » ; le dépôt vit |
+| **A — le tag (préparé)** | le document `2.0.0` figé à sa publication, égal aux deux blobs du tag | l'instruction du 23/12 22:23Z le nomme (« ceux du tag », 6 010 302 octets) ; il se retrouve par une ref immuable ; il porte `versionInfo 2.0.0` sans en diverger |
+| **B — `master` aujourd'hui** | le document `2.0.0` **plus** la typographie des quatre commits | l'instruction du 05/11 nommait le chemin `docs/ontology/argumentum.owl` ; le critère de fermeture de #133 dit « les mêmes octets que le dépôt » ; la typographie se corrige toujours |
 
-**Recommandation : A.** Un fichier « version 2.0.0 » publié sous une IRI stable ne doit pas changer de contenu sous le même label ; poser les octets de `master` serait servir un document différent sous la mention `2.0.0`. Le choix B reste possible — ses empreintes sont ci-dessus, et une liste qui les nommerait se poserait de la même façon.
+**Recommandation : A**, pour une raison et avec une réserve. La raison : un document publié sous `versionInfo 2.0.0` et sous une IRI stable ne doit pas changer d'octets sous le même label ; `master` bougera encore. La réserve : la faute « comises » et l'absence d'espaces insécables sont des défauts de typographie du tag — si ai-01 les juge à corriger au moment de la pose, **B se pose exactement de la même façon** (une liste à deux lignes à écrire, `verifier`/`check` à rejouer). Ce n'est pas la pose qui corrige un tag : c'est le dépôt, par une release suivante.
 
 ## Ce qui n'a pas été vérifié
 
 - **Aucune pose.** Le geste demande un **feu vert nommé** ; il n'y en a pas pour ce lot. `verifier` et `check` sont des lectures.
+- **Pourquoi 13 relations d'objet des sophismes manquent à la cible** n'a pas été recherché (section ci-dessus) : le grain 11 (#2232) est une piste, pas une cause mesurée.
 - Les octets de `master` **après** le 28/12 ne sont pas mesurés (ils changeront si le dépôt change) : une liste B devrait être refaite au moment du feu vert.
 - Le rendu XML **après** pose n'a pas été regardé : le contrôle de l'outil est « HTTP 200, corps = disque, sha256 = cible », pas une validation d'ontologie.
 - La page des téléchargements (#135) n'a pas été relue : le lien vers les deux ontologies fait partie du geste de l'issue, il n'est pas dans cette liste.
+- Les instruments de lecture sont **versionnés** : `tools/133-owl-iri-delta.py` (cette branche) et `tools/133-owl-regen-delta.py` (déjà dans le dépôt). Les chiffres ci-dessus viennent de ces deux-là. Deux lecteurs écrits à la main dans un dossier hors dépôt (expressions régulières, puis `ElementTree`) ont trouvé les **mêmes pertes, naissances et relations** ; le **total** des IRI référencées, lui, dépend de ce qu'on compte (les propriétés d'annotation ou non) : 1 530 dans la convention de l'outil, 1 491 dans l'autre — c'est pourquoi un seul instrument est cité.
+- `tools/133-owl-iri-delta.py` n'est **pas** branché sur une suite CI : son auto-test se lance à la main (`python tools/133-owl-iri-delta.py --self-test`, 12 cas, code 0). Le brancher demanderait de modifier un workflow — hors du périmètre de cette lane.
