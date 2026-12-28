@@ -745,21 +745,14 @@ on:
 permissions:
   contents: read
 
-# P24-178 (#458) : un transfert git bloque ne doit pas tenir jusqu'a la limite du job.
-# MESURE (2026-12-28, API Actions, deux runs lus) : le `Checkout` reste bloque et le
-# job est annule A LA LIMITE de son propre `timeout-minutes` -- 5 min 01 s pour un job a
-# 5 minutes (run 1225, 25/12), 15 min 01 s pour un job a 15 minutes (run 1278, 27/12).
-# Ce n'est donc pas une annulation par concurrence (elle serait instantanee) : c'est le
-# job tue au bout de son budget, le `Checkout` n'ayant jamais fini. Ces annulations ne
-# dependent pas du code : elles se lisent dans le temps de transfert, pas dans le diff.
-# Git abandonne des 10 s sous 1000 octets/s : l'echec devient NOME (le job rougit en
-# nommant `git`), au lieu d'une annulation muette qui se lit "sans rapport avec le code".
-# Ce n'est PAS un allongement de limite -- chaque job garde son budget. Le rejeu de
-# `actions/checkout` n'est pas configurable depuis le workflow (l'etape `uses:` n'a aucun
-# bouton de rejeu) : la bascule a faire porte sur l'action elle-meme, hors de ce grain.
-env:
-  GIT_HTTP_LOW_SPEED_LIMIT: 1000
-  GIT_HTTP_LOW_SPEED_TIME: 10
+# P24-178 (#458) -- ESSAYE PUIS RETIRE : un bloc `env:` au niveau du workflow posant
+# GIT_HTTP_LOW_SPEED_LIMIT=1000 et GIT_HTTP_LOW_SPEED_TIME=10, dans l'idee qu'un transfert git
+# bloque echoue alors en 10 s au lieu d'etre annule a la limite du job. Mesure du 2026-12-28 sur
+# les deux jobs annules de la PR #2769, variables presentes dans le bloc `env:` de l'etape : le
+# `git fetch` du `Checkout` est reste bloque jusqu'au budget du job (Checkout de 4 min 59 s puis
+# de 15 min 02 s), sans un octet produit, et la fenetre de debit ne s'est jamais declenchee -- un
+# fetch qui ne produit rien n'a pas de debit a mesurer. Ne pas reposer ce bloc sans une mesure
+# nouvelle : docs/quality/458-p24-178-verdits-bancs-2026-12-28.md, sections 6.3 et 6.4.
 
 jobs:
 # === ci-suites:begin ===
@@ -1367,8 +1360,9 @@ jobs:
         # Recette P24-178 (#458) : `set -euo pipefail`, `python -I -X utf8`, verdict lu par
         # `grep -E '^OK( \(skipped=[0-9]+\))?$'` -- pas par `tail -n 1`, qui lirait une autre
         # ligne si le banc ecrit apres son verdict. Le bloc est rejoue par
-        # tools/test_458-p24-178-verdicts.py : un banc qui echoue, un banc vide et un banc
-        # retire doivent le rougir ; le temoin (banc plein, vert) passe avant.
+        # tools/test_458-p24-178-verdicts.py : un banc qui echoue, un banc vide, un banc retire,
+        # un banc qui ecrit `OK` puis sort en 1, un banc qui ecrit `FAILED` puis sort en 0 et un
+        # banc tout en sautes doivent le rougir ; le temoin (banc plein, vert) passe avant.
         shell: bash
         run: |
           # P24-178-BLOCK mailchimp
@@ -1404,14 +1398,26 @@ jobs:
   p24-178-verdits:
     name: Verdicts des bancs Python (#458 P24-178)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verdicts des bancs Python (#458 P24-178)
-        # Garde des verdicts : inventaire des bancs (plancher releve au compte reel) et recette des trois blocs P24-178.
-        # Un banc retire, un banc vide et un banc qui echoue font chacun rougir le job ; les essais sont joues dans le job.
+        # Garde des verdicts : inventaire NOMINAL des bancs (chaque test_*.py suivi par git est joue par un
+        # workflow ou exempte, nommement ; chaque banc appele existe ; les scripts appeles hors test_*.py sont
+        # nommes) et recette des trois blocs P24-178, rejouee sept fois par bloc. Un banc retire, un banc vide,
+        # un banc qui echoue, un banc qui ecrit OK puis sort en 1, un banc qui ecrit FAILED puis sort en 0 et un
+        # banc tout en sautes font chacun rougir le job ; les essais sont joues dans le job.
         run: python -I -X utf8 tools/test_458-p24-178-verdicts.py
+      - name: Campagne de mutations de la garde (#458 P24-178)
+        # Une garde verte ne prouve pas qu'elle voie quelque chose : une garde qui ne detecte rien est verte
+        # aussi. La campagne rejoue la garde sur des miroirs du depot ou UNE seule chose est cassee (un bloc
+        # mute, un etat d'inventaire casse, un controle de la garde neutralise dans sa copie) et exige qu'elle
+        # rougisse en nommant sa cible. 37 mutations et un temoin : le temoin doit jouer exactement 35
+        # controles, tous verts ; une mutation qui ne s'applique pas est un echec nomme, jamais une vue.
+        # Mesure du 2026-12-28 sur le poste (Python 3.13, Git Bash) : 218 s, 38 vues, 0 non vues. Le budget
+        # du job est porte a 15 minutes pour ce pas.
+        run: python -I -X utf8 tools/p24-178-campagne-verdits.py
 
 # --- slots a4-a7 ---
 # --- slots a8-ab ---
@@ -1564,8 +1570,9 @@ jobs:
         # release en ligne reste tools/135-downloads-assets-table.py --release <tag>.
         # Recette P24-178 (#458) : `set -euo pipefail`, verdict lu par
         # `grep -E '^OK( \(skipped=[0-9]+\))?$'` -- pas par `tail -n 1`. Le bloc est rejoue par
-        # tools/test_458-p24-178-verdicts.py : un banc qui echoue, un banc vide et un banc retire
-        # doivent le rougir ; le temoin (banc plein, vert) passe avant.
+        # tools/test_458-p24-178-verdicts.py : un banc qui echoue, un banc vide, un banc retire,
+        # un banc qui ecrit `OK` puis sort en 1, un banc qui ecrit `FAILED` puis sort en 0 et un
+        # banc tout en sautes doivent le rougir ; le temoin (banc plein, vert) passe avant.
         shell: bash
         run: |
           # P24-178-BLOCK package-names
@@ -1597,9 +1604,12 @@ jobs:
         # Std-lib seule, hors ligne, git present. Les detecteurs de liens sont ceux du contrat d'index.
         # Recette P24-178 (#458) : `set -euo pipefail`, `python -I -X utf8`, verdict lu par
         # `grep -E '^OK( \(skipped=[0-9]+\))?$'` -- le verdict n'est pas la derniere ligne du
-        # journal (le banc ecrit ses temoins apres), et un `tail -n 1` l'aurait manque. Le bloc
-        # est rejoue par tools/test_458-p24-178-verdicts.py : un banc qui echoue, un banc vide et
-        # un banc retire doivent le rougir ; le temoin (banc plein, vert) passe avant.
+        # journal (le banc ecrit ses temoins apres), et un `tail -n 1` l'aurait manque. Le plancher
+        # porte sur les cas joues, hors sauts, comme dans les deux autres blocs ; le banc n'a aucun
+        # cas saute, un saut rougit. Le bloc est rejoue par
+        # tools/test_458-p24-178-verdicts.py : un banc qui echoue, un banc vide, un banc retire,
+        # un banc qui ecrit `OK` puis sort en 1, un banc qui ecrit `FAILED` puis sort en 0 et un
+        # banc tout en sautes doivent le rougir ; le temoin (banc plein, vert) passe avant.
         shell: bash
         run: |
           # P24-178-BLOCK insert-97
@@ -1611,8 +1621,11 @@ jobs:
           grep -E '^Ran [0-9]+ tests?' banc.log >/dev/null || { echo "BILAN ABSENT"; exit 1; }
           cas=$(grep -m1 -oE '^Ran [0-9]+ tests?' banc.log | grep -m1 -oE '[0-9]+')
           grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log >/dev/null || { echo "VERDICT ILLISIBLE"; exit 1; }
-          echo "joues $cas (plancher 32)"
-          test "$cas" -ge 32
+          sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
+          sautes=${sautes:-0}
+          echo "joues $((cas - sautes)) (plancher 32) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 32
+          test "$sautes" -le 0
 
   p24-135-wrapper-rederivation:
     name: Wrapper re-derivation (#2654, P24-135)
