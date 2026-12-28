@@ -4,6 +4,8 @@
 
 Sauf mention contraire, chiffres **mesurés** le 28/12 depuis `master` `ffdae7a8` (`origin/master`), arbre servi `staging-1041\DNNPlatform` lu par disque et par HTTP (`https://www.argumentum.games/`), les deux identiques à l'octet. DÉRIVÉ = conséquence d'une mesure ; SUPPOSÉ = non établi.
 
+**Delta du 28/12 06:23Z, après la revue NanoClaw de #2765 (04:57Z, `CONCERNS — 0 P1 / 1 P2 / 2 P3`)** : l'instrument lit les `<AnnotationAssertion>` (P2) ; le sujet d'une annotation est son premier `<IRI>` enfant (P3-1) ; la ligne `VERDICT` nomme les pertes hors gel sans changer le code (P3-2). Chiffres des annotations mesurés à 06:23Z, mêmes fichiers servi / cible.
+
 ## L'état mesuré : la racine du site sert des ontologies 1.0.0
 
 | Fichier servi (racine du site) | Taille | `versionInfo` déclarée | sha256 |
@@ -61,7 +63,7 @@ python tools/133-owl-iri-delta.py "<racine de l arbre servi>/argumentum_fallacie
 python tools/133-owl-iri-delta.py "<racine de l arbre servi>/argumentum_virtues.owl" "gitshow:v2.0.0:docs/ontology/v2.0.0/argumentum_virtues.owl" --depot .
 ```
 
-Les deux lectures rendent `VERDICT: AUCUNE IRI PERDUE` (code 0) ; l'auto-test rend **12 cas, 0 échec**, et ne passe plus quand on le mute — ignorer les pertes d'IRI déclarée, ou compter les axiomes comme un ensemble au lieu d'un multiensemble : chacun des deux mutants échoue sur le cas qui le vise. Le format lu est le RDF/XML structurel de l'API OWL : les entités portent un attribut `IRI="…"`, jamais `rdf:about` (un lecteur écrit pour `rdf:about` trouve **0 IRI** — c'est l'instrument, pas le document ; c'est en l'écrivant que je l'ai appris).
+Les deux lectures rendent `VERDICT: AUCUNE IRI PERDUE` (code 0) ; l'auto-test rend **22 cas, 0 échec**, et ne passe plus sous aucun de **6 mutants** (chacun échoue sur le cas qui le vise) : pertes d'IRI déclarée ignorées, axiomes comptés comme un ensemble, toute IRI d'annotation prise pour un sujet, verdict sans le hors-gel, couples vides, couples en liste. Le code et la porte restent le **gel des IRI** ; la ligne `VERDICT` nomme en plus ce qui bouge hors gel — sophismes : `21 triplet(s) d'objet absent(s), 115 annotation(s) absente(s)` ; vertus : `104 annotation(s) absente(s)` — pour qu'un code 0 ne se lise pas « rien ne bouge ». Le format lu est le RDF/XML structurel de l'API OWL : les entités portent un attribut `IRI="…"`, jamais `rdf:about` (un lecteur écrit pour `rdf:about` trouve **0 IRI** — c'est l'instrument, pas le document ; c'est en l'écrivant que je l'ai appris).
 
 | Mesure (servi → cible A) | `argumentum_fallacies.owl` | `argumentum_virtues.owl` |
 |---|---:|---:|
@@ -71,9 +73,15 @@ Les deux lectures rendent `VERDICT: AUCUNE IRI PERDUE` (code 0) ; l'auto-test re
 | IRI référencées | 1 530 → 1 532 | 262 → 262 |
 | IRI référencées perdues / nouvelles | **0 / 2** | **0 / 0** |
 | dont espace `argumentum.games` | 1 446 → 1 446 | 228 → 228 |
-| sujets d'annotation (perdus) | 1 406 → 1 409 (**0**) | 247 → 247 (**0**) |
+| sujets d'annotation (perdus) | 1 314 → 1 314 (**0**) | 225 → 225 (**0**) |
+| assertions d'annotation | 17 222 → 17 281 | 3 038 → 3 017 |
+| dont absentes de la cible (occurrences / distinctes) | 118 / 115 | 104 / 104 |
+| dont nouvelles dans la cible (occurrences / distinctes) | 177 / 174 | 83 / 83 |
+| couples (sujet, propriété) qui perdent leur dernière annotation | 70 | 15 |
 | relations d'objet | 880 → 867 | 364 → 364 |
 | triplets absents de la cible / nouveaux | 21 / 9 | 0 / 0 |
+
+Le sujet d'une annotation est son **premier `<IRI>` enfant** : compter tous les `<IRI>` d'une assertion comme des sujets annonçait 1 406 → 1 409 (247 → 247 pour les vertus) — c'était la **valeur** d'un mappage qui était comptée. Corrigé, un cas d'auto-test le tient (mutant M3).
 
 - **Le gel est respecté.** Aucune IRI ne disparaît dans un fichier comme dans l'autre. Les IRI nouvelles sont au nombre de deux, et ce sont des **propriétés**, pas des entités : `http://www.w3.org/2004/02/skos/core#relatedMatch` — le terme que po-2023 avait mesuré le 12/11 (c.6816940358) et déclaré légitime, **absent du servi** : la racine sert la génération d'avant le grain 11 (#2232) — et `rdfs:comment`, que la cible ajoute.
 - **L'instrument du projet le dit aussi, sur les vertus.** `tools/133-owl-regen-delta.py --old <servi> --new <cible> --csv-old v2.1.0-review --csv-new v2.0.0 --repo .` rend « surface … : 224 → 224 classes déclarées ; **perdues=0 gagnées=0** », et son oracle est construit depuis le CSV, pas depuis la sortie qu'il lit. Il sort en **4** (« OWL changé sans cause CSV » : 114 clés) et la cause en est lisible dans son propre rapport : la **face ancienne est mal calibrée** (114 écarts entre le document servi et le CSV de son propre tag), la face nouvelle est **parfaitement calibrée** (0 écart sur 2 901 clés projetées), « CSV changé sans effet OWL : 0 ». Autrement dit : le document servi **est en retard sur le corpus**, la cible **est** le CSV de la v2.0.0. Le seul hors-oracle est la clé `owl#versionInfo` (1.0.0 → 2.0.0), le changement voulu.
@@ -98,6 +106,11 @@ Les deux lectures rendent `VERDICT: AUCUNE IRI PERDUE` (code 0) ; l'auto-test re
   Et **10 triplets ne sont plus reliés du tout** dans la cible (11 occurrences) : `isRelatedTo --quantifierShift--> quantifierShift` (×2), `leverages --baitingForTruth--> covertInterrogation`, `leverages --blackPropaganda--> grayPropaganda`, `leverages --doubleSpeak--> buzzword`, `leverages --doubleSpeak--> talkingPoints`, `leverages --grayPropaganda--> socialEngineering(politics)`, `leverages --jingleJangleFallacy--> homonym`, `leverages --philosophicalFallacy--> conflictingConditions`, `leverages --polysemyBySemanticChange--> polysemicLexicalShift`, `leverages --whisperingCampaign--> whisperingCampaign`.
 
 Ce dernier paragraphe n'est pas un défaut constaté : le servi est une génération plus ancienne, et le document 2.0.0 est celui que le dépôt et la release portent. La **cause** de ces déplacements n'a pas été recherchée (le grain 11, #2232, a reclassifié 56 liaisons de la carte — piste, pas une mesure) ; ils sont **nommés** parce que le contrôle de l'outil (« HTTP 200, corps = disque, sha256 = cible ») ne les voit pas : qui voudrait ces dix relations demanderait d'abord au dépôt, pas à la pose.
+
+- **Les annotations des sophismes bougent aussi, et les mappages sont la reclassification du grain 11.** 17 222 → 17 281 assertions ; **118 occurrences absentes (115 distinctes)** et 177 nouvelles (174). Par propriété : `closeMatch` 33 → 1 (−32), `narrowMatch` 19 → 4 (−15), `broadMatch` 64 → 122 (+58), `relatedMatch` 0 → 8 (+8), `seeAlso` 1 999 → 2 010, `comment` 0 → 42, `leverages` 327 → 314, `isRelatedTo` 172 → 174, `mirrors` 4 → 2. **70 couples (sujet, propriété) perdent leur dernière annotation** : 32 `closeMatch`, 16 `narrowMatch`, 8 `broadMatch`, 9 `leverages`, 3 `isRelatedTo`, 2 `mirrors`.
+- **Le passage `closeMatch` → `broadMatch` est bien l'effet attendu.** Mesuré couple (sujet, objet) par couple, les 56 mappages servis qui ne le sont plus tels quels se répartissent exactement comme la partition arbitrée par ai-01 (c.6775643852, revue #2230) et appliquée par le grain 11 (#2232, commit `f58efc7d`) : **31 `closeMatch` → `broadMatch`**, **16 `narrowMatch` → `broadMatch`**, **7 `broadMatch` → `relatedMatch` + 1 `closeMatch` → `relatedMatch`**, **1 `broadMatch` → `narrowMatch`** (le grain : « 60 inchangées + 56 reclassées = 116 ; broad 103 / close 1 / narrow 4 / related 8 ; 16 narrow->broad, 31 close->broad, 8 ->related, 1 broad->narrow »). **Aucun mappage ne disparaît sans destination** : chacun des 56 réapparaît sous une autre propriété pour le même couple. La seule `closeMatch` qui survit dans la cible est celle que le grain a tranchée nommément — **PK 886 « Polytely »** (path 5.3.3.4 ; `AIF_skosDirectRef = ConflictingGoals_Conflict`, `AIF_skosMappingType = skos:closeMatch`) — inchangée dans le servi. Le servi est la génération d'avant le grain 11.
+- La cible porte **135** assertions de mappage contre **116** dans le servi : 60 inchangées + 56 reclassées = 116, plus **19 paires nouvelles** (18 `broadMatch`, 1 `narrowMatch` : `sloppyArgument` → `LackOfPTKReliability_Scheme`) absentes du servi. Elles viennent des grains après le 11 (le grain 12, #2239, annonce déjà `broadMatch` 103 → 105) ; leur attribution grain par grain n'est pas mesurée ici.
+- **Les vertus aussi** : 3 038 → 3 017 annotations, 104 absentes, 83 nouvelles, `seeAlso` 382 → 361, 15 couples `seeAlso` sans reste ; 0 triplet d'objet. Le compte de `133-owl-regen-delta.py` (121 clés) est son périmètre ; ici c'est chaque assertion d'annotation qui est comptée.
 
 ## L'arbitrage à nommer (mesuré, pas supposé)
 
@@ -133,7 +146,7 @@ Deux choix, un seul préparé par l'outillage :
 ## Ce qui n'a pas été vérifié
 
 - **Aucune pose.** Le geste demande un **feu vert nommé** ; il n'y en a pas pour ce lot. `verifier` et `check` sont des lectures.
-- **Pourquoi 13 relations d'objet des sophismes manquent à la cible** n'a pas été recherché (section ci-dessus) : le grain 11 (#2232) est une piste, pas une cause mesurée.
+- **Pourquoi 13 relations d'objet (`ObjectPropertyAssertion`) des sophismes manquent à la cible** n'a pas été recherché. Les mappages SKOS, eux, sont attribués : la reclassification du grain 11 (#2232), mesurée ci-dessus.
 - Les octets de `master` **après** le 28/12 ne sont pas mesurés (ils changeront si le dépôt change) : une liste B devrait être refaite au moment du feu vert.
 - Le rendu XML **après** pose n'a pas été regardé : le contrôle de l'outil est « HTTP 200, corps = disque, sha256 = cible », pas une validation d'ontologie.
 - La page des téléchargements (#135) n'a pas été relue : le lien vers les deux ontologies fait partie du geste de l'issue, il n'est pas dans cette liste.

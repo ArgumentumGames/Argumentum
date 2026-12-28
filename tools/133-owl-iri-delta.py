@@ -10,7 +10,11 @@ Format lu : le RDF/XML structurel de l'API OWL, ou les entites portent un attrib
 
   · declarees   : toute IRI d'un bloc <Declaration> ;
   · referencees : toute IRI d'entite (sujet, predicat, objet d'une assertion) ;
-  · sujets      : toute IRI qui porte au moins une annotation ;
+  · sujets      : le sujet de chaque <AnnotationAssertion> — son premier <IRI> enfant ;
+                  une valeur de mappage (un <IRI> qui suit) n'est pas un sujet ;
+  · annotations : chaque <AnnotationAssertion> (propriete, sujet, valeur), occurrence
+                  par occurrence ; la valeur est une IRI ou un litteral (texte, langue).
+                  Les mappages SKOS (closeMatch, broadMatch, ...) sont ici ;
   · triplets    : chaque <ObjectPropertyAssertion> (propriete, sujet, objet), occurrence
                   par occurrence : un document peut repeter le meme axiome.
 
@@ -22,6 +26,10 @@ Un fichier peut etre un blob git : `gitshow:<ref>:<chemin>` (depuis la racine du
 
 Codes : 0 aucune IRI perdue · 3 au moins une IRI declaree ou referenceee absente de la
 cible · 2 instrument (fichier illisible, XML invalide) · 1 auto-test en echec.
+
+Le code ne porte que sur le gel des IRI (declarees, referencees). Ce qui bouge hors gel
+— annotations, triplets d'objet — est chiffre dans le rapport, et la ligne VERDICT le
+nomme : un code 0 ne veut pas dire « rien ne bouge ».
 """
 import argparse
 import collections
@@ -31,6 +39,7 @@ import xml.etree.ElementTree as ET
 
 ENTITES = ("Class", "NamedIndividual", "ObjectProperty", "DataProperty", "AnnotationProperty", "Datatype")
 VERSION = "http://www.w3.org/2002/07/owl#versionInfo"
+XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 
 def local(tag):
@@ -45,9 +54,16 @@ def fragment(iri):
     return iri.rsplit("#", 1)[-1].rsplit("/", 1)[-1]
 
 
+def cle_annotation(prop, sujet, valeur):
+    """La cle d'une assertion d'annotation : (propriete, sujet, valeur). La valeur est
+    ("iri", iri) ou ("lit", texte, langue) ; jamais None, pour que la cle se trie."""
+    return (prop or "", sujet or "", valeur or ("?", ""))
+
+
 def analyser(racine):
-    """Le document lu : quatre ensembles et un multiensemble."""
-    declarees, referencees, sujets, triplets = set(), set(), set(), collections.Counter()
+    """Le document lu : quatre ensembles, deux multiensembles (annotations, triplets)."""
+    declarees, referencees, sujets = set(), set(), set()
+    annotations, triplets = collections.Counter(), collections.Counter()
     version = None
     for e in racine:
         nom = local(e.tag)
@@ -64,16 +80,29 @@ def analyser(racine):
                 version = next((c.text for c in enfants if local(c.tag) == "Literal"), None)
         elif nom == "AnnotationAssertion":
             prop = next((c.get("IRI") for c in enfants if local(c.tag) == "AnnotationProperty"), None)
+            sujet, valeur = None, None
             for c in enfants:
                 cl = local(c.tag)
                 if cl == "IRI":
                     if c.text:
-                        referencees.add(c.text.strip())
-                        sujets.add(c.text.strip())
-                elif cl == "Literal" and prop == VERSION:
-                    version = c.text
+                        iri = c.text.strip()
+                        referencees.add(iri)
+                        # le premier <IRI> enfant porte le sujet ; les suivants sont des
+                        # valeurs (cible d'un mappage) et ne sont pas des sujets
+                        if sujet is None:
+                            sujet = iri
+                        elif valeur is None:
+                            valeur = ("iri", iri)
+                elif cl == "Literal":
+                    if valeur is None:
+                        valeur = ("lit", c.text or "", c.get(XML_LANG) or "")
+                    if prop == VERSION:
+                        version = c.text
                 elif c.get("IRI"):
                     referencees.add(c.get("IRI"))
+            if sujet is not None:
+                sujets.add(sujet)
+                annotations[cle_annotation(prop, sujet, valeur)] += 1
         elif nom == "ObjectPropertyAssertion":
             prop = next((c.get("IRI") for c in enfants if local(c.tag) == "ObjectProperty"), None)
             inds = [c.get("IRI") for c in enfants if local(c.tag) == "NamedIndividual" and c.get("IRI")]
@@ -85,7 +114,7 @@ def analyser(racine):
                 if c.get("IRI") and local(c.tag) in ENTITES:
                     referencees.add(c.get("IRI"))
     return {"version": version, "declarees": declarees, "referencees": referencees,
-            "sujets": sujets, "triplets": triplets}
+            "sujets": sujets, "annotations": annotations, "triplets": triplets}
 
 
 def charger(path, depot):
@@ -104,16 +133,35 @@ def ecarts(a, b):
     Une IRI referencee peut disparaitre de deux facons : ne plus etre declaree du tout
     (l'entite n'existe plus : c'est une perte d'identite), ou n'etre plus referencee
     tout en restant declaree (l'entite existe, plus rien ne l'utilise : ce n'est pas
-    une perte d'identite, c'est un changement d'usage)."""
+    une perte d'identite, c'est un changement d'usage).
+
+    Une annotation s'absente quand la meme assertion (propriete, sujet, valeur) n'est
+    plus dans b : un mappage qui change de propriete en fait partie. Un couple
+    (propriete, sujet) est « sans reste » quand plus aucune de ses annotations n'est
+    dans b. Ces pertes-la sont hors gel : elles ne changent pas le code."""
     ta, tb = a["triplets"], b["triplets"]
+    aa, ab = a["annotations"], b["annotations"]
     perdues_ref = sorted(a["referencees"] - b["referencees"])
+    couples_b = {(prop, sujet) for (prop, sujet, _) in ab}
     return {
         "declarees": sorted(a["declarees"] - b["declarees"]),
         "referencees_absentes": [i for i in perdues_ref if i not in b["declarees"]],
         "referencees_declarees": [i for i in perdues_ref if i in b["declarees"]],
         "sujets": sorted(a["sujets"] - b["sujets"]),
+        "annotations": sorted(k for k in aa if ab[k] == 0),
+        "couples": sorted({(prop, sujet) for (prop, sujet, _) in aa if (prop, sujet) not in couples_b}),
         "triplets": sorted(t for t in ta if tb[t] == 0),
     }
+
+
+def texte_annotation(k):
+    """Une assertion d'annotation en une ligne : sujet --propriete--> valeur."""
+    prop, sujet, valeur = k
+    if valeur[0] == "iri":
+        return "%s --%s--> %s" % (fragment(sujet), fragment(prop), fragment(valeur[1]))
+    texte = valeur[1]
+    return "%s --%s--> %s" % (fragment(sujet), fragment(prop),
+                              texte if len(texte) <= 80 else texte[:80] + "...")
 
 
 def compare(a, b, sortie):
@@ -142,6 +190,30 @@ def compare(a, b, sortie):
         p("  espace %-62s a %5d | b %5d | delta %+d" % (es, ca[es], cb[es], cb[es] - ca[es]))
     p("SUJETS D'ANNOTATION  a %d | b %d | perdus %d | nouveaux %d"
       % (len(a["sujets"]), len(b["sujets"]), len(perdus["sujets"]), len(b["sujets"] - a["sujets"])))
+    aa, ab = a["annotations"], b["annotations"]
+    ann_nouvelles = sorted(k for k in ab if aa[k] == 0)
+    p("ANNOTATIONS  a %d | b %d | absentes %d | nouvelles %d"
+      % (sum(aa.values()), sum(ab.values()), len(perdus["annotations"]), len(ann_nouvelles)))
+    qa, qb = collections.Counter(), collections.Counter()
+    for (prop, _, _), n in aa.items():
+        qa[fragment(prop)] += n
+    for (prop, _, _), n in ab.items():
+        qb[fragment(prop)] += n
+    for prop in sorted(set(qa) | set(qb)):
+        if qa[prop] != qb[prop]:
+            p("  %-22s a %5d | b %5d | delta %+d" % (prop, qa[prop], qb[prop], qb[prop] - qa[prop]))
+    if perdus["annotations"] or ann_nouvelles:
+        p("  assertions absentes de b : %d (%d occurrences) | nouvelles dans b : %d (%d occurrences)"
+          % (len(perdus["annotations"]), sum(aa[k] for k in perdus["annotations"]),
+             len(ann_nouvelles), sum(ab[k] for k in ann_nouvelles)))
+    for k in perdus["annotations"]:
+        p("    ABSENTE %s" % texte_annotation(k))
+    for k in ann_nouvelles:
+        p("    NOUVELLE %s" % texte_annotation(k))
+    p("COUPLES (sujet, propriete) qui perdent leur derniere annotation : %d"
+      % len(perdus["couples"]))
+    for prop, n in sorted(collections.Counter(fragment(pr) for (pr, _) in perdus["couples"]).items()):
+        p("  %-22s %4d" % (prop, n))
     ta, tb = a["triplets"], b["triplets"]
     nouveaux = sorted(t for t in tb if ta[t] == 0)
     p("RELATIONS D'OBJET  a %d | b %d | delta %+d"
@@ -160,6 +232,20 @@ def compare(a, b, sortie):
     for (prop, s, o) in nouveaux:
         p("    NOUVEAU %s --%s--> %s" % (fragment(s), fragment(prop), fragment(o)))
     return 3 if perdus["declarees"] or perdus["referencees_absentes"] else 0
+
+
+def verdict(perdus, code):
+    """La ligne de verdict : le gel des IRI d'abord, puis ce qui bouge hors gel, nomme,
+    pour qu'un code 0 ne se lise pas « rien ne bouge »."""
+    gel = "AUCUNE IRI PERDUE" if code == 0 else "IRI PERDUE(S) : ne pas poser"
+    hors = []
+    if perdus["triplets"]:
+        hors.append("%d triplet(s) d'objet absent(s)" % len(perdus["triplets"]))
+    if perdus["annotations"]:
+        hors.append("%d annotation(s) absente(s)" % len(perdus["annotations"]))
+    if not hors:
+        return "VERDICT: %s" % gel
+    return "VERDICT: %s — hors gel des IRI : %s (detail ci-dessus)" % (gel, ", ".join(hors))
 
 
 # ---------------------------------------------------------------- auto-test
@@ -203,10 +289,17 @@ def document_sans_label(y="x", p="p"):
 
 
 def auto_test():
-    """Six lectures sur des documents ecrits ici : chacune doit voir ce qu'elle nomme,
+    """Les lectures sur des documents ecrits ici : chacune doit voir ce qu'elle nomme,
     et une lecture qui ne verrait rien rend un echec."""
     silence = lambda *_, **__: None  # noqa: E731
     a = document()
+    skos = "http://www.w3.org/2004/02/skos/core#"
+    mappage = ('<AnnotationAssertion><AnnotationProperty IRI="%srelatedMatch" />'
+               '<IRI>%sA</IRI><IRI>%sB</IRI></AnnotationAssertion>' % (skos, NS, NS))
+    mappage_b = ('<AnnotationAssertion><AnnotationProperty IRI="%sbroadMatch" />'
+                 '<IRI>%sA</IRI><IRI>%sB</IRI></AnnotationAssertion>' % (skos, NS, NS))
+    mappage_a = ('<AnnotationAssertion><AnnotationProperty IRI="%srelatedMatch" />'
+                 '<IRI>%sA</IRI><IRI>%sA</IRI></AnnotationAssertion>' % (skos, NS, NS))
     cas = [
         ("deux documents egaux : rien de perdu, code 0",
          lambda: compare(a, document(), silence), 0),
@@ -245,6 +338,37 @@ def auto_test():
                                                  '<NamedIndividual IRI="%sA" /><NamedIndividual IRI="%sx" />'
                                                  '</ObjectPropertyAssertion>' % (NS, NS, NS)),
                          silence), 0),
+        ("le sujet d'une annotation est son premier <IRI> enfant, pas la valeur",
+         lambda: (len(document(annotation=mappage)["sujets"]),
+                  ("%sB" % NS) in document(annotation=mappage)["sujets"]), (1, False)),
+        ("une assertion d'annotation se compte par occurrence : label + mappage = 2",
+         lambda: sum(document(annotation=mappage)["annotations"].values()), 2),
+        ("une annotation absente de la cible est vue (le mappage retire)",
+         lambda: len(ecarts(document(annotation=mappage), document())["annotations"]), 1),
+        ("un mappage qui change de propriete est une annotation absente, pas un sujet perdu",
+         lambda: (len(ecarts(document(annotation=mappage), document(annotation=mappage_b))["annotations"]),
+                  len(ecarts(document(annotation=mappage), document(annotation=mappage_b))["sujets"])),
+         (1, 0)),
+        ("un couple (sujet, propriete) qui perd sa derniere annotation est vu, le sujet reste",
+         lambda: (len(ecarts(document(annotation=mappage), document())["couples"]),
+                  len(ecarts(document(annotation=mappage), document())["sujets"])), (1, 0)),
+        ("un document identique : le verdict reste la ligne courte",
+         lambda: verdict(ecarts(a, document()), 0), "VERDICT: AUCUNE IRI PERDUE"),
+        ("le verdict d'une IRI perdue dit de ne pas poser",
+         lambda: verdict(ecarts(a, document(y="y2")), 3).startswith("VERDICT: IRI PERDUE(S) : ne pas poser"),
+         True),
+        ("le verdict d'un code 0 nomme le triplet d'objet qui bouge hors gel",
+         lambda: verdict(ecarts(a, document(p="q")), 0),
+         "VERDICT: AUCUNE IRI PERDUE — hors gel des IRI : 1 triplet(s) d'objet absent(s) (detail ci-dessus)"),
+        ("le verdict d'un code 0 nomme l'annotation absente hors gel",
+         lambda: verdict(ecarts(document(y="B", annotation=mappage), document(y="B", annotation=mappage_a)),
+                         compare(document(y="B", annotation=mappage), document(y="B", annotation=mappage_a),
+                                 silence)),
+         "VERDICT: AUCUNE IRI PERDUE — hors gel des IRI : 1 annotation(s) absente(s) (detail ci-dessus)"),
+        ("deux annotations perdues d'un meme couple (sujet, propriete) ne font qu'un couple",
+         lambda: (len(ecarts(document(y="B", annotation=mappage + mappage_a), document(y="B"))["couples"]),
+                  len(ecarts(document(y="B", annotation=mappage + mappage_a), document(y="B"))["annotations"])),
+         (1, 2)),
     ]
     echecs = 0
     for titre, lecture, attendu in cas:
@@ -276,7 +400,7 @@ def main():
         print("INSTRUMENT: %s" % exc, file=sys.stderr)
         sys.exit(2)
     code = compare(doc_a, doc_b, print)
-    print("VERDICT: %s" % ("AUCUNE IRI PERDUE" if code == 0 else "IRI PERDUE(S) : ne pas poser"))
+    print(verdict(ecarts(doc_a, doc_b), code))
     sys.exit(code)
 
 
