@@ -27,6 +27,16 @@ LA LISTE (UTF-8, lignes vides et commentaires # ignores) :
   prouve PAS que les octets de la page sont identiques : un changement ailleurs dans la page passe
   inapercu. Le sha256 de la liste est celui de ses octets, fins de ligne ramenees a LF : celui du
   blob git, quel que soit core.autocrlf. C'est la valeur que le feu vert nomme.
+  Cas DIFFERE (W2-110) : un fichier .cshtml dont la sortie est gardee en cache par NBrightBuy — la
+  page temoin peut encore porter le texte d'avant apres la pose — un CINQUIEME champ, | DIFFERE, et
+  un texte avant different du texte apres :
+    <memes 4 champs> | <page temoin> | <texte avant> | <texte apres> | DIFFERE
+  La declaration n'est acceptee que pour un .cshtml. Pendant la pose, la page temoin doit repondre
+  200 et porter le texte d'avant OU celui d'apres : l'outil ne juge pas la page, ecrit TEMOIN
+  DIFFERE au journal et ne remet pas les fichiers. Page non 200 ou sans l'un des deux textes : c'est
+  un ecart, le lot est remis par copie comme pour tout gabarit. Le jugement appartient au mode
+  temoin --attendu cible, qui reste strict (texte apres present, texte avant absent) et se joue
+  apres le recyclage du pool ; tant que la sortie reste en cache, check et temoin signalent l'ecart.
 
 L'AUTORISATION (JSON, en ligne ou @fichier ; ecrite depuis le commentaire du feu vert d'ai-01) :
     {"lane": "myia-web2", "par": "ai-01", "feu_vert": "<adresse du commentaire>",
@@ -57,6 +67,10 @@ serait illisible par octets) ; sa page temoin repond 200, texte avant avant la p
 apres. Aucun essai differe apres l'ecriture : le premier ecart declenche le retour par copie.
 Cas INCHANGE (fichier .cs) : sa page temoin repond 200 et porte le meme texte avant et apres la pose ;
 si le texte disparait ou si la page cesse de repondre 200, le lot est remis par copie.
+Cas DIFFERE (fichier .cshtml) : en pose, sa page temoin doit repondre 200 et porter le texte d'avant
+OU celui d'apres (la sortie du gabarit peut rester en cache chez le module) ; verdict journal
+TEMOIN DIFFERE, aucun retour par copie. Page non 200 ou sans l'un des deux textes : ecart, retour
+par copie comme pour tout gabarit. Le mode temoin --attendu cible reste strict et juge.
 
 APRES LE DEBUT D'UNE ECRITURE : servi modifie, ecriture en erreur, disque different de la cible,
 HTTP non 200, adresse non rendue non 404 ou qui publie le source, page temoin en ecart -> les
@@ -111,6 +125,7 @@ REFUS_NOMS = frozenset(("bin", "app_code", "app_globalresources", "app_browsers"
 REFUS_EXTENSIONS = (".config", ".asax", ".dll", ".exe")
 NON_RENDUS = (".ascx", ".cshtml", ".cs")
 INCHANGE = "INCHANGE"                      # declaration : la page temoin ne change pas (W2-97, .cs seul)
+DIFFERE = "DIFFERE"                        # declaration : sortie en cache, page temoin non jugee en pose (W2-110, .cshtml seul)
 RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 RE_OID = re.compile(r"^[0-9a-f]{40}$")
 RE_FEU_VERT = re.compile(
@@ -118,7 +133,7 @@ RE_FEU_VERT = re.compile(
 FILE_ATTRIBUTE_READONLY = 0x1
 FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 
-Entree = namedtuple("Entree", "servi depot servi_sha cible_sha temoin avant apres statique")
+Entree = namedtuple("Entree", "servi depot servi_sha cible_sha temoin avant apres statique differe")
 
 
 class Arret(Exception):
@@ -302,25 +317,28 @@ def page_temoin_valide(page):
 def parse_temoin(numero, corps, champs):
     """Surcharge d'une ligne non rendue : page temoin | texte avant | texte apres, sur la meme ligne.
 
-    Reduit `champs` aux quatre premiers champs. Rend (page, avant, apres, statique), ou
-    (None, None, None, False) pour un fichier rendu. `statique` dit que la page temoin ne change
-    pas : la ligne porte alors un cinquieme champ, INCHANGE, et un seul texte pour avant et apres.
+    Reduit `champs` aux quatre premiers champs. Rend (page, avant, apres, statique, differe), ou
+    (None, None, None, False, False) pour un fichier rendu. `statique` dit que la page temoin ne
+    change pas : la ligne porte alors un cinquieme champ, INCHANGE, et un seul texte pour avant et
+    apres. `differe` dit que la sortie du gabarit peut rester en cache chez le module : la ligne
+    porte alors le cinquieme champ DIFFERE, reserve a un .cshtml.
     Un fichier non rendu porte son extension en minuscules dans le chemin servi."""
     surcharge = "|" in corps
-    inchange = False
+    inchange, differe = False, False
     if surcharge:
         parties = [partie.strip() for partie in corps.split("|")]
         if len(parties) not in (4, 5) or not all(parties):   # GARDE liste-temoin-forme
-            die("liste ligne %d : quatre champs puis page temoin | texte avant | texte apres [| %s] ; "
+            die("liste ligne %d : quatre champs puis page temoin | texte avant | texte apres [| %s | %s] ; "
                 "quatre separateurs au plus, aucun champ vide, et aucun « | » dans un texte"
-                % (numero, INCHANGE))
+                % (numero, INCHANGE, DIFFERE))
         champs[:] = parties[0].split()
         if len(champs) != 4:                                 # GARDE liste-forme-non-rendu
             die("liste ligne %d : %d champ(s) avant le premier |, 4 attendus" % (numero, len(champs)))
-        if len(parties) == 5 and parties[4] != INCHANGE:      # GARDE liste-temoin-declaration
-            die("liste ligne %d : declaration inconnue %r : la seule declaration acceptee est %s"
-                % (numero, parties[4], INCHANGE))
-        inchange = len(parties) == 5
+        if len(parties) == 5 and parties[4] not in (INCHANGE, DIFFERE):   # GARDE liste-temoin-declaration
+            die("liste ligne %d : declaration inconnue %r : les seules declarations acceptees sont %s et %s"
+                % (numero, parties[4], INCHANGE, DIFFERE))
+        inchange = len(parties) == 5 and parties[4] == INCHANGE
+        differe = len(parties) == 5 and parties[4] == DIFFERE
     if non_rendu(champs[0]) != non_rendu(champs[3]):           # GARDE liste-temoin-type
         die("liste ligne %d : chemin de depot et chemin servi de types differents (rendu / non rendu)" % numero)
     if non_rendu(champs[3]) and not champs[3].endswith(NON_RENDUS):   # GARDE liste-temoin-casse
@@ -333,19 +351,21 @@ def parse_temoin(numero, corps, champs):
         if non_rendu(champs[3]):                             # GARDE liste-temoin-obligatoire
             die("liste ligne %d : fichier non rendu (.ascx/.cshtml/.cs) : page temoin | texte avant | "
                 "texte apres obligatoires" % numero)
-        return None, None, None, False
+        return None, None, None, False, False
     page, avant, apres = parties[1:4]
     if not page_temoin_valide(page):                          # GARDE liste-temoin-page
         die("liste ligne %d : page temoin : chemin absolu sur le site attendu, sans requete, "
             "fragment, parent ni caractere de controle" % numero)
     if inchange and not champs[3].endswith(".cs"):            # GARDE liste-temoin-inchange
         die("liste ligne %d : la declaration %s n'est acceptee que pour un fichier .cs" % (numero, INCHANGE))
+    if differe and not champs[3].endswith(".cshtml"):         # GARDE liste-temoin-differe
+        die("liste ligne %d : la declaration %s n'est acceptee que pour un fichier .cshtml" % (numero, DIFFERE))
     if inchange and avant != apres:                          # GARDE liste-temoin-inchange-textes
         die("liste ligne %d : declaration %s : le texte avant et le texte apres doivent etre identiques"
             % (numero, INCHANGE))
     if avant == apres and not inchange:                       # GARDE liste-temoin-textes
         die("liste ligne %d : textes avant et apres identiques : le temoin ne discrimine pas" % numero)
-    return page, avant, apres, inchange
+    return page, avant, apres, inchange, differe
 
 
 def parse_liste(octets):
@@ -366,7 +386,7 @@ def parse_liste(octets):
         if len(champs) < 4:                                   # GARDE liste-forme
             die("liste ligne %d : %d champ(s), 4 attendus (chemin depot, sha256 servi, sha256 cible, "
                 "chemin servi)" % (numero, len(champs)))
-        page, avant, apres, statique = parse_temoin(numero, corps, champs)
+        page, avant, apres, statique, differe = parse_temoin(numero, corps, champs)
         depot, servi_sha, cible_sha, servi = champs[:4]
         if not RE_SHA256.match(servi_sha) or not RE_SHA256.match(cible_sha):   # GARDE liste-sha256
             die("liste ligne %d : sha256 mal forme (64 caracteres hexadecimaux minuscules)" % numero)
@@ -379,7 +399,7 @@ def parse_liste(octets):
                 "App_Code, App_GlobalResources, App_Browsers, App_WebReferences) : %r" % (numero, servi))
         if servi_sha == cible_sha:                           # GARDE liste-sans-effet
             die("liste ligne %d : sha256 servi = sha256 cible : ligne sans effet" % numero)
-        entrees.append(Entree(servi, depot, servi_sha, cible_sha, page, avant, apres, statique))
+        entrees.append(Entree(servi, depot, servi_sha, cible_sha, page, avant, apres, statique, differe))
     if not entrees:                                          # GARDE liste-vide
         die("liste : aucune ligne")
     if len({e.servi.lower() for e in entrees}) != len(entrees):   # GARDE liste-doublon-servi
@@ -606,11 +626,14 @@ def present(litteral, texte, rendu):
     return litteral in texte or litteral in rendu
 
 
-def controle_temoin(e, phase):
+def controle_temoin(e, phase, strict=True):
     """Page temoin : HTTP 200, corps non encode et decodable, texte attendu present, l'autre absent.
 
     Cas INCHANGE (e.statique) : avant et apres sont le meme litteral ; la page doit repondre 200 et
-    le porter dans les deux phases. Les deux controles « l'autre texte » n'ont pas de sens ici."""
+    le porter dans les deux phases. Les deux controles « l'autre texte » n'ont pas de sens ici.
+    Cas DIFFERE (e.differe) : la sortie du gabarit peut rester en cache chez le module. En pose
+    (strict=False, phase APRES), la page doit repondre 200 et porter le texte d'avant OU celui
+    d'apres ; le mode temoin (strict) exige, lui, le texte APRES present et l'ancien absent."""
     statut, en_tetes, corps = http(url_temoin(e.temoin))
     ecarts, avant = [], phase == "AVANT"
     if avant and statut != 200:                              # GARDE temoin-avant-statut
@@ -630,6 +653,10 @@ def controle_temoin(e, phase):
         ecarts.append("page temoin : corps HTTP encode ou charset illisible (%s)" % encodage)
     attendu, autre = (e.avant, e.apres) if avant else (e.apres, e.avant)
     rendu = texte_decode(texte)
+    if e.differe and not strict and not avant:
+        if statut == 200 and not (present(e.avant, texte, rendu) or present(e.apres, texte, rendu)):   # GARDE temoin-differe-texte
+            ecarts.append("page temoin : texte AVANT ou APRES attendu (TEMOIN DIFFERE)")
+        return "PAGE HTTP %d, texte avant ou apres (TEMOIN DIFFERE)" % statut, ecarts
     if avant and not present(attendu, texte, rendu):         # GARDE temoin-avant-texte
         ecarts.append("page temoin : texte AVANT absent")
     if not avant and not present(attendu, texte, rendu):     # GARDE temoin-apres-texte
@@ -642,7 +669,7 @@ def controle_temoin(e, phase):
     return "PAGE HTTP %d, texte %s" % (statut, "AVANT" if avant else "APRES"), ecarts
 
 
-def controle_fichier(e, f, cible=None, attendu=None):
+def controle_fichier(e, f, cible=None, attendu=None, strict=True):
     """HTTP adapte au type : = disque pour un fichier rendu ; 404 + page temoin sinon."""
     if not non_rendu(e.servi):
         return controle_http(url_de(e.servi), f["octets"])
@@ -651,7 +678,7 @@ def controle_fichier(e, f, cible=None, attendu=None):
         phase = {"servi": "AVANT", "cible": "APRES"}.get(str(attendu).lower(), str(attendu).upper())
     else:
         phase = "APRES" if f["etat"] == "CIBLE" else "AVANT"
-    libelle_page, ecarts_page = controle_temoin(e, phase)
+    libelle_page, ecarts_page = controle_temoin(e, phase, strict=strict)
     return "%s ; %s" % (libelle, libelle_page), ecarts + ecarts_page
 
 
@@ -761,14 +788,14 @@ def pose_une(e, racine, cible, chemin_journal):
         # Un gabarit qui ne compile pas peut rendre toute la page indisponible. Aucune exception ici :
         # quel que soit l'ecart, l'appelant remet ce fichier et ceux deja poses par copie.
         libelle, ecarts = controle_non_rendu(e, disque, cible, apres=True)
-        libelle_page, ecarts_page = controle_temoin(e, "APRES")
+        libelle_page, ecarts_page = controle_temoin(e, "APRES", strict=not e.differe)
         ecarts += ecarts_page
         ligne.update({"http": "%s ; %s" % (libelle, libelle_page), "http_essai": 1,
                       "temoin": e.temoin, "ecarts": ecarts})
         if ecarts:                                           # GARDE non-rendu-apres
             journalise(chemin_journal, dict(ligne, verdict="RETOUR : temoin non rendu"))
             raise Ecart("%s : %s — retour par copie" % (e.servi, "; ".join(ecarts)), ecrit=True)
-        journalise(chemin_journal, dict(ligne, verdict="OK"))
+        journalise(chemin_journal, dict(ligne, verdict="TEMOIN DIFFERE" if e.differe else "OK"))
         return ligne
     statut, en_tetes, corps = http(adresse)
     essai = 1
@@ -998,7 +1025,8 @@ def mode_pose(a):
         for i, e in enumerate(entrees, 1):
             ligne = pose_une(e, racine, cibles[e.servi], chemin_journal)
             poses.append(e)
-            print("OK %d/%d %s : %d -> %d o ; %s (essai %d)" % (
+            print("%s %d/%d %s : %d -> %d o ; %s (essai %d)" % (
+                "TEMOIN DIFFERE" if e.differe else "OK",
                 i, n, e.servi, ligne["avant_o"], ligne["apres_o"], ligne["http"], ligne["http_essai"]))
     except Ecart as err:
         if err.ecrit:
