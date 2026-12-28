@@ -20,11 +20,14 @@ namespace Argumentum.AssetConverter.Tests
 	/// par culture : 1 racine + 7 + 21 + 167 = 196.
 	/// </summary>
 	/// <remarks>
-	/// <para><b>Projection</b> : titre → Name, contexte → Description, enjeu → Example. 5 cultures
-	/// (fr/en/ru/pt/es — l'entité <c>Scenario</c> n'expose pas d'ar/fa/zh).</para>
-	/// <para><b>Ce que cette suite ne prouve pas</b> : l'acceptation par 2sxc v21 sur le portail
-	/// (partie 2 de #136), ni la fidélité des noms de sous-catégorie au-delà de la première
-	/// rangée de chaque groupe (choix de synthèse documenté, pas une mesure ligne à ligne).</para>
+	/// <para><b>Vocabulaire</b> (P24-191, #2581) : l'export écrit les attributs que le type
+	/// <c>Scenario</c> de 2021 déclare — <c>Title</c>, <c>Context</c>, <c>Issue</c>,
+	/// <c>Suggestion</c>, <c>SmoothTalker</c>, <c>Drawer</c> — et la hiérarchie passe par les deux
+	/// relations du type, <c>Category</c> et <c>Subcategory</c>. Les 8 cultures sont exportées.</para>
+	/// <para><b>Ce que cette suite ne prouve pas</b> : l'acceptation par 2sxc sur le portail, ni la
+	/// correction des deux rangées du corpus dont l'étiquette contredit leur chemin — épinglées,
+	/// pas corrigées, par
+	/// <see cref="The_Label_Is_Constant_On_Every_Path_Except_The_Two_Pinned_Ones"/>.</para>
 	/// </remarks>
 	public class Dnn2sxcScenariiExportContractTests
 	{
@@ -340,12 +343,15 @@ namespace Argumentum.AssetConverter.Tests
 			// groupe (« 1.1 »). Une feuille qui pointe un autre nœud romprait l'arborescence du
 			// site — et rien ne le dirait à l'import.
 			//
-			// Le libellé du nœud est celui de la PREMIÈRE rangée de son groupe (choix de synthèse
-			// documenté) : deux nœuds du corpus portent deux libellés pour leurs rangées — la
-			// famille « 4 » (vie personnelle / vie professionnelle) et le groupe « 7.2 » (famille
-			// et enfance / voisins et amis), mesuré sur le CSV. L'assertion porte donc sur
-			// l'ENSEMBLE des libellés du nœud, pas sur celui de la rangée : c'est le chemin qui
-			// fait la hiérarchie.
+			// Deux preuves, parce que le titre d'un nœud ne suffit pas à le nommer : il est celui
+			// de la PREMIÈRE rangée de son groupe, et deux chemins du corpus portent deux
+			// étiquettes pour leurs rangées (la famille « 4 », le groupe « 7.2 » — épinglés plus
+			// bas) ; les nœuds « 7.1 » et « 7.2 » portent ainsi le même titre.
+			//   1. le nœud visé porte l'une des étiquettes que le CSV donne au chemin ;
+			//   2. la relation PARTITION les feuilles selon le chemin, dans les 8 cultures : les
+			//      feuilles d'un même chemin visent toutes la même entité, aucune feuille d'un
+			//      autre chemin ne la vise, et les 7 cibles de familles (les 21 de groupes) sont
+			//      deux à deux distinctes.
 			var exportPath = TempExportPath();
 			try
 			{
@@ -372,11 +378,12 @@ namespace Argumentum.AssetConverter.Tests
 					.GroupBy(x => x.group)
 					.ToDictionary(g => g.Key, g => g.Select(x => x.label).ToHashSet(StringComparer.Ordinal));
 
+				// 1. par le titre, sur la culture maîtresse.
 				for (var i = 0; i < paths.Count; i++)
 				{
-					var leaf = master.Single(e => Val(e, "ScenarioGuid") == guids[i]);
 					var family = paths[i].Split('.')[0];
 					var group = paths[i].Substring(0, paths[i].LastIndexOf('.'));
+					var leaf = master.Single(e => Val(e, "ScenarioGuid") == guids[i]);
 
 					titleByGuid.Should().ContainKey(Val(leaf, "Category"),
 						$"{paths[i]} : la relation Category vise une entité absente de l'export");
@@ -388,11 +395,228 @@ namespace Argumentum.AssetConverter.Tests
 					labelsByGroup[group].Should().Contain(titleByGuid[Val(leaf, "Subcategory")],
 						$"{paths[i]} : la relation Subcategory vise le nœud du groupe « {group} »");
 				}
+
+				// 2. par la partition, dans chaque culture exportée.
+				var cultures = new Dnn2sxcConfig().Scenarii.Cultures.Select(c => c.Culture).ToList();
+				cultures.Should().HaveCount(8, "les 8 langues du jeu sont exportées");
+				foreach (var culture in cultures)
+				{
+					var leafByScenarioGuid = entities
+						.Where(e => Val(e, "Language") == culture && !string.IsNullOrEmpty(Val(e, "ScenarioGuid")))
+						.ToDictionary(e => Val(e, "ScenarioGuid"), e => e, StringComparer.Ordinal);
+					leafByScenarioGuid.Should().HaveCount(167, $"{culture} : 167 feuilles");
+
+					var familyByTarget = new Dictionary<string, string>(StringComparer.Ordinal);
+					var targetByFamily = new Dictionary<string, string>(StringComparer.Ordinal);
+					var groupByTarget = new Dictionary<string, string>(StringComparer.Ordinal);
+					var targetByGroup = new Dictionary<string, string>(StringComparer.Ordinal);
+
+					for (var i = 0; i < paths.Count; i++)
+					{
+						var leaf = leafByScenarioGuid[guids[i]];
+						var family = paths[i].Split('.')[0];
+						var group = paths[i].Substring(0, paths[i].LastIndexOf('.'));
+
+						AssertOneNodePerPath(familyByTarget, targetByFamily, Val(leaf, "Category"), family,
+							$"la relation Category de « {paths[i]} »");
+						AssertOneNodePerPath(groupByTarget, targetByGroup, Val(leaf, "Subcategory"), group,
+							$"la relation Subcategory de « {paths[i]} »");
+					}
+
+					targetByFamily.Should().HaveCount(7, $"{culture} : 7 nœuds de familles, deux à deux distincts");
+					targetByGroup.Should().HaveCount(21, $"{culture} : 21 nœuds de groupes, deux à deux distincts");
+				}
 			}
 			finally
 			{
 				File.Delete(exportPath);
 			}
+		}
+
+		/// <summary>
+		/// Un chemin, un nœud : toutes les feuilles d'un même chemin visent la même entité, et
+		/// aucune feuille d'un autre chemin ne la vise — deux chemins qui viseraient la même
+		/// entité ne formeraient qu'un seul nœud sur le site, sans qu'un titre le dise.
+		/// </summary>
+		private static void AssertOneNodePerPath(
+			IDictionary<string, string> pathByTarget, IDictionary<string, string> targetByPath,
+			string target, string path, string because)
+		{
+			target.Should().NotBeNullOrEmpty($"{because} porte le GUID de l'entité visée");
+			if (targetByPath.TryGetValue(path, out var expected))
+			{
+				target.Should().Be(expected, $"{because} : les feuilles de « {path} » visent toutes le même nœud");
+				return;
+			}
+
+			if (pathByTarget.TryGetValue(target, out var other))
+			{
+				path.Should().Be(other, $"{because} vise le nœud de « {other} »");
+				return;
+			}
+
+			pathByTarget[target] = path;
+			targetByPath[path] = target;
+		}
+
+		/// <summary>Les colonnes d'étiquette des 8 langues : (famille, groupe).</summary>
+		private static readonly (string Family, string Group)[] LabelColumns =
+		{
+			("catégorie", "sous-catégorie"), ("category", "subcategory"),
+			("category_ru", "subcategory_ru"), ("category_pt", "subcategory_pt"),
+			("category_es", "subcategory_es"), ("category_ar", "subcategory_ar"),
+			("category_fa", "subcategory_fa"), ("category_zh", "subcategory_zh"),
+		};
+
+		/// <summary>
+		/// Détecteur : les chemins de profondeur <paramref name="depth"/> dont les rangées ne
+		/// portent pas toutes la même étiquette. Factorisé pour être exercé sur des données
+		/// SYNTHÉTIQUES : sans témoin rouge, une garde vide peut être morte par construction.
+		/// </summary>
+		internal static List<string> PathsWhoseLabelsVary(IEnumerable<(string Path, string Label)> rows, int depth)
+		{
+			return rows
+				.Select(x => (Path: string.Join(".", x.Path.Split('.').Take(depth)), x.Label))
+				.GroupBy(x => x.Path)
+				.Where(g => g.Select(x => x.Label).Distinct(StringComparer.Ordinal).Skip(1).Any())
+				.Select(g => g.Key)
+				.OrderBy(p => p, StringComparer.Ordinal)
+				.ToList();
+		}
+
+		/// <summary>Détecteur : les rangées du chemin <paramref name="path"/> (profondeur
+		/// <paramref name="depth"/>) dont l'étiquette n'est pas celle de la majorité des rangées de ce
+		/// chemin. Sur un chemin dont toutes les rangées portent la même étiquette, le résultat est
+		/// vide. Une égalité parfaite n'a pas de majorité : elle est refusée, pas arbitrée.</summary>
+		internal static List<string> RowsAgainstTheMajority(
+			IEnumerable<(string Path, string Label)> rows, int depth, string path)
+		{
+			var ofPath = rows
+				.Select(x => (Row: x.Path, Path: string.Join(".", x.Path.Split('.').Take(depth)), x.Label))
+				.Where(x => string.Equals(x.Path, path, StringComparison.Ordinal))
+				.ToList();
+			if (ofPath.Count == 0)
+			{
+				throw new InvalidOperationException($"aucune rangée au chemin « {path} »");
+			}
+
+			var counts = ofPath.GroupBy(x => x.Label).OrderByDescending(g => g.Count()).ToList();
+			if (counts.Count > 1 && counts[0].Count() == counts[1].Count())
+			{
+				throw new InvalidOperationException(
+					$"égalité parfaite au chemin « {path} » : aucune étiquette n'est majoritaire");
+			}
+
+			var majority = counts[0].Key;
+			return ofPath.Where(x => !string.Equals(x.Label, majority, StringComparison.Ordinal))
+				.Select(x => x.Row)
+				.OrderBy(p => p, StringComparer.Ordinal)
+				.ToList();
+		}
+
+		[Fact]
+		public void The_Label_Is_Constant_On_Every_Path_Except_The_Two_Pinned_Ones()
+		{
+			// MESURÉ sur le CSV, dans les 8 langues : le chemin fait la hiérarchie, l'étiquette est
+			// ce que la carte imprime — et deux rangées sur 167 les contredisent.
+			//   famille « 4 » : 30 rangées « vie professionnelle », 1 « vie personnelle »
+			//     (« La promotion ratée », chemin 4.2.7) ;
+			//   groupe « 7.2 » : 11 « voisins et amis », 1 « famille et enfance » (« Le muffin au
+			//     cannabis », chemin 7.2.1) — la PREMIÈRE rangée du groupe, donc le titre du nœud,
+			//     qui doublonne celui de « 7.1 ».
+			// Les 8 langues sont d'accord rangée par rangée : ce n'est pas un défaut de traduction.
+			// Corriger une carte n'appartient pas à un agent (décision du mainteneur) : la rangée
+			// est ÉPINGLÉE ici pour que la correction, le jour où elle vient, soit vue — et pour que
+			// personne ne lise le doublon de titre comme un défaut de l'export.
+			var csv = new HarvestCardIdsCsv(CsvPath);
+			var paths = csv.LoadColumn("path");
+			paths.Should().HaveCount(167, "167 feuilles");
+
+			foreach (var (family, group) in LabelColumns)
+			{
+				var familyRows = paths.Zip(csv.LoadColumn(family), (path, label) => (path, label));
+				PathsWhoseLabelsVary(familyRows, 1)
+					.Should().Equal(new[] { "4" }, $"{family} : une seule famille porte deux étiquettes");
+				RowsAgainstTheMajority(familyRows, 1, "4")
+					.Should().Equal(new[] { "4.2.7" }, $"{family} : une seule rangée de la famille « 4 » dit « vie personnelle »");
+
+				var groupRows = paths.Zip(csv.LoadColumn(group), (path, label) => (path, label));
+				PathsWhoseLabelsVary(groupRows, 2)
+					.Should().Equal(new[] { "7.2" }, $"{group} : un seul groupe porte deux étiquettes");
+				RowsAgainstTheMajority(groupRows, 2, "7.2")
+					.Should().Equal(new[] { "7.2.1" }, $"{group} : une seule rangée du groupe « 7.2 » dit « famille et enfance »");
+			}
+		}
+
+		[Fact]
+		public void Detectors_Fire_On_Synthetic_Rows_And_Stay_Quiet_On_A_Consistent_Table()
+		{
+			// Contrôle inverse : le témoin rouge se joue sur des rangées synthétiques, en mémoire.
+			// (chemin, étiquette de famille, étiquette de groupe)
+			var consistent = new[]
+			{
+				("1.1.1", "A", "a"), ("1.1.2", "A", "a"), ("1.2.1", "A", "b"), ("1.2.3", "A", "b"),
+				("2.1.1", "B", "c"), ("2.2.1", "B", "d"),
+			};
+			PathsWhoseLabelsVary(consistent.Select(x => (x.Item1, x.Item2)), 1)
+				.Should().BeEmpty("une table cohérente ne nomme aucune famille");
+			PathsWhoseLabelsVary(consistent.Select(x => (x.Item1, x.Item3)), 2)
+				.Should().BeEmpty("une table cohérente ne nomme aucun groupe");
+
+			// Mutante « 7.2 » : une rangée du groupe « 1.2 » (trois rangées) porte l'étiquette de « 1.1 ».
+			var groupStray = consistent.Append(("1.2.2", "A", "a")).ToList();
+			PathsWhoseLabelsVary(groupStray.Select(x => (x.Item1, x.Item2)), 1)
+				.Should().BeEmpty("la famille, elle, ne varie pas");
+			PathsWhoseLabelsVary(groupStray.Select(x => (x.Item1, x.Item3)), 2)
+				.Should().Equal(new[] { "1.2" }, "seul le groupe « 1.2 » porte deux étiquettes ; « 1.1 » en porte une");
+			RowsAgainstTheMajority(groupStray.Select(x => (x.Item1, x.Item3)), 2, "1.2")
+				.Should().Equal(new[] { "1.2.2" }, "la rangée minoritaire est nommée");
+			RowsAgainstTheMajority(groupStray.Select(x => (x.Item1, x.Item3)), 2, "1.1")
+				.Should().BeEmpty("un groupe cohérent ne nomme aucune rangée");
+
+			// Mutante « 4 » : une rangée de la famille « 1 » porte l'étiquette de la famille « 2 ».
+			var familyStray = consistent.Append(("1.1.3", "B", "a")).Select(x => (x.Item1, x.Item2));
+			PathsWhoseLabelsVary(familyStray, 1)
+				.Should().Equal(new[] { "1" }, "seule la famille « 1 » porte deux étiquettes");
+			RowsAgainstTheMajority(familyStray, 1, "1")
+				.Should().Equal(new[] { "1.1.3" }, "la rangée minoritaire est nommée");
+
+			// Une égalité parfaite n'est pas arbitrée : elle est refusée, et le chemin est nommé.
+			var tied = new[] { ("3.1.1", "C", "e"), ("3.1.2", "C", "f") };
+			Action onTie = () => RowsAgainstTheMajority(tied.Select(x => (x.Item1, x.Item3)), 2, "3.1");
+			onTie.Should().Throw<InvalidOperationException>().WithMessage("*égalité parfaite au chemin « 3.1 »*");
+
+			Action onNoRow = () => RowsAgainstTheMajority(tied.Select(x => (x.Item1, x.Item3)), 2, "9.9");
+			onNoRow.Should().Throw<InvalidOperationException>().WithMessage("*aucune rangée au chemin « 9.9 »*");
+		}
+
+		[Fact]
+		public void One_Node_Per_Path_Fires_On_A_Relation_Wired_To_The_Wrong_Node()
+		{
+			// Contrôle inverse : deux feuilles d'un même chemin qui visent deux nœuds, puis deux
+			// chemins qui en visent un seul — les deux erreurs que le titre ne montrerait pas.
+			var pathByTarget = new Dictionary<string, string>(StringComparer.Ordinal);
+			var targetByPath = new Dictionary<string, string>(StringComparer.Ordinal);
+
+			AssertOneNodePerPath(pathByTarget, targetByPath, "T1", "1", "témoin sain");
+			AssertOneNodePerPath(pathByTarget, targetByPath, "T1", "1", "témoin sain");
+			AssertOneNodePerPath(pathByTarget, targetByPath, "T2", "2", "témoin sain");
+			targetByPath.Should().HaveCount(2, "deux chemins, deux nœuds");
+
+			Action twoNodesForOnePath = () =>
+				AssertOneNodePerPath(pathByTarget, targetByPath, "T3", "1", "une feuille de « 1 »");
+			twoNodesForOnePath.Should().Throw<Xunit.Sdk.XunitException>()
+				.WithMessage("*les feuilles de « 1 » visent toutes le même nœud*");
+
+			Action oneNodeForTwoPaths = () =>
+				AssertOneNodePerPath(pathByTarget, targetByPath, "T1", "3", "une feuille de « 3 »");
+			oneNodeForTwoPaths.Should().Throw<Xunit.Sdk.XunitException>()
+				.WithMessage("*vise le nœud de « 1 »*");
+
+			Action emptyTarget = () =>
+				AssertOneNodePerPath(pathByTarget, targetByPath, "", "4", "une feuille sans relation");
+			emptyTarget.Should().Throw<Xunit.Sdk.XunitException>()
+				.WithMessage("*porte le GUID de l'entité visée*");
 		}
 
 		/// <summary>

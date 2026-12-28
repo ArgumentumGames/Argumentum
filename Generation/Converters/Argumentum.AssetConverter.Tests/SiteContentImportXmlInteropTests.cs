@@ -110,9 +110,9 @@ namespace Argumentum.AssetConverter.Tests
 
 			unknowns.Distinct().Should().BeEquivalentTo(DroppedByLegacyEntity,
 				"ce sont exactement les attributs Game Rule absents de la classe Entity");
-			// 9 dans le bloc fr-FR (les 10 attributs stockés de cette entité, moins `Title`,
-			// que la classe Entity connaît depuis P24-191) + 6 par bloc cible (les 7 blocs
-			// cibles portent chacun 7 attributs, dont `Title`) ⇒ 51 au lieu de 59.
+			// Mesuré sur le témoin : le bloc fr-FR porte 13 éléments, dont 9 inconnus de la classe
+			// `Entity` (10 avant P24-191 : `Title` en faisait partie) ; chacun des 7 blocs cibles en
+			// porte 9, dont 6 inconnus (7 avant) ⇒ 9 + 6 × 7 = 51 éléments inconnus, 59 avant.
 			unknowns.Count.Should().Be(DroppedByLegacyEntity.Length + 6 * 7);
 
 			// Nuance : la perte est PARTIELLE — Date appartient aux deux jeux et survit.

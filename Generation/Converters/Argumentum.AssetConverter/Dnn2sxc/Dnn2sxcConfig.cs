@@ -197,7 +197,7 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         /// <c>Category</c> vise la catégorie (chemin « 3 »), <c>Subcategory</c> le groupe
         /// (« 3.2 »). Les nœuds de groupe restent des entités de type <c>Scenario</c> : le type
         /// <c>Scenario Category</c> de 2021 existe mais porte 0 entité et ses champs ne sont pas
-        /// mesurés (RAPPORTÉ, <c>docs/dnn/2457-modele-site-collaboratif-2026-12-03.md</c> § 4) —
+        /// mesurés (RAPPORTÉ, <c>docs/dnn/2457-modele-site-collaboratif-2026-12-03.md</c> § 3.3 et § 9) —
         /// y écrire produirait des entités qu'aucun instrument ne pourrait contrôler, et sans clé
         /// déclarée, chaque ré-import les dupliquerait.</para>
         /// </summary>
