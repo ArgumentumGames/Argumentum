@@ -12,7 +12,8 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
     /// #1460 <b>phase D</b> (pool #458, P24-38) — l'empreinte par page. Chaque page d'un PDF reçoit
     /// un sha256 de son <b>sous-graphe d'objets décodé</b> : dictionnaire de page (clés triées),
     /// flux de contenu décompressé, et récursivement chaque XObject / police référencé — l'ordre
-    /// des pages est celui de l'arbre /Pages → /Kids. La liste d'empreintes se compare à une liste
+    /// des pages est celui de l'arbre /Pages → /Kids ; les attributs de page hérités sont résolus
+    /// depuis les ancêtres. La liste d'empreintes se compare à une liste
     /// attendue : page permutée ⇒ rouge à l'indice, page modifiée ⇒ rouge à l'indice, PDF logiquement
     /// identique ⇒ vert.
     ///
@@ -623,10 +624,42 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
 
         private static readonly string[] ExcludedKeys = { "Parent", "Length", "Filter", "DecodeParms" };
 
+        // These page attributes are inheritable through the /Pages tree. Hashing only the
+        // leaf while excluding /Parent would otherwise miss visible changes to its page.
+        private static readonly string[] InheritablePageKeys = { "Resources", "MediaBox", "CropBox", "Rotate" };
+
         private static string HashPage(ObjectRecord page, ObjectTable table)
         {
-            var cache = new Dictionary<int, string>();
-            var canonical = CanonicalObject(page, table, cache);
+            if (page.Value is not TokDict leaf)
+                throw new PdfFingerprintException($"page {page.ObjNum} : dictionnaire absent.");
+
+            var entries = leaf.Entries.ToList();
+            var present = entries.Where(kv => kv.Value is not TokNull)
+                .Select(kv => kv.Key).ToHashSet(StringComparer.Ordinal);
+            var seen = new HashSet<int> { page.ObjNum };
+            var node = leaf;
+            if (leaf.Entries.FirstOrDefault(kv => kv.Key == "Parent").Value is not TokRef)
+                throw new PdfFingerprintException($"page {page.ObjNum} : /Parent absent ou invalide.");
+            while (node.Entries.FirstOrDefault(kv => kv.Key == "Parent").Value is { } parent && parent is not TokNull)
+            {
+                if (parent is not TokRef reference || !seen.Add(reference.Obj) ||
+                    !table.TryGetValue(reference.Obj, out var record) || record.Value is not TokDict ancestor)
+                    throw new PdfFingerprintException($"page {page.ObjNum} : /Parent absent, invalide ou cyclique.");
+
+                foreach (var kv in ancestor.Entries)
+                {
+                    if (InheritablePageKeys.Contains(kv.Key, StringComparer.Ordinal) &&
+                        kv.Value is not TokNull && present.Add(kv.Key))
+                    {
+                        entries.RemoveAll(e => e.Key == kv.Key && e.Value is TokNull);
+                        entries.Add(kv);
+                    }
+                }
+                node = ancestor;
+            }
+
+            var cache = new Dictionary<int, string> { [page.ObjNum] = "" };
+            var canonical = CanonicalValue(new TokDict(entries), table, cache);
             return Sha256Hex(Encoding.UTF8.GetBytes(canonical));
         }
 
