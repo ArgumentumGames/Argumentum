@@ -51,7 +51,9 @@ LES 4 EXPORTS DNN 2sxc (`EXPORTS`) : le contrat ne compare pas leurs octets — 
 XML régénérés, dont la forme est celle du sérialiseur — mais il ÉPINGLE que git ne les
 convertit jamais (règle `-text` de `.gitattributes`), dans les deux sens : chacun des 4 est
 `-text`, et aucun autre XML suivi du dossier ne l'est (le dossier en porte un 5ᵉ, qui n'est
-pas un export). `-text` EMPÊCHE une conversion, il ne RÉPARE rien.
+pas un export). `-text` EMPÊCHE une conversion, il ne RÉPARE rien. La classe
+`AutocrlfEffect` mesure l'EFFET de cette règle, sur les octets réels des 4 exports :
+l'id que `core.autocrlf=true` leur donnerait, avec la règle et sans elle.
 
 CE QUE LE CONTRAT NE VOIT PAS :
   - QUEL champ manque à un enregistrement court. Il compte les champs : un champ perdu
@@ -62,13 +64,21 @@ CE QUE LE CONTRAT NE VOIT PAS :
     autres CSV de `Cards/`, et celui des exports ne déborde pas sur les autres XML du
     dossier de l'export) ;
   - sous `--ref`, la classe `GitAttributes` lit quand même le `.gitattributes` et
-    l'index de L'ARBRE DE TRAVAIL, pas ceux de la ref ;
-  - hors d'un dépôt git (archive), la classe `GitAttributes` se SAUTE au lieu
-    d'échouer, sauf si la variable `CI` est posée. Un saut n'est pas un vert.
+    l'index de L'ARBRE DE TRAVAIL, pas ceux de la ref ; même règle pour la classe
+    `AutocrlfEffect`, qui lit les octets du blob de la ref mais les attributs de
+    l'ARBRE DE TRAVAIL ;
+  - le `git add` dont l'index contient DÉJÀ le blob CRLF : git l'épargne alors lui-même
+    (mesuré le 29/12) — la classe `AutocrlfEffect` mesure le cas sans index, où la
+    conversion se produit (index neuf, plumbing, fichier ré-ajouté) ;
+  - hors d'un dépôt git (archive), les classes `GitAttributes` et `AutocrlfEffect` se
+    SAUTENT au lieu d'échouer, sauf si la variable `CI` est posée. Un saut n'est pas
+    un vert.
 
 CONTRÔLES INVERSES (classe `InverseControls`) : chaque règle est éprouvée par une mutation
 des OCTETS RÉELS du dépôt, et le test exige que la violation attendue — et nommée — sorte.
-Un contrat qui ne voit pas le défaut qu'il annonce est un vert vide.
+Un contrat qui ne voit pas le défaut qu'il annonce est un vert vide. La classe
+`AutocrlfEffect` porte sa propre moitié inverse : les MÊMES octets, sous un chemin que la
+règle ne couvre pas, doivent y être convertis.
 
 ⚠️ `--ref` lit les blobs par `git show` : c'est la seule lecture qui dise ce qui est
 COMMITTÉ. L'arbre de travail d'une machine en `core.autocrlf=true` peut différer du blob
@@ -385,6 +395,102 @@ class GitAttributes(unittest.TestCase):
                            "aucun autre XML suivi dans le dossier : ce cas ne prouve plus rien")
         self.assertEqual(sorted(path for path, value in answers if value == "unset"),
                          sorted(EXPORTS))
+
+
+# `git hash-object --stdin --path X` applique à l'entrée les filtres que `.gitattributes`
+# réserve au chemin X : c'est l'id qu'un fichier X porterait après conversion, sans rien
+# écrire dans le dépôt. `--no-filters` (sans `--path`) donne l'id des octets tels quels.
+# La lecture est forcée à la casse exacte, comme `CHECK_ATTR` : git compare les motifs
+# sans la casse quand `core.ignorecase` est vrai, et le runner Linux, lui, les compare
+# avec la casse.
+def git_id(data, path=None, autocrlf=None):
+    """Id que git donnerait à `data` : celui des octets tels quels (path None), ou celui
+    d'un fichier `path` après les filtres de son chemin."""
+    argv = ["git", "-C", REPO, "-c", "core.ignorecase=false"]
+    if autocrlf is not None:
+        argv += ["-c", "core.autocrlf=" + autocrlf]
+    argv += ["hash-object", "--stdin"]
+    argv += ["--no-filters"] if path is None else ["--path", path]
+    done = subprocess.run(argv, input=data, capture_output=True)
+    if done.returncode != 0:
+        raise RuntimeError("git hash-object a échoué : %s"
+                           % done.stderr.decode("utf-8", "replace").strip())
+    return done.stdout.decode("ascii").strip()
+
+
+class AutocrlfEffect(unittest.TestCase):
+    """Sous `core.autocrlf=true`, la règle `-text` change-t-elle l'id des exports ?
+
+    Les 4 exports sont régénérés puis commités, en CRLF : le pipeline les écrit avec
+    XmlSerializer, dont `NewLineChars` est CRLF sur toute plateforme, et les blobs
+    commités sont CRLF (mesuré le 29/12 : 101 486 CRLF dans l'export Fallacies, 3 101 /
+    13 858 / 16 050 dans les autres). Sur une machine en `core.autocrlf=true` — le
+    défaut de Git for Windows, donc les runners `windows-latest` et les postes du
+    cluster — git NORMALISE ces CRLF en LF si rien ne l'en protège : le diff d'un
+    export régénéré devient alors la taille du fichier (6 215 155 o pour Fallacies)
+    au lieu des lignes qui ont changé. C'est ce que la règle `-text` de
+    `.gitattributes` empêche.
+
+    Les cas de la classe `GitAttributes` lisent l'attribut DÉCLARÉ (`git check-attr`) ;
+    celui-ci mesure l'EFFET, sur les octets réels des 4 exports, par la commande en une
+    ligne d'ai-01 (`git -c core.autocrlf=true hash-object --stdin --path <export>`) :
+
+      AVEC la règle (le chemin réel de l'export) : l'id est celui des octets tels quels ;
+      SANS la règle (les MÊMES octets, sous le 5ᵉ XML du dossier, que la règle ne
+      couvre pas) : l'id est celui des octets CRLF→LF.
+
+    Sans cette seconde moitié, la première serait verte même si git ne convertissait
+    rien du tout. C'est la mesure d'ai-01 sur la PR #2745, rejouée ici : avec la règle,
+    les quatre blobs sont conservés ; sans elle, les quatre changent.
+
+    PORTÉE : `hash-object` ne consulte pas l'index. C'est le comportement d'un `git add`
+    dont l'index ne contient pas encore le fichier — index neuf, plumbing, fichier
+    ré-ajouté (mesuré : cet `add`-là normalise en LF). Quand l'index contient DÉJÀ le
+    blob CRLF, git l'épargne lui-même et la conversion n'a pas lieu (mesuré) : le
+    contrat ne voit pas ce cas-là, et la règle n'a pas à l'empêcher.
+    """
+
+    # Le 5ᵉ XML du dossier de l'export : suivi, pas un export, et la règle ne le couvre
+    # pas (c'est l'autre sens que la classe `GitAttributes` épingle). Les MÊMES octets y
+    # passent par le même filtre, sans la règle : c'est la moitié « sans la règle ».
+    HORS_REGLE = EXPORT_DIR + "/2sxc Fallacy  Data 20210212131131.xml"
+
+    def setUp(self):
+        # Même prérequis que `GitAttributes` : échec en CI, saut ailleurs (un saut n'est
+        # pas un vert).
+        GitAttributes.setUp(self)
+
+    def test_core_autocrlf_true_leaves_each_export_alone_with_the_minus_text_rule(self):
+        # Prérequis : le chemin témoin n'est couvert par AUCUNE règle. Sans cette
+        # lecture, la moitié « sans la règle » ne mesurerait plus rien.
+        hors = subprocess.run(CHECK_ATTR + ["text", "--", self.HORS_REGLE],
+                              capture_output=True, text=True, encoding="utf-8")
+        self.assertTrue(hors.stdout.strip().endswith("text: unspecified"),
+                        "attendu `text: unspecified` (aucune règle sur ce chemin), "
+                        "obtenu : %r" % hors.stdout.strip())
+        for rel in EXPORTS:
+            with self.subTest(export=rel):
+                data = read_bytes(rel, REF)
+                lf = data.replace(b"\r\n", b"\n")
+                # Portée : l'entrée porte des CRLF. Sur une entrée déjà en LF, git n'a
+                # rien à normaliser et les deux moitiés se ressembleraient.
+                self.assertGreater(data.count(b"\r\n"), 0,
+                                   "l'export ne porte plus de CRLF : le cas ne prouve plus rien")
+                # Git traite comme binaire un fichier qui porte un NUL dans ses 8 000
+                # premiers octets : il ne le convertirait pas.
+                self.assertNotIn(b"\x00", data[:8000],
+                                 "l'export porte un NUL : git le traiterait comme un binaire")
+                tels_quels = git_id(data)
+                avec = git_id(data, rel, "true")
+                sans = git_id(data, self.HORS_REGLE, "true")
+                self.assertEqual(avec, tels_quels,
+                                 "avec la règle `-text`, git doit donner aux octets l'id "
+                                 "qu'ils ont tels quels")
+                self.assertEqual(sans, git_id(lf),
+                                 "sans la règle `-text`, core.autocrlf=true doit donner "
+                                 "l'id des octets CRLF→LF")
+                self.assertNotEqual(sans, tels_quels,
+                                    "les deux ids sont identiques : le cas ne montre plus rien")
 
 
 class InverseControls(unittest.TestCase):
