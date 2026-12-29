@@ -8,6 +8,8 @@
 
 **Révisé une seconde fois le 29/12/2026, après la relecture de web2** (commentaire `8199082279`). *L'écart bloquant est fermé, le mutant indépendant de web2 est tué par le troisième arbre, les trois remarques sont traitées.* Il restait **un écart d'une ligne** : la batterie de mutants rendait **2** sur un checkout Windows en CRLF (`core.autocrlf=true`) — ses fragments de plusieurs lignes sont écrits en LF et n'y étaient plus comptés (§ 7). Corrigé : la source du jumeau est ramenée à LF avant la recherche. *Mesuré sur un checkout CRLF* : avant, code 2 et `12 mutants joués, 9 tués` ; après, code 0 et `12 tués`. `master` ayant bougé (`90a14ac9`), il est fusionné dans la branche — sans conflit, jamais rebasée — et les organes sont rejoués sur cet arbre (§ 7).
 
+**Révisé une troisième fois le 29/12/2026 — une phrase fausse retirée.** La révision précédente écrivait que la CI, « sur un runner `windows-latest`, checkout en CRLF d'après `.gitattributes` », aurait vu le défaut du checkout CRLF. *Mesuré* : les 66 jobs de `python-tools-tests.yml` tournent sur `ubuntu-latest`, et `.gitattributes` ne porte aucune règle pour `tools/*.py` (`git ls-files --eol` : `i/lf`, `w/crlf`, `attr/` vide) — le CRLF vient du réglage `core.autocrlf=true` du poste, pas d'une règle du dépôt. La phrase est remplacée (§ 9). Dans le même mouvement, les neuf organes du grain sont rejoués sur un checkout CRLF, à `5193a0cf` : tous verts (§ 7).
+
 ---
 
 ## 1. Le problème, et pourquoi une retouche à la main aurait été fausse
@@ -166,6 +168,14 @@ index **10 tests, `OK`**. La suite .NET est jouée en Release sur ce même arbre
 (`dotnet restore`, `dotnet build -c Release`, `dotnet test`, comme le job `build`) :
 **5236 tests, 5230 réussis, 6 ignorés, 0 rouge**, code 0.
 
+**Les neuf organes, sur un checkout CRLF, à `5193a0cf`** (le worktree de vérification ci-dessus,
+avancé à cette tête). *Mesuré* : banc `16/16` et `10/10` ; batterie `12/12`, code 0 ; salle de test
+de l'outil d'insertion **40 tests, `OK`** ; `check` **VERT** ; garde des verdicts **38 contrôles,
+38 OK** ; contrat des index **10 tests, `OK`** ; suite 1460 **8 `OK`** ; round-trip **`PASS`** ;
+gardes EAV **23 `OK`** ; arbre de travail inchangé avant et après (`git -c core.autocrlf=true status
+--short` : 0 ligne). Les six fichiers que lisent ces instruments sont en CRLF sur le disque, leurs
+blobs en LF (`git ls-files --eol`).
+
 ## 8. La suite de comportement
 
 **Mesuré** sur la tête de branche, Chromium chaud, sur le filtre exact de la CI
@@ -204,8 +214,10 @@ Registre : [`visual-tests-release-gate.md`](visual-tests-release-gate.md).
 - **La batterie de mutants n'est pas jouée par la CI** : c'est un instrument à la demande (une
   commande, § 7) ; le banc, lui, l'est. Un mutant du jumeau qui survivrait à une prochaine poussée
   ne rougirait donc pas tout seul — candidat suite : la câbler, avec son plancher. Le défaut du
-  checkout CRLF (§ 7) est de la même famille : sur un runner `windows-latest`, checkout en CRLF
-  d'après `.gitattributes`, elle l'aurait vu dès la poussée qui l'a posée.
+  checkout CRLF (§ 7) ne peut pas être vu par la CI des bancs : les 66 jobs de
+  `python-tools-tests.yml` tournent sur `ubuntu-latest` (*mesuré* à `5193a0cf`). Le câblage qui
+  veut le voir doit passer par un job `windows-latest` — arbre de travail en CRLF, d'après les
+  commentaires des règles `text eol=lf` de `.gitattributes` —, avec le plancher des 12 tués.
 - **Le rendu de l'aperçu par un navigateur** : l'image est vérifiée par son en-tête et son blob,
   pas par une capture composite d'un agrégateur.
 - **La CI Linux** : les mesures sont locales, Windows, Chromium chaud.
