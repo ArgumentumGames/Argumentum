@@ -75,7 +75,7 @@ Eight **inter-fallacy relational verbs** capture how fallacies relate to each ot
 Coverage: 844 fallacies (59.9 %) carry at least one crossLink relation.
 
 ### Layer 3 — AIF attack (#498 Fallacies, #499 Virtues)
-Each attack-typed fallacy/virtue carries a formal **ASPIC+ attack semantics**: an `attackType` (`undercut` / `undermine` / `rebut`) and the `attackedNode` it defeats (`RA-node` = inference/rule, `I-node` = premise, `CA-node` = conclusion). The node map is **deterministic** (ASPIC+ Option (a), [#707](../../docs/taxonomy/498-reconciliation-p1-closure.md) §4). Emitted by `OwlGeneratorConfig.cs:262-300`.
+Each attack-typed fallacy/virtue carries a formal **ASPIC+ attack semantics**: an `attackType` (`undercut` / `undermine` / `rebut`) and the `attackedNode` it defeats (`RA-node` = inference/rule, `I-node` = premise, `CA-node` = conclusion). **Reading direction:** the row is the **attacker** — `AIF_attackType` is the type of attack *that fallacy commits*, and `AIF_attackedNode` is the role of the node it attacks in the opponent's argument; the edge never runs from the attacked argument to the attacker. The graph is **bipartite**: an attacker → an abstract node-type, never attacker → fallacy ([`aif-export/README.md`](aif-export/README.md)). The node map is **deterministic** (ASPIC+ Option (a), [#707](../../docs/taxonomy/498-reconciliation-p1-closure.md) §4). Emitted by `OwlGeneratorConfig.cs:330-377` — the two properties at 330-332, the per-fallacy annotation and assertion at 369-377, where the subject is always the fallacy's concept.
 
 | attackType | attackedNode | Fallacies | Virtues | Attacks… |
 |---|---|---:|---:|---|
@@ -86,7 +86,9 @@ Each attack-typed fallacy/virtue carries a formal **ASPIC+ attack semantics**: a
 
 Coverage: 145 / 1408 fallacies (10.3 %) — the fully-reconciled skos-only subset (P1 complete, 93 → 145, 0 residual, 0 token fabricated). The remaining ~1263 leaves have no skos signature (Layer C, deferred to a post-v0.9.0 decision).
 
-**Rebut rarity:** relational fallacies (personal attack, genetic fallacy, moving the goalposts) are modelled as `undermine` / `undercut`, not `rebut`, because they reject without presenting an independent counter-conclusion. Rebut is structurally localized to appeal-to-consequences (~3 %).
+**Rebut rarity:** relational fallacies (personal attack, genetic fallacy, moving the goalposts) are modelled as `undermine` / `undercut`, not `rebut`, because they reject without presenting an independent counter-conclusion. **Rebut is structurally localized to the `Obstruction` family** — the 5 `rebut` rows are PK 1280 (Obstruction), 1281 and 1282 (Refus du débat), 1313 (Évasion, Sabotage du débat) and 1361 (Procès en incohérence, Ad hominem), ~3 % of the 145 attack-typed rows. *Re-measured on the Fallacies CSV of `master` `6cbbc57d` on 29/12/2026; the same five rows are in the export `aif-export/aif-attack-edges.csv`.*
+
+> ⚠️ **Corrected on 29/12/2026 (P24-189).** This paragraph used to localize rebut to **appeal-to-consequences**. The CSV refutes it: PK 340 (`Appel aux conséquences`, family `Influence`) is `undermine / I-node`, as the anchor audit of July already recorded ([`498-audit-18-anchors.csv`](../taxonomy/498-audit-18-anchors.csv)). The measurement and its commands are in [`498-p24-189-rebut-obstruction-2026-12-29.md`](../taxonomy/498-p24-189-rebut-obstruction-2026-12-29.md).
 
 ---
 
