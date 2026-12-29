@@ -10,13 +10,13 @@ serait verte aussi. La campagne rejoue donc la garde sur un MIROIR du depot
 dans lequel une seule chose est cassee, et exige que la garde ROUGISSE en
 nommant sa cible.
 
-Trois familles de mutations :
+Quatre familles de mutations :
 
-1. LES BLOCS (24 : 8 par bloc P24-178). Le script d'un bloc -- `set -euo
+1. LES BLOCS (27 : 9 par bloc P24-178). Le script d'un bloc -- `set -euo
    pipefail`, le lancement par `python -I -X utf8`, la lecture du verdict, le
-   plancher, le plafond de sauts, le controle du code de sortie, la lecture du
-   compte de cas -- est casse dans le workflow du miroir, et la garde doit
-   rougir.
+   plancher, le plafond de sauts (retire ou relache), le controle du code de
+   sortie, la lecture du compte de cas -- est casse dans le workflow du miroir,
+   et la garde doit rougir.
 2. L'INVENTAIRE (6). L'etat du miroir est casse : un banc appele disparait, un
    banc suivi n'est plus branche, une exemption devient perimee, une exemption
    orpheline, un script appele n'est pas nomme, un script nomme n'est plus
@@ -25,6 +25,13 @@ Trois familles de mutations :
    doit rougir quand meme : ses propres essais (joues sur des donnees mutatees)
    doivent voir le controle disparu. Un controle qu'on neutralise et qui
    laisse la garde verte est un controle decoratif.
+4. LES COMBINAISONS (3 : une par bloc). DEUX mutations sont jouees ensemble : le
+   plafond d'un bloc est RELACHE (0 -> 99) ET la BORNE qui plafonne la valeur de
+   ce plafond est neutralisee dans la copie de la garde. La garde doit rougir
+   malgre cela : c'est l'ESSAI du bloc (un banc qui joue le plancher et saute
+   plus que le plafond) qui le voit. Cet essai montre que les deux detections
+   sont INDEPENDANTES : ni la recipe ni l'essai ne peut disparaitre sans que
+   l'autre reste.
 
 Une mutation qui ne s'applique pas -- parce que la cible visait un etat que le
 miroir ne presente pas -- est un ECHEC de la campagne, nomme comme tel : elle
@@ -52,9 +59,10 @@ RACINE = Path(__file__).resolve().parent.parent
 GARDE_REL = "tools/test_458-p24-178-verdicts.py"
 
 # Le nombre de controles que la garde joue sur un miroir intact. Mesure du
-# 2026-12-28 : 1 controle d'inventaire + 9 essais d'inventaire + 3 blocs x
-# (1 recette + 7 lectures).
-CONTROLES_ATTENDUS = 35
+# 2026-12-29 (P24-198) : 1 controle d'inventaire + 10 essais d'inventaire +
+# 3 blocs x (1 recette + 8 lectures). Le huitieme essai est celui qui rend le
+# plafond decisif (un banc qui joue le plancher et saute plus que le plafond).
+CONTROLES_ATTENDUS = 38
 
 RE_MARQUEUR = re.compile(r"^\s*#\s*P24-178-BLOCK\s+(\S+)\s*$")
 
@@ -212,6 +220,10 @@ def mutations_de_bloc():
         ("plafond-retire",
          "aucun plafond de sauts",
          _retire(lambda ln: 'test "$sautes" -le' in ln)),
+        ("plafond-relache",
+         "le plafond de sauts",
+         _remplace(lambda ln: 'test "$sautes" -le' in ln,
+                   '          test "$sautes" -le 99')),
         ("code-de-sortie-retire",
          "banc qui ecrit OK puis sort en 1",
          _retire(lambda ln: ln.strip() == "test $rc -eq 0")),
@@ -293,6 +305,19 @@ MUTATIONS_GARDE = [
         )""",
      "    nouveaux = []",
      "script appele hors test_*.py non nomme"),
+]
+
+
+# Les COMBINAISONS : deux mutations jouees ENSEMBLE. Le quatrieme champ est le
+# fragment que la ligne ROUGE doit nommer. Ici, la BORNE qui plafonne la valeur
+# du plafond de sauts est neutralisee dans la copie de la garde ; le plafond du
+# bloc est RELACHE ; l'ESSAI du bloc doit le voir encore. Un essai qui ne voit
+# rien une fois la borne retiree est decoratif.
+COMBINAISONS = [
+    ("borne-relachee",
+     "        if valeur_plafond > PLAFOND_MAX:",
+     "        if valeur_plafond > 99:",
+     "un banc qui saute plus que le plafond doit rougir le bloc"),
 ]
 
 
@@ -576,6 +601,21 @@ def main(argv=None):
                     mutations_garde=[(motif, remplacement)],
                 )
                 joue("garde / %s" % libelle, essai, miroir)
+
+        # --- 4. les combinaisons (deux mutations jouees ensemble)
+        for ident in blocs:
+            for nom_bloc, _cible, mutation in mutations_de_bloc():
+                if nom_bloc != "plafond-relache":
+                    continue
+                for nom_garde, motif, remplacement, essai in COMBINAISONS:
+                    with tempfile.TemporaryDirectory(prefix="p24-178-campagne-") as sous:
+                        miroir = construire_miroir(
+                            garde, Path(sous) / "m",
+                            mutations_blocs={ident: mutation},
+                            mutations_garde=[(motif, remplacement)],
+                        )
+                        joue("bloc %s / %s + %s" % (ident, nom_bloc, nom_garde),
+                             essai, miroir)
 
     print("CAMPAGNE : %d mutations jouees, %d vues, %d non vues" % (total, vues, len(echecs)))
     for libelle in echecs:
