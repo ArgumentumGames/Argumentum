@@ -7,6 +7,11 @@
 // module) et exécute le bundle réellement livré (`live/dist/scripts.min.js`, comparé à staging). Aucun
 // réseau, aucun navigateur, aucun `npm install`, aucun artefact.
 //
+// P24-182 (#2642) : le faux `$2sxc` du banc W2-81 construit désormais la réponse (une promesse
+// rejetée sur un corps vide, `json()` ne lève plus à l'appel) ; ici les réponses du serveur se
+// décrivent donc en SPECS `{ ok, status, body }`, et `sansJson` désigne une réponse malformée,
+// sans méthode `json()` — l'entrée du chemin d'habillage en erreur.
+//
 // Comportement éprouvé (chaque cas vient de #2648, c.7891059167 et c.7893524650) :
 //   - modèle sans `#msgSending` (cas A) : l'envoi part quand même, l'alerte absente ne lève plus ;
 //   - modèle sans `#msgError` (cas B, C) : réponse en erreur ou rejet de la requête → bouton et champs
@@ -55,7 +60,7 @@ const bundleText = fs.readFileSync(TEMOIN || BUNDLE_LIVE, 'utf8');
 const unhandled = [];
 process.on('unhandledRejection', reason => { unhandled.push(reason); });
 
-const ok = () => ({ ok: true, status: 200, json: () => ({ saved: true }) });
+const ok = () => ({ ok: true, status: 200, body: { saved: true } });
 const ALL_ALERTS = harness.ALERT_IDS;
 const alertsWithout = id => ALL_ALERTS.filter(a => a !== id);
 
@@ -226,10 +231,9 @@ async function scenarioRejetRendLesChamps(text = bundleText) {
 
 async function scenarioSuccesSansCorpsJson(text = bundleText) {
   const app = mountApp(text);
-  app.fetchCtl.behavior = () => Promise.resolve({
-    ok: true, status: 200,
-    json() { throw new Error('pas de corps'); },
-  });
+  // P24-182 : reponse malformee, sans methode `json()` — l'habillage (`result.json()` dans le
+  // journal) leve, et le try/catch local doit garder le bouton desactive.
+  app.fetchCtl.behavior = () => Promise.resolve({ ok: true, status: 200, sansJson: true });
   app.click();
   await app.settle();
   assert.equal(app.fetchCtl.calls.length, 1);

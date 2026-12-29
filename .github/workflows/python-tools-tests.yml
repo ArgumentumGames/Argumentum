@@ -1123,6 +1123,18 @@ jobs:
         # Rouge : 1 = un lien ajoute une obstruction de la grammaire ; 3 = une violation connue a disparu, reduire la liste (--write-reference) ; 2 = instrument aveugle.
         run: python -I tools/test_2539-crosslink-obstructions-check.py && python -I tools/2539-crosslink-obstructions-check.py
 
+  mobiusforms5-ec6-contracts:
+    name: MobiusForms5 and EventsAndCourses6 Node benches (#2642, P24-182)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: MobiusForms5 and EventsAndCourses6 Node benches (#2642, P24-182)
+        # Trois bancs Node std-lib, offline : le faux $2sxc du banc W2-81 est fidele (json() rend une promesse rejetee sur un corps vide, P24-182) -- 11 verifications, 8 mutants du bundle, 2 mutants du faux ; le formulaire W2-84 reste utilisable apres toute erreur -- 13 verifications, 15 mutants ; la garde EC6 lit la source et le bundle de l application Evenements -- 2 verifications, 4 mutants.
+        # Les trois bancs sortent en 1 sur un defaut : la chaine && propage l echec, le job rougit.
+        run: node DNNPlatform/Portals/1/2sxc/MobiusForms5/test_2642-w281-bouton-envoi.cjs && node DNNPlatform/Portals/1/2sxc/MobiusForms5/test_2642-w284-formulaire-utilisable-apres-erreur.cjs && node DNNPlatform/Portals/1/2sxc/EventsAndCourses6/test_2642-p24-182-garde-evenements.cjs
+
 # --- slots 58-5b ---
   page-descriptions-contract:
     name: Page descriptions contract (#2586, P24-124)
