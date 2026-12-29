@@ -8,7 +8,7 @@ Ce README est un **index of record** : chaque fichier suivi du dossier est cité
 
 | Artefact | Namespace IRI | Size | Subjects | Statut |
 |---|---|---|---:|---|
-| [`argumentum.owl`](argumentum.owl) | `https://www.argumentum.games/argumentum_fallacies.owl#` | 6 010 302 B (mesurés 2026-12-22) | 1408 fallacies | `current` |
+| [`argumentum.owl`](argumentum.owl) | `https://www.argumentum.games/argumentum_fallacies.owl#` | 5 958 474 B (mesurés 2026-12-29, après P24-201) | 1408 fallacies | `current` |
 | [`argumentum_virtues.owl`](argumentum_virtues.owl) | `https://www.argumentum.games/argumentum_virtues.owl#` | 1 087 446 B (mesurés 2026-12-22) | 223 virtues | `current` |
 
 L'OWL Vertus a été **régénéré le 24/11** (P24-37) : le gel institué le 17/11 (révisé le 21/11) tombe parce que son motif a disparu — le remède d'épinglage des IRI (P24-34, §6.1) tient sur le corpus réel, la régénération ne déplace **aucune** IRI servie (224 → 224 classes, 0 perdue) et ses 114 clés changées sont toutes rattachées à un changement du CSV, `seeAlso` compris (78 retirés / 61 ajoutés, solde −17) — constat [`133-owl-virtues-regen-2026-11-24.md`](133-owl-virtues-regen-2026-11-24.md), empreinte `884be0f3…` ; la prédiction inverse (rupture d'IRI) reste lisible dans [`133-owl-virtues-peremption-mesuree-2026-10-09.md`](133-owl-virtues-peremption-mesuree-2026-10-09.md). L'OWL Fallacies avait été régénéré le 17/11 (#2295).
@@ -60,21 +60,29 @@ Each typed fallacy is mapped to one or more **Walton AIF conflict / inference sc
 The ontology references **56 distinct AIF scheme classes** from `http://www.arg.dundee.ac.uk/aif#` (Conflict, Inference, Deductive, Analogy, Bias, CauseToEffect, ConflictingGoals, Waste, PositionToKnow, …).
 
 ### Layer 2 — crossLink inter-fallacy relations (#763)
-Eight **inter-fallacy relational verbs** capture how fallacies relate to each other, emitted as OWL annotation/object properties with symmetric-flag handling. Source columns: `crossLink_*`. Emitted by `OwlGeneratorConfig.cs:242`.
+Eight **inter-fallacy relational verbs** capture how fallacies relate to each other, emitted as OWL annotation/object properties with symmetric-flag handling. Source columns: `crossLink_*`. Emitted by `OwlGeneratorConfig.cs:310` (the verb table) and `:354` (the emission loop).
 
 | Verb | Count | Symmetric |
 |---|---:|---|
-| `predatesOn` | 14 | no |
+| `predatesOn` | 15 | no |
 | `denounces` | 3 | no |
-| `leverages` | 403 | no |
-| `allows` | 67 | no |
-| `opposes` | 51 | yes |
-| `inverts` | 83 | yes |
-| `mirrors` | 721 | yes |
-| `isRelatedTo` | 643 | yes |
-| **Total** | **1985** | |
+| `leverages` | 300 | no |
+| `allows` | 59 | no |
+| `opposes` | 50 | yes |
+| `inverts` | 82 | yes |
+| `mirrors` | 2 | yes |
+| `isRelatedTo` | 134 | yes |
+| **Total** | **645** | |
 
-Coverage: 844 fallacies (59.9 %) carry at least one crossLink relation.
+> Counts **re-measured on 2026-12-29** (P24-201) on the committed artefact: one relation = one `ObjectPropertyAssertion` **and** one `AnnotationAssertion` (the two forms are emitted together). The table read 1 985 relations on the 2026-07-12 snapshot (`mirrors` 721, `isRelatedTo` 643) — figures that no longer described the artefact (the emitted `mirrors` relations number 2). The counts the emitter must write are recomputed from the taxonomy CSV by `OwlE2EGenerationValidationTests`, which pins them exactly: a link whose target carries the same identifier as the source is skipped, which is why the totals dropped (722 → 645).
+
+Coverage: 485 fallacies (34.4 %) carry at least one crossLink relation (re-measured 2026-12-29, P24-201 ; the 2026-07-12 snapshot said 844 / 59.9 %).
+
+> ⚠️ **Re-measured on 2026-12-29 (P24-201, [#2802](https://github.com/ArgumentumGames/Argumentum/issues/2802)).** Two facts this section did not carry, now measured on the committed artefact:
+>
+> **1. 89 identifiers serve several nodes.** The IRI of a concept is the fragment pinned on its PK ([`OwlIriRegistry`](../../Generation/Converters/Argumentum.AssetConverter/Ontology/OwlIriRegistry.cs)); 89 fragments over 1 408 PK are carried by 2 or 3 PK, because the taxonomy files **the same fallacy under two families** — “Preuve anecdotique” is at `1.1.2.1` (Insuffisance, PK 34) and at `6.3.1.1.2.3.4` (Tricherie, PK 1087), and both are `anecdotalEvidence`. The identifiers **do not change** — they are published and frozen since #133, and OWL allows a concept to have several parents. **No card of the game is duplicated** (0 identifier shared by two cards). For **11** of the 89, the nodes do not even share the French title — `deepity` is « Effet puits » (PK 206) and « Appel à la pseudo-profondeur » (PK 307) — a *content* question, left untouched by this change and listed in the pull request.
+>
+> **2. A relation to oneself is no longer written.** The taxonomy often links the two occurrences of a fallacy to each other; once the names are merged, that link reads “Preuve anecdotique is related to Preuve anecdotique”, which says nothing. The artefact measured **77 such relations over 867** (8.9 %) — 40 `isRelatedTo`, 16 `predatesOn`, 14 `leverages`, 6 `denounces`, 1 `allows` — plus the 77 annotations of the same kind. The emitter now skips the link whose target carries the **same identifier** as the source (`OwlGeneratorConfig.cs`, crossLink loop) and writes the number of skipped links in the log; the link **stays in the CSV**, where it does relate two distinct nodes. The committed artefact now carries **790 relations** (645 crossLink + 145 AIF attack), 608 unique crossLink triples, and **0 relation to itself** — pinned by `OwlSelfLinkContractTests`, and countable with [`tools/2802-auto-liens-ontologie.py`](../../tools/2802-auto-liens-ontologie.py) (exit 1 when one is found). The AIF export (`aif-relations-graph.csv`) skips them too.
 
 ### Layer 3 — AIF attack (#498 Fallacies, #499 Virtues)
 Each attack-typed fallacy/virtue carries a formal **ASPIC+ attack semantics**: an `attackType` (`undercut` / `undermine` / `rebut`) and the `attackedNode` it defeats (`RA-node` = inference/rule, `I-node` = premise, `CA-node` = conclusion). **Reading direction:** the row is the **attacker** — `AIF_attackType` is the type of attack *that fallacy commits*, and `AIF_attackedNode` is the role of the node it attacks in the opponent's argument; the edge never runs from the attacked argument to the attacker. The graph is **bipartite**: an attacker → an abstract node-type, never attacker → fallacy ([`aif-export/README.md`](aif-export/README.md)). The node map is **deterministic** (ASPIC+ Option (a), [#707](../../docs/taxonomy/498-reconciliation-p1-closure.md) §4). Emitted by `OwlGeneratorConfig.cs:330-382` — the two properties at 330-332, the per-fallacy annotation and assertion at 369-382, where the subject is always the fallacy's concept. Since P24-196 the edge — the annotation **and** the object assertion — is emitted only when the attacked node is filled: the two forms share a single guard, as in the Virtues generator (pinned by `OwlAifAttackEmissionTests`).
@@ -389,5 +397,6 @@ of the tables above stay where they are.
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
 | `ab` | [`2634-w278-liens-owl-servis-2026-12-18.md`](2634-w278-liens-owl-servis-2026-12-18.md) | 2026-12-18 | `current` | Recensement des liens du site vers le .owl brut (128 pages, 6 cibles, 18/12 ; premiere lecture corrigee le meme jour) et proposition en forme fermee : (a) via l'index Pages, (a2) l'article AIF, (b) XSLT cote pipeline, (c) statu quo ; revue NanoClaw du 18/12 (banc seul change, 19/12 : mutant non distinguable selon l'hote, trois mutants et quatre fixtures de plus, mutant mal forme refuse — 51/51, 41 mutants). |
+| `ac` | [`2802-auto-liens-ontologie-2026-12-29.md`](2802-auto-liens-ontologie-2026-12-29.md) | 2026-12-29 | `current` | P24-201 (#2802) : l'ontologie publiee ne se relie plus a elle-meme -- 77 relations et 77 annotations d'un concept vers soi retirees (867 -> 790 relations, 0 auto-lien) ; la cause (89 identifiants portes par plusieurs noeuds) et le constat des 11 identifiants aux titres francais differents ; contrat OwlSelfLinkContractTests + tools/2802-auto-liens-ontologie.py |
 | `ff` | [`2634-w279-repointage-menu-owl-2026-12-19.md`](2634-w279-repointage-menu-owl-2026-12-19.md) | 2026-12-19 | `current` | Préparation W2-79 : repointer l'onglet de menu `nav-171` par la seule colonne `Tabs.Url` vers la page lisible de l'ontologie — outil, essai à blanc joué sur la ligne servie, retour arrière, témoin servi dans les 8 langues, cache d'onglets glissant ; aucune pose, feu vert nommé attendu |
 <!-- grain-fiches:end -->

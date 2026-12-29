@@ -257,17 +257,24 @@ namespace Argumentum.AssetConverter.Tests.Ontology
 
             foreach (var (verb, symmetric) in CrossLinkVerbs)
             {
-                var expected = corpus.Resolvable[verb] * (symmetric ? 2 : 1);
+                // P24-201 (#2802) : l'emetteur ignore un lien dont la cible porte le MEME
+                // identifiant que la source (89 fragments d'IRI sont portes par plusieurs
+                // noeuds : la meme fallacie rangee a deux endroits de la taxonomie). Ces
+                // liens-la restent dans le CSV -- ils relient bien deux noeuds differents --
+                // mais ils se replient sur un concept unique dans l'ontologie.
+                var expected = (corpus.Resolvable[verb] - corpus.Folded[verb]) * (symmetric ? 2 : 1);
 
                 CountAnnotations("#" + verb).Should().Be(expected,
-                    "the emitter writes one '{0}' assertion per resolvable target of crossLink_{1}{2}. " +
+                    "the emitter writes one '{0}' assertion per resolvable target of crossLink_{1}{2}, " +
+                    "minus the {5} link(s) whose target carries the same identifier as the source " +
+                    "(P24-201, #2802). " +
                     "Corpus says {3} resolvable target(s) => {4} assertion(s) expected. A mismatch means the " +
                     "taxonomy CSV was edited without regenerating docs/ontology/argumentum.owl (--generate-owl), " +
                     "or the CSV->OWL wiring changed. The count is EXACT on purpose: a >0 threshold stays green " +
                     "while 1230 links decay to 3.",
                     verb, Capitalize(verb),
                     symmetric ? " plus a second assertion in the reverse direction (Symmetric=true)" : " (Symmetric=false)",
-                    corpus.Resolvable[verb], expected);
+                    corpus.Resolvable[verb], expected, corpus.Folded[verb]);
             }
 
             CountAnnotations("#aifAttackType").Should().Be(corpus.AifAttackType,
@@ -301,6 +308,9 @@ namespace Argumentum.AssetConverter.Tests.Ontology
         {
             public Dictionary<string, int> Raw { get; } = new Dictionary<string, int>();
             public Dictionary<string, int> Resolvable { get; } = new Dictionary<string, int>();
+            /// <summary>P24-201 (#2802) : liens resolubles dont la cible porte le MEME
+            /// identifiant que la source -- l'emetteur les ecarte (concept unique).</summary>
+            public Dictionary<string, int> Folded { get; } = new Dictionary<string, int>();
             public int AifAttackType { get; set; }
             public int AifAttackedNode { get; set; }
         }
@@ -313,8 +323,10 @@ namespace Argumentum.AssetConverter.Tests.Ontology
 
         /// <summary>
         /// Recomputes from the taxonomy CSV exactly what the emitter would write: same split on ';',
-        /// same trim, same skip of unresolvable paths and self-links. Divergence between this and the
-        /// emitter is itself worth a red.
+        /// same trim, same skip of unresolvable paths and self-links, and -- since P24-201 (#2802) --
+        /// same skip of the links whose target carries the same identifier as the source (the two
+        /// occurrences of a fallacy filed under two families share one concept). Divergence between
+        /// this and the emitter is itself worth a red.
         /// </summary>
         private static CorpusCounts ReadCorpusCounts()
         {
@@ -364,12 +376,36 @@ namespace Argumentum.AssetConverter.Tests.Ontology
                 rows.Where(r => pathCol < r.Length).Select(r => r[pathCol].Trim()),
                 StringComparer.Ordinal);
 
+            // P24-201 (#2802) : l'identifiant d'un concept est le fragment epingle sur son
+            // PK (OwlIriRegistry) ; deux noeuds distincts peuvent le porter. On lit le
+            // registre de PRODUCTION (jamais une replique de test), comme pour le reste.
+            var pkCol = Col("PK");
+            var fragmentByPath = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var row in rows)
+            {
+                if (pathCol >= row.Length || pkCol >= row.Length)
+                {
+                    continue;
+                }
+                var path = row[pathCol].Trim();
+                var pk = row[pkCol].Trim();
+                if (path.Length == 0 || pk.Length == 0)
+                {
+                    continue;
+                }
+                if (OwlIriRegistry.Fallacies.TryGetValue(pk, out var fragment))
+                {
+                    fragmentByPath[path] = fragment;
+                }
+            }
+
             var counts = new CorpusCounts();
             foreach (var (verb, _) in CrossLinkVerbs)
             {
                 var col = Col("crossLink_" + Capitalize(verb));
                 var raw = 0;
                 var resolvable = 0;
+                var folded = 0;
                 foreach (var row in rows)
                 {
                     if (col >= row.Length || string.IsNullOrWhiteSpace(row[col]))
@@ -377,17 +413,26 @@ namespace Argumentum.AssetConverter.Tests.Ontology
                         continue;
                     }
                     var self = pathCol < row.Length ? row[pathCol].Trim() : string.Empty;
+                    fragmentByPath.TryGetValue(self, out var selfFragment);
                     foreach (var target in row[col].Split(';').Select(x => x.Trim()).Where(x => x.Length > 0))
                     {
                         raw++;
                         if (knownPaths.Contains(target) && !string.Equals(target, self, StringComparison.Ordinal))
                         {
                             resolvable++;
+                            // meme identifiant de part et d'autre : l'emetteur ecarte le lien
+                            if (selfFragment != null
+                                && fragmentByPath.TryGetValue(target, out var targetFragment)
+                                && string.Equals(targetFragment, selfFragment, StringComparison.Ordinal))
+                            {
+                                folded++;
+                            }
                         }
                     }
                 }
                 counts.Raw[verb] = raw;
                 counts.Resolvable[verb] = resolvable;
+                counts.Folded[verb] = folded;
             }
 
             var attackTypeCol = Col("AIF_attackType");

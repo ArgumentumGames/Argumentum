@@ -260,11 +260,24 @@ def export_owl_attack_edges(out_path):
 
 def export_relations_graph(relations, out_path):
     """Inter-fallacy semantic relations from OWL (NON-AIF). Bidirectional pairs
-    are emitted as single directed edges; duplicates collapsed."""
+    are emitted as single directed edges; duplicates collapsed.
+
+    P24-201 (#2802) : une relation dont la source et la cible portent le MEME
+    identifiant n'est pas ecrite. L'identifiant d'un concept est le fragment
+    epingle sur le PK, et 89 fragments sur 1408 PK sont portes par plusieurs
+    noeuds (la meme fallacie rangee a deux endroits de la taxonomie) : le lien
+    transversal entre les deux occurrences se referme alors sur un seul concept
+    et ne dit rien. Le lien reste dans le CSV, ou il relie bien deux noeuds
+    differents.
+    """
     seen = set()
     fields = ["source_fragment", "relation", "target_fragment"]
     rows_out = []
+    skipped = 0
     for s, p, o in relations:
+        if s == o:
+            skipped += 1
+            continue
         key = (s, p, o)
         if key in seen:
             continue
@@ -272,6 +285,7 @@ def export_relations_graph(relations, out_path):
         rows_out.append({"source_fragment": s, "relation": p, "target_fragment": o})
     rows_out.sort(key=lambda x: (x["relation"], x["source_fragment"]))
     _write_csv(out_path, fields, rows_out)
+    export_relations_graph.skipped_self_links = skipped
     return rows_out
 
 
@@ -344,6 +358,8 @@ def main():
     rel_by_prop = collections.Counter(r["relation"] for r in rel_rows)
     print(f"[5] aif-relations-graph.csv      : {len(rel_rows)} inter-fallacy relations "
           f"(NON-AIF semantic relations)")
+    print(f"      auto-liens sautes (P24-201, meme identifiant source/cible) : "
+          f"{getattr(export_relations_graph, 'skipped_self_links', 0)}")
     print(f"      relation distribution: {dict(rel_by_prop.most_common())}")
     print()
 

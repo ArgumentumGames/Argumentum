@@ -342,6 +342,11 @@ namespace Argumentum.AssetConverter.Ontology
 	            return res;
 	        }
 
+	        // P24-201 (#2802) : compteur des liens transversaux sautes parce que la
+	        // source et la cible portent le meme IRI (deux fallacies rangees a deux
+	        // endroits de la taxonomie partagent leur identifiant).
+	        var skippedSelfLinks = 0;
+
 	        foreach (var fallacy in fallacies)
 	        {
 	            var sourceConcept = concepts[fallacy];
@@ -355,6 +360,18 @@ namespace Argumentum.AssetConverter.Ontology
 	                    if (!fallaciesByPath.TryGetValue(targetPath, out var targetFallacy)) continue;
 	                    if (targetFallacy == fallacy) continue;
 	                    var targetConcept = concepts[targetFallacy];
+	                    // P24-201 (#2802) : deux fallacies DISTINCTES peuvent porter le MEME IRI.
+	                    // L'IRI d'un concept est le fragment epingle sur le PK (OwlIriRegistry), et
+	                    // 89 fragments sur 1408 PK sont portes par 2 ou 3 PK : la meme fallacie
+	                    // listee a deux endroits de la taxonomie. La garde `targetFallacy == fallacy`
+	                    // compare des OBJETS, pas des IRI : l'arete entre deux de ces occurrences
+	                    // sortait, et l'ontologie publiee portait 77 assertions d'un concept a
+	                    // lui-meme (mesure du 29/12, artefact commite). On compare les IRI.
+	                    if (targetConcept.ToString() == sourceConcept.ToString())
+	                    {
+	                        skippedSelfLinks++;
+	                        continue;
+	                    }
 	                    ontology.AnnotateConceptWithResource(sourceConcept, crossLinkProps[v.Predicate], targetConcept);
 	                    // #133 : la meme arete en assertion, pour qu'un raisonneur la voie (cf OwlAdapter.DeclareObjectAssertion).
 	                    ontology.DeclareObjectAssertion(sourceConcept, crossLinkProps[v.Predicate], targetConcept);
@@ -384,6 +401,8 @@ namespace Argumentum.AssetConverter.Ontology
 	        }
 
 	        //Saving
+	        Logger.Log($"P24-201 (#2802) : {skippedSelfLinks} lien(s) transversal(s) saute(s) " +
+	            "car la source et la cible portent le meme identifiant (concept unique).");
 	        await ontology.ToFileAsync(OWLEnums.OWLFormats.OWL2XML, fileName);
 	        Logger.LogSuccess($"Owl document {fileName} successfully saved");
 	    }
