@@ -1406,7 +1406,7 @@ jobs:
       - name: Contrat des jetons latins des mnemoniques (#654, P24-199)
         # Contrat (unittest) de tools/mnemonics_to_latin.py (#654), repince sur le corpus d apres la conversion option B (#2328) : le plan est vide et les 76 cellules cibles portent le jeton latin.
         # Le verdict est lu par motif, jamais par la derniere ligne ; le nombre de cas est un plancher, pour qu'un banc vide de ses cas rougisse.
-        # Source : tools/test_mnemonics_to_latin.py ; fiche docs/site/654-p24-199-jetons-latlins-mnemoniques-2026-12-29.md.
+        # Source : tools/test_mnemonics_to_latin.py ; fiche docs/quality/654-p24-199-jetons-latlins-mnemoniques-2026-12-29.md.
         run: |
           python -I -X utf8 tools/test_mnemonics_to_latin.py > banc.log 2>&1 && rc=0 || rc=$?
           cat banc.log
