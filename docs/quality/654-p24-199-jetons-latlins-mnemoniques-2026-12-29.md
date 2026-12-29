@@ -61,6 +61,8 @@ Le banc passe de **29 cas (1 échec)** à **31 cas, tous verts**.
 
 Un job `mnemonics-to-latin` est posé dans `.github/workflows/python-tools-tests.yml` par l'outil `tools/458-p24-97-insert.py ci-job` (seau `a3`), avec la recette de la maison : verdict lu par motif (`^OK( \(skipped=[0-9]+\))?$`), jamais par la dernière ligne ; **plancher de 31 cas** ; **plafond de 0 sauts** ; lecture des sautes protégée par `|| true` (le même garde que les quatre bancs de #2779).
 
+Après la fusion de `master` dans la branche (#2779 est fusionné), le job **voisine** celui de W2-109 : les deux sont du seau `a0-a3` et se posent devant son ancre, W2-109 (`a0`) puis celui-ci (`a3`), chacun avec son commentaire, sa commande et son plancher (3 et 31). *Mesuré* sur l'arbre fusionné : `check` de l'outil est VERT, et la lecture YAML (PyYAML) trouve les deux jobs.
+
 ### 3.3 L'exemption devenue fausse est retirée
 
 Dès le job posé, la garde de #2769 **rougit** en nommant la cible — c'est sa règle 1.c :
@@ -71,6 +73,8 @@ tools/test_mnemonics_to_latin.py (python-tools-tests.yml)
 ```
 
 L'exemption est donc retirée dans **la même PR** : l'inventaire passe de « 72 `test_*.py` suivis : 61 joues, 11 exemptes » à « **72 suivis : 62 joues, 10 exemptes** », et la garde redevient verte.
+
+*Sur l'arbre fusionné* (`master` `128fa0a0`, qui joue depuis les quatre bancs de la boutique — #2779 — et la branche qui publie celui-ci), la même commande mesure « 72 `test_*.py` suivis : **66 joues, 6 exemptes** » : les 61 de `0a24a16b`, plus quatre, plus un.
 
 ## 4. Les contrôles inverses
 
@@ -92,8 +96,8 @@ Avant les mutations, le contrat intact passe (code 0). Après restauration, le s
 | Plan et cellules cibles | plan 0 / 0 ambigu, **76 / 76** jetons latins | script de mesure (voir § 1) |
 | Contrôles inverses | **2 mutations, 2 rouges**, corpus restauré à l'octet près | voir § 4 |
 | Garde d'inventaire (#2769), exemption encore là | **ROUGE** — 35 contrôles, 32 OK, **3 rouges**, exemption nommée | `python -X utf8 -I tools/test_458-p24-178-verdicts.py` |
-| Garde d'inventaire (#2769), exemption retirée | **VERT** — 35 contrôles, 35 OK, 0 rouge ; 72 `test_*.py` suivis : 62 joues, 10 exemptes | `python -X utf8 -I tools/test_458-p24-178-verdicts.py` |
-| Jobs du workflow après insertion | 60 (59 sur `master` + 1) | lecture YAML (PyYAML) |
+| Garde d'inventaire (#2769), exemption retirée | **VERT** — 35 contrôles, 35 OK, 0 rouge ; sur la branche avant fusion : 72 `test_*.py` suivis : 62 joues, 10 exemptes ; sur l'arbre fusionné (`master` `128fa0a0` + branche) : 72 suivis : **66 joues, 6 exemptes** | `python -X utf8 -I tools/test_458-p24-178-verdicts.py` |
+| Jobs du workflow après insertion | 60 (59 sur `master` + 1) avant la fusion ; **64** sur l'arbre fusionné (63 sur `master` `128fa0a0` + 1), les deux jobs du seau `a0-a3` présents | lecture YAML (PyYAML) |
 | `check` de l'outil d'insertion | VERT (code 0) | `python -I tools/458-p24-97-insert.py check .github/workflows/python-tools-tests.yml` |
 | Salle de test de l'outil d'insertion | 32 tests, `OK` | `python -X utf8 -I tools/test_458-p24-97-insert.py` |
 

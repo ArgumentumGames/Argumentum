@@ -58,6 +58,52 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         /// le compte des clés la verra comme une clé manquante.
         /// </summary>
         public string KeyExpression { get; set; }
+
+        /// <summary>
+        /// Les éléments que la taxonomie exporte, nommés comme les ATTRIBUTS que son type déclare
+        /// (#2581, P24-191). L'importeur parcourt les attributs <b>du type</b> et cherche chacun
+        /// dans le bloc : un élément d'un autre nom n'est jamais lu, ni erreur ni ligne de journal
+        /// (<c>docs/dnn/136-p23-60-import-plan.md</c>). Vide ⇒ le dialecte historique
+        /// (<c>Name</c>/<c>Description</c>/<c>Example</c>), inchangé.
+        /// </summary>
+        public List<string> FieldNames { get; set; } = new List<string>();
+
+        /// <summary>
+        /// L'élément qui porte le nom de la racine — la racine n'a pas de rangée au CSV, son nom
+        /// vient de la configuration. Doit figurer parmi <see cref="FieldNames"/> (sinon le nom
+        ///ROOT part dans un élément que le type ne déclare pas : perdu sans un mot).
+        /// </summary>
+        public string RootFieldName { get; set; }
+
+        /// <summary>
+        /// Champs relationnels (type <c>Entity</c> du site) : la valeur écrite est le GUID de
+        /// l'entité visée, pas un texte. La cible est l'entité du chemin dont le nombre de
+        /// segments vaut <see cref="Dnn2sxcRelationConfig.PathDepth"/> ; la relation n'est écrite
+        /// que si ce chemin est un préfixe <b>strictement plus court</b> que celui de la rangée
+        /// (une catégorie ne se désigne pas elle-même, un groupe n'a pas de sous-catégorie).
+        /// </summary>
+        public List<Dnn2sxcRelationConfig> Relations { get; set; } = new List<Dnn2sxcRelationConfig>();
+    }
+
+    /// <summary>
+    /// Une relation d'export (#2581, P24-191) : l'élément qui la porte et la profondeur de chemin
+    /// de la cible. <c>Category</c> de profondeur 1 vise la catégorie (chemin « 3 »),
+    /// <c>Subcategory</c> de profondeur 2 vise le groupe (chemin « 3.2 »).
+    /// </summary>
+    public class Dnn2sxcRelationConfig
+    {
+        /// <summary>Nom de l'élément (le nom de l'attribut du type).</summary>
+        public string ElementName { get; set; }
+
+        /// <summary>Nombre de segments du chemin visé (1 = la catégorie, 2 = le groupe).</summary>
+        public int PathDepth { get; set; }
+
+        /// <summary>
+        /// Vrai ⇒ une rangée située AU MÊME niveau que la relation pointe la racine de l'arbre
+        /// (chemin « 0 ») au lieu de ne pointer rien : la catégorie de niveau 1 se rattache
+        /// ainsi à la racine, comme le faisait <c>Parent</c> dans le dialecte historique.
+        /// </summary>
+        public bool FallbackToRoot { get; set; }
     }
 
     /// <summary>
@@ -84,6 +130,13 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             // La propriété qui porte la clé de jointure est résolue une seule fois, en tête : un
             // KeyFieldName fautif échoue ici, avant tout travail, et non au premier bloc écrit.
             var keyProperty = KeyProperty(config);
+
+            // Le vocabulaire déclaré par la taxonomie (nom d'élément → propriété de Entity) est
+            // résolu de même, en tête : un nom d'élément fautif échoue avant tout travail.
+            // Une table vide = le dialecte historique (Name/Description/Example).
+            var fieldProperties = FieldProperties(config);
+            var relationProperties = RelationProperties(config);
+            var rootFieldName = RootField(config);
 
             var sexyContentSeralizer = new XmlSerializer(typeof(SexyContentData), new[] { typeof(Entity) });
             SexyContentData sexyContentData;
@@ -175,9 +228,12 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                 {
                     Guid = DeterministicGuid(entityTypeName, "0").ToString(),
                     Language = masterCulture,
-                    Name = config.RootName,
                     Type = entityTypeName,
                 };
+                // Le nom de la racine part dans l'élément que le TYPE déclare : `Name` pour le
+                // dialecte historique, `Title` pour le type `Scenario` de 2021 (#2581, P24-191).
+                // Un nom dans un élément que le type ne déclare pas serait perdu sans un mot.
+                FieldProperty(rootFieldName).SetValue(root, config.RootName);
                 entitiesByPath["0"] = (root, new List<Entity>());
                 entitiesByGuid[root.Guid] = (root, "0");
                 sexyContentData.Entity.Add(root);
@@ -193,9 +249,9 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                     {
                         Guid = root.Guid,
                         Language = culture.Culture,
-                        Name = config.RootName,
                         Type = entityTypeName,
                     };
+                    FieldProperty(rootFieldName).SetValue(translatedRoot, config.RootName);
                     translationsByCulture[culture.Culture][root] = translatedRoot;
                     syntheticTranslations.Add(translatedRoot);
                     sexyContentData.Entity.Add(translatedRoot);
@@ -220,9 +276,19 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                     sexyContentData.Entity.Add(node.main);
                 }
 
-                node.main.Name = Evaluate(config.ContextKey, config.Cultures[0].TitleExpression, row.Entity);
-                node.main.Description = Evaluate(config.ContextKey, config.Cultures[0].DescriptionExpression, row.Entity);
-                node.main.Example = Evaluate(config.ContextKey, config.Cultures[0].ExampleExpression, row.Entity);
+                // Le vocabulaire de l'export : les trois éléments historiques (Name/Description/
+                // Example) ou les champs que le TYPE déclare (#2581, P24-191). Dans les deux cas,
+                // la culture maîtresse réécrit le bloc entièrement.
+                if (fieldProperties.Count > 0)
+                {
+                    WriteDeclared(node.main, config, config.Cultures[0], row.Entity, fieldProperties, complete: true);
+                }
+                else
+                {
+                    node.main.Name = Evaluate(config.ContextKey, config.Cultures[0].TitleExpression, row.Entity);
+                    node.main.Description = Evaluate(config.ContextKey, config.Cultures[0].DescriptionExpression, row.Entity);
+                    node.main.Example = Evaluate(config.ContextKey, config.Cultures[0].ExampleExpression, row.Entity);
+                }
 
                 node.main.Type = entityTypeName;
 
@@ -233,22 +299,34 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                 var rowKey = keyProperty == null ? string.Empty : KeyOf(config, row.Entity);
                 WriteKey(node.main, keyProperty, rowKey);
 
-                var lastDotIndex = localPath.LastIndexOf('.');
-                int familyNb;
-                if (lastDotIndex > -1)
+                if (fieldProperties.Count == 0)
                 {
-                    var parentPath = localPath.Substring(0, lastDotIndex);
-                    var parentNode = entitiesByPath[parentPath];
-                    node.main.Parent = parentNode.main.Guid;
-                }
-                else
-                {
-                    familyNb = int.Parse(localPath);
-                    if (familyNb > 0)
+                    // La hiérarchie par `Parent` : le dialecte historique, où le type déclare
+                    // `Parent`. Une taxonomie au vocabulaire déclaré s'en passe — son type
+                    // déclare `Category` et `Subcategory`, et `Parent` y serait perdu sans un mot.
+                    var lastDotIndex = localPath.LastIndexOf('.');
+                    int familyNb;
+                    if (lastDotIndex > -1)
                     {
-                        node.main.Parent = root.Guid;
+                        var parentPath = localPath.Substring(0, lastDotIndex);
+                        var parentNode = entitiesByPath[parentPath];
+                        node.main.Parent = parentNode.main.Guid;
+                    }
+                    else
+                    {
+                        familyNb = int.Parse(localPath);
+                        if (familyNb > 0)
+                        {
+                            node.main.Parent = root.Guid;
+                        }
                     }
                 }
+
+                // Relations (type Entity du site) : le GUID de l'entité visée — la catégorie pour
+                // la profondeur 1, le groupe pour la profondeur 2 (#2581, P24-191). La cible doit
+                // exister dans l'export : une relation vers un Guid absent casse l'arbre à
+                // l'import, sans un mot.
+                WriteRelations(node.main, localPath, entitiesByPath, config.Relations, relationProperties);
 
                 foreach (var culture in translationCultures)
                 {
@@ -264,17 +342,31 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                         translated.Guid = node.main.Guid;
                         translated.Parent = node.main.Parent;
                         translated.Type = entityTypeName;
-                        translated.Name = Evaluate(config.ContextKey, culture.TitleExpression, row.Entity);
-                        translated.Description = Evaluate(config.ContextKey, culture.DescriptionExpression, row.Entity);
-                        translated.Example = Evaluate(config.ContextKey, culture.ExampleExpression, row.Entity);
+                        if (fieldProperties.Count > 0)
+                        {
+                            WriteDeclared(translated, config, culture, row.Entity, fieldProperties, complete: true);
+                        }
+                        else
+                        {
+                            translated.Name = Evaluate(config.ContextKey, culture.TitleExpression, row.Entity);
+                            translated.Description = Evaluate(config.ContextKey, culture.DescriptionExpression, row.Entity);
+                            translated.Example = Evaluate(config.ContextKey, culture.ExampleExpression, row.Entity);
+                        }
                     }
                     else if (syntheticTranslations.Contains(translated))
                     {
                         // Traduction synthétique du bootstrap : le CSV fait foi — mise à jour
                         // complète (la racine de Virtues reçoit ainsi « Argument valable »).
-                        translated.Name = Evaluate(config.ContextKey, culture.TitleExpression, row.Entity);
-                        translated.Description = Evaluate(config.ContextKey, culture.DescriptionExpression, row.Entity);
-                        translated.Example = Evaluate(config.ContextKey, culture.ExampleExpression, row.Entity);
+                        if (fieldProperties.Count > 0)
+                        {
+                            WriteDeclared(translated, config, culture, row.Entity, fieldProperties, complete: true);
+                        }
+                        else
+                        {
+                            translated.Name = Evaluate(config.ContextKey, culture.TitleExpression, row.Entity);
+                            translated.Description = Evaluate(config.ContextKey, culture.DescriptionExpression, row.Entity);
+                            translated.Example = Evaluate(config.ContextKey, culture.ExampleExpression, row.Entity);
+                        }
                     }
                     else
                     {
@@ -285,12 +377,20 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                         // Le fixture ne subsiste qu'en REPLI pour les champs dont le CSV est muet —
                         // sans ce repli, une traduction qu'il porte seul serait effacée. Un repli
                         // n'est jamais le marqueur de vide 2sxc (« [] ») : il s'afficherait tel quel.
-                        translated.Name = PreferCsv(Evaluate(config.ContextKey, culture.TitleExpression, row.Entity), translated.Name);
-                        translated.Description = PreferCsv(Evaluate(config.ContextKey, culture.DescriptionExpression, row.Entity), translated.Description);
-                        translated.Example = PreferCsv(Evaluate(config.ContextKey, culture.ExampleExpression, row.Entity), translated.Example);
+                        if (fieldProperties.Count > 0)
+                        {
+                            WriteDeclared(translated, config, culture, row.Entity, fieldProperties, complete: false);
+                        }
+                        else
+                        {
+                            translated.Name = PreferCsv(Evaluate(config.ContextKey, culture.TitleExpression, row.Entity), translated.Name);
+                            translated.Description = PreferCsv(Evaluate(config.ContextKey, culture.DescriptionExpression, row.Entity), translated.Description);
+                            translated.Example = PreferCsv(Evaluate(config.ContextKey, culture.ExampleExpression, row.Entity), translated.Example);
+                        }
                     }
 
                     WriteKey(translated, keyProperty, rowKey);
+                    WriteRelations(translated, localPath, entitiesByPath, config.Relations, relationProperties);
                 }
 
             }
@@ -337,6 +437,158 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             }
 
             return property;
+        }
+
+        /// <summary>
+        /// La propriété texte de <see cref="Entity"/> qui porte un élément du vocabulaire déclaré
+        /// (#2581, P24-191). Un nom qui ne nomme aucune propriété inscriptible est refusé : le
+        /// sérialiseur n'écrirait rien, ou porterait un élément que le type ne déclare pas.
+        /// </summary>
+        private static PropertyInfo FieldProperty(string elementName)
+        {
+            var property = typeof(Entity).GetProperty(elementName, BindingFlags.Public | BindingFlags.Instance);
+            if (property == null || property.PropertyType != typeof(string)
+                || !property.CanWrite || property.GetIndexParameters().Length != 0)
+            {
+                throw new InvalidOperationException(
+                    $"Dnn2sxc : l'élément « {elementName} » ne nomme aucune propriété texte de Entity");
+            }
+
+            return property;
+        }
+
+        /// <summary>
+        /// Les propriétés qui portent le vocabulaire déclaré par la taxonomie (nom d'élément →
+        /// propriété). Résolu en tête d'export : un nom d'élément fautif échoue avant tout travail.
+        /// </summary>
+        private static Dictionary<string, PropertyInfo> FieldProperties(Dnn2sxcTaxonomyExportConfig config)
+        {
+            var properties = new Dictionary<string, PropertyInfo>(StringComparer.Ordinal);
+            foreach (var name in config.FieldNames ?? new List<string>())
+            {
+                properties[name] = FieldProperty(name);
+            }
+
+            return properties;
+        }
+
+        /// <summary>
+        /// Les propriétés qui portent les relations déclarées par la taxonomie (nom d'élément →
+        /// propriété), résolues comme les champs.
+        /// </summary>
+        private static Dictionary<string, PropertyInfo> RelationProperties(Dnn2sxcTaxonomyExportConfig config)
+        {
+            var properties = new Dictionary<string, PropertyInfo>(StringComparer.Ordinal);
+            foreach (var relation in config.Relations ?? new List<Dnn2sxcRelationConfig>())
+            {
+                properties[relation.ElementName] = FieldProperty(relation.ElementName);
+            }
+
+            return properties;
+        }
+
+        /// <summary>
+        /// L'élément qui porte le nom de la racine : <c>Name</c> pour le dialecte historique, le
+        /// champ titre du vocabulaire déclaré (<c>Title</c>) pour le type <c>Scenario</c> de 2021.
+        /// Un nom hors du vocabulaire déclaré est refusé — la racine porterait son nom dans un
+        /// élément que le type ne déclare pas : perdu sans un mot à l'import.
+        /// </summary>
+        private static string RootField(Dnn2sxcTaxonomyExportConfig config)
+        {
+            if (config.FieldNames == null || config.FieldNames.Count == 0)
+            {
+                return nameof(Entity.Name);
+            }
+
+            var name = string.IsNullOrEmpty(config.RootFieldName) ? "Title" : config.RootFieldName;
+            if (!config.FieldNames.Contains(name))
+            {
+                throw new InvalidOperationException(
+                    $"Dnn2sxc : l'élément racine « {name} » n'est pas parmi les champs déclarés "
+                    + $"({string.Join(", ", config.FieldNames)})");
+            }
+
+            return name;
+        }
+
+        /// <summary>
+        /// Écrit le vocabulaire déclaré sur un bloc : chaque champ prend la valeur de son
+        /// expression pour la culture. <paramref name="complete"/> = le CSV fait foi entièrement
+        /// (bloc maîtresse, traduction synthétique) ; sinon le bloc garde la valeur en place pour
+        /// un champ dont le CSV est muet (repli du fixture).
+        /// </summary>
+        private static void WriteDeclared(Entity target, Dnn2sxcTaxonomyExportConfig config,
+            Dnn2sxcCultureConfig culture, object rowEntity,
+            IDictionary<string, PropertyInfo> fieldProperties, bool complete)
+        {
+            var expressions = culture.FieldExpressions ?? new Dictionary<string, string>();
+            foreach (var name in config.FieldNames)
+            {
+                var expression = expressions.TryGetValue(name, out var found) ? found : string.Empty;
+                var value = string.IsNullOrEmpty(expression)
+                    ? string.Empty
+                    : Evaluate(config.ContextKey, expression, rowEntity);
+                var property = fieldProperties[name];
+                var current = (string)property.GetValue(target);
+                property.SetValue(target, complete ? value : PreferCsv(value, current));
+            }
+        }
+
+        /// <summary>
+        /// Écrit les relations (type <c>Entity</c> du site) d'un bloc : la valeur est le GUID de
+        /// l'entité visée. La cible est l'entité du chemin dont le nombre de segments vaut la
+        /// profondeur de la relation ; elle n'est écrite que si ce chemin est un préfixe
+        /// <b>strictement plus court</b> que celui de la rangée — une catégorie ne se désigne pas
+        /// elle-même, un groupe n'a pas de sous-catégorie. Une rangée du même niveau que la
+        /// relation pointe la <b>racine</b> quand la relation le demande
+        /// (<see cref="Dnn2sxcRelationConfig.FallbackToRoot"/>) : la catégorie de niveau 1 se
+        /// rattache alors à la racine, comme le faisait <c>Parent</c> dans le dialecte historique.
+        /// Une cible absente de l'export est une erreur, pas un silence : la relation pointerait un
+        /// Guid que le fichier ne porte pas.
+        /// </summary>
+        private static void WriteRelations(Entity target, string rowPath,
+            IDictionary<string, (Entity main, IList<Entity> children)> entitiesByPath,
+            IList<Dnn2sxcRelationConfig> relations,
+            IDictionary<string, PropertyInfo> relationProperties)
+        {
+            if (relations == null || relations.Count == 0)
+            {
+                return;
+            }
+
+            var segments = (rowPath ?? string.Empty).Split('.');
+            foreach (var relation in relations)
+            {
+                if (relation.PathDepth < 1)
+                {
+                    continue;
+                }
+
+                string targetPath;
+                if (segments.Length > relation.PathDepth)
+                {
+                    targetPath = string.Join(".", segments.Take(relation.PathDepth));
+                }
+                else if (segments.Length == relation.PathDepth
+                    && relation.FallbackToRoot
+                    && !string.Equals(rowPath, RootPath, StringComparison.Ordinal))
+                {
+                    targetPath = RootPath;
+                }
+                else
+                {
+                    continue;
+                }
+
+                if (!entitiesByPath.TryGetValue(targetPath, out var node))
+                {
+                    throw new InvalidOperationException(
+                        $"Dnn2sxc : la relation « {relation.ElementName} » de « {rowPath} » vise "
+                        + $"« {targetPath} », absente de l'export");
+                }
+
+                relationProperties[relation.ElementName].SetValue(target, node.main.Guid);
+            }
         }
 
         /// <summary>
@@ -388,6 +640,12 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         /// littéralement sur le site (mesuré : deux <c>Example</c> fr-FR du fixture).
         /// </summary>
         private const string EmptyMarker = "[]";
+
+        /// <summary>
+        /// Le chemin de la racine de l'arbre (« 0 ») — la convention du moteur : le bootstrap
+        /// l'enregistre sous ce chemin, et la fixture 2021 le relit ainsi (#136 partie 1).
+        /// </summary>
+        private const string RootPath = "0";
 
         /// <summary>
         /// Le CSV fait foi dès qu'il porte une valeur ; sinon la valeur en place (fixture) est

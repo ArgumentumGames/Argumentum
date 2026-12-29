@@ -112,6 +112,8 @@ Décision de coordination du 13/12, révisable par l'owner ([#2581](https://gith
 
 Rejouable sans base : `python tools/136-p23-60-counts.py pk` (code 0 si tout tient). La commande vérifie aussi que chaque entité porte les noms de la rangée de **sa** clé : 0 jointure croisée.
 
+**L'élément qui porte le nom est lu par taxonomie** (P24-191, #2581, 29/12) : `Title` pour l'export des scénarios, `Name` pour les deux autres (MESURÉ sur les exports committés : 1 568 blocs `Scenario` portent `Title` et aucun `Name` ; 11 264 blocs `Fallacy` et 1 784 blocs `Virtue` portent `Name` et aucun `Title`). Lu une fois pour toutes sous `Name`, la jointure des scénarios ne trouvait aucun nom, sautait ses 167 entités et annonçait une jointure qui tenait : `join_checked` valait `true` et aucune entité n'était confrontée à sa rangée. La commande dit maintenant **combien** d'entités ont été confrontées (`entities_whose_join_is_checked` : 1 408, 223 et 167 pour Fallacies, Virtues et Scenarii, MESURÉ le 29/12), et **une entité dont le nom n'est pas lisible est comptée et fait échouer le rapport** (`entities_whose_names_are_unreadable`) : sans nom lisible, il n'y a rien à confronter à la rangée, et un rapport qui passe là ne prouve rien. Le même élément est lu par l'énoncé `names` de la commande `sql` : visé sur le type `Scenario` (`--type-name Scenario`), il filtrait `Name`, que ce type ne porte pas, et ne renvoyait rien ; il filtre désormais `Title` (MESURÉ le 29/12 : les six énoncés par défaut sont identiques à ceux d'avant, au byte près). Les commandes `keys` et `report` ne lisent que l'export des sophismes : elles refusent tout bloc d'un autre type.
+
 - **À quoi elle sert.** Une proposition venue d'une page du site dit « rangée 412, colonne `text_en` ». Sans clé sur l'entité affichée, la page ne sait pas quelle rangée elle montre.
 - **À quoi elle ne sert pas.** L'importeur ne la lit pas pour reconnaître une entité : il ne connaît que le GUID (5.1). Avec ou sans `Pk`, les entités créées et réécrites sont les mêmes.
 - **Ce qu'elle rend visible.** Le GUID dérive du `path`. Un nœud déplacé dans l'arbre change donc de GUID : au prochain import, l'importeur crée une **seconde** entité, et l'ancienne reste avec `ClearEntities = None` (CALCULÉ, à partir de la règle LUE). Les deux portent alors le même `Pk`. Un compte des `Pk` en double, après chaque import, trouve ces nœuds.
@@ -248,7 +250,7 @@ Pourquoi dans cet ordre : au Temps 2, si l'import échoue après le retrait, les
 - **Codes de sortie** : `report` rend 0 (rapport imprimé), 1 (entrée illisible ou incohérente), 2 (rien mesuré : aucune entité du type dans l'application). `compare` rend 0 (identiques), 3 (différents), 1 (entrée incohérente).
 - **Listes** (`report --lists <dossier>`) : 01 entités à réécrire par GUID, 02 entités à créer, 03 anciennes hors du fichier, 04 paires de noms, 05 noms en collision partagés, 06 valeurs que l'import remplacera, ligne par ligne.
 - **Le type est cherché par `StaticName` ou par `Name`** : l'installation servie remplit `StaticName` d'un GUID pour un type créé par l'administration, et porte le nom dans `Name`. Un rapport qui ne lit qu'une des deux colonnes sort en code 2 sans rien mesurer.
-- **Autotest** : `tools/test_136-p23-60-counts.py`, 36 cas sur une base SQLite fictive, dont les chiffres du fichier committé et un contrat qui les compare ligne par ligne aux tableaux de ce plan. `--self-test` applique 20 mutants de l'outil ; les 20 doivent être attrapés. Les deux tournent dans le workflow Python (job `p23-60-import-counts`).
+- **Autotest** : `tools/test_136-p23-60-counts.py`, 38 cas sur une base SQLite fictive, dont les chiffres du fichier committé et un contrat qui les compare ligne par ligne aux tableaux de ce plan. `--self-test` applique 22 mutants de l'outil ; les 22 doivent être attrapés. Les deux tournent dans le workflow Python (job `p23-60-import-counts`).
 
 ## 11 bis. Sauvegarde
 
@@ -300,7 +302,7 @@ Critère de réussite de la sauvegarde : les fichiers existent, se rouvrent, et 
 ## 16. Fichiers
 
 - `tools/136-p23-60-counts.py` — le script des comptes
-- `tools/test_136-p23-60-counts.py` — ses 36 cas et ses 20 mutants
+- `tools/test_136-p23-60-counts.py` — ses 38 cas et ses 22 mutants
 - `2581-p24-121-export-cle-pk-2026-12-17.md` — la clé `Pk` dans l'export, et la commande `pk`
 - `136-p23-60-w234-comptes-2026-12-03.md` — la sortie de W2-34 jouée sur l'installation servie, comparée à la section 8
 - `Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/2sxcContentExport_Argumentum_Fallacies_0.0.1.xml` — le fichier à importer

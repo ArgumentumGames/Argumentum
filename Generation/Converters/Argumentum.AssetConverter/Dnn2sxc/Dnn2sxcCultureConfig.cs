@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Argumentum.AssetConverter.Dnn2sxc
 {
     /// <summary>
@@ -15,5 +17,14 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         public string DescriptionExpression { get; set; }
 
         public string ExampleExpression { get; set; }
+
+        /// <summary>
+        /// Expressions des champs que le TYPE de la taxonomie déclare, par nom d'élément
+        /// (#2581, P24-191) : <c>Title</c>, <c>Context</c>, <c>Issue</c>, <c>Suggestion</c>,
+        /// <c>SmoothTalker</c>, <c>Drawer</c>… Vide ⇒ la taxonomie garde le dialecte historique
+        /// (<c>Name</c>/<c>Description</c>/<c>Example</c>). Un champ absent de cette table n'est
+        /// pas écrit pour cette culture — le CSV ne le porte pas.
+        /// </summary>
+        public Dictionary<string, string> FieldExpressions { get; set; } = new Dictionary<string, string>();
     }
 }

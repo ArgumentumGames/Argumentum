@@ -35,6 +35,31 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         public string Licence { get; set; }
         [XmlElement(ElementName = "Date")]
         public string Date { get; set; }
+        // Vocabulaire du type `Scenario` de 2021 (#2581, P24-191) : l'importeur cherche dans le
+        // bloc un élément du nom de chaque ATTRIBUT que le type déclare — un élément d'un autre
+        // nom est perdu sans un message (`docs/dnn/136-p23-60-import-plan.md`, § « Un élément que
+        // le type ne déclare pas est perdu sans un mot »). Les attributs mesurés du type sont
+        // `Title` (titre), `Context`, `Issue`, `Suggestion`, `Drawer`, `Smooth talker`, plus les
+        // relations `Category` et `Subcategory` (Entity). Ces propriétés sont NULLES pour les
+        // autres taxonomies : le sérialiseur n'émet alors aucun élément — l'export Fallacies,
+        // Virtues et Rules reste byte-identique.
+        [XmlElement(ElementName = "Title")]
+        public string Title { get; set; }
+        [XmlElement(ElementName = "Context")]
+        public string Context { get; set; }
+        [XmlElement(ElementName = "Issue")]
+        public string Issue { get; set; }
+        [XmlElement(ElementName = "Suggestion")]
+        public string Suggestion { get; set; }
+        [XmlElement(ElementName = "SmoothTalker")]
+        public string SmoothTalker { get; set; }
+        [XmlElement(ElementName = "Drawer")]
+        public string Drawer { get; set; }
+        // Relations (Entity) : la valeur est le GUID de l'entité visée, pas un texte.
+        [XmlElement(ElementName = "Category")]
+        public string Category { get; set; }
+        [XmlElement(ElementName = "Subcategory")]
+        public string Subcategory { get; set; }
         // Clé de jointure vers la rangée CSV (#2581, P24-121) : `Pk` pour Fallacy et Virtue,
         // `ScenarioGuid` pour Scenario. Nulle quand la taxonomie ne configure pas de clé : le
         // sérialiseur n'émet alors aucun élément pour elle (Rules ; racine et groupes de Scenarii).
