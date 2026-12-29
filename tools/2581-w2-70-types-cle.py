@@ -38,8 +38,8 @@ space). So `Scenario` receives `ScenarioGuid` and nothing else, and the ONE elem
 export carries and its type does not declare is PINNED in `ABSENTS_SCENARIO` -- the
 comparator displays it, so a change of the export shows as an ecart instead of following
 silently. The rename of that field (`Smooth talker` -> `SmoothTalker`) is decided
-(Q-SMOOTHTALKER, 2026-12-29); until it is written, `SmoothTalker` stays the ONE element
-the export carries and the type does not declare.
+(the coordination's decision of 2026-12-29, D3); until it is written,
+`SmoothTalker` stays the ONE element the export carries and the type does not declare.
 
 One choice of the plan is the lane's, not the coordination's, and is published as such in
 the dry run: the GUID StaticName of the created type (eleven of the eleven content types
