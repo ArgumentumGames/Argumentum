@@ -103,7 +103,11 @@ async function submitMobius5(event: Event, mobiusWrapper: Element, submitButtom:
       submitButtom.setAttribute("disabled", "")
       try {
         showAlert(mobiusWrapper, 'msgOk')
-        if(debug) console.log('success', result.json())
+        // P24-197 (#2642): `result.json()` returns a PROMISE — on the accepted 204 (no body)
+        // it REJECTS, it does not throw: this try/catch never saw it, and every accepted
+        // send left an unhandled rejection in the visitor's console. The status carries the
+        // same information, reads no body and creates no promise nobody waits for.
+        if(debug) console.log('success', result.status)
         showConfigWarnings(mobiusWrapper, 'app-mobius5-config-warning')
         disableInputs(mobiusWrapper, false)
 

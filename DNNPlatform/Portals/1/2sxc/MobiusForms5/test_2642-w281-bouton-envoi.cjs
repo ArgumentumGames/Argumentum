@@ -613,8 +613,12 @@ const MUTANTS = [
   },
   {
     name: 'sans-catch-recaptcha',
-    from: 's.trys.push([2,4,,5]),[4,(0,c.getRecaptchaToken)(t)];case 3:return o=s.sent(),[3,5];case 4:return a=s.sent(),console.log("recaptcha error",a),[3,5];case 5:if(!o)return',
-    to: '[4,(0,c.getRecaptchaToken)(t)];case 3:return o=s.sent(),[3,5];case 5:if(!o)return',
+    // P24-197 (#2642) : ancres re-mesurees sur le bundle livre par ce grain (rebuild du
+    // 29/12/2026). terser renomme ses variables selon la frequence des caracteres : la lecture
+    // du corps remplacee par le statut a deplace `o` et `a`. Les ancres des autres mutants
+    // n'en dependent pas : elles sont mesurees, pas supposees.
+    from: 's.trys.push([2,4,,5]),[4,(0,c.getRecaptchaToken)(t)];case 3:return a=s.sent(),[3,5];case 4:return o=s.sent(),console.log("recaptcha error",o),[3,5];case 5:if(!a)return',
+    to: '[4,(0,c.getRecaptchaToken)(t)];case 3:return a=s.sent(),[3,5];case 5:if(!a)return',
     scenario: scenarioRecaptchaRejette,
   },
   {

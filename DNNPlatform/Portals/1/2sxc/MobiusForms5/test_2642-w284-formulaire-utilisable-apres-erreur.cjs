@@ -25,6 +25,10 @@
 //     désactivé, mesuré dans Chromium le 20/12) ;
 //   - après un enregistrement réussi, une erreur d'habillage (corps sans `json()`) ne rend pas le
 //     bouton : W2-81 tient, un second clic enregistrerait deux fois.
+//   - P24-197 : le chemin de succès ne lit plus le corps de la réponse (une 204 n'en a pas) ; le
+//     `catch` de l'habillage n'est donc plus atteint dans le bundle livré. L'invariant « une
+//     erreur d'habillage ne rend pas le bouton » est épinglé sur la SOURCE (le `catch` de
+//     l'habillage ne rend ni le bouton ni les champs), par un mutant de source.
 //
 // Chaque scénario est rejoué sur des mutants du texte du bundle (une garde ou un branchement retiré à la
 // fois) : le scénario ciblé doit ROUGIR. Un mutant qui SURVIT accuse le banc, pas le bundle.
@@ -244,7 +248,10 @@ async function scenarioSuccesSansCorpsJson(text = bundleText) {
 
 // ------------------------------------------------------------------- contrats de source
 
-function checkSourceContract(formsText = sourceForms) {
+function checkSourceContract(formsText = sourceForms, indexText = sourceIndex) {
+  // P24-197 (#2642) : le contrat porte aussi sur `index.ts` (le chemin de succes), pour que les
+  // mutants de source du chemin de succes aient un contrat qui les voie.
+  const sourceIndex = indexText;
   const count = (src, needle) => src.split(needle).length - 1;
   // enableInputs : removeAttribute, jamais disabled="false"
   assert.equal(count(formsText, "elem.setAttribute('disabled', 'false')"), 0, 'enableInputs ne pose plus disabled="false"');
@@ -296,6 +303,15 @@ function checkSourceContract(formsText = sourceForms) {
   const successDisabled = sourceIndex.indexOf('submitButtom.setAttribute("disabled", "")');
   const successTry = sourceIndex.indexOf('try {', successDisabled);
   assert.ok(successDisabled > 0 && successTry > successDisabled && successTry - successDisabled < 300, 'succes : bouton desactive puis try/catch local');
+  // P24-197 (#2642) : le chemin de succes ne lit plus le corps de la reponse — l'unique source
+  // d'exception de l habillage a disparu avec lui. L invariant « une erreur d habillage ne rend
+  // pas le bouton » est donc epingle ICI, sur la source : le catch de l habillage ne rend NI le
+  // bouton NI les champs (un second clic enregistrerait deux fois).
+  const successCatch = sourceIndex.indexOf('} catch (error) {', successTry);
+  assert.ok(successCatch > successTry, 'succes : le try de l habillage a son catch');
+  const successCatchBlock = sourceIndex.slice(successCatch, sourceIndex.indexOf('}', successCatch + 18) + 1);
+  assert.ok(!successCatchBlock.includes("removeAttribute('disabled')"), 'habillage : le catch ne rend pas le bouton');
+  assert.ok(!successCatchBlock.includes('enableInputs('), 'habillage : le catch ne rend pas les champs');
 }
 
 function checkBundleContract() {
@@ -361,12 +377,11 @@ const MUTANTS = [
     to: '',
     scenario: scenarioFichierLectureAnnulee,
   },
-  {
-    name: 'succes-rend-le-bouton-sur-erreur-dhabillage',
-    from: 'catch(e){console.log("success handler failed",e)}',
-    to: 'catch(e){console.log("success handler failed",e),r.removeAttribute("disabled")}',
-    scenario: scenarioSuccesSansCorpsJson,
-  },
+  // P24-197 (#2642) : le mutant « le catch de l habillage rend le bouton » est RETIRE de ce lot
+  // de mutants de bundle. Apres le correctif, le chemin de succes ne lit plus le corps de la
+  // reponse : le `catch` n est plus atteint dans le bundle livre, et le mutant ne peut plus etre
+  // tue (il SURVIVAIT — un banc qui accuse un mutant devenu intunable). L invariant est repris
+  // tel quel, sur la SOURCE : voir `SOURCE_MUTANTS_INDEX` plus bas.
 ];
 
 async function runMutant(mutant) {
@@ -438,6 +453,37 @@ function runSourceMutant(mutant) {
   throw new Error('SURVIT au contrat de source (le contrat ne voit pas l ordre)');
 }
 
+// P24-197 (#2642) — mutants de SOURCE du chemin de succes (`index.ts`).
+//
+// Le lot de mutants de bundle ne peut plus porter l invariant « une erreur d habillage ne rend
+// pas le bouton » : apres le correctif, le chemin de succes ne lit plus le corps de la reponse,
+// et le `catch` de l habillage n est plus atteint dans le bundle livre. L invariant est donc
+// mutants sur la SOURCE, ou le contrat de source le voit (le catch de l habillage ne rend ni le
+// bouton ni les champs).
+const SOURCE_MUTANTS_INDEX = [
+  {
+    name: 'source-catch-habillage-rend-le-bouton',
+    pattern: "\\} catch \\(error\\) \\{\\r?\\n([ \\t]*)if \\(debug\\) console\\.log\\('success handler failed', error\\);",
+    replacement: "} catch (error) {\n$1submitButtom.removeAttribute('disabled')\n$1if (debug) console.log('success handler failed', error);",
+  },
+];
+
+function runIndexMutant(mutant) {
+  const trouve = sourceIndex.match(new RegExp(mutant.pattern, 'g')) || [];
+  if (trouve.length !== 1) {
+    throw new Error(`ancre du mutant absente ou multiple (${trouve.length} fois) : le banc ne voit plus ce qu'il croit`);
+  }
+  const mutated = sourceIndex.replace(new RegExp(mutant.pattern), mutant.replacement);
+  if (mutated === sourceIndex) throw new Error('ancre du mutant absente ou multiple : le texte mute est identique a la source');
+  try {
+    checkSourceContract(sourceForms, mutated);
+  } catch (error) {
+    if (error instanceof assert.AssertionError) return; // le contrat de source rougit : mutant tue
+    throw error;
+  }
+  throw new Error('SURVIT au contrat de source (le contrat ne voit pas le catch de l habillage)');
+}
+
 // ------------------------------------------------------------------------------- execution
 
 async function main() {
@@ -475,9 +521,13 @@ async function main() {
   }
 
   let killed = 0;
-  const mutantsTotal = MUTANTS.length + SOURCE_MUTANTS.length;
+  const mutantsTotal = MUTANTS.length + SOURCE_MUTANTS.length + SOURCE_MUTANTS_INDEX.length;
   if (!TEMOIN) {
-    for (const [mutants, run] of [[MUTANTS, runMutant], [SOURCE_MUTANTS, m => { runSourceMutant(m); }]]) {
+    for (const [mutants, run] of [
+      [MUTANTS, runMutant],
+      [SOURCE_MUTANTS, m => { runSourceMutant(m); }],
+      [SOURCE_MUTANTS_INDEX, m => { runIndexMutant(m); }],
+    ]) {
       for (const mutant of mutants) {
         try {
           await run(mutant);

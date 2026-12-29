@@ -92,6 +92,7 @@ of the tables above stay where they are.
 | `54-57` | <!-- slots 54-57 --> | | | |
 | `58-5b` | <!-- slots 58-5b --> | | | |
 | `5c-5f` | <!-- slots 5c-5f --> | | | |
+| `61` | [`2642-p24-197-rejet-non-gere-corps-vide-2026-12-29.md`](2642-p24-197-rejet-non-gere-corps-vide-2026-12-29.md) | 2026-12-29 | `current` | Le formulaire de contact ne lit plus le corps de la reponse : le chemin de succes lit le statut, et le rejet non gere d'apres chaque envoi accepte (204 sans corps) disparait. Ce qui est servi, mesure sur 24 pages ; la copie d'EventsAndCourses6, non servie, est un grain a part |
 | `60-63` | <!-- slots 60-63 --> | | | |
 | `64-67` | <!-- slots 64-67 --> | | | |
 | `68-6b` | <!-- slots 68-6b --> | | | |
