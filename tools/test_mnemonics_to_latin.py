@@ -402,11 +402,15 @@ class TestGroundingRealCSV(unittest.TestCase):
 # converts only: the 19 pks of M.MNEMONIC_PKS x the 4 languages of M.LANGS (76 remark cells).
 # The three helpers below skip every other pk and walk only these four languages. Outside that
 # perimeter, MEASURED on the corpus of 29/12/2026: 46 remark cells carry a Latin mnemonic, the
-# bench reads 18 of them and 28 not (22 in another language, 6 on another pk). Three of those
-# 28 break the rule: pk 115 ("Syllogisme de 3e figure", a figure-row) has a remark_fr that
-# names Darapti, 5 of its other remark cells carry it in Latin and remark_ru / remark_fa carry
-# a transliteration; remark_es of pk 126 names Ferison, the mnemonic of another pk. They are
-# NAMED, not decided: converting them is a card content change, a maintainer decision (sheet
+# bench reads 18 of them and 28 not (22 in another language, 6 on another pk). Eight cells
+# OUTSIDE the perimeter break the rule: 6 of those 28 -- remark_pt / remark_es of pk 107 name
+# Celarent, remark_en / remark_pt / remark_es of pk 109 name Ferio, remark_es of pk 126 names
+# Ferison (the mnemonic of another pk), all although their remark_fr names none -- and 2 that
+# carry no Latin token, so are not among the 28: remark_ru / remark_fa of pk 115 ("Syllogisme
+# de 3e figure", a figure-row) carry a transliteration although its remark_fr names Darapti
+# and its 5 other remark cells carry it in Latin. With the 2 mirror anomalies, 10 cells on
+# 4 pks break the rule. They are NAMED, not decided: converting them is a card content
+# change, a maintainer decision (sheet
 # docs/quality/654-p24-199-jetons-latlins-mnemoniques-2026-12-29.md, section 6).
 #
 # MEASURED on the corpus of 29/12/2026:
@@ -419,11 +423,14 @@ class TestGroundingRealCSV(unittest.TestCase):
 #     would change the content of a card, which is off-limits without a maintainer
 #     decision. They are pinned as CHANGE DETECTORS: if they stop carrying the token, or
 #     carry a transliteration, a human is warned. The pin does not claim the token
-#     belongs there.
+#     belongs there. The pt / es / en remarks of the same two pks name that mnemonic
+#     too, outside the perimeter (5 cells, named in the paragraph above).
 #
 # THE LIMIT, stated: a remark that named a mnemonic in TRANSLITERATION, outside the
 # pinned cells, would not be seen — the tool has no transliteration table, and the remark
-# field is prose (the tool's own remark path is ambiguous by design). What is caught is a
+# field is prose (the tool's own remark path is ambiguous by design). The corpus holds one:
+# the RU remark of pk 126 opens on the Cyrillic transliteration of Ferison -- a wrong name, the
+# mnemonic of another pk, where the title of the card names Fresison. What is caught is a
 # new LATIN token anywhere IN THE PERIMETER, and any loss on the pinned cells. Two limits,
 # measured (mutations on the real CSV, each undone by copy): a remark outside the perimeter
 # moves nothing (0 red); and the derived set is pinned by its SIZE (16), not by its members
