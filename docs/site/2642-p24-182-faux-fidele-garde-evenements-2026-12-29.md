@@ -67,7 +67,7 @@ GARDE: 2/2 verifications OK | mutants tues 4/4           (rc 0)
 | Témoin | Résultat |
 |---|---|
 | Banc W2-81 sur le bundle d'avant W2-105 (`281f1941`, `MF5_BUNDLE=…`) | `BANC: 7/11` rc 1 — 4 rouges (succès, erreur-réponse, reCAPTCHA-jeton, rejet-réseau), les mêmes qu'au 26/12 ; mutants du faux 2/2 |
-| Garde EventsAndCourses6 sur les fichiers d'avant W2-105 (`27675a95`) | `GARDE: 0/2` rc 1 — les deux contrats rouges (`0 !== 1` sur `fetchRaw`) ; les mutants n'y trouvent pas leur ancre : attendu, le texte d'alors ne porte pas `fetchRaw` |
+| Garde EventsAndCourses6 sur les fichiers d'avant W2-105 (`27675a95`) | `GARDE: 0/2 verifications OK | mutants tues 1/4` rc 1 — les deux contrats rouges (`0 !== 1` sur `fetchRaw`) ; **3 des 4 mutants** n'y trouvent pas leur ancre (le texte d'alors ne porte pas `fetchRaw`), le 4e (`source-appel-fetch-en-plus`) s'applique et est tué — mesuré le 29/12, le bilan affiche « mutants tues 1/4 » ; la garde reste rouge 0/2 dans tous les cas |
 
 ## Mutants (tous tués)
 
