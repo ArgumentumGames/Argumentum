@@ -23,9 +23,11 @@ What it pins (the contract #654 Option B depends on):
      before a worker re-runs the script.
   7. GROUNDING on the remark cells — what a remark must carry: the cells whose FR source
      names the mnemonic (16, derived — not a written-down number) must carry it in Latin,
-     the 2 named mirror anomalies are change-detectors, and no other remark cell may carry
-     one. An inverse control proves the pinning has teeth (a lost token is detected, in
-     both mutation modes).
+     the 2 named mirror anomalies are change-detectors, and no other remark cell OF THAT
+     PERIMETER may carry one. An inverse control proves the pinning has teeth (a lost token is
+     detected, in both mutation modes).
+     THE PERIMETER: the 19 pks of MNEMONIC_PKS x the 4 languages of LANGS. Outside it nothing
+     is read -- see the comment above ANOMALIES_MIROIR.
 
 Exit code: 0 = all pass. The grounding test is skipped if the real CSV is absent (e.g. running
 in a checkout without Cards/).
@@ -396,6 +398,17 @@ class TestGroundingRealCSV(unittest.TestCase):
 # IF its FR source names it — and when it names it, it names it in Latin (option B of
 # #654, "Latin tokens kept").
 #
+# THE PERIMETER. The rule is written for every remark; it is PINNED on the perimeter the tool
+# converts only: the 19 pks of M.MNEMONIC_PKS x the 4 languages of M.LANGS (76 remark cells).
+# The three helpers below skip every other pk and walk only these four languages. Outside that
+# perimeter, MEASURED on the corpus of 29/12/2026: 46 remark cells carry a Latin mnemonic, the
+# bench reads 18 of them and 28 not (22 in another language, 6 on another pk). Three of those
+# 28 break the rule: pk 115 ("Syllogisme de 3e figure", a figure-row) has a remark_fr that
+# names Darapti, 5 of its other remark cells carry it in Latin and remark_ru / remark_fa carry
+# a transliteration; remark_es of pk 126 names Ferison, the mnemonic of another pk. They are
+# NAMED, not decided: converting them is a card content change, a maintainer decision (sheet
+# docs/quality/654-p24-199-jetons-latlins-mnemoniques-2026-12-29.md, section 6).
+#
 # MEASURED on the corpus of 29/12/2026:
 #   - 4 pks (116/117/118/119) have a remark_fr that names the mnemonic -> 16 cells must
 #     carry it. That set is DERIVED from remark_fr, not written down: 16 is a consequence
@@ -411,7 +424,10 @@ class TestGroundingRealCSV(unittest.TestCase):
 # THE LIMIT, stated: a remark that named a mnemonic in TRANSLITERATION, outside the
 # pinned cells, would not be seen — the tool has no transliteration table, and the remark
 # field is prose (the tool's own remark path is ambiguous by design). What is caught is a
-# new LATIN token anywhere, and any loss on the pinned cells.
+# new LATIN token anywhere IN THE PERIMETER, and any loss on the pinned cells. Two limits,
+# measured (mutations on the real CSV, each undone by copy): a remark outside the perimeter
+# moves nothing (0 red); and the derived set is pinned by its SIZE (16), not by its members
+# -- a swap at constant size (one pk leaves remark_fr, another enters) stays green (0 red).
 
 ANOMALIES_MIROIR = (
     # (pk, lang): the remark names a mnemonic although remark_fr names none.
@@ -484,7 +500,9 @@ class TestRemarkCells(unittest.TestCase):
 
     The corpus of 29/12/2026 is the reference: 16 cells must carry the Latin mnemonic
     (the pks whose remark_fr names it), 2 named mirror anomalies carry one although their
-    FR source names none, and no other remark cell carries one.
+    FR source names none, and no other remark cell OF THE PERIMETER (19 mnemonic pks x 4
+    languages) carries one. Outside the perimeter nothing is read (comment above
+    ANOMALIES_MIROIR).
     """
 
     def _rows(self):
@@ -511,8 +529,8 @@ class TestRemarkCells(unittest.TestCase):
                          "%d named mirror anomal(y/ies) moved: %s" % (len(missing), missing))
 
     def test_no_other_remark_cell_carries_a_latin_mnemonic(self):
-        # Exhaustiveness: the cells carrying a Latin mnemonic are exactly the derived
-        # ones plus the named anomalies. A new one is a change nobody decided.
+        # Exhaustiveness, inside the perimeter: the cells carrying a Latin mnemonic are
+        # exactly the derived ones plus the named anomalies. A new one is a change nobody decided.
         rows = self._rows()
         expected = remark_cells_from_the_fr_source(rows) | set(ANOMALIES_MIROIR)
         observed = remark_cells_naming_a_mnemonic(rows)

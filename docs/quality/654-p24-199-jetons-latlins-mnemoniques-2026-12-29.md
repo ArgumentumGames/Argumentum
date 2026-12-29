@@ -1,5 +1,7 @@
 # P24-199 (#654) — Le contrat des jetons latins des mnémoniques, repinné sur le corpus d'après la conversion
 
+> **Révisé le 29/12/2026, après la contre-lecture de web2 (commentaire `8196380921`).** Le **périmètre** des contrôles est dit là où la règle est écrite (§ 3.4, § 6) : hors de 19 pks × 4 langues, rien n'est lu. Les cellules du corpus que ce périmètre laisse dehors sont comptées (§ 3.4), et celles qui contredisent la règle sont nommées sans être tranchées (§ 6) ; le **gain** a son contrôle inverse et l'**échange à taille constante** sa limite mesurée (§ 4) ; un homoglyphe de la première rangée du tableau du § 4 est corrigé (une lettre arabe avait pris la place d'une lettre cyrillique). Du texte seulement : ni le banc, ni le job, ni le corpus ne changent.
+
 ## En bref
 
 `tools/test_mnemonics_to_latin.py` est **rouge depuis cinq semaines** sur `master`, et personne ne le voyait : le test n'est joué par **aucun workflow**, et la garde d'inventaire de #2769 (P24-178) l'exemptait en nommant sa rougeur comme raison (« ROUGE sur l'arbre du 2026-12-28 : 29 cas, 1 échec »).
@@ -84,7 +86,7 @@ L'exemption est donc retirée dans **la même PR** : l'inventaire passe de « 72
 
 > Une remarque nomme le jeton latin **si et seulement si** sa source FR le nomme ; et, quand elle le nomme, elle le nomme **en latin** (option B de #654 : « jetons latins conservés »).
 
-**Ce que la règle donne, mesuré sur le corpus du 29/12** (19 pks × 4 langues = 76 cellules de remarque) :
+**Ce que la règle donne, mesuré sur le corpus du 29/12** — **dans le périmètre des contrôles : les 19 pks mnémoniques × les 4 langues du banc** (76 cellules de remarque) :
 
 | Ensemble | Combien | Ce que c'est |
 |---|---:|---|
@@ -100,10 +102,17 @@ L'exemption est donc retirée dans **la même PR** : l'inventaire passe de « 72
 |---|---|---|
 | `test_the_cells_from_the_fr_source_carry_their_latin_mnemonic` | les **16** cellules issues de `remark_fr` portent leur jeton | perte d'un jeton |
 | `test_the_two_named_mirror_anomalies_still_carry_their_latin_mnemonic` | les **2** anomalies sont dans l'état mesuré | perte, translittération, ou changement décidé |
-| `test_no_other_remark_cell_carries_a_latin_mnemonic` | **aucune autre** cellule de remarque ne porte de jeton | apparition d'un jeton quelque part |
+| `test_no_other_remark_cell_carries_a_latin_mnemonic` | **aucune autre** cellule de remarque **du périmètre** ne porte de jeton latin | apparition d'un jeton latin **dans le périmètre** ; à l'extérieur, rien n'est lu (ci-dessous) |
 | `test_the_pinning_detects_the_loss_of_a_token` | **contrôle inverse** : la perte est vue (18 cellules × 2 modes de mutation) | un pin qui ne sait pas rougir |
 
-Le troisième contrôle ferme la boucle du premier : l'ensemble est **dérivé** de `remark_fr`, donc si `remark_fr` change, l'ensemble change — et le troisième contrôle voit que la cellule porte encore un jeton qu'aucun pin ne couvre. Rien ne reste dans l'ombre.
+Le troisième contrôle ferme la boucle du premier : l'ensemble est **dérivé** de `remark_fr`, donc si `remark_fr` change, l'ensemble change — et le troisième contrôle voit que la cellule porte encore un jeton qu'aucun pin ne couvre. Rien ne reste dans l'ombre **dans ce périmètre**. Il n'est pas le corpus entier : ce qu'il laisse dehors est mesuré ci-dessous.
+
+**Le périmètre, et ce qu'il laisse dehors (précisé le 29/12, après la contre-lecture de web2).** La règle R1 est écrite pour toute remarque ; les quatre contrôles ne lisent que **19 pks × 4 langues** : les pks mnémoniques (`MNEMONIC_PKS`, les rangées « Syllogisme <M> ») et les langues du banc (`ru`, `ar`, `zh`, `fa`). Les trois fonctions helpers passent tout autre pk, et ne parcourent que ces quatre langues. *Mesuré sur le corpus entier* (223 rangées, 8 colonnes `remark_*`, commande du § 5) : **46** cellules de remarque portent un jeton latin. Le banc en lit **18** — les 16 dérivées et les 2 anomalies ci-dessus — et n'en lit pas **28** : **22** parce que leur langue est hors du banc (les 16 cellules `fr`, `en`, `es` et `pt` des pks 116 à 119, et 6 cellules des pks 107, 109 et 126), **6** parce que leur pk est hors des 19 (le pk 115). Trois de ces 28 cellules contredisent la règle : nommées au § 6, non tranchées.
+
+**Deux limites mesurées** (§ 4, mutations rejouées sur le CSV, corpus restauré à l'octet près) :
+
+- **une remarque hors du périmètre n'est vue par aucun contrôle** : le pk 115 qui perd son jeton en `ar`, ou dont la translittération russe devient `Darapti`, et le pk 110 qui gagne `Celarent` en `ru` — **0 rouge** chacun ;
+- **l'ensemble dérivé est épinglé par sa taille (16), non par ses membres** : si le pk 116 sort de `remark_fr` (sa source FR et ses 4 cellules perdent `Darapti`) pendant que le pk 106 y entre (sa source FR et ses 4 cellules gagnent `Barbara`, le jeton de son titre), l'ensemble reste à 16, rien ne manque ni ne dépasse, et le banc entier reste vert — **0 rouge**.
 
 ## 4. Les contrôles inverses
 
@@ -111,11 +120,19 @@ Un contrat qui ne sait pas rougir ne prouve rien. Le CSV a été muté **deux fo
 
 | Mutation | Ce qu'elle casse | Code de sortie | Test qui rougit |
 |---|---|---|---|
-| le jeton latin retiré d'une cellule RU (`Силлогизм Camestres` → `Силлогизم Каместрес`) | la conversion n'est plus complète | **1** | `test_all_76_target_cells_carry_the_latin_mnemonic` |
+| le jeton latin retiré d'une cellule RU (`Силлогизм Camestres` → `Силлогизм Каместрес`) | la conversion n'est plus complète | **1** | `test_all_76_target_cells_carry_the_latin_mnemonic` |
 | une translittération réapparue dans une cellule FA (`قیاس Camestres` → `قیاس کامسترس`) | il y a de nouveau quelque chose à convertir | **1** | `test_plan_is_empty_after_the_option_b_conversion` |
 | **A** — le jeton d'une cellule de remarque **dérivée** est supprimé (`remark_zh` pk=116 : `Darapti 属于第三格` → `属于第三格`) | la remarque ne porte plus le jeton de sa source FR | **1** | **4** : `test_remark_plan_is_empty_too`, `test_the_cells_from_the_fr_source_carry_their_latin_mnemonic`, `test_no_other_remark_cell_carries_a_latin_mnemonic`, `test_the_pinning_detects_the_loss_of_a_token` |
 | **B** — le jeton d'une **anomalie de miroir** est supprimé (`remark_ru` pk=107 : `Силлогизм Celarent — пример…` → `Силлогизм — пример…`) | la cellule ne porte plus son jeton | **1** | **3** : `test_the_two_named_mirror_anomalies_still_carry_their_latin_mnemonic`, `test_no_other_remark_cell_carries_a_latin_mnemonic`, `test_the_pinning_detects_the_loss_of_a_token` |
 | **C** — le jeton d'une cellule de remarque dérivée est **translittéré** (`remark_ru` pk=116 : `Darapti относится…` → `Дарапти относится…`) | la conversion n'est plus complète | **1** | **4** : `test_remark_plan_is_empty_too` + les trois nouveaux |
+| **D** — **gain** : un jeton **apparaît** sur une cellule non épinglée du périmètre (`remark_fa` pk=106 : `Celarent` et une espace, ajoutés en tête de la cellule — le jeton d'un autre pk) | un jeton que personne n'a décidé | **1** | `test_no_other_remark_cell_carries_a_latin_mnemonic` |
+| **E** — **échange à taille constante** : le pk 116 sort de `remark_fr` (source FR et 4 cellules perdent `Darapti`) pendant que le pk 106 y entre (source FR et 4 cellules gagnent `Barbara`, le jeton de son titre) | l'ensemble dérivé change de membres sans changer de taille | **0** | aucun — **limite mesurée** (§ 3.4) |
+
+**Gain et échange (rejoués le 29/12, sur la remarque de web2).** Le jeu de l'auteur ne contenait que des pertes et une translittération : A, B, C et les deux premières rangées. **D** est le contrôle inverse du gain : **1 rouge**, le contrôle d'exhaustivité. **E** mesure la seconde limite : le premier contrôle épingle la **taille** de l'ensemble dérivé (16), pas ses membres — l'échange passe, **0 rouge**.
+
+**Hors du périmètre, rien ne rougit (mesuré).** Trois mutations d'un pk hors des 19 — `remark_ar` pk=115 perd `Darapti` ; `remark_ru` pk=115 passe de sa translittération à `Darapti` ; `remark_ru` pk=110 gagne `Celarent` — laissent le banc à **35 cas, `OK`, code 0** : les pks 110 et 115 sont des rangées de figure, qu'aucun helper ne lit (§ 3.4). Le témoin joué dans les mêmes conditions : **A**, rejouée, fait bien **4 rouges**, les quatre de sa rangée.
+
+Les cinq gestes D, E et ces trois ont été rejoués sur le CSV du corpus, chacun par remplacement d'octets d'**un seul champ d'un seul enregistrement** (dix pour E), annulé par **copie** ; le sha256 du fichier a été retrouvé identique après chacun, et `git status` sur le CSV est vide à la fin.
 
 **Ce que la mutation B prouve.** Avant ce grain, **aucun** des contrôles existants ne rougissait sur une remarque qui perd son jeton : le plan des remarques ne regarde pas le pk 107, dont `remark_fr` ne nomme aucun jeton, et le contrôle des 76 cellules ne regarde que les titres. C'est le trou que web2 a mesuré en contre-revue (« une remarque qui perd son jeton latin ne fait rougir aucun banc »). Après ce grain, B fait rougir **3** contrôles, dont les trois nouveaux.
 
@@ -128,25 +145,54 @@ Avant les mutations, le contrat intact passe (code 0). Après restauration, le s
 | Test avant correction | 29 cas, **1 échec** | `python -X utf8 -I tools/test_mnemonics_to_latin.py` |
 | Test après repin | **35 cas, `OK`, code 0** (31 avant le tranche du § 3.4) | `python -X utf8 -I tools/test_mnemonics_to_latin.py` |
 | Plan et cellules cibles | plan 0 / 0 ambigu, **76 / 76** jetons latins | script de mesure (voir § 1) |
-| Cellules de remarque | **16** dérivées de `remark_fr`, **2** anomalies de miroir nommées, **58** sans jeton, **0** autre cellule porteuse | script de mesure (voir § 3.4) |
-| Contrôles inverses | **5 mutations, 5 rouges**, corpus restauré à l'octet près (sha256 identique) | voir § 4 |
+| Cellules de remarque | **16** dérivées de `remark_fr`, **2** anomalies de miroir nommées, **58** sans jeton, **0** autre cellule porteuse — **dans le périmètre**. Sur le corpus entier : **46** cellules porteuses, **18** lues par le banc, **28** non lues | commande ci-dessous |
+| Contrôles inverses | **10 mutations jouées : 6 rouges** (les deux premières rangées du § 4, A, B, C et le gain D), **4 sans aucun rouge** (l'échange E et les trois mutations des pks 110 et 115, hors du périmètre) ; corpus restauré à l'octet près (sha256 identique) | voir § 4 |
 | Garde d'inventaire (#2769), exemption encore là | **ROUGE** — 35 contrôles, 32 OK, **3 rouges**, exemption nommée | `python -X utf8 -I tools/test_458-p24-178-verdicts.py` |
 | Garde d'inventaire (#2769), exemption retirée | **VERT** — 35 contrôles, 35 OK, 0 rouge ; sur la branche avant fusion : 72 `test_*.py` suivis : 62 joues, 10 exemptes ; sur l'arbre fusionné (`master` `128fa0a0` + branche) : 72 suivis : **66 joues, 6 exemptes** | `python -X utf8 -I tools/test_458-p24-178-verdicts.py` |
 | Jobs du workflow après insertion | 60 (59 sur `master` + 1) avant la fusion ; **64** sur l'arbre fusionné (63 sur `master` `128fa0a0` + 1), les deux jobs du seau `a0-a3` présents | lecture YAML (PyYAML) |
 | `check` de l'outil d'insertion | VERT (code 0) | `python -I tools/458-p24-97-insert.py check .github/workflows/python-tools-tests.yml` |
 | Salle de test de l'outil d'insertion | 32 tests, `OK` | `python -X utf8 -I tools/test_458-p24-97-insert.py` |
 
+**Re-mesurer les cellules de remarque sur le corpus entier** (depuis la racine du dépôt ; lecture seule) :
+
+```bash
+python -X utf8 -I - <<'EOF'
+import csv, sys
+sys.path.insert(0, "tools")
+import mnemonics_to_latin as M
+rows = list(csv.DictReader(open("Cards/Fallacies/Argumentum Virtues - Taxonomy.csv", encoding="utf-8-sig", newline="")))
+cells = {(int(r["pk"]), c[len("remark_"):]) for r in rows for c in r if c.startswith("remark_") and M.has_latin_mnemonic(r[c])}
+inside = {(pk, lang) for pk in M.MNEMONIC_PKS for lang in M.LANGS}
+print("rangees :", len(rows), "| porteuses :", len(cells), "| lues par le banc :", len(cells & inside), "| non lues :", len(cells - inside))
+r115 = [r for r in rows if r["pk"] == "115"][0]
+print("pk 115, jeton latin :", {c[len("remark_"):]: M.has_latin_mnemonic(r115[c]) for c in r115 if c.startswith("remark_")})
+EOF
+```
+
+Attendu, mesuré le 29/12 : `rangees : 223 | porteuses : 46 | lues par le banc : 18 | non lues : 28` ; puis, pour le pk 115, le jeton latin **présent** en `fr`, `en`, `pt`, `ar`, `es` et `zh`, **absent** en `ru` et en `fa` (§ 6).
+
 ## 6. Ce qui n'est pas vérifié ici
 
-- **Les cellules de remarque sont maintenant épinglées** (§ 3.4) : les 16 cellules issues de
+- **Les cellules de remarque sont épinglées dans un périmètre, pas sur tout le corpus** (§ 3.4 :
+  les 19 pks mnémoniques × les 4 langues du banc) : les 16 cellules issues de
   `remark_fr` dans les deux sens, les 2 anomalies de miroir en détecteur de changement, et
-  l'exhaustivité (aucune autre cellule ne porte de jeton). *Restent hors de portée, et c'est
+  l'exhaustivité (aucune autre cellule **du périmètre** ne porte de jeton). *Restent hors de portée, et c'est
   dit* : (a) **ce que les 2 anomalies doivent porter** n'est pas tranché — le dire supposerait de
   changer le contenu d'une carte, qui est hors de portée d'un worker ; (b) une remarque qui
   nommerait un jeton **translittéré** hors des cellules épinglées ne serait pas vue : l'outil
   n'a pas de table de translittération et le champ « remark » est de la prose (le chemin
   « remark » de l'outil est ambigu par construction) ; ce qui est vu, c'est l'apparition d'un
-  jeton **latin** ailleurs.
+  jeton **latin** dans le périmètre ; (c) **rien n'est lu hors du périmètre** — ni un pk hors des
+  19, ni une langue hors des quatre : *mesuré*, **28 cellules porteuses** ne le sont pas (§ 3.4),
+  et **trois contredisent la règle**. **Aucune décision n'est prise ici** : corriger serait
+  changer le contenu d'une carte. Le **pk 115** (`Syllogisme de 3e figure`, rangée de figure) a
+  une `remark_fr` qui nomme `Darapti` ; `remark_en`, `remark_pt`, `remark_es`, `remark_ar` et
+  `remark_zh` le portent en latin, mais **`remark_ru` et `remark_fa` portent une translittération**
+  (cyrillique, perso-arabe). Et la `remark_es` du **pk 126** (jeton de son titre : `Fresison`)
+  nomme **`Ferison`**, le jeton d'un autre pk, alors que sa source FR n'en nomme aucun. Ces
+  cellules sont **nommées, pas décidées** : à porter à la décision du mainteneur, pas à trancher
+  dans cette PR ; (d) l'ensemble dérivé est épinglé par sa **taille** (16), non par ses membres :
+  un échange à taille constante n'est pas vu (§ 4, mutation E).
 - **Le contenu des 14 cellules de remarque converties par #2328** n'est pas relu : seul le plan
   (vide) et la présence du jeton sont épinglés, pas le texte des remarques.
 - **Aucun CSV n'est modifié par cette PR** : le corpus est lu, pas réécrit. Les mutations du § 4 ont été annulées par copie et l'octet du fichier a été comparé.
