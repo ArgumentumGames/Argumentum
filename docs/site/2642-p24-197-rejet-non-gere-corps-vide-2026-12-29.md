@@ -27,6 +27,11 @@ Sonde en lecture seule (GET) sur les pages du site, le 29/12/2026 — trois bala
 | Détails d'article (`/actus/details/…`) | 10 | **10** | **0** | `Content`, `Accordion4` |
 | Pages FR (`/`, `/actus`, `/amis`, `/argumentation`, `/regles`, `/telechargements`) | 6 | **6** | **0** | `Content`, `Accordion4` |
 
+**Deux réserves de forme sur ce tableau** (re-mesurées le 29/12, sur demande de la contre-revue de web2) :
+
+- `/regles` et `/telechargements` répondent **404** sur le site servi aujourd'hui (`curl -o /dev/null -w "%{http_code}"` → `404`, contre `200` pour `/`, `/actus`, `/amis`, `/argumentation`). La page d'erreur **sert quand même le bundle** (2 occurrences de `MobiusForms5` dans son corps, comme les pages 200) : le décompte 24/24 tient, mais ces deux entrées ne sont pas des pages de contenu.
+- Les 10 pages d'article ne sont liées que par **URL absolue** (`href="https://www.argumentum.games/actus/details/…"`). Une sonde qui cherche `href="/actus/details/` n'en trouve **aucune** et conclut à tort que le site n'a pas d'articles : c'est la forme des liens, pas leur absence.
+
 **24 pages, 24 fois MobiusForms5, 0 fois EventsAndCourses6.** Les deux bundles sont pourtant atteignables par URL (HTTP 200) et leurs octets sont identiques aux blobs du dépôt (mesuré le 29/12) :
 
 | Asset servi | sha256 | Taille |
@@ -68,6 +73,8 @@ Le même motif existe dans la copie d'EventsAndCourses6 (`src/ts/index.ts` l. 80
 Recette déjà éprouvée par W2-105 (fiche du 26/12) : `node_modules` de l'app, `webpack.config.js` forcé (`watch=false`), `NODE_OPTIONS=--openssl-legacy-provider`, `npm run build-prod -- --no-watch`. Le rebuild lit les octets du worktree : pour reproduire les blobs d'avant, les sources ont été mises dans l'état de ligne de leur blob (`index.ts` en LF comme dans la `.map`, les quatre `lib-2sxc-*.ts` en CRLF).
 
 **Contrôle de reproductibilité** : avec la source d'avant dans cet état, la même chaîne d'outils restitue les blobs d'`origin/master` **à l'octet** — `scripts.min.js` 14 602 o `ff0db101…` et `.map` 44 282 o `a3725bf7…`. La dérive ci-dessous est donc **le changement**, pas l'outil.
+
+**La chaîne d'outils, nommée** (réserve de la contre-revue de web2 du 29/12, mesures refaites ici) : les octets livrés se reproduisent avec **terser 5.9.0**, la version épinglée par le lockfile de `b35007ef`, **pas** avec le lockfile du dépôt aujourd'hui, **terser 5.51.4** (bumpé par #2756) — les deux versions sont lues dans `DNNPlatform/Portals/1/2sxc/MobiusForms5/package-lock.json` (mesuré). Dans le lockfile d'aujourd'hui, `friendly-errors-webpack-plugin@1.7.0` déclare des peers `webpack ^2.0.0 || ^3.0.0 || ^4.0.0` : `npm ci` échoue d'abord en ERESOLVE, et avec `--legacy-peer-deps` le rebuild **ne produit pas d'erreur mais d'autres octets** (14 552 o au lieu de 14 602 — mesuré par web2, non rejoué ici). Le rebuild de cette fiche est donc reproductible **avec terser 5.9.0** ; les bancs vérifient un **comportement**, pas une empreinte, et une dérive d'octets passerait inaperçue — d'où le nommage.
 
 | Fichier | Avant (`origin/master`) | Après | Écart |
 |---|---|---:|---|
