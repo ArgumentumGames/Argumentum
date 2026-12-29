@@ -209,6 +209,8 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `4c` | [`2774-p23-114-seconde-lecture.csv`](2774-p23-114-seconde-lecture.csv) | 2026-12-29 | `current` | Seconde lecture indépendante assistée de 300 exemples : nature et doute par PK (P23-114) |
+| `92` | [`2774-p23-114-seconde-lecture.md`](2774-p23-114-seconde-lecture.md) | 2026-12-29 | `current` | Méthode et limites du tirage et de la seconde lecture composite assistée (P23-114) |
 | `9d` | [`2774-nature-des-exemples.csv`](2774-nature-des-exemples.csv) | 2026-12-28 | `current` | Les 1 400 exemples français de la taxonomie des sophismes, chacun avec sa nature (`argument`, `manoeuvre`, `forme`, `constat`) et son doute — première lecture, à l'aveugle (P24-193) |
 | `e3` | [`2774-p24-193-nature-des-exemples-lecture-2026-12-28.md`](2774-p24-193-nature-des-exemples-lecture-2026-12-28.md) | 2026-12-28 | `current` | Comment les 1 400 exemples ont été lus : conventions de lecture, comptes par nature, par famille et par profondeur, contrôles, et le script qui refait les mesures (P24-193) |
 <!-- grain-fiches:end -->
