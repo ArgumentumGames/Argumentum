@@ -17,9 +17,10 @@ What it pins (the contract #654 Option B depends on):
      expected plan and correctly classifies kept-Latin vs transliterated.
   5. apply_plan — modifies ONLY title_<lang> (remark_*/description_* untouched), preserves
      BOM + CRLF, and is idempotent (apply twice == apply once).
-  6. GROUNDING on the real Virtues CSV — the plan is exactly 52 title cells
-     (RU 14 / AR 16 / ZH 6 / FA 16) with 0 ambiguous, matching dispatch q9xpks. If the corpus
-     drifts, this test surfaces it before a worker re-runs the script.
+  6. GROUNDING on the real Virtues CSV — after the Option B conversion (#2328), the plan is
+     EMPTY (0 titles, 0 remarks, 0 ambiguous) and all 76 target cells (19 mnemonic pks x 4
+     languages) already carry the Latin mnemonic. If the corpus drifts, this test surfaces it
+     before a worker re-runs the script.
 
 Exit code: 0 = all pass. The grounding test is skipped if the real CSV is absent (e.g. running
 in a checkout without Cards/).
@@ -322,19 +323,55 @@ class TestApplyPlan(unittest.TestCase):
 @unittest.skipUnless(os.path.exists(REAL_CSV),
                      "real Virtues CSV not present (run from a full checkout)")
 class TestGroundingRealCSV(unittest.TestCase):
-    """The corpus contract: on master d90ce613 the plan is exactly 52 cells (RU 14 / AR 16 /
-    ZH 6 / FA 16) with 0 ambiguous. If this drifts, the corpus changed under us — investigate
-    BEFORE re-running --apply (the dispatch count is stale)."""
+    """The corpus contract, AFTER the Option B conversion.
 
-    def test_plan_is_52_cells_0_ambiguous(self):
+    #2328 (`30f33429`, 21/11/2026) applied the conversion of #654 to the corpus: 66 cells
+    (52 titles + 14 remarks). The plan that produced it was pinned in this test BEFORE the
+    conversion landed, and was never re-pinned afterwards -- and no workflow played the test,
+    so the drift stayed silent for five weeks.
+
+    What is pinned now, measured on the corpus of 29/12/2026:
+      - the plan is EMPTY (0 titles, 0 remarks) and no cell is ambiguous: there is nothing
+        left to convert. A plan that becomes non-empty means a transliteration reappeared;
+      - all 76 target cells (19 mnemonic pks x 4 languages) already carry the Latin mnemonic
+        of their FR counterpart: the conversion is COMPLETE. A cell that loses it means the
+        corpus regressed under us.
+
+    Both directions are pinned on purpose: "the plan is empty" alone would also be satisfied
+    by a corpus that had lost its mnemonics.
+    """
+
+    def _rows(self):
         with open(REAL_CSV, encoding="utf-8-sig", newline="") as f:
-            rows = list(csv.DictReader(f))
-        plan, ambig = M.build_conversion_plan(rows)
+            return list(csv.DictReader(f))
+
+    def test_plan_is_empty_after_the_option_b_conversion(self):
+        plan, ambig = M.build_conversion_plan(self._rows())
         by_lang = {lang: sum(1 for e in plan if e["lang"] == lang) for lang in M.LANGS}
-        self.assertEqual(len(plan), 52, f"plan size drifted: {len(plan)} (was 52)")
-        self.assertEqual(by_lang, {"ru": 14, "ar": 16, "zh": 6, "fa": 16},
+        self.assertEqual(len(plan), 0, f"plan not empty: {len(plan)} cell(s) left to convert")
+        self.assertEqual(by_lang, {"ru": 0, "ar": 0, "zh": 0, "fa": 0},
                          f"per-lang drift: {by_lang}")
         self.assertEqual(ambig, [], f"ambiguous cells appeared: {ambig}")
+
+    def test_remark_plan_is_empty_too(self):
+        # The opt-in scope of the script (the remarks) was converted by the same PR (#2328):
+        # nothing is left to convert there either.
+        plan, ambig = M.build_conversion_plan(self._rows(), fields=("remark",))
+        self.assertEqual(len(plan), 0, f"remark plan not empty: {len(plan)} cell(s) left")
+        self.assertEqual(ambig, [], f"ambiguous remark cells appeared: {ambig}")
+
+    def test_all_76_target_cells_carry_the_latin_mnemonic(self):
+        rows = {int(r["pk"]): r for r in self._rows()}
+        missing = []
+        for pk in M.MNEMONIC_PKS:
+            row = rows[pk]
+            mnemonic = M.extract_mnemonic_latin(row.get("title_fr", ""))
+            for lang in M.LANGS:
+                cell = row.get(f"title_{lang}", "")
+                if not mnemonic or mnemonic not in cell:
+                    missing.append((pk, lang, mnemonic, cell))
+        self.assertEqual(missing, [],
+                         f"the Latin mnemonic is missing from {len(missing)} cell(s): {missing}")
 
     def test_all_19_mnemonic_pks_present_in_corpus(self):
         with open(REAL_CSV, encoding="utf-8-sig", newline="") as f:
