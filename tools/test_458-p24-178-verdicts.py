@@ -93,6 +93,10 @@ RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 # Mesure du 2026-12-29, sur l'arbre fusionne (master `128fa0a0` + P24-199) : 72 suivis,
 # 66 joues, 6 exemptes -- aux 61 joues de `0a24a16b` s'ajoutent les quatre bancs de la
 # boutique (P24-179) et le contrat des mnemoniques (P24-199) ; 11 - 5 exemptions restent.
+# Mesure du 2026-12-29, sur le second arbre fusionne (master `5d6c0cc7` + P24-199) : 74 suivis,
+# 67 joues, 7 exemptes -- deux bancs `test_*.py` de plus depuis `128fa0a0` : celui des guillemets
+# (#2778) est joue par un workflow, celui des types de W2-70 (#2767) reste exempt ; la garde y
+# joue 38 controles (trois de plus : le plancher et le plafond de sauts de chaque bloc).
 # Aucun d'eux ne donne une raison de son absence, ni dans son en-tete ni dans une fiche : ils
 # n'ont pas ete branchees a leur livraison, et les brancher est un autre grain (ai-01,
 # relecture du 28/12). Cette garde n'invente pas la raison ; elle nomme le banc et ce qui se
