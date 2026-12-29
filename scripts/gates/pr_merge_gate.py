@@ -735,18 +735,34 @@ def _ts(value):
         return None
 
 
+def _read_at_command(value):
+    """La commande qui produit une valeur ACCEPTÉE, à partir de la valeur refusée.
+
+    Le refus nomme la valeur lue ; il nomme aussi celle qu'il faut écrire : un
+    message qui ne dit que la valeur refusée laisse le merger chercher (contre-revue
+    web2 du 29/12, P24-177).
+    """
+    naive = _ts(value)
+    if naive is None:
+        return "--read-at 2026-12-29T14:03:00Z"
+    return "--read-at %sZ" % naive.strftime("%Y-%m-%dT%H:%M:%S")
+
+
 def _as_read_at(value):
     """Instant de lecture déclaré par le merger (--read-at) : datetime avec fuseau, ou None.
 
     Une valeur illisible ou sans fuseau est AVEUGLE (Blind) : comparer une heure
     naïve à des dates GitHub (UTC) lèverait une TypeError, et une valeur mal lue ne
-    doit jamais rendre PASS (P24-177).
+    doit jamais rendre PASS (P24-177). Le refus nomme la commande qui produit une
+    valeur acceptée.
     """
     if value is None or value == "":
         return None
     dt = value if isinstance(value, datetime) else _ts(value)
     if dt is None or dt.tzinfo is None:
-        raise Blind("--read-at attend une date ISO 8601 avec fuseau (Z ou +00:00), lu : %r" % (value,))
+        raise Blind("--read-at attend une date ISO 8601 AVEC fuseau (Z ou +00:00), lu : %r\n"
+                    "Commande qui produit une valeur acceptée : %s\n"
+                    "Une heure sans fuseau n'est jamais lue en UTC." % (value, _read_at_command(value)))
     return dt
 
 
@@ -1412,8 +1428,12 @@ def r15_reading(s, o, c):
     reste visible, il ne devient pas un PASS muet.
 
     Les dates sont celles de GitHub (`submitted_at` pour une revue, `created_at`
-    pour un commentaire). Une date illisible ne peut pas être dite antérieure à la
-    lecture : elle retient, et le dit.
+    pour un commentaire). La signature de la lane du merger DISPENSE de la date :
+    c'est son propre élément, le merger sait ce qu'il a écrit — un élément signé
+    dont la date est illisible ne retient donc pas (contre-revue web2 du 29/12,
+    P24-177). Un élément NON signé dont la date est illisible retient, et le
+    remède qu'il annonce est celui qui le lève : relancer avec une heure de
+    lecture plus récente ne le lève pas.
     """
     read_at = o["read_at"]
     items = [("revue", r, r.get("submitted_at")) for r in s["reviews"]]
@@ -1423,18 +1443,19 @@ def r15_reading(s, o, c):
     if read_at is None:
         return [("INFO", "aucune heure de lecture déclarée (--read-at absent) : règle inactive -- un avis ou un "
                         "commentaire postérieur à la lecture ne serait pas vu")], ""
-    own, newer = [], []
+    own, newer, undated = [], [], []
     for kind, item, when in items:
         login = (item.get("user") or {}).get("login") or "?"
+        sig = lane_signature(item.get("body"))
         dt = _ts(when)
+        if sig == o["merger_lane"]:
+            own.append("%s de %s%s signé *%s*" % (kind, login,
+                                                  " (%s)" % _short(when) if dt else " (date illisible)", sig))
+            continue
         if dt is None:
-            newer.append("%s de %s (date illisible)" % (kind, login))
+            undated.append("%s de %s" % (kind, login))
             continue
         if dt <= read_at:
-            continue
-        sig = lane_signature(item.get("body"))
-        if sig == o["merger_lane"]:
-            own.append("%s de %s (%s) signé *%s*" % (kind, login, _short(when), sig))
             continue
         newer.append("%s de %s (%s)%s" % (
             kind, login, _short(when),
@@ -1442,7 +1463,12 @@ def r15_reading(s, o, c):
     reasons = [("HOLD", "%s -- postérieur à la lecture déclarée (%s) : relire, puis relancer avec une heure "
                      "de lecture plus récente" % (text, _short(read_at.isoformat())))
                for text in newer]
-    note = (" ; postérieur(s) mais signé(s) de la lane du merger : %s" % _cap(own, 3)) if own else ""
+    reasons += [("HOLD", "%s (date illisible) -- sa date ne peut pas être lue, donc elle ne peut pas être dite "
+                        "antérieure à la lecture ; relancer avec une heure de lecture plus récente NE LÈVE PAS "
+                        "ce point : il faut un élément dont la date est lisible (relire l'instantané, ou "
+                        "republier le commentaire)" % text)
+                for text in undated]
+    note = (" ; signé(s) de la lane du merger : %s" % _cap(own, 3)) if own else ""
     if reasons:
         return reasons, ""
     return [], ("aucun avis ni commentaire postérieur à la lecture déclarée (%s) hors signature de la lane du "
@@ -2917,8 +2943,15 @@ def self_test(out):
          lambda s: s["reviews"].append(_fx_review("COMMENTED", "2026-01-01T21:00:00Z", "Relu.", login="autre")),
          {"read_at": _READ_AT})
     case("commentaire inline postérieur à la lecture", "R15", "HOLD", inline_after, {"read_at": _READ_AT})
-    case("commentaire postérieur à date illisible", "R15", "HOLD",
-         lambda s: _fx_comment(s, "Relu, RAS.", None), {"read_at": _READ_AT})
+    _undated_snap, _undated_res = case("commentaire à date illisible, non signé", "R15", "HOLD",
+                                       lambda s: _fx_comment(s, "Relu, RAS.", None), {"read_at": _READ_AT})
+    check("R15 : le HOLD d'une date illisible nomme le remède qui le lève, et pas un autre",
+          any("NE LÈVE PAS" in " ".join(str(r[1]) for r in f["reasons"])
+              and "date est lisible" in " ".join(str(r[1]) for r in f["reasons"])
+              for f in _undated_res["findings"] if f["rule"] == "R15"))
+    control("commentaire à date illisible signé de la lane du merger",
+            lambda s: _fx_comment(s, "Relu, RAS.\n\n*ai-01*", None),
+            {"read_at": _READ_AT}, "R15", "OK")
     control("commentaire antérieur à la lecture", lambda s: _fx_comment(s, "Relu, RAS.\n\n*web2*", _FX_BEFORE),
             {"read_at": _READ_AT}, "R15", "OK")
     control("commentaire postérieur signé de la lane du merger",
@@ -3025,9 +3058,13 @@ def self_test(out):
     check("--ack-read hors R5/R10 -> code 1", rc == 1)
     rc, text = run_main(["4242", "--read-at", "hier"], _fx_runner(base))
     check("--read-at illisible -> code 1, aucun verdict", rc == 1 and "AVEUGLE" in text and "VERDICT" not in text)
+    check("--read-at illisible : la commande acceptée est donnée",
+          "Commande qui produit une valeur acceptée" in text and "--read-at 2026-12-29T14:03:00Z" in text)
     rc, text = run_main(["4242", "--read-at", "2026-01-01T20:00:00"], _fx_runner(base))
     check("--read-at sans fuseau -> code 1, la cause est nommée",
           rc == 1 and "VERDICT" not in text and "--read-at" in text and "erreur interne" not in text)
+    check("--read-at sans fuseau : la commande qui produit une valeur acceptée est donnée",
+          "Commande qui produit une valeur acceptée" in text and "--read-at 2026-01-01T20:00:00Z" in text)
     rc, text = run_main(["4242", "--read-at", "2026-01-01T20:00:00Z"], _fx_runner(base))
     check("--read-at postérieur à la revue de base -> PASS, R15 vu dans la sortie",
           rc == 0 and "R15  OK" in text)

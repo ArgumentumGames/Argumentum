@@ -255,14 +255,25 @@ value that cannot be read, or that carries no timezone, is a **blind** argument:
 exit `1`, never a verdict — a naive datetime compared with GitHub's UTC dates
 raises a `TypeError`, and a misread instant must never yield a PASS.
 
+The refusal names **both** the value it read and the command that produces an
+accepted one (`--read-at 2026-12-29T14:03:00Z`): a message that only names the
+refused value leaves the merger to guess what to type instead.
+
 R15 then reads the three dated surfaces: the reviews (`submitted_at`), the issue
 comments and the inline comments (`created_at`). Every item **after** the
 declared instant that is **not** signed by the merger's lane holds the merge,
 and the hold names the kind, the author, the date and the declared instant.
 
-An item signed by the merger's own lane (`*ai-01*` for the default merger) does
-not hold: the merger knows what it wrote. An item whose date cannot be read
-holds too — it cannot be said to be older than the reading.
+The **signature is read before the date**. An item signed by the merger's own
+lane (`*ai-01*` for the default merger) does not hold: the merger knows what it
+wrote — and that exemption holds even when the item's date is unreadable.
+
+An item **not** signed by the merger's lane whose date cannot be read holds too
+— it cannot be said to be older than the reading — but with its **own** text:
+re-running with a later `--read-at` does **not** lift it, because a later
+instant still cannot order an unreadable date. The remedy it names is the one
+that does: an item whose date is readable (re-read the snapshot, or republish
+the comment).
 
 **Without `--read-at`, R15 is inactive and says so** (INFO): the blind spot
 stays visible instead of becoming a silent PASS. R2 behaves the same way when
@@ -270,7 +281,9 @@ the head is not pinned.
 
 R15 has **no acknowledgement**. `--ack-read` lifts the heuristic HOLDs of R5 and
 R10, where a fixed pattern matches. Here the remedy is not a flag but a fact:
-read what arrived, then re-run with a later `--read-at`.
+read what arrived, then re-run with a later `--read-at` — except for an item
+whose date is unreadable, where a later instant lifts nothing and the remedy is
+an item with a readable date.
 
 ### The M6 guard: a file only the second trigger can see
 
