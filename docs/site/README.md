@@ -138,6 +138,7 @@ of the tables above stay where they are.
 | `e4-e7` | <!-- slots e4-e7 --> | | | |
 | `e8-eb` | <!-- slots e8-eb --> | | | |
 | `ec-ef` | <!-- slots ec-ef --> | | | |
+| `f1` | [`2472-p24-179-jobs-ci-w2-2026-12-28.md`](2472-p24-179-jobs-ci-w2-2026-12-28.md) | 2026-12-28 | `current` | P24-179 (#2472) : les quatre bancs de la boutique (W2-100, W2-104, W2-108, W2-109) sont enfin joues en CI - quatre jobs poses par l'outil 458-p24-97-insert.py (seaux 27, ce, 5f, a0), 63 jobs sur la branche absorbee (59 sur master), verdict lu par motif et jamais par la derniere ligne, planchers de cas joues 5/3/4/3, sautes plafonnees a 0 ; dependance #2769 (P24-178) absorbee le 29/12 : les quatre exemptions perimees retirees, garde d'inventaire verte (35 controles joues, 0 rouge) ; contre-revue web2 du 29/12 : les quatre blocs lisaient les sautes sans le garde double-pipe, un banc vert mourait sous pipefail - correctif joue et mesure (1 sans, 0 avec) |
 | `f0-f3` | <!-- slots f0-f3 --> | | | |
 | `f4-f7` | <!-- slots f4-f7 --> | | | |
 | `f8-fb` | <!-- slots f8-fb --> | | | |

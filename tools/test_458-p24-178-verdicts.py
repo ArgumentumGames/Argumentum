@@ -72,6 +72,10 @@ RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 # `origin/master` (`ff1ae137`), 71 fichiers `test_*.py` suivis par git, tous sous tools/ ; 60 joues
 # par un workflow ; ces 11-ci non. Sur la branche du grain (le garde s'y ajoute), 72 suivis,
 # 61 joues, 11 exemptes.
+# Mesure du 2026-12-29, sur `origin/master` (`0a24a16b`) : 72 suivis, 61 joues, 11 exemptes. Sur
+# la branche du grain P24-179 (#2472 : les quatre bancs de la boutique sont joues en CI), 72 suivis,
+# 65 joues, 7 exemptes : les exemptions de W2-100, W2-104, W2-108 et W2-109 tombent -- la garde les
+# avait nommees perimees (un workflow les joue desormais).
 # Aucun d'eux ne donne une raison de son absence, ni dans son en-tete ni dans une fiche : ils
 # n'ont pas ete branchees a leur livraison, et les brancher est un autre grain (ai-01,
 # relecture du 28/12). Cette garde n'invente pas la raison ; elle nomme le banc et ce qui se
@@ -86,14 +90,6 @@ EXEMPTIONS = {
         "banc unittest : il n'ecrit ni `Ran N tests` ni verdict, son verdict est son code de sortie",
     "tools/test_2173-http-https-probe.py":
         "contrat hors ligne (unittest) de la sonde HTTP de #2173 (P24-82)",
-    "tools/test_2472-w2-100-mobile-articles.py":
-        "garde hors ligne du correctif W2-100 (#2472, lane web2)",
-    "tools/test_2472-w2-104-debordement-fiche-produit.py":
-        "garde hors ligne du correctif W2-104 (#2472, lane web2)",
-    "tools/test_2472-w2-108-version-bootstrap4.py":
-        "garde hors ligne du correctif W2-108 (#2472, lane web2)",
-    "tools/test_2472-w2-109-liste-deroulante-vide.py":
-        "garde hors ligne du correctif W2-109 (#2472, lane web2)",
     "tools/test_2642-w299-sendmail-service.py":
         "contrat hors ligne (unittest) du service de journal de SendMail.cs (W2-99, #2642)",
     "tools/test_986-virtues-cadrage-recount.py":

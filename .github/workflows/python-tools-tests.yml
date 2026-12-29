@@ -865,6 +865,31 @@ jobs:
           test "${BASH_REMATCH[1]}" -ge 27
           test "${BASH_REMATCH[3]}" -ge 51
 
+  w2-100-mobile-articles:
+    name: "Banc W2-100 : les articles sur telephone (#2472, W2-100)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Banc W2-100 : les articles sur telephone (#2472, W2-100)"
+        # Banc hors ligne de W2-100 (#2472), std-lib seule : lit les DEUX fichiers corriges du checkout (le gabarit d'articles et la feuille du theme) et verifie que le gabarit qui les rend ne bouge pas sous eux. Aucun site, aucun reseau.
+        # 5 cas joues, chacun avec son controle inverse (une mutation qui doit le faire echouer) : une garde qui ne sait pas echouer ne prouve rien.
+        # Le bilan est lu : le verdict par `grep -E '^OK( \(skipped=[0-9]+\))?$'`, jamais par la derniere ligne (un banc qui ecrit apres son verdict la decointerait) ; le nombre de cas est un PLANCHER, pour qu'un banc vide de ses cas rougisse.
+        # Source : tools/test_2472-w2-100-mobile-articles.py, depositaire du grain web2 ; fiche docs/site/2472-p24-179-jobs-ci-w2-2026-12-28.md.
+        run: |
+          python -I -X utf8 tools/test_2472-w2-100-mobile-articles.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          [[ "$(grep "^Ran " banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo "BILAN ABSENT"; exit 1; }
+          cas=${BASH_REMATCH[1]}
+          grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log > /dev/null || { echo "VERDICT ABSENT"; exit 1; }
+          sautes=$(grep -Eo 'skipped=[0-9]+' banc.log | head -n 1 | cut -d= -f2) || true
+          sautes=${sautes:-0}
+          echo "joues $((cas - sautes)) (plancher 5) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 5
+          test "$sautes" -le 0
+
 # --- slots 24-27 ---
 # --- slots 28-2b ---
 # --- slots 2c-2f ---
@@ -1122,6 +1147,31 @@ jobs:
         # Std-lib, offline, lecture seule : les 17 cartes et les 2 ontologies committees contre les colonnes link_* des deux CSV.
         # Rouge apres une correction d'adresse = artefacts non regeneres : --regen-fallacy-mindmap-nodes, --regen-virtue-mindmap-nodes, --generate-owl, dans la meme PR.
         run: python -I tools/2455-mindmap-links-vs-csv.py && python -I tools/2616-owl-seealso-vs-csv.py
+
+  w2-108-version-bootstrap4:
+    name: "Banc W2-108 : la version de bootstrap4 (#2472, W2-108)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Banc W2-108 : la version de bootstrap4 (#2472, W2-108)"
+        # Banc hors ligne de W2-108 (#2472), std-lib seule : lit la feuille du theme du checkout et verifie la version de bootstrap4 qu'elle embarque -- une pose a change la feuille depuis la correction de W2-104.
+        # 4 cas joues, chacun avec son controle inverse (une mutation qui doit le faire echouer).
+        # Le bilan est lu : le verdict par `grep -E '^OK( \(skipped=[0-9]+\))?$'`, jamais par la derniere ligne ; le nombre de cas est un PLANCHER.
+        # Source : tools/test_2472-w2-108-version-bootstrap4.py ; fiche docs/site/2472-p24-179-jobs-ci-w2-2026-12-28.md.
+        run: |
+          python -I -X utf8 tools/test_2472-w2-108-version-bootstrap4.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          [[ "$(grep "^Ran " banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo "BILAN ABSENT"; exit 1; }
+          cas=${BASH_REMATCH[1]}
+          grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log > /dev/null || { echo "VERDICT ABSENT"; exit 1; }
+          sautes=$(grep -Eo 'skipped=[0-9]+' banc.log | head -n 1 | cut -d= -f2) || true
+          sautes=${sautes:-0}
+          echo "joues $((cas - sautes)) (plancher 4) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 4
+          test "$sautes" -le 0
 
 # --- slots 5c-5f ---
 # --- slots 60-63 ---
@@ -1396,6 +1446,31 @@ jobs:
         # Le contrat joue l'auto-test hors ligne du releve (19 controles, 15 mutants, std-lib). L'auto-test navigateur (Playwright) n'est PAS joue en CI.
         run: python -I tools/test_2607-p23-84-releve-csp.py
 
+  w2-109-liste-deroulante-vide:
+    name: "Banc W2-109 : la liste deroulante vide (#2472, W2-109)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Banc W2-109 : la liste deroulante vide (#2472, W2-109)"
+        # Banc hors ligne de W2-109 (#2472), std-lib seule : lit le gabarit et la feuille du theme du checkout et verifie la liste deroulante vide, relevee sur le site servi le 27/12.
+        # 3 cas joues, chacun avec son controle inverse (une mutation qui doit le faire echouer).
+        # Le bilan est lu : le verdict par `grep -E '^OK( \(skipped=[0-9]+\))?$'`, jamais par la derniere ligne ; le nombre de cas est un PLANCHER.
+        # Source : tools/test_2472-w2-109-liste-deroulante-vide.py ; fiche docs/site/2472-p24-179-jobs-ci-w2-2026-12-28.md.
+        run: |
+          python -I -X utf8 tools/test_2472-w2-109-liste-deroulante-vide.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          [[ "$(grep "^Ran " banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo "BILAN ABSENT"; exit 1; }
+          cas=${BASH_REMATCH[1]}
+          grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log > /dev/null || { echo "VERDICT ABSENT"; exit 1; }
+          sautes=$(grep -Eo 'skipped=[0-9]+' banc.log | head -n 1 | cut -d= -f2) || true
+          sautes=${sautes:-0}
+          echo "joues $((cas - sautes)) (plancher 3) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 3
+          test "$sautes" -le 0
+
 # --- slots a0-a3 ---
   p24-178-verdits:
     name: Verdicts des bancs Python (#458 P24-178)
@@ -1523,6 +1598,31 @@ jobs:
         # Ne prouve ni que la vue compile (banc PowerShell, Windows seulement),
         # ni le statut HTTP reel sous DNN et IIS, ni que la production est posee.
         run: python -I tools/test_2173-pagination-finie.py --self-test
+
+  w2-104-debordement-fiche-produit:
+    name: "Banc W2-104 : le debordement de la fiche produit (#2472, W2-104)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Banc W2-104 : le debordement de la fiche produit (#2472, W2-104)"
+        # Banc hors ligne de W2-104 (#2472), std-lib seule : lit la feuille du theme du checkout et verifie le bloc image qui ancre le ruban de stock, plus le debordement mesure sur ecran etroit. Aucun site, aucun reseau.
+        # 3 cas joues, chacun avec son controle inverse (une mutation qui doit le faire echouer).
+        # Le bilan est lu : le verdict par `grep -E '^OK( \(skipped=[0-9]+\))?$'`, jamais par la derniere ligne ; le nombre de cas est un PLANCHER.
+        # Source : tools/test_2472-w2-104-debordement-fiche-produit.py ; fiche docs/site/2472-p24-179-jobs-ci-w2-2026-12-28.md.
+        run: |
+          python -I -X utf8 tools/test_2472-w2-104-debordement-fiche-produit.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          [[ "$(grep "^Ran " banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo "BILAN ABSENT"; exit 1; }
+          cas=${BASH_REMATCH[1]}
+          grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log > /dev/null || { echo "VERDICT ABSENT"; exit 1; }
+          sautes=$(grep -Eo 'skipped=[0-9]+' banc.log | head -n 1 | cut -d= -f2) || true
+          sautes=${sautes:-0}
+          echo "joues $((cas - sautes)) (plancher 3) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 3
+          test "$sautes" -le 0
 
 # --- slots cc-cf ---
 # --- slots d0-d3 ---
