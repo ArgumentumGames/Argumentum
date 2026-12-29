@@ -31,15 +31,17 @@ The OWL generator is **bilingual (FR + EN)**. It does **not** carry the 6 other 
 
 ---
 
-> **⚠️ Count freshness — measured 2026-09-15 on master `5bdbdfd1`.** The layer tables in §2 and the
+> **⚠️ Count freshness — measured 2026-09-15 on master `5bdbdfd1`; the AIF attack layer re-measured 2026-12-29 on master `0a24a16b` (P24-196).** The layer tables in §2 and the
 > coverage table in §3 are the **2026-07-12 validation snapshot** (#787), and the relational layers have
-> moved since. Against the committed artefact today: `skos` Walton mappings **70 → 116**
-> (`broadMatch` 64 / `closeMatch` 33 / `narrowMatch` 19), the crossLink layer restructured by
-> #1247/#1286 (**1 985 raw assertions → 674 unique relation triples**), and Virtues attack-typed
-> **222 → 142** (#1242 — the virtues without a measured attack are no longer emitted). The structural
-> rows still reproduce exactly (`skos:broader` 1 407 · `skos:inScheme` 1 408 · `skos:prefLabel` 2 816).
-> Current measured values live in [`aif-export/README.md`](aif-export/README.md); the tables below are
-> kept as the dated snapshot they are, not silently rewritten.
+> moved since. Against the committed artefact: `skos` Walton mappings **70 → 116**
+> (`broadMatch` 64 / `closeMatch` 33 / `narrowMatch` 19) and the crossLink layer restructured by
+> #1247/#1286 (**1 985 raw assertions → 674 unique relation triples**) are still carried below as the
+> snapshot values they are; Virtues attack-typed **222 → 142** (#1242 — the virtues without a measured
+> attack are no longer emitted) is **applied** in the Layer 3 table and in §3 since 2026-12-29, the
+> 2026-07-12 split reading 206 / 13 / 3. The structural rows still reproduce exactly
+> (`skos:broader` 1 407 · `skos:inScheme` 1 408 · `skos:prefLabel` 2 816 — re-measured 2026-12-29).
+> Current measured values for the other layers live in [`aif-export/README.md`](aif-export/README.md);
+> every other table below is kept as the dated snapshot it is, not silently rewritten.
 
 ## 2. The three relational layers
 
@@ -75,14 +77,16 @@ Eight **inter-fallacy relational verbs** capture how fallacies relate to each ot
 Coverage: 844 fallacies (59.9 %) carry at least one crossLink relation.
 
 ### Layer 3 — AIF attack (#498 Fallacies, #499 Virtues)
-Each attack-typed fallacy/virtue carries a formal **ASPIC+ attack semantics**: an `attackType` (`undercut` / `undermine` / `rebut`) and the `attackedNode` it defeats (`RA-node` = inference/rule, `I-node` = premise, `CA-node` = conclusion). **Reading direction:** the row is the **attacker** — `AIF_attackType` is the type of attack *that fallacy commits*, and `AIF_attackedNode` is the role of the node it attacks in the opponent's argument; the edge never runs from the attacked argument to the attacker. The graph is **bipartite**: an attacker → an abstract node-type, never attacker → fallacy ([`aif-export/README.md`](aif-export/README.md)). The node map is **deterministic** (ASPIC+ Option (a), [#707](../../docs/taxonomy/498-reconciliation-p1-closure.md) §4). Emitted by `OwlGeneratorConfig.cs:330-377` — the two properties at 330-332, the per-fallacy annotation and assertion at 369-377, where the subject is always the fallacy's concept.
+Each attack-typed fallacy/virtue carries a formal **ASPIC+ attack semantics**: an `attackType` (`undercut` / `undermine` / `rebut`) and the `attackedNode` it defeats (`RA-node` = inference/rule, `I-node` = premise, `CA-node` = conclusion). **Reading direction:** the row is the **attacker** — `AIF_attackType` is the type of attack *that fallacy commits*, and `AIF_attackedNode` is the role of the node it attacks in the opponent's argument; the edge never runs from the attacked argument to the attacker. The graph is **bipartite**: an attacker → an abstract node-type, never attacker → fallacy ([`aif-export/README.md`](aif-export/README.md)). The node map is **deterministic** (ASPIC+ Option (a), [#707](../../docs/taxonomy/498-reconciliation-p1-closure.md) §4). Emitted by `OwlGeneratorConfig.cs:330-382` — the two properties at 330-332, the per-fallacy annotation and assertion at 369-382, where the subject is always the fallacy's concept. Since P24-196 the edge — the annotation **and** the object assertion — is emitted only when the attacked node is filled: the two forms share a single guard, as in the Virtues generator (pinned by `OwlAifAttackEmissionTests`).
 
 | attackType | attackedNode | Fallacies | Virtues | Attacks… |
 |---|---|---:|---:|---|
-| `undercut` | `RA-node` | 87 | 206 | the inference / rule |
-| `undermine` | `I-node` | 53 | 13 | the premise |
-| `rebut` | `CA-node` | 5 | 3 | the conclusion |
-| **Total** | | **145** | **222** | |
+| `undercut` | `RA-node` | 87 | 63 | the inference / rule |
+| `undermine` | `I-node` | 53 | 74 | the premise |
+| `rebut` | `CA-node` | 5 | 5 | the conclusion |
+| **Total** | | **145** | **142** | |
+
+**Re-measured on 2026-12-29 (P24-196) on `master` `0a24a16b`.** Each cell is read by its exact column name (`AIF_attackType`, `AIF_attackedNode`) in the two taxonomy CSVs, and the same three splits are found in the committed OWL files and in the exports `aif-attack-edges.csv` / `aif-virtues-attack-edges.csv`. The 2026-07-12 snapshot read Virtues 206 / 13 / 3 (222); the current Virtues values are the #989 architecture-B ones — a Virtue's attack derives from the strict majority of the fallacies it opposes (`VirtuesAifDerivationContractTests`). 142 of the 223 virtues are attack-typed, and no row of either CSV carries an attack type with a blank attacked node. The commands are in [`498-p24-196-attaques-aif-valeurs-2026-12-29.md`](../taxonomy/498-p24-196-attaques-aif-valeurs-2026-12-29.md).
 
 Coverage: 145 / 1408 fallacies (10.3 %) — the fully-reconciled skos-only subset (P1 complete, 93 → 145, 0 residual, 0 token fabricated). The remaining ~1263 leaves have no skos signature (Layer C, deferred to a post-v0.9.0 decision).
 
@@ -101,15 +105,17 @@ Coverage: 145 / 1408 fallacies (10.3 %) — the fully-reconciled skos-only subse
 | `skos:broader` (hierarchy) | 1407 | — |
 | EN literals | 5558 | — |
 | FR literals | 4861 | — |
-| AIF attack-typed | 145 | 222 |
+| AIF attack-typed | 145 | 142 † |
 | crossLink relations | 1985 | — |
 | skos Walton mappings | 70 | — |
+
+† Virtues attack-typed: re-measured on 2026-12-29 (P24-196); the 2026-07-12 value was 222. Every other cell of this table is the 2026-07-12 snapshot it is titled with.
 
 See [`argumentum-owl-validation-2026-07-12.md`](argumentum-owl-validation-2026-07-12.md) for the layer-by-layer validation report.
 
 ### Consumable CSV exports (Layer 3, for downstream consumers)
 
-The AIF attack-graph (Layer 3 above) is also exported as **consumable CSV** in [`aif-export/`](aif-export/README.md) — bipartite typed attack-edges (Fallacies 145 + Virtues 222), OWL good-tenor edges (Virtues 222 → 14 schemes), canonical concepts, the taxonomy tree, and inter-fallacy semantic relations. Reproducible via `python tools/aif-attack-graph-export.py` + `python tools/aif-virtues-export.py` (read-only on sources). Consumers: CoursIA ICT #7289 / uplift #5721, Layer C v1.0 #790.
+The AIF attack-graph (Layer 3 above) is also exported as **consumable CSV** in [`aif-export/`](aif-export/README.md) — bipartite typed attack-edges (Fallacies 145 + Virtues 142), OWL good-tenor edges (Virtues 222 → 14 schemes), canonical concepts, the taxonomy tree, and inter-fallacy semantic relations. Reproducible via `python tools/aif-attack-graph-export.py` + `python tools/aif-virtues-export.py` (read-only on sources). Consumers: CoursIA ICT #7289 / uplift #5721, Layer C v1.0 #790. *Row counts re-measured on 2026-12-29 (P24-196) on the four export files.*
 
 ---
 
