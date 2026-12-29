@@ -72,6 +72,10 @@ RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 # `origin/master` (`ff1ae137`), 71 fichiers `test_*.py` suivis par git, tous sous tools/ ; 60 joues
 # par un workflow ; ces 11-ci non. Sur la branche du grain (le garde s'y ajoute), 72 suivis,
 # 61 joues, 11 exemptes.
+# Mesure du 2026-12-29 (P24-199), sur la branche qui publie le contrat des mnemoniques :
+# 72 suivis, 62 joues, 10 exemptes -- le contrat `tools/test_mnemonics_to_latin.py` est
+# devenu joue par un workflow, son exemption a donc ete retiree (la garde l'avait nomme
+# comme perimee avant qu'on la retire).
 # Aucun d'eux ne donne une raison de son absence, ni dans son en-tete ni dans une fiche : ils
 # n'ont pas ete branchees a leur livraison, et les brancher est un autre grain (ai-01,
 # relecture du 28/12). Cette garde n'invente pas la raison ; elle nomme le banc et ce qui se
@@ -98,10 +102,6 @@ EXEMPTIONS = {
         "contrat hors ligne (unittest) du service de journal de SendMail.cs (W2-99, #2642)",
     "tools/test_986-virtues-cadrage-recount.py":
         "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
-    "tools/test_mnemonics_to_latin.py":
-        "contrat (unittest) de tools/mnemonics_to_latin.py (#654) ; ROUGE sur l'arbre du "
-        "2026-12-28 : 29 cas, 1 echec (test_plan_is_52_cells_0_ambiguous, `plan size drifted: "
-        "0 (was 52)`)",
     "tools/test_validate_taxonomy_annotations.py":
         "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
 }
