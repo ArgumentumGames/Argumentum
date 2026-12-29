@@ -5,12 +5,13 @@
 Ce dossier ne fait que grossir : chaque chantier y dépose ses rapports datés et ses
 instruments compagnons. Rien ne s'y supprime — chaque fichier est une pièce. Ce README
 est l'**index de référence** : les 53 constats de la tranche 1 ci-dessous, puis les 29
-fichiers restants (24 instruments, 4 constats et 1 manifeste). Chaque fichier suivi est
+fichiers restants (24 instruments, 4 constats et 1 manifeste), puis les fichiers ajoutés
+depuis le 2026-12-07, rangés par slot en bas de page. Chaque fichier suivi est
 cité une fois, avec un statut. La règle est dans
 [`docs/agents/consolidation.md`](../agents/consolidation.md) ;
 `python tools/test_docs-index-contract.py` tient désormais cette complétude en CI.
 
-Le compte complet s'établit par `git ls-files docs/corpus | wc -l` → **83**, README
+Le compte complet s'établit par `git ls-files docs/corpus | wc -l` → **85**, README
 compris. Les 3 plans JSON présents sur certaines machines sont **git-ignorés** : ils ne
 font pas partie de l'inventaire. La marque n'a été posée qu'avec cette dernière tranche ;
 les 3 constats hors vague sont restés dans leur section thématique de la tranche 1.
@@ -208,4 +209,6 @@ of the tables above stay where they are.
 <!-- grain-fiches:begin -->
 | Slot | File | Date | Status | What it is |
 |---|---|---|---|---|
+| `9d` | [`2774-nature-des-exemples.csv`](2774-nature-des-exemples.csv) | 2026-12-28 | `current` | Les 1 400 exemples français de la taxonomie des sophismes, chacun avec sa nature (`argument`, `manoeuvre`, `forme`, `constat`) et son doute — première lecture, à l'aveugle (P24-193) |
+| `e3` | [`2774-p24-193-nature-des-exemples-lecture-2026-12-28.md`](2774-p24-193-nature-des-exemples-lecture-2026-12-28.md) | 2026-12-28 | `current` | Comment les 1 400 exemples ont été lus : conventions de lecture, comptes par nature, par famille et par profondeur, contrôles, et le script qui refait les mesures (P24-193) |
 <!-- grain-fiches:end -->
