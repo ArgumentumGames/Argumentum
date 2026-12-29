@@ -225,8 +225,9 @@ namespace Argumentum.AssetConverter.Tests.Structure
 			}
 
 			residues.Should().BeEmpty(
-				"FormatWrapper consumes [LANGUAGE], [DIRECTION], [TITLE], [SVGPATH] and [SVGCONTENT]; any " +
-				"other bracket token reaching the committed wrapper would be published verbatim. Residues: "
+				"FormatWrapper consumes [LANGUAGE], [DIRECTION], [LOCALE], [TITLE], [DESCRIPTION], [SVGPATH] and " +
+				"[SVGCONTENT]; any other bracket token reaching the committed wrapper would be published " +
+				"verbatim. Residues: "
 				+ string.Join(" · ", residues));
 		}
 

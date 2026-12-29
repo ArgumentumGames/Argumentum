@@ -1808,7 +1808,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Wrapper re-derivation (#2654, P24-135)
-        # Banc hors ligne de tools/2654-rewrap-mindmap-wrappers.py (re-enveloppe des 34 pages des cartes mentales depuis les gabarits, sans FreeMind, grain P24-135, #2654), std-lib, hors ligne : sur l'arbre committe, les 34 pages doivent egaler octet pour octet ce que produisent le gabarit et le SVG committes (2 verifications) ; sur un arbre synthetique, 8 verifications et 6 mutants. Un gabarit modifie sans re-enveloppe met le job en rouge.
+        # Banc hors ligne de tools/2654-rewrap-mindmap-wrappers.py (re-enveloppe des 34 pages des cartes mentales depuis les gabarits, sans FreeMind, grain P24-135, #2654 ; balises de partage #2652, P24-153), std-lib, hors ligne : sur l'arbre committe, les 34 pages doivent egaler octet pour octet ce que produisent le gabarit et le SVG committes (2 verifications) ; sur trois arbres synthetiques (gabarits sans les balises de partage, avec les deux, avec un seul des deux jetons), 14 verifications et 10 mutants. Un gabarit modifie sans re-enveloppe met le job en rouge ; l'arbre a un seul jeton (contre-revue web2) voit l'echange des deux gardes du jumeau.
         run: python -I tools/test_2654-rewrap-mindmap-wrappers.py
 
   t4-releve-propositions-votes-bench:
