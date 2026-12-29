@@ -2,6 +2,7 @@
 
 **Issue :** [#2438](https://github.com/ArgumentumGames/Argumentum/issues/2438) · **Lane :** po-2024 · **Date :** 2026-12-29
 **Base mesurée :** `master` `0a24a16b` · **Statut :** proposition en lecture seule — **aucune cellule du CSV n’est modifiée par ce dossier**.
+**Version 2 — 29/12/2026 :** contre-lecture de po-2023 appliquée ; cinq verdicts retournés (24, 66, 84, 95, 131), un conservé après confrontation (23) ; tous les comptes des §6 et §7 recalculés sur la table révisée. Le détail, point par point, est au **§9**.
 
 Ce dossier est le **sixième pilote** de #2438, demandé à la lane par l’ordre du pool
 ([#458](https://github.com/ArgumentumGames/Argumentum/issues/458), point 12 de l’ordre po-2024) :
@@ -45,7 +46,7 @@ entre frères, jugés ici même au §5.)
    à la famille ; 10 groupes de définition normalisée identique, dont deux paires à titres
    différents ; cinq quasi-doublons (§6.4) ;
 5. il fait contrôler chaque fragment cité et chaque compte : un instrument non versionné vérifie
-   que les **232 fragments de définition** cités dans les raisons du §5 sont des sous-chaînes
+   que les **234 fragments de définition** cités dans les raisons du §5 sont des sous-chaînes
    exactes, après normalisation des blancs et de l’apostrophe, de la définition de la source ou de
    la cible de leur ligne ; que les fragments cités hors du §5 (ordre du pool, rencontres, renvoi
    des verbes) se retrouvent tels quels dans la base ou dans un document nommé ; et que les comptes
@@ -180,10 +181,24 @@ développement. » ; et 130 / 131 `Applaudissement` (2.3.3.4.2.5.1) — « Vous 
 contre l’autre pour exprimer l’approbation ou l’appréciation. » — ↔ `Standing ovation`
 (2.3.3.4.2.5.4) — « Vous vous levez et applaudissez pour exprimer un respect ou une admiration
 exceptionnels. » Là encore aucune date n’établit le `précède` (22 et 130 tombent) ; le `exploite` du
-retour tient pour 23 et 131. La question posée à la contre-lecture : une paire réciproque sous un
-verbe dirigé admet-elle qu’un seul sens soit gardé (09, 23, 131) quand l’autre lien de la paire
-n’en porte pas la raison (11, 22, 130) ? Le pilote tient pour oui — l’épreuve se joue sens par sens
-—, et retire les deux seulement quand aucun sens ne la passe (107 / 108).
+retour tient pour 23 — et non pour 131, dont la confrontation est ci-dessous. La question posée à
+la contre-lecture : une paire réciproque sous un verbe dirigé admet-elle qu’un seul sens soit gardé
+(09, 23) quand l’autre lien de la paire n’en porte pas la raison (11, 22, 130) ? Le pilote tient pour
+oui — l’épreuve se joue sens par sens —, et retire les deux seulement quand aucun sens ne la passe
+(107 / 108, 130 / 131).
+
+**Confrontation des n° 23 et 131 à la règle du 27/12 (rencontre 3), demandée par la contre-lecture du
+29/12.** L’énumération et l’applaudissement y sont des composantes de la source ; encore faut-il que
+le moyen et la fin soient distincts, comme l’exige la décision du 27/12 (« `exploite` demande un
+moyen et une fin distincts »). 23 : *la conglobation se sert de l’énumération pour faire passer une
+accumulation d’arguments pour une preuve de la conclusion* — la cible se décrit sans la source et
+vise une autre fin, « afin de marquer les esprits » : l’épreuve passe, le lien reste. 131 : *la
+standing ovation se sert de l’applaudissement pour exprimer un respect ou une admiration
+exceptionnels* — la fin est celle de la cible même, « exprimer l’approbation ou l’appréciation », à
+un degré supérieur : la source est une façon de faire la cible, le verbe que la règle prescrit
+(`est apparenté à`) est interdit entre frères — **131 est retiré**, et la paire 130 / 131 tombe
+entière, comme 107 / 108. Il reste deux liens gardés dans les paires réciproques sous un verbe
+dirigé : 09 et 23.
 
 **2. Deux `inverse` entre frères à l’axe mince (24, 84).** 24 : `Oxymore` (2.1.3.3.3) — « Vous
 associez des mots opposés pour créer un effet de contraste ou de surprise. » — `inverse`
@@ -193,10 +208,14 @@ fournit pas d’argument supplémentaire. » Axe : *le rapport des termes* — o
 informations cachés que les autres ne détectent pas. » — `inverse` `Effet Hans le malin`
 (2.3.1.5.4) — « Sans le vouloir, vous transmettez des indices qui modifient le comportement ou les
 réponses de votre interlocuteur. » Axe : *l’indice et son possesseur* — celui que l’observateur
-croit détenir / celui qu’il laisse échapper sans le vouloir. Les deux liens sont gardés. Lecture
-fragile : pour 24 l’axe est celui des mots, non d’un procédé commun ; pour 84, c’est celui des
-indices. Un avis contraire les retire — aucun verbe de ressemblance n’est permis entre frères : il
-n’y a pas de troisième issue.
+croit détenir / celui qu’il laisse échapper sans le vouloir. Lecture fragile, et fragile pour
+l’auteur lui-même : pour 24 l’axe est celui des mots, non d’un procédé commun ; pour 84, c’est celui
+des indices. Le dossier demandait un avis contraire pour les retirer — aucun verbe de ressemblance
+n’est permis entre frères, il n’y a pas de troisième issue. La contre-lecture du 29/12 l’a donné :
+associer des mots opposés et répéter une idée sous d’autres mots ne sont pas établis comme
+inverses ; prétendre percevoir un indice et en émettre un sans le vouloir sont deux rôles
+distincts, non deux pôles d’un même axe. **Les deux liens sont retirés** (24, 84) ; l’axe lu reste
+consigné ici, et un arbitrage peut les rétablir.
 
 **3. Dix liens entre frères où la source est une façon de faire la cible — la décision du 27/12
 renvoie à `est apparenté à`, la règle #1247 l’interdit entre frères → `retirer` (18, 55, 85, 91,
@@ -220,10 +239,13 @@ levier même de la distanciation. La question à la contre-lecture : ces dix lie
 le retrait, ou l’un d’eux garde-t-il `exploite` parce que la cible est un moyen distinct pour une
 fin autre ?
 
-**4. Sept `précède` vers un biais cognitif deviennent `exploite` (54, 63, 66, 69, 70, 95, 97).**
+**4. Sept `précède` vers un biais cognitif : cinq deviennent `exploite` (54, 63, 69, 70, 97), deux
+sont retirés (66, 95).**
 Tous hors hiérarchie, tous stockés `précède`, tous vers un nœud de la famille 6 : aucune date ni
-attribution n’établit l’ordre, et la définition de la source nomme le procédé qui se sert du biais
-comme levier — le biais existe sans le procédé. 54 `Cadrage` (2.3.1.1) — « Votre formulation impose
+attribution n’établit l’ordre. Pour cinq d’entre eux, la définition de la source nomme le procédé
+qui se sert du biais comme levier — le biais existe sans le procédé ; pour les deux autres (66, 95),
+le levier ne se lit pas dans les définitions (fin de cette rencontre). 54 `Cadrage` (2.3.1.1) —
+« Votre formulation impose
 un contexte qui oriente les conclusions. » — → `Effet de cadrage` (6.3.1.1.1.2.1) — « Vous réagissez
 différemment selon la manière dont une information ou une situation est présentée. » ; 63 `Appel à
 la validation subjective` (2.3.1.1.2) — « Pour faire accepter une proposition, vous faites en sorte
@@ -245,11 +267,17 @@ prometteuse, puis la changez pour arriver à vos fins. » — → `Effet de leur
 attrayante. » ; 97 `Sophisme des coûts irrécupérables` (2.3.2.2.1.1.4.1) — « Vous persuadez de la
 nécessité d’investir d’avantage pour ne pas perdre ce qui a déjà été investi. » — → `Biais des
 coûts irrécupérables` (6.3.1.2.3.1.1.3) — « Vous continuez une action inutile car vous avez déjà
-investi du temps, de l’argent ou des efforts. » Pour chacun, l’épreuve du §4.5 passe : la source se
-sert du biais pour autre chose que lui (imposer un contexte, orienter une validation, ancrer une
-réaction, cadrer des considérations défavorables, jouer sur le contraste, appâter une offre,
-justifier la poursuite d’un investissement), et la cible existe sans elle. La contre-lecture valide
-ce changement de colonne, ou propose un autre verbe.
+investi du temps, de l’argent ou des efforts. » Pour cinq d’entre eux, l’épreuve du §4.5 passe : la
+source se sert du biais pour autre chose que lui — imposer un contexte (54), orienter une validation
+(63), cadrer des considérations défavorables (69), jouer sur le contraste (70), justifier la
+poursuite d’un investissement (97) —, et la cible existe sans elle : **`changer → exploite`**. Pour
+66 et 95, elle échoue : l’ancrage associe un signal à une réaction sans se servir du poids de la
+première information ; le leurre remplace une offre sans se servir d’une option supplémentaire —
+retirer le biais, la manœuvre garde son mécanisme. Les deux paires ne partagent que le radical du
+titre (*ancrage*, *leurre*) : `précède` échoue, `exploite` échoue, et `est apparenté à` ne dirait
+rien de plus que la communauté du mot. Le dossier proposait d’abord ces deux changements ; la
+contre-lecture du 29/12 a montré qu’ils ne découlent pas des définitions citées, et son avis est
+suivi : **`retirer`** (66, 95).
 
 ---
 
@@ -287,8 +315,8 @@ verbe **stocké** et le verdict nomme le nouveau.
 | 20 | Pince-sans-rire (2.1.2.2.3.2.2) | `Leverages` | Second degré (2.1.2.2.3.2.3) | **garder** | frères ; « vous dissimulez votre moquerie sous une apparence de sérieux » : c'est le geste de la cible — « faites comprendre subtilement que vos propos sont à prendre de façon non littérale » ; le second degré existe sans le pince-sans-rire. |
 | 21 | Cacophonie (2.1.3.1.3) | `Leverages` | Allitération (2.1.3.1.1) | **retirer** | frères ; « une dissonance volontaire par des sons répétitifs pour susciter l'intérêt ou le rire » et « répétez un même groupe de consonnes dans des mots qui se suivent afin de rendre votre argumentation plus séduisante » partagent le moyen sonore, pas l'effet ; les verbes de ressemblance sont interdits entre frères. Lecture fragile. |
 | 22 | Énumération (2.1.3.2.1.1) | `PredatesOn` | Conglobation (2.1.3.2.1.2) | **retirer** | `précède` : aucune date ni attribution n'établit l'ordre entre l'énumération et la conglobation. Les deux nœuds sont frères ; la source dit « afin de marquer les esprits », la cible « afin de convaincre votre auditoire ». Rencontre 1 (§4). |
-| 23 | Conglobation (2.1.3.2.1.2) | `Leverages` | Énumération (2.1.3.2.1.1) | **garder** | « vous énumérez plusieurs arguments dont l'accumulation est censée prouver la conclusion » : l'énumération est le levier de la conglobation, et elle existe sans l'accumulation probante. Rencontre 1 (§4), paire asymétrique avec le n° 22. |
-| 24 | Oxymore (2.1.3.3.3) | `Inverts` | Tautologie (2.1.3.3.4) | **garder** | l'axe est le rapport des termes : opposés (oxymore : « des mots opposés pour créer un effet de contraste ou de surprise ») / identique (tautologie : « vous répétez la même idée en utilisant différents mots ») ; chaque figure occupe un pôle. Lecture fragile : l'axe est celui des mots, non d'un procédé commun. Rencontre 2 (§4). |
+| 23 | Conglobation (2.1.3.2.1.2) | `Leverages` | Énumération (2.1.3.2.1.1) | **garder** | « vous énumérez plusieurs arguments dont l'accumulation est censée prouver la conclusion » : l'énumération est le levier de la conglobation, et elle existe sans l'accumulation probante ; le moyen est celui de la cible, la fin est autre — « afin de marquer les esprits » —, donc l'épreuve du 27/12 passe (§4, rencontre 1). Rencontre 1 (§4), paire asymétrique avec le n° 22. |
+| 24 | Oxymore (2.1.3.3.3) | `Inverts` | Tautologie (2.1.3.3.4) | **retirer** | l'axe lu (le rapport des termes : opposés, « des mots opposés pour créer un effet de contraste ou de surprise », / identique, « vous répétez la même idée en utilisant différents mots ») ne tient pas : associer des mots opposés et répéter une idée sous d'autres mots sont deux figures distinctes, que rien n'établit comme les deux pôles d'un même axe ; la contre-lecture du 29/12 a dit l'avis contraire que ce dossier attendait, et aucun verbe de ressemblance n'est permis entre frères. Rencontre 2 (§4) ; rétablissable par arbitrage. |
 | 25 | Tautologie (2.1.3.3.4) | `IsRelatedTo` | Argument vide (1.1.1) | **garder** | la tautologie est un cas du générique que dit la cible — « des affirmations qui n'apportent rien à la construction d'un argument convaincant » ; le particulier n'est pas substituable au générique : `reflète` échoue, `est apparenté à` est le résidu exact. |
 | 26 | Ellipse (2.1.3.4) | `Opposes` | Adjonction (2.1.3.3) | **garder** | l'axe est l'opération sur les mots : suppression (ellipse : « vous supprimez des mots clés produisant ainsi un effet de raccourci ») / addition (adjonction : « vous ajoutez et reliez plusieurs mots ou idées pour créer un effet de style ») ; les deux pôles. |
 | 27 | Euphémisme (2.1.3.4.3) | `Leverages` | Mots fourbes (5.1.2.3.1) | **retirer** | « vous adoucissez le langage pour éviter d'offenser ou de choquer » n'est pas « des termes sous-entendus pour donner l'illusion d'une affirmation précise » : adoucir et simuler la précision sont distincts. |
@@ -330,7 +358,7 @@ verbe **stocké** et le verdict nomme le nouveau.
 | 63 | Appel à la validation subjective (2.3.1.1.2) | `PredatesOn` | Validation subjective (6.3.1.2.3.1.3.3) | **changer → exploite** | `précède` échoue : « vous faites en sorte qu'elle prenne un sens particulier aux yeux de votre interlocuteur » n'agit que par la cible — « vous croyez qu'une information est vraie parce qu'elle a un sens personnel pour vous » —, qui existe sans le procédé (la validation subjective peut être spontanée). Rencontre 4 (§4). |
 | 64 | Lecture à chaud (2.3.1.1.2.1.1) | `Leverages` | Fausse précision (5.3.2.1.1) | **retirer** | « des observations psychologiques assez vagues pour s'appliquer à n'importe qui, tout en paraissant personnelles » n'est pas « des données numériques qui semblent précises mais dont la précision n'est pas justifiée » : l'apparence du personnel et l'apparence du chiffre sont distinctes. |
 | 65 | Ruse de l’arc-en-ciel (2.3.1.1.2.2.1) | `Leverages` | Expression vague (5.3.2.1) | **retirer** | « vous affirmez paradoxalement que votre interlocuteur possède à la fois une qualité et son contraire » n'est pas « des termes si vagues qu'ils ne permettent pas de comprendre clairement » : l'antithèse n'est pas le vague. |
-| 66 | Ancrage (2.3.1.1.4.1) | `PredatesOn` | Effet d’ancrage (6.3.1.1.1.2.1.3) | **changer → exploite** | `précède` échoue : « vous créez un lien entre un signal et une réaction pour provoquer cette réaction » n'agit que par l'effet — « vous vous fiez trop fortement à la première information reçue » —, qui existe sans le procédé. Rencontre 4 (§4). |
+| 66 | Ancrage (2.3.1.1.4.1) | `PredatesOn` | Effet d’ancrage (6.3.1.1.1.2.1.3) | **retirer** | `précède` échoue (aucune date) ; `exploite` échoue aussi : l'ancrage — « vous créez un lien entre un signal et une réaction pour provoquer cette réaction » — ne se sert pas de l'effet d'ancrage — « vous vous fiez trop fortement à la première information reçue » ; retirer le poids de la première information, l'association signal-réaction garde son mécanisme. Même radical, autre notion : aucun verbe ne s'énonce avec sa raison. Rencontre 4 (§4) ; verdict retourné par la contre-lecture du 29/12. |
 | 67 | Appel à la dissociation (2.3.1.1.4.4) | `Leverages` | Recadrage (2.3.1.1.4.3) | **garder** | « vous invitez votre interlocuteur à se voir comme un observateur, pour envisager différemment ses propres idées » : c'est « modifiez le regard porté sur une idée en la présentant sous un jour différent » ; le recadrage est le levier de la dissociation et existe sans elle. |
 | 68 | Effet swish (2.3.1.1.4.6) | `Leverages` | Ancrage (2.3.1.1.4.1) | **retirer** | « vous cherchez à modifier le comportement de votre interlocuteur en perturbant ses habitudes de pensée » ne repose pas sur « un lien entre un signal et une réaction » : le swish ne dit pas le signal, l'ancrage ne dit pas la perturbation. |
 | 69 | Exploiter le biais de négativité (2.3.1.1.5) | `PredatesOn` | Biais de négativité (6.3.1.2.1.1) | **changer → exploite** | `précède` échoue : la source le dit elle-même — son titre est `Exploiter le biais de négativité` —, le biais (« vous vous concentrez sur les éléments défavorables et pessimistes ») est l'instrument, pas une antériorité. Rencontre 4 (§4). |
@@ -348,7 +376,7 @@ verbe **stocké** et le verdict nomme le nouveau.
 | 81 | Appel à l’effet nocebo (2.3.1.3.2.5) | `Inverts` | Appel à l’effet placebo (2.3.1.3.2.4) | **garder** | réciproque du n° 80 : même axe, même verdict. |
 | 82 | Appel à l’illusion perceptive (2.3.1.4) | `Leverages` | Influence subconsciente (2.3.1.5) | **garder** | frères ; « vous déformez sciemment la réalité à l'aide de trucages ou d'artifices afin de tromper les sens » : l'influence « influence subtile sur quelqu'un, sans que cette personne en prenne conscience » est le levier du trucage et existe sans lui. Lecture fragile : la source dit « tromper les sens », elle ne dit pas que la personne ne s'en aperçoit pas. |
 | 83 | Effet de l’expérimentateur (2.3.1.5.3) | `PredatesOn` | Effet de l’expérimentateur (6.3.1.1.1.2.2.6) | **retirer** | même titre (`Effet de l'expérimentateur`) : « votre argumentation est influencée inconsciemment par vos propres attentes » / « vos attentes influencent inconsciemment le comportement des autres » — deux formulations du même effet ; `précède` n'établit aucun ordre. Grain nommé : confluence (§6.4 A). |
-| 84 | Appel à l’effet Linda (2.3.1.5.5) | `Inverts` | Effet Hans le malin (2.3.1.5.4) | **garder** | l'axe est l'indice : celui que l'observateur croit détenir et que les autres ne détectent pas (Linda) / celui qu'il laisse échapper sans le vouloir (Hans le malin, « vous transmettez des indices qui modifient le comportement ») ; les deux pôles. Lecture fragile. Rencontre 2 (§4). |
+| 84 | Appel à l’effet Linda (2.3.1.5.5) | `Inverts` | Effet Hans le malin (2.3.1.5.4) | **retirer** | l'axe lu (l'indice : celui que l'observateur prétend percevoir, « vous prétendez percevoir des signaux ou des informations cachés que les autres ne détectent pas », / celui qu'il laisse échapper, « vous transmettez des indices qui modifient le comportement ») ne tient pas : prétendre percevoir un indice et en émettre un sans le vouloir sont deux rôles distincts, que rien n'établit comme les deux pôles d'un même axe ; la contre-lecture du 29/12 a dit l'avis contraire que ce dossier attendait, et aucun verbe de ressemblance n'est permis entre frères. Rencontre 2 (§4) ; rétablissable par arbitrage. |
 | 85 | Ingénierie sociale (politique) (2.3.1.6) | `Leverages` | Cadrage (2.3.1.1) | **retirer** | frères ; « au moyen de stratégies et de techniques diverses » : le cadrage (« impose un contexte qui oriente les conclusions ») est l'une de ces techniques, pas ce sur quoi la source repose — retirer le cadrage et l'ingénierie sociale garde ses autres moyens ; `est apparenté à` est interdit entre frères. Rencontre 3 (§4). |
 | 86 | Ingénierie sociale (politique) (2.3.1.6) | `Leverages` | Influence subconsciente (2.3.1.5) | **garder** | « vous influencez subtilement les comportements et les décisions sociales » : c'est le geste de la cible — « une influence subtile sur quelqu'un, sans que cette personne en prenne conscience » ; l'influence subconsciente est le levier de l'ingénierie sociale et existe sans elle. |
 | 87 | Incitation douce (2.3.1.6.1) | `Opposes` | Interface truquée (2.3.1.6.2) | **garder** | l'axe est l'intérêt servi par la conception : l'intérêt de l'utilisateur (« promouvoir des comportements bénéfiques ») / son contraire (« amener les utilisateurs à agir contre leur propre intérêt ») ; les deux pôles. |
@@ -359,7 +387,7 @@ verbe **stocké** et le verdict nomme le nouveau.
 | 92 | Charme superficiel (2.3.2.1.3) | `Leverages` | Flirt (2.3.2.1.2) | **garder** | « utilisez une séduction apparente et un charisme de surface pour persuader ou manipuler les autres » : c'est le geste de la cible — « usez de séduction pour gagner le soutien de votre interlocuteur, en détournant son jugement » ; le flirt est le levier du charme et existe sans lui. |
 | 93 | Prise de contrôle (2.3.2.2) | `Leverages` | Conditionnement social (2.3.2.4) | **retirer** | frères ; « soumettre votre auditoire à vos avis sans faire appel à sa raison » et « influencez un groupe en vous appuyant sur ses normes, ses rôles ou ses attentes sociales plutôt que sur des raisons » : même geste — influencer sans raison —, deux surfaces ; la source ne repose pas sur la cible, et `est apparenté à` est interdit entre frères. Rencontre 3 (§4). |
 | 94 | Tactique du salami (2.3.2.2.1.1.1.3) | `Leverages` | Pied-dans-la-porte implicite (2.3.2.2.1.1.1.1) | **garder** | frères ; « vous parvenez peu à peu à vos fins en faisant accepter progressivement des points mineurs » : c'est « obtenir un accord sur une petite demande pour ensuite faire accepter des requêtes plus importantes » ; le pied-dans-la-porte est le levier du salami et existe sans lui. |
-| 95 | Leurre (2.3.2.2.1.1.4) | `PredatesOn` | Effet de leurre (6.3.1.1.1.2.1.4) | **changer → exploite** | `précède` échoue : « vous séduisez votre auditoire avec une offre prometteuse, puis la changez » n'agit que par la cible — « vous êtes influencé par une option supplémentaire qui rend une des options existantes plus attrayante » —, qui existe sans le leurre. Rencontre 4 (§4). |
+| 95 | Leurre (2.3.2.2.1.1.4) | `PredatesOn` | Effet de leurre (6.3.1.1.1.2.1.4) | **retirer** | `précède` échoue (aucune date) ; `exploite` échoue aussi : le leurre — « vous séduisez votre auditoire avec une offre prometteuse, puis la changez » — ne se sert pas de l'effet de leurre — « vous êtes influencé par une option supplémentaire qui rend une des options existantes plus attrayante » ; retirer l'option supplémentaire, la manœuvre garde son mécanisme. Même radical, autre notion : aucun verbe ne s'énonce avec sa raison. Rencontre 4 (§4) ; verdict retourné par la contre-lecture du 29/12. |
 | 96 | Leurre (2.3.2.2.1.1.4) | `Inverts` | Ce-n’est-pas-tout (2.3.2.2.1.1.3) | **garder** | l'axe est le sens de l'évolution de l'offre : elle se dégrade (leurre : « une offre prometteuse, puis la changez ») / elle s'améliore (« vous présentez d'abord une offre peu attrayante, puis vous l'améliorez ») ; les deux pôles. |
 | 97 | Sophisme des coûts irrécupérables (2.3.2.2.1.1.4.1) | `PredatesOn` | Biais des coûts irrécupérables (6.3.1.2.3.1.1.3) | **changer → exploite** | `précède` échoue : « vous persuadez de la nécessité d'investir d'avantage pour ne pas perdre ce qui a déjà été investi » n'agit que par le biais — « vous continuez une action inutile car vous avez déjà investi » —, qui existe sans le sophisme. Rencontre 4 (§4). |
 | 98 | Piège de gratitude (2.3.2.2.1.2.7) | `PredatesOn` | Piège de gratitude (6.3.1.2.1.1.2.3) | **retirer** | même titre (`Piège de gratitude`) et définition identique — « vous vous sentez coupable ou frustré parce que vous pensez que vous devriez être plus reconnaissant » ; `précède` n'établit aucun ordre entre deux positions d'un même piège ; le corpus en porte une troisième (7.2.1.1.2.1.2). Grain nommé : confluence (§6.4 A). |
@@ -394,8 +422,8 @@ verbe **stocké** et le verdict nomme le nouveau.
 | 127 | Click (2.3.3.4.2.1.1.2) | `IsRelatedTo` | Refus du débat (7.1) | **retirer** | « vous utilisez un claquement de langue pour indiquer discrètement votre accord ou complicité » n'est pas « esquivez le débat pour empêcher tout échange constructif » : aucun mécanisme commun. |
 | 128 | Salut à trois doigts (2.3.3.4.2.4.4) | `Opposes` | Salut fasciste (2.3.3.4.2.4.5) | **garder** | l'axe est le sens politique du geste : résistance (« comme symbole de résistance ou de solidarité ») / fascisme (« associé historiquement au fascisme ») ; les deux pôles. |
 | 129 | Salut fasciste (2.3.3.4.2.4.5) | `Opposes` | Poing levé (2.3.3.4.2.4.6) | **garder** | l'axe est le sens politique du geste : fascisme (salut) / solidarité et protestation (« un geste de solidarité, de résistance ou de protestation ») ; les deux pôles. |
-| 130 | Applaudissement (2.3.3.4.2.5.1) | `PredatesOn` | Standing ovation (2.3.3.4.2.5.4) | **retirer** | frères ; `précède` échoue : aucune date n'établit que « frappez vos mains l'une contre l'autre » précède « vous vous levez et applaudissez » ; l'applaudissement n'a pas la standing ovation pour levier, et les verbes de ressemblance sont interdits entre frères. Rencontre 1 (§4), paire asymétrique avec le n° 131. |
-| 131 | Standing ovation (2.3.3.4.2.5.4) | `Leverages` | Applaudissement (2.3.3.4.2.5.1) | **garder** | « vous vous levez et applaudissez pour exprimer un respect ou une admiration exceptionnels » : la standing ovation s'appuie sur l'applaudissement (« frappez vos mains l'une contre l'autre »), qui existe sans elle. Rencontre 1 (§4), paire asymétrique avec le n° 130. |
+| 130 | Applaudissement (2.3.3.4.2.5.1) | `PredatesOn` | Standing ovation (2.3.3.4.2.5.4) | **retirer** | frères ; `précède` échoue : aucune date n'établit que « frappez vos mains l'une contre l'autre » précède « vous vous levez et applaudissez » ; l'applaudissement n'a pas la standing ovation pour levier, et les verbes de ressemblance sont interdits entre frères. Rencontre 1 (§4) ; son retour (n° 131) est retiré depuis la contre-lecture du 29/12 : la paire 130 / 131 tombe entière. |
+| 131 | Standing ovation (2.3.3.4.2.5.4) | `Leverages` | Applaudissement (2.3.3.4.2.5.1) | **retirer** | la standing ovation — « vous vous levez et applaudissez pour exprimer un respect ou une admiration exceptionnels » — a le moyen et la fin de l'applaudissement — « frappez vos mains l'une contre l'autre pour exprimer l'approbation ou l'appréciation » —, à un degré supérieur : elle est une façon de faire sa cible, non un procédé qui s'en sert pour une fin autre ; `exploite` échoue (décision du 27/12), et `est apparenté à` est interdit entre frères. Rencontre 1 (§4) ; la paire 130 / 131 tombe entière, verdict retourné après la contre-lecture du 29/12. |
 | 132 | Hostile (2.3.3.4.2.6) | `Opposes` | Amical (2.3.3.4.2.1) | **garder** | réciproque du n° 126 : même axe, même verdict. |
 | 133 | Bras croisés (2.3.3.4.4.2) | `Inverts` | Akimbo (2.3.3.4.4.1) | **garder** | l'axe est l'ouverture du corps : fermeture et défense (« les bras croisés envoient un signal de fermeture ou de défense ») / ouverture et affirmation (« En plaçant les mains sur les hanches et en écartant les coudes, vous exprimez une émotion, souvent l'autorité ou la détermination ») ; les deux pôles. |
 | 134 | Habillement (2.3.3.5.2) | `Leverages` | Marqueur socioculturel (2.3.3.5.1) | **retirer** | frères ; « votre choix de vêtements est une stratégie pour affecter l'opinion de votre auditoire » et « adaptez votre apparence pour afficher des signes d'appartenance à un groupe et influencer votre auditoire » : même stratégie de l'apparence pour influencer, la source ne repose pas sur la cible ; `est apparenté à` est interdit entre frères. Rencontre 3 (§4). |
@@ -408,24 +436,25 @@ verbe **stocké** et le verdict nomme le nouveau.
 
 | verdict | liens | part (arrondie) | n° |
 |---|---:|---:|---|
-| garder | 65 | 48,5 % | 07, 09, 14, 19, 20, 23, 24, 25, 26, 28, 29, 32, 34, 36, 40, 42, 44, 45, 46, 48, 49, 51, 52, 59, 61, 67, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 84, 86, 87, 88, 92, 94, 96, 102, 106, 109, 110, 112, 113, 115, 117, 120, 121, 122, 123, 124, 125, 126, 128, 129, 131, 132, 133 |
-| retirer | 61 | 45,5 % | 01, 02, 03, 04, 05, 06, 08, 10, 11, 12, 13, 15, 16, 17, 18, 21, 22, 27, 30, 31, 33, 35, 37, 38, 39, 41, 43, 47, 50, 55, 56, 57, 58, 60, 62, 64, 65, 68, 83, 85, 89, 90, 91, 93, 98, 99, 100, 101, 103, 104, 105, 107, 108, 111, 114, 116, 118, 119, 127, 130, 134 |
-| changer le verbe | 8 | 6,0 % | 53 (→ `est apparenté à`) ; 54, 63, 66, 69, 70, 95, 97 (→ `exploite`) |
-| **total** | **134** | **100 %** | |
+| garder | 62 | 46,3 % | 07, 09, 14, 19, 20, 23, 25, 26, 28, 29, 32, 34, 36, 40, 42, 44, 45, 46, 48, 49, 51, 52, 59, 61, 67, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 86, 87, 88, 92, 94, 96, 102, 106, 109, 110, 112, 113, 115, 117, 120, 121, 122, 123, 124, 125, 126, 128, 129, 132, 133 |
+| retirer | 66 | 49,3 % | 01, 02, 03, 04, 05, 06, 08, 10, 11, 12, 13, 15, 16, 17, 18, 21, 22, 24, 27, 30, 31, 33, 35, 37, 38, 39, 41, 43, 47, 50, 55, 56, 57, 58, 60, 62, 64, 65, 66, 68, 83, 84, 85, 89, 90, 91, 93, 95, 98, 99, 100, 101, 103, 104, 105, 107, 108, 111, 114, 116, 118, 119, 127, 130, 131, 134 |
+| changer le verbe | 6 | 4,5 % | 53 (→ `est apparenté à`) ; 54, 63, 69, 70, 97 (→ `exploite`) |
+| **total** | **134** | **100 %** | les trois parts arrondies font 100,1 % |
 
-**Dérivé** de la table du §5. Par verbe d’origine : `PredatesOn` 14 (6 retirer, 7 changer vers
+**Dérivé** de la table du §5. Par verbe d’origine : `PredatesOn` 14 (8 retirer, 5 changer vers
 `exploite`, 1 changer vers `est apparenté à`) ; `Denounces` 5 (5 retirer) ; `Leverages` 73
-(32 garder, 41 retirer) ; `Allows` 7 (5 garder, 2 retirer) ; `Opposes` 11 (11 garder) ; `Inverts`
-14 (14 garder) ; `IsRelatedTo` 10 (3 garder, 7 retirer). Par place : entre **frères**, 78 liens —
-51 gardés, 27 retirés ; **hors hiérarchie**, 56 liens — 14 gardés, 34 retirés, 8 changés (7 vers
-`exploite`, 1 vers `est apparenté à`).
+(31 garder, 42 retirer) ; `Allows` 7 (5 garder, 2 retirer) ; `Opposes` 11 (11 garder) ; `Inverts`
+14 (12 garder, 2 retirer) ; `IsRelatedTo` 10 (3 garder, 7 retirer). Par place : entre **frères**,
+78 liens — 48 gardés, 30 retirés ; **hors hiérarchie**, 56 liens — 14 gardés, 36 retirés, 6 changés
+(5 vers `exploite`, 1 vers `est apparenté à`).
 
-Trois écarts avec les cinq pilotes précédents. **`exploite` tient 32 liens sur 73** (43,8 %) : la
-plus forte part d’`exploite` des six pilotes (le premier en tenait 14 sur 27, le second 4 sur 12,
-le troisième 3 sur 35, le quatrième 2 sur 26, le cinquième 4 sur 31). **Les verbes symétriques
-tiennent tous** : `s’oppose à` 11 sur 11, `inverse` 14 sur 14, `permet` 5 sur 7. **`précède` ne
-tient aucune fois** : 0 sur 14 (8 changés, 6 retirés) ; `dénonce` 0 sur 5 ; `est apparenté à` 3
-sur 10.
+Trois écarts avec les cinq pilotes précédents. **`exploite` tient 31 liens sur 73** (42,5 %) : le
+plus grand nombre d’`exploite` tenus des six pilotes (le premier en tenait 14 sur 27, le second 4
+sur 12, le troisième 3 sur 35, le quatrième 2 sur 26, le cinquième 4 sur 31) ; en **part**, c’est la
+seconde, derrière le premier pilote (14 sur 27, soit 51,9 %). **Les deux verbes symétriques
+tiennent presque tous** : `s’oppose à` 11 sur 11, `inverse` 12 sur 14 (les deux retraits de la
+rencontre 2) ; `permet`, qui est un verbe dirigé, tient 5 sur 7. **`précède` ne tient aucune
+fois** : 0 sur 14 (6 changés, 8 retirés) ; `dénonce` 0 sur 5 ; `est apparenté à` 3 sur 10.
 
 | pilote | famille | liens | garder | retirer | changer | autre | part garder |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -434,11 +463,11 @@ sur 10.
 | 3 | Obstruction | 46 | 6 | 36 | 4 | — | 13 % |
 | 4 | Erreur mathématique | 55 | 20 | 27 | 7 | 1 descendu | 36 % |
 | 5 | Insuffisance | 64 | 24 | 31 | 8 | 1 différé | 37,5 % |
-| 6 | **Influence** | **134** | **65** | **61** | **8** | — | **48,5 %** |
+| 6 | **Influence** | **134** | **62** | **66** | **6** | — | **46,3 %** |
 
 **Dérivé** des tables des §6.1 des six pilotes, à leur base propre.
 
-### 6.2 Les 61 retraits se répartissent en quatre causes
+### 6.2 Les 66 retraits se répartissent en quatre causes
 
 **Treize liens joignent deux positions d’un même sophisme** (03, 04, 15, 33, 35, 38, 50, 56, 58,
 62, 83, 98, 111) : trois **copies** (définition identique mot pour mot, même titre : 15, 33, 98) et
@@ -454,20 +483,22 @@ sens entre deux nœuds qui disent la même chose. **Grain nommé : confluence** 
 09 / 11 et 107 / 108 portent `exploite` dans les deux sens ; l’épreuve ne peut pas être vraie dans
 les deux sens (rencontre 1, §4). 107 et 108 tombent tous deux ; 09 tient, 11 tombe.
 
-**Vingt-quatre autres liens entre frères ne passent pas l’épreuve de leur verbe** (01, 16, 18, 21,
-22, 41, 43, 47, 55, 57, 68, 85, 90, 91, 93, 99, 100, 101, 105, 114, 116, 118, 130, 134) : dix de la
-rencontre 3 (18, 55, 85, 91, 93, 99, 100, 101, 118, 134) ; deux sont les retours des paires
-réciproques asymétriques de la rencontre 1 (22, 130) ; douze échouent à l’épreuve, onze sous
-`exploite` et un sous `permet` (105). Ce n’est pas la règle #1247 qui les condamne — elle ne vise
-que les verbes de ressemblance — mais l’épreuve du verbe : la définition de la source ne dit pas
-qu’elle repose sur la cible, ou n’en ouvre pas la possibilité. Et le verbe de remplacement
+**Vingt-sept autres liens entre frères ne passent pas l’épreuve de leur verbe** (01, 16, 18, 21,
+22, 24, 41, 43, 47, 55, 57, 68, 84, 85, 90, 91, 93, 99, 100, 101, 105, 114, 116, 118, 130, 131,
+134) : dix de la rencontre 3 (18, 55, 85, 91, 93, 99, 100, 101, 118, 134) ; trois tombent avec les
+paires réciproques de la rencontre 1 (22 d’un côté, la paire 130 / 131 entière de l’autre) ;
+quatorze échouent à l’épreuve, onze sous `exploite`, deux sous `inverse` (24, 84 — l’axe mince de
+la rencontre 2) et un sous `permet` (105). Ce n’est pas la règle #1247 qui les condamne — elle ne
+vise que les verbes de ressemblance — mais l’épreuve du verbe : la définition de la source ne dit
+pas qu’elle repose sur la cible, ou n’en ouvre pas la possibilité. Et le verbe de remplacement
 n’existe pas : `reflète` et `est apparenté à` sont interdits entre frères (§3).
 
-**Vingt-et-un liens hors hiérarchie ne laissent aucun verbe s’énoncer avec sa raison** (02, 05,
-06, 08, 10, 12, 13, 17, 27, 30, 31, 37, 39, 60, 64, 65, 89, 103, 104, 119, 127) : seize sous
-`exploite`, quatre sous `est apparenté à` (05, 12, 37, 127) et un sous `permet` (60) ; définition
-de la source et définition de la cible ne disent ni le même geste, ni le même défaut, ni un levier
-de l’un sur l’autre.
+**Vingt-trois liens hors hiérarchie ne laissent aucun verbe s’énoncer avec sa raison** (02, 05,
+06, 08, 10, 12, 13, 17, 27, 30, 31, 37, 39, 60, 64, 65, 66, 89, 95, 103, 104, 119, 127) : seize sous
+`exploite`, quatre sous `est apparenté à` (05, 12, 37, 127), deux sous `précède` (66, 95 — même
+radical, autre notion : rencontre 4) et un sous `permet` (60) ; définition de la source et
+définition de la cible ne disent ni le même geste, ni le même défaut, ni un levier de l’un sur
+l’autre.
 
 ### 6.3 La couche entière porte le même poids, mesuré hors pilote
 
@@ -490,8 +521,8 @@ de l’un sur l’autre.
 au même verbe (`Inverts` 20, `Opposes` 12, `IsRelatedTo` 2) ; la grammaire (`S-R`) le voit :
 20 + 12 + 20 + 2 = 54 liens réciproques au même verbe, dont 20 sous `exploite` (`S-R`).
 
-Sur les 78 liens entre frères de la famille 2, **51 tiennent** et 27 ne passent pas l’épreuve de
-leur verbe (3 retraits de paires réciproques, 24 épreuves en échec, dont 10 de la rencontre 3). La
+Sur les 78 liens entre frères de la famille 2, **48 tiennent** et 30 ne passent pas l’épreuve de
+leur verbe (3 retraits de paires réciproques, 27 épreuves en échec, dont 10 de la rencontre 3). La
 mesure de couche dit le **poids**, pas le verdict : les autres familles se liront lien par lien.
 
 ### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
@@ -565,14 +596,16 @@ aucune colonne `crossLink_*`) ; la couche est identique **lien pour lien** (568)
 ## 7. Ce qui bouge si les verdicts sont appliqués
 
 **Dérivé** de la table du §5, aucun jeton déplacé ici. Si les 134 verdicts sont appliqués lors de la
-PR CSV unique prévue par l’ordre : **61 liens disparaissent** et **8 changent de colonne** (53 : de
-`crossLink_PredatesOn` vers `crossLink_IsRelatedTo` ; 54, 63, 66, 69, 70, 95, 97 : de
-`crossLink_PredatesOn` vers `crossLink_Leverages`) ; **63 lignes** du CSV sont touchées (source
-d’au moins un verdict non `garder` ; 117 sources distinctes au total dans la famille). La famille 2
-passe de **134 à 73 liens sortants** : 39 `exploite` (32 gardés + 7 changés), 5 `permet`,
-11 `s’oppose à`, 14 `inverse`, 4 `est apparenté à` (3 gardés + 1 changé). La couche passe de
-**568 à 507** liens : `PredatesOn` 31 → 17, `Denounces` 9 → 4, `Leverages` 314 → 280, `Allows`
-60 → 58, `Opposes` 25 → 25, `Inverts` 41 → 41, `Mirrors` 1 → 1, `IsRelatedTo` 87 → 81.
+PR CSV unique prévue par l’ordre : **66 liens disparaissent** et **6 changent de colonne** (53 : de
+`crossLink_PredatesOn` vers `crossLink_IsRelatedTo` ; 54, 63, 69, 70, 97 : de
+`crossLink_PredatesOn` vers `crossLink_Leverages`) ; **66 lignes** du CSV sont touchées (source
+d’au moins un verdict non `garder` — même nombre que les retraits, par coïncidence : les liens 66 et
+95 changeaient déjà de colonne, donc leurs lignes étaient déjà touchées ; 117 sources distinctes au
+total dans la famille). La famille 2 passe de **134 à 68 liens sortants** : 36 `exploite`
+(31 gardés + 5 changés), 5 `permet`, 11 `s’oppose à`, 12 `inverse`, 4 `est apparenté à`
+(3 gardés + 1 changé). La couche passe de **568 à 502** liens : `PredatesOn` 31 → 17,
+`Denounces` 9 → 4, `Leverages` 314 → 277, `Allows` 60 → 58, `Opposes` 25 → 25, `Inverts` 41 → 39,
+`Mirrors` 1 → 1, `IsRelatedTo` 87 → 81.
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes
 mentales et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCountTests`,
@@ -585,10 +618,13 @@ mentales et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCoun
 - il ne juge **aucun** des 52 liens entrants depuis une autre famille, ni les liens entre frères
   hors famille qui partagent un nœud avec la famille 2 (aucun contrôle de réciprocité
   inter-familles) ;
-- les verdicts 02, 06, 09, 10, 18, 21, 24, 31, 55, 74, 82, 84 et 103 sont des **lectures** (13
-  drapeaux « lecture fragile » dans la table du §5), et les rencontres 1 à 4 en sont d’autres : la
-  définition de la source n’y dit pas le dessein, l’axe est mince, ou deux précédents validés
-  divergent. Un avis contraire les retourne sans toucher le reste ;
+- les verdicts 02, 06, 10, 18, 21, 31, 55, 60, 74, 82 et 103 sont des **lectures** (11 drapeaux
+  « lecture fragile » dans la table du §5, recomptés par instrument le 29/12 : la première version
+  de ce dossier en citait 13, dont le 09 — non drapeau — à la place du 60 — drapeau — ; les 24 et 84
+  ont perdu leur drapeau, leur avis contraire les ayant retournés), et les rencontres 1 à 4 en sont
+  d’autres : la définition de la source n’y dit pas le dessein, l’axe est mince, ou deux précédents
+  validés divergent. Un avis contraire les retourne sans toucher le reste — c’est ce que la
+  contre-lecture du 29/12 a fait pour 24 et 84 (§4, rencontre 2 ; §9) ;
 - les comptes propres à la famille 2 et les groupes du §6.4 viennent d’un instrument de lecture
   du blob **non versionné** : rejouables par la commande du §2 pour la couche entière, pas pour
   le détail par famille ;
@@ -601,6 +637,40 @@ mentales et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCoun
   est une annotation libre, non relue ici comme une source de liens ;
 - il ne vérifie pas que les verdicts restent valables après l’application des cinq premiers
   pilotes : la couche appliquée au CSV n’est pas encore dans `master`.
+
+---
+
+## 9. Réponse à la contre-lecture de po-2023 (29/12/2026)
+
+La contre-lecture porte sur la première version de ce dossier (tête `69603f62` de la PR #2795).
+Elle est reprise point par point, et **aucune réserve n’est écartée** : cinq verdicts sont
+retournés, deux passages du §6.1 sont rectifiés. Les comptes des §6 et §7 sont ceux de la table
+révisée, recalculés par instrument le 29/12 : 134 lignes, 62 `garder`, 66 `retirer`, 6 `changer` ;
+234 fragments de définition cités dans le §5, tous retrouvés dans la définition de la source ou de
+la cible de leur ligne.
+
+| point de la contre-lecture | réponse | où |
+|---|---|---|
+| Recompte : 134 lignes, 65 garder, 61 retirer, 8 changements | Constaté sur la première version. La table révisée rend 62 / 66 / 6. | §6.1 |
+| Rencontre 4 : les changements 66 et 95 ne découlent pas des définitions citées | **Accepté : 66 et 95 sont retirés.** Même radical, autre notion — la définition de la source ne dit pas qu’elle se sert du biais que nomme la cible. Les cinq autres changements sont tenus. | §4 rencontre 4, §5 |
+| Rencontre 1 : 23 et 131 semblent des composantes constitutives — confrontation demandée à la règle de la rencontre 3 | **Confrontation écrite : 131 est retiré, 23 est gardé.** | §4 rencontre 1, §5 |
+| Rencontre 2 : 24 et 84 n’établissent pas deux pôles d’un même axe | **Accepté : 24 et 84 sont retirés**, comme le dossier s’y était engagé. Un arbitrage peut les rétablir. | §4 rencontre 2, §5 |
+| Rencontre 3 : retrait cohérent, fragilité du 55 partagée | Constaté sans changement : les dix verdicts et le drapeau du 55 restent. | §4 rencontre 3, §5 |
+| `exploite` : 32 sur 73 n’est pas la plus forte part | **Rectifié** : 31 liens tenus sur 73 (42,5 %) sont le plus grand **nombre** des six pilotes ; en **part**, c’est la seconde, derrière le premier pilote (14 sur 27, soit 51,9 %). | §6.1 |
+| `permet` est un verbe dirigé, non symétrique | **Rectifié** : il est sorti de la phrase sur les verbes symétriques et compté à part (5 sur 7). | §6.1 |
+
+Deux autres corrections, trouvées en remesurant la table révisée :
+
+- la liste des drapeaux « lecture fragile » du §8 citait le n° 09, qui n’en porte pas, à la place
+  du n° 60, qui en porte un. Elle est maintenant la liste mesurée : 11 drapeaux, le compte de la
+  première version (13) moins les deux que leur avis contraire a retournés (24, 84) ;
+- le nombre de lignes du CSV touchées (§7) passe de 63 à 66 : trois lignes de plus, celles des
+  sources des liens 24, 84 et 131. Les liens 66 et 95 changeaient déjà de colonne et touchaient
+  déjà leur ligne, de sorte que le nombre de lignes touchées égale par coïncidence le nombre de
+  retraits.
+
+La révision ne touche ni le tableau de couche du §6.3 (un poids, pas un verdict), ni les constats
+hors verdict du §6.4.
 
 ---
 
