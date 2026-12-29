@@ -355,7 +355,7 @@ class Mecanisme(unittest.TestCase):
         job = next(i for i, l in enumerate(lines) if l == "  %s:" % newcomer)
         un = next(i for i, l in enumerate(lines) if l == "        run: echo un")
         deux = next(i for i, l in enumerate(lines) if l == "        run: echo deux")
-        run = next(i for i, l in enumerate(lines) if l == "        run: echo temoin")
+        run = next(i for i, l in enumerate(lines) if l == '        run: "echo temoin"')
         self.assertTrue(un < deux < job < run < anchor,
                         "le job neuf doit suivre le dernier pas du job precedent, pas le couper")
 
@@ -1008,6 +1008,238 @@ class Temoins(unittest.TestCase):
                              "merge-tree %s %s : %s" % (first[:8], second[:8], out.stdout))
             self.assertNotIn("CONFLICT", out.stdout)
             print("temoin : merge-tree %s %s (index ancree) -> sans conflit" % (first[:8], second[:8]))
+
+
+# --- le YAML ecrit par l'outil (P24-198, #1460) --------------------------------------------
+#
+# Le banc ne depend d'aucun paquet tiers : son propre lecteur de valeurs entre guillemets
+# est ecrit ici, et PyYAML, QUAND IL EST PRESENT, en est la confirmation independante.
+# Le banc dit toujours quel instrument il a employe ; il ne se tait jamais.
+
+try:
+    import yaml
+except ImportError:
+    yaml = None
+
+LECTEUR = "pyyaml" if yaml is not None else "lecteur du banc"
+
+WORKFLOWS_RELPATH = ".github/workflows"
+
+
+def workflows_reels(root):
+    """[(nom, chemin)] des fichiers de workflow du depot, dans l'ordre."""
+    dossier = os.path.join(root, WORKFLOWS_RELPATH)
+    return [(n, os.path.join(dossier, n))
+            for n in sorted(os.listdir(dossier)) if n.endswith((".yml", ".yaml"))]
+
+
+def valeur_guillemet(ligne):
+    """La valeur d'un scalaire YAML ecrit entre guillemets doubles, lue par le lecteur du
+    banc. Les seuls echappements que l'ecrit l'outil sont `\\"` et `\\\\`."""
+    pos = ligne.find(":")
+    if pos < 0:
+        raise ValueError("pas de separateur : %r" % ligne)
+    valeur = ligne[pos + 1:].strip()
+    if len(valeur) < 2 or not valeur.startswith('"') or not valeur.endswith('"'):
+        raise ValueError("pas un scalaire entre guillemets : %r" % ligne)
+    corps = valeur[1:-1]
+    out = []
+    i = 0
+    while i < len(corps):
+        caractere = corps[i]
+        if caractere == "\\" and i + 1 < len(corps) and corps[i + 1] in ('"', "\\"):
+            out.append(corps[i + 1])
+            i += 2
+            continue
+        out.append(caractere)
+        i += 1
+    return "".join(out)
+
+
+def _separateur(corps):
+    """L'indice du separateur `:` d'une ligne de mapping, ou -1. Le separateur est le
+    premier `:` suivi d'une espace ou en fin de ligne, HORS guillemets."""
+    dans = None
+    for i, caractere in enumerate(corps):
+        if dans is not None:
+            if caractere == dans:
+                dans = None
+            continue
+        if caractere in ('"', "'"):
+            dans = caractere
+            continue
+        if caractere == ":" and (i + 1 == len(corps) or corps[i + 1] in " \t"):
+            return i
+    return -1
+
+
+def _sans_commentaire(valeur):
+    """La valeur sans son commentaire terminal (un ` #` hors guillemets)."""
+    dans = None
+    for i, caractere in enumerate(valeur):
+        if dans is not None:
+            if caractere == dans:
+                dans = None
+            continue
+        if caractere in ('"', "'"):
+            dans = caractere
+            continue
+        if caractere == "#" and i > 0 and valeur[i - 1] in " \t":
+            return valeur[:i].strip()
+    return valeur
+
+
+def _saute_bloc(lignes, i, indent):
+    """L'indice de la premiere ligne qui n'appartient plus au bloc litteral ouvert a
+    `indent`. Le contenu d'un bloc litteral n'est pas une valeur : un `:` y est du texte."""
+    while i < len(lignes):
+        ligne = lignes[i]
+        if not ligne.strip():
+            i += 1
+            continue
+        if len(ligne) - len(ligne.lstrip(" ")) > indent:
+            i += 1
+            continue
+        break
+    return i
+
+
+def valeurs_dangereuses(texte):
+    """Les valeurs NON quotees qui portent `: ` — la classe que le YAML refuse.
+
+    Un scalaire simple s'ecrit `cle: valeur` ; la valeur s'arrete au premier ` #` (un
+    commentaire). Un `:` suivi d'une espace, dans une valeur non quotee, casse le
+    fichier. Sont exclus : les valeurs deja entre guillemets, les collections en flux
+    (`{...}`, `[...]`), les ancres et les balises (`&`, `*`, `!`), et les blocs litteraux
+    (`|`, `>`) dont le contenu n'est pas une valeur.
+
+    Rend [(ligne, cle, valeur)] — la ligne est celle du fichier, en base 1."""
+    out = []
+    lignes = texte.split("\n")
+    i = 0
+    while i < len(lignes):
+        ligne = lignes[i].rstrip()
+        numero = i + 1
+        i += 1
+        contenu = ligne.strip()
+        if not contenu or contenu.startswith("#"):
+            continue
+        indent = len(ligne) - len(ligne.lstrip(" "))
+        corps = contenu
+        if corps.startswith("- "):
+            corps = corps[2:].strip()
+            indent += 2
+        pos = _separateur(corps)
+        if pos < 0:
+            continue
+        cle = corps[:pos].strip()
+        valeur = corps[pos + 1:].strip()
+        if not cle:
+            continue
+        if valeur.startswith(("|", ">")):
+            i = _saute_bloc(lignes, i, indent)
+            continue
+        if valeur.startswith(('"', "'", "{", "[", "&", "*", "!")):
+            continue
+        valeur = _sans_commentaire(valeur)
+        if ": " in valeur:
+            out.append((numero, cle, valeur))
+    return out
+
+
+class YamlEcrit(unittest.TestCase):
+    """Le YAML que l'outil ecrit, et celui du depot : ils se chargent (P24-198, #1460).
+
+    Un titre ecrit sans guillemets qui porte `: ` casse le workflow entier : PyYAML leve
+    `ScannerError: mapping values are not allowed here` et GitHub Actions refuse le
+    fichier. Rien en CI ne lisait les workflows comme du YAML : c'est ce que ces cas
+    ajoutent."""
+
+    def test_40_le_titre_et_la_commande_sont_entre_guillemets(self):
+        bloc = "\n".join(ins.job_block("p24-198-x", "Garde : le titre", "echo un",
+                                        [], "actions/checkout@0000000"))
+        self.assertIn('name: "Garde : le titre"', bloc)
+        self.assertIn('- name: "Garde : le titre"', bloc)
+        self.assertIn('run: "echo un"', bloc)
+        self.assertEqual(valeurs_dangereuses(bloc), [],
+                         "le bloc ecrit par l'outil porte une valeur non quotee qui porte `: `")
+
+    def test_41_la_valeur_relu_vaut_le_titre(self):
+        for titre in ("Garde : le titre", 'Un "guillemet"', "une barre \\ oblique", "simple"):
+            bloc = "\n".join(ins.job_block("p24-198-x", titre, "echo un", [],
+                                           "actions/checkout@0000000"))
+            lignes = [l for l in bloc.split("\n") if l.strip().startswith("name:")]
+            self.assertEqual(len(lignes), 1, "le bloc ne porte pas un seul `name:`")
+            self.assertEqual(valeur_guillemet(lignes[0]), titre)
+
+    def test_42_le_temoin_non_quote_casse_le_yaml(self):
+        """Le temoin inverse : l'ecriture d'AVANT (sans guillemets) est VUE par le
+        detecteur, et PyYAML la refuse. Le detecteur voit le fait, pas une signature."""
+        ancien = ("  p24-198-x:\n"
+                  "    name: Garde : le titre\n"
+                  "    runs-on: ubuntu-latest\n"
+                  "    steps:\n"
+                  "      - name: Checkout\n"
+                  "        uses: actions/checkout@0000000\n"
+                  "      - name: Garde : le titre\n"
+                  "        run: echo un\n")
+        dangers = valeurs_dangereuses(ancien)
+        self.assertTrue(dangers,
+                        "le detecteur ne voit pas la valeur non quotee qui porte `: `")
+        if yaml is not None:
+            with self.assertRaises(yaml.YAMLError):
+                yaml.safe_load(ancien)
+
+    def test_43_le_detecteur_voit_les_quatre_formes(self):
+        """Le detecteur est eprouve sur les formes qu'il doit voir et ne pas voir."""
+        self.assertEqual(len(valeurs_dangereuses("    name: Garde : le titre\n")), 1)
+        self.assertEqual(valeurs_dangereuses('    name: "Garde : le titre"\n'), [])
+        self.assertEqual(valeurs_dangereuses("    run: echo a:b\n"), [])
+        self.assertEqual(valeurs_dangereuses(
+            "  p24-198-inline: {name: T, runs-on: ubuntu-latest}\n"), [])
+        self.assertEqual(valeurs_dangereuses(
+            "        run: |\n          echo \"une : deux\"\n          echo \"trois : quatre\"\n"), [])
+        self.assertEqual(valeurs_dangereuses("        # une : deux\n"), [])
+
+    def test_44_un_saut_de_ligne_est_refuse(self):
+        for valeur in ("un\ndeux", "un\r\ndeux"):
+            with self.assertRaises(ValueError):
+                ins.yaml_guillemet(valeur)
+
+    def test_45_le_bloc_insere_se_charge_comme_un_workflow(self):
+        bloc = "\n".join(ins.job_block("p24-198-x", "Garde : le titre", "echo un", [],
+                                       "actions/checkout@0000000"))
+        fichier = "name: t\non: [push]\njobs:\n" + bloc
+        if yaml is not None:
+            data = yaml.safe_load(fichier)
+            self.assertEqual(data["jobs"]["p24-198-x"]["name"], "Garde : le titre")
+            self.assertEqual(data["jobs"]["p24-198-x"]["steps"][1]["name"],
+                             "Garde : le titre")
+        else:
+            self.assertEqual(valeurs_dangereuses(fichier), [])
+
+    def test_46_aucun_workflow_du_depot_ne_porte_le_defaut(self):
+        for nom, chemin in workflows_reels(ROOT):
+            with open(chemin, encoding="utf-8") as f:
+                texte = f.read()
+            dangers = valeurs_dangereuses(texte)
+            self.assertEqual(dangers, [], "%s : %s" % (nom, dangers[:3]))
+
+    def test_47_chaque_workflow_du_depot_se_charge(self):
+        """Le controle que la CI n'avait pas : chaque fichier de `.github/workflows/`
+        se charge comme du YAML et porte des jobs."""
+        for nom, chemin in workflows_reels(ROOT):
+            with open(chemin, encoding="utf-8") as f:
+                texte = f.read()
+            if yaml is None:
+                # Sans PyYAML, le banc ne peut pas charger le fichier : il exige la
+                # classe de defaut qu'il sait voir, et il le DIT.
+                self.assertEqual(valeurs_dangereuses(texte), [], nom)
+                continue
+            data = yaml.safe_load(texte)
+            self.assertIsInstance(data, dict, "%s : le fichier ne charge pas comme une table" % nom)
+            self.assertTrue(data.get("jobs"), "%s : aucun job" % nom)
+        print("LECTEUR : %s (%d workflow(s) lus)" % (LECTEUR, len(workflows_reels(ROOT))))
 
 
 if __name__ == "__main__":

@@ -26,11 +26,12 @@ namespace Argumentum.AssetConverter.Tests
 	/// sur le portail, sur une entité, avant tout volume.</para>
 	///
 	/// <para><b>Le fait qui justifie le design</b> : la classe <see cref="Entity"/> est câblée en
-	/// dur sur l'attribute-set <i>Fallacy</i>. Sur un contenu <i>Game Rule</i>, XmlSerializer
-	/// ignore en silence tout élément qu'il ne connaît pas — mesuré ici : <b>10 des 15 attributs
-	/// sont perdus</b> (Title, Summary, Material, MinNbPlayers, MaxNbPlayers, Installation,
-	/// Content, Variants, Memo, UrlKey), tandis que les 5 de l'intersection survivent (Parent,
-	/// Author, Original, Licence, Date). C'est pourquoi le pipeline est <i>schema-driven</i> et
+	/// dur sur l'attribute-set <i>Fallacy</i> — et, depuis P24-191 (#2581), sur le vocabulaire que
+	/// le type <i>Scenario</i> de 2021 déclare. Sur un contenu <i>Game Rule</i>, XmlSerializer
+	/// ignore en silence tout élément qu'il ne connaît pas — mesuré ici : <b>9 des 15 attributs
+	/// sont perdus</b> (Summary, Material, MinNbPlayers, MaxNbPlayers, Installation,
+	/// Content, Variants, Memo, UrlKey), tandis que les 6 de l'intersection survivent (Parent,
+	/// Author, Original, Licence, Date, Title). C'est pourquoi le pipeline est <i>schema-driven</i> et
 	/// n'écrit pas via cette classe : réutiliser <see cref="Entity"/> telle quelle produirait un
 	/// XML amputé sans le moindre avertissement.</para>
 	/// </summary>
@@ -49,12 +50,12 @@ namespace Argumentum.AssetConverter.Tests
 
 		/// <summary>
 		/// Attributs Game Rule que la classe <see cref="Entity"/> ne peut pas représenter.
-		/// Mesuré, pas supposé : Game Rule = 15 attributs, Entity en connaît 5
-		/// (Parent, Author, Original, Licence, Date) ⇒ 10 tombes.
+		/// Mesuré, pas supposé : Game Rule = 15 attributs, Entity en connaît 6
+		/// (Parent, Author, Original, Licence, Date, Title) ⇒ 9 tombes.
 		/// </summary>
 		private static readonly string[] DroppedByLegacyEntity =
 		{
-			"Title", "Summary", "Material", "MinNbPlayers", "MaxNbPlayers",
+			"Summary", "Material", "MinNbPlayers", "MaxNbPlayers",
 			"Installation", "Content", "Variants", "Memo", "UrlKey"
 		};
 
@@ -91,7 +92,7 @@ namespace Argumentum.AssetConverter.Tests
 		}
 
 		[Fact]
-		public void Legacy_Entity_class_silently_drops_ten_Game_Rule_attributes()
+		public void Legacy_Entity_class_silently_drops_nine_Game_Rule_attributes()
 		{
 			var unknowns = new List<string>();
 			var serializer = new XmlSerializer(typeof(SexyContentData), new[] { typeof(Entity) });
@@ -109,8 +110,10 @@ namespace Argumentum.AssetConverter.Tests
 
 			unknowns.Distinct().Should().BeEquivalentTo(DroppedByLegacyEntity,
 				"ce sont exactement les attributs Game Rule absents de la classe Entity");
-			// 10 dans le bloc fr-FR (les attributs stockés de cette entité) + 7 par bloc cible.
-			unknowns.Count.Should().Be(DroppedByLegacyEntity.Length + 7 * 7);
+			// Mesuré sur le témoin : le bloc fr-FR porte 13 éléments, dont 9 inconnus de la classe
+			// `Entity` (10 avant P24-191 : `Title` en faisait partie) ; chacun des 7 blocs cibles en
+			// porte 9, dont 6 inconnus (7 avant) ⇒ 9 + 6 × 7 = 51 éléments inconnus, 59 avant.
+			unknowns.Count.Should().Be(DroppedByLegacyEntity.Length + 6 * 7);
 
 			// Nuance : la perte est PARTIELLE — Date appartient aux deux jeux et survit.
 			Deserialize()!.Entity.First(e => e.Language == "fr-FR").Date

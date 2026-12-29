@@ -185,8 +185,23 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         /// <summary>
         /// Scenarii — 167 scénarii, chemins de profondeur 3 SANS rangées intermédiaires : les
         /// 7 catégories et 21 sous-catégories sont synthétisées (voir
-        /// <see cref="Dnn2sxcSyntheticGroupRow"/>). 8 cultures (fr/en/ru/pt/es/ar/fa/zh). Projection : titre → Name, contexte →
-        /// Description, enjeu → Example.
+        /// <see cref="Dnn2sxcSyntheticGroupRow"/>). 8 cultures (fr/en/ru/pt/es/ar/fa/zh).
+        /// <para><b>Vocabulaire</b> (#2581, P24-191) : le type <c>Scenario</c> de 2021 déclare neuf
+        /// attributs — <c>Title</c> (le titre), <c>Context</c>, <c>Issue</c>, <c>Suggestion</c>,
+        /// <c>Drawer</c>, <c>Smooth talker</c>, et les relations <c>Category</c> et
+        /// <c>Subcategory</c> — plus <c>Original</c>, que le CSV ne porte pas. L'importeur cherche
+        /// dans le bloc un élément du nom de chaque attribut du type : l'export parle donc cette
+        /// langue, et non <c>Name</c>/<c>Description</c>/<c>Example</c>/<c>Parent</c>, que le type ne
+        /// déclare pas (un élément d'un autre nom est perdu sans un message).</para>
+        /// <para><b>Hiérarchie</b> : les deux relations que le type déclare portent la structure —
+        /// <c>Category</c> vise la catégorie (chemin « 3 »), <c>Subcategory</c> le groupe
+        /// (« 3.2 »). Les nœuds de groupe restent des entités de type <c>Scenario</c> : le type
+        /// <c>Scenario Category</c> de 2021 existe mais porte 0 entité et ses champs ne sont pas
+        /// mesurés (RAPPORTÉ, <c>docs/dnn/2457-modele-site-collaboratif-2026-12-03.md</c> § 3.3 et § 9) —
+        /// y écrire produirait des entités qu'aucun instrument ne pourrait contrôler. (Jusqu'au
+        /// 29/12/2026, ce commentaire ajoutait qu'un ré-import les dupliquerait, faute de clé
+        /// déclarée : argument retiré — un ré-import met à jour par GUID, il ne duplique pas,
+        /// voir <c>Dnn2sxcTaxonomyExporter</c>.)</para>
         /// </summary>
         public Dnn2sxcTaxonomyExportConfig Scenarii { get; set; } = new Dnn2sxcTaxonomyExportConfig
         {
@@ -201,64 +216,131 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             CsvPath = @"..\..\..\..\..\..\Cards\Scenarii\Argumentum Scenarii - Cards.csv",
             ImportPath = "", // pas de fixture d'époque — bootstrap de racine (PR 3)
             ExportPath = @"..\..\..\Data\Dnn2sxc\2sxcContentExport_Argumentum_Scenarii_0.0.1.xml",
+            // Les éléments écrits, nommés comme les attributs que le type déclare.
+            FieldNames = new List<string>
+            {
+                "Title", "Context", "Issue", "Suggestion", "SmoothTalker", "Drawer",
+            },
+            // Le nom de la racine part dans `Title` — l'attribut titre du type.
+            RootFieldName = "Title",
+            // Les deux relations que le type déclare : la catégorie (profondeur 1) et le groupe
+            // (profondeur 2). `Parent` n'est pas déclaré par le type : il y serait perdu sans un mot.
+            // La catégorie de niveau 1 pointe la racine (`FallbackToRoot`) : l'arbre reste
+            // connexe, comme il l'était par `Parent`.
+            Relations = new List<Dnn2sxcRelationConfig>
+            {
+                new Dnn2sxcRelationConfig { ElementName = "Category", PathDepth = 1, FallbackToRoot = true },
+                new Dnn2sxcRelationConfig { ElementName = "Subcategory", PathDepth = 2 },
+            },
             Cultures =
             {
+                // Les colonnes du CSV : le français est en tête (titre, contexte, enjeu,
+                // suggestion, baratineur, piocheur), l'anglais est sans suffixe (sauf la
+                // suggestion, `suggestion_en`), les six autres langues portent leur suffixe.
                 new Dnn2sxcCultureConfig
                 {
                     Culture = "en-US",
-                    TitleExpression = @"{scenario.title}",
-                    DescriptionExpression = @"{scenario.context}",
-                    ExampleExpression = @"{scenario.issue}",
+                    FieldExpressions = new Dictionary<string, string>
+                    {
+                        ["Title"] = @"{scenario.title}",
+                        ["Context"] = @"{scenario.context}",
+                        ["Issue"] = @"{scenario.issue}",
+                        ["Suggestion"] = @"{scenario.suggestion_en}",
+                        ["SmoothTalker"] = @"{scenario.smoothTalker}",
+                        ["Drawer"] = @"{scenario.drawer}",
+                    },
                 },
                 new Dnn2sxcCultureConfig
                 {
                     Culture = "fr-FR",
-                    TitleExpression = @"{scenario.titre}",
-                    DescriptionExpression = @"{scenario.contexte}",
-                    ExampleExpression = @"{scenario.enjeu}",
+                    FieldExpressions = new Dictionary<string, string>
+                    {
+                        ["Title"] = @"{scenario.titre}",
+                        ["Context"] = @"{scenario.contexte}",
+                        ["Issue"] = @"{scenario.enjeu}",
+                        ["Suggestion"] = @"{scenario.suggestion}",
+                        ["SmoothTalker"] = @"{scenario.baratineur}",
+                        ["Drawer"] = @"{scenario.piocheur}",
+                    },
                 },
                 new Dnn2sxcCultureConfig
                 {
                     Culture = "ru-RU",
-                    TitleExpression = @"{scenario.title_ru}",
-                    DescriptionExpression = @"{scenario.context_ru}",
-                    ExampleExpression = @"{scenario.issue_ru}",
+                    FieldExpressions = new Dictionary<string, string>
+                    {
+                        ["Title"] = @"{scenario.title_ru}",
+                        ["Context"] = @"{scenario.context_ru}",
+                        ["Issue"] = @"{scenario.issue_ru}",
+                        ["Suggestion"] = @"{scenario.suggestion_ru}",
+                        ["SmoothTalker"] = @"{scenario.smoothTalker_ru}",
+                        ["Drawer"] = @"{scenario.drawer_ru}",
+                    },
                 },
                 new Dnn2sxcCultureConfig
                 {
                     Culture = "pt-BR",
-                    TitleExpression = @"{scenario.title_pt}",
-                    DescriptionExpression = @"{scenario.context_pt}",
-                    ExampleExpression = @"{scenario.issue_pt}",
+                    FieldExpressions = new Dictionary<string, string>
+                    {
+                        ["Title"] = @"{scenario.title_pt}",
+                        ["Context"] = @"{scenario.context_pt}",
+                        ["Issue"] = @"{scenario.issue_pt}",
+                        ["Suggestion"] = @"{scenario.suggestion_pt}",
+                        ["SmoothTalker"] = @"{scenario.smoothTalker_pt}",
+                        ["Drawer"] = @"{scenario.drawer_pt}",
+                    },
                 },
                 new Dnn2sxcCultureConfig
                 {
                     Culture = "es-ES",
-                    TitleExpression = @"{scenario.title_es}",
-                    DescriptionExpression = @"{scenario.context_es}",
-                    ExampleExpression = @"{scenario.issue_es}",
+                    FieldExpressions = new Dictionary<string, string>
+                    {
+                        ["Title"] = @"{scenario.title_es}",
+                        ["Context"] = @"{scenario.context_es}",
+                        ["Issue"] = @"{scenario.issue_es}",
+                        ["Suggestion"] = @"{scenario.suggestion_es}",
+                        ["SmoothTalker"] = @"{scenario.smoothTalker_es}",
+                        ["Drawer"] = @"{scenario.drawer_es}",
+                    },
                 },
                 // #136 (b) — ar/fa/zh : extension de Scenario + ClassMap et des rangées de groupe.
                 new Dnn2sxcCultureConfig
                 {
                     Culture = "ar-SA",
-                    TitleExpression = @"{scenario.title_ar}",
-                    DescriptionExpression = @"{scenario.context_ar}",
-                    ExampleExpression = @"{scenario.issue_ar}",
+                    FieldExpressions = new Dictionary<string, string>
+                    {
+                        ["Title"] = @"{scenario.title_ar}",
+                        ["Context"] = @"{scenario.context_ar}",
+                        ["Issue"] = @"{scenario.issue_ar}",
+                        ["Suggestion"] = @"{scenario.suggestion_ar}",
+                        ["SmoothTalker"] = @"{scenario.smoothTalker_ar}",
+                        ["Drawer"] = @"{scenario.drawer_ar}",
+                    },
                 },
                 new Dnn2sxcCultureConfig
                 {
                     Culture = "fa-IR",
-                    TitleExpression = @"{scenario.title_fa}",
-                    DescriptionExpression = @"{scenario.context_fa}",
-                    ExampleExpression = @"{scenario.issue_fa}",
+                    FieldExpressions = new Dictionary<string, string>
+                    {
+                        ["Title"] = @"{scenario.title_fa}",
+                        ["Context"] = @"{scenario.context_fa}",
+                        ["Issue"] = @"{scenario.issue_fa}",
+                        ["Suggestion"] = @"{scenario.suggestion_fa}",
+                        ["SmoothTalker"] = @"{scenario.smoothTalker_fa}",
+                        ["Drawer"] = @"{scenario.drawer_fa}",
+                    },
                 },
                 new Dnn2sxcCultureConfig
                 {
                     Culture = "zh-CN",
-                    TitleExpression = @"{scenario.title_zh}",
-                    DescriptionExpression = @"{scenario.context_zh}",
-                    ExampleExpression = @"{scenario.issue_zh}",
+                    FieldExpressions = new Dictionary<string, string>
+                    {
+                        ["Title"] = @"{scenario.title_zh}",
+                        ["Context"] = @"{scenario.context_zh}",
+                        ["Issue"] = @"{scenario.issue_zh}",
+                        ["Suggestion"] = @"{scenario.suggestion_zh}",
+                        ["SmoothTalker"] = @"{scenario.smoothTalker_zh}",
+                        ["Drawer"] = @"{scenario.drawer_zh}",
+                    },
                 },
             },
         };

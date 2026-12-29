@@ -17,12 +17,14 @@ Ce que ce banc regarde
 2. LA RECETTE : les trois blocs designates (marques `# P24-178-BLOCK <id>`) doivent declarer
    `set -euo pipefail`, lancer le banc par `python -I -X utf8`, lire le verdict par
    `grep -E '^OK( \\(skipped=[0-9]+\\))?$'`, plafonner les sauts et plancher les cas joues
-   (`cas - sautes`).
-3. LES ESSAIS DES BLOCS : chaque bloc est rejoue sept fois sur un banc de substitution --
+   (`cas - sautes`). Le plafond est BORNE : sa valeur ne peut pas depasser PLAFOND_MAX
+   (P24-198, #1460) -- la garde eprouvait sa presence, pas sa valeur.
+3. LES ESSAIS DES BLOCS : chaque bloc est rejoue huit fois sur un banc de substitution --
    temoin (VERT attendu), puis banc qui echoue, banc vide, banc retire, banc qui ecrit `OK`
-   puis sort en 1, banc qui ecrit `FAILED` puis sort en 0, banc tout en sautes (ROUGE
-   attendu). Un bloc deja rouge ne prouve rien : le temoin passe avant, et s'il est rouge
-   les six essais qui suivent sont declares NON PROUVES.
+   puis sort en 1, banc qui ecrit `FAILED` puis sort en 0, banc tout en sautes, banc qui
+   joue le plancher et saute plus que le plafond (ROUGE attendu). Un bloc deja rouge ne
+   prouve rien : le temoin passe avant, et s'il est rouge les sept essais qui suivent sont
+   declares NON PROUVES.
 4. LES ESSAIS DE L'INVENTAIRE : le controle est rejoue sur des donnees mutees une a une
    (un banc retire, un banc ajoute, une exemption vide, une exemption sans raison,
    une exemption perimee, une exemption orpheline, un script appele non nomme, une
@@ -63,6 +65,14 @@ MARQUEUR = "# P24-178-BLOCK "
 VERDICT_SOUTENU = "^OK( \\(skipped=[0-9]+\\))?$"
 
 RE_BANC = re.compile(r"(?<![\w./-])(tools/[\w][\w./-]*\.py)")
+
+# Le plafond de sauts est BORNE (P24-198, #1460). Mesure du 2026-12-29 : les trois blocs
+# du depot plafonnent a 0, 0 et 2 -- le seul qui tolere des sauts est le banc mailchimp,
+# dont les deux cas de compilation 2sxc ne sont pas joues sans le binaire. Un bloc qui
+# tolere plus de deux sauts ne controle plus ses cas, et la garde ne le voyait pas : elle
+# eprouvait la PRESENCE du plafond, pas sa VALEUR (point P3 de web2 sur #2769, 29/12 :
+# les mutations `plafond 0 -> 99` et `plafond 2 -> 99` laissaient la garde verte).
+PLAFOND_MAX = 2
 RE_FICHIER_TEST = re.compile(r"(^|/)test_[^/]*\.py$")
 RE_PLANCHER = re.compile(r"^\s*test \$\(\(cas - sautes\)\) -ge ([0-9]+)\s*$", re.M)
 RE_PLAFOND = re.compile(r'^\s*test "\$sautes" -le ([0-9]+)\s*$', re.M)
@@ -72,12 +82,35 @@ RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 # `origin/master` (`ff1ae137`), 71 fichiers `test_*.py` suivis par git, tous sous tools/ ; 60 joues
 # par un workflow ; ces 11-ci non. Sur la branche du grain (le garde s'y ajoute), 72 suivis,
 # 61 joues, 11 exemptes.
+# Mesure du 2026-12-29, sur `origin/master` (`0a24a16b`) : 72 suivis, 61 joues, 11 exemptes. Sur
+# la branche du grain P24-179 (#2472 : les quatre bancs de la boutique sont joues en CI), 72 suivis,
+# 65 joues, 7 exemptes : les exemptions de W2-100, W2-104, W2-108 et W2-109 tombent -- la garde les
+# avait nommees perimees (un workflow les joue desormais).
+# Mesure du 2026-12-29 (P24-199), sur la branche qui publie le contrat des mnemoniques :
+# 72 suivis, 62 joues, 10 exemptes -- le contrat `tools/test_mnemonics_to_latin.py` est
+# devenu joue par un workflow, son exemption a donc ete retiree (la garde l'avait nomme
+# comme perimee avant qu'on la retire).
+# Mesure du 2026-12-29, sur l'arbre fusionne (master `128fa0a0` + P24-199) : 72 suivis,
+# 66 joues, 6 exemptes -- aux 61 joues de `0a24a16b` s'ajoutent les quatre bancs de la
+# boutique (P24-179) et le contrat des mnemoniques (P24-199) ; 11 - 5 exemptions restent.
+# Mesure du 2026-12-29, sur le second arbre fusionne (master `5d6c0cc7` + P24-199) : 74 suivis,
+# 67 joues, 7 exemptes -- deux bancs `test_*.py` de plus depuis `128fa0a0` : celui des guillemets
+# (#2778) est joue par un workflow, celui des types de W2-70 (#2767) reste exempt ; la garde y
+# joue 38 controles (trois de plus : le plancher et le plafond de sauts de chaque bloc).
 # Aucun d'eux ne donne une raison de son absence, ni dans son en-tete ni dans une fiche : ils
 # n'ont pas ete branchees a leur livraison, et les brancher est un autre grain (ai-01,
 # relecture du 28/12). Cette garde n'invente pas la raison ; elle nomme le banc et ce qui se
 # lit de lui. Le jour ou un workflow appelle l'un d'eux, l'exemption devient fausse et la
 # garde rougit : il faut alors la retirer.
 EXEMPTIONS = {
+    "tools/test_2581-w2-70-types-cle.py":
+        "banc de neutralisation de l'outil W2-70 (#2581, P24-191) : std-lib seule, hors ligne, "
+        "aucune base, aucun reseau, aucune ecriture ; il joue 198 mutants de l'outil -- 156 de "
+        "texte dans une fonction, 42 qui rendent morte une garde THROW d'un lot (20 pose, 22 "
+        "retour) -- et l'auto-test de l'outil (297 controles). Non joue en CI a ce jour : le cablage "
+        "est un autre grain (relecture d'ai-01 du 28/12 : les brancher est un autre grain) ; "
+        "le job est ecrit et pret (slot 1a, seau 18-1b ; commande exacte dans la fiche "
+        "docs/dnn/2581-w2-70-types-cle-2026-12-28.md) et part avec elle",
     "tools/dnn-visual-diff/test_visual_diff.py":
         "banc de l'outil dnn-visual-diff ; importe Pillow (`from PIL import Image`) et le module "
         "voisin `visual_diff` : pas un banc std-lib autonome",
@@ -86,22 +119,10 @@ EXEMPTIONS = {
         "banc unittest : il n'ecrit ni `Ran N tests` ni verdict, son verdict est son code de sortie",
     "tools/test_2173-http-https-probe.py":
         "contrat hors ligne (unittest) de la sonde HTTP de #2173 (P24-82)",
-    "tools/test_2472-w2-100-mobile-articles.py":
-        "garde hors ligne du correctif W2-100 (#2472, lane web2)",
-    "tools/test_2472-w2-104-debordement-fiche-produit.py":
-        "garde hors ligne du correctif W2-104 (#2472, lane web2)",
-    "tools/test_2472-w2-108-version-bootstrap4.py":
-        "garde hors ligne du correctif W2-108 (#2472, lane web2)",
-    "tools/test_2472-w2-109-liste-deroulante-vide.py":
-        "garde hors ligne du correctif W2-109 (#2472, lane web2)",
     "tools/test_2642-w299-sendmail-service.py":
         "contrat hors ligne (unittest) du service de journal de SendMail.cs (W2-99, #2642)",
     "tools/test_986-virtues-cadrage-recount.py":
         "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
-    "tools/test_mnemonics_to_latin.py":
-        "contrat (unittest) de tools/mnemonics_to_latin.py (#654) ; ROUGE sur l'arbre du "
-        "2026-12-28 : 29 cas, 1 echec (test_plan_is_52_cells_0_ambiguous, `plan size drifted: "
-        "0 (was 52)`)",
     "tools/test_validate_taxonomy_annotations.py":
         "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
 }
@@ -338,8 +359,16 @@ def controle_recette(script):
     plancher = RE_PLANCHER.search(script)
     if not plancher:
         problems.append("aucun plancher de cas joues (`test $((cas - sautes)) -ge N`)")
-    if not RE_PLAFOND.search(script):
+    plafond = RE_PLAFOND.search(script)
+    if not plafond:
         problems.append("aucun plafond de sauts (`test \"$sautes\" -le N`)")
+    else:
+        # Le PLAFOND est borne : sa VALEUR, pas seulement sa presence.
+        valeur_plafond = int(plafond.group(1))
+        if valeur_plafond > PLAFOND_MAX:
+            problems.append("le plafond de sauts %d depasse le maximum admis (%d) : "
+                            "un bloc qui tolere autant de sauts ne controle plus ses cas"
+                            % (valeur_plafond, PLAFOND_MAX))
     banc = RE_BANC.search(script)
     if not banc:
         problems.append("aucun banc nomme dans le bloc")
@@ -540,13 +569,22 @@ def rejouer(bash, script, nom_banc, contenu, present):
 
 
 def essais_du_bloc(bash, script, nom_banc, plancher):
-    """Les sept lectures du bloc : temoin VERT, puis six ROUGE.
+    """Les huit lectures du bloc : temoin VERT, puis sept ROUGE.
 
     (libelle, contenu du banc, banc present, vert attendu, attendu). Le temoin porte le
     nombre de cas du plancher (au moins un) : avec un plancher nul, un temoin a zero cas
     serait le banc vide lui-meme.
+
+    La HUITIEME lecture rend le plafond DECISIF (P24-198, #1460) : un banc qui joue le
+    plancher de cas et en saute plus que le plafond doit rougir le bloc. Le nombre de
+    sauts est celui du plafond MAXIMAL admis (PLAFOND_MAX + 1) et jamais celui du bloc :
+    un banc qui en saute un de plus que le plafond maximum ne peut pas passer, et un
+    bloc dont le plafond est RELACHE ne le rouge pas non plus -- l'essai le verrait
+    (point P3 de web2 sur #2769, 29/12 : les mutations `plafond 0 -> 99` et `plafond 2 ->
+    99` laissaient la garde verte).
     """
     nb = max(plancher, 1)
+    sautes_max = PLAFOND_MAX + 1
     essais = [
         ("temoin", banc_de_substitution(nb), True, True, "un bloc temoin doit etre VERT"),
         ("banc qui echoue", banc_de_substitution(nb, echec=True), True, False, "un banc qui echoue doit rougir le bloc"),
@@ -555,6 +593,9 @@ def essais_du_bloc(bash, script, nom_banc, plancher):
         ("banc qui ecrit OK puis sort en 1", banc_de_substitution(nb, apres_verdict=8, code=1), True, False, "un banc qui ecrit OK puis sort en 1 doit rougir le bloc"),
         ("banc qui ecrit FAILED puis sort en 0", banc_de_substitution(nb, echec=True, code=0), True, False, "un banc qui ecrit FAILED puis sort en 0 doit rougir le bloc"),
         ("banc tout en sautes", banc_de_substitution(nb, sautes=nb), True, False, "un banc dont tous les cas sautent doit rougir le bloc"),
+        ("banc qui joue le plancher et saute plus que le plafond",
+         banc_de_substitution(nb + sautes_max, sautes=sautes_max), True, False,
+         "un banc qui saute plus que le plafond doit rougir le bloc"),
     ]
     resultats = []
     temoin_vert = False

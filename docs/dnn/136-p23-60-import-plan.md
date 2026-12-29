@@ -8,6 +8,8 @@ Chaque fait porte sa nature : **MESURÉ** (par cette lane, rejouable sans base),
 
 **Révision du 23/12/2026 — la clé du CSV (P23-98, critère 4 de #2581 ; lane ai-01, relais de po-2023).** Le fichier porte `Pk` depuis le 19/12 (#2627). Cette révision dit à quoi sert la clé (section 5.4), ce qui la perdrait sans un mot (section 6), et la condition ajoutée avant l'import (section 10, point 8). L'empreinte du fichier, ses éléments et la taille du corps sont re-mesurés. Le reste du plan ne change pas : **la clé ne change ni l'appariement, ni les comptes de la section 8**.
 
+**Révision du 29/12/2026 — le renommage d'un attribut du type `Scenario` (P24-191, #2581 ; lane po-2024, sur la demande d'ai-01).** Une seule ligne change : le point 8 de la section 10 nomme le renommage de `Smooth talker` en `SmoothTalker`, condition de l'import des scénarios. Rien d'autre ne change dans ce plan, qui porte sur les sophismes.
+
 ## 1. En résumé
 
 **Statut : brouillon, ne pas exécuter.** La mesure des références entrantes et une procédure de restauration complète, testée en préproduction, restent à établir ; les chiffres de production sont inconnus.
@@ -111,6 +113,8 @@ Décision de coordination du 13/12, révisable par l'owner ([#2581](https://gith
 | Virtues | 1 784 | 0 | 223 | 223 | 223 |
 
 Rejouable sans base : `python tools/136-p23-60-counts.py pk` (code 0 si tout tient). La commande vérifie aussi que chaque entité porte les noms de la rangée de **sa** clé : 0 jointure croisée.
+
+**L'élément qui porte le nom est lu par taxonomie** (P24-191, #2581, 29/12) : `Title` pour l'export des scénarios, `Name` pour les deux autres (MESURÉ sur les exports committés : 1 568 blocs `Scenario` portent `Title` et aucun `Name` ; 11 264 blocs `Fallacy` et 1 784 blocs `Virtue` portent `Name` et aucun `Title`). Lu une fois pour toutes sous `Name`, la jointure des scénarios ne trouvait aucun nom, sautait ses 167 entités et annonçait une jointure qui tenait : `join_checked` valait `true` et aucune entité n'était confrontée à sa rangée. La commande dit maintenant **combien** d'entités ont été confrontées (`entities_whose_join_is_checked` : 1 408, 223 et 167 pour Fallacies, Virtues et Scenarii, MESURÉ le 29/12), et **une entité dont le nom n'est pas lisible est comptée et fait échouer le rapport** (`entities_whose_names_are_unreadable`) : sans nom lisible, il n'y a rien à confronter à la rangée, et un rapport qui passe là ne prouve rien. Le même élément est lu par l'énoncé `names` de la commande `sql` : visé sur le type `Scenario` (`--type-name Scenario`), il filtrait `Name`, que ce type ne porte pas, et ne renvoyait rien ; il filtre désormais `Title` (MESURÉ le 29/12 : les six énoncés par défaut sont identiques à ceux d'avant, au byte près). Les commandes `keys` et `report` ne lisent que l'export des sophismes : elles refusent tout bloc d'un autre type.
 
 - **À quoi elle sert.** Une proposition venue d'une page du site dit « rangée 412, colonne `text_en` ». Sans clé sur l'entité affichée, la page ne sait pas quelle rangée elle montre.
 - **À quoi elle ne sert pas.** L'importeur ne la lit pas pour reconnaître une entité : il ne connaît que le GUID (5.1). Avec ou sans `Pk`, les entités créées et réécrites sont les mêmes.
@@ -228,7 +232,7 @@ Pourquoi dans cet ordre : au Temps 2, si l'import échoue après le retrait, les
 5. La sauvegarde de la section 11 bis est faite et vérifiée lisible.
 6. Le point d'entrée et la limite de taille du corps sont connus. À défaut, web2 passe par un fichier plus petit ou par un autre chemin, **après l'avoir dit** : la lane n'a vérifié aucun des deux.
 7. La préprod a reçu le même geste, et la vue de l'explorateur y a été regardée (section 13).
-8. **Le type `Fallacy` déclare `Pk`** (W2-70, par web2, après feu vert nommé), et `report` rejoué ensuite rend `export_elements_absent_from_type = []`. Même règle pour `Virtue` et `Scenario` avant leur propre import.
+8. **Le type `Fallacy` déclare `Pk`** (W2-70, par web2, après feu vert nommé), et `report` rejoué ensuite rend `export_elements_absent_from_type = []`. Même règle pour `Virtue` et `Scenario` avant leur propre import. Pour `Scenario`, la même condition couvre **le renommage de l'attribut `Smooth talker` en `SmoothTalker`** (décidé le 29/12 par ai-01 — RAPPORTÉ — et porté par web2 dans le plan de pose de W2-70, sous feu vert nommé). MESURÉ sur l'export des scénarios (`128fa0a0`) : l'élément `SmoothTalker` y est écrit sur 1 560 blocs, vide sur les 224 blocs de nœuds de groupe, parce qu'un nom d'élément XML ne peut pas porter d'espace. RAPPORTÉ (fiche P24-191, section 6) : le type déclare aujourd'hui `Smooth talker`, donc l'importeur perdrait le baratineur sans un mot (section 6).
 
 ## 11. Instrument : le script des comptes
 
@@ -248,7 +252,7 @@ Pourquoi dans cet ordre : au Temps 2, si l'import échoue après le retrait, les
 - **Codes de sortie** : `report` rend 0 (rapport imprimé), 1 (entrée illisible ou incohérente), 2 (rien mesuré : aucune entité du type dans l'application). `compare` rend 0 (identiques), 3 (différents), 1 (entrée incohérente).
 - **Listes** (`report --lists <dossier>`) : 01 entités à réécrire par GUID, 02 entités à créer, 03 anciennes hors du fichier, 04 paires de noms, 05 noms en collision partagés, 06 valeurs que l'import remplacera, ligne par ligne.
 - **Le type est cherché par `StaticName` ou par `Name`** : l'installation servie remplit `StaticName` d'un GUID pour un type créé par l'administration, et porte le nom dans `Name`. Un rapport qui ne lit qu'une des deux colonnes sort en code 2 sans rien mesurer.
-- **Autotest** : `tools/test_136-p23-60-counts.py`, 36 cas sur une base SQLite fictive, dont les chiffres du fichier committé et un contrat qui les compare ligne par ligne aux tableaux de ce plan. `--self-test` applique 20 mutants de l'outil ; les 20 doivent être attrapés. Les deux tournent dans le workflow Python (job `p23-60-import-counts`).
+- **Autotest** : `tools/test_136-p23-60-counts.py`, 38 cas sur une base SQLite fictive, dont les chiffres du fichier committé et un contrat qui les compare ligne par ligne aux tableaux de ce plan. `--self-test` applique 22 mutants de l'outil ; les 22 doivent être attrapés. Les deux tournent dans le workflow Python (job `p23-60-import-counts`).
 
 ## 11 bis. Sauvegarde
 
@@ -300,7 +304,7 @@ Critère de réussite de la sauvegarde : les fichiers existent, se rouvrent, et 
 ## 16. Fichiers
 
 - `tools/136-p23-60-counts.py` — le script des comptes
-- `tools/test_136-p23-60-counts.py` — ses 36 cas et ses 20 mutants
+- `tools/test_136-p23-60-counts.py` — ses 38 cas et ses 22 mutants
 - `2581-p24-121-export-cle-pk-2026-12-17.md` — la clé `Pk` dans l'export, et la commande `pk`
 - `136-p23-60-w234-comptes-2026-12-03.md` — la sortie de W2-34 jouée sur l'installation servie, comparée à la section 8
 - `Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/2sxcContentExport_Argumentum_Fallacies_0.0.1.xml` — le fichier à importer

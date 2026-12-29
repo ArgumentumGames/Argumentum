@@ -23,36 +23,48 @@ Un correctif de gabarit n'a donc aucune voie « gabarit → pages » qui laisse 
 CSV tranquilles. C'est celle-ci : pour chaque page, le gabarit courant + le `.content.svg`
 déjà committé + le titre et la langue que la page porte déjà.
 
-CE QU'IL FAIT. Rien d'autre que cinq remplacements et un retrait de déclaration XML — le
+CE QU'IL FAIT. Rien d'autre que sept remplacements et un retrait de déclaration XML — le
 jumeau exact de `FormatWrapper`, dans le même ordre :
 
   - le SVG est lu comme texte (l'éventuel BOM est retiré, comme `File.ReadAllText`) ;
   - sa déclaration `<?xml … ?>` est retirée, et ce qui suit est raboté à gauche ;
-  - `[LANGUAGE]`, `[DIRECTION]` (`rtl` pour `ar` et `fa`), `[TITLE]`, `[SVGPATH]`,
-    `[SVGCONTENT]` sont remplacés, dans cet ordre, sur la chaîne entière ;
+  - `[LANGUAGE]`, `[DIRECTION]` (`rtl` pour `ar` et `fa`), `[LOCALE]`, `[TITLE]`,
+    `[DESCRIPTION]`, `[SVGPATH]`, `[SVGCONTENT]` sont remplacés, dans cet ordre, sur la
+    chaîne entière ;
   - le résultat est écrit en UTF-8 AVEC BOM (l'encodage de `Encoding.UTF8`).
 
-Trois faits sont lus sur la page existante, jamais recopiés dans cet outil (ce sont des
-données déclarées côté C#, #457 T4b : les recopier serait une seconde source) :
+Cinq faits sont lus sur l'arbre ou la page existante, jamais recopiés dans cet outil (ce
+sont des données déclarées côté C#, #457 T4b et #2652 : les recopier serait une seconde
+source) :
 
   - la langue : le nom du dossier `<lang>/` ;
   - le titre : l'élément `<title>` de la page ;
-  - le SVG : l'attribut `data` de l'`<object>` de la page `<nom>_ext.html`.
+  - le SVG : l'attribut `data` de l'`<object>` de la page `<nom>_ext.html` ;
+  - la description de partage (#2652, `og:description`) : la balise `<meta
+    property="og:description">` de la page — lue seulement si le gabarit porte
+    `[DESCRIPTION]` ;
+  - la locale de partage (#2652, `og:locale`) : la balise `<meta property="og:locale">`
+    de la page — lue seulement si le gabarit porte `[LOCALE]`.
+
+La première pose de ces deux balises ne vient donc pas de cet outil (la page ne les porte
+pas encore) : elle vient du rédacteur C# ou d'un geste daté, et l'outil vérifie ensuite
+qu'elles sont reportées à l'identique.
 
 INVARIANT DU ZÉRO. Sur un arbre sain, `--check` rend 0 : chaque page committée est ÉGALE,
 octet pour octet, à ce que le gabarit committé et le SVG committé produisent. Un gabarit
 modifié sans ré-enveloppe rend 1 (chaque page qui le porte dérive) ; un SVG modifié sans
 ré-enveloppe rend 1 sur la page qui l'inclut. Le contrôle voit donc le un qu'il annonce.
 
-CE QU'IL NE VOIT PAS, par construction : un titre, une langue ou un `data` changés DANS une
-page (il les reporte, il ne les juge pas — ils sont déclarés côté C#, et c'est le passage
-qui les écrit qui les corrige), et un SVG modifié que seule la page `_ext` référencerait
-sans page qui l'inclue. Les garde-fous C# des pages committées (`MindmapWrapper*`) restent
-les juges de ces faits-là.
+CE QU'IL NE VOIT PAS, par construction : un titre, une langue, un `data`, une description
+ou une locale changés DANS une page (il les reporte, il ne les juge pas — ils sont déclarés
+côté C#, et c'est le passage qui les écrit qui les corrige), et un SVG modifié que seule la
+page `_ext` référencerait sans page qui l'inclue. Les garde-fous C# des pages committées
+(`MindmapWrapper*`) restent les juges de ces faits-là.
 
 CODES DE SORTIE : `0` rien à faire (en contrôle : aucune dérive ; en `--write` : chaque
 page qui dérive a été réécrite), `1` au moins une page dérive (contrôle), `2` outil aveugle
-— gabarit, page `_ext` sœur, SVG ou `<title>` manquant : rien n'est écrit dans ce cas.
+— gabarit, page `_ext` sœur, SVG, `<title>` manquant, ou balise de partage manquant sur une
+page dont le gabarit porte le jeton : rien n'est écrit dans ce cas.
 
 Preuve de la jumeau (21/12, master `88e93963`) : sur l'arbre committé, gabarits inchangés,
 `--check` rend `wrappers=34 identical=34 drifted=0` — l'outil reproduit la production
@@ -65,9 +77,14 @@ import re
 import sys
 
 RIGHT_TO_LEFT = {"ar", "fa"}
-TOKENS = ("[LANGUAGE]", "[DIRECTION]", "[TITLE]", "[SVGPATH]", "[SVGCONTENT]")
+TOKENS = ("[LANGUAGE]", "[DIRECTION]", "[LOCALE]", "[TITLE]", "[DESCRIPTION]",
+          "[SVGPATH]", "[SVGCONTENT]")
 OBJECT_DATA = re.compile(r'<object[^>]*\bdata="([^"]+)"')
 TITLE = re.compile(r"<title>(.*?)</title>", re.S)
+# #2652 (P24-153): the share facts a page already carries. Read only when the template
+# asks for them (the tokens), so a template without them needs no extra fact.
+SHARE_DESCRIPTION = re.compile(r'<meta property="og:description" content="([^"]*)">')
+SHARE_LOCALE = re.compile(r'<meta property="og:locale" content="([^"]*)">')
 
 
 class Blind(Exception):
@@ -86,14 +103,17 @@ def strip_xml_declaration(svg):
     return (svg[:start] + svg[end + 2:]).lstrip()
 
 
-def format_wrapper(template, svg_relative_path, svg_content, language, title):
-    """Twin of MindMapHtmlWrapper.FormatWrapper: same five replacements, same order."""
+def format_wrapper(template, svg_relative_path, svg_content, language, title,
+                   description="", locale=""):
+    """Twin of MindMapHtmlWrapper.FormatWrapper: same seven replacements, same order."""
     if svg_content is not None:
         svg_content = strip_xml_declaration(svg_content)
     values = (
         language or "",
         "rtl" if language and language.lower() in RIGHT_TO_LEFT else "ltr",
+        locale or "",
         title or "",
+        description or "",
         svg_relative_path or "",
         svg_content or "",
     )
@@ -131,12 +151,29 @@ def derive(root):
             if not svg_path.exists():
                 raise Blind(f"missing SVG {svg_path}")
             current = wrapper.read_bytes()
-            title = TITLE.search(current.decode("utf-8-sig"))
+            text = current.decode("utf-8-sig")
+            title = TITLE.search(text)
             if not title:
                 raise Blind(f"no <title> in {wrapper}")
+            template = templates[external]
+            description = locale = ""
+            # #2652 (P24-153): the share facts are read from the page that carries them,
+            # and only when the template asks for them.
+            if "[DESCRIPTION]" in template:
+                found = SHARE_DESCRIPTION.search(text)
+                if not found:
+                    raise Blind(f"no <meta property=\"og:description\"> in {wrapper} "
+                                f"— the template carries [DESCRIPTION]")
+                description = found.group(1)
+            if "[LOCALE]" in template:
+                found = SHARE_LOCALE.search(text)
+                if not found:
+                    raise Blind(f"no <meta property=\"og:locale\"> in {wrapper} "
+                                f"— the template carries [LOCALE]")
+                locale = found.group(1)
             expected = format_wrapper(
-                templates[external], svg_relative, read_text(svg_path),
-                lang_dir.name, title.group(1)).encode("utf-8-sig")
+                template, svg_relative, read_text(svg_path),
+                lang_dir.name, title.group(1), description, locale).encode("utf-8-sig")
             yield wrapper, expected, current
 
 

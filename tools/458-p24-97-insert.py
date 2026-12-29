@@ -41,6 +41,13 @@ ancrée, `index-anchors` migre une section saine qui ne l'est pas, `check` admet
 Ce que les ancres ne font pas : deux rangées du MÊME seau se rencontrent encore quand aucune
 rangée de ce seau ne les sépare (1 paire sur 64, table vide — la limite de la CI).
 
+ECRITURE YAML (P24-198, #1460). Le job que l'ecrit porte son titre et sa commande ENTRE
+GUILLEMETS. Un scalaire ecrit sans guillemets qui porte `: ` casse le fichier : PyYAML leve
+`ScannerError: mapping values are not allowed here` et GitHub Actions refuse le workflow.
+C'etait le cas du titre (`name:` et le nom de l'etape) et de la commande (`run:`) — les
+deux etaient ecrits sans guillemets jusqu'au 29/12. Le contrat qui l'eprouve, sur les
+workflows REELS du depot, est `tools/test_458-p24-97-insert.py`.
+
 BALISES. Une section commence par sa balise de début et finit par sa balise de fin, chacune
 seule sur sa ligne, et elle apparaît exactement une fois par fichier.
 
@@ -244,17 +251,36 @@ def row_line(name, date, status, what):
     return "| `%s` | [`%s`](%s) | %s | `%s` | %s |" % (slot_of(name), name, name, date, status, what)
 
 
+def yaml_guillemet(valeur):
+    """Un scalaire YAML entre guillemets doubles : le YAML le relit comme la chaine d'origine.
+
+    Un scalaire ecrit sans guillemets qui porte `: ` casse le fichier entier (mesure
+    P24-198 du 29/12 : PyYAML `safe_load` leve `ScannerError: mapping values are not
+    allowed here`, et GitHub Actions refuse alors le workflow). Les guillemets echappent
+    `"` et `\\` ; un saut de ligne et un caractere de controle sont refuses — ils ne
+    tiennent pas sur une ligne, et le YAML les refuse."""
+    if "\n" in valeur or "\r" in valeur:
+        raise ValueError("la valeur ne doit pas contenir de saut de ligne : %r" % valeur)
+    for caractere in valeur:
+        if ord(caractere) < 0x20:
+            raise ValueError("la valeur ne doit pas porter de caractere de controle : %r" % valeur)
+    return '"%s"' % valeur.replace("\\", "\\\\").replace('"', '\\"')
+
+
 def job_block(name, title, run_cmd, comments, checkout):
+    """Le job, ecrit en YAML valide : titre et commande entre guillemets (P24-198)."""
+    titre = yaml_guillemet(title)
+    commande = yaml_guillemet(run_cmd)
     lines = ["  %s:" % name,
-             "    name: %s" % title,
+             "    name: %s" % titre,
              "    runs-on: ubuntu-latest",
              "    timeout-minutes: 5",
              "    steps:",
              "      - name: Checkout",
              "        uses: %s" % checkout,
-             "      - name: %s" % title]
+             "      - name: %s" % titre]
     lines.extend("        # %s" % comment for comment in comments)
-    lines.append("        run: %s" % run_cmd)
+    lines.append("        run: %s" % commande)
     lines.append("")
     return lines
 

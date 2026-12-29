@@ -369,11 +369,17 @@ namespace Argumentum.AssetConverter.Ontology
 	            if (!string.IsNullOrWhiteSpace(fallacy.AIFAttackType))
 	            {
 	                ontology.AnnotateConcept(sourceConcept, aifAttackTypeProp, new RDFPlainLiteral(fallacy.AIFAttackType.Trim()));
+	                // P24-196 (#498): the assertion sits under the SAME guard as its annotation
+	                // (it used to sit outside the braces): a typed row with a blank attacked node
+	                // minted the bare AIF namespace as the attacked node, or threw on null.
+	                // Mirrors VirtueOwlGeneratorConfig. Pinned by OwlAifAttackEmissionTests.
 	                if (!string.IsNullOrWhiteSpace(fallacy.AIFAttackedNode))
+	                {
 	                    ontology.AnnotateConceptWithResource(sourceConcept, aifAttackedNodeProp, AifNode(fallacy.AIFAttackedNode.Trim()));
 	                    // #133 : idem pour l'arete d'attaque AIF -- c'est elle que le critere
 	                    // "delta d'inference non vide" de CoursIA#13567 exige de pouvoir raisonner.
 	                    ontology.DeclareObjectAssertion(sourceConcept, aifAttackedNodeProp, AifNode(fallacy.AIFAttackedNode.Trim()));
+	                }
 	            }
 	        }
 

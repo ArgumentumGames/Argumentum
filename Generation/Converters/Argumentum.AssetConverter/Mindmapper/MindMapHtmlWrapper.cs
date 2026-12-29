@@ -26,6 +26,16 @@ namespace Argumentum.AssetConverter.Mindmapper;
 ///       <c>lang="en"</c>, and it survived T4a: all 36 committed wrappers titled themselves
 ///       in English. The value is <em>not</em> derived from the language here; it is declared
 ///       per language by the caller (see <see cref="ResolveWrapperTitle"/>).</item>
+///   <item><c>[LOCALE]</c> — both templates, added by #2652 (P24-153). The Open Graph locale of
+///       the wrapper's language (<c>fr_FR</c>, <c>ar_SA</c>…), substituted into
+///       <c>&lt;meta property="og:locale"&gt;</c>. It is a <em>function</em> of the language, not
+///       declared data: the site serves the same eight cultures, so the wrapper states the one
+///       that belongs to its language (see <see cref="OpenGraphLocaleFor"/>).</item>
+///   <item><c>[DESCRIPTION]</c> — both templates, added by #2652 (P24-153). The localized
+///       description a link preview reads, substituted into
+///       <c>&lt;meta property="og:description"&gt;</c>. Like the title, it is declared per
+///       language by the caller (see <see cref="ResolveWrapperDescription"/>) — never an
+///       invention of the formatter.</item>
 ///   <item><c>[SVGPATH]</c> — external.html only. Relative path from the wrapper directory to
 ///       the SVG file, injected inside <c>&lt;object data="..."&gt;</c>.</item>
 ///   <item><c>[SVGCONTENT]</c> — included.html only. Full inline SVG markup, dropped directly
@@ -62,15 +72,40 @@ public static class MindMapHtmlWrapper
         language != null && RightToLeftLanguages.Contains(language) ? "rtl" : "ltr";
 
     /// <summary>
+    /// The Open Graph locale (<c>language_TERRITORY</c>) of each corpus language. The site
+    /// serves exactly these eight cultures — measured on the live pages and declared in the
+    /// repository's own tools (<c>tools/136-p23-60-counts.py</c>, <c>tools/2173-fr-prefix-links.py</c>)
+    /// — so the wrapper states the culture of its own language instead of inheriting one.
+    /// A language outside this set gets <c>""</c>: an absent locale is honest, a wrong one is not.
+    /// </summary>
+    private static readonly Dictionary<string, string> OpenGraphLocales =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ar"] = "ar_SA",
+            ["en"] = "en_US",
+            ["es"] = "es_ES",
+            ["fa"] = "fa_IR",
+            ["fr"] = "fr_FR",
+            ["pt"] = "pt_BR",
+            ["ru"] = "ru_RU",
+            ["zh"] = "zh_CN",
+        };
+
+    /// <summary>
+    /// The Open Graph locale of a corpus language (<c>fr_FR</c>, <c>ar_SA</c>…), or the empty
+    /// string when the language is unknown or blank — the same contract as
+    /// <see cref="DirectionFor"/>: an unknown language is "unknown", not another language.
+    /// </summary>
+    public static string OpenGraphLocaleFor(string language) =>
+        language != null && OpenGraphLocales.TryGetValue(language, out var locale) ? locale : string.Empty;
+
+    /// <summary>
     /// True when <paramref name="titles"/> declares a non-blank title for exactly
     /// <paramref name="language"/>. Callers that want to distinguish "declared" from
     /// "fell back to French" ask this before <see cref="ResolveWrapperTitle"/>.
     /// </summary>
     public static bool HasWrapperTitleFor(IReadOnlyDictionary<string, string> titles, string language) =>
-        titles != null
-        && !string.IsNullOrWhiteSpace(language)
-        && titles.TryGetValue(language, out var exact)
-        && !string.IsNullOrWhiteSpace(exact);
+        HasDeclaredText(titles, language);
 
     /// <summary>
     /// Resolves the wrapper title: the exact language when declared, else
@@ -79,13 +114,47 @@ public static class MindMapHtmlWrapper
     /// straight to the fallback, so an unknown language renders a visible French title rather
     /// than an empty one.
     /// </summary>
-    public static string ResolveWrapperTitle(IReadOnlyDictionary<string, string> titles, string language)
-    {
-        if (HasWrapperTitleFor(titles, language))
-            return titles[language];
+    public static string ResolveWrapperTitle(IReadOnlyDictionary<string, string> titles, string language) =>
+        ResolveDeclaredText(titles, language);
 
-        return titles != null
-               && titles.TryGetValue(WrapperTitleFallbackLanguage, out var fallback)
+    /// <summary>
+    /// True when <paramref name="descriptions"/> declares a non-blank description for exactly
+    /// <paramref name="language"/>. The description is declared data (#2652, P24-153), so the
+    /// caller must be able to tell "declared" from "fell back to French" — the same question
+    /// asked of the title.
+    /// </summary>
+    public static bool HasWrapperDescriptionFor(IReadOnlyDictionary<string, string> descriptions, string language) =>
+        HasDeclaredText(descriptions, language);
+
+    /// <summary>
+    /// Resolves the wrapper description: the exact language when declared, else
+    /// <see cref="WrapperTitleFallbackLanguage"/> (the corpus source language, for the
+    /// description as for the title), else <c>null</c> — no usable description at all.
+    /// </summary>
+    public static string ResolveWrapperDescription(IReadOnlyDictionary<string, string> descriptions, string language) =>
+        ResolveDeclaredText(descriptions, language);
+
+    /// <summary>
+    /// A declared text is usable when the table holds a non-blank value for exactly that
+    /// language. Shared by the title and the description: the ladder is the same, so it is
+    /// written once.
+    /// </summary>
+    private static bool HasDeclaredText(IReadOnlyDictionary<string, string> table, string language) =>
+        table != null
+        && !string.IsNullOrWhiteSpace(language)
+        && table.TryGetValue(language, out var exact)
+        && !string.IsNullOrWhiteSpace(exact);
+
+    /// <summary>
+    /// The resolution ladder: exact language, else the corpus source language, else nothing.
+    /// </summary>
+    private static string ResolveDeclaredText(IReadOnlyDictionary<string, string> table, string language)
+    {
+        if (HasDeclaredText(table, language))
+            return table[language];
+
+        return table != null
+               && table.TryGetValue(WrapperTitleFallbackLanguage, out var fallback)
                && !string.IsNullOrWhiteSpace(fallback)
             ? fallback
             : null;
@@ -101,14 +170,20 @@ public static class MindMapHtmlWrapper
     /// <paramref name="title"/> is nullable because it is <em>declared data</em>: an undeclared
     /// title yields an empty <c>&lt;title&gt;</c>, which is visible in the browser tab and
     /// therefore testable, rather than an invented one.
+    /// <paramref name="description"/> is the same kind of declared data (#2652, P24-153): it is
+    /// what a link preview reads. It is optional so that a caller which publishes no preview
+    /// keeps compiling, and an absent description yields an empty attribute — never an
+    /// invented text.
     /// </summary>
     /// <remarks>
-    /// The three head tokens — <c>[LANGUAGE]</c>, <c>[DIRECTION]</c>, <c>[TITLE]</c> — are consumed
-    /// <b>before</b> either SVG argument is injected: they live in the template head, so
-    /// substituting them last would let an injected SVG body containing one of those literals be
-    /// corrupted.
+    /// The head tokens — <c>[LANGUAGE]</c>, <c>[DIRECTION]</c>, <c>[LOCALE]</c>, <c>[TITLE]</c>,
+    /// <c>[DESCRIPTION]</c> — are consumed <b>before</b> either SVG argument is injected: they
+    /// live in the template head, so substituting them last would let an injected SVG body
+    /// containing one of those literals be corrupted. The description is substituted
+    /// <b>after</b> the other head values, so a description that itself carried a token literal
+    /// survives into the page as a visible residue instead of being silently consumed.
     /// </remarks>
-    public static string FormatWrapper(string template, string svgRelativePath, string svgContent, string language, string title)
+    public static string FormatWrapper(string template, string svgRelativePath, string svgContent, string language, string title, string description = null)
     {
         if (template == null) throw new ArgumentNullException(nameof(template));
 
@@ -128,7 +203,9 @@ public static class MindMapHtmlWrapper
         return template
             .Replace("[LANGUAGE]", language ?? string.Empty)
             .Replace("[DIRECTION]", DirectionFor(language))
+            .Replace("[LOCALE]", OpenGraphLocaleFor(language))
             .Replace("[TITLE]", title ?? string.Empty)
+            .Replace("[DESCRIPTION]", description ?? string.Empty)
             .Replace("[SVGPATH]", svgRelativePath ?? string.Empty)
             .Replace("[SVGCONTENT]", svgContent ?? string.Empty);
     }

@@ -45,6 +45,20 @@ public class SVGFreemindMap : DocumentConfig, ICloneable
 	public Dictionary<string, string> HtmlWrapperTitles { get; set; } =
 		new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+	/// <summary>
+	/// #2652 (P24-153): the localized description of this variant's HTML wrappers for link
+	/// previews (<c>og:description</c> / <c>twitter:description</c>), keyed by corpus language.
+	/// Declared beside <see cref="HtmlWrapperTitles"/> for the same reason: both wrapper halves
+	/// of a variant are the same document and must say the same thing. The values are sentences
+	/// of the site's own text (the « argumentation » block), never written for the wrapper —
+	/// <c>MindmapWrapperShareMetaTests</c> pins each one to its source. Missing an entry is not
+	/// silent: <see cref="MindMapHtmlWrapper.ResolveWrapperDescription"/> degrades to
+	/// <see cref="MindMapHtmlWrapper.WrapperTitleFallbackLanguage"/> and
+	/// <see cref="MindMapSvgWrapperWriter"/> logs a warning naming the language.
+	/// </summary>
+	public Dictionary<string, string> HtmlWrapperDescriptions { get; set; } =
+		new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
 	public bool RemoveImages { get; set; }
 
 
@@ -54,6 +68,7 @@ public class SVGFreemindMap : DocumentConfig, ICloneable
 		toReturn.HtmlWrappers = new List<DocumentConfig>(this.HtmlWrappers.Select(htmlDoc => (DocumentConfig)htmlDoc.Clone()));
 		// MemberwiseClone shares the reference — copy it, so a clone cannot mutate its source's titles.
 		toReturn.HtmlWrapperTitles = new Dictionary<string, string>(this.HtmlWrapperTitles, StringComparer.OrdinalIgnoreCase);
+		toReturn.HtmlWrapperDescriptions = new Dictionary<string, string>(this.HtmlWrapperDescriptions, StringComparer.OrdinalIgnoreCase);
 		return toReturn;
 	}
 }

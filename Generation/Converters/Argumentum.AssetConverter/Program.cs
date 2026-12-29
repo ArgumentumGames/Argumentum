@@ -625,6 +625,13 @@ namespace Argumentum.AssetConverter
 							.FirstOrDefault(m => m.HtmlWrapperTitles.Count > 0)?.HtmlWrapperTitles
 							?? new Dictionary<string, string>();
 
+							// #2652 (P24-153): the wrapper descriptions are declared data too, read from the
+							// same config as the titles - never a second hardcoded copy here.
+							var virtueWrapperDescriptions = regenConfigVirtue.VirtueMindMapCreatorConfig.DocumentConfigs
+								.SelectMany(d => d.SVGMaps)
+								.FirstOrDefault(m => m.HtmlWrapperDescriptions.Count > 0)?.HtmlWrapperDescriptions
+								?? new Dictionary<string, string>();
+
 						var regenLanguagesVirtue = new[] { "fr", "en", "ru", "pt", "es", "ar", "fa", "zh" };
 						foreach (var lang in regenLanguagesVirtue)
 						{
@@ -649,13 +656,22 @@ namespace Argumentum.AssetConverter
 									$"through the '{MindMapHtmlWrapper.WrapperTitleFallbackLanguage}' fallback (#457 T4b).");
 							}
 
+							// #2652 (P24-153): the description (og:description / twitter:description).
+							var wrapperDescription = MindMapHtmlWrapper.ResolveWrapperDescription(virtueWrapperDescriptions, lang);
+							if (!MindMapHtmlWrapper.HasWrapperDescriptionFor(virtueWrapperDescriptions, lang))
+							{
+								Logger.LogWarning(
+									$"[{lang}] no wrapper description declared; resolved '{wrapperDescription ?? "<empty>"}' " +
+									$"through the '{MindMapHtmlWrapper.WrapperTitleFallbackLanguage}' fallback (#2652).");
+							}
+
 							// Included (inline SVG) wrapper.
-							var includedHtml = MindMapHtmlWrapper.FormatWrapper(includedTemplate, extSvgRelative, contentSvg, lang, wrapperTitle);
+							var includedHtml = MindMapHtmlWrapper.FormatWrapper(includedTemplate, extSvgRelative, contentSvg, lang, wrapperTitle, wrapperDescription);
 							var includedOutPath = Path.Combine(langDir, $"Argumentation_Virtues_{lang}.html");
 							await File.WriteAllTextAsync(includedOutPath, includedHtml, System.Text.Encoding.UTF8);
 
 							// External (<object data="...">) wrapper.
-							var externalHtml = MindMapHtmlWrapper.FormatWrapper(externalTemplate, extSvgRelative, contentSvg, lang, wrapperTitle);
+							var externalHtml = MindMapHtmlWrapper.FormatWrapper(externalTemplate, extSvgRelative, contentSvg, lang, wrapperTitle, wrapperDescription);
 							var externalOutPath = Path.Combine(langDir, $"Argumentation_Virtues_{lang}_ext.html");
 							await File.WriteAllTextAsync(externalOutPath, externalHtml, System.Text.Encoding.UTF8);
 
