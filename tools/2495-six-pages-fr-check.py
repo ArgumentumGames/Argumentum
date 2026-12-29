@@ -285,7 +285,22 @@ KEPT = {
 # Mesuré avant ré-épinglage : TROIS défauts, ce digest et les deux empreintes `fr` de l'article 6
 # (`Content`, `Image`), déjà nommées dans `WRITTEN` et ré-épinglées à leur place ;
 # `DIGEST_FR_KEPT` est inchangé (aucune autre valeur `fr` ne bouge).
-DIGEST_OTHER = "e12b4e9ae70c5f248a0684883c03f9a24222b5d1ee1d33506e47ff9a4020e663"
+# Re-épinglé au grain P24-194 (#2471, #135, 2026-12-28, portugais ajouté le 29/12) : 10
+# cellules hors `fr` — les corps des articles 7, 8 et 9, en espagnol et en arabe (42 paires de
+# guillemets), puis en portugais, et le chapô d'une actualité hors série, en portugais. Les 42
+# espaces insécables (U+00A0) disparaissent : #2761 les avait posées en espagnol, #2766 en
+# arabe « comme en es et pt », alors que la forme du projet est «mot», sans espace intérieure —
+# celle de l'outil de référence `tools/2227-guillemets-en-pt-es.py` et celle des six autres
+# articles. En portugais la forme est “mot” : 22 paires « » (21 avec l'insécable) deviennent
+# “ ” sans espace intérieure, comme `fix_pt` le fait dans l'outil de référence.
+# Mesuré avant ré-épinglage : UN SEUL défaut, ce digest ; `DIGEST_FR_KEPT` et toutes les
+# empreintes `fr` sont inchangés (aucune cellule `fr` touchée : les 10 cellules sont en `es`,
+# en `ar` et en `pt`).
+# Recalcule au 29/12 apres la fusion de `master` : les deux grains ci-dessus epinglent le
+# meme digest sur deux registres differents (A01-14 : la legende de l'article 6 ; P24-194 :
+# les guillemets des articles 7, 8 et 9 en es, ar et pt). La valeur ci-dessous est mesuree sur
+# le registre fusionne -- elle ne peut pas etre celle de l'un des deux grains pris seul.
+DIGEST_OTHER = "bc4286a2cce9d0a67d69d24bbe35aa81be81b9dd386ba8cff26360cc51df2571"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même
