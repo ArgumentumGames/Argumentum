@@ -69,12 +69,19 @@ controle(all(r["nature"] == L1[r["PK"]]["nature"] for r in brut if r["origine"] 
          "accord et lecture-1 : la nature de la premiere lecture, inchangee")
 controle(all((REGLES.get(r["regle"]) == r["nature"]) if r["origine"] in ("arbitrage", "relecture") else r["regle"] == "" for r in brut),
          "arbitrage et relecture : une regle, qui donne la nature ecrite")
+hesites = {texte[r["PK"]] for r in brut if r["origine"] != "lecture-1" and r["doute"] == "oui"}
+controle(all((r["doute"] == "oui") == ("oui" in (L1[r["PK"]]["doute"], L2.get(r["PK"], {}).get("doute"))) for r in brut if r["origine"] == "accord"),
+         "accord : en doute si l'un des deux lecteurs hesitait")
+controle(all((r["doute"] == "oui") == (texte[r["PK"]] in hesites) for r in brut if r["origine"] == "lecture-1"),
+         "lecture-1 : sans doute, sauf si le meme texte, relu ailleurs, est en doute")
 for titre, L in (("liste arbitree", ARB), ("premiere lecture", L1)):
     controle(list(L) == sorted(L, key=int), titre + " : PK croissants")
     g = collections.defaultdict(set)
     for pk, r in L.items():
         g[texte[pk]].add((r["nature"], r["doute"]))
-    controle(all(len(v) == 1 for v in g.values()), titre + " : un meme texte a la meme nature et le meme doute dans chacun de ses noeuds")
+        g[lettres(texte[pk]), "mots"].add(r["nature"])
+    controle(all(len(v) == 1 for c, v in g.items() if type(c) is str), titre + " : un meme texte a la meme nature et le meme doute dans chacun de ses noeuds")
+    controle(all(len(v) == 1 for c, v in g.items() if type(c) is tuple), titre + " : les memes mots, a la ponctuation pres, ont la meme nature")
 
 print("\nliste arbitree :", ", ".join("%s=%d" % (n, sum(r["nature"] == n for r in brut)) for n in NATURES))
 for titre, L in (("lecture 1", L1), ("lecture 2", L2)):
@@ -113,6 +120,10 @@ if len(sys.argv) == 3:
             X[r["PK"]][l] = leg[c]
             X[r["PK"]]["r"] = r
     controle(set(X) == set(ARB), "memes 1400 exemples des deux cotes")
+    for l in ("fr", "en"):    # les reponses sont jointes par position : un vecteur decale changerait ces comptes
+        vus = {f: (sum(d[l] != RIEN for d in D), sum(d[l] == f for d in D)) for f in fam for D in [[d for d in X.values() if d["r"]["Family"] == f]]}
+        dits = {f: (v["detection_recall"]["k"], v["family_accuracy"]["k"]) for f, v in rep["taxonomy"][l]["families"].items()}
+        controle(vus == dits, "%s : signales et bonnes familles, famille par famille, comme dans le rapport" % l)
     lu = {pk: X[pk]["r"]["example_fr"].strip() for pk in X}
     ecart = [pk for pk in X if lettres(lu[pk]) != lettres(texte[pk])]
     controle(not ecart, "texte francais lu par le modele = texte classe, a la typographie pres (%d differents au caractere, %d aux mots)" % (

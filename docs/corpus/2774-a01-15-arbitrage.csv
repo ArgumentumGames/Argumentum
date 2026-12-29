@@ -335,7 +335,7 @@ PK,nature,doute,origine,regle
 336,manoeuvre,non,lecture-1,
 337,manoeuvre,non,lecture-1,
 338,manoeuvre,non,lecture-1,
-339,argument,oui,relecture,R
+339,manoeuvre,oui,relecture,A
 340,argument,non,lecture-1,
 341,manoeuvre,non,accord,
 342,manoeuvre,non,lecture-1,
@@ -766,7 +766,7 @@ PK,nature,doute,origine,regle
 769,argument,oui,accord,
 770,argument,non,lecture-1,
 771,argument,oui,lecture-1,
-772,argument,oui,relecture,R
+772,manoeuvre,oui,relecture,A
 773,argument,non,lecture-1,
 774,argument,non,lecture-1,
 775,argument,non,lecture-1,
@@ -1322,7 +1322,7 @@ PK,nature,doute,origine,regle
 1328,argument,oui,relecture,R
 1329,manoeuvre,oui,accord,
 1330,manoeuvre,oui,accord,
-1331,argument,oui,relecture,R
+1331,manoeuvre,oui,relecture,A
 1332,constat,non,arbitrage,G
 1333,manoeuvre,non,accord,
 1334,manoeuvre,non,lecture-1,
