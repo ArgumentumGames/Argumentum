@@ -29,6 +29,8 @@ RÈGLES.
   - Chaque mutant est une copie du jumeau dans laquelle UN fragment exact — compté UNE fois
     dans la source à l'étape où on le cherche, sinon « NON APPLIQUÉ » — est remplacé ; le banc
     est rejoué tel quel, son `TOOL` pointé sur la copie, écrite dans un répertoire temporaire.
+    La source du jumeau est ramenée à LF avant la recherche : un checkout en CRLF ne change
+    ni ce que compte la batterie, ni son code de sortie.
   - Un mutant est TUÉ par un fait : le banc rend un code non nul ET nomme un contrôle en
     échec. Le tueur est le PREMIER contrôle en échec, lu sur la sortie — jamais prédit.
   - Un plantage n'est PAS une mise à mort : une exception qui sort du banc, ou l'échec par
@@ -152,7 +154,10 @@ def main(argv):
         print("NON APPLIQUÉ : le banc n'est pas vert sur le jumeau sain — aucun mutant joué")
         return 2
 
-    source = tool_path.read_bytes().decode("utf-8")
+    # Un checkout Windows peut être en CRLF (`core.autocrlf=true`) ; les fragments multilignes
+    # (M3, M4, M11) sont écrits en LF. Sans ce retrait, ils sont comptés 0 fois et la batterie
+    # sort en 2 sur ce checkout (lu sur #2796 par web2, reproduit ici sur un checkout CRLF).
+    source = tool_path.read_bytes().decode("utf-8").replace("\r\n", "\n")
     tues = joues = 0
     non_appliques = plantes = 0
     with tempfile.TemporaryDirectory(prefix="mutants-2652-") as tmp:
