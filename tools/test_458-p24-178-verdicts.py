@@ -86,6 +86,17 @@ RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 # la branche du grain P24-179 (#2472 : les quatre bancs de la boutique sont joues en CI), 72 suivis,
 # 65 joues, 7 exemptes : les exemptions de W2-100, W2-104, W2-108 et W2-109 tombent -- la garde les
 # avait nommees perimees (un workflow les joue desormais).
+# Mesure du 2026-12-29 (P24-199), sur la branche qui publie le contrat des mnemoniques :
+# 72 suivis, 62 joues, 10 exemptes -- le contrat `tools/test_mnemonics_to_latin.py` est
+# devenu joue par un workflow, son exemption a donc ete retiree (la garde l'avait nomme
+# comme perimee avant qu'on la retire).
+# Mesure du 2026-12-29, sur l'arbre fusionne (master `128fa0a0` + P24-199) : 72 suivis,
+# 66 joues, 6 exemptes -- aux 61 joues de `0a24a16b` s'ajoutent les quatre bancs de la
+# boutique (P24-179) et le contrat des mnemoniques (P24-199) ; 11 - 5 exemptions restent.
+# Mesure du 2026-12-29, sur le second arbre fusionne (master `5d6c0cc7` + P24-199) : 74 suivis,
+# 67 joues, 7 exemptes -- deux bancs `test_*.py` de plus depuis `128fa0a0` : celui des guillemets
+# (#2778) est joue par un workflow, celui des types de W2-70 (#2767) reste exempt ; la garde y
+# joue 38 controles (trois de plus : le plancher et le plafond de sauts de chaque bloc).
 # Aucun d'eux ne donne une raison de son absence, ni dans son en-tete ni dans une fiche : ils
 # n'ont pas ete branchees a leur livraison, et les brancher est un autre grain (ai-01,
 # relecture du 28/12). Cette garde n'invente pas la raison ; elle nomme le banc et ce qui se
@@ -112,10 +123,6 @@ EXEMPTIONS = {
         "contrat hors ligne (unittest) du service de journal de SendMail.cs (W2-99, #2642)",
     "tools/test_986-virtues-cadrage-recount.py":
         "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
-    "tools/test_mnemonics_to_latin.py":
-        "contrat (unittest) de tools/mnemonics_to_latin.py (#654) ; ROUGE sur l'arbre du "
-        "2026-12-28 : 29 cas, 1 echec (test_plan_is_52_cells_0_ambiguous, `plan size drifted: "
-        "0 (was 52)`)",
     "tools/test_validate_taxonomy_annotations.py":
         "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
 }

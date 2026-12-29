@@ -17,9 +17,17 @@ What it pins (the contract #654 Option B depends on):
      expected plan and correctly classifies kept-Latin vs transliterated.
   5. apply_plan — modifies ONLY title_<lang> (remark_*/description_* untouched), preserves
      BOM + CRLF, and is idempotent (apply twice == apply once).
-  6. GROUNDING on the real Virtues CSV — the plan is exactly 52 title cells
-     (RU 14 / AR 16 / ZH 6 / FA 16) with 0 ambiguous, matching dispatch q9xpks. If the corpus
-     drifts, this test surfaces it before a worker re-runs the script.
+  6. GROUNDING on the real Virtues CSV — after the Option B conversion (#2328), the plan is
+     EMPTY (0 titles, 0 remarks, 0 ambiguous) and all 76 target cells (19 mnemonic pks x 4
+     languages) already carry the Latin mnemonic. If the corpus drifts, this test surfaces it
+     before a worker re-runs the script.
+  7. GROUNDING on the remark cells — what a remark must carry: the cells whose FR source
+     names the mnemonic (16, derived — not a written-down number) must carry it in Latin,
+     the 2 named mirror anomalies are change-detectors, and no other remark cell OF THAT
+     PERIMETER may carry one. An inverse control proves the pinning has teeth (a lost token is
+     detected, in both mutation modes).
+     THE PERIMETER: the 19 pks of MNEMONIC_PKS x the 4 languages of LANGS. Outside it nothing
+     is read -- see the comment above ANOMALIES_MIROIR.
 
 Exit code: 0 = all pass. The grounding test is skipped if the real CSV is absent (e.g. running
 in a checkout without Cards/).
@@ -322,19 +330,55 @@ class TestApplyPlan(unittest.TestCase):
 @unittest.skipUnless(os.path.exists(REAL_CSV),
                      "real Virtues CSV not present (run from a full checkout)")
 class TestGroundingRealCSV(unittest.TestCase):
-    """The corpus contract: on master d90ce613 the plan is exactly 52 cells (RU 14 / AR 16 /
-    ZH 6 / FA 16) with 0 ambiguous. If this drifts, the corpus changed under us — investigate
-    BEFORE re-running --apply (the dispatch count is stale)."""
+    """The corpus contract, AFTER the Option B conversion.
 
-    def test_plan_is_52_cells_0_ambiguous(self):
+    #2328 (`30f33429`, 21/11/2026) applied the conversion of #654 to the corpus: 66 cells
+    (52 titles + 14 remarks). The plan that produced it was pinned in this test BEFORE the
+    conversion landed, and was never re-pinned afterwards -- and no workflow played the test,
+    so the drift stayed silent for five weeks.
+
+    What is pinned now, measured on the corpus of 29/12/2026:
+      - the plan is EMPTY (0 titles, 0 remarks) and no cell is ambiguous: there is nothing
+        left to convert. A plan that becomes non-empty means a transliteration reappeared;
+      - all 76 target cells (19 mnemonic pks x 4 languages) already carry the Latin mnemonic
+        of their FR counterpart: the conversion is COMPLETE. A cell that loses it means the
+        corpus regressed under us.
+
+    Both directions are pinned on purpose: "the plan is empty" alone would also be satisfied
+    by a corpus that had lost its mnemonics.
+    """
+
+    def _rows(self):
         with open(REAL_CSV, encoding="utf-8-sig", newline="") as f:
-            rows = list(csv.DictReader(f))
-        plan, ambig = M.build_conversion_plan(rows)
+            return list(csv.DictReader(f))
+
+    def test_plan_is_empty_after_the_option_b_conversion(self):
+        plan, ambig = M.build_conversion_plan(self._rows())
         by_lang = {lang: sum(1 for e in plan if e["lang"] == lang) for lang in M.LANGS}
-        self.assertEqual(len(plan), 52, f"plan size drifted: {len(plan)} (was 52)")
-        self.assertEqual(by_lang, {"ru": 14, "ar": 16, "zh": 6, "fa": 16},
+        self.assertEqual(len(plan), 0, f"plan not empty: {len(plan)} cell(s) left to convert")
+        self.assertEqual(by_lang, {"ru": 0, "ar": 0, "zh": 0, "fa": 0},
                          f"per-lang drift: {by_lang}")
         self.assertEqual(ambig, [], f"ambiguous cells appeared: {ambig}")
+
+    def test_remark_plan_is_empty_too(self):
+        # The opt-in scope of the script (the remarks) was converted by the same PR (#2328):
+        # nothing is left to convert there either.
+        plan, ambig = M.build_conversion_plan(self._rows(), fields=("remark",))
+        self.assertEqual(len(plan), 0, f"remark plan not empty: {len(plan)} cell(s) left")
+        self.assertEqual(ambig, [], f"ambiguous remark cells appeared: {ambig}")
+
+    def test_all_76_target_cells_carry_the_latin_mnemonic(self):
+        rows = {int(r["pk"]): r for r in self._rows()}
+        missing = []
+        for pk in M.MNEMONIC_PKS:
+            row = rows[pk]
+            mnemonic = M.extract_mnemonic_latin(row.get("title_fr", ""))
+            for lang in M.LANGS:
+                cell = row.get(f"title_{lang}", "")
+                if not mnemonic or mnemonic not in cell:
+                    missing.append((pk, lang, mnemonic, cell))
+        self.assertEqual(missing, [],
+                         f"the Latin mnemonic is missing from {len(missing)} cell(s): {missing}")
 
     def test_all_19_mnemonic_pks_present_in_corpus(self):
         with open(REAL_CSV, encoding="utf-8-sig", newline="") as f:
@@ -343,6 +387,193 @@ class TestGroundingRealCSV(unittest.TestCase):
             self.assertIn(pk, rows, f"mnemonic pk {pk} missing from corpus")
             self.assertIsNotNone(M.extract_mnemonic_latin(rows[pk]["title_fr"]),
                                  f"pk {pk} title_fr lost its mnemonic")
+
+
+# ─── 6b. GROUNDING on the remark cells (what a remark must carry) ─────────────
+
+# THE RULE (R1). The canonical source of a remark is `remark_fr` — that is what the tool
+# itself already does: in build_conversion_plan, the mnemonic of the "remark" field is
+# read from remark_fr, so a remark whose FR source names no mnemonic is out of the
+# conversion's scope. From that, the rule: a remark names the Latin mnemonic IF AND ONLY
+# IF its FR source names it — and when it names it, it names it in Latin (option B of
+# #654, "Latin tokens kept").
+#
+# THE PERIMETER. The rule is written for every remark; it is PINNED on the perimeter the tool
+# converts only: the 19 pks of M.MNEMONIC_PKS x the 4 languages of M.LANGS (76 remark cells).
+# The three helpers below skip every other pk and walk only these four languages. Outside that
+# perimeter, MEASURED on the corpus of 29/12/2026: 46 remark cells carry a Latin mnemonic, the
+# bench reads 18 of them and 28 not (22 in another language, 6 on another pk). Eight cells
+# OUTSIDE the perimeter break the rule: 6 of those 28 -- remark_pt / remark_es of pk 107 name
+# Celarent, remark_en / remark_pt / remark_es of pk 109 name Ferio, remark_es of pk 126 names
+# Ferison (the mnemonic of another pk), all although their remark_fr names none -- and 2 that
+# carry no Latin token, so are not among the 28: remark_ru / remark_fa of pk 115 ("Syllogisme
+# de 3e figure", a figure-row) carry a transliteration although its remark_fr names Darapti
+# and its 5 other remark cells carry it in Latin. With the 2 mirror anomalies, 10 cells on
+# 4 pks break the rule. They are NAMED, not decided: converting them is a card content
+# change, a maintainer decision (sheet
+# docs/quality/654-p24-199-jetons-latlins-mnemoniques-2026-12-29.md, section 6).
+#
+# MEASURED on the corpus of 29/12/2026:
+#   - 4 pks (116/117/118/119) have a remark_fr that names the mnemonic -> 16 cells must
+#     carry it. That set is DERIVED from remark_fr, not written down: 16 is a consequence
+#     of the corpus, not a number anybody decided.
+#   - 2 cells (remark_ru pk=107 and pk=109) name a mnemonic although their remark_fr
+#     names none: the RU remark restates the title ("Силлогизм Celarent — …"). They are
+#     MIRROR ANOMALIES, named here. What they should carry is NOT decided — deciding it
+#     would change the content of a card, which is off-limits without a maintainer
+#     decision. They are pinned as CHANGE DETECTORS: if they stop carrying the token, or
+#     carry a transliteration, a human is warned. The pin does not claim the token
+#     belongs there. The pt / es / en remarks of the same two pks name that mnemonic
+#     too, outside the perimeter (5 cells, named in the paragraph above).
+#
+# THE LIMIT, stated: a remark that named a mnemonic in TRANSLITERATION, outside the
+# pinned cells, would not be seen — the tool has no transliteration table, and the remark
+# field is prose (the tool's own remark path is ambiguous by design). The corpus holds one:
+# the RU remark of pk 126 opens on the Cyrillic transliteration of Ferison -- a wrong name, the
+# mnemonic of another pk, where the title of the card names Fresison. What is caught is a
+# new LATIN token anywhere IN THE PERIMETER, and any loss on the pinned cells. Two limits,
+# measured (mutations on the real CSV, each undone by copy): a remark outside the perimeter
+# moves nothing (0 red); and the derived set is pinned by its SIZE (16), not by its members
+# -- a swap at constant size (one pk leaves remark_fr, another enters) stays green (0 red).
+
+ANOMALIES_MIROIR = (
+    # (pk, lang): the remark names a mnemonic although remark_fr names none.
+    (107, "ru"),
+    (109, "ru"),
+)
+
+
+def _pk_of(row):
+    try:
+        return int(row["pk"])
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
+def remark_cells_naming_a_mnemonic(rows):
+    """The (pk, lang) of every remark cell that names a Latin mnemonic."""
+    out = set()
+    for r in rows:
+        pk = _pk_of(r)
+        if pk is None or pk not in M.MNEMONIC_PKS:
+            continue
+        for lang in M.LANGS:
+            if M.has_latin_mnemonic(r.get("remark_%s" % lang, "")):
+                out.add((pk, lang))
+    return out
+
+
+def remark_cells_from_the_fr_source(rows):
+    """The (pk, lang) the remark field must cover (R1): the pks whose remark_fr names a
+    mnemonic, for every language in scope. Derived, never written down."""
+    out = set()
+    for r in rows:
+        pk = _pk_of(r)
+        if pk is None or pk not in M.MNEMONIC_PKS:
+            continue
+        if M.extract_mnemonic_latin(r.get("remark_fr", "")) is None:
+            continue
+        for lang in M.LANGS:
+            out.add((pk, lang))
+    return out
+
+
+def remark_cells_missing_their_token(rows, cells):
+    """(pk, lang, mnemonic, cell) for every pinned cell that does NOT carry the Latin
+    mnemonic of its pk. The mnemonic is read from title_fr ("Syllogisme <M>" for the 19
+    pks): remark_fr names it for 4 pks only, so it cannot be the source here."""
+    by_pk = {}
+    for r in rows:
+        pk = _pk_of(r)
+        if pk is not None:
+            by_pk[pk] = r
+    missing = []
+    for pk, lang in sorted(cells):
+        row = by_pk.get(pk)
+        if row is None:
+            missing.append((pk, lang, None, "<pk absent>"))
+            continue
+        mnemonic = M.extract_mnemonic_latin(row.get("title_fr", ""))
+        cell = row.get("remark_%s" % lang, "")
+        if not mnemonic or mnemonic not in cell:
+            missing.append((pk, lang, mnemonic, cell))
+    return missing
+
+
+@unittest.skipUnless(os.path.exists(REAL_CSV),
+                     "real Virtues CSV not present (run from a full checkout)")
+class TestRemarkCells(unittest.TestCase):
+    """What a remark must carry (R1) — and the teeth of that pinning.
+
+    The corpus of 29/12/2026 is the reference: 16 cells must carry the Latin mnemonic
+    (the pks whose remark_fr names it), 2 named mirror anomalies carry one although their
+    FR source names none, and no other remark cell OF THE PERIMETER (19 mnemonic pks x 4
+    languages) carries one. Outside the perimeter nothing is read (comment above
+    ANOMALIES_MIROIR).
+    """
+
+    def _rows(self):
+        with open(REAL_CSV, encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+
+    def test_the_cells_from_the_fr_source_carry_their_latin_mnemonic(self):
+        # R1, forward: every cell whose FR source names the mnemonic must carry it.
+        rows = self._rows()
+        cells = remark_cells_from_the_fr_source(rows)
+        self.assertEqual(len(cells), 16,
+                         "the set derived from remark_fr moved: %d cells" % len(cells))
+        missing = remark_cells_missing_their_token(rows, cells)
+        self.assertEqual(missing, [],
+                         "%d remark cell(s) lost their Latin mnemonic: %s"
+                         % (len(missing), missing))
+
+    def test_the_two_named_mirror_anomalies_still_carry_their_latin_mnemonic(self):
+        # Change detector: the two anomalies are pinned as they are today, so that a
+        # loss (or a transliteration) is seen. It does not decide what they should carry.
+        rows = self._rows()
+        missing = remark_cells_missing_their_token(rows, ANOMALIES_MIROIR)
+        self.assertEqual(missing, [],
+                         "%d named mirror anomal(y/ies) moved: %s" % (len(missing), missing))
+
+    def test_no_other_remark_cell_carries_a_latin_mnemonic(self):
+        # Exhaustiveness, inside the perimeter: the cells carrying a Latin mnemonic are
+        # exactly the derived ones plus the named anomalies. A new one is a change nobody decided.
+        rows = self._rows()
+        expected = remark_cells_from_the_fr_source(rows) | set(ANOMALIES_MIROIR)
+        observed = remark_cells_naming_a_mnemonic(rows)
+        self.assertEqual(observed - expected, set(),
+                         "remark cell(s) carry a Latin mnemonic and are not pinned: %s"
+                         % sorted(observed - expected))
+        self.assertEqual(expected - observed, set(),
+                         "pinned remark cell(s) do not carry a Latin mnemonic any more: %s"
+                         % sorted(expected - observed))
+
+    def test_the_pinning_detects_the_loss_of_a_token(self):
+        # INVERSE CONTROL: the checks above must go red when a token is lost — the
+        # pinning must not be a tautology. Two modes (the token is deleted, the token
+        # is replaced by a transliteration), same helper, same corpus, same host.
+        rows = self._rows()
+        cells = sorted(remark_cells_from_the_fr_source(rows) | set(ANOMALIES_MIROIR))
+        self.assertEqual(len(cells), 18)
+        for pk, lang in cells:
+            for mode in ("supprimer", "transliterer"):
+                mutated = []
+                for r in rows:
+                    r2 = dict(r)
+                    if _pk_of(r) == pk:
+                        mnemonic = M.extract_mnemonic_latin(r2.get("title_fr", ""))
+                        cell = r2.get("remark_%s" % lang, "")
+                        r2["remark_%s" % lang] = (
+                            cell.replace(mnemonic, "", 1) if mode == "supprimer"
+                            else cell.replace(mnemonic, "XXXX", 1))
+                    mutated.append(r2)
+                missing = remark_cells_missing_their_token(mutated, cells)
+                self.assertTrue(missing,
+                                "pk=%s %s (%s) : la perte du jeton n'est pas vue"
+                                % (pk, lang, mode))
+                self.assertEqual(missing[0][:2], (pk, lang),
+                                 "pk=%s %s (%s) : la perte est vue sur une autre cellule"
+                                 % (pk, lang, mode))
 
 
 if __name__ == "__main__":
