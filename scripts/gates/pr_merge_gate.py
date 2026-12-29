@@ -735,6 +735,21 @@ def _ts(value):
         return None
 
 
+def _as_read_at(value):
+    """Instant de lecture déclaré par le merger (--read-at) : datetime avec fuseau, ou None.
+
+    Une valeur illisible ou sans fuseau est AVEUGLE (Blind) : comparer une heure
+    naïve à des dates GitHub (UTC) lèverait une TypeError, et une valeur mal lue ne
+    doit jamais rendre PASS (P24-177).
+    """
+    if value is None or value == "":
+        return None
+    dt = value if isinstance(value, datetime) else _ts(value)
+    if dt is None or dt.tzinfo is None:
+        raise Blind("--read-at attend une date ISO 8601 avec fuseau (Z ou +00:00), lu : %r" % (value,))
+    return dt
+
+
 def _signature_lines(body):
     """Body lines with trailing blank and attribution lines removed."""
     lines = (body or "").replace("\r\n", "\n").split("\n")
@@ -1384,6 +1399,56 @@ def r14_stack(s, o, c):
             "supprimer la branche" % (numbers, head_ref, numbers))], ""
 
 
+def r15_reading(s, o, c):
+    """Heure de lecture : un avis ou un commentaire plus récent que l'instant déclaré
+    par le merger retient la fusion, sauf s'il est signé de la lane du merger.
+
+    P24-177 : la porte reçoit `--read-at` (instant où le merger déclare avoir lu
+    avis, commentaires et fils). Tout élément daté APRÈS cet instant et non signé
+    `*<lane du merger>*` retient la fusion : le remède est de relire et de relancer
+    avec une heure plus récente, jamais un acquittement.
+
+    Sans `--read-at`, la règle est INACTIVE et le dit (INFO) : le point aveugle
+    reste visible, il ne devient pas un PASS muet.
+
+    Les dates sont celles de GitHub (`submitted_at` pour une revue, `created_at`
+    pour un commentaire). Une date illisible ne peut pas être dite antérieure à la
+    lecture : elle retient, et le dit.
+    """
+    read_at = o["read_at"]
+    items = [("revue", r, r.get("submitted_at")) for r in s["reviews"]]
+    items += [("commentaire", m, m.get("created_at")) for m in s["issue_comments"]]
+    items += [("commentaire inline %s" % m.get("path"), m, m.get("created_at"))
+              for m in s["inline_comments"]]
+    if read_at is None:
+        return [("INFO", "aucune heure de lecture déclarée (--read-at absent) : règle inactive -- un avis ou un "
+                        "commentaire postérieur à la lecture ne serait pas vu")], ""
+    own, newer = [], []
+    for kind, item, when in items:
+        login = (item.get("user") or {}).get("login") or "?"
+        dt = _ts(when)
+        if dt is None:
+            newer.append("%s de %s (date illisible)" % (kind, login))
+            continue
+        if dt <= read_at:
+            continue
+        sig = lane_signature(item.get("body"))
+        if sig == o["merger_lane"]:
+            own.append("%s de %s (%s) signé *%s*" % (kind, login, _short(when), sig))
+            continue
+        newer.append("%s de %s (%s)%s" % (
+            kind, login, _short(when),
+            " signé *%s*, pas *%s*" % (sig, o["merger_lane"]) if sig else " sans signature de lane"))
+    reasons = [("HOLD", "%s -- postérieur à la lecture déclarée (%s) : relire, puis relancer avec une heure "
+                     "de lecture plus récente" % (text, _short(read_at.isoformat())))
+               for text in newer]
+    note = (" ; postérieur(s) mais signé(s) de la lane du merger : %s" % _cap(own, 3)) if own else ""
+    if reasons:
+        return reasons, ""
+    return [], ("aucun avis ni commentaire postérieur à la lecture déclarée (%s) hors signature de la lane du "
+                "merger%s" % (_short(read_at.isoformat()), note))
+
+
 RULES = (
     ("R1", "état", r1_state), ("R2", "tête épinglée", r2_head), ("R3", "état de fusion", r3_mergeable),
     ("R4", "CI", r4_ci), ("R5", "revues", r5_reviews), ("R6", "fils inline", r6_threads),
@@ -1391,6 +1456,7 @@ RULES = (
     ("R9", "mots de fermeture", r9_closing), ("R10", "hygiène du diff", r10_diff),
     ("R11", "chemins protégés", r11_paths), ("R12", "CSV de taxonomie", r12_csv),
     ("R13", "index de record", r13_index), ("R14", "piles", r14_stack),
+    ("R15", "lecture du merger", r15_reading),
 )
 
 
@@ -1401,7 +1467,8 @@ def normalize_options(options=None):
             "require_counter_review": bool(o.get("require_counter_review")),
             "ack_closes": frozenset(int(n) for n in (o.get("ack_closes") or ())),
             "ack_paths": tuple(o.get("ack_paths") or ()),
-            "ack_read": frozenset(o.get("ack_read") or ())}
+            "ack_read": frozenset(o.get("ack_read") or ()),
+            "read_at": _as_read_at(o.get("read_at"))}
 
 
 def _validate(s):
@@ -1508,6 +1575,9 @@ NOT_ESTABLISHED = (
     "le job `agent-docs-contracts`) et n'atteint pas une PR dont l'arbre fusionné n'est pas "
     "calculable (conflit, base non rafraîchissable depuis origin, tête absente) -- code 1, jamais "
     "un verdict.",
+    "R15 compare des dates à l'instant que le merger DÉCLARE (--read-at) : il ne vérifie pas que "
+    "la lecture a eu lieu, et la signature d'une lane reste déclarative (R7) ; sans --read-at la "
+    "règle est inactive, et le dit.",
 )
 
 
@@ -1588,6 +1658,10 @@ def build_parser():
     p.add_argument("--ack-read", default="", metavar="R5[,R10]",
                    help="lever les HOLD heuristiques de R5 (prose) et R10 (motifs) après lecture ; "
                         "ne lève aucun BLOCK ni le scan aveugle")
+    p.add_argument("--read-at", default=None, metavar="ISO8601",
+                   help="instant où le merger déclare avoir lu avis, commentaires et fils (ISO 8601 avec "
+                        "fuseau) : tout avis ou commentaire plus récent, non signé de --merger-lane, retient "
+                        "la fusion ; absent, la règle est inactive et le dit")
     p.add_argument("--snapshot-out", metavar="FILE", help="écrire l'instantané collecté (JSON)")
     p.add_argument("--from-snapshot", metavar="FILE", help="rejouer un instantané, sans réseau")
     p.add_argument("--json", action="store_true", help="sortie JSON")
@@ -1605,7 +1679,7 @@ def _options_from_args(args):
         raise Blind("--ack-read n'accepte que %s" % " et ".join(ACKABLE_READ))
     return {"expect_head": args.expect_head, "merger_lane": args.merger_lane,
             "require_counter_review": args.require_counter_review, "ack_closes": closes,
-            "ack_paths": args.ack_path, "ack_read": reads}
+            "ack_paths": args.ack_path, "ack_read": reads, "read_at": args.read_at}
 
 
 def _write_json(path, data):
@@ -2826,6 +2900,34 @@ def self_test(out):
           rc == 0 and "R14  OK" in text)
     blind("instantané sans la lecture des piles", lambda s: s.pop("stacked_prs"))
 
+    # --- R15 : l'heure de lecture déclarée par le merger (P24-177)
+    _READ_AT = "2026-01-01T20:00:00Z"
+
+    def inline_after(s):
+        s["inline_comments"].append({"id": 1, "path": "tools/sample.py",
+                                     "created_at": "2026-01-01T21:00:00Z", "body": "A revoir.",
+                                     "user": {"login": "owner", "type": "User"}})
+        s["pr"]["review_comments"] = len(s["inline_comments"])
+
+    case("commentaire postérieur à la lecture, sans signature", "R15", "HOLD",
+         lambda s: _fx_comment(s, "Relu, RAS.", "2026-01-01T21:00:00Z"), {"read_at": _READ_AT})
+    case("commentaire postérieur signé d'une AUTRE lane", "R15", "HOLD",
+         lambda s: _fx_comment(s, "Relu, RAS.\n\n*web2*", "2026-01-01T21:00:00Z"), {"read_at": _READ_AT})
+    case("revue postérieure à la lecture, non signée du merger", "R15", "HOLD",
+         lambda s: s["reviews"].append(_fx_review("COMMENTED", "2026-01-01T21:00:00Z", "Relu.", login="autre")),
+         {"read_at": _READ_AT})
+    case("commentaire inline postérieur à la lecture", "R15", "HOLD", inline_after, {"read_at": _READ_AT})
+    case("commentaire postérieur à date illisible", "R15", "HOLD",
+         lambda s: _fx_comment(s, "Relu, RAS.", None), {"read_at": _READ_AT})
+    control("commentaire antérieur à la lecture", lambda s: _fx_comment(s, "Relu, RAS.\n\n*web2*", _FX_BEFORE),
+            {"read_at": _READ_AT}, "R15", "OK")
+    control("commentaire postérieur signé de la lane du merger",
+            lambda s: _fx_comment(s, "Relu, RAS.\n\n*ai-01*", "2026-01-01T21:00:00Z"),
+            {"read_at": _READ_AT}, "R15", "OK")
+    control("revue de base antérieure à la lecture", nop, {"read_at": _READ_AT}, "R15", "OK")
+    control("aucune heure de lecture : la règle est inactive et le dit", nop, None, "R15", "INFO")
+    control("heure de lecture postérieure à tout", nop, {"read_at": "2026-01-02T00:00:00Z"}, "R15", "OK")
+
     # --- blind snapshots: never a verdict
     blind("instantané sans liste de fichiers", lambda s: s.pop("files"))
     blind("fichiers lus != annoncés", lambda s: s["pr"].update(changed_files=7))
@@ -2921,6 +3023,19 @@ def self_test(out):
     check("instantané illisible -> code 1", rc == 1 and "AVEUGLE" in text)
     rc, text = run_main(["4242", "--ack-read", "R4"], _fx_runner(base))
     check("--ack-read hors R5/R10 -> code 1", rc == 1)
+    rc, text = run_main(["4242", "--read-at", "hier"], _fx_runner(base))
+    check("--read-at illisible -> code 1, aucun verdict", rc == 1 and "AVEUGLE" in text and "VERDICT" not in text)
+    rc, text = run_main(["4242", "--read-at", "2026-01-01T20:00:00"], _fx_runner(base))
+    check("--read-at sans fuseau -> code 1, la cause est nommée",
+          rc == 1 and "VERDICT" not in text and "--read-at" in text and "erreur interne" not in text)
+    rc, text = run_main(["4242", "--read-at", "2026-01-01T20:00:00Z"], _fx_runner(base))
+    check("--read-at postérieur à la revue de base -> PASS, R15 vu dans la sortie",
+          rc == 0 and "R15  OK" in text)
+    late = copy.deepcopy(base)
+    _fx_comment(late, "Relu, RAS.\n\n*web2*", "2026-01-01T21:00:00Z")
+    rc, text = run_main(["4242", "--read-at", "2026-01-01T20:00:00Z"], _fx_runner(late))
+    check("--read-at : un commentaire postérieur non signé du merger -> HOLD, code 3, aucune commande",
+          rc == 3 and "R15  HOLD" in text and "gh pr merge" not in text)
     rc, text = run_main(["4242", "--ack-closes", "douze"], _fx_runner(base))
     check("--ack-closes non numérique -> code 1, argument nommé", rc == 1 and "--ack-closes attend" in text)
     fd, replay_path = tempfile.mkstemp(suffix=".json", prefix="pr-merge-gate-selftest-")

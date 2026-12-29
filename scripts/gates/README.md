@@ -41,6 +41,7 @@ Verdict = worst level. BLOCK > HOLD > INFO.
 | R12 | taxonomy CSV | another open PR touches the taxonomy CSV | (any CSV under `Cards/`: INFO, re-parse reminder) |
 | R13 | docs index of record | | `tools/test_docs-index-contract.py` returns **red** when replayed on the PR's **merged tree** (`git merge-tree` → `commit-tree` → a detached worktree → `python -B … DocsIndexContract`). The message quotes the contract's own `AssertionError`, never a re-read of it. A replay that cannot see (no local repo or no `origin`, an `origin` that names another repository, base that cannot be refreshed, head missing, merge conflict, contract absent from the tree, unrecognised output) is **blind**: exit 1, never a PASS. A replay worktree that could not be removed is **named** (path + removal command) in the R13 line — the verdict stays the contract's |
 | R14 | stacked pull requests | | an **open** pull request takes the judged PR's head branch as its base, in the same repository — merging with the branch deletion closes it (see below) |
+| R15 | reading instant | | a review, an issue comment or an inline comment dated **after** the instant the merger declares (`--read-at`) and not signed by the merger's lane (`*<lane>*`) — see below |
 
 Required CI contexts are read live from the branch ruleset; if that read fails
 the gate falls back to a named list and **says so** in its output.
@@ -238,6 +239,39 @@ gate that cannot read the open pull requests cannot say a word about the
 stacks, so it renders no verdict at all (exit 1), like every other unreadable
 source.
 
+### R15 sees what arrived after the reading
+
+A merge is decided on a reading. The gate cannot check that a reading happened,
+but it can check that **nothing new arrived after it**: the merger declares the
+instant it read the reviews, the comments and the threads, and every item dated
+after that instant must have been read again.
+
+```bash
+python scripts/gates/pr_merge_gate.py 1234 --expect-head <sha> --read-at 2026-12-29T14:03:00Z
+```
+
+`--read-at` takes an ISO 8601 instant **with a timezone** (`Z` or `+00:00`). A
+value that cannot be read, or that carries no timezone, is a **blind** argument:
+exit `1`, never a verdict — a naive datetime compared with GitHub's UTC dates
+raises a `TypeError`, and a misread instant must never yield a PASS.
+
+R15 then reads the three dated surfaces: the reviews (`submitted_at`), the issue
+comments and the inline comments (`created_at`). Every item **after** the
+declared instant that is **not** signed by the merger's lane holds the merge,
+and the hold names the kind, the author, the date and the declared instant.
+
+An item signed by the merger's own lane (`*ai-01*` for the default merger) does
+not hold: the merger knows what it wrote. An item whose date cannot be read
+holds too — it cannot be said to be older than the reading.
+
+**Without `--read-at`, R15 is inactive and says so** (INFO): the blind spot
+stays visible instead of becoming a silent PASS. R2 behaves the same way when
+the head is not pinned.
+
+R15 has **no acknowledgement**. `--ack-read` lifts the heuristic HOLDs of R5 and
+R10, where a fixed pattern matches. Here the remedy is not a flag but a fact:
+read what arrived, then re-run with a later `--read-at`.
+
 ### The M6 guard: a file only the second trigger can see
 
 The collector has a **fallback**: when the API refuses the unified diff
@@ -279,6 +313,9 @@ trigger the crosscheck.
 An acknowledgement states that a human or agent **read** the thing. The gate
 cannot check that.
 
+`--read-at` is not an acknowledgement: it is a **fact** the gate compares dates
+with (R15). It lifts nothing — it *adds* a hold for whatever arrived after it.
+
 `--ack-path` is matched **case-exact**, unlike the protection it lifts: the
 acknowledgement has to name the path as the pull request writes it, so
 `--ack-path '**/web.config'` does not lift a hold on `Web.config`.
@@ -299,6 +336,10 @@ acknowledgement has to name the path as the pull request writes it, so
   committer date, an approximation; and its declaration is matched by keyword,
   not read) and R10 (patterns) are heuristics. Their silence is not proof. R8
   establishes that a counter-review **exists**, not what it says.
+- R15 compares dates with the instant the merger **declares** (`--read-at`). It
+  does not check that the reading happened, and a lane signature stays
+  declarative (R7): the gate sees that something arrived and that it is not
+  signed by the merger's lane — not that it was actually read.
 
 ## Size limits
 
