@@ -16,6 +16,15 @@
 # blob is already LF - this rule pins the checkout to match, on every box.
 tools/dnn_i18n/fixtures/*.xml text eol=lf
 
+# The published release manifest is a byte-exact witness: tools/test_2724-package-names.py
+# counts the 80 fingerprints it carries and pins its sha256 (measured 2026-12-29 on the
+# `manifest-v2.0.0.md` asset of the release v2.0.0: 12458 bytes, 147 LF, 0 CRLF, sha256
+# 7ef87f54...). A core.autocrlf=true checkout - the Git-for-Windows default, so the
+# windows-latest CI runners and the cluster's Windows boxes - smudges it to CRLF and the pin
+# breaks on a correct tree. `text eol=lf` pins the checkout to the blob on every box, same
+# remedy as the dnn_i18n fixture above. The blob is LF-only - the published asset is LF.
+tools/2724-manifeste-v2.0.0-publie.md text eol=lf
+
 # The 5 live dataset CSVs are byte-exact artefacts: CRLF record terminators and
 # bare LF inside quoted cells, in the same file. `-text` tells git never to
 # convert them, whatever core.autocrlf says. Without it, a `git add` on a
