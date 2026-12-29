@@ -1,0 +1,8 @@
+# P24-197 - lot de 6 (MobiusForms5, #2642) : bundle de scripts du formulaire (le chemin de succes lit le statut de la reponse, plus son corps), volets live et staging.
+# Colonnes : chemin dans le depot | sha256 servi attendu | sha256 cible | chemin servi (relatif a la racine de l'arbre servi).
+# Le sha256 servi attendu est celui mesure sur le site le 29/12/2026 ; le sha256 cible est celui des octets du bundle de la branche fix/2642-p24-197-lecture-corps-vide (il ne depend pas du commit : ce sont les octets).
+# Aucun CSS, aucun autre fichier. Pose sur feu vert nomme d'ai-01 seulement.
+DNNPlatform/Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js  ff0db10159ab3201bc653b02f641dadc8235535974dc0e0e74ac577cc3dae093  5942be067950a1abb7927e2a0811ce11849a11bb19469b2d58146f197936f76e  Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js
+DNNPlatform/Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js.map  a3725bf7961864e12663d6a400efa408c517503f17b5ede89c567b7149bbc608  b2866b2c52e372924f382abd95c13caf35403697ffbc41254baef74dc907cad3  Portals/1/2sxc/MobiusForms5/live/dist/scripts.min.js.map
+DNNPlatform/Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js  ff0db10159ab3201bc653b02f641dadc8235535974dc0e0e74ac577cc3dae093  5942be067950a1abb7927e2a0811ce11849a11bb19469b2d58146f197936f76e  Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js
+DNNPlatform/Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js.map  a3725bf7961864e12663d6a400efa408c517503f17b5ede89c567b7149bbc608  b2866b2c52e372924f382abd95c13caf35403697ffbc41254baef74dc907cad3  Portals/1/2sxc/MobiusForms5/staging/dist/scripts.min.js.map

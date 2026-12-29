@@ -95,7 +95,7 @@ Valeurs attendues, écrites avant la mesure : **1 400** (la campagne du 25/12 et
 
 - **Aucun taux d'exemples sans argument**, ni par famille ni dans l'ensemble : un seul lecteur, et son accord avec un second n'est pas mesuré.
 - **Les conventions du § 2 sont les miennes.** Un lecteur qui s'en tient à « une thèse et une raison » peut classer 985 et 1148 en `argument` ; un lecteur qui s'en tient à « un biais décrit » peut classer 1066 en `constat`. Si l'accord est faible, c'est la définition des natures qu'il faut revoir (§ 4 de l'énoncé), et le § 2 dit où commencer.
-- **Le lecteur a révisé son propre travail** : 20 natures changées, 49 doutes changés sans que la nature bouge. Sa relecture n'est pas une seconde lecture.
+- **Le lecteur a révisé son propre travail** : 20 natures changées, 49 doutes changés sans que la nature bouge (24 à la calibration, 16 à la passe mécanique, 9 sur les doublons). Sa relecture n'est pas une seconde lecture.
 - **Rien n'est dit du modèle.** Ses réponses n'ont pas été ouvertes ; les tableaux par profondeur et par carte décrivent la lecture, pas ses résultats.
 
 <details><summary>6. Refaire les mesures : script et sortie</summary>

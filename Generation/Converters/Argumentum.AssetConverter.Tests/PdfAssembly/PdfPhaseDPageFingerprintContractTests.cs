@@ -251,6 +251,44 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
                 "du document invaliderait toutes les références déjà enregistrées.");
         }
 
+        [Fact]
+        public void Inherited_Page_Properties_Change_Fingerprints_Unless_Overridden()
+        {
+            var contents = new[] { Content(0), Content(1) };
+            var first = BuildPdf(contents, inheritedMediaBoxWidth: 200);
+            var changed = BuildPdf(contents, inheritedMediaBoxWidth: 100);
+            var expected = PdfPageFingerprintIntegrity.Fingerprints(first);
+            var actual = PdfPageFingerprintIntegrity.Fingerprints(changed);
+            expected.Should().HaveCount(2);
+            PdfPageFingerprintIntegrity.Compare(expected, actual).Should().HaveCount(2,
+                "both pages inherit the changed MediaBox from their parent");
+
+            var overridden1 = PdfPageFingerprintIntegrity.Fingerprints(
+                BuildPdf(contents, inheritedMediaBoxWidth: 200, overrideFirstMediaBox: true));
+            var overridden2 = PdfPageFingerprintIntegrity.Fingerprints(
+                BuildPdf(contents, inheritedMediaBoxWidth: 100, overrideFirstMediaBox: true));
+            overridden1[0].Should().Be(overridden2[0], "the page's own value overrides its parent");
+            overridden1[1].Should().NotBe(overridden2[1]);
+            var direct = PdfPageFingerprintIntegrity.Fingerprints(BuildPdf(contents));
+            direct.Should().Equal(expected, "moving the same MediaBox to the parent does not change the page");
+        }
+
+        [Theory]
+        [InlineData("/Rotate 0", "/Rotate 90")]
+        [InlineData("/CropBox [0 0 200 300]", "/CropBox [0 0 100 300]")]
+        [InlineData("/Resources << /ProcSet [/PDF] >>", "/Resources << /ProcSet [/ImageB] >>")]
+        public void Other_Inherited_Attributes_Affect_Page_Fingerprints(string before, string after)
+        {
+            var contents = new[] { Content(0) };
+            var expected = PdfPageFingerprintIntegrity.Fingerprints(
+                BuildPdf(contents, parentExtra: before, inheritResources: true));
+            var actual = PdfPageFingerprintIntegrity.Fingerprints(
+                BuildPdf(contents, parentExtra: after, inheritResources: true));
+            expected.Should().HaveCount(1);
+            actual.Should().HaveCount(1);
+            actual[0].Should().NotBe(expected[0]);
+        }
+
         // ─────────────────────────────────────────────────────────────────────────
         // (6) Fermeture éclairée — jamais de liste partielle silencieuse.
         // ─────────────────────────────────────────────────────────────────────────
@@ -341,7 +379,11 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
             bool stripCatalogType = false,
             bool addObjStmJunk = false,
             bool permuteDictKeys = false,
-            bool respellNumbers = false)
+            bool respellNumbers = false,
+            int? inheritedMediaBoxWidth = null,
+            bool overrideFirstMediaBox = false,
+            string parentExtra = "",
+            bool inheritResources = false)
         {
             sharedImages ??= Array.Empty<(string, byte[])>();
             perPageImages ??= Array.Empty<byte[]>();
@@ -400,7 +442,8 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
             bodies[catalogObj] = stripCatalogType
                 ? $"<< /Pages {pagesObj} 0 R >>"
                 : $"<< /Type /Catalog /Pages {pagesObj} 0 R >>";
-            bodies[pagesObj] = $"<< /Type /Pages /Count {contents.Count} /Kids [ " +
+            var inheritedBox = inheritedMediaBoxWidth is int width ? $" /MediaBox [0 0 {width} 300]" : "";
+            bodies[pagesObj] = $"<< /Type /Pages /Count {contents.Count}{inheritedBox} {parentExtra} /Kids [ " +
                 string.Join(" ", kidsOrder.Select(p => $"{pageObjs[p]} 0 R")) + " ] >>";
 
             // Images partagées (un objet pour toutes les pages).
@@ -426,9 +469,12 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
                 if (imageObjs[i] > 0) resources.Append($"/Im0 {imageObjs[i]} 0 R ");
                 for (var s = 0; s < sharedImages.Count; s++) resources.Append($"{sharedImages[s].Name} {sharedObjs[s]} 0 R ");
                 resources.Append(">> >>");
+                var pageBox = inheritedMediaBoxWidth is null || (i == 0 && overrideFirstMediaBox)
+                    ? " /MediaBox [0 0 200 300]" : "";
+                var pageResources = inheritResources ? "" : $" /Resources {resources}";
                 bodies[pageObjs[i]] = permuteDictKeys
-                    ? $"<< /Contents {contentObjs[i]} 0 R /Type /Page /Resources {resources} /MediaBox [0 0 200 300] /Parent {pagesObj} 0 R >>"
-                    : $"<< /Type /Page /Parent {pagesObj} 0 R /MediaBox [0 0 200 300] /Resources {resources} /Contents {contentObjs[i]} 0 R >>";
+                    ? $"<< /Contents {contentObjs[i]} 0 R /Type /Page{pageResources}{pageBox} /Parent {pagesObj} 0 R >>"
+                    : $"<< /Type /Page /Parent {pagesObj} 0 R{pageBox}{pageResources} /Contents {contentObjs[i]} 0 R >>";
             }
 
             foreach (var (lenObj, value) in lengthValues)
