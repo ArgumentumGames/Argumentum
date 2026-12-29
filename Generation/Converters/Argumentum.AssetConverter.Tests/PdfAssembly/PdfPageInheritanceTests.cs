@@ -34,6 +34,29 @@ public class PdfPageInheritanceTests
         directOnly.Should().Equal(leafOverride, "the same effective property hashes identically");
     }
 
+    [Fact]
+    public void NullDictionaryEntriesAreEquivalentToAbsentEntries()
+    {
+        var absent = PdfPageFingerprintIntegrity.Fingerprints(Pdf("", "", ""));
+        PdfPageFingerprintIntegrity.Fingerprints(Pdf("", "", "/MediaBox null"))
+            .Should().Equal(absent, "a null dictionary entry is absent, even without an inherited value");
+        PdfPageFingerprintIntegrity.Fingerprints(Pdf("", "", "/Resources << /Test null >>"))
+            .Should().Equal(PdfPageFingerprintIntegrity.Fingerprints(Pdf("", "", "/Resources << >>")));
+        var inherited = PdfPageFingerprintIntegrity.Fingerprints(Pdf("/MediaBox [0 0 100 200]", "", ""));
+        PdfPageFingerprintIntegrity.Fingerprints(Pdf("/MediaBox [0 0 100 200]", "/MediaBox null", "/MediaBox null"))
+            .Should().Equal(inherited);
+    }
+
+    [Fact]
+    public void TrimBoxOnAncestorIsNotInherited()
+    {
+        var baseline = PdfPageFingerprintIntegrity.Fingerprints(Pdf("", "", ""));
+        PdfPageFingerprintIntegrity.Fingerprints(Pdf("/TrimBox [0 0 100 200]", "", ""))
+            .Should().Equal(baseline);
+        PdfPageFingerprintIntegrity.Fingerprints(Pdf("", "", "/TrimBox [0 0 100 200]"))
+            .Should().NotEqual(baseline, "a TrimBox explicitly on the page is part of the page");
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("/Parent null")]

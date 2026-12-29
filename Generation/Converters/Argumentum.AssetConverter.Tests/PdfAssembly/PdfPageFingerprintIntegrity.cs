@@ -688,8 +688,9 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
             return form;
         }
 
+        // ISO 32000-1 §7.3.7: a null-valued dictionary entry is equivalent to an absent entry.
         private static IEnumerable<KeyValuePair<string, Token>> FilteredEntries(TokDict dict) =>
-            dict.Entries.Where(kv => !ExcludedKeys.Contains(kv.Key, StringComparer.Ordinal));
+            dict.Entries.Where(kv => kv.Value is not TokNull && !ExcludedKeys.Contains(kv.Key, StringComparer.Ordinal));
 
         private static string CanonicalValue(Token token, ObjectTable table, Dictionary<int, string> cache) => token switch
         {
