@@ -65,6 +65,16 @@ CE QUE CE BANC NE VOIT PAS :
     cas compte pour une erreur. Le script d'avant P24-176, joué sur un bundle sans
     `-Freshness`, demandait ce paramètre au prompt (**mesuré** le 26/12) ; un cas normal dure
     moins de deux secondes.
+  - la CASSE des noms, en mode liste : un nom tout en minuscules, une extension `.PDF`,
+    `print.play` en minuscules dans un nom, ou une lettre d'un type changée (`Pokercards`)
+    rendent 0, `files: 80 / 80` — **mesuré** par web2 le 27/12, contre-revue de #2753 : les
+    clés de la table des noms attendus ignorent la casse. Le contrôle exact reste
+    `tools/135-downloads-assets-table.py --release <tag>` ; sur disque, sous Windows,
+    `Test-Path` ignore aussi la casse (préexistant).
+  - le REPLI D'INSTALLATION du job de CI qui joue ce banc : l'image `ubuntu-latest` porte
+    déjà un PowerShell, l'étape qui l'installerait sinon n'a jamais tourné — **mesuré** le
+    27/12 sur la tête `14a05b7f` ; le banc ne peut pas dire quel shell il joue. Si le repli
+    échouait un jour, le pas serait rouge : une panne visible, pas un faux vert.
 
 ⚠️ Sans PowerShell, les classes jouées se SAUTENT au lieu d'échouer, sauf si la variable
 `CI` est posée : un saut n'est pas un vert.
