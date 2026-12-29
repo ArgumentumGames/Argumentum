@@ -17,12 +17,14 @@ Ce que ce banc regarde
 2. LA RECETTE : les trois blocs designates (marques `# P24-178-BLOCK <id>`) doivent declarer
    `set -euo pipefail`, lancer le banc par `python -I -X utf8`, lire le verdict par
    `grep -E '^OK( \\(skipped=[0-9]+\\))?$'`, plafonner les sauts et plancher les cas joues
-   (`cas - sautes`).
-3. LES ESSAIS DES BLOCS : chaque bloc est rejoue sept fois sur un banc de substitution --
+   (`cas - sautes`). Le plafond est BORNE : sa valeur ne peut pas depasser PLAFOND_MAX
+   (P24-198, #1460) -- la garde eprouvait sa presence, pas sa valeur.
+3. LES ESSAIS DES BLOCS : chaque bloc est rejoue huit fois sur un banc de substitution --
    temoin (VERT attendu), puis banc qui echoue, banc vide, banc retire, banc qui ecrit `OK`
-   puis sort en 1, banc qui ecrit `FAILED` puis sort en 0, banc tout en sautes (ROUGE
-   attendu). Un bloc deja rouge ne prouve rien : le temoin passe avant, et s'il est rouge
-   les six essais qui suivent sont declares NON PROUVES.
+   puis sort en 1, banc qui ecrit `FAILED` puis sort en 0, banc tout en sautes, banc qui
+   joue le plancher et saute plus que le plafond (ROUGE attendu). Un bloc deja rouge ne
+   prouve rien : le temoin passe avant, et s'il est rouge les sept essais qui suivent sont
+   declares NON PROUVES.
 4. LES ESSAIS DE L'INVENTAIRE : le controle est rejoue sur des donnees mutees une a une
    (un banc retire, un banc ajoute, une exemption vide, une exemption sans raison,
    une exemption perimee, une exemption orpheline, un script appele non nomme, une
@@ -63,6 +65,14 @@ MARQUEUR = "# P24-178-BLOCK "
 VERDICT_SOUTENU = "^OK( \\(skipped=[0-9]+\\))?$"
 
 RE_BANC = re.compile(r"(?<![\w./-])(tools/[\w][\w./-]*\.py)")
+
+# Le plafond de sauts est BORNE (P24-198, #1460). Mesure du 2026-12-29 : les trois blocs
+# du depot plafonnent a 0, 0 et 2 -- le seul qui tolere des sauts est le banc mailchimp,
+# dont les deux cas de compilation 2sxc ne sont pas joues sans le binaire. Un bloc qui
+# tolere plus de deux sauts ne controle plus ses cas, et la garde ne le voyait pas : elle
+# eprouvait la PRESENCE du plafond, pas sa VALEUR (point P3 de web2 sur #2769, 29/12 :
+# les mutations `plafond 0 -> 99` et `plafond 2 -> 99` laissaient la garde verte).
+PLAFOND_MAX = 2
 RE_FICHIER_TEST = re.compile(r"(^|/)test_[^/]*\.py$")
 RE_PLANCHER = re.compile(r"^\s*test \$\(\(cas - sautes\)\) -ge ([0-9]+)\s*$", re.M)
 RE_PLAFOND = re.compile(r'^\s*test "\$sautes" -le ([0-9]+)\s*$', re.M)
@@ -334,8 +344,16 @@ def controle_recette(script):
     plancher = RE_PLANCHER.search(script)
     if not plancher:
         problems.append("aucun plancher de cas joues (`test $((cas - sautes)) -ge N`)")
-    if not RE_PLAFOND.search(script):
+    plafond = RE_PLAFOND.search(script)
+    if not plafond:
         problems.append("aucun plafond de sauts (`test \"$sautes\" -le N`)")
+    else:
+        # Le PLAFOND est borne : sa VALEUR, pas seulement sa presence.
+        valeur_plafond = int(plafond.group(1))
+        if valeur_plafond > PLAFOND_MAX:
+            problems.append("le plafond de sauts %d depasse le maximum admis (%d) : "
+                            "un bloc qui tolere autant de sauts ne controle plus ses cas"
+                            % (valeur_plafond, PLAFOND_MAX))
     banc = RE_BANC.search(script)
     if not banc:
         problems.append("aucun banc nomme dans le bloc")
@@ -536,13 +554,22 @@ def rejouer(bash, script, nom_banc, contenu, present):
 
 
 def essais_du_bloc(bash, script, nom_banc, plancher):
-    """Les sept lectures du bloc : temoin VERT, puis six ROUGE.
+    """Les huit lectures du bloc : temoin VERT, puis sept ROUGE.
 
     (libelle, contenu du banc, banc present, vert attendu, attendu). Le temoin porte le
     nombre de cas du plancher (au moins un) : avec un plancher nul, un temoin a zero cas
     serait le banc vide lui-meme.
+
+    La HUITIEME lecture rend le plafond DECISIF (P24-198, #1460) : un banc qui joue le
+    plancher de cas et en saute plus que le plafond doit rougir le bloc. Le nombre de
+    sauts est celui du plafond MAXIMAL admis (PLAFOND_MAX + 1) et jamais celui du bloc :
+    un banc qui en saute un de plus que le plafond maximum ne peut pas passer, et un
+    bloc dont le plafond est RELACHE ne le rouge pas non plus -- l'essai le verrait
+    (point P3 de web2 sur #2769, 29/12 : les mutations `plafond 0 -> 99` et `plafond 2 ->
+    99` laissaient la garde verte).
     """
     nb = max(plancher, 1)
+    sautes_max = PLAFOND_MAX + 1
     essais = [
         ("temoin", banc_de_substitution(nb), True, True, "un bloc temoin doit etre VERT"),
         ("banc qui echoue", banc_de_substitution(nb, echec=True), True, False, "un banc qui echoue doit rougir le bloc"),
@@ -551,6 +578,9 @@ def essais_du_bloc(bash, script, nom_banc, plancher):
         ("banc qui ecrit OK puis sort en 1", banc_de_substitution(nb, apres_verdict=8, code=1), True, False, "un banc qui ecrit OK puis sort en 1 doit rougir le bloc"),
         ("banc qui ecrit FAILED puis sort en 0", banc_de_substitution(nb, echec=True, code=0), True, False, "un banc qui ecrit FAILED puis sort en 0 doit rougir le bloc"),
         ("banc tout en sautes", banc_de_substitution(nb, sautes=nb), True, False, "un banc dont tous les cas sautent doit rougir le bloc"),
+        ("banc qui joue le plancher et saute plus que le plafond",
+         banc_de_substitution(nb + sautes_max, sautes=sautes_max), True, False,
+         "un banc qui saute plus que le plafond doit rougir le bloc"),
     ]
     resultats = []
     temoin_vert = False

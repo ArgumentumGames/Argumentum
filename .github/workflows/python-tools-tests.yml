@@ -1508,25 +1508,30 @@ jobs:
   p24-178-verdits:
     name: Verdicts des bancs Python (#458 P24-178)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verdicts des bancs Python (#458 P24-178)
         # Garde des verdicts : inventaire NOMINAL des bancs (chaque test_*.py suivi par git est joue par un
         # workflow ou exempte, nommement ; chaque banc appele existe ; les scripts appeles hors test_*.py sont
-        # nommes) et recette des trois blocs P24-178, rejouee sept fois par bloc. Un banc retire, un banc vide,
-        # un banc qui echoue, un banc qui ecrit OK puis sort en 1, un banc qui ecrit FAILED puis sort en 0 et un
-        # banc tout en sautes font chacun rougir le job ; les essais sont joues dans le job.
+        # nommes) et recette des trois blocs P24-178, rejouee huit fois par bloc. Un banc retire, un banc vide,
+        # un banc qui echoue, un banc qui ecrit OK puis sort en 1, un banc qui ecrit FAILED puis sort en 0, un
+        # banc tout en sautes et un banc qui joue le plancher et saute plus que le plafond font chacun rougir
+        # le job ; les essais sont joues dans le job. Le plafond de sauts est BORNE (PLAFOND_MAX = 2, mesure
+        # sur les trois blocs au 2026-12-29) : la recette en verifie la VALEUR, pas seulement la presence
+        # (P24-198, #1460 ; remarque P3 de web2 sur #2769).
         run: python -I -X utf8 tools/test_458-p24-178-verdicts.py
       - name: Campagne de mutations de la garde (#458 P24-178)
         # Une garde verte ne prouve pas qu'elle voie quelque chose : une garde qui ne detecte rien est verte
         # aussi. La campagne rejoue la garde sur des miroirs du depot ou UNE seule chose est cassee (un bloc
-        # mute, un etat d'inventaire casse, un controle de la garde neutralise dans sa copie) et exige qu'elle
-        # rougisse en nommant sa cible. 37 mutations et un temoin : le temoin doit jouer exactement 35
-        # controles, tous verts ; une mutation qui ne s'applique pas est un echec nomme, jamais une vue.
-        # Mesure du 2026-12-28 sur le poste (Python 3.13, Git Bash) : 218 s, 38 vues, 0 non vues. Le budget
-        # du job est porte a 15 minutes pour ce pas.
+        # mute, un etat d'inventaire casse, un controle de la garde neutralise dans sa copie, DEUX mutations
+        # jouees ensemble) et exige qu'elle rougisse en nommant sa cible. 43 mutations et un temoin : le
+        # temoin doit jouer exactement 38 controles, tous verts ; une mutation qui ne s'applique pas est un
+        # echec nomme, jamais une vue.
+        # Mesure du 2026-12-29 sur le poste (Python 3.13, Git Bash) : 482 s, 44 vues, 0 non vues ; la garde
+        # seule : 9 s. Le budget du job est porte a 25 minutes pour ce pas : chaque mutation rejoue la
+        # garde, qui joue un essai de plus par bloc depuis le 2026-12-29.
         run: python -I -X utf8 tools/p24-178-campagne-verdits.py
 
 # --- slots a4-a7 ---
@@ -1739,7 +1744,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Sorted insertion contract (#458 P24-97)
-        # 32 cas au 2026-12-28 (`Ran 32 tests` mesure : le compte du bandeau etait reste a 15),
+        # 40 cas au 2026-12-29 (`Ran 40 tests` mesure ; 32 au 2026-12-28, le compte du bandeau
+        # etait reste a 15) ; les huit cas ajoutes le 2026-12-29 sont ceux du YAML ecrit par
+        # l'outil (P24-198, #1460) : le titre et la commande sont ecrits entre guillemets, et
+        # chaque fichier de `.github/workflows/` se charge comme du YAML.
         # dont deux branches temoins fusionnees dans les deux ordres (git merge-tree) et le temoin inverse : sans le tri, les deux branches ecrivent au meme endroit et CONFLICTENT. Trois cas sont ajoutes le 2026-12-25 (P24-160) : l'outil refuse un identifiant de job que GitHub Actions refuse (une lettre ou `_` en tete) et un identifiant deja present, et `check` nomme les deux.
         # Std-lib seule, hors ligne, git present. Les detecteurs de liens sont ceux du contrat d'index.
         # Recette P24-178 (#458) : `set -euo pipefail`, `python -I -X utf8`, verdict lu par
@@ -1763,8 +1771,8 @@ jobs:
           grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log >/dev/null || { echo "VERDICT ILLISIBLE"; exit 1; }
           sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
           sautes=${sautes:-0}
-          echo "joues $((cas - sautes)) (plancher 32) | sautes $sautes (plafond 0)"
-          test $((cas - sautes)) -ge 32
+          echo "joues $((cas - sautes)) (plancher 40) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 40
           test "$sautes" -le 0
 
   p24-135-wrapper-rederivation:
