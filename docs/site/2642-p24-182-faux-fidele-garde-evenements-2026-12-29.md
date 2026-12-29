@@ -1,7 +1,7 @@
 # P24-182 (#2642) — Le faux `$2sxc` du banc W2-81 échoue comme une vraie `Response`, et EventsAndCourses6 a sa garde
 
 **Lane** : po-2024 (`myia-po-2024:Argumentum`) · **Date** : 2026-12-29 · **Issue** : #2642 · **Portée** : bancs et garde seulement ; aucune source applicative touchée, aucun bundle reconstruit, aucune pose, aucun envoi vers le formulaire vivant.
-**Branche** : `fix/2642-p24-182-faux-fidele-garde-evenements`, partie de `master` `6cbbc57d`.
+**Branche** : `fix/2642-p24-182-faux-fidele-garde-evenements`, partie de `master` `6cbbc57d`, puis `master` `0a24a16b` fusionné dedans (29/12 05:2xZ).
 **Instruments** : `DNNPlatform/Portals/1/2sxc/MobiusForms5/test_2642-w281-bouton-envoi.cjs`, `…/MobiusForms5/test_2642-w284-formulaire-utilisable-apres-erreur.cjs`, `…/EventsAndCourses6/test_2642-p24-182-garde-evenements.cjs` (nouvelle garde). Node v24.6.0, std-lib seule, hors ligne.
 
 Sauf mention contraire, les chiffres sont **mesurés** le 29/12 sur cette branche. DÉRIVÉ = conséquence d'une mesure ; SUPPOSÉ = non établi.
@@ -25,7 +25,7 @@ Les trois remarques sont la contre-revue de po-2024 sur #2751 (commentaire du 26
 | `MobiusForms5/test_2642-w281-bouton-envoi.cjs` | le faux `$2sxc` construit la réponse (`fakeResponse(spec)`) : `json()` rend une promesse, **rejetée** quand le corps est vide (`body` absent → `SyntaxError('Unexpected end of JSON input')`), résolue sinon ; `sansJson` rend une réponse sans méthode `json()`. Les scénarios ne décrivent plus que la réponse du serveur (`{ ok, status, body }`). Nouvelle vérification `le-faux-repond-comme-le-vrai` (4 contrôles sur la fabrique et sur le faux `$2sxc`). Trois assertions à la fin du chemin de succès. Le bilan ne tolère plus qu'un seul rejet non géré : la lecture du corps vide par l'application elle-même. Deux **mutants du faux** |
 | `MobiusForms5/test_2642-w284-formulaire-utilisable-apres-erreur.cjs` | suit le faux : `ok()` rend une spec `{ ok, status, body }` ; le cas « habillage en erreur » sert une réponse sans `json()` (`sansJson`) |
 | `EventsAndCourses6/test_2642-p24-182-garde-evenements.cjs` | **nouvelle garde** (Node, std-lib) : la source (`sxc.webApi.fetchRaw(endpoint, formData)` ×1, `sxc.webApi.fetch(` ×0, l'appel dans `sendForm`, aucun autre fichier de `src/ts` n'appelle `webApi.fetch(`) et le bundle (`webApi.fetchRaw(` ×1, `webApi.fetch(` ×0, la forme minifiée `$2sxc(t).webApi.fetchRaw(r,e)`) ; 4 mutants du texte |
-| `.github/workflows/python-tools-tests.yml` | job `mobiusforms5-ec6-contracts` (ubuntu-latest, 5 min) : les trois bancs Node, aucune dépendance, aucun réseau |
+| `.github/workflows/python-tools-tests.yml` | job `mobiusforms5-ec6-contracts` (ubuntu-latest, 5 min), **posé par `tools/458-p24-97-insert.py ci-job`** — donc dans la section balisée, devant l'ancre de son seau (slot 58) : une étape qui enchaîne les trois bancs (`&&` propage l'échec), aucune dépendance, aucun réseau |
 
 ## Les trois assertions de fin du chemin de succès (P24-182)
 
@@ -91,7 +91,7 @@ Les huit mutants du bundle du banc W2-81 restent tués (8/8), les quinze mutants
 
 - Aucun navigateur réel monté ici : les mesures de la console et des 2 événements `trackMobiusForm` sont celles du 26/12 (Chromium 159), rappelées, pas rejouées.
 - Aucun `npm install`, aucun rebuild webpack : les bundles sont ceux de #2751, inchangés.
-- Le job CI n'a pas encore tourné ; le YAML a été relu localement (`yaml.safe_load` : 59 jobs, `mobiusforms5-ec6-contracts` présent) et les trois commandes ont été jouées sur la même machine (Node v24.6.0). Un banc Node sur `ubuntu-latest` n'a pas été mesuré ici pour ces trois fichiers.
+- Le job CI **a** tourné sur la tête `29871d70` (29/12 02:41Z) : `mobiusforms5-ec6-contracts` **vert en 21 s**. Mais le job `Sorted insertion contract (#458 P24-97)` était **rouge** : le job était écrit à la main, hors de la section balisée — le contrat l'ignore comme un job d'« ancien » (`ci_legacy_problems`) et le nomme. Corrigé le 29/12 : le job est posé par l'outil (`check` : VERT, `Ran 32 tests`, `OK` ; `yaml.safe_load` : 60 jobs). Les trois commandes ont été jouées sur la même machine (Node v24.6.0) ; un banc Node sur `ubuntu-latest` reste non mesuré ici pour ces trois fichiers.
 - EventsAndCourses6 n'est pas simulé : la garde lit sa source et son bundle, elle ne l'exécute pas.
 
 ## Re-mesurer
