@@ -65,6 +65,17 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 	/// le gabarit du dos ne porte que <c>@import</c> et <c>@font-face</c>. Témoin :
 	/// <see cref="Conditional_at_rules_are_read_flat"/>.</item>
 	/// </list>
+	///
+	/// P24-174 : les deux prémisses du gabarit que ces assertions presupposent, et que rien ne verifiait.
+	/// <list type="bullet">
+	/// <item><b>aucun bloc conditionnel</b> : les blocs @ sont lus a plat (limite ci-dessus). Le gabarit du dos
+	/// n'en porte aucun — il ne porte que <c>@import</c> et <c>@font-face</c>, qui ne sont pas des blocs
+	/// conditionnels. Un gabarit qui en recevrait un ferait sortir la limite du latent ; le temoin
+	/// <see cref="The_template_carries_no_conditional_block_and_one_brand_font"/> le dit alors ;</item>
+	/// <item><b>une seule declaration font-family dans l'accroche</b> : le lecteur prend la derniere
+	/// occurrence sans regarder l'importance, donc « pas de !important » ne porterait que sur la derniere des
+	/// deux. Le gabarit n'en declare qu'une ; le temoin compte les declarations.</item>
+	/// </list>
 	/// </summary>
 	public class MemoBackHeaderContractTests
 	{
@@ -269,6 +280,28 @@ namespace Argumentum.AssetConverter.Tests.CardPenConfiguration
 			Declaration(Declarations(".header .subtitle { margin-top: -0.4em; } " + bloc, ".header .subtitle"), "margin-top")
 				.Should().Be("margin-top: -0.1em",
 					"la règle du bloc, lue comme inconditionnelle et venue en dernier, écrase la marge commune : c'est la limite.");
+		}
+
+		/// <summary>
+		/// P24-174 : les deux prémisses du gabarit que cette classe presuppose, et que rien ne verifiait.
+		/// <list type="bullet">
+		/// <item><b>aucun bloc conditionnel</b> : <see cref="Declarations"/> lit les blocs @ à plat et la dernière
+		/// occurrence l'emporte (limite épinglée par <see cref="Conditional_at_rules_are_read_flat"/>). Le gabarit du
+		/// dos n'en porte aucun : tant qu'il n'en porte pas, la limite reste latente. Un gabarit qui en recevrait un
+		/// la ferait sortir du latent — ce test le dit alors ;</item>
+		/// <item><b>une seule declaration font-family dans l'accroche</b> : <see cref="Declaration"/> prend la
+		/// dernière occurrence sans regarder l'importance ; « pas de !important » ne porterait donc que sur la
+		/// dernière des deux. Le gabarit n'en déclare qu'une ; ce test compte les déclarations.</item>
+		/// </list>
+		/// </summary>
+		[Fact]
+		public void The_template_carries_no_conditional_block_and_one_brand_font()
+		{
+			var css = Css();
+			Regex.Matches(css, @"@(media|supports|container)\b").Should().BeEmpty(
+				"les blocs @ conditionnels sont lus à plat : le gabarit du dos n'en porte aucun, la limite reste latente.");
+			Regex.Matches(Declarations(css, ".header .subtitle"), @"\bfont-family\s*:").Count.Should().Be(1,
+				"« pas de !important » ne porte que sur la dernière declaration lue : il ne doit y en avoir qu'une.");
 		}
 
 		/// <summary>
