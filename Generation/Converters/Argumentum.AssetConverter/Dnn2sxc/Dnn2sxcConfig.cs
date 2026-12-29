@@ -198,8 +198,10 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         /// (« 3.2 »). Les nœuds de groupe restent des entités de type <c>Scenario</c> : le type
         /// <c>Scenario Category</c> de 2021 existe mais porte 0 entité et ses champs ne sont pas
         /// mesurés (RAPPORTÉ, <c>docs/dnn/2457-modele-site-collaboratif-2026-12-03.md</c> § 3.3 et § 9) —
-        /// y écrire produirait des entités qu'aucun instrument ne pourrait contrôler, et sans clé
-        /// déclarée, chaque ré-import les dupliquerait.</para>
+        /// y écrire produirait des entités qu'aucun instrument ne pourrait contrôler. (Jusqu'au
+        /// 29/12/2026, ce commentaire ajoutait qu'un ré-import les dupliquerait, faute de clé
+        /// déclarée : argument retiré — un ré-import met à jour par GUID, il ne duplique pas,
+        /// voir <c>Dnn2sxcTaxonomyExporter</c>.)</para>
         /// </summary>
         public Dnn2sxcTaxonomyExportConfig Scenarii { get; set; } = new Dnn2sxcTaxonomyExportConfig
         {
