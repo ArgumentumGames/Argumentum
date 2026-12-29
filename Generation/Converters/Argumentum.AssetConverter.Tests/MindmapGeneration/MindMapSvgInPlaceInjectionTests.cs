@@ -613,6 +613,20 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         /// stays green (N3); it does not follow branches — a twin call written in a branch that is never taken, or
         /// under <c>#if false</c>, stays green (N4); a call written inside a string literal is counted. The comments
         /// are blanked before the calls are read: <see cref="WithoutComments"/>.</para>
+        /// <para><b>The three forms of string the reader does not know</b> (P24-174, re-read of #2743): it knows
+        /// the verbatim string and the ordinary one, and nothing else.
+        /// <list type="bullet">
+        /// <item><b>the interpolated string</b> — <c>$"…"</c>, the form <c>Program.cs</c> writes the path of a
+        /// links map in — is read like an ordinary string: a call written in its text is counted, and a call
+        /// written in a hole — a real call, evaluated at run time — is indistinguishable from that text;</item>
+        /// <item><b>the character literal</b> — <c>'x'</c> — is not recognised: a literal holding a double quote
+        /// opens a "string" that runs to the next quote, so a comment it crosses is no longer blanked, and the
+        /// call it holds is counted — the reader counts a call that the comment would have hidden;</item>
+        /// <item><b>the raw string</b> — <c>"""…"""</c> — is not recognised either: its content is read as code,
+        /// so a call inside it is counted and a line of it that begins with <c>//</c> is blanked as a comment —
+        /// the opposite of what an ordinary string would do.</item>
+        /// </list>
+        /// Each of them is pinned by a row of <see cref="Calls_reads_the_code_not_its_comments"/>.</para>
         /// </summary>
         [Theory]
         [InlineData("--regen-fallacy-mindmap-nodes")]
@@ -707,6 +721,11 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         /// verbatim string open no comment. The last three rows pin limits: a call written inside a string literal,
         /// under <c>#if false</c>, or after a reassignment of its receiver is counted — the reader reads text, it
         /// does not execute it.
+        /// <para>P24-174: the five last rows pin the three forms of string the reader does not know — the
+        /// interpolated string, the character literal and the raw string. Two of them are read as the code they are
+        /// not (a call in a comment is counted, a call in a raw string is counted), one is read as a comment it is
+        /// not (a line of a raw string that begins with « // » is blanked). The reader reads text, it does not
+        /// execute it — and it does not know C# either.</para>
         /// </summary>
         [Theory]
         [InlineData("lang, /* map.RegenerateLinksSvg(items, path, lang) */ path => 0);", 0, 0)]
@@ -720,6 +739,16 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         [InlineData("Logger.Log(\"map.RegenerateLinksSvg(items, path, lang)\");", 1, 0)]
         [InlineData("#if false\r\nmap.RegenerateLinksSvg(items, path, lang);\r\n#endif", 1, 0)]
         [InlineData("map = map.CloneMindMap(); map.RegenerateLinksSvg(items, path, lang);", 1, 0)]
+        // P24-174 : les trois formes de string que le lecteur ne connait pas. Une chaine interpolee est lue
+        // comme une chaine ordinaire (le trou et le texte sont indiscernables) ; un litteral caractere qui porte
+        // un guillemet double ouvre une « chaine » qui court jusqu'au guillemet suivant — le commentaire qu'elle
+        // traverse n'est plus vide, et l'appel qu'il porte est compte ; une chaine brute est lue comme du code.
+        [InlineData("$\"{map.RegenerateLinksSvg(items, path, lang)}\"", 1, 0)]
+        [InlineData("$\"map.RegenerateLinksSvg(items, path, lang)\"", 1, 0)]
+        [InlineData("var c = '\"'; // map.RegenerateLinksSvg(items, path, lang); var s = \"x\";", 1, 0)]
+        [InlineData("var c = 'x'; // map.RegenerateLinksSvg(items, path, lang); var s = \"y\";", 0, 0)]
+        [InlineData("var s = \"\"\"\r\nmap.RegenerateLinksSvg(items, path, lang);\r\n\"\"\";", 1, 0)]
+        [InlineData("var s = \"\"\"\r\n// map.RegenerateLinksSvg(items, path, lang)\r\n\"\"\";", 0, 0)]
         public void Calls_reads_the_code_not_its_comments(string code, int plain, int rejected)
         {
             var calls = Calls(code, "RegenerateLinksSvg");

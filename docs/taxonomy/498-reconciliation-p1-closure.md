@@ -11,8 +11,8 @@
 - **52 skos-only rows back-filled** → attack-typed total **93 → 145** (10.3% of 1408 leaves).
 - **0 residual**: rows with skos but no attackType = **0**.
 - **0 fabrication token** across all of P1 — every typed row derived from its own skos signature + `desc_fr`.
-- **Deterministic node map** #707 §4 Option (a): `undercut→RA-node` (rule), `undermine→I-node` (premise), `rebut→CA-node` (conclusion). **0 node/type inconsistency** in prod.
-- Final prod distribution: **87 undercut / 53 undermine / 5 rebut** (rebut is a structural tail case ~3%, localized to appeal-to-consequences).
+- **Deterministic node map** #707 §4 Option (a): `undercut→RA-node` (rule), `undermine→I-node` (premise), `rebut→CA-node` (conclusion). **0 node/type inconsistency** in prod. **Reading direction:** the row is the **attacker** — `AIF_attackType` is the attack *that fallacy commits*, `AIF_attackedNode` the role of the node it attacks (the OWL edge runs from the fallacy's concept to the AIF node class; see `docs/ontology/aif-export/README.md`).
+- Final prod distribution: **87 undercut / 53 undermine / 5 rebut** (rebut is a structural tail case ~3 %): the five `rebut` rows are the **`Obstruction`** ones — PK 1280, 1281, 1282, 1313, 1361. *Corrected on 29/12/2026 by P24-189; this line said "localized to appeal-to-consequences", which the CSV refutes (PK 340 `Appel aux conséquences` is `undermine / I-node`). See [`498-p24-189-rebut-obstruction-2026-12-29.md`](498-p24-189-rebut-obstruction-2026-12-29.md).*
 
 ---
 
@@ -58,7 +58,7 @@ The 3-family MIXTE tranches (1f, 1g) surfaced three distinct defect natures, eac
 | **Sunk-cost / effort-justification** | the **inference rule** (practical-reasoning/waste) | `undercut / RA-node` | 1020, 1148 (Waste_Inference pk432) |
 | **Weak induction** (mere exposure, anecdotal, attribution) | the **inference** (induction too weak) | `undercut / RA-node` | 1066, 1087, 1175 |
 
-**Rebut rarity (memory `rebut-rarity`)**: relational fallacies (personal attack, genetic fallacy, moving goalposts) are **undermine/undercut**, not rebut — they reject without presenting an independent counter-conclusion. Rebut is structurally localized to appeal-to-consequences (5 rows, ~3%).
+**Rebut rarity (memory `rebut-rarity`)**: relational fallacies (personal attack, genetic fallacy, moving goalposts) are **undermine/undercut**, not rebut — they reject without presenting an independent counter-conclusion. Rebut is structurally localized to the **`Obstruction`** family (5 rows, ~3 %): PK 1280, 1281, 1282, 1313, 1361. *Corrected on 29/12/2026 (P24-189): this sentence said "localized to appeal-to-consequences" — the CSV puts appeal-to-consequences (PK 340, family `Influence`) in `undermine / I-node`; the measurement is in [`498-p24-189-rebut-obstruction-2026-12-29.md`](498-p24-189-rebut-obstruction-2026-12-29.md).*
 
 ---
 
