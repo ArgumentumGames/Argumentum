@@ -1,0 +1,19 @@
+# W2-03 - lot des deux ontologies a la racine du site (#133 ; issues #2471, #2472 ; outil 2438-w289-pose-liste.py)
+# Colonnes : chemin dans le depot | sha256 servi attendu | sha256 cible | chemin servi (relatif a la racine de l'arbre servi).
+# Cible = les octets FIGES de la release v2.0.0 (copie `docs/ontology/v2.0.0/`), c'est-a-dire le document
+#   que l'IRI annonce : versionInfo 2.0.0, publie le 23/12 (decision ai-01 du 05/11 c.6650903793 :
+#   « les octets du blob docs/ontology/argumentum.owl DE LA RELEASE FINALE », et du 23/12 22:23Z :
+#   « ceux du tag : git show v2.0.0:docs/ontology/argumentum.owl (6 010 302 octets) »).
+# Servi attendu : lu sur DISQUE et par HTTP le 28/12 (les deux identiques, HTTP 200, application/xml) ;
+#   ce sont les fichiers d'avant la regeneration, qui declarent versionInfo 1.0.0.
+# Attention : `docs/ontology/argumentum.owl` sur origin/master n'est PLUS le blob du tag (4 commits
+#   l'ont change apres le tag : #2636, #2718, #2737, #2748). Mesure ligne a ligne au meme rang (note du
+#   28/12, docs/site/133-w2-03-ontologies-racine-2026-12-28.md) : 486 lignes differentes sur les
+#   sophismes, 242 sur les vertus ; une seule est de contenu (une faute corrigee), toutes les autres
+#   ne changent que des blancs (espaces insecables). Ni IRI ni relation ne changent. Ces octets-la
+#   portent le meme label « 2.0.0 » : c'est l'arbitrage d'ai-01, mesure et signale sur #133.
+#   Empreintes de l'autre choix (au cas ou) : 53fcae78c50dc27594c17de14267f19c1ad51ba3d38e34835b5ff6e24849cf1f
+#   (docs/ontology/argumentum.owl, 6 010 980 o) et 657e0356ce7aa7eb8df54ae1ce893efa4f502d5ba3f58a6380dccda0d75ae34f
+#   (docs/ontology/argumentum_virtues.owl, 1 087 688 o).
+docs/ontology/v2.0.0/argumentum.owl  85e4c593b6cb427cbd18770687f582c4301cdd3bc9f0ca1e27a043da08132da7  bc1786dd9cf472ad8dccfd0864fa2591a866aa1e53f3684e1df0e147c992d0a5  argumentum_fallacies.owl
+docs/ontology/v2.0.0/argumentum_virtues.owl  d4099c79d4abfd139dc622b920938005d67b54727d86c25fa37cf664507bf212  8d06f532ed1fc654a86e17e448767e6fba01a4b37ed1c1e2839a08994fce2638  argumentum_virtues.owl

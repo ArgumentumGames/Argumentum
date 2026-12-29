@@ -29,6 +29,10 @@ CE QUI EST ÉPINGLÉ
      de l'article 8) ; P24-101 (#135) : 77 cellules (liens et titres des cartes de
      téléchargement) ; P24-184 (#2471, #135) : 42 cellules (les corps des articles 5, 7 et
      8, et titre, chapô, corps de l'article 9).
+     Puis P24-188 (#2471, #135) : 16 cellules (les corps des articles 9 et 5 dans les 7 langues,
+     et le corps des articles 7 et 8 en arabe) corrigées — les cinq jeux que l'article 9 annonce
+     y portent le nom de leur carte, celui que l'article 5 cite aussi, et les guillemets arabes
+     prennent l'espace insécable.
   5. Toutes les valeurs `fr` non écrites (les enregistrements, moins les clés de `WRITTEN` et la
      cellule dérivée), dans un digest unique : rien d'autre n'a bougé. Leur nombre n'est pas
      écrit ici : cette ligne en a porté un périmé deux fois. Une cellule de moins dans ce
@@ -154,7 +158,7 @@ WRITTEN = {
     # comme « le reste de la colonne », donc une dérive y aurait été absorbée à la première
     # ré-épingle. Les voici nommées, avec leur empreinte.
     "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Teaser": "906b50ea90ae60dd",
-    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Content": "617d058f67c13077",
+    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Content": "acc283d3d681921b",
     # Ajoutées au grain P24-120 (#2471, 2026-12-15) : l'article 8 entre au registre — une entité
     # News, 6 rangées nouvelles, 27 cellules. Les 6 valeurs `fr` sont épinglées ici, une à une,
     # dès l'écriture ; les 21 traductions (7 langues × Title, Teaser, Content) sont dans
@@ -171,7 +175,7 @@ WRITTEN = {
     # légende dit ce que montre l'image, plus le chemin du fichier) et `C43A15A6…|Content`
     # (« cœurs »). Les 6 clés déjà nommées que le grain touche sont ré-épinglées à leur place :
     # 4 de l'article 8, le corps de l'article 6, `8A8636A4…|Text` (« mise en œuvre »).
-    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Image": "421b002e2e5ce94a",
+    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Image": "2c7c48c0cdeee1de",
     "D6A2A0CF-B256-4545-AAFC-DF8D222E282B|Content": "003a63c8d87327b4",
     "39355C1D-4E9E-47F3-822E-92B1B9880770|Content": "15ef57481fd2384a",
     "F2D87598-EEC5-44DA-A10B-E4CFEC2B8491|Content": "767dfaa283291cf3",
@@ -262,7 +266,26 @@ KEPT = {
 # des 14 cellules (revue structurante de #2761) : 7 lectures acceptées, 1 acceptée en partie,
 # 1 refusée, 5 sans défaut. Mesuré avant ré-épinglage : UN SEUL défaut, ce digest ;
 # `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés (aucune cellule `fr` touchée).
-DIGEST_OTHER = "98c56e38ab18b0e73dfb2fd6ce65af68dedb717767bbb448e52c4addd82bc994"
+# Re-épinglé au grain P24-188 (#2471, #135, 2026-12-28) : 16 cellules hors `fr` — les corps
+# des articles 9 et 5 dans les 7 langues, et le corps des articles 7 et 8 en arabe. Corrections :
+# (1) l'article 9 annonce les cinq jeux sous des noms qui n'étaient pas ceux de leurs cartes
+# (28 cas sur 35 paires langue×jeu : le nom cité n'était pas le titre de la carte
+# `Rules_01/07/09/11/13` dans la langue de la cellule) — ils prennent ce titre, et deux accords
+# de genre suivent le nom (ru, pt) ; (2) le nom de la page, en russe, est celui du menu
+# (« Загрузки ») et non celui d'une autre page ; (3) l'article 9, en espagnol, ne mêle plus
+# tutoiement et vouvoiement — le vouvoiement de la dernière phrase tombe, la page des règles
+# tutoie déjà ; (4) l'article 5 cite le jeu `Rules_11` sous un nom qui n'était pas le sien
+# (7 cas) ; (5) les guillemets arabes des articles 7, 8 et 9 (21 paires) prennent l'espace
+# insécable, comme ceux des deux autres langues de ces articles. Mesuré avant ré-épinglage :
+# UN SEUL défaut, ce digest ; `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés
+# (aucune cellule `fr` touchée : le `fr` des articles 5 et 9 portait déjà les noms de leurs
+# cartes).
+# Re-épinglé au grain A01-14 (#2471, 2026-12-28) : 7 cellules hors `fr` — la légende de l'article 6
+# dans les 7 langues, qui suit la nouvelle image choisie par l'owner (deux fables, un même loup).
+# Mesuré avant ré-épinglage : TROIS défauts, ce digest et les deux empreintes `fr` de l'article 6
+# (`Content`, `Image`), déjà nommées dans `WRITTEN` et ré-épinglées à leur place ;
+# `DIGEST_FR_KEPT` est inchangé (aucune autre valeur `fr` ne bouge).
+DIGEST_OTHER = "e12b4e9ae70c5f248a0684883c03f9a24222b5d1ee1d33506e47ff9a4020e663"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même

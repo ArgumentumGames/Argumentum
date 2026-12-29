@@ -30,12 +30,19 @@ CE QUI EST ÉPINGLÉ :
      entiere ;
   4. `DNNPlatform/Portals/1/Themes/Bootstrap4/Default/ProductDisplayDetail.cshtml` :
      le bloc `flags` reste DANS le bloc `image` (l'ancre CSS suppose ce gabarit) et la
-     colonne `col-3` du bouton « Retour » reste sous `.purchasing > .row` (le selecteur
-     CSS suppose ce gabarit).
+     colonne `col-3` du bouton « Retour » reste l'ENFANT DIRECT de la chaine
+     `.purchasing > .row > .col-3` (le selecteur CSS suppose ce gabarit).
 
 CE QUI N'EST PAS ÉPINGLÉ : le rendu servi. Une pose peut casser sans que ce test
 rouge : il faut le temoin navigateur sur `https://www.argumentum.games` apres la pose
 (le temoin reste hors du depot, il ne lit pas la base).
+
+W2-103 (#2472) : ce banc retire les commentaires AVANT de lire (CSS `/* */`,
+HTML `<!-- -->` et Razor `@* *@`) et verifie l'EMBOITEMENT des blocs par la
+STRUCTURE des `<div>` : le bloc `flags` dans le bloc `image` (par la
+profondeur), le bouton « Retour » dans la chaine `col-3` > `row` > `purchasing`
+(par l'ENFANT DIRECT, comme le selecteur CSS). Une garde qui lit le texte brut
+lit des blocs morts ; une garde qui mesure une distance lit une coincidence.
 """
 import pathlib
 import re
@@ -50,14 +57,39 @@ ASSETS = pathlib.Path("DNNPlatform/Portals/1/2sxc/News5/bs5/_Assets.cshtml")
 CSS = pathlib.Path("DNNPlatform/DesktopModules/NBright/NBrightBuy/Themes/Bootstrap4/css/bootstrap4.css")
 GABARIT = pathlib.Path("DNNPlatform/Portals/1/Themes/Bootstrap4/Default/ProductDisplayDetail.cshtml")
 
-# --- les quatre gardes, une par fichier -------------------------------
+# --- les cinq gardes, une par fichier --------------------------------
 #
 # Chaque garde lit UN fichier et rend (ok, message). Elles prennent la racine en
 # argument pour que le controle inverse puisse les eprouver sur une copie mutee.
 
 
+_RE_COMMENTAIRE_CSS = re.compile(r"/\*.*?\*/", re.S)
+_RE_COMMENTAIRE_HTML = re.compile(r"<!--.*?-->", re.S)
+_RE_COMMENTAIRE_RAZOR = re.compile(r"@\*.*?\*@", re.S)
+
+
+def _sans_commentaires(texte):
+    """Retire les commentaires CSS (`/* */`), HTML (`<!-- -->`) et Razor (`@* *@`).
+
+    Un commentaire ne produit rien : le navigateur ne le rend pas. Le lire
+    comme du balisage fait croire qu'un bloc existe (garde qui passe a tort)
+    ou qu'un bloc n'existe pas (garde qui rougit a tort).
+
+    L'HTML d'abord : un commentaire HTML peut contenir `/*` ou `@*`, que les
+    deux autres passages couperaient. Le Razor ensuite : un commentaire Razor
+    peut contenir `/*`, que le passage CSS couperait en laissant un `*@`
+    orphelin. Les trois syntaxes ne se chevauchent dans aucun des trois
+    fichiers lus (mesure : CSS 31 `/* */` et 0 `<!--` ; gabarit 13 `<!-- -->`
+    et 1 `@* *@` ; `_Assets.cshtml` 1 `@* *@`).
+    """
+    texte = _RE_COMMENTAIRE_HTML.sub(" ", texte)
+    texte = _RE_COMMENTAIRE_RAZOR.sub(" ", texte)
+    return _RE_COMMENTAIRE_CSS.sub(" ", texte)
+
+
 def _texte(root, relatif):
-    return (root / relatif).read_text(encoding="utf-8")
+    """Lit un fichier SANS ses commentaires : c'est la seule lecture utile ici."""
+    return _sans_commentaires((root / relatif).read_text(encoding="utf-8"))
 
 
 def garde_attente_fancybox(root):
@@ -96,30 +128,106 @@ def garde_retour_ligne_entiere(root):
     return False, "la colonne du bouton « Retour » deborde toujours sur telephone"
 
 
+def _divs_imbriques(texte):
+    """Balises `<div>` ouvrantes du texte : (position, profondeur, classes, ancetres).
+
+    La profondeur est le nombre de `<div>` encore ouverts au moment de la
+    balise : une balise imbriquee dans une autre a une profondeur SUPERIEURE,
+    `</div>` referme le dernier ouvert. Les classes sont donnees en jetons
+    (`class="noimage"` ne contient pas le jeton `image`). Les ancetres sont
+    donnes du plus EXTERNE au plus interne : chacun est la liste de ses propres
+    jetons de classe. C'est ce qui permet de verifier un enfant DIRECT, comme
+    le fait un selecteur CSS `>`.
+    """
+    pile = []
+    classes_par_position = {}
+    sortie = []
+    for m in re.finditer(r"<(/?)div\b([^>]*)>", texte, re.I):
+        if m.group(1):
+            if pile:
+                pile.pop()
+            continue
+        classes = []
+        cm = re.search(r'class\s*=\s*"([^"]*)"', m.group(2))
+        if cm:
+            classes = cm.group(1).split()
+        ancetres = [classes_par_position[p] for p in pile]
+        sortie.append((m.start(), len(pile), classes, ancetres))
+        pile.append(m.start())
+        classes_par_position[m.start()] = classes
+    return sortie
+
+
+def _premier_div(divs, jeton):
+    """Premier `<div>` dont les classes contiennent le jeton : (position, prof)."""
+    for position, profondeur, classes, _ancetres in divs:
+        if jeton in classes:
+            return position, profondeur
+    return None
+
+
+def _premier_div_avec(divs, jetons):
+    """Premier `<div>` dont les classes contiennent TOUS les jetons.
+
+    Renvoie (position, profondeur, ancetres) ou None.
+    """
+    for position, profondeur, classes, ancetres in divs:
+        if all(jeton in classes for jeton in jetons):
+            return position, profondeur, ancetres
+    return None
+
+
 def garde_ruban_dans_le_bloc_image(root):
-    """G4 : le gabarit conserve le bloc flags DANS le bloc image."""
+    """G4 : le bloc flags est IMBRIQUE dans le bloc image (l'ancre CSS le suppose).
+
+    L'ancrage se verifie par la structure, pas par la distance : le bloc
+    `flags` doit s'ouvrir a l'interieur du bloc `image` (profondeur
+    superieure). Une distance de caracteres ne dit rien de l'emboitement.
+    """
     texte = _texte(root, GABARIT)
-    depart = texte.find('class="image"')
-    if depart < 0:
+    divs = _divs_imbriques(texte)
+    image = _premier_div(divs, "image")
+    if image is None:
         return False, "le gabarit ne contient plus de bloc image"
-    fenetre = texte[depart:depart + 2000]
-    position_image = fenetre.find('class="image"')
-    position_flags = fenetre.find('class="flags"')
-    if position_flags < 0:
+    flags = _premier_div(divs, "flags")
+    if flags is None:
         return False, "le gabarit ne contient plus de bloc flags"
-    if position_flags > position_image and "class=\"gallery\"" in fenetre[position_image:position_flags]:
+    if flags[0] <= image[0]:
+        return False, "le bloc flags precede le bloc image : l'ancrage CSS ne peut plus s'appliquer"
+    if flags[1] <= image[1]:
         return False, "le bloc flags a quitte le bloc image : l'ancre CSS ne s'y applique plus"
-    return True, "flags dans le bloc image"
+    return True, "flags imbrique dans image (profondeur %d > %d)" % (flags[1], image[1])
 
 
 def garde_colonne_retour_du_gabarit(root):
-    """G5 : le gabarit garde la colonne col-3 du bouton « Retour » sous .purchasing."""
+    """G5 : le bouton « Retour » est l'enfant direct de `col-3` > `row` > `purchasing`.
+
+    Le selecteur CSS est `.nbs .productdetail .purchasing > .row > .col-3` :
+    il ne s'applique que si le gabarit presente CETTE chaine, avec des enfants
+    DIRECTS. Une distance de caracteres ne dit rien de l'emboitement : une
+    chaine `.purchasing > .row > .col-3` posee ailleurs dans le gabarit
+    ferait valider un bouton mal place.
+
+    La garde reproduit donc le selecteur : le parent du bouton porte `col-3`,
+    son grand-parent `row`, l'arriere-grand-parent `purchasing`, et les
+    ancetres portent `nbs` et `productdetail`.
+    """
     texte = _texte(root, GABARIT)
-    if not re.search(r'class="purchasing[^"]*"[\s\S]{0,2000}?class="row"[\s\S]{0,600}?class="col-3"', texte):
-        return False, "la colonne col-3 du bouton « Retour » n'est plus sous .purchasing > .row"
-    if 'class="text-right return"' not in texte:
+    divs = _divs_imbriques(texte)
+    bouton = _premier_div_avec(divs, ("text-right", "return"))
+    if bouton is None:
         return False, "le bouton « Retour » a disparu du gabarit"
-    return True, "colonne du bouton Retour intacte"
+    ancetres = bouton[2]
+    proches = list(reversed(ancetres))  # du parent le plus proche au plus lointain
+    for rang, jeton in enumerate(("col-3", "row", "purchasing")):
+        if rang >= len(proches) or jeton not in proches[rang]:
+            return False, ("le bouton « Retour » n'est plus l'enfant direct de `%s` "
+                           "(chaine CSS .purchasing > .row > .col-3)" % jeton)
+    for jeton in ("nbs", "productdetail"):
+        if not any(jeton in classes for classes in ancetres):
+            return False, "le bouton « Retour » n'est plus sous `.%s`" % jeton
+    return True, ("colonne col-3 du bouton Retour sous "
+                  ".nbs .productdetail .purchasing > .row > .col-3")
 
 
 GARDES = {
@@ -148,13 +256,13 @@ MUTATIONS = {
     "garde-attente-fancybox": (ASSETS, '"window.appNews5", "window.Fancybox"', '"window.appNews5"'),
     "garde-ruban-ancre-image": (CSS, ".nbs .productdetail .image {position:relative;}", ".nbs .productdetail .image {position:static;}"),
     "garde-retour-ligne-entiere": (CSS, ".nbs .productdetail .purchasing > .row > .col-3 {width:100%;}", ".nbs .productdetail .purchasing > .row > .col-3 {width:25%;}"),
-    "garde-ruban-dans-le-bloc-image": (GABARIT, '<div class="flags">', '<div class="flagsX">'),
+    "garde-ruban-dans-le-bloc-image": (GABARIT, '<div class="flags">', '</div>\n                            <div class="flags">'),
     "garde-colonne-retour-du-gabarit": (GABARIT, 'class="col-3"', 'class="col-4"'),
 }
 
 
 class TestW2100(unittest.TestCase):
-    """Les quatre gardes du correctif W2-100."""
+    """Les cinq gardes du correctif W2-100, et leur lecture sans commentaires."""
 
     def test_chaque_garde_passe_sur_le_depot(self):
         for nom, garde in sorted(GARDES.items()):
@@ -176,6 +284,157 @@ class TestW2100(unittest.TestCase):
                     cible.write_text(texte.replace(avant, apres, 1), encoding="utf-8")
                     ok, message = garde(tmp)
                     self.assertFalse(ok, "%s n'a pas vu sa mutation : %s" % (nom, message))
+
+    def test_les_commentaires_ne_font_pas_illusion(self):
+        """Un commentaire est du code mort : il ne valide ni n'invalide une garde.
+
+        Six situations, deux directions :
+          - la regle REELLE commentee => la garde doit rougir (elle ne doit pas
+            valider une regle qui n'est plus lue par le navigateur) ;
+          - un faux bloc COMMENTE devant le vrai => la garde doit rester verte
+            (le commentaire ne produit aucun bloc).
+        """
+        # A : l'ancre du ruban, commentee => G2 doit rougir.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / CSS
+            texte = cible.read_text(encoding="utf-8")
+            avant = ".nbs .productdetail .image {position:relative;}"
+            self.assertIn(avant, texte, "la regle de l'ancre est absente de %s" % CSS)
+            cible.write_text(texte.replace(avant, "/* %s */" % avant, 1), encoding="utf-8")
+            ok, message = garde_ruban_ancre_image(tmp)
+            self.assertFalse(ok, "une regle CSS commentee a suffi a valider l'ancre : %s" % message)
+
+        # B : la colonne du bouton Retour, commentee => G3 doit rougir.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / CSS
+            texte = cible.read_text(encoding="utf-8")
+            avant = ".nbs .productdetail .purchasing > .row > .col-3 {width:100%;}"
+            self.assertIn(avant, texte, "la regle de la colonne du bouton est absente de %s" % CSS)
+            cible.write_text(texte.replace(avant, "/* %s */" % avant, 1), encoding="utf-8")
+            ok, message = garde_retour_ligne_entiere(tmp)
+            self.assertFalse(ok, "une regle CSS commentee a suffi a valider la colonne : %s" % message)
+
+        # C : la liste d'attente de fancybox, commentee => G1 doit rougir.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / ASSETS
+            texte = cible.read_text(encoding="utf-8")
+            avant = '"await": ["window.appNews5", "window.Fancybox"],'
+            self.assertIn(avant, texte, "la liste d'attente est absente de %s" % ASSETS)
+            commentaire = '@* "await": ["window.appNews5", "window.Fancybox"] *@\n'
+            cible.write_text(commentaire + texte.replace(avant, "", 1), encoding="utf-8")
+            ok, message = garde_attente_fancybox(tmp)
+            self.assertFalse(ok, "une liste d'attente commentee a suffi a valider le turn-on : %s" % message)
+
+        # D : un faux bloc flags COMMENTE devant le vrai => G4 doit rester verte.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            avant = '<div class="image">'
+            self.assertIn(avant, texte, "le bloc image est absent de %s" % GABARIT)
+            faux = "@* <div class=\"flags\">faux</div> *@\n"
+            cible.write_text(texte.replace(avant, faux + avant, 1), encoding="utf-8")
+            ok, message = garde_ruban_dans_le_bloc_image(tmp)
+            self.assertTrue(ok, "un bloc flags commente a change le verdict de l'ancrage : %s" % message)
+
+        # E : un faux bloc flags COMMENTE EN HTML devant le vrai => G4 reste verte.
+        #     Le gabarit se sert de `<!-- -->` pour ses notes de balisage (13
+        #     occurrences) : sans ce passage, un bloc commente y serait lu comme
+        #     du balisage et la garde rougirait a tort.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            avant = '<div class="image">'
+            self.assertIn(avant, texte, "le bloc image est absent de %s" % GABARIT)
+            faux = "<!-- <div class=\"flags\">faux</div> -->\n"
+            cible.write_text(texte.replace(avant, faux + avant, 1), encoding="utf-8")
+            ok, message = garde_ruban_dans_le_bloc_image(tmp)
+            self.assertTrue(ok, "un bloc flags commente en HTML a change le verdict de l'ancrage : %s" % message)
+
+        # F : un `</div>` commente en HTML ne doit pas decaler les profondeurs.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            reference = garde_ruban_dans_le_bloc_image(tmp)
+            self.assertTrue(reference[0], reference[1])
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            avant = '<div class="image">'
+            self.assertIn(avant, texte, "le bloc image est absent de %s" % GABARIT)
+            cible.write_text(texte.replace(avant, "<!-- </div> -->\n" + avant, 1), encoding="utf-8")
+            ok, message = garde_ruban_dans_le_bloc_image(tmp)
+            self.assertTrue(ok, "un </div> commente a fait rougir l'ancrage : %s" % message)
+            self.assertEqual(message, reference[1],
+                             "un </div> commente a decale les profondeurs : %s" % message)
+
+    def test_la_colonne_du_bouton_retour_est_ancragee_par_la_structure(self):
+        """G5 doit mesurer l'EMBOITEMENT, pas la distance.
+
+        Le selecteur CSS `.nbs .productdetail .purchasing > .row > .col-3`
+        suppose que le bouton « Retour » est l'enfant DIRECT d'un `col-3`,
+        lui-meme enfant direct d'un `row`, lui-meme enfant direct de
+        `purchasing`. Une distance de caracteres ne dit rien de cet
+        emboitement : une chaine `purchasing > .row > .col-3` posee a
+        proximite du bouton ferait passer la garde pour un bouton mal place.
+
+        Trois situations, chacune doit ROUGIR :
+          - la vraie colonne devient `col-4` et une chaine complete est posee
+            a proximite (la garde par distance la validerait encore) ;
+          - le bloc `.purchasing` perd son nom ;
+          - la ligne `.row` qui porte la colonne perd son nom.
+        """
+        # G : la vraie colonne devient col-4, une chaine purchasing/row/col-3
+        #     est posee juste a cote => la garde doit rester ROUGE.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            avant = '<div class="col-3">'
+            self.assertIn(avant, texte, "la colonne du bouton Retour est absente de %s" % GABARIT)
+            lointaine = ('<div class="purchasing"><div class="row">'
+                         '<div class="col-3">lointain</div></div></div>')
+            cible.write_text(texte.replace(avant, '<div class="col-4">' + lointaine, 1),
+                             encoding="utf-8")
+            ok, message = garde_colonne_retour_du_gabarit(tmp)
+            self.assertFalse(ok, "une chaine purchasing/row/col-3 posee a cote a suffi "
+                                  "a valider le bouton : %s" % message)
+
+        # H : le bloc `.purchasing` perd son nom => la garde doit rougir.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            avant = '<div class="purchasing entryid@(info.ItemID)">'
+            self.assertIn(avant, texte, "le bloc .purchasing est absent de %s" % GABARIT)
+            cible.write_text(texte.replace(avant, '<div class="purchasingX entryid@(info.ItemID)">', 1),
+                             encoding="utf-8")
+            ok, message = garde_colonne_retour_du_gabarit(tmp)
+            self.assertFalse(ok, "un bloc .purchasing renomme a suffi a valider le bouton : %s" % message)
+
+        # I : la ligne `.row` qui porte la colonne perd son nom => la garde doit
+        #     rougir, meme si une autre ligne `.row` existe plus haut.
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / GABARIT
+            texte = cible.read_text(encoding="utf-8")
+            nouveau, n = re.subn(r'<div class="row">(\s*)<div class="col-9">',
+                                 r'<div class="rowX">\1<div class="col-9">', texte, count=1)
+            self.assertEqual(n, 1, "la ligne .row qui porte la colonne du bouton est introuvable")
+            cible.write_text(nouveau, encoding="utf-8")
+            ok, message = garde_colonne_retour_du_gabarit(tmp)
+            self.assertFalse(ok, "une ligne .row renommee a suffi a valider le bouton : %s" % message)
 
     def test_zz_chaque_mutation_est_couverte_par_une_garde_nommee(self):
         """Chaque mutation doit viser une garde existante, et chaque garde une mutation."""

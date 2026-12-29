@@ -69,6 +69,7 @@ of the tables above stay where they are.
 | `00-03` | <!-- slots 00-03 --> | | | |
 | `04-07` | <!-- slots 04-07 --> | | | |
 | `08-0b` | <!-- slots 08-0b --> | | | |
+| `0e` | [`133-w2-03-ontologies-racine-2026-12-28.md`](133-w2-03-ontologies-racine-2026-12-28.md) | 2026-12-28 | `current` | W2-03 (#133) : les deux ontologies a la racine du site servent encore la version 1.0.0 (mesure disque + HTTP) ; essai a blanc de la liste tools/2438-w289-lot-42.txt (cible = octets figes de la release v2.0.0) : verifier et check verts, LOT POSABLE 2/2 (+9215 o), 0 ecart ; sha256 de la liste a nommer par le feu vert ; arbitrage signale (master a bouge apres le tag) ; aucune pose |
 | `0c-0f` | <!-- slots 0c-0f --> | | | |
 | `10-13` | <!-- slots 10-13 --> | | | |
 | `14-17` | <!-- slots 14-17 --> | | | |
@@ -110,6 +111,7 @@ of the tables above stay where they are.
 | `8c-8f` | <!-- slots 8c-8f --> | | | |
 | `90-93` | <!-- slots 90-93 --> | | | |
 | `94-97` | <!-- slots 94-97 --> | | | |
+| `9a` | [`2472-w2-103-banc-fiche-telephone-2026-12-28.md`](2472-w2-103-banc-fiche-telephone-2026-12-28.md) | 2026-12-28 | `current` | W2-103 (#2472) : le banc de la fiche sur telephone lit SANS commentaires (CSS /* */, HTML <!-- --> et Razor @* *@) et mesure l'emboitement par la STRUCTURE des div — le bloc flags dans le bloc image (profondeur), le bouton « Retour » dans la chaine d'ancetres .nbs .productdetail .purchasing > .row > .col-3 (enfants directs, au lieu d'une distance de caracteres ; l'ancienne G5 laissait passer deux gabarits mal places, mesures) ; contre-epreuves : le defaut reintroduit fait echouer le controle correspondant ; banc 5 tests ; aucune pose |
 | `9b` | [`2642-w2105-fetchraw-formulaire-contact-2026-12-26.md`](2642-w2105-fetchraw-formulaire-contact-2026-12-26.md) | 2026-12-26 | `current` | W2-105 (#2642) : le formulaire de contact lit la reponse par fetchRaw — webApi.fetch, deprecie dans le 2sxc 22.01 servi, lit le corps en JSON et rejette sur le 204 sans corps ; meme correction dans la copie EventsAndCourses6, bundles reconstruits (scripts +3 o, rien d'autre), banc dont le faux 2sxc suit la bibliotheque servie (temoin rouge sur l'envoi accepte, vert 10/10 et 13/13), liste de pose lot-5, aucune pose |
 | `98-9b` | <!-- slots 98-9b --> | | | |
 | `9c-9f` | <!-- slots 9c-9f --> | | | |
@@ -136,6 +138,7 @@ of the tables above stay where they are.
 | `e4-e7` | <!-- slots e4-e7 --> | | | |
 | `e8-eb` | <!-- slots e8-eb --> | | | |
 | `ec-ef` | <!-- slots ec-ef --> | | | |
+| `f1` | [`2472-p24-179-jobs-ci-w2-2026-12-28.md`](2472-p24-179-jobs-ci-w2-2026-12-28.md) | 2026-12-28 | `current` | P24-179 (#2472) : les quatre bancs de la boutique (W2-100, W2-104, W2-108, W2-109) sont enfin joues en CI - quatre jobs poses par l'outil 458-p24-97-insert.py (seaux 27, ce, 5f, a0), 63 jobs sur la branche absorbee (59 sur master), verdict lu par motif et jamais par la derniere ligne, planchers de cas joues 5/3/4/3, sautes plafonnees a 0 ; dependance #2769 (P24-178) absorbee le 29/12 : les quatre exemptions perimees retirees, garde d'inventaire verte (35 controles joues, 0 rouge) ; contre-revue web2 du 29/12 : les quatre blocs lisaient les sautes sans le garde double-pipe, un banc vert mourait sous pipefail - correctif joue et mesure (1 sans, 0 avec) |
 | `f0-f3` | <!-- slots f0-f3 --> | | | |
 | `f4-f7` | <!-- slots f4-f7 --> | | | |
 | `f8-fb` | <!-- slots f8-fb --> | | | |
