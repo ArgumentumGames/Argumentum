@@ -280,15 +280,18 @@ KEPT = {
 # UN SEUL défaut, ce digest ; `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés
 # (aucune cellule `fr` touchée : le `fr` des articles 5 et 9 portait déjà les noms de leurs
 # cartes).
-# Re-épinglé au grain P24-194 (#2471, #135, 2026-12-28) : 6 cellules hors `fr` — les corps des
-# articles 7, 8 et 9, en espagnol et en arabe (42 paires de guillemets). Les 42 espaces
-# insécables (U+00A0) disparaissent : #2761 les avait posées en espagnol, #2766 en arabe
-# « comme en es et pt », alors que la forme du projet est «mot», sans espace intérieure — celle
-# de l'outil de référence `tools/2227-guillemets-en-pt-es.py` et celle des six autres articles.
+# Re-épinglé au grain P24-194 (#2471, #135, 2026-12-28, portugais ajouté le 29/12) : 10
+# cellules hors `fr` — les corps des articles 7, 8 et 9, en espagnol et en arabe (42 paires de
+# guillemets), puis en portugais, et le chapô d'une actualité hors série, en portugais. Les 42
+# espaces insécables (U+00A0) disparaissent : #2761 les avait posées en espagnol, #2766 en
+# arabe « comme en es et pt », alors que la forme du projet est «mot», sans espace intérieure —
+# celle de l'outil de référence `tools/2227-guillemets-en-pt-es.py` et celle des six autres
+# articles. En portugais la forme est “mot” : 22 paires « » (21 avec l'insécable) deviennent
+# “ ” sans espace intérieure, comme `fix_pt` le fait dans l'outil de référence.
 # Mesuré avant ré-épinglage : UN SEUL défaut, ce digest ; `DIGEST_FR_KEPT` et toutes les
-# empreintes `fr` sont inchangés (aucune cellule `fr` touchée : les 6 cellules sont en `es` et
-# en `ar`).
-DIGEST_OTHER = "55cc9daeb6a745b8eeb491b89de1614f6de1542b91a854d58e137a566e2aac58"
+# empreintes `fr` sont inchangés (aucune cellule `fr` touchée : les 10 cellules sont en `es`,
+# en `ar` et en `pt`).
+DIGEST_OTHER = "098e020a459e0cbc754f50b41e433a2e78559ba1b2cf8fed2e8c154f85901eae"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même

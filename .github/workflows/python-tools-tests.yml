@@ -1130,25 +1130,25 @@ jobs:
         run: python -I tools/test_2499-p24-108-mutant-battery.py
 
   p24-194-guillemets-garde:
-    name: "Guillemets es et ar des articles : garde (#2471, P24-194)"
+    name: "Guillemets es, ar et pt des articles : garde (#2471, P24-194)"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: "Guillemets es et ar des articles : garde (#2471, P24-194)"
+      - name: "Guillemets es, ar et pt des articles : garde (#2471, P24-194)"
         # Condition d'execution : std-lib seule, OFFLINE, aucun artefact, aucune base -- le registre EAV est lu dans le checkout, en lecture seule.
-        # P24-194 (#2471, #135), 2026-12-28 : une regle. Dans un article du site (News, champs Title, Teaser et Content), un guillemet en espagnol ou en arabe ne porte pas d'espace interieure -- la forme est collee, sans espace, comme dans les six autres articles et comme dans l'outil de reference tools/2227-guillemets-en-pt-es.py. Rouge sur le registre d'avant le grain : 42 ecarts (21 en espagnol, 21 en arabe, dans les articles 7, 8 et 9).
-        # Auto-test : 14 controles sur des donnees synthetiques (espace ordinaire, espace insecable, Teaser, formes admises -- fr avec son insecable, anglais avec son espace --, perimetre, regle neutralisee, instruments sans verdict), le dernier sur le registre du depot. 7 mutants SOURCE joues le 2026-12-28, 0 survivant (fiche docs/dnn-localization/2471-p24-194-guillemets-es-ar-2026-12-28.md).
+        # P24-194 (#2471, #135), 2026-12-28, portugais ajoute le 2026-12-29 : deux regles. Dans un article du site (News, champs Title, Teaser et Content), regle 1 : un guillemet en espagnol, en arabe ou en portugais ne porte pas d'espace interieure -- la forme est collee, sans espace, comme dans les six autres articles et comme dans l'outil de reference tools/2227-guillemets-en-pt-es.py ; regle 2 : une cellule en portugais ne porte aucune paire de guillemets francais -- sa forme est le guillemet courbe, comme fix_pt dans l'outil de reference. Rouge sur le registre d'avant le grain : 64 ecarts (42 d'espace interieure, 21 en espagnol et 21 en arabe ; 22 de forme en portugais), dans les articles 7, 8 et 9 et le chapeau d'une actualite hors serie.
+        # Auto-test : 22 controles sur des donnees synthetiques (espace ordinaire, espace insecable, Teaser, espace a un seul bord, paire vide, regle 2 dans un Content et un Teaser, formes admises -- fr avec son insecable, langues non jugees --, perimetre, regles neutralisees, instruments sans verdict), l'avant-dernier sur le comptage d'une paire de l'autre forme, le dernier sur le registre du depot. 20 mutants SOURCE joues le 2026-12-29, 0 survivant (fiche docs/dnn-localization/2471-p24-194-guillemets-es-ar-2026-12-28.md).
         # Le compte des controles est epingle ICI, hors de l'outil : un controle ajoute ou retire rougit ce pas, et la ligne s'update dans le meme commit. Le dernier appel est la garde elle-meme sur le depot : rc 1 = ecarts, rc 2 = instrument sans verdict, jamais lus comme un vert.
         run: |
-          python -I -X utf8 tools/test_2471-p24-194-guillemets-es-ar.py --self-test > garde.log 2>&1
+          python -I -X utf8 tools/test_2471-p24-194-guillemets-articles.py --self-test > garde.log 2>&1
           rc=$?
           cat garde.log
           test $rc -eq 0
-          grep -q "self-test : 14 " garde.log
+          grep -q "self-test : 22 " garde.log
           [ "$(grep -c 'ECHEC:' garde.log)" = 0 ]
-          python -I -X utf8 tools/test_2471-p24-194-guillemets-es-ar.py
+          python -I -X utf8 tools/test_2471-p24-194-guillemets-articles.py
 
 # --- slots 6c-6f ---
 # --- slots 70-73 ---
