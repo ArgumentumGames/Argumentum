@@ -45,7 +45,7 @@
 #        injecte doit rendre le verdict attendu, puis la regle desactivee doit
 #        rendre PASS (mutation falsifiante) ; chaque point d'API en echec doit
 #        rendre le code 1, jamais 0. Aucun jeton, aucun appel reseau, aucun artefact.
-#     5. tools/test_dataset-byte-contract.py -- std-lib, offline, 26 cas. Lit les 5 CSV
+#     5. tools/test_dataset-byte-contract.py -- std-lib, offline, 29 cas. Lit les 5 CSV
 #        de donnees vivants DU CHECKOUT (toujours presents : aucun artefact, aucun
 #        Target/) et epingle leur forme d'octets : un seul BOM, CRLF en fin
 #        d'enregistrement, LF nus en cellule, nombre de champs (les enregistrements
@@ -53,7 +53,9 @@
 #        mutations des octets reels + 1 temoin prouvent que chaque regle voit son
 #        defaut. Deux cas lisent `git check-attr` (regle `-text` de .gitattributes,
 #        dans les deux sens, a la casse exacte) : ils ECHOUENT au lieu de se sauter
-#        si git manque en CI.
+#        si git manque en CI. Un cas de plus mesure l'EFFET de la regle `-text` des
+#        4 exports : l'id que `core.autocrlf=true` leur donnerait, avec la regle
+#        (les octets tels quels) et sans elle (les octets CRLF->LF).
 #     6. tools/test_agent-docs-contract.py -- std-lib, offline, 13 cas. Les cas 1-4
 #        lisent AGENTS.md, CLAUDE.md et docs/agents/ **du depot reel** : liens
 #        relatifs, renvois de section, import unique, budget d'octets des deux
@@ -1840,11 +1842,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run the dataset byte contract
-        # 26 cas, std-lib, offline. Les 5 CSV de donnees sont dans le checkout : la CI
+        # 29 cas, std-lib, offline. Les 5 CSV de donnees sont dans le checkout : la CI
         # est ici un cas NOMINAL, jamais un vert a vide (un fichier reduit a son en-tete
         # est refuse par le contrat lui-meme). Rouge = une PR a reecrit des fins de
         # ligne, perdu, ajoute ou double un BOM, desaligne un enregistrement, glisse
-        # un octet de controle, ou elargi un motif `-text` de .gitattributes.
+        # un octet de controle, ou elargi un motif `-text` de .gitattributes ; ou
+        # laisse une conversion passer sous `core.autocrlf=true` (effet mesure sur
+        # les octets reels des 4 exports 2sxc).
         run: python tools/test_dataset-byte-contract.py
 
   fallacies-i18n-hierarchy-contract:
