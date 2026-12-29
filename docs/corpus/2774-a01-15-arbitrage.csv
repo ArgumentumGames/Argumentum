@@ -765,7 +765,7 @@ PK,nature,doute,origine,regle
 768,argument,non,accord,
 769,argument,oui,accord,
 770,argument,non,lecture-1,
-771,argument,non,lecture-1,
+771,argument,oui,lecture-1,
 772,argument,oui,relecture,R
 773,argument,non,lecture-1,
 774,argument,non,lecture-1,
@@ -884,7 +884,7 @@ PK,nature,doute,origine,regle
 889,argument,non,relecture,R
 890,argument,non,lecture-1,
 891,argument,oui,accord,
-892,argument,non,relecture,R
+892,argument,oui,relecture,R
 893,argument,non,lecture-1,
 894,argument,non,relecture,R
 895,constat,oui,relecture,T
@@ -1080,7 +1080,7 @@ PK,nature,doute,origine,regle
 1085,argument,non,lecture-1,
 1086,constat,non,lecture-1,
 1087,argument,non,lecture-1,
-1088,argument,non,lecture-1,
+1088,argument,oui,lecture-1,
 1089,constat,non,lecture-1,
 1090,manoeuvre,non,lecture-1,
 1091,argument,oui,relecture,R
