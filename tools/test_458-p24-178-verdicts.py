@@ -92,6 +92,14 @@ RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 # lit de lui. Le jour ou un workflow appelle l'un d'eux, l'exemption devient fausse et la
 # garde rougit : il faut alors la retirer.
 EXEMPTIONS = {
+    "tools/test_2581-w2-70-types-cle.py":
+        "banc de neutralisation de l'outil W2-70 (#2581, P24-191) : std-lib seule, hors ligne, "
+        "aucune base, aucun reseau, aucune ecriture ; il joue 198 mutants de l'outil -- 156 de "
+        "texte dans une fonction, 42 qui rendent morte une garde THROW d'un lot (20 pose, 22 "
+        "retour) -- et l'auto-test de l'outil (297 controles). Non joue en CI a ce jour : le cablage "
+        "est un autre grain (relecture d'ai-01 du 28/12 : les brancher est un autre grain) ; "
+        "le job est ecrit et pret (slot 1a, seau 18-1b ; commande exacte dans la fiche "
+        "docs/dnn/2581-w2-70-types-cle-2026-12-28.md) et part avec elle",
     "tools/dnn-visual-diff/test_visual_diff.py":
         "banc de l'outil dnn-visual-diff ; importe Pillow (`from PIL import Image`) et le module "
         "voisin `visual_diff` : pas un banc std-lib autonome",
