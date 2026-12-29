@@ -310,6 +310,21 @@ def _origin_names_repo(url, repo):
     return bool(m) and m.group(1).lower() == repo.lower()
 
 
+def _child_env():
+    """L'environnement d'un PROCESS FILS : ses flux de sortie sont poses en UTF-8.
+
+    Un fils herite de l'encodage prefere de la plateforme (cp1252 sur un poste
+    Windows a page de code classique) alors que sa sortie est relue en UTF-8
+    par le parent : le moindre accent y devient un caractere de remplacement, et
+    la comparaison des messages echoue sur un arbre sain (contre-revue web2 du
+    29/12, R-b, P24-177). Seuls les flux sont vises : `PYTHONIOENCODING` ne
+    touche pas a l'encodage par defaut de `open()` dans le fils.
+    """
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
 def _docs_replay(number, base_ref, head_sha, root=None, repo=None, runner=None):
     """Rejoue le contrat des index de dossier sur l'ARBRE FUSIONNÉ de la PR.
 
@@ -436,8 +451,16 @@ def _docs_replay(number, base_ref, head_sha, root=None, repo=None, runner=None):
                 result = blind("contrat absent de l'arbre fusionné (%s)" % DOCS_CONTRACT)
             else:
                 try:
+                    # Le contrat est un PROCESS FILS. Hérité, il écrit avec l'encodage préféré
+                    # de l'interprète (cp1252 sur un poste Windows à page de code classique),
+                    # alors que sa sortie est relue en UTF-8 ci-dessous : « non cité » y
+                    # revenait « non cit\ufffd » et le rejeu disait ROUGE sur un clone sain
+                    # (contre-revue web2 du 29/12, R-b). L'encodage de sortie du fils est donc
+                    # POSÉ, jamais hérité. Seuls ses flux sont visés : `PYTHONIOENCODING` ne
+                    # touche pas à l'encodage par défaut de `open()` dans le fils.
                     run = subprocess.run([sys.executable, "-B", contract, DOCS_CONTRACT_CLASS],
-                                         cwd=work, capture_output=True, timeout=DOCS_CONTRACT_TIMEOUT)
+                                         cwd=work, capture_output=True, timeout=DOCS_CONTRACT_TIMEOUT,
+                                         env=_child_env())
                 except (OSError, subprocess.TimeoutExpired) as exc:
                     result = blind("contrat non exécutable -- %s: %s" % (type(exc).__name__, exc))
                 else:
@@ -2696,6 +2719,23 @@ def self_test(out):
                 check("rejeu : le contrat nomme le fichier non cité, mot pour mot",
                       any(Q_DEFECT in defect for defect in got["defects"]))
                 check("rejeu : l'arbre fusionné (40 hex) est consigné", len(got.get("tree") or "") == 40)
+                # ENCODAGE DU FILS (contre-revue web2 du 29/12, R-b). Posé : le poste dit
+                # cp1252 à tout processus qui l'hérite. Sans l'encodage que le rejeu pose au
+                # fils, « non cité » revenait « non cit\ufffd » et ce contrôle était rouge sur
+                # un arbre sain (mesuré : 424/426 sous `PYTHONIOENCODING=cp1252`).
+                _saved = os.environ.get("PYTHONIOENCODING")
+                os.environ["PYTHONIOENCODING"] = "cp1252"
+                try:
+                    got_cp1252 = _docs_replay(4242, base_ref, head_sha, root=root)
+                finally:
+                    if _saved is None:
+                        os.environ.pop("PYTHONIOENCODING", None)
+                    else:
+                        os.environ["PYTHONIOENCODING"] = _saved
+                check("rejeu : le verdict du contrat ne dépend pas de la page de code du poste "
+                      "(fils qui hériterait de cp1252 : « non cité » lu mot pour mot)",
+                      got_cp1252["status"] == "red"
+                      and any(Q_DEFECT in defect for defect in got_cp1252["defects"]))
 
         # Base locale PÉRIMÉE. origin/master bouge : un index est créé au-dessus d'un
         # dossier déjà suivi (la forme #2252/#2263). La tête, branchée sur l'ancienne

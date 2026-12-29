@@ -126,6 +126,16 @@ if the local `origin` names another repository, the replay goes **blind** (exit
 the merged tree of a base and a head that touch the same lines; the replay says
 so and exits 1. It never renders a verdict about a tree it could not build.
 
+**The child's output encoding is set, not inherited.** The contract is a child
+process, and a child inherits the platform's preferred encoding (cp1252 on a
+Windows host with a classic code page) while its output is read back as UTF-8.
+Every accented character of the verdict then arrives as a replacement
+character, and the comparison of the messages fails on a sound tree: the
+replay said **red** where the tree is green. The replay therefore runs the
+child with `PYTHONIOENCODING=utf-8` in its environment. Only the child's
+streams are affected — its default encoding for `open()` is untouched — and the
+replay's verdict no longer depends on the code page of the host.
+
 **A worktree that could not be removed is named, not hidden.** If
 `git worktree remove` fails, the checkout stays on disk and its registration
 stays under `.git/worktrees/`. The R13 line then carries the path and the
