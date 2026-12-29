@@ -17,7 +17,7 @@ le CSV dans les SVG. L'outil fait ce geste ; ce banc l'épingle de deux côtés 
     par l'outil), éprouve chaque règle : c'est le producteur confronté à un vérificateur
     qui ne vient pas de lui.
 
-CE QUI EST ÉPINGLÉ (15 vérifications, 9 mutants)
+CE QUI EST ÉPINGLÉ (16 vérifications, 10 mutants)
 
   1. Arbre committé : aucune dérive ; plancher anti-effondrement de 34 pages lues
      (8 langues × 2 cartes × 2 variantes + la variante `cards` du `fr`).
@@ -33,7 +33,8 @@ CE QUI EST ÉPINGLÉ (15 vérifications, 9 mutants)
   8. Mutant « page altérée » : la page altérée dérive, elle seule.
   9. Mutants « outil aveugle » : page `_ext` sœur, SVG ou gabarit absent, ou balise de
      partage absente d'une page dont le gabarit porte le jeton → code 2, et RIEN n'est
-     écrit, même avec `--write`.
+     écrit, même avec `--write`. Le dernier se joue sur un gabarit à UN seul jeton de
+     partage (12).
  10. Second arbre synthétique, « partage » (#2652) : les gabarits portent `[LOCALE]` et
      `[DESCRIPTION]` ; l'outil lit les deux valeurs SUR chaque page et la reproduit à
      l'identique (4 pages, 4 identiques) ; `--write` n'en réécrit aucune.
@@ -41,11 +42,20 @@ CE QUI EST ÉPINGLÉ (15 vérifications, 9 mutants)
      2 qui l'incluent), les `_ext` non ; `--write` les réécrit en portant la locale et la
      description lues sur la page — octets attendus écrits à la main (11a) — sans toucher
      aux pages `_ext`, aux SVG ni au gabarit `external` (11b).
- 12. Plancher du banc : les 15 vérifications et les 9 mutants annoncés ont tous été joués.
+ 12. Troisième arbre synthétique, « un seul jeton » : le gabarit `included.html` porte
+     `[DESCRIPTION]` et PAS `[LOCALE]` — sa ligne de locale est un littéral. Arbre sain :
+     4 pages, 4 identiques (l'outil demande la description, rien de plus). Puis l'aveugle
+     qui départage deux gardes échangées dans le jumeau : la page a perdu sa balise de
+     description mais garde sa balise de locale → code 2, et RIEN n'est écrit. Ce cas
+     manquait à la première poussée de #2652 : tous les gabarits du banc portaient les
+     deux jetons, où l'échange ne change rien de visible (mutant M12 de la contre-revue,
+     rejoué par `tools/2652-p24-153-mutants-jumeau.py`).
+ 13. Plancher du banc : les 16 vérifications et les 10 mutants annoncés ont tous été joués.
 
-Les vérifications 1a, 1b portent sur l'arbre committé ; les treize autres et les neuf
-mutants, sur les deux arbres synthétiques (gabarits sans balise de partage : 2 à 8 et les
-trois premiers aveugles ; gabarits qui en portent : 10 à 11 et les deux derniers).
+Les vérifications 1a, 1b portent sur l'arbre committé ; les quatorze autres et les dix
+mutants, sur trois arbres synthétiques (gabarits sans balise de partage : 2 à 8 et les
+trois premiers aveugles ; gabarits qui en portent deux : 10 à 11 et les deux suivants ;
+gabarit à un seul jeton : 12 et le dernier).
 
 CODE DE SORTIE : `0` tout tient, `1` au moins une vérification échoue ou un mutant survit.
 """
@@ -106,7 +116,14 @@ SHARE_PAGES = (
     ("ar", "Argumentation_Virtues_ar", "Argumentum_Virtues_MindMap_ar.content.svg",
      "\u0627\u0644\u0641\u0636\u064a\u0644\u0629 \u2014 Argumentum", "ar_AE", "وصف المشاركة"),
 )
-EXPECTED_CHECKS, EXPECTED_MUTANTS = 15, 9
+# Le troisième arbre, « un seul jeton » : le gabarit `included.html` porte `[DESCRIPTION]`
+# et PAS `[LOCALE]` — sa ligne de locale est un littéral, pas un jeton. C'est l'arbre qui
+# départage deux gardes échangées dans le jumeau : sur un gabarit aux deux jetons, l'échange
+# ne change rien de visible (contre-revue web2 de #2652).
+ONE_TOKEN_METAS = ('<meta property="og:locale" content="xx_XX">\r\n'
+                   '<meta property="og:description" content="[DESCRIPTION]">\r\n')
+INCLUDED_ONE_TOKEN = INCLUDED.replace(TITLE_LINE + "</head>", TITLE_LINE + CRLF + ONE_TOKEN_METAS + "</head>")
+EXPECTED_CHECKS, EXPECTED_MUTANTS = 16, 10
 
 
 def expected_page(lang, svg_name, title, external, template=None, locale="", description=""):
@@ -378,6 +395,39 @@ def share_tree(bench, tool):
                   external.read_bytes().replace(meta_line("og:locale", fr[4]), b"", 1)))
 
 
+def one_token_tree(bench, tool):
+    """12 and the blind mutant that tells two swapped guards apart: ONE share token only."""
+    fr = SHARE_PAGES[0]
+    templates = (INCLUDED_ONE_TOKEN, EXTERNAL)
+    with tempfile.TemporaryDirectory(prefix="rewrap-2654-one-token-") as tmp:
+        root = pathlib.Path(tmp)
+        pages = build_tree(root, templates, SHARE_PAGES)
+        included = pages[0]
+
+        def restore():
+            for spec in SHARE_PAGES:
+                shutil.rmtree(root / spec[0], ignore_errors=True)
+            pages[:] = build_tree(root, templates, SHARE_PAGES)  # gabarits réécrits aussi
+
+        # 12. A healthy one-token tree: the tool asks for the description, and nothing more.
+        # Two swapped guards read the locale line instead, write an empty description and
+        # report a drift that is not one.
+        rc, out, err = run(tool, "--root", tmp)
+        bench.check("12a arbre a un seul jeton sain : 4 pages, 4 identiques, code 0",
+                    rc == 0 and out.strip() == "wrappers=4 identical=4 drifted=0" and not err,
+                    f"rc={rc} sortie={out.strip()!r} stderr={err.strip()[:120]}")
+
+        # 9 (fin). The page lost its description and KEEPS its locale line. The template
+        # asks for the description: the tool is blind — code 2, and nothing written. With
+        # the two guards swapped, the locale line answers the description's guard: the
+        # page is rewritten with an empty description (code 0, rewritten=1).
+        blind(bench, tool, root, pages, restore,
+              "balise de description absente (gabarit portant [DESCRIPTION] seul, "
+              "page gardant sa balise de locale)",
+              lambda: included.write_bytes(
+                  included.read_bytes().replace(meta_line("og:description", fr[5]), b"", 1)))
+
+
 def main():
     if not TOOL.exists() or not TREE.exists():
         print(f"FAIL instrument absent : {TOOL} / {TREE}")
@@ -385,14 +435,14 @@ def main():
     bench = Bench()
     tool = load_tool()
     read = committed_tree(bench, tool)
-    for part in (synthetic_tree, share_tree):
+    for part in (synthetic_tree, share_tree, one_token_tree):
         try:
             part(bench, tool)
         except Exception as exc:  # un plantage est un échec nommé, pas une trace qui arrête le banc
             bench.check(f"{part.__name__} : le banc s'est terminé sans incident", False,
                         f"{type(exc).__name__}: {exc}")
     print(f"arbre committé : {read} pages lues sous {TREE}")
-    # 12. Floor: every announced verification and mutant was played — a silently skipped
+    # 13. Floor: every announced verification and mutant was played — a silently skipped
     # one would otherwise leave a green bench. The floor counts itself: `bench.total` is
     # read before `check` records it.
     bench.check(f"plancher du banc : {EXPECTED_CHECKS} verifications et {EXPECTED_MUTANTS} mutants joues",
