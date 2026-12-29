@@ -103,7 +103,14 @@ Avant les mutations, le contrat intact passe (code 0). Après restauration, le s
 
 ## 6. Ce qui n'est pas vérifié ici
 
-- **Le contenu des 14 cellules de remarque** n'est pas relu : seul le plan (vide) est épinglé, pas le texte des remarques.
+- **Les cellules de remarque ne sont épinglées dans aucun sens.** *Mesuré* le 29/12 sur le corpus :
+  des **76** cellules de remarque (19 pks × 4 langues), **18** portent le jeton latin de leur
+  homologue FR et **58** ne le portent pas (aucune n'est vide). Ce contrat n'épingle ni les unes ni
+  les autres : une remarque qui perd son jeton latin ne fait rougir aucun banc. Relevé par web2 en
+  contre-revue (mutation d'une remarque : aucun rouge), confirmé par cette mesure. C'est un grain à
+  part, pas une urgence : il n'est pas dans les trois choses que fait ce grain.
+- **Le contenu des 14 cellules de remarque converties par #2328** n'est pas relu : seul le plan
+  (vide) est épinglé, pas le texte des remarques.
 - **Aucun CSV n'est modifié par cette PR** : le corpus est lu, pas réécrit. Les mutations du § 4 ont été annulées par copie et l'octet du fichier a été comparé.
 - **Le runner GitHub** : le job est posé par l'outil et sa recette est relue ; le run de la CI sur la tête de la branche est le contrôle qui reste à lire.
 - **Le site servi** n'est pas en cause : ce grain ne pose rien sur le site et ne touche à aucun fichier servi.
