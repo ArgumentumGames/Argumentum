@@ -1,8 +1,8 @@
 # La dette d’irréversibilité du discours : une prédiction posée sur le corpus d’Argumentum
 
-![Trois carrés : un motif clairsemé et irrégulier de taches allongées dont un quart est effacé, une trame plus dense et plus régulière, puis un carré vide](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/370b2338/docs/publication/articles/illustrations/6d-une-blessure-deux-suites.png)
+![Deux cadres. À gauche, un loup dressé sur un rocher domine un agneau, au-dessus d’un cadenas fermé ; à droite, un loup en haillons fait face à un chien en habit qui porte une cage, au-dessus d’un cadenas ouvert](https://raw.githubusercontent.com/ArgumentumGames/Argumentum/6cbbc57d/docs/publication/articles/illustrations/6e-deux-fables-un-loup.png)
 
-*Même effacement, deux suites. À gauche, un quart du motif vient d’être effacé. Au centre, un milieu qui réagit le fait repousser ; à droite, un milieu qui ne fait que diffuser le perd pour de bon. Simulation de Gray-Scott, tirée du [carnet ICT-05b](https://github.com/jsboige/CoursIA/blob/main/MyIA.AI.Notebooks/IIT/ICT-Series/ICT-05b-AgencyRegeneration-Python.ipynb) de CoursIA : une expérience voisine, pas une mesure faite sur le discours.*
+*Deux fables, un même loup. À gauche, « Le Loup et l’Agneau » : quoi que l’agneau réponde, le piège se referme. À droite, « Le Loup et le Chien » : le loup voit la marque du collier, et le piège est déjoué. Gravures d’après Grandville pour les Fables de La Fontaine ; les cadres, les couleurs et les cadenas sont ajoutés.*
 
 Une série de recherche de CoursIA a posé, avant de la mesurer, une prédiction sur le discours : un régime rhétorique manipulateur laisserait une trace mesurable, une dette d’irréversibilité. Ses carnets ont repris cette question sur des régimes synthétiques, des fables, des témoins de Chaplin et deux discours historiques ; ils disent ce qui y tient, ce qui recule, et ce qui reste à mesurer sur le corpus du jeu.
 

@@ -158,7 +158,7 @@ WRITTEN = {
     # comme « le reste de la colonne », donc une dérive y aurait été absorbée à la première
     # ré-épingle. Les voici nommées, avec leur empreinte.
     "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Teaser": "906b50ea90ae60dd",
-    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Content": "617d058f67c13077",
+    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Content": "acc283d3d681921b",
     # Ajoutées au grain P24-120 (#2471, 2026-12-15) : l'article 8 entre au registre — une entité
     # News, 6 rangées nouvelles, 27 cellules. Les 6 valeurs `fr` sont épinglées ici, une à une,
     # dès l'écriture ; les 21 traductions (7 langues × Title, Teaser, Content) sont dans
@@ -175,7 +175,7 @@ WRITTEN = {
     # légende dit ce que montre l'image, plus le chemin du fichier) et `C43A15A6…|Content`
     # (« cœurs »). Les 6 clés déjà nommées que le grain touche sont ré-épinglées à leur place :
     # 4 de l'article 8, le corps de l'article 6, `8A8636A4…|Text` (« mise en œuvre »).
-    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Image": "421b002e2e5ce94a",
+    "8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF|Image": "2c7c48c0cdeee1de",
     "D6A2A0CF-B256-4545-AAFC-DF8D222E282B|Content": "003a63c8d87327b4",
     "39355C1D-4E9E-47F3-822E-92B1B9880770|Content": "15ef57481fd2384a",
     "F2D87598-EEC5-44DA-A10B-E4CFEC2B8491|Content": "767dfaa283291cf3",
@@ -280,7 +280,12 @@ KEPT = {
 # UN SEUL défaut, ce digest ; `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés
 # (aucune cellule `fr` touchée : le `fr` des articles 5 et 9 portait déjà les noms de leurs
 # cartes).
-DIGEST_OTHER = "161fce5afdf5604c49321c3b173f11ce3393f7a54ec6e8feb810eafb897cd4f2"
+# Re-épinglé au grain A01-14 (#2471, 2026-12-28) : 7 cellules hors `fr` — la légende de l'article 6
+# dans les 7 langues, qui suit la nouvelle image choisie par l'owner (deux fables, un même loup).
+# Mesuré avant ré-épinglage : TROIS défauts, ce digest et les deux empreintes `fr` de l'article 6
+# (`Content`, `Image`), déjà nommées dans `WRITTEN` et ré-épinglées à leur place ;
+# `DIGEST_FR_KEPT` est inchangé (aucune autre valeur `fr` ne bouge).
+DIGEST_OTHER = "e12b4e9ae70c5f248a0684883c03f9a24222b5d1ee1d33506e47ff9a4020e663"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même
