@@ -40,6 +40,12 @@
        hence the `using Argumentum.AssetConverter.Tests;` in the consumers below. -->
   <ItemGroup>
     <Compile Include="..\Argumentum.AssetConverter.Tests\TestRepoRoot.cs" Link="TestRepoRoot.cs" />
+    <!-- SiteArgumentationBlock: the reader of the site's « argumentation » block (#2652, P24-153),
+         the source the share descriptions are pinned to. Same rule as TestRepoRoot above: a single
+         source on disk, compiled into this assembly, no project reference between the two suites
+         (#1054). The behavioural suite judges the preview against the site's own sentence, and the
+         unit suite against the creator config's table — two instruments, one reader. -->
+    <Compile Include="..\Argumentum.AssetConverter.Tests\MindmapGeneration\SiteArgumentationBlock.cs" Link="MindmapGeneration\SiteArgumentationBlock.cs" />
     <!-- #1187 PDF card-count organ : mêmes règles que TestRepoRoot ci-dessus (source unique sur
          disque, compilée dans cet assembly — pas de ProjectReference entre les deux suites #1054,
          pas de duplicata). L'organe pur vit dans Tests/PdfAssembly/, le comparateur bundle

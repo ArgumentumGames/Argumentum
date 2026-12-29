@@ -1,12 +1,13 @@
 # #830 — behavioural acceptance for the mindmap HTML wrappers, executed in CI.
 #
-# The filter selects exactly the two COMMITTED-FIXTURE classes of the VisualTests project:
-# MindmapWrapperTests and MindmapWrapperCapabilitiesTests. They render the repository's own
-# wrappers + .content.svg for the 8 languages and assert the viewer behaviour the user
-# actually sees (initial zoom + recentring, root centring, drag-pan, wheel zoom, double-click
-# zoom, click-to-card overlay). #1048 demonstrated they need no generated Target/, so they can
-# run on a fresh checkout — which is the reason they are wired here instead of only in the
-# pre-tag release run.
+# The filter selects the three COMMITTED-FIXTURE classes of the VisualTests project:
+# MindmapWrapperTests, MindmapWrapperCapabilitiesTests and MindmapWrapperSharePreviewTests.
+# They render the repository's own wrappers + .content.svg for the 8 languages and assert the
+# viewer behaviour the user actually sees (initial zoom + recentring, root centring, drag-pan,
+# wheel zoom, double-click zoom, click-to-card overlay), plus — since #2652 (P24-153) — the share
+# preview each served page carries (og:/twitter: title, description, locale and image). #1048
+# demonstrated they need no generated Target/, so they can run on a fresh checkout — which is the
+# reason they are wired here instead of only in the pre-tag release run.
 #
 # The REST of the VisualTests project is deliberately NOT run here: its fixtures require a
 # populated converter Target/ (5+ GB) that a fresh runner does not have, and per #1048 a
@@ -21,7 +22,10 @@
 # 2026-09-14, #830 Cap5 (control icons effective, not merely present) + Cap9 (reset and the maximal
 # zoom-out are two distinct states, ratio = the template's declared minZoom) added: 43 cases,
 # 0 failed, 0 skipped (59 s, warm Chromium).
-# The count-change record lives in docs/quality/visual-tests-release-gate.md.
+# 2026-12-29, #2652 (P24-153) added: 161 cases, 0 failed, 0 skipped (13 min 30 s, warm Chromium,
+# local, on this exact filter) — MindmapWrapperSharePreviewTests brings 17 (the sixteen served
+# pages + 1 inverse control). The count-change record lives in
+# docs/quality/visual-tests-release-gate.md.
 name: Mindmap wrapper behaviour
 
 on:
@@ -37,7 +41,11 @@ permissions:
 jobs:
   behaviour:
     runs-on: windows-latest
-    timeout-minutes: 20
+    # 20 min covered the 142-case suite (14 min 35 s measured locally on 2026-12-21); the 17
+    # share-preview cases added by #2652 (P24-153) push it past 15 min, and a job killed by its
+    # timeout cancels the RUN without any red job — the margin is raised to keep the failure
+    # readable as a red test rather than a silent cancellation.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

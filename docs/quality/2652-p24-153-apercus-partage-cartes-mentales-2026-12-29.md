@@ -1,0 +1,163 @@
+# #2652 (P24-153) — Les aperçus de partage des cartes mentales portent titre, description et image, dans la langue de la page
+
+**Auteur** : po-2024 (worker) · **Date** : 2026-12-29 · **Base** : master `128fa0a0`
+**Grain** : pool #458 **P24-153** (#2652) — *« quand on partage une carte mentale, le lien montre un titre, une description et une image, dans la langue de la page. Les balises viennent du gabarit des pages, pas d'une retouche à la main des 16 fichiers. L'image est un fichier déjà servi. Fini quand : les 16 pages les portent, un test l'épingle, `behaviour` est vert. Contre-revue web2. »*
+**Instruments** : `tools/2654-rewrap-mindmap-wrappers.py` (jumeau Python), `tools/test_2654-rewrap-mindmap-wrappers.py` (banc), `Argumentum.AssetConverter.Tests/MindmapGeneration/MindmapWrapperShareMetaTests.cs` (26 cas xUnit), `Argumentum.AssetConverter.VisualTests/MindmapWrapperSharePreviewTests.cs` (17 cas Playwright), `Argumentum.AssetConverter.Tests/MindmapGeneration/SiteArgumentationBlock.cs` (lecture du texte du site).
+
+---
+
+## 1. Le problème, et pourquoi une retouche à la main aurait été fausse
+
+Les 34 pages de carte mentale servies (`Cards/Fallacies/Mindmaps/<lang>/`) sont des pages HTML
+entières, avec un `<title>` et rien d'autre pour l'aperçu. Partager un lien donnait donc une carte
+muette : ni description, ni image, et une locale absente — un aperçu qui parle la langue du
+lecteur, ou se tait.
+
+La spec du grain est explicite sur la méthode : *« Les balises viennent du gabarit des pages, pas
+d'une retouche à la main des 16 fichiers. »* C'est la bonne contrainte, et elle est vérifiable :
+une retouche à la main produit 16 pages que rien ne tient ensemble ; le gabarit produit 34 pages
+dont **chacune** porte le même bloc, réécrit à chaque régénération.
+
+Le « 16 pages » de la spec et le « 34 » du dépôt ne se contredisent pas : **16** est l'ensemble
+**servi** (8 langues × 2 cartes, la carte des sophismes et celle des vertus, en version `inline`
+qui incorpore le SVG), **34** est l'ensemble **commité** (les 16 servies + les 17 jumeaux `_ext`
+que le site sert eux aussi par d'autres entrées + le gabarit). Le grain est « fini quand les 16
+pages les portent » : les 34 portent.
+
+## 2. Le bloc de partage
+
+Inséré dans **les deux gabarits** (`included.html`, `external.html`), **17 lignes CRLF**, juste
+après `<title>[TITLE]</title>` :
+
+| Balise | Contenu |
+|---|---|
+| `og:type` | `website` |
+| `og:site_name` | `Argumentum` |
+| `og:locale` | `[LOCALE]` — la culture que le site sert |
+| `og:title` | `[TITLE]` |
+| `og:description` | `[DESCRIPTION]` |
+| `og:image` | l'URL brute de l'image (déjà servie) |
+| `og:image:width` / `og:image:height` | `1920` / `1200` |
+| `twitter:card` | `summary_large_image` |
+| `twitter:title` / `twitter:description` | `[TITLE]` / `[DESCRIPTION]` |
+| `twitter:image` | l'URL brute de l'image |
+
+**Ni `og:url`, ni `og:image:alt`** : ce grain ne les demande pas, et une URL d'aperçu qui pointe
+vers la page servie serait une promesse que le pipeline ne tient pas (les pages sont servies par
+le site, pas par le dépôt). `og:image:alt` exigerait une description d'image dans la langue de la
+page — c'est un autre travail, pas un alias de `og:description`.
+
+Les sept jetons sont `[LANGUAGE]`, `[DIRECTION]`, `[LOCALE]`, `[TITLE]`, `[DESCRIPTION]`,
+`[SVGPATH]`, `[SVGCONTENT]`. Ils sont posés dans cet ordre : la description passe **après** les
+autres valeurs de tête, pour qu'un jeton littéral contenido dans une description reste visible
+(le cas est épinglé par un test).
+
+## 3. La locale : la table, et rien de plus
+
+`MindMapHtmlWrapper.OpenGraphLocales` : `ar→ar_SA`, `en→en_US`, `es→es_ES`, `fa→fa_IR`,
+`fr→fr_FR`, `pt→pt_BR`, `ru→ru_RU`, `zh→zh_CN`. Une langue inconnue ou vide rend `""` — la page
+reste valide, elle perd seulement la locale.
+
+Ces cultures sont **celles que le site sert**, pas une convention de formatage : le tableau les
+reprend telles quelles. La table est compilée en C# et **lue depuis la source C#** par les
+instruments Python (le jumeau et le banc), pour qu'il n'y ait pas deux vérités à maintenir.
+
+## 4. La description : le texte du site, pas un texte écrit pour le gabarit
+
+Les descriptions **déclarées** viennent de `docs/publication/argumentation-bloc-<lang>.md`, le
+bloc « argumentation » du site, dans les huit langues :
+
+- **carte des sophismes** : première phrase du **premier** paragraphe ;
+- **carte des vertus** : première phrase du **troisième** paragraphe (celui de la taxonomie des
+  vertus) ;
+- **carte des cartes** (fr) : première phrase du premier paragraphe.
+
+Règle de coupe : le premier `。` pour le chinois, le premier `". "` ailleurs. **17 entrées
+déclarées** au total : 8 (sophismes) + 8 (vertus) + 1 (carte des cartes, fr seulement).
+
+`SiteArgumentationBlock` (projet de tests) relit ce texte **depuis le dépôt** et applique la même
+règle : le test « chaque description déclarée est la première phrase du bloc du site » est donc
+une confrontation entre deux sources, pas une tautologie.
+
+Ce qui n'est **pas** fait : aucune description n'est écrite à la main pour le gabarit. Les
+chaînes C# sont le texte du site, caractère pour caractère.
+
+## 5. L'image : un fichier déjà servi, épinglé par son blob
+
+```text
+https://raw.githubusercontent.com/ArgumentumGames/Argumentum/6cbbc57da99129a32395a10f0408369c429a42af/docs/publication/articles/illustrations/6e-deux-fables-un-loup.png
+```
+
+Le SHA est **complet** (40 hex) : un SHA abrégé dans une URL d'aperçu est une URL qui peut
+pointer ailleurs un jour. Le blob `ee97c8985b45faf62412d83f045a5ae63bf812cf` est **identique**
+au commit épinglé `6cbbc57d`, à `HEAD` et à `origin/master` (mesuré par `git rev-parse`), et le
+fichier est un PNG **1920×1200** (en-tête IHDR lu octet à octet par le test). L'image est donc
+déjà servie, à la taille que le bloc déclare.
+
+## 6. Les 34 pages : ré-dérivées, pas retouchées
+
+Les 34 pages ont été **ré-dérivées** par le jumeau (`--write`) depuis les deux gabarits, après
+le changement de SHA. Contrôle : `wrappers=34 identical=34 drifted=0` (rc 0) — chaque page
+committée est **octet pour octet** ce que le gabarit produit. Le diff par page est **exactement
+`+17 / −0`**.
+
+## 7. Les instruments, et ce qu'ils peuvent faire échouer
+
+| Instrument | Volume | Ce qu'il épingle |
+|---|---|---|
+| `MindmapWrapperShareMetaTests` (xUnit) | 26 cas | le bloc est **une fois** par gabarit et **dans le même ordre** ; la locale ; les 17 descriptions confrontées au texte du site ; le jeton littéral dans une description ; l'image servie et ses dimensions ; **les 34 pages committées** portent leur aperçu ; un **contrôle inverse** : le lecteur d'artefact voit bien chaque fait |
+| `MindmapWrapperSharePreviewTests` (Playwright) | 17 cas | les **16 pages servies**, dans leur langue (DOM lu, pas le texte source) + **un contrôle inverse** : le même lecteur est rouge sur trois pages cassées |
+| `tools/test_2654-rewrap-mindmap-wrappers.py` | 15 vérifications, 9 mutants | le jumeau ne réécrit pas une page qu'il ne sait pas décrire (`Blind`, sortie 2, rien d'écrit) ; un mutant « balise de description absente » a **survécu** à une première version du banc — le banc a été corrigé, pas le mutant |
+| `tools/test_458-p24-178-verdicts.py` | 35 contrôles | la garde de verdicts (aucun nouveau `test_*.py` n'est ajouté par ce grain : **35/35 vert**) |
+
+**Le banc n'est pas un témoin de façade.** Onze mutants du jumeau (dans un scratch, hors dépôt)
+ont tous été tués, et le contrôle qui les a tués est nommé à chaque fois — M1/M2/M6/M8/M9/M10 →
+`1a`, M3 → `blind-description`, M4 → `blind-locale`, M5/M7 → `10a`, M11 → `blind` sur `_ext`.
+Un mutant qui ne compile pas ou qui plante ne compte pas comme tué : ici chaque mutant est mort
+**par un fait**.
+
+## 8. La suite de comportement
+
+**Mesuré** sur la tête de branche, Chromium chaud, sur le filtre exact de la CI
+(`FullyQualifiedName~MindmapWrapper`) : **161 cas, 0 rouge, 0 ignoré, 13 min 30 s**
+(`Nombre total de tests : 161` · `Réussi(s) : 161` · `Durée totale : 13,4976 Minutes`).
+
+Attribution **mécanique**, lue sur les compteurs par méthode du run :
+`MindmapWrapperTests` (28, inchangé) + `MindmapWrapperCapabilitiesTests` (114 → **116**) +
+`MindmapWrapperSharePreviewTests` (17). Les **+2** de la classe capabilities **ne viennent pas de
+ce grain** : ce sont les deux lignes `InlineData` de #2678 (`0893ae24`), fusionnées après la
+mesure des 142 cas du 21/12 — comptées fichier par révision
+(`git show <rev>:<fichier>` → lignes `InlineData` : 114 à `46c7a3cd`, 116 à `0893ae24` et à
+`master`).
+
+**Une première tentative de ce run a calé** : au bout de 66 min, le fichier de sortie ne portait
+que l'en-tête de VSTest, et ses deux processus `dotnet` totalisaient 2,9 s et 1,5 s de CPU
+(inactifs, pas lents) pendant que son Chromium tournait à 0 %. Le run a été arrêté, son Chromium
+tué (le navigateur MCP de l'utilisateur `myia-agent` n'a **pas** été touché), puis refait avec
+`--logger "console;verbosity=detailed"` et `--blame-hang --blame-hang-timeout 4m
+--blame-hang-dump-type none` : les chiffres ci-dessus viennent de ce second run.
+
+Le `timeout-minutes` du job passe de **20 à 30** dans la même PR (le filtre à 142 cas mesurait
+14 min 35 s le 21/12, celui à 161 cas 13 min 30 s aujourd'hui ; un job tué par son délai **annule
+le run sans qu'aucun job ne soit rouge**).
+
+Registre : [`visual-tests-release-gate.md`](visual-tests-release-gate.md).
+
+## 9. Ce qui n'a **pas** été vérifié
+
+- **Le rendu réel d'un crawleur** (Facebook, X, Slack, WhatsApp) : aucun partage n'a été
+  soumis à un service de prévisualisation. Ce qui est mesuré, c'est la présence et la valeur des
+  balises dans le DOM servi.
+- **Le rendu de l'aperçu par un navigateur** : l'image est vérifiée par son en-tête et son blob,
+  pas par une capture composite d'un agrégateur.
+- **La CI Linux** : les mesures sont locales, Windows, Chromium chaud.
+- **`og:url` et `og:image:alt`** : absents, délibérément (§2).
+- **Le texte chinois** : la description `zh` est le texte du site, coupé au premier `。` ; sa
+  qualité stylistique n'a pas été relue par un locuteur.
+- **La connexion connective « à son tour »** de la description des vertus (fr/en) : cosmétique,
+  reprise du texte du site, non retouchée.
+
+## 10. Ce qui reste à d'autres
+
+- **Contre-revue web2** : le grain la demande explicitement.
+- **Validation visuelle** : elle appartient à ai-01 (le skill de coordination).

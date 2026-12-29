@@ -65,10 +65,12 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         /// <summary>
         /// A committed wrapper paired with everything needed to re-derive it. <see cref="SvgName"/> is
         /// both the <c>[SVGPATH]</c> value of the external variant and the key into the declared
-        /// titles; <see cref="Title"/> is the title the creator config declares for this language.
+        /// titles; <see cref="Title"/> is the title the creator config declares for this language, and
+        /// <see cref="Description"/> the share description it declares for the same language (#2652).
         /// </summary>
-        private readonly record struct Wrapper(
-            string Path, string Lang, string SvgName, string TemplatePath, string? SvgContent, string Title);
+        internal readonly record struct Wrapper(
+            string Path, string Lang, string SvgName, string TemplatePath, string? SvgContent, string Title,
+            string Description);
 
         /// <summary>
         /// The declared wrapper titles, keyed by the wrapper's own <c>DocumentName</c> pattern
@@ -84,7 +86,18 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         /// the production writer consumes; a second hand-written copy of the titles here would drift
         /// silently.</para>
         /// </summary>
-        private static Dictionary<string, Dictionary<string, string>> WrapperTitlesByPattern()
+        internal static Dictionary<string, Dictionary<string, string>> WrapperTitlesByPattern() =>
+            DeclaredTextByPattern(map => map.HtmlWrapperTitles);
+
+        /// <summary>
+        /// The same index for the declared wrapper descriptions (#2652, P24-153), read from the same
+        /// configs: a wrapper is re-derived with the very table the production writer consumes.
+        /// </summary>
+        internal static Dictionary<string, Dictionary<string, string>> WrapperDescriptionsByPattern() =>
+            DeclaredTextByPattern(map => map.HtmlWrapperDescriptions);
+
+        private static Dictionary<string, Dictionary<string, string>> DeclaredTextByPattern(
+            Func<SVGFreemindMap, Dictionary<string, string>> tableOf)
         {
             var index = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
 
@@ -92,9 +105,10 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             {
                 foreach (var map in maps)
                 {
-                    if (map.HtmlWrapperTitles.Count == 0) continue;
+                    var table = tableOf(map);
+                    if (table.Count == 0) continue;
                     foreach (var wrapper in map.HtmlWrappers)
-                        index[wrapper.DocumentName] = map.HtmlWrapperTitles;
+                        index[wrapper.DocumentName] = table;
                 }
             }
 
@@ -136,7 +150,7 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
         /// <c>&lt;object data="..."&gt;</c> attribute, which is the actual value the generator
         /// substituted into <c>[SVGPATH]</c>.
         /// </summary>
-        private static List<Wrapper> CommittedWrappers()
+        internal static List<Wrapper> CommittedWrappers()
         {
             var result = new List<Wrapper>();
             var titles = WrapperTitlesByPattern();
@@ -153,6 +167,20 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
                 return declared!;
             }
 
+            var descriptions = WrapperDescriptionsByPattern();
+
+            string DescriptionFor(string fileName, string lang, string wrapperPath)
+            {
+                var pattern = WrapperPatternOf(fileName, lang);
+                Assert.True(descriptions.ContainsKey(pattern),
+                    $"no creator config declares wrapper descriptions for '{pattern}' (needed by {wrapperPath}) — " +
+                    "either the config lost its HtmlWrapperDescriptions or this organ's addressing convention drifted");
+                var declared = MindMapHtmlWrapper.ResolveWrapperDescription(descriptions[pattern], lang);
+                Assert.False(string.IsNullOrWhiteSpace(declared),
+                    $"the creator config declares no usable description for '{lang}' on '{pattern}'");
+                return declared!;
+            }
+
             foreach (var langDir in Directory.EnumerateDirectories(MindmapDir).OrderBy(d => d, StringComparer.Ordinal))
             {
                 var lang = Path.GetFileName(langDir);
@@ -165,7 +193,8 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
                     if (!File.Exists(wrapperPath)) continue;
                     var svgName = Path.GetFileName(svg);
                     result.Add(new Wrapper(wrapperPath, lang, svgName, IncludedTemplatePath,
-                        File.ReadAllText(svg), TitleFor(wrapperName, lang, wrapperPath)));
+                        File.ReadAllText(svg), TitleFor(wrapperName, lang, wrapperPath),
+                        DescriptionFor(wrapperName, lang, wrapperPath)));
                 }
 
                 foreach (var extPath in Directory.EnumerateFiles(langDir, "*_ext.html").OrderBy(p => p, StringComparer.Ordinal))
@@ -174,7 +203,8 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
                     if (!match.Success) continue;
                     var svgName = match.Groups["path"].Value;
                     result.Add(new Wrapper(extPath, lang, svgName, ExternalTemplatePath, null,
-                        TitleFor(Path.GetFileName(extPath), lang, extPath)));
+                        TitleFor(Path.GetFileName(extPath), lang, extPath),
+                        DescriptionFor(Path.GetFileName(extPath), lang, extPath)));
                 }
             }
 
@@ -482,7 +512,8 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
                     wrapper.SvgName,
                     wrapper.SvgContent,
                     wrapper.Lang,
-                    wrapper.Title);
+                    wrapper.Title,
+                    wrapper.Description);
 
                 var actual = File.ReadAllText(wrapper.Path);
                 if (expected != actual)
@@ -493,8 +524,8 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             }
 
             offenders.Should().BeEmpty(
-                "a committed wrapper must equal FormatWrapper(template, svg, language, title) byte for " +
-                "byte — otherwise the tree carries a wrapper the generator would not reproduce");
+                "a committed wrapper must equal FormatWrapper(template, svg, language, title, description) " +
+                "byte for byte — otherwise the tree carries a wrapper the generator would not reproduce");
         }
 
         /// <summary>
@@ -509,7 +540,8 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
             var includedTemplate = File.ReadAllText(IncludedTemplatePath);
 
             string Derive(string lang, string title) =>
-                MindMapHtmlWrapper.FormatWrapper(includedTemplate, wrapper.SvgName, wrapper.SvgContent, lang, title);
+                MindMapHtmlWrapper.FormatWrapper(
+                    includedTemplate, wrapper.SvgName, wrapper.SvgContent, lang, title, wrapper.Description);
 
             var faithful = Derive(wrapper.Lang, wrapper.Title);
 
@@ -531,7 +563,7 @@ namespace Argumentum.AssetConverter.Tests.MindmapGeneration
 
             var otherDirection = MindMapHtmlWrapper.FormatWrapper(
                 includedTemplate.Replace("dir=\"[DIRECTION]\"", "dir=\"[DIRECTION]\" "), // keep the shape, change nothing
-                wrapper.SvgName, wrapper.SvgContent, wrapper.Lang, wrapper.Title);
+                wrapper.SvgName, wrapper.SvgContent, wrapper.Lang, wrapper.Title, wrapper.Description);
             otherDirection.Should().NotBe(faithful,
                 "touching the template around the direction token must change the bytes, so the byte " +
                 "comparison is really reading the file and not a cached value");

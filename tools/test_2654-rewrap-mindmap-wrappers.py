@@ -17,7 +17,7 @@ le CSV dans les SVG. L'outil fait ce geste ; ce banc l'épingle de deux côtés 
     par l'outil), éprouve chaque règle : c'est le producteur confronté à un vérificateur
     qui ne vient pas de lui.
 
-CE QUI EST ÉPINGLÉ (10 vérifications, 6 mutants)
+CE QUI EST ÉPINGLÉ (15 vérifications, 9 mutants)
 
   1. Arbre committé : aucune dérive ; plancher anti-effondrement de 34 pages lues
      (8 langues × 2 cartes × 2 variantes + la variante `cards` du `fr`).
@@ -31,11 +31,21 @@ CE QUI EST ÉPINGLÉ (10 vérifications, 6 mutants)
   7. Mutant « SVG modifié, ré-enveloppe oubliée » : 1 seule page dérive, celle qui
      l'inclut.
   8. Mutant « page altérée » : la page altérée dérive, elle seule.
-  9. Mutants « outil aveugle » : page `_ext` sœur, SVG ou gabarit absent → code 2, et
-     RIEN n'est écrit, même avec `--write`.
+  9. Mutants « outil aveugle » : page `_ext` sœur, SVG ou gabarit absent, ou balise de
+     partage absente d'une page dont le gabarit porte le jeton → code 2, et RIEN n'est
+     écrit, même avec `--write`.
+ 10. Second arbre synthétique, « partage » (#2652) : les gabarits portent `[LOCALE]` et
+     `[DESCRIPTION]` ; l'outil lit les deux valeurs SUR chaque page et la reproduit à
+     l'identique (4 pages, 4 identiques) ; `--write` n'en réécrit aucune.
+ 11. Mutant « gabarit de partage modifié, ré-enveloppe oubliée » : 2 pages dérivent (les
+     2 qui l'incluent), les `_ext` non ; `--write` les réécrit en portant la locale et la
+     description lues sur la page — octets attendus écrits à la main (11a) — sans toucher
+     aux pages `_ext`, aux SVG ni au gabarit `external` (11b).
+ 12. Plancher du banc : les 15 vérifications et les 9 mutants annoncés ont tous été joués.
 
-Les vérifications 1a, 1b portent sur l'arbre committé ; les huit autres et les six
-mutants, sur l'arbre synthétique.
+Les vérifications 1a, 1b portent sur l'arbre committé ; les treize autres et les neuf
+mutants, sur les deux arbres synthétiques (gabarits sans balise de partage : 2 à 8 et les
+trois premiers aveugles ; gabarits qui en portent : 10 à 11 et les deux derniers).
 
 CODE DE SORTIE : `0` tout tient, `1` au moins une vérification échoue ou un mutant survit.
 """
@@ -78,33 +88,63 @@ PAGES = (
     ("ar", "Argumentation_Virtues_ar", "Argumentum_Virtues_MindMap_ar.content.svg",
      "\u0627\u0644\u0641\u0636\u064a\u0644\u0629 \u2014 Argumentum"),
 )
+# Le second arbre, « partage » (#2652) : mêmes pages, gabarits qui portent les deux jetons
+# de partage après la ligne de titre. La description `fr` porte le littéral `[TITLE]` :
+# posé APRÈS le titre, il doit survivre tel quel (ordre des remplacements).
+TITLE_LINE = "<head><title>[TITLE]</title>"
+SHARE_METAS = CRLF.join([
+    '<meta property="og:locale" content="[LOCALE]">',
+    '<meta property="og:description" content="[DESCRIPTION]">',
+]) + CRLF
+INCLUDED_SHARE = INCLUDED.replace(TITLE_LINE + "</head>", TITLE_LINE + CRLF + SHARE_METAS + "</head>")
+EXTERNAL_SHARE = EXTERNAL.replace(TITLE_LINE + "</head>", TITLE_LINE + CRLF + SHARE_METAS + "</head>")
+SHARE_PAGES = (
+    # (langue, base, SVG, titre, locale, description) — locale et description différentes
+    # de celles de production : l'outil les lit sur la page, il ne les déduit d'aucune table.
+    ("fr", "Fallacies_fr", "Fallacies_fr.content.svg", "Argument fallacieux \u2014 Argumentum",
+     "fr_CA", "Repérer un sophisme [TITLE] : à, œ."),
+    ("ar", "Argumentation_Virtues_ar", "Argumentum_Virtues_MindMap_ar.content.svg",
+     "\u0627\u0644\u0641\u0636\u064a\u0644\u0629 \u2014 Argumentum", "ar_AE", "وصف المشاركة"),
+)
+EXPECTED_CHECKS, EXPECTED_MUTANTS = 15, 9
 
 
-def expected_page(lang, svg_name, title, external):
+def expected_page(lang, svg_name, title, external, template=None, locale="", description=""):
     """The page the pipeline would write, built here by hand — never through the tool."""
-    template = EXTERNAL if external else INCLUDED
+    template = template or (EXTERNAL if external else INCLUDED)
     token, value = ("[SVGPATH]", svg_name) if external else ("[SVGCONTENT]", SVG[SVG.index("<!DOCTYPE"):])
+    # Same order as the C# formatter: language, direction, locale, title, description, SVG.
     html = (template.replace("[LANGUAGE]", lang)
             .replace("[DIRECTION]", "rtl" if lang in ("ar", "fa") else "ltr")
+            .replace("[LOCALE]", locale)
             .replace("[TITLE]", title)
+            .replace("[DESCRIPTION]", description)
             .replace(token, value))
     return BOM + html.encode("utf-8")
 
 
-def build_tree(root):
-    """A healthy synthetic tree; returns the pages' paths."""
-    (root / "included.html").write_bytes(INCLUDED.encode("utf-8"))
-    (root / "external.html").write_bytes(EXTERNAL.encode("utf-8"))
+def build_tree(root, templates=(INCLUDED, EXTERNAL), specs=PAGES):
+    """A healthy synthetic tree built from `templates` for `specs`; returns the pages' paths."""
+    (root / "included.html").write_bytes(templates[0].encode("utf-8"))
+    (root / "external.html").write_bytes(templates[1].encode("utf-8"))
     pages = []
-    for lang, base, svg_name, title in PAGES:
+    for spec in specs:
+        lang, base, svg_name, title = spec[:4]
+        locale, description = spec[4:6] if len(spec) > 4 else ("", "")
         folder = root / lang
         folder.mkdir()
         (folder / svg_name).write_bytes(BOM + SVG.encode("utf-8"))
         for external in (False, True):
             page = folder / (base + ("_ext" if external else "") + ".html")
-            page.write_bytes(expected_page(lang, svg_name, title, external))
+            page.write_bytes(expected_page(lang, svg_name, title, external,
+                                           templates[int(external)], locale, description))
             pages.append(page)
     return pages
+
+
+def meta_line(kind, value):
+    """The bytes of the one share meta line `kind` of a hand-built page, CRLF included."""
+    return (f'<meta property="{kind}" content="{value}">\r\n').encode("utf-8")
 
 
 def load_tool():
@@ -259,19 +299,83 @@ def synthetic_tree(bench, tool):
                      f"rc={rc} sortie={out.strip()!r}")
 
         # 9. Mutants: the tool is blind — it must say so and write nothing, even with --write.
-        def blind(name, break_):
-            restore()
-            break_()
-            guards = {p: digest(p) for p in pages if p.exists()}
-            rc, out, err = run(tool, "--root", tmp, "--write")
-            bench.mutant(name,
-                         rc == 2 and err.startswith("BLIND:") and not out.strip()
-                         and all(digest(p) == g for p, g in guards.items()),
-                         f"rc={rc} sortie={out.strip()!r} stderr={err.strip()[:120]}")
+        blind(bench, tool, root, pages, restore, "page _ext soeur absente", external.unlink)
+        blind(bench, tool, root, pages, restore, "SVG absent", svg.unlink)
+        blind(bench, tool, root, pages, restore, "gabarit absent",
+              lambda: (root / "external.html").unlink())
 
-        blind("page _ext soeur absente", external.unlink)
-        blind("SVG absent", svg.unlink)
-        blind("gabarit absent", lambda: (root / "external.html").unlink())
+
+def blind(bench, tool, root, pages, restore, name, break_):
+    """Mutant « outil aveugle » : code 2, un message BLIND, et RIEN d'écrit, même avec --write."""
+    restore()
+    break_()
+    guards = {p: digest(p) for p in pages if p.exists()}
+    rc, out, err = run(tool, "--root", str(root), "--write")
+    bench.mutant(name,
+                 rc == 2 and err.startswith("BLIND:") and not out.strip()
+                 and all(digest(p) == g for p, g in guards.items()),
+                 f"rc={rc} sortie={out.strip()!r} stderr={err.strip()[:120]}")
+
+
+def share_tree(bench, tool):
+    """10–11 and the two share blind mutants, on templates that carry the #2652 tokens."""
+    ar = SHARE_PAGES[1]
+    fr = SHARE_PAGES[0]
+    with tempfile.TemporaryDirectory(prefix="rewrap-2654-share-") as tmp:
+        root = pathlib.Path(tmp)
+        pages = build_tree(root, (INCLUDED_SHARE, EXTERNAL_SHARE), SHARE_PAGES)
+        included, external = pages[0], pages[1]
+        templates = (INCLUDED_SHARE, EXTERNAL_SHARE)
+
+        def restore():
+            for spec in SHARE_PAGES:
+                shutil.rmtree(root / spec[0], ignore_errors=True)
+            pages[:] = build_tree(root, templates, SHARE_PAGES)  # gabarits réécrits aussi
+
+        # 10. A healthy share tree: the tool reads locale and description on each page.
+        rc, out, err = run(tool, "--root", tmp)
+        bench.check("10a arbre de partage sain : 4 pages, 4 identiques, code 0",
+                    rc == 0 and out.strip() == "wrappers=4 identical=4 drifted=0" and not err,
+                    f"rc={rc} sortie={out.strip()!r} stderr={err.strip()[:120]}")
+        rc, out, _ = run(tool, "--root", tmp, "--write")
+        bench.check("10b arbre de partage sain : --write ne reecrit rien",
+                    rc == 0 and out.strip().endswith("rewritten=0"), f"rc={rc} sortie={out.strip()!r}")
+
+        # 11. Mutant: the share template changed, the pages were not re-wrapped.
+        changed = INCLUDED_SHARE.replace("<head>", "<head>\r\n<style>x</style>")
+        (root / "included.html").write_bytes(changed.encode("utf-8"))
+        source = [root / "included.html", root / "external.html"] + [
+            root / spec[0] / spec[2] for spec in SHARE_PAGES]
+        before = {p: digest(p) for p in pages + source}
+        rc, out, _ = run(tool, "--root", tmp)
+        lines = [line for line in out.splitlines() if line.startswith("DRIFT")]
+        bench.mutant("gabarit de partage modifie sans re-enveloppe",
+                     rc == 1 and "wrappers=4 identical=2 drifted=2" in out
+                     and sorted(lines) == sorted([
+                         f"DRIFT    {rel(included, root)}",
+                         f"DRIFT    {rel(pages[2], root)}"]),
+                     f"rc={rc} sortie={out.strip()!r}")
+        rc, out, _ = run(tool, "--root", tmp, "--write")
+        bench.check("11a --write reecrit les 2 pages en portant locale et description lues sur la page",
+                    rc == 0 and out.strip().endswith("rewritten=2")
+                    and included.read_bytes() == expected_page(
+                        fr[0], fr[2], fr[3], False, changed, fr[4], fr[5]),
+                    f"rc={rc} sortie={out.strip()!r}")
+        untouched = [external, pages[3]] + source
+        bench.check("11b --write ne touche ni les pages _ext, ni les SVG, ni les gabarits",
+                    all(digest(p) == before[p] for p in untouched),
+                    ", ".join(rel(p, root) for p in untouched if digest(p) != before[p]))
+
+        # 9 (suite). The tool is blind to a share fact its template asks for: one inlining
+        # page without its description, one `_ext` page without its locale. The page is read
+        # at the time of the break (after the restore), never from an earlier snapshot.
+        blind(bench, tool, root, pages, restore,
+              "balise de description absente (gabarit portant [DESCRIPTION])",
+              lambda: pages[2].write_bytes(
+                  pages[2].read_bytes().replace(meta_line("og:description", ar[5]), b"", 1)))
+        blind(bench, tool, root, pages, restore, "balise de locale absente (gabarit portant [LOCALE])",
+              lambda: external.write_bytes(
+                  external.read_bytes().replace(meta_line("og:locale", fr[4]), b"", 1)))
 
 
 def main():
@@ -281,8 +385,19 @@ def main():
     bench = Bench()
     tool = load_tool()
     read = committed_tree(bench, tool)
-    synthetic_tree(bench, tool)
+    for part in (synthetic_tree, share_tree):
+        try:
+            part(bench, tool)
+        except Exception as exc:  # un plantage est un échec nommé, pas une trace qui arrête le banc
+            bench.check(f"{part.__name__} : le banc s'est terminé sans incident", False,
+                        f"{type(exc).__name__}: {exc}")
     print(f"arbre committé : {read} pages lues sous {TREE}")
+    # 12. Floor: every announced verification and mutant was played — a silently skipped
+    # one would otherwise leave a green bench. The floor counts itself: `bench.total` is
+    # read before `check` records it.
+    bench.check(f"plancher du banc : {EXPECTED_CHECKS} verifications et {EXPECTED_MUTANTS} mutants joues",
+                bench.total + 1 == EXPECTED_CHECKS and bench.mutants == EXPECTED_MUTANTS,
+                f"joues : {bench.total + 1} verifications, {bench.mutants} mutants")
     print(f"BANC: {bench.ok}/{bench.total} verifications OK | mutants tues {bench.killed}/{bench.mutants}")
     return 0 if bench.ok == bench.total and bench.killed == bench.mutants else 1
 
