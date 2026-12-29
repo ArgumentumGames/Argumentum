@@ -1919,6 +1919,29 @@ jobs:
         # les deux instances turnOn, puis attend RAF + transitionend avant chaque etat.
         run: node DNNPlatform/Portals/1/2sxc/Accordion4/test_2317-accordion-init.cjs
 
+  mobiusforms5-ec6-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the MobiusForms5 contact-form bench (#2642, W2-81)
+        # Node std-lib uniquement, offline : execute le bundle livre dans un bac a sable node:vm
+        # avec un faux `$2sxc` fidele (json() rend une promesse rejetee sur un corps vide, P24-182).
+        # 11 verifications (dont la fidelite du faux), 8 mutants du bundle, 2 mutants du faux.
+        run: node DNNPlatform/Portals/1/2sxc/MobiusForms5/test_2642-w281-bouton-envoi.cjs
+
+      - name: Run the MobiusForms5 recoverable-form bench (#2642, W2-84)
+        # Node std-lib uniquement, offline : le formulaire reste utilisable apres toute erreur.
+        # 13 verifications, 15 mutants (bundle et source).
+        run: node DNNPlatform/Portals/1/2sxc/MobiusForms5/test_2642-w284-formulaire-utilisable-apres-erreur.cjs
+
+      - name: Run the EventsAndCourses6 fetchRaw guard (#2642, P24-182)
+        # Node std-lib uniquement, offline : la source et le bundle de l'application Evenements
+        # portent webApi.fetchRaw une fois, webApi.fetch aucune ; 4 mutants du texte.
+        run: node DNNPlatform/Portals/1/2sxc/EventsAndCourses6/test_2642-p24-182-garde-evenements.cjs
+
   crosslink-integrity:
     runs-on: ubuntu-latest
     timeout-minutes: 5

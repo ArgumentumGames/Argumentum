@@ -14,6 +14,13 @@
 // rend la réponse brute dont l'appelant lit `.ok` (W2-105, #2642). Pour rejouer le bundle d'une
 // autre révision (témoin), `MF5_BUNDLE` désigne un `scripts.min.js` hors dépôt.
 //
+// P24-182 (#2642) : le faux est désormais FIDÈLE. Une vraie `Response` ne lève pas à l'appel de
+// `json()` : elle rend une promesse, rejetée quand le corps est vide (le 204 du formulaire de
+// contact). Le faux d'avant levait à l'appel ; l'habillage du succès s'arrêtait donc au milieu
+// dans le banc, alors qu'il va jusqu'au bout dans le navigateur. Le banc se surveille
+// lui-même : la vérification « le faux répond comme le vrai » et le lot de mutants du faux
+// (`json()` qui lève, `json()` qui résout toujours) doivent rougir si le faux redevient menteur.
+//
 // Comportement éprouvé :
 //   - dès le clic, le bouton d'envoi est désactivé ; un second envoi pendant le vol est ignoré
 //     (un seul appel à `webApi.fetchRaw`) ;
@@ -62,6 +69,42 @@ const bundleText = fs.readFileSync(process.env.MF5_BUNDLE || BUNDLE_LIVE, 'utf8'
 // processus : il est consigne, et le bilan du scenario exige qu'il n'y en ait aucun.
 const unhandled = [];
 process.on('unhandledRejection', reason => { unhandled.push(reason); });
+
+// --------------------------------------------------------------------------- la Reponse factice
+//
+// P24-182 (#2642). Une vraie `Response` ne leve pas a l'appel de `json()` : elle rend une
+// promesse, REJETEE quand le corps est vide (le 204 du formulaire de contact). Le faux d'avant
+// levait a l'appel : l'habillage du succes s'arretait au milieu dans le banc, alors qu'il va
+// jusqu'au bout dans le navigateur (mesure M5 du 26/12 : 2 evenements `trackMobiusForm`).
+//
+// `spec` : { ok, status, body } — `body` absent = corps vide ; `sansJson` = reponse sans la
+// methode `json()` (reponse malformee : l'habillage leve, le bouton ne revient pas).
+function fakeResponse(spec = {}) {
+  const { ok = true, status = 200, body, sansJson = false } = spec;
+  if (sansJson) return { ok, status };
+  return {
+    ok,
+    status,
+    json() {
+      if (body === undefined) return Promise.reject(new SyntaxError('Unexpected end of JSON input'));
+      return Promise.resolve(body);
+    },
+  };
+}
+
+// Le banc se surveille lui-meme : le lot de mutants du faux remplace cette fabrique.
+let construireReponse = fakeResponse;
+
+// Le SEUL rejet tolere par le bilan : celui que l'application produit elle-meme en lisant le
+// corps vide d'une reponse 204 (`console.log("success", result.json())` dans `index.ts`, debug
+// actif). Mesure : une ligne `Uncaught (in promise) SyntaxError` dans la console du navigateur
+// apres chaque envoi reussi (P3-1 de po-2024 sur #2751, 26/12/2026). Le correctif
+// (`result.status` a la place de `result.json()`) demande un rebuild webpack : grain a part,
+// hors de ce banc.
+function estRejetDeLectureDuCorpsVide(reason) {
+  return reason instanceof SyntaxError
+    && /Unexpected end of JSON input/.test(String(reason && reason.message));
+}
 
 // --------------------------------------------------------------------------- DOM factice
 
@@ -236,8 +279,10 @@ function mountApp(text, options = {}) {
   let sxcThrows = null;
 
   // The fake follows the served 2sxc 22.01 library (DNNPlatform/DesktopModules/ToSic.Sxc/js/2sxc.api.min.js):
-  // `webApi.fetch` → `fetchJson` → `fetchRaw(...).then(r => r.json())` (a 204 has no body: the read throws)
+  // `webApi.fetch` → `fetchJson` → `fetchRaw(...).then(r => r.json())` (a 204 has no body: the read rejects)
   // and `webApi.fetchRaw` → the raw Response, whose `.ok` the caller reads (W2-105, #2642).
+  // P24-182 : le faux CONSTRUIT la reponse (une promesse rejetee sur un corps vide), au lieu de
+  // servir un objet fige ; les scenarios ne decrivent plus que la reponse du serveur.
   const $2sxc = () => {
     if (sxcThrows) throw sxcThrows;
     const webApi = {
@@ -247,8 +292,10 @@ function mountApp(text, options = {}) {
       fetchRaw(endpoint, formData) {
         const call = { endpoint, formData };
         fetchCtl.calls.push(call);
-        if (fetchCtl.behavior) return fetchCtl.behavior(call);
-        return Promise.resolve({ ok: true, status: 200, json: () => ({ saved: true }) });
+        const spec = fetchCtl.behavior
+          ? fetchCtl.behavior(call)
+          : { ok: true, status: 200, body: { saved: true } };
+        return Promise.resolve(spec).then(construireReponse);
       },
     };
     return { webApi };
@@ -314,12 +361,19 @@ async function scenarioSucces(text = bundleText) {
   await app.settle();
   assert.equal(app.fetchCtl.calls.length, 1, 'le second clic pendant le vol est ignore (1 seul fetch)');
 
-  // the accepted response as the server sends it: 204, empty body — reading it as JSON rejects
-  flight.resolve({ ok: true, status: 204, json() { throw new SyntaxError('Unexpected end of JSON input'); } });
+  // the accepted response as the server sends it: 204, empty body — the fake builds a Response
+  // whose json() returns a rejected promise (P24-182 : it does not throw at the call)
+  flight.resolve({ ok: true, status: 204 });
   await app.settle();
   assert.equal(app.button.disabled, true, 'apres un enregistrement reussi, le bouton RESTE desactive');
   assert.deepEqual(app.visibleAlerts(), ['msgOk'], 'msgOk affiche apres succes');
   assert.equal(app.fetchCtl.calls.length, 1);
+  // Fin du chemin de succes (P24-182) : la lecture du corps vide ne LEVE pas, l'habillage va
+  // donc jusqu'au bout — ces trois assertions meurent si le faux redevient menteur (json() qui
+  // leve a l'appel) ou si un retour en arriere arrete l'habillage apres le journal.
+  assert.equal(app.tracking.length, 2, 'le second evenement trackMobiusForm est emis (le clic, puis l issue)');
+  assert.equal(app.warning.style.display, 'block', 'l avertissement de configuration est affiche');
+  assert.equal(app.wrapper.classList.contains('disable'), false, 'la classe disable est retiree');
 
   app.click();
   await app.settle();
@@ -347,7 +401,7 @@ async function scenarioErreurReponse(text = bundleText) {
   assert.equal(app.button.disabled, true, 'le bouton est de nouveau desactive au second essai');
   await app.settle();
   assert.equal(app.fetchCtl.calls.length, 2, 'le visiteur peut reessayer : second fetch');
-  flight.resolve({ ok: true, status: 200, json: () => ({}) });
+  flight.resolve({ ok: true, status: 200, body: {} });
   await app.settle();
   assert.equal(app.button.disabled, true, 'apres le second envoi reussi, le bouton reste desactive');
   assert.deepEqual(app.visibleAlerts(), ['msgOk']);
@@ -399,7 +453,7 @@ async function scenarioRecaptchaJeton(text = bundleText) {
   assert.equal(app.fetchCtl.calls.length, 1, 'un seul fetch avec le jeton');
   assert.equal(app.fetchCtl.calls[0].formData.Recaptcha, 'jeton-de-test', 'le jeton part dans formValues.Recaptcha');
   assert.equal(app.button.disabled, true, 'le bouton reste desactive pendant le vol apres le reCAPTCHA');
-  flight.resolve({ ok: true, status: 200, json: () => ({}) });
+  flight.resolve({ ok: true, status: 200, body: {} });
   await app.settle();
   assert.equal(app.button.disabled, true);
   assert.deepEqual(app.visibleAlerts(), ['msgOk']);
@@ -421,7 +475,7 @@ async function scenarioRejetReseau(text = bundleText) {
   app.click();
   await app.settle();
   assert.equal(app.fetchCtl.calls.length, 2, 'le visiteur peut reessayer apres un rejet');
-  flight.resolve({ ok: true, status: 200, json: () => ({}) });
+  flight.resolve({ ok: true, status: 200, body: {} });
   await app.settle();
   assert.equal(app.button.disabled, true);
 }
@@ -439,6 +493,38 @@ async function scenarioSendFormJette(text = bundleText) {
   app.click();
   await app.settle();
   assert.equal(app.fetchCtl.calls.length, 1, 'le visiteur peut reessayer apres l exception');
+}
+
+// --------------------------------------------------------------------- fidelite du faux (P24-182)
+
+// Le temoin propre de l'outil : le faux doit se comporter comme la bibliotheque servie.
+async function checkFideliteDuFaux() {
+  // 1. corps vide : `json()` rend une promesse REJETEE — elle ne leve pas a l'appel
+  const vide = construireReponse({ ok: true, status: 204 });
+  let promesse;
+  try {
+    promesse = vide.json();
+  } catch (error) {
+    assert.fail(`json() a leve a l appel (${error && error.message}) : une vraie Response rend une promesse rejetee`);
+  }
+  assert.ok(promesse instanceof Promise, 'json() rend une promesse, comme une vraie Response');
+  await assert.rejects(promesse, error => error instanceof SyntaxError,
+    'sur un corps vide, la promesse rejette (elle ne leve pas a l appel)');
+  // 2. corps present : la promesse se resout sur le corps
+  const plein = construireReponse({ ok: true, status: 200, body: { saved: true } });
+  assert.deepEqual(await plein.json(), { saved: true }, 'avec un corps, json() resout sur le corps');
+  // 3. le faux `$2sxc` sert bien cette reponse, et son `fetch` deprecie lit le corps en JSON
+  const app = mountApp(bundleText);
+  app.fetchCtl.behavior = () => ({ ok: true, status: 204 });
+  const brute = await app.context.$2sxc().webApi.fetchRaw(ENDPOINT, {});
+  const lue = brute.json();
+  assert.ok(lue instanceof Promise, 'le faux sert une reponse dont json() rend une promesse');
+  await assert.rejects(lue, error => error instanceof SyntaxError);
+  await assert.rejects(app.context.$2sxc().webApi.fetch(ENDPOINT, {}), error => error instanceof SyntaxError,
+    'le fetch deprecie rejette sur un corps vide (comme fetchJson de la bibliotheque servie)');
+  // 4. la reponse malformee (sans `json()`) existe : c'est l'entree du chemin d'habillage en erreur
+  assert.equal(typeof construireReponse({ ok: true, status: 200, sansJson: true }).json, 'undefined',
+    'sansJson rend une reponse sans methode json()');
 }
 
 // ------------------------------------------------------------------- contrats de source
@@ -551,6 +637,61 @@ async function runMutant(mutant) {
   throw new Error('SURVIT au scenario cible (le mutant reste vert)');
 }
 
+// --------------------------------------------------------------------------- mutants du faux
+//
+// P24-182 : le banc se surveille lui-meme. Un faux qui ne ressemble pas au vrai doit le faire
+// rougir — la fidelite (temoin de l'outil) ou la fin du chemin de succes.
+//   - `faux-json-que-lve-a-l-appel` : `json()` leve a l'appel au lieu de rendre une promesse
+//     rejetee. L'habillage s'arrete au journal : les trois assertions de la fin du succes meurent.
+//   - `faux-json-qui-resout-sur-un-corps-vide` : `json()` resout toujours, meme sur un 204. Le
+//     faux pretend qu'un corps vide porte un corps : la fidelite doit le dire.
+const FABRIQUES_FAUSSES = [
+  {
+    name: 'faux-json-que-lve-a-l-appel',
+    fabrique(spec = {}) {
+      const { ok = true, status = 200, body } = spec;
+      return {
+        ok,
+        status,
+        json() {
+          if (body === undefined) throw new SyntaxError('Unexpected end of JSON input');
+          return Promise.resolve(body);
+        },
+      };
+    },
+  },
+  {
+    name: 'faux-json-qui-resout-sur-un-corps-vide',
+    fabrique(spec = {}) {
+      const { ok = true, status = 200, body } = spec;
+      return {
+        ok,
+        status,
+        json() { return Promise.resolve(body === undefined ? {} : body); },
+      };
+    },
+  },
+];
+
+async function runFauxMutant(mutant) {
+  const precedente = construireReponse;
+  construireReponse = mutant.fabrique;
+  const tues = [];
+  try {
+    for (const [cible, jouer] of [['fidelite', checkFideliteDuFaux], ['fin-du-succes', scenarioSucces]]) {
+      try {
+        await jouer();
+      } catch (error) {
+        tues.push(cible); // la cible rougit : mutant tue par elle
+      }
+    }
+  } finally {
+    construireReponse = precedente;
+  }
+  if (!tues.length) throw new Error('SURVIT : ni la fidelite ni la fin du chemin de succes ne rougissent');
+  return tues;
+}
+
 // ------------------------------------------------------------------------------- execution
 
 async function main() {
@@ -563,6 +704,7 @@ async function main() {
     ['recaptcha-jeton-joint-a-la-demande', scenarioRecaptchaJeton],
     ['rejet-reseau-rend-le-bouton', scenarioRejetReseau],
     ['sendform-qui-jette-rend-le-bouton', scenarioSendFormJette],
+    ['le-faux-repond-comme-le-vrai', async () => checkFideliteDuFaux()],
     ['contrat-source-ts', async () => checkSourceContract()],
     ['contrat-bundles-live-staging', async () => checkBundleContract()],
   ];
@@ -573,7 +715,8 @@ async function main() {
     unhandled.length = 0;
     try {
       await fn();
-      if (unhandled.length) throw new Error(`rejet non gere pendant le scenario (${unhandled.length})`);
+      const inattendus = unhandled.filter(reason => !estRejetDeLectureDuCorpsVide(reason));
+      if (inattendus.length) throw new Error(`rejet non gere pendant le scenario (${inattendus.length})`);
       ok += 1;
       console.log(`OK ${name}`);
     } catch (error) {
@@ -594,8 +737,20 @@ async function main() {
     }
   }
 
+  let killedFaux = 0;
+  for (const mutant of FABRIQUES_FAUSSES) {
+    try {
+      const tues = await runFauxMutant(mutant);
+      console.log(`OK mutant du faux ${mutant.name} tue (${tues.join(', ')})`);
+      killedFaux += 1;
+    } catch (error) {
+      failures.push(`mutant-faux:${mutant.name}`);
+      console.log(`FAIL mutant du faux ${mutant.name} : ${error.message}`);
+    }
+  }
+
   const total = verifications.length;
-  console.log(`BANC: ${total - failures.filter(f => !f.startsWith('mutant:')).length}/${total} verifications OK | mutants tues ${killed}/${MUTANTS.length}`);
+  console.log(`BANC: ${total - failures.filter(f => !f.startsWith('mutant')).length}/${total} verifications OK | mutants tues ${killed}/${MUTANTS.length} | mutants du faux tues ${killedFaux}/${FABRIQUES_FAUSSES.length}`);
   process.exit(failures.length ? 1 : 0);
 }
 
