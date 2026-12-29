@@ -45,8 +45,8 @@ import time
 
 ICI = pathlib.Path(__file__).resolve().parent
 OUTIL = ICI / "2581-w2-70-types-cle.py"
-CODES_POSE = range(51201, 51221)      # the 20 guards of the pose lot
-CODES_RETOUR = range(52201, 52223)    # the 22 guards of the rollback lot
+CODES_POSE = range(51201, 51231)      # the 30 guards of the pose lot (10 of them: the rename)
+CODES_RETOUR = range(52201, 52228)    # the 27 guards of the rollback lot (5 of them: the rename undone)
 LIGNE_ROUGE = re.compile(r"^\s*ROUGE(?: \([^()\n]*\))? : (.*)$")
 
 
@@ -124,6 +124,10 @@ TEXTE = (
     ("verdict pose : le type cree peut etre un type existant", "verdict_pose",
      'ids.get("CreatedTypeId") not in (None, 0, ids.get("Type1Id"), ids.get("Type2Id"))',
      'ids.get("CreatedTypeId") not in (None, 0)'),
+    ("verdict pose : un lot qui ne rend pas l identite du champ renomme passe", "verdict_pose",
+     'and all(r not in (None, 0) for r in _renommee(ids))', "and True"),
+    ("verdict pose : l identite 0 du champ renomme passe", "verdict_pose",
+     'all(r not in (None, 0) for r in _renommee(ids))', 'all(r not in (None,) for r in _renommee(ids))'),
     ("verdict repetition : un document hors transaction different passe", "verdict_repetition",
      'rap["document_apres_retour_identique"] and rap["document_hors_transaction_identique"]',
      'rap["document_apres_retour_identique"] and True'),
@@ -159,6 +163,16 @@ TEXTE = (
      '"lignes_des_types_vises_identiques": True,'),
     ("verdict repetition : la mesure des compteurs est ecrite en dur verte", "verdict_repetition",
      '"identiques": inv_avant["compteurs"] == inv_apres["compteurs"]},', '"identiques": True},'),
+    ("verdict repetition : un lot qui ne rend pas l identite du champ renomme passe", "verdict_repetition",
+     'and all(r not in (None, 0) for r in _renommee(ids_pose))', "and True"),
+    ("verdict repetition : l identite 0 du champ renomme passe", "verdict_repetition",
+     'all(r not in (None, 0) for r in _renommee(ids_pose))', 'all(r not in (None,) for r in _renommee(ids_pose))'),
+    ("identites : l identite du champ renomme n est plus lue dans celles du lot", "_renommee",
+     'ids.get("Renamed%dAttributeId" % k)', "None"),
+    ("identites : le lot rend l identite du champ renomme sous un autre nom", "lot_pose",
+     'Renamed%dAttributeId" % (k, k)', 'Renamed%d" % (k, k)'),
+    ("lot de pose : l identite du champ renomme n est plus lue avant l ecriture", "_lot_renommages_pose",
+     '"SELECT @rid%d = AttributeId %s;" % (k, ligne),', '"SELECT @rid%d = 0;" % k,'),
     # ---- the comparator: one label per refusal (a label is pinned by what OPENS the line:
     # `CHAMPS AJOUTES X` would still open as `CHAMPS AJOUTES`, so each mutant changes its head)
     ("comparateur : un bloc PROBLEME du lecteur passe", "comparer_documents",
@@ -258,11 +272,21 @@ TEXTE = (
     ("garde : le type a creer deja present passe", "garde_avant_pose", "if crees:", "if False:"),
     ("garde : un homonyme d un nom du plan passe", "garde_avant_pose",
      'etrangers = [r for r in inv["homonymes"] if r["type_id"] not in vises]', "etrangers = []"),
-    ("garde : un type existant en double passe", "garde_avant_pose", "if len(lignes) != 1:", "if len(lignes) < 1:"),
+    ("garde : un type existant en double passe", "_ligne_unique", "if len(lignes) != 1:", "if len(lignes) < 1:"),
+    ("garde : le type a renommer n est plus cherche par la regle des types uniques", "garde_avant_pose",
+     'ligne = _ligne_unique(inv, nom)\n        if ligne["n_ancien%d" % k] != 1:',
+     'ligne = {"n_ancien1": 1, "n_nouveau1": 0}\n        if ligne["n_ancien%d" % k] != 1:'),
     ("garde : un type existant supprime passe", "garde_avant_pose",
-     'if lignes[0]["trans_deleted"] is not None:', "if False:"),
+     'if ligne["trans_deleted"] is not None:', "if False:"),
     ("garde : un type existant qui porte deja sa cle passe", "garde_avant_pose",
-     'if lignes[0]["n_key%d" % i]:', "if False:"),
+     'if ligne["n_key%d" % i]:', "if False:"),
+    # ---- the rename (D3): its premises are read in the base and refused BEFORE any write
+    ("garde : le champ a renommer absent ou double passe", "garde_avant_pose",
+     'if ligne["n_ancien%d" % k] != 1:', "if False:"),
+    ("garde : un champ a renommer porte deux fois passe", "garde_avant_pose",
+     'if ligne["n_ancien%d" % k] != 1:', 'if ligne["n_ancien%d" % k] == 0:'),
+    ("garde : le nom nouveau deja porte par le type passe", "garde_avant_pose",
+     'if ligne["n_nouveau%d" % k]:', "if False:"),
     ("ordre attendu : la cle prend l ordre du dernier champ au lieu du suivant", "ordre_attendu",
      'return (r["max_order"] or 0) + 1 if r["max_order"] is not None else 0',
      'return (r["max_order"] or 0) if r["max_order"] is not None else 0'),
@@ -372,18 +396,27 @@ TEXTE = (
     ("pose : le verdict est force vert", "pose_mode", "return 0 if ok else 1", "return 0"),
     ("comparer : un lecteur rouge passe", "comparer_mode", 'ok = c["ok"] and ca == 0 and cb == 0', 'ok = c["ok"] and ca == 0'),
     ("comparer : un lecteur rouge avant passe", "comparer_mode", 'ok = c["ok"] and ca == 0 and cb == 0', 'ok = c["ok"] and cb == 0'),
-    # ---- the plan itself: what the pose appends, and the type it creates. The plan poses
-    # the KEY of each existing type and nothing else (the coordination's D2 = (a), 2026-12-28):
-    # the mutant that puts an element of the scenarii export back is the one that
-    # says so, and the list of what Scenario leaves outside its type is PINNED in the tool.
+    # ---- the plan itself: what the pose appends, what it renames, and the type it creates.
+    # The plan poses the KEY of each existing type and nothing else (the coordination's D2 =
+    # (a), 2026-12-28), and it RENAMES one field of Scenario (D3): the list of what Scenario
+    # leaves outside its type is gone -- the rename is read field by field.
     ("plan : Scenario redemande un element de son export", None,
      '("Scenario", "ScenarioGuid", ()))', '("Scenario", "ScenarioGuid", ("SmoothTalker",)))'),
-    ("plan : la liste epinglee des absents de Scenario n est plus celle du 29/12", None,
-     'ABSENTS_SCENARIO = ("SmoothTalker",)',
-     'ABSENTS_SCENARIO = ("Smooth talker",)'),
-    ("plan : la regle stricte est relachee pour Virtue", None,
-     'ABSENTS_ATTENDUS = {"Scenario": ABSENTS_SCENARIO}',
-     'ABSENTS_ATTENDUS = {"Scenario": ABSENTS_SCENARIO, "Virtue": ("Example",)}'),
+    ("plan : le renommage declare un autre nom nouveau", None,
+     'RENOMMAGES = (("Scenario", "Smooth talker", "SmoothTalker"),)',
+     'RENOMMAGES = (("Scenario", "Smooth talker", "SmoothTalker2"),)'),
+    ("plan : le renommage declare un autre ancien nom", None,
+     'RENOMMAGES = (("Scenario", "Smooth talker", "SmoothTalker"),)',
+     'RENOMMAGES = (("Scenario", "Smooth talker!", "SmoothTalker"),)'),
+    ("plan : le plan ne compte plus la ligne renommee", None,
+     "N_LIGNES = 1 + 1 + N_CHAMPS + len(RENOMMAGES)", "N_LIGNES = 1 + 1 + N_CHAMPS"),
+    ("plan : les deux noms du renommage ne sont plus des parametres", "parametres_noms",
+     'params["@ra%d" % k] = ancien\n        params["@rn%d" % k] = nouveau\n', ""),
+    ("plan : les renommages d un type ne sont plus lus", "renommages_de",
+     'return [(ancien, nouveau) for t, ancien, nouveau in RENOMMAGES if t.casefold() == (nom or "").casefold()]',
+     "return []"),
+    ("plan : la ligne renommee du plan porte un autre ancien nom", "lignes_plan",
+     '"renommage_de": ancien', '"renommage_de": nouveau'),
     ("plan : Parent est un String et non une entite", None,
      '("Parent", type_element("Parent"), False),', '("Parent", "String", False),'),
     ("plan : tous les elements d un export sont des String", None, 'ELEMENTS = {"Parent": "Entity"}', "ELEMENTS = {}"),
@@ -429,14 +462,61 @@ TEXTE = (
     ("lot de retour : le type cree est supprime sans sa marque", None,
      '"DELETE FROM TsDynDataContentType WHERE ContentTypeId = @ctv AND StaticName = @sv AND TransDeletedId = @tx1;",',
      '"DELETE FROM TsDynDataContentType WHERE TransDeletedId = @tx1;",'),
-    # ---- criterion 3: the key of Scenario, the pinned list of what it leaves out, and
-    # the display of that list. Each rule has its own witness.
+    # ---- the rename (D3): the write of the pose, and the one that gives the name back
+    ("lot de pose : le renommage n ecrit plus la transaction de la pose", None,
+     "SET StaticName = @rn%d, TransModifiedId = @tx WHERE AttributeId = @rid%d ",
+     "SET StaticName = @rn%d WHERE AttributeId = @rid%d "),
+    ("lot de pose : le renommage ne nomme plus l etat de la ligne", None,
+     '"AND StaticName = @ra%d AND TransModifiedId IS NULL AND TransDeletedId IS NULL;" % (k, k, k),',
+     '"AND @ra%d IS NOT NULL AND TransModifiedId IS NULL AND TransDeletedId IS NULL;" % (k, k, k),'),
+    ("lot de pose : le renommage ecrit aussi le titre du type", None,
+     '"UPDATE TsDynDataAttribute SET StaticName = @rn%d, TransModifiedId = @tx WHERE AttributeId = @rid%d "',
+     '"UPDATE TsDynDataAttribute SET StaticName = @rn%d, TransModifiedId = @tx, IsTitle = 0 WHERE AttributeId = @rid%d "'),
+    ("lot de retour : le renommage remis garde la transaction de la pose", None,
+     "SET StaticName = @ra%d, TransModifiedId = NULL WHERE ContentTypeId = @ct%d ",
+     "SET StaticName = @ra%d WHERE ContentTypeId = @ct%d "),
+    ("lot de retour : le renommage remis ne nomme plus l etat de la ligne", None,
+     '"AND StaticName = @rn%d AND TransModifiedId = @tx1 AND TransDeletedId IS NULL;" % (k, i, k),',
+     '"AND StaticName = @rn%d AND TransDeletedId IS NULL;" % (k, i, k),'),
+    ("lot de retour : le renommage remis ne nomme plus la transaction de la pose", None,
+     '"AND StaticName = @rn%d AND TransModifiedId = @tx1 AND TransDeletedId IS NULL;" % (k, i, k),',
+     '"AND StaticName = @rn%d AND TransModifiedId = @tx1;" % (k, i, k),'),
+    # ---- what the inventory reads about the rename, and what the plan says of it
+    ("inventaire : la cible ne lit plus le nombre de champs sous l ancien nom", "_colonnes_renommages",
+     '"AND a.StaticName = @ra%d) AS n_ancien%d, (SELECT COUNT(*) FROM TsDynDataAttribute a WHERE "',
+     '"AND a.StaticName = @rn%d) AS n_ancien%d, (SELECT COUNT(*) FROM TsDynDataAttribute a WHERE "'),
+    ("inventaire : la cible ne lit plus le nombre de champs sous le nouveau nom", "_colonnes_renommages",
+     '"a.ContentTypeId = ct.ContentTypeId AND a.StaticName = @rn%d) AS n_nouveau%d " % (k, k, k, k)',
+     '"a.ContentTypeId = ct.ContentTypeId AND a.StaticName = @ra%d) AS n_nouveau%d " % (k, k, k, k)'),
+    ("plan : le mode plan ne dit plus que la forme de l ecriture est DERIVEE", "plan_mode",
+     "La forme de cette ecriture est DERIVEE", "La forme de cette ecriture est MESUREE"),
+    ("plan : le mode plan ne dit plus que la regle stricte laisse rien hors du type", "plan_mode",
+     "elements de l export laisses hors du type : aucun (regle stricte)",
+     "elements de l export laisses hors du type : ceux de l export"),
+    ("plan : le mode plan ne dit plus le renommage ligne par ligne", "plan_mode",
+     'print("    %s : %s devient %s -- la ligne existe deja, elle est ecrite (TransModifiedId = transaction de la pose)"',
+     'print("    %s : %s devient %s"'),
+    ("plan : le type declare apres la pose ne porte plus le champ sous son nouveau nom", "champs_apres",
+     '["%s devient %s" % (ancien, nouveau) for ancien, nouveau in renommages_de(type_nom)]', "[]"),
+    # ---- criterion 3: the key of each of the three types, the STRICT rule (every element of
+    # an export declared by its type), and the rename read before and after the pose. Each
+    # rule has its own witness.
     ("etat cle : la cle absente de Scenario passe pour declaree", "etat_cle",
      '"cle_declaree": ex["cle"] in champs,', '"cle_declaree": ex["cle"] in champs or ex["type"] == "Scenario",'),
-    ("etat cle : la liste epinglee des absents de Scenario n est plus comparee", "ecarts_cle",
-     'if tuple(b["absents_du_type"]) != attendus:', "if False:"),
-    ("comparateur : la liste attendue des absents n est plus affichee", "comparer_documents",
-     "notes += notes_cle(etat_apres, exps)", "notes += []"),
+    ("etat cle : l ancien nom du renommage n est plus exige avant la pose", "ecarts_cle",
+     'if ancien not in a["champs"]:', "if False:"),
+    ("etat cle : le nom nouveau deja porte avant la pose n est plus dit", "ecarts_cle",
+     'if nouveau in a["champs"]:', "if False:"),
+    ("etat cle : le nom nouveau absent apres la pose n est plus dit", "ecarts_cle",
+     'if nouveau not in b["champs"]:', "if False:"),
+    ("etat cle : l ancien nom encore porte apres la pose n est plus dit", "ecarts_cle",
+     'if ancien in b["champs"]:', "if False:"),
+    ("etat cle : la regle stricte est relachee pour un seul type", "ecarts_cle",
+     'if b["absents_du_type"]:', 'if b["absents_du_type"] and ex["type"] != "Scenario":'),
+    ("comparateur : le renommage n est plus applique aux champs d avant", "comparer_documents",
+     'noms = dict(renommages_de(ta["nom"]))', "noms = {}"),
+    ("comparateur : le libelle du renommage dans CHAMPS AJOUTES change", "comparer_documents",
+     '" (%s devient %s)"', '" (%s -> %s)"'),
 )
 
 
