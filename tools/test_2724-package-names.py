@@ -34,12 +34,23 @@ CE QUI EST ÉPINGLÉ :
      son manifeste nomme chaque fichier sous son nom publié ; un document présent sous les
      deux orthographes, un manquant, un inattendu rendent 1 ; le manifeste par défaut s'écrit
      `manifest-v2.0.0.md` à la racine du bundle ; sans `-SkipHashes`, il porte 80 empreintes.
+  7. le CONTRÔLE C1 du guide (`docs/release-dossier/134-guide-validation-v2.0.0.md`) compte les
+     EMPREINTES et rien d'autre : le motif est lu DANS le guide, il rend 80 sur le manifeste
+     PUBLIÉ (actif `manifest-v2.0.0.md` de la release `v2.0.0`, copié tel quel dans
+     `tools/2724-manifeste-v2.0.0-publie.md`) comme sur un manifeste NEUF écrit par le script
+     d'empaquetage, et dans les DEUX fins de ligne (CRLF sous Windows, LF sous Linux).
+     L'ancien motif `'^sha256|^- '` en comptait 112 (publié) et 86 (neuf) : un compte faux ne
+     lève aucune erreur — le contrôle passait pour un contrôle qui compte.
 
 CONTRÔLES INVERSES (classe `ControlesInverse`) : neuf mutations du texte du script, chacune
 jouée sous PowerShell. Pour chacune, la copie saine rend le verdict attendu (classe
 précédente) et la copie mutée laisse passer le défaut nommé — le test épingle la garde, pas
 un effet de bord. Une mutation qui ne s'applique plus (son texte a bougé) est ROUGE, jamais
 sautée : `M1` rejoue l'état d'avant le grain.
+Le contrôle C1 du guide a son inverse à lui (classes `CompteDesEmpreintes` et
+`CompteSurManifesteNeuf`) : l'ancien motif et le motif trop large, joués sur les mêmes
+témoins, ne rendent pas 80 — et la ligne de commande du guide, jouée TELLE QUELLE sous
+PowerShell, rend 80.
 
 CE QUE CE BANC NE VOIT PAS :
 
@@ -68,6 +79,7 @@ CE QUE CE BANC NE VOIT PAS :
 ⚠️ Sans PowerShell, les classes jouées se SAUTENT au lieu d'échouer, sauf si la variable
 `CI` est posée : un saut n'est pas un vert.
 """
+import hashlib
 import importlib.util
 import os
 import pathlib
@@ -204,6 +216,20 @@ manifest-v2.0.0.md
 MARQUEUR = "[package-v2.0.0]"
 EMPREINTE = re.compile(r"^- ([a-z]{2})/(\S+) ([0-9A-F]{64})$", re.M)
 
+# --- P24-181 : le controle C1 du guide de validation doit compter les EMPREINTES ---
+GUIDE = REPO / "docs" / "release-dossier" / "134-guide-validation-v2.0.0.md"
+MANIFESTE_PUBLIE = HERE / "2724-manifeste-v2.0.0-publie.md"
+# L'actif `manifest-v2.0.0.md` de la release `v2.0.0` (asset 930732430), telecharge le
+# 29/12 01:38Z et copie tel quel : 12 458 o, 147 lignes, fins de ligne LF, 80 empreintes de
+# PDF + 24 empreintes d'archives + 8 puces d'en-tete.
+SHA256_PUBLIE = "7ef87f543943b0dedc59524a861c7879f5ba6b3cdbf7842e13298f01b6364494"
+# Le motif du guide AVANT le grain : il comptait toutes les puces du manifeste, pas les
+# empreintes -- 112 lignes sur le manifeste publie, 86 sur un manifeste neuf (mesure 29/12).
+MOTIF_ANCIEN = "^sha256|^- "
+# Le motif trop large qu'on pourrait lui substituer : il compte en plus les 24 archives du
+# manifeste publie -- 104 lignes (mesure 29/12).
+MOTIF_TROP_LARGE = "[0-9a-fA-F]{64}"
+
 
 def powershell():
     """Le shell qui jouera le script : `PACKAGE_NAMES_PS` si pose, sinon le premier trouve."""
@@ -256,6 +282,49 @@ def jouer(script, *args, timeout=120):
 
 def lignes(sortie, marqueur):
     return [l for l in sortie.splitlines() if marqueur in l]
+
+
+def motif_du_guide():
+    """Le motif que le guide donne a `Select-String` pour compter les empreintes.
+
+    Lu dans le guide lui-meme : le banc garde la COMMANDE du guide, pas une recopie du motif."""
+    texte = GUIDE.read_text(encoding="utf-8")
+    motifs = re.findall(r"Select-String -Path manifest-v2\.0\.0\.md -Pattern '([^']+)'", texte)
+    if len(motifs) != 1:
+        raise AssertionError("le guide doit porter exactement une commande Select-String sur le "
+                             "manifeste : %d trouvee(s)" % len(motifs))
+    return motifs[0]
+
+
+def commande_du_guide():
+    """La ligne de commande du guide, jouee telle quelle (elle lit `manifest-v2.0.0.md`)."""
+    texte = GUIDE.read_text(encoding="utf-8")
+    lignes_c1 = [l.strip() for l in texte.splitlines()
+                  if "Select-String -Path manifest-v2.0.0.md" in l]
+    if len(lignes_c1) != 1:
+        raise AssertionError("le guide doit porter exactement une commande Select-String sur le "
+                             "manifeste : %d trouvee(s)" % len(lignes_c1))
+    return lignes_c1[0]
+
+
+def compter(motif, donnees):
+    """Nombre de LIGNES qui portent le motif. Les octets sont decoupes sur les trois fins de
+    ligne (CRLF, LF, CR) : le compte ne depend pas de la fin de ligne du fichier."""
+    rx = re.compile(motif.encode("ascii"))
+    return sum(1 for ligne in donnees.splitlines() if rx.search(ligne))
+
+
+def compter_naif(motif, donnees):
+    """Le piege : un decoupage sur le seul LF laisse le CR en fin de ligne, et un motif
+    ancre en fin de ligne ne trouve plus rien -- 0 au lieu de 80 (mesure 29/12)."""
+    rx = re.compile(motif.encode("ascii"))
+    return sum(1 for ligne in donnees.split(b"\n") if rx.search(ligne))
+
+
+def jouer_commande(commande, cwd):
+    """La commande du guide, jouee telle quelle sous le shell de la machine, dans `cwd`."""
+    return subprocess.run([PS, "-NoProfile", "-Command", commande], cwd=str(cwd),
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def ecrire_liste(dossier, lignes_liste):
@@ -610,6 +679,99 @@ class ControlesInverse(SansPowerShell):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(lignes(p.stdout, "files:"), [
             "%s files: 80 / 80 (pdf on disk: 81)" % MARQUEUR])
+
+
+class CompteDesEmpreintes(unittest.TestCase):
+    """Le contrôle C1 du guide sur le manifeste PUBLIÉ : lu, sans PowerShell, partout."""
+
+    def setUp(self):
+        self.donnees = MANIFESTE_PUBLIE.read_bytes()
+        self.motif = motif_du_guide()
+
+    def test_28_le_manifeste_publie_est_copie_tout_quel_de_l_actif_de_la_release(self):
+        # La règle `text eol=lf` de .gitattributes garde le témoin en LF sur tout checkout :
+        # un checkout à core.autocrlf=true le réécrirait en CRLF et l'empreinte ne tiendrait plus.
+        self.assertEqual(hashlib.sha256(self.donnees).hexdigest(), SHA256_PUBLIE,
+                         "le témoin n'est plus l'actif publié : ses fins de ligne ont été "
+                         "réécrites (règle `text eol=lf` de .gitattributes) ou le fichier a bougé")
+        self.assertFalse(self.donnees.startswith(b"\xef\xbb\xbf"), "le témoin porte un BOM")
+        lignes_ = self.donnees.splitlines()
+        self.assertEqual(len(lignes_), 147)
+        self.assertEqual(self.donnees.count(b"\r\n"), 0, "l'actif publié est en LF")
+        self.assertEqual(len(EMPREINTE.findall(self.donnees.decode("utf-8"))), 80)
+        self.assertEqual(sum(1 for l in lignes_ if b".zip " in l), 24)
+
+    def test_29_le_motif_du_guide_compte_80_empreintes_sur_le_manifeste_publie(self):
+        self.assertEqual(compter(self.motif, self.donnees), 80)
+        # ce qu'il garde : ni les archives, ni les puces d'en-tête
+        gardees = [l for l in self.donnees.splitlines()
+                   if re.search(self.motif.encode("ascii"), l)]
+        self.assertFalse([l for l in gardees if b".zip" in l or l.startswith(b"- **")], gardees)
+
+    def test_30_les_deux_fins_de_ligne_donnent_le_meme_compte(self):
+        crlf = self.donnees.replace(b"\n", b"\r\n")
+        self.assertEqual(crlf.count(b"\r\n"), 147)
+        self.assertEqual(len(crlf) - len(self.donnees), 147)
+        self.assertEqual(compter(self.motif, crlf), 80)
+        # Le piège : découpé sur le seul LF, un manifeste CRLF garde son CR en fin de ligne,
+        # et le motif ancré en fin de ligne ne trouve plus rien.
+        self.assertEqual(compter_naif(self.motif, crlf), 0)
+
+    def test_31_l_ancien_motif_et_le_motif_trop_large_ne_comptent_pas_80(self):
+        self.assertEqual(compter(MOTIF_ANCIEN, self.donnees), 112)      # 80 + 24 archives + 8 puces
+        self.assertEqual(compter(MOTIF_TROP_LARGE, self.donnees), 104)  # 80 + 24 archives
+        self.assertNotEqual(self.motif, MOTIF_ANCIEN)
+        self.assertNotEqual(self.motif, MOTIF_TROP_LARGE)
+
+
+class CompteSurManifesteNeuf(SansPowerShell):
+    """Le contrôle C1 du guide sur un manifeste NEUF, et sa commande jouée telle quelle."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="p24-181-bundle-")
+        self.addCleanup(self._tmp.cleanup)
+        self.dossier = pathlib.Path(self._tmp.name)
+        poser_bundle(self.dossier, noms_publies())
+        p = jouer(SCRIPT, "-Freshness", "final", "-BundleDir", self.dossier / "bundle")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.fichier = self.dossier / "bundle" / MANIFESTE
+        self.neuf = self.fichier.read_bytes()
+
+    @staticmethod
+    def autre_fin_de_ligne(donnees):
+        """Les mêmes lignes, avec l'autre fin de ligne (CRLF ↔ LF)."""
+        if donnees.count(b"\r\n"):
+            return donnees.replace(b"\r\n", b"\n")
+        return donnees.replace(b"\n", b"\r\n")
+
+    def test_32_le_motif_du_guide_compte_80_empreintes_sur_un_manifeste_neuf(self):
+        motif = motif_du_guide()
+        self.assertEqual(compter(motif, self.neuf), 80)
+        autre = self.autre_fin_de_ligne(self.neuf)
+        self.assertNotEqual(autre, self.neuf, "le manifeste neuf n'a pas de fin de ligne connue")
+        self.assertEqual(len(autre.splitlines()), len(self.neuf.splitlines()))
+        self.assertEqual(compter(motif, autre), 80)
+
+    def test_33_l_ancien_motif_compte_86_sur_un_manifeste_neuf(self):
+        # 80 empreintes + 6 puces d'en-tête, et 0 ligne `sha256` : le script d'aujourd'hui
+        # écrit `- <langue>/<type> <sha256>`.
+        self.assertEqual(compter(MOTIF_ANCIEN, self.neuf), 86)
+        self.assertEqual(compter("^sha256", self.neuf), 0)
+
+    def test_34_la_commande_du_guide_jouee_telle_quelle_rend_80(self):
+        commande = commande_du_guide()
+        temoins = [("publie-lf", MANIFESTE_PUBLIE.read_bytes())]
+        temoins.append(("publie-crlf", self.autre_fin_de_ligne(temoins[0][1])))
+        temoins.append(("neuf", self.neuf))
+        temoins.append(("neuf-autre", self.autre_fin_de_ligne(self.neuf)))
+        for nom, octets in temoins:
+            with self.subTest(manifeste=nom):
+                dossier = self.dossier / ("c1-" + nom)
+                dossier.mkdir()
+                (dossier / MANIFESTE).write_bytes(octets)
+                p = jouer_commande(commande, dossier)
+                self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+                self.assertEqual(p.stdout.strip(), "80", p.stdout + p.stderr)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,8 @@ Chaque fait porte sa nature : **MESURÉ** (par cette lane, rejouable sans base),
 
 **Révision du 23/12/2026 — la clé du CSV (P23-98, critère 4 de #2581 ; lane ai-01, relais de po-2023).** Le fichier porte `Pk` depuis le 19/12 (#2627). Cette révision dit à quoi sert la clé (section 5.4), ce qui la perdrait sans un mot (section 6), et la condition ajoutée avant l'import (section 10, point 8). L'empreinte du fichier, ses éléments et la taille du corps sont re-mesurés. Le reste du plan ne change pas : **la clé ne change ni l'appariement, ni les comptes de la section 8**.
 
+**Révision du 29/12/2026 — le renommage d'un attribut du type `Scenario` (P24-191, #2581 ; lane po-2024, sur la demande d'ai-01).** Une seule ligne change : le point 8 de la section 10 nomme le renommage de `Smooth talker` en `SmoothTalker`, condition de l'import des scénarios. Rien d'autre ne change dans ce plan, qui porte sur les sophismes.
+
 ## 1. En résumé
 
 **Statut : brouillon, ne pas exécuter.** La mesure des références entrantes et une procédure de restauration complète, testée en préproduction, restent à établir ; les chiffres de production sont inconnus.
@@ -230,7 +232,7 @@ Pourquoi dans cet ordre : au Temps 2, si l'import échoue après le retrait, les
 5. La sauvegarde de la section 11 bis est faite et vérifiée lisible.
 6. Le point d'entrée et la limite de taille du corps sont connus. À défaut, web2 passe par un fichier plus petit ou par un autre chemin, **après l'avoir dit** : la lane n'a vérifié aucun des deux.
 7. La préprod a reçu le même geste, et la vue de l'explorateur y a été regardée (section 13).
-8. **Le type `Fallacy` déclare `Pk`** (W2-70, par web2, après feu vert nommé), et `report` rejoué ensuite rend `export_elements_absent_from_type = []`. Même règle pour `Virtue` et `Scenario` avant leur propre import.
+8. **Le type `Fallacy` déclare `Pk`** (W2-70, par web2, après feu vert nommé), et `report` rejoué ensuite rend `export_elements_absent_from_type = []`. Même règle pour `Virtue` et `Scenario` avant leur propre import. Pour `Scenario`, la même condition couvre **le renommage de l'attribut `Smooth talker` en `SmoothTalker`** (décidé le 29/12 par ai-01 — RAPPORTÉ — et porté par web2 dans le plan de pose de W2-70, sous feu vert nommé). MESURÉ sur l'export des scénarios (`128fa0a0`) : l'élément `SmoothTalker` y est écrit sur 1 560 blocs, vide sur les 224 blocs de nœuds de groupe, parce qu'un nom d'élément XML ne peut pas porter d'espace. RAPPORTÉ (fiche P24-191, section 6) : le type déclare aujourd'hui `Smooth talker`, donc l'importeur perdrait le baratineur sans un mot (section 6).
 
 ## 11. Instrument : le script des comptes
 

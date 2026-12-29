@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using Argumentum.AssetConverter;
 using FluentAssertions;
 using Spectre.Console;
@@ -20,6 +21,22 @@ namespace Argumentum.AssetConverter.Tests.Utility
     ///  (2) Logger.Log never throws on any rendering failure (plain-text fallback), because
     ///      #614 calls it from catch paths where a throw is fatal to the run.
     /// </summary>
+    // The capture swaps process-wide state. A normal named collection only serializes its own
+    // members; this collection must run alone relative to every other xUnit collection.
+    [CollectionDefinition(Name, DisableParallelization = true)]
+    public class LoggerConsoleCaptureCollection
+    {
+        public const string Name = "LoggerConsoleCapture";
+    }
+
+    internal static class ConsoleCaptureWitness
+    {
+        internal static readonly ManualResetEventSlim CaptureStarted = new(false);
+        internal static readonly ManualResetEventSlim Written = new(false);
+        internal const string Marker = "P23-116-PARALLEL-CONSOLE-WRITE";
+    }
+
+    [Collection(LoggerConsoleCaptureCollection.Name)]
     public class LoggerMarkupSafetyTests
     {
         /// <summary>
@@ -47,6 +64,20 @@ namespace Argumentum.AssetConverter.Tests.Utility
                 AnsiConsole.Console = previous;
             }
             return writer.ToString();
+        }
+
+        [Fact]
+        public void Capture_DoesNotIncludeOutputFromAnotherCollection()
+        {
+            var output = CaptureConsole(() =>
+            {
+                ConsoleCaptureWitness.CaptureStarted.Set();
+                // On an isolated collection the other test cannot run until this one finishes.
+                ConsoleCaptureWitness.Written.Wait(TimeSpan.FromSeconds(5));
+                AnsiConsole.WriteLine("capture-own-output");
+            });
+            output.Should().Contain("capture-own-output");
+            output.Should().NotContain(ConsoleCaptureWitness.Marker);
         }
 
         [Fact]
@@ -99,6 +130,32 @@ namespace Argumentum.AssetConverter.Tests.Utility
             var act = () => CaptureConsole(() => Logger.LogException(ex));
 
             act.Should().NotThrow("exception messages routinely contain brackets and are rendered on failure paths");
+        }
+    }
+
+    // Deliberately outside the exclusive collection. Before isolation this
+    // writer can enter the captured console; the fixed collection prevents that overlap.
+    public class ParallelConsoleWriterWitnessTests
+    {
+        [Fact]
+        public void CaptureCollection_IsExclusive_AndUsedByCaptureTests()
+        {
+            var definition = Assert.IsType<CollectionDefinitionAttribute>(Assert.Single(
+                typeof(LoggerConsoleCaptureCollection).GetCustomAttributes(typeof(CollectionDefinitionAttribute), false)));
+            definition.DisableParallelization.Should().BeTrue("the process-wide console must not be swapped alongside other collections");
+            var membership = Assert.Single(typeof(LoggerMarkupSafetyTests).GetCustomAttributesData(),
+                attribute => attribute.AttributeType == typeof(CollectionAttribute));
+            Assert.Single(membership.ConstructorArguments).Value.Should().Be(LoggerConsoleCaptureCollection.Name);
+        }
+
+        [Fact]
+        public void Write_WhenCaptureIsActive()
+        {
+            if (ConsoleCaptureWitness.CaptureStarted.Wait(TimeSpan.FromSeconds(5)))
+            {
+                AnsiConsole.WriteLine(ConsoleCaptureWitness.Marker);
+                ConsoleCaptureWitness.Written.Set();
+            }
         }
     }
 }

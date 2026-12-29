@@ -46,10 +46,24 @@ n'est ni un bloqueur ni une autorisation de régén — la décision appartient 
 
 ```powershell
 Get-ChildItem -Recurse -Filter *.pdf | Group-Object { $_.Directory.Name } | Measure-Object -Property Length -Sum
-Select-String -Path manifest-v2.0.0.md -Pattern '^sha256|^- ' | Measure-Object
+(Select-String -Path manifest-v2.0.0.md -Pattern '^- [a-z]{2}/\S+ [0-9A-F]{64}$' | Measure-Object).Count
 ```
 - **Attendu** : **80 PDF** (8 langues × 10 types) · `manifest-v2.0.0.md` **`Status: FINAL`** avec **80 empreintes sha256**
   (⚠️ nom de fichier `manifest-v2.0.0.md`, pas `manifest.md` — l'ancre du bundle 06/09 ne s'applique plus) · section **A0 explicite** (8 affiches).
+- **Le motif compte les EMPREINTES des 80 PDF, rien d'autre** (P24-181, mesuré le 29/12 sur l'actif
+  `manifest-v2.0.0.md` de la release `v2.0.0`, 12 458 o, sha256 `7ef87f54…`, et sur un manifeste écrit
+  par `package-v2.0.0.ps1`) : une ligne `- <langue>/<type> <sha256>`. Le motif n'est pas ancré sur l'octet
+  de fin de ligne — `Select-String` lit des lignes — donc le compte rend **80** sur un manifeste **CRLF**
+  (écrit par PowerShell sous Windows) comme sur un manifeste **LF** (écrit sous Linux, c'est le cas du
+  runner de CI).
+  - ⚠️ **Le motif d'avant** `'^sha256|^- '` ne comptait pas les empreintes : il comptait **toutes les
+    puces** du manifeste — **112 lignes** sur le manifeste publié (80 empreintes de PDF + 24 empreintes
+    d'archives + 8 puces d'en-tête) et **86 lignes** sur un manifeste écrit par le script d'aujourd'hui
+    (80 + 6 puces), dont **0** ligne `sha256` en tête : le script d'aujourd'hui écrit
+    `- <langue>/<type> <sha256>`. Un compte faux ne lève aucune erreur — le contrôle passait pour un
+    contrôle qui compte.
+  - Un motif **trop large** n'est pas correct non plus : `[0-9a-fA-F]{64}` compte **104** lignes sur le
+    manifeste publié (les 24 archives y portent aussi une empreinte).
 - **Référence mesurée (RAPPORTÉ, verdict 12/09 §6)** : 80/80 fichiers, 3 745,6 Mo ; 4 sha256 recalculés concordants **et** contrôle
   inverse (hash d'une autre langue → MISMATCH) — le comparateur n'est pas aveugle.
 - ⚠️ **`dossier-validation-mesures.md`** : dernier état mesuré = **ABSENT** du répertoire de revue (verdict 12/09 §8 — suite requise n°2,

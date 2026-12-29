@@ -92,6 +92,7 @@ of the tables above stay where they are.
 | `54-57` | <!-- slots 54-57 --> | | | |
 | `58-5b` | <!-- slots 58-5b --> | | | |
 | `5c-5f` | <!-- slots 5c-5f --> | | | |
+| `61` | [`2642-p24-197-rejet-non-gere-corps-vide-2026-12-29.md`](2642-p24-197-rejet-non-gere-corps-vide-2026-12-29.md) | 2026-12-29 | `current` | Le formulaire de contact ne lit plus le corps de la reponse : le chemin de succes lit le statut, et le rejet non gere d'apres chaque envoi accepte (204 sans corps) disparait. Ce qui est servi, mesure sur 24 pages ; la copie d'EventsAndCourses6, non servie, est un grain a part |
 | `60-63` | <!-- slots 60-63 --> | | | |
 | `64-67` | <!-- slots 64-67 --> | | | |
 | `68-6b` | <!-- slots 68-6b --> | | | |
@@ -115,6 +116,7 @@ of the tables above stay where they are.
 | `9b` | [`2642-w2105-fetchraw-formulaire-contact-2026-12-26.md`](2642-w2105-fetchraw-formulaire-contact-2026-12-26.md) | 2026-12-26 | `current` | W2-105 (#2642) : le formulaire de contact lit la reponse par fetchRaw — webApi.fetch, deprecie dans le 2sxc 22.01 servi, lit le corps en JSON et rejette sur le 204 sans corps ; meme correction dans la copie EventsAndCourses6, bundles reconstruits (scripts +3 o, rien d'autre), banc dont le faux 2sxc suit la bibliotheque servie (temoin rouge sur l'envoi accepte, vert 10/10 et 13/13), liste de pose lot-5, aucune pose |
 | `98-9b` | <!-- slots 98-9b --> | | | |
 | `9c-9f` | <!-- slots 9c-9f --> | | | |
+| `a1` | [`2642-p24-182-faux-fidele-garde-evenements-2026-12-29.md`](2642-p24-182-faux-fidele-garde-evenements-2026-12-29.md) | 2026-12-29 | `current` | P24-182 (#2642) : le faux 2sxc du banc W2-81 construit une reponse fidele (json() rend une promesse rejetee sur un corps vide, 204), trois assertions de fin du chemin de succes, deux mutants du faux ; garde EventsAndCourses6 (source et bundle portent fetchRaw, 4 mutants) et job CI ; aucune source applicative touchee, aucun bundle reconstruit |
 | `a0-a3` | <!-- slots a0-a3 --> | | | |
 | `a4-a7` | <!-- slots a4-a7 --> | | | |
 | `a8-ab` | <!-- slots a8-ab --> | | | |

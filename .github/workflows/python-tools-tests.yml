@@ -1123,6 +1123,18 @@ jobs:
         # Rouge : 1 = un lien ajoute une obstruction de la grammaire ; 3 = une violation connue a disparu, reduire la liste (--write-reference) ; 2 = instrument aveugle.
         run: python -I tools/test_2539-crosslink-obstructions-check.py && python -I tools/2539-crosslink-obstructions-check.py
 
+  mobiusforms5-ec6-contracts:
+    name: MobiusForms5 and EventsAndCourses6 Node benches (#2642, P24-182)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: MobiusForms5 and EventsAndCourses6 Node benches (#2642, P24-182)
+        # Trois bancs Node std-lib, offline : le faux $2sxc du banc W2-81 est fidele (json() rend une promesse rejetee sur un corps vide, P24-182) -- 11 verifications, 8 mutants du bundle, 2 mutants du faux ; le formulaire W2-84 reste utilisable apres toute erreur -- 13 verifications, 15 mutants ; la garde EC6 lit la source et le bundle de l application Evenements -- 2 verifications, 4 mutants.
+        # Les trois bancs sortent en 1 sur un defaut : la chaine && propage l echec, le job rougit.
+        run: node DNNPlatform/Portals/1/2sxc/MobiusForms5/test_2642-w281-bouton-envoi.cjs && node DNNPlatform/Portals/1/2sxc/MobiusForms5/test_2642-w284-formulaire-utilisable-apres-erreur.cjs && node DNNPlatform/Portals/1/2sxc/EventsAndCourses6/test_2642-p24-182-garde-evenements.cjs
+
 # --- slots 58-5b ---
   page-descriptions-contract:
     name: Page descriptions contract (#2586, P24-124)
@@ -1189,6 +1201,27 @@ jobs:
         # Defaut corrige le 2026-12-10 (contre-revue po-2023, PR #2573) : l ancre M4, seule multi-lignes, etait perdue sur un checkout CRLF (blob LF materialise par core.autocrlf=true, defaut du cluster) ; le compte se fait desormais sur les octets normalises et la mutation remplace la region octet-exacte. La campagne refuse aussi un arbre de travail divergent de l etat commite sur les fichiers joues.
         # Extension du 2026-12-13 (correctif a) : le miroir ne survit plus a la campagne (une campagne verte le retire, un echec apres build le garde) ; 8 cas nouveaux, dont le retrait-impossible, eprouvable seulement sur Windows, saute sur ubuntu.
         run: python -I tools/test_2499-p24-108-mutant-battery.py
+
+  p24-194-guillemets-garde:
+    name: "Guillemets es, ar et pt des articles : garde (#2471, P24-194)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Guillemets es, ar et pt des articles : garde (#2471, P24-194)"
+        # Condition d'execution : std-lib seule, OFFLINE, aucun artefact, aucune base -- le registre EAV est lu dans le checkout, en lecture seule.
+        # P24-194 (#2471, #135), 2026-12-28, portugais ajoute le 2026-12-29 : deux regles. Dans un article du site (News, champs Title, Teaser et Content), regle 1 : un guillemet en espagnol, en arabe ou en portugais ne porte pas d'espace interieure -- la forme est collee, sans espace, comme dans les six autres articles et comme dans l'outil de reference tools/2227-guillemets-en-pt-es.py ; regle 2 : une cellule en portugais ne porte aucune paire de guillemets francais -- sa forme est le guillemet courbe, comme fix_pt dans l'outil de reference. Rouge sur le registre d'avant le grain : 64 ecarts (42 d'espace interieure, 21 en espagnol et 21 en arabe ; 22 de forme en portugais), dans les articles 7, 8 et 9 et le chapeau d'une actualite hors serie.
+        # Auto-test : 22 controles sur des donnees synthetiques (espace ordinaire, espace insecable, Teaser, espace a un seul bord, paire vide, regle 2 dans un Content et un Teaser, formes admises -- fr avec son insecable, langues non jugees --, perimetre, regles neutralisees, instruments sans verdict), l'avant-dernier sur le comptage d'une paire de l'autre forme, le dernier sur le registre du depot. 20 mutants SOURCE joues le 2026-12-29, 0 survivant (fiche docs/dnn-localization/2471-p24-194-guillemets-es-ar-2026-12-28.md).
+        # Le compte des controles est epingle ICI, hors de l'outil : un controle ajoute ou retire rougit ce pas, et la ligne s'update dans le meme commit. Le dernier appel est la garde elle-meme sur le depot : rc 1 = ecarts, rc 2 = instrument sans verdict, jamais lus comme un vert.
+        run: |
+          python -I -X utf8 tools/test_2471-p24-194-guillemets-articles.py --self-test > garde.log 2>&1
+          rc=$?
+          cat garde.log
+          test $rc -eq 0
+          grep -q "self-test : 22 " garde.log
+          [ "$(grep -c 'ECHEC:' garde.log)" = 0 ]
+          python -I -X utf8 tools/test_2471-p24-194-guillemets-articles.py
 
 # --- slots 6c-6f ---
 # --- slots 70-73 ---
@@ -1500,25 +1533,30 @@ jobs:
   p24-178-verdits:
     name: Verdicts des bancs Python (#458 P24-178)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verdicts des bancs Python (#458 P24-178)
         # Garde des verdicts : inventaire NOMINAL des bancs (chaque test_*.py suivi par git est joue par un
         # workflow ou exempte, nommement ; chaque banc appele existe ; les scripts appeles hors test_*.py sont
-        # nommes) et recette des trois blocs P24-178, rejouee sept fois par bloc. Un banc retire, un banc vide,
-        # un banc qui echoue, un banc qui ecrit OK puis sort en 1, un banc qui ecrit FAILED puis sort en 0 et un
-        # banc tout en sautes font chacun rougir le job ; les essais sont joues dans le job.
+        # nommes) et recette des trois blocs P24-178, rejouee huit fois par bloc. Un banc retire, un banc vide,
+        # un banc qui echoue, un banc qui ecrit OK puis sort en 1, un banc qui ecrit FAILED puis sort en 0, un
+        # banc tout en sautes et un banc qui joue le plancher et saute plus que le plafond font chacun rougir
+        # le job ; les essais sont joues dans le job. Le plafond de sauts est BORNE (PLAFOND_MAX = 2, mesure
+        # sur les trois blocs au 2026-12-29) : la recette en verifie la VALEUR, pas seulement la presence
+        # (P24-198, #1460 ; remarque P3 de web2 sur #2769).
         run: python -I -X utf8 tools/test_458-p24-178-verdicts.py
       - name: Campagne de mutations de la garde (#458 P24-178)
         # Une garde verte ne prouve pas qu'elle voie quelque chose : une garde qui ne detecte rien est verte
         # aussi. La campagne rejoue la garde sur des miroirs du depot ou UNE seule chose est cassee (un bloc
-        # mute, un etat d'inventaire casse, un controle de la garde neutralise dans sa copie) et exige qu'elle
-        # rougisse en nommant sa cible. 37 mutations et un temoin : le temoin doit jouer exactement 35
-        # controles, tous verts ; une mutation qui ne s'applique pas est un echec nomme, jamais une vue.
-        # Mesure du 2026-12-28 sur le poste (Python 3.13, Git Bash) : 218 s, 38 vues, 0 non vues. Le budget
-        # du job est porte a 15 minutes pour ce pas.
+        # mute, un etat d'inventaire casse, un controle de la garde neutralise dans sa copie, DEUX mutations
+        # jouees ensemble) et exige qu'elle rougisse en nommant sa cible. 43 mutations et un temoin : le
+        # temoin doit jouer exactement 38 controles, tous verts ; une mutation qui ne s'applique pas est un
+        # echec nomme, jamais une vue.
+        # Mesure du 2026-12-29 sur le poste (Python 3.13, Git Bash) : 482 s, 44 vues, 0 non vues ; la garde
+        # seule : 9 s. Le budget du job est porte a 25 minutes pour ce pas : chaque mutation rejoue la
+        # garde, qui joue un essai de plus par bloc depuis le 2026-12-29.
         run: python -I -X utf8 tools/p24-178-campagne-verdits.py
 
 # --- slots a4-a7 ---
@@ -1684,13 +1722,18 @@ jobs:
           command -v pwsh || command -v powershell
 
       - name: Noms des fichiers du bundle de release (#2724, P24-176)
-        # 27 cas, std-lib + un PowerShell (pwsh 7 ou powershell 5.1), OFFLINE, ~20 s sous Windows. Le script
+        # 34 cas, std-lib + un PowerShell (pwsh 7 ou powershell 5.1), OFFLINE, ~20 s sous Windows. Le script
         # docs/release-dossier/package-v2.0.0.ps1 (empaquetage du bundle de release) est joue sur la liste MESUREE
         # des 105 actifs de la release v2.0.0 (mode -NamesFile : attendu 80 / 80, aucun manquant, code 0) et sur des
         # bundles synthetiques : noms publies (Print.Play), noms d avant upload (Print&Play), un document sous ses
         # deux orthographes = AMBIGUOUS, manquant, inattendu, 80 empreintes. Grain P24-176 (#2724) : les cles du
         # script ne correspondaient a aucun fichier publie -- GitHub reecrit & en . dans le nom d un actif ; joue
         # sur les noms publies, le script d avant le grain annoncait 32 manquants et 32 inattendus (M1 le rejoue).
+        # Grain P24-181 (#2724) : le controle C1 du guide de validation compte les EMPREINTES du manifeste (80)
+        # et rien d autre -- l ancien motif ^sha256|^- en comptait 112 sur le manifeste publie et 86 sur un
+        # manifeste neuf, dans les DEUX fins de ligne (CRLF et LF) ; le motif est lu DANS le guide, et la
+        # commande du guide est jouee telle quelle sous PowerShell. 4 mutants de plus (motif du guide, lecture du
+        # banc, regle .gitattributes du temoin) : chacun est joue sur une copie, et doit etre rouge.
         # 9 mutants (M1 a M9) : chaque garde neutralisee laisse passer le defaut qu elle arrete.
         # Le bilan est lu (planchers) : un banc vide de ses cas, saute faute de PowerShell ou sans verdict rougit --
         # un saut n est pas un vert. La liste MESUREE est une photographie du 2026-12-26 : la confrontation a la
@@ -1713,8 +1756,8 @@ jobs:
           grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log >/dev/null || { echo "VERDICT ILLISIBLE"; exit 1; }
           sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
           sautes=${sautes:-0}
-          echo "joues $((cas - sautes)) (plancher 27) | sautes $sautes (plafond 0)"
-          test $((cas - sautes)) -ge 27
+          echo "joues $((cas - sautes)) (plancher 34) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 34
           test "$sautes" -le 0
 
 # --- slots d8-db ---
@@ -1726,7 +1769,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Sorted insertion contract (#458 P24-97)
-        # 32 cas au 2026-12-28 (`Ran 32 tests` mesure : le compte du bandeau etait reste a 15),
+        # 40 cas au 2026-12-29 (`Ran 40 tests` mesure ; 32 au 2026-12-28, le compte du bandeau
+        # etait reste a 15) ; les huit cas ajoutes le 2026-12-29 sont ceux du YAML ecrit par
+        # l'outil (P24-198, #1460) : le titre et la commande sont ecrits entre guillemets, et
+        # chaque fichier de `.github/workflows/` se charge comme du YAML.
         # dont deux branches temoins fusionnees dans les deux ordres (git merge-tree) et le temoin inverse : sans le tri, les deux branches ecrivent au meme endroit et CONFLICTENT. Trois cas sont ajoutes le 2026-12-25 (P24-160) : l'outil refuse un identifiant de job que GitHub Actions refuse (une lettre ou `_` en tete) et un identifiant deja present, et `check` nomme les deux.
         # Std-lib seule, hors ligne, git present. Les detecteurs de liens sont ceux du contrat d'index.
         # Recette P24-178 (#458) : `set -euo pipefail`, `python -I -X utf8`, verdict lu par
@@ -1750,8 +1796,8 @@ jobs:
           grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log >/dev/null || { echo "VERDICT ILLISIBLE"; exit 1; }
           sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
           sautes=${sautes:-0}
-          echo "joues $((cas - sautes)) (plancher 32) | sautes $sautes (plafond 0)"
-          test $((cas - sautes)) -ge 32
+          echo "joues $((cas - sautes)) (plancher 40) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 40
           test "$sautes" -le 0
 
   p24-135-wrapper-rederivation:
@@ -1847,6 +1893,19 @@ jobs:
 
 # --- slots dc-df ---
 # --- slots e0-e3 ---
+  mobiusforms5-p24-197-corps-vide:
+    name: MobiusForms5 accepted 204 leaves no unhandled rejection (#2642, P24-197)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: MobiusForms5 accepted 204 leaves no unhandled rejection (#2642, P24-197)
+        # Banc Node std-lib, offline : le formulaire de contact accepte un 204 SANS CORPS ; le chemin de succes lit le statut de la reponse, jamais son corps.
+        # Le faux est fidele (json() rend une promesse rejetee, elle ne leve pas a l appel) : 4 verifications, 1 mutant du bundle (relit le corps), 1 mutant du faux (le faux leve a l appel).
+        # Rouge : 1 = un rejet non gere apres un envoi accepte, ou un faux redevenu menteur.
+        run: node DNNPlatform/Portals/1/2sxc/MobiusForms5/test_2642-p24-197-corps-vide.cjs
+
 # --- slots e4-e7 ---
 # --- slots e8-eb ---
 # --- slots ec-ef ---
