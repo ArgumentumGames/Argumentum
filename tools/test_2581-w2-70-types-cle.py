@@ -374,13 +374,13 @@ TEXTE = (
     ("comparer : un lecteur rouge avant passe", "comparer_mode", 'ok = c["ok"] and ca == 0 and cb == 0', 'ok = c["ok"] and cb == 0'),
     # ---- the plan itself: what the pose appends, and the type it creates. The plan poses
     # the KEY of each existing type and nothing else (the coordination's D2 = (a), 2026-12-28):
-    # the mutant that puts the four elements of the scenarii export back is the one that
+    # the mutant that puts an element of the scenarii export back is the one that
     # says so, and the list of what Scenario leaves outside its type is PINNED in the tool.
-    ("plan : Scenario redemande les elements de son export", None,
-     '("Scenario", "ScenarioGuid", ()))', '("Scenario", "ScenarioGuid", ("Name", "Description", "Example", "Parent")))'),
-    ("plan : la liste epinglee des absents de Scenario change d ordre", None,
-     'ABSENTS_SCENARIO = ("Description", "Example", "Name", "Parent")',
-     'ABSENTS_SCENARIO = ("Name", "Description", "Example", "Parent")'),
+    ("plan : Scenario redemande un element de son export", None,
+     '("Scenario", "ScenarioGuid", ()))', '("Scenario", "ScenarioGuid", ("SmoothTalker",)))'),
+    ("plan : la liste epinglee des absents de Scenario n est plus celle du 29/12", None,
+     'ABSENTS_SCENARIO = ("SmoothTalker",)',
+     'ABSENTS_SCENARIO = ("Smooth talker",)'),
     ("plan : la regle stricte est relachee pour Virtue", None,
      'ABSENTS_ATTENDUS = {"Scenario": ABSENTS_SCENARIO}',
      'ABSENTS_ATTENDUS = {"Scenario": ABSENTS_SCENARIO, "Virtue": ("Example",)}'),

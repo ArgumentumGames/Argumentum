@@ -16,11 +16,11 @@ rest of its export: the import plan's gate reads `export_elements_absent_from_ty
 (l. 231) says "meme regle pour `Virtue` et `Scenario` avant leur propre import".
 Measured on the schema document and on the committed exports (tools/136-p23-60-counts.py
 reads them): the Fallacy export carries 14 elements and the type declares the 13 others,
-so its key alone is missing; the Scenario export carries 5 and the type declares NONE of
-them (its nine fields are those of 2021: Title, Category, Subcategory, Original,
-Smooth talker, Drawer, Context, Issue, Suggestion); Virtue does not
-exist. The gesture is 9 rows in ONE transaction -- 1 `TsDynDataTransaction`, 1
-`TsDynDataContentType`, 7 `TsDynDataAttribute`:
+so its key alone is missing; the Scenario export (since #2771, P24-191, merged
+2026-12-29) carries 9 and the type of 2021 declares 7 of them (its nine fields: Title,
+Category, Subcategory, Original, Smooth talker, Drawer, Context, Issue, Suggestion);
+Virtue does not exist. The gesture is 9 rows in ONE transaction -- 1
+`TsDynDataTransaction`, 1 `TsDynDataContentType`, 7 `TsDynDataAttribute`:
 
   Fallacy    + Pk                        String, no title, order MAX(SortOrder) + 1
   Scenario   + ScenarioGuid              String, no title, order MAX(SortOrder) + 1
@@ -29,13 +29,17 @@ exist. The gesture is 9 rows in ONE transaction -- 1 `TsDynDataTransaction`, 1
              Pk (String)
 
 The plan for `Scenario` is its KEY ALONE: the coordination's decision (the review of
-2026-12-28, D2 = (a)) -- the export speaks another language (the context in
-`Description`, the stake in `Example`) and loses three columns over the 167 scenarios;
-adding `Name`, `Description`, `Example` and `Parent` would open the import plan to an
-incomplete export. The export must change instead (P24-191). So `Scenario` receives
-`ScenarioGuid` and nothing else, and the four elements its export carries and its type
-does not declare are PINNED in `ABSENTS_SCENARIO` -- the comparator displays them, so a
-change of the export shows as an ecart instead of following silently.
+2026-12-28, D2 = (a)) -- until #2771 the export spoke another language (Name,
+Description, Example, Parent) and lost three columns over the 167 scenarios; adding
+those four would have opened the import plan to an incomplete export, so the EXPORT
+changed instead (P24-191). It now speaks the type's language but for one spelling: the
+exporter writes `SmoothTalker`, the type of 2021 declares `Smooth talker` (with a
+space). So `Scenario` receives `ScenarioGuid` and nothing else, and the ONE element its
+export carries and its type does not declare is PINNED in `ABSENTS_SCENARIO` -- the
+comparator displays it, so a change of the export shows as an ecart instead of following
+silently. The rename of that field (`Smooth talker` -> `SmoothTalker`) is decided
+(Q-SMOOTHTALKER, 2026-12-29); until it is written, `SmoothTalker` stays the ONE element
+the export carries and the type does not declare.
 
 One choice of the plan is the lane's, not the coordination's, and is published as such in
 the dry run: the GUID StaticName of the created type (eleven of the eleven content types
@@ -154,9 +158,13 @@ CLE_TYPE = "String"
 # and that the import would lose without a word. PINNED here, in the code, and not derived
 # from the export: the comparator requires to find EXACTLY this list, so a change of the
 # export (an element more, an element fewer) shows as an ecart instead of following.
-# Measured 2026-12-28 (tools/136-p23-60-counts.py, committed XML): the export carries five
-# elements and the type of 2021 declares none of them.
-ABSENTS_SCENARIO = ("Description", "Example", "Name", "Parent")
+# Measured 2026-12-29 (tools/136-p23-60-counts.py, committed XML as #2771 rewrote it):
+# the export carries NINE elements -- Category, Context, Drawer, Issue, ScenarioGuid,
+# SmoothTalker, Subcategory, Suggestion, Title -- and the type of 2021 declares seven of
+# them; the key is posed by this lot, and `SmoothTalker` stays out because the type
+# declares `Smooth talker` (with a space). Until #2771 the export carried five elements
+# (Description, Example, Name, Parent, ScenarioGuid) and the type declared none of them.
+ABSENTS_SCENARIO = ("SmoothTalker",)
 # The contract of criterion 3 AFTER the pose, per type: the elements of its export the
 # type does NOT declare, and that the import would lose without a word. A type absent
 # here declares EVERY element of its export: the rule is strict (Fallacy, Virtue).
@@ -914,7 +922,8 @@ def comparer_documents(avant, apres, exps):
     header's living count (+1); the deleted count is compared on its own line. Then
     criterion 3 of the issue: each export's key is declared, and the elements of an
     export a type leaves undeclared are exactly the ones its contract pins (for
-    Fallacy and Virtue: none; for Scenario: the four the export carries)."""
+    Fallacy and Virtue: none; for Scenario: the one the export carries and its type does
+    not declare, `SmoothTalker`)."""
     a, b = analyser(avant), analyser(apres)
     problemes, notes = [], []
     if a["probleme"] or b["probleme"]:
@@ -1549,7 +1558,7 @@ MUTANTS_COMPARATEUR = (
                                          "dimensions": 1}),
      "CHAMPS AJOUTES"),
     ("le type numero 2 declare un element de son export que le plan ne pose pas",
-     lambda j: j["attributes"].append({"attribute_id": 2303, "attribute_name": "Name", "attribute_type": "String",
+     lambda j: j["attributes"].append({"attribute_id": 2303, "attribute_name": "SmoothTalker", "attribute_type": "String",
                                        "sort_order": 10, "is_title": False, "type_id": ID_SCENARIO, "deleted_id": None}),
      "CHAMPS AJOUTES"),
     ("le type numero 2 gagne un champ de trop",
@@ -1791,12 +1800,12 @@ def selftest():
                  | {ty for _n, _c, _a in EXISTANTS for _n2, ty, _x in ajouts_de(_n)}) - set(m.TYPES_DECLARES)
             and ajouts_de("Intruder") == [])
     b.check("plan : a Scenario comme a Fallacy, la cle SEULE : le plan ne pose que des cles (decision de la "
-            "coordination, D2 = (a)) ; les quatre elements que l export de Scenario porte en plus sont epingles "
-            "dans ABSENTS_SCENARIO",
+            "coordination, D2 = (a)) ; l element que l export de Scenario porte et que son type ne declare pas "
+            "est epingle dans ABSENTS_SCENARIO",
             [n for n, _t, _x in ajouts_de("Scenario")] == ["ScenarioGuid"]
             and [ty for _n, ty, _x in ajouts_de("Scenario")] == ["String"]
             and ajouts_de("Fallacy") == [("Pk", "String", False)]
-            and ABSENTS_SCENARIO == ("Description", "Example", "Name", "Parent")
+            and ABSENTS_SCENARIO == ("SmoothTalker",)
             and ABSENTS_ATTENDUS == {"Scenario": ABSENTS_SCENARIO})
     b.check("plan : chaque cle porte le type String et n est pas titre ; aucune ligne ajoutee a un type existant n est titre",
             all(ajouts_de(nom)[0] == (cle, "String", False) for nom, cle, _a in EXISTANTS)
@@ -1822,7 +1831,7 @@ def selftest():
                       "Scenario": {n for n, _t, _x in CHAMPS_SCENARIO} | {n for n, _t, _x in ajouts_de("Scenario")},
                       "Virtue": {n for n, _t, _x in VIRTUE["Fields"]}}
     b.check("plan : chaque cle est celle que son export porte ; apres la pose, Fallacy et Virtue declarent TOUS les "
-            "elements de leur export (regle stricte) et Scenario laisse exactement les quatre epingles",
+            "elements de leur export (regle stricte) et Scenario laisse exactement l epingle",
             {(exps[n]["type"], exps[n]["cle"]) for n in exps} == {("Fallacy", "Pk"), ("Virtue", "Pk"),
                                                                    ("Scenario", "ScenarioGuid")}
             and {(n, c) for n, c, _a in EXISTANTS} == {("Fallacy", "Pk"), ("Scenario", "ScenarioGuid")}
@@ -1831,9 +1840,13 @@ def selftest():
             and set(exps["scenarii"]["elements"]) - declares_apres["Scenario"] == set(ABSENTS_SCENARIO)
             and exps["virtues"]["n_entites"] == 223 and exps["fallacies"]["n_entites"] == 1408
             and exps["scenarii"]["n_entites"] == 196)
-    b.check("plan : l export des scenarii porte cinq elements, dont aucun n est declare par le type de 2021 (mesure hors ligne)",
-            set(exps["scenarii"]["elements"]) == {"Description", "Example", "Name", "Parent", "ScenarioGuid"}
-            and not set(exps["scenarii"]["elements"]) & {n for n, _t, _x in CHAMPS_SCENARIO})
+    b.check("plan : l export des scenarii porte neuf elements (#2771) ; le type de 2021 en declare sept, il garde "
+            "le neuvieme pour un espace dans le nom et la cle pour la pose (mesure hors ligne)",
+            set(exps["scenarii"]["elements"]) == {"Category", "Context", "Drawer", "Issue", "ScenarioGuid",
+                                                  "SmoothTalker", "Subcategory", "Suggestion", "Title"}
+            and set(exps["scenarii"]["elements"]) & {n for n, _t, _x in CHAMPS_SCENARIO}
+            == {"Category", "Context", "Drawer", "Issue", "Subcategory", "Suggestion", "Title"}
+            and set(exps["scenarii"]["elements"]) - {n for n, _t, _x in CHAMPS_SCENARIO} == {"ScenarioGuid", "SmoothTalker"})
     b.check("plan : l export des fallacies porte quatorze elements dont le type de 2021 en declare treize (il porte "
             "Order a la place de la cle) ; la cle seule manque (mesure hors ligne)",
             set(exps["fallacies"]["elements"]) == ({n for n, _t, _x in CHAMPS_FALLACY} - {"Order"}) | {"Pk"}
@@ -2199,22 +2212,22 @@ def selftest():
     c = comparer_documents(avant, apres, exps)
     b.check("comparateur : sain est vert, 5 types avant, 6 apres, 1 nouveau de 5 champs",
             c["ok"] and (c["types_avant"], c["types_apres"]) == (5, 6) and c["nouveaux"] == [(ID_VIRTUE, "Virtue", 5)]
-            and c["notes"] == ["ETAT CLE : le type Scenario laisse Description, Example, Name, Parent hors de son type "
+            and c["notes"] == ["ETAT CLE : le type Scenario laisse SmoothTalker hors de son type "
                                "(la cle seule est posee) : l import les perdrait sans un mot"])
     b.check("etat cle : avant la pose, aucune des trois cles n est declaree et le type Virtue est absent",
             [c["etat_cle_avant"][n]["cle_declaree"] for n in exps] == [False, False, False]
             and not c["etat_cle_avant"]["virtues"]["type_present"]
             and c["etat_cle_avant"]["fallacies"]["absents_du_type"] == ["Pk"]
-            and c["etat_cle_avant"]["scenarii"]["absents_du_type"] == ["Description", "Example", "Name", "Parent", "ScenarioGuid"]
+            and c["etat_cle_avant"]["scenarii"]["absents_du_type"] == ["ScenarioGuid", "SmoothTalker"]
             and c["etat_cle_avant"]["virtues"]["absents_du_type"] == ["Description", "Example", "Name", "Parent", "Pk"])
     b.check("etat cle : apres la pose, les trois cles sont declarees ; Fallacy et Virtue ne laissent rien hors de leur "
-            "type (regle stricte) et Scenario laisse exactement les quatre epingles",
+            "type (regle stricte) et Scenario laisse exactement l epingle",
             all(c["etat_cle_apres"][n]["cle_declaree"] for n in exps)
             and c["etat_cle_apres"]["fallacies"]["absents_du_type"] == []
             and c["etat_cle_apres"]["virtues"]["absents_du_type"] == []
             and c["etat_cle_apres"]["scenarii"]["absents_du_type"] == list(ABSENTS_SCENARIO))
     b.check("etat cle : un export qui change se voit -- un element de plus dans l export de Scenario fait un ecart, "
-            "car la liste epinglee est celle du 28/12",
+            "car la liste epinglee est celle du 29/12",
             any(p.startswith("ETAT CLE : apres la pose, le type Scenario laisse")
                 for p in comparer_documents(avant, apres, {**exps, "scenarii": {
                     **exps["scenarii"], "elements": sorted(exps["scenarii"]["elements"] + ["Note"])}})["problemes"]))
@@ -2247,7 +2260,7 @@ def selftest():
             ("le type numero 1 ne gagne pas sa cle", "ETAT CLE : le type Fallacy ne declare pas Pk apres la pose"),
             ("le type numero 2 ne gagne pas sa cle", "ETAT CLE : le type Scenario ne declare pas ScenarioGuid apres la pose"),
             ("le type numero 2 declare un element de son export que le plan ne pose pas",
-             "ETAT CLE : apres la pose, le type Scenario laisse Description, Example, Parent hors de son type"),
+             "ETAT CLE : apres la pose, le type Scenario laisse"),
             ("la cle du plan manque", "ETAT CLE : le type Virtue ne declare pas Pk apres la pose"),
             ("un champ du plan manque",
              "ETAT CLE : apres la pose, le type Virtue ne declare pas Example : l import le perdrait")):
@@ -2460,15 +2473,15 @@ def selftest():
                 and _avant_journal(base_i.journal, ("compilation", ("pose", "retour-arriere")), ("rollback", "types"))
                 and (racine / "inventaire" / "document.txt").is_file()
                 and "cle a l ordre 14" in sortie and "cle a l ordre 9" in sortie)
-        b.check("inventaire : les elements non declares sont dits par export (Scenario : ses cinq)",
-                "elements non declares : Description, Example, Name, Parent, ScenarioGuid" in sortie
+        b.check("inventaire : les elements non declares sont dits par export (Scenario : ses deux -- la cle et l espace)",
+                "elements non declares : ScenarioGuid, SmoothTalker" in sortie
                 and "elements non declares : Pk" in sortie and "champ(s) du nom d un element" not in sortie)
         code, sortie, erreur = inventaire_de(une_base(), json_sortie=True)
         b.check("inventaire : en JSON, la garde, la compilation et l etat des cles sont rendus",
                 code == 0 and json.loads(sortie)["garde_avant_pose"] == "PASSE"
                 and json.loads(sortie)["compilation"] == COMPILATION_OK
                 and json.loads(sortie)["etat_cle"]["scenarii"]["absents_du_type"]
-                == ["Description", "Example", "Name", "Parent", "ScenarioGuid"])
+                == ["ScenarioGuid", "SmoothTalker"])
         deja_la = _inventaire_fictif()
         deja_la["cible"].append(_cree_lu())
         # Each way out of the inventory mode, on BOTH outputs.
