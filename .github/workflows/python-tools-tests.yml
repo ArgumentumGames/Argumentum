@@ -1659,13 +1659,18 @@ jobs:
           command -v pwsh || command -v powershell
 
       - name: Noms des fichiers du bundle de release (#2724, P24-176)
-        # 27 cas, std-lib + un PowerShell (pwsh 7 ou powershell 5.1), OFFLINE, ~20 s sous Windows. Le script
+        # 34 cas, std-lib + un PowerShell (pwsh 7 ou powershell 5.1), OFFLINE, ~20 s sous Windows. Le script
         # docs/release-dossier/package-v2.0.0.ps1 (empaquetage du bundle de release) est joue sur la liste MESUREE
         # des 105 actifs de la release v2.0.0 (mode -NamesFile : attendu 80 / 80, aucun manquant, code 0) et sur des
         # bundles synthetiques : noms publies (Print.Play), noms d avant upload (Print&Play), un document sous ses
         # deux orthographes = AMBIGUOUS, manquant, inattendu, 80 empreintes. Grain P24-176 (#2724) : les cles du
         # script ne correspondaient a aucun fichier publie -- GitHub reecrit & en . dans le nom d un actif ; joue
         # sur les noms publies, le script d avant le grain annoncait 32 manquants et 32 inattendus (M1 le rejoue).
+        # Grain P24-181 (#2724) : le controle C1 du guide de validation compte les EMPREINTES du manifeste (80)
+        # et rien d autre -- l ancien motif ^sha256|^- en comptait 112 sur le manifeste publie et 86 sur un
+        # manifeste neuf, dans les DEUX fins de ligne (CRLF et LF) ; le motif est lu DANS le guide, et la
+        # commande du guide est jouee telle quelle sous PowerShell. 4 mutants de plus (motif du guide, lecture du
+        # banc, regle .gitattributes du temoin) : chacun est joue sur une copie, et doit etre rouge.
         # 9 mutants (M1 a M9) : chaque garde neutralisee laisse passer le defaut qu elle arrete.
         # Le bilan est lu (planchers) : un banc vide de ses cas, saute faute de PowerShell ou sans verdict rougit --
         # un saut n est pas un vert. La liste MESUREE est une photographie du 2026-12-26 : la confrontation a la
@@ -1688,8 +1693,8 @@ jobs:
           grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log >/dev/null || { echo "VERDICT ILLISIBLE"; exit 1; }
           sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
           sautes=${sautes:-0}
-          echo "joues $((cas - sautes)) (plancher 27) | sautes $sautes (plafond 0)"
-          test $((cas - sautes)) -ge 27
+          echo "joues $((cas - sautes)) (plancher 34) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 34
           test "$sautes" -le 0
 
 # --- slots d8-db ---
