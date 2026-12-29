@@ -8,12 +8,12 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly;
 public class PdfPageInheritanceTests
 {
     // The test parser reads the object graph; these minimal fixtures isolate the /Pages chain.
-    private static byte[] Pdf(string rootAttrs, string middleAttrs, string leafAttrs, string leafParent = "2 0 R", string middleParent = "1 0 R") =>
+    private static byte[] Pdf(string rootAttrs, string middleAttrs, string leafAttrs, string leafParent = "/Parent 2 0 R", string middleParent = "/Parent 1 0 R") =>
         Encoding.ASCII.GetBytes($"%PDF-1.4\n" +
             $"10 0 obj << /Type /Catalog /Pages 1 0 R >> endobj\n" +
             $"1 0 obj << /Type /Pages /Kids [2 0 R] /Count 1 {rootAttrs} >> endobj\n" +
-            $"2 0 obj << /Type /Pages /Parent {middleParent} /Kids [3 0 R] /Count 1 {middleAttrs} >> endobj\n" +
-            $"3 0 obj << /Type /Page {leafParent} {leafAttrs} >> endobj\n%%EOF\n".Replace("/Page 2 0 R", "/Page /Parent 2 0 R"));
+            $"2 0 obj << /Type /Pages {middleParent} /Kids [3 0 R] /Count 1 {middleAttrs} >> endobj\n" +
+            $"3 0 obj << /Type /Page {leafParent} {leafAttrs} >> endobj\n%%EOF\n");
 
     [Theory]
     [InlineData("/MediaBox [0 0 100 200]", "/MediaBox [0 0 200 200]")]
@@ -68,10 +68,21 @@ public class PdfPageInheritanceTests
         act.Should().Throw<PdfPageFingerprintIntegrity.PdfFingerprintException>().WithMessage("*Parent*");
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("/Parent null")]
+    [InlineData("/Parent 10 0 R")]
+    public void InterruptedOrMisdirectedAncestorFailsClosed(string parent)
+    {
+        Action act = () => PdfPageFingerprintIntegrity.Fingerprints(
+            Pdf("/MediaBox [0 0 100 200]", "", "", middleParent: parent));
+        act.Should().Throw<PdfPageFingerprintIntegrity.PdfFingerprintException>().WithMessage("*Parent*");
+    }
+
     [Fact]
     public void CyclicAncestorFailsClosed()
     {
-        Action act = () => PdfPageFingerprintIntegrity.Fingerprints(Pdf("", "", "", middleParent: "2 0 R"));
+        Action act = () => PdfPageFingerprintIntegrity.Fingerprints(Pdf("", "", "", middleParent: "/Parent 2 0 R"));
         act.Should().Throw<PdfPageFingerprintIntegrity.PdfFingerprintException>().WithMessage("*Parent*");
     }
 }

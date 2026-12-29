@@ -556,7 +556,7 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
         // Arbre de pages
         // ─────────────────────────────────────────────────────────────────────────
 
-        private static TokDict ResolveRootPages(ObjectTable table)
+        private static ObjectRecord ResolveRootPages(ObjectTable table)
         {
             // Le trailer n'est pas un objet indirect : le catalogue se résout par balayage de la
             // table — un objet /Type /Catalog unique, portant /Pages. Tout autre cas ferme.
@@ -567,9 +567,9 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
             if (catalogs.Count == 1 && catalogs[0].Value is TokDict catalog)
             {
                 var pagesRef = catalog.Entries.FirstOrDefault(kv => kv.Key == "Pages").Value;
-                if (pagesRef is TokRef pr && table.TryGetValue(pr.Obj, out var pages) && pages.Value is TokDict pagesDict)
+                if (pagesRef is TokRef pr && table.TryGetValue(pr.Obj, out var pages) && pages.Value is TokDict)
                 {
-                    return pagesDict;
+                    return pages;
                 }
 
                 throw new PdfFingerprintException(
@@ -582,14 +582,17 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
                 "un catalogue unique portant /Pages est requis (fermeture éclairée).");
         }
 
-        private static List<ObjectRecord> WalkLeaves(TokDict pagesNode, ObjectTable table)
+        private static List<ObjectRecord> WalkLeaves(ObjectRecord pagesNode, ObjectTable table)
         {
             var leaves = new List<ObjectRecord>();
+            var seen = new HashSet<int>();
             Walk(pagesNode);
             return leaves;
 
-            void Walk(TokDict node)
+            void Walk(ObjectRecord nodeRecord)
             {
+                if (!seen.Add(nodeRecord.ObjNum) || nodeRecord.Value is not TokDict node)
+                    throw new PdfFingerprintException("arbre /Pages cyclique ou invalide.");
                 var kids = node.Entries.FirstOrDefault(kv => kv.Key == "Kids").Value;
                 if (kids is not TokArray kidArray)
                 {
@@ -610,9 +613,12 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
                             "compressé (ObjStm) ou le fichier est tronqué.");
                     }
 
+                    var parent = kidDict.Entries.FirstOrDefault(kv => kv.Key == "Parent").Value;
+                    if (parent is not TokRef parentRef || parentRef.Obj != nodeRecord.ObjNum)
+                        throw new PdfFingerprintException($"objet {record.ObjNum} : /Parent absent ou différent du nœud /Kids.");
                     var type = kidDict.Entries.FirstOrDefault(kv => kv.Key == "Type").Value as TokName;
                     if (type?.Value == "Page") leaves.Add(record);
-                    else Walk(kidDict); // /Pages intermédiaire (avec ou sans /Type)
+                    else Walk(record); // /Pages intermédiaire (avec ou sans /Type)
                 }
             }
         }
