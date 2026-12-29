@@ -6,6 +6,8 @@
 
 **Révisé le 29/12/2026, après la contre-revue de web2** (commentaire `8196846513`). *Bloquant* : la rangée d'index de cette fiche manquait dans `README.md` — le job `agent-docs-contracts` était rouge ; corrigé. *Trois remarques, toutes traitées* : **un mutant du jumeau — les deux gardes échangées — survivait au banc**, et les onze mutations n'étaient pas rejouables par un tiers : le banc a un troisième arbre synthétique, et les douze mutations sont désormais dans le dépôt (§ 7) ; **la classe xUnit nouvelle joue 27 cas et non 26** (la suite sous le filtre se lit 27 + 27, pas 28 + 26) ; **il y a 17 pages `_ext` et non 18**, et la décomposition des 34 pages est réécrite d'après l'arbre (§ 1) ; **`og:image` est servie par un hôte tiers**, pas par le site (§ 5). *Un écart de plus, trouvé en re-mesurant : la classe Playwright joue 17 cas, le corps de la PR en disait 16.*
 
+**Révisé une seconde fois le 29/12/2026, après la relecture de web2** (commentaire `8199082279`). *L'écart bloquant est fermé, le mutant indépendant de web2 est tué par le troisième arbre, les trois remarques sont traitées.* Il restait **un écart d'une ligne** : la batterie de mutants rendait **2** sur un checkout Windows en CRLF (`core.autocrlf=true`) — ses fragments de plusieurs lignes sont écrits en LF et n'y étaient plus comptés (§ 7). Corrigé : la source du jumeau est ramenée à LF avant la recherche. *Mesuré sur un checkout CRLF* : avant, code 2 et `12 mutants joués, 9 tués` ; après, code 0 et `12 tués`. `master` ayant bougé (`90a14ac9`), il est fusionné dans la branche — sans conflit, jamais rebasée — et les organes sont rejoués sur cet arbre (§ 7).
+
 ---
 
 ## 1. Le problème, et pourquoi une retouche à la main aurait été fausse
@@ -119,8 +121,8 @@ committée est **octet pour octet** ce que le gabarit produit. Le diff par page 
 | `MindmapWrapperShareMetaTests` (xUnit) | 27 cas (14 `Fact`, 13 `InlineData`) | le bloc est **une fois** par gabarit et **dans le même ordre** ; la locale ; les 17 descriptions confrontées au texte du site ; le jeton littéral dans une description ; l'image servie et ses dimensions ; **les 34 pages committées** portent leur aperçu ; un **contrôle inverse** : le lecteur d'artefact voit bien chaque fait |
 | `MindmapWrapperSharePreviewTests` (Playwright) | 17 cas | les **16 pages servies**, dans leur langue (DOM lu, pas le texte source) + **un contrôle inverse** : le même lecteur est rouge sur trois pages cassées |
 | `tools/test_2654-rewrap-mindmap-wrappers.py` | 16 vérifications, 10 mutants | le jumeau ne réécrit pas une page qu'il ne sait pas décrire (`Blind`, sortie 2, rien d'écrit) ; un mutant « balise de description absente » a **survécu** à une première version du banc — le banc a été corrigé, pas le mutant ; un **troisième arbre synthétique**, au gabarit à un seul jeton de partage, où l'échange des deux gardes du jumeau se voit |
-| `tools/2652-p24-153-mutants-jumeau.py` | 12 mutants du jumeau | chacun défini dans le dépôt par une chaîne remplacée → une chaîne de remplacement ; tué par un fait, le tueur nommé ; un plantage n'est pas une mise à mort |
-| `tools/test_458-p24-178-verdicts.py` | 35 contrôles | la garde de verdicts (aucun nouveau `test_*.py` n'est ajouté par ce grain : **35/35 vert**) |
+| `tools/2652-p24-153-mutants-jumeau.py` | 12 mutants du jumeau | chacun défini dans le dépôt par une chaîne remplacée → une chaîne de remplacement ; tué par un fait, le tueur nommé ; un plantage n'est pas une mise à mort ; **la source du jumeau est lue en LF**, quel que soit le checkout (ci-dessous) |
+| `tools/test_458-p24-178-verdicts.py` | 35 contrôles, puis 38 sur l'arbre fusionné | la garde de verdicts (aucun nouveau `test_*.py` n'est ajouté par ce grain : **35/35 vert** sur la base `128fa0a0` ; **38 contrôles, 38 OK** sur l'arbre fusionné — `master` `90a14ac9` + branche —, où la garde a gagné trois contrôles) |
 
 **Le banc n'est pas un témoin de façade — et il a fallu une contre-revue pour le prouver.** Les
 onze mutations du jumeau vivaient dans un scratch, hors dépôt : un relecteur ne pouvait pas les
@@ -147,6 +149,22 @@ Un mutant qui ne compile pas ou qui plante ne compte pas comme tué : la batteri
 « PLANTÉ » et rend 2. Chacun de ses quatre verdicts — TUÉ, SURVIT, PLANTÉ, NON APPLIQUÉ — est
 atteint par un témoin joué, et le plancher du banc rougit quand on retire l'un des deux apports
 du troisième arbre (rejoué hors dépôt).
+
+**La batterie ne comptait plus ses fragments sur un checkout en CRLF** (relecture web2 sur
+`d4e9c1dc`). Trois mutations portent un fragment de plusieurs lignes — M3, M4, M11 —, écrit
+avec des fins de ligne LF. La batterie lisait la source du jumeau octet pour octet : sur un
+checkout Windows en CRLF (`core.autocrlf=true`), le fragment n'y est plus, il est « compté 0
+fois », et la batterie rend 2 avec « NON APPLIQUÉ » sur ces trois mutants. *Mesuré ici, sur un
+checkout CRLF* (worktree de vérification, créé par `git -c core.autocrlf=true worktree add`) :
+à `d4e9c1dc`, code 2, `BATTERIE : 12 mutants joués, 9 tués` ; après le correctif, sur le même
+checkout, code 0, `BATTERIE : 12 mutants joués, 12 tués`. Sur un checkout LF, les deux états
+rendent 12/12. Le correctif tient en une ligne : la source lue est ramenée à LF
+(`.replace("\r\n", "\n")`) avant la recherche. Rejoués sur l'arbre fusionné
+(`master` `90a14ac9` + branche) : banc `16/16`, `10/10` ; batterie `12/12`, code 0 ; salle de test de l'outil
+d'insertion **40 tests, `OK`** (l'outil a changé sur `master`) ; `check` **VERT** ; contrat des
+index **10 tests, `OK`**. La suite .NET est jouée en Release sur ce même arbre, localement
+(`dotnet restore`, `dotnet build -c Release`, `dotnet test`, comme le job `build`) :
+**5236 tests, 5230 réussis, 6 ignorés, 0 rouge**, code 0.
 
 ## 8. La suite de comportement
 
@@ -185,7 +203,9 @@ Registre : [`visual-tests-release-gate.md`](visual-tests-release-gate.md).
   l'égalité de taille avec le blob du dépôt.
 - **La batterie de mutants n'est pas jouée par la CI** : c'est un instrument à la demande (une
   commande, § 7) ; le banc, lui, l'est. Un mutant du jumeau qui survivrait à une prochaine poussée
-  ne rougirait donc pas tout seul — candidat suite : la câbler, avec son plancher.
+  ne rougirait donc pas tout seul — candidat suite : la câbler, avec son plancher. Le défaut du
+  checkout CRLF (§ 7) est de la même famille : sur un runner `windows-latest`, checkout en CRLF
+  d'après `.gitattributes`, elle l'aurait vu dès la poussée qui l'a posée.
 - **Le rendu de l'aperçu par un navigateur** : l'image est vérifiée par son en-tête et son blob,
   pas par une capture composite d'un agrégateur.
 - **La CI Linux** : les mesures sont locales, Windows, Chromium chaud.
@@ -199,5 +219,5 @@ Registre : [`visual-tests-release-gate.md`](visual-tests-release-gate.md).
 
 - **Contre-revue web2** : **faite** (commentaire du 29/12) — un écart bloquant, la rangée d'index
   manquante (job `agent-docs-contracts` rouge), et quatre remarques ; tous traités par la révision
-  du même jour. **Sa relecture de la poussée de correction est attendue.**
+  du même jour. **Sa relecture de la poussée `d4e9c1dc` est faite** (commentaire `8199082279`) : écart bloquant fermé, son mutant indépendant tué, remarques traitées ; restait la ligne du checkout CRLF (§ 7), corrigée depuis. **La relecture de cette seconde correction est attendue.**
 - **Validation visuelle** : elle appartient à ai-01 (le skill de coordination).
