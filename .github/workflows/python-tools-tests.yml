@@ -1722,6 +1722,19 @@ jobs:
 
 # --- slots dc-df ---
 # --- slots e0-e3 ---
+  mobiusforms5-p24-197-corps-vide:
+    name: MobiusForms5 accepted 204 leaves no unhandled rejection (#2642, P24-197)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: MobiusForms5 accepted 204 leaves no unhandled rejection (#2642, P24-197)
+        # Banc Node std-lib, offline : le formulaire de contact accepte un 204 SANS CORPS ; le chemin de succes lit le statut de la reponse, jamais son corps.
+        # Le faux est fidele (json() rend une promesse rejetee, elle ne leve pas a l appel) : 4 verifications, 1 mutant du bundle (relit le corps), 1 mutant du faux (le faux leve a l appel).
+        # Rouge : 1 = un rejet non gere apres un envoi accepte, ou un faux redevenu menteur.
+        run: node DNNPlatform/Portals/1/2sxc/MobiusForms5/test_2642-p24-197-corps-vide.cjs
+
 # --- slots e4-e7 ---
 # --- slots e8-eb ---
 # --- slots ec-ef ---
