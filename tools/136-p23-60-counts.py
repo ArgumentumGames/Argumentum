@@ -53,6 +53,13 @@ FIXTURE = ROOT / ('Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/
 CSV = ROOT / 'Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv'
 APP_ID = 60
 TYPE_NAME = 'Fallacy'
+# The element that carries the name of an entity, for the commands that read one export
+# only (`keys`, `report`): the Fallacy export of application 60 writes `Name`.
+# The three keyed taxonomies do not share it -- the Scenarii export writes `Title` -- so
+# the `pk` command reads the name under the element its taxonomy carries (KEYED_TAXONOMIES),
+# and the `names` statement of the `sql` command reads it under the element of the type it
+# is aimed at. No other path reads a Scenario block: `read_export` refuses it (the type
+# must be Fallacy), so `Name` is never read on a `Title` by mistake.
 TITLE_ATTRIBUTE = 'Name'
 KEY_LANGUAGE = 'fr-FR'
 MASTER_LANGUAGE = 'en-US'
@@ -113,6 +120,19 @@ def sql_text(value):
     if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_ .-]+', value):
         raise ValueError('not an acceptable name in SQL: %r' % (value,))
     return value
+
+
+def title_element_of(type_name):
+    """The element the type named writes the name of its entities under: the element of its
+    taxonomy when a keyed taxonomy claims it (`Title` for the Scenario type, `Name` for the
+    two others), `TITLE_ATTRIBUTE` for any other type. The `names` statement of the `sql`
+    command filters on it: aimed at the Scenario type, it must not ask for a `Name` the type
+    does not carry."""
+    wanted = (type_name or '').strip().casefold()
+    for config in KEYED_TAXONOMIES.values():
+        if config['type'].casefold() == wanted:
+            return config['title']
+    return TITLE_ATTRIBUTE
 
 
 def queries(dialect='tsql', app_id=APP_ID, type_name=TYPE_NAME, title=TITLE_ATTRIBUTE):
@@ -349,6 +369,10 @@ def guid_origin(items, fixture_path=None, csv_path=None):
 # that carries it, the key column of their CSV and the entity count the export must hold. The CSV
 # of Scenarii holds the leaves only: the exporter builds the nodes above them (`nodes_without_a_row`),
 # and they carry no key. Rules carries no key at all.
+# `title` is the element that carries the name of an entity of that taxonomy, read by the join
+# check (key_join_report): `Title` for Scenarii, `Name` for the two others (measured on the
+# committed exports: 1 568 Scenario blocks under `Title`, none under `Name`). Read once for all
+# under `Name`, the join check of Scenarii found no name and skipped every entity.
 KEYED_TAXONOMIES = collections.OrderedDict([
     ('fallacies', {
         'xml': XML,
@@ -357,6 +381,7 @@ KEYED_TAXONOMIES = collections.OrderedDict([
         'element': 'Pk',
         'column': 'PK',
         'entities': 1408,
+        'title': 'Name',
     }),
     ('virtues', {
         'xml': ROOT / ('Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/'
@@ -366,6 +391,7 @@ KEYED_TAXONOMIES = collections.OrderedDict([
         'element': 'Pk',
         'column': 'pk',
         'entities': 223,
+        'title': 'Name',
     }),
     ('scenarii', {
         'xml': ROOT / ('Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/'
@@ -375,6 +401,7 @@ KEYED_TAXONOMIES = collections.OrderedDict([
         'element': 'ScenarioGuid',
         'column': 'guid',
         'entities': 196,
+        'title': 'Title',
         'nodes_without_a_row': True,
     }),
 ])
@@ -413,33 +440,56 @@ def nodes_without_a_row(rows, type_name):
     return {deterministic_guid(type_name, path) for path in nodes - paths}
 
 
-def key_join_report(items, per_entity, keys, rows):
-    """The join of each entity on its key: (crossed, nowhere), two lists of {guid, key, names}.
-    Both are empty when `rows` is None: the join is then not checked.
+def readable_name(block, title):
+    """The name a block carries under `title`, '' when it carries none: the element absent,
+    empty, or one of the markers of a missing value. Such a text is not a name a cell of
+    the CSV can be confronted with."""
+    if not block or title not in block:
+        return ''
+    value = block[title]
+    if value is None or value in (NULL_MARKER, EMPTY_MARKER):
+        return ''
+    return clean_text(value)
+
+
+def key_join_report(items, per_entity, keys, rows, title=TITLE_ATTRIBUTE):
+    """The join of each entity on its key: (crossed, nowhere, unreadable, confronted), the
+    three first ones lists of {guid, key, names}, the last one a count. All are empty when
+    `rows` is None: the join is then not checked.
 
     An equal set of keys says nothing about the join -- two entities whose keys are swapped
-    keep the set. The Name of an entity in the key language and in the master language must be
-    cells of the CSV row of its key. Names met in the row of ANOTHER key mean a crossed join.
-    Names met in no row are only counted, never a failure: the CSV moves more often than the
-    export is regenerated, and that lag is not a defect of a key. Nodes whose name is also a
-    cell of another row (a family, in the row of each of its members) cannot be told from that
-    row by their names: a wrong key that lands on such a row stays unseen here."""
-    crossed, nowhere = [], []
+    keep the set. The name of an entity in the key language and in the master language must be
+    cells of the CSV row of its key. The name is read under `title`, the element the taxonomy
+    writes (`Title` for Scenarii, `Name` for the two others): read under the wrong element, no
+    name is found at all, every entity is skipped and the join passes without having been
+    checked. Names met in the row of ANOTHER key mean a crossed join. Names met in no row are
+    only counted, never a failure: the CSV moves more often than the export is regenerated, and
+    that lag is not a defect of a key. An entity whose name is not readable at all is counted
+    and is a failure: the join cannot be checked on it. Nodes whose name is also a cell of
+    another row (a family, in the row of each of its members) cannot be told from that row by
+    their names: a wrong key that lands on such a row stays unseen here."""
+    crossed, nowhere, unreadable = [], [], []
     if rows is None:
-        return crossed, nowhere
+        return crossed, nowhere, unreadable, 0
     if len(rows) != len(keys):
         raise ValueError('the join needs one row per key: %d rows, %d keys' % (len(rows), len(keys)))
     cells_by_key = {}
     for key, row in zip(keys, rows):
         cells_by_key.setdefault(key, []).append(
             {clean_text(cell) for cell in row.values() if isinstance(cell, str)})
+    confronted = 0
     for guid, values in per_entity.items():
         if len(values) != 1:
             continue                            # absent, empty or divided: counted by the caller
         key = next(iter(values))
-        names = {clean_text(items[guid][language].get(TITLE_ATTRIBUTE))
+        names = {readable_name(items[guid][language], title)
                  for language in (KEY_LANGUAGE, MASTER_LANGUAGE) if language in items[guid]} - {''}
-        if not names or any(names <= cells for cells in cells_by_key.get(key, [])):
+        if not names:
+            # No name to confront the row with: the join cannot be checked on this entity.
+            unreadable.append({'guid': str(guid), 'key': key, 'title_element': title})
+            continue
+        confronted += 1
+        if any(names <= cells for cells in cells_by_key.get(key, [])):
             continue
         found = {'guid': str(guid), 'key': key, 'names': sorted(names)}
         if any(names <= cells for other, lists in cells_by_key.items() if other != key
@@ -447,10 +497,11 @@ def key_join_report(items, per_entity, keys, rows):
             crossed.append(found)
         else:
             nowhere.append(found)
-    return crossed, nowhere
+    return crossed, nowhere, unreadable, confronted
 
 
-def pk_report(items, keys, expected_entities, rows=None, element='Pk', without_a_row=frozenset()):
+def pk_report(items, keys, expected_entities, rows=None, element='Pk', without_a_row=frozenset(),
+              title=TITLE_ATTRIBUTE):
     """Does every block carry one and the same non-empty key (`element`), and is the set of keys
     exactly the set of keys the CSV holds? `items` comes from read_blocks on the taxonomy's type.
 
@@ -459,9 +510,10 @@ def pk_report(items, keys, expected_entities, rows=None, element='Pk', without_a
     its key is never taken for one of them.
 
     With `rows` -- the CSV rows `csv_table` read, in the order of `keys` -- the join itself is
-    checked too (key_join_report): a crossed join fails the report. A key written with a space
-    around it fails as well: the exporter writes the CSV value raw, so a reader that strips it
-    would read a key the CSV does not hold."""
+    checked too (key_join_report): a crossed join fails the report, and so does an entity whose
+    name cannot be read under `title`, the element that carries the names of this taxonomy. A
+    key written with a space around it fails as well: the exporter writes the CSV value raw, so
+    a reader that strips it would read a key the CSV does not hold."""
     blocks = sum(len(languages) for languages in items.values())
     missing = empty = null_marker = empty_marker = edge_whitespace = unexpected = 0
     absent_nodes = sorted(set(without_a_row) - set(items))
@@ -484,7 +536,7 @@ def pk_report(items, keys, expected_entities, rows=None, element='Pk', without_a
                 edge_whitespace += block[element] != block[element].strip()
                 values.add(block[element].strip())
         per_entity[guid] = values
-    crossed, nowhere = key_join_report(items, per_entity, keys, rows)
+    crossed, nowhere, unreadable, confronted = key_join_report(items, per_entity, keys, rows, title)
     conflicting = sum(1 for values in per_entity.values() if len(values) > 1)
     export_keys = collections.Counter(key for values in per_entity.values() for key in values)
     csv_counter = collections.Counter(key for key in keys if key)
@@ -496,9 +548,10 @@ def pk_report(items, keys, expected_entities, rows=None, element='Pk', without_a
                      and len(per_entity) == len(keys) == len(export_keys))
     ok = (not (missing or empty or null_marker or empty_marker or edge_whitespace or conflicting
                or unexpected or absent_nodes or csv_empty or duplicates or only_export or only_csv
-               or crossed) and count_matches)
+               or crossed or unreadable) and count_matches)
     return collections.OrderedDict([
         ('key_element', element),
+        ('title_element', title),
         ('blocks', blocks),
         ('entities', len(items)),
         ('expected_entities', expected_entities),
@@ -520,6 +573,9 @@ def pk_report(items, keys, expected_entities, rows=None, element='Pk', without_a
         ('keys_only_in_csv', only_csv),
         ('join_checked', rows is not None),
         ('names_languages_checked', [KEY_LANGUAGE, MASTER_LANGUAGE]),
+        ('entities_whose_join_is_checked', confronted),        # one key and a readable name
+        ('entities_whose_names_are_unreadable', len(unreadable)),
+        ('first_entities_whose_names_are_unreadable', unreadable[:5]),
         ('entities_whose_names_are_in_the_row_of_another_key', len(crossed)),
         ('first_entities_of_a_crossed_join', crossed[:5]),
         ('entities_whose_names_are_in_no_csv_row', len(nowhere)),    # counted, never a failure
@@ -961,7 +1017,7 @@ def emit(text):
 
 
 def command_sql(args):
-    statements = queries('tsql', args.app_id, args.type_name)
+    statements = queries('tsql', args.app_id, args.type_name, title_element_of(args.type_name))
     for statement in statements.values():
         assert_select(statement)
     if args.out_dir:
@@ -1024,7 +1080,7 @@ def command_pk(args):
         keys, rows = csv_table(csv_overrides.get(name, config['csv']), config['column'])
         without = nodes_without_a_row(rows, config['type']) if config.get('nodes_without_a_row') else frozenset()
         report[name] = pk_report(items, keys, expected_overrides.get(name, config['entities']), rows,
-                                 config['element'], without)
+                                 config['element'], without, config['title'])
         overall = overall and report[name]['ok']
     report['ok'] = overall
     emit(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
