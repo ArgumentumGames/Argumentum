@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 36 cases, std-lib only.
+"""Offline witnesses for tools/136-p23-60-counts.py (P23-60, #136): 38 cases, std-lib only.
 
-Run without argument: the 36 cases (28 to 31 read the committed exports that carry a key and their
-CSV: the `pk` command of #2581; 32 compares what the plan says of that key with them). Run with --self-test: the file turns
-against the tool with 20 mutants (scope widened to deleted entities or types,
+Run without argument: the 38 cases (28 to 31 read the committed exports that carry a key and their
+CSV: the `pk` command of #2581; 32 compares what the plan says of that key with them; 33 the
+name of an entity read under the element its taxonomy writes; 34 the `names` statement of the
+`sql` command, aimed at a type). Run with --self-test: the file turns
+against the tool with 22 mutants (scope widened to deleted entities or types,
 dimensions of another zone counted, every dimension row taken for a language,
 publication forced, the publication state ignored on the GUID key, a name key
 that reads like another, derived GUIDs read in the other byte order, the
 SELECT-only guard blinded, the missing-column guard blinded, a lenient reader of the export, a blind comparison,
-the key join not checked, the keys of the CSV read without their rows, a lenient reader of a block).
+the key join not checked, the keys of the CSV read without their rows, the name of Scenarii read
+under the element of the other taxonomies, a lenient reader of a block, the element of the type
+aimed at not read by the `names` statement).
 Each mutant must be caught by its detector, and
 each detector must pass first on the healthy tool. Exit 0 when all are caught,
 1 when one survives. The environment variable P2360_SELF_TEST_BLIND=1 blinds
@@ -235,6 +239,26 @@ def export_xml():
 def run(*args):
     return subprocess.run([sys.executable, str(TOOL)] + [str(arg) for arg in args],
                           capture_output=True, text=True, encoding='utf-8')
+
+
+def join_report(items, per_entity, keys, rows, title):
+    """The join of the tool, the name read under `title`. The tool of 23/12 to 29/12 knows no
+    per-taxonomy element: it reads the name under `Name`, which the Scenarii export does not
+    carry, and it returns two lists where the fixed tool returns four values. The witness then
+    sees no crossed join at all -- it is red for the fact, not for a signature."""
+    try:
+        result = tuple(m.key_join_report(items, per_entity, keys, rows, title))
+    except TypeError:
+        result = tuple(m.key_join_report(items, per_entity, keys, rows))
+    return result + (0, 0) if len(result) == 2 else result
+
+
+def pk_report(items, keys, expected, rows, element, without, title):
+    """The report of the tool, the name read under `title` (see `join_report`)."""
+    try:
+        return m.pk_report(items, keys, expected, rows, element, without, title)
+    except TypeError:
+        return m.pk_report(items, keys, expected, rows, element, without)
 
 
 STATE = {}
@@ -1065,7 +1089,8 @@ class Export(Shared, unittest.TestCase):
         def scenarii(change):
             items = m.read_blocks(config['xml'], 'Scenario')
             change(items)
-            return m.pk_report(items, keys, config['entities'], rows, 'ScenarioGuid', without)
+            return m.pk_report(items, keys, config['entities'], rows, 'ScenarioGuid', without,
+                               config['title'])
 
         def strip(items):
             for block in items[leaf].values():
@@ -1227,10 +1252,36 @@ class Export(Shared, unittest.TestCase):
             keys, rows = m.csv_table(config['csv'], config['column'])
             items = m.read_blocks(config['xml'], config['type'])
             following = dict(zip(keys, keys[1:] + keys[:1]))
+            without = m.nodes_without_a_row(rows, 'Scenario')
             per_entity = {guid_: {following[block['ScenarioGuid']] for block in languages.values()}
                           for guid_, languages in items.items() if 'ScenarioGuid' in languages['fr-FR']}
-            crossed, nowhere = m.key_join_report(items, per_entity, keys, rows)
+
+            def join_of(items_, per_entity_):
+                """The join of the tool, the name read under the element of the taxonomy."""
+                return join_report(items_, per_entity_, keys, rows, config.get('title', m.TITLE_ATTRIBUTE))
+
+            def report_of(items_):
+                """The report of the tool, the name read under the element of the taxonomy."""
+                return pk_report(items_, keys, config['entities'], rows, 'ScenarioGuid', without,
+                                 config.get('title', m.TITLE_ATTRIBUTE))
+
+            crossed, nowhere, unreadable, confronted = join_of(items, per_entity)
+            # The crossed joins first: the tool of 23/12 to 29/12 found no name and counted
+            # none, so this assertion is red for the fact (0 against 167), not for a signature.
             self.assertEqual((len(per_entity), len(crossed), len(nowhere)), (167, 167, 0))
+            self.assertEqual((len(unreadable), confronted), (0, 167))
+            # Through the report, on the same shifted export: 167 crossed and the report fails.
+            # Read under `Name` (the defect of 23/12 to 29/12), the join found no name and this
+            # same report said ok -- a join where every key is wrong.
+            keyed = {guid_ for guid_, languages in items.items() if 'ScenarioGuid' in languages['fr-FR']}
+            shifted = {guid_: ({language: dict(block, ScenarioGuid=following[block['ScenarioGuid']])
+                                for language, block in languages.items()} if guid_ in keyed else languages)
+                       for guid_, languages in items.items()}
+            shifted_report = report_of(shifted)
+            self.assertEqual(
+                (shifted_report['entities_whose_names_are_in_the_row_of_another_key'],
+                 shifted_report['entities_whose_names_are_in_no_csv_row'], shifted_report['ok']),
+                (167, 0, False))
 
             # The two other ones: every key plus one.
             for name, seen, homonyms in (('fallacies', 1317, 91), ('virtues', 164, 59)):
@@ -1242,8 +1293,12 @@ class Export(Shared, unittest.TestCase):
                     shifted[guid_] = {language: dict(block, Pk=str(int(block['Pk']) + 1))
                                       for language, block in languages.items()}
                     per_entity[guid_] = {block['Pk'] for block in shifted[guid_].values()}
-                crossed, nowhere = m.key_join_report(shifted, per_entity, keys, rows)
-                self.assertEqual((len(crossed), len(nowhere)), (seen, 0), name)
+                crossed, nowhere, unreadable, confronted = join_report(
+                    shifted, per_entity, keys, rows, config.get('title', m.TITLE_ATTRIBUTE))
+                # Every entity is confronted, the homonyms too: their name is readable, it is
+                # also a cell of the neighbouring row.
+                self.assertEqual((len(crossed), len(nowhere), len(unreadable), confronted),
+                                 (seen, 0, 0, config['entities']), name)
                 self.assertEqual(seen + homonyms, config['entities'], name)
 
     def test_32_the_plan_states_the_key(self):
@@ -1281,6 +1336,130 @@ class Export(Shared, unittest.TestCase):
                          '`--self-test` applique %d mutants' % len(MUTANTS)):
             self.assertIn(sentence, text)
         self.assertIn('(P23-60, #136): %d cases' % cases, __doc__)
+
+    def test_33_the_name_is_read_under_the_element_of_its_taxonomy(self):
+        """P24-191 (#2581). The Scenarii export writes the name under `Title`, the two other
+        exports under `Name`. Read once for all under `Name`, the join check found no name for
+        Scenarii, skipped its 167 entities and reported a join that held: the witness is
+        test_31 (167 crossed after the shift, 0 before the fix). The name is now read under the
+        element the taxonomy writes, and an entity whose name cannot be read is counted and
+        makes the report fail."""
+        measured = {'fallacies': 'Name', 'virtues': 'Name', 'scenarii': 'Title'}
+        confronted = {'fallacies': 1408, 'virtues': 223, 'scenarii': 167}
+        for name, config in m.KEYED_TAXONOMIES.items():
+            with self.subTest(name):
+                items = m.read_blocks(config['xml'], config['type'])
+                self.assertEqual(config['title'], measured[name])
+                other = 'Title' if config['title'] == 'Name' else 'Name'
+                blocks = [block for languages in items.values() for block in languages.values()]
+                self.assertTrue(all(config['title'] in block for block in blocks))
+                self.assertFalse(any(other in block for block in blocks))
+                keys, rows = m.csv_table(config['csv'], config['column'])
+                without = (m.nodes_without_a_row(rows, config['type'])
+                           if config.get('nodes_without_a_row') else frozenset())
+                report = m.pk_report(items, keys, config['entities'], rows, config['element'],
+                                     without, config['title'])
+                self.assertEqual((report['title_element'], report['entities_whose_join_is_checked'],
+                                  report['entities_whose_names_are_unreadable'],
+                                  report['entities_whose_names_are_in_the_row_of_another_key'],
+                                  report['ok']),
+                                 (config['title'], confronted[name], 0, 0, True), name)
+
+        healthy = [('0001', '10', 'Dix', 'Ten'), ('0002', '20', 'Vingt', 'Twenty')]
+        swapped = [('0001', '20', 'Dix', 'Ten'), ('0002', '10', 'Vingt', 'Twenty')]
+        table_rows = [('10', 'Dix', 'Ten'), ('20', 'Vingt', 'Twenty')]
+        with tempfile.TemporaryDirectory() as raw:
+            directory = pathlib.Path(raw)
+            xml, table = self.join_pair(directory, healthy, table_rows)
+            keys, rows = m.csv_table(table, 'PK')
+            good = m.pk_report(m.read_blocks(xml, 'Fallacy'), keys, 2, rows)
+            self.assertEqual((good['entities_whose_join_is_checked'],
+                              good['entities_whose_names_are_unreadable'],
+                              good['ok']), (2, 0, True))
+            # The name read under an element the export does not carry: nothing to confront the
+            # row with, every entity is unreadable and the report fails.
+            wrong = m.pk_report(m.read_blocks(xml, 'Fallacy'), keys, 2, rows, 'Pk', frozenset(), 'Title')
+            self.assertEqual((wrong['title_element'], wrong['entities_whose_join_is_checked'],
+                              wrong['entities_whose_names_are_unreadable'], wrong['ok']),
+                             ('Title', 0, 2, False))
+            self.assertEqual(
+                sorted(found['guid'] for found in wrong['first_entities_whose_names_are_unreadable']),
+                sorted([guid('0001'), guid('0002')]))
+            # An entity whose name is missing, empty or a marker: counted, and the report fails.
+            for label, replacement in (('the name element is absent', ''),
+                                       ('the name element is empty', '<Name></Name>'),
+                                       ('the null marker', '<Name>[]</Name>'),
+                                       ('the empty marker', '<Name>[""]</Name>')):
+                with self.subTest(label):
+                    text = self.named_xml(healthy)
+                    for original in ('<Name>Dix</Name>', '<Name>Ten</Name>'):
+                        text = text.replace(original, replacement)
+                    path = directory / 'unreadable.xml'
+                    path.write_text(text, encoding='utf-8')
+                    report = m.pk_report(m.read_blocks(path, 'Fallacy'), keys, 2, rows)
+                    self.assertEqual((report['entities_whose_join_is_checked'],
+                                      report['entities_whose_names_are_unreadable']), (1, 1), label)
+                    self.assertEqual(report['first_entities_whose_names_are_unreadable'][0]['guid'],
+                                     guid('0001'), label)
+                    self.assertFalse(report['ok'], label)
+            # The command says so too: exit 1, and the count in its output. Both names of the
+            # entity are markers: one readable name would be enough to check the join.
+            text = self.named_xml(healthy)
+            for original in ('<Name>Dix</Name>', '<Name>Ten</Name>'):
+                text = text.replace(original, '<Name>[]</Name>')
+            path = directory / 'marker.xml'
+            path.write_text(text, encoding='utf-8')
+            cmd = run('pk', '--xml', 'fallacies=%s' % path, '--csv', 'fallacies=%s' % table,
+                      '--expected', 'fallacies=2')
+            self.assertEqual(cmd.returncode, 1, cmd.stdout + cmd.stderr)
+            self.assertEqual(json.loads(cmd.stdout)['fallacies']['entities_whose_names_are_unreadable'], 1)
+            # A name readable in one language only is enough to check the join: crossed keys
+            # are still caught.
+            text = self.named_xml(swapped).replace('<Name>Ten</Name>', '')
+            path = directory / 'one-language.xml'
+            path.write_text(text, encoding='utf-8')
+            report = m.pk_report(m.read_blocks(path, 'Fallacy'), keys, 2, rows)
+            self.assertEqual((report['entities_whose_join_is_checked'],
+                              report['entities_whose_names_are_unreadable'],
+                              report['entities_whose_names_are_in_the_row_of_another_key']),
+                             (2, 0, 2))
+            self.assertFalse(report['ok'])
+
+        # The other uses of TITLE_ATTRIBUTE -- fr_names, export_report, build_report -- read
+        # the Fallacy export only: read_export refuses any other type, so `Name` is never read
+        # on the `Title` of a Scenario block. The `names` statement of the `sql` command reads
+        # no export: it filters on the attribute of the type it is aimed at (test_34).
+        for name in ('virtues', 'scenarii'):
+            with self.subTest(name):
+                with self.assertRaises(ValueError):
+                    m.read_export(m.KEYED_TAXONOMIES[name]['xml'])
+        self.assertEqual(run('keys', '--xml', m.KEYED_TAXONOMIES['scenarii']['xml']).returncode, 1)
+        self.assertEqual(m.TITLE_ATTRIBUTE, m.KEYED_TAXONOMIES['fallacies']['title'])
+
+    def test_34_the_names_statement_follows_the_type_aimed_at(self):
+        """P24-191 (#2581). The `names` statement of the `sql` command filters on the attribute
+        that carries the name of the type it is aimed at. Read once for all under `Name`, it
+        asked the Scenario type for an attribute it does not carry (it writes `Title`) and
+        returned nothing. The default statements (the Fallacy type) are unchanged."""
+        for type_name, element in (('Scenario', 'Title'), ('Virtue', 'Name'), ('Fallacy', 'Name')):
+            with self.subTest(type_name):
+                statement = run('sql', 'names', '--type-name', type_name)
+                self.assertEqual(statement.returncode, 0, statement.stdout + statement.stderr)
+                self.assertIn("a.StaticName = '%s'" % element, statement.stdout)
+                other = 'Name' if element == 'Title' else 'Title'
+                self.assertNotIn("a.StaticName = '%s'" % other, statement.stdout)
+        # A type no keyed taxonomy claims keeps the element of the export of application 60.
+        unknown = run('sql', 'names', '--type-name', 'Nope')
+        self.assertEqual(unknown.returncode, 0, unknown.stdout + unknown.stderr)
+        self.assertIn("a.StaticName = 'Name'", unknown.stdout)
+        # The name of the type goes into the SQL as written; the element follows its case.
+        lowered = run('sql', 'names', '--type-name', 'scenario')
+        self.assertEqual(lowered.returncode, 0, lowered.stdout + lowered.stderr)
+        self.assertIn("ct.StaticName = 'scenario'", lowered.stdout)
+        self.assertIn("a.StaticName = 'Title'", lowered.stdout)
+        printed = run('sql')
+        self.assertEqual((printed.returncode, printed.stdout.count(';')), (0, 6))
+        self.assertIn("a.StaticName = 'Name'", printed.stdout)
 
     def test_26_self_test_exit_codes(self):
         """The process itself: 0 when every mutant is killed, 1 when one survives."""
@@ -1461,6 +1640,37 @@ def check_key_join():
     assert report['entities_whose_names_are_in_the_row_of_another_key'] == 2, report
 
 
+def check_title_by_taxonomy():
+    """The name is read under the element the taxonomy writes: the Scenarii export holds
+    `Title`, the two others `Name`. Read under another element, no name is found and the
+    report fails."""
+    config = m.KEYED_TAXONOMIES['scenarii']
+    items = m.read_blocks(config['xml'], config['type'])
+    keys, rows = REAL_CSV_TABLE(config['csv'], config['column'])
+    without = m.nodes_without_a_row(rows, config['type'])
+    report = REAL_PK_REPORT(items, keys, config['entities'], rows, config['element'], without,
+                            config['title'])
+    assert report['ok'] is True, 'the join of Scenarii could not be checked: %s' % report
+    assert report['entities_whose_join_is_checked'] == 167, report
+    assert report['entities_whose_names_are_unreadable'] == 0, report
+
+
+def check_title_of_the_type_aimed_at():
+    """The `names` statement of the `sql` command reads the name under the element of the type
+    it is aimed at: `Title` for the Scenario type, `Name` for the two others. Aimed at the
+    Scenario type and asking for a `Name`, the statement sees nothing."""
+    for type_name, element in (('Scenario', 'Title'), ('Virtue', 'Name'), ('Fallacy', 'Name')):
+        printed = []
+        args = type('Args', (), {'app_id': m.APP_ID, 'type_name': type_name, 'out_dir': None,
+                                 'name': 'names'})()
+        with mock.patch.object(m, 'emit', printed.append):
+            m.command_sql(args)
+        assert printed, 'the command emitted nothing for the type %s' % type_name
+        assert "a.StaticName = '%s'" % element in printed[0], printed[0]
+        other = 'Name' if element == 'Title' else 'Title'
+        assert "a.StaticName = '%s'" % other not in printed[0], printed[0]
+
+
 def check_strict_key_reader():
     """A block written `<Pk>999</Pk><Pk>10</Pk>` is refused, not read through its last element."""
     path = STATE['rows'].parent / 'doubled.xml'
@@ -1491,6 +1701,12 @@ def keys_without_rows():
     the join."""
     return mock.patch.object(
         m, 'csv_table', lambda path, column: (REAL_CSV_TABLE(path, column)[0], None))
+
+
+def scenarii_name_read_as_elsewhere():
+    """The Scenarii export read under the element of the other taxonomies (`Name` for a
+    `Title`): no name is found."""
+    return mock.patch.dict(m.KEYED_TAXONOMIES['scenarii'], {'title': 'Name'})
 
 
 def lenient_key_reader():
@@ -1549,6 +1765,11 @@ MUTANTS = [
     ('comparison made blind', blind_compare, check_compare),
     ('the key join not checked', join_blind, check_key_join),
     ('the keys of the CSV read without their rows', keys_without_rows, check_key_join),
+    ('the name of Scenarii read under the element of the other taxonomies',
+     scenarii_name_read_as_elsewhere, check_title_by_taxonomy),
+    ('the element of the type aimed at not read by the `names` statement',
+     lambda: mock.patch.object(m, 'title_element_of', lambda type_name: m.TITLE_ATTRIBUTE),
+     check_title_of_the_type_aimed_at),
     ('the key reader made lenient (the last of two elements wins)', lenient_key_reader,
      check_strict_key_reader),
     ('the type looked for by StaticName only',

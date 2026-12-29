@@ -11,7 +11,8 @@ namespace Argumentum.AssetConverter.Dnn2sxc
     /// Les expressions de culture Scenarii référencent ces membres (Dynamic LINQ, sensible à la
     /// casse) — la classe doit les déclarer TOUS pour que la compilation d'expression réussisse
     /// aussi sur une rangée de groupe ; seules les formes « titre » portent une valeur, les
-    /// champs textuels restent vides (un groupe n'a ni contexte ni enjeu).
+    /// autres champs textuels restent vides (un groupe n'a ni contexte, ni enjeu, ni suggestion,
+    /// ni baratineur, ni piocheur).
     /// </remarks>
     public class Dnn2sxcSyntheticGroupRow
     {
@@ -41,6 +42,36 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         public string issue_ar { get; set; }
         public string issue_fa { get; set; }
         public string issue_zh { get; set; }
+
+        // Suggestion, baratineur et piocheur (#2581, P24-191) : le vocabulaire du type
+        // `Scenario` de 2021 les projette aussi — un groupe n'en porte aucune valeur, mais les
+        // expressions doivent compiler sur une rangée de groupe.
+        public string suggestion { get; set; }
+        public string suggestion_en { get; set; }
+        public string suggestion_ru { get; set; }
+        public string suggestion_pt { get; set; }
+        public string suggestion_es { get; set; }
+        public string suggestion_ar { get; set; }
+        public string suggestion_fa { get; set; }
+        public string suggestion_zh { get; set; }
+
+        public string baratineur { get; set; }
+        public string smoothTalker { get; set; }
+        public string smoothTalker_ru { get; set; }
+        public string smoothTalker_pt { get; set; }
+        public string smoothTalker_es { get; set; }
+        public string smoothTalker_ar { get; set; }
+        public string smoothTalker_fa { get; set; }
+        public string smoothTalker_zh { get; set; }
+
+        public string piocheur { get; set; }
+        public string drawer { get; set; }
+        public string drawer_ru { get; set; }
+        public string drawer_pt { get; set; }
+        public string drawer_es { get; set; }
+        public string drawer_ar { get; set; }
+        public string drawer_fa { get; set; }
+        public string drawer_zh { get; set; }
 
         /// <summary>
         /// Toujours vide : un groupe n'a pas de rangée au CSV, donc pas de clé de jointure (#2581).
