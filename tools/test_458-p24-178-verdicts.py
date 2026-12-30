@@ -103,6 +103,12 @@ RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 # lit de lui. Le jour ou un workflow appelle l'un d'eux, l'exemption devient fausse et la
 # garde rougit : il faut alors la retirer.
 EXEMPTIONS = {
+    # En tete de liste, pas en queue : trois PR voisines (#2811, #2819, #2820) ajoutent
+    # chacune une entree dans ce dictionnaire, deux d entre elles a son extremite ; une
+    # entree posee a cette extremite se fusionnerait en conflit avec elles. La position
+    # dans un dictionnaire n a pas de sens (W2-116, 30/12).
+    "tools/test_2812-w2-116-banc-mini-apps.py":
+        "contrat hors ligne (unittest, std-lib) de tools/2812-w2-116-banc-mini-apps.py (#2812, W2-116)",
     "tools/dnn-visual-diff/test_visual_diff.py":
         "banc de l'outil dnn-visual-diff ; importe Pillow (`from PIL import Image`) et le module "
         "voisin `visual_diff` : pas un banc std-lib autonome",
@@ -117,8 +123,6 @@ EXEMPTIONS = {
         "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
     "tools/test_validate_taxonomy_annotations.py":
         "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
-    "tools/test_2812-w2-116-banc-mini-apps.py":
-        "contrat hors ligne (unittest, std-lib) de tools/2812-w2-116-banc-mini-apps.py (#2812, W2-116)",
 }
 
 # Les scripts appeles par un workflow -- dans un item `run:` -- dont le nom n'est pas
