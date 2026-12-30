@@ -224,7 +224,7 @@ class Base(unittest.TestCase):
         with open(pf, "w", encoding="utf-8") as fh:
             for p in props:
                 fh.write(json.dumps(p, ensure_ascii=False) + "\n")
-        cmd = [sys.executable, "-I", TOOL, "--proposals", pf, "--repo", self.dir] + list(extra)
+        cmd = [sys.executable, "-I", "-X", "utf8", TOOL, "--proposals", pf, "--repo", self.dir] + list(extra)
         return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
 
     @staticmethod
@@ -532,13 +532,13 @@ class Formes(Base):
         chose. L'auto-test porte les cas qui n'existent QUE la (mutation hors plan vue,
         encodage, spans) : le laisser muet, c'est perdre ce filet sans le dire.
         """
-        r = subprocess.run([sys.executable, "-I", TOOL, "--self-test"],
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--self-test"],
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("auto-test : VERT", r.stdout)
 
     def test_liste_fermee(self):
-        r = subprocess.run([sys.executable, "-I", TOOL, "--list-columns"], capture_output=True,
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--list-columns"], capture_output=True,
                            text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
         for col in ("text_fr", "desc_zh", "example_fa", "nom_vulgarisé"):
@@ -552,7 +552,7 @@ class Formes(Base):
         C'est l'instrument du compte « refusées avec leur raison / sans raison » que publie la
         fiche ; un compte qui ne saurait pas voir un 1 ne vaut rien.
         """
-        cmd = [sys.executable, "-I", TOOL, "--list-columns", "Fallacies", "--reasons",
+        cmd = [sys.executable, "-I", "-X", "utf8", TOOL, "--list-columns", "Fallacies", "--reasons",
                "--repo", self.dir]
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -577,7 +577,7 @@ class Formes(Base):
         en derniere colonne, quatre colonnes ecrivables, une refusee avec sa raison.
         """
         self.write("Scenarii", SCENARII_FICTIF)
-        cmd = [sys.executable, "-I", TOOL, "--list-columns", "Scenarii", "--reasons",
+        cmd = [sys.executable, "-I", "-X", "utf8", TOOL, "--list-columns", "Scenarii", "--reasons",
                "--repo", self.dir]
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -596,7 +596,7 @@ class Formes(Base):
         pf = os.path.join(self.dir, "bad.jsonl")
         with open(pf, "w", encoding="utf-8") as fh:
             fh.write("{pas du json}\n")
-        r = subprocess.run([sys.executable, "-I", TOOL, "--proposals", pf, "--repo", self.dir],
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--proposals", pf, "--repo", self.dir],
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 1)
         self.assertIn("JSON invalide", r.stderr)
@@ -604,7 +604,7 @@ class Formes(Base):
     def test_champ_manquant(self):
         pf = os.path.join(self.dir, "bad.jsonl")
         open(pf, "w", encoding="utf-8").write('{"dataset": "Fallacies"}\n')
-        r = subprocess.run([sys.executable, "-I", TOOL, "--proposals", pf, "--repo", self.dir],
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--proposals", pf, "--repo", self.dir],
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 1)
         self.assertIn("champs manquants", r.stderr)
@@ -623,7 +623,7 @@ class Verificateur(unittest.TestCase):
     """
 
     def _lignes_auto_test(self):
-        r = subprocess.run([sys.executable, "-I", TOOL, "--self-test"], capture_output=True,
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--self-test"], capture_output=True,
                            text=True, encoding="utf-8")
         return r.stdout + r.stderr
 
@@ -1312,7 +1312,7 @@ class RejeuQuatreJeux(Base):
             with open(copie, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(source.replace(ancre, "JEUX_REJEU = " + repr(reste)))
             for cas in self.LONGS:
-                r = subprocess.run([sys.executable, "-I", copie, f"RejeuQuatreJeux.{cas}"],
+                r = subprocess.run([sys.executable, "-I", "-X", "utf8", copie, f"RejeuQuatreJeux.{cas}"],
                                    capture_output=True, text=True, encoding="utf-8")
                 self.assertNotEqual(r.returncode, 0, f"{saute} saute : {cas} reste vert")
                 self.assertIn("\nFAIL: " + cas, r.stderr)
@@ -1469,7 +1469,7 @@ class VerdictConditions(Base):
             copie = os.path.join(tmp, "suite.py")
             with open(copie, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(source.replace(old, new))
-            r = subprocess.run([sys.executable, "-I", copie, f"VerdictConditions.{cas}"],
+            r = subprocess.run([sys.executable, "-I", "-X", "utf8", copie, f"VerdictConditions.{cas}"],
                                capture_output=True, text=True, encoding="utf-8")
             self.assertNotEqual(r.returncode, 0, f"{label} : {cas} reste vert")
             self.assertIn("\nFAIL: " + cas, r.stderr, label)
@@ -1698,7 +1698,7 @@ def mutants(noms=None) -> int:
                 continue
             with open(tool, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(mutated)
-            r = subprocess.run([sys.executable, "-I", test], capture_output=True, text=True,
+            r = subprocess.run([sys.executable, "-I", "-X", "utf8", test], capture_output=True, text=True,
                                encoding="utf-8", cwd=tmp, env=dict(os.environ, **{ENFANT: "1"}))
             fails = lignes_rouges(r)
             verdict = "TUE" if r.returncode != 0 else "SURVIVANT"
@@ -1735,7 +1735,7 @@ class Batterie(unittest.TestCase):
         shutil.copy(TOOL, os.path.join(tmp, os.path.basename(TOOL)))
         test = os.path.join(tmp, os.path.basename(SELF))
         shutil.copy(SELF, test)
-        r = subprocess.run([sys.executable, "-I", test, "--mutants", MUTANTS[0][0]],
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", test, "--mutants", MUTANTS[0][0]],
                            capture_output=True, text=True, encoding="utf-8", cwd=tmp,
                            env=dict(os.environ, **{ENFANT: "1"}))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

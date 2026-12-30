@@ -389,7 +389,7 @@ class Base(unittest.TestCase):
             return fh.read()
 
     def outil(self, args):
-        return subprocess.run([sys.executable, "-I", TOOL, "--repo", self.dir] + args,
+        return subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--repo", self.dir] + args,
                               capture_output=True, text=True, encoding="utf-8")
 
 
@@ -605,7 +605,7 @@ class Etats(Base):
         self.assertIn("li_corriges", r.stdout)
 
     def test_auto_test_de_l_outil_est_vert(self):
-        r = subprocess.run([sys.executable, "-I", TOOL, "--self-test"],
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--self-test"],
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("auto-test : VERT", r.stdout)
@@ -681,7 +681,7 @@ class Depot(unittest.TestCase):
     def test_le_depot_est_dans_un_etat_connu(self):
         """Le code de sortie dit « avant » ou « apres », jamais « refuse » : un depot
         dans un etat inconnu (un compte qui ne colle plus) doit le dire."""
-        r = subprocess.run([sys.executable, "-I", TOOL, "--repo", REPO],
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--repo", REPO],
                            capture_output=True, text=True, encoding="utf-8")
         self.assertIn(r.returncode, (0, 1), "depot dans un etat inconnu :\n" + r.stdout)
         corrige = all(_est_corrigee(f, self.avant[f]) for f in FILES)
@@ -997,7 +997,7 @@ def temoin() -> tuple:
         shutil.copy(TOOL, tool)
         shutil.copy(SELF, test)
         shutil.copy(ARCHIVE, os.path.join(tmp, os.path.basename(ARCHIVE)))
-        r = subprocess.run([sys.executable, "-I", test], capture_output=True, text=True,
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", test], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", cwd=tmp)
         if r.returncode != 0:
             return False, "exit %s ; rouges : %s" % (
@@ -1063,7 +1063,7 @@ def mutants() -> int:
                 print("%s : MUTANT NON JOUE (syntaxe invalide : %s)" % (name, err))
                 survivants.append(name)
                 continue
-            r = subprocess.run([sys.executable, "-I", test], capture_output=True, text=True,
+            r = subprocess.run([sys.executable, "-I", "-X", "utf8", test], capture_output=True, text=True,
                                encoding="utf-8", errors="replace", cwd=tmp)
             fails = rouges(r.stderr or "")
             if r.returncode == 0:

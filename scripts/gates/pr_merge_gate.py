@@ -458,7 +458,7 @@ def _docs_replay(number, base_ref, head_sha, root=None, repo=None, runner=None):
                     # (contre-revue web2 du 29/12, R-b). L'encodage de sortie du fils est donc
                     # POSÉ, jamais hérité. Seuls ses flux sont visés : `PYTHONIOENCODING` ne
                     # touche pas à l'encodage par défaut de `open()` dans le fils.
-                    run = subprocess.run([sys.executable, "-B", contract, DOCS_CONTRACT_CLASS],
+                    run = subprocess.run([sys.executable, "-X", "utf8", "-B", contract, DOCS_CONTRACT_CLASS],
                                          cwd=work, capture_output=True, timeout=DOCS_CONTRACT_TIMEOUT,
                                          env=_child_env())
                 except (OSError, subprocess.TimeoutExpired) as exc:

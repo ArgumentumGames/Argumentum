@@ -105,7 +105,7 @@ def build_scratch_repo():
 def run_scanner(scratch):
     """Execute le scanner sur le mini-REPO scratch, retourne stdout et exit code."""
     scanner = os.path.join(scratch, "tools", "654-mnemonics-scanner.py")
-    r = subprocess.run([sys.executable, scanner], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-X", "utf8", scanner], capture_output=True, text=True, encoding="utf-8")
     return r.stdout, r.returncode
 
 

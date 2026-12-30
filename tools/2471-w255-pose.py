@@ -219,7 +219,7 @@ def porte_versionnement(ctx, lancer):
 def porte_registre(ctx, lancer, sortie):
     """Le registre de course derive A L'INSTANT vaut l'epingle : lignes, taille, empreinte."""
     pin = ctx.reference["course"]
-    rc, texte = lancer([sys.executable, "-I", str(ctx.racine / DERIVE), str(ctx.racine / REG_REL), str(sortie)])
+    rc, texte = lancer([sys.executable, "-I", "-X", "utf8", str(ctx.racine / DERIVE), str(ctx.racine / REG_REL), str(sortie)])
     m = re.search(r"^kept rows (\d+) \| output sha256 ([0-9a-f]{64}) bytes (\d+)\s*$", texte, re.M)
     brut = sortie.read_bytes() if sortie.is_file() else b""
     ok = (rc == 0 and m is not None and int(m.group(1)) == pin["lignes"]
@@ -939,11 +939,11 @@ def selftest():
     with monde() as (ctx, e, appels):
         ctx.appels = []
         lancer = faire_lancer(ctx)
-        rc, _ = lancer([sys.executable, "-c", "print('Pass' + 'word=zut')"])
+        rc, _ = lancer([sys.executable, "-X", "utf8", "-c", "print('Pass' + 'word=zut')"])
         journaux = " ".join(p.read_text(encoding="utf-8") for p in ctx.dossier.glob("*.log"))
         attendu("balayage : une sortie qui porte un secret n'est pas conservee (motif signale, lane avertie)",
                ctx.secret_vu and "zut" not in journaux and ctx.appels[0]["motifs_secret"] == ["password"] and rc == 0)
-        lancer([sys.executable, "-c", "print('Data ' + 'Source=SERVEUR;User ' + 'ID=nom;Pass' + 'word=cle')"])
+        lancer([sys.executable, "-X", "utf8", "-c", "print('Data ' + 'Source=SERVEUR;User ' + 'ID=nom;Pass' + 'word=cle')"])
         motifs = ctx.appels[1]["motifs_secret"]
         attendu("balayage : une chaine de connexion est vue par ses mots-cles, jamais par ses valeurs",
                motifs == ["data source", "password", "user id"])

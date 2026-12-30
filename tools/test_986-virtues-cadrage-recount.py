@@ -943,7 +943,7 @@ class Repo:
             handle.write(data)
 
     def run(self, *args, **given):
-        command = [sys.executable, "-I", TOOL, "--repo", self.root]
+        command = [sys.executable, "-I", "-X", "utf8", TOOL, "--repo", self.root]
         for name in ("note", "proposition", "audit"):
             path = given.get(name, getattr(self, name))
             if path:
