@@ -1,25 +1,25 @@
-# Q-REMARQUES (#654, #458) — Quatre cellules de remarque corrigées par décision, l'export régénéré, le banc élargi
+# Q-REMARQUES (#654, #458) — Quatre cellules de remarque corrigées en brouillon, l'export régénéré, le banc élargi
 
 ## En bref
 
-La question **Q-REMARQUES**, posée au mainteneur le 29/12 et **tranchée le 29/12 à 23:13:00Z** (réponse relayée par ai-01), portait sur **dix cellules de remarque** du corpus des Vertus qui contredisent la règle R1 de la fiche P24-199 (#654) — plus **une** que la règle ne voyait pas. La réponse est **(b)** : *corriger les trois dernières et laisser les sept*.
+La question **Q-REMARQUES**, posée au mainteneur le 29/12, portait sur **dix cellules de remarque** du corpus des Vertus qui contredisent la règle R1 de la fiche P24-199 (#654) — plus **une** que la règle ne voyait pas. **Ma recommandation est (b)** : *corriger les trois dernières et laisser les sept*. Elle a été remise au mainteneur le **29/12 à 23:13:00Z**, par le relais d'ai-01:CoursIA, qui indique que la question n'était pas encore sur la feuille du mainteneur et qu'il l'y ajoutait dans la soirée. **Aucune réponse du mainteneur sur Q-REMARQUES n'est revenue** au moment où cette fiche est écrite (30/12 à 00:23:56Z : boîte de réception de la lane, 391 messages ; intercom du `global`, 8 messages ; intercom du tableau de bord du workspace, 18 messages — aucun n'en porte). **La PR est donc en brouillon : rien ne se fusionne avant la réponse.**
 
-Ce grain applique cette réponse, et rien d'autre :
+Ce grain **prépare** cette réponse, et rien d'autre :
 
-- **quatre cellules** du CSV des Vertus changent (les trois nommées, plus une que la décision couvre par lecture — § 1) ;
+- **quatre cellules** du CSV des Vertus changent (les trois nommées, plus une que la recommandation couvre par lecture — § 1) ;
 - l'**export 2sxc committé** des Vertus est régénéré par l'exporteur de production : **4 éléments `<Example>`** sur 1 784 ;
 - le **banc** gagne une section **6c** qui lit **tout le corpus sur les huit langues** (35 → **40 cas**) ;
 - le **plancher** du job CI passe de **35 à 40**.
 
 Un grain, une PR, sept fichiers : le corpus, son export, le banc, le job, deux fiches et l'index.
 
-## 1. La décision, et les quatre cellules
+## 1. La question, la recommandation, et les quatre cellules
 
 La question, telle que posée (registre, bloc épinglé du `global`) :
 
 > *Ce qui est demandé* : (a) ne rien changer ; (b) corriger les trois dernières (Darapti en lettres latines, russe et persan ; « Ferison » retiré) et laisser les sept ; (c) corriger les trois **et** retirer le nom des sept ?
 
-Réponse : **(b)**.
+Réponse du mainteneur : **pas encore revenue**. Ma recommandation est **(b)** ; elle lui a été remise le 29/12 à 23:13:00Z par le relais d'ai-01:CoursIA, qui indique que la question n'était pas encore sur la feuille du mainteneur et qu'il l'y ajoutait dans la soirée. Au moment où cette fiche est écrite (30/12 à 00:23:56Z), aucune réponse n'est arrivée : tout ce qui suit est **préparé, pas décidé**, et la PR est **en brouillon**. Si la réponse est (a), la PR se ferme sans rien changer ; si elle est (c), les sept cellules laissées demandent un second grain.
 
 Les « trois dernières » sont les trois dernières des dix cellules nommées au § 6 de la fiche P24-199 (`docs/quality/654-p24-199-jetons-latlins-mnemoniques-2026-12-29.md`) :
 
@@ -29,9 +29,9 @@ Les « trois dernières » sont les trois dernières des dix cellules nommées a
 | 115 | `Syllogisme de 3e figure` | `remark_fa` | translittération perso-arabe du même jeton | le jeton **`Darapti`**, en latin |
 | 126 | `Syllogisme Fresison` | `remark_es` | le faux nom **`Ferison`**, le jeton d'un *autre* pk | **retiré** |
 
-**Une cellule de plus, que la décision couvre par lecture — à dire au mainteneur.** La `remark_ru` du **pk 126** portait la **forme cyrillique** du même faux nom (`Ферисон`) : c'est « la cellule, dans le périmètre, qui porte le même faux nom en translittération et qu'aucun contrôle ne voit » (§ 6 de la fiche P24-199). Elle est corrigée dans ce grain, **au même titre** : même carte, même faux nom, autre script. Si le mainteneur veut la laisser, il le dit : **la cellule est seule dans son hunk** (ligne physique 128 du CSV), et le banc perd alors son contrôle sur le faux nom cyrillique.
+**Une cellule de plus, que la recommandation couvre par lecture — à dire au mainteneur.** La `remark_ru` du **pk 126** portait la **forme cyrillique** du même faux nom (`Ферисон`) : c'est « la cellule, dans le périmètre, qui porte le même faux nom en translittération et qu'aucun contrôle ne voit » (§ 6 de la fiche P24-199). Elle est corrigée dans ce grain, **au même titre** : même carte, même faux nom, autre script. Si le mainteneur veut la laisser, il le dit : **la cellule est seule dans son hunk** (ligne physique 128 du CSV), et le banc perd alors son contrôle sur le faux nom cyrillique.
 
-Les **sept** autres cellules — `remark_es`, `remark_pt`, `remark_ru` du pk 107 (Celarent), `remark_en`, `remark_es`, `remark_pt`, `remark_ru` du pk 109 (Ferio) — sont **laissées** par la décision, et **épinglées comme détecteurs de changement** : elles nomment le jeton de leur propre carte sans que leur source FR en nomme un ; le banc vérifie qu'elles sont **exactement** ces sept-là, et pas une de plus.
+Les **sept** autres cellules — `remark_es`, `remark_pt`, `remark_ru` du pk 107 (Celarent), `remark_en`, `remark_es`, `remark_pt`, `remark_ru` du pk 109 (Ferio) — sont **laissées** par la recommandation, et **épinglées comme détecteurs de changement** : elles nomment le jeton de leur propre carte sans que leur source FR en nomme un ; le banc vérifie qu'elles sont **exactement** ces sept-là, et pas une de plus.
 
 ## 2. Ce qui est fait
 
@@ -99,6 +99,7 @@ Avant la régénération de l'export, le même worktree donnait **échecs 1, ré
 
 ## 3. Ce qui n'est pas fait, et les limites
 
+- **La décision elle-même** : la réponse du mainteneur à Q-REMARQUES n'est pas encore arrivée (§ 1) ; la PR est en brouillon, et tout ce que cette fiche décrit est préparé, pas appliqué à `master`.
 - **Les rendus** (PDF, HTML) ne sont **pas** régénérés : leur régénération demande la station de maintenance (CardPen local, Chromium, Ghostscript). L'artefact committé qui portait ces quatre cellules — l'export 2sxc — l'est. *Mesuré, blob par blob, sur les **13 468** fichiers suivis de `master` `d712e60f` (dont **3 224** hors `DNNPlatform/` et **10 244** dessous)* : le texte fautif (cyrillique, perso-arabe, « El silogismo Ferison ») est porté par **le CSV et son export**, plus par des documents datés (`docs/investigations/…`, la fiche P24-199) et par le banc lui-même ; **rien sous `DNNPlatform/` ne le porte**. La suite xUnit rejoue les contrats de l'OWL et des cartes mentales, verte.
 - **`tools/mnemonics_to_latin.py --apply` n'est pas exact au bit près sur le corpus d'aujourd'hui** : l'outil re-sérialise le fichier entier, et le témoin de round-trip échoue (la cellule `""` de la ligne physique 9 perd ses guillemets : 932 035 octets au lieu de 932 041). **Signalé, non corrigé** : c'est un autre grain, qui touche l'outil et pas ce corpus.
 - **Une seule forme translittérée a été mesurée** : le faux nom cyrillique du pk 126. Le banc en épingle **une** entrée : une autre forme translittérée du même nom, ou un autre nom faux, ne serait pas vue. C'est la limite (b) du § 6 de la fiche P24-199, qui tient toujours.
@@ -107,7 +108,7 @@ Avant la régénération de l'export, le même worktree donnait **échecs 1, ré
 
 ## 4. L'ordre de fusion
 
-Ce grain touche le **CSV des Vertus** ; le grain Q-PROMOTION (#2807) touche le **CSV des Scénarii**. La PR de ce grain est **autonome** : elle ne dépend d'aucune autre PR.
+Ce grain touche le **CSV des Vertus** ; le grain Q-PROMOTION (#2807) touche le **CSV des Scénarii**. La PR de ce grain (#2808) est **autonome** : elle ne dépend d'aucune autre PR. Elle est **en brouillon** : sa fusion attend la réponse du mainteneur à Q-REMARQUES.
 
 *Mesuré : liste des PR ouvertes lue le 29/12 à 23:59:45Z — **13 PR** ; pour chacune, `git diff --name-only origin/master...<tête>` :*
 
@@ -153,7 +154,7 @@ dotnet test "Generation/Converters/Argumentum.AssetConverter.Tests/Argumentum.As
 
 ## 6. Le lien
 
-- Question : **Q-REMARQUES**, tranchée le 29/12 à 23:13:00Z ; décision (b).
+- Question : **Q-REMARQUES**, posée le 29/12 ; recommandation (b) remise au mainteneur le 29/12 à 23:13:00Z ; **réponse attendue** (PR #2808, en brouillon).
 - Fiche de référence : `docs/quality/654-p24-199-jetons-latlins-mnemoniques-2026-12-29.md` (§ 3.4, § 6) ; règle R1 : une remarque nomme le jeton latin **si et seulement si** sa source FR le nomme.
 - Grain de #458 ; banc `tools/test_mnemonics_to_latin.py`, job CI `mnemonics-to-latin`.
 

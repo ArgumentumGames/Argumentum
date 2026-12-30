@@ -28,7 +28,7 @@ What it pins (the contract #654 Option B depends on):
      detected, in both mutation modes).
      THE PERIMETER: the 19 pks of MNEMONIC_PKS x the 4 languages of LANGS. Outside it nothing
      is read -- see the comment above ANOMALIES_MIROIR.
-  8. GROUNDING on the correction of 30/12/2026 (Q-REMARQUES, answer (b)) — the whole corpus,
+  8. GROUNDING on the correction of 30/12/2026 (Q-REMARQUES, recommendation (b), answer pending) — the whole corpus,
      the 8 languages: every cell whose FR source names the mnemonic carries it in Latin; the
      cells naming one without their FR source naming one are exactly the seven left by
      decision; no remark carries the Cyrillic form of the wrong name. An inverse control
@@ -442,7 +442,7 @@ class TestGroundingRealCSV(unittest.TestCase):
 # moves nothing (0 red); and the derived set is pinned by its SIZE (16), not by its members
 # -- a swap at constant size (one pk leaves remark_fr, another enters) stays green (0 red).
 #
-# AMENDED 30/12/2026 (Q-REMARQUES, answer (b) of the maintainer, 29/12). Three of the ten
+# AMENDED 30/12/2026 (Q-REMARQUES: recommendation (b), relayed 29/12, answer pending). Three of the ten
 # cells are corrected, and the Cyrillic name of THE LIMIT with them: section 6c pins the
 # result on the whole corpus, 8 languages. Nothing this section reads moves -- the corrected
 # cells are outside its perimeter (pk 115 is a figure-row; remark_es is not one of the 4
@@ -623,7 +623,7 @@ ALL_LANGS = ("fr", "en", "es", "pt", "ru", "ar", "zh", "fa")
 
 LAISSEES_PAR_DECISION = (
     # (pk, lang): the remark names the mnemonic of its own card although remark_fr names
-    # none. Left as they are by the decision of 29/12 (Q-REMARQUES, (b)).
+    # none. Left as they are by the recommendation of 29/12 (Q-REMARQUES, (b) -- answer pending).
     (107, "es"), (107, "pt"), (107, "ru"),
     (109, "en"), (109, "es"), (109, "pt"), (109, "ru"),
 )
@@ -722,7 +722,7 @@ def _muter(rows, pk, lang, ancien, nouveau):
 @unittest.skipUnless(os.path.exists(REAL_CSV),
                      "real Virtues CSV not present (run from a full checkout)")
 class TestRemarkCellsApresCorrection(unittest.TestCase):
-    """The correction of 30/12/2026 (Q-REMARQUES, answer (b)) -- and its teeth. Whole
+    """The correction of 30/12/2026 (Q-REMARQUES, recommendation (b), answer pending) -- and its teeth. Whole
     corpus, 8 languages (comment above LAISSEES_PAR_DECISION)."""
 
     def _rows(self):
