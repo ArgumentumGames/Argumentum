@@ -5655,11 +5655,6 @@
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#RA-node" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackedNode" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence" />
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#RA-node" />
@@ -5705,21 +5700,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToNormality" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#psychologistsFallacy" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#psychologistsFallacy" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#mindProjectionFallacy" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#mindProjectionFallacy" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackedNode" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#adHocRescue" />
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#I-node" />
@@ -5763,11 +5743,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#conclusionContradictingAPremise" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#amazingFamiliarity" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#noTrueScotsman" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#noTrueScotsman" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
@@ -5890,11 +5865,6 @@
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#RA-node" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToMinority" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#elitism" />
@@ -5938,16 +5908,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#quantitativeFallacy" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#hindsightBias" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#hindsightBias" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#inverts" />
@@ -6025,11 +5985,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#animisticFallacy" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#apophenia" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#apophenia" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackedNode" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#loadedLanguage" />
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#I-node" />
@@ -6043,21 +5998,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#compoundQuestion" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#spreading" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#beggingTheQuestion" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#beggingTheQuestion" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#beggingTheQuestion" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#beggingTheQuestion" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#persuasiveDefinition" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#persuasiveDefinition" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
@@ -6118,11 +6058,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#dogWhistlePolitics" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#polysemicLexicalShift" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#emotiveConjugation" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#emotiveConjugation" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -6235,24 +6170,9 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#metaphor" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#metonymy" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#metonymy" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#synecdoche" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#metonymy" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#digression" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#digression" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#digression" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#digression" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
@@ -6278,11 +6198,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#allegedCertainty" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToConfidence" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#haloEffect" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#haloEffect" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -6366,11 +6281,6 @@
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#ableism" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#ableism" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#toneArgument" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#evasion" />
   </ObjectPropertyAssertion>
@@ -6410,11 +6320,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#distancingLanguage" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#distancingLanguage" />
@@ -6438,11 +6343,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#distancingLanguage" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#vagueness" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
@@ -6595,11 +6495,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#subconsciousInfluence" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#experimenterEffect" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#experimenterEffect" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#inverts" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#cleverLinda" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#cleverHansEffect" />
@@ -6700,11 +6595,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#sunkCostBias" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#socialEngineering(security)" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#commitment" />
@@ -6768,16 +6658,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gishGallop" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#spreading" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gishGallop" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gishGallop" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gishGallop" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gishGallop" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -6935,11 +6815,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#socioCulturalMarker" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#faultyGeneralisation" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#faultyGeneralisation" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackedNode" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#faultyGeneralisation" />
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#RA-node" />
@@ -6968,11 +6843,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#sloppyArgument" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#argumentFromSmallNumbers" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
@@ -7066,11 +6936,6 @@
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#noTrueScotsman" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#noTrueScotsman" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#converseAccidentFallacy" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#overgeneralization" />
   </ObjectPropertyAssertion>
@@ -7098,11 +6963,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#inverts" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#fallacyOfAccident" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#overgeneralization" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#stereotype" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#stereotype" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -7158,11 +7018,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#occultStats" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#multipleComparisonsFallacy" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#illusoryCorrelation" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#illusoryCorrelation" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackedNode" />
@@ -7225,11 +7080,6 @@
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#RA-node" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#argumentOfTheBeard" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#argumentOfTheBeard" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#opposes" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#viciousInfiniteRegress" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#badInfiniteRegressArgument" />
@@ -7268,11 +7118,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackedNode" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#imprecision" />
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#I-node" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#falsePrecision" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#falsePrecision" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -7555,21 +7400,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#usingTheWrongReasons" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#farFetchedHypothesis" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#farFetchedHypothesis" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#amazingFamiliarity" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#amazingFamiliarity" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#amazingFamiliarity" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#amazingFamiliarity" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#usingTheWrongReasons" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#badReasonsFallacy" />
@@ -7581,38 +7411,8 @@
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#substitutingExplanationForPremise" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#substitutingExplanationForPremise" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#leapOfFaith" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#leapOfFaith" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#proofSurrogate" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#leapOfFaith" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#proofSurrogate" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#proofSurrogate" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#proofSurrogate" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#proofSurrogate" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gishGallop" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gishGallop" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gishGallop" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gishGallop" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
@@ -8170,16 +7970,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#minimisation" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#strawMan" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#strawMan" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#strawMan" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#strawMan" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#magnificationAndMinimization" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#minimisation" />
@@ -8255,16 +8045,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#canard" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#deadCatStrategy" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#deadCatStrategy" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#deadCatStrategy" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#deadCatStrategy" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#rumor" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#disinformation" />
@@ -8281,23 +8061,8 @@
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#fearUncertaintyAndDoubt" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#fearUncertaintyAndDoubt" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#strategyOfTension" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#fearUncertaintyAndDoubt" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#moralPanic" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#moralPanic" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#moralPanic" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#moralPanic" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
@@ -8392,11 +8157,6 @@
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#scapegoating" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#scapegoating" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#scapegoating" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#ignoringTheCounterevidence" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
@@ -8440,11 +8200,6 @@
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#RA-node" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#infiniteRegress" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#infiniteRegress" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#inverseStoppedClock" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#theBrokenClock" />
@@ -8453,16 +8208,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#theBrokenClock" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#inverseStoppedClock" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#shiftingGround" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#shiftingGround" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#shiftingGround" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#shiftingGround" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -8775,16 +8520,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#availabilityHeuristic" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#identifiableVictimEffect" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#availabilityHeuristic" />
@@ -8802,16 +8537,6 @@
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#postHocErgoPropterHoc" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
@@ -8833,11 +8558,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#availabilityHeuristic" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
@@ -8875,16 +8595,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#illusoryCorrelation" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize" />
@@ -8908,16 +8618,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#illusoryCorrelation" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackedNode" />
@@ -8970,16 +8670,6 @@
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#should/shouldntAndMust/mustntStatements" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackedNode" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#selfServingBias" />
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#I-node" />
@@ -9008,16 +8698,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#valenceEffect" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -9057,16 +8737,6 @@
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#sloppyArgument" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#hastyConclusion" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#hastyConclusion" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#hastyConclusion" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#hastyConclusion" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#hastyConclusion" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
@@ -9590,16 +9260,6 @@
     <NamedIndividual IRI="http://www.arg.dundee.ac.uk/aif#I-node" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToTheStone" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToTheStone" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToTheStone" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToTheStone" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#subvertedSupport" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#unsoundPremise" />
@@ -9616,23 +9276,8 @@
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#brainwashing" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#brainwashing" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#idiosyncraticLanguage" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#failureToClarify" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#idiosyncraticLanguage" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#idiosyncraticLanguage" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#idiosyncraticLanguage" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#idiosyncraticLanguage" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -9663,26 +9308,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#meaninglessQuestion" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#digression" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#twoWrongsMakeARight" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#twoWrongsMakeARight" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#twoWrongsMakeARight" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#twoWrongsMakeARight" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -9818,16 +9443,6 @@
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#ergoDecedo" />
     <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#appealToBias" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise" />
-  </ObjectPropertyAssertion>
-  <ObjectPropertyAssertion>
-    <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise" />
-    <NamedIndividual IRI="https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise" />
   </ObjectPropertyAssertion>
   <ObjectPropertyAssertion>
     <ObjectProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#inverts" />
@@ -91372,11 +90987,6 @@
     <IRI>http://www.arg.dundee.ac.uk/aif#RA-node</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackType" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence</IRI>
     <Literal>undercut</Literal>
@@ -91432,21 +91042,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToNormality</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#psychologistsFallacy</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#psychologistsFallacy</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#mindProjectionFallacy</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#mindProjectionFallacy</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackType" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#adHocRescue</IRI>
     <Literal>undermine</Literal>
@@ -91495,11 +91090,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#conclusionContradictingAPremise</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#amazingFamiliarity</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#noTrueScotsman</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#noTrueScotsman</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
@@ -91642,11 +91232,6 @@
     <IRI>http://www.arg.dundee.ac.uk/aif#RA-node</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToMinority</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#elitism</IRI>
@@ -91700,16 +91285,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#quantitativeFallacy</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#hindsightBias</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#hindsightBias</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#inverts" />
@@ -91797,11 +91372,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#animisticFallacy</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#apophenia</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#apophenia</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackType" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#loadedLanguage</IRI>
     <Literal>undermine</Literal>
@@ -91820,21 +91390,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#compoundQuestion</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#spreading</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#beggingTheQuestion</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#beggingTheQuestion</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#beggingTheQuestion</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#beggingTheQuestion</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#persuasiveDefinition</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#persuasiveDefinition</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
@@ -91895,11 +91450,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#dogWhistlePolitics</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#polysemicLexicalShift</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#emotiveConjugation</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#emotiveConjugation</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -92022,24 +91572,9 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#metaphor</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#metonymy</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#metonymy</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#synecdoche</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#metonymy</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#digression</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#digression</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#digression</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#digression</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
@@ -92070,11 +91605,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#allegedCertainty</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToConfidence</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#haloEffect</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#haloEffect</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -92173,11 +91703,6 @@
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#ableism</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#ableism</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#toneArgument</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#evasion</IRI>
   </AnnotationAssertion>
@@ -92227,11 +91752,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#distancingLanguage</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#distancingLanguage</IRI>
@@ -92255,11 +91775,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#distancingLanguage</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#vagueness</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
@@ -92412,11 +91927,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#subconsciousInfluence</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#experimenterEffect</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#experimenterEffect</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#inverts" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#cleverLinda</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#cleverHansEffect</IRI>
@@ -92527,11 +92037,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#sunkCostBias</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#socialEngineering(security)</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#commitment</IRI>
@@ -92595,16 +92100,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gishGallop</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#spreading</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gishGallop</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gishGallop</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gishGallop</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gishGallop</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -92767,11 +92262,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#socioCulturalMarker</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#faultyGeneralisation</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#faultyGeneralisation</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackType" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#faultyGeneralisation</IRI>
     <Literal>undercut</Literal>
@@ -92810,11 +92300,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#sloppyArgument</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#argumentFromSmallNumbers</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
@@ -92913,11 +92398,6 @@
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#noTrueScotsman</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#noTrueScotsman</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#converseAccidentFallacy</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#overgeneralization</IRI>
   </AnnotationAssertion>
@@ -92945,11 +92425,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#inverts" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#fallacyOfAccident</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#overgeneralization</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#stereotype</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#stereotype</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -93022,11 +92497,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#multipleComparisonsFallacy</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#predatesOn" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#illusoryCorrelation</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#illusoryCorrelation</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackType" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#probabilisticFallacy</IRI>
     <Literal>undermine</Literal>
@@ -93097,11 +92567,6 @@
     <IRI>http://www.arg.dundee.ac.uk/aif#RA-node</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#argumentOfTheBeard</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#argumentOfTheBeard</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#opposes" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#viciousInfiniteRegress</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#badInfiniteRegressArgument</IRI>
@@ -93145,11 +92610,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackedNode" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#imprecision</IRI>
     <IRI>http://www.arg.dundee.ac.uk/aif#I-node</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#denounces" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#falsePrecision</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#falsePrecision</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -93507,21 +92967,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#usingTheWrongReasons</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#farFetchedHypothesis</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#farFetchedHypothesis</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#amazingFamiliarity</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#amazingFamiliarity</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#amazingFamiliarity</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#amazingFamiliarity</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#usingTheWrongReasons</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#badReasonsFallacy</IRI>
@@ -93533,38 +92978,8 @@
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#substitutingExplanationForPremise</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#substitutingExplanationForPremise</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#leapOfFaith</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#leapOfFaith</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#proofSurrogate</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#leapOfFaith</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#proofSurrogate</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#proofSurrogate</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#proofSurrogate</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#proofSurrogate</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gishGallop</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gishGallop</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gishGallop</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gishGallop</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
@@ -94427,16 +93842,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#minimisation</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#strawMan</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#strawMan</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#strawMan</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#strawMan</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#magnificationAndMinimization</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#minimisation</IRI>
@@ -94512,16 +93917,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#canard</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#deadCatStrategy</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#deadCatStrategy</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#deadCatStrategy</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#deadCatStrategy</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#rumor</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#disinformation</IRI>
@@ -94538,23 +93933,8 @@
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#fearUncertaintyAndDoubt</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#fearUncertaintyAndDoubt</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#strategyOfTension</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#fearUncertaintyAndDoubt</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#moralPanic</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#moralPanic</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#moralPanic</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#moralPanic</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
@@ -94659,11 +94039,6 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#scapegoating</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#scapegoating</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#scapegoating</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#ignoringTheCounterevidence</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
@@ -94717,11 +94092,6 @@
     <IRI>http://www.arg.dundee.ac.uk/aif#RA-node</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#infiniteRegress</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#infiniteRegress</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#inverseStoppedClock</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#theBrokenClock</IRI>
@@ -94730,16 +94100,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#theBrokenClock</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#inverseStoppedClock</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#shiftingGround</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#shiftingGround</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#shiftingGround</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#shiftingGround</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -95082,16 +94442,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#availabilityHeuristic</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#illusoryTruthEffect</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#identifiableVictimEffect</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#availabilityHeuristic</IRI>
@@ -95109,16 +94459,6 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToNovelty</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#postHocErgoPropterHoc</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
@@ -95140,11 +94480,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#availabilityHeuristic</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#streetlightEffect</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
@@ -95187,16 +94522,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#illusoryCorrelation</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#insensitivityToSampleSize</IRI>
@@ -95220,16 +94545,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#allows" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#illusoryCorrelation</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#anecdotalEvidence</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackType" />
@@ -95297,16 +94612,6 @@
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#should/shouldntAndMust/mustntStatements</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#aifAttackType" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#selfServingBias</IRI>
     <Literal>undermine</Literal>
@@ -95340,16 +94645,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#valenceEffect</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#emotionalReasoning</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -95389,16 +94684,6 @@
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#sloppyArgument</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#hastyConclusion</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#hastyConclusion</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#hastyConclusion</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#hastyConclusion</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#hastyConclusion</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
@@ -95967,16 +95252,6 @@
     <IRI>http://www.arg.dundee.ac.uk/aif#I-node</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToTheStone</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToTheStone</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToTheStone</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToTheStone</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#subvertedSupport</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#unsoundPremise</IRI>
@@ -95998,23 +95273,8 @@
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#brainwashing</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#brainwashing</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#idiosyncraticLanguage</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#failureToClarify</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#idiosyncraticLanguage</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#idiosyncraticLanguage</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#idiosyncraticLanguage</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#idiosyncraticLanguage</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -96050,26 +95310,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#meaninglessQuestion</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#digression</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#gratitudeTrap</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#twoWrongsMakeARight</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#twoWrongsMakeARight</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#isRelatedTo" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#twoWrongsMakeARight</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#twoWrongsMakeARight</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
@@ -96230,16 +95470,6 @@
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#ergoDecedo</IRI>
     <IRI>https://www.argumentum.games/argumentum_fallacies.owl#appealToBias</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise</IRI>
-  </AnnotationAssertion>
-  <AnnotationAssertion>
-    <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#leverages" />
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise</IRI>
-    <IRI>https://www.argumentum.games/argumentum_fallacies.owl#damningWithFaintPraise</IRI>
   </AnnotationAssertion>
   <AnnotationAssertion>
     <AnnotationProperty IRI="https://www.argumentum.games/argumentum_fallacies.owl#inverts" />
