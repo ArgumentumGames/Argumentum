@@ -117,6 +117,8 @@ EXEMPTIONS = {
         "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
     "tools/test_validate_taxonomy_annotations.py":
         "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
+    "tools/test_2812-w2-116-banc-mini-apps.py":
+        "contrat hors ligne (unittest, std-lib) de tools/2812-w2-116-banc-mini-apps.py (#2812, W2-116)",
 }
 
 # Les scripts appeles par un workflow -- dans un item `run:` -- dont le nom n'est pas
