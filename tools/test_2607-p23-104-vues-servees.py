@@ -19,6 +19,9 @@ du checkout ne fournit qu'UN blob reel, et ses octets :
    « racine absente », et un AVERTISSEMENT AVANT le resume.
 4. JONCTION : un dossier du chemin -- ou la racine -- est une jonction dont la cible porte les
    octets epingles : rien n'est lu a travers, la note nomme la jonction, la cible reste intacte.
+   Variante : le FICHIER de la vue est lui-meme un point d'analyse. Son attribut est simule sur
+   le `lstat` de la vue -- ce cas joue sur tout poste Windows -- et un lien symbolique REEL en
+   est le temoin, la ou le poste a le droit d'en creer un : les deux doivent dire la meme chose.
 5. NON_ACCESSIBLE : un dossier du chemin ne peut pas etre lu -- ni ABSENT ni JONCTION, la note
    nomme l'element et la cause.
 6. Temoins de non-regression : fichier identique => IDENTIQUE, fichier different => DIFFERE.
@@ -33,7 +36,9 @@ rien. Std-lib seule, hors ligne, aucun reseau, aucun arbre servi. Sortie : 0 si 
 CONDITION D'EXECUTION : Windows seulement (attributs Win32 `st_file_attributes`, jonctions NTFS) et
 un depot git dont HEAD porte une vue `.cshtml` sous un sous-dossier de
 `DNNPlatform/Portals/1/2sxc`. Ailleurs, chaque cas qui lit un arbre est SAUTE, avec sa raison --
-il n'est pas vert ; le banc verifie qu'il joue bien sous Windows.
+il n'est pas vert ; le banc verifie qu'il joue bien sous Windows. Le temoin du lien symbolique
+reel exige en plus le droit d'en creer un (compte eleve ou mode Developpeur) : sans lui, ses deux
+cas sont SAUTES, avec leur raison, et le cas simule tient seul la branche.
 """
 
 import contextlib
@@ -64,6 +69,8 @@ else:                                                      # pragma: no cover - 
 
 SOUS_WINDOWS = os.name == "nt" and _winapi is not None
 RAISON = "outil Windows : attributs Win32 et jonctions NTFS"
+RAISON_LIEN = ("ce poste n'a pas le droit de creer un lien symbolique (compte eleve ou mode "
+               "Developpeur) : le cas simule a joue, le temoin du lien reel n'a pas ete joue")
 
 
 class MutationNonPortee(Exception):
@@ -142,6 +149,43 @@ def enleve(dossier):
         else:
             os.remove(p)
     os.rmdir(dossier)
+
+
+_LIEN_SYMBOLIQUE = []
+
+
+def lien_symbolique_possible():
+    """Ce poste sait-il creer un lien symbolique de FICHIER ? Mesure une seule fois.
+
+    Sous Windows il faut un compte eleve ou le mode Developpeur : sinon `os.symlink` leve
+    `OSError` (erreur 1314) et le temoin du lien reel ne peut pas etre construit.
+    """
+    if not _LIEN_SYMBOLIQUE:
+        sonde = tempfile.mkdtemp(prefix="w2-115-sonde-")
+        try:
+            cible, lien = os.path.join(sonde, "cible"), os.path.join(sonde, "lien")
+            with io.open(cible, "wb") as f:
+                f.write(b"x")
+            try:
+                os.symlink(cible, lien)
+            except OSError:                                     # pragma: no cover - depend du poste
+                _LIEN_SYMBOLIQUE.append(False)
+            else:
+                _LIEN_SYMBOLIQUE.append(not SOUS_WINDOWS or est_jonction(lien))
+        finally:
+            enleve(sonde)
+    return _LIEN_SYMBOLIQUE[0]
+
+
+class _PointDanalyseSimule(object):
+    """Un `lstat` dont SEUL l'attribut « point d'analyse » est force : tout le reste est vrai."""
+
+    def __init__(self, reel):
+        self._reel = reel
+        self.st_file_attributes = reel.st_file_attributes | stat.FILE_ATTRIBUTE_REPARSE_POINT
+
+    def __getattr__(self, nom):
+        return getattr(self._reel, nom)
 
 
 class Arbre(object):
@@ -306,6 +350,66 @@ def controle_jonction_non_traversee(mod):
         arbre.ferme()
 
 
+def vue_point_d_analyse(mod, lien_reel):
+    """La ligne de l'outil pour une vue dont le FICHIER est un point d'analyse.
+
+    La cible porte LES octets epingles : un outil qui lirait a travers repondrait IDENTIQUE.
+    `lien_reel` : un lien symbolique occupe le chemin de la vue -- la ou le poste a le droit d'en
+    creer un. Sinon : un fichier ordinaire, regarde a travers un `lstat` dont seul l'attribut
+    « point d'analyse » est force -- le dossier du chemin, lui, est lu par le vrai `lstat`.
+    """
+    oid, taille, chemin, octets = entree()
+    arbre = Arbre()
+    try:
+        cible = os.path.join(arbre.racine, "cible.cshtml")
+        with io.open(cible, "wb") as f:
+            f.write(octets)
+        plein = os.path.join(arbre.servi, *chemin.split("/"))
+        if not os.path.isdir(os.path.dirname(plein)):
+            os.makedirs(os.path.dirname(plein))
+        if lien_reel:
+            os.symlink(cible, plein)                                # le fichier lui-meme : un point d'analyse
+            assert est_jonction(plein), "temoin : le lien cree n'est pas un point d'analyse"
+            code, _, rangees = mesure(mod, arbre, oid, taille, chemin)
+        else:
+            with io.open(plein, "wb") as f:
+                f.write(octets)
+            assert not est_jonction(plein), "temoin : la vue du banc doit etre un fichier ordinaire"
+            vue = os.path.abspath(plein)
+            simule = _PointDanalyseSimule(os.lstat(plein))
+            vraie = os.lstat
+
+            def lstat_simule(p, *a, **k):
+                if os.path.abspath(os.fspath(p)) == vue:
+                    return simule
+                return vraie(p, *a, **k)
+
+            with mock.patch.object(os, "lstat", lstat_simule):
+                code, _, rangees = mesure(mod, arbre, oid, taille, chemin)
+        assert code == 0, code
+        with io.open(cible, "rb") as f:
+            assert f.read() == octets, "la cible a ete modifiee"
+        return unique(rangees)
+    finally:
+        arbre.ferme()
+
+
+def controle_fichier_point_d_analyse(mod):
+    """Le fichier de la vue est lui-meme un point d'analyse (attribut simule) : JONCTION, rien de lu."""
+    r = vue_point_d_analyse(mod, lien_reel=False)
+    assert r["statut"] == "JONCTION", r
+    assert r["blob_servi"] == "", r
+    assert r["note"] == "le fichier lui-meme", r
+
+
+def controle_fichier_point_d_analyse_reel(mod):
+    """Temoin reel : la vue est un lien symbolique. Meme ligne que le cas simule."""
+    r = vue_point_d_analyse(mod, lien_reel=True)
+    assert r["statut"] == "JONCTION", r
+    assert r["blob_servi"] == "", r
+    assert r["note"] == "le fichier lui-meme", r
+
+
 def controle_element_non_lisible(mod):
     """Un dossier du chemin ne peut pas etre lu : NON_ACCESSIBLE, l'element et la cause nommes."""
     oid, taille, chemin, octets = entree()
@@ -367,8 +471,9 @@ def controle_fichier_different(mod):
 
 
 CONTROLES = (controle_dossier_absent, controle_fichier_absent_dossier_present, controle_racine_absente_annoncee,
-             controle_jonction_non_traversee, controle_element_non_lisible, controle_fichier_identique,
-             controle_fichier_different)
+             controle_jonction_non_traversee, controle_fichier_point_d_analyse,
+             controle_fichier_point_d_analyse_reel, controle_element_non_lisible,
+             controle_fichier_identique, controle_fichier_different)
 
 
 # (nom, ancien texte -- une seule occurrence dans l'outil --, nouveau texte, controle qui doit le voir)
@@ -430,6 +535,13 @@ MUTANTS = (
      '            rows.append([app, rel, oid, size, "JONCTION", "", "", "", rp[1]])',
      '            rows.append([app, rel, oid, size, "JONCTION", "", "", "", "le fichier lui-meme"])',
      controle_jonction_non_traversee),
+    # ---- le fichier lui-meme : un point d'analyse n'est pas lu (contre-revue P24-211, #2820)
+    ("fichier_point_d_analyse_traverse",
+     "        if st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:", "        if False:",
+     controle_fichier_point_d_analyse),
+    ("fichier_point_d_analyse_sans_note",
+     '"JONCTION", "", "", "", "le fichier lui-meme"])', '"JONCTION", "", "", "", ""])',
+     controle_fichier_point_d_analyse),
     ("ilisible_sans_cause",
      '            rows.append([app, rel, oid, size, "NON_ACCESSIBLE", "", "", "", "%s (%s)" % (rp[1], rp[2])])',
      '            rows.append([app, rel, oid, size, "NON_ACCESSIBLE", "", "", "", ""])',
@@ -446,6 +558,10 @@ MUTANTS = (
     ("tout_est_identique", "        if served_oid == oid:", "        if True:",
      controle_fichier_different),
 )
+
+# Les mutants de la branche « le fichier lui-meme est un point d'analyse » : le temoin reel
+# (un lien symbolique) doit dire la meme chose que le cas simule, mutant compris.
+MUTANTS_POINT_D_ANALYSE = tuple(m for m in MUTANTS if m[3] is controle_fichier_point_d_analyse)
 
 RE_CHEMIN_MACHINE = re.compile(r"(?<![\w/])[A-Za-z]:[\\/]")
 RE_V4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
@@ -481,6 +597,16 @@ class StatutsContract(unittest.TestCase):
 
     def test_jonction_non_traversee(self):
         controle_jonction_non_traversee(charger())
+
+    def test_fichier_point_d_analyse(self):
+        """Le fichier de la vue est un point d'analyse : JONCTION, et rien n'est lu a travers."""
+        controle_fichier_point_d_analyse(charger())
+
+    def test_fichier_point_d_analyse_reel(self):
+        """Temoin reel : la vue est un lien symbolique -- la ou le poste a le droit d'en creer un."""
+        if not lien_symbolique_possible():
+            self.skipTest(RAISON_LIEN)
+        controle_fichier_point_d_analyse_reel(charger())
 
     def test_element_non_lisible(self):
         controle_element_non_lisible(charger())
@@ -543,11 +669,43 @@ class MutantsContract(unittest.TestCase):
         # et cette exception n'est pas une AssertionError : le couloir des mutants ne la prend pas
         self.assertNotIsInstance(MutationNonPortee("x"), AssertionError)
 
+    def test_le_simule_dit_ce_que_dit_le_vrai(self):
+        """Le cas simule vaut ce que vaut son temoin reel : meme ligne, sain ou mute.
+
+        L'attribut « point d'analyse » force sur un `lstat` n'est pas un point d'analyse : sans ce
+        temoin, le cas simule prouverait seulement que l'outil lit un attribut. La ou le poste a le
+        droit de creer un lien symbolique, le lien REEL doit rendre la meme ligne -- statut, note,
+        empreinte et taille servies -- pour l'outil sain et pour chacun des mutants de la branche.
+        Un banc qui ne trouverait plus aucun mutant ici ne comparerait que l'outil sain :
+        `test_chaque_controle_a_un_mutant` epingle leur nombre.
+        """
+        if not lien_symbolique_possible():
+            self.skipTest(RAISON_LIEN)
+        sains_ou_mutes = [()] + [((ancien, nouveau),) for _, ancien, nouveau, _ in MUTANTS_POINT_D_ANALYSE]
+        for mutations in sains_ou_mutes:
+            try:
+                mod = charger(mutations)
+            except MutationNonPortee:
+                # la branche n'est plus dans l'outil : le mutant n'est pas joue, et c'est le
+                # couloir des mutants -- qui met le banc en rouge -- qui le dit.
+                continue
+            simule = vue_point_d_analyse(mod, lien_reel=False)
+            reel = vue_point_d_analyse(mod, lien_reel=True)
+            for cle in ("statut", "note", "blob_servi", "taille_servie"):
+                self.assertEqual(simule[cle], reel[cle], (mutations[0][0] if mutations else "sain", cle))
+
     def test_chaque_controle_a_un_mutant(self):
-        """Un controle sans mutant n'a jamais ete vu rouge : il ne prouve rien (AGENTS.md §6)."""
+        """Un controle sans mutant n'a jamais ete vu rouge : il ne prouve rien (AGENTS.md §6).
+
+        Le temoin du lien reel est l'exception nommee : il ne tue personne, il juge le cas simule
+        (`test_le_simule_dit_ce_que_dit_le_vrai`).
+        """
         vus = [controle for _, _, _, controle in MUTANTS]
-        self.assertEqual(sorted(f.__name__ for f in CONTROLES if f not in vus), [])
+        temoins_reels = (controle_fichier_point_d_analyse_reel,)
+        sans = sorted(f.__name__ for f in CONTROLES if f not in vus and f not in temoins_reels)
+        self.assertEqual(sans, [])
         self.assertEqual(sorted(set(f.__name__ for f in vus if f not in CONTROLES)), [])
+        self.assertEqual(len(MUTANTS_POINT_D_ANALYSE), 2, [m[0] for m in MUTANTS_POINT_D_ANALYSE])
 
 
 class BancContract(unittest.TestCase):
@@ -571,14 +729,23 @@ class BancContract(unittest.TestCase):
         """Sous Windows les cas JOUENT ; ailleurs chacun saute, avec sa raison -- jamais passe.
 
         Une suite qui saute tout rend `OK (skipped=N)` : vert pour qui lit le verdict sans le
-        detail. Sous Windows, un case saute serait un cas que personne n'a joue.
+        detail. Sous Windows, un case saute serait un cas que personne n'a joue -- sauf les deux
+        cas du lien symbolique REEL, et seulement si le poste n'a pas le droit d'en creer un :
+        le banc le mesure, et les regarde sauter, avec cette raison-la et aucune autre.
         """
         arbres = cas(StatutsContract) + cas(MutantsContract)
         self.assertGreaterEqual(len(arbres), 11)
+        du_lien_reel = ("test_fichier_point_d_analyse_reel", "test_le_simule_dit_ce_que_dit_le_vrai")
         for test in arbres:
             self.assertIs(getattr(test, "__unittest_skip__", False), not SOUS_WINDOWS, test.id())
             if not SOUS_WINDOWS:
                 self.assertEqual(getattr(test, "__unittest_skip_why__", None), RAISON, test.id())
+            elif not lien_symbolique_possible() and test.id().endswith(du_lien_reel):
+                resultat = unittest.TestResult()
+                test(resultat)                                  # il saute a l'execution : on le regarde faire
+                sautes = [(t.id(), raison) for t, raison in resultat.skipped]
+                self.assertEqual(sautes, [(test.id(), RAISON_LIEN)], test.id())
+                self.assertEqual((resultat.failures, resultat.errors), ([], []), test.id())
 
     def test_l_instrument_ne_doit_pas_dependre_d_un_chemin_code_en_dur(self):
         """`--racine` est un argument : l'outil ne connait aucun arbre par avance."""
