@@ -3,6 +3,8 @@
 **Issue :** [#2438](https://github.com/ArgumentumGames/Argumentum/issues/2438) · **Lane :** po-2024 · **Date :** 2026-12-29
 **Base mesurée :** `master` `0a24a16b` · **Statut :** proposition en lecture seule — **aucune cellule du CSV n’est modifiée par ce dossier**.
 **Version 2 — 29/12/2026 :** contre-lecture de po-2023 appliquée ; cinq verdicts retournés (24, 66, 84, 95, 131), un conservé après confrontation (23) ; tous les comptes des §6 et §7 recalculés sur la table révisée. Le détail, point par point, est au **§9**.
+**Version 3 — 29/12/2026 :** relecture d’ai-01 appliquée ; dix liens `exploite` retirés, deux changés de verbe, un gardé contre avis ; tous les comptes des §6 et §7 recalculés. Le détail est au **§10**.
+**Version 4 — 30/12/2026 :** contre-revue d’ai-01 appliquée ; trois verdicts retournés (74, 82, 122), la phrase du 27/12 écrite sur les cinq lignes changées vers `exploite` (54, 63, 69, 70, 97), deux corrections de forme ; tous les comptes des §6 et §7 recalculés. Le détail est au **§11**.
 
 Ce dossier est le **sixième pilote** de #2438, demandé à la lane par l’ordre du pool
 ([#458](https://github.com/ArgumentumGames/Argumentum/issues/458), point 12 de l’ordre po-2024) :
@@ -46,10 +48,12 @@ entre frères, jugés ici même au §5.)
    à la famille ; 10 groupes de définition normalisée identique, dont deux paires à titres
    différents ; cinq quasi-doublons (§6.4) ;
 5. il fait contrôler chaque fragment cité et chaque compte : un instrument non versionné vérifie
-   que les **236 fragments de définition** cités dans les raisons du §5 sont des sous-chaînes
-   exactes, après normalisation des blancs et de l’apostrophe, de la définition de la source ou de
-   la cible de leur ligne ; que les fragments cités hors du §5 (ordre du pool, rencontres, renvoi
-   des verbes) se retrouvent tels quels dans la base ou dans un document nommé ; et que les comptes
+   que les **245 fragments** cités dans les raisons du §5 — 220 définitions et 24 titres — sont des
+   sous-chaînes exactes, après normalisation des blancs, de l’apostrophe et de la casse, de la
+   définition ou du titre de la source ou de la cible de leur ligne (la formule de la règle citée au
+   n° 124 exceptée, qui n’est pas un fragment du corpus) ; que les fragments cités hors du §5 (ordre
+   du pool, rencontres, renvoi des verbes) se retrouvent tels quels dans la base ou dans un document
+   nommé ; et que les comptes
    des §6 et §7 se recalculent depuis la table du §5 rendue.
 
 **Il ne fait pas :**
@@ -267,9 +271,7 @@ attrayante. » ; 97 `Sophisme des coûts irrécupérables` (2.3.2.2.1.1.4.1) —
 nécessité d’investir d’avantage pour ne pas perdre ce qui a déjà été investi. » — → `Biais des
 coûts irrécupérables` (6.3.1.2.3.1.1.3) — « Vous continuez une action inutile car vous avez déjà
 investi du temps, de l’argent ou des efforts. » Pour cinq d’entre eux, l’épreuve du §4.5 passe : la
-source se sert du biais pour autre chose que lui — imposer un contexte (54), orienter une validation
-(63), cadrer des considérations défavorables (69), jouer sur le contraste (70), justifier la
-poursuite d’un investissement (97) —, et la cible existe sans elle : **`changer → exploite`**. Pour
+source se sert du biais pour autre chose que lui — imposer un contexte qui oriente les conclusions (54), faire accepter une proposition (63), axer votre discours sur des considérations défavorables et pessimistes (69), pousser votre adversaire vers une position (70), persuader de la nécessité d’investir davantage (97) —, et la cible existe sans elle : **`changer → exploite`**. Pour
 66 et 95, elle échoue : l’ancrage associe un signal à une réaction sans se servir du poids de la
 première information ; le leurre remplace une offre sans se servir d’une option supplémentaire —
 retirer le biais, la manœuvre garde son mécanisme. Les deux paires ne partagent que le radical du
@@ -289,16 +291,19 @@ source est celle de la cible, soit la source n’a pas de fin qui lui soit propr
 entre frères, donc `est apparenté à` est interdit et le verdict est `retirer`. Deux liens
 **changent de verbe** (51, 112) : `est apparenté à`, permis puisque les deux nœuds ne sont pas
 frères. Un lien est **gardé contre l’avis** de la contre-revue (34) : sa fin est distincte de celle
-de la cible, comme au n° 23 — voir §10.
+de la cible, comme au n° 23 — voir §10. **La contre-revue d’ai-01 du 30/12 relit ces phrases à voix haute et en retire trois** (74, 82, 122 : la peur n’est pas un levier ; la source de 82 nomme le trucage, non l’influence subconsciente ; celle de 122 ne dit pas qu’elle fait porter une faute) — 16 `exploite` restent gardés ; les cinq liens changés vers `exploite` (54, 63, 69, 70, 97) portent la phrase dans la table du §5 (§11).
 
 ---
 
 ## 5. Les 134 verdicts
 
-Les fragments cités (entre guillemets) le sont de `desc_fr`, à l’espace près (la base porte des
-espaces insécables, rendues ici par des espaces simples) ; un instrument en contrôle chacun, après
-la même normalisation des blancs et de l’apostrophe, comme sous-chaîne exacte de la définition de
-la source ou de la cible de sa ligne. Les numéros sont ceux de la lecture de la couche, par `path`
+Les fragments cités (entre guillemets) sont, sauf la formule de la règle citée au n° 124, des
+sous-chaînes de la définition (`desc_fr`) ou du titre (`text_fr`) de la source ou de la cible de
+leur ligne, à l’espace, à l’apostrophe et à la casse près (la base porte des espaces insécables,
+rendues ici par des espaces simples, et des majuscules de début de phrase que la citation ne garde
+pas toujours) ; les titres sont ceux que nomme la phrase « la source se sert de [la cible] pour… ».
+Un instrument en contrôle chacun, après la même normalisation, comme sous-chaîne de la définition
+ou du titre de la source ou de la cible de sa ligne. Les numéros sont ceux de la lecture de la couche, par `path`
 croissant de la source. « Frères » = même nœud parent dans le `path`. Les noms d’axe que donne la
 lecture sont en *italique*. Quand le verdict propose un autre verbe, la colonne du verbe montre le
 verbe **stocké** et le verdict nomme le nouveau.
@@ -358,7 +363,7 @@ verbe **stocké** et le verdict nomme le nouveau.
 | 51 | Appel au ton (2.2.3.2) | `Leverages` | Évasion (7.2.1) | **changer → est apparenté à** | « plutôt que d'en examiner le fond » : la fin de la source est celle de la cible — « qui vous permet d'éviter de répondre sur le fond » ; aucun verbe ne s’énonce avec sa raison, et les deux nœuds ne sont pas frères : `est apparenté à`. |
 | 52 | Appel à l’intérêt personnel (2.2.3.3) | `Inverts` | Appel à la force (2.2.3.1) | **garder** | réciproque du n° 48 : même axe (sanction / avantage), même verdict. |
 | 53 | Appel à l’ignorance assumée (2.2.3.4) | `PredatesOn` | Ignorance délibérée (1.1.1.1.1) | **changer → est apparenté à** | `précède` échoue : aucune date n'établit l'ordre. La source reprend le geste de la cible — « rejetez volontairement toute information qui pourrait contredire votre position » — en y ajoutant l'incitation et « préserver le statu quo » ; la source est une variante de la cible, `reflète` échoue (aucune substitution), `est apparenté à` est le résidu. |
-| 54 | Cadrage (2.3.1.1) | `PredatesOn` | Effet de cadrage (6.3.1.1.1.2.1) | **changer → exploite** | `précède` échoue : le cadrage n'est pas antérieur à l'effet. « Votre formulation impose un contexte qui oriente les conclusions » n'agit que par la cible — « réagissez différemment selon la manière dont une information ou une situation est présentée » —, qui existe sans le procédé. Rencontre 4 (§4). |
+| 54 | Cadrage (2.3.1.1) | `PredatesOn` | Effet de cadrage (6.3.1.1.1.2.1) | **changer → exploite** | `précède` échoue : le cadrage n'est pas antérieur à l'effet. « Votre formulation impose un contexte qui oriente les conclusions » n'agit que par la cible — « réagissez différemment selon la manière dont une information ou une situation est présentée » —, qui existe sans le procédé. La phrase du 27/12 : la source se sert de « Effet de cadrage » pour imposer un contexte qui oriente les conclusions — moyen et fin distincts (§4, rencontre 4). |
 | 55 | Équivoque antithétique (2.3.1.1.1.1) | `Leverages` | Distanciation (2.3.1.1.1.6) | **retirer** | frères ; « En alternant habilement le pour et le contre, vous embrouillez votre auditoire » et « présentez vos idées de façon évasive afin d'éviter de vous y engager pleinement » : l'alternance produit l'évasion, elle n'en est pas le levier ; `est apparenté à` est interdit entre frères. Lecture fragile : `garder` si l'on tient l'alternance pour le levier même de la distanciation. Rencontre 3 (§4). |
 | 56 | Compliment empoisonné (2.3.1.1.1.3) | `Denounces` | Compliment empoisonné (5.3.3.1.1.1) | **retirer** | même titre, définition à une tournure près (« en réalité, insinue le contraire de ce qu'il semble exprimer ») ; le lien `dénonce` sa propre copie. Grain nommé : confluence (§6.4 A). |
 | 57 | Compliment empoisonné (2.3.1.1.1.3) | `Leverages` | Distanciation (2.3.1.1.1.6) | **retirer** | « discréditez quelqu'un par un compliment qui insinue en réalité le contraire de ce qu'il semble affirmer » n'est pas « présentez vos idées de façon évasive afin d'éviter de vous y engager pleinement » : attaquer autrui n'est pas se dérober. |
@@ -367,18 +372,18 @@ verbe **stocké** et le verdict nomme le nouveau.
 | 60 | Questions en désordre (2.3.1.1.1.5) | `Allows` | Débit trop rapide (7.1.3.2) | **retirer** | `permet` : « vous présentez vos arguments dans un ordre confus » n'ouvre pas la possibilité de « parlez si vite que vos interlocuteurs n'ont pas le temps de comprendre » — l'ordre et la vitesse sont deux moyens distincts ; la réciproque n'est pas fausse davantage. L'effet commun (l'interlocuteur ne comprend pas) est celui de la cible. Lecture fragile. |
 | 61 | Distanciation (2.3.1.1.1.6) | `Leverages` | Expression vague (5.3.2.1) | **garder** | « éviter de vous y engager pleinement » : la source se sert de « Expression vague » pour éviter de vous y engager pleinement — moyen et fin distincts ; la cible se décrit sans la source et existe sans elle. |
 | 62 | Effet de vérité illusoire (2.3.1.1.1.8) | `PredatesOn` | Effet de vérité illusoire (6.3.1.1.2.1.1) | **retirer** | même titre (`Effet de vérité illusoire`), deux formulations — « Vous subissez ou vous appuyez sur le fait qu'une information fausse suffisament répétée a plus de chance d'être acceptée » / « Vous subissez ou exploitez le fait qu'une information fausse, suffisamment répétée, finit par être acceptée » ; `précède` n'établit aucun ordre entre deux positions d'un même effet. Grain nommé : confluence (§6.4 A). |
-| 63 | Appel à la validation subjective (2.3.1.1.2) | `PredatesOn` | Validation subjective (6.3.1.2.3.1.3.3) | **changer → exploite** | `précède` échoue : « vous faites en sorte qu'elle prenne un sens particulier aux yeux de votre interlocuteur » n'agit que par la cible — « vous croyez qu'une information est vraie parce qu'elle a un sens personnel pour vous » —, qui existe sans le procédé (la validation subjective peut être spontanée). Rencontre 4 (§4). |
+| 63 | Appel à la validation subjective (2.3.1.1.2) | `PredatesOn` | Validation subjective (6.3.1.2.3.1.3.3) | **changer → exploite** | `précède` échoue : « vous faites en sorte qu'elle prenne un sens particulier aux yeux de votre interlocuteur » n'agit que par la cible — « vous croyez qu'une information est vraie parce qu'elle a un sens personnel pour vous » —, qui existe sans le procédé (la validation subjective peut être spontanée). La phrase du 27/12 : la source se sert de « Validation subjective » pour faire accepter une proposition — moyen et fin distincts (§4, rencontre 4). |
 | 64 | Lecture à chaud (2.3.1.1.2.1.1) | `Leverages` | Fausse précision (5.3.2.1.1) | **retirer** | « des observations psychologiques assez vagues pour s'appliquer à n'importe qui, tout en paraissant personnelles » n'est pas « des données numériques qui semblent précises mais dont la précision n'est pas justifiée » : l'apparence du personnel et l'apparence du chiffre sont distinctes. |
 | 65 | Ruse de l’arc-en-ciel (2.3.1.1.2.2.1) | `Leverages` | Expression vague (5.3.2.1) | **retirer** | « vous affirmez paradoxalement que votre interlocuteur possède à la fois une qualité et son contraire » n'est pas « des termes si vagues qu'ils ne permettent pas de comprendre clairement » : l'antithèse n'est pas le vague. |
 | 66 | Ancrage (2.3.1.1.4.1) | `PredatesOn` | Effet d’ancrage (6.3.1.1.1.2.1.3) | **retirer** | `précède` échoue (aucune date) ; `exploite` échoue aussi : l'ancrage — « vous créez un lien entre un signal et une réaction pour provoquer cette réaction » — ne se sert pas de l'effet d'ancrage — « vous vous fiez trop fortement à la première information reçue » ; retirer le poids de la première information, l'association signal-réaction garde son mécanisme. Même radical, autre notion : aucun verbe ne s'énonce avec sa raison. Rencontre 4 (§4) ; verdict retourné par la contre-lecture du 29/12. |
 | 67 | Appel à la dissociation (2.3.1.1.4.4) | `Leverages` | Recadrage (2.3.1.1.4.3) | **retirer** | « pour envisager différemment ses propres idées » et « en la présentant sous un jour différent » disent le même geste et la même fin : la source est une façon de faire la cible ; `est apparenté à` est interdit entre frères (§3, règle #1247), aucun autre verbe ne s’énonce avec sa raison. |
 | 68 | Effet swish (2.3.1.1.4.6) | `Leverages` | Ancrage (2.3.1.1.4.1) | **retirer** | « vous cherchez à modifier le comportement de votre interlocuteur en perturbant ses habitudes de pensée » ne repose pas sur « un lien entre un signal et une réaction » : le swish ne dit pas le signal, l'ancrage ne dit pas la perturbation. |
-| 69 | Exploiter le biais de négativité (2.3.1.1.5) | `PredatesOn` | Biais de négativité (6.3.1.2.1.1) | **changer → exploite** | `précède` échoue : la source le dit elle-même — son titre est `Exploiter le biais de négativité` —, le biais (« vous vous concentrez sur les éléments défavorables et pessimistes ») est l'instrument, pas une antériorité. Rencontre 4 (§4). |
-| 70 | Jeu de contraste (2.3.1.2.3.1) | `PredatesOn` | Effet de contraste (6.3.1.1.1.2.1.1) | **changer → exploite** | `précède` échoue : « vous poussez votre adversaire vers une position en la faisant contraster avec la position inverse » n'agit que par la cible — « votre jugement est influencé par la comparaison d'alternatives contrastées » —, qui existe sans le jeu. Rencontre 4 (§4). |
+| 69 | Exploiter le biais de négativité (2.3.1.1.5) | `PredatesOn` | Biais de négativité (6.3.1.2.1.1) | **changer → exploite** | `précède` échoue : la source le dit elle-même — son titre est `Exploiter le biais de négativité` —, le biais (« vous vous concentrez sur les éléments défavorables et pessimistes ») est l'instrument, pas une antériorité. La phrase du 27/12 : la source se sert de « Biais de négativité » pour axer votre discours sur des considérations défavorables et pessimistes — moyen et fin distincts (§4, rencontre 4). |
+| 70 | Jeu de contraste (2.3.1.2.3.1) | `PredatesOn` | Effet de contraste (6.3.1.1.1.2.1.1) | **changer → exploite** | `précède` échoue : « vous poussez votre adversaire vers une position en la faisant contraster avec la position inverse » n'agit que par la cible — « votre jugement est influencé par la comparaison d'alternatives contrastées » —, qui existe sans le jeu. La phrase du 27/12 : la source se sert de « Effet de contraste » pour pousser votre adversaire vers une position — moyen et fin distincts (§4, rencontre 4). |
 | 71 | Appel à la méthode Coué (2.3.1.3.1.1) | `Opposes` | Névrose d’échec (2.3.1.3.1.2) | **garder** | l'axe est l'attitude devant l'échec : la confiance organisée (« l'autosuggestion positive, comme la méthode Coué, pour renforcer la confiance en soi ») / l'organisation à l'échec (« vous vous organisez inconsciemment de manière à échouer ») ; les deux pôles. |
 | 72 | Appel à la méthode Coué (2.3.1.3.1.1) | `Opposes` | Peur de l’échec (2.3.1.3.1.3) | **garder** | l'axe est l'attitude devant l'échec : la confiance (Coué) / « une peur intense et irrationnelle de l'échec, qui vous pousse à éviter les situations comportant un risque » ; les deux pôles. |
 | 73 | Appel à la méthode Coué (2.3.1.3.1.1) | `Inverts` | Prophétie auto-destructrice (2.3.1.3.1.4) | **garder** | l'axe est le signe de la prophétie : favorable (l'autosuggestion positive de Coué) / défavorable (« vous faites une prédiction qui empêche ce qu'elle prédit de se réaliser ») ; les deux pôles. |
-| 74 | Névrose d’échec (2.3.1.3.1.2) | `Leverages` | Peur de l’échec (2.3.1.3.1.3) | **garder** | « de manière à échouer » : la source se sert de « Peur de l’échec » pour échouer — moyen et fin distincts ; le levier qu’elle cite est « en surestimant les risques ou en vous imposant des conditions supplémentaires inutiles » ; la cible se décrit sans la source et existe sans elle. Lecture fragile : la source dit surestimer les risques, pas avoir peur. |
+| 74 | Névrose d’échec (2.3.1.3.1.2) | `Leverages` | Peur de l’échec (2.3.1.3.1.3) | **retirer** | « de manière à échouer » : la source conduit à l’échec, et la cible fait le contraire — « qui vous pousse à éviter les situations comportant un risque d’échouer » ; le levier que la source nomme est ailleurs — « en surestimant les risques ou en vous imposant des conditions supplémentaires inutiles ». La phrase du 27/12 ne se lit pas : *la source se sert de « Peur de l’échec » pour échouer* — personne ne se sert d’une peur. `est apparenté à` est interdit entre frères ; aucun autre verbe ne s’énonce avec sa raison. |
 | 75 | Névrose d’échec (2.3.1.3.1.2) | `Opposes` | Appel à la méthode Coué (2.3.1.3.1.1) | **garder** | réciproque du n° 71 : même axe, même verdict. |
 | 76 | Peur de l’échec (2.3.1.3.1.3) | `Opposes` | Appel à la méthode Coué (2.3.1.3.1.1) | **garder** | réciproque du n° 72 : même axe, même verdict. |
 | 77 | Appel à l’effet Pygmalion (2.3.1.3.2.1) | `Inverts` | Appel à l’effet Golem (2.3.1.3.2.2) | **garder** | l'axe est le signe de l'influence sur la réussite : positive (« l'assurant qu'il réussira ») / négative (« lui faisant comprendre que vous ne croyez pas en son succès ») ; les deux pôles. |
@@ -386,7 +391,7 @@ verbe **stocké** et le verdict nomme le nouveau.
 | 79 | Appel à l’effet Matthieu (2.3.1.3.2.3) | `Opposes` | Appel à l’effet Golem (2.3.1.3.2.2) | **garder** | l'axe est l'attente portée sur la réussite de l'autre : favorable (« ceux qui ont déjà des avantages sont plus susceptibles de réussir ») / défavorable (Golem, « vous ne croyez pas en son succès ») ; les deux pôles. |
 | 80 | Appel à l’effet placebo (2.3.1.3.2.4) | `Inverts` | Appel à l’effet nocebo (2.3.1.3.2.5) | **garder** | l'axe est le sens de l'effet suggéré : amélioration (« un faux remède peut être efficace, en jouant sur la croyance de votre auditoire pour améliorer une situation ») / dégradation (« la situation se dégradera avec une certaine solution ») ; les deux pôles. |
 | 81 | Appel à l’effet nocebo (2.3.1.3.2.5) | `Inverts` | Appel à l’effet placebo (2.3.1.3.2.4) | **garder** | réciproque du n° 80 : même axe, même verdict. |
-| 82 | Appel à l’illusion perceptive (2.3.1.4) | `Leverages` | Influence subconsciente (2.3.1.5) | **garder** | « afin de tromper les sens de quelqu'un » : la source se sert de « Influence subconsciente » pour tromper les sens de quelqu'un — moyen et fin distincts ; la cible se décrit sans la source et existe sans elle. Lecture fragile : la source dit tromper les sens, elle ne dit pas que la personne n’en prend pas conscience. |
+| 82 | Appel à l’illusion perceptive (2.3.1.4) | `Leverages` | Influence subconsciente (2.3.1.5) | **retirer** | « à l’aide de trucages ou d’artifices afin de tromper les sens de quelqu’un » : le levier que la source nomme est le trucage, qu’elle cite ; elle agit « sciemment », et sa définition ne dit pas qu’elle passe par une influence subconsciente — « vous exercez une influence subtile sur quelqu’un, sans que cette personne en prenne conscience ». La phrase du 27/12 ne se lit pas : *la source se sert de « Influence subconsciente » pour tromper les sens de quelqu’un*. `est apparenté à` est interdit entre frères ; aucun autre verbe ne s’énonce avec sa raison. |
 | 83 | Effet de l’expérimentateur (2.3.1.5.3) | `PredatesOn` | Effet de l’expérimentateur (6.3.1.1.1.2.2.6) | **retirer** | même titre (`Effet de l'expérimentateur`) : « votre argumentation est influencée inconsciemment par vos propres attentes » / « vos attentes influencent inconsciemment le comportement des autres » — deux formulations du même effet ; `précède` n'établit aucun ordre. Grain nommé : confluence (§6.4 A). |
 | 84 | Appel à l’effet Linda (2.3.1.5.5) | `Inverts` | Effet Hans le malin (2.3.1.5.4) | **retirer** | l'axe lu (l'indice : celui que l'observateur prétend percevoir, « vous prétendez percevoir des signaux ou des informations cachés que les autres ne détectent pas », / celui qu'il laisse échapper, « vous transmettez des indices qui modifient le comportement ») ne tient pas : prétendre percevoir un indice et en émettre un sans le vouloir sont deux rôles distincts, que rien n'établit comme les deux pôles d'un même axe ; la contre-lecture du 29/12 a dit l'avis contraire que ce dossier attendait, et aucun verbe de ressemblance n'est permis entre frères. Rencontre 2 (§4) ; rétablissable par arbitrage. |
 | 85 | Ingénierie sociale (politique) (2.3.1.6) | `Leverages` | Cadrage (2.3.1.1) | **retirer** | frères ; « au moyen de stratégies et de techniques diverses » : le cadrage (« impose un contexte qui oriente les conclusions ») est l'une de ces techniques, pas ce sur quoi la source repose — retirer le cadrage et l'ingénierie sociale garde ses autres moyens ; `est apparenté à` est interdit entre frères. Rencontre 3 (§4). |
@@ -401,7 +406,7 @@ verbe **stocké** et le verdict nomme le nouveau.
 | 94 | Tactique du salami (2.3.2.2.1.1.1.3) | `Leverages` | Pied-dans-la-porte implicite (2.3.2.2.1.1.1.1) | **retirer** | « en faisant accepter progressivement des points mineurs qui, cumulés, mènent à votre objectif principal » et « pour ensuite faire accepter des requêtes plus importantes » disent le même geste et la même fin : la source est une façon de faire la cible ; `est apparenté à` est interdit entre frères (§3, règle #1247), aucun autre verbe ne s’énonce avec sa raison. |
 | 95 | Leurre (2.3.2.2.1.1.4) | `PredatesOn` | Effet de leurre (6.3.1.1.1.2.1.4) | **retirer** | `précède` échoue (aucune date) ; `exploite` échoue aussi : le leurre — « vous séduisez votre auditoire avec une offre prometteuse, puis la changez » — ne se sert pas de l'effet de leurre — « vous êtes influencé par une option supplémentaire qui rend une des options existantes plus attrayante » ; retirer l'option supplémentaire, la manœuvre garde son mécanisme. Même radical, autre notion : aucun verbe ne s'énonce avec sa raison. Rencontre 4 (§4) ; verdict retourné par la contre-lecture du 29/12. |
 | 96 | Leurre (2.3.2.2.1.1.4) | `Inverts` | Ce-n’est-pas-tout (2.3.2.2.1.1.3) | **garder** | l'axe est le sens de l'évolution de l'offre : elle se dégrade (leurre : « une offre prometteuse, puis la changez ») / elle s'améliore (« vous présentez d'abord une offre peu attrayante, puis vous l'améliorez ») ; les deux pôles. |
-| 97 | Sophisme des coûts irrécupérables (2.3.2.2.1.1.4.1) | `PredatesOn` | Biais des coûts irrécupérables (6.3.1.2.3.1.1.3) | **changer → exploite** | `précède` échoue : « vous persuadez de la nécessité d'investir d'avantage pour ne pas perdre ce qui a déjà été investi » n'agit que par le biais — « vous continuez une action inutile car vous avez déjà investi » —, qui existe sans le sophisme. Rencontre 4 (§4). |
+| 97 | Sophisme des coûts irrécupérables (2.3.2.2.1.1.4.1) | `PredatesOn` | Biais des coûts irrécupérables (6.3.1.2.3.1.1.3) | **changer → exploite** | `précède` échoue : « vous persuadez de la nécessité d'investir d'avantage pour ne pas perdre ce qui a déjà été investi » n'agit que par le biais — « vous continuez une action inutile car vous avez déjà investi » —, qui existe sans le sophisme. La phrase du 27/12 : la source se sert de « Biais des coûts irrécupérables » pour persuader de la nécessité d’investir davantage (la définition de la source écrit « d’avantage ») — moyen et fin distincts (§4, rencontre 4). |
 | 98 | Piège de gratitude (2.3.2.2.1.2.7) | `PredatesOn` | Piège de gratitude (6.3.1.2.1.1.2.3) | **retirer** | même titre (`Piège de gratitude`) et définition identique — « vous vous sentez coupable ou frustré parce que vous pensez que vous devriez être plus reconnaissant » ; `précède` n'établit aucun ordre entre deux positions d'un même piège ; le corpus en porte une troisième (7.2.1.1.2.1.2). Grain nommé : confluence (§6.4 A). |
 | 99 | Ingénierie sociale (sécurité) (2.3.2.2.5) | `Leverages` | Engagement (2.3.2.2.1) | **retirer** | frères ; « vous manipulez psychologiquement des personnes pour les amener à effectuer des actions ou à divulguer des informations confidentielles » est un genre de techniques — l'engagement (« assumer une responsabilité induite par votre proposition ») en est une, pas le levier du genre ; `est apparenté à` est interdit entre frères. Rencontre 3 (§4). |
 | 100 | Ingénierie sociale (sécurité) (2.3.2.2.5) | `Leverages` | Perturbation-recadrage (2.3.2.2.2) | **retirer** | frères ; même raison que le n° 99 : la perturbation-recadrage (« déstabiliser votre interlocuteur avec un message déroutant, puis vous reformulez votre demande ») est une des techniques de la source, pas ce sur quoi elle repose. Rencontre 3 (§4). |
@@ -426,7 +431,7 @@ verbe **stocké** et le verdict nomme le nouveau.
 | 119 | Minimisation (2.3.2.3.6) | `Leverages` | Mots fourbes (5.1.2.3.1) | **retirer** | « atténuez intentionnellement des éléments de vérité, l'importance des problèmes ou des sentiments d'autrui, pour minimiser leur impact » n'est pas « des termes sous-entendus pour donner l'illusion d'une affirmation précise » : atténuer un fait et simuler la précision sont distincts. |
 | 120 | Minimisation (2.3.2.3.6) | `Inverts` | Jouer la victime (2.3.2.3.4) | **garder** | l'axe est le sens de la responsabilité : on la détourne (minimisation, « pour détourner la responsabilité ») / on la revendique en victime (« vous vous présentez comme une victime, souvent de manière exagérée, pour gagner de la sympathie ou éviter d'assumer vos responsabilités ») ; les deux pôles. |
 | 121 | Isolation pour faciliter l’abus (2.3.2.4.1.3) | `Allows` | Mise en place pour échouer (2.3.2.4.1.5) | **garder** | `permet` : « isolez un individu pour mieux contrôler et abuser de lui, souvent en le coupant de ses réseaux de soutien » crée les conditions de « une personne est presque certaine d'échouer » ; la réciproque est fausse (l'échec préparé n'impose pas l'isolement). |
-| 122 | Narcissisme en milieu de travail (2.3.2.4.1.4) | `Leverages` | Bouc émissaire (2.3.2.4.1.2) | **garder** | « cherchant constamment admiration et attention » : la source se sert de « Bouc émissaire » pour chercher constamment admiration et attention — moyen et fin distincts ; le levier qu’elle cite est « tout en dénigrant ou exploitant vos collègues » ; la cible se décrit sans la source et existe sans elle. |
+| 122 | Narcissisme en milieu de travail (2.3.2.4.1.4) | `Leverages` | Bouc émissaire (2.3.2.4.1.2) | **retirer** | « tout en dénigrant ou exploitant vos collègues » : la source dénigre et exploite, c’est ce que dit sa définition ; elle ne dit pas qu’elle fait porter une faute — « cibler un individu ou un groupe pour le blâmer pour des problèmes dont il n’est pas responsable ». La phrase du 27/12 ne se lit pas : *la source se sert de « Bouc émissaire » pour chercher constamment admiration et attention*. `est apparenté à` est interdit entre frères ; aucun autre verbe ne s’énonce avec sa raison. |
 | 123 | Mise en place pour échouer (2.3.2.4.1.5) | `Allows` | Bouc émissaire (2.3.2.4.1.2) | **garder** | `permet` : « créez des conditions dans lesquelles une personne est presque certaine d'échouer, souvent pour justifier des critiques ou des actions négatives ultérieures à son égard » ouvre la possibilité du bouc émissaire ; la réciproque est fausse. |
 | 124 | Dynamiques de pouvoir intermédiaire (2.3.2.4.2) | `Leverages` | Abus de pouvoir (2.3.2.4.1) | **retirer** | « alternez entre flatterie envers vos supérieurs, compétition faussée avec vos pairs et autoritarisme envers vos subordonnés » : le geste de la source est celui de la cible — « pour manipuler ou contrôler les autres de manière abusive et dommageable » — et la source n’a pas de fin qui lui soit propre ; aucune phrase « la source se sert de [la cible] pour… » ne s’écrit ; entre frères, `est apparenté à` est interdit → retiré. |
 | 125 | Paralangage (2.3.3.1) | `Leverages` | Chronémique (2.3.3.2) | **garder** | « Vous cherchez à influencer votre auditoire » : la source se sert de « Chronémique » pour influencer votre auditoire — moyen et fin distincts ; le levier qu’elle cite est « en modulant le ton, le volume ou le rythme de votre discours » ; la cible se décrit sans la source et existe sans elle. Lecture fragile : la chronémique est l’un des trois leviers que la source nomme (ton, volume, rythme). |
@@ -448,14 +453,14 @@ verbe **stocké** et le verdict nomme le nouveau.
 
 | verdict | liens | part (arrondie) | n° |
 |---|---:|---:|---|
-| garder | 50 | 37,3 % | 07, 09, 14, 19, 20, 23, 25, 26, 28, 29, 34, 36, 40, 42, 44, 45, 46, 48, 52, 61, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 87, 88, 96, 102, 109, 113, 115, 117, 120, 121, 122, 123, 125, 126, 128, 129, 132, 133 |
-| retirer | 76 | 56,7 % | 01, 02, 03, 04, 05, 06, 08, 10, 11, 12, 13, 15, 16, 17, 18, 21, 22, 24, 27, 30, 31, 32, 33, 35, 37, 38, 39, 41, 43, 47, 49, 50, 55, 56, 57, 58, 59, 60, 62, 64, 65, 66, 67, 68, 83, 84, 85, 86, 89, 90, 91, 92, 93, 94, 95, 98, 99, 100, 101, 103, 104, 105, 106, 107, 108, 110, 111, 114, 116, 118, 119, 124, 127, 130, 131, 134 |
+| garder | 47 | 35,1 % | 07, 09, 14, 19, 20, 23, 25, 26, 28, 29, 34, 36, 40, 42, 44, 45, 46, 48, 52, 61, 71, 72, 73, 75, 76, 77, 78, 79, 80, 81, 87, 88, 96, 102, 109, 113, 115, 117, 120, 121, 123, 125, 126, 128, 129, 132, 133 |
+| retirer | 79 | 59,0 % | 01, 02, 03, 04, 05, 06, 08, 10, 11, 12, 13, 15, 16, 17, 18, 21, 22, 24, 27, 30, 31, 32, 33, 35, 37, 38, 39, 41, 43, 47, 49, 50, 55, 56, 57, 58, 59, 60, 62, 64, 65, 66, 67, 68, 74, 82, 83, 84, 85, 86, 89, 90, 91, 92, 93, 94, 95, 98, 99, 100, 101, 103, 104, 105, 106, 107, 108, 110, 111, 114, 116, 118, 119, 122, 124, 127, 130, 131, 134 |
 | changer le verbe | 8 | 6,0 % | 51, 53, 54, 63, 69, 70, 97, 112 |
-| **total** | **134** | **100 %** | les trois parts arrondies font 100,0 % |
+| **total** | **134** | **100 %** | les trois parts arrondies font 100,1 % — un dixième d’excès d’arrondi |
 
-**Dérivé** de la table du §5, recalculé par instrument le 29/12. Par verbe d’origine : `PredatesOn` 14 (8 retirer, 6 changer) ; `Denounces` 5 (5 retirer) ; `Leverages` 73 (19 garder, 52 retirer, 2 changer) ; `Allows` 7 (5 garder, 2 retirer) ; `Opposes` 11 (11 garder) ; `Inverts` 14 (12 garder, 2 retirer) ; `IsRelatedTo` 10 (3 garder, 7 retirer). Par place : entre **frères**, 78 liens — 38 gardés, 40 retirés ; **hors hiérarchie**, 56 liens — 12 gardés, 36 retirés, 8 changés (5 vers `exploite`, 3 vers `est apparenté à`).
+**Dérivé** de la table du §5, recalculé par instrument le 30/12. Par verbe d’origine : `PredatesOn` 14 (8 retirer, 6 changer) ; `Denounces` 5 (5 retirer) ; `Leverages` 73 (16 garder, 55 retirer, 2 changer) ; `Allows` 7 (5 garder, 2 retirer) ; `Opposes` 11 (11 garder) ; `Inverts` 14 (12 garder, 2 retirer) ; `IsRelatedTo` 10 (3 garder, 7 retirer). Par place : entre **frères**, 78 liens — 35 gardés, 43 retirés ; **hors hiérarchie**, 56 liens — 12 gardés, 36 retirés, 8 changés (5 vers `exploite`, 3 vers `est apparenté à`).
 
-Trois écarts avec les cinq pilotes précédents. **`exploite` tient 19 liens sur 73** (26,0 %) : le plus grand **nombre** d’`exploite` tenus des six pilotes (le premier en tenait 14 sur 27, le second 4 sur 12, le troisième 3 sur 35, le quatrième 2 sur 26, le cinquième 4 sur 31) ; en **part**, c’est désormais la **troisième**, derrière le premier pilote (14 sur 27, soit 51,9 %) et le second (4 sur 12, soit 33,3 %). **Les deux verbes symétriques tiennent presque tous** : `s’oppose à` 11 sur 11, `inverse` 12 sur 14 (les deux retraits de la rencontre 2) ; `permet`, qui est un verbe dirigé, tient 5 sur 7. **`précède` ne tient aucune fois** : 0 sur 14 (6 changés, 8 retirés) ; `dénonce` 0 sur 5 ; `est apparenté à` 3 sur 10 — et en gagne 3 par changement, soit 6 liens après application.
+Trois écarts avec les cinq pilotes précédents. **`exploite` tient 16 liens sur 73** (21,9 %) : le plus grand **nombre** d’`exploite` tenus des six pilotes (le premier en tenait 14 sur 27, le second 4 sur 12, le troisième 3 sur 35, le quatrième 2 sur 26, le cinquième 4 sur 31) ; en **part**, c’est désormais la **troisième**, derrière le premier pilote (14 sur 27, soit 51,9 %) et le second (4 sur 12, soit 33,3 %). **Les deux verbes symétriques tiennent presque tous** : `s’oppose à` 11 sur 11, `inverse` 12 sur 14 (les deux retraits de la rencontre 2) ; `permet`, qui est un verbe dirigé, tient 5 sur 7. **`précède` ne tient aucune fois** : 0 sur 14 (6 changés, 8 retirés) ; `dénonce` 0 sur 5 ; `est apparenté à` 3 sur 10 — et en gagne 3 par changement, soit 6 liens après application.
 
 | pilote | famille | liens | garder | retirer | changer | autre | part garder |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -464,21 +469,21 @@ Trois écarts avec les cinq pilotes précédents. **`exploite` tient 19 liens su
 | 3 | Obstruction | 46 | 6 | 36 | 4 | — | 13 % |
 | 4 | Erreur mathématique | 55 | 20 | 27 | 7 | 1 descendu | 36 % |
 | 5 | Insuffisance | 64 | 24 | 31 | 8 | 1 différé | 37,5 % |
-| 6 | **Influence** | **134** | **50** | **76** | **8** | — | **37,3 %** |
+| 6 | **Influence** | **134** | **47** | **79** | **8** | — | **35,1 %** |
 
-**Dérivé** des tables des §6.1 des six pilotes, à leur base propre. La ligne 6 est recalculée par instrument sur la table du §5, mesurée le 29/12.
+**Dérivé** des tables des §6.1 des six pilotes, à leur base propre. La ligne 6 est recalculée par instrument sur la table du §5, mesurée le 30/12.
 
-### 6.2 Les 76 retraits se répartissent en quatre causes
+### 6.2 Les 79 retraits se répartissent en quatre causes
 
-**Treize liens joignent deux positions d’un même sophisme** (03, 04, 15, 33, 35, 38, 50, 56, 58, 62, 83, 98, 111) : trois **copies** (définition identique mot pour mot, même titre : 15, 33, 98) et dix **homonymes** (même titre, définitions différentes : 03, 04, 35, 38, 50, 56, 58, 62, 83, 111). Quatre sont des `précède` (38, 62, 83, 98), cinq des `dénonce` (04, 15, 33, 56, 58), trois des `est apparenté à` (03, 35, 111) et un un `exploite` (50) ; aucun n’a de date à invoquer, et le lien ne dit pas une relation entre deux sophismes : il relie deux positions d’un même sophisme. Retirer est juste dans les deux issues possibles — si l’owner fusionne les positions, le lien disparaît avec l’une d’elles ; s’il les garde comme deux positions assumées, aucune flèche n’a de sens entre deux nœuds qui disent la même chose. **Grain nommé : confluence** (§6.4 A et B).
+**Treize liens joignent deux positions d’un même sophisme** (03, 04, 15, 33, 35, 38, 50, 56, 58, 62, 83, 98, 111) : trois **copies** (définition identique mot pour mot, même titre : 15, 33, 98) et dix **homonymes** (même titre, définitions différentes : 03, 04, 35, 38, 50, 56, 58, 62, 83, 111). Quatre sont des `précède` (38, 62, 83, 98), cinq des `dénonce` (04, 15, 33, 56, 58), trois des `est apparenté à` (03, 35, 111) et un `exploite` (50) ; aucun n’a de date à invoquer, et le lien ne dit pas une relation entre deux sophismes : il relie deux positions d’un même sophisme. Retirer est juste dans les deux issues possibles — si l’owner fusionne les positions, le lien disparaît avec l’une d’elles ; s’il les garde comme deux positions assumées, aucune flèche n’a de sens entre deux nœuds qui disent la même chose. **Grain nommé : confluence** (§6.4 A et B).
 
 **Trois liens tombent avec les paires réciproques sous un même verbe dirigé** (11, 107, 108) : 09 / 11 et 107 / 108 portent `exploite` dans les deux sens ; l’épreuve ne peut pas être vraie dans les deux sens (rencontre 1, §4). 107 et 108 tombent tous deux ; 09 tient, 11 tombe.
 
-**Trente-sept liens entre frères ne passent pas l’épreuve de leur verbe** (01, 16, 18, 21, 22, 24, 32, 41, 43, 47, 49, 55, 57, 59, 67, 68, 84, 85, 86, 90, 91, 92, 93, 94, 99, 100, 101, 105, 106, 110, 114, 116, 118, 124, 130, 131, 134) : dix de la rencontre 3 (18, 55, 85, 91, 93, 99, 100, 101, 118, 134) ; trois tombent avec les paires réciproques de la rencontre 1 (22 d’un côté, la paire 130 / 131 entière de l’autre) ; vingt-quatre échouent à l’épreuve, vingt et un sous `exploite`, deux sous `inverse` (24, 84 — l’axe mince de la rencontre 2) et un sous `permet` (105). Ce n’est pas la règle #1247 qui les condamne — elle ne vise que les verbes de ressemblance — mais l’épreuve du verbe : la définition de la source ne dit pas qu’elle repose sur la cible, ou n’en ouvre pas la possibilité. Et le verbe de remplacement n’existe pas : `reflète` et `est apparenté à` sont interdits entre frères (§3).
+**Quarante liens entre frères ne passent pas l’épreuve de leur verbe** (01, 16, 18, 21, 22, 24, 32, 41, 43, 47, 49, 55, 57, 59, 67, 68, 74, 82, 84, 85, 86, 90, 91, 92, 93, 94, 99, 100, 101, 105, 106, 110, 114, 116, 118, 122, 124, 130, 131, 134) : dix de la rencontre 3 (18, 55, 85, 91, 93, 99, 100, 101, 118, 134) ; trois tombent avec les paires réciproques de la rencontre 1 (22 d’un côté, la paire 130 / 131 entière de l’autre) ; vingt-sept échouent à l’épreuve, vingt-quatre sous `exploite`, deux sous `inverse` (24, 84 — l’axe mince de la rencontre 2) et un sous `permet` (105). Ce n’est pas la règle #1247 qui les condamne — elle ne vise que les verbes de ressemblance — mais l’épreuve du verbe : la définition de la source ne dit pas qu’elle repose sur la cible, ou n’en ouvre pas la possibilité. Et le verbe de remplacement n’existe pas : `reflète` et `est apparenté à` sont interdits entre frères (§3).
 
 **Vingt-trois liens hors hiérarchie ne laissent aucun verbe s’énoncer avec sa raison** (02, 05, 06, 08, 10, 12, 13, 17, 27, 30, 31, 37, 39, 60, 64, 65, 66, 89, 95, 103, 104, 119, 127) : seize sous `exploite`, quatre sous `est apparenté à` (05, 12, 37, 127), deux sous `précède` (66, 95 — même radical, autre notion : rencontre 4) et un sous `permet` (60) ; définition de la source et définition de la cible ne disent ni le même geste, ni le même défaut, ni un levier de l’un sur l’autre.
 
-Les dix liens `exploite` relus le 29/12 (§4, point 5) **portent sur le troisième compte** : 32, 49, 59, 67, 86, 92, 94, 106, 110 et 124 s’ajoutent aux vingt-sept anciens liens entre frères et portent ce compte à 37. Aucun ne passe l’épreuve du 27/12 : la fin de la source est celle de la cible, ou la source n’a pas de fin qui lui soit propre ; les dix sont entre frères, donc `est apparenté à` est interdit et le verdict est `retirer`.
+Les dix liens `exploite` relus le 29/12 (§4, point 5) **portent sur le troisième compte** : 32, 49, 59, 67, 86, 92, 94, 106, 110 et 124 s’ajoutent aux vingt-sept anciens liens entre frères et portent ce compte à 37. Aucun ne passe l’épreuve du 27/12 : la fin de la source est celle de la cible, ou la source n’a pas de fin qui lui soit propre ; les dix sont entre frères, donc `est apparenté à` est interdit et le verdict est `retirer`. Les trois que retire la contre-revue d’ai-01 du 30/12 (74, 82, 122 — §11) s’y ajoutent à leur tour et portent ce compte à 40 : entre frères aussi, pour la même raison de verbe.
 
 ### 6.3 La couche entière porte le même poids, mesuré hors pilote
 
@@ -501,7 +506,7 @@ Les dix liens `exploite` relus le 29/12 (§4, point 5) **portent sur le troisiè
 au même verbe (`Inverts` 20, `Opposes` 12, `IsRelatedTo` 2) ; la grammaire (`S-R`) le voit :
 20 + 12 + 20 + 2 = 54 liens réciproques au même verbe, dont 20 sous `exploite` (`S-R`).
 
-Sur les 78 liens entre frères de la famille 2, **38 tiennent** et 40 ne passent pas l’épreuve de leur verbe (3 retraits de paires réciproques, 37 autres — dont les dix de la rencontre 3 et les dix `exploite` relus le 29/12, §10). La
+Sur les 78 liens entre frères de la famille 2, **35 tiennent** et 43 ne passent pas l’épreuve de leur verbe (3 retraits de paires réciproques, 40 autres — dont les dix de la rencontre 3, les dix `exploite` relus le 29/12, §10, et les trois retirés le 30/12, §11). La
 mesure de couche dit le **poids**, pas le verdict : les autres familles se liront lien par lien.
 
 ### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
@@ -574,14 +579,14 @@ aucune colonne `crossLink_*`) ; la couche est identique **lien pour lien** (568)
 
 ## 7. Ce qui bouge si les verdicts sont appliqués
 
-**Dérivé** de la table du §5, recalculé par instrument le 29/12 ; aucun jeton déplacé ici. Si les 134 verdicts sont appliqués lors de la PR CSV unique prévue par l’ordre : **76 liens disparaissent** et **8 changent de colonne** (51, 53, 112 : vers `crossLink_IsRelatedTo` ; 54, 63, 69, 70, 97 : vers `crossLink_Leverages`) ; **74 lignes** du CSV sont touchées (source d’au moins un verdict non `garder` — moins que les 84 verdicts non `garder`, plusieurs sources portant deux liens modifiés ; 117 sources distinctes au total dans la famille). La famille 2 passe de **134 à 58 liens sortants** : 24 `exploite` (19 gardés + 5 changés), 6 `est apparenté à` (3 gardés + 3 changés), 11 `s’oppose à`, 12 `inverse`, 5 `permet`. La couche passe de **568 à 492** liens : `PredatesOn` 31 → 17, `Denounces` 9 → 4, `Leverages` 314 → 265, `Allows` 60 → 58, `Opposes` 25 → 25, `Inverts` 41 → 39, `Mirrors` 1 → 1, `IsRelatedTo` 87 → 83.
+**Dérivé** de la table du §5, recalculé par instrument le 30/12 ; aucun jeton déplacé ici. Si les 134 verdicts sont appliqués lors de la PR CSV unique prévue par l’ordre : **79 liens disparaissent** et **8 changent de colonne** (51, 53, 112 : vers `crossLink_IsRelatedTo` ; 54, 63, 69, 70, 97 : vers `crossLink_Leverages`) ; **77 lignes** du CSV sont touchées (source d’au moins un verdict non `garder` — moins que les 87 verdicts non `garder`, plusieurs sources portant deux liens modifiés ; 117 sources distinctes au total dans la famille). La famille 2 passe de **134 à 55 liens sortants** : 21 `exploite` (16 gardés + 5 changés), 6 `est apparenté à` (3 gardés + 3 changés), 11 `s’oppose à`, 12 `inverse`, 5 `permet`. La couche passe de **568 à 489** liens : `PredatesOn` 31 → 17, `Denounces` 9 → 4, `Leverages` 314 → 262, `Allows` 60 → 58, `Opposes` 25 → 25, `Inverts` 41 → 39, `Mirrors` 1 → 1, `IsRelatedTo` 87 → 83.
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingRedundancyTests`, `VirtuesOwnNetworkTests`, `OwlE2EGenerationValidationTests`).
 
 ## 8. Ce que le pilote n’établit pas
 
 - il ne juge **aucun** des 52 liens entrants depuis une autre famille, ni les liens entre frères hors famille qui partagent un nœud avec la famille 2 (aucun contrôle de réciprocité inter-familles) ;
-- les verdicts 02, 06, 10, 18, 21, 31, 46, 55, 60, 74, 82, 103, 125 sont des **lectures** (13 drapeaux « lecture fragile » dans la table du §5, recomptés par instrument le 29/12 : c’est la liste de la révision précédente (11 drapeaux) augmentée des n° 46 et 125, que la relecture d’ai-01 du 29/12 a rendues fragiles à leur tour ; la première version du dossier en citait 13, dont le 09 — non drapeau — à la place du 60 — drapeau —), et les rencontres 1 à 5 en sont d’autres : la définition de la source n’y dit pas le dessein, l’axe est mince, ou deux précédents validés divergent. Un avis contraire les retourne sans toucher le reste — c’est ce que la contre-lecture du 29/12 a fait pour 24 et 84 (§4, rencontre 2 ; §9), et la relecture d’ai-01 du 29/12 l’a fait pour dix liens `exploite` (§10) ;
+- les verdicts 02, 06, 10, 18, 21, 31, 46, 55, 60, 103, 125 sont des **lectures** (11 drapeaux « lecture fragile » dans la table du §5, recomptés par instrument le 30/12 : la liste de la révision du 29/12 (13 drapeaux) moins les n° 74 et 82, dont la contre-revue d’ai-01 du 30/12 retire le lien (§11) ; la première version du dossier en citait 13, dont le 09 — non drapeau — à la place du 60 — drapeau —), et les rencontres 1 à 5 en sont d’autres : la définition de la source n’y dit pas le dessein, l’axe est mince, ou deux précédents validés divergent. Un avis contraire les retourne sans toucher le reste — c’est ce que la contre-lecture du 29/12 a fait pour 24 et 84 (§4, rencontre 2 ; §9), et la relecture d’ai-01 du 29/12 l’a fait pour dix liens `exploite` (§10), et sa contre-revue du 30/12 pour trois autres (§11) ;
 - les comptes propres à la famille 2 et les groupes du §6.4 viennent d’un instrument de lecture du blob **non versionné** : rejouables par la commande du §2 pour la couche entière, pas pour le détail par famille ;
 - il ne tranche pas les **confluences** qu’il nomme (§6.2, §6.4 A à C) : fusionner ou distinguer des positions est une décision de taxonomie ;
 - la famille dépasse le seuil d’une centaine de liens que l’ordre du cinquième pilote posait pour couper par sous-famille ; elle est lue **en un seul dossier** — une coupe reste possible si la contre-lecture la demande ;
@@ -593,18 +598,18 @@ Ce que la PR d’application demandera aussi, hors de ce dossier : la régénér
 La contre-lecture porte sur la première version de ce dossier (tête `69603f62` de la PR #2795).
 Elle est reprise point par point, et **aucune réserve n’est écartée** : cinq verdicts sont
 retournés, deux passages du §6.1 sont rectifiés. Les comptes des §6 et §7 sont ceux de la table
-révisée, recalculés par instrument le 29/12 : 134 lignes, 62 `garder`, 66 `retirer`, 6 `changer` ; cette table a été relue une seconde fois le 29/12 à la demande d’ai-01 (§10) : elle rend désormais 50 `garder`, 76 `retirer`, 8 `changer` ;
+révisée, recalculés par instrument le 29/12 : 134 lignes, 62 `garder`, 66 `retirer`, 6 `changer` ; cette table a été relue une seconde fois le 29/12 à la demande d’ai-01 (§10) : elle rendait 50 `garder`, 76 `retirer`, 8 `changer` ; la contre-revue d’ai-01 du 30/12 (§11) la porte à 47 `garder`, 79 `retirer`, 8 `changer` ;
 234 fragments de définition cités dans le §5, tous retrouvés dans la définition de la source ou de
 la cible de leur ligne.
 
 | point de la contre-lecture | réponse | où |
 |---|---|---|
-| Recompte : 134 lignes, 65 garder, 61 retirer, 8 changements | Constaté sur la première version. La table révisée rendait 62 / 66 / 6 ; la relecture d’ai-01 du 29/12 (§10) la porte à 50 / 76 / 8. | §6.1 |
+| Recompte : 134 lignes, 65 garder, 61 retirer, 8 changements | Constaté sur la première version. La table révisée rendait 62 / 66 / 6 ; la relecture d’ai-01 du 29/12 (§10) la portait à 50 / 76 / 8 ; sa contre-revue du 30/12 (§11) la porte à 47 / 79 / 8. | §6.1 |
 | Rencontre 4 : les changements 66 et 95 ne découlent pas des définitions citées | **Accepté : 66 et 95 sont retirés.** Même radical, autre notion — la définition de la source ne dit pas qu’elle se sert du biais que nomme la cible. Les cinq autres changements sont tenus. | §4 rencontre 4, §5 |
 | Rencontre 1 : 23 et 131 semblent des composantes constitutives — confrontation demandée à la règle de la rencontre 3 | **Confrontation écrite : 131 est retiré, 23 est gardé.** | §4 rencontre 1, §5 |
 | Rencontre 2 : 24 et 84 n’établissent pas deux pôles d’un même axe | **Accepté : 24 et 84 sont retirés**, comme le dossier s’y était engagé. Un arbitrage peut les rétablir. | §4 rencontre 2, §5 |
 | Rencontre 3 : retrait cohérent, fragilité du 55 partagée | Constaté sans changement : les dix verdicts et le drapeau du 55 restent. | §4 rencontre 3, §5 |
-| `exploite` : 32 sur 73 n’est pas la plus forte part | **Rectifié** : la table portait 31 liens tenus sur 73 (42,5 %), le plus grand **nombre** des six pilotes ; en **part**, c’était la seconde, derrière le premier pilote (14 sur 27, soit 51,9 %). La relecture d’ai-01 du 29/12 (§10) n’en retient que 19 (26,0 %) : toujours le plus grand **nombre**, mais la **troisième** en **part**, derrière le premier (51,9 %) et le second (33,3 %). | §6.1 |
+| `exploite` : 32 sur 73 n’est pas la plus forte part | **Rectifié** : la table portait 31 liens tenus sur 73 (42,5 %), le plus grand **nombre** des six pilotes ; en **part**, c’était la seconde, derrière le premier pilote (14 sur 27, soit 51,9 %). La relecture d’ai-01 du 29/12 (§10) n’en retient que 19 (26,0 %) : toujours le plus grand **nombre**, mais la **troisième** en **part**, derrière le premier (51,9 %) et le second (33,3 %). Sa contre-revue du 30/12 (§11) en retient 16 (21,9 %) : même rang. | §6.1 |
 | `permet` est un verbe dirigé, non symétrique | **Rectifié** : il est sorti de la phrase sur les verbes symétriques et compté à part (5 sur 7). | §6.1 |
 
 Deux autres corrections, trouvées en remesurant la table révisée :
@@ -619,6 +624,7 @@ Deux autres corrections, trouvées en remesurant la table révisée :
 - la relecture d’ai-01 du 29/12 (§10) porte les drapeaux « lecture fragile » de 11 à 13 (les
   n° 46 et 125 s’y ajoutent) et les lignes touchées de 66 à 74 : les 84 verdicts non `garder`
   se répartissent sur 74 lignes, plusieurs sources portant deux liens modifiés.
+- la contre-revue d’ai-01 du 30/12 (§11) porte les drapeaux « lecture fragile » de 13 à 11 (les n° 74 et 82 en sortent, leur lien étant retiré) et les lignes touchées de 74 à 77 : les 87 verdicts non `garder` se répartissent sur 77 lignes.
 
 La révision ne touche ni le tableau de couche du §6.3 (un poids, pas un verdict), ni les constats
 hors verdict du §6.4.
@@ -628,15 +634,17 @@ hors verdict du §6.4.
 
 ## 10. Réponse à la contre-revue d’ai-01 (29/12/2026)
 
-ai-01 a relu ce dossier le 29/12 et a demandé trois choses. Les trois sont faites, et la table du §5 a été refaite autour d’elles : **134 lignes, 50 `garder`, 76 `retirer`, 8 `changer`**.
+ai-01 a relu ce dossier le 29/12 et a demandé trois choses. Les trois sont faites, et la table du §5 a été refaite autour d’elles : **134 lignes, 50 `garder`, 76 `retirer`, 8 `changer`** au 29/12. La contre-revue du 30/12 la porte à 47 `garder`, 79 `retirer`, 8 `changer` (§11).
 
 **1. Le n° 112.** La raison disait la raison du n° 110 en sens inverse : elle décrivait la source comme une façon de faire la cible, ce qui est la règle de `est apparenté à`, pas celle de `exploite`. Les deux nœuds ne sont pas frères : `est apparenté à` y est permis. **Verdict : `changer → est apparenté à`**, la raison écrite dans le §5.
 
-**2. La phrase « la source se sert de [la cible] pour… » pour les autres.** Les 31 liens `exploite` gardés ont été relus un par un sur les définitions du corpus, et la phrase est maintenant écrite dans la raison de chaque ligne du §5 : la fin qu’elle nomme est extraite mot pour mot de la définition de la source — un instrument la soulève, elle n’est pas reformulée. Sur les 30 liens restés sous `exploite` après le n° 112 : **19 tiennent la phrase, 10 tombent et 1 change de verbe**. La fin nommée est reprise de la définition de la source, mise à l’infinitif (la source s’énonce à la première personne) ; le reste du fragment est mot pour mot, et le levier est cité à part quand il diffère de la fin (n° 74, 122, 125).
+**2. La phrase « la source se sert de [la cible] pour… » pour les autres.** Les 31 liens `exploite` gardés ont été relus un par un sur les définitions du corpus, et la phrase est maintenant écrite dans la raison de chaque ligne du §5 : la fin qu’elle nomme est extraite mot pour mot de la définition de la source — un instrument la soulève, elle n’est pas reformulée. Sur les 30 liens restés sous `exploite` après le n° 112 : **19 tiennent la phrase, 10 tombent et 1 change de verbe**. La contre-revue du 30/12 en retire trois de ceux qui tenaient (74, 82, 122) : **16 tiennent, 13 tombent** (§11). La fin nommée est reprise de la définition de la source, mise à l’infinitif (la source s’énonce à la première personne) ; le reste du fragment est mot pour mot, et le levier est cité à part quand il diffère de la fin (n° 125 ; c’était aussi le cas des n° 74 et 122 avant leur retrait, §11).
 
-**3. Les comptes.** Les §6 et §7 sont recalculés par instrument sur la table révisée : 134 lignes, 50 `garder`, 76 `retirer`, 8 `changer` ; famille 2 : 134 → 58 liens sortants ; couche : 568 → 492. La ligne d’index et le corps de la PR portent ces chiffres.
+**3. Les comptes.** Les §6 et §7 sont recalculés par instrument sur la table révisée : 134 lignes, 50 `garder`, 76 `retirer`, 8 `changer` ; famille 2 : 134 → 58 liens sortants ; couche : 568 → 492. La ligne d’index et le corps de la PR portaient ces chiffres ; la contre-revue du 30/12 les porte à 47 / 79 / 8, famille 2 : 134 → 55, couche : 568 → 489 (§11).
 
 ### 10.1 Les 31 liens relus, avant et après
+
+La colonne *après* est celle de la table actuelle : les n° 74, 82 et 122, gardés le 29/12, sont retirés par la contre-revue du 30/12 (§11).
 
 | n° | lien (source → cible) | avant | après | la phrase, ou le motif |
 |---|---|---|---|---|
@@ -657,8 +665,8 @@ ai-01 a relu ce dossier le 29/12 et a demandé trois choses. Les trois sont fait
 | 59 | Sophisme de la motte castrale → Appât et substitution | garder | retirer | « pour faire accepter une position plus ambitieuse et controversée » et « puis vous glissez subtilement vers vos idées contestables » disent le même geste et la même fin |
 | 61 | Distanciation → Expression vague | garder | garder | la source se sert de « Expression vague » pour éviter de vous y engager pleinement |
 | 67 | Appel à la dissociation → Recadrage | garder | retirer | « pour envisager différemment ses propres idées » et « en la présentant sous un jour différent » disent le même geste et la même fin |
-| 74 | Névrose d’échec → Peur de l’échec | garder | garder | la source se sert de « Peur de l’échec » pour échouer |
-| 82 | Appel à l’illusion perceptive → Influence subconsciente | garder | garder | la source se sert de « Influence subconsciente » pour tromper les sens de quelqu'un |
+| 74 | Névrose d’échec → Peur de l’échec | garder | retirer | retiré le 30/12 : la source conduit à l’échec quand la cible fait éviter l’échec — personne ne se sert d’une peur (§11) |
+| 82 | Appel à l’illusion perceptive → Influence subconsciente | garder | retirer | retiré le 30/12 : la source trompe par des trucages, qu’elle nomme, non par une influence subconsciente (§11) |
 | 86 | Ingénierie sociale (politique) → Influence subconsciente | garder | retirer | « influencez subtilement les comportements et les décisions sociales » et « influence subtile » |
 | 92 | Charme superficiel → Flirt | garder | retirer | « pour persuader ou manipuler les autres » et « pour gagner le soutien de votre interlocuteur, en détournant son jugement » disent le même geste et la même fin |
 | 94 | Tactique du salami → Pied-dans-la-porte implicite | garder | retirer | « en faisant accepter progressivement des points mineurs qui, cumulés, mènent à votre objectif principal » et « pour ensuite faire accepter des requêtes plus importantes » disent le même geste et l… |
@@ -668,7 +676,7 @@ ai-01 a relu ce dossier le 29/12 et a demandé trois choses. Les trois sont fait
 | 113 | Harcèlement → Pression répétée | garder | garder | la source se sert de « Pression répétée » pour affaiblir psychologiquement l'autre |
 | 115 | Bouderie → Refus du débat | garder | garder | la source se sert de « Refus du débat » pour influencer l'autre personne |
 | 117 | Obstructionnisme → Mutisme actif | garder | garder | la source se sert de « Mutisme actif » pour éviter une confrontation ou comme stratégie pour gagner du temps |
-| 122 | Narcissisme en milieu de travail → Bouc émissaire | garder | garder | la source se sert de « Bouc émissaire » pour chercher constamment admiration et attention |
+| 122 | Narcissisme en milieu de travail → Bouc émissaire | garder | retirer | retiré le 30/12 : la source dénigre et exploite ses collègues, et sa définition ne dit pas qu’elle leur fait porter une faute (§11) |
 | 124 | Dynamiques de pouvoir intermédiaire → Abus de pouvoir | garder | retirer | « alternez entre flatterie envers vos supérieurs, compétition faussée avec vos pairs et autoritarisme envers vos subordonnés » |
 | 125 | Paralangage → Chronémique | garder | garder | la source se sert de « Chronémique » pour influencer votre auditoire |
 
@@ -678,11 +686,48 @@ ai-01 a relu ce dossier le 29/12 et a demandé trois choses. Les trois sont fait
 
 ### 10.3 Un lien gardé contre son avis
 
-**34** (`Synecdoque` → `Métonymie`) : la fin qu’il nomme — « afin de déformer ou mettre l'accent sur un aspect de votre discours » — est distincte de celle de la cible, exactement comme au n° 23 que la contre-lecture du 29/12 avait gardé ; l’espèce se sert du genre pour une fin qui lui est propre. Le lien **tient** ; c’est le seul écart avec la table d’ai-01.
+**34** (`Synecdoque` → `Métonymie`) : la fin qu’il nomme — « afin de déformer ou mettre l'accent sur un aspect de votre discours » — est distincte de celle de la cible, exactement comme au n° 23 que la contre-lecture du 29/12 avait gardé ; l’espèce se sert du genre pour une fin qui lui est propre. Le lien **tient** ; c’était le seul écart avec la table d’ai-01 du 29/12, et sa contre-revue du 30/12 retire son objection (§11).
 
 ### 10.4 Ce que cette relecture ne rejoue pas
 
-Le CSV lui-même : les 76 retraits et les 8 changements n’y sont pas appliqués, c’est l’objet de la PR d’application prévue par l’ordre. Les 66 retraits déjà établis par les rencontres 1 à 4 : la relecture ne les rouvre pas. Les liens hors famille 2 : ils ne sont pas dans le périmètre de ce dossier. La relecture porte sur la table du §5 et sur ce dossier, rien d’autre.
+Le CSV lui-même : les 79 retraits et les 8 changements n’y sont pas appliqués, c’est l’objet de la PR d’application prévue par l’ordre. Les 66 retraits déjà établis par les rencontres 1 à 4 : la relecture ne les rouvre pas. Les liens hors famille 2 : ils ne sont pas dans le périmètre de ce dossier. La relecture porte sur la table du §5 et sur ce dossier, rien d’autre.
+
+## 11. Réponse à la contre-revue d’ai-01 (30/12/2026)
+
+ai-01 a contre-revu la tête `ea4fb10b` de la PR : les comptes y sont tenus pour exacts ; il reste à
+changer trois verdicts, à écrire la phrase sur cinq lignes, à corriger deux points de forme que sa
+relecture reprend de la relecture NanoClaw, puis à refaire les §6 et §7, la ligne d’index et le corps
+de la PR. Tout est fait, et la table du §5 rend : **134 lignes, 47 `garder`, 79 `retirer`, 8
+`changer`**.
+
+**1. Trois `exploite` retournés (74, 82, 122).** Le modèle « la source se sert de [la cible] pour… » était rempli, mais lu à voix haute il est faux : personne ne se sert d’une peur, et la peur de l’échec fait éviter l’échec quand la névrose d’échec y conduit (74) ; la source de 82 trompe par des trucages, qu’elle nomme, et ne passe pas par une influence subconsciente ; celle de 122 dénigre et exploite ses collègues, et sa définition ne dit pas qu’elle leur fait porter une faute. Les trois sont entre frères : `est apparenté à` n’est pas permis — **`retirer`**, la raison écrite dans le §5. Les drapeaux « lecture fragile » des n° 74 et 82 sortent de la liste du §8 avec leur lien.
+
+**2. La phrase sur les cinq lignes changées vers `exploite` (54, 63, 69, 70, 97).** Elle est écrite sur chaque ligne du §5, avec un renvoi à la rencontre 4 (§4), qui la justifiait déjà : un procédé tire parti d’un biais. Les fins y sont nommées comme dans la table, mot pour mot de la définition de la source, mise à l’infinitif (au n° 97, la ligne du §5 signale la graphie de la base).
+
+**3. Les comptes.** Recalculés par le même instrument, dans la même passe, sur la table d’avant (`ea4fb10b`) et sur la table d’après — l’avant rend les comptes que la version 3 publiait :
+
+| | version 3 (29/12) | version 4 (30/12) |
+|---|---:|---:|
+| `garder` | 50 | 47 |
+| `retirer` | 76 | 79 |
+| `changer` | 8 | 8 |
+| `exploite` gardés | 19 | 16 |
+| drapeaux « lecture fragile » | 13 | 11 |
+| lignes du CSV touchées | 74 | 77 |
+| famille 2, liens sortants après application | 58 | 55 |
+| couche, liens après application | 492 | 489 |
+
+Après application, la famille compterait 21 `exploite` : 16 gardés et 5 changés vers `exploite`, tous portant la phrase (16 sur 16, 5 sur 5 — mesuré). Les huit changements de verbe ne bougent pas ; les autres verdicts ne sont pas rejoués (§11.1).
+
+**4. Forme.** Le mot doublé du §6.2 est corrigé. Le libellé du contrôle des fragments dit ce que la mesure porte (§1, §5) : sur les 245 fragments cités dans les raisons du §5, 220 sont des définitions et 24 des titres ; le dernier est la formule de la règle citée au n° 124, qui n’est pas un fragment du corpus ; et le contrôle neutralise aussi la casse — 57 définitions ne se retrouvent qu’ainsi, la citation commençant par une minuscule là où la base porte une majuscule de début de phrase.
+
+**5. Le n° 34.** Gardé contre l’avis d’ai-01 le 29/12 (§10.3), il ne fait plus écart : ai-01 retire
+son objection.
+
+### 11.1 Ce que cette révision ne rejoue pas
+
+Les autres verdicts : la contre-revue n’en demande aucun autre, et cette révision ne les a pas rejoués. Le CSV : les 79 retraits et les 8 changements n’y sont pas appliqués, c’est l’objet de la PR d’application prévue par l’ordre.
+
 ---
 
 *po-2024 — proposition, lecture seule ; aucune cellule modifiée.*
