@@ -35,7 +35,13 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		{
 			@"Logger\s*\.\s*LogFile\s*=(?!=)",
 			@"Program\s*\.\s*IsInteractive\s*=(?!=)",
+			@"AnsiConsole\s*\.\s*Console\s*=(?!=)",
 		};
+
+		private static bool IsForbidden(string file, string line) =>
+			ForbiddenAssignments.Select((pattern, index) => (pattern, index)).Any(item =>
+				!(item.index == 2 && string.Equals(Path.GetFileName(file), nameof(LoggerMarkupSafetyTests) + ".cs", StringComparison.Ordinal))
+				&& Regex.IsMatch(line, item.pattern));
 
 		[Fact]
 		public void NoTestSource_AssignsAProcessWideStatic()
@@ -55,7 +61,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 					.Select((line, i) => (File: f, No: i + 1, Line: line))
 					// a mention inside a comment documents the hazard, it does not create it
 					.Where(x => !x.Line.TrimStart().StartsWith("//", StringComparison.Ordinal))
-					.Where(x => ForbiddenAssignments.Any(p => Regex.IsMatch(x.Line, p))))
+					.Where(x => IsForbidden(x.File, x.Line)))
 				.Select(x => $"{Path.GetFileName(x.File)}:{x.No} → {x.Line.Trim()}")
 				.ToList();
 
@@ -102,6 +108,17 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				.Should().BeFalse("READING the flag is harmless");
 			Regex.IsMatch("if (Program.IsInteractive == false)", pattern)
 				.Should().BeFalse("comparing is not assigning");
+		}
+
+		[Fact]
+		public void ConsoleAssignment_IsForbiddenOutsideTheExclusiveCaptureFile()
+		{
+			const string assignment = "AnsiConsole.Console = replacement;";
+			IsForbidden("AnotherTest.cs", assignment).Should().BeTrue();
+			IsForbidden("LoggerMarkupSafetyTests.cs", assignment).Should().BeFalse();
+			IsForbidden("LoggerMarkupSafetyTests.cs", "Logger.LogFile = replacement;").Should().BeTrue();
+			IsForbidden("AnotherTest.cs", "var old = AnsiConsole.Console;").Should().BeFalse();
+			IsForbidden("AnotherTest.cs", "AnsiConsole.Console == old").Should().BeFalse();
 		}
 
 		/// <summary>
