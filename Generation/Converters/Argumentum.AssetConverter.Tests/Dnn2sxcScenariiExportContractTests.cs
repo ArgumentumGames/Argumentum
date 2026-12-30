@@ -25,9 +25,9 @@ namespace Argumentum.AssetConverter.Tests
 	/// <c>Suggestion</c>, <c>SmoothTalker</c>, <c>Drawer</c> — et la hiérarchie passe par les deux
 	/// relations du type, <c>Category</c> et <c>Subcategory</c>. Les 8 cultures sont exportées.</para>
 	/// <para><b>Ce que cette suite ne prouve pas</b> : l'acceptation par 2sxc sur le portail, ni la
-	/// correction des deux rangées du corpus dont l'étiquette contredit leur chemin — épinglées,
-	/// pas corrigées, par
-	/// <see cref="The_Label_Is_Constant_On_Every_Path_Except_The_Two_Pinned_Ones"/>.</para>
+	/// correction de la rangée du corpus dont l'étiquette contredit son chemin — épinglée,
+	/// pas corrigée, par
+	/// <see cref="The_Label_Is_Constant_On_Every_Path_Except_The_Pinned_Ones"/>.</para>
 	/// </remarks>
 	public class Dnn2sxcScenariiExportContractTests
 	{
@@ -515,12 +515,13 @@ namespace Argumentum.AssetConverter.Tests
 		}
 
 		[Fact]
-		public void The_Label_Is_Constant_On_Every_Path_Except_The_Two_Pinned_Ones()
+		public void The_Label_Is_Constant_On_Every_Path_Except_The_Pinned_Ones()
 		{
 			// MESURÉ sur le CSV, dans les 8 langues : le chemin fait la hiérarchie, l'étiquette est
-			// ce que la carte imprime — et deux rangées sur 167 les contredisent.
-			//   famille « 4 » : 30 rangées « vie professionnelle », 1 « vie personnelle »
-			//     (« La promotion ratée », chemin 4.2.7) ;
+			// ce que la carte imprime. Le 30/12 (Q-PROMOTION : décision du mainteneur, relayée par
+			// ai-01 le 29/12), la rangée 4.2.7 (« La promotion ratée ») a été alignée sur ses 30
+			// sœurs dans les 8 langues : la famille « 4 » ne porte plus qu'une étiquette.
+			// Il reste UNE rangée sur 167 qui contredit son chemin :
 			//   groupe « 7.2 » : 11 « voisins et amis », 1 « famille et enfance » (« Le muffin au
 			//     cannabis », chemin 7.2.1) — la PREMIÈRE rangée du groupe, donc le titre du nœud,
 			//     qui doublonne celui de « 7.1 ».
@@ -536,9 +537,9 @@ namespace Argumentum.AssetConverter.Tests
 			{
 				var familyRows = paths.Zip(csv.LoadColumn(family), (path, label) => (path, label));
 				PathsWhoseLabelsVary(familyRows, 1)
-					.Should().Equal(new[] { "4" }, $"{family} : une seule famille porte deux étiquettes");
+					.Should().BeEmpty($"{family} : aucune famille ne porte deux étiquettes");
 				RowsAgainstTheMajority(familyRows, 1, "4")
-					.Should().Equal(new[] { "4.2.7" }, $"{family} : une seule rangée de la famille « 4 » dit « vie personnelle »");
+					.Should().BeEmpty($"{family} : la famille « 4 » porte une seule étiquette dans les 8 langues");
 
 				var groupRows = paths.Zip(csv.LoadColumn(group), (path, label) => (path, label));
 				PathsWhoseLabelsVary(groupRows, 2)
