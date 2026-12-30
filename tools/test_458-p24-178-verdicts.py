@@ -97,6 +97,9 @@ RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 # 67 joues, 7 exemptes -- deux bancs `test_*.py` de plus depuis `128fa0a0` : celui des guillemets
 # (#2778) est joue par un workflow, celui des types de W2-70 (#2767) reste exempt ; la garde y
 # joue 38 controles (trois de plus : le plancher et le plafond de sauts de chaque bloc).
+# Mesure du 2026-12-30, sur la branche du census P23-104 (#2607) : 75 test_*.py suivis,
+# 67 joues, 8 exemptes -- le banc du census module -> vue s'ajoute, non joue en CI
+# (le jeton de ce siege n'a pas la portee `workflow`) ; la garde y joue 38 controles.
 # Aucun d'eux ne donne une raison de son absence, ni dans son en-tete ni dans une fiche : ils
 # n'ont pas ete branchees a leur livraison, et les brancher est un autre grain (ai-01,
 # relecture du 28/12). Cette garde n'invente pas la raison ; elle nomme le banc et ce qui se
@@ -125,6 +128,15 @@ EXEMPTIONS = {
         "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
     "tools/test_validate_taxonomy_annotations.py":
         "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
+    "tools/test_2607-p23-104-census-module-vue.py":
+        "banc du census module -> vue du site 2sxc servi (P23-104, #2607) : std-lib seule, "
+        "hors ligne, aucune base, aucun reseau, aucune ecriture ; il lit le releve commite "
+        "(docs/dnn/releve-2607-census-module-vue-2026-12-30/) et joue 17 controles de "
+        "l'outil tools/2607-p23-104-census-module-vue.py, plus une campagne de 20 mutants "
+        "jouee sur une COPIE EN MEMOIRE de l'outil (le fichier du depot n'est jamais "
+        "ecrit). Non joue en CI a ce jour : le cablage est un autre grain -- le jeton de ce "
+        "siege n'a pas la portee `workflow` (Q-WORKFLOW-SCOPE, 24/12) ; la commande du job "
+        "est dans la fiche docs/dnn/2607-p23-104-census-module-vue-2026-12-30.md",
 }
 
 # Les scripts appeles par un workflow -- dans un item `run:` -- dont le nom n'est pas
