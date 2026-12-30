@@ -36,7 +36,8 @@ Le **témoin de round-trip** : le CSV, relu puis réécrit sans aucune modificat
 
 - la famille « 4 » porte désormais **une seule étiquette** dans les 8 langues : les deux assertions sur la famille passent à « vide » ;
 - le groupe « 7.2 » **porte encore deux étiquettes** et la rangée `7.2.1` reste la minoritaire : elle est **épinglée**, en attendant `Q-MUFFIN` ;
-- le test est **renommé** (`…_Except_The_Pinned_Ones`, au singulier) : son nom disait « two », il n’en reste qu’une.
+- le test est **renommé** (`…_Except_The_Pinned_Ones`, au singulier) : son nom disait « two », il n’en reste qu’une ;
+- **les remarques de classe** du fichier sont alignées sur ce renommage (remarque de la contre-revue de web2, 30/12) : elles disaient « les **deux** rangées » et portaient un `<see cref>` vers l’ancien nom du test — une référence morte, que le compilateur ne signale pas ici (le projet de tests ne produit pas de fichier de documentation) ; elles disent « la rangée » et visent le nom actuel.
 
 **La suite complète est verte sur le corpus corrigé** : `dotnet test` du projet de tests — **réussis 5230, échecs 0, ignorés 6, total 5236**, code de sortie **0** (2 min 26 s). C’est le même instrument qui avait rougi avant la mise à jour du test : c’est le **fait** qui a changé, pas la mesure.
 

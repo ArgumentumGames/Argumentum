@@ -25,9 +25,9 @@ namespace Argumentum.AssetConverter.Tests
 	/// <c>Suggestion</c>, <c>SmoothTalker</c>, <c>Drawer</c> — et la hiérarchie passe par les deux
 	/// relations du type, <c>Category</c> et <c>Subcategory</c>. Les 8 cultures sont exportées.</para>
 	/// <para><b>Ce que cette suite ne prouve pas</b> : l'acceptation par 2sxc sur le portail, ni la
-	/// correction des deux rangées du corpus dont l'étiquette contredit leur chemin — épinglées,
-	/// pas corrigées, par
-	/// <see cref="The_Label_Is_Constant_On_Every_Path_Except_The_Two_Pinned_Ones"/>.</para>
+	/// correction de la rangée du corpus dont l'étiquette contredit son chemin — épinglée,
+	/// pas corrigée, par
+	/// <see cref="The_Label_Is_Constant_On_Every_Path_Except_The_Pinned_Ones"/>.</para>
 	/// </remarks>
 	public class Dnn2sxcScenariiExportContractTests
 	{
