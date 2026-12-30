@@ -120,9 +120,12 @@ du tableau est rejouée sur cette forme : mêmes verdicts — `Ran 8 tests`, `OK
 du grain, a muté le fichier de l'**outil** puis l'a restauré **par copie** (jamais
 `git checkout --`) : sha256 identique avant et après (`6675d934…`).
 
-## La tête mesurée : `454991e3`
+## La révision mesurée : `454991e3`
 
-*Mesuré* le 30/12 au soir, sur la tête `454991e3` (banc `59a53f45…`) :
+*Mesuré* le 30/12 au soir, sur la révision `454991e3` (banc `59a53f45…`). Un commit ne peut pas
+porter son propre identifiant : la tête de la PR est un ajout de **documentation** au-dessus
+d'elle, qui ne touche que cette fiche et sa rangée d'index — le banc, l'outil et le registre y
+sont ceux de la révision mesurée.
 
 - le banc : `Ran 8 tests`, `OK` (2,32 s) ;
 - `tools/test_docs-index-contract.py` : `Ran 10 tests`, `OK` ;
