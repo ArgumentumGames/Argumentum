@@ -18,7 +18,11 @@ Ce que le banc prouve :
   4. le geste : originaux + manifeste relu + journal reserve AVANT la premiere ecriture, ecriture
      en place, relecture, HTTP = disque, retour par copie ;
   5. les mutations de COMPORTEMENT jouees par ai-01 sur #2704 (une source publiee au milieu d'une
-     reponse ; lower() retire) font aussi ROUGIR le test qui les couvre (test_zz_mutants_comportement).
+     reponse ; lower() retire) font aussi ROUGIR le test qui les couvre (test_zz_mutants_comportement) ;
+  6. W2-111 : le BRUT d'abord (un litteral ecrit dans la liste AVEC son entite n'est que dans le
+     corps brut), un seul decodage (une page encodee deux fois reste un ecart), le libelle INCHANGE
+     sur la ligne du fichier (journal et sortie), le compte des temoins differes et la reserve sur la
+     ligne LOT, et la forme de chaque liste tools/*-lot-*.txt lue hors ligne.
 
 Monde synthetique : depot git (commit « avant », commit « cible », ref origin/master), arbre servi,
 dossier hors depot. Les instruments de l'outil (heure, siege, HTTP, droits, ecriture) sont remplaces
@@ -124,6 +128,36 @@ MUTATIONS_COMPORTEMENT = {
                      "return litteral in texte or litteral in rendu",
                      "return litteral in texte",
                      "test_flux_reperage_entites_html"),
+    # --- W2-111 (30/12) : sept mutations de plus, chacune rouge par le test qui la couvre.
+    "brut-ignore": ("corps brut ignore",
+                    "return litteral in texte or litteral in rendu",
+                    "return litteral in rendu",
+                    "test_flux_temoin_brut_dabord"),
+    "double-decodage": ("double decodage",
+                        "return html.unescape(texte)",
+                        "return html.unescape(html.unescape(texte))",
+                        "test_flux_page_doublement_encodee"),
+    "differe-avant-neuf-admis": ("le texte APRES admis avant la pose sur une ligne DIFFERE",
+                                  "if avant and present(autre, texte, rendu) and not e.statique:",
+                                  "if avant and present(autre, texte, rendu) and not e.statique "
+                                  "and not e.differe:",
+                                  "test_temoin_avant_neuf"),
+    "inchange-sans-libelle": ("le libelle INCHANGE retire",
+                              "    if e.statique:\n        return INCHANGE\n",
+                              "",
+                              "test_flux_journal_libelle_inchange"),
+    "lot-sans-compte": ("le compte des temoins differes retire",
+                        '"verdict": verdict, "differe": differe, "inchange": inchange',
+                        '"verdict": verdict, "inchange": inchange',
+                        "test_flux_lot_compte_les_temoins_differes"),
+    "lot-verdict-muet": ("le verdict LOT ne dit plus les temoins differes",
+                         'verdict = "OK" if not differe else "OK, %d temoin(s) differe(s)" % differe',
+                         'verdict = "OK"',
+                         "test_flux_lot_compte_les_temoins_differes"),
+    "lot-sans-reserve": ("la reserve de la derniere ligne retiree",
+                         '    return "".join(" ; " + reserve for reserve in reserves)',
+                         '    return ""',
+                         "test_flux_lot_compte_les_temoins_differes"),
 }
 
 
@@ -442,6 +476,20 @@ class MondeDiffere(MondeNonRendu):
         neuf = self.lu(servi) == self.CIBLE[chemin] and not self.cache
         texte = self.TEMOIN_APRES if neuf else self.TEMOIN_AVANT
         return 200, {}, ("<main><b %s>fiche</b></main>" % texte).encode()
+
+
+class MondeMixteDiffere(MondeDiffere):
+    """Un lot mixte : une feuille rendue (verdict OK) puis un gabarit DIFFERE (verdict TEMOIN DIFFERE)."""
+    ANCIEN = dict(MondeDiffere.ANCIEN)
+    ANCIEN["a/cartes.html"] = Monde.ANCIEN["a/cartes.html"]
+    CIBLE = dict(MondeDiffere.CIBLE)
+    CIBLE["a/cartes.html"] = Monde.CIBLE["a/cartes.html"]
+    SERVIS = Monde.SERVIS[:1] + MondeDiffere.SERVIS
+
+    def lignes(self):
+        rendu = "%s  %s  %s  %s" % ("a/cartes.html", sha(self.ANCIEN["a/cartes.html"]),
+                                    sha(self.CIBLE["a/cartes.html"]), "cartes.html")
+        return [rendu, super(MondeMixteDiffere, self).lignes()[0]]
 
 
 def monde_non_rendu(test, m, extension, nom="theme-body"):
@@ -1050,6 +1098,15 @@ class Banc(unittest.TestCase):
             w.reponse = lambda rel: (200, {}, ("<main>%s puis %s</main>" % (
                 w.TEMOIN_AVANT, w.TEMOIN_APRES)).encode())
             self.arret(w, w.argv_check(), "texte APRES deja present avant la pose")
+        # W2-111 : le meme refus sur une ligne DIFFERE. Le retour anticipe ne concerne que l'APRES de
+        # la pose ; avant elle, une page qui porte deja le texte d'apres est refusee comme les autres.
+        # C'etait le test qui manquait au banc (relecture d'ai-01 du 27/12 sur #2760, c.8129927656).
+        # Deux pages : le texte d'apres seul ; les deux textes (seule la garde temoin-avant-neuf la refuse).
+        for page in (lambda w: "<main>%s</main>" % w.TEMOIN_APRES,
+                     lambda w: "<main>%s puis %s</main>" % (w.TEMOIN_AVANT, w.TEMOIN_APRES)):
+            with MondeDiffere(self, self.m) as w:
+                w.reponse = lambda rel, page=page: (200, {}, page(w).encode())
+                self.arret(w, w.argv_check(), "texte APRES deja present avant la pose")
 
     def test_non_rendu_apres_statut(self):
         with MondeNonRendu(self, self.m) as w:
@@ -1091,6 +1148,21 @@ class Banc(unittest.TestCase):
             self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
             self.assertIn("page temoin HTTP 500 apres la pose", sortie)
             self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+        # W2-111 (P3-3 de la revue de #2760) : la meme page en erreur sur une ligne DIFFERE. Le retour
+        # anticipe ne juge que le texte ; le statut reste une garde, et elle ne jouait que sur le
+        # chemin strict. Sans elle, la pose reussirait (verdict TEMOIN DIFFERE) sur une page en erreur.
+        with MondeDiffere(self, self.m) as w:
+            servi = w.SERVIS[0][1]
+            original = w.page_en
+            def reponse(rel):
+                return (500, {}, b"template ne compile pas") if w.ecritures else original(rel)
+            w.reponse = reponse
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("page temoin HTTP 500 apres la pose", sortie)
+            self.assertNotIn("LOT OK", sortie)
+            self.assertEqual(w.lu(servi), w.ANCIEN[w.SERVIS[0][0]])
 
     def test_temoin_apres_encodage(self):
         with MondeNonRendu(self, self.m) as w:
@@ -1105,6 +1177,23 @@ class Banc(unittest.TestCase):
             self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
             self.assertIn("corps HTTP encode", sortie)
             self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+        # W2-111 (P3-3) : un corps encode apres la pose sur une ligne DIFFERE. Le corps compresse
+        # n'est pas lisible : sans la garde, l'ecart dirait « texte attendu » et non « corps encode ».
+        with MondeDiffere(self, self.m) as w:
+            servi = w.SERVIS[0][1]
+            original = w.page_en
+            def reponse(rel):
+                if w.ecritures:
+                    statut, en_tetes, corps = original(rel)
+                    return statut, {"Content-Encoding": "gzip"}, gzip.compress(corps)
+                return original(rel)
+            w.reponse = reponse
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
+            self.assertIn("corps HTTP encode", sortie)
+            self.assertNotIn("LOT OK", sortie)
+            self.assertEqual(w.lu(servi), w.ANCIEN[w.SERVIS[0][0]])
 
     def test_temoin_apres_texte(self):
         with MondeNonRendu(self, self.m) as w:
@@ -1481,7 +1570,8 @@ class Banc(unittest.TestCase):
             journal = w.journal(bacas)
             self.assertEqual([l["geste"] for l in journal], ["RESERVE", "POSE", "LOT"])
             self.assertEqual((journal[1]["verdict"], journal[1]["ecarts"]), ("TEMOIN DIFFERE", []))
-            self.assertEqual((journal[-1]["verdict"], journal[-1]["poses"]), ("OK", 1))
+            self.assertEqual((journal[-1]["verdict"], journal[-1]["poses"], journal[-1]["differe"]),
+                             ("OK, 1 temoin(s) differe(s)", 1, 1))
             code, sortie = w.lance(w.argv_temoin("cible"))
             self.assertEqual(code, 2, sortie)                 # cache non vide : juge strict, rouge
             w.cache = False                                   # recyclage : la page rend le texte d'apres
@@ -1507,18 +1597,6 @@ class Banc(unittest.TestCase):
 
     def test_flux_lot_mixte_rendu_et_differe(self):
         """Le lot de W2-110 : la feuille rendue d'abord (OK), puis le gabarit DIFFERE (TEMOIN DIFFERE)."""
-        class MondeMixteDiffere(MondeDiffere):
-            ANCIEN = dict(MondeDiffere.ANCIEN)
-            ANCIEN["a/cartes.html"] = Monde.ANCIEN["a/cartes.html"]
-            CIBLE = dict(MondeDiffere.CIBLE)
-            CIBLE["a/cartes.html"] = Monde.CIBLE["a/cartes.html"]
-            SERVIS = Monde.SERVIS[:1] + MondeDiffere.SERVIS
-
-            def lignes(self):
-                rendu = "%s  %s  %s  %s" % ("a/cartes.html", sha(self.ANCIEN["a/cartes.html"]),
-                                            sha(self.CIBLE["a/cartes.html"]), "cartes.html")
-                return [rendu, super(MondeMixteDiffere, self).lignes()[0]]
-
         with MondeMixteDiffere(self, self.m) as w:
             avant = w.photo()
             self.assertEqual(w.lance(w.argv_check())[0], 0)
@@ -1537,6 +1615,93 @@ class Banc(unittest.TestCase):
             self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
             self.assertEqual(w.lance(w.argv_retour(bacas=bacas))[0], 0)
             self.assertEqual(w.photo(), avant)
+
+    # ---- W2-111 (30/12) : la trace dit ce qu'elle n'etablit pas (P2-2 de la revue de #2760)
+    def test_flux_lot_compte_les_temoins_differes(self):
+        """La ligne LOT compte les temoins differes ; la derniere ligne de la sortie dit la reserve.
+
+        Avant W2-111, la ligne LOT (« OK », N poses) et la derniere ligne de la sortie etaient
+        identiques avec ou sans temoin differe : la reserve ne vivait que sur les lignes POSE du
+        journal et au milieu de la sortie. Qui lisait la ligne LOT ne pouvait pas savoir qu'un
+        temoin n'avait pas ete juge."""
+        with MondeMixteDiffere(self, self.m) as w:
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual(code, 0, sortie)
+            lot = w.journal(bacas)[-1]
+            self.assertEqual(lot["geste"], "LOT")
+            self.assertEqual((lot["poses"], lot["differe"], lot["inchange"], lot["verdict"]),
+                             (2, 1, 0, "OK, 1 temoin(s) differe(s)"))
+            derniere = sortie.splitlines()[-1]
+            self.assertTrue(derniere.startswith("LOT OK, 1 temoin(s) differe(s) : 2 fichier(s) poses"), derniere)
+            self.assertIn("RESERVE : temoin differe", derniere)
+            self.assertIn("temoin --attendu cible", derniere)
+            self.assertNotIn("INCHANGE", derniere)
+        # Temoin : sans temoin differe, ni compte ni reserve — la ligne reste celle d'avant W2-111.
+        with Monde(self, self.m) as w:
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual(code, 0, sortie)
+            lot = w.journal(bacas)[-1]
+            self.assertEqual((lot["poses"], lot["differe"], lot["inchange"], lot["verdict"]), (2, 0, 0, "OK"))
+            derniere = sortie.splitlines()[-1]
+            self.assertTrue(derniere.startswith("LOT OK : 2 fichier(s) poses"), derniere)
+            self.assertNotIn("RESERVE", derniere)
+
+    def test_flux_journal_libelle_inchange(self):
+        """La ligne d'un fichier INCHANGE porte son libelle, au journal et sur la sortie (W2-111).
+
+        Le mot n'apparaissait ni dans la ligne POSE du journal ni sur la ligne de pose : les deux
+        lisaient « OK », comme pour un gabarit juge par sa page. Un lecteur ne pouvait pas
+        distinguer « juge » de « page temoin inchangee »."""
+        with MondeCsInchange(self, self.m) as w:
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual(code, 0, sortie)
+            journal = w.journal(bacas)
+            self.assertEqual([(l["geste"], l["verdict"]) for l in journal[1:]],
+                             [("POSE", "INCHANGE"), ("LOT", "OK")])
+            self.assertEqual((journal[-1]["poses"], journal[-1]["differe"], journal[-1]["inchange"]),
+                             (1, 0, 1))
+            lignes = [l for l in sortie.splitlines() if l.startswith("INCHANGE 1/1 ")]
+            self.assertEqual(len(lignes), 1, sortie)
+            self.assertIn(w.SERVIS[0][1], lignes[0])
+            derniere = sortie.splitlines()[-1]
+            self.assertIn("RESERVE : temoin INCHANGE", derniere)
+            self.assertNotIn("temoin differe", derniere)
+
+    def test_flux_forme_de_chaque_liste(self):
+        """Chaque liste de pose du depot est lue par parse_liste, hors ligne (W2-111, P3-2 de #2760).
+
+        La forme seule (gardes liste-*) : ni les cibles, ni l'arbre servi, ni le reseau. Le
+        repetage sur donnees reelles n'en lisait que deux, et seulement avec --reel-servi
+        --reel-depot — un lecteur pouvait donc croire les listes illisibles sans jamais les lire."""
+        listes = sorted(n for n in os.listdir(ICI) if n.endswith(".txt") and "-lot-" in n)
+        self.assertTrue(listes, "aucune liste tools/*-lot-*.txt : l'instrument n'a rien a lire")
+        vues = {}
+        for nom in listes:
+            with self.subTest(liste=nom):
+                with open(os.path.join(ICI, nom), "rb") as f:
+                    octets = f.read().replace(b"\r\n", b"\n")
+                entrees = self.m.parse_liste(octets)          # Arret si une ligne est mal formee
+                self.assertTrue(entrees, nom)
+                vues[nom] = (len(entrees), sum(1 for e in entrees if e.differe),
+                             sum(1 for e in entrees if e.statique))
+        # Les neuf listes mesurees au 30/12 (outil de pose et suites P24-197) : toutes lues.
+        for nom in ("2438-w289-lot-40.txt", "2438-w289-lot-41.txt", "2438-w289-lot-42.txt",
+                    "2472-w289-lot-2.txt", "2472-w289-lot-3.txt", "2642-p24-197-lot-6.txt",
+                    "2642-w289-lot-2.txt", "2642-w289-lot-4.txt", "2642-w289-lot-5.txt"):
+            self.assertIn(nom, vues)
+        self.assertEqual(vues["2472-w289-lot-3.txt"], (4, 2, 1))   # deux DIFFERE, un INCHANGE
+        # Controle inverse : l'instrument VOIT une ligne mal formee (il ne passe pas en silence).
+        with open(os.path.join(ICI, "2438-w289-lot-41.txt"), "rb") as f:
+            octets = f.read().replace(b"\r\n", b"\n")
+        lignes = [l for l in octets.split(b"\n") if l.strip() and not l.strip().startswith(b"#")]
+        self.assertTrue(lignes)
+        cassee = b" ".join(lignes[0].split()[:3])                # il ne reste que trois champs
+        with self.assertRaises(self.m.Arret) as vu:
+            self.m.parse_liste(octets.replace(lignes[0], cassee, 1))
+        self.assertIn("4 attendus", vu.exception.message)
 
     def test_flux_lot_mixte_rendu_et_non_rendu(self):
         """Un lot peut melanger les deux contrats HTTP : 200 = disque pour le rendu, 404 + page temoin pour l'autre."""
@@ -1650,6 +1815,42 @@ class Banc(unittest.TestCase):
             self.assertEqual((code, len(w.ecritures)), (3, 2), sortie)
             self.assertIn("texte AVANT encore present apres la pose", sortie)
             self.assertEqual(w.lu("controls/theme-body.ascx"), w.ANCIEN["a/theme.ascx"])
+
+    # ---- W2-111 (30/12) : le brut d'abord, et un seul decodage — deux mutants qui survivaient au banc de #2728
+    def test_flux_temoin_brut_dabord(self):
+        """Un litteral ecrit dans la liste AVEC son entite n'est trouve que dans le corps BRUT.
+
+        La production sert « bo&#238;te » (mesure du 25/12) : une liste peut porter le litteral tel
+        qu'il y est ecrit. Le rendu decode dit « boîte » et ne le porte pas. Si `present` ne lisait
+        que le decode, la page conforme etait declaree en ecart et la pose refusee : le mutant
+        « brut ignore » (test_zz_mutants_comportement) doit rougir ici."""
+        with MondeNonRendu(self, self.m) as w:
+            w.TEMOIN_AVANT, w.TEMOIN_APRES = 'title="bo&#238;te ancienne"', 'title="bo&#238;te neuve"'
+            w.ecrit_liste(w.lignes())
+            page = "<main><a %s>mentions</a></main>" % w.TEMOIN_AVANT
+            self.assertIn(w.TEMOIN_AVANT, page)                             # la premise : le brut le porte…
+            self.assertNotIn(w.TEMOIN_AVANT, self.m.texte_decode(page))     # …pas le rendu decode
+            self.assertEqual(w.lance(w.argv_check())[0], 0)                 # AVANT : lu dans le brut
+            bacas = self.pose(w)                                            # APRES : lu dans le brut
+            self.assertEqual(len(w.ecritures), 1)
+            self.assertEqual(w.lu("controls/theme-body.ascx"), w.CIBLE["a/theme.ascx"])
+            self.assertEqual(w.lance(w.argv_temoin("cible"))[0], 0)
+
+    def test_flux_page_doublement_encodee(self):
+        """Une page encodee DEUX fois reste un ecart.
+
+        Source « title="Cr&amp;#233;dits anciens" » : le navigateur l'affiche « Cr&#233;dits » en toutes
+        lettres, la page est fausse. Un decodage la lit « Cr&#233;dits anciens », qui n'est pas le
+        litteral de la liste ; un second la ferait passer pour conforme. Le mutant « double
+        decodage » (test_zz_mutants_comportement) doit rougir ici."""
+        with MondeNonRendu(self, self.m) as w:
+            w.TEMOIN_AVANT, w.TEMOIN_APRES = 'title="Crédits anciens"', 'title="Crédits à jour"'
+            w.ecrit_liste(w.lignes())
+            page = "<main><a %s>mentions</a></main>" % w.TEMOIN_AVANT.replace("é", "&amp;#233;")
+            self.assertNotIn(w.TEMOIN_AVANT, page)                          # la premise : le brut ne le porte pas…
+            self.assertNotIn(w.TEMOIN_AVANT, self.m.texte_decode(page))     # …ni un seul decodage
+            w.reponse = lambda rel: (200, {}, page.encode("utf-8"))
+            self.arret(w, w.argv_check(), "texte AVANT absent")
 
     def test_flux_reperage_entete_charset_http(self):
         import email.message
