@@ -15,6 +15,7 @@ s'éprouve donc par une injection de faute dans le pas d'écriture de l'outil, f
 copie hors du dépôt (P24-154, #2724) : la garde doit s'y déclencher, nommer l'écart, sortir en
 erreur et ne rien écrire.
 """
+import contextlib
 import csv
 import io
 import pathlib
@@ -90,6 +91,24 @@ def outil_fautif():
     return fautif
 
 
+@contextlib.contextmanager
+def outil_au_banc(texte):
+    """Joue ``texte`` à la place de l'outil le temps du bloc, puis remet l'outil du banc.
+
+    La copie est écrite hors du dépôt. L'outil du banc est remis en sortant du bloc, **même si
+    le bloc lève** : sinon, un cas qui échoue laisserait le banc sur la copie fautive pour tous
+    les cas suivants, et aucun d'eux ne le verrait.
+    """
+    global OUTIL
+    with tempfile.TemporaryDirectory() as td:
+        precedent, OUTIL = OUTIL, pathlib.Path(td) / "458-derive-run-registry-fautif.py"
+        OUTIL.write_text(texte, encoding="utf-8")
+        try:
+            yield
+        finally:
+            OUTIL = precedent
+
+
 class CopieDExecution(unittest.TestCase):
 
     def refuse(self, brut, *mots):
@@ -156,23 +175,25 @@ class CopieDExecution(unittest.TestCase):
         registre ne la déclenche. Le défaut planté est dans l'écriture — la copie perd sa
         dernière colonne — et la garde doit le nommer, sortir en erreur, ne rien écrire.
 
-        La copie se joue à la place de l'outil : ``OUTIL`` est remplacé le temps du cas, puis
-        remis — même si le cas lève.
+        La copie se joue à la place de l'outil (``outil_au_banc``) : ``OUTIL`` désigne, le
+        temps du bloc, une copie écrite hors du dépôt. La remise de l'outil du banc est
+        contrôlée sur les deux sorties du bloc — qui lève, puis nominale : sans elle, le banc
+        resterait sur la copie fautive pour les cas suivants, sans qu'aucun ne le voie.
         """
-        global OUTIL
-        with tempfile.TemporaryDirectory() as td:
-            fautif = outil_fautif()  # lit l'outil du dépôt : avant le remplacement
-            precedent, OUTIL = OUTIL, pathlib.Path(td) / "458-derive-run-registry-fautif.py"
-            try:
-                OUTIL.write_text(fautif, encoding="utf-8")
-                code, err, copie = jouer(REGISTRE.read_bytes())
-            finally:
-                OUTIL = precedent
+        outil_du_banc = OUTIL
+        fautif = outil_fautif()  # lit l'outil du dépôt : avant le remplacement
+        with self.assertRaises(RuntimeError):
+            with outil_au_banc("# copie jamais jouée\n"):
+                raise RuntimeError("le cas lève")
+        self.assertIs(OUTIL, outil_du_banc, "l'outil du banc doit être remis quand le bloc lève")
+        with outil_au_banc(fautif):
+            code, err, copie = jouer(REGISTRE.read_bytes())
         self.assertNotEqual(code, 0, "la garde doit refuser l'écart")
         self.assertIn("la copie relue diffère du registre", err)
         stops = [l for l in err.splitlines() if l.startswith("STOP:")]
         self.assertEqual(len(stops), 1, stops)
         self.assertIsNone(copie, "aucune copie ne doit être écrite")
+        self.assertIs(OUTIL, outil_du_banc, "l'outil du banc doit être remis à la fin du bloc")
 
 
 if __name__ == "__main__":

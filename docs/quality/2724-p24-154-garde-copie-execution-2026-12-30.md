@@ -50,9 +50,11 @@ Le défaut est dans l'écriture, pas dans la lecture : les refus que l'outil tir
 restent justes, et c'est la relecture de la copie qui doit s'en apercevoir. Le cas joue donc la
 garde, pas le contenu du registre.
 
-**Comment la copie se joue (révisé le 30/12 au soir).** À la place de l'outil : `OUTIL` est
-remplacé le temps du cas, puis remis dans un `finally` ; `jouer()` est redevenue celle de
-`master`, octet pour octet. Une première version lui ajoutait un paramètre `outil`, et la ligne
+**Comment la copie se joue (révisé le 30/12 au soir, puis après la remarque du 30/12 à 21:23Z).**
+À la place de l'outil : un gestionnaire de contexte, `outil_au_banc`, écrit la copie fautive
+**hors du dépôt**, fait pointer `OUTIL` vers elle le temps du bloc, puis **remet l'outil du
+banc en sortant — même si le bloc lève** (`finally`). `jouer()` est redevenue celle de `master`,
+octet pour octet. Une première version lui ajoutait un paramètre `outil`, et la ligne
 de lancement de `jouer()` est aussi celle que #2819 modifie (`-X utf8`) : *mesuré* avant la
 révision, `git merge-tree --write-tree ae9d44d9 b0296ab9` répondait `CONFLICT (content)` sur
 `tools/test_458-derive-run-registry.py` — les deux PR se seraient contredites à la fusion, dans
@@ -60,6 +62,28 @@ un ordre comme dans l'autre. Piège du remplacement : `outil_fautif()` lit `OUTI
 source fautif est calculé **avant** lui. Après la révision : *mesuré*, la même commande sur
 l'arbre de la révision répond `0` (contre `1` avant), et le banc **fusionné** (révision × #2819)
 est vert — `Ran 8 tests`, `OK`.
+
+### La remise de l'outil du banc : deux mutants que rien n'éprouvait
+
+La remise de `OUTIL` n'était contrôlée par rien : un banc privé de remise reste vert. *Mesuré* —
+même lanceur, deux artefacts (le banc de la révision précédente, `b046fbd8`, et celui de
+cette-ci), trois mutants du **banc** (pas de l'outil), chacun joué sur le banc entier :
+
+| Mutant du banc | Avant (`b046fbd8`) | Après (cette révision) |
+|---|---|---|
+| la remise n'existe plus | `Ran 8 tests`, `OK` — **survit** | `Ran 8 tests`, `FAILED (failures=1)` — **meurt** |
+| la remise est hors du `finally` (chemin normal seul) | `Ran 8 tests`, `OK` — **survit** | `Ran 8 tests`, `FAILED (failures=1)` — **meurt** |
+| la remise a lieu avant que la copie ne soit jouée | `Ran 8 tests`, `FAILED (failures=1)` | `Ran 8 tests`, `FAILED (failures=1)` |
+
+Le tueur est le cas 8 dans les trois morts : `AssertionError: … is not … : l'outil du banc doit
+être remis quand le bloc lève` pour la remise absente et pour la remise hors du `finally` ;
+`AssertionError: 0 == 0 : la garde doit refuser l'écart` pour la remise avant le tour. Un
+rouge **par le fait**, pas une erreur de syntaxe : le mutant « `finally:` → `else:` » n'est pas
+un mutant (`else` sans `except` ne compile pas) — il a été remplacé par « la remise hors du
+`finally` », qui compile et qui survit.
+
+Le **nombre de cas ne change pas** : le cas 8 contrôle la remise sur les **deux sorties** du
+bloc — qui lève, puis nominale.
 
 ## Avant / après : le même instrument sur deux artefacts
 
@@ -88,8 +112,9 @@ non mesuré ici). Le remède est `-X utf8` **sur le lancement**, pas dans l'envi
 attribue cette correction à #2819 (P24-202 b), que je n'ai pas lu (rapporté, non vérifié ici). « Le
 banc est vert » est donc un énoncé **sur un siège UTF-8**.
 
-Empreintes des artefacts joués (sha256, **remesurées le 30/12 au soir sur la forme révisée**) :
-banc de `master` `0969ed63…`, banc du grain `301999eb…`, outil `6675d934…`. La rangée « grain »
+Empreintes des artefacts joués (sha256, **remesurées le 30/12 au soir sur la forme révisée, puis
+après la remarque de 21:23Z**) :
+banc de `master` `0969ed63…`, banc du grain `59a53f45…`, outil `6675d934…`. La rangée « grain »
 du tableau est rejouée sur cette forme : mêmes verdicts — `Ran 8 tests`, `OK` ; sous le mutant,
 `Ran 8 tests`, `FAILED (failures=1)`, même tueur, même assertion. Une seconde passe, dans l'arbre
 du grain, a muté le fichier de l'**outil** puis l'a restauré **par copie** (jamais
