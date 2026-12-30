@@ -842,6 +842,31 @@ jobs:
 # --- slots 0c-0f ---
 # --- slots 10-13 ---
 # --- slots 14-17 ---
+  p2581-w2-70-types-cle:
+    name: "W2-70 key fields of the three types (#2581, A01-16)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "W2-70 key fields of the three types (#2581, A01-16)"
+        # Banc de neutralisation de tools/2581-w2-70-types-cle.py (types Fallacy, Virtue et Scenario de 2sxc, #2581) : hors ligne, std-lib, aucune base ; environ 60 s a quatre processus.
+        # Le bilan est lu : un banc vide de ses controles ou de ses mutants rougit. Ce sont des planchers : en ajouter ne demande rien ici.
+        shell: bash
+        run: |
+          python -I -X utf8 tools/test_2581-w2-70-types-cle.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          [[ "$(grep '^outil sain : ' banc.log)" =~ ^outil\ sain\ :\ SELFTEST:\ ([0-9]+)/([0-9]+)\ \(exit\ 0\) ]] || { echo 'AUTO-TEST ABSENT OU ILLISIBLE'; exit 1; }
+          ok=${BASH_REMATCH[1]} controles=${BASH_REMATCH[2]}
+          [[ "$(grep '^BATTERIE : ' banc.log)" =~ ^BATTERIE\ :\ ([0-9]+)\ mutants\ joues,\ ([0-9]+)\ tues,\ 0\ non\ vus,\ 0\ casses,\ 0\ leves ]] || { echo 'BATTERIE ABSENTE OU NON SOLDEE'; exit 1; }
+          joues=${BASH_REMATCH[1]} tues=${BASH_REMATCH[2]}
+          echo "controles $ok/$controles (plancher 297) | mutants tues $tues/$joues (plancher 198)"
+          test "$ok" -eq "$controles"
+          test "$ok" -ge 297
+          test "$tues" -eq "$joues"
+          test "$tues" -ge 198
+
 # --- slots 18-1b ---
 # --- slots 1c-1f ---
 # --- slots 20-23 ---
