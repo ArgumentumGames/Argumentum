@@ -117,6 +117,12 @@ EXEMPTIONS = {
         "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
     "tools/test_validate_taxonomy_annotations.py":
         "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
+    "tools/test_2652-w2-118-visites-site.py":
+        "banc hors ligne (unittest, std-lib) de tools/2652-w2-118-visites-site.py (W2-118, #2652) : "
+        "il mesure la regle de lecture des journaux W3C sur des journaux SYNTHETIQUES -- aucun "
+        "journal reel, aucun reseau, aucun fichier servi -- et joue 28 mutants de cette regle ; "
+        "le brancher dans un workflow est le grain de la lane de coordination (web2 ne peut pas "
+        "pousser .github/workflows/**)",
 }
 
 # Les scripts appeles par un workflow -- dans un item `run:` -- dont le nom n'est pas
