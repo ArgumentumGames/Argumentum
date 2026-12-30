@@ -8,10 +8,17 @@ Le registre committé passe, et sa copie porte exactement les mêmes rangées. P
 planté à la fois dans une copie du registre : l'outil doit le nommer, sortir en erreur et ne
 rien écrire. Rien ici n'épingle l'empreinte du registre : une PR qui change un texte du site
 n'a donc pas à toucher ce fichier.
+
+Un cas de plus : la garde « la copie relue diffère du registre », elle, compare la copie que
+l'outil écrit à ce qu'il vient de lire — aucun contenu du registre ne peut la déclencher. Elle
+s'éprouve donc par une injection de faute dans le pas d'écriture de l'outil, faite dans une
+copie hors du dépôt (P24-154, #2724) : la garde doit s'y déclencher, nommer l'écart, sortir en
+erreur et ne rien écrire.
 """
 import csv
 import io
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -41,12 +48,16 @@ OFFICIEL = lire(REGISTRE.read_bytes())
 TETE = OFFICIEL[0]
 
 
-def jouer(brut):
-    """(code de sortie, sortie d'erreur, octets de la copie ou None) de l'outil sur ``brut``."""
+def jouer(brut, outil=OUTIL):
+    """(code de sortie, sortie d'erreur, octets de la copie ou None) de l'outil sur ``brut``.
+
+    ``outil`` permet de jouer une copie de l'outil (cas d'injection de faute) : le dépôt n'est
+    jamais modifié.
+    """
     with tempfile.TemporaryDirectory() as td:
         src, dst = pathlib.Path(td) / "registre.csv", pathlib.Path(td) / "copie.csv"
         src.write_bytes(brut)
-        p = subprocess.run([sys.executable, "-I", str(OUTIL), str(src), str(dst)],
+        p = subprocess.run([sys.executable, "-I", str(outil), str(src), str(dst)],
                            capture_output=True, env={"PYTHONIOENCODING": "utf-8", **__import__("os").environ})
         return p.returncode, p.stderr.decode("utf-8", "replace"), dst.read_bytes() if dst.exists() else None
 
@@ -66,6 +77,21 @@ def octets(rangees):
     t = io.StringIO(newline="")
     csv.writer(t, lineterminator="\n").writerows(rangees)
     return t.getvalue().encode("utf-8")
+
+
+def outil_fautif():
+    """Une copie de l'outil dont le pas d'écriture perd la dernière colonne de chaque rangée.
+
+    Le dépôt n'est pas touché : c'est une copie, écrite dans un dossier de travail, que le
+    cas joue. Le défaut est dans l'écriture, pas dans la lecture : les refus que l'outil tire
+    du registre restent justes, et c'est la relecture de la copie qui doit s'en apercevoir.
+    """
+    source = OUTIL.read_text(encoding="utf-8")
+    fautif, n = re.subn(r"\.writerows\(rangees\)",
+                        ".writerows([r[:-1] for r in rangees])", source)
+    if n != 1:
+        raise AssertionError("l'injection de faute n'a pas pris : le pas d'écriture a changé (%d)" % n)
+    return fautif
 
 
 class CopieDExecution(unittest.TestCase):
@@ -126,6 +152,23 @@ class CopieDExecution(unittest.TestCase):
         code, err, copie = jouer(octets(rangees))
         self.assertEqual(code, 0, err)
         self.assertEqual(lire(copie), rangees)
+
+    def test_8_une_copie_reprise_differente_du_registre_est_refusee(self):
+        """La garde « la copie relue diffère du registre », éprouvée par injection de faute.
+
+        Elle compare la copie que l'outil écrit à ce qu'il vient de lire : aucun contenu du
+        registre ne la déclenche. Le défaut planté est dans l'écriture — la copie perd sa
+        dernière colonne — et la garde doit le nommer, sortir en erreur, ne rien écrire.
+        """
+        with tempfile.TemporaryDirectory() as td:
+            outil = pathlib.Path(td) / "458-derive-run-registry-fautif.py"
+            outil.write_text(outil_fautif(), encoding="utf-8")
+            code, err, copie = jouer(REGISTRE.read_bytes(), outil=outil)
+        self.assertNotEqual(code, 0, "la garde doit refuser l'écart")
+        self.assertIn("la copie relue diffère du registre", err)
+        stops = [l for l in err.splitlines() if l.startswith("STOP:")]
+        self.assertEqual(len(stops), 1, stops)
+        self.assertIsNone(copie, "aucune copie ne doit être écrite")
 
 
 if __name__ == "__main__":

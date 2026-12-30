@@ -1,0 +1,136 @@
+# P24-154 — La garde de relecture de la copie du registre : une injection de faute l'éprouve
+
+Date : 2026-12-30 · Grain du pool #458 · Rattachement : **#2724** · Fichiers :
+`tools/test_458-derive-run-registry.py` (**modifié**), `tools/458-derive-run-registry.py` (lu,
+**non modifié**), `docs/dnn-localization/eav-content.csv` (lu, **non modifié**)
+
+**Ce que la relecture demandait.** La contre-revue de web2 sur le grain pose trois remarques.
+La première, seule, ouvre un changement ; les deux autres sont des questions de forme dont la
+réponse est « elle ne décrit plus rien ».
+
+## Remarque 1 — une garde que rien n'éprouvait
+
+La garde en cause est celle de l'outil `tools/458-derive-run-registry.py`, qui écrit la copie
+d'exécution du registre que les outils de pose lisent :
+
+```python
+    sortie = ecrire(rangees)
+    if lire(sortie) != rangees:
+        refus.append("la copie relue diffère du registre")
+```
+
+Elle compare **la copie que l'outil écrit** à **ce qu'il vient de lire**. Aucun contenu du
+registre ne peut la déclencher : elle ne dépend que du pas d'écriture. Un mutant qui la retire
+laisse le banc de `master` **vert** — mesuré le 30/12 : 7 cas, `OK`, code 0, aucun rouge. La
+défense n'était donc prouvée par rien, et une régression du pas d'écriture (une colonne perdue,
+une ligne mangée) serait passée inaperçue.
+
+web2 proposait deux suites défendables, sans trancher : **(a)** couvrir la branche par une
+injection de faute explicite dans le banc — le mutant meurt, la défense reste prouvée ;
+**(b)** reconnaître la garde comme un auto-contrôle de l'outil, la supprimer, et le dire — le
+banc perd alors un cas, qu'il faut écrire.
+
+**Choix : (a).** La garde protège le seul moment où l'outil peut se tromper sans que le registre
+le lui dise : l'écriture. La supprimer reviendrait à admettre que la copie servie peut différer
+du registre sans que personne ne le voie. Elle reste, et elle est désormais éprouvée.
+
+## Le cas neuf : une injection de faute dans le pas d'écriture
+
+`tools/test_458-derive-run-registry.py` passe de **7 à 8 cas**. Le cas neuf,
+`test_8_une_copie_reprise_differente_du_registre_est_refusee` :
+
+1. lit le source de l'outil **dans le dépôt** et y plante une faute unique dans le pas
+   d'écriture — la copie écrite perd sa dernière colonne ;
+2. écrit cette copie **dans un dossier de travail** — **aucun fichier du dépôt n'est touché** ;
+3. joue l'outil fautif sur le registre committé, et exige : un code de sortie **non nul**, le
+   message `la copie relue diffère du registre`, **exactement une** ligne `STOP:` (l'écart
+   nommé, et lui seul), et **aucune copie écrite**.
+
+Le défaut est dans l'écriture, pas dans la lecture : les refus que l'outil tire du registre
+restent justes, et c'est la relecture de la copie qui doit s'en apercevoir. Le cas joue donc la
+garde, pas le contenu du registre.
+
+## Avant / après : le même instrument sur deux artefacts
+
+Les quatre combinaisons sont jouées dans une **arbre temporaire** (le dépôt n'est jamais
+modifié) : deux bancs — celui de `origin/master`, 7 cas, et celui du grain, 8 cas — x deux
+outils, sain et mutant (garde retirée).
+
+| Banc | Outil sain | Outil mutant (garde retirée) |
+|---|---|---|
+| `master` (7 cas) | code 0, `Ran 7 tests`, `OK` | code 0, `Ran 7 tests`, `OK` — **le mutant survit** |
+| grain (8 cas) | code 0, `Ran 8 tests`, `OK` | code 1, `Ran 8 tests`, `FAILED (failures=1)` — **le mutant meurt** |
+
+Le tueur est nommé : `test_8_une_copie_reprise_differente_du_registre_est_refusee`, sur
+`AssertionError: 0 == 0 : la garde doit refuser l'écart` — un rouge **par le fait**, pas par une
+erreur de syntaxe. Les sept autres cas restent verts sous le mutant : le rouge est bien celui du
+cas neuf.
+
+Empreintes des artefacts joués (sha256) : banc de `master` `0969ed63…`, banc du grain
+`e9049e30…`, outil `6675d934…`. Une seconde passe, dans l'arbre du grain, a muté le fichier de
+l'**outil** puis l'a restauré **par copie** (jamais `git checkout --`) : sha256 identique avant
+et après (`6675d934…`).
+
+## Remarques 2 et 3 : elles ne décrivent plus rien
+
+Remesuré par moi le 30/12 sur le registre committé — `docs/dnn-localization/eav-content.csv`,
+**685 rangées**, 1 239 795 octets, **sans** marque d'ordre des octets, 15 colonnes, aucune clé en
+double — et sur la page servie.
+
+**Remarque 2 — le mot « légère ».** Cherché sous les deux écritures, casse indifférente :
+
+| Motif | Occurrences dans les huit colonnes de langue | Ailleurs dans le registre |
+|---|---:|---:|
+| `legere` (sans accent) | **0** | **0** |
+| `léger` / `légère` / `légères` (accentué) | **0** | **0** |
+| témoin : `cartes` | **181** occurrences sur 79 rangées | 0 |
+
+Le témoin prouve que l'instrument sait voir un 1. Le titre français de la carte « light » est
+« Cartes numériques web en petit format » ; la page servie `/Téléchargements` (HTTP 200) sert
+exactement ce titre. La remarque ne décrit donc plus rien.
+
+**Remarque 3 — la description de l'archive des cartes mentales.** Les huit langues de la rangée
+`field=Description` de la carte `C0CAF546…` :
+
+| Langue | Caractères | Nomme un fichier | Porte un chiffre |
+|---|---:|---|---|
+| fr | **593** | non | non |
+| en | 519 | non | non |
+| ru | 617 | non | non |
+| pt | 603 | non | non |
+| es | 631 | non | non |
+| ar | 462 | non | non |
+| fa | 536 | non | non |
+| zh | 176 | non | non |
+
+« Nomme un fichier » = une extension `.zip`, `.pdf`, `.png`, `.svg`, `.jpeg` ou `.jpg` ;
+« porte un chiffre » = un caractère `0`-`9`. La description française fait **593 caractères**,
+comme mesurée par web2 ; la page servie sert le titre « MindMap de la Taxonomie des arguments
+fallacieux », identique au titre français du registre, et une description qui ne nomme ni
+fichier ni nombre. La remarque « quatre fichiers sur cinq, le cinquième non nommé » ne décrit
+plus rien.
+
+## Ce qui n'a pas été vérifié
+
+- **La page servie n'est pas rejouée par un instrument** : le titre et les descriptions lus le
+  30/12 viennent d'une **lecture** de la page, pas d'un banc. Un banc qui serve la page et
+  compare ses chaînes au registre serait la suite naturelle ; il n'est pas écrit.
+- **Le workflow** `.github/workflows/python-tools-tests.yml` dit encore « 7 cas » dans le
+  commentaire du job `eav-derive-run-registry`. Ce fichier n'est pas le mien — aucun compte de
+  la flotte ne peut le pousser — et le commentaire est signalé au coordinateur et à web2. Le
+  job ne **compte** aucun cas : il lance le banc et lit son code de sortie ; le banc ne devient
+  pas rouge de ce commentaire.
+- **Linux** : le cas neuf écrit une copie de l'outil et la lance ; il n'a été joué que sous
+  Windows (le runner de la CI joue ce banc sous `ubuntu-latest`). Le comportement de la CI n'est
+  pas mesuré ici.
+- **La mutation de l'outil** est un retrait de garde. Un mutant qui **change** la garde (par
+  exemple une comparaison qui ne compare plus la bonne chose) n'a pas été joué : la garde
+  n'a qu'une ligne, et un cas qui la tient ne prouve pas chaque écriture possible de cette ligne.
+
+## Commandes
+
+```bash
+python -I -X utf8 tools/test_458-derive-run-registry.py   # le banc, 8 cas
+```
+
+*po-2024*
