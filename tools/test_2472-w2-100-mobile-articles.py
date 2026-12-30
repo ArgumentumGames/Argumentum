@@ -29,9 +29,9 @@ CE QUI EST ÉPINGLÉ :
   3. le meme CSS : sur ecran etroit, la colonne du bouton « Retour » prend une ligne
      entiere ;
   4. `DNNPlatform/Portals/1/Themes/Bootstrap4/Default/ProductDisplayDetail.cshtml` :
-     le bloc `flags` reste DANS le bloc `image` (l'ancre CSS suppose ce gabarit) et la
-     colonne `col-3` du bouton « Retour » reste l'ENFANT DIRECT de la chaine
-     `.purchasing > .row > .col-3` (le selecteur CSS suppose ce gabarit).
+     le bloc `flags` de la fiche a pour ANCETRE le bloc `image` (l'ancre CSS suppose ce
+     gabarit) et la colonne `col-3` du bouton « Retour » reste l'ENFANT DIRECT de la
+     chaine `.purchasing > .row > .col-3` (le selecteur CSS suppose ce gabarit).
 
 CE QUI N'EST PAS ÉPINGLÉ : le rendu servi. Une pose peut casser sans que ce test
 rouge : il faut le temoin navigateur sur `https://www.argumentum.games` apres la pose
@@ -39,10 +39,16 @@ rouge : il faut le temoin navigateur sur `https://www.argumentum.games` apres la
 
 W2-103 (#2472) : ce banc retire les commentaires AVANT de lire (CSS `/* */`,
 HTML `<!-- -->` et Razor `@* *@`) et verifie l'EMBOITEMENT des blocs par la
-STRUCTURE des `<div>` : le bloc `flags` dans le bloc `image` (par la
-profondeur), le bouton « Retour » dans la chaine `col-3` > `row` > `purchasing`
-(par l'ENFANT DIRECT, comme le selecteur CSS). Une garde qui lit le texte brut
-lit des blocs morts ; une garde qui mesure une distance lit une coincidence.
+STRUCTURE des `<div>` : le bloc `flags` dans le bloc `image`, le bouton
+« Retour » dans la chaine `col-3` > `row` > `purchasing` (par l'ENFANT DIRECT,
+comme le selecteur CSS). Une garde qui lit le texte brut lit des blocs morts ;
+une garde qui mesure une distance lit une coincidence.
+
+W2-111 (#2438) : pour `flags`, la garde demandait encore deux PROFONDEURS
+comparees. Or le selecteur `.nbs .productdetail .image` (en `position:relative`)
+ne place le ruban que si `.image` est un ANCETRE de `.flags` : un `flags` ferme
+de `image` puis repose plus bas dans un bloc voisin gardait « profondeur 7 > 5 ».
+La garde demande maintenant l'ancetre, et ce mutant est versionne ci-dessous.
 """
 import pathlib
 import re
@@ -178,25 +184,25 @@ def _premier_div_avec(divs, jetons):
 
 
 def garde_ruban_dans_le_bloc_image(root):
-    """G4 : le bloc flags est IMBRIQUE dans le bloc image (l'ancre CSS le suppose).
+    """G4 : le bloc flags a pour ANCETRE un bloc de classe `image` (l'ancre CSS le suppose).
 
-    L'ancrage se verifie par la structure, pas par la distance : le bloc
-    `flags` doit s'ouvrir a l'interieur du bloc `image` (profondeur
-    superieure). Une distance de caracteres ne dit rien de l'emboitement.
+    Le selecteur qui place le ruban s'ecrit `.nbs .productdetail .image`
+    (position:relative) : il ne s'applique au `flags` que si `.image` est un
+    de ses ancetres. L'ancrage se verifie par cette parente, ni par la
+    distance ni par la profondeur : deux blocs sans rapport ont des
+    profondeurs quelconques (W2-111, ai-01 sur #2764).
     """
     texte = _texte(root, GABARIT)
     divs = _divs_imbriques(texte)
-    image = _premier_div(divs, "image")
-    if image is None:
+    if _premier_div(divs, "image") is None:
         return False, "le gabarit ne contient plus de bloc image"
-    flags = _premier_div(divs, "flags")
+    flags = _premier_div_avec(divs, ("flags",))
     if flags is None:
         return False, "le gabarit ne contient plus de bloc flags"
-    if flags[0] <= image[0]:
-        return False, "le bloc flags precede le bloc image : l'ancrage CSS ne peut plus s'appliquer"
-    if flags[1] <= image[1]:
-        return False, "le bloc flags a quitte le bloc image : l'ancre CSS ne s'y applique plus"
-    return True, "flags imbrique dans image (profondeur %d > %d)" % (flags[1], image[1])
+    if not any("image" in classes for classes in flags[2]):
+        return False, ("le bloc flags n'a plus d'ancetre de classe `image` : "
+                       "l'ancre CSS ne s'y applique plus")
+    return True, "flags a pour ancetre un bloc de classe image"
 
 
 def garde_colonne_retour_du_gabarit(root):
@@ -259,6 +265,14 @@ MUTATIONS = {
     "garde-ruban-dans-le-bloc-image": (GABARIT, '<div class="flags">', '</div>\n                            <div class="flags">'),
     "garde-colonne-retour-du-gabarit": (GABARIT, 'class="col-3"', 'class="col-4"'),
 }
+
+# Le SECOND controle inverse de G4 (W2-111). Celui de MUTATIONS ferme `image` avant
+# `flags` : l'ancien critere de G4 (deux profondeurs comparees) le voyait deja. Ici,
+# `image` est ferme avant `flags` puis `flags` est repose deux niveaux plus bas dans un
+# bloc voisin : l'ancien critere y restait vert (« profondeur 7 > 5 »), le ruban n'a plus
+# d'ancre. MUTATIONS garde une entree par garde ; ce mutant a son test dedie.
+MUTANT_FLAGS_HORS_IMAGE = (GABARIT, '<div class="flags">',
+                           '</div>\n<div class="voisin"><div class="interieur"><div class="flags">')
 
 
 class TestW2100(unittest.TestCase):
@@ -436,6 +450,42 @@ class TestW2100(unittest.TestCase):
             ok, message = garde_colonne_retour_du_gabarit(tmp)
             self.assertFalse(ok, "une ligne .row renommee a suffi a valider le bouton : %s" % message)
 
+    def test_le_bloc_flags_a_un_ancetre_image_et_pas_seulement_une_profondeur(self):
+        """G4 doit lire l'ANCETRE, pas la profondeur (W2-111).
+
+        Le selecteur qui place le ruban s'ecrit `.nbs .productdetail .image` en
+        `position:relative` : il ne prend le `flags` que si `.image` est un de
+        ses ANCETRES. Jusqu'ici G4 comparait deux profondeurs, et un bloc pose
+        plus bas dans un bloc voisin les gardait dans le bon ordre.
+
+        Le mutant ferme `image` avant `flags`, puis repose `flags` deux niveaux
+        plus bas dans un bloc voisin (ai-01, #2764). Deux mesures : l'ancien
+        critere y est encore VERT (le mutant discrimine bien les deux gardes),
+        et la garde y est ROUGE.
+        """
+        with tempfile.TemporaryDirectory() as dossier:
+            tmp = pathlib.Path(dossier)
+            _copie_des_fichiers(tmp)
+            cible = tmp / MUTANT_FLAGS_HORS_IMAGE[0]
+            texte = cible.read_text(encoding="utf-8")
+            _, avant, apres = MUTANT_FLAGS_HORS_IMAGE
+            self.assertEqual(texte.count(avant), 2, "le gabarit porte deux blocs flags : la fiche et les produits lies")
+            cible.write_text(texte.replace(avant, apres, 1), encoding="utf-8")     # celui de la fiche
+            divs = _divs_imbriques(_texte(tmp, GABARIT))
+            image, flags = _premier_div(divs, "image"), _premier_div_avec(divs, ("flags",))
+            self.assertIsNotNone(image)
+            self.assertIsNotNone(flags)
+            # 1. L'ancien critere (position, puis profondeur) reste vert sur ce mutant.
+            self.assertGreater(flags[0], image[0])
+            self.assertGreater(flags[1], image[1],
+                               "le mutant ne discrimine plus rien : profondeur %d, image %d" % (flags[1], image[1]))
+            # 2. Et pourtant `flags` n'a plus d'ancetre image.
+            self.assertFalse(any("image" in classes for classes in flags[2]))
+            # 3. La garde le voit.
+            ok, message = garde_ruban_dans_le_bloc_image(tmp)
+            self.assertFalse(ok, "un flags plus profond que `image` mais hors de `image` a suffi : %s" % message)
+            self.assertIn("ancetre", message)
+
     def test_zz_chaque_mutation_est_couverte_par_une_garde_nommee(self):
         """Chaque mutation doit viser une garde existante, et chaque garde une mutation."""
         self.assertEqual(sorted(MUTATIONS), sorted(GARDES))
@@ -443,6 +493,11 @@ class TestW2100(unittest.TestCase):
             with self.subTest(gararde=nom):
                 self.assertIn(relatif, (ASSETS, CSS, GABARIT))
                 self.assertNotEqual(avant, apres)
+        # Le second controle inverse de G4 vise la meme garde et le meme fichier.
+        garde = GARDES["garde-ruban-dans-le-bloc-image"]
+        self.assertIs(garde, garde_ruban_dans_le_bloc_image)
+        self.assertEqual(MUTANT_FLAGS_HORS_IMAGE[0], MUTATIONS["garde-ruban-dans-le-bloc-image"][0])
+        self.assertNotEqual(MUTANT_FLAGS_HORS_IMAGE[2], MUTATIONS["garde-ruban-dans-le-bloc-image"][2])
 
 
 if __name__ == "__main__":
