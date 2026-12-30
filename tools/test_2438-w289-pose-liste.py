@@ -158,6 +158,10 @@ MUTATIONS_COMPORTEMENT = {
                          '    return "".join(" ; " + reserve for reserve in reserves)',
                          '    return ""',
                          "test_flux_lot_compte_les_temoins_differes"),
+    "reserves-lot-elif": ("la reserve INCHANGE disparait quand le lot contient aussi un DIFFERE",
+                          "    if any(e.statique for e in poses):",
+                          "    elif any(e.statique for e in poses):",
+                          "test_flux_reserves_du_lot_mixte"),
 }
 
 
@@ -490,6 +494,35 @@ class MondeMixteDiffere(MondeDiffere):
         rendu = "%s  %s  %s  %s" % ("a/cartes.html", sha(self.ANCIEN["a/cartes.html"]),
                                     sha(self.CIBLE["a/cartes.html"]), "cartes.html")
         return [rendu, super(MondeMixteDiffere, self).lignes()[0]]
+
+
+class MondeMixteDiffereInchange(MondeDiffere):
+    """Un lot qui melange un gabarit DIFFERE et un source .cs INCHANGE (W2-111).
+
+    Les deux pages temoin ne sont pas la meme : celle du gabarit garde le texte d'AVANT (le cache
+    la rend), celle du source .cs porte toujours le meme texte. Les deux reserves doivent se lire."""
+    ANCIEN = dict(MondeDiffere.ANCIEN)
+    ANCIEN["a/parts/SendMail.cs"] = MondeCsInchange.ANCIEN["a/parts/SendMail.cs"]
+    CIBLE = dict(MondeDiffere.CIBLE)
+    CIBLE["a/parts/SendMail.cs"] = MondeCsInchange.CIBLE["a/parts/SendMail.cs"]
+    SERVIS = MondeDiffere.SERVIS + MondeCsInchange.SERVIS
+    PAGE_CS = MondeCsInchange.PAGE
+    TEXTE_CS = MondeCsInchange.TEXTE
+
+    def lignes(self):
+        di, cs = self.SERVIS[0], self.SERVIS[1]
+        return ["%s  %s  %s  %s | /%s | %s | %s | DIFFERE" % (
+                    di[0], sha(self.ANCIEN[di[0]]), sha(self.CIBLE[di[0]]), di[1],
+                    self.PAGE, self.TEMOIN_AVANT, self.TEMOIN_APRES),
+                "%s  %s  %s  %s | /%s | %s | %s | INCHANGE" % (
+                    cs[0], sha(self.ANCIEN[cs[0]]), sha(self.CIBLE[cs[0]]), cs[1],
+                    self.PAGE_CS, self.TEXTE_CS, self.TEXTE_CS)]
+
+    def http(self, adresse):
+        rel = urllib.parse.unquote(adresse[len(self.m.BASE):])
+        if rel == self.PAGE_CS:
+            return 200, {}, ("<main><a %s>mentions</a></main>" % self.TEXTE_CS).encode()
+        return super(MondeMixteDiffereInchange, self).http(adresse)
 
 
 def monde_non_rendu(test, m, extension, nom="theme-body"):
@@ -1669,6 +1702,25 @@ class Banc(unittest.TestCase):
             derniere = sortie.splitlines()[-1]
             self.assertIn("RESERVE : temoin INCHANGE", derniere)
             self.assertNotIn("temoin differe", derniere)
+
+    def test_flux_reserves_du_lot_mixte(self):
+        """Un lot qui melange un DIFFERE et un INCHANGE dit LES DEUX reserves (W2-111).
+
+        `reserves_lot` lisait le lot deux fois : « si un temoin differe », puis « si un temoin
+        inchange ». Un `elif` a la place du second `if` fait disparaitre la reserve INCHANGE des
+        que le lot contient aussi un DIFFERE -- le lecteur n'apprendrait plus que la page INCHANGE
+        n'a pas bouge. Aucun test ne jouait un tel lot : le mutant survivait a toute la suite."""
+        with MondeMixteDiffereInchange(self, self.m) as w:
+            bacas = w.bacas()
+            code, sortie = w.lance(w.argv_pose(autorisation=w.autorisation(), bacas=bacas))
+            self.assertEqual(code, 0, sortie)
+            lot = w.journal(bacas)[-1]
+            self.assertEqual(lot["geste"], "LOT")
+            self.assertEqual((lot["poses"], lot["differe"], lot["inchange"], lot["verdict"]),
+                             (2, 1, 1, "OK, 1 temoin(s) differe(s)"))
+            derniere = sortie.splitlines()[-1]
+            self.assertIn("RESERVE : temoin differe", derniere)
+            self.assertIn("RESERVE : temoin INCHANGE", derniere)
 
     def test_flux_forme_de_chaque_liste(self):
         """Chaque liste de pose du depot est lue par parse_liste, hors ligne (W2-111, P3-2 de #2760).
