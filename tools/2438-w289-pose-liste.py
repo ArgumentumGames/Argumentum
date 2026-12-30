@@ -27,6 +27,8 @@ LA LISTE (UTF-8, lignes vides et commentaires # ignores) :
   prouve PAS que les octets de la page sont identiques : un changement ailleurs dans la page passe
   inapercu. Le sha256 de la liste est celui de ses octets, fins de ligne ramenees a LF : celui du
   blob git, quel que soit core.autocrlf. C'est la valeur que le feu vert nomme.
+  Au journal comme sur la sortie, la ligne d'un fichier INCHANGE porte le libelle INCHANGE (W2-111) :
+  le meme texte avant et apres ne prouve ni que le service est rendu, ni que l'appel est atteint.
   Cas DIFFERE (W2-110) : un fichier .cshtml dont la sortie est gardee en cache par NBrightBuy — la
   page temoin peut encore porter le texte d'avant apres la pose — un CINQUIEME champ, | DIFFERE, et
   un texte avant different du texte apres :
@@ -37,6 +39,22 @@ LA LISTE (UTF-8, lignes vides et commentaires # ignores) :
   un ecart, le lot est remis par copie comme pour tout gabarit. Le jugement appartient au mode
   temoin --attendu cible, qui reste strict (texte apres present, texte avant absent) et se joue
   apres le recyclage du pool ; tant que la sortie reste en cache, check et temoin signalent l'ecart.
+  La ligne LOT du journal compte les temoins differes ("differe": n ; verdict « OK, n temoin(s)
+  differe(s) ») et la derniere ligne de la sortie dit la reserve en clair (W2-111).
+
+LES IDENTIFIANTS D'UNE LISTE : les colonnes portent des sha256 (64 hexadecimaux). Dans les
+  commentaires, un identifiant est nomme par son espace de noms — « id git (SHA-1) du blob », « id
+  git du commit », « sha256 » — jamais par un prefixe seul : l'id git d'un blob et le sha256 de ses
+  octets sont deux nombres differents pour un meme fichier (W2-111, P3-1 de la revue de #2760).
+  Une liste dont un commentaire change apres une pose n'a plus l'empreinte de son manifeste :
+  `retour` la refuse (GARDE retour-manifeste-liste) ; lui donner la liste du commit de la pose
+  (git show <commit>:tools/<liste>), jamais une liste reecrite.
+
+LE JOURNAL (une ligne JSON par geste) : RESERVE, POSE (une par fichier : verdict OK, INCHANGE ou TEMOIN
+  DIFFERE — chaque ligne porte SA reserve), LOT (verdict, poses, differe, inchange), RETOUR. Un verdict
+  LOT « OK » sans reserve etablit que chaque fichier pose est relu (disque = cible) et conforme par
+  HTTP ; « OK, n temoin(s) differe(s) » etablit la meme chose et dit ce qu'il n'etablit pas : n pages
+  temoins n'ont pas ete jugees.
 
 L'AUTORISATION (JSON, en ligne ou @fichier ; ecrite depuis le commentaire du feu vert d'ai-01) :
     {"lane": "myia-web2", "par": "ai-01", "feu_vert": "<adresse du commentaire>",
@@ -66,11 +84,14 @@ source, avant et apres (un corps encode est un ecart a lui seul : compresse, un 
 serait illisible par octets) ; sa page temoin repond 200, texte avant avant la pose, texte apres
 apres. Aucun essai differe apres l'ecriture : le premier ecart declenche le retour par copie.
 Cas INCHANGE (fichier .cs) : sa page temoin repond 200 et porte le meme texte avant et apres la pose ;
-si le texte disparait ou si la page cesse de repondre 200, le lot est remis par copie.
+si le texte disparait ou si la page cesse de repondre 200, le lot est remis par copie. Sa ligne
+porte le libelle INCHANGE, au journal et sur la sortie (W2-111).
 Cas DIFFERE (fichier .cshtml) : en pose, sa page temoin doit repondre 200 et porter le texte d'avant
 OU celui d'apres (la sortie du gabarit peut rester en cache chez le module) ; verdict journal
 TEMOIN DIFFERE, aucun retour par copie. Page non 200 ou sans l'un des deux textes : ecart, retour
 par copie comme pour tout gabarit. Le mode temoin --attendu cible reste strict et juge.
+La ligne LOT du journal compte les temoins differes ("differe": n, verdict « OK, n temoin(s)
+differe(s) ») et la derniere ligne de la sortie porte la reserve en clair (W2-111).
 
 APRES LE DEBUT D'UNE ECRITURE : servi modifie, ecriture en erreur, disque different de la cible,
 HTTP non 200, adresse non rendue non 404 ou qui publie le source, page temoin en ecart -> les
@@ -126,6 +147,7 @@ REFUS_EXTENSIONS = (".config", ".asax", ".dll", ".exe")
 NON_RENDUS = (".ascx", ".cshtml", ".cs")
 INCHANGE = "INCHANGE"                      # declaration : la page temoin ne change pas (W2-97, .cs seul)
 DIFFERE = "DIFFERE"                        # declaration : sortie en cache, page temoin non jugee en pose (W2-110, .cshtml seul)
+VERDICT_DIFFERE = "TEMOIN DIFFERE"         # verdict d'une ligne POSE dont la page temoin n'a pas ete jugee
 RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 RE_OID = re.compile(r"^[0-9a-f]{40}$")
 RE_FEU_VERT = re.compile(
@@ -153,6 +175,42 @@ class Ecart(Exception):
 
 def die(message, code=2):
     raise Arret(message, code)
+
+
+def verdict_pose(e):
+    """Verdict de la ligne d'UN fichier pose, au journal et sur la sortie : OK, INCHANGE ou TEMOIN DIFFERE.
+
+    Chaque ligne porte SA reserve (W2-111) : un meme « OK » sur les trois cas laissait croire qu'une
+    page temoin qui ne bouge pas (INCHANGE) avait ete jugee comme les autres."""
+    if e.differe:
+        return VERDICT_DIFFERE
+    if e.statique:
+        return INCHANGE
+    return "OK"
+
+
+def compte_lot(poses):
+    """La ligne LOT du journal : verdict et comptes de ce que le lot n'etablit pas (W2-111).
+
+    Sans temoin differe, le verdict est « OK » et les comptes nuls. Avec n temoins differes, il lit
+    « OK, n temoin(s) differe(s) » : la ligne LOT disait « OK » avec ou sans eux, et la reserve ne
+    vivait que sur les lignes POSE (P2-2 de la revue de #2760)."""
+    differe = sum(1 for e in poses if e.differe)
+    inchange = sum(1 for e in poses if e.statique)
+    verdict = "OK" if not differe else "OK, %d temoin(s) differe(s)" % differe
+    return {"verdict": verdict, "differe": differe, "inchange": inchange}
+
+
+def reserves_lot(poses):
+    """Les reserves du lot, en clair, pour la derniere ligne de la sortie : ce que la pose n'etablit pas."""
+    reserves = []
+    if any(e.differe for e in poses):
+        reserves.append("RESERVE : temoin differe = la page temoin etait encore en cache, elle n'a PAS ete "
+                        "jugee ; la juger par temoin --attendu cible apres recyclage du pool")
+    if any(e.statique for e in poses):
+        reserves.append("RESERVE : temoin INCHANGE = la page temoin n'a pas bouge ; elle ne prouve ni que le "
+                        "service est rendu ni que l'appel est atteint")
+    return "".join(" ; " + reserve for reserve in reserves)
 
 
 # ------------------------------------------------------------------ ce que le banc remplace
@@ -611,18 +669,20 @@ def texte_decode(texte):
 
     Une page servie encode les caracteres accentues : « boite » y parait « bo&#238;te ». Comparer le
     litteral attendu au seul corps BRUT declare un ecart sur une page conforme ; apres la pose, ce
-    meme ecart fait retourner une pose CORRECTE par copie (garde temoin-apres-texte)."""
-    try:
-        return html.unescape(texte)
-    except (TypeError, ValueError):
-        return texte
+    meme ecart fait retourner une pose CORRECTE par copie (garde temoin-apres-texte).
+    Un seul decodage (W2-101, W2-111) : une page encodee DEUX fois — source « Cr&amp;#233;dits », que le
+    visiteur lit « Cr&#233;dits » en toutes lettres — n'est pas la page attendue et reste un ecart.
+    html.unescape ne leve rien sur une chaine : le `except` qui l'entourait etait une branche morte
+    (W2-111, H3)."""
+    return html.unescape(texte)
 
 
 def present(litteral, texte, rendu):
     """Le litteral est-il porte par la page : dans le corps brut, ou dans le rendu decode ?
 
     Le brut d'abord : quand il porte le litteral, le rendu ne change rien au resultat ; le decode
-    ne sert que lorsque le brut ne le porte pas."""
+    ne sert que lorsque le brut ne le porte pas. Un litteral ecrit dans la liste AVEC son entite
+    (« bo&#238;te ») n'est trouve que dans le brut : le rendu decode dit « boîte » (W2-111, H1)."""
     return litteral in texte or litteral in rendu
 
 
@@ -795,7 +855,7 @@ def pose_une(e, racine, cible, chemin_journal):
         if ecarts:                                           # GARDE non-rendu-apres
             journalise(chemin_journal, dict(ligne, verdict="RETOUR : temoin non rendu"))
             raise Ecart("%s : %s — retour par copie" % (e.servi, "; ".join(ecarts)), ecrit=True)
-        journalise(chemin_journal, dict(ligne, verdict="TEMOIN DIFFERE" if e.differe else "OK"))
+        journalise(chemin_journal, dict(ligne, verdict=verdict_pose(e)))
         return ligne
     statut, en_tetes, corps = http(adresse)
     essai = 1
@@ -1026,7 +1086,7 @@ def mode_pose(a):
             ligne = pose_une(e, racine, cibles[e.servi], chemin_journal)
             poses.append(e)
             print("%s %d/%d %s : %d -> %d o ; %s (essai %d)" % (
-                "TEMOIN DIFFERE" if e.differe else "OK",
+                verdict_pose(e),
                 i, n, e.servi, ligne["avant_o"], ligne["apres_o"], ligne["http"], ligne["http_essai"]))
     except Ecart as err:
         if err.ecrit:
@@ -1042,9 +1102,11 @@ def mode_pose(a):
         journalise(chemin_journal, {"geste": "LOT", "verdict": "ARRET", "poses": len(poses), "cause": err.message})
         print("LOT ARRETE apres %d pose(s) sur %d : %s" % (len(poses), n, err.message))
         return err.code
-    journalise(chemin_journal, {"geste": "LOT", "verdict": "OK", "poses": len(poses)})
-    print("LOT OK : %d fichier(s) poses, relus (disque = cible) et verifies par HTTP ; "
-          "sauvegardes, manifeste et journal : %s" % (len(poses), os.path.basename(bacas)))
+    compte = compte_lot(poses)
+    journalise(chemin_journal, dict({"geste": "LOT", "poses": len(poses)}, **compte))
+    print("LOT %s : %d fichier(s) poses, relus (disque = cible) et verifies par HTTP%s ; "
+          "sauvegardes, manifeste et journal : %s" % (
+              compte["verdict"], len(poses), reserves_lot(poses), os.path.basename(bacas)))
     return 0
 
 

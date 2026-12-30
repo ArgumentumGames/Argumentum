@@ -20,7 +20,11 @@ so its key alone is missing; the Scenario export (since #2771, P24-191, merged
 2026-12-29) carries 9 and the type of 2021 declares 7 of them (its nine fields: Title,
 Category, Subcategory, Original, Smooth talker, Drawer, Context, Issue, Suggestion);
 Virtue does not exist. The gesture is 9 rows in ONE transaction -- 1
-`TsDynDataTransaction`, 1 `TsDynDataContentType`, 7 `TsDynDataAttribute`:
+`TsDynDataTransaction`, 1 `TsDynDataContentType`, 7 `TsDynDataAttribute` -- AND ONE
+RENAME of an existing row (D3, the coordination's decision of 2026-12-29): the field
+`Smooth talker` of `Scenario` becomes `SmoothTalker`, the spelling the exporter writes
+(a name of an XML element cannot carry a space). That rename is the only write of the
+pose lot that is not an INSERT; the rollback lot gives the row its old name back:
 
   Fallacy    + Pk                        String, no title, order MAX(SortOrder) + 1
   Scenario   + ScenarioGuid              String, no title, order MAX(SortOrder) + 1
@@ -34,12 +38,19 @@ Description, Example, Parent) and lost three columns over the 167 scenarios; add
 those four would have opened the import plan to an incomplete export, so the EXPORT
 changed instead (P24-191). It now speaks the type's language but for one spelling: the
 exporter writes `SmoothTalker`, the type of 2021 declares `Smooth talker` (with a
-space). So `Scenario` receives `ScenarioGuid` and nothing else, and the ONE element its
-export carries and its type does not declare is PINNED in `ABSENTS_SCENARIO` -- the
-comparator displays it, so a change of the export shows as an ecart instead of following
-silently. The rename of that field (`Smooth talker` -> `SmoothTalker`) is decided
-(the coordination's decision of 2026-12-29, D3); until it is written,
-`SmoothTalker` stays the ONE element the export carries and the type does not declare.
+space). So `Scenario` receives `ScenarioGuid` and nothing else, AND its field
+`Smooth talker` is RENAMED `SmoothTalker` (D3) -- the eighth element its export carries
+and its type did not declare. After the gesture, the THREE types declare EVERY element
+of their export: the rule is strict for all of them, and the comparator says so.
+
+The rename is written like the entities' convention (588 rows of the base were modified
+in place that way: `TransModifiedId` = the transaction of the gesture). That form is
+DERIVED, not measured: no attribute of this base has ever been renamed by 2sxc itself
+(0 of 1 907 rows ever carried a `TransModifiedId`). What the rename touches is
+measured (2026-12-29, read only): ONE attribute of the application carries that name
+(id 1954, `String`, order 4, not a title, never modified), it carries NO value and NO
+relationship, its single attached metadata entity is attached by its IDENTITY and not
+by its name, and the new name is free. Nothing is lost by the rename.
 
 One choice of the plan is the lane's, not the coordination's, and is published as such in
 the dry run: the GUID StaticName of the created type (eleven of the eleven content types
@@ -64,12 +75,12 @@ untouched).
                                     lot, the document again. Outside: the document and the
                                     counters must equal the ones read before.
   comparer    --avant A --apres B   OFFLINE: the two documents differ on the fields the
-                                    plan appends and on ONE new type, Virtue; every other
-                                    type is unchanged field by field. Criterion 3 of the
-                                    issue, per export: Fallacy and Virtue declare EVERY
-                                    element of their export (strict); Scenario declares
-                                    its key, and the elements it leaves out are exactly
-                                    ABSENTS_SCENARIO (pinned, displayed).
+                                    plan appends, on ONE renamed field (a field before, a
+                                    field after: same type, same order, a new name) and on
+                                    ONE new type, Virtue; every other type is unchanged
+                                    field by field. Criterion 3 of the issue, per export:
+                                    the THREE types declare EVERY element of their export
+                                    (strict -- the rule the import plan's gate reads).
   retour-arriere --config C         what the rollback lot would delete; compiles it under
     [--dir D --avant A]             SET NOEXEC ON. With `--feu-vert REF --appliquer`, and
                                     `--dir D` REQUIRED: compiles the lot, executes it in one
@@ -78,7 +89,10 @@ untouched).
                                     report). It refuses a pose whose transaction does not
                                     carry this tool's mark (`p2581-w2-70-`), and any pose
                                     whose rows carry a value, a relationship, an entity, a
-                                    history row or metadata.
+                                    history row or metadata. It gives the renamed field its
+                                    old name back and sets its `TransModifiedId` to NULL
+                                    again -- the state measured before the gesture, and
+                                    only if the row is still the one the pose renamed.
   pose --config C --dir D --feu-vert REF --appliquer
                                     the gesture, for the operator holding the named
                                     green light: a rolled-back rehearsal first, then the
@@ -154,21 +168,26 @@ EXISTANTS = (("Fallacy", "Pk", ()),
              ("Scenario", "ScenarioGuid", ()))
 CLE_TYPE = "String"
 
-# After the pose, the elements of the scenarii export that `Scenario` does NOT declare,
-# and that the import would lose without a word. PINNED here, in the code, and not derived
-# from the export: the comparator requires to find EXACTLY this list, so a change of the
-# export (an element more, an element fewer) shows as an ecart instead of following.
-# Measured 2026-12-29 (tools/136-p23-60-counts.py, committed XML as #2771 rewrote it):
-# the export carries NINE elements -- Category, Context, Drawer, Issue, ScenarioGuid,
-# SmoothTalker, Subcategory, Suggestion, Title -- and the type of 2021 declares seven of
-# them; the key is posed by this lot, and `SmoothTalker` stays out because the type
-# declares `Smooth talker` (with a space). Until #2771 the export carried five elements
-# (Description, Example, Name, Parent, ScenarioGuid) and the type declared none of them.
-ABSENTS_SCENARIO = ("SmoothTalker",)
-# The contract of criterion 3 AFTER the pose, per type: the elements of its export the
-# type does NOT declare, and that the import would lose without a word. A type absent
-# here declares EVERY element of its export: the rule is strict (Fallacy, Virtue).
-ABSENTS_ATTENDUS = {"Scenario": ABSENTS_SCENARIO}
+# The RENAMES the gesture writes in place (D3, the coordination's decision of 2026-12-29):
+# one existing field of an existing type. The exporter writes `SmoothTalker`; the type of
+# 2021 declares `Smooth talker` (with a space), and a name of an XML element cannot carry
+# a space -- the import would lose the element without a word. Measured 2026-12-29 on the
+# served base (read only): ONE attribute of the application 60 carries that name (id 1954,
+# `String`, order 4, not a title, never modified), it carries NO value and NO
+# relationship, its single attached metadata entity is attached by its IDENTITY and not by
+# its name, and the new name is free. The row is found by its type, its name and its
+# state -- never by a pinned identity -- so the lot stays true on another base.
+# (type name, old name, new name)
+RENOMMAGES = (("Scenario", "Smooth talker", "SmoothTalker"),)
+
+# AFTER the pose, the THREE types declare EVERY element of their export: the key the lot
+# poses, the field the lot renames, and the fields the type of 2021 already declared. The
+# rule is therefore strict for all of them -- one element left out and the import loses it
+# without a word (the import plan's own gate, `export_elements_absent_from_type = []`,
+# P23-60 l. 182). The pinned list of the absents of `Scenario` (`SmoothTalker`, the only
+# spelling between the export and the type) is GONE with the rename: the rename replaces
+# it, and the comparator reads it field by field (a field before, a field after: same
+# type, same order, a new name).
 
 
 def type_element(nom):
@@ -183,6 +202,18 @@ def ajouts_de(nom):
     if trouve is None:
         return []
     return [(trouve[0], CLE_TYPE, False)] + [(n, type_element(n), False) for n in trouve[1]]
+
+
+def renommages_de(nom):
+    """The renames the gesture writes on the EXISTING type `nom`: [(old name, new name)...],
+    in the order RENOMMAGES declares them."""
+    return [(ancien, nouveau) for t, ancien, nouveau in RENOMMAGES if t.casefold() == (nom or "").casefold()]
+
+
+def _rang_existant(nom):
+    """The rank of `nom` among EXISTANTS (1-based: the number of its @n, @k, @ct and @o
+    parameters), or None. A rename names an EXISTING type or it is not a rename."""
+    return next((i for i, (n, _c, _a) in enumerate(EXISTANTS, 1) if n.casefold() == (nom or "").casefold()), None)
 
 
 # The type the pose creates, with the five elements the virtues export carries, typed as
@@ -202,7 +233,9 @@ VIRTUE = {
                ("Pk", type_element("Pk"), False)),
 }
 N_CHAMPS = sum(len(ajouts_de(nom)) for nom, _c, _a in EXISTANTS) + len(VIRTUE["Fields"])
-N_LIGNES = 1 + 1 + N_CHAMPS
+# The rows the pose writes: the transaction, the type it creates, the fields it appends --
+# and the row it RENAMES (a row that already exists: it is written, not created).
+N_LIGNES = 1 + 1 + N_CHAMPS + len(RENOMMAGES)
 
 # Every table.column the two lots and their guards name. A missing one refuses BEFORE any
 # write: a lot that would not compile must not be discovered in the middle of a transaction.
@@ -333,6 +366,14 @@ def lignes_plan(marque):
                 "Guid": None, "SysSettings": None, "TransModifiedId": None, "TransDeletedId": None}
 
     lignes = [{"table": "TsDynDataTransaction", "Timestamp": "<a l execution>", "User": marque}]
+    # The renamed rows: they EXIST (the row is written, not created); the plan says which
+    # row and what it becomes.
+    for nom, ancien, nouveau in RENOMMAGES:
+        lignes.append({"table": "TsDynDataAttribute", "AttributeId": "<identite existante>", "StaticName": nouveau,
+                       "Type": CLE_TYPE, "ContentTypeId": "<type %s>" % nom, "SortOrder": "<inchange>",
+                       "IsTitle": False, "TransCreatedId": "<transaction de creation d origine>", "Guid": None,
+                       "SysSettings": None, "TransModifiedId": "<transaction>", "TransDeletedId": None,
+                       "renommage_de": ancien})
     for nom, _cle, _autres in EXISTANTS:
         for k, (n, typ, titre) in enumerate(ajouts_de(nom)):
             lignes.append(attribut("<type %s>" % nom, n, typ,
@@ -349,15 +390,23 @@ def lignes_plan(marque):
 
 def parametres_noms():
     """Every value of the plan that LOCATES: the application, the two existing types by
-    Name, their key, the type to create. The other elements appended to a type are
-    literals in the text (see `_literal`)."""
+    Name, their key, the type to create, and the two names of each rename. The other
+    elements appended to a type are literals in the text (see `_literal`)."""
     params = {"@app": APP_ID}
     for i, (nom, cle, _autres) in enumerate(EXISTANTS, 1):
         params["@n%d" % i] = nom
         params["@k%d" % i] = cle
     params["@sv"] = VIRTUE["StaticName"]
     params["@nv"] = VIRTUE["Name"]
+    for k, (_nom, ancien, nouveau) in enumerate(RENOMMAGES, 1):
+        params["@ra%d" % k] = ancien
+        params["@rn%d" % k] = nouveau
     return params
+
+
+def noms_renommes():
+    """Every new name of the plan: the names the pose WRITES on a row it did not create."""
+    return {nouveau for _t, _a, nouveau in RENOMMAGES}
 
 
 def _literal(nom):
@@ -374,15 +423,17 @@ def _codes_throw(debut):
 
 
 def lot_pose(marque, instant=None):
-    """ONE batch: guards, 1 transaction, the fields appended to the two existing types
-    (their rows untouched), 1 type with its five fields, then EVERY row read back as
-    planned. Returns (sql, params). No value that LOCATES is a literal in the text: they
-    are parameters."""
+    """ONE batch: guards, 1 transaction, the RENAME of one existing field (the only write
+    here that is not an INSERT: guards, UPDATE, re-read), the fields appended to the two
+    existing types (their rows untouched), 1 type with its five fields, then EVERY row
+    read back as planned. Returns (sql, params). No value that LOCATES is a literal in
+    the text: they are parameters."""
     params = parametres_noms()
     params["@ts"] = instant or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
     params["@user"] = marque
     codes = _codes_throw(51201)
-    l = ["DECLARE @tx int, @ct1 int, @ct2 int, @ctv int, @o1 int, @o2 int, @n int;",
+    l = ["DECLARE @tx int, @ct1 int, @ct2 int, @ctv int, @o1 int, @o2 int, @n int%s;"
+         % "".join(", @rid%d int" % k for k in range(1, len(RENOMMAGES) + 1)),
          "IF EXISTS (SELECT 1 FROM TsDynDataContentType WHERE AppId = @app AND (StaticName = @sv OR Name = @nv)) "
          "THROW %d, 'le type a creer existe deja dans cette application : rien ecrit', 1;" % next(codes)]
     for i, (nom, cle, _autres) in enumerate(EXISTANTS, 1):
@@ -414,6 +465,7 @@ def lot_pose(marque, instant=None):
         "SET @tx = CAST(SCOPE_IDENTITY() AS int);",
         "IF @tx IS NULL THROW %d, 'identite de la transaction introuvable', 1;" % next(codes),
     ]
+    l += _lot_renommages_pose(codes)
     for i, (nom, cle, _autres) in enumerate(EXISTANTS, 1):
         for k, (nom_champ, typ, _titre) in enumerate(ajouts_de(nom)):
             valeur = "@k%d" % i if nom_champ == cle else _literal(nom_champ)
@@ -455,16 +507,60 @@ def lot_pose(marque, instant=None):
         "IF @n <> %d THROW %d, 'nombre de champs ecrits inattendu', 1;" % (N_CHAMPS, next(codes)),
         "SELECT @tx AS TransactionId, @ct1 AS Type1Id, @ct2 AS Type2Id, @ctv AS CreatedTypeId, @o1 AS Order1, "
         "@o2 AS Order2, @n AS Attributes, (SELECT COUNT(DISTINCT AttributeId) FROM TsDynDataAttribute "
-        "WHERE TransCreatedId = @tx) AS DistinctAttributeIds;",
+        "WHERE TransCreatedId = @tx) AS DistinctAttributeIds%s;"
+        % "".join(", @rid%d AS Renamed%dAttributeId" % (k, k) for k in range(1, len(RENOMMAGES) + 1)),
     ]
     return "\n".join(l), params
 
 
+def _lot_renommages_pose(codes):
+    """The rename block of the pose lot (D3), played AFTER the transaction is created: the
+    row is found by its type, its old name and its state -- never by a pinned identity;
+    ONE row is written, ONE row is read back. `codes` = the lot's allocator of THROW codes."""
+    l = []
+    for k, (nom, _ancien, _nouveau) in enumerate(RENOMMAGES, 1):
+        i = _rang_existant(nom)
+        ligne = "FROM TsDynDataAttribute WHERE ContentTypeId = @ct%d AND StaticName = @ra%d" % (i, k)
+        l += [
+            # living or deleted: two rows of that name, and nothing says which one to rename.
+            "IF (SELECT COUNT(*) %s) <> 1 THROW %d, 'le champ a renommer n est pas unique dans le type numero %d : "
+            "rien devine', 1;" % (ligne, next(codes), i),
+            "IF EXISTS (SELECT 1 %s AND Type <> N'String') THROW %d, 'le champ a renommer n est pas un String : "
+            "rien ecrit', 1;" % (ligne, next(codes)),
+            "IF EXISTS (SELECT 1 %s AND IsTitle <> 0) THROW %d, 'le champ a renommer est le titre de son type : "
+            "rien ecrit', 1;" % (ligne, next(codes)),
+            "IF EXISTS (SELECT 1 %s AND TransModifiedId IS NOT NULL) THROW %d, 'le champ a renommer a deja ete "
+            "modifie : rien ecrit', 1;" % (ligne, next(codes)),
+            "IF EXISTS (SELECT 1 %s AND TransDeletedId IS NOT NULL) THROW %d, 'le champ a renommer est supprime : "
+            "rien ecrit', 1;" % (ligne, next(codes)),
+            # living or deleted: a deleted field of the new name holds a name nothing revives.
+            "IF EXISTS (SELECT 1 FROM TsDynDataAttribute WHERE ContentTypeId = @ct%d AND StaticName = @rn%d) "
+            "THROW %d, 'le nom nouveau est deja porte par le type numero %d : rien ecrit', 1;" % (i, k, next(codes), i),
+            # The pose was measured on a field that carries nothing: a corpus is another situation.
+            "IF EXISTS (SELECT 1 FROM TsDynDataValue v JOIN TsDynDataAttribute a ON a.AttributeId = v.AttributeId "
+            "WHERE a.ContentTypeId = @ct%d AND a.StaticName = @ra%d) THROW %d, 'le champ a renommer porte une valeur "
+            ": rien ecrit', 1;" % (i, k, next(codes)),
+            "IF EXISTS (SELECT 1 FROM TsDynDataRelationship r JOIN TsDynDataAttribute a ON a.AttributeId = r.AttributeId "
+            "WHERE a.ContentTypeId = @ct%d AND a.StaticName = @ra%d) THROW %d, 'le champ a renommer porte une relation "
+            ": rien ecrit', 1;" % (i, k, next(codes)),
+            "SELECT @rid%d = AttributeId %s;" % (k, ligne),
+            # The guards looked at the row by its name; the write names it again, and its
+            # state: a row changed meanwhile is not written (0 rows), never another one.
+            "UPDATE TsDynDataAttribute SET StaticName = @rn%d, TransModifiedId = @tx WHERE AttributeId = @rid%d "
+            "AND StaticName = @ra%d AND TransModifiedId IS NULL AND TransDeletedId IS NULL;" % (k, k, k),
+            "IF @@ROWCOUNT <> 1 THROW %d, 'renommage : une ligne et une seule devait etre ecrite', 1;" % next(codes),
+            "IF NOT EXISTS (SELECT 1 FROM TsDynDataAttribute WHERE AttributeId = @rid%d AND StaticName = @rn%d "
+            "AND TransModifiedId = @tx AND TransDeletedId IS NULL) THROW %d, 'le champ renomme n est pas ecrit comme "
+            "prevu', 1;" % (k, k, next(codes)),
+        ]
+    return l
+
+
 def lot_retour_arriere():
-    """ONE batch: refuses on anything that uses or depends on the pose, then deletes the
-    seven fields it appended, the created type row, and the transaction row when nothing
-    else refers to it. The two existing types stay. The usage guards are atomic (see
-    inside)."""
+    """ONE batch: refuses on anything that uses or depends on the pose, gives the renamed
+    field its old name back, then deletes the seven fields it appended, the created type
+    row, and the transaction row when nothing else refers to it. The two existing types
+    stay. The usage guards are atomic (see inside)."""
     params = parametres_noms()
     params["@pre"] = PREFIXE
     codes = _codes_throw(52201)
@@ -542,6 +638,9 @@ def lot_retour_arriere():
         "WHERE ct.ContentTypeId = @ctv) AS uniqueidentifier));",
         "IF @n <> 0 THROW %d, 'metadata sous un champ ou sous le type de la pose : retour arriere refuse', 1;"
         % next(codes),
+    ]
+    l += _lot_renommages_retour(codes)
+    l += [
         # ATOMIC. TsDynDataValue.AttributeId and TsDynDataRelationship.AttributeId are
         # foreign keys ON DELETE CASCADE (measured 2026-12-28): a hard delete would take the
         # values and the relationships away without a word. So a row is flagged only if
@@ -575,6 +674,40 @@ def lot_retour_arriere():
     return "\n".join(l), params
 
 
+def _lot_renommages_retour(codes):
+    """The rename block of the ROLLBACK lot (D3), played before any row of the pose is
+    flagged: the row the pose renamed is found by its type, its NEW name and the pose's
+    transaction -- never by a pinned identity -- and gets its old name back, its
+    `TransModifiedId` back to NULL (the state measured before the gesture). While the row
+    carries `TransModifiedId = @tx1` the transaction is referred to: the queue of the lot
+    would not delete it. `codes` = the lot's allocator of THROW codes."""
+    l = []
+    for k, (nom, _ancien, _nouveau) in enumerate(RENOMMAGES, 1):
+        i = _rang_existant(nom)
+        ligne = "FROM TsDynDataAttribute WHERE ContentTypeId = @ct%d AND StaticName = @rn%d" % (i, k)
+        l += [
+            # A pose that did not rename (another tool, an older lot) is refused here.
+            "IF (SELECT COUNT(*) %s) <> 1 THROW %d, 'retour arriere : le champ renomme n est pas unique sous son "
+            "nouveau nom dans le type numero %d : rien devine', 1;" % (ligne, next(codes), i),
+            "IF EXISTS (SELECT 1 %s AND (TransModifiedId <> @tx1 OR TransDeletedId IS NOT NULL)) THROW %d, 'retour "
+            "arriere : le champ renomme ne vient pas de la transaction de pose ou est deja marque : rien remis', 1;"
+            % (ligne, next(codes)),
+            # The old name must be free again: a row that took it meanwhile is not merged.
+            "IF EXISTS (SELECT 1 FROM TsDynDataAttribute WHERE ContentTypeId = @ct%d AND StaticName = @ra%d) "
+            "THROW %d, 'retour arriere : l ancien nom est deja porte par le type numero %d : rien remis', 1;"
+            % (i, k, next(codes), i),
+            # The write names the row again, with its state: a row changed meanwhile is not
+            # written (0 rows), never another one.
+            "UPDATE TsDynDataAttribute SET StaticName = @ra%d, TransModifiedId = NULL WHERE ContentTypeId = @ct%d "
+            "AND StaticName = @rn%d AND TransModifiedId = @tx1 AND TransDeletedId IS NULL;" % (k, i, k),
+            "IF @@ROWCOUNT <> 1 THROW %d, 'retour arriere : le renommage n a pas ete remis', 1;" % next(codes),
+            "IF NOT EXISTS (SELECT 1 FROM TsDynDataAttribute WHERE ContentTypeId = @ct%d AND StaticName = @ra%d "
+            "AND TransModifiedId IS NULL AND TransDeletedId IS NULL) THROW %d, 'retour arriere : l ancien nom n est "
+            "pas relu comme prevu', 1;" % (i, k, next(codes)),
+        ]
+    return l
+
+
 # ------------------------------------------------------------------ inventory (read only)
 SQL_COMPTEURS = (
     "SELECT (SELECT COUNT(*) FROM TsDynDataEntity) AS entities, (SELECT COUNT(*) FROM TsDynDataValue) AS n_values, "
@@ -587,11 +720,23 @@ SQL_GRAINES = (
     "IDENT_CURRENT('TsDynDataTransaction') AS transaction_seed, CAST(DB_NAME() AS nvarchar(128)) AS db_name")
 SQL_APPLICATION = "SELECT AppId, Name, ZoneId FROM TsDynDataApp WHERE AppId = @app"
 # The rows the plan touches: the two existing types, and the type to create if it is there.
+def _colonnes_renommages():
+    """Per rename k, on every row of `cible`: how many fields of that type carry the OLD
+    name (n_ancien<k>) and the NEW one (n_nouveau<k>) -- living or deleted, like the lot's
+    own guards, which count every row."""
+    return "".join(
+        ", (SELECT COUNT(*) FROM TsDynDataAttribute a WHERE a.ContentTypeId = ct.ContentTypeId "
+        "AND a.StaticName = @ra%d) AS n_ancien%d, (SELECT COUNT(*) FROM TsDynDataAttribute a WHERE "
+        "a.ContentTypeId = ct.ContentTypeId AND a.StaticName = @rn%d) AS n_nouveau%d " % (k, k, k, k)
+        for k in range(1, len(RENOMMAGES) + 1))
+
+
 def _sql_cible():
     """The rows the plan touches: the two existing types, and the type to create if it is
     there. n_key<i> = fields of the type named as its key (the guard refuses them). The
-    plan poses the key alone (the coordination's D2 = (a)), so no other element of an
-    export is counted here any more."""
+    plan poses the key alone (the coordination's D2 = (a)) and renames one field (D3):
+    n_ancien<k> / n_nouveau<k> are read so the rename's premises are refused BEFORE any
+    write (exactly one row under the old name, none under the new one)."""
     return (
         "SELECT ct.ContentTypeId AS type_id, ct.StaticName AS static_name, ct.Name AS type_name, "
         "ct.TransCreatedId AS trans_created, ct.TransModifiedId AS trans_modified, ct.TransDeletedId AS trans_deleted, "
@@ -604,7 +749,7 @@ def _sql_cible():
         "(SELECT COUNT(*) FROM TsDynDataAttribute a WHERE a.ContentTypeId = ct.ContentTypeId AND a.StaticName = @k1 "
         "AND ct.Name = @n1) AS n_key1, "
         "(SELECT COUNT(*) FROM TsDynDataAttribute a WHERE a.ContentTypeId = ct.ContentTypeId AND a.StaticName = @k2 "
-        "AND ct.Name = @n2) AS n_key2 "
+        "AND ct.Name = @n2) AS n_key2" + _colonnes_renommages() +
         "FROM TsDynDataContentType ct "
         "WHERE ct.AppId = @app AND (ct.Name IN (@n1, @n2) OR ct.StaticName = @sv OR ct.Name = @nv) "
         "ORDER BY ct.ContentTypeId")
@@ -711,11 +856,21 @@ def _type_cree_de(lignes):
             or (r["type_name"] or "").casefold() == VIRTUE["Name"].casefold()]
 
 
+def _ligne_unique(inv, nom):
+    """The inventory row of the EXISTING type `nom`: exactly one, or nothing is guessed."""
+    lignes = [r for r in inv["cible"] if (r["type_name"] or "").casefold() == nom.casefold()]
+    if len(lignes) != 1:
+        raise SystemExit("REFUS: le type %s est present %d fois dans cette application : rien devine"
+                         % (nom, len(lignes)))
+    return lignes[0]
+
+
 def garde_avant_pose(inv):
     """Refuses before any write: the type to create already there, a name of the plan
     carried otherwise, an existing type missing or twofold or deleted or already carrying
-    a field of the plan's names, a trigger, a field type the base does not declare, a
-    missing application, a missing column."""
+    a field of the plan's names, the premises of the rename not held (the field to rename
+    not exactly once, the new name already carried), a trigger, a field type the base does
+    not declare, a missing application, a missing column."""
     if not inv["application"]:
         raise SystemExit("REFUS: l'application %d est absente de cette base" % APP_ID)
     if inv["declencheurs"]:
@@ -741,15 +896,22 @@ def garde_avant_pose(inv):
                          % "; ".join("%s / %s / id %s" % (r["static_name"], r["type_name"], r["type_id"])
                                      for r in etrangers))
     for i, (nom, cle, _autres) in enumerate(EXISTANTS, 1):
-        lignes = [r for r in inv["cible"] if (r["type_name"] or "").casefold() == nom.casefold()]
-        if len(lignes) != 1:
-            raise SystemExit("REFUS: le type %s est present %d fois dans cette application : rien devine"
-                             % (nom, len(lignes)))
-        if lignes[0]["trans_deleted"] is not None:
-            raise SystemExit("REFUS: le type %s (id %s) est supprime : rien ecrit" % (nom, lignes[0]["type_id"]))
-        if lignes[0]["n_key%d" % i]:
+        ligne = _ligne_unique(inv, nom)
+        if ligne["trans_deleted"] is not None:
+            raise SystemExit("REFUS: le type %s (id %s) est supprime : rien ecrit" % (nom, ligne["type_id"]))
+        if ligne["n_key%d" % i]:
             raise SystemExit("REFUS: le type %s porte deja %s champ(s) nomme(s) %s : rien ecrit"
-                             % (nom, lignes[0]["n_key%d" % i], cle))
+                             % (nom, ligne["n_key%d" % i], cle))
+    # The rename (D3): its premises are read BEFORE any write -- exactly ONE row of the
+    # type carries the old name (living or deleted: two rows, and nothing says which one to
+    # rename), and the new name is free.
+    for k, (nom, ancien, nouveau) in enumerate(RENOMMAGES, 1):
+        ligne = _ligne_unique(inv, nom)
+        if ligne["n_ancien%d" % k] != 1:
+            raise SystemExit("REFUS: le champ %s est porte %d fois par le type %s : rien devine, rien ecrit"
+                             % (ancien, ligne["n_ancien%d" % k], nom))
+        if ligne["n_nouveau%d" % k]:
+            raise SystemExit("REFUS: le nom nouveau %s est deja porte par le type %s : rien ecrit" % (nouveau, nom))
 
 
 def ordre_attendu(inv, nom):
@@ -854,19 +1016,19 @@ def etat_cle(texte, exps):
 def ecarts_cle(etat_avant, etat_apres, exps):
     """Criterion 3 of the issue, per export, AFTER the pose.
 
-    Every export's key must be declared by its type. Then, per type, its own contract
-    (`ABSENTS_ATTENDUS`):
-      Scenario   the plan is its key ALONE, and its type leaves elements of its export
-                 undeclared ON PURPOSE: they must be EXACTLY the pinned ones, so a change
-                 of the export shows as an ecart instead of following silently;
-      Fallacy    the type of 2021 declares the thirteen other elements of its export and
-                 the pose adds the key: every element is declared -- STRICT;
-      Virtue     the type the pose creates declares the five elements of its export --
-                 STRICT.
-    For the strict ones the rule is the import plan's own gate
-    (`export_elements_absent_from_type = []`, P23-60 l. 182): one element left out and
-    the import loses it without a word. Before the pose: the types the plan touches
-    declared none of the fields the plan appends to them."""
+    Every export's key must be declared by its type, and EVERY element of the export must be
+    declared by its type: the rule is STRICT for the THREE types (it is the import plan's
+    own gate, `export_elements_absent_from_type = []`, P23-60 l. 182: one element left out
+    and the import loses it without a word).
+
+    The rename (D3) is what makes the rule hold for `Scenario`: the exporter writes
+    `SmoothTalker`, the type of 2021 declares `Smooth talker` (with a space), and the pose
+    renames the field in place. The pinned list of the absents of `Scenario` is gone with
+    it: the rename replaces it, and it is read field by field (a field before, a field
+    after: same type, same order, a new name).
+
+    Before the pose: the types the plan touches declared none of the fields the plan
+    appends to them, and the renamed field still carried its old name."""
     problemes = []
     for nom, ex in exps.items():
         a, b = etat_avant[nom], etat_apres[nom]
@@ -887,43 +1049,44 @@ def ecarts_cle(etat_avant, etat_apres, exps):
             continue
         if not b["cle_declaree"]:
             problemes.append("ETAT CLE : le type %s ne declare pas %s apres la pose" % (ex["type"], ex["cle"]))
-        attendus = ABSENTS_ATTENDUS.get(ex["type"])
-        if attendus is not None:
-            if tuple(b["absents_du_type"]) != attendus:
-                problemes.append("ETAT CLE : apres la pose, le type %s laisse %s hors de son type : l import les "
-                                 "perdrait sans un mot ; attendu %s"
-                                 % (ex["type"], ", ".join(b["absents_du_type"]) or "(rien)", ", ".join(attendus)))
-        elif b["absents_du_type"]:
+        if b["absents_du_type"]:
             problemes.append("ETAT CLE : apres la pose, le type %s ne declare pas %s : l import le perdrait sans "
                              "un mot" % (ex["type"], ", ".join(b["absents_du_type"])))
+    # The rename: before, the OLD name and no new one; after, the NEW name and no old one.
+    for type_nom, ancien, nouveau in RENOMMAGES:
+        cible = next((n for n, ex in exps.items() if ex["type"].casefold() == type_nom.casefold()), None)
+        if cible is None:
+            problemes.append("ETAT CLE : le type %s a renommer n est le type d aucun export" % type_nom)
+            continue
+        a, b = etat_avant[cible], etat_apres[cible]
+        if not a["type_present"] or not b["type_present"]:
+            continue
+        if ancien not in a["champs"]:
+            problemes.append("ETAT CLE AVANT : le type %s ne porte pas %s avant la pose : rien a renommer"
+                             % (type_nom, ancien))
+        if nouveau in a["champs"]:
+            problemes.append("ETAT CLE AVANT : le type %s porte deja %s avant la pose : le renommage n aurait rien "
+                             "a faire" % (type_nom, nouveau))
+        if nouveau not in b["champs"]:
+            problemes.append("ETAT CLE : apres la pose, le type %s ne porte pas %s : le renommage n a pas ete ecrit"
+                             % (type_nom, nouveau))
+        if ancien in b["champs"]:
+            problemes.append("ETAT CLE : apres la pose, le type %s porte encore %s : le renommage n a pas ete ecrit"
+                             % (type_nom, ancien))
     return problemes
-
-
-def notes_cle(etat_apres, exps):
-    """What criterion 3 leaves ON PURPOSE, said with its pinned list: for every type whose
-    contract allows undeclared elements, the elements its type does not declare after the
-    pose. Displayed on every comparison, so a change of the export is read, not inferred."""
-    notes = []
-    for nom, ex in exps.items():
-        attendus = ABSENTS_ATTENDUS.get(ex["type"])
-        if attendus and etat_apres[nom]["type_present"]:
-            notes.append("ETAT CLE : le type %s laisse %s hors de son type (la cle seule est posee) : l import les "
-                         "perdrait sans un mot" % (ex["type"], ", ".join(attendus)))
-    return notes
 
 
 def comparer_documents(avant, apres, exps):
     """W2-70 (#2581). The two documents differ on the fields the plan appends to Fallacy
     and to Scenario -- appended after the last, the orders that follow, no title, no mark
-    (an Entity field as the reader prints it) -- and on ONE new type, Virtue, whose
-    fields are those of the plan and which carries no entity. Every other living type is
-    unchanged FIELD BY FIELD (name, type, order, title); its entity count and value marks
-    are content: noted, never enforced. Outside the types: identical lines, but the
-    header's living count (+1); the deleted count is compared on its own line. Then
-    criterion 3 of the issue: each export's key is declared, and the elements of an
-    export a type leaves undeclared are exactly the ones its contract pins (for
-    Fallacy and Virtue: none; for Scenario: the one the export carries and its type does
-    not declare, `SmoothTalker`)."""
+    (an Entity field as the reader prints it) -- on ONE RENAMED field of Scenario (D3: a
+    field before, a field after: same type, same order, same title, a new name) and on ONE
+    new type, Virtue, whose fields are those of the plan and which carries no entity. Every
+    other living type is unchanged FIELD BY FIELD (name, type, order, title); its entity
+    count and value marks are content: noted, never enforced. Outside the types: identical
+    lines, but the header's living count (+1); the deleted count is compared on its own
+    line. Then criterion 3 of the issue: each export's key is declared, and the THREE types
+    declare EVERY element of their export (strict)."""
     a, b = analyser(avant), analyser(apres)
     problemes, notes = [], []
     if a["probleme"] or b["probleme"]:
@@ -944,16 +1107,21 @@ def comparer_documents(avant, apres, exps):
         if (ta["nom"], ta["statique"]) != (tb["nom"], tb["statique"]):
             problemes.append("TYPE RENOMME : %s (id %s) -> %s" % (ta["nom"], i, tb["nom"]))
         if (ta["nom"] or "").casefold() in _noms_existants():
-            # The two types the plan touches: their fields of before, MARKS INCLUDED, then
-            # the fields the plan appends, each as the reader prints it; the order goes on.
+            # The two types the plan touches: their fields of before, MARKS INCLUDED, each
+            # one under its new name where the plan renames it, then the fields the plan
+            # appends, each as the reader prints it; the order goes on.
             ajouts = ajouts_de(ta["nom"])
+            noms = dict(renommages_de(ta["nom"]))
             dernier = max(c["ordre"] for c in ta["champs"]) if ta["champs"] else -1
-            voulu = [dict(c) for c in ta["champs"]] + [
+            voulu = [dict(c, nom=noms.get(c["nom"], c["nom"])) for c in ta["champs"]] + [
                 dict(c, ordre=dernier + 1 + k) for k, c in enumerate(_champs_voulus({"Fields": ajouts}))]
             if [_cle(c) for c in voulu] != [_cle(c) for c in tb["champs"]]:
-                problemes.append("CHAMPS AJOUTES : %s (id %s) doit porter ses champs d avant, marques comprises, puis %s "
-                                 "aux ordres %d a %d, sans titre ni marque"
-                                 % (ta["nom"], i, ", ".join(n for n, _t, _x in ajouts), dernier + 1,
+                problemes.append("CHAMPS AJOUTES : %s (id %s) doit porter ses champs d avant, marques comprises%s, puis "
+                                 "%s aux ordres %d a %d, sans titre ni marque"
+                                 % (ta["nom"], i,
+                                    "".join(" (%s devient %s)" % (ancien, nouveau)
+                                            for ancien, nouveau in renommages_de(ta["nom"])),
+                                    ", ".join(n for n, _t, _x in ajouts), dernier + 1,
                                     dernier + len(ajouts)))
         elif [_cle(c)[:4] for c in ta["champs"]] != [_cle(c)[:4] for c in tb["champs"]]:
             problemes.append("CHAMPS MODIFIES : %s (id %s)" % (ta["nom"], i))
@@ -976,7 +1144,6 @@ def comparer_documents(avant, apres, exps):
             problemes.append("ENTITES NOUVELLES : %s porte %s entite(s), attendu 0" % (t["statique"], t["entites"]))
     etat_avant, etat_apres = etat_cle(a, exps), etat_cle(b, exps)
     problemes += ecarts_cle(etat_avant, etat_apres, exps)
-    notes += notes_cle(etat_apres, exps)
     return {"ok": not problemes, "problemes": problemes, "notes": notes,
             "nouveaux": [(i, b["types"][i]["nom"], len(b["types"][i]["champs"])) for i in nouveaux],
             "types_avant": len(a["types"]), "types_apres": len(b["types"]),
@@ -985,6 +1152,11 @@ def comparer_documents(avant, apres, exps):
 
 def _sans_notes(c):
     return modele()._sans_notes(c)
+
+
+def _renommee(ids):
+    """The identity of each renamed row the lot reported: [] when one is missing."""
+    return [ids.get("Renamed%dAttributeId" % k) for k in range(1, len(RENOMMAGES) + 1)]
 
 
 def verdict_repetition(cmp_, texte_retour, texte_avant, texte_hors, inv_avant, inv_apres, ids_pose, ids_retour, codes):
@@ -1006,6 +1178,7 @@ def verdict_repetition(cmp_, texte_retour, texte_avant, texte_hors, inv_avant, i
           and rap["compteurs"]["identiques"] and rap["lignes_des_types_vises_identiques"]
           and list(codes) == [0, 0, 0, 0]
           and ids_pose.get("Attributes") == N_CHAMPS and ids_pose.get("DistinctAttributeIds") == N_CHAMPS
+          and all(r not in (None, 0) for r in _renommee(ids_pose))
           and ids_pose.get("CreatedTypeId") not in (None, 0, ids_pose.get("Type1Id"), ids_pose.get("Type2Id"))
           and ids_retour.get("AttributesDeleted") == N_CHAMPS and ids_retour.get("TransactionDeleted") == 1)
     rap["ok"] = ok
@@ -1034,6 +1207,7 @@ def verdict_pose(dans, hors, codes, ecarts, rangees, ordres, ids, cree):
     reported, its five fields, no entity, the pose's transaction."""
     return (dans["ok"] and hors["ok"] and list(codes) == [0, 0, 0] and not ecarts and rangees and ordres and cree
             and ids.get("Attributes") == N_CHAMPS and ids.get("DistinctAttributeIds") == N_CHAMPS
+            and all(r not in (None, 0) for r in _renommee(ids))
             and ids.get("CreatedTypeId") not in (None, 0, ids.get("Type1Id"), ids.get("Type2Id")))
 
 
@@ -1076,13 +1250,16 @@ def plan_mode(sortie_json, exps):
               % (nom, ex["type"], ex["cle"], len(ex["elements"]), ", ".join(ex["elements"])))
         print("            %d entite(s) dans l export ; type declare apres la pose : %s"
               % (ex["n_entites"], ", ".join(champs_apres(ex["type"]))))
-        attendus = ABSENTS_ATTENDUS.get(ex["type"])
-        print("            apres la pose, elements de l export laisses hors du type : %s"
-              % (", ".join(attendus) if attendus else "aucun (regle stricte)"))
-    print("\n  Apres la pose, chaque cle est declaree par son type. Fallacy et Virtue declarant tous les elements de")
-    print("  leur export (porte du plan d import : export_elements_absent_from_type = []), la regle y est stricte ;")
-    print("  Scenario ne recoit que sa cle (decision de la coordination, D2 = (a)) et laisse exactement la liste")
-    print("  epinglee ABSENTS_ATTENDUS, affichee par le comparateur ; la mesure en est donnee par `inventaire`.")
+        print("            apres la pose, elements de l export laisses hors du type : aucun (regle stricte)")
+    print("\n  Apres la pose, chaque cle est declaree par son type, et les TROIS types declarent TOUS les elements de")
+    print("  leur export (porte du plan d import : export_elements_absent_from_type = []). Pour Scenario, le champ")
+    print("  qui portait un espace est RENOMME (D3) :")
+    for type_nom, ancien, nouveau in RENOMMAGES:
+        print("    %s : %s devient %s -- la ligne existe deja, elle est ecrite (TransModifiedId = transaction de la pose)"
+              % (type_nom, ancien, nouveau))
+    print("  La forme de cette ecriture est DERIVEE (la convention des entites de la base), pas mesuree : aucun")
+    print("  attribut de cette base n a jamais ete renomme par 2sxc (0 sur 1 907). La mesure en est donnee par")
+    print("  `inventaire` (lecture seule).")
     print("\nLOT DE POSE (les valeurs qui localisent sont des parametres @x, jamais des litteraux) :")
     print(sql_pose)
     print("\nLOT DE RETOUR ARRIERE (ecrit avant la pose) :")
@@ -1092,10 +1269,12 @@ def plan_mode(sortie_json, exps):
 
 def champs_apres(type_nom):
     """The field names of a type once the pose is played: the plan's for the type it
-    creates, the type's own (not read here) plus the appended ones for an existing one.
-    Offline, `plan` prints only the appended names for an existing type."""
+    creates, the type's own (not read here) plus the appended ones for an existing one,
+    and the renamed ones under their new name. Offline, `plan` prints only the appended
+    names for an existing type."""
     if type_nom.casefold() in _noms_existants():
-        return [n for n, _t, _x in ajouts_de(type_nom)] + ["+ ses champs d avant"]
+        return ([n for n, _t, _x in ajouts_de(type_nom)] + ["+ ses champs d avant"]
+                + ["%s devient %s" % (ancien, nouveau) for ancien, nouveau in renommages_de(type_nom)])
     return [n for n, _t, _x in VIRTUE["Fields"]]
 
 
@@ -1386,7 +1565,7 @@ CHAMPS_PROPOSITION = (("Dataset", "String", False), ("Pk", "String", False), ("C
 CHAMPS_VOTE = (("Proposal", "Entity", False), ("Voter", "String", True), ("Value", "Number", False),
                ("CreatedAt", "DateTime", False))
 ID_VIRTUE, ID_FALLACY, ID_SCENARIO = 396, 376, 380
-N_GARDES_POSE, N_GARDES_RETOUR = 20, 22
+N_GARDES_POSE, N_GARDES_RETOUR = 30, 27
 FEU = "#issuecomment-8135852922"
 
 
@@ -1416,6 +1595,11 @@ def jeux_fictifs(lecteur, avec_nouveaux=True):
     ajoute(ID_SCENARIO, CHAMPS_SCENARIO, 1950)
     ajoute(394, CHAMPS_VOTE, 2143)
     if avec_nouveaux:
+        # D3: the pose RENAMES one existing field of Scenario: the after-state carries the
+        # new name -- same type, same order, same title. The row is the same row (1954).
+        for a in attrs:
+            if a["type_id"] == ID_SCENARIO and a["attribute_name"] == "Smooth talker":
+                a["attribute_name"] = "SmoothTalker"
         pid = 2200
         for tid, (nom, _cle, _autres) in zip((ID_FALLACY, ID_SCENARIO), EXISTANTS):
             depart = len(CHAMPS_FALLACY if tid == ID_FALLACY else CHAMPS_SCENARIO)
@@ -1459,10 +1643,12 @@ def _inventaire_fictif():
     """The inventory of the fictitious base BEFORE the pose, as `lire_inventaire` shapes it."""
     fallacy = {"type_id": ID_FALLACY, "static_name": "ce2041a3-622e-428c-809a-9e0cff5648a2", "type_name": "Fallacy",
                "trans_created": 683, "trans_modified": None, "trans_deleted": None, "n_attributes_all": 14,
-               "n_attributes_live": 14, "max_order": 13, "entities": 1013, "n_key1": 0, "n_key2": 0}
+               "n_attributes_live": 14, "max_order": 13, "entities": 1013, "n_key1": 0, "n_key2": 0,
+               "n_ancien1": 0, "n_nouveau1": 0}
     scenario = {"type_id": ID_SCENARIO, "static_name": "7c936cb0-e125-4597-9fcf-cf0e244da5e0", "type_name": "Scenario",
                 "trans_created": 683, "trans_modified": None, "trans_deleted": None, "n_attributes_all": 9,
-                "n_attributes_live": 9, "max_order": 8, "entities": 0, "n_key1": 0, "n_key2": 0}
+                "n_attributes_live": 9, "max_order": 8, "entities": 0, "n_key1": 0, "n_key2": 0,
+                "n_ancien1": 1, "n_nouveau1": 0}
     return {"compteurs": {"entities": 12150, "n_values": 16500, "n_dimensions": 7000, "n_relationships": 2400,
                           "n_history": 12406, "n_transactions": 991, "n_types": 395, "n_attributes": 2117},
             "graines": {"type_seed": 394, "attribute_seed": 2146, "transaction_seed": 991, "db_name": "Fixture"},
@@ -1482,6 +1668,8 @@ def _inventaire_apres():
     i["compteurs"] = dict(i["compteurs"], n_types=396, n_attributes=2117 + N_CHAMPS, n_transactions=992)
     i["graines"] = dict(i["graines"], type_seed=395, attribute_seed=2146 + N_CHAMPS, transaction_seed=992)
     i["types_vivants"] = 16
+    # The rename is written: the old name is gone, the new one is there.
+    i["cible"][1].update(n_ancien1=0, n_nouveau1=1)
     i["cible"].append(_cree_lu())
     i["homonymes"].append({"type_id": 395, "static_name": VIRTUE["StaticName"], "type_name": VIRTUE["Name"],
                            "trans_deleted": None})
@@ -1493,7 +1681,8 @@ def _cree_lu():
     entity, created by the pose's transaction (992, as `_ids` says)."""
     return {"type_id": 395, "static_name": VIRTUE["StaticName"], "type_name": VIRTUE["Name"],
             "trans_created": 992, "trans_modified": None, "trans_deleted": None, "n_attributes_all": 5,
-            "n_attributes_live": 5, "max_order": 4, "entities": 0, "n_key1": 0, "n_key2": 0}
+            "n_attributes_live": 5, "max_order": 4, "entities": 0, "n_key1": 0, "n_key2": 0,
+            "n_ancien1": 0, "n_nouveau1": 0}
 
 
 def _rowsets(inv):
@@ -1507,7 +1696,7 @@ def _rowsets(inv):
 
 def _ids():
     return ({"TransactionId": 992, "Type1Id": ID_FALLACY, "Type2Id": ID_SCENARIO, "CreatedTypeId": 395, "Order1": 14,
-             "Order2": 9, "Attributes": N_CHAMPS, "DistinctAttributeIds": N_CHAMPS},
+             "Order2": 9, "Attributes": N_CHAMPS, "DistinctAttributeIds": N_CHAMPS, "Renamed1AttributeId": 1954},
             {"Type1Id": ID_FALLACY, "Type2Id": ID_SCENARIO, "CreatedTypeId": 395, "AttributesDeleted": N_CHAMPS,
              "TransactionDeleted": 1})
 
@@ -1547,8 +1736,24 @@ MUTANTS_COMPARATEUR = (
                                          "dimensions": 1}),
      "CHAMPS AJOUTES"),
     ("le type numero 2 ne gagne pas sa cle", lambda j: _ote(j, ID_SCENARIO, "ScenarioGuid"), "CHAMPS AJOUTES"),
-    ("un champ du type numero 2 change de nom (celui qui porte un espace)",
-     lambda j: _champ(j, ID_SCENARIO, "Smooth talker").__setitem__("attribute_name", "Smooth talker!"), "CHAMPS AJOUTES"),
+    # D3: the rename is read field by field -- a field before, a field after: same type, same
+    # order, same title, a new name.
+    ("le renommage du type numero 2 n est pas ecrit (l ancien nom reste)",
+     lambda j: _champ(j, ID_SCENARIO, "SmoothTalker").__setitem__("attribute_name", "Smooth talker"), "CHAMPS AJOUTES"),
+    ("le champ renomme du type numero 2 prend un nom tiers",
+     lambda j: _champ(j, ID_SCENARIO, "SmoothTalker").__setitem__("attribute_name", "SmoothTalker!"), "CHAMPS AJOUTES"),
+    ("le champ renomme du type numero 2 change de type",
+     lambda j: _champ(j, ID_SCENARIO, "SmoothTalker").__setitem__("attribute_type", "Number"), "CHAMPS AJOUTES"),
+    ("le champ renomme du type numero 2 change d ordre",
+     lambda j: _champ(j, ID_SCENARIO, "SmoothTalker").__setitem__("sort_order", 3), "CHAMPS AJOUTES"),
+    ("le champ renomme du type numero 2 devient le titre",
+     lambda j: _champ(j, ID_SCENARIO, "SmoothTalker").__setitem__("is_title", True), "CHAMPS AJOUTES"),
+    ("le champ renomme du type numero 2 disparait",
+     lambda j: _ote(j, ID_SCENARIO, "SmoothTalker"), "CHAMPS AJOUTES"),
+    ("le nom nouveau est porte par un champ NOUVEAU, l ancien restant (un ajout, et non un renommage)",
+     lambda j: j["attributes"].append({"attribute_id": 2303, "attribute_name": "SmoothTalker", "attribute_type": "String",
+                                       "sort_order": 3, "is_title": False, "type_id": ID_SCENARIO, "deleted_id": None}),
+     "CHAMPS AJOUTES"),
     ("la cle du type numero 2 devient le titre",
      lambda j: _champ(j, ID_SCENARIO, "ScenarioGuid").__setitem__("is_title", True), "CHAMPS AJOUTES"),
     ("la cle du type numero 2 est un nombre",
@@ -1557,9 +1762,9 @@ MUTANTS_COMPARATEUR = (
      lambda j: j["translations"].append({"type_id": ID_SCENARIO, "attribute_name": "ScenarioGuid", "translated_values": 1,
                                          "dimensions": 1}),
      "CHAMPS AJOUTES"),
-    ("le type numero 2 declare un element de son export que le plan ne pose pas",
-     lambda j: j["attributes"].append({"attribute_id": 2303, "attribute_name": "SmoothTalker", "attribute_type": "String",
-                                       "sort_order": 10, "is_title": False, "type_id": ID_SCENARIO, "deleted_id": None}),
+    ("le champ renomme du type numero 2 porte une marque de traduction",
+     lambda j: j["translations"].append({"type_id": ID_SCENARIO, "attribute_name": "SmoothTalker", "translated_values": 1,
+                                         "dimensions": 1}),
      "CHAMPS AJOUTES"),
     ("le type numero 2 gagne un champ de trop",
      lambda j: j["attributes"].append({"attribute_id": 2302, "attribute_name": "Also", "attribute_type": "String",
@@ -1787,9 +1992,18 @@ def selftest():
 
     # ---- the plan
     lignes = lignes_plan(marque)
-    ajoutees = [l for l in lignes if l["table"] == "TsDynDataAttribute" and l["ContentTypeId"] != "<type Virtue>"]
+    ajoutees = [l for l in lignes if l["table"] == "TsDynDataAttribute" and l["ContentTypeId"] != "<type Virtue>"
+                and "renommage_de" not in l]
+    renommee = [l for l in lignes if "renommage_de" in l]
     type_ligne = next(l for l in lignes if l["table"] == "TsDynDataContentType")
-    b.check("plan : 9 lignes = 1 transaction + 1 type + 7 champs", len(lignes) == N_LIGNES == 9 and N_CHAMPS == 7)
+    b.check("plan : 10 lignes = 1 transaction + 1 type + 7 champs + 1 champ renomme",
+            len(lignes) == N_LIGNES == 10 and N_CHAMPS == 7)
+    b.check("plan : la ligne renommee est une ligne qui EXISTE deja -- le plan la dit, il ne la cree pas",
+            len(renommee) == 1 and renommee[0]["renommage_de"] == "Smooth talker"
+            and renommee[0]["StaticName"] == "SmoothTalker" and renommee[0]["ContentTypeId"] == "<type Scenario>"
+            and renommee[0]["TransModifiedId"] == "<transaction>"
+            and renommee[0]["TransCreatedId"] != "<transaction>"
+            and renommee[0]["AttributeId"] == "<identite existante>")
     b.check("plan : le type cree a exactement un titre, et c est Name",
             [n for n, _t, ti in VIRTUE["Fields"] if ti] == ["Name"])
     b.check("plan : noms de champs uniques par type",
@@ -1800,13 +2014,15 @@ def selftest():
                  | {ty for _n, _c, _a in EXISTANTS for _n2, ty, _x in ajouts_de(_n)}) - set(m.TYPES_DECLARES)
             and ajouts_de("Intruder") == [])
     b.check("plan : a Scenario comme a Fallacy, la cle SEULE : le plan ne pose que des cles (decision de la "
-            "coordination, D2 = (a)) ; l element que l export de Scenario porte et que son type ne declare pas "
-            "est epingle dans ABSENTS_SCENARIO",
+            "coordination, D2 = (a)) ; l element que l export de Scenario porte et que son type ne declare pas est "
+            "RENOMME (D3) -- il n est plus epingle, il est ecrit",
             [n for n, _t, _x in ajouts_de("Scenario")] == ["ScenarioGuid"]
             and [ty for _n, ty, _x in ajouts_de("Scenario")] == ["String"]
             and ajouts_de("Fallacy") == [("Pk", "String", False)]
-            and ABSENTS_SCENARIO == ("SmoothTalker",)
-            and ABSENTS_ATTENDUS == {"Scenario": ABSENTS_SCENARIO})
+            and RENOMMAGES == (("Scenario", "Smooth talker", "SmoothTalker"),)
+            and renommages_de("Scenario") == [("Smooth talker", "SmoothTalker")]
+            and renommages_de("Fallacy") == []
+            and renommages_de("Virtue") == [])
     b.check("plan : chaque cle porte le type String et n est pas titre ; aucune ligne ajoutee a un type existant n est titre",
             all(ajouts_de(nom)[0] == (cle, "String", False) for nom, cle, _a in EXISTANTS)
             and not any(t for _n, _c, _a in EXISTANTS for _n2, _t2, t in ajouts_de(_n))
@@ -1828,16 +2044,22 @@ def selftest():
             == [0, 1, 2, 3, 4]
             and [l["SortOrder"] for l in ajoutees] == ["<premier ordre libre>", "<premier ordre libre>"])
     declares_apres = {"Fallacy": {n for n, _t, _x in CHAMPS_FALLACY} | {n for n, _t, _x in ajouts_de("Fallacy")},
-                      "Scenario": {n for n, _t, _x in CHAMPS_SCENARIO} | {n for n, _t, _x in ajouts_de("Scenario")},
                       "Virtue": {n for n, _t, _x in VIRTUE["Fields"]}}
-    b.check("plan : chaque cle est celle que son export porte ; apres la pose, Fallacy et Virtue declarent TOUS les "
-            "elements de leur export (regle stricte) et Scenario laisse exactement l epingle",
+    # Scenario after the pose: its fields of before, the renamed one under its NEW name,
+    # then its key.
+    declares_apres["Scenario"] = (({n for n, _t, _x in CHAMPS_SCENARIO}
+                                   - {ancien for ancien, _n in renommages_de("Scenario")})
+                                  | {nouveau for _a, nouveau in renommages_de("Scenario")}
+                                  | {n for n, _t, _x in ajouts_de("Scenario")})
+    b.check("plan : chaque cle est celle que son export porte ; apres la pose, les TROIS types declarent TOUS les "
+            "elements de leur export (regle stricte) -- pour Scenario grace au renommage, plus grace a sa cle",
             {(exps[n]["type"], exps[n]["cle"]) for n in exps} == {("Fallacy", "Pk"), ("Virtue", "Pk"),
                                                                    ("Scenario", "ScenarioGuid")}
             and {(n, c) for n, c, _a in EXISTANTS} == {("Fallacy", "Pk"), ("Scenario", "ScenarioGuid")}
             and not (set(exps["fallacies"]["elements"]) - declares_apres["Fallacy"])
             and not (set(exps["virtues"]["elements"]) - declares_apres["Virtue"])
-            and set(exps["scenarii"]["elements"]) - declares_apres["Scenario"] == set(ABSENTS_SCENARIO)
+            and not (set(exps["scenarii"]["elements"]) - declares_apres["Scenario"])
+            and "Smooth talker" not in declares_apres["Scenario"] and "SmoothTalker" in declares_apres["Scenario"]
             and exps["virtues"]["n_entites"] == 223 and exps["fallacies"]["n_entites"] == 1408
             and exps["scenarii"]["n_entites"] == 196)
     b.check("plan : l export des scenarii porte neuf elements (#2771) ; le type de 2021 en declare sept, il garde "
@@ -1872,22 +2094,38 @@ def selftest():
         (7, "le type 2 ne porte pas deja un champ du nom de sa cle", "ContentTypeId = @ct2 AND StaticName = @k2) THROW"),
         (8, "la transaction est creee", "IF @@ROWCOUNT <> 1 THROW"),
         (9, "l identite de la transaction est lue", "IF @tx IS NULL THROW"),
-        (10, "le type est cree", "IF @@ROWCOUNT <> 1 THROW"),
-        (11, "l identite du type cree est lue", "IF @ctv IS NULL THROW"),
-        (12, "la cle du type 1 est relue comme prevu", _relire("@ct1", "@k1", "String", "@o1 + 0", 0)),
-        (13, "la cle du type 2 est relue comme prevu", _relire("@ct2", "@k2", "String", "@o2 + 0", 0)),
-        (14, "le Name du type cree est relu comme prevu", _relire("@ctv", "N'Name'", "String", "0", 1)),
-        (15, "la Description du type cree est relue comme prevu", _relire("@ctv", "N'Description'", "String", "1", 0)),
-        (16, "l Example du type cree est relu comme prevu", _relire("@ctv", "N'Example'", "String", "2", 0)),
-        (17, "le Parent du type cree est relu comme prevu", _relire("@ctv", "N'Parent'", "Entity", "3", 0)),
-        (18, "le Pk du type cree est relu comme prevu", _relire("@ctv", "@k1", "String", "4", 0)),
-        (19, "le type cree est relu comme prevu",
+        (10, "le champ a renommer est unique dans son type",
+         "(SELECT COUNT(*) FROM TsDynDataAttribute WHERE ContentTypeId = @ct2 AND StaticName = @ra1) <> 1 THROW"),
+        (11, "le champ a renommer est un String", "AND Type <> N'String') THROW"),
+        (12, "le champ a renommer n est pas le titre de son type", "AND IsTitle <> 0) THROW"),
+        (13, "le champ a renommer n a jamais ete modifie", "AND TransModifiedId IS NOT NULL) THROW"),
+        (14, "le champ a renommer n est pas supprime", "AND TransDeletedId IS NOT NULL) THROW"),
+        (15, "le nom nouveau est libre dans le type", "AND StaticName = @rn1) THROW"),
+        (16, "le champ a renommer ne porte aucune valeur",
+         "FROM TsDynDataValue v JOIN TsDynDataAttribute a ON a.AttributeId = v.AttributeId "
+         "WHERE a.ContentTypeId = @ct2 AND a.StaticName = @ra1) THROW"),
+        (17, "le champ a renommer ne porte aucune relation",
+         "FROM TsDynDataRelationship r JOIN TsDynDataAttribute a ON a.AttributeId = r.AttributeId "
+         "WHERE a.ContentTypeId = @ct2 AND a.StaticName = @ra1) THROW"),
+        (18, "le renommage ecrit une ligne et une seule", "IF @@ROWCOUNT <> 1 THROW"),
+        (19, "le champ renomme est relu comme prevu",
+         "AND StaticName = @rn1 AND TransModifiedId = @tx AND TransDeletedId IS NULL) THROW"),
+        (20, "le type est cree", "IF @@ROWCOUNT <> 1 THROW"),
+        (21, "l identite du type cree est lue", "IF @ctv IS NULL THROW"),
+        (22, "la cle du type 1 est relue comme prevu", _relire("@ct1", "@k1", "String", "@o1 + 0", 0)),
+        (23, "la cle du type 2 est relue comme prevu", _relire("@ct2", "@k2", "String", "@o2 + 0", 0)),
+        (24, "le Name du type cree est relu comme prevu", _relire("@ctv", "N'Name'", "String", "0", 1)),
+        (25, "la Description du type cree est relue comme prevu", _relire("@ctv", "N'Description'", "String", "1", 0)),
+        (26, "l Example du type cree est relu comme prevu", _relire("@ctv", "N'Example'", "String", "2", 0)),
+        (27, "le Parent du type cree est relu comme prevu", _relire("@ctv", "N'Parent'", "Entity", "3", 0)),
+        (28, "le Pk du type cree est relu comme prevu", _relire("@ctv", "@k1", "String", "4", 0)),
+        (29, "le type cree est relu comme prevu",
          "WHERE ContentTypeId = @ctv AND StaticName = @sv AND Name = @nv AND Scope = N'Default' AND AppId = @app "
          "AND IsGlobal = 0 AND TransCreatedId = @tx AND TransDeletedId IS NULL) THROW"),
-        (20, "le nombre de champs ecrits est celui du plan", "IF @n <> 7 THROW"),
+        (30, "le nombre de champs ecrits est celui du plan", "IF @n <> 7 THROW"),
     )
     codes_p = [int(x) for x in re.findall(r"THROW (\d+),", sql)]
-    b.check("pose : 20 gardes THROW, leurs codes vont de 51201 a 51220 sans doublon",
+    b.check("pose : 30 gardes THROW, leurs codes vont de 51201 a 51230 sans doublon",
             codes_p == list(range(51201, 51201 + N_GARDES_POSE)))
     for rang, nom, fragment in POSE_GARDES:
         b.check("pose : garde %2d -- %s" % (rang, nom), (fragment + " %d" % (51200 + rang)) in sql)
@@ -1906,30 +2144,43 @@ def selftest():
     )
     for nom, fragment in POSE_ECRITURES:
         b.check("pose : ecriture de %s -- les litteraux et les parametres du plan" % nom, sql.count(fragment) == 1)
-    b.check("pose : 1 INSERT transaction, 1 INSERT type, 7 INSERT champs -- aucune cle autre que celle de son type "
-            "n est ecrite sur un type existant (la cle seule, D2 = (a))",
+    b.check("pose : 1 INSERT transaction, 1 INSERT type, 7 INSERT champs -- et le renommage n est pas un INSERT "
+            "(c est un UPDATE sur une ligne qui existe deja)",
             (sql.count("INSERT INTO TsDynDataTransaction"), sql.count("INSERT INTO TsDynDataContentType"),
              sql.count("INSERT INTO TsDynDataAttribute")) == (1, 1, N_CHAMPS)
             and all(("VALUES (%s, N'String', @tx, @ct%d, " % (_literal(n), i)) not in sql
-                    for i in (1, 2) for n in ABSENTS_SCENARIO))
-    b.check("pose : aucune ecriture hors INSERT",
-            not re.search(r"\b(UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|EXEC|EXECUTE|GRANT|REVOKE|DENY)\b", sql, re.I))
+                    for i in (1, 2) for n in noms_renommes()))
+    b.check("pose : une seule ecriture hors INSERT -- le renommage -- et rien d autre",
+            not re.search(r"\b(DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|EXEC|EXECUTE|GRANT|REVOKE|DENY)\b", sql, re.I)
+            and sql.count("UPDATE TsDynDataAttribute") == 1
+            and sql.count("SET StaticName = @rn1, TransModifiedId = @tx") == 1
+            and sql.count("WHERE AttributeId = @rid1") == 2)
     b.check("pose : la cle va au premier ordre libre du type, apres sa derniere ligne vivante ou supprimee",
             sql.count("= MAX(SortOrder) + 1 FROM TsDynDataAttribute WHERE ContentTypeId = @ct") == 2
             and sql.count("IF @o") == 2 and "@o1 IS NULL SET @o1 = 0;" in sql and "@o2 IS NULL SET @o2 = 0;" in sql)
-    b.check("pose : aucun INSERT ne vient avant le dernier refus de localisation ; la transaction est la premiere ecriture",
+    b.check("pose : aucun INSERT ne vient avant le dernier refus de localisation ; la transaction est la premiere "
+            "ecriture, et le renommage vient apres elle, avant les champs",
             "THROW 51207," in sql and _avant("THROW 51207,", "INSERT INTO TsDynDataTransaction", sql)
             and _avant("INSERT INTO TsDynDataTransaction", "INSERT INTO TsDynDataAttribute (StaticName", sql)
-            and _avant("INSERT INTO TsDynDataContentType", "THROW 51212,", sql)
-            and _avant("THROW 51219,", "IF @n <> 7 THROW 51220", sql))
-    b.check("pose : le lot rend les identites et les ordres que le verdict lit",
+            and _avant("INSERT INTO TsDynDataTransaction", "THROW 51210,", sql)
+            and _avant("THROW 51219,", "INSERT INTO TsDynDataAttribute (StaticName", sql)
+            and _avant("INSERT INTO TsDynDataContentType", "THROW 51222,", sql)
+            and _avant("THROW 51229,", "IF @n <> 7 THROW 51230", sql))
+    RENOMMAGE_POSE = ("UPDATE TsDynDataAttribute SET StaticName = @rn1, TransModifiedId = @tx WHERE AttributeId = @rid1 "
+                      "AND StaticName = @ra1 AND TransModifiedId IS NULL AND TransDeletedId IS NULL;")
+    b.check("pose : le renommage nomme la ligne encore -- son identite, son ancien nom, son etat -- jamais une autre ; "
+            "il ecrit le nom nouveau ET la transaction de la pose, comme les entites modifiees de la base",
+            RENOMMAGE_POSE in sql and "SELECT @rid1 = AttributeId FROM TsDynDataAttribute WHERE ContentTypeId = @ct2 "
+            "AND StaticName = @ra1;" in sql and _avant("THROW 51217,", RENOMMAGE_POSE, sql))
+    b.check("pose : le lot rend les identites et les ordres que le verdict lit -- l identite du champ renomme comprise",
             all(("AS %s" % a) in sql for a in ("TransactionId", "Type1Id", "Type2Id", "CreatedTypeId", "Order1", "Order2",
-                                               "Attributes", "DistinctAttributeIds")))
-    b.check("pose : les valeurs qui localisent sont des parametres, jamais des litteraux",
+                                               "Attributes", "DistinctAttributeIds", "Renamed1AttributeId")))
+    b.check("pose : les valeurs qui localisent sont des parametres, jamais des litteraux -- les deux noms du renommage "
+            "compris",
             all(str(v) not in sql for v in params.values())
             and {n for n, v in params.items() if v in (VIRTUE["Name"], VIRTUE["StaticName"], "Fallacy", "Scenario", "Pk",
-                                                       "ScenarioGuid", APP_ID)}
-            == {"@nv", "@sv", "@n1", "@n2", "@k1", "@k2", "@app"})
+                                                       "ScenarioGuid", "Smooth talker", "SmoothTalker", APP_ID)}
+            == {"@nv", "@sv", "@n1", "@n2", "@k1", "@k2", "@ra1", "@rn1", "@app"})
     b.passe("pose : le lot passe la garde des etapes", m.verifie_etapes, [{"label": "pose", "sql": sql, "params": params}], False)
     b.rouge("pose : refuse comme plan de lecture", m.verifie_etapes, [{"label": "pose", "sql": sql, "params": params}], True)
     b.rouge("pose : une marque etrangere est refusee", garde_marque, "etranger-pose", motif="marque")
@@ -1994,13 +2245,21 @@ def selftest():
         (16, "la transaction de pose n a cree que ces 7 champs", "TransCreatedId = @tx1) <> 7 THROW"),
         (17, "aucun historique ne refere la pose", "IF @n <> 0 THROW"),
         (18, "aucune metadata ne vise un champ pose ou le type cree", "IF @n <> 0 THROW"),
-        (19, "aucun champ pose ne porte de valeur ni de relation", "IF @@ROWCOUNT <> 7 THROW"),
-        (20, "le type cree ne porte aucune entite", "IF @@ROWCOUNT <> 1 THROW"),
-        (21, "les 7 champs sont supprimes", "IF @nd <> 7 THROW"),
-        (22, "le type cree est supprime", "IF @@ROWCOUNT <> 1 THROW"),
+        (19, "le champ renomme est unique sous son nouveau nom",
+         "(SELECT COUNT(*) FROM TsDynDataAttribute WHERE ContentTypeId = @ct2 AND StaticName = @rn1) <> 1 THROW"),
+        (20, "le champ renomme vient de la transaction de pose et n est pas marque",
+         "AND (TransModifiedId <> @tx1 OR TransDeletedId IS NOT NULL)) THROW"),
+        (21, "l ancien nom est de nouveau libre", "AND StaticName = @ra1) THROW"),
+        (22, "l ancien nom est ecrit", "IF @@ROWCOUNT <> 1 THROW"),
+        (23, "l ancien nom est relu comme prevu",
+         "AND StaticName = @ra1 AND TransModifiedId IS NULL AND TransDeletedId IS NULL) THROW"),
+        (24, "aucun champ pose ne porte de valeur ni de relation", "IF @@ROWCOUNT <> 7 THROW"),
+        (25, "le type cree ne porte aucune entite", "IF @@ROWCOUNT <> 1 THROW"),
+        (26, "les 7 champs sont supprimes", "IF @nd <> 7 THROW"),
+        (27, "le type cree est supprime", "IF @@ROWCOUNT <> 1 THROW"),
     )
     codes_r = [int(x) for x in re.findall(r"THROW (\d+),", sql_r)]
-    b.check("retour : 22 gardes THROW, leurs codes vont de 52201 a 52222 sans doublon",
+    b.check("retour : 27 gardes THROW, leurs codes vont de 52201 a 52227 sans doublon",
             codes_r == list(range(52201, 52201 + N_GARDES_RETOUR)))
     for rang, nom, fragment in RETOUR_GARDES:
         b.check("retour : garde %2d -- %s" % (rang, nom), (fragment + " %d" % (52200 + rang)) in sql_r)
@@ -2018,15 +2277,28 @@ def selftest():
     b.check("retour : les gardes d usage sont atomiques -- un champ est marque seulement s il n a ni valeur ni relation, "
             "dans UNE instruction, et le compte marque est exige juste apres",
             sql_r.count(FLAG_CHAMPS) == 1 and sql_r.count(FLAG_TYPE) == 1
-            and sql_r[sql_r.find(FLAG_CHAMPS) + len(FLAG_CHAMPS):].lstrip().startswith("IF @@ROWCOUNT <> 7 THROW 52219")
-            and sql_r[sql_r.find(FLAG_TYPE) + len(FLAG_TYPE):].lstrip().startswith("IF @@ROWCOUNT <> 1 THROW 52220")
+            and sql_r[sql_r.find(FLAG_CHAMPS) + len(FLAG_CHAMPS):].lstrip().startswith("IF @@ROWCOUNT <> 7 THROW 52224")
+            and sql_r[sql_r.find(FLAG_TYPE) + len(FLAG_TYPE):].lstrip().startswith("IF @@ROWCOUNT <> 1 THROW 52225")
             and _avant(GARDE_PROVENANCE, FLAG_CHAMPS, sql_r) and _avant(GARDE_METADATA, FLAG_CHAMPS, sql_r)
             and _avant(GARDE_HISTOIRE, FLAG_CHAMPS, sql_r) and _avant(FLAG_CHAMPS, FLAG_TYPE, sql_r))
+    RENOMMAGE_RETOUR = ("UPDATE TsDynDataAttribute SET StaticName = @ra1, TransModifiedId = NULL WHERE ContentTypeId = @ct2 "
+                        "AND StaticName = @rn1 AND TransModifiedId = @tx1 AND TransDeletedId IS NULL;")
+    b.check("retour : le renommage est remis AVANT que la transaction soit examinee -- tant que la ligne porte "
+            "TransModifiedId = @tx1, la transaction est referencee et ne serait pas supprimee ; et il est remis avant "
+            "que les lignes de la pose soient marquees",
+            sql_r.count(RENOMMAGE_RETOUR) == 1 and _avant(RENOMMAGE_RETOUR, QUEUE_TX, sql_r)
+            and _avant(RENOMMAGE_RETOUR, FLAG_CHAMPS, sql_r) and _avant(GARDE_METADATA, RENOMMAGE_RETOUR, sql_r)
+            and _avant(GARDE_HISTOIRE, RENOMMAGE_RETOUR, sql_r) and _avant(GARDE_PROVENANCE, RENOMMAGE_RETOUR, sql_r)
+            and "SET StaticName = @ra1, TransModifiedId = NULL" in sql_r)
+    b.check("retour : le champ renomme n est ni marque ni supprime -- il n est que renomme, et son nom lui revient",
+            "UPDATE TsDynDataAttribute SET TransDeletedId = @tx1 WHERE TransCreatedId = @tx1" in sql_r
+            and "DELETE FROM TsDynDataAttribute WHERE TransCreatedId = @tx1 AND TransDeletedId = @tx1;" in sql_r
+            and "@ra1" not in SUPPR_CHAMPS and "@rn1" not in SUPPR_CHAMPS)
     b.check("retour : supprime 7 champs, 1 type, 1 transaction conditionnelle, et aucun des deux types existants",
             sql_r.count(SUPPR_CHAMPS) == 1 and sql_r.count(SUPPR_TYPE) == 1 and sql_r.count(QUEUE_TX) == 1
             and sql_r.count("DELETE FROM ") == 3
             and sql_r[sql_r.find(SUPPR_CHAMPS) + len(SUPPR_CHAMPS):].lstrip().startswith("SET @nd = @@ROWCOUNT;")
-            and sql_r[sql_r.find(SUPPR_TYPE) + len(SUPPR_TYPE):].lstrip().startswith("IF @@ROWCOUNT <> 1 THROW 52222")
+            and sql_r[sql_r.find(SUPPR_TYPE) + len(SUPPR_TYPE):].lstrip().startswith("IF @@ROWCOUNT <> 1 THROW 52227")
             and _avant(FLAG_TYPE, SUPPR_CHAMPS, sql_r) and _avant(SUPPR_CHAMPS, SUPPR_TYPE, sql_r)
             and _avant(SUPPR_TYPE, QUEUE_TX, sql_r)
             and "@ct1, @ctv" not in SUPPR_CHAMPS and "@ct2" not in SUPPR_CHAMPS)
@@ -2045,14 +2317,16 @@ def selftest():
     b.check("retour : la garde d historique nomme la transaction et les identites de la pose, jamais les deux types existants",
             sql_r.count(GARDE_HISTOIRE) == 1 and "SourceId IN (@ct1" not in sql_r and "SourceId IN (@ct2" not in sql_r
             and "SourceId IN (@ctv" not in sql_r)
-    b.check("retour : aucune insertion, exactement les deux marquages, aucune instruction incisee",
-            not re.search(r"\b(INSERT|MERGE|DROP|ALTER|CREATE|TRUNCATE)\b", sql_r, re.I) and sql_r.count("UPDATE TsDynData") == 2)
-    b.check("retour : les valeurs qui localisent sont des parametres, jamais des litteraux ; la marque cherchee est le "
-            "prefixe de l outil",
+    b.check("retour : aucune insertion, exactement trois UPDATE -- le renommage et les deux marquages -- aucune "
+            "instruction incisee",
+            not re.search(r"\b(INSERT|MERGE|DROP|ALTER|CREATE|TRUNCATE)\b", sql_r, re.I)
+            and sql_r.count("UPDATE TsDynData") == 3 and sql_r.count(RENOMMAGE_RETOUR) == 1)
+    b.check("retour : les valeurs qui localisent sont des parametres, jamais des litteraux -- les deux noms du "
+            "renommage compris ; la marque cherchee est le prefixe de l outil",
             all(str(v) not in sql_r for v in params_r.values()) and params_r.get("@pre") == PREFIXE
             and {n for n, v in params_r.items() if v in (VIRTUE["Name"], VIRTUE["StaticName"], "Fallacy", "Scenario", "Pk",
-                                                         "ScenarioGuid", APP_ID, PREFIXE)}
-            == {"@nv", "@sv", "@n1", "@n2", "@k1", "@k2", "@app", "@pre"})
+                                                         "ScenarioGuid", "Smooth talker", "SmoothTalker", APP_ID, PREFIXE)}
+            == {"@nv", "@sv", "@n1", "@n2", "@k1", "@k2", "@ra1", "@rn1", "@app", "@pre"})
     b.passe("retour : le lot passe la garde des etapes", m.verifie_etapes, [{"label": "retour", "sql": sql_r, "params": params_r}],
             False)
     b.rouge("retour : refuse comme plan de lecture", m.verifie_etapes, [{"label": "retour", "sql": sql_r, "params": params_r}], True)
@@ -2072,6 +2346,15 @@ def selftest():
             "n_ajouts" not in SQL_CIBLE and "a.StaticName IN (N'Name'" not in SQL_CIBLE
             and "AND ct.Name = @n2" in SQL_CIBLE and "ct.StaticName = @sv OR ct.Name = @nv" in SQL_CIBLE
             and "UPPER(@nv)" in SQL_HOMONYMES and "UPPER(StaticName) IN (UPPER(@sv), UPPER(@nv), UPPER(@n1)," in SQL_HOMONYMES)
+    compte_renommage = SQL_CIBLE[SQL_CIBLE.find(", (SELECT COUNT(*) FROM TsDynDataAttribute a WHERE a.ContentTypeId = "
+                                               "ct.ContentTypeId AND a.StaticName = @ra1)"):SQL_CIBLE.find(
+                                                   "FROM TsDynDataContentType ct ")]
+    b.check("lecture : la cible lit les deux noms du renommage sur chaque type vise -- en parametres, vivant ou supprime "
+            "(comme les gardes du lot, qui comptent toute la ligne)",
+            compte_renommage.startswith(", (SELECT COUNT(*)") and "AS n_ancien1" in compte_renommage
+            and "AS n_nouveau1" in compte_renommage and "a.StaticName = @ra1" in compte_renommage
+            and "a.StaticName = @rn1" in compte_renommage and "TransDeletedId" not in compte_renommage
+            and "Smooth" not in SQL_CIBLE and compte_renommage.count("SELECT COUNT(*)") == 2)
     b.check("lecture : l usage compte les valeurs et les relations de TOUS les champs poses (par la transaction de la "
             "pose), non des seules cles ; la metadata d un champ est celle qui le vise (cible 2)",
             SQL_USAGE.count("@sv") == 4 and SQL_USAGE.count("a.TransCreatedId = (SELECT ct.TransCreatedId") == 3
@@ -2175,6 +2458,23 @@ def selftest():
             ("garde : une colonne nommee par les lots absente refuse",
              avec("colonnes", set(COLONNES_LOTS) - {("TsDynDataEntity", "KeyGuid")}), "colonne(s) absente(s)")):
         b.rouge(nom, garde_avant_pose, argument, motif=motif)
+    # The rename (D3): its premises refuse BEFORE any write.
+    for nom, argument, motif in (
+            ("garde : le champ a renommer absent de son type refuse", avec_type(1, n_ancien1=0), "porte 0 fois"),
+            ("garde : le champ a renommer porte deux fois par son type refuse", avec_type(1, n_ancien1=2),
+             "porte 2 fois"),
+            ("garde : le nom nouveau deja porte par le type refuse", avec_type(1, n_nouveau1=1),
+             "deja porte par le type Scenario"),
+            ("garde : le nom nouveau porte par le type voisin ne refuse pas (il n est pas le sien)",
+             avec_type(0, n_nouveau1=1), None)):
+        if motif is None:
+            b.passe(nom, garde_avant_pose, argument)
+        else:
+            b.rouge(nom, garde_avant_pose, argument, motif=motif)
+    pose_deja_la = copy.deepcopy(inv)
+    pose_deja_la["cible"][1].update(n_ancien1=0, n_nouveau1=1)
+    b.rouge("garde : une base ou le renommage a deja ete joue refuse (plus rien a renommer, et la pose doublerait)",
+            garde_avant_pose, pose_deja_la, motif="porte 0 fois")
 
     # ---- the counters of a committed pose
     base_c = fictif["compteurs"]
@@ -2210,25 +2510,27 @@ def selftest():
             and bdoc["types"][ID_VIRTUE]["champs"][0]["marques"] == "titre"
             and bdoc["types"][ID_SCENARIO]["champs"][-1]["marques"] == "")
     c = comparer_documents(avant, apres, exps)
-    b.check("comparateur : sain est vert, 5 types avant, 6 apres, 1 nouveau de 5 champs",
+    b.check("comparateur : sain est vert, 5 types avant, 6 apres, 1 nouveau de 5 champs, aucune note d element laisse "
+            "hors du type (la liste epinglee n existe plus)",
             c["ok"] and (c["types_avant"], c["types_apres"]) == (5, 6) and c["nouveaux"] == [(ID_VIRTUE, "Virtue", 5)]
-            and c["notes"] == ["ETAT CLE : le type Scenario laisse SmoothTalker hors de son type "
-                               "(la cle seule est posee) : l import les perdrait sans un mot"])
+            and c["notes"] == [])
     b.check("etat cle : avant la pose, aucune des trois cles n est declaree et le type Virtue est absent",
             [c["etat_cle_avant"][n]["cle_declaree"] for n in exps] == [False, False, False]
             and not c["etat_cle_avant"]["virtues"]["type_present"]
             and c["etat_cle_avant"]["fallacies"]["absents_du_type"] == ["Pk"]
             and c["etat_cle_avant"]["scenarii"]["absents_du_type"] == ["ScenarioGuid", "SmoothTalker"]
             and c["etat_cle_avant"]["virtues"]["absents_du_type"] == ["Description", "Example", "Name", "Parent", "Pk"])
-    b.check("etat cle : apres la pose, les trois cles sont declarees ; Fallacy et Virtue ne laissent rien hors de leur "
-            "type (regle stricte) et Scenario laisse exactement l epingle",
+    b.check("etat cle : apres la pose, les trois cles sont declarees et les TROIS types declarent TOUS les elements de "
+            "leur export (regle stricte) -- Scenario parce que son champ a ete renomme",
             all(c["etat_cle_apres"][n]["cle_declaree"] for n in exps)
-            and c["etat_cle_apres"]["fallacies"]["absents_du_type"] == []
-            and c["etat_cle_apres"]["virtues"]["absents_du_type"] == []
-            and c["etat_cle_apres"]["scenarii"]["absents_du_type"] == list(ABSENTS_SCENARIO))
-    b.check("etat cle : un export qui change se voit -- un element de plus dans l export de Scenario fait un ecart, "
-            "car la liste epinglee est celle du 29/12",
-            any(p.startswith("ETAT CLE : apres la pose, le type Scenario laisse")
+            and all(c["etat_cle_apres"][n]["absents_du_type"] == [] for n in exps)
+            and "SmoothTalker" in c["etat_cle_apres"]["scenarii"]["champs"]
+            and "Smooth talker" not in c["etat_cle_apres"]["scenarii"]["champs"]
+            and "Smooth talker" in c["etat_cle_avant"]["scenarii"]["champs"]
+            and "SmoothTalker" not in c["etat_cle_avant"]["scenarii"]["champs"])
+    b.check("etat cle : un export qui change se voit -- un element de plus dans l export de Scenario fait un ecart "
+            "(la regle est stricte : rien n est epingle)",
+            any(p.startswith("ETAT CLE : apres la pose, le type Scenario ne declare pas Note")
                 for p in comparer_documents(avant, apres, {**exps, "scenarii": {
                     **exps["scenarii"], "elements": sorted(exps["scenarii"]["elements"] + ["Note"])}})["problemes"]))
     def mute(nom, jeu):
@@ -2254,13 +2556,31 @@ def selftest():
             # model tool: a substring was too loose).
             b.check("comparateur : %s est rouge" % nom,
                     not c2["ok"] and any(p.startswith(etiquette) for p in c2["problemes"]))
+    # The rename is read field by field: the message says WHICH field changed its name.
+    jeu_renomme = jeux_fictifs(lecteur, True)
+    _champ(jeu_renomme, ID_SCENARIO, "SmoothTalker").__setitem__("attribute_name", "Smooth talker")
+    b.check("comparateur : le message des champs d avant dit le renommage -- l ancien nom et le nouveau",
+            any("(Smooth talker devient SmoothTalker)" in p for p in
+                comparer_documents(avant, lecteur.build_report(jeu_renomme)[0], exps)["problemes"]))
+    # The old name still carried after the pose: criterion 3 says it, not only the comparator.
+    jeu_encore = jeux_fictifs(lecteur, True)
+    jeu_encore["attributes"].append({"attribute_id": 2305, "attribute_name": "Smooth talker",
+                                      "attribute_type": "String", "sort_order": 3, "is_title": False,
+                                      "type_id": ID_SCENARIO, "deleted_id": None})
+    b.check("etat cle : le type qui porte ENCORE l ancien nom apres la pose est dit par le critere 3",
+            any(p.startswith("ETAT CLE : apres la pose, le type Scenario porte encore Smooth talker")
+                for p in comparer_documents(avant, lecteur.build_report(jeu_encore)[0], exps)["problemes"]))
     # Criterion 3 said by criterion 3 itself: the comparator's label can hide the key's
     # (a set mutation turns two labels red; the key's alone is what the issue asks).
     for nom, etiquette in (
             ("le type numero 1 ne gagne pas sa cle", "ETAT CLE : le type Fallacy ne declare pas Pk apres la pose"),
             ("le type numero 2 ne gagne pas sa cle", "ETAT CLE : le type Scenario ne declare pas ScenarioGuid apres la pose"),
-            ("le type numero 2 declare un element de son export que le plan ne pose pas",
-             "ETAT CLE : apres la pose, le type Scenario laisse"),
+            ("le renommage du type numero 2 n est pas ecrit (l ancien nom reste)",
+             "ETAT CLE : apres la pose, le type Scenario ne porte pas SmoothTalker"),
+            ("le champ renomme du type numero 2 prend un nom tiers",
+             "ETAT CLE : apres la pose, le type Scenario ne porte pas SmoothTalker"),
+            ("le champ renomme du type numero 2 disparait",
+             "ETAT CLE : apres la pose, le type Scenario ne porte pas SmoothTalker"),
             ("la cle du plan manque", "ETAT CLE : le type Virtue ne declare pas Pk apres la pose"),
             ("un champ du plan manque",
              "ETAT CLE : apres la pose, le type Virtue ne declare pas Example : l import le perdrait")):
@@ -2323,6 +2643,21 @@ def selftest():
     b.check("comparateur : le type a creer deja present avant la pose est un ecart nomme",
             any(p.startswith("ETAT CLE AVANT : le type Virtue existe deja") for p in
                 comparer_documents(lecteur.build_report(deja)[0], apres, exps)["problemes"]))
+    # The rename's premises BEFORE the pose, said by criterion 3 itself.
+    for nom, mutation, etiquette in (
+            ("l ancien nom du renommage n est pas porte avant la pose",
+             lambda j: _champ(j, ID_SCENARIO, "Smooth talker").__setitem__("attribute_name", "Smooth talker?"),
+             "ETAT CLE AVANT : le type Scenario ne porte pas Smooth talker avant la pose"),
+            ("le nom nouveau du renommage est deja porte avant la pose",
+             lambda j: j["attributes"].append({"attribute_id": 2304, "attribute_name": "SmoothTalker",
+                                                "attribute_type": "String", "sort_order": 9, "is_title": False,
+                                                "type_id": ID_SCENARIO, "deleted_id": None}),
+             "ETAT CLE AVANT : le type Scenario porte deja SmoothTalker avant la pose")):
+        jeu = jeux_fictifs(lecteur, False)
+        mutation(jeu)
+        cp = comparer_documents(lecteur.build_report(jeu)[0], apres, exps)
+        b.check("comparateur : %s est un ecart nomme" % nom,
+                not cp["ok"] and any(p.startswith(etiquette) for p in cp["problemes"]))
     b.check("comparateur : sans le type cree et les champs ajoutes, un document n est pas un apres-pose",
             not comparer_documents(avant, avant, exps)["ok"])
     b.check("comparateur : un texte sans en-tete de type ne passe pas", not comparer_documents("x", "y", exps)["ok"])
@@ -2365,7 +2700,9 @@ def selftest():
                     ("un type cree qui est un type existant", dict(pose=dict(i_pose, CreatedTypeId=376))),
                     ("une transaction non supprimee", dict(retour_ids=dict(i_retour, TransactionDeleted=0))),
                     ("deux transactions supprimees", dict(retour_ids=dict(i_retour, TransactionDeleted=2))),
-                    ("six champs supprimes seulement", dict(retour_ids=dict(i_retour, AttributesDeleted=6)))):
+                    ("six champs supprimes seulement", dict(retour_ids=dict(i_retour, AttributesDeleted=6))),
+                    ("le lot ne rend pas l identite du champ renomme", dict(pose=dict(i_pose, Renamed1AttributeId=None))),
+                    ("le lot rend l identite 0 du champ renomme", dict(pose=dict(i_pose, Renamed1AttributeId=0)))):
         b.check("verdict repetition : %s rend la repetition rouge" % nom, verdict(**kw) is False)
     apres_graines = _inventaire_fictif()
     apres_graines["graines"] = {"type_seed": 395, "attribute_seed": 2146 + N_CHAMPS, "transaction_seed": 992, "db_name": "Fixture"}
@@ -2392,7 +2729,11 @@ def selftest():
             ("le type cree est un type existant", (sain, sain, (0, 0, 0), [], True, True, dict(i_pose, CreatedTypeId=376), True)),
             ("le type cree a l identite 0", (sain, sain, (0, 0, 0), [], True, True, dict(i_pose, CreatedTypeId=0), True)),
             ("le type cree n a pas d identite", (sain, sain, (0, 0, 0), [], True, True, dict(i_pose, CreatedTypeId=None), True)),
-            ("le type cree n est pas relu hors transaction", (sain, sain, (0, 0, 0), [], True, True, i_pose, False))):
+            ("le type cree n est pas relu hors transaction", (sain, sain, (0, 0, 0), [], True, True, i_pose, False)),
+            ("le lot ne rend pas l identite du champ renomme",
+             (sain, sain, (0, 0, 0), [], True, True, dict(i_pose, Renamed1AttributeId=None), True)),
+            ("le lot rend l identite 0 du champ renomme",
+             (sain, sain, (0, 0, 0), [], True, True, dict(i_pose, Renamed1AttributeId=0), True))):
         b.check("verdict pose : %s rend la pose rouge" % nom, not verdict_pose(*args))
     b.check("verdict retour : sain est vert, avec ou sans document d avant",
             verdict_retour(i_retour, [0], True) and verdict_retour(i_retour, [0], None) and verdict_retour(i_retour, [], None))
@@ -2444,11 +2785,22 @@ def selftest():
         b.check("%s appliquee : sans feu vert nomme, refusee avant de chercher une base" % fonction.__name__,
                 _erreur is not None and "feu vert" in _erreur and "EXECUTION" not in _erreur and "TRANSACTION" not in _erreur)
     _code, plan_json, _erreur = _sur_base_fictive(une_base(), plan_mode, True, exps)
-    b.check("plan : le mode plan rend 9 lignes et ses deux lots sans chercher une base",
-            "9 lignes" in _sur_base_fictive(une_base(), plan_mode, False, exps)[1]
-            and len(json.loads(plan_json)["lignes"]) == 9 and "THROW 51201" in plan_json and "THROW 52201" in plan_json
+    b.check("plan : le mode plan rend 10 lignes et ses deux lots sans chercher une base",
+            "10 lignes" in _sur_base_fictive(une_base(), plan_mode, False, exps)[1]
+            and len(json.loads(plan_json)["lignes"]) == 10 and "THROW 51201" in plan_json and "THROW 52201" in plan_json
             and json.loads(plan_json)["pose"] == sql and json.loads(plan_json)["retour_arriere"] == sql_r
             and _erreur is None)
+    b.check("plan : le mode plan dit le renommage, sa forme DERIVEE, et la regle stricte des trois types",
+            "Smooth talker devient SmoothTalker" in _sur_base_fictive(une_base(), plan_mode, False, exps)[1]
+            and "DERIVEE" in _sur_base_fictive(une_base(), plan_mode, False, exps)[1]
+            and "elements de l export laisses hors du type : aucun (regle stricte)"
+            in _sur_base_fictive(une_base(), plan_mode, False, exps)[1])
+    b.check("plan : le mode plan dit le renommage ligne par ligne -- l ancien nom, le nouveau, et le fait que la "
+            "ligne existe deja -- et le type declare apres la pose porte le champ sous son nouveau nom",
+            "Scenario : Smooth talker devient SmoothTalker -- la ligne existe deja"
+            in _sur_base_fictive(une_base(), plan_mode, False, exps)[1]
+            and "type declare apres la pose : ScenarioGuid, + ses champs d avant, Smooth talker devient SmoothTalker"
+            in _sur_base_fictive(une_base(), plan_mode, False, exps)[1])
     with tempfile.TemporaryDirectory() as tmp:
         racine = pathlib.Path(tmp)
         base_z = une_base()
@@ -2634,8 +2986,8 @@ def selftest():
             b.check("ligne de commande : %s sans --appliquer ne commite rien, meme avec un feu vert" % nom,
                     code == 0 and erreur is None and attendu in sortie and not any(j[0] == "commit" for j in base_c.journal))
         code, sortie, erreur = _sur_base_fictive(une_base(), main, ["plan", "--json"])
-        b.check("ligne de commande : plan --json rend les neuf lignes sans chercher une base",
-                code == 0 and erreur is None and len(json.loads(sortie)["lignes"]) == 9)
+        b.check("ligne de commande : plan --json rend les dix lignes sans chercher une base",
+                code == 0 and erreur is None and len(json.loads(sortie)["lignes"]) == 10)
 
         code, sortie, erreur = _sur_base_fictive(une_base(), retour_arriere_mode, "Server=none", lecteur, None, None, False,
                                                  False, "", exps)

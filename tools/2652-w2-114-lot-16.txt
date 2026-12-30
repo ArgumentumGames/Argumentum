@@ -1,0 +1,24 @@
+# W2-114 - lot de 16 (P24-153, #2652 ; pose issue de #2796) : les seize cartes mentales SERVIES.
+# Les seize = 8 langues x 2 cartes (carte des sophismes, carte des vertus), version `inline`.
+#   Decomposition mesuree dans docs/quality/2652-p24-153-apercus-partage-cartes-mentales-2026-12-29.md (section 1) :
+#   34 pages commitees, 17 `_ext` (variante qui reference le SVG au lieu de l'incorporer) et la
+#   'carte des cartes' du fr (`Fallacies_cards_fr.html`) ne sont PAS servies : hors lot.
+# Colonnes : chemin dans le depot | sha256 servi attendu | sha256 cible | chemin servi (relatif a la racine de l'arbre servi).
+# Servi attendu : lu sur la production le 29/12/2026 (HTTP, UA web2-w289) et sur disque de l'arbre servi : identiques.
+# Cibles mesurees au commit d712e60f (fusion de #2796, tete d'origin/master au 29/12).
+Cards/Fallacies/Mindmaps/ar/Fallacies_ar.html  1f4445325b78ee26a060ab6aeea764f0612386ae3f5806f0b98a4cceae3d9a70  e34831ddbc0ee9f28a6f43aac03783963ea6cd65cb67556ef73f00e841bd889f  fallacies_ar.html
+Cards/Fallacies/Mindmaps/ar/Argumentation_Virtues_ar.html  7fb9ebb530c91bb8379ccb788ae13fb14701d5ad49c882916924257a35854e20  dd6c5ef8a9263909b095f616e8860d928a21c6d4512600cf29c1cf456e50d476  Virtues_ar.html
+Cards/Fallacies/Mindmaps/en/Fallacies_en.html  1115dc20c1dc35ddd820fed4ad81941402afb990c84dd1b328c363e45724a8ac  76084e0f47a5bccb6d5a94ed14ba4b2388d08d6b6c4f75096956b48712d8fac7  fallacies_en.html
+Cards/Fallacies/Mindmaps/en/Argumentation_Virtues_en.html  5f8b66b29319bd0ba7df75dbdec4269a715ef952973df6c73f1ce329c516928f  07e07d9b007083f18e9d29a1aa5f3e3a05a076355098fca17c3488dc0b162362  Virtues_en.html
+Cards/Fallacies/Mindmaps/es/Fallacies_es.html  b514acfa1fb0620c223c80b0caf7c73a75c21f8a2839ada84713d9b7b08b56e4  24cb3d133d46011edd995f71c300d747414c06a3c7bcd0ca476de3d54120618a  fallacies_es.html
+Cards/Fallacies/Mindmaps/es/Argumentation_Virtues_es.html  ae4dab961e99a21e48bb0b679c2611188aff05678388fc466d66fcf6a18547ec  35a34c1557a25c523e5d6096b4725d7113ea27e80b0f3f520ca59f03209d35e2  Virtues_es.html
+Cards/Fallacies/Mindmaps/fa/Fallacies_fa.html  59696a965e950f47464097a5d4131812e2ed7808cab3ce5fef81263442379c98  dff2fe75a9a605b3f9b6c4adaa3fe96e2b9d72e04066beb03568b77f75e81f80  fallacies_fa.html
+Cards/Fallacies/Mindmaps/fa/Argumentation_Virtues_fa.html  9b406a73fc9c67d94084cd69944b26c471b07c481c295018284ee1115fd05962  61f151e386cda1a686d9fff01f67c79f6d1a4f2e7da46b8a599cb1fd930e6989  Virtues_fa.html
+Cards/Fallacies/Mindmaps/fr/Fallacies_fr.html  af13890fcec64737370e4d7173f9c39090dbc766ddd94802af9edf2928a2739f  60669913e731bd0e9c03966b02fb7047d5a5fc8955af4796fe67344c28c80c25  fallacies_fr.html
+Cards/Fallacies/Mindmaps/fr/Argumentation_Virtues_fr.html  65b87e82b1f6dcdab5bc575df4fdd5f70c6cccd643c1af9ad8fa90d6ef199edc  366d763dd8214b4d91e308686019c55bccd81d807302d84adb6610e673c0ed97  Virtues_fr.html
+Cards/Fallacies/Mindmaps/pt/Fallacies_pt.html  c2e432819be122edc96c36c839a57b16e9ad3ee1e5ce2b5dc22f4fb1e1997068  2c9a4d5579cf31e39044e75f7b446c0fb059745870a837118514d7a5187f3cd0  fallacies_pt.html
+Cards/Fallacies/Mindmaps/pt/Argumentation_Virtues_pt.html  f289cc1dc31bf0a6f3ab1692aae959342fccfcd4fc81e321ec14e3d864e512e1  3c515e167c01a81392283da1840c5f0b2cfe6f49b0f8f3c010e24c94e4a67bf2  Virtues_pt.html
+Cards/Fallacies/Mindmaps/ru/Fallacies_ru.html  587787f093e9c44cbc53c48bd256dbef9b9a9f29b640f1561ef7f5e94ed8b732  e7c95d5bf1beb1e775ebc913b25a014a3e0236952249273feed1848741de4623  fallacies_ru.html
+Cards/Fallacies/Mindmaps/ru/Argumentation_Virtues_ru.html  9d263b25b22e81172a0d897aaae92a9db6e9fc68330ee510b5b1dea10d8e5673  788a1515b04c121810a6ebd59b78df86081e08a2e5c06ce927ad6807434c7c32  Virtues_ru.html
+Cards/Fallacies/Mindmaps/zh/Fallacies_zh.html  53649fd70ef4f499f555bcffbec020227e99ffc250cebe05abdb8a686c2ffb91  d50ac9ce2049d216d3aa439422bdb9ad0f56ad7f4cdea0ad905edc0a24563549  fallacies_zh.html
+Cards/Fallacies/Mindmaps/zh/Argumentation_Virtues_zh.html  47ac4475856fba7b911709331c8e6a3381d9e79f98f326412ee9a5791bdbeec6  b483939397930ed396efe650c83a113bb7cb617275b78ec56cd81ad32ba3fcdc  Virtues_zh.html
