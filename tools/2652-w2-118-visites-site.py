@@ -16,7 +16,8 @@ ou la racine. Les paliers, dans l'ordre :
 
   P0  documents rendus
   P1  ... dont le user-agent n'est pas celui d'un robot connu (jeton), ni celui d'un navigateur
-      integre a une application (messagerie, reseau social : jeton compte a part), ni vide
+      integre a une application (messagerie, reseau social : jeton compte a part), ni vide. Les
+      robots sont reconnus les premiers : un robot nomme d'un nom de messagerie est un robot
   P2  ... dont le user-agent est celui d'un navigateur complet (`Mozilla/5.0` + un jeton de moteur)
   P3  ... dont le client a rendu la page : au moins une ressource statique chargee ce jour-la, ou
       un autre jour du meme mois (cache chaud d'un lecteur qui revient). Un aspirateur qui ne
@@ -124,7 +125,8 @@ ROBOTS = (
 
 # Jetons des navigateurs integres aux applications : un lien ouvert depuis une messagerie. Ils
 # retirent la requete du compte comme un robot le fait, mais ils sont comptes a part : un robot
-# n'est pas la meme chose qu'un lecteur (contre-revue po-2024 du 30/12). Regle inchangee.
+# n'est pas la meme chose qu'un lecteur (contre-revue po-2024 du 30/12). Ils sont testes APRES
+# les robots : voir `motif_robot`.
 VENDEURS = ("whatsapp", "telegram", "slack", "discord", "skype", "linkedin", "pinterest", "twitter")
 
 # Chemins de scanner : une requete vers l'un d'eux signale un client mecanique.
@@ -407,17 +409,22 @@ def est_document(stem, requete):
 
 
 def motif_robot(ua):
-    """Pourquoi la requete est ecartee au premier palier : user-agent vide, navigateur integre a
-    une application, ou robot. Ce sont des motifs, pas des jugements : un lien ouvert dans une
-    messagerie laisse la meme trace qu'un robot. `None` : la requete n'est pas ecartee."""
+    """Pourquoi la requete est ecartee au premier palier : user-agent vide, robot, ou navigateur
+    integre a une application. Ce sont des motifs, pas des jugements : un lien ouvert dans une
+    messagerie laisse la meme trace qu'un robot. `None` : la requete n'est pas ecartee.
+
+    Les robots sont testes AVANT les navigateurs integres (contre-revue po-2024 du 30/12) : un
+    robot nomme d'un nom de messagerie (`Twitterbot`, `Slackbot`, `TelegramBot`...) porte les
+    deux jetons, et c'est un robot. Un lien ouvert dans une application (`Slack/4.0`,
+    `WhatsApp/2.19`) ne porte que le sien."""
     u = ua.strip()
     if not u or u == "-":
         return "vide"
     bas = u.lower()
-    if any(t in bas for t in VENDEURS):
-        return "vendeur"
     if any(t in bas for t in ROBOTS):
         return "robot"
+    if any(t in bas for t in VENDEURS):
+        return "vendeur"
     return None
 
 

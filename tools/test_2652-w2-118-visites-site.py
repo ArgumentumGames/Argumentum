@@ -9,7 +9,9 @@ Ce banc regarde
    que le HTML, un client mecanique (trois langues, cinq requetes de scanner, cent cinquante
    pages) et un rendu incomplet ne le sont pas ; le cache chaud d'un client qui revient passe ;
    deux navigateurs derriere la meme adresse ne se pretent pas leurs ressources ; une page sans
-   parametre `language` est lue en francais ; une page de connexion n'est pas une lecture.
+   parametre `language` est lue en francais ; une page de connexion n'est pas une lecture ; au
+   premier palier, un robot porte le nom d'une messagerie (Twitterbot, Slackbot) ou non : il est
+   un robot, et un lien ouvert dans une application (Slack/4.0, WhatsApp/2.19) est compte a part.
 2. LE TEMOIN : une visite faite expres se retrouve dans le tableau, et celle qui n'a pas charge
    ses ressources dit a quel palier elle s'arrete.
 3. LES CODES DE SORTIE : 0 rendu, 2 journaux illisibles, 3 si une adresse allait sortir.
@@ -649,6 +651,33 @@ def controle_vendeur_p1(mod):
         enleve(d)
 
 
+def controle_robot_nomme_d_une_messagerie(mod):
+    """Un robot qui porte le nom d'une messagerie est un robot, pas un navigateur integre.
+
+    Six agents portent les deux jetons (`Twitterbot`, `Slackbot`, `Discordbot`, `LinkedInBot`,
+    `Pinterestbot`, `TelegramBot`). Testes dans le mauvais ordre, ils atterrissent dans le seau
+    « navigateur integre a une application » : aucun total ne bouge, mais la repartition publiee
+    est fausse (contre-revue po-2024 du 30/12)."""
+    for ua in ("Twitterbot/1.0", "Slackbot-LinkExpanding 1.0", "Discordbot/2.0",
+               "LinkedInBot/1.0", "Pinterestbot", "TelegramBot"):
+        assert mod["motif_robot"](ua) == "robot", ua
+    for ua in ("Slack/4.0", "WhatsApp/2.19"):
+        assert mod["motif_robot"](NAVIGATEUR + " " + ua) == "vendeur", ua
+    ip_robot, ip_vendeur, ip_lecteur = adresse(60), adresse(61), adresse(62)
+    d = journal([ligne("2026-10-05", ip_robot, LECTURE, ua="Twitterbot/1.0",
+                        requete=PAGE_ACCUEIL, heure="10:00:00"),
+                 ligne("2026-10-05", ip_vendeur, LECTURE, ua=NAVIGATEUR + " Slack/4.0",
+                       requete=PAGE_ACCUEIL, heure="10:00:00"),
+                 ligne("2026-10-05", ip_lecteur, LECTURE, requete=PAGE_ACCUEIL, heure="10:00:00")]
+                + ressources(ip_lecteur, 12))
+    try:
+        _, texte, _ = jouer(mod, d)
+        assert "1 robot(s), 1 navigateur(s) integre(s) a une application" in texte, texte
+        assert json_de(mod, d)["mois"]["2026-10"]["visites"] == 1
+    finally:
+        enleve(d)
+
+
 def controle_p3_document_statique(mod):
     """Un document statique sans ressource passe le palier 3 (il est le contenu) mais pas le
     palier 5 (le rendu complet se mesure en ressources)."""
@@ -866,6 +895,14 @@ MUTANTS = (
      'if any(x in bas for x in SCANNER):', controle_404_hors_scanner),
     ("jetons_de_vendeurs_retires", '    if any(t in bas for t in VENDEURS):', '    if False:',
      controle_vendeur_p1),
+    # l'ordre des deux motifs se voit : un robot nomme d'un nom de messagerie porte les deux
+    # jetons, et il doit tomber dans le seau des robots (contre-revue po-2024 du 30/12)
+    ("ordre_des_motifs_inverse",
+     '    if any(t in bas for t in ROBOTS):\n        return "robot"\n'
+     '    if any(t in bas for t in VENDEURS):\n        return "vendeur"',
+     '    if any(t in bas for t in VENDEURS):\n        return "vendeur"\n'
+     '    if any(t in bas for t in ROBOTS):\n        return "robot"',
+     controle_robot_nomme_d_une_messagerie),
     ("exemption_statique_du_p3_retiree",
      'if d["defaut"] and ressources[d["client"]] == 0 and chaud == 0:',
      'if ressources[d["client"]] == 0 and chaud == 0:', controle_p3_document_statique),
@@ -1003,8 +1040,9 @@ class SortieContract(unittest.TestCase):
 
 
 class ContreRevueContract(unittest.TestCase):
-    """Ce que la contre-revue de po-2024 (30/12) a demande : sept comportements que rien ne
-    tenait, un trou dans la garde des adresses, et des comptes qui n'etaient pas publies."""
+    """Ce que les contre-revues de po-2024 (30/12, 17:34Z puis 18:43Z) ont demande : des
+    comportements que rien ne tenait, un trou dans la garde des adresses, et des comptes qui
+    n'etaient pas publies."""
 
     def test_clients_distincts(self):
         controle_clients_distincts(charger())
@@ -1020,6 +1058,9 @@ class ContreRevueContract(unittest.TestCase):
 
     def test_vendeur_ecarte_au_p1(self):
         controle_vendeur_p1(charger())
+
+    def test_robot_nomme_d_une_messagerie_est_un_robot(self):
+        controle_robot_nomme_d_une_messagerie(charger())
 
     def test_p3_document_statique(self):
         controle_p3_document_statique(charger())
