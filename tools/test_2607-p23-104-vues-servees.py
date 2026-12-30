@@ -535,7 +535,7 @@ MUTANTS = (
      '            rows.append([app, rel, oid, size, "JONCTION", "", "", "", rp[1]])',
      '            rows.append([app, rel, oid, size, "JONCTION", "", "", "", "le fichier lui-meme"])',
      controle_jonction_non_traversee),
-    # ---- le fichier lui-meme : un point d'analyse n'est pas lu (contre-revue P24-211, #2820)
+    # ---- le fichier lui-meme : un point d'analyse n'est pas lu (contre-revue de po-2024, #2820)
     ("fichier_point_d_analyse_traverse",
      "        if st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:", "        if False:",
      controle_fichier_point_d_analyse),
