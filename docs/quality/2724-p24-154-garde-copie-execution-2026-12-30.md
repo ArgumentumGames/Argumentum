@@ -66,6 +66,16 @@ Le tueur est nommé : `test_8_une_copie_reprise_differente_du_registre_est_refus
 erreur de syntaxe. Les sept autres cas restent verts sous le mutant : le rouge est bien celui du
 cas neuf.
 
+**Condition de siège.** Ces quatre verdicts sont mesurés sur un poste dont la sortie standard est
+en UTF-8 (`sys.stdout.encoding` = `utf-8`, `locale.getpreferredencoding()` = `cp65001`, mesuré le
+30/12) ; ils ne se transposent pas tels quels sur un poste cp1252. Le banc lance l'outil avec `-I`,
+mode isolé qui **ignore `PYTHONIOENCODING`** : l'enfant écrit alors sa sortie d'erreur dans la
+page de codes du poste, le banc la relit en UTF-8, et les messages accentués arrivent abimés — les
+rouges apparaissent alors sur des cas qui ne portent pas le défaut. Ce défaut est **indépendant du
+grain** : sur `master`, la campagne `01-derive` rougit dans un tel siège. Le remède est `-X utf8`
+**sur le lancement**, pas dans l'environnement ; c'est ce que fait #2819 (P24-202 b). « Le banc est
+vert » est donc un énoncé **sur un siège UTF-8**.
+
 Empreintes des artefacts joués (sha256) : banc de `master` `0969ed63…`, banc du grain
 `e9049e30…`, outil `6675d934…`. Une seconde passe, dans l'arbre du grain, a muté le fichier de
 l'**outil** puis l'a restauré **par copie** (jamais `git checkout --`) : sha256 identique avant
