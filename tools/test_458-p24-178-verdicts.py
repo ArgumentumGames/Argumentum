@@ -117,6 +117,11 @@ EXEMPTIONS = {
         "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
     "tools/test_validate_taxonomy_annotations.py":
         "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
+    "tools/test_2607-p23-104-vues-servees.py":
+        "banc (unittest, std-lib) de l'outil des vues servies de P23-104 (W2-115, #2607) : "
+        "Windows seulement -- attributs Win32 et jonctions NTFS, qu'un runner Linux ne peut "
+        "jouer ; le brancher au workflow des bancs Windows est le grain de la lane de "
+        "coordination (web2 ne pousse pas `.github/workflows/**`)",
 }
 
 # Les scripts appeles par un workflow -- dans un item `run:` -- dont le nom n'est pas
