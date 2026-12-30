@@ -120,6 +120,27 @@ du tableau est rejouée sur cette forme : mêmes verdicts — `Ran 8 tests`, `OK
 du grain, a muté le fichier de l'**outil** puis l'a restauré **par copie** (jamais
 `git checkout --`) : sha256 identique avant et après (`6675d934…`).
 
+## La tête mesurée : `454991e3`
+
+*Mesuré* le 30/12 au soir, sur la tête `454991e3` (banc `59a53f45…`) :
+
+- le banc : `Ran 8 tests`, `OK` (2,32 s) ;
+- `tools/test_docs-index-contract.py` : `Ran 10 tests`, `OK` ;
+- `tools/458-p24-97-insert.py check docs/quality/README.md .github/workflows/python-tools-tests.yml` :
+  code 0 ; son propre banc : `Ran 40 tests`, `OK` ;
+- `git merge-tree --write-tree 454991e3 <tête voisine>` : **code 0** pour les cinq paires
+  voisines, et le banc **fusionné** est vert dans les cinq. Les arbres fusionnés sont
+  extraits **hors du dépôt** (`git archive` de l'arbre rendu par `merge-tree`) ; le dépôt
+  n'est jamais modifié.
+
+| Paire | `merge-tree` | Banc fusionné |
+|---|---|---|
+| #2819 (`b0296ab9`) | code 0 | `Ran 8 tests`, `OK` |
+| #2820 (`8e6344d1`, tête neuve) | code 0 | `Ran 8 tests`, `OK` |
+| #2822 (`59a902d2`) | code 0 | `Ran 8 tests`, `OK` |
+| #2811 (`1420b395`) | code 0 | `Ran 8 tests`, `OK` |
+| `origin/master` (`1991631c`) | code 0 | `Ran 8 tests`, `OK` |
+
 ## Remarques 2 et 3 : elles ne décrivent plus rien
 
 Remesuré par moi le 30/12 sur le registre committé — `docs/dnn-localization/eav-content.csv`,
