@@ -48,16 +48,12 @@ OFFICIEL = lire(REGISTRE.read_bytes())
 TETE = OFFICIEL[0]
 
 
-def jouer(brut, outil=OUTIL):
-    """(code de sortie, sortie d'erreur, octets de la copie ou None) de l'outil sur ``brut``.
-
-    ``outil`` permet de jouer une copie de l'outil (cas d'injection de faute) : le dépôt n'est
-    jamais modifié.
-    """
+def jouer(brut):
+    """(code de sortie, sortie d'erreur, octets de la copie ou None) de l'outil sur ``brut``."""
     with tempfile.TemporaryDirectory() as td:
         src, dst = pathlib.Path(td) / "registre.csv", pathlib.Path(td) / "copie.csv"
         src.write_bytes(brut)
-        p = subprocess.run([sys.executable, "-I", str(outil), str(src), str(dst)],
+        p = subprocess.run([sys.executable, "-I", str(OUTIL), str(src), str(dst)],
                            capture_output=True, env={"PYTHONIOENCODING": "utf-8", **__import__("os").environ})
         return p.returncode, p.stderr.decode("utf-8", "replace"), dst.read_bytes() if dst.exists() else None
 
@@ -159,11 +155,19 @@ class CopieDExecution(unittest.TestCase):
         Elle compare la copie que l'outil écrit à ce qu'il vient de lire : aucun contenu du
         registre ne la déclenche. Le défaut planté est dans l'écriture — la copie perd sa
         dernière colonne — et la garde doit le nommer, sortir en erreur, ne rien écrire.
+
+        La copie se joue à la place de l'outil : ``OUTIL`` est remplacé le temps du cas, puis
+        remis — même si le cas lève.
         """
+        global OUTIL
         with tempfile.TemporaryDirectory() as td:
-            outil = pathlib.Path(td) / "458-derive-run-registry-fautif.py"
-            outil.write_text(outil_fautif(), encoding="utf-8")
-            code, err, copie = jouer(REGISTRE.read_bytes(), outil=outil)
+            fautif = outil_fautif()  # lit l'outil du dépôt : avant le remplacement
+            precedent, OUTIL = OUTIL, pathlib.Path(td) / "458-derive-run-registry-fautif.py"
+            try:
+                OUTIL.write_text(fautif, encoding="utf-8")
+                code, err, copie = jouer(REGISTRE.read_bytes())
+            finally:
+                OUTIL = precedent
         self.assertNotEqual(code, 0, "la garde doit refuser l'écart")
         self.assertIn("la copie relue diffère du registre", err)
         stops = [l for l in err.splitlines() if l.startswith("STOP:")]

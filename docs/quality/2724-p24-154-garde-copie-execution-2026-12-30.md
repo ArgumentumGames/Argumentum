@@ -50,6 +50,17 @@ Le défaut est dans l'écriture, pas dans la lecture : les refus que l'outil tir
 restent justes, et c'est la relecture de la copie qui doit s'en apercevoir. Le cas joue donc la
 garde, pas le contenu du registre.
 
+**Comment la copie se joue (révisé le 30/12 au soir).** À la place de l'outil : `OUTIL` est
+remplacé le temps du cas, puis remis dans un `finally` ; `jouer()` est redevenue celle de
+`master`, octet pour octet. Une première version lui ajoutait un paramètre `outil`, et la ligne
+de lancement de `jouer()` est aussi celle que #2819 modifie (`-X utf8`) : *mesuré* avant la
+révision, `git merge-tree --write-tree ae9d44d9 b0296ab9` répondait `CONFLICT (content)` sur
+`tools/test_458-derive-run-registry.py` — les deux PR se seraient contredites à la fusion, dans
+un ordre comme dans l'autre. Piège du remplacement : `outil_fautif()` lit `OUTIL`, donc le
+source fautif est calculé **avant** lui. Après la révision : *mesuré*, la même commande sur
+l'arbre de la révision répond `0` (contre `1` avant), et le banc **fusionné** (révision × #2819)
+est vert — `Ran 8 tests`, `OK`.
+
 ## Avant / après : le même instrument sur deux artefacts
 
 Les quatre combinaisons sont jouées dans une **arbre temporaire** (le dépôt n'est jamais
@@ -77,10 +88,12 @@ non mesuré ici). Le remède est `-X utf8` **sur le lancement**, pas dans l'envi
 attribue cette correction à #2819 (P24-202 b), que je n'ai pas lu (rapporté, non vérifié ici). « Le
 banc est vert » est donc un énoncé **sur un siège UTF-8**.
 
-Empreintes des artefacts joués (sha256) : banc de `master` `0969ed63…`, banc du grain
-`e9049e30…`, outil `6675d934…`. Une seconde passe, dans l'arbre du grain, a muté le fichier de
-l'**outil** puis l'a restauré **par copie** (jamais `git checkout --`) : sha256 identique avant
-et après (`6675d934…`).
+Empreintes des artefacts joués (sha256, **remesurées le 30/12 au soir sur la forme révisée**) :
+banc de `master` `0969ed63…`, banc du grain `301999eb…`, outil `6675d934…`. La rangée « grain »
+du tableau est rejouée sur cette forme : mêmes verdicts — `Ran 8 tests`, `OK` ; sous le mutant,
+`Ran 8 tests`, `FAILED (failures=1)`, même tueur, même assertion. Une seconde passe, dans l'arbre
+du grain, a muté le fichier de l'**outil** puis l'a restauré **par copie** (jamais
+`git checkout --`) : sha256 identique avant et après (`6675d934…`).
 
 ## Remarques 2 et 3 : elles ne décrivent plus rien
 
