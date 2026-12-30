@@ -28,6 +28,11 @@ What it pins (the contract #654 Option B depends on):
      detected, in both mutation modes).
      THE PERIMETER: the 19 pks of MNEMONIC_PKS x the 4 languages of LANGS. Outside it nothing
      is read -- see the comment above ANOMALIES_MIROIR.
+  8. GROUNDING on the correction of 30/12/2026 (Q-REMARQUES, answer (b)) — the whole corpus,
+     the 8 languages: every cell whose FR source names the mnemonic carries it in Latin; the
+     cells naming one without their FR source naming one are exactly the seven left by
+     decision; no remark carries the Cyrillic form of the wrong name. An inverse control
+     replays the three mutations of the corpus of before.
 
 Exit code: 0 = all pass. The grounding test is skipped if the real CSV is absent (e.g. running
 in a checkout without Cards/).
@@ -35,6 +40,7 @@ in a checkout without Cards/).
 
 import io
 import os
+import re
 import sys
 import csv
 import tempfile
@@ -435,6 +441,13 @@ class TestGroundingRealCSV(unittest.TestCase):
 # measured (mutations on the real CSV, each undone by copy): a remark outside the perimeter
 # moves nothing (0 red); and the derived set is pinned by its SIZE (16), not by its members
 # -- a swap at constant size (one pk leaves remark_fr, another enters) stays green (0 red).
+#
+# AMENDED 30/12/2026 (Q-REMARQUES, answer (b) of the maintainer, 29/12). Three of the ten
+# cells are corrected, and the Cyrillic name of THE LIMIT with them: section 6c pins the
+# result on the whole corpus, 8 languages. Nothing this section reads moves -- the corrected
+# cells are outside its perimeter (pk 115 is a figure-row; remark_es is not one of the 4
+# languages; the Cyrillic name is not a Latin token) -- so its measurements stay those of
+# 29/12, except the count: "10 cells on 4 pks break the rule" reads 7 on 2 since 30/12.
 
 ANOMALIES_MIROIR = (
     # (pk, lang): the remark names a mnemonic although remark_fr names none.
@@ -574,6 +587,217 @@ class TestRemarkCells(unittest.TestCase):
                 self.assertEqual(missing[0][:2], (pk, lang),
                                  "pk=%s %s (%s) : la perte est vue sur une autre cellule"
                                  % (pk, lang, mode))
+
+
+# ─── 6c. GROUNDING on the correction of 30/12/2026 (Q-REMARQUES) ──────────────
+
+# THE DECISION (maintainer, 29/12/2026, relayed by ai-01). Of the ten cells that break R1,
+# the ones whose NAME is at fault are corrected; the seven others are left as they are.
+#   - remark_ru / remark_fa of pk 115 ("Syllogisme de 3e figure"): the FR source names
+#     Darapti, they named it in transliteration. They now carry the Latin token.
+#   - remark_es of pk 126 ("Syllogisme Fresison"): it named Ferison, the mnemonic of another
+#     pk, where its FR source names none. The name is removed.
+#   - remark_ru of pk 126: the Cyrillic form of the same wrong name (THE LIMIT of 6b). It is
+#     read as covered by "Ferison removed": same card, same name, other script. It is removed
+#     too, and said as such where the correction is reported.
+# The seven left by decision name the mnemonic of their OWN card, in Latin letters, where
+# their FR source names none: remark_es / remark_pt / remark_ru of pk 107 (Celarent) and
+# remark_en / remark_es / remark_pt / remark_ru of pk 109 (Ferio). They are change detectors,
+# as ANOMALIES_MIROIR is: the pin does not claim the token belongs there.
+#
+# THE PERIMETER here is the whole corpus: every pk, the 8 languages. Three controls:
+#   R1 forward     -- every cell whose FR source names a mnemonic carries it, in Latin;
+#   R1 exhaustive  -- the cells naming a Latin mnemonic without their FR source naming one
+#                     are exactly the seven left by decision;
+#   the wrong name -- no remark cell carries the Cyrillic form of Ferison. The table holds
+#                     ONE entry, the one transliteration measured (as the pre-conversion
+#                     title_ru of pk 121 spelled it, blob 30f33429^): another transliteration
+#                     is not seen. The limit stated in 6b stands, one entry narrower.
+#
+# MEASURED on the corpus of before (master d712e60f): 40 cells due, 2 without their token
+# (pk 115 ru / fa); 8 cells naming without a source (the seven + remark_es of pk 126); one
+# cell carrying the Cyrillic name (remark_ru of pk 126). AFTER the correction: 40 / 40,
+# exactly seven, none. The inverse test replays the three mutations.
+
+ALL_LANGS = ("fr", "en", "es", "pt", "ru", "ar", "zh", "fa")
+
+LAISSEES_PAR_DECISION = (
+    # (pk, lang): the remark names the mnemonic of its own card although remark_fr names
+    # none. Left as they are by the decision of 29/12 (Q-REMARQUES, (b)).
+    (107, "es"), (107, "pt"), (107, "ru"),
+    (109, "en"), (109, "es"), (109, "pt"), (109, "ru"),
+)
+
+# Transliterations, read from the corpus BEFORE the conversion of 21/11 (blob 30f33429^): the
+# titles of pk 116 (Darapti) and of pk 121 (Ferison). Written as code points.
+DARAPTI_EN_RUSSE = "\u0414\u0430\u0440\u0430\u043f\u0442\u0438"
+DARAPTI_EN_PERSAN = "\u062f\u0627\u0631\u0627\u067e\u062a\u06cc"
+FERISON_EN_RUSSE = "\u0424\u0435\u0440\u0438\u0441\u043e\u043d"
+
+
+def _jeton_present(cell, mnemonic):
+    """The cell carries the Latin mnemonic, between non-Latin letters (never \\b: see 6b of
+    the tool)."""
+    return re.search(r"(?<![A-Za-z])" + mnemonic + r"(?![A-Za-z])", cell) is not None
+
+
+def dues_par_la_source_fr(rows):
+    """(pk, lang, mnemonic) of every remark cell, all pks, the 8 languages, whose FR source
+    names a mnemonic. Derived, never written down."""
+    out = []
+    for r in rows:
+        pk = _pk_of(r)
+        if pk is None:
+            continue
+        m = M.extract_mnemonic_latin(r.get("remark_fr", ""))
+        if m is None:
+            continue
+        for lang in ALL_LANGS:
+            out.append((pk, lang, m))
+    return out
+
+
+def dues_sans_leur_jeton(rows, dues):
+    """(pk, lang, mnemonic) of the due cells that do NOT carry their Latin token."""
+    by_pk = {}
+    for r in rows:
+        pk = _pk_of(r)
+        if pk is not None:
+            by_pk[pk] = r
+    manquantes = []
+    for pk, lang, mnemonic in dues:
+        row = by_pk.get(pk)
+        cell = "" if row is None else row.get("remark_%s" % lang, "")
+        if not _jeton_present(cell, mnemonic):
+            manquantes.append((pk, lang, mnemonic))
+    return manquantes
+
+
+def nomment_sans_source(rows):
+    """(pk, lang, mnemonic) of every remark cell, all pks, the 8 languages, that names a
+    Latin mnemonic although its FR source names none."""
+    out = []
+    for r in rows:
+        pk = _pk_of(r)
+        if pk is None or M.extract_mnemonic_latin(r.get("remark_fr", "")) is not None:
+            continue
+        for lang in ALL_LANGS:
+            m = M._MNEMONIC_RE.search(r.get("remark_%s" % lang, ""))
+            if m:
+                out.append((pk, lang, m.group(1)))
+    return out
+
+
+def porteurs_du_faux_nom(rows):
+    """(pk, lang) of every remark cell carrying the Cyrillic wrong name."""
+    out = []
+    for r in rows:
+        pk = _pk_of(r)
+        if pk is None:
+            continue
+        for lang in ALL_LANGS:
+            if FERISON_EN_RUSSE in r.get("remark_%s" % lang, ""):
+                out.append((pk, lang))
+    return out
+
+
+def _muter(rows, pk, lang, ancien, nouveau):
+    """A copy of the rows where ONE cell is mutated: `ancien` replaced by `nouveau`, once;
+    `ancien` being None, the cell replaced by `nouveau(cell)`. The mutation must take -- a
+    no-op here would turn the inverse control into a tautology."""
+    out, pris = [], 0
+    cle = "remark_%s" % lang
+    for r in rows:
+        r2 = dict(r)
+        if _pk_of(r) == pk:
+            avant = r2.get(cle, "")
+            apres = nouveau(avant) if ancien is None else avant.replace(ancien, nouveau, 1)
+            r2[cle] = apres
+            pris += int(apres != avant)
+        out.append(r2)
+    assert pris == 1, "la mutation n'a pas pris (pk %s %s)" % (pk, lang)
+    return out
+
+
+@unittest.skipUnless(os.path.exists(REAL_CSV),
+                     "real Virtues CSV not present (run from a full checkout)")
+class TestRemarkCellsApresCorrection(unittest.TestCase):
+    """The correction of 30/12/2026 (Q-REMARQUES, answer (b)) -- and its teeth. Whole
+    corpus, 8 languages (comment above LAISSEES_PAR_DECISION)."""
+
+    def _rows(self):
+        with open(REAL_CSV, encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+
+    def test_la_source_fr_est_portee_dans_les_huit_langues(self):
+        # R1, forward, whole corpus: every cell whose FR source names the mnemonic carries
+        # it in Latin.
+        rows = self._rows()
+        dues = dues_par_la_source_fr(rows)
+        self.assertEqual(len(dues), 40,
+                         "the set derived from remark_fr moved: %d cells" % len(dues))
+        self.assertEqual(len({pk for pk, _, _ in dues}), 5,
+                         "the pks whose remark_fr names a mnemonic moved")
+        manquantes = dues_sans_leur_jeton(rows, dues)
+        self.assertEqual(manquantes, [],
+                         "%d remark cell(s) do not carry their Latin mnemonic: %s"
+                         % (len(manquantes), manquantes))
+
+    def test_les_seules_remarques_sans_source_sont_les_sept_laissees(self):
+        # R1, exhaustive, whole corpus: naming a mnemonic without its FR source naming one
+        # is the fact of exactly the seven cells left by decision -- and each names the
+        # mnemonic of its own card.
+        rows = self._rows()
+        attendues = [(pk, lang, M._PK_TO_MNEMONIC[pk]) for pk, lang in LAISSEES_PAR_DECISION]
+        observees = nomment_sans_source(rows)
+        self.assertEqual(observees, attendues,
+                         "remark cell(s) naming a mnemonic without their FR source naming "
+                         "one: %d observed, %d left by decision" % (len(observees), len(attendues)))
+
+    def test_aucune_remarque_ne_porte_le_faux_nom_cyrillique(self):
+        # The wrong name of pk 126, in the script no Latin-token control sees.
+        rows = self._rows()
+        porteurs = porteurs_du_faux_nom(rows)
+        self.assertEqual(porteurs, [],
+                         "%d remark cell(s) carry the Cyrillic form of Ferison: %s"
+                         % (len(porteurs), porteurs))
+
+    def test_les_trois_controles_rougissent_sur_une_mutation(self):
+        # INVERSE CONTROL: the three checks above must go red on the corpus of before --
+        # each mutation rebuilds one corrected cell as it was (master d712e60f).
+        rows = self._rows()
+        dues = dues_par_la_source_fr(rows)
+        # pk 115 : the token returns to transliteration, in each of the two languages.
+        for lang, translit in (("ru", DARAPTI_EN_RUSSE), ("fa", DARAPTI_EN_PERSAN)):
+            mutes = _muter(rows, 115, lang, "Darapti", translit)
+            manquantes = dues_sans_leur_jeton(mutes, dues)
+            self.assertEqual(manquantes, [(115, lang, "Darapti")],
+                             "pk 115 %s : le retour de la translitteration n'est pas vu" % lang)
+        # pk 126, es : the wrong name returns in Latin letters, where it stood.
+        mutes = _muter(rows, 126, "es", None,
+                       lambda c: c.replace("El silogismo ", "El silogismo Ferison ", 1))
+        self.assertEqual(nomment_sans_source(mutes),
+                         [(pk, lang, M._PK_TO_MNEMONIC[pk]) for pk, lang in LAISSEES_PAR_DECISION]
+                         + [(126, "es", "Ferison")],
+                         "pk 126 es : le retour du faux nom n'est pas vu")
+        # pk 126, ru : the wrong name returns in Cyrillic, after the first word of the cell.
+        mutes = _muter(rows, 126, "ru", None,
+                       lambda c: c.replace(c.split()[0] + " ",
+                                           c.split()[0] + " " + FERISON_EN_RUSSE + " ", 1))
+        self.assertEqual(porteurs_du_faux_nom(mutes), [(126, "ru")],
+                         "pk 126 ru : le retour du faux nom en cyrillique n'est pas vu")
+        # And the un-mutated corpus reads otherwise on the three controls.
+        self.assertEqual(dues_sans_leur_jeton(rows, dues), [])
+        self.assertEqual(len(nomment_sans_source(rows)), len(LAISSEES_PAR_DECISION))
+        self.assertEqual(porteurs_du_faux_nom(rows), [])
+
+    def test_les_translitterations_sont_distinctes_et_sans_lettre_latine(self):
+        # The three constants cannot pass for a Latin token, nor for one another.
+        jetons = {DARAPTI_EN_RUSSE, DARAPTI_EN_PERSAN, FERISON_EN_RUSSE}
+        self.assertEqual(len(jetons), 3)
+        for j in jetons:
+            self.assertIsNone(re.search(r"[A-Za-z]", j), j)
+            self.assertEqual(len(j), 7, j)
 
 
 if __name__ == "__main__":

@@ -8295,7 +8295,7 @@
     <Language>ru-RU</Language>
     <Name>Силлогизм третьей фигуры</Name>
     <Description>Силлогистическое рассуждение, в котором средний термин является субъектом в обеих посылках и которое обычно приводит к частному заключению.</Description>
-    <Example>В Дарапти: все M есть P; все M есть S; следовательно, некоторые S есть P. Полезно, чтобы установить частную истину на основе общего случая.</Example>
+    <Example>В Darapti: все M есть P; все M есть S; следовательно, некоторые S есть P. Полезно, чтобы установить частную истину на основе общего случая.</Example>
     <Parent>f1399727-cc0f-4620-c004-c7a53c6b03c4</Parent>
     <Pk>115</Pk>
   </Entity>
@@ -8331,7 +8331,7 @@
     <Language>fa-IR</Language>
     <Name>قیاس شکل سوم</Name>
     <Description>استدلالی قیاسی که در آن حدّ اوسط در هر دو مقدمه نقش موضوع را دارد و معمولاً نتیجه‌ای جزئی پدید می‌آورد.</Description>
-    <Example>در قیاس داراپتی: هر M، P است؛ هر M، S است؛ پس برخی Sها P هستند. این شیوه برای اثبات حقیقتی جزئی بر پایهٔ موردی مشترک سودمند است.</Example>
+    <Example>در قیاس Darapti: هر M، P است؛ هر M، S است؛ پس برخی Sها P هستند. این شیوه برای اثبات حقیقتی جزئی بر پایهٔ موردی مشترک سودمند است.</Example>
     <Parent>f1399727-cc0f-4620-c004-c7a53c6b03c4</Parent>
     <Pk>115</Pk>
   </Entity>
@@ -9087,7 +9087,7 @@
     <Language>ru-RU</Language>
     <Name>Силлогизм Fresison</Name>
     <Description>Силлогизм, в котором универсальная отрицательная посылка и универсальная утвердительная посылка приводят к частному отрицательному заключению.</Description>
-    <Example>Силлогизм Ферисон часто иллюстрируется структурой вида: никакое P не есть M, всякое S есть M, следовательно, некоторые S не являются P. Например: ни один металл не является непроводящим; весь медь — металл; следовательно, некоторые медные изделия не являются непроводящими.</Example>
+    <Example>Силлогизм часто иллюстрируется структурой вида: никакое P не есть M, всякое S есть M, следовательно, некоторые S не являются P. Например: ни один металл не является непроводящим; весь медь — металл; следовательно, некоторые медные изделия не являются непроводящими.</Example>
     <Parent>f233be6e-c7a0-5241-b28c-be6d93aff211</Parent>
     <Pk>126</Pk>
   </Entity>
@@ -9105,7 +9105,7 @@
     <Language>es-ES</Language>
     <Name>Silogismo Fresison</Name>
     <Description>Silogismo en el que una premisa universal negativa y una premisa universal afirmativa conducen a una conclusión particular negativa.</Description>
-    <Example>El silogismo Ferison se ilustra a menudo mediante una estructura de la forma: Ningún P es M, todos los S son M, por lo tanto algunos S no son P. Como en este ejemplo: Ningún metal es no conductor, todos los cobres son metales, por lo tanto algunos cobres no son no conductores.</Example>
+    <Example>El silogismo se ilustra a menudo mediante una estructura de la forma: Ningún P es M, todos los S son M, por lo tanto algunos S no son P. Como en este ejemplo: Ningún metal es no conductor, todos los cobres son metales, por lo tanto algunos cobres no son no conductores.</Example>
     <Parent>f233be6e-c7a0-5241-b28c-be6d93aff211</Parent>
     <Pk>126</Pk>
   </Entity>
