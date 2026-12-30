@@ -19,8 +19,9 @@
 # Path-filtered, unlike the Python suites of python-tools-tests.yml: the bench depends on the
 # files listed below and on nothing else, and it holds a Windows runner for several minutes. The
 # lists are a pattern, not names: the bench reads the shape of EVERY tools/*-lot-*.txt, so a new
-# or edited list has to trigger it. It
-# is NOT a required check: a required check that a path filter skips would stay pending forever.
+# or edited list has to trigger it.
+# This is NOT a required check: a required check that a path filter skips would stay pending
+# forever.
 #
 # No `continue-on-error`: a red run means a protection of the tool is gone, or the bench cannot play.
 name: W2-89 list-driven pose bench
