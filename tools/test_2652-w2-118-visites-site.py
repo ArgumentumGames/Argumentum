@@ -314,6 +314,10 @@ def controle_exclure_une_trace(mod):
         assert (m["visites"], m["par_page"]) == (1, {"TabId=138 (accueil)": 1}), m
         # un marqueur absent ne retire rien
         assert json_de(mod, d, "--exclure", "marqueur-absent")["mois"]["2026-10"]["visites"] == 3
+        # et le tableau dit combien il a retire : un compte qui ne s'imprime pas est un compte muet
+        assert json_de(mod, d, "--exclure", "w2-118-trace-un")["exclues"] == 13
+        _, texte, _ = jouer(mod, d, "--exclure", "w2-118-trace-un")
+        assert "13 requete(s) de trace de verification exclue(s) par --exclure" in texte, texte
     finally:
         enleve(d)
 
@@ -576,12 +580,222 @@ def controle_ligne_hors_sujet(mod):
         enleve(d)
 
 
+def controle_clients_distincts(mod):
+    """Deux pages d'un meme client : deux visites, un client. Le compte de clients n'est pas
+    le compte de visites."""
+    ip = adresse(30)
+    d = journal([ligne("2026-10-05", ip, LECTURE, requete=PAGE_ACCUEIL),
+                 ligne("2026-10-05", ip, LECTURE, requete="TabId=152&language=fr-FR", heure="11:00:00")]
+                + ressources(ip, 12))
+    try:
+        m = json_de(mod, d)["mois"]["2026-10"]
+        assert (m["visites"], m["clients"]) == (2, 1), m
+        _, texte, _ = jouer(mod, d)
+        assert "| 2026-10 | 2 | 2 | 2 | 2 | 2 | **2** | 1 |" in texte, texte
+    finally:
+        enleve(d)
+
+
+def controle_revalidation_304(mod):
+    """Une revalidation (304) est une ressource : le lecteur qui revient a la page a bien rendu."""
+    ip = adresse(31)
+    revalidations = [ligne("2026-10-05", ip, "/Resources/Styles/feuille%d.css" % i, statut="304",
+                           heure="10:%02d:00" % (1 + i)) for i in range(12)]
+    d = journal([ligne("2026-10-05", ip, LECTURE, requete=PAGE_ACCUEIL)] + revalidations)
+    try:
+        assert json_de(mod, d)["mois"]["2026-10"]["visites"] == 1
+    finally:
+        enleve(d)
+
+
+def controle_scanner_repondu_200(mod):
+    """Cinq requetes de scanner repondues 200 : le client est mecanique. La page d'erreur du
+    site est servie en 200 : c'est le chemin qui fait la preuve, pas le statut."""
+    ip = adresse(32)
+    d = journal([ligne("2026-10-05", ip, LECTURE, requete=PAGE_ACCUEIL)]
+                + [ligne("2026-10-05", ip, "/wp-login.php", statut="200", heure="09:00:0%d" % i)
+                   for i in range(5)] + ressources(ip, 12))
+    try:
+        assert json_de(mod, d)["mois"]["2026-10"]["visites"] == 0
+    finally:
+        enleve(d)
+
+
+def controle_404_hors_scanner(mod):
+    """Cinq URL manquantes hors chemin de scanner : elles font aussi un client mecanique."""
+    ip = adresse(33)
+    d = journal([ligne("2026-10-05", ip, LECTURE, requete=PAGE_ACCUEIL)]
+                + [ligne("2026-10-05", ip, "/actualites/2026/10/05/article", statut="404",
+                         heure="09:00:0%d" % i) for i in range(5)] + ressources(ip, 12))
+    try:
+        assert json_de(mod, d)["mois"]["2026-10"]["visites"] == 0
+    finally:
+        enleve(d)
+
+
+def controle_vendeur_p1(mod):
+    """Un navigateur integre a une application : ecarte au premier palier, et nomme comme tel."""
+    ip, autre = adresse(34), adresse(43)
+    ua = NAVIGATEUR + " Slack/4.0"
+    d = journal([ligne("2026-10-05", ip, LECTURE, ua, requete=PAGE_ACCUEIL)]
+                + ressources(ip, 12, ua=ua)
+                + [ligne("2026-10-05", autre, LECTURE, requete=PAGE_ACCUEIL, heure="11:00:00")]
+                + ressources(autre, 12))
+    try:
+        assert json_de(mod, d)["mois"]["2026-10"]["visites"] == 1
+        _, texte, _ = jouer(mod, d)
+        assert "1 navigateur(s) integre(s) a une application" in texte, texte
+    finally:
+        enleve(d)
+
+
+def controle_p3_document_statique(mod):
+    """Un document statique sans ressource passe le palier 3 (il est le contenu) mais pas le
+    palier 5 (le rendu complet se mesure en ressources)."""
+    ip = adresse(35)
+    d = journal([ligne("2026-10-05", ip, "/fallacies/fallacies.html", heure="10:00:00")])
+    try:
+        _, texte, _ = jouer(mod, d)
+        assert "| 2026-10 | 1 | 1 | 1 | 1 | 1 | **0** | 0 |" in texte, texte
+    finally:
+        enleve(d)
+
+
+def controle_lignes_ecartees(mod):
+    """Une ligne qui porte plus de champs que l'en-tete est ecartee, et le compte le dit."""
+    ip = adresse(36)
+    trop = ligne("2026-10-05", ip, LECTURE, requete="TabId=152&language=fr-FR") + " un champ en trop"
+    d = journal([ligne("2026-10-05", ip, LECTURE, requete=PAGE_ACCUEIL), trop] + ressources(ip, 12))
+    try:
+        assert json_de(mod, d)["mois"]["2026-10"]["visites"] == 1
+        j = json_de(mod, d)["journaux"]
+        assert (j["lignes_analysees"], j["lignes_courtes"], j["lignes_irregulieres"]) == (13, 0, 1), j
+        _, texte, _ = jouer(mod, d)
+        assert "1 ecartee(s)" in texte and "1 avec plus de champs que l'en-tete" in texte, texte
+    finally:
+        enleve(d)
+
+
+def controle_notes_hors_francais(mod):
+    """Six langues a quatre visites : les notes sous le mois paraissent."""
+    l = []
+    for i, lg in enumerate(("fr-FR", "en-US", "es-ES", "ar-SA", "fa-IR", "ru-RU")):
+        ip = adresse(37 + i)
+        for j in range(4):
+            l.append(ligne("2026-10-05", ip, LECTURE, requete="TabId=138&language=%s" % lg,
+                           heure="10:%02d:%02d" % (i, j)))
+        l.extend(ressources(ip, 12))
+    d = journal(l)
+    try:
+        _, texte, _ = jouer(mod, d)
+        assert "visites hors francais : 20" in texte, texte
+    finally:
+        enleve(d)
+
+
+def controle_garde_port(mod):
+    """Une adresse suivie d'un port est une adresse : la garde ne l'avale pas."""
+    assert mod["adresses_dans"]("%s:8080" % adresse(9)) == (1, 0)
+    assert mod["adresses_dans"]("%s:80" % adresse(10)) == (1, 0)
+    assert mod["adresses_dans"]("15:45:12") == (0, 0)
+    assert mod["adresses_dans"](adresse(11)) == (1, 0)
+
+
+def controle_url_manquantes(mod):
+    """Les URL manquantes sont nommees par leur chemin, avec qui les demande, et sans adresse."""
+    a, b = adresse(38), adresse(39)
+    d = journal([ligne("2026-10-05", a, LECTURE, requete=PAGE_ACCUEIL)]
+                + [ligne("2026-10-05", a, "/sitemap.xml", statut="404", heure="09:00:01"),
+                   ligne("2026-10-05", b, "/sitemap.xml", statut="404", heure="09:00:02"),
+                   ligne("2026-10-05", b, "/actualites/2026/10/05/pierres", statut="404",
+                         heure="09:00:03"),
+                   ligne("2026-10-05", b, "/x/%s/y" % adresse(40), statut="404", heure="09:00:04")]
+                + ressources(a, 12))
+    try:
+        _, texte, _ = jouer(mod, d)
+        assert "4 requete(s) GET en 404, 3 chemin(s)" in texte, texte
+        assert "`/sitemap.xml` | 2 | 2 |" in texte, texte
+        assert "<adresse>" in texte, texte
+        assert not RE_V4.search(texte), "une adresse est sortie"
+    finally:
+        enleve(d)
+
+
+def controle_cache_chaud_part(mod):
+    """Une visite retenue par le cache chaud d'un autre jour : le tableau le dit, et la
+    sensibilite a une borne montre ce que la clause ajoute."""
+    ip = adresse(41)
+    d = journal([ligne("2026-10-05", ip, LECTURE, requete=PAGE_ACCUEIL)] + ressources(ip, 12)
+                + [ligne("2026-10-06", ip, LECTURE, requete="TabId=152&language=fr-FR",
+                         heure="09:00:00")])
+    try:
+        _, texte, _ = jouer(mod, d)
+        assert ("Cache chaud : 1 visite(s) retenue(s) sur 2 passent le palier 5 par un autre "
+                "jour du mois") in texte, texte
+        assert "| 2026-10 | 1 | 2 | 2 | 2 | 2 | 2 | 2 |" in texte, texte
+    finally:
+        enleve(d)
+
+
+def controle_ecartes_par_palier(mod):
+    """Chaque palier dit ce qu'il a retire, et le premier palier dit par quel motif."""
+    ip = adresse(42)
+    d = journal([ligne("2026-10-05", ip, LECTURE, ROBOT, PAGE_ACCUEIL)]
+                + [ligne("2026-10-05", ip, LECTURE, requete=PAGE_ACCUEIL)] + ressources(ip, 12))
+    try:
+        _, texte, _ = jouer(mod, d)
+        assert ("Ecartes : P1 1 robot(s), 0 navigateur(s) integre(s) a une application, "
+                "0 user-agent(s) vide") in texte, texte
+    finally:
+        enleve(d)
+
+
+def controle_statut_des_lignes_ecartees(mod):
+    """Une ligne ecartee pour trop de champs : son statut se lit malgre tout, a sa place.
+
+    La charge utile qui casse le decoupage est dans le user-agent : elle est donc avant le statut,
+    et les derniers champs de la ligne restent intacts -- le statut se lit depuis la fin.
+    """
+    ip = adresse(43)
+    charge = 'Mozilla/5.0 (compatible; "x")'
+    trop = ('2026-10-05 10:00:00 %s GET /Default.aspx - 443 - %s "%s" - 404 0 0 500 40000 100'
+            % (SERVEUR, ip, charge))
+    d = journal([ligne("2026-10-05", ip, LECTURE, requete=PAGE_ACCUEIL), trop] + ressources(ip, 12))
+    try:
+        j = json_de(mod, d)["journaux"]
+        assert j["lignes_irregulieres"] == 1, j
+        assert j["statuts_irregulieres"] == {"404": 1}, j
+        _, texte, _ = jouer(mod, d)
+        assert "1 ligne(s) ecartee(s) pour trop de champs" in texte, texte
+        assert "404 : 1" in texte, texte
+    finally:
+        enleve(d)
+
+
+def controle_bornes_statiques(mod):
+    """Ce que la regle du palier 5 ecarte de documents statiques, et la borne haute du mois."""
+    ip, autre = adresse(44), adresse(45)
+    d = journal([ligne("2026-10-05", autre, LECTURE, requete=PAGE_ACCUEIL)]
+                + ressources(autre, 12)
+                + [ligne("2026-10-05", ip, "/fallacies/fallacies.html", heure="10:00:00")])
+    try:
+        j = json_de(mod, d)["mois"]["2026-10"]["bornes_statiques"]
+        assert j == {"visites": 1, "clients": 1, "visites_si_retenues": 2, "clients_si_retenues": 2}, j
+        _, texte, _ = jouer(mod, d)
+        assert ("Documents statiques : 1 visite(s) ecartee(s) au palier 5 par 1 client(s)"
+                in texte), texte
+        assert "compterait 2 visite(s) et 2 client(s) distinct(s)" in texte, texte
+    finally:
+        enleve(d)
+
+
 # --------------------------------------------------------------------------- mutants
 
 MUTANTS = (
     ("statut_200_inverse", 'if statut != "200":\n            continue', 'if statut == "200":\n            continue',
      controle_statut_200),
-    ("robot_jamais_retire", 'if est_robot(d["ua"]):', 'if False:', controle_robot_non_compte),
+    ("robot_jamais_retire", '        motif = d["motif"]\n        if motif is not None:',
+     '        motif = d["motif"]\n        if False:', controle_robot_non_compte),
     ("navigateur_tout_admis",
      'return u.startswith("Mozilla/5.0") and bool(MOTEUR.search(u))', 'return True',
      controle_user_agent_incomplet),
@@ -628,8 +842,8 @@ MUTANTS = (
     ("garde_sort_en_0", "        return 3", "        return 0", controle_garde_sortie_3),
     ("illisibles_sortent_en_0", '        return 2\n    if compte["fichiers_sans_entete"]:',
      '        return 0\n    if compte["fichiers_sans_entete"]:', controle_journaux_illisibles),
-    ("garde_aveugle_aux_ipv4", "            n4 += 1", "            n6 += 1", controle_garde_sortie_3),
-    ("version_dadresse_mal_lue", "if adresse.version == 4:", "if True:", controle_heure_pas_une_adresse),
+    ("garde_aveugle_aux_ipv4", "                n4 += 1", "                n6 += 1", controle_garde_sortie_3),
+    ("version_dadresse_mal_lue", "if version == 4:", "if True:", controle_heure_pas_une_adresse),
     ("mois_court_de_six_caracteres", "    return jour[:7]", "    return jour[:6]", controle_cache_chaud),
     ("user_agent_non_decode", "unquote_plus(p[i_ua])", "p[i_ua]", controle_champs_cites),
     ("temoin_toujours_compte", 'arret or "COMPTEE au palier P5"', '"COMPTEE au palier P5"',
@@ -637,6 +851,49 @@ MUTANTS = (
     ("methode_ignoree", '        if methode != "GET":\n            continue', '        if False:\n            continue',
      controle_ligne_hors_sujet),
     ("ligne_courte_acceptee", 'if len(p) < n:', 'if False:', controle_ligne_hors_sujet),
+    # --- ce que la contre-revue de po-2024 (30/12) a demande : chaque comportement nomme ---
+    ("clients_comptes_en_visites",
+     ('clients = len({d["adresse"] for d in p5})', '"clients": len({d["adresse"] for d in p5}),'),
+     ('clients = len(p5)', '"clients": len(p5),'),
+     controle_clients_distincts),
+    ("revalidation_non_comptee",
+     'if statut[:1] in ("2", "3") and os.path.splitext(bas)[1] in RESSOURCES:',
+     'if statut[:1] == "2" and os.path.splitext(bas)[1] in RESSOURCES:',
+     controle_revalidation_304),
+    ("chemin_du_scanner_ignore", 'if statut == "404" or any(x in bas for x in SCANNER):',
+     'if statut == "404":', controle_scanner_repondu_200),
+    ("404_du_scanner_ignore", 'if statut == "404" or any(x in bas for x in SCANNER):',
+     'if any(x in bas for x in SCANNER):', controle_404_hors_scanner),
+    ("jetons_de_vendeurs_retires", '    if any(t in bas for t in VENDEURS):', '    if False:',
+     controle_vendeur_p1),
+    ("exemption_statique_du_p3_retiree",
+     'if d["defaut"] and ressources[d["client"]] == 0 and chaud == 0:',
+     'if ressources[d["client"]] == 0 and chaud == 0:', controle_p3_document_statique),
+    ("ligne_en_trop_acceptee", 'if len(p) > n:', 'if False:', controle_lignes_ecartees),
+    ("notes_non_fr_jamais", '    if len(hors) < 20:', '    if True:', controle_notes_hors_francais),
+    ("port_ignore_par_la_garde", '            for morceau in jeton.split(":"):',
+     '            for morceau in []:', controle_garde_port),
+    ("url_manquantes_jamais_comptees", '            if statut == "404":', '            if False:',
+     controle_url_manquantes),
+    ("cache_chaud_borne_ignore",
+     'borne is None or abs(date.fromisoformat(j).toordinal() - origine) <= borne', 'True',
+     controle_cache_chaud_part),
+    ("motifs_du_p1_jamais_nommes", '"robots": motifs["robot"]', '"robots": 0',
+     controle_ecartes_par_palier),
+    ("traces_exclues_jamais_comptees", '            compte["exclues"] += 1', '            pass',
+     controle_exclure_une_trace),
+    # --- la mesure des lignes ecartees et la borne haute des documents statiques ---
+    ("statut_des_lignes_ecartees_jamais_publie",
+     'compte["statut_irregulier_%s" % p[pos]] += 1', 'compte["statut_irregulier_illisible"] += 1',
+     controle_statut_des_lignes_ecartees),
+    ("statut_des_lignes_ecartees_mal_place",
+     'pos = len(p) - (n - i_statut)', 'pos = len(p) - 1', controle_statut_des_lignes_ecartees),
+    ("borne_haute_des_statiques_jamais_calculee",
+     '"visites_si_retenues": len(p5) + len(statiques)', '"visites_si_retenues": len(p5)',
+     controle_bornes_statiques),
+    ("clients_de_la_borne_haute_jamais_reunis",
+     '"clients_si_retenues": len(clients_p5 | {d["adresse"] for d in statiques})',
+     '"clients_si_retenues": len(clients_p5)', controle_bornes_statiques),
 )
 
 
@@ -743,6 +1000,53 @@ class SortieContract(unittest.TestCase):
             source = f.read()
         hors = [l for l in source.splitlines() if RE_V4.search(l)]
         self.assertEqual(hors, [], "adresse(s) ecrite(s) en clair dans le banc")
+
+
+class ContreRevueContract(unittest.TestCase):
+    """Ce que la contre-revue de po-2024 (30/12) a demande : sept comportements que rien ne
+    tenait, un trou dans la garde des adresses, et des comptes qui n'etaient pas publies."""
+
+    def test_clients_distincts(self):
+        controle_clients_distincts(charger())
+
+    def test_revalidation_304(self):
+        controle_revalidation_304(charger())
+
+    def test_scanner_repondu_200(self):
+        controle_scanner_repondu_200(charger())
+
+    def test_404_hors_scanner(self):
+        controle_404_hors_scanner(charger())
+
+    def test_vendeur_ecarte_au_p1(self):
+        controle_vendeur_p1(charger())
+
+    def test_p3_document_statique(self):
+        controle_p3_document_statique(charger())
+
+    def test_lignes_ecartees(self):
+        controle_lignes_ecartees(charger())
+
+    def test_notes_hors_francais(self):
+        controle_notes_hors_francais(charger())
+
+    def test_garde_voit_une_adresse_avec_un_port(self):
+        controle_garde_port(charger())
+
+    def test_url_manquantes(self):
+        controle_url_manquantes(charger())
+
+    def test_cache_chaud_publie(self):
+        controle_cache_chaud_part(charger())
+
+    def test_ecartes_par_palier(self):
+        controle_ecartes_par_palier(charger())
+
+    def test_statut_des_lignes_ecartees(self):
+        controle_statut_des_lignes_ecartees(charger())
+
+    def test_bornes_statiques(self):
+        controle_bornes_statiques(charger())
 
 
 class MutantsContract(unittest.TestCase):

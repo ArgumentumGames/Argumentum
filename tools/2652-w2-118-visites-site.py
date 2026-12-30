@@ -15,15 +15,22 @@ Une « visite » est une requete GET qui a rendu (200) un DOCUMENT de page du si
 ou la racine. Les paliers, dans l'ordre :
 
   P0  documents rendus
-  P1  ... dont le user-agent n'est pas celui d'un robot connu (jeton) ni vide
+  P1  ... dont le user-agent n'est pas celui d'un robot connu (jeton), ni celui d'un navigateur
+      integre a une application (messagerie, reseau social : jeton compte a part), ni vide
   P2  ... dont le user-agent est celui d'un navigateur complet (`Mozilla/5.0` + un jeton de moteur)
   P3  ... dont le client a rendu la page : au moins une ressource statique chargee ce jour-la, ou
       un autre jour du meme mois (cache chaud d'un lecteur qui revient). Un aspirateur qui ne
-      telecharge que le HTML ne passe pas.
+      telecharge que le HTML ne passe pas. Cette regle ne vise que les documents dynamiques
+      (`/Default.aspx`) : un document statique (`*_<lg>.html`, `/fallacies/fallacies.html`) EST
+      le contenu -- sa presence prouve le rendu.
   P4  ... hors clients mecaniques : plus de 2 langues dans la journee, plus de 4 requetes de
       scanner ou d'erreur 404 dans la journee, plus de 149 pages dans la journee
   P5  ... enfin rendus completement : le client-jour a charge au moins `--seuil` ressources
-      statiques (10 par defaut), ou le meme client a rendu le site aussi completement un autre jour
+      statiques (10 par defaut), ou le meme client a rendu le site aussi completement un autre
+      jour du mois. La mesure est la meme pour un document statique, qui se suffit a lui-meme :
+      une visite de document statique sans ressource n'est donc pas retenue, et le tableau dit
+      combien cette regle ecarte de visites de documents statiques -- et ce que le mois compterait
+      si elle les laissait passer : la borne haute.
 
 Le client d'une requete est son jour, son adresse et son user-agent : deux navigateurs derriere la
  meme adresse ne se pretent ni leurs ressources ni leurs requetes de scanner. Le nombre de
@@ -32,13 +39,25 @@ Le client d'une requete est son jour, son adresse et son user-agent : deux navig
 Le tableau retient P5. La sensibilite au seuil est imprimee a cote : un chiffre unique sans sa
 sensibilite serait un chiffre invente. Sous chaque mois, une ligne dit ce que sont les visites hors
 francais (part d'acces direct, clients vus un seul jour, a une seule page) : elle ne retire rien,
-elle donne a lire si ces visites ressemblent a des personnes.
+elle donne a lire si ces visites ressemblent a des personnes. Sous chaque mois encore, une ligne
+dit ce que chaque palier a retire (et par quel motif au premier), combien de visites retenues
+passent le dernier palier par le cache chaud d'un autre jour, et quels profils de user-agent ont
+parti au deuxieme.
 
 Ce que l'outil dit des journaux
 -------------------------------
 Le tableau commence par l'etendue des journaux : combien de fichiers, quel volume, du premier jour
 au dernier jour, et quels jours ne portent aucune ligne (un mois qui commence « au 17 » ne dit rien
-des seize jours d'avant).
+des seize jours d'avant). Puis les lignes : lues, analysees, ecartees -- une ligne trop courte, ou
+qui porte plus de champs que l'en-tete, n'est jamais devinee.
+
+Les URL manquantes (404) sont nommees par leur chemin, avec le nombre de clients qui les demandent
+et le nombre de ceux qui sont des navigateurs : un chemin demande cent fois par un client est une
+sonde, demande par cent clients c'est un lien mort.
+
+Les lignes ecartees pour trop de champs ne sont pas muettes : leur statut se lit a sa place, depuis
+la fin de la ligne, et le tableau dit combien ont ete refusees (400) et combien ont fait tomber la
+reponse du serveur (500).
 
 Ce que l'outil ne fait pas
 ---------------------------
@@ -91,8 +110,7 @@ ROBOTS = (
     "bot", "spider", "crawl", "slurp", "archiver", "scanner", "audit", "curl", "wget", "python",
     "libwww", "go-http", "okhttp", "java/", "httpclient", "openssl", "libcurl", "scrapy", "headless",
     "phantomjs", "selenium", "puppeteer", "playwright", "preview", "fetcher", "monitor", "uptime",
-    "pingdom", "whatsapp", "telegram", "slack", "discord", "skype", "linkedin", "pinterest",
-    "twitter", "facebookexternalhit", "facebookcatalog", "meta-external", "applebot", "bing",
+    "pingdom", "facebookexternalhit", "facebookcatalog", "meta-external", "applebot", "bing",
     "yandex", "baiduspider", "sogou", "duckduck", "ahrefs", "semrush", "mj12", "dotbot", "petal",
     "gpt", "ccbot", "claude", "perplexity", "bytespider", "amazonbot", "archive.org", "ia_archiver",
     "datadog", "site24x7", "lighthouse", "gtmetrix", "mail.ru", "vkshare", "embedly", "censys",
@@ -103,6 +121,11 @@ ROBOTS = (
     "webcache", "corporator", "dataforseo", "imagesift", "trendiction", "weborama", "zoominfobot",
     "screaming", "paloalto", "captur", "snapshot", "render",
 )
+
+# Jetons des navigateurs integres aux applications : un lien ouvert depuis une messagerie. Ils
+# retirent la requete du compte comme un robot le fait, mais ils sont comptes a part : un robot
+# n'est pas la meme chose qu'un lecteur (contre-revue po-2024 du 30/12). Regle inchangee.
+VENDEURS = ("whatsapp", "telegram", "slack", "discord", "skype", "linkedin", "pinterest", "twitter")
 
 # Chemins de scanner : une requete vers l'un d'eux signale un client mecanique.
 SCANNER = ("/wp-", ".php", "/.git", "/.env", "/.aws", "/config.", "/vendor/", "/xmlrpc", "/cgi-bin",
@@ -239,10 +262,18 @@ def inventaire(compte):
     return {
         "fichiers": compte["fichiers_lus"],
         "octets": compte["octets"],
+        "lignes": compte["lignes"],
         "premier_jour": compte["premier_jour"],
         "dernier_jour": compte["dernier_jour"],
         "jours_couverts": compte["jours_couverts"],
         "jours_sans_ligne": list(compte["jours_sans_ligne"]),
+        # les lignes que la lecture a ecartees : un compte qui ne s'imprime pas est un compte muet
+        "lignes_analysees": compte["lignes_analysees"],
+        "lignes_courtes": compte["lignes_courtes"],
+        "lignes_irregulieres": compte["lignes_irregulieres"],
+        # le statut des lignes ecartees : une ligne de trop n'est pas muette, elle a une reponse
+        "statuts_irregulieres": {k[len("statut_irregulier_"):]: v for k, v in compte.items()
+                                 if k.startswith("statut_irregulier_")},
     }
 
 
@@ -303,6 +334,15 @@ def lire(dossier):
                     continue
                 if len(p) > n:
                     compte["lignes_irregulieres"] += 1
+                    # Le statut se lit a sa place, compte depuis la fin de la ligne : les champs qui
+                    # suivent le statut sont intacts, et la charge utile qui casse le decoupage est
+                    # dans l'URL ou le user-agent, donc avant lui. Sans certitude, on ne devine pas.
+                    pos = len(p) - (n - i_statut)
+                    if 0 <= pos < len(p) and re.fullmatch(r"\d{3}", p[pos]) \
+                            and re.fullmatch(r"\d+", p[-1]):
+                        compte["statut_irregulier_%s" % p[pos]] += 1
+                    else:
+                        compte["statut_irregulier_illisible"] += 1
                     continue
                 compte["lignes_analysees"] += 1
                 if len(p[i_date]) == 10 and p[i_date][4] == "-" and p[i_date][7] == "-":
@@ -366,12 +406,24 @@ def est_document(stem, requete):
     return bool(re.search(r"_([a-z]{2})\.html?$", b)) or b == "/fallacies/fallacies.html" or b == "/"
 
 
-def est_robot(ua):
-    """Le user-agent est deja decode (une fois) a la lecture."""
+def motif_robot(ua):
+    """Pourquoi la requete est ecartee au premier palier : user-agent vide, navigateur integre a
+    une application, ou robot. Ce sont des motifs, pas des jugements : un lien ouvert dans une
+    messagerie laisse la meme trace qu'un robot. `None` : la requete n'est pas ecartee."""
     u = ua.strip()
     if not u or u == "-":
-        return True
-    return any(t in u.lower() for t in ROBOTS)
+        return "vide"
+    bas = u.lower()
+    if any(t in bas for t in VENDEURS):
+        return "vendeur"
+    if any(t in bas for t in ROBOTS):
+        return "robot"
+    return None
+
+
+def est_robot(ua):
+    """Le user-agent est deja decode (une fois) a la lecture."""
+    return motif_robot(ua) is not None
 
 
 def est_navigateur(ua):
@@ -430,6 +482,10 @@ def analyser(lignes, seuil, exclure=()):
     """
     ressources = Counter()   # client-jour -> ressources statiques chargees
     scans = Counter()         # client-jour -> requetes de scanner ou d'erreur 404
+    absents = defaultdict(lambda: {"requetes": 0, "clients": set(), "navigateurs": set(),
+                                    "jours": set()})   # (mois, chemin) -> ce que vaut l'absence
+    # Le compte de l'analyse ne garde qu'une ligne : les traces exclues par --exclure. Tout le
+    # reste se lit dans les listes, palier par palier.
     documents = []
     compte = Counter()
 
@@ -449,6 +505,17 @@ def analyser(lignes, seuil, exclure=()):
             continue
         if statut == "404" or any(x in bas for x in SCANNER):
             scans[client_jour] += 1
+            if statut == "404":
+                # Une URL manquante. DNN reecrit l'URL demandee vers l'onglet d'erreur : le
+                # journal porte alors `/Default.aspx?TabId=141&...`, pas le chemin demande.
+                # On le dit tel quel : nommer l'onglet d'erreur, c'est nommer ce que le journal
+                # sait -- et c'est dire qu'ici l'URL d'origine n'est pas identifiable.
+                cle = (mois_de(date), chemin_absent(bas, query))
+                absents[cle]["requetes"] += 1
+                absents[cle]["clients"].add(adresse)
+                absents[cle]["jours"].add(date)
+                if est_navigateur(ua):
+                    absents[cle]["navigateurs"].add(adresse)
             continue
         if statut != "200":
             continue
@@ -467,29 +534,34 @@ def analyser(lignes, seuil, exclure=()):
             "origine": origine(referer),
             "heure": heure,
             "ua": ua,
+            "motif": motif_robot(ua),
             "defaut": bas == "/default.aspx",
         })
-        compte["documents"] += 1
 
     # Le meilleur jour de chaque client (adresse et user-agent) dans le mois : c'est lui qui dit
     # si un client qui ne charge rien aujourd'hui a deja rendu le site -- un cache chaud.
     meilleure = defaultdict(int)
+    jours_client = defaultdict(dict)
     for (jour, adresse, ua), n in ressources.items():
         cle = (mois_de(jour), adresse, ua)
         if n > meilleure[cle]:
             meilleure[cle] = n
+        # les ressources de ce client, jour par jour : de quoi borner le cache chaud
+        jours_client[cle][jour] = n
 
-    # palier 1 : hors robots ; palier 2 : user-agent de navigateur complet
+    # palier 1 : hors robots, navigateurs integres a une application et user-agents vides (le
+    # motif de chaque ecart est nomme sous le mois) ; palier 2 : user-agent de navigateur complet.
+    # Aucun compteur ici : ce que chaque palier retire se lit dans les listes elles-memes --
+    # un compte qui ne s'imprime pas est un compte muet.
     p1 = []
     for d in documents:
-        if est_robot(d["ua"]):
-            compte["robots"] += 1
+        motif = d["motif"]
+        if motif is not None:
             continue
         p1.append(d)
     p2 = []
     for d in p1:
         if not est_navigateur(d["ua"]):
-            compte["ua_incomplet"] += 1
             continue
         p2.append(d)
 
@@ -499,7 +571,6 @@ def analyser(lignes, seuil, exclure=()):
     for d in p2:
         chaud = meilleure.get((d["mois"], d["adresse"], d["ua"]), 0)
         if d["defaut"] and ressources[d["client"]] == 0 and chaud == 0:
-            compte["sans_ressource"] += 1
             continue
         p3.append(d)
 
@@ -513,7 +584,6 @@ def analyser(lignes, seuil, exclure=()):
     for d in p3:
         if (len(langues_jour[d["client"]]) >= 3 or scans[d["client"]] >= 5
                 or pages_jour[d["client"]] >= 150):
-            compte["mecanique"] += 1
             continue
         p4.append(d)
 
@@ -525,12 +595,11 @@ def analyser(lignes, seuil, exclure=()):
         if (ressources[d["client"]] >= seuil
                 or meilleure.get((d["mois"], adresse, ua), 0) >= seuil):
             p5.append(d)
-        else:
-            compte["rendu_incomplet"] += 1
 
     return {
         "documents": documents, "p1": p1, "p2": p2, "p3": p3, "p4": p4, "p5": p5,
         "compte": compte, "ressources": ressources, "meilleure": meilleure,
+        "jours_client": jours_client, "absents": absents,
     }
 
 
@@ -569,6 +638,142 @@ def diagnostic_non_fr(visites):
     return notes
 
 
+# Ce qui vient des journaux et part dans un tableau est masque avant : une IPv4, une IPv6.
+RE_V4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+RE_V6 = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f:.]*")
+
+BORNES_CACHE = ((0, "aucun"), (1, "1 jour"), (3, "3 jours"), (7, "7 jours"), (14, "14 jours"),
+                (30, "30 jours"), (None, "le mois"))
+
+
+def masque(texte):
+    """Un texte pris dans les journaux, sans adresse : une IPv4 ou une IPv6 devient `<adresse>`."""
+    return RE_V6.sub("<adresse>", RE_V4.sub("<adresse>", texte))
+
+
+def masque_chemin(chemin):
+    """Un chemin sans adresse ni marque de tableau. Un morceau qui porte un deux-points est
+    masque entier : une IPv6 a toujours un deux-points."""
+    c = "/".join("<adresse>" if ":" in m else m for m in chemin.split("/"))
+    return masque(c).replace("|", "/").replace("`", "'")[:80]
+
+
+def chemin_absent(stem, query):
+    """Le chemin d'une URL manquante, tel que le journal permet de le nommer.
+
+    Pour `/Default.aspx`, c'est l'onglet : DNN reecrit vers l'onglet d'erreur une URL qu'il ne
+    connait pas, et le journal ne garde pas l'URL demandee.
+    """
+    b = stem.lower()
+    if b != "/default.aspx":
+        return b
+    for k, v in parse_qsl(query, keep_blank_values=True):
+        if k.lower() == "tabid" and v.isdigit():
+            return "/Default.aspx?TabId=%s" % v
+    return b
+
+
+def signature_ua(ua):
+    """Ce qui distingue un user-agent sans le citer en entier : le produit, la plateforme, le nom
+    du dernier jeton. Assez pour dire qui part, trop peu pour suivre une personne."""
+    u = ua.strip()
+    if not u or u == "-":
+        return "(vide)"
+    m = re.match(r"^(\S+)\s*\(([^;)]*)", u)
+    produit = m.group(1) if m else u.split(" ")[0]
+    plateforme = m.group(2).strip().split(" ")[0] if m else ""
+    dernier = u.split(" ")[-1].split("/")[0]
+    return masque("%s ; %s ; %s" % (produit[:24], plateforme[:24], dernier[:24])).replace("|", "/")
+
+
+def bornes_statiques(p, mois):
+    """Ce que la regle du palier 5 ecarte, en haut : les visites de documents statiques.
+
+    Un document statique est son propre contenu : sa presence prouve le rendu. La regle exige
+    pourtant des ressources, qu'un document statique n'a pas. Le tableau dit ce que la regle ecarte,
+    et ce que le mois compterait si elle les laissait passer : la borne haute.
+    """
+    p5 = [d for d in p["p5"] if d["mois"] == mois]
+    gardee = {id(d) for d in p5}
+    statiques = [d for d in p["p4"] if d["mois"] == mois and not d["defaut"] and id(d) not in gardee]
+    clients_p5 = {d["adresse"] for d in p5}
+    return {
+        "visites": len(statiques),
+        "clients": len({d["adresse"] for d in statiques}),
+        "visites_si_retenues": len(p5) + len(statiques),
+        "clients_si_retenues": len(clients_p5 | {d["adresse"] for d in statiques}),
+    }
+
+
+def ecartes(p, mois, seuil):
+    """Ce que chaque palier a retire du mois. Un ecart que le tableau ne nomme pas est un ecart muet."""
+    n = {cle: sum(1 for d in p[cle] if d["mois"] == mois)
+         for cle in ("documents", "p1", "p2", "p3", "p4", "p5")}
+    motifs = Counter(d["motif"] for d in p["documents"]
+                     if d["mois"] == mois and d["motif"] is not None)
+    b = bornes_statiques(p, mois)
+    return {
+        "robots": motifs["robot"], "vendeurs": motifs["vendeur"], "vides": motifs["vide"],
+        "sans_moteur": n["p1"] - n["p2"], "sans_ressource": n["p2"] - n["p3"],
+        "mecaniques": n["p3"] - n["p4"], "rendus_incomplets": n["p4"] - n["p5"],
+        "statiques_rejetes": b["visites"],
+        "clients_statiques_rejetes": b["clients"],
+    }
+
+
+def part_du_cache_chaud(p, mois, seuil):
+    """Parmi les visites retenues du mois, celles qui passent le palier 5 par un autre jour."""
+    p5 = [d for d in p["p5"] if d["mois"] == mois]
+    par_le_cache = [d for d in p5 if p["ressources"][d["client"]] < seuil]
+    return {"retenues": len(p5), "par_le_cache": len(par_le_cache),
+            "sans_ressource": sum(1 for d in par_le_cache if p["ressources"][d["client"]] == 0)}
+
+
+def cache_chaud(jours_client, cle, jour, borne):
+    """Le meilleur autre jour du client, a `borne` jours d'ecart au plus (None : tout le mois)."""
+    origine = date.fromisoformat(jour).toordinal()
+    valeurs = [n for j, n in jours_client.get(cle, {}).items() if j != jour and (
+        borne is None or abs(date.fromisoformat(j).toordinal() - origine) <= borne)]
+    return max(valeurs) if valeurs else 0
+
+
+def retenus_selon_cache(p, mois, seuil, borne):
+    """Les visites du mois qui passent le palier 5 quand le cache chaud est borne.
+
+    Le point de depart est l'ensemble qui passe les paliers 1 a 4 sous la regle du mois entier :
+    le tableau dit ce que la seule clause du cache chaud ajoute ou retire.
+    """
+    n = 0
+    for d in p["p4"]:
+        if d["mois"] != mois:
+            continue
+        if p["ressources"][d["client"]] >= seuil or cache_chaud(
+                p["jours_client"], (d["mois"], d["adresse"], d["ua"]), d["jour"], borne) >= seuil:
+            n += 1
+    return n
+
+
+def url_manquantes(p, mois):
+    """Les chemins absents du mois : les plus demandes, et les plus demandes par des navigateurs.
+
+    Un chemin demande cent fois par un client est une sonde ; demande par cent clients, c'est un
+    lien mort. Les deux vues sont rendues, chacune par son ordre.
+    """
+    du_mois = [(chemin, v) for (m, chemin), v in p["absents"].items() if m == mois]
+    ligne = lambda chemin, v: (chemin, v["requetes"], len(v["clients"]), len(v["navigateurs"]),
+                               len(v["jours"]))
+    return {
+        "requetes": sum(v["requetes"] for _, v in du_mois),
+        "chemins": len(du_mois),
+        "clients": len(set().union(*(v["clients"] for _, v in du_mois))) if du_mois else 0,
+        "par_requetes": [ligne(c, v) for c, v in sorted(
+            du_mois, key=lambda kv: (-kv[1]["requetes"], kv[0]))[:10]],
+        "par_navigateurs": [ligne(c, v) for c, v in sorted(
+            du_mois, key=lambda kv: (-len(kv[1]["navigateurs"]), -kv[1]["requetes"], kv[0])
+        )[:10] if v["navigateurs"]],
+    }
+
+
 def rendre(analyse, mois_choisis, seuil, dossier, compte):
     p = analyse
     mois = sorted({d["mois"] for d in p["documents"]})
@@ -584,6 +789,25 @@ def rendre(analyse, mois_choisis, seuil, dossier, compte):
     lignes.append("Journaux : %d fichier(s), %.1f Mio ; des lignes du %s au %s, sur %d jour(s)%s."
                   % (inv["fichiers"], inv["octets"] / 1048576.0, inv["premier_jour"] or "?",
                      inv["dernier_jour"] or "?", inv["jours_couverts"], texte_jours))
+    # les lignes que la lecture a ecartees : un compte muet est un compte qu'on croit nul
+    lignes.append("Lignes : %d lue(s) ; %d analysee(s) ; %d ecartee(s) -- %d trop courte(s), "
+                  "%d avec plus de champs que l'en-tete (un decoupage qui ne tombe pas juste "
+                  "n'est jamais devine) ; %d requete(s) de trace de verification exclue(s) par "
+                  "--exclure." % (
+                      inv["lignes"], inv["lignes_analysees"],
+                      inv["lignes_courtes"] + inv["lignes_irregulieres"], inv["lignes_courtes"],
+                      inv["lignes_irregulieres"], p["compte"]["exclues"]))
+    statuts = inv["statuts_irregulieres"]
+    if statuts:
+        lignes.append("Les %d ligne(s) ecartee(s) pour trop de champs portent leur statut, lu a sa "
+                      "place depuis la fin de la ligne : %s." % (
+                          inv["lignes_irregulieres"],
+                          ", ".join("%s : %d" % (k, v) for k, v in sorted(
+                              statuts.items(), key=lambda kv: (-kv[1], kv[0])))))
+        lignes.append("Lecture : une ligne de trop porte une charge utile qui casse le decoupage "
+                      "(des espaces ou des guillemets dans l'URL ou le user-agent) : ce ne sont pas "
+                      "des lectures. Un 400 est un refus de la requete mal formee ; un 500 est une "
+                      "erreur du serveur, a regarder.")
     lignes.append("Regle : %s." % REGLE)
     lignes.append("")
     lignes.append("| mois | documents | hors robots | navigateur | rendus | hors mecanique | "
@@ -632,11 +856,79 @@ def rendre(analyse, mois_choisis, seuil, dossier, compte):
                       "n'est pas une lecture : les lignes de lecture valent %d visites." % (
                           ", ".join("%s %d" % (k, v) for k, v in sorted(repartition.items())),
                           len(lectures)))
+        e = ecartes(p, m, seuil)
+        lignes.append("")
+        lignes.append("Ecartes : P1 %d robot(s), %d navigateur(s) integre(s) a une application, "
+                      "%d user-agent(s) vide ; P2 %d sans jeton de moteur ; P3 %d document(s) "
+                      "dynamique(s) sans ressource ; P4 %d client(s) mecanique(s) ; P5 %d rendu(s) "
+                      "incomplet(s), dont %d visite(s) de document statique (%d client(s))." % (
+                          e["robots"], e["vendeurs"], e["vides"], e["sans_moteur"],
+                          e["sans_ressource"], e["mecaniques"], e["rendus_incomplets"],
+                          e["statiques_rejetes"], e["clients_statiques_rejetes"]))
+        b = bornes_statiques(p, m)
+        lignes.append("Documents statiques : %d visite(s) ecartee(s) au palier 5 par %d client(s) ; "
+                      "si elles etaient retenues, le mois compterait %d visite(s) et %d client(s) "
+                      "distinct(s) -- le tableau retient la borne basse." % (
+                          b["visites"], b["clients"], b["visites_si_retenues"], b["clients_si_retenues"]))
+        lignes.append("")
+        c = part_du_cache_chaud(p, m, seuil)
+        lignes.append("Cache chaud : %d visite(s) retenue(s) sur %d passent le palier 5 par un autre "
+                      "jour du mois ; %d sans aucune ressource le jour meme." % (
+                          c["par_le_cache"], c["retenues"], c["sans_ressource"]))
+        partis = [d for d in p["p1"] if d["mois"] == m and not est_navigateur(d["ua"])]
+        profils = Counter(signature_ua(d["ua"]) for d in partis)
+        if profils:
+            lignes.append("")
+            lignes.append("Qui part au palier 2 : %d document(s), %d profil(s) de user-agent." % (
+                len(partis), len(profils)))
+            lignes.append("")
+            lignes.append("| profil (produit ; plateforme ; dernier jeton) | documents |")
+            lignes.append("|---|---:|")
+            for profil, n in profils.most_common(8):
+                lignes.append("| %s | %d |" % (profil, n))
+            autres = len(profils) - min(8, len(profils))
+            if autres > 0:
+                lignes.append("| %d autre(s) profil(s) | %d |" % (
+                    autres, sum(n for _, n in profils.most_common()[8:])))
         notes = diagnostic_non_fr(p5)
         if notes:
             lignes.append("")
             for note in notes:
                 lignes.append("> " + note)
+        lignes.append("")
+
+    # les URL manquantes : un chemin demande et absent, et qui le demande
+    for m in mois:
+        u = url_manquantes(p, m)
+        if not u["requetes"]:
+            continue
+        lignes.append("### URL manquantes (404) -- %s" % m)
+        lignes.append("")
+        lignes.append("%d requete(s) GET en 404, %d chemin(s), %d client(s)." % (
+            u["requetes"], u["chemins"], u["clients"]))
+        entete = "| chemin demande | requetes | clients | dont navigateur | jours |"
+        separateur = "|---|---:|---:|---:|---:|"
+        lignes.append("")
+        lignes.append("Les plus demandes :")
+        lignes.append("")
+        lignes.append(entete)
+        lignes.append(separateur)
+        for chemin, r, cl, nv, j in u["par_requetes"]:
+            lignes.append("| `%s` | %d | %d | %d | %d |" % (masque_chemin(chemin), r, cl, nv, j))
+        if u["par_navigateurs"]:
+            lignes.append("")
+            lignes.append("Les plus demandes par des clients qui sont des navigateurs :")
+            lignes.append("")
+            lignes.append(entete)
+            lignes.append(separateur)
+            for chemin, r, cl, nv, j in u["par_navigateurs"]:
+                lignes.append("| `%s` | %d | %d | %d | %d |" % (masque_chemin(chemin), r, cl, nv, j))
+        lignes.append("")
+    if any(url_manquantes(p, m)["requetes"] for m in mois):
+        lignes.append("Lecture : un chemin demande cent fois par un seul client est une sonde ; "
+                      "demande par cent clients, c'est un lien mort. Un chemin `/Default.aspx?TabId=…` "
+                      "est l'onglet d'erreur : DNN a reecrit l'URL demandee, que le journal ne garde "
+                      "pas. Les adresses sont masquees.")
         lignes.append("")
 
     # sensibilite au seuil : un chiffre seul serait invente
@@ -655,6 +947,21 @@ def rendre(analyse, mois_choisis, seuil, dossier, compte):
     lignes.append("")
     lignes.append("Lecture : plus le seuil est haut, plus il ne reste que les rendus complets. "
                   "La difference entre deux seuils est la part des visites legeres.")
+    lignes.append("")
+
+    # sensibilite au cache chaud : la clause du palier 5 est boree au mois, et sans autre limite
+    lignes.append("### Sensibilite au cache chaud")
+    lignes.append("")
+    lignes.append("| mois | %s |" % " | ".join(nom for _, nom in BORNES_CACHE))
+    lignes.append("|---|" + "---:|" * len(BORNES_CACHE))
+    for m in mois:
+        lignes.append("| %s | %s |" % (m, " | ".join(
+            str(retenus_selon_cache(p, m, seuil, borne)) for borne, _ in BORNES_CACHE)))
+    lignes.append("")
+    lignes.append("Lecture : parmi les visites du mois qui passent les paliers 1 a 4, combien "
+                  "passent encore le palier 5 quand le cache chaud est borne a N jours. « aucun » "
+                  "retire la clause ; « le mois » est la regle retenue. Une colonne egale a la "
+                  "precedente dit que la clause n'a rien ajoute entre les deux bornes.")
     return "\n".join(lignes)
 
 
@@ -663,9 +970,11 @@ def rendre_json(analyse, mois_choisis, seuil, compte=None):
     mois = sorted({d["mois"] for d in p["documents"]})
     if mois_choisis:
         mois = [m for m in mois if m in mois_choisis]
-    out = {"regle": REGLE, "seuil": seuil, "journaux": inventaire(compte) if compte else {}, "mois": {}}
+    out = {"regle": REGLE, "seuil": seuil, "journaux": inventaire(compte) if compte else {},
+           "exclues": p["compte"]["exclues"], "mois": {}}
     for m in mois:
         p5 = [d for d in p["p5"] if d["mois"] == m]
+        u = url_manquantes(p, m)
         out["mois"][m] = {
             "visites": len(p5),
             "clients": len({d["adresse"] for d in p5}),
@@ -673,6 +982,20 @@ def rendre_json(analyse, mois_choisis, seuil, compte=None):
             "par_page": dict(Counter(d["page"] for d in p5 if d["categorie"] == "lecture")),
             "par_origine": dict(Counter(d["origine"] for d in p5)),
             "par_categorie": dict(Counter(d["categorie"] for d in p5)),
+            "ecartes": ecartes(p, m, seuil),
+            "bornes_statiques": bornes_statiques(p, m),
+            "cache_chaud": part_du_cache_chaud(p, m, seuil),
+            "sensibilite_cache": {nom: retenus_selon_cache(p, m, seuil, borne)
+                                  for borne, nom in BORNES_CACHE},
+            "url_manquantes": {
+                "requetes": u["requetes"], "chemins": u["chemins"], "clients": u["clients"],
+                "par_requetes": [{"chemin": masque_chemin(c), "requetes": r, "clients": cl,
+                                  "navigateurs": nv, "jours": j}
+                                 for c, r, cl, nv, j in u["par_requetes"]],
+                "par_navigateurs": [{"chemin": masque_chemin(c), "requetes": r, "clients": cl,
+                                     "navigateurs": nv, "jours": j}
+                                    for c, r, cl, nv, j in u["par_navigateurs"]],
+            },
         }
     return out
 
@@ -713,25 +1036,41 @@ def rendre_temoin(analyse, lignes, temoin, seuil):
 
 # --------------------------------------------------------------------------- garde
 
+def version_d_adresse(jeton):
+    """4, 6 ou None : la version d'un jeton qui a la syntaxe exacte d'une adresse."""
+    try:
+        return ipaddress.ip_address(jeton).version
+    except ValueError:
+        return None
+
+
 def adresses_dans(texte):
     """Les adresses IPv4 et IPv6 d'un texte. Une heure `15:45:12` n'est pas une adresse.
 
     C'est la bibliotheque standard qui tranche : un jeton de chiffres, de lettres hexadecimales,
-    de `:` et de `.` est une adresse si elle en a la syntaxe exacte -- `2001:db8::1` oui,
-    `15:45:12` non.
+    de `:` et de `.` est une adresse si elle en a la syntaxe exacte -- une IPv6 oui, une heure
+    non. Un jeton qui n'a pas la syntaxe d'une adresse est regarde morceau par morceau, apres ses
+    `:` : une adresse suivie d'un port est une adresse quand meme. Les morceaux d'une heure ne
+    portent ni `:` ni `.` : ils ne peuvent rien nommer.
     """
     n4 = n6 = 0
     for jeton in RE_JETON.findall(texte):
         if ":" not in jeton and "." not in jeton:
             continue
-        try:
-            adresse = ipaddress.ip_address(jeton)
-        except ValueError:
-            continue
-        if adresse.version == 4:
-            n4 += 1
+        trouvees = set()
+        version = version_d_adresse(jeton)
+        if version:
+            trouvees.add((jeton, version))
         else:
-            n6 += 1
+            for morceau in jeton.split(":"):
+                version = version_d_adresse(morceau)
+                if version:
+                    trouvees.add((morceau, version))
+        for _, version in sorted(trouvees):
+            if version == 4:
+                n4 += 1
+            else:
+                n6 += 1
     return n4, n6
 
 
