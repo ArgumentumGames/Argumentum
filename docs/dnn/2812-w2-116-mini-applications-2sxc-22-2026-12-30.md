@@ -65,9 +65,10 @@ Total : **36 vues publiées** ; les 36 compilent, et **2 d'entre elles sont en o
 Erreur citée, identique sur les quatre vues `bs3` (`_List`, `_List-Columns`, `_List-Columns-without-images`, `_List-archive`) :
 
 ```text
-error CS0115: '_Page_bs3___List.CustomizeSearch(Dictionary<string, List<ISearchItem>>, IModule, DateTime)':
-no suitable method found to override
+error CS0115: '_Page_bs3___List.CustomizeSearch(Dictionary<string, List<ISearchItem>>, IModule, DateTime)': no suitable method found to override
 ```
+
+La ligne du journal du banc, sans sa position (`bs3___List.cshtml(53,24)`) ; les trois autres vues portent la même erreur à la ligne 49.
 
 - **Couche** : API DNN. 2sxc 22.01 ne déclare aucun `CustomizeSearch`, et DNN 10.4.1 n'a pas de `DotNetNuke.Entities.Modules.ISearchable`.
 - **Le site ne compile pas ces quatre vues** : les 33 sources que le cache ASP.NET conserve pour News5 ne portent que 11 vues distinctes — 6 en `bs5`, 5 en `shared` (MESURÉ : directives `#line` des sources générées). Aucune n'est en `bs3`. Le cache ne gardant que les dernières compilations, ce n'est pas une preuve d'absence historique.
@@ -79,12 +80,12 @@ no suitable method found to override
 Le code généré compile, mais le **parseur** du site refuse deux vues. Le banc compte l'épreuve d'une telle vue en échec (code de sortie 1) alors même que sa compilation passe, et le pilote déclare l'application `INCOMPATIBLE` :
 
 ```text
-Dynamic Data.cshtml(12,3) : Expected a "{" but found a "return".  Block statements must be enclosed in
-"{" and "}".  You cannot use single-statement control-flow statements in CSHTML pages.
+Dynamic Data.cshtml(12,3) : Expected a "{" but found a "return". Block statements must be enclosed in "{" and "}". You cannot use single-statement control-flow statements in CSHTML pages. […]
 
-Dynamic Form with Stepper.cshtml(52,10) : Unexpected "if" keyword after "@" character.  Once inside
-code, you do not need to prefix constructs like "if" with "@".
+Dynamic Form with Stepper.cshtml(52,10) : Unexpected "if" keyword after "@" character. Once inside code, you do not need to prefix constructs like "if" with "@".
 ```
+
+Deux lignes du journal du banc, chacune citée en entier pour la seconde et tronquée après sa troisième phrase pour la première (le « […] » n'est pas de l'outil : la suite est un exemple de code Razor).
 
 - Ce sont deux vues de l'archive publiée (`Dynamic Data.cshtml`, `Dynamic Form with Stepper.cshtml`) ; l'application installée (5.3.2) n'a pas ces vues et compile 25 / 25.
 - Une vue que le parseur refuse n'est pas servable en l'état : **c'est une déduction**, la conséquence en navigateur n'a pas été vérifiée (le banc compile, il n'affiche pas).
