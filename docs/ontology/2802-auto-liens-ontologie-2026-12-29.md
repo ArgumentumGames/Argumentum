@@ -29,10 +29,13 @@ Toutes mesurées sur l'artefact commité et sur le corpus de `master` (`d712e60f
 | relations dans `argumentum.owl` | 867 | 790 |
 | dont relations d'un concept vers lui-même | **77** | **0** |
 | annotations d'un concept vers lui-même | 77 | **0** |
-| triplets crossLink uniques | 662 | 608 |
-| concepts portant au moins un lien crossLink | 605 | 485 |
+| triplets crossLink uniques (verbe, sujet, cible) | 662 | 608 |
+| concepts portant au moins un lien crossLink (sujets distincts d'une assertion crossLink) | 508 | 485 |
+| concepts sujets d'au moins une relation, crossLink **ou** attaque AIF | 605 | 586 |
 | auto-liens dans `aif-relations-graph.csv` | **59** sur 674 | **0** sur 615 |
 | auto-liens dans `argumentum_virtues.owl` | 0 sur 364 | 0 sur 364 |
+
+**Correction du 30/12 (contre-lecture de web2 sur #2806).** La ligne « concepts portant au moins un lien crossLink » lisait **605** dans la colonne « avant » : ce nombre est celui des sujets d'une relation **quelconque** — crossLink **ou** attaque AIF (508 + 97 sujets propres à la couche AIF) — c'est-à-dire la définition de la ligne du dessous. Les deux colonnes se lisent maintenant sous la même définition : **508 → 485** en ne comptant que les liens crossLink, **605 → 586** en comptant aussi les attaques AIF. Re-mesuré le 30/12 sur les deux artefacts commités (`master` `d712e60f` et la tête de la PR) avec le lecteur de `tools/2802-auto-liens-ontologie.py` : 867 et 790 relations lues (témoin de non-vacuite), 722 et 645 assertions crossLink, 77 et 0 auto-liens. Aucune propriété de l'artefact ne s'appelle « crossLink » : ce sont les huit verbes de la table du générateur, l'autre propriété d'assertion étant `aifAttackedNode`.
 
 Répartition des 77 (mesurée) : `isRelatedTo` 40, `predatesOn` 16, `leverages` 14, `denounces` 6, `allows` 1.
 
@@ -54,7 +57,7 @@ python -I tools/2802-auto-liens-ontologie.py docs/ontology/argumentum.owl docs/o
 5. **`docs/ontology/argumentum.owl`** — régénéré (`--generate-owl`) : le diff **ne retire que ces relations** (770 lignes supprimées, 0 ajoutée : 77 blocs d'assertion + 77 blocs d'annotation).
 6. **`docs/ontology/aif-export/aif-relations-graph.csv`** — **59 lignes retirées, 0 ajoutée** (les lignes dont la source et la cible portent le même fragment).
 7. **`docs/ontology/index.html`** — régénéré par `tools/133-ontology-index-page.py` (la page porte la taille et l'empreinte de l'artefact).
-8. **`docs/ontology/README.md`** — le paragraphe « 89 identifiants servent à plusieurs nœuds », la taille de l'artefact, les comptes re-mesurés, et la référence de ligne périmée de l'émetteur (`:242` → `:310` et `:354`).
+8. **`docs/ontology/README.md`** — le paragraphe « 89 identifiants servent à plusieurs nœuds », la taille de l'artefact, les comptes re-mesurés, et la référence de ligne périmée de l'émetteur (`:242` → `:310` et `:354`). Le 30/12, après la contre-lecture de web2 : la taille de l'OWL Vertus lue sur le **fichier suivi** (1 087 446 → 1 087 688 o) et la définition de la colonne « Size » ; les références de ligne de la couche AIF (`:330-382` / `369-382` → `:330-400` / `386-400`), décalées par les 19 lignes que ce grain ajoute au générateur.
 
 **Reproduction de l'artefact.** Avant la correction, la régénération locale de `--generate-owl` reproduisait le fichier commité **à l'octet près** (sha256 `53fcae78…` pour les deux) : la chaîne est reproductible sur ce poste, et le diff de l'artefact est donc imputable à la seule correction.
 
