@@ -83,9 +83,12 @@ double — et sur la page servie.
 |---|---:|---:|
 | `legere` (sans accent) | **0** | **0** |
 | `léger` / `légère` / `légères` (accentué) | **0** | **0** |
-| témoin : `cartes` | **181** occurrences sur 79 rangées | 0 |
+| témoin : `cartes` | **181** occurrences (casse indifférente) sur **79 cellules**, **65 rangées** distinctes | 0 |
 
-Le témoin prouve que l'instrument sait voir un 1. Le titre français de la carte « light » est
+Le témoin prouve que l'instrument sait voir un 1. Le périmètre est explicite : 181 occurrences
+**casse indifférente**, portées par 79 **cellules** de 65 **rangées** distinctes ; casse exacte, le
+même témoin compte 166 occurrences sur 72 cellules et 58 rangées. Un compte sans son périmètre ne
+se re-mesure pas. Le titre français de la carte « light » est
 « Cartes numériques web en petit format » ; la page servie `/Téléchargements` (HTTP 200) sert
 exactement ce titre. La remarque ne décrit donc plus rien.
 
