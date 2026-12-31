@@ -98,7 +98,7 @@ class SelfTestContract(unittest.TestCase):
         code, sortie = jouer()
         self.assertEqual(code, 0, "auto-test de l'instrument : %r" % releve.FAILURES)
         self.assertEqual(releve.FAILURES, [])
-        self.assertIn("CONTROLES|24 joues|0 rouges", sortie)
+        self.assertIn("CONTROLES|27 joues|0 rouges", sortie)
         self.assertIn("SELF-TEST|VERT", sortie)
 
     def test_every_mutant_is_killed_by_its_own_control(self):
@@ -112,7 +112,7 @@ class SelfTestContract(unittest.TestCase):
         attendu = "MUTANTS|%d joues|%d tues par leur controle|0 vivants|0 par accident" % (
             len(releve.MUTANTS), len(releve.MUTANTS))
         self.assertIn(attendu, sortie)
-        self.assertEqual(len(releve.MUTANTS), 25)
+        self.assertEqual(len(releve.MUTANTS), 32)
 
     def test_mutant_kills_are_named(self):
         """La ligne de chaque mutant nomme le(s) controle(s) qui l'a vu rouge."""
@@ -216,7 +216,9 @@ class ParseContract(unittest.TestCase):
                                  "following Content Security Policy directive: \"img-src 'self'\".")
         self.assertEqual(v["nature"], "image")
         self.assertEqual(v["cible"], "data:image/png;base64,iVBORw0KGgo=")
-        self.assertIsNone(v["origine"], "une URI data: n'a pas d'origine")
+        # Elle n'a pas d'hote, mais une politique l'autorise par son schema :
+        # « (sans ressource) » dans le rapport ne disait pas quoi autoriser.
+        self.assertEqual(v["origine"], "data:")
 
     def test_message_without_marker_is_blocking(self):
         v = releve.parse_message(releve.T_SCRIPT[len(releve.MARQUEUR_RO) + 1:])
@@ -498,16 +500,22 @@ class PerimeterContract(unittest.TestCase):
         self.assertEqual(contextes[0]["locale"], releve.LOCALE)
 
     def test_the_sweep_creates_its_context_with_that_agent_and_locale(self):
-        arbre = ast.parse(inspect.getsource(releve.releve))
-        contextes = []
-        for noeud in ast.walk(arbre):
-            if isinstance(noeud, ast.Call) and getattr(noeud.func, "attr", "") == "new_context":
-                # Le nom de la constante, pas sa valeur : c'est le cablage
-                # qui est verifie ici (AGENT / LOCALE), la valeur l'est plus haut.
-                contextes.append(dict((k.arg, k.value.id if isinstance(k.value, ast.Name)
-                                       else ast.dump(k.value)) for k in noeud.keywords))
-        self.assertEqual(len(contextes), 1)
-        self.assertEqual(contextes[0], {"user_agent": "AGENT", "locale": "LOCALE"})
+        """Le cablage : `releve` ouvre son contexte par `contexte`, avec la
+        largeur demandee, et `contexte` y met l'agent et la langue de P23-66."""
+        source = inspect.getsource(releve.releve)
+        self.assertNotIn("new_context", source)
+        self.assertEqual(source.count("context = contexte(navigateur, largeur)"), 1)
+        self.assertIn("largeur=args.largeur", inspect.getsource(releve.main))
+
+        class Navigateur:
+            def new_context(self, **options):
+                return options
+
+        commun = {"user_agent": releve.AGENT, "locale": releve.LOCALE}
+        self.assertEqual(releve.contexte(Navigateur()),
+                         dict(commun, viewport={"width": 1280, "height": 720}))
+        self.assertEqual(releve.contexte(Navigateur(), 375),
+                         dict(commun, viewport={"width": 375, "height": 720}))
 
 
 class WitnessContract(unittest.TestCase):
@@ -580,6 +588,37 @@ class ExitCodeContract(unittest.TestCase):
             self.assertIn("INCOMPLET", rapport)
             self.assertIn("(sans ressource)", rapport)
             self.assertNotIn("Traceback", r.stdout + r.stderr)
+
+    def test_from_json_replays_the_attribution_rule_and_the_part_verdicts(self):
+        """Un fichier ecrit sous l'ancienne regle est reclasse, ses verdicts par
+        volet avec lui ; sans la politique dans le fichier, rien n'est touche et
+        la sortie le compte (#2826, relecture)."""
+        politique = "default-src 'self'"
+        refus = message("autre", None, directive="frame-ancestors")
+        refus.update(document="", politique_citee="frame-ancestors 'self'",
+                     attribution=releve.ATTRIBUTION_INCONNUE)
+        tiers = {"url": "https://tiers/c", "statut": 200, "origine": "https://tiers",
+                 "en_tete_ro": "bb:10", "en_tete_csp": None}
+        perime = {"pages": 1, "etat": "INCOMPLET", "texte": "VERDICT PERIME"}
+        for politique_ro, code, etat, ligne in (
+                (politique, 0, "ZERO_VIOLATION", "RECLASSEMENT|1 ligne(s) changee(s) sur 1 page(s)|0 page(s)"),
+                (None, 2, "INCOMPLET", "RECLASSEMENT|0 ligne(s) changee(s) sur 0 page(s)|1 page(s)")):
+            p = page(violations=[dict(refus)], en_tete_ro=releve.empreinte(politique),
+                     politique_ro=politique_ro, sous_documents=[tiers])
+            with tempfile.TemporaryDirectory() as d:
+                entree, rapport = pathlib.Path(d) / "releve.json", pathlib.Path(d) / "rapport.md"
+                entree.write_text(json.dumps({"pages": [p], "meta": {
+                    "base": ORIGINE, "perimetre": {"url_n": 1, "complement_n": 0},
+                    "verdicts": {"perimetre": perime}}}), encoding="utf-8")
+                r = subprocess.run([sys.executable, "-I", "-X", "utf8", str(TOOL), "--depuis-json", str(entree),
+                                    "--markdown", str(rapport)], capture_output=True, text=True,
+                                   encoding="utf-8", timeout=30)
+                self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+                self.assertIn(ligne, r.stdout)
+                self.assertIn("VERDICT|%s|" % etat, r.stdout)
+                texte = rapport.read_text(encoding="utf-8")
+                self.assertNotIn("VERDICT PERIME", texte)
+                self.assertIn("| perimetre P23-66 | 1 | %s |" % etat, texte)
 
     def test_sweep_refuses_to_conclude_when_the_witness_is_red(self):
         source = inspect.getsource(releve.releve)
