@@ -661,7 +661,7 @@ def self_test(texts):
             ("processus sur la vue d origine", ["--view", str(witness_view)], 1),
         ):
             played += 1
-            rc = subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve()), *target],
+            rc = subprocess.run([sys.executable, "-X", "utf8", str(pathlib.Path(__file__).resolve()), *target],
                                 capture_output=True).returncode
             if rc != want:
                 failures.append("%s : code %d (attendu %d)" % (label, rc, want))

@@ -10,7 +10,7 @@ try:
 except ImportError:
     print("Installation de pypdf...")
     import subprocess
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "pypdf"])
+    subprocess.check_call([sys.executable, "-X", "utf8", "-m", "pip", "install", "pypdf"])
     from pypdf import PdfReader, PdfWriter
 
 def extract_first_pages(pdf_path: str, num_pages: int, output_dir: str = "comparison_output"):

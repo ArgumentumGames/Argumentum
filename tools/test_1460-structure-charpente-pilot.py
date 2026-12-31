@@ -45,7 +45,7 @@ NOW = time.time()
 
 
 def run(repo):
-    return subprocess.run([sys.executable, PILOT, "--repo", repo],
+    return subprocess.run([sys.executable, "-X", "utf8", PILOT, "--repo", repo],
                           capture_output=True, text=True, encoding="utf-8")
 
 
@@ -112,7 +112,7 @@ class TreeGuardContract(unittest.TestCase):
         self.assertIn("REPO INVALIDE", r.stdout + r.stderr)
 
     def test_06_divergent_state_is_declared_unreachable(self):
-        """⛔ L'organe doit DIRE que l'état 1 est inatteignable, pas le laisser croire."""
+        """Piège : l'organe doit DIRE que l'état 1 est inatteignable, pas le laisser croire."""
         r = run(self.mk(days_tree=0, days_corpus=1))
         self.assertIn("INATTEIGNABLE", r.stdout)
 
@@ -127,7 +127,7 @@ class TreeGuardContract(unittest.TestCase):
         import tempfile
         cwd = tempfile.mkdtemp(prefix="guard1460-cwd-")
         self.roots.append(cwd)
-        r = subprocess.run([sys.executable, PILOT], cwd=cwd,
+        r = subprocess.run([sys.executable, "-X", "utf8", PILOT], cwd=cwd,
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         expected = os.path.abspath(os.path.dirname(HERE))
         self.assertIn(r.returncode, (0, 1, 2), r.stdout + r.stderr)
@@ -138,7 +138,7 @@ class TreeGuardContract(unittest.TestCase):
     def test_07_grounding_on_real_repo(self):
         """Grounding : la garde tourne sur le dépôt réel et rend un verdict, sans planter.
 
-        ⚠️ On n'asserte PAS le code (0 ou 2) : il dépend de la fraîcheur de l'arbre de la
+        ATTENTION : on n'asserte PAS le code (0 ou 2) : il dépend de la fraîcheur de l'arbre de la
         machine, et figer 0 rendrait ce test rouge partout où la garde est justement
         censée dire « non mesurable »."""
         r = run(os.path.dirname(HERE))

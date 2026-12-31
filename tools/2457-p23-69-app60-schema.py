@@ -1026,8 +1026,8 @@ def self_test():
     import tempfile
 
     def run_cli(*argv):
-        p = subprocess.run([sys.executable, '-I', str(pathlib.Path(__file__).resolve()), *argv],
-                           capture_output=True, text=True)
+        p = subprocess.run([sys.executable, '-I', '-X', 'utf8', str(pathlib.Path(__file__).resolve()), *argv],
+                           capture_output=True, text=True, encoding='utf-8')
         return p.returncode, p.stdout, p.stderr
 
     with tempfile.TemporaryDirectory(prefix='p2369-') as tmp:

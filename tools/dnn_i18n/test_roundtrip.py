@@ -29,8 +29,8 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))  # repo root
 def _run(script: str, *args: str) -> str:
     """Run a sibling script; return stdout. Raise on non-zero exit."""
     res = subprocess.run(
-        [sys.executable, os.path.join(HERE, script), *args],
-        capture_output=True, text=True, check=False,
+        [sys.executable, "-X", "utf8", os.path.join(HERE, script), *args],
+        capture_output=True, text=True, encoding="utf-8", check=False,
     )
     assert res.returncode == 0, (
         f"{script} exited {res.returncode}\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
