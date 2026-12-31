@@ -146,10 +146,15 @@ RE_CIBLE_CHEVRONS = re.compile(r"«\s*([a-z][a-z0-9+.-]*:[^»]*?)\s*»", re.I)
 # La directive en cause : un nom de directive CSP suivi d'un espace, entre
 # guillemets ou entre chevrons.
 RE_DIRECTIVE = re.compile(r"[\"]([a-z]+(?:-[a-z]+)+)(?=[ \"'])")
-# Forme 151 d'un refus en ligne : la directive ET sa source sont entre une
-# paire d'apostrophes (« 'script-src 'self'' ») ; la politique citée n'est pas
-# reconstruite ici, seul le nom de la directive est lu.
-RE_DIRECTIVE_151 = re.compile(r":\s*'([a-z]+(?:-[a-z]+)+)\s+")
+# Forme 151 d'un refus en ligne : la directive ET ses sources sont entre une
+# paire d'apostrophes, SANS deux-points (« directive 'script-src 'self''. »,
+# mesure du 2026-12-31 sur Chromium 151.0.7922.34). La premiere version exigeait
+# les deux-points d'une forme rapportee : la directive sortait vide, et seul le
+# temoin navigateur l'a vu. Les deux ecritures sont lues.
+RE_DIRECTIVE_151 = re.compile(r"\bdirective:?\s*'([a-z]+(?:-[a-z]+)+)\s+")
+# Le texte entier de cette directive : jusqu'a l'apostrophe fermante, celle que
+# suit le point de fin de phrase.
+RE_POLITIQUE_151 = re.compile(r"\bdirective:?\s*'([a-z]+(?:-[a-z]+)+\s.*?)'\.(?:\s|$)")
 RE_DIRECTIVE_CHEVRONS = re.compile(r"«\s*([a-z]+(?:-[a-z]+)+)(?=[ »])")
 # La directive qui n'etait pas explicite et dont une autre a servi de repli.
 RE_NOTE = re.compile(r"Note that '([a-z-]+)' was not explicitly set")
@@ -261,14 +266,15 @@ def politique_citee(texte):
 
     Mesure du 2026-12-14 : Chromium cite la directive TELLE QU'ELLE EST ECRITE
     dans l'en-tete (« connect-src 'self' https://region1.google-analytics.com »),
-    y compris quand elle vient du repli `default-src`. Un message sans citation
-    rend None.
+    y compris quand elle vient du repli `default-src`. Sous Chromium 151, un
+    refus en ligne la cite entre apostrophes. Un message sans citation rend None.
     """
     for m in RE_GUILLEMETS.finditer(texte or ""):
         valeur = " ".join(m.group(1).split())
         if re.match(r"[a-z][a-z-]*(\s|$)", valeur):
             return valeur
-    return None
+    m = RE_POLITIQUE_151.search(texte or "")
+    return " ".join(m.group(1).split()) if m else None
 
 
 def directives_politique(en_tete):
@@ -1032,7 +1038,9 @@ T_BASE = ("[Report Only] Refused to set the document's base URI to 'https://tier
 
 # Formes MESUREES par po-2024 sous Chromium 151 / Playwright 1.62 (revue
 # 6339522798). Elles ne remplacent pas les témoins 136 : les deux formes restent
-# épinglées ; le témoin réel reste à rejouer sous Chromium 151.
+# épinglées. Le témoin réel a été rejoué sous Chromium 151.0.7922.34 le
+# 2026-12-31 : la forme du script est exacte, les deux formes en ligne ne
+# l'étaient pas (pas de deux-points). `T151_*_MESURE` sont les textes relevés.
 T151_SCRIPT = ("Loading the script 'https://tiers.invalid/x.js' violates the following Content Security "
                "Policy directive: \"script-src 'self'\". Note that 'script-src-elem' was not explicitly set, "
                "so 'script-src' is used as a fallback. The policy is report-only, so the violation has been "
@@ -1043,6 +1051,16 @@ T151_INLINE = ("Executing inline script violates the following Content Security 
 T151_STYLE = ("Applying inline style violates the following Content Security Policy directive: "
               "'style-src 'self''. The action has been blocked. The policy is report-only, so the "
               "violation has been logged but no further action has been taken.")
+T151_INLINE_MESURE = ("Executing inline script violates the following Content Security Policy directive "
+                      "'script-src 'self' https://cdn.invalid'. Either the 'unsafe-inline' keyword, a hash "
+                      "('sha256-a4ayc/80/OGda4BO/1o/V0etpOqiLx1JwB5S3beHW0s='), or a nonce ('nonce-...') is "
+                      "required to enable inline execution. The policy is report-only, so the violation has "
+                      "been logged but no further action has been taken.")
+T151_STYLE_MESURE = ("Applying inline style violates the following Content Security Policy directive "
+                     "'style-src 'self''. Either the 'unsafe-inline' keyword, a hash "
+                     "('sha256-X1RutGBrXCt9KkSaXMK7tHftWiRscFHOhxsS8tv8hBk='), or a nonce ('nonce-...') is "
+                     "required to enable inline execution. The policy is report-only, so the violation has "
+                     "been logged but no further action has been taken.")
 
 
 def _checks():
@@ -1318,11 +1336,18 @@ def _checks():
     @check("Chromium 151 : directives en ligne entre apostrophes et tri ROUGE")
     def _c22():
         for texte, nature, directive in ((T151_INLINE, "script-en-ligne", "script-src"),
-                                         (T151_STYLE, "style-en-ligne", "style-src")):
+                                         (T151_STYLE, "style-en-ligne", "style-src"),
+                                         (T151_INLINE_MESURE, "script-en-ligne", "script-src"),
+                                         (T151_STYLE_MESURE, "style-en-ligne", "style-src")):
             v = _impl("parse_message")(texte)
             if not v or (v["mode"], v["nature"], v["directive"], v["cible"]) != (
                     MODE_RO, nature, directive, None):
                 return "lu %r pour %s" % (v, nature)
+        for texte, citee in ((T151_INLINE_MESURE, "script-src 'self' https://cdn.invalid"),
+                             (T151_STYLE_MESURE, "style-src 'self'")):
+            lue = _impl("parse_message")(texte)["politique_citee"]
+            if lue != citee:
+                return "politique citee %r, attendu %r" % (lue, citee)
         triplets = [("autre", None, None), ("script", "script-src", "https://tiers.invalid/x.js")]
         if sorted(triplets, key=repr) != [("autre", None, None),
                                           ("script", "script-src", "https://tiers.invalid/x.js")]:
@@ -1383,6 +1408,24 @@ def _m_sans_motifs_151(texte):
         if motif.startswith(("Loading", "Executing", "Applying")) and re.match(motif, corps):
             return None
     return parse_message(texte)
+
+
+def _m_deux_points_exiges(texte):
+    """Le defaut vu par le temoin navigateur le 2026-12-31 : la directive d'un
+    refus en ligne n'est lue que derriere des deux-points."""
+    v = parse_message(texte)
+    if v and re.search(r"\bdirective\s+'", texte):
+        v["directive"] = None
+    return v
+
+
+def _m_politique_151_perdue(texte):
+    """La politique citee entre apostrophes n'est pas lue : un refus en ligne
+    provoque par un script tiers ne serait plus attribue a la page."""
+    v = parse_message(texte)
+    if v and RE_POLITIQUE_151.search(texte):
+        v["politique_citee"] = None
+    return v
 
 
 def _m_marque_ignore(texte):
@@ -1524,6 +1567,10 @@ MUTANTS = (
      "Chromium 151 : mode, nature, ressource et repli sont lus"),
     ("les natures de Chromium 151 sont jetees", "parse_message", _m_sans_motifs_151,
      "Chromium 151 : mode, nature, ressource et repli sont lus"),
+    ("la directive en ligne n'est lue que derriere des deux-points", "parse_message",
+     _m_deux_points_exiges, "Chromium 151 : directives en ligne entre apostrophes et tri ROUGE"),
+    ("la politique citee entre apostrophes est perdue", "parse_message",
+     _m_politique_151_perdue, "Chromium 151 : directives en ligne entre apostrophes et tri ROUGE"),
 )
 
 

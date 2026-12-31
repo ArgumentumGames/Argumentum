@@ -112,7 +112,7 @@ class SelfTestContract(unittest.TestCase):
         attendu = "MUTANTS|%d joues|%d tues par leur controle|0 vivants|0 par accident" % (
             len(releve.MUTANTS), len(releve.MUTANTS))
         self.assertIn(attendu, sortie)
-        self.assertEqual(len(releve.MUTANTS), 18)
+        self.assertEqual(len(releve.MUTANTS), 20)
 
     def test_mutant_kills_are_named(self):
         """La ligne de chaque mutant nomme le(s) controle(s) qui l'a vu rouge."""
