@@ -900,6 +900,17 @@ jobs:
         # 38 cas, std-lib, donnees synthetiques en memoire : aucune donnee du depot.
         run: "python -I -X utf8 tools/test_validate_taxonomy_annotations.py"
 
+  w2-118-visites-site:
+    name: "Compte des visites du site (#2652 W2-118)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Compte des visites du site (#2652 W2-118)"
+        # #2652 (W2-118) : hors ligne, bibliotheque standard.
+        run: "python -I -X utf8 tools/test_2652-w2-118-visites-site.py"
+
 # --- slots 18-1b ---
   p24-75-fr-prefix-links:
     name: "Liens servis vers /fr/ : contrat de l'instrument (#2173 P24-75)"
