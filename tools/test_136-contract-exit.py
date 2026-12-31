@@ -26,7 +26,7 @@ CONTRACT = HERE / "test_136-fallacy-explorer-contract.py"
 
 
 def run(*args):
-    proc = subprocess.run([sys.executable, str(CONTRACT), *args], capture_output=True, text=True)
+    proc = subprocess.run([sys.executable, "-X", "utf8", str(CONTRACT), *args], capture_output=True, text=True, encoding="utf-8")
     return proc.returncode, proc.stdout
 
 

@@ -571,7 +571,7 @@ class ExitCodeContract(unittest.TestCase):
                 "meta": {"base": ORIGINE, "date_utc": "X", "passes": [1],
                          "temoin_avant": {"ok": True}, "temoin_apres": {"ok": True}}
             }), encoding="utf-8")
-            r = subprocess.run([sys.executable, "-I", str(TOOL), "--depuis-json", str(entree),
+            r = subprocess.run([sys.executable, "-I", "-X", "utf8", str(TOOL), "--depuis-json", str(entree),
                                 "--markdown", str(sortie)], capture_output=True, text=True,
                                encoding="utf-8", timeout=30)
             self.assertEqual(r.returncode, 2, r.stdout + r.stderr)

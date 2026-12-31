@@ -237,7 +237,7 @@ def export_xml():
 
 
 def run(*args):
-    return subprocess.run([sys.executable, str(TOOL)] + [str(arg) for arg in args],
+    return subprocess.run([sys.executable, '-X', 'utf8', str(TOOL)] + [str(arg) for arg in args],
                           capture_output=True, text=True, encoding='utf-8')
 
 
@@ -1464,7 +1464,7 @@ class Export(Shared, unittest.TestCase):
     def test_26_self_test_exit_codes(self):
         """The process itself: 0 when every mutant is killed, 1 when one survives."""
         def self_test_process(environment):
-            return subprocess.run([sys.executable, __file__, '--self-test'], capture_output=True, text=True,
+            return subprocess.run([sys.executable, '-X', 'utf8', __file__, '--self-test'], capture_output=True, text=True,
                                   encoding='utf-8', env=environment)
 
         healthy = self_test_process(dict(os.environ))

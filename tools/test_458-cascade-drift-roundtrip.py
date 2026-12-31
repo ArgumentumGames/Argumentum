@@ -108,7 +108,7 @@ class RoundTripContract(unittest.TestCase):
     def run_scan(self, *extra):
         out = os.path.join(self.repo, "out.csv")
         p = subprocess.run(
-            [sys.executable, "-I", os.path.join(self.repo, "tools", "458-cascade-drift-scan.py"),
+            [sys.executable, "-I", "-X", "utf8", os.path.join(self.repo, "tools", "458-cascade-drift-scan.py"),
              "--csv", "corpus.csv", "--out", out] + list(extra),
             cwd=self.repo, capture_output=True)
         self.assertEqual(p.returncode, 0, p.stderr.decode("utf-8", "replace"))

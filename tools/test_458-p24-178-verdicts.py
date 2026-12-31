@@ -113,6 +113,11 @@ EXEMPTIONS = {
         "contrat hors ligne (unittest) de la sonde HTTP de #2173 (P24-82)",
     "tools/test_2642-w299-sendmail-service.py":
         "contrat hors ligne (unittest) du service de journal de SendMail.cs (W2-99, #2642)",
+    "tools/test_1460-lancements-enfants-utf8.py":
+        "contrat (unittest, std-lib + git, trois enfants) des lancements de l'interprete : chacun dit "
+        "`-X utf8`, et la lecture dit son encodage (#1460, P24-202) ; non joue en CI a ce jour, le "
+        "cablage est le geste d'ai-01 -- commande : python -I -X utf8 "
+        "tools/test_1460-lancements-enfants-utf8.py",
     "tools/test_986-virtues-cadrage-recount.py":
         "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
     "tools/test_validate_taxonomy_annotations.py":

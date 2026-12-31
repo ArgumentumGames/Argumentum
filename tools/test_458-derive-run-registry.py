@@ -54,7 +54,7 @@ def jouer(brut):
     with tempfile.TemporaryDirectory() as td:
         src, dst = pathlib.Path(td) / "registre.csv", pathlib.Path(td) / "copie.csv"
         src.write_bytes(brut)
-        p = subprocess.run([sys.executable, "-I", str(OUTIL), str(src), str(dst)],
+        p = subprocess.run([sys.executable, "-I", "-X", "utf8", str(OUTIL), str(src), str(dst)],
                            capture_output=True, env={"PYTHONIOENCODING": "utf-8", **__import__("os").environ})
         return p.returncode, p.stderr.decode("utf-8", "replace"), dst.read_bytes() if dst.exists() else None
 
