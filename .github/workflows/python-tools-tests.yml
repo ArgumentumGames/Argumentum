@@ -2066,6 +2066,17 @@ jobs:
 
 # --- slots f4-f7 ---
 # --- slots f8-fb ---
+  consent-banner-contract:
+    name: "Consent banner contract (#2829, A01-24)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Consent banner contract (#2829, A01-24)"
+        # Hors ligne, std-lib seul : le modele de SiteAnalytics.config garde chaque balise de mesure derriere l'accord, dans les 8 langues, et chaque garde a son mutant. Les essais dans un vrai navigateur sont sautes ici (Playwright absent) ; ils se jouent avant et apres la pose.
+        run: "python -I tools/test_2829-accord-audience.py"
+
 # --- slots fc-ff ---
 # === ci-suites:end ===
   tree-guard-contract:
