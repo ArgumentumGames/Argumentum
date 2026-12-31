@@ -1996,7 +1996,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 			/// <summary>
 			/// #2499 (P24-108, suite): a connection accepted and closed without any request read. The count
-			/// is taken first, so a reader that sees the count also sees the record.
+			/// is incremented before the record is appended; readers must wait for both.
 			/// </summary>
 			private void RecordExpiry(int connectionNumber, DateTimeOffset acceptedAtUtc)
 			{
