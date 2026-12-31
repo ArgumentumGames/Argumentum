@@ -360,10 +360,22 @@ def attribution(violation, origine_page, politique=None):
     l'URL source est d'une autre origine. Un document tiers (un cadre d'une
     autre origine) porte sa propre politique : citee hors de notre en-tete, sa
     violation est gardee et comptee a part.
+
+    Mesure du 2026-12-31 (Chromium 151) : le cadre de reCAPTCHA rapporte
+    « frame-ancestors 'self' » SANS document. Chromium cite la directive telle
+    qu'elle est ecrite dans l'en-tete qui refuse : un NOM de directive absent de
+    notre politique ne peut pas venir d'elle. Si le nom y est et que le texte
+    differe, ou si rien n'est cite, on ne tranche pas.
     """
     document = violation.get("document") or ""
     origine = origin_of(document) if document else None
     if not origine:
+        citee = violation.get("politique_citee")
+        if citee and politique:
+            if citee in politique:
+                return ATTRIBUTEE
+            if citee.split()[0] not in [d.split()[0] for d in politique]:
+                return DOCUMENT_TIERS
         return ATTRIBUTION_INCONNUE
     if origine_page and origine == origine_page:
         return ATTRIBUTEE
@@ -1286,6 +1298,19 @@ def _checks():
         if r["violations_document_tiers"] != 1 or r["violations_attribuees"] != 0:
             return "une violation tiers est comptee pour le site : %r" % (r,)
 
+    @check("sans document, seule la politique citee tranche, et sur le nom de la directive")
+    def _c24():
+        nous = ("script-src 'self' https://a.invalid", "default-src 'self'")
+        for citee, politique, attendu in (
+                ("frame-ancestors 'self'", nous, DOCUMENT_TIERS),
+                ("default-src 'self'", nous, ATTRIBUTEE),
+                ("script-src 'self'", nous, ATTRIBUTION_INCONNUE),
+                (None, nous, ATTRIBUTION_INCONNUE),
+                ("frame-ancestors 'self'", (), ATTRIBUTION_INCONNUE)):
+            lu = _impl("attribution")({"document": "", "politique_citee": citee}, "https://site", politique)
+            if lu != attendu:
+                return "cite %r sous %r : lu %r, attendu %r" % (citee, politique, lu, attendu)
+
     @check("le perimetre est celui de P23-66 : 88 pages, une seule source")
     def _c15():
         m = perimetre()
@@ -1572,6 +1597,23 @@ def _m_attribution_source_seule(violation, origine_page, politique=None):
     return DOCUMENT_TIERS
 
 
+def _m_sans_document_jamais_tranche(violation, origine_page, politique=None):
+    """Le defaut vu le 2026-12-31 : quatre lignes de reCAPTCHA sans document
+    rendaient tout le releve INCOMPLET."""
+    if not violation.get("document"):
+        return ATTRIBUTION_INCONNUE
+    return attribution(violation, origine_page, politique)
+
+
+def _m_sans_document_toujours_tiers(violation, origine_page, politique=None):
+    """Tout texte qui differe du notre est range chez un tiers : un refus a nous
+    dont la citation est abregee disparaitrait du verdict."""
+    lu = attribution(violation, origine_page, politique)
+    if lu == ATTRIBUTION_INCONNUE and violation.get("politique_citee") and politique:
+        return DOCUMENT_TIERS
+    return lu
+
+
 def _m_echec_aveugle(url, statut=None, url_finale=None, en_tete_ro=None, en_tete_csp=None,
                      sous_documents=(), messages=(), erreur=None, passe=1, requete_n=0,
                      sondes=None, politique_ro=None):
@@ -1639,6 +1681,10 @@ MUTANTS = (
     ("attribution ne regarde que l'origine de la source, pas la politique citee",
      "attribution", _m_attribution_source_seule,
      "un script tiers sous NOTRE politique est attribue a la page"),
+    ("un refus sans document n'est jamais tranche", "attribution", _m_sans_document_jamais_tranche,
+     "sans document, seule la politique citee tranche, et sur le nom de la directive"),
+    ("un refus sans document est toujours chez un tiers", "attribution", _m_sans_document_toujours_tiers,
+     "sans document, seule la politique citee tranche, et sur le nom de la directive"),
     ("construit_page ne voit pas l'echec de navigation", "construit_page", _m_echec_aveugle,
      "une page en echec n'est jamais une page a 0 violation"),
     ("construit_page lit un en-tete absent comme servi", "construit_page", _m_en_tete_toujours_vu,
