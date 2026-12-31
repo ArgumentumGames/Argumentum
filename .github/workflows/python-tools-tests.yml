@@ -1381,6 +1381,18 @@ jobs:
         # Controles inverses joues (2026-12-13, Windows et Linux) : licence renommee, octet de licence change, octet de woff2 change, sha256 du manifest change, bloc epingle altere, bloc epingle retire, extCSS redemandant Vazirmatn - tous code 1, message nomme. Sur master : code 0.
         run: python -I tools/pin-arabic-fonts.py --check
 
+  p24-192-articles-registre:
+    name: "Garde des articles et du registre (#2471, P24-192)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Garde des articles et du registre (#2471, P24-192)"
+        # Banc std-lib, hors ligne, sans reseau : le contrat entre les neuf articles du depot et la colonne `fr` du registre, et l'epingle par cellule des 294 cellules traduites des 14 entites `News` de l'application 52.
+        # Le job joue l'auto-test (22 controles sur donnees synthetiques) PUIS la garde sur le depot : un vert de l'un ne prouve pas l'autre, les deux doivent etre joues.
+        run: "python -I -X utf8 tools/test_2471-p24-192-articles-registre.py --self-test && python -I -X utf8 tools/test_2471-p24-192-articles-registre.py"
+
 # --- slots 84-87 ---
   w278-liens-owl-bench:
     name: Served .owl links bench (#2634, W2-78, P24-130)
