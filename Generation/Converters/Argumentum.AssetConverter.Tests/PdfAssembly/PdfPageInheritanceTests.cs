@@ -80,6 +80,28 @@ public class PdfPageInheritanceTests
     }
 
     [Fact]
+    public void CyclicPagesTreeFailsClosed()
+    {
+        var pdf = Encoding.ASCII.GetBytes("%PDF-1.4\n" +
+            "10 0 obj << /Type /Catalog /Pages 1 0 R >> endobj\n" +
+            "1 0 obj << /Type /Pages /Parent 2 0 R /Kids [2 0 R] /Count 1 >> endobj\n" +
+            "2 0 obj << /Type /Pages /Parent 1 0 R /Kids [1 0 R] /Count 1 >> endobj\n%%EOF\n");
+        Action act = () => PdfPageFingerprintIntegrity.Fingerprints(pdf);
+        act.Should().Throw<PdfPageFingerprintIntegrity.PdfFingerprintException>().WithMessage("*cyclique*");
+    }
+
+    [Fact]
+    public void DuplicateLeafInKidsFailsClosed()
+    {
+        var pdf = Encoding.ASCII.GetBytes("%PDF-1.4\n" +
+            "10 0 obj << /Type /Catalog /Pages 1 0 R >> endobj\n" +
+            "1 0 obj << /Type /Pages /Kids [2 0 R 2 0 R] /Count 2 >> endobj\n" +
+            "2 0 obj << /Type /Page /Parent 1 0 R >> endobj\n%%EOF\n");
+        Action act = () => PdfPageFingerprintIntegrity.Fingerprints(pdf);
+        act.Should().Throw<PdfPageFingerprintIntegrity.PdfFingerprintException>().WithMessage("*dupliquée*");
+    }
+
+    [Fact]
     public void CyclicAncestorFailsClosed()
     {
         Action act = () => PdfPageFingerprintIntegrity.Fingerprints(Pdf("", "", "", middleParent: "/Parent 2 0 R"));
