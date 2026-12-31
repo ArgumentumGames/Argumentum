@@ -83,6 +83,29 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         /// (une catégorie ne se désigne pas elle-même, un groupe n'a pas de sous-catégorie).
         /// </summary>
         public List<Dnn2sxcRelationConfig> Relations { get; set; } = new List<Dnn2sxcRelationConfig>();
+
+        /// <summary>
+        /// La culture qui porte la hiérarchie et les valeurs <b>non textuelles</b> — la langue
+        /// maîtresse du site (P24-204). L'importeur 2sxc refuse un fichier qui porte une relation
+        /// dans plusieurs langues (« An item with the same key has already been added », mesuré par
+        /// ai-01 sur l'application d'essai, #136 c.8221825075) ; il n'en accepte qu'une seule.
+        /// Vide ⇒ la culture maîtresse du moteur (<see cref="Cultures"/>[0]).
+        /// </summary>
+        public string RelationCulture { get; set; }
+
+        /// <summary>
+        /// Expression de la colonne « carte » (P24-204) : la fiche est-elle au jeu ? Vide ⇒ aucun
+        /// élément <c>Card</c> n'est écrit (taxonomies sans carte : vertus, scénarios, règles).
+        /// </summary>
+        public string CardExpression { get; set; }
+
+        /// <summary>
+        /// Vrai ⇒ le bloc porte l'élément <c>Order</c> : le rang de la fiche parmi ses frères
+        /// (P24-204). Faux par défaut — l'élément n'est écrit que si le TYPE du site déclare
+        /// l'attribut : un élément que le type ne déclare pas n'est jamais lu à l'import (silence),
+        /// et le contrat « l'export parle le vocabulaire du type » s'y oppose (#2581, P24-191).
+        /// </summary>
+        public bool WriteOrder { get; set; }
     }
 
     /// <summary>
@@ -136,6 +159,7 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             // Une table vide = le dialecte historique (Name/Description/Example).
             var fieldProperties = FieldProperties(config);
             var relationProperties = RelationProperties(config);
+            var nonTextProperties = NonTextValueProperties(config);
             var rootFieldName = RootField(config);
 
             var sexyContentSeralizer = new XmlSerializer(typeof(SexyContentData), new[] { typeof(Entity) });
@@ -164,6 +188,11 @@ namespace Argumentum.AssetConverter.Dnn2sxc
 
             var masterCulture = config.Cultures[0].Culture;
             var translationCultures = config.Cultures.Skip(1).ToList();
+            // La culture qui porte la hiérarchie et les valeurs NON textuelles (P24-204) : la langue
+            // maîtresse du SITE, qui n'est pas celle du moteur. L'importeur 2sxc refuse un fichier
+            // qui porte une relation dans plusieurs langues (« An item with the same key has already
+            // been added ») ; il n'en accepte qu'une seule (ai-01, #136 c.8221825075).
+            var relationCulture = ResolveRelationCulture(config, masterCulture);
 
             var rowsList = rows.ToList();
             var entitiesByGuid = new Dictionary<string, (Entity entity, string path)>(rowsList.Count);
@@ -180,6 +209,10 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             // même règle (« le CSV fait foi ») mais gardent leur valeur sur un champ dont le CSV est
             // muet — c'est la seule différence entre les deux familles.
             var syntheticTranslations = new HashSet<Entity>();
+
+            // Racine créée par le bootstrap (pas de fixture) : son identifiant, lui, suit la clé du
+            // CSV dès qu'une rangée la porte (P24-204) — les Guid hérités de 2021 sont conservés.
+            var bootstrapEntities = new HashSet<Entity>();
 
             Entity root = null;
             int familyCounter = 0;
@@ -234,6 +267,7 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                 // dialecte historique, `Title` pour le type `Scenario` de 2021 (#2581, P24-191).
                 // Un nom dans un élément que le type ne déclare pas serait perdu sans un mot.
                 FieldProperty(rootFieldName).SetValue(root, config.RootName);
+                bootstrapEntities.Add(root);
                 entitiesByPath["0"] = (root, new List<Entity>());
                 entitiesByGuid[root.Guid] = (root, "0");
                 sexyContentData.Entity.Add(root);
@@ -265,15 +299,42 @@ namespace Argumentum.AssetConverter.Dnn2sxc
 
                 var localPath = row.Path;
 
+                // La clé de jointure, lue une fois par rangée, est la même dans les huit cultures :
+                // une proposition qui lit le bloc d'une langue trouve la rangée CSV sans repli (#2581).
+                // Elle est aussi l'IDENTITÉ de la fiche (P24-204) : un nœud déplacé garde son Guid.
+                var rowKey = keyProperty == null ? string.Empty : KeyOf(config, row.Entity);
+
                 (Entity main, IList<Entity> children) node;
                 if (!entitiesByPath.TryGetValue(localPath, out node))
                 {
                     node = (new Entity(), new List<Entity>());
                     // Guid déterministe : l'export committé doit être reproductible d'une regen à l'autre.
-                    node.main.Guid = DeterministicGuid(entityTypeName, localPath).ToString();
+                    node.main.Guid = EntityGuid(entityTypeName, rowKey, localPath);
                     entitiesByPath[localPath] = node;
                     entitiesByGuid[node.main.Guid] = (node.main, localPath);
                     sexyContentData.Entity.Add(node.main);
+                }
+                else if (bootstrapEntities.Contains(node.main) && !string.IsNullOrEmpty(rowKey))
+                {
+                    // Nœud né du bootstrap (pas de fixture) : la clé du CSV fait désormais foi de son
+                    // identifiant. Les Guid hérités de 2021 sont, eux, conservés (P24-204).
+                    var previousGuid = node.main.Guid;
+                    node.main.Guid = EntityGuid(entityTypeName, rowKey, localPath);
+                    if (!string.Equals(previousGuid, node.main.Guid, StringComparison.Ordinal))
+                    {
+                        entitiesByGuid.Remove(previousGuid);
+                        entitiesByGuid[node.main.Guid] = (node.main, localPath);
+                        // Les traductions du nœud portent l'ANCIEN identifiant : sans ce report,
+                        // l'entité se dédouble en deux (mesuré : 224 entités pour 223 fiches de
+                        // Vertus, la racine dans un GUID et ses sept traductions dans un autre).
+                        foreach (var translationsOfCulture in translationsByCulture.Values)
+                        {
+                            if (translationsOfCulture.TryGetValue(node.main, out var translated))
+                            {
+                                translated.Guid = node.main.Guid;
+                            }
+                        }
+                    }
                 }
 
                 // Le vocabulaire de l'export : les trois éléments historiques (Name/Description/
@@ -294,9 +355,6 @@ namespace Argumentum.AssetConverter.Dnn2sxc
 
                 node.main.Language = masterCulture;
 
-                // La clé de jointure, lue une fois par rangée, est la même dans les huit cultures :
-                // une proposition qui lit le bloc d'une langue trouve la rangée CSV sans repli (#2581).
-                var rowKey = keyProperty == null ? string.Empty : KeyOf(config, row.Entity);
                 WriteKey(node.main, keyProperty, rowKey);
 
                 if (fieldProperties.Count == 0)
@@ -327,6 +385,12 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                 // exister dans l'export : une relation vers un Guid absent casse l'arbre à
                 // l'import, sans un mot.
                 WriteRelations(node.main, localPath, entitiesByPath, config.Relations, relationProperties);
+
+                // Valeurs non textuelles (P24-204) : le rang parmi les frères et l'appartenance au
+                // jeu, calculés une fois par rangée. Comme la hiérarchie, elles sont posées sur le
+                // bloc maître et recopiées sur chaque traduction ; la passe finale ne les garde
+                // que dans la culture des relations — un seul mécanisme, à un seul endroit.
+                WriteNonTextValues(node.main, config, row.Entity, localPath);
 
                 foreach (var culture in translationCultures)
                 {
@@ -390,7 +454,14 @@ namespace Argumentum.AssetConverter.Dnn2sxc
                     }
 
                     WriteKey(translated, keyProperty, rowKey);
+
+                    // La hiérarchie du CSV fait foi sur toute traduction : un `Parent` hérité du
+                    // fixture 2021 peut désigner un chemin qui n'est plus le sien. La passe finale
+                    // ne garde ces valeurs que dans la culture des relations (P24-204).
+                    translated.Parent = node.main.Parent;
                     WriteRelations(translated, localPath, entitiesByPath, config.Relations, relationProperties);
+                    translated.Order = node.main.Order;
+                    translated.Card = node.main.Card;
                 }
 
             }
@@ -401,6 +472,11 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             //CSV ne les alimente, donc PreferCsv ne les voyait jamais (mesuré 29/10 : 17 « [] » sur
             //6 entités Fallacies, 3 champs ; un littéral s'affiche tel quel sur le site).
             StripEmptyMarkers(sexyContentData);
+
+            // P24-204 : une relation ou une valeur non textuelle ne vit que dans le bloc de la culture
+            // des relations. La purge vient APRÈS le marqueur de vide : un « [] » devenu chaîne vide
+            // sur une relation doit sortir ABSENT, pas vide — la chaîne vide, l'importeur la refuse.
+            KeepNonTextValuesInTheRelationCultureOnly(sexyContentData, relationCulture, nonTextProperties);
 
             //Serialize to xml — File.Create TRUNCATE : l'ancien File.OpenWrite ne tronquait pas,
             //et l'export 2023 committé en porte la corruption (octets résiduels après </SexyContentData>).
@@ -509,6 +585,148 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             }
 
             return name;
+        }
+
+        /// <summary>
+        /// La culture qui porte la hiérarchie et les valeurs non textuelles (P24-204). Vide ⇒ la
+        /// culture maîtresse du moteur. Une culture absente de l'export est refusée en tête : la
+        /// hiérarchie disparaîtrait du fichier, et l'import 2sxc construirait un arbre sans elle —
+        /// le refus vaut mieux qu'un arbre muet.
+        /// </summary>
+        private static string ResolveRelationCulture(Dnn2sxcTaxonomyExportConfig config, string masterCulture)
+        {
+            var culture = string.IsNullOrWhiteSpace(config.RelationCulture) ? masterCulture : config.RelationCulture;
+            if (!config.Cultures.Any(c => string.Equals(c.Culture, culture, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new InvalidOperationException(
+                    $"Dnn2sxc : la culture des relations « {culture} » n'est pas parmi les cultures exportées "
+                    + $"({string.Join(", ", config.Cultures.Select(c => c.Culture))})");
+            }
+
+            return culture;
+        }
+
+        /// <summary>
+        /// L'identifiant d'une fiche (P24-204) : il vient de la CLÉ de la rangée CSV, pas de son
+        /// chemin — un nœud déplacé dans l'arbre garde ainsi son identifiant, et un ré-import 2sxc
+        /// le met à jour au lieu de le dupliquer. La clé est déjà un GUID (scénarios) ⇒ il est pris
+        /// tel quel ; sinon il est dérivé de façon déterministe de la clé elle-même. Un nœud sans
+        /// rangée au CSV (racine et groupes synthétisés) garde la règle d'avant : le chemin.
+        /// </summary>
+        private static string EntityGuid(string entityTypeName, string rowKey, string localPath)
+        {
+            if (!string.IsNullOrEmpty(rowKey))
+            {
+                if (rowKey.Contains("-") && Guid.TryParse(rowKey, out var parsed))
+                {
+                    return parsed.ToString();
+                }
+
+                return DeterministicGuid(entityTypeName, "key|" + rowKey).ToString();
+            }
+
+            return DeterministicGuid(entityTypeName, localPath).ToString();
+        }
+
+        /// <summary>
+        /// Les valeurs NON textuelles d'un bloc (P24-204) : le rang parmi les frères et l'appartenance
+        /// au jeu. Posées sur le bloc maître de la rangée, recopiées sur ses traductions ; la passe
+        /// finale (<see cref="KeepNonTextValuesInTheRelationCultureOnly"/>) ne les garde que dans la
+        /// culture des relations — ailleurs, l'élément est absent.
+        /// </summary>
+        private static void WriteNonTextValues(Entity target, Dnn2sxcTaxonomyExportConfig config,
+            object rowEntity, string localPath)
+        {
+            target.Order = config.WriteOrder ? RankAmongSiblings(localPath) : null;
+            target.Card = CardValue(config, rowEntity);
+        }
+
+        /// <summary>
+        /// Le rang d'un nœud parmi ses frères : le dernier segment de son chemin CSV (la numérotation
+        /// du corpus). La racine n'a pas de frère ⇒ aucun rang.
+        /// </summary>
+        private static string RankAmongSiblings(string localPath)
+        {
+            if (string.IsNullOrEmpty(localPath))
+            {
+                return null;
+            }
+
+            var lastDot = localPath.LastIndexOf('.');
+            var segment = lastDot > -1 ? localPath.Substring(lastDot + 1) : localPath;
+            if (segment == RootPath)
+            {
+                return null;
+            }
+
+            return int.TryParse(segment, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rank)
+                ? rank.ToString(CultureInfo.InvariantCulture)
+                : segment;
+        }
+
+        /// <summary>
+        /// La fiche est-elle au jeu ? La colonne « carte » du CSV le dit : non vide ⇒ la fiche est au
+        /// jeu (P24-204). Le type du site attend un booléen — « True » / « False », comme le dialecte
+        /// 2sxc l'écrivait en 2021.
+        /// </summary>
+        private static string CardValue(Dnn2sxcTaxonomyExportConfig config, object rowEntity)
+        {
+            if (string.IsNullOrWhiteSpace(config.CardExpression))
+            {
+                return null;
+            }
+
+            var value = Evaluate(config.ContextKey, config.CardExpression, rowEntity);
+            return string.IsNullOrWhiteSpace(value) ? "False" : "True";
+        }
+
+        /// <summary>
+        /// Les propriétés de <see cref="Entity"/> qui portent une RELATION (type <c>Entity</c> du
+        /// site) ou une valeur NON textuelle (P24-204) : <c>Parent</c> (dialecte historique), les
+        /// relations que la taxonomie déclare, <c>Card</c> et <c>Order</c>. Dérivé de la config,
+        /// comme les champs : une relation ajoutée entre dans la règle sans qu'on y pense.
+        /// </summary>
+        private static List<PropertyInfo> NonTextValueProperties(Dnn2sxcTaxonomyExportConfig config)
+        {
+            var names = new List<string> { nameof(Entity.Parent), nameof(Entity.Card), nameof(Entity.Order) };
+            foreach (var relation in config.Relations ?? new List<Dnn2sxcRelationConfig>())
+            {
+                names.Add(relation.ElementName);
+            }
+
+            return names
+                .Distinct(StringComparer.Ordinal)
+                .Select(FieldProperty)
+                .ToList();
+        }
+
+        /// <summary>
+        /// La passe finale (P24-204) : une relation ou une valeur non textuelle ne vit que dans le
+        /// bloc de la culture des relations. La boucle CSV la pose sur tous les blocs, comme elle
+        /// l'a toujours fait ; ici, elle est retirée de tout <b>autre</b> bloc — y compris un bloc
+        /// hérité du fixture 2021 qu'aucune rangée CSV n'a revisité. Dans le bloc de la culture des
+        /// relations, une valeur vide (chaîne vide, marqueur « [] ») vaut absence elle aussi :
+        /// l'importeur 2sxc accepte l'élément absent (ou « [] »), il refuse la chaîne vide — mesuré
+        /// sur <c>Parent</c> par dichotomie (ai-01, #136 c.8221825075). Les champs TEXTE ne sont pas
+        /// touchés : leur élément vide n'est pas la cause mesurée, et un élément absent n'écrirait
+        /// plus rien en base.
+        /// </summary>
+        private static void KeepNonTextValuesInTheRelationCultureOnly(SexyContentData data, string relationCulture,
+            IEnumerable<PropertyInfo> nonTextProperties)
+        {
+            var properties = nonTextProperties.ToList();
+            foreach (var entity in data.Entity)
+            {
+                var isRelationBlock = string.Equals(entity.Language, relationCulture, StringComparison.OrdinalIgnoreCase);
+                foreach (var property in properties)
+                {
+                    var value = (string)property.GetValue(entity);
+                    if (!isRelationBlock || string.IsNullOrEmpty(value) || value == EmptyMarker)
+                    {
+                        property.SetValue(entity, null);
+                    }
+                }
+            }
         }
 
         /// <summary>

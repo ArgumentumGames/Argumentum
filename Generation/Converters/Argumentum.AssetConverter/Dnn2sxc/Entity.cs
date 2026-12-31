@@ -25,6 +25,10 @@ namespace Argumentum.AssetConverter.Dnn2sxc
         public string SubsubFamily { get; set; }
         [XmlElement(ElementName = "Card")]
         public string Card { get; set; }
+        // Rang du nœud parmi ses frères (P24-204) : le dernier segment du chemin CSV. Valeur non
+        // textuelle — elle n'est écrite que dans le bloc de la culture maîtresse du site.
+        [XmlElement(ElementName = "Order")]
+        public string Order { get; set; }
         [XmlElement(ElementName = "Author")]
         public string Author { get; set; }
         [XmlElement(ElementName = "Original")]

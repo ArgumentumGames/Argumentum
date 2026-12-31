@@ -36,6 +36,19 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             // Clé de jointure (#2581, P24-121) : la colonne `PK` du CSV, 1408 clés distinctes 0–1407.
             KeyFieldName = "Pk",
             KeyExpression = @"{fallacy.PK}",
+            // P24-204 : la hiérarchie (`Parent`) et les valeurs non textuelles (`Card`, `Order`) ne
+            // sont écrites que dans le bloc fr-FR — la langue maîtresse du SITE. L'importeur 2sxc
+            // refuse un fichier qui porte une relation dans plusieurs langues (« An item with the
+            // same key has already been added ») ; il n'en accepte qu'une seule (ai-01, #136
+            // c.8221825075). Ailleurs, l'élément est ABSENT — jamais vide.
+            RelationCulture = "fr-FR",
+            // La colonne `carte` du CSV dit si la fiche est au jeu (P24-204).
+            CardExpression = @"{fallacy.Carte}",
+            // Le type `Fallacy` du site déclare l'attribut `Order` (RAPPORTÉ, plan d'import § 8) :
+            // le rang de la fiche parmi ses frères y est écrit. Les types des trois autres
+            // taxonomies ne sont pas mesurés : aucun élément `Order` n'y est écrit — un élément
+            // que le type ne déclare pas n'est jamais lu à l'import (#2581, P24-191).
+            WriteOrder = true,
             CsvPath = @"..\..\..\..\..\..\Cards\Fallacies\Argumentum Fallacies - Taxonomy.csv",
             ImportPath = @"..\..\..\Data\Dnn2sxc\2sxc Fallacy  Data 20210212131131.xml",
             ExportPath = @"..\..\..\Data\Dnn2sxc\2sxcContentExport_Argumentum_Fallacies_0.0.1.xml",
@@ -116,6 +129,8 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             // Clé de jointure (#2581, P24-121) : la colonne `pk` du CSV, 223 clés distinctes 0–222.
             KeyFieldName = "Pk",
             KeyExpression = @"{virtue.Pk}",
+            // P24-204 : hiérarchie et valeurs non textuelles dans le seul bloc fr-FR.
+            RelationCulture = "fr-FR",
             CsvPath = @"..\..\..\..\..\..\Cards\Fallacies\Argumentum Virtues - Taxonomy.csv",
             ImportPath = "", // pas de fixture d'époque — bootstrap de racine (PR 2)
             ExportPath = @"..\..\..\Data\Dnn2sxc\2sxcContentExport_Argumentum_Virtues_0.0.1.xml",
@@ -213,6 +228,9 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             // rangée au CSV : ils sortent sans clé.
             KeyFieldName = "ScenarioGuid",
             KeyExpression = @"{scenario.guid}",
+            // P24-204 : hiérarchie (`Category`, `Subcategory`) et valeurs non textuelles dans le seul
+            // bloc fr-FR. Le Guid de la fiche est celui de la colonne `guid` du CSV, tel quel.
+            RelationCulture = "fr-FR",
             CsvPath = @"..\..\..\..\..\..\Cards\Scenarii\Argumentum Scenarii - Cards.csv",
             ImportPath = "", // pas de fixture d'époque — bootstrap de racine (PR 3)
             ExportPath = @"..\..\..\Data\Dnn2sxc\2sxcContentExport_Argumentum_Scenarii_0.0.1.xml",
@@ -365,6 +383,8 @@ namespace Argumentum.AssetConverter.Dnn2sxc
             EntityTypeName = "Rule",
             RootName = "Rules",
             ContextKey = "rule",
+            // P24-204 : hiérarchie et valeurs non textuelles dans le seul bloc fr-FR.
+            RelationCulture = "fr-FR",
             CsvPath = @"..\..\..\..\..\..\Cards\Rules\Argumentum Rules - Cards.csv",
             ImportPath = "", // pas de fixture d'époque — bootstrap de racine (PR 4)
             ExportPath = @"..\..\..\Data\Dnn2sxc\2sxcContentExport_Argumentum_Rules_0.0.1.xml",

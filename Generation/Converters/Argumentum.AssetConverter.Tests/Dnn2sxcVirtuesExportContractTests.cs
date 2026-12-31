@@ -47,24 +47,12 @@ namespace Argumentum.AssetConverter.Tests
 		/// <summary>Config Virtues seule (Fallacies désactivée), export vers un fichier temporaire.</summary>
 		private static Dnn2sxcConfig NewConfig(string exportPath)
 		{
-			return new Dnn2sxcConfig
-			{
-				Fallacies = new Dnn2sxcTaxonomyExportConfig(), // désactivée : CsvPath vide
-				Scenarii = new Dnn2sxcTaxonomyExportConfig(),  // désactivée : CsvPath vide
-				Rules = new Dnn2sxcTaxonomyExportConfig(),     // désactivée : CsvPath vide (PR 4)
-				Virtues = new Dnn2sxcTaxonomyExportConfig
-				{
-					EntityTypeName = "Virtue",
-					RootName = "Virtues",
-					ContextKey = "virtue",
-					CsvPath = CsvPath,
-					ImportPath = "", // pas de fixture d'époque — bootstrap de racine
-					ExportPath = exportPath,
-					Cultures = new Dnn2sxcConfig().Virtues.Cultures,
-					KeyFieldName = "Pk",
-					KeyExpression = @"{virtue.Pk}",
-				},
-			};
+			// La config PRODUCTION, rien recopié (P24-204). Une copie propriété par propriété
+			// vivait ici : celle des Sophismes a raté le `WriteOrder` ajouté par P24-204, et l'export
+			// du test a perdu ses 1 407 <Order> sans qu'aucun fait structurel ne le voie. La config
+			// réelle est donc prise telle quelle ; les autres taxonomies y voient leur CsvPath vidé —
+			// le commutateur d'Apply.
+			return TaxonomyProbe.ConfigWithOnly("Virtues", exportPath);
 		}
 
 		private static string TempExportPath()
@@ -185,12 +173,17 @@ namespace Argumentum.AssetConverter.Tests
 				NewConfig(exportPath).Apply();
 
 				var entities = ExportEntities(XDocument.Load(exportPath));
-				var roots = entities.Where(e => Val(e, "Language") == MasterCulture
+				// P24-204 : la hiérarchie n'est écrite que dans le bloc de la culture des relations ;
+				// la racine s'y distingue par l'absence de parent (ailleurs, aucun bloc n'en porte).
+				var relationCulture = new Dnn2sxcConfig().Virtues.RelationCulture;
+				var roots = entities.Where(e => Val(e, "Language") == relationCulture
 					&& string.IsNullOrEmpty(Val(e, "Parent"))).ToList();
 
 				roots.Should().HaveCount(1, "exactement une racine sans parent (rangée CSV 0)");
 				var rootRow = ArgumentVirtue.Load(CsvPath).First(v => v.Path == "0");
-				Val(roots[0], "Name").Should().Be(rootRow.TitleEn,
+				var masterRoot = entities.Single(e => Val(e, "Language") == MasterCulture
+					&& Val(e, "Guid") == Val(roots[0], "Guid"));
+				Val(masterRoot, "Name").Should().Be(rootRow.TitleEn,
 					"la racine porte le titre maître de la rangée 0 (« Valid argument » mesuré dans le corpus)");
 			}
 			finally
