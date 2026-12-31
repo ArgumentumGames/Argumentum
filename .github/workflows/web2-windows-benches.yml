@@ -1,4 +1,4 @@
-# #2642 / #2654 — offline benches of three production-site instruments, executed in CI.
+# #2642 / #2654 / #2607 — offline benches of the production-site instruments, executed in CI.
 #
 # Until this workflow these benches only ran by hand, on the seat of whoever edited the tool:
 #   - w280-garde : compiles the served contact-form sources AS THEY ARE (AntiRobot.cs,
@@ -10,6 +10,9 @@
 #   - w286-pose  : same method for the mind-map page pose tool; exercises icacls / SDDL reading.
 #     `test_epingles_reelles` reads the 16 pinned git blobs; the checkout is shallow, so the job
 #     fetches the two commits that carry them, and stops if one is missing (the test would skip).
+#   - p23-104-vues : the tool that compares the served 2sxc views with the pinned blobs must tell a
+#     missing folder from a junction. Win32 attributes and NTFS junctions exist on Windows only:
+#     elsewhere the bench skips its cases, so a Linux job would be green without having looked.
 #
 # No database, no production file, no secret: every tree is synthetic and temporary.
 #
@@ -29,6 +32,8 @@ on:
       - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/FormController.cs"
       - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/Parts/AntiRobot.cs"
       - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/Parts/Recaptcha.cs"
+      - "tools/2607-p23-104-vues-servees.py"
+      - "tools/test_2607-p23-104-vues-servees.py"
       - "tools/2642-w280-pose.py"
       - "tools/test_2642-w280-pose.py"
       - "tools/test_2642-w280-garde-anti-robot.py"
@@ -43,6 +48,8 @@ on:
       - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/FormController.cs"
       - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/Parts/AntiRobot.cs"
       - "DNNPlatform/Portals/1/2sxc/MobiusForms5/live/api/Parts/Recaptcha.cs"
+      - "tools/2607-p23-104-vues-servees.py"
+      - "tools/test_2607-p23-104-vues-servees.py"
       - "tools/2642-w280-pose.py"
       - "tools/test_2642-w280-pose.py"
       - "tools/test_2642-w280-garde-anti-robot.py"
@@ -113,3 +120,18 @@ jobs:
       - name: Play the bench
         shell: cmd
         run: python -I -X utf8 -u tools/test_2654-w286-pose.py
+
+  p23-104-vues:
+    name: Served 2sxc views against the pinned blobs (#2607, W2-115)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Play the bench
+        shell: cmd
+        run: python -I -X utf8 -u tools/test_2607-p23-104-vues-servees.py
