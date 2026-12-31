@@ -27,6 +27,14 @@ Usage :
 
 Statuts : IDENTIQUE | DIFFERE_FDL | DIFFERE_BOM | DIFFERE | ABSENT | NON_ACCESSIBLE
           | JONCTION | NON_COMPARE.
+  ABSENT          le fichier n'existe pas, ou un dossier de son chemin n'existe
+                  pas (la note dit lequel : « dossier absent : ... ») ;
+  NON_ACCESSIBLE  un element du chemin existe mais ne peut pas etre lu (la note
+                  nomme l'element et la cause) ;
+  JONCTION        un dossier du chemin, ou le fichier lui-meme, est un point
+                  d'analyse : rien n'est lu a travers.
+Une racine absente est annoncee avant le resume : tous les ABSENT viennent alors
+de la racine, pas de l'arbre servi.
 
 Sortie : un tableau TSV (statut par vue) et un resume sur stdout. Code de sortie
 0 meme si des ecarts sont mesures : l'outil mesure, il ne juge pas.
@@ -116,18 +124,44 @@ def read_list(path):
     return rows
 
 
+def _classer_element(cur):
+    """Ce que dit un element du chemin : (statut, element, cause), ou None.
+
+      ("JONCTION", element, ...)         l'element est un point d'analyse ;
+      ("ABSENT", element, cause)         l'element n'existe pas ;
+      ("NON_ACCESSIBLE", element, cause) l'element existe mais ne peut pas etre lu.
+
+    Un element introuvable n'est pas une jonction. La premiere version rendait une
+    chaine pour toute erreur de lecture, et l'appelant lisait « jonction » (W2-115).
+    """
+    try:
+        st = os.lstat(cur)
+    except FileNotFoundError as exc:
+        return ("ABSENT", cur, exc.__class__.__name__)
+    except OSError as exc:
+        return ("NON_ACCESSIBLE", cur, exc.__class__.__name__)
+    if st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        return ("JONCTION", cur, "dossier du chemin")
+    return None
+
+
 def reparse_on_path(root, abs_path):
-    """Premier element du chemin qui est un point d'analyse, sinon None."""
+    """Ce que les dossiers du chemin disent avant le fichier lui-meme.
+
+    Rend le triplet de _classer_element pour le premier element du chemin qui
+    n'est pas franchissable, ou None quand le chemin est franchissable jusqu'au
+    fichier (le fichier lui-meme est lu par l'appelant).
+    """
+    r = _classer_element(root)
+    if r is not None:
+        return r
     cur = root
     rest = os.path.relpath(abs_path, root).replace("\\", "/").split("/")
-    for part in rest:
-        try:
-            st = os.lstat(cur)
-        except OSError as exc:
-            return "%s (%s)" % (cur, exc.__class__.__name__)
-        if st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-            return cur
+    for part in rest[:-1]:
         cur = os.path.join(cur, part)
+        r = _classer_element(cur)
+        if r is not None:
+            return r
     return None
 
 
@@ -185,13 +219,19 @@ def main(argv=None):
         app = path[len(APP_PREFIX):].split("/")[0] if path.startswith(APP_PREFIX) else path.split("/")[0]
         rel = path[len("DNNPlatform/"):] if path.startswith("DNNPlatform/") else path
         rp = reparse_on_path(root, abs_path)
-        if rp is not None:
-            rows.append([app, rel, oid, size, "JONCTION", "", "", "", rp])
+        if rp is not None and rp[0] == "JONCTION":
+            rows.append([app, rel, oid, size, "JONCTION", "", "", "", rp[1]])
             continue
+        if rp is not None and rp[0] == "NON_ACCESSIBLE":
+            rows.append([app, rel, oid, size, "NON_ACCESSIBLE", "", "", "", "%s (%s)" % (rp[1], rp[2])])
+            continue
+        note_absent = ""
+        if rp is not None:
+            note_absent = "racine absente" if rp[1] == root else "dossier absent : %s" % os.path.relpath(rp[1], root).replace(os.sep, "/")
         try:
             st = os.lstat(abs_path)
         except FileNotFoundError:
-            rows.append([app, rel, oid, size, "ABSENT", "", "", "", ""])
+            rows.append([app, rel, oid, size, "ABSENT", "", "", "", note_absent])
             continue
         except OSError as exc:
             rows.append([app, rel, oid, size, "NON_ACCESSIBLE", "", "", "", exc.__class__.__name__])
@@ -246,6 +286,9 @@ def main(argv=None):
                 fh.write("\t".join(str(x) for x in r) + "\n")
         print("sortie : %s" % args.sortie)
 
+    if not os.path.isdir(root):
+        print("AVERTISSEMENT : la racine n'existe pas ou n'est pas un dossier -- tout ABSENT "
+              "vient de la racine, pas de l'arbre servi : %s" % root)
     comptes = {}
     for r in rows:
         comptes[r[4]] = comptes.get(r[4], 0) + 1
