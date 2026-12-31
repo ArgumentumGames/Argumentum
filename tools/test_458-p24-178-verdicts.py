@@ -78,62 +78,17 @@ RE_PLANCHER = re.compile(r"^\s*test \$\(\(cas - sautes\)\) -ge ([0-9]+)\s*$", re
 RE_PLAFOND = re.compile(r'^\s*test "\$sautes" -le ([0-9]+)\s*$', re.M)
 RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 
-# Les bancs `test_*.py` du depot qu'AUCUN workflow ne joue. Mesure du 2026-12-28 : sur
-# `origin/master` (`ff1ae137`), 71 fichiers `test_*.py` suivis par git, tous sous tools/ ; 60 joues
-# par un workflow ; ces 11-ci non. Sur la branche du grain (le garde s'y ajoute), 72 suivis,
-# 61 joues, 11 exemptes.
-# Mesure du 2026-12-29, sur `origin/master` (`0a24a16b`) : 72 suivis, 61 joues, 11 exemptes. Sur
-# la branche du grain P24-179 (#2472 : les quatre bancs de la boutique sont joues en CI), 72 suivis,
-# 65 joues, 7 exemptes : les exemptions de W2-100, W2-104, W2-108 et W2-109 tombent -- la garde les
-# avait nommees perimees (un workflow les joue desormais).
-# Mesure du 2026-12-29 (P24-199), sur la branche qui publie le contrat des mnemoniques :
-# 72 suivis, 62 joues, 10 exemptes -- le contrat `tools/test_mnemonics_to_latin.py` est
-# devenu joue par un workflow, son exemption a donc ete retiree (la garde l'avait nomme
-# comme perimee avant qu'on la retire).
-# Mesure du 2026-12-29, sur l'arbre fusionne (master `128fa0a0` + P24-199) : 72 suivis,
-# 66 joues, 6 exemptes -- aux 61 joues de `0a24a16b` s'ajoutent les quatre bancs de la
-# boutique (P24-179) et le contrat des mnemoniques (P24-199) ; 11 - 5 exemptions restent.
-# Mesure du 2026-12-29, sur le second arbre fusionne (master `5d6c0cc7` + P24-199) : 74 suivis,
-# 67 joues, 7 exemptes -- deux bancs `test_*.py` de plus depuis `128fa0a0` : celui des guillemets
-# (#2778) est joue par un workflow, celui des types de W2-70 (#2767) reste exempt ; la garde y
-# joue 38 controles (trois de plus : le plancher et le plafond de sauts de chaque bloc).
-# Mesure du 2026-12-30, sur la branche du census P23-104 (#2607) : 75 test_*.py suivis,
-# 67 joues, 8 exemptes -- le banc du census module -> vue s'ajoute, non joue en CI
-# (le jeton de ce siege n'a pas la portee `workflow`) ; la garde y joue 38 controles.
-# Aucun d'eux ne donne une raison de son absence, ni dans son en-tete ni dans une fiche : ils
-# n'ont pas ete branchees a leur livraison, et les brancher est un autre grain (ai-01,
-# relecture du 28/12). Cette garde n'invente pas la raison ; elle nomme le banc et ce qui se
-# lit de lui. Le jour ou un workflow appelle l'un d'eux, l'exemption devient fausse et la
-# garde rougit : il faut alors la retirer.
+# Les bancs `test_*.py` du depot qu'AUCUN workflow ne joue, chacun avec sa raison. Jusqu'au
+# 2026-12-31 la liste a compte de 6 a 11 bancs simplement pas branches a leur livraison ; ils
+# le sont tous depuis (A01-21, #1460), et ne reste ici qu'un banc que la CI ne PEUT pas jouer.
+# Un banc neuf se branche a la livraison, ou s'ajoute ici A SON RANG PAR NUMERO D'ISSUE (jamais
+# a la fin : deux branches qui ajoutent a la fin se mettent en conflit). Le jour ou un workflow
+# appelle un banc exempte, l'exemption devient fausse et la garde rougit : il faut la retirer.
+# Aucun compte n'est recopie ici : la garde imprime les siens a chaque tir.
 EXEMPTIONS = {
     "tools/dnn-visual-diff/test_visual_diff.py":
         "banc de l'outil dnn-visual-diff ; importe Pillow (`from PIL import Image`) et le module "
         "voisin `visual_diff` : pas un banc std-lib autonome",
-    "tools/test_2173-fr-prefix-links.py":
-        "contrat hors ligne, std-lib, de tools/2173-fr-prefix-links.py (#2173, P24-75) ; pas un "
-        "banc unittest : il n'ecrit ni `Ran N tests` ni verdict, son verdict est son code de sortie",
-    "tools/test_2173-http-https-probe.py":
-        "contrat hors ligne (unittest) de la sonde HTTP de #2173 (P24-82)",
-    "tools/test_2642-w299-sendmail-service.py":
-        "contrat hors ligne (unittest) du service de journal de SendMail.cs (W2-99, #2642)",
-    "tools/test_1460-lancements-enfants-utf8.py":
-        "contrat (unittest, std-lib + git, trois enfants) des lancements de l'interprete : chacun dit "
-        "`-X utf8`, et la lecture dit son encodage (#1460, P24-202) ; non joue en CI a ce jour, le "
-        "cablage est le geste d'ai-01 -- commande : python -I -X utf8 "
-        "tools/test_1460-lancements-enfants-utf8.py",
-    "tools/test_986-virtues-cadrage-recount.py":
-        "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
-    "tools/test_validate_taxonomy_annotations.py":
-        "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
-    "tools/test_2607-p23-104-census-module-vue.py":
-        "banc du census module -> vue du site 2sxc servi (P23-104, #2607) : std-lib seule, "
-        "hors ligne, aucune base, aucun reseau, aucune ecriture ; il lit le releve commite "
-        "(docs/dnn/releve-2607-census-module-vue-2026-12-30/) et joue 17 controles de "
-        "l'outil tools/2607-p23-104-census-module-vue.py, plus une campagne de 20 mutants "
-        "jouee sur une COPIE EN MEMOIRE de l'outil (le fichier du depot n'est jamais "
-        "ecrit). Non joue en CI a ce jour : le cablage est un autre grain -- le jeton de ce "
-        "siege n'a pas la portee `workflow` (Q-WORKFLOW-SCOPE, 24/12) ; la commande du job "
-        "est dans la fiche docs/dnn/2607-p23-104-census-module-vue-2026-12-30.md",
 }
 
 # Les scripts appeles par un workflow -- dans un item `run:` -- dont le nom n'est pas
