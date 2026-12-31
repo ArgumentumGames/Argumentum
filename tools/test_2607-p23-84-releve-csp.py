@@ -98,7 +98,7 @@ class SelfTestContract(unittest.TestCase):
         code, sortie = jouer()
         self.assertEqual(code, 0, "auto-test de l'instrument : %r" % releve.FAILURES)
         self.assertEqual(releve.FAILURES, [])
-        self.assertIn("CONTROLES|22 joues|0 rouges", sortie)
+        self.assertIn("CONTROLES|23 joues|0 rouges", sortie)
         self.assertIn("SELF-TEST|VERT", sortie)
 
     def test_every_mutant_is_killed_by_its_own_control(self):
@@ -112,7 +112,7 @@ class SelfTestContract(unittest.TestCase):
         attendu = "MUTANTS|%d joues|%d tues par leur controle|0 vivants|0 par accident" % (
             len(releve.MUTANTS), len(releve.MUTANTS))
         self.assertIn(attendu, sortie)
-        self.assertEqual(len(releve.MUTANTS), 20)
+        self.assertEqual(len(releve.MUTANTS), 23)
 
     def test_mutant_kills_are_named(self):
         """La ligne de chaque mutant nomme le(s) controle(s) qui l'a vu rouge."""

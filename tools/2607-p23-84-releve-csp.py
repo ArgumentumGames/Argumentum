@@ -50,6 +50,10 @@ CONDITION D'EXECUTION
     - Releve reel : reseau vers le site public + Chromium (`playwright install
       chromium`). Le temoin de lecture est joue AVANT et APRES le releve ; s'il
       n'est pas vu entier, rien n'est conclu (code 3).
+    - `--politique-essai FICHIER` : le meme releve sous une politique CANDIDATE,
+      posee dans le navigateur seul (rien n'est ecrit sur le site). A jouer avant
+      de faire poser une valeur. Une page qui n'a pas recu la candidate n'est pas
+      mesuree ; les redirections ne sont pas nommees dans ce mode.
 
 SORTIE
     `0` : tout a ete mesure. `2` : au moins une ligne `ECHEC|`. `1` : argument
@@ -806,9 +810,47 @@ def sans_risque(texte):
     return str(texte).encode("ascii", "backslashreplace").decode("ascii")
 
 
-def releve(urls, passes=2, settle_ms=3500, timeout_ms=45000):
+def en_tetes_essai(entetes, valeur):
+    """Les en-tetes d'un document, la politique Report-Only remplacee par la
+    candidate. Tout le reste est rendu tel quel, politique bloquante comprise."""
+    gardes = dict((k, v) for k, v in entetes.items() if k.lower() != ENTETE_RO)
+    gardes[ENTETE_RO] = valeur
+    return gardes
+
+
+def essai_applique(page, valeur):
+    """Une page rejouee sous la candidate n'est une mesure que si le navigateur a
+    bien RECU la candidate, sur la page et sur ses sous-documents de meme
+    origine. Sinon le zero serait celui de l'ancienne politique : la page est
+    rendue non mesuree, et le verdict devient INCOMPLET."""
+    attendue = empreinte(valeur)
+    recues = [page["en_tete_ro"]] + [s.get("en_tete_ro") for s in page["sous_documents"]
+                                     if s.get("origine") == page["origine_page"]]
+    if not page["echec"] and any(x != attendue for x in recues):
+        page["zero_structurel"], page["saine"] = True, False
+    return page
+
+
+def poser_essai(context, base, valeur):
+    """Pose la candidate DANS LE NAVIGATEUR SEUL, sur les documents du site.
+    Lecture : rien n'est ecrit sur le serveur. Limite : la reponse est cherchee
+    redirections suivies, donc un essai ne nomme pas les pages redirigees."""
+    origine = origin_of(base)
+
+    def reecrire(route):
+        if route.request.resource_type != "document" or origin_of(route.request.url) != origine:
+            route.continue_()
+            return
+        reponse = route.fetch()
+        route.fulfill(response=reponse, headers=en_tetes_essai(reponse.headers, valeur))
+
+    context.route("**/*", reecrire)
+
+
+def releve(urls, passes=2, settle_ms=3500, timeout_ms=45000, essai=None, base=None):
     """Le releve reel : temoin de lecture, `passes` passages sur le perimetre,
     temoin de lecture. Rend (pages, meta) ou (None, meta) si le temoin echoue.
+    `essai` : une politique candidate, rejouee dans le navigateur seul.
     """
     try:
         from playwright.sync_api import sync_playwright
@@ -827,10 +869,14 @@ def releve(urls, passes=2, settle_ms=3500, timeout_ms=45000):
             return None, meta
         for passe in range(1, passes + 1):
             context = navigateur.new_context(user_agent=AGENT, locale=LOCALE)
+            if essai:
+                poser_essai(context, base, essai)
             debut = time.time()
             for url in urls:
                 matiere = visiter(context, url, settle_ms=settle_ms, timeout_ms=timeout_ms)
                 page = construit_page(url, passe=passe, **matiere)
+                if essai:
+                    page = essai_applique(page, essai)
                 pages.append(page)
                 attribuees = sum(1 for v in page["violations"] if v["attribution"] == ATTRIBUTEE)
                 emettre("PAGE|passe=%d|%s|%s|statut=%s|en_tete_ro=%s|brutes=%d|distinctes=%d|attribuees=%d|tiers=%d|requetes=%d" % (
@@ -849,6 +895,8 @@ def releve(urls, passes=2, settle_ms=3500, timeout_ms=45000):
                     emettre("ECHEC|%s : %s" % (sans_risque(url), sans_risque(page["erreur"])))
                 elif page["statut"] is None or page["statut"] >= 400:
                     emettre("ECHEC|%s : statut %s" % (sans_risque(url), page["statut"]))
+                elif page["zero_structurel"] and essai:
+                    emettre("ECHEC|%s : la politique d'essai n'a pas ete recue -- le zero n'est pas une mesure" % sans_risque(url))
                 elif page["zero_structurel"]:
                     emettre("ECHEC|%s : en-tete %s NON SERVI -- le zero n'est pas une mesure" % (sans_risque(url), ENTETE_RO))
                 elif page["en_tete_csp"]:
@@ -905,6 +953,9 @@ def markdown(pages, meta, base):
             "temporisation : %s ms par page." % (base, resultat["pages"], surface,
                                                  ", ".join(str(x) for x in meta.get("passes", [])) or "?",
                                                  meta.get("navigateur", "?"), meta.get("settle_ms", "?")))
+    if meta.get("politique_essai"):
+        ajouter("- **ESSAI d'une politique candidate, posee dans le navigateur seul : le site ne la sert pas.** "
+                "`%s`" % meta["politique_essai"])
     ajouter("- **%s**" % resultat["texte"])
     ajouter("- Temoin de lecture : avant = %s, apres = %s." % (
         "VERT" if (meta.get("temoin_avant") or {}).get("ok") else "ROUGE",
@@ -1353,6 +1404,25 @@ def _checks():
                                           ("script", "script-src", "https://tiers.invalid/x.js")]:
             return "le tri tolere les champs absents"
 
+    @check("un essai remplace la seule politique Report-Only, et ne compte que s'il a ete recu")
+    def _c23():
+        rendus = _impl("en_tetes_essai")({"Content-Security-Policy-Report-Only": "vieille",
+                                          "content-security-policy": "bloquante", "x": "1"}, "neuve")
+        if rendus != {ENTETE_RO: "neuve", "content-security-policy": "bloquante", "x": "1"}:
+            return "en-tetes rendus %r" % (rendus,)
+        for principale, cadre, saine in (("neuve", "neuve", True), ("vieille", "neuve", False),
+                                         ("neuve", "vieille", False)):
+            page = construit_page("https://site/a", statut=200, url_finale="https://site/a",
+                                  en_tete_ro=empreinte(principale), politique_ro=principale,
+                                  sous_documents=[{"url": "https://site/b", "statut": 200,
+                                                   "origine": "https://site", "en_tete_csp": None,
+                                                   "en_tete_ro": empreinte(cadre)},
+                                                  {"url": "https://tiers/c", "statut": 200,
+                                                   "origine": "https://tiers", "en_tete_csp": None,
+                                                   "en_tete_ro": None}])
+            if _impl("essai_applique")(page, "neuve")["saine"] is not saine:
+                return "page %r, cadre %r : saine attendue %r" % (principale, cadre, saine)
+
     @check("un refus sans ressource produit un rapport, jamais un dictionnaire")
     def _c20():
         for nature in ("gestionnaire-evenement-en-ligne", "url-javascript", "autre"):
@@ -1417,6 +1487,24 @@ def _m_deux_points_exiges(texte):
     if v and re.search(r"\bdirective\s+'", texte):
         v["directive"] = None
     return v
+
+
+def _m_essai_deux_politiques(entetes, valeur):
+    """La candidate s'ajoute a l'ancienne au lieu de la remplacer."""
+    return dict(entetes, **{ENTETE_RO: valeur})
+
+
+def _m_essai_cru_sur_parole(page, valeur):
+    """La page est comptee sans regarder ce que le navigateur a recu."""
+    return page
+
+
+def _m_essai_page_seule(page, valeur):
+    """Les sous-documents de meme origine restes sous l'ancienne politique
+    passent inapercus."""
+    if page["en_tete_ro"] != empreinte(valeur):
+        page["zero_structurel"], page["saine"] = True, False
+    return page
 
 
 def _m_politique_151_perdue(texte):
@@ -1571,6 +1659,12 @@ MUTANTS = (
      _m_deux_points_exiges, "Chromium 151 : directives en ligne entre apostrophes et tri ROUGE"),
     ("la politique citee entre apostrophes est perdue", "parse_message",
      _m_politique_151_perdue, "Chromium 151 : directives en ligne entre apostrophes et tri ROUGE"),
+    ("la candidate s'ajoute a l'ancienne politique", "en_tetes_essai", _m_essai_deux_politiques,
+     "un essai remplace la seule politique Report-Only, et ne compte que s'il a ete recu"),
+    ("un essai est cru sans lire l'en-tete recu", "essai_applique", _m_essai_cru_sur_parole,
+     "un essai remplace la seule politique Report-Only, et ne compte que s'il a ete recu"),
+    ("un essai ne regarde pas les sous-documents", "essai_applique", _m_essai_page_seule,
+     "un essai remplace la seule politique Report-Only, et ne compte que s'il a ete recu"),
 )
 
 
@@ -1630,6 +1724,54 @@ def self_test():
     return 0 if not FAILURES else 2
 
 
+def temoin_essai(navigateur):
+    """L'essai contre le vrai navigateur : un serveur local sert une politique
+    trop courte. Sans essai, une image tierce et une image du cadre sont
+    refusees ; sous la candidate qui les autorise, plus rien, et la page reste
+    une mesure. Rend la liste des problemes."""
+    import http.server
+    import threading
+    corps = {"/": b"<img src='https://tiers.invalid/i.png'><iframe src='/cadre'></iframe>",
+             "/cadre": b"<img src='https://tiers.invalid/j.png'>"}
+
+    class Serveur(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - nom impose par http.server
+            contenu = corps.get(self.path)
+            self.send_response(200 if contenu else 404)
+            self.send_header("Content-Type", "text/html")
+            self.send_header(ENTETE_RO, "default-src 'self'")
+            self.end_headers()
+            self.wfile.write(contenu or b"")
+
+        def log_message(self, *a):
+            pass
+
+    serveur = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Serveur)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d" % serveur.server_address[1]
+    candidate = "default-src 'self'; img-src https://tiers.invalid"
+    problemes = []
+    try:
+        for nom, essai, attendus in (("sans essai", None, 2), ("avec essai", candidate, 0)):
+            context = navigateur.new_context(user_agent=AGENT, locale=LOCALE)
+            if essai:
+                poser_essai(context, base, essai)
+            page = construit_page(base + "/", passe=0, **visiter(context, base + "/", settle_ms=800))
+            context.close()
+            if essai:
+                page = essai_applique(page, essai)
+            lus = sum(1 for v in page["violations"] if v["nature"] == "image")
+            emettre("TEMOIN|essai|%s|%d image(s) refusee(s)|mesure=%s" % (nom, lus, page["saine"]))
+            if lus != attendus or not page["saine"]:
+                problemes.append("%s : %d refus (attendu %d), saine=%s" % (nom, lus, attendus, page["saine"]))
+    finally:
+        serveur.shutdown()
+        serveur.server_close()
+    for x in problemes:
+        emettre("ECHEC|temoin d'essai|" + sans_risque(x))
+    return problemes
+
+
 def self_test_navigateur():
     """Le temoin de lecture contre le vrai navigateur (aucun reseau)."""
     try:
@@ -1642,9 +1784,11 @@ def self_test_navigateur():
         navigateur = p.chromium.launch(headless=True)
         emettre("NAVIGATEUR|chromium %s|locale %s" % (navigateur.version, LOCALE))
         resultat = temoin_lecture(navigateur)
+        essai = temoin_essai(navigateur)
         navigateur.close()
-    emettre("SELF-TEST-NAVIGATEUR|%s" % ("VERT" if resultat["ok"] else "ROUGE"))
-    return 0 if resultat["ok"] else 2
+    vert = resultat["ok"] and not essai
+    emettre("SELF-TEST-NAVIGATEUR|%s" % ("VERT" if vert else "ROUGE"))
+    return 0 if vert else 2
 
 
 # ---------------------------------------------------------------------------
@@ -1723,6 +1867,9 @@ def main(argv=None):
     analyse.add_argument("--articles", choices=("un", "tous"), default="un",
                          help="`un` : le perimetre de P23-66 (defaut) ; `tous` : ajoute les autres "
                               "articles de la premiere page de liste de chaque langue")
+    analyse.add_argument("--politique-essai", metavar="FICHIER",
+                         help="fichier portant une politique candidate : elle remplace, dans le navigateur "
+                              "seul, la politique Report-Only servie -- a rejouer AVANT de la poser")
     args = analyse.parse_args(argv)
 
     if args.self_test:
@@ -1750,13 +1897,24 @@ def main(argv=None):
         emettre("ECHEC|--passes attend 1 ou plus")
         return 1
 
+    essai = None
+    if args.politique_essai:
+        with open(args.politique_essai, "rb") as f:
+            essai = f.read().decode("utf-8").strip()
+        if not essai or "\n" in essai or not directives_politique(essai):
+            emettre("ECHEC|--politique-essai attend UNE ligne portant au moins une directive")
+            return 1
+
     emettre("DEBUT|%s|base=%s" % (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), base))
+    if essai:
+        emettre("ESSAI|politique candidate, navigateur seul|%s" % sans_risque(essai))
     urls, complement, source, demandees = urls_du_perimetre(base, args.langs, args.routes, args.articles)
     for lang, provenance in sorted(source.items()):
         emettre("ARTICLE|%s|%s" % (lang, sans_risque(provenance)))
     emettre("PERIMETRE|%d URL distinctes (%d demandees)|%d hors perimetre de P23-66" % (
         len(urls), demandees, len(complement)))
-    pages, meta = releve(urls + complement, passes=args.passes, settle_ms=args.settle_ms)
+    pages, meta = releve(urls + complement, passes=args.passes, settle_ms=args.settle_ms,
+                         essai=essai, base=base)
     v = verdict(pages or [])
     volets = {}
     if pages:
@@ -1787,7 +1945,7 @@ def main(argv=None):
                      "perimetre": {"url_n": len(urls), "complement_n": len(complement),
                                    "source": "tools/131-p23-66-origines-csp.py",
                                    "articles": source},
-                     "verdict": v, "verdicts": volets})
+                     "politique_essai": essai, "verdict": v, "verdicts": volets})
         brut = json.dumps({"meta": meta, "pages": pages}, ensure_ascii=False, indent=1).encode("utf-8")
         with open(args.json, "wb") as f:
             f.write(brut)
