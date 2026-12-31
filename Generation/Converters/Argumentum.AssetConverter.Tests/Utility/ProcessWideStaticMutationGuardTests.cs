@@ -41,6 +41,12 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				!(pattern == ConsolePattern && string.Equals(Path.GetFileName(file), nameof(LoggerMarkupSafetyTests) + ".cs", StringComparison.Ordinal))
 				&& Regex.IsMatch(line, pattern));
 
+		private static void AssertNoOffenders(System.Collections.Generic.IReadOnlyCollection<string> offenders) =>
+			offenders.Should().BeEmpty(
+				"assigning a process-wide static from a test races with the parallel suite "
+				+ "(green alone, red in suite). Pass the value explicitly instead — see #1192. "
+				+ "All offenders: " + string.Join(" | ", offenders));
+
 		[Fact]
 		public void NoTestSource_AssignsAProcessWideStatic()
 		{
@@ -63,10 +69,14 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				.Select(x => $"{Path.GetFileName(x.File)}:{x.No} → {x.Line.Trim()}")
 				.ToList();
 
-			offenders.Should().BeEmpty(
-				"assigning a process-wide static from a test races with the parallel suite "
-				+ "(green alone, red in suite). Pass the value explicitly instead — see #1192. "
-				+ "All offenders: " + string.Join(" | ", offenders));
+			AssertNoOffenders(offenders);
+		}
+
+		[Fact]
+		public void GuardFailureNamesEveryOffender()
+		{
+			Action act = () => AssertNoOffenders(new[] { "First.cs:3", "Second.cs:9" });
+			act.Should().Throw<Exception>().WithMessage("*First.cs:3*Second.cs:9*");
 		}
 
 		/// <summary>
