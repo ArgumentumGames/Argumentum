@@ -53,31 +53,12 @@ namespace Argumentum.AssetConverter.Tests
 		/// <summary>Config Scenarii seule (Fallacies/Virtues désactivées), export temporaire.</summary>
 		private static Dnn2sxcConfig NewConfig(string exportPath)
 		{
-			// La config PRODUCTION est reprise telle quelle (vocabulaire du type, relations,
-			// clé) : un test qui recopierait ses propres expressions testerait autre chose que
-			// l'artefact committé.
-			var production = new Dnn2sxcConfig().Scenarii;
-			return new Dnn2sxcConfig
-			{
-				Fallacies = new Dnn2sxcTaxonomyExportConfig(), // désactivée : CsvPath vide
-				Virtues = new Dnn2sxcTaxonomyExportConfig(),   // désactivée : CsvPath vide
-				Rules = new Dnn2sxcTaxonomyExportConfig(),     // désactivée : CsvPath vide (PR 4)
-				Scenarii = new Dnn2sxcTaxonomyExportConfig
-				{
-					EntityTypeName = production.EntityTypeName,
-					RootName = production.RootName,
-					ContextKey = production.ContextKey,
-					CsvPath = CsvPath,
-					ImportPath = "", // pas de fixture d'époque — bootstrap de racine
-					ExportPath = exportPath,
-					KeyFieldName = production.KeyFieldName,
-					KeyExpression = production.KeyExpression,
-					FieldNames = production.FieldNames,
-					RootFieldName = production.RootFieldName,
-					Relations = production.Relations,
-					Cultures = production.Cultures,
-				},
-			};
+			// La config PRODUCTION, rien recopié (P24-204 : vocabulaire du type, relations, clé,
+			// culture des relations). Une copie propriété par propriété vivait ici : celle des
+			// Sophismes a raté le `WriteOrder` ajouté par P24-204, et l'export du test a perdu ses
+			// 1 407 <Order> sans qu'aucun fait structurel ne le voie. La config réelle est donc prise
+			// telle quelle ; les autres taxonomies y voient leur CsvPath vidé — le commutateur d'Apply.
+			return TaxonomyProbe.ConfigWithOnly("Scenarii", exportPath);
 		}
 
 		private static string TempExportPath()
@@ -204,7 +185,11 @@ namespace Argumentum.AssetConverter.Tests
 				NewConfig(exportPath).Apply();
 
 				var entities = ExportEntities(XDocument.Load(exportPath));
-				var masterRoots = entities.Where(e => Val(e, "Language") == MasterCulture
+				// P24-204 : les relations ne sont écrites que dans le bloc de la culture des
+				// relations ; la racine s'y distingue par l'absence de Category et de Subcategory
+				// (ailleurs, aucun bloc n'en porte).
+				var relationCulture = new Dnn2sxcConfig().Scenarii.RelationCulture;
+				var masterRoots = entities.Where(e => Val(e, "Language") == relationCulture
 					&& string.IsNullOrEmpty(Val(e, "Category"))
 					&& string.IsNullOrEmpty(Val(e, "Subcategory"))).ToList();
 				masterRoots.Should().HaveCount(1, "une seule racine, nommée par config (le CSV Scenarii n'a pas de rangée 0)");
@@ -348,15 +333,20 @@ namespace Argumentum.AssetConverter.Tests
 			// étiquettes pour leurs rangées (la famille « 4 », le groupe « 7.2 » — épinglés plus
 			// bas) ; les nœuds « 7.1 » et « 7.2 » portent ainsi le même titre.
 			//   1. le nœud visé porte l'une des étiquettes que le CSV donne au chemin ;
-			//   2. la relation PARTITION les feuilles selon le chemin, dans les 8 cultures : les
-			//      feuilles d'un même chemin visent toutes la même entité, aucune feuille d'un
-			//      autre chemin ne la vise, et les 7 cibles de familles (les 21 de groupes) sont
-			//      deux à deux distinctes.
+			//   2. la relation PARTITION les feuilles selon le chemin, dans la culture de
+			//      relation — la seule où elle est écrite (P24-204 : l'import réel refuse une
+			//      relation répétée dans une seconde langue) ; les feuilles d'un même chemin
+			//      visent toutes la même entité, aucune feuille d'un autre chemin ne la vise, et
+			//      les 7 cibles de familles (les 21 de groupes) sont deux à deux distinctes.
+			//      Dans les 7 autres cultures, les 167 feuilles existent et ne portent AUCUNE
+			//      relation.
 			var exportPath = TempExportPath();
 			try
 			{
 				NewConfig(exportPath).Apply();
 
+				var production = new Dnn2sxcConfig().Scenarii;
+				var relationCulture = production.RelationCulture;
 				var entities = ExportEntities(XDocument.Load(exportPath));
 				var master = entities.Where(e => Val(e, "Language") == MasterCulture).ToList();
 				var titleByGuid = master
@@ -378,12 +368,17 @@ namespace Argumentum.AssetConverter.Tests
 					.GroupBy(x => x.group)
 					.ToDictionary(g => g.Key, g => g.Select(x => x.label).ToHashSet(StringComparer.Ordinal));
 
-				// 1. par le titre, sur la culture maîtresse.
+				// 1. par le titre : la relation se lit sur le bloc de la culture de relation, le titre
+				// du nœud visé sur la culture maîtresse.
+				var related = entities
+					.Where(e => Val(e, "Language") == relationCulture && !string.IsNullOrEmpty(Val(e, "ScenarioGuid")))
+					.ToDictionary(e => Val(e, "ScenarioGuid"), e => e, StringComparer.Ordinal);
+				related.Should().HaveCount(167, $"{relationCulture} : 167 feuilles, la culture de relation comprise");
 				for (var i = 0; i < paths.Count; i++)
 				{
 					var family = paths[i].Split('.')[0];
 					var group = paths[i].Substring(0, paths[i].LastIndexOf('.'));
-					var leaf = master.Single(e => Val(e, "ScenarioGuid") == guids[i]);
+					var leaf = related[guids[i]];
 
 					titleByGuid.Should().ContainKey(Val(leaf, "Category"),
 						$"{paths[i]} : la relation Category vise une entité absente de l'export");
@@ -396,8 +391,8 @@ namespace Argumentum.AssetConverter.Tests
 						$"{paths[i]} : la relation Subcategory vise le nœud du groupe « {group} »");
 				}
 
-				// 2. par la partition, dans chaque culture exportée.
-				var cultures = new Dnn2sxcConfig().Scenarii.Cultures.Select(c => c.Culture).ToList();
+				// 2. par la partition : dans la culture de relation ; puis l'absence, ailleurs.
+				var cultures = production.Cultures.Select(c => c.Culture).ToList();
 				cultures.Should().HaveCount(8, "les 8 langues du jeu sont exportées");
 				foreach (var culture in cultures)
 				{
@@ -405,6 +400,14 @@ namespace Argumentum.AssetConverter.Tests
 						.Where(e => Val(e, "Language") == culture && !string.IsNullOrEmpty(Val(e, "ScenarioGuid")))
 						.ToDictionary(e => Val(e, "ScenarioGuid"), e => e, StringComparer.Ordinal);
 					leafByScenarioGuid.Should().HaveCount(167, $"{culture} : 167 feuilles");
+
+					if (!string.Equals(culture, relationCulture, StringComparison.Ordinal))
+					{
+						leafByScenarioGuid.Values.Should().OnlyContain(
+							e => e.Element("Category") == null && e.Element("Subcategory") == null,
+							$"{culture} : les relations ne sont écrites que dans la culture de relation « {relationCulture} »");
+						continue;
+					}
 
 					var familyByTarget = new Dictionary<string, string>(StringComparer.Ordinal);
 					var targetByFamily = new Dictionary<string, string>(StringComparer.Ordinal);

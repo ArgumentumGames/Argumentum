@@ -50,22 +50,39 @@ namespace Argumentum.AssetConverter.Tests
         /// <summary>Config Rules seule (les 3 autres taxonomies désactivées), export temporaire.</summary>
         private static Dnn2sxcConfig NewConfig(string exportPath)
         {
-            return new Dnn2sxcConfig
-            {
-                Fallacies = new Dnn2sxcTaxonomyExportConfig(), // désactivée : CsvPath vide
-                Virtues = new Dnn2sxcTaxonomyExportConfig(),   // désactivée : CsvPath vide
-                Scenarii = new Dnn2sxcTaxonomyExportConfig(),  // désactivée : CsvPath vide
-                Rules = new Dnn2sxcTaxonomyExportConfig
-                {
-                    EntityTypeName = "Rule",
-                    RootName = "Rules",
-                    ContextKey = "rule",
-                    CsvPath = CsvPath,
-                    ImportPath = "", // pas de fixture d'époque — bootstrap de racine
-                    ExportPath = exportPath,
-                    Cultures = new Dnn2sxcConfig().Rules.Cultures,
-                },
-            };
+            // La config PRODUCTION, rien recopié (P24-204). Une copie propriété par propriété
+            // vivait ici : celle des Sophismes a raté le `WriteOrder` ajouté par P24-204, et
+            // l'export du test a perdu ses 1 407 <Order> sans qu'aucun fait structurel ne le voie.
+            // La config réelle est donc prise telle quelle ; les autres taxonomies y voient leur
+            // CsvPath vidé — le commutateur d'Apply.
+            return TaxonomyProbe.ConfigWithOnly("Rules", exportPath);
+        }
+
+        /// <summary>
+        /// La culture qui porte la hiérarchie (P24-204) : la langue maîtresse du site. Partout
+        /// ailleurs, aucun bloc ne porte de parent.
+        /// </summary>
+        private static string RelationCulture => new Dnn2sxcConfig().Rules.RelationCulture;
+
+        /// <summary>
+        /// Le GUID de la racine, lu dans la culture des relations — c'est lui qui distingue la
+        /// racine des règles dans TOUTES les cultures (P24-204 : ailleurs, aucun bloc ne porte
+        /// de parent, et l'absence de parent ne distingue plus rien).
+        /// </summary>
+        private static string RootGuid(System.Collections.Generic.List<XElement> entities)
+        {
+            var roots = entities.Where(e => Val(e, "Language") == RelationCulture
+                && string.IsNullOrEmpty(Val(e, "Parent"))).ToList();
+            roots.Should().HaveCount(1, $"exactement une racine sans parent en {RelationCulture}");
+            return Val(roots[0], "Guid");
+        }
+
+        /// <summary>Les règles (tout ce qui n'est pas la racine), dans une culture donnée.</summary>
+        private static System.Collections.Generic.List<XElement> RulesOf(
+            System.Collections.Generic.List<XElement> entities, string culture, string rootGuid)
+        {
+            return entities.Where(e => Val(e, "Language") == culture
+                && Val(e, "Guid") != rootGuid).ToList();
         }
 
         private static string TempExportPath()
@@ -148,18 +165,25 @@ namespace Argumentum.AssetConverter.Tests
                 var guids = entities.Select(e => Val(e, "Guid")).ToHashSet();
                 guids.Should().NotBeEmpty("l'export doit porter des entités avant qu'on y lise la hiérarchie");
 
-                var roots = entities.Where(e => string.IsNullOrEmpty(Val(e, "Parent"))).ToList();
-                var rootGuid = Val(roots[0], "Guid");
+                // P24-204 : la hiérarchie n'est écrite que dans le bloc de la culture des relations.
+                var rootGuid = RootGuid(entities);
 
-                foreach (var culture in new[] { MasterCulture, "fr-FR", "zh-CN" })
+                var leaves = RulesOf(entities, RelationCulture, rootGuid);
+                leaves.Count.Should().Be(Rule.Load(CsvPath).Count,
+                    $"{RelationCulture} : toutes les rangées, enfants de la racine");
+                leaves.Should().OnlyContain(e => Val(e, "Parent") == rootGuid,
+                    $"{RelationCulture} : structure plate — chaque rangée pointe la racine, pas un autre nœud");
+
+                // Ailleurs, la MÊME racine est présente (par Guid) et aucun bloc ne porte de parent.
+                foreach (var culture in new[] { MasterCulture, "zh-CN" })
                 {
                     var inCulture = entities.Where(e => Val(e, "Language") == culture).ToList();
-                    var cultureRoot = inCulture.Single(e => string.IsNullOrEmpty(Val(e, "Parent")));
-                    var leaves = inCulture.Where(e => !string.IsNullOrEmpty(Val(e, "Parent"))).ToList();
-                    leaves.Count.Should().Be(Rule.Load(CsvPath).Count,
-                        $"{culture} : toutes les rangées, enfants de la racine");
-                    leaves.Should().OnlyContain(e => Val(e, "Parent") == rootGuid,
-                        $"{culture} : structure plate — chaque rangée pointe la racine, pas un autre nœud");
+                    inCulture.Should().ContainSingle(e => Val(e, "Guid") == rootGuid,
+                        $"{culture} : la racine est présente une fois");
+                    inCulture.Should().OnlyContain(e => e.Element("Parent") == null,
+                        $"{culture} : aucun bloc ne porte de parent hors de la culture des relations");
+                    RulesOf(entities, culture, rootGuid).Count.Should().Be(Rule.Load(CsvPath).Count,
+                        $"{culture} : les mêmes règles y sont, sans parent");
                 }
             }
             finally
@@ -200,26 +224,27 @@ namespace Argumentum.AssetConverter.Tests
 
                 // Pas de rangée CSV « 0 » : la racine garde le nom de la config, dans TOUTES les
                 // cultures (le correctif bootstrap PR 3 — mesuré 196 vs 195 sur Scenarii).
+                // P24-204 : la racine se reconnaît à son GUID (lue dans la culture des relations) —
+                // l'absence de parent ne distingue plus rien ailleurs.
+                var rootGuid = RootGuid(entities);
                 foreach (var culture in new[] { MasterCulture, "fr-FR", "ar-SA" })
                 {
                     var root = entities.Single(e => Val(e, "Language") == culture
-                        && string.IsNullOrEmpty(Val(e, "Parent")));
+                        && Val(e, "Guid") == rootGuid);
                     Val(root, "Name").Should().Be(new Dnn2sxcConfig().Rules.RootName,
                         $"{culture} : racine nommée par config");
                 }
 
                 // Témoins verbatim du corpus : le Pk « Rules_01 » comme Name, et le texte markdown
                 // de la première règle (HtmlEncodé) comme Description française.
-                var frRules = entities.Where(e => Val(e, "Language") == "fr-FR"
-                    && !string.IsNullOrEmpty(Val(e, "Parent"))).ToList();
+                var frRules = RulesOf(entities, "fr-FR", rootGuid);
                 frRules.Should().Contain(e => Val(e, "Name") == "Rules_01",
                     "le Name de la 1ʳᵉ rangée est son Pk — stable et indépendant de la culture");
                 frRules.Should().Contain(e => Val(e, "Description").Contains("L’école des menteurs"),
                     "témoin verbatim du texte markdown français de la 1ʳᵉ règle (apostrophe typographique U+2019 et é brut, mesurés au CSV)");
 
                 // Le témoin traduit : la même règle porte bien le texte EN, pas le FR.
-                var enRules = entities.Where(e => Val(e, "Language") == "en-US"
-                    && !string.IsNullOrEmpty(Val(e, "Parent"))).ToList();
+                var enRules = RulesOf(entities, "en-US", rootGuid);
                 enRules.Should().Contain(e => Val(e, "Name") == "Rules_01"
                     && Val(e, "Description").Contains("school of liars"),
                     "témoin EN verbatim — chaque culture porte son propre texte");
@@ -241,7 +266,7 @@ namespace Argumentum.AssetConverter.Tests
                 NewConfig(exportPath).Apply();
 
                 var entities = ExportEntities(XDocument.Load(exportPath));
-                var leaves = entities.Where(e => !string.IsNullOrEmpty(Val(e, "Parent"))).ToList();
+                var leaves = RulesOf(entities, "fr-FR", RootGuid(entities));
 
                 leaves.Where(e => string.IsNullOrEmpty(Val(e, "Description")))
                     .Should().BeEmpty("chaque règle, chaque culture, porte son texte intégral");

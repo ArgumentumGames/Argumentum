@@ -10,6 +10,8 @@ Chaque fait porte sa nature : **MESURÉ** (par cette lane, rejouable sans base),
 
 **Révision du 29/12/2026 — le renommage d'un attribut du type `Scenario` (P24-191, #2581 ; lane po-2024, sur la demande d'ai-01).** Une seule ligne change : le point 8 de la section 10 nomme le renommage de `Smooth talker` en `SmoothTalker`, condition de l'import des scénarios. Rien d'autre ne change dans ce plan, qui porte sur les sophismes.
 
+**Révision du 31/12/2026 — l'export tel que l'import réel l'accepte (P24-204 ; lane po-2024).** L'import du fichier du 23/12 est refusé : `400, An item with the same key has already been added` (MESURÉ par ai-01, #136 c.8221825075). Une relation ou une valeur non textuelle (`Parent`, `Card`, `Order`, `Category`, `Subcategory`) écrite dans les huit langues tombe deux fois dans le même dictionnaire ; présente en fr-FR et vide ailleurs, elle est refusée aussi, tandis que `[]` ou l'élément absent sont acceptés. L'exporteur n'écrit plus ces valeurs que dans le bloc fr-FR, absent ailleurs ; le GUID d'une rangée dérive de sa clé (`Pk`) et non plus du chemin ; `Card` et `Order` sont désormais écrits. Les sections 3, 4, 5.2, 5.4, 6, 7 et 8 sont re-mesurées ou corrigées en conséquence ; les comptes de blocs, d'entités et de clés ne changent pas.
+
 ## 1. En résumé
 
 **Statut : brouillon, ne pas exécuter.** La mesure des références entrantes et une procédure de restauration complète, testée en préproduction, restent à établir ; les chiffres de production sont inconnus.
@@ -17,7 +19,7 @@ Chaque fait porte sa nature : **MESURÉ** (par cette lane, rejouable sans base),
 - **La clé de jointure de l'importeur est le GUID, et lui seul.** L'importeur reconnaît une ancienne entité par son GUID.
 - **La clé du CSV, `Pk`, est dans le fichier** : sur les 11 264 blocs, 1 408 valeurs distinctes, égales à celles du CSV (MESURÉ). Elle ne sert pas à l'import ; elle dit au site quelle rangée du CSV une entité est. `path` n'est pas dans le fichier, et ne doit pas servir de clé.
 - **Le type `Fallacy` doit déclarer `Pk` avant l'import.** Sinon l'importeur laisse la clé de côté, sans erreur ni message (LU, section 6).
-- **Trois GUID sont hérités du fichier de 2021 ; 1 405 sont dérivés des chemins CSV** (MESURÉ). Leur intersection avec la production reste à mesurer : leur origine ne prouve pas leur absence de l'application.
+- **Trois GUID sont hérités du fichier de 2021 ; 1 405 sont dérivés de la clé du CSV** (MESURÉ, P24-204 ; jusqu'au 30/12 ils dérivaient du chemin). Leur intersection avec la production reste à mesurer : leur origine ne prouve pas leur absence de l'application.
 - **Avec le réglage « ne rien retirer », l'import crée 1 405 entités et en réécrit 3.** Il ne retire rien. Les ≈ 1 010 anciennes restent en place (CALCULÉ sur des chiffres RAPPORTÉS, à confirmer par W2-34).
 - **Le retrait des anciennes est un second geste.** La lane le recommande, et il demande l'accord de l'owner : ce sont des entités du contenu du site.
 - **Le fichier n'apporte aucun lien externe.** Il ne contient aucun élément `Link` (MESURÉ) et le type n'a pas cet attribut (RAPPORTÉ). Il apporte les dimensions de langue.
@@ -31,15 +33,15 @@ Périmètre : dépôt seul. Aucun accès base par po-2023 pour ce grain. L'écri
 
 ## 3. L'objet
 
-`Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/2sxcContentExport_Argumentum_Fallacies_0.0.1.xml` (MESURÉ le 23/12/2026 sur `origin/master` `62c09c7a`) :
+`Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/2sxcContentExport_Argumentum_Fallacies_0.0.1.xml` (MESURÉ le 31/12/2026 sur la tête `d59253eb` de la branche `fix/136-p24-204-export-import-2sxc`) :
 
 | Propriété | Valeur |
 |---|---|
-| Taille | 6 214 486 octets |
-| Empreinte SHA-256 | `0d93b7dea37a392741f0dbbf23ad407888e654bad80765f9aa645c60c1e89670` |
-| Objet Git | `fc8a806c76acd42f797484bdd067b54a831b06ff` |
-| Fins de ligne | CRLF dans l'index et dans l'arbre de travail |
-| Derniers commits | `0999f814` (19/12/2026, #2627 : la clé `Pk`), `1c36a8c9` (27/11/2026, #2411), `fb4b8992` (18/11/2026, #2311) |
+| Taille | 5 698 414 octets |
+| Empreinte SHA-256 | `742199a152693da3dca6eb0caa296c6764973e151d3d870e40702a7dd0625c2f` |
+| Objet Git | `52022b304190777fb47543b23a7456dc6eb9b1a6` |
+| Fins de ligne | CRLF dans l'index et dans l'arbre de travail (94 438 CRLF, 0 LF nu) |
+| Derniers commits | branche `fix/136-p24-204-export-import-2sxc` (31/12/2026, P24-204 : relations et valeurs non textuelles dans la seule culture fr-FR, GUID dérivé de la clé, `Card` et `Order` écrits), `0999f814` (19/12/2026, #2627 : la clé `Pk`), `1c36a8c9` (27/11/2026, #2411) |
 | Généré par | `Dnn2sxcTaxonomyExporter.cs`, à partir de `Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv` |
 
 Deux remarques pour qui vérifie ce fichier :
@@ -59,18 +61,21 @@ Rejouable sans base : `python tools/136-p23-60-counts.py keys`.
 | `Guid`, `Language`, `Name`, `Description` | 11 264 | 0 | 0 |
 | `Pk` | 11 264 | 0 | 0 |
 | `Example` | 11 208 | 56 | 0 |
-| `Parent` | 11 256 | 8 | 0 |
-| `Card` | 1 | 5 | 11 258 |
+| `Parent` | 1 407 | 0 | 9 857 |
+| `Card` | 1 408 | 0 | 9 856 |
+| `Order` | 1 407 | 0 | 9 857 |
 | `Author`, `Date`, `Difficulty`, `Family`, `Licence`, `Original`, `Subfamily`, `SubsubFamily` | 0 | 6 | 11 258 |
 
-- Absents du fichier : `Link`, `Order`, `path`, `pk`. (`pk` en minuscules : la clé s'écrit `Pk`, et la casse compte pour l'importeur.)
-- `Parent` : 1 407 entités ont un parent, une est la racine (`6b62b0ad-9f21-4caf-a886-62d525a4c06b`), aucun parent ne diffère entre les langues d'une même entité, aucune référence ne vise un GUID absent du fichier.
+- Absents du fichier : `Link`, `path`, `pk`. (`pk` en minuscules : la clé s'écrit `Pk`, et la casse compte pour l'importeur.)
+- **Depuis P24-204 (31/12), les relations et les valeurs non textuelles ne vivent que dans le bloc fr-FR** : `Parent`, `Card` et `Order` sont présents sur les 1 408 blocs fr-FR (la racine exceptée pour `Parent` et `Order`) et absents des 9 856 blocs des sept autres langues (9 857 pour `Parent` et `Order`, en comptant la racine fr-FR). C'est ce qui manquait au fichier du 23/12 : écrits dans les huit langues, ils faisaient refuser l'import (`400, An item with the same key has already been added`).
+- `Parent` : 1 407 entités ont un parent, une est la racine (`6b62b0ad-9f21-4caf-a886-62d525a4c06b`), aucun parent ne diffère entre les langues d'une même entité (les blocs des autres langues n'en portent plus), aucune référence ne vise un GUID absent du fichier.
+- `Card` : lu dans la colonne `carte` du CSV ; sur les 1 408 blocs fr-FR, 175 `True` (les fiches du jeu) et 1 233 `False`. `Order` : rang parmi les frères, dernier segment du `path` CSV, sur les 1 407 entités qui ne sont pas la racine.
 - Les noms français sont propres : 0 entité sans nom, 0 nom non NFC, 0 espace aux extrémités, 0 tabulation ou saut de ligne.
 
-**Les 6 blocs « de 2021 »** (MESURÉ). Les 8 éléments clairsemés ci-dessus ne figurent que sur 6 blocs : ceux des GUID `68cec9b8-b301-4f7b-877f-108be7bbf339`, `6b62b0ad-9f21-4caf-a886-62d525a4c06b`, `a98b9317-3541-45dc-9b75-0cd48e440c8b`, en en-US et en fr-FR. Tous sont vides, sauf un `Card` qui vaut `False`. Ils viennent du fichier d'import de 2021 (`2sxc Fallacy  Data 20210212131131.xml`, deux espaces dans le nom), que l'exporteur garde comme repli (LU dans `Dnn2sxcTaxonomyExporter.cs`, méthode `Export`). Deux conséquences :
+**Les 6 blocs « de 2021 »** (MESURÉ). Les 8 éléments clairsemés ci-dessus ne figurent que sur 6 blocs : ceux des GUID `68cec9b8-b301-4f7b-877f-108be7bbf339`, `6b62b0ad-9f21-4caf-a886-62d525a4c06b`, `a98b9317-3541-45dc-9b75-0cd48e440c8b`, en en-US et en fr-FR. Tous sont vides. Ils viennent du fichier d'import de 2021 (`2sxc Fallacy  Data 20210212131131.xml`, deux espaces dans le nom), que l'exporteur garde comme repli (LU dans `Dnn2sxcTaxonomyExporter.cs`, méthode `Export`). Deux conséquences :
 
-- Le fichier seul ne dit pas quels nœuds sont des cartes imprimées : un seul bloc porte un `Card`.
-- Sur ces blocs, les éléments vides sont transmis au chemin de conversion ; le résultat pour `Card`, `Date` et `Difficulty` reste à vérifier sur la version installée (section 14).
+- Depuis P24-204, `Card` et `Order` ne viennent plus du fixture : l'exporteur les écrit sur le bloc fr-FR d'après le CSV. Les trois blocs fr-FR de 2021 portent `Card` = `False` (la racine) et `True`, `True` (les deux autres) ; `Order` = `1` pour les deux autres, absent sur la racine.
+- Sur ces blocs, les éléments vides (`Author`, `Date`, `Difficulty`, …) sont transmis au chemin de conversion ; le résultat reste à vérifier sur la version installée (section 14).
 
 ## 5. La clé de jointure et ses comptes
 
@@ -92,7 +97,7 @@ Les trois dernières lignes donnent les mêmes comptes sans distinction de casse
 
 - Le GUID est **unique et couvre tout** : 1 408 clés pour 1 408 entités.
 - Le nom français seul **n'est pas une clé** : 85 noms sont portés par plusieurs entités (92 entités en trop). Exemple de risque : deux nœuds peuvent s'appeler pareil sous deux parents différents.
-- Le `path` n'est pas dans le fichier. Il est **encodé dans les GUID** : 1 405 GUID sur 1 408 valent `MD5("Dnn2sxc|Fallacy|<path>")` (LU, `DeterministicGuid` ; MESURÉ, `guid_origin`). Les 3 autres sont ceux de 2021.
+- Le `path` n'est pas dans le fichier, et depuis P24-204 (31/12) il n'est **plus encodé dans les GUID** : le GUID d'une rangée dérive de sa clé, `Pk` — 1 405 GUID sur 1 408 valent `MD5("Dnn2sxc|Fallacy|key|<Pk>")` (LU, `EntityGuid` ; MESURÉ, `guid_origin`). Les 3 autres sont ceux de 2021. (Jusqu'au 30/12, les 1 405 valaient `MD5("Dnn2sxc|Fallacy|<path>")`.)
 - Le `Pk` est dans le fichier depuis le 19/12, unique lui aussi : section 5.4.
 
 ### 5.3. La couverture côté application : non mesurée par cette lane
@@ -118,7 +123,7 @@ Rejouable sans base : `python tools/136-p23-60-counts.py pk` (code 0 si tout tie
 
 - **À quoi elle sert.** Une proposition venue d'une page du site dit « rangée 412, colonne `text_en` ». Sans clé sur l'entité affichée, la page ne sait pas quelle rangée elle montre.
 - **À quoi elle ne sert pas.** L'importeur ne la lit pas pour reconnaître une entité : il ne connaît que le GUID (5.1). Avec ou sans `Pk`, les entités créées et réécrites sont les mêmes.
-- **Ce qu'elle rend visible.** Le GUID dérive du `path`. Un nœud déplacé dans l'arbre change donc de GUID : au prochain import, l'importeur crée une **seconde** entité, et l'ancienne reste avec `ClearEntities = None` (CALCULÉ, à partir de la règle LUE). Les deux portent alors le même `Pk`. Un compte des `Pk` en double, après chaque import, trouve ces nœuds.
+- **Ce qu'elle a changé (P24-204, 31/12).** Avant, le GUID dérivait du `path` : un nœud déplacé dans l'arbre changeait de GUID, et l'importeur en créait une **seconde** entité, l'ancienne restant en place avec `ClearEntities = None` (CALCULÉ, à partir de la règle LUE) ; les deux portaient alors le même `Pk`. Depuis P24-204 le GUID dérive de la clé : `MD5("Dnn2sxc|Fallacy|key|<Pk>")`. Un nœud déplacé garde donc son GUID, et le ré-import le met à jour au lieu de le dupliquer (éprouvé par `Moving_A_Node_Keeps_Its_Identifier`, `Dnn2sxcRelationCultureContractTests`). Un compte des `Pk` en double après chaque import reste utile : deux rangées du CSV portant la même clé donneraient le même GUID.
 - **Type du champ : `String`.** Décision de coordination du 23/12, révisable par l'owner. C'est le type de `Proposition.Pk`, qui reçoit aussi le GUID d'un scénario : les deux se comparent sans conversion. Et la clé `0` existe, c'est la racine : lue comme un nombre, une clé absente peut se confondre avec elle (SUPPOSÉ pour 2sxc, non testé) ; lue comme un texte, non.
 - **Les scénarios** : leur clé vient de la colonne `guid` du CSV (18/12, #2628). C'est le grain P24-146 (#2581) qui l'écrit dans `ScenarioGuid`. La racine et les 28 groupes n'en portent pas : ils n'ont pas de rangée au CSV. Ce plan ne porte que sur les sophismes ; l'import des scénarios attend ce grain.
 
@@ -147,8 +152,9 @@ Code lu à la révision `5483675d8bcde3b8495165eca3ee1772890c938f` du dépôt `2
 | Relations déjà là | Celles de l'attribut importé sont retirées, puis réécrites. Un second passage ne fait pas de doublon. | `DbRelationship.cs` l.22-53 |
 | Cache | Purgé après l'import. | `ContentImportApi.cs` l.74-77 |
 
-Quatre précisions qui comptent pour ce fichier :
+Cinq précisions qui comptent pour ce fichier :
 
+- **Une relation ou une valeur non textuelle écrite dans plus d'une langue fait refuser le fichier** (MESURÉ par ai-01, #136 c.8221825075 ; P24-204). Le fichier du 23/12 portait `Parent` dans les huit langues : l'import rendait `400, An item with the same key has already been added`. Même refus pour une valeur présente en fr-FR et vide ailleurs ; `[]` ailleurs ou l'élément absent sont acceptés. Depuis P24-204, l'exporteur n'écrit `Parent`, `Card`, `Order`, `Category` et `Subcategory` que dans le bloc fr-FR, absent ailleurs (passe finale `KeepNonTextValuesInTheRelationCultureOnly`, `Dnn2sxcTaxonomyExporter.cs`). Les champs texte gardent leurs huit langues.
 - **La condition sur les langues est une égalité.** Chaque GUID du fichier porte ses 8 langues. Le contrôle « une langue par GUID » ne passe que si **toute langue active de la zone figure dans le fichier** (sinon `MissingElementLanguage`). Et un bloc dont la langue n'est pas active donne `InvalidLanguage`. Les deux sont des erreurs, et une erreur veut dire rien écrit. Il faut donc : **langues actives de la zone = les 8 langues du fichier**. La zone a-t-elle fr-FR ? Le document du 30/11 n'en liste que 7, sans fr-FR (RAPPORTÉ, à re-mesurer).
 - **Un élément que le type ne déclare pas est perdu sans un mot.** L'importeur parcourt les attributs **du type**, et cherche chacun dans le bloc (`ImportListXml.cs` l.173-177). Un élément du bloc sans attribut du même nom n'est jamais lu : ni erreur, ni ligne de journal. L'aperçu natif ne le montre pas non plus : `AttributeNamesNotImported` liste l'inverse, les attributs du type absents du fichier (`ImportListXml_Stats.cs` l.20-28). C'est le cas de `Pk` tant que le type `Fallacy` ne le déclare pas : l'import réussirait, avec les bons comptes, et aucune entité n'aurait sa clé. Seul l'instrument le voit : `report`, ligne `content_type.export_elements_absent_from_type`. La réparation existe : déclarer le champ, puis rejouer le même fichier (les entités sont reconnues par GUID) ; mais c'est un second import en production, évitable.
 - **« Élément vide » n'est pas le marqueur de vide.** L'exporteur transforme son marqueur interne `[]` en chaîne vide avant sérialisation (`StripEmptyMarkers`, `Dnn2sxcTaxonomyExporter.cs`) ; l'importeur ignore un élément dont le contenu littéral est `[]`. Il ne lit l'élément que s'il existe ; quand il existe et qu'il est vide, il le transmet à la conversion : le résultat n'est pas établi pour chaque type. Ici, aucun bloc ne porte `[]` : les absents sont des éléments manquants.
@@ -163,7 +169,7 @@ L'import de contenu prend un réglage `ClearEntities` à deux valeurs : `None` e
 | Entités du fichier absentes de l'application (≈ 1 405) | **Créées**, publiées. | Idem. |
 | Entités reconnues par GUID (≈ 3) | **Réécrites** : mêmes `EntityId`, mêmes GUID. | Idem. |
 | Attributs présents dans le fichier | L'ancienne valeur est remplacée, pour toutes les langues du fichier. | Idem. |
-| Attribut du type absent du fichier (`Order`, RAPPORTÉ) | Conservé. | Conservé. |
+| Attribut du type absent du fichier (aucun pour `Fallacy` depuis P24-204 : `Order` est écrit) | Conservé. | Conservé. |
 | Anciennes entités hors du fichier (≈ 1 010) | **Rien** : elles restent. | **Retirées** avant l'import. |
 | Si l'import échoue ensuite | Rien n'a été écrit. | **Le retrait est déjà fait.** |
 
@@ -182,7 +188,7 @@ web2 joue l'instrument en production, en lecture seule, et publie la sortie. Pui
 | Nom du type | `Fallacy` | `InvalidContentType` |
 | Attribut `Parent` | type `Entity` | Type `String` : l'arbre n'est pas écrit en base |
 | `Card`, `Date`, `Difficulty` | type connu | Les éléments vides passent par conversion ; résultat à vérifier (section 4) |
-| `content_type.type_attributes_absent_from_export` | `['Order']` | Un attribut du type absent du fichier sera conservé sur les 3 réécrites |
+| `content_type.type_attributes_absent_from_export` | `[]` | Un attribut du type absent du fichier sera conservé sur les 3 réécrites (depuis P24-204, `Order` est dans le fichier : la liste est vide) |
 | `content_type.export_elements_absent_from_type` | `[]` | Un élément du fichier sera perdu sans message. `['Pk']` : W2-70 n'est pas passé, **ne pas importer** |
 | Attribut `Pk` (`content_type.attributes`) | type `String` | Le relire avec ai-01 avant l'import (section 5.4) |
 
@@ -200,11 +206,11 @@ Deux points que l'instrument **ne voit pas**, et que web2 doit lire par ailleurs
 | `AmountOfEntitiesDeleted` | `guid_key.db_guids_not_in_export` | 1 010, et seulement avec `ClearEntities = All` |
 | `DocumentElementsCount` | `keys.blocks` | 11 264 |
 | `LanguagesInDocumentCount` | `len(keys.languages)` | 8 |
-| `AttributeNamesNotImported` | `content_type.type_attributes_absent_from_export` | `['Order']` |
+| `AttributeNamesNotImported` | `content_type.type_attributes_absent_from_export` | `[]` |
 
 Si l'aperçu et l'instrument ne sont pas d'accord, on s'arrête : l'un des deux se trompe, et on ne sait pas lequel.
 
-**Cette section a été jouée le 03/12/2026**, en lecture seule, sur l'installation servie : les lignes attendues à cette date sont **toutes conformes** (les deux lignes sur `Pk` datent du 23/12 et ne sont pas encore jouées ; le type avait 14 champs le 06/12, sans `Pk`), les deux points que l'instrument ne voit pas (langue par défaut du site, taille du corps) sont lus, et l'instrument a été corrigé au passage — il cherchait le type par `StaticName`, que l'installation servie remplit d'un GUID, le nom étant dans `Name`. Sortie, verdict et reproduction : [`136-p23-60-w234-comptes-2026-12-03.md`](136-p23-60-w234-comptes-2026-12-03.md).
+**Cette section a été jouée le 03/12/2026**, en lecture seule, sur l'installation servie : les lignes attendues à cette date sont **toutes conformes** (les deux lignes sur `Pk` datent du 23/12 et ne sont pas encore jouées ; le type avait 14 champs le 06/12, sans `Pk`), les deux points que l'instrument ne voit pas (langue par défaut du site, taille du corps) sont lus, et l'instrument a été corrigé au passage — il cherchait le type par `StaticName`, que l'installation servie remplit d'un GUID, le nom étant dans `Name`. Sortie, verdict et reproduction : [`136-p23-60-w234-comptes-2026-12-03.md`](136-p23-60-w234-comptes-2026-12-03.md). Depuis le 31/12 (P24-204), l'export écrit `Order` : la ligne `type_attributes_absent_from_export` attend désormais `[]` (l'export du 23/12, qui ne le portait pas, rendait `['Order']`). Ce point n'a pas été rejoué sur l'installation servie.
 
 ## 9. Recommandation, alternatives, décision attendue
 

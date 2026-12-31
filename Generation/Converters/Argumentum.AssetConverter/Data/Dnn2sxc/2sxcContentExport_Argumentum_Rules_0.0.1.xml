@@ -47,7 +47,6 @@
     <Description># Argumentum
 ## The school of liars</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>87219691-4db5-0c0e-2b92-5ea010b49372</Guid>
@@ -65,7 +64,6 @@
     <Description># Argumentum
 ## Школа лжецов</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>87219691-4db5-0c0e-2b92-5ea010b49372</Guid>
@@ -74,7 +72,6 @@
     <Description># Argumentum
 ## A escola dos mentirosos</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>87219691-4db5-0c0e-2b92-5ea010b49372</Guid>
@@ -83,7 +80,6 @@
     <Description># Argumentum
 ## La escuela de los mentirosos</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>87219691-4db5-0c0e-2b92-5ea010b49372</Guid>
@@ -92,7 +88,6 @@
     <Description># Argumentum
 ## مدرسة الكاذبين</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>87219691-4db5-0c0e-2b92-5ea010b49372</Guid>
@@ -101,7 +96,6 @@
     <Description># Argumentum
 ## مدرسهٔ دروغ‌پردازان</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>87219691-4db5-0c0e-2b92-5ea010b49372</Guid>
@@ -110,7 +104,6 @@
     <Description># Argumentum
 ## 说谎者学校</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>344edb9e-1f2c-e4ed-7447-f7d32b00fcfd</Guid>
@@ -131,7 +124,6 @@ Taking turns, players try to get a majority of the other players to guess a fall
 
 Argumentum is based on a classification of these fallacious arguments, arranged into orders and families shown at the top of each card. For example, flattery is a subcategory of appeal to emotions. The memo cards summarize this classification.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>344edb9e-1f2c-e4ed-7447-f7d32b00fcfd</Guid>
@@ -173,7 +165,6 @@ Argumentum s’appuie sur une classification de ces arguments fallacieux, rangé
 
 Игра Argumentum основана на классификации софизмов по порядкам и семействам, указанным в верхней части каждой карты. Например, «Лесть» — это подкатегория апелляции к эмоциям. Карты Мемо кратко излагают эту классификацию.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>344edb9e-1f2c-e4ed-7447-f7d32b00fcfd</Guid>
@@ -194,7 +185,6 @@ Um de cada vez, os jogadores tentam fazer com que uma maioria dos outros jogador
 
 Argumentum se baseia numa classificação destes argumentos falaciosos, organizados em ordens e famílias indicadas no topo de cada carta. Por exemplo, a lisonja é uma subcategoria do apelo às emoções. As cartas de ajuda resumem esta classificação.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>344edb9e-1f2c-e4ed-7447-f7d32b00fcfd</Guid>
@@ -215,7 +205,6 @@ Los jugadores, por turnos, intentan hacer adivinar una carta de argumento falaz 
 
 Argumentum se apoya en una clasificación de estos argumentos falaces, ordenados en órdenes y familias, que se indican en la parte superior de la carta. Por ejemplo, la adulación es una subcategoría de la apelación a las emociones. Las cartas recordatorio resumen esta clasificación.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>344edb9e-1f2c-e4ed-7447-f7d32b00fcfd</Guid>
@@ -236,7 +225,6 @@ Argumentum se apoya en una clasificación de estos argumentos falaces, ordenados
 
 يرتكز Argumentum على تصنيف لهذه الحجج المغلوطة، مرتبة في رتب وعائلات، ويُشار إليها في أعلى البطاقة. فمثلًا، يُعدّ التملق فئةً فرعية من النداء إلى العواطف. وتلخّص بطاقات التذكير هذا التصنيف.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>344edb9e-1f2c-e4ed-7447-f7d32b00fcfd</Guid>
@@ -257,7 +245,6 @@ Argumentum se apoya en una clasificación de estos argumentos falaces, ordenados
 
 Argumentum بر طبقه‌بندیِ این استدلال‌های مغالطی تکیه دارد که بر حسب مرتبه‌ها و خانواده‌ها مرتب شده‌اند و در بالای کارت مشخص شده‌اند. برای نمونه، چاپلوسی زیرمجموعهٔ توسل به احساسات است. کارت‌های یادآور این طبقه‌بندی را به‌اختصار خلاصه می‌کنند.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>344edb9e-1f2c-e4ed-7447-f7d32b00fcfd</Guid>
@@ -278,7 +265,6 @@ Argumentum بر طبقه‌بندیِ این استدلال‌های مغالط�
 
 Argumentum 依据对这些谬误论证的分类体系，将它们按阶层和家族归类，并标注在卡牌顶部。例如，“奉承”是“诉诸情绪”的一个子类别。提示卡对这一分类作了摘要。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>2c94febf-888a-15b3-607f-d902f2912539</Guid>
@@ -294,7 +280,6 @@ Make 2 draw piles of scenario cards and place them in the middle of the table. D
 
 Each player takes a small unique object (coin, bean, etc.) for voting. The first drawer is the player who first remembers a deceptive argument.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>2c94febf-888a-15b3-607f-d902f2912539</Guid>
@@ -334,7 +319,6 @@ Chaque joueur se munit d’un petit objet unique (pièce de monnaie, haricot…)
 У каждого игрока есть свой уникальный небольшой предмет (монета, фасолина и т. п.) для голосования. Первым Берущим карту становится игрок, который первым вспомнит какой-либо обманчивый аргумент.
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>2c94febf-888a-15b3-607f-d902f2912539</Guid>
@@ -350,7 +334,6 @@ Formem 2 pilhas de compra de cartas de cenário e coloquem-nas no centro da mesa
 
 Cada jogador pega um pequeno objeto diferente dos demais (moeda, feijão…) para a votação. O primeiro comprador é o jogador que primeiro se lembrar de um argumento enganador.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>2c94febf-888a-15b3-607f-d902f2912539</Guid>
@@ -366,7 +349,6 @@ Se forman 2 mazos de cartas de escenario colocados en el centro de la mesa. Se r
 
 Cada jugador se equipa con un pequeño objeto único (moneda, alubia…) para la votación. El primer robador es quien recuerde primero un argumento engañoso.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>2c94febf-888a-15b3-607f-d902f2912539</Guid>
@@ -382,7 +364,6 @@ Cada jugador se equipa con un pequeño objeto único (moneda, alubia…) para la
 
 يأخذ كل لاعب معه شيئًا صغيرًا مميزًا وفريدًا (عملة معدنية، حبة فاصوليا…) للتصويت. والساحب الأول هو اللاعب الذي يتذكر أولًا حجةً خادعة.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>2c94febf-888a-15b3-607f-d902f2912539</Guid>
@@ -398,7 +379,6 @@ Cada jugador se equipa con un pequeño objeto único (moneda, alubia…) para la
 
 هر بازیکن یک شیء کوچک و منحصربه‌فرد برای رأی‌گیری همراه دارد (سکه، لوبیا، …). نخستین کارت‌کش کسی است که زودتر از همه یک استدلالِ فریبنده را به یاد بیاورد.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>2c94febf-888a-15b3-607f-d902f2912539</Guid>
@@ -414,7 +394,6 @@ Cada jugador se equipa con un pequeño objeto único (moneda, alubia…) para la
 
 每位玩家准备一个独一无二的小物件（硬币、豆子等）用于投票。首位抽牌者是第一个回想起某个误导性论证的人。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7b90e0e9-36da-1243-f6b8-9fe673e9e63d</Guid>
@@ -438,7 +417,6 @@ The drawer opens the debate however they wish. They may use the suggested openin
 
 The smooth talker presents their arguments and the drawer responds without trying to dominate the scene. The smooth talker may shorten the skit whenever they wish.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7b90e0e9-36da-1243-f6b8-9fe673e9e63d</Guid>
@@ -486,7 +464,6 @@ Le baratineur expose ses arguments et le piocheur lui donne la réplique sans ch
 
 Софист демонстрирует свои аргументы, и берущий карту отвечает ему, не стремясь доминировать на сцене. Софист может остановить сценку, когда пожелает.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7b90e0e9-36da-1243-f6b8-9fe673e9e63d</Guid>
@@ -510,7 +487,6 @@ O comprador inicia o debate como quiser. Pode usar a sugestão de primeira fala 
 
 O embromador expõe os seus argumentos e o comprador responde a ele sem tentar dominar a cena. O embromador pode encurtar a esquete quando quiser.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7b90e0e9-36da-1243-f6b8-9fe673e9e63d</Guid>
@@ -534,7 +510,6 @@ El robador inicia el debate como quiera. Puede retomar la sugerencia de primera 
 
 El embaucador expone sus argumentos y el robador le responde sin intentar monopolizar la escena. El embaucador puede optar por acortar la escena cuando quiera.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7b90e0e9-36da-1243-f6b8-9fe673e9e63d</Guid>
@@ -558,7 +533,6 @@ El embaucador expone sus argumentos y el robador le responde sin intentar monopo
 
 المغالِط يَعرِض حججه، ويردّ عليه الساحب من دون أن يسعى إلى السيطرة على المشهد. ويجوز للمغالِط أن يختصر المشهد متى شاء.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7b90e0e9-36da-1243-f6b8-9fe673e9e63d</Guid>
@@ -582,7 +556,6 @@ El embaucador expone sus argumentos y el robador le responde sin intentar monopo
 
 چرب‌زبان استدلال‌هایش را مطرح می‌کند و کارت‌کش بدون آن‌که بخواهد صحنه را در اختیار بگیرد به او پاسخ می‌دهد. چرب‌زبان می‌تواند هر زمان که بخواهد نمایش کوتاه را زودتر تمام کند.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7b90e0e9-36da-1243-f6b8-9fe673e9e63d</Guid>
@@ -606,7 +579,6 @@ El embaucador expone sus argumentos y el robador le responde sin intentar monopo
 
 诡辩者陈述自己的论点，抽牌者则与之接话，但不刻意争夺舞台主导权。诡辩者可以在任何时候选择提前结束短剧。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
@@ -627,7 +599,6 @@ They then keep their card, which is worth 1 point, and place it face up in front
 
 In the event of a tie (🥈👇👇≟🥈👇👇), the smooth talker wins (✅🎭➜🎭🏆). Otherwise (❌🎭), all tied jurors who received the most votes and identified the smooth talker's card are declared winners (✅👇🎭➜👇🏆). If none of the jurors concerned identified it, the smooth talker wins (❌👇🎭➜🎭🏆).</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
@@ -669,7 +640,6 @@ En cas d’égalité (🥈👇👇≟🥈👇👇), le baratineur l’emporte (�
 
 В случае ничьей (🥈👇👇≟🥈👇👇) побеждает софист (✅🎭➜🎭🏆). Если софист не входит в число разделивших первое место (❌🎭), победителями объявляются все члены жюри, получившие наибольшее количество голосов и угадавшие карту софиста (✅👇🎭➜👇🏆). Если никто из них её не угадал, побеждает софист (❌👇🎭➜🎭🏆).</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
@@ -690,7 +660,6 @@ Fica então com a sua carta, que vale 1 ponto, e a coloca virada para cima à su
 
 Em caso de empate (🥈👇👇≟🥈👇👇), ganha o embromador (✅🎭➜🎭🏆). Se o embromador não estiver entre os empatados (❌🎭), os jurados mais votados que tenham encontrado a carta do embromador são todos declarados vencedores (✅👇🎭➜👇🏆). Se nenhum dos jurados envolvidos a tiver encontrado, ganha o embromador (❌👇🎭➜🎭🏆).</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
@@ -711,7 +680,6 @@ Entonces se queda con su carta, que vale 1 punto, y la coloca boca arriba delant
 
 En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜🎭🏆), y en su defecto (❌🎭), los jurados más votados que hayan encontrado la carta del embaucador son declarados vencedores todos ellos (✅👇🎭➜👇🏆). Si ninguno de los jurados implicados la ha encontrado, es el embaucador quien gana (❌👇🎭➜🎭🏆).</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
@@ -732,7 +700,6 @@ En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜�
 
 في حال التعادل (🥈👇👇≟🥈👇👇)، يفوز المغالِط (✅🎭➜🎭🏆)، وإذا لم يكن المغالِط من بين المتعادلين (❌🎭)، فإن المحلفين الحاصلين على أكبر عدد من الأصوات الذين أصابوا واختاروا بطاقة المغالِط يُعلَنون جميعًا فائزين (✅👇🎭➜👇🏆). وإذا لم يعثر أيٌّ من المحلفين المعنيين عليها، يفوز المغالِط (❌👇🎭➜🎭🏆).</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
@@ -753,7 +720,6 @@ En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜�
 
 در صورت تساوی (🥈👇👇≟🥈👇👇)، چرب‌زبان برنده می‌شود (✅🎭➜🎭🏆)، و اگر چرب‌زبان در میان افرادِ مساوی نباشد (❌🎭)، داورانِ پررأی که کارتِ چرب‌زبان را درست تشخیص داده‌اند همگی برنده اعلام می‌شوند (✅👇🎭➜👇🏆). اگر هیچ‌یک از داورانِ مربوطه آن را درست تشخیص نداده باشند، چرب‌زبان برنده می‌شود (❌👇🎭➜🎭🏆).</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>9d4caef3-16e3-2ea3-38b4-22a2a2b2b715</Guid>
@@ -774,7 +740,6 @@ En caso de empate (🥈👇👇≟🥈👇👇), gana el embaucador (✅🎭➜�
 
 若出现平票（🥈👇👇≟🥈👇👇），则诡辩者获胜（✅🎭➜🎭🏆）；若非如此（❌🎭），所有猜中诡辩者牌面的中选评审都被宣布为获胜者（✅👇🎭➜👇🏆）。如果相关评审中没有人猜中，则由诡辩者获胜（❌👇🎭➜🎭🏆）。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
@@ -800,7 +765,6 @@ Once the winner has been designated, players draw a certain number of cards from
 * The smooth talker may place several cards. As many winners are declared as the smooth talker placed cards, in order of the number of votes; the smooth talker may thus win all or some of their cards.
 * The winner of the game must embody the smooth talker in a final scenario in which they must bring into play all the cards they won during the game.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
@@ -855,7 +819,6 @@ Une fois le vainqueur désigné, les joueurs piochent dans la réserve un certai
 
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
@@ -881,7 +844,6 @@ Uma vez declarado o vencedor, os jogadores compram da reserva um certo número d
 * O embromador pode jogar várias cartas. São declarados tantos vencedores quantas as cartas que o embromador tenha jogado, pela ordem do número de votos; o embromador pode assim ganhar todas ou parte das suas cartas.
 * O vencedor da partida deve assumir o papel de embromador num cenário final em que tem de pôr em jogo todas as cartas que ganhou ao longo da partida.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
@@ -907,7 +869,6 @@ Una vez designado el vencedor, los jugadores roban de la reserva un cierto núme
 * El embaucador puede jugar varias cartas. Se declaran tantos vencedores como cartas haya jugado el embaucador, por orden del número de votos; el embaucador puede llevarse todas o parte de sus cartas.
 * El vencedor de la partida deberá encarnar al embaucador de un último escenario en el que tendrá que poner en juego todas las cartas que haya ganado durante la partida.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
@@ -933,7 +894,6 @@ Una vez designado el vencedor, los jugadores roban de la reserva un cierto núme
 * يجوز للمغالِط أن يضع عدة بطاقات. ويُعلَن فائزون بعدد البطاقات التي وضعها المغالِط، حسب ترتيب عدد الأصوات، وقد يفوز المغالِط بكل بطاقاته أو ببعضها.
 * يجب على الفائز باللعبة أن يتقمّص دور المغالِط في سيناريو أخير، حيث يتعيّن عليه أن يضع في اللعب جميع البطاقات التي ربحها خلال اللعبة.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
@@ -959,7 +919,6 @@ Una vez designado el vencedor, los jugadores roban de la reserva un cierto núme
 * چرب‌زبان می‌تواند چند کارت بگذارد. به تعداد کارت‌هایی که چرب‌زبان گذاشته است، به‌ترتیب تعداد رأی، برنده اعلام می‌شود و چرب‌زبان می‌تواند همه یا بخشی از کارت‌هایش را ببرد.
 * برنده‌ی بازی باید در نقشِ چرب‌زبانِ یک سناریوی نهایی ظاهر شود که در آن باید همه‌ی کارت‌هایی را که طی بازی به‌دست آورده، به میدان بیاورد.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>7a0d7869-c4d5-5c3b-50a6-0c03503df236</Guid>
@@ -985,7 +944,6 @@ Una vez designado el vencedor, los jugadores roban de la reserva un cierto núme
 * 诡辩者可以打出多张牌。诡辩者打出几张牌，就按票数顺序宣布几名获胜者，诡辩者可以赢走自己全部或部分牌。
 * 本局最终胜者必须扮演终极情景中的诡辩者，在该情景中他必须打出自己整局游戏中赢得的所有牌。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e592d035-21e3-2bf8-3f47-80cfd2f9ad65</Guid>
@@ -1011,7 +969,6 @@ At the end of the debate, the player who has spotted the greatest number of fall
 Randomly distribute all available fallacy cards among the players, at a rate of 10 cards per person.
 Each player reads their cards, lays them out while trying to keep them as well in mind as possible, then settles in to attend the debate.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e592d035-21e3-2bf8-3f47-80cfd2f9ad65</Guid>
@@ -1064,7 +1021,6 @@ Chaque joueur prend connaissance de ses cartes, les dispose en essayant de les g
 Мы случайным образом распределяем все имеющиеся карты с софизмами между всеми игроками, по 10 карт на человека.
 Каждый игрок знакомится со своими картами и раскладывает их, стараясь как можно лучше запомнить, а затем занимает место, чтобы следить за дебатами. </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e592d035-21e3-2bf8-3f47-80cfd2f9ad65</Guid>
@@ -1090,7 +1046,6 @@ No final do debate, o jogador que tiver identificado o maior número de argument
 Todas as cartas de argumentos falaciosos disponíveis são distribuídas aleatoriamente entre os jogadores, sendo 10 cartas para cada pessoa.
 Cada jogador examina suas cartas, as organiza tentando memorizá-las da melhor forma possível e se acomoda para assistir ao debate.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e592d035-21e3-2bf8-3f47-80cfd2f9ad65</Guid>
@@ -1117,7 +1072,6 @@ Al término del debate, el jugador que haya identificado el mayor número de fal
 Se reparte al azar el conjunto de cartas de falacias argumentativas disponibles entre todos los jugadores, a razón de 10 cartas por persona.
 Cada jugador toma conocimiento de sus cartas, las coloca procurando tenerlas lo mejor posible en mente y se dispone a asistir al debate.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e592d035-21e3-2bf8-3f47-80cfd2f9ad65</Guid>
@@ -1144,7 +1098,6 @@ Cada jugador toma conocimiento de sus cartas, las coloca procurando tenerlas lo 
 تُقسَّم عشوائيًا جميع بطاقات الحجج المغلوطة المتاحة بين اللاعبين جميعًا، بمعدل 10 بطاقات لكل شخص.
 يطلع كل لاعب على بطاقاته، ويرتّبها محاولًا إبقاءها قدر الإمكان في ذاكرته، ثم يستقر لمتابعة المناظرة.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e592d035-21e3-2bf8-3f47-80cfd2f9ad65</Guid>
@@ -1171,7 +1124,6 @@ Cada jugador toma conocimiento de sus cartas, las coloca procurando tenerlas lo 
 تمام کارت‌های استدلالِ مغالطه‌آمیزِ موجود به‌طور تصادفی میان همهٔ بازیکنان تقسیم می‌شود، به‌طوری‌که به هر نفر ۱۰ کارت برسد.
 هر بازیکن کارت‌های خود را می‌خواند، آن‌ها را طوری می‌چیند که تا حد ممکن در ذهنش بمانند، و برای تماشای مناظره مستقر می‌شود.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e592d035-21e3-2bf8-3f47-80cfd2f9ad65</Guid>
@@ -1198,7 +1150,6 @@ Cada jugador toma conocimiento de sus cartas, las coloca procurando tenerlas lo 
 将现有的所有谬误论证卡牌随机分给所有玩家，每人10张。
 每位玩家查看自己的卡牌，将其摆好并尽量记住，然后坐好准备观看辩论。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>83f76a8f-d7cb-ee67-758b-a74a5344a4fb</Guid>
@@ -1223,7 +1174,6 @@ If, after a first count, other non-selected players now have more cards than the
 
 Players with the best score are declared winners.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>83f76a8f-d7cb-ee67-758b-a74a5344a4fb</Guid>
@@ -1271,7 +1221,6 @@ Les joueurs ayant obtenu le meilleur score sont déclarés vainqueurs.</Descript
 
 Игроки с лучшим результатом объявляются победителями. </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>83f76a8f-d7cb-ee67-758b-a74a5344a4fb</Guid>
@@ -1296,7 +1245,6 @@ Se, no final de uma primeira contagem, outros jogadores não selecionados tivere
 
 Os jogadores que obtiverem a melhor pontuação são declarados vencedores.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>83f76a8f-d7cb-ee67-758b-a74a5344a4fb</Guid>
@@ -1321,7 +1269,6 @@ Si, tras un primer recuento, otros jugadores no seleccionados pasan a tener más
 
 Los jugadores que hayan obtenido la mejor puntuación son declarados vencedores.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>83f76a8f-d7cb-ee67-758b-a74a5344a4fb</Guid>
@@ -1346,7 +1293,6 @@ Los jugadores que hayan obtenido la mejor puntuación son declarados vencedores.
 
 يُعلَن اللاعبون الذين حققوا أفضل نتيجة فائزين.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>83f76a8f-d7cb-ee67-758b-a74a5344a4fb</Guid>
@@ -1371,7 +1317,6 @@ Los jugadores que hayan obtenido la mejor puntuación son declarados vencedores.
 
 بازیکنانی که بالاترین امتیاز را کسب کرده‌اند، برنده اعلام می‌شوند.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>83f76a8f-d7cb-ee67-758b-a74a5344a4fb</Guid>
@@ -1396,7 +1341,6 @@ Los jugadores que hayan obtenido la mejor puntuación son declarados vencedores.
 
 获得最高得分的玩家被宣布为胜者。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>405cb22d-2bb2-7af0-3014-2e23f1ea71ad</Guid>
@@ -1425,7 +1369,6 @@ Shuffle the fallacious argument cards, then the scenario cards. Create 2 draw pi
 
 The first drawer is the player who was most recently influenced by an appeal to emotion.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>405cb22d-2bb2-7af0-3014-2e23f1ea71ad</Guid>
@@ -1484,7 +1427,6 @@ Le premier piocheur est celui qui s’est fait influencer le plus récemment par
 
 Первый Берущий карту — тот, на кого в последний раз повлияли с помощью апелляции к эмоциям.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>405cb22d-2bb2-7af0-3014-2e23f1ea71ad</Guid>
@@ -1513,7 +1455,6 @@ Embaralhe as cartas de argumento falacioso e, em seguida, as cartas de cenário.
 
 O primeiro comprador é quem mais recentemente se deixou influenciar por um apelo à emoção.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>405cb22d-2bb2-7af0-3014-2e23f1ea71ad</Guid>
@@ -1542,7 +1483,6 @@ Se barajan las cartas de argumento falaz y, a continuación, las cartas de escen
 
 El primer robador es quien se ha dejado influir más recientemente por una apelación a la emoción.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>405cb22d-2bb2-7af0-3014-2e23f1ea71ad</Guid>
@@ -1571,7 +1511,6 @@ El primer robador es quien se ha dejado influir más recientemente por una apela
 
 الساحب الأول هو آخر مَن تأثر بالاحتكام إلى العاطفة.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>405cb22d-2bb2-7af0-3014-2e23f1ea71ad</Guid>
@@ -1600,7 +1539,6 @@ El primer robador es quien se ha dejado influir más recientemente por una apela
 
 نخستین کارت‌کش، کسی است که آخرین بار تحت تأثیرِ توسل به احساسات قرار گرفته است.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>405cb22d-2bb2-7af0-3014-2e23f1ea71ad</Guid>
@@ -1629,7 +1567,6 @@ El primer robador es quien se ha dejado influir más recientemente por una apela
 
 第一个抽牌者，是最近受到情绪诉求影响的人。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>660176e2-8400-4a74-3e61-7126582fc204</Guid>
@@ -1656,7 +1593,6 @@ The round ends when only one person remains in play. The player to the drawer's 
 If a player manages to get rid of all their cards, they win the game.
 Otherwise, the game stops at the end of the number of rounds initially planned. The winner is the player with the fewest cards in hand.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>660176e2-8400-4a74-3e61-7126582fc204</Guid>
@@ -1713,7 +1649,6 @@ Sinon, la partie s’arrête au bout du nombre de manches initialement prévu. L
 Если игроку удается избавиться от всех своих карт, он выигрывает игру.
 В противном случае игра останавливается, когда сыграно запланированное число раундов. Победитель — тот, у кого на руках меньше всего карт.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>660176e2-8400-4a74-3e61-7126582fc204</Guid>
@@ -1741,7 +1676,6 @@ Se um jogador conseguir se livrar de todas as suas cartas, ganha a partida.
 
 Caso contrário, a partida termina após o número de rodadas inicialmente previsto. O vencedor é quem tiver menos cartas na mão.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>660176e2-8400-4a74-3e61-7126582fc204</Guid>
@@ -1770,7 +1704,6 @@ La ronda termina cuando solo queda una persona en juego. El jugador situado a la
 Si un jugador consigue deshacerse de todas sus cartas, gana la partida. 
 Si no, la partida termina al cabo del número de rondas previsto inicialmente. El ganador es quien tenga menos cartas en la mano.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>660176e2-8400-4a74-3e61-7126582fc204</Guid>
@@ -1799,7 +1732,6 @@ Si no, la partida termina al cabo del número de rondas previsto inicialmente. E
 إذا تمكن لاعب من التخلّص من جميع بطاقاته، فإنه يفوز باللعبة. 
 وإلا، تنتهي اللعبة بعد عدد الجولات المحدد مسبقًا. الفائز هو من يملك في يده أقل عدد من البطاقات.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>660176e2-8400-4a74-3e61-7126582fc204</Guid>
@@ -1828,7 +1760,6 @@ Si no, la partida termina al cabo del número de rondas previsto inicialmente. E
 اگر بازیکنی موفق شود از همهٔ کارت‌هایش خلاص شود، برندهٔ بازی است. 
 در غیر این صورت، بازی پس از تعدادِ دورهایی که از پیش تعیین شده بود به پایان می‌رسد. برنده کسی است که در دستش کمترین تعدادِ کارت را داشته باشد.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>660176e2-8400-4a74-3e61-7126582fc204</Guid>
@@ -1857,7 +1788,6 @@ Si no, la partida termina al cabo del número de rondas previsto inicialmente. E
 如果某位玩家成功摆脱所有手牌，他就赢得比赛。 
 否则，比赛会在预先设定的回合数结束后终止。胜者是手牌最少的玩家。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>385f95f8-d1c8-93d7-dfcd-0b1875d3a1a9</Guid>
@@ -1886,7 +1816,6 @@ Shuffle the fallacious argument cards, as well as the scenario cards. Form 2 sce
 
 The first drawer is the player who most recently conceded an argument through sheer weariness.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>385f95f8-d1c8-93d7-dfcd-0b1875d3a1a9</Guid>
@@ -1946,7 +1875,6 @@ Le premier piocheur est le joueur qui a le plus récemment concédé un argument
 
 Первый Берущий карту — игрок, который последним уступил в споре, не выдержав напора. </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>385f95f8-d1c8-93d7-dfcd-0b1875d3a1a9</Guid>
@@ -1975,7 +1903,6 @@ Embaralhem as cartas de argumento falacioso, bem como as cartas de cenário. For
 
 O primeiro comprador é o jogador que mais recentemente cedeu a um argumento por desgaste.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>385f95f8-d1c8-93d7-dfcd-0b1875d3a1a9</Guid>
@@ -2004,7 +1931,6 @@ Las cartas de argumento falaz se barajan, igual que las cartas de escenario. Se 
 
 El primer robador es quien haya cedido por última vez ante un argumento por desgaste.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>385f95f8-d1c8-93d7-dfcd-0b1875d3a1a9</Guid>
@@ -2033,7 +1959,6 @@ El primer robador es quien haya cedido por última vez ante un argumento por des
 
 الساحب الأول هو آخر من تنازل عن حجةٍ تحت الإلحاح.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>385f95f8-d1c8-93d7-dfcd-0b1875d3a1a9</Guid>
@@ -2062,7 +1987,6 @@ El primer robador es quien haya cedido por última vez ante un argumento por des
 
 نخستین کارت‌کش کسی است که آخرین بار یک استدلال را از سرِ فرسودگی پذیرفته است.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>385f95f8-d1c8-93d7-dfcd-0b1875d3a1a9</Guid>
@@ -2091,7 +2015,6 @@ El primer robador es quien haya cedido por última vez ante un argumento por des
 
 最近一次因不堪纠缠而在争论中让步的玩家担任首位抽牌者。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>a0e20180-deb3-139b-aafc-623b6744616f</Guid>
@@ -2122,7 +2045,6 @@ The first player to reach 20 points wins the game.
 
 * For each card drawn, after the smooth talker's argument, the other players may each propose another illustration of the card. For each new proposal, the group votes to determine whether it is better than the previous ones. The author of the best accepted proposal wins the card.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>a0e20180-deb3-139b-aafc-623b6744616f</Guid>
@@ -2186,7 +2108,6 @@ Le premier joueur à atteindre 20 points remporte la partie.
 * После каждой вытащенной карты с софизмом, после аргумента Софиста, каждый из остальных игроков может предложить другую иллюстрацию карты. По каждой новой предложенной иллюстрации все участники голосуют, чтобы определить, лучше ли она предыдущих. Автор лучшей принятой иллюстрации забирает карту. 
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>a0e20180-deb3-139b-aafc-623b6744616f</Guid>
@@ -2217,7 +2138,6 @@ O primeiro jogador a atingir 20 pontos ganha a partida.
 
 * A cada carta tirada, depois do argumento do embromador, os outros jogadores podem propor, cada um, outra ilustração da carta. Para cada nova proposta, o grupo vota para determinar se é melhor do que as anteriores. O autor da melhor proposta aceita ganha a carta.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>a0e20180-deb3-139b-aafc-623b6744616f</Guid>
@@ -2252,7 +2172,6 @@ El primer jugador que llegue a 20 puntos gana la partida.
 * Cada vez que se roba una carta, después del argumento del embaucador, cada uno de los demás jugadores puede proponer otra ilustración de la carta. Por cada nueva propuesta, la asamblea vota si la considera mejor que las anteriores, y el autor de la mejor propuesta elegida gana la carta. 
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>a0e20180-deb3-139b-aafc-623b6744616f</Guid>
@@ -2287,7 +2206,6 @@ El primer jugador que llegue a 20 puntos gana la partida.
 * عند كل بطاقة تُسحب، وبعد حجة المغالِط، يمكن لكلٍّ من اللاعبين الآخرين أن يقترح تجسيدًا آخر للبطاقة. ومع كل اقتراح جديد، تصوّت المجموعة لتحديد ما إذا كان أفضل من الاقتراحات السابقة، ويفوز بالبطاقة صاحب أفضل اقتراح تم اعتماده. 
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>a0e20180-deb3-139b-aafc-623b6744616f</Guid>
@@ -2322,7 +2240,6 @@ El primer jugador que llegue a 20 puntos gana la partida.
 * هر بار که کارتی کشیده می‌شود، پس از استدلالِ چرب‌زبان، سایر بازیکنان می‌توانند هر کدام یک تصویرسازی دیگر برای کارت پیشنهاد کنند. برای هر پیشنهاد جدید، مجمع رأی می‌دهد که آیا از پیشنهادهای قبلی بهتر است یا نه، و نویسندهٔ بهترین پیشنهادِ پذیرفته‌شده کارت را می‌برد. 
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>a0e20180-deb3-139b-aafc-623b6744616f</Guid>
@@ -2357,7 +2274,6 @@ El primer jugador que llegue a 20 puntos gana la partida.
 * 每次抽到一张牌后，在诡辩者提出论证之后，其余玩家都可以各自提出另一个体现这张牌内容的论证。每出现一个新提案，大家就投票判断它是否比之前的提案更好；最终采纳的最佳提案作者赢得这张牌。 
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e1e88ddd-3ff7-e6e8-d247-634f524ec3f8</Guid>
@@ -2386,7 +2302,6 @@ Shuffle the fallacious argument cards and the scenario cards separately. Form 2 
 
 The first drawer is the player who lied most recently.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e1e88ddd-3ff7-e6e8-d247-634f524ec3f8</Guid>
@@ -2446,7 +2361,6 @@ Le premier piocheur est le joueur qui a menti en dernier.</Description>
 
 Первым Берущим карту становится тот, кто последним солгал.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e1e88ddd-3ff7-e6e8-d247-634f524ec3f8</Guid>
@@ -2475,7 +2389,6 @@ Embaralhem separadamente as cartas de argumento falacioso e as cartas de cenári
 
 O primeiro comprador é o jogador que mentiu mais recentemente.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e1e88ddd-3ff7-e6e8-d247-634f524ec3f8</Guid>
@@ -2504,7 +2417,6 @@ Las cartas de argumentos falaces se barajan, al igual que las cartas de escenari
 
 El primer robador es el que haya mentido más recientemente.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e1e88ddd-3ff7-e6e8-d247-634f524ec3f8</Guid>
@@ -2533,7 +2445,6 @@ El primer robador es el que haya mentido más recientemente.</Description>
 
 الساحب الأول هو اللاعب الذي كذب آخر مرة.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e1e88ddd-3ff7-e6e8-d247-634f524ec3f8</Guid>
@@ -2562,7 +2473,6 @@ El primer robador es el que haya mentido más recientemente.</Description>
 
 اولین کارت‌کش کسی است که آخرین بار دروغ گفته است.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>e1e88ddd-3ff7-e6e8-d247-634f524ec3f8</Guid>
@@ -2591,7 +2501,6 @@ El primer robador es el que haya mentido más recientemente.</Description>
 
 第一位抽牌者是最近说过谎的人。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>74f576bc-9189-8358-5452-7dfcf8f01975</Guid>
@@ -2615,7 +2524,6 @@ At any time, one of the two members of a team may say “I coinche” to end the
 
 When no one raises any further, the two trump colors are designated for the round and the play phase can begin.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>74f576bc-9189-8358-5452-7dfcf8f01975</Guid>
@@ -2657,7 +2565,6 @@ Quand plus personne ne surenchérit, les deux couleurs d’atout sont désignée
 Начиная с игрока слева от берущего карту, игроки решают, повышать ставку или нет, чтобы определить две козырные масти раунда. Козырные карты позволяют побить карты других типов и приносят больше баллов при подсчете. Базовая ставка - 80, увеличивается за один раз на 10 единиц. В любой момент один из двух игроков команды может сказать: «Контра!» и прекратить аукцион и удвоить ставку раунда. Когда игроки перестали повышать ставки, назначаются две козырных масти на раунд, и игра может начаться. 
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>74f576bc-9189-8358-5452-7dfcf8f01975</Guid>
@@ -2681,7 +2588,6 @@ A qualquer momento, um dos dois integrantes de uma equipe pode dizer “coinche�
 
 Quando ninguém mais dá um lance maior, os dois naipes de trunfo ficam designados para a rodada e a fase de jogo pode começar.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>74f576bc-9189-8358-5452-7dfcf8f01975</Guid>
@@ -2703,7 +2609,6 @@ En cualquier momento, uno de los dos miembros de un equipo puede decir «je coin
 Cuando nadie puja más, se designan los dos colores de triunfo para la ronda y puede comenzar la fase de juego.
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>74f576bc-9189-8358-5452-7dfcf8f01975</Guid>
@@ -2725,7 +2630,6 @@ Cuando nadie puja más, se designan los dos colores de triunfo para la ronda y p
 عندما لا يعود أحد يزايد، يُحدَّد لونا الحكم للجولة ويمكن أن تبدأ مرحلة اللعب.
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>74f576bc-9189-8358-5452-7dfcf8f01975</Guid>
@@ -2747,7 +2651,6 @@ Cuando nadie puja más, se designan los dos colores de triunfo para la ronda y p
 وقتی دیگر کسی پیشنهاد را بالاتر نبرد، دو رنگِ اَتو برای این دور تعیین می‌شوند و مرحلهٔ بازی می‌تواند آغاز شود.
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>74f576bc-9189-8358-5452-7dfcf8f01975</Guid>
@@ -2769,7 +2672,6 @@ Cuando nadie puja más, se designan los dos colores de triunfo para la ronda y p
 当不再有人加价时，本回合的两种王牌颜色即被确定，游戏阶段可以开始。
 </Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>4afd1b7f-7503-f8ce-ec09-24d090345b83</Guid>
@@ -2811,7 +2713,6 @@ If the bidding was coinched, the scores are doubled.
 
 The winning team is the first to exceed 1000 points.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>4afd1b7f-7503-f8ce-ec09-24d090345b83</Guid>
@@ -2895,7 +2796,6 @@ L’équipe qui l’emporte est la première à dépasser 1000 points.</Descript
 
 Побеждает команда, которая первой превысит 1000 очков.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>4afd1b7f-7503-f8ce-ec09-24d090345b83</Guid>
@@ -2937,7 +2837,6 @@ Se o lance tiver sido dobrado, as pontuações são duplicadas.
 
 Ganha a equipe que for a primeira a ultrapassar 1000 pontos.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>4afd1b7f-7503-f8ce-ec09-24d090345b83</Guid>
@@ -2977,7 +2876,6 @@ Si la subasta ha sido contrada, las puntuaciones se duplican.
 
 Gana el primer equipo que supera los 1000 puntos.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>4afd1b7f-7503-f8ce-ec09-24d090345b83</Guid>
@@ -3017,7 +2915,6 @@ Gana el primer equipo que supera los 1000 puntos.</Description>
 
 الفريق الفائز هو أول فريق يتجاوز 1000 نقطة.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>4afd1b7f-7503-f8ce-ec09-24d090345b83</Guid>
@@ -3057,7 +2954,6 @@ Gana el primer equipo que supera los 1000 puntos.</Description>
 
 تیمی که برنده می‌شود، نخستین تیمی است که از ۱۰۰۰ امتیاز عبور کند.</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
   <Entity Type="Rule">
     <Guid>4afd1b7f-7503-f8ce-ec09-24d090345b83</Guid>
@@ -3097,6 +2993,5 @@ Gana el primer equipo que supera los 1000 puntos.</Description>
 
 率先超过 1000 分的队伍获胜。</Description>
     <Example />
-    <Parent>679086c4-5b4d-8cf3-70cc-498bfd75b436</Parent>
   </Entity>
 </SexyContentData>
