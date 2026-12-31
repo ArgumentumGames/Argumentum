@@ -31,17 +31,15 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// initializer, exempted below by file name.
 		/// </para>
 		/// </summary>
-		private static readonly string[] ForbiddenAssignments =
-		{
-			@"Logger\s*\.\s*LogFile\s*=(?!=)",
-			@"Program\s*\.\s*IsInteractive\s*=(?!=)",
-			@"AnsiConsole\s*\.\s*Console\s*=(?!=)",
-		};
+		private const string LoggerPattern = @"Logger\s*\.\s*LogFile\s*=(?!=)";
+		private const string InteractivePattern = @"Program\s*\.\s*IsInteractive\s*=(?!=)";
+		private const string ConsolePattern = @"AnsiConsole\s*\.\s*Console\s*=(?!=)";
+		private static readonly string[] ForbiddenAssignments = { LoggerPattern, InteractivePattern, ConsolePattern };
 
 		private static bool IsForbidden(string file, string line) =>
-			ForbiddenAssignments.Select((pattern, index) => (pattern, index)).Any(item =>
-				!(item.index == 2 && string.Equals(Path.GetFileName(file), nameof(LoggerMarkupSafetyTests) + ".cs", StringComparison.Ordinal))
-				&& Regex.IsMatch(line, item.pattern));
+			ForbiddenAssignments.Any(pattern =>
+				!(pattern == ConsolePattern && string.Equals(Path.GetFileName(file), nameof(LoggerMarkupSafetyTests) + ".cs", StringComparison.Ordinal))
+				&& Regex.IsMatch(line, pattern));
 
 		[Fact]
 		public void NoTestSource_AssignsAProcessWideStatic()
@@ -67,7 +65,8 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 			offenders.Should().BeEmpty(
 				"assigning a process-wide static from a test races with the parallel suite "
-				+ "(green alone, red in suite). Pass the value explicitly instead — see #1192.");
+				+ "(green alone, red in suite). Pass the value explicitly instead — see #1192. "
+				+ "All offenders: " + string.Join(" | ", offenders));
 		}
 
 		/// <summary>
@@ -77,7 +76,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		[Fact]
 		public void TheGuardPattern_ActuallyMatchesTheDefect_AndSparesLegitimateCode()
 		{
-			var pattern = ForbiddenAssignments[0];
+			var pattern = LoggerPattern;
 
 			Regex.IsMatch("            Logger.LogFile = liveLog;", pattern)
 				.Should().BeTrue("the exact line that made master red must be caught");
@@ -97,7 +96,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		[Fact]
 		public void TheInteractivePattern_SeesTheFlipAndTheRestore_AndSparesTheRead()
 		{
-			var pattern = ForbiddenAssignments[1];
+			var pattern = InteractivePattern;
 
 			Regex.IsMatch("                Program.IsInteractive = false;", pattern)
 				.Should().BeTrue("the flip that a parallel class undid must be caught");

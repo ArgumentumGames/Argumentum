@@ -482,6 +482,9 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				// on Windows a 1 s timeout was observed at 994 ms. Keep a 100 ms tolerance.
 				expiry.WaitedFor.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(900),
 					"the bench must not expire the connection substantially before its 1 s timeout");
+				if (delayAccept)
+					expiry.WaitedFor.Should().BeLessThan(TimeSpan.FromSeconds(3),
+						"the receive timeout is measured from acceptance, not the earlier connection attempt");
 			}
 			finally
 			{
