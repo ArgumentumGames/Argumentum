@@ -125,6 +125,7 @@ of the tables above stay where they are.
 | `b4-b7` | <!-- slots b4-b7 --> | | | |
 | `b8-bb` | <!-- slots b8-bb --> | | | |
 | `bc-bf` | <!-- slots bc-bf --> | | | |
+| `c1` | [`2652-w2-118-visites-site-2026-12-30.md`](2652-w2-118-visites-site-2026-12-30.md) | 2026-12-30 | `current` | W2-118 : le compte des visites du site servi lu dans les journaux W3C d'IIS (P0-P5), par mois, langue, page et origine, plus deux constats sur la zone d'administration et sur la page d'erreur |
 | `c0-c3` | <!-- slots c0-c3 --> | | | |
 | `c4-c7` | <!-- slots c4-c7 --> | | | |
 | `c8-cb` | <!-- slots c8-cb --> | | | |

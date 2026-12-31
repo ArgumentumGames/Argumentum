@@ -18,13 +18,23 @@
 # Le dossier -Views n a pas besoin d etre celui du site : on peut y copier une vue d une
 # branche. Ecrit UNIQUEMENT sous -Out, qui ne doit pas exister et doit etre hors webroot et
 # hors cache. Sortie : 0 si le temoin et toutes les vues compilent, 1 sinon, 2 en refus.
+#
+# -Code (facultatif, #2812) : un dossier PLAT de sources .cs, le code qu une application porte
+# avec elle (son dossier AppCode). Il est compile avec le temoin d abord (epreuve
+# C-code-application), puis avec chaque vue, comme ces sources accompagnent la vue en service.
+# Sans -Code, une vue qui herite d une classe de l application echoue sur cette classe :
+# c est une limite du banc, pas un defaut de la vue. Un dossier -Code sans source .cs est refuse.
+#
+# Une vue que le parseur Razor refuse est une epreuve en echec, meme si le code genere compile :
+# son erreur est citee apres le compte (ligne « parse »), ligne et colonne comptees a partir de 1.
 param(
   [Parameter(Mandatory)][string]$Root,
   [Parameter(Mandatory)][string]$CacheDir,
   [string]$Batch = 'App_Web_dj2y4z2q',
   [string]$Witness = '__RulesExplorer_RuleList_cshtml',
   [Parameter(Mandatory)][string]$Views,
-  [Parameter(Mandatory)][string]$Out
+  [Parameter(Mandatory)][string]$Out,
+  [string]$Code = ''
 )
 $ErrorActionPreference = 'Stop'
 $script:Failed = 0
@@ -53,6 +63,12 @@ foreach ($f in $cacheFiles) {
 }
 if ($lotSources.Count -lt 1) { 'REFUSE : aucune source du lot ' + $Batch + ' dans ' + $CacheDir; exit 2 }
 if ($temoin.Count -ne 1) { 'REFUSE : ' + $temoin.Count + ' source(s) du lot portent le temoin ' + $Witness + ' (attendu : 1)'; exit 2 }
+$codeSources = @()
+if ($Code) {
+  $codeSources = @(Get-ChildItem -LiteralPath $Code -File -Filter '*.cs' | Sort-Object Name | ForEach-Object { $_.FullName })
+  if ($codeSources.Count -lt 1) { 'REFUSE : aucune source .cs dans ' + $Code; exit 2 }
+  'code de l application : ' + $codeSources.Count + ' source(s), compilees avec le temoin et avec chaque vue'
+}
 
 New-Item -ItemType Directory -Path "$Out\src", "$Out\out", "$Out\roslyn" | Out-Null
 Copy-Item -Path "$Root\bin\roslyn\*" -Destination "$Out\roslyn" -Recurse
@@ -61,6 +77,11 @@ Add-Type -Path "$Root\bin\System.Web.Razor.dll"
 $lang = [System.Web.Razor.RazorCodeLanguage]::GetLanguageByExtension('cshtml')
 $rhost = New-Object System.Web.Razor.RazorEngineHost $lang
 $rhost.DefaultNamespace = 'ASP'
+# Le type de retour d une methode @helper. Une source generee par le site le nomme
+# System.Web.WebPages.HelperResult (#2812) ; l hote de base n en nomme aucun, et le
+# generateur tombe alors sur "typeName" a la premiere vue qui porte un @helper :
+# le script s arrete et les vues qui suivent ne sont pas mesurees.
+$rhost.GeneratedClassContext = New-Object System.Web.Razor.Generator.GeneratedClassContext 'Execute', 'Write', 'WriteLiteral', 'WriteTo', 'WriteLiteralTo', 'System.Web.WebPages.HelperResult', 'DefineSection'
 foreach ($u in 'System','System.Collections.Generic','System.IO','System.Linq','System.Net','System.Web','System.Web.Helpers','System.Web.Security','System.Web.UI','System.Web.WebPages','WebMatrix.Data','Microsoft.Web.Helpers','System.Web.Mvc','System.Web.Routing','DotNetNuke.Web.Mvc.Helpers','WebMatrix.WebData') { [void]$rhost.NamespaceImports.Add($u) }
 $engine = New-Object System.Web.Razor.RazorTemplateEngine $rhost
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -93,6 +114,10 @@ function Compile([string]$name, [string[]]$parts) {
 Copy-Item -LiteralPath $temoin[0] -Destination "$Out\src\witness.cs"
 Compile 'T-temoin-cache' @("$Out\src\witness.cs")
 if ($script:Failed) { 'ARRET : le temoin ne compile pas - les vues ne sont pas mesurees'; exit 1 }
+if ($codeSources.Count) {
+  Compile 'C-code-application' (@("$Out\src\witness.cs") + $codeSources)
+  if ($script:Failed) { 'ARRET : le code de l application ne compile pas - les vues ne sont pas mesurees'; exit 1 }
+}
 
 foreach ($v in @(Get-ChildItem -LiteralPath $Views -File -Filter '*.cshtml' | Sort-Object Name)) {
   $reader = New-Object System.IO.StreamReader($v.FullName, [System.Text.Encoding]::UTF8)
@@ -111,7 +136,8 @@ foreach ($v in @(Get-ChildItem -LiteralPath $Views -File -Filter '*.cshtml' | So
   $label = $v.BaseName -replace '[^A-Za-z0-9]', '-'
   if ($parserErrors.Count) { $script:Failed++ }
   $label + ' | erreurs de parse Razor : ' + $parserErrors.Count
-  Compile ('V-' + $label) @($src, "$Out\src\witness.cs")
+  $parserErrors | Select-Object -First 8 | ForEach-Object { '      parse ' + $v.Name + '(' + ($_.Location.LineIndex + 1) + ',' + ($_.Location.CharacterIndex + 1) + ') : ' + (($_.Message -replace '\s+', ' ').Trim()) }
+  Compile ('V-' + $label) (@($src, "$Out\src\witness.cs") + $codeSources)
 }
 if ($script:Failed) { 'ECHEC : ' + $script:Failed + ' epreuves en echec'; exit 1 }
 'OK : temoin et vues compilent'
