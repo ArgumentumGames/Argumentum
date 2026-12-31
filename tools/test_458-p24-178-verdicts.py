@@ -127,8 +127,12 @@ EXEMPTIONS = {
         "`.github/workflows/**`)",
     "tools/test_2642-w299-sendmail-service.py":
         "contrat hors ligne (unittest) du service de journal de SendMail.cs (W2-99, #2642)",
-    "tools/test_2812-w2-116-banc-mini-apps.py":
-        "contrat hors ligne (unittest, std-lib) de tools/2812-w2-116-banc-mini-apps.py (#2812, W2-116)",
+    "tools/test_2652-w2-118-visites-site.py":
+        "banc hors ligne (unittest, std-lib) de tools/2652-w2-118-visites-site.py (W2-118, #2652) : "
+        "il mesure la regle de lecture des journaux W3C sur des journaux SYNTHETIQUES -- aucun "
+        "journal reel, aucun reseau, aucun fichier servi -- et joue 46 mutants de cette regle ; "
+        "le brancher dans un workflow est le grain de la lane de coordination (web2 ne peut pas "
+        "pousser .github/workflows/**)",
     "tools/test_1460-lancements-enfants-utf8.py":
         "contrat (unittest, std-lib + git, trois enfants) des lancements de l'interprete : chacun dit "
         "`-X utf8`, et la lecture dit son encodage (#1460, P24-202) ; non joue en CI a ce jour, le "
