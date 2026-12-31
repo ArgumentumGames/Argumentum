@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net9.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup><Compile Include="1460-page-graph-check.cs" /><Compile Include="../Generation/Converters/Argumentum.AssetConverter.Tests/PdfAssembly/PdfPageFingerprintIntegrity.cs" Link="PdfPageFingerprintIntegrity.cs" /></ItemGroup>
+</Project>
