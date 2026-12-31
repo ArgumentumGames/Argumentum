@@ -438,7 +438,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		public void FlakyServer_RecordsExpiryWhenAcceptIsDelayedPastTheOldFixedWait() => CheckExpiryAfterDelayedAccept(true);
 
 		[Fact]
-		public async Task FlakyServer_RecordsExpiryWithOccupiedThreadPool()
+		public async Task FlakyServer_RecordsExpiryWithFourOccupiedWorkers()
 		{
 			using var release = new ManualResetEventSlim(false);
 			using var started = new CountdownEvent(4);
