@@ -27,6 +27,17 @@ CE QUE LE NAVIGATEUR JOUE, dans une visite neuve a chaque fois :
 Les envois a Google Analytics sont comptes puis ARRETES dans le navigateur : le controle ne gonfle
 pas les chiffres du site. Rien n'est ecrit sur le serveur.
 
+CE QUE LA LECTURE HORS LIGNE (`--modele`) VOIT dans le depot : chaque adresse d'un hote de mesure
+— les memes hotes que le navigateur arrete — tombe dans le corps du premier rappel inscrit aupres
+du bandeau, celui qui attend l'accord : `mesureAudience.inscrire(function(){...})` ou
+`window.mesureAudience.inscrire(...)`, relu accolade par accolade, hors chaines et hors
+commentaires. Le second rappel est celui du retrait : une adresse y partirait sans accord. Une
+inscription que la garde ne sait pas lire, une chaine ou un commentaire qui ne se ferme pas, sont
+des manquements. Limites : une adresse ecrite en morceaux ou construite au vol n'est pas vue ; une
+expression reguliere de script n'est pas reconnue (une accolade qui s'y trouve fait lire le rappel
+de travers : le plus souvent la garde refuse, rarement elle le lit plus long qu'il n'est) ; un
+gabarit `${...}` entre accents graves est lu comme une chaine entiere.
+
 CE QUE CE CONTROLE NE DIT PAS. Il ne regarde que la mesure d'audience : reCAPTCHA et Brevo appellent
 aussi leurs serveurs. Il ne dit rien de la loi.
 
@@ -50,9 +61,17 @@ LANGUES = ("fr", "en", "ru", "pt", "es", "ar", "fa", "zh")
 CHAMPS = ("m", "oui", "non", "plus", "titre")
 JETONS = {"[GTM_ID]": "GTM-ESSAI", "[TRACKING_ID]": "G-ESSAI"}
 COOKIE_MESURE = re.compile(r"^_(ga|gid|gat|gcl)")
-APPEL_MESURE = re.compile(r"^https?://[^/]*(googletagmanager\.com|google-analytics\.com|analytics\.google\.com"
-                          r"|doubleclick\.net)/")
+# Les hotes de mesure, UNE seule liste : le navigateur arrete et compte leurs appels
+# (APPEL_MESURE), la lecture hors ligne cherche l'hote dans le texte du modele (HOTE_MESURE).
+# Les deux regles ne peuvent pas deriver l'une de l'autre.
+HOTES_MESURE = ("googletagmanager\\.com", "google-analytics\\.com", "analytics\\.google\\.com",
+                "doubleclick\\.net")
+HOTE_MESURE = re.compile("|".join(HOTES_MESURE), re.I)  # une adresse ne tient pas compte de la casse
+APPEL_MESURE = re.compile(r"^https?://[^/]*(?:%s)/" % "|".join(HOTES_MESURE))
 ENVOI = re.compile(r"/(g/)?collect\b")
+# L'inscription aupres du bandeau : `mesureAudience.inscrire(` ou `window.mesureAudience.inscrire(`,
+# et rien d'autre -- `autre.mesureAudience.inscrire(` n'est pas le bandeau.
+INSCRIPTION = re.compile(r"(?<![\w$.])(?:window\s*\.\s*)?mesureAudience\s*\.\s*inscrire\s*\(")
 
 # L'expression de `BaseTokenReplace.ExpressionDefault` (DNN), en syntaxe Python. Le moteur
 # GoogleAnalytics fait passer son modele dedans : ce qu'elle ne reconnait pas est PERDU sans erreur.
@@ -81,6 +100,160 @@ def poser_jetons(script, jetons):
     return script
 
 
+def decouper(script):
+    """Un script en morceaux [(nature, debut, fin)] : 'code', 'chaine' ou 'commentaire', et les
+    courses qui n'ont pas de fin [(debut, pourquoi)].
+    Chaines entre `'`, `"` ou `` ` `` (un antislash echappe le caractere qui suit), commentaires
+    de script (`// une ligne`, `/* un bloc */`). Une note `<!-- ... -->` ne cache que la fin de sa
+    ligne : c'est ce qu'en lit un navigateur quand elle est dans un script ; ecrite sur plusieurs
+    lignes, la suite est lue comme du code -- la garde refuse plutot qu'elle ne laisse passer.
+    Ce qui est dans un commentaire n'est pas du code : une adresse de mesure y est un texte, pas
+    un appel. Une chaine ou un commentaire de bloc non ferme va jusqu'a la fin : la garde ne lit
+    plus rien derriere comme du code, et le dit."""
+    morceaux, non_fermes, n, i = [], [], len(script), 0
+    while i < n:
+        debut = i
+        if script.startswith("<!--", i):
+            fin = script.find("\n", i)
+            i = n if fin < 0 else fin
+        elif script.startswith("//", i):
+            fin = script.find("\n", i)
+            i = n if fin < 0 else fin
+        elif script.startswith("/*", i):
+            fin = script.find("*/", i + 2)
+            if fin < 0:
+                non_fermes.append((debut, "un commentaire de bloc ne se ferme pas"))
+            i = n if fin < 0 else fin + 2
+        elif script[i] in "'\"`":
+            i += 1
+            while i < n and script[i] != script[debut]:
+                i += 2 if script[i] == "\\" else 1
+            if i >= n:
+                non_fermes.append((debut, "une chaine ne se ferme pas"))
+            i = min(i + 1, n)
+        if i > debut:
+            morceaux.append(("chaine" if script[debut] in "'\"`" else "commentaire", debut, i))
+            continue
+        i += 1
+        while i < n and not (script[i] in "'\"`" or script.startswith("//", i)
+                             or script.startswith("/*", i) or script.startswith("<!--", i)):
+            i += 1
+        morceaux.append(("code", debut, i))
+    return morceaux, non_fermes
+
+
+def natures(script):
+    """Pour chaque caractere du script : est-il du code, est-il dans un commentaire ? Rend aussi
+    les courses sans fin [(debut, pourquoi)]."""
+    code, commentaire = [True] * len(script), [False] * len(script)
+    morceaux, non_fermes = decouper(script)
+    for nature, debut, fin in morceaux:
+        if nature != "code":
+            code[debut:fin] = [False] * (fin - debut)
+            if nature == "commentaire":
+                commentaire[debut:fin] = [True] * (fin - debut)
+    return code, commentaire, non_fermes
+
+
+def inscriptions(script):
+    """Ce que le modele inscrit aupres du bandeau : (corps, illisibles).
+    corps : [(debut, fin[, rang])] du corps de chaque rappel ecrit DANS l'appel
+    `mesureAudience.inscrire(function(){...}, function(){...})`, suivi accolade par accolade dans
+    le code seul ; une chaine ou un commentaire non ferme s'arrete a la fin du script. Le rang dit
+    quel rappel c'est : 1, celui qui attend l'accord ; 2, celui du retrait (le deuxieme argument
+    de l'inscription), qui part quand le visiteur retire son accord, pas quand il le donne.
+    illisibles : [(indice, pourquoi)] des inscriptions dont la garde ne sait pas lire le corps
+    (rappel nomme ailleurs, accolade non fermee, appel mal forme) : elle les refuse au lieu de
+    les tenir pour accordes."""
+    code, commentaire, _ = natures(script)
+    n = len(script)
+
+    def blanc(i):
+        while i < n and (script[i].isspace() or commentaire[i]):
+            i += 1
+        return i
+
+    def ferme(ouvrante, fermante, i):
+        """Depuis l'ouvrante en i : l'indice de sa fermante, dans le code seul, ou None."""
+        profondeur = 0
+        for j in range(i, n):
+            if not code[j]:
+                continue
+            if script[j] == ouvrante:
+                profondeur += 1
+            elif script[j] == fermante:
+                profondeur -= 1
+                if profondeur == 0:
+                    return j
+        return None
+
+    def rappel(i):
+        """Le rappel attendu en i : (indice de l'accolade ouvrante de son corps, None), ou
+        (None, pourquoi la garde ne le lit pas). Fonction anonyme ou nommee, ou fleche."""
+        c = script[i:i + 1]
+        apres = script[i + 8:i + 9]
+        if script.startswith("function", i) and not (apres and (apres.isalnum() or apres in "_$")):
+            i = blanc(i + 8)
+            if script[i:i + 1] and (script[i].isalnum() or script[i] in "_$"):  # une fonction nommee
+                while i < n and (script[i].isalnum() or script[i] in "_$"):
+                    i += 1
+                i = blanc(i)
+            if script.startswith("(", i):
+                fin = ferme("(", ")", i)
+                if fin is None:
+                    return None, "la liste des arguments du rappel ne se ferme pas"
+                i = blanc(fin + 1)
+        elif c == "(":
+            fin = ferme("(", ")", i)
+            if fin is None:
+                return None, "les parentheses du rappel ne se ferment pas"
+            i = blanc(fin + 1)
+            if not script.startswith("=>", i):
+                return None, "le rappel n'est ni une fonction ni une fleche"
+            i = blanc(i + 2)
+        elif c and (c.isalnum() or c in "_$"):
+            while i < n and (script[i].isalnum() or script[i] in "_$"):
+                i += 1
+            i = blanc(i)
+            if not script.startswith("=>", i):
+                return None, "le rappel n'est ni une fonction ni une fleche"
+            i = blanc(i + 2)
+        else:
+            return None, "le rappel n'est ni une fonction ni une fleche"
+        if script.startswith("{", i):
+            return i, None
+        return None, "le rappel n'a pas de corps entre accolades"
+
+    def appel(i):
+        """L'appel depuis l'indice juste apres `inscrire(` : (corps, None), ou ([], pourquoi)."""
+        lus = []
+        if not script.startswith(")", i):
+            for _ in (1, 2):
+                ouverte, pourquoi = rappel(i)
+                if pourquoi:
+                    return [], pourquoi
+                fermee = ferme("{", "}", ouverte)
+                if fermee is None:
+                    return [], "le corps du rappel ne se ferme pas (accolade fermante introuvable)"
+                lus.append((ouverte + 1, fermee, len(lus) + 1))
+                i = blanc(fermee + 1)
+                if not script.startswith(",", i):
+                    break
+                i = blanc(i + 1)
+        if not script.startswith(")", i):
+            return [], "l'appel ne se ferme pas apres son rappel"
+        return lus, None
+
+    corps, illisibles = [], []
+    for m in INSCRIPTION.finditer(script):
+        if code[m.start()] and code[m.end() - 1]:
+            lus, pourquoi = appel(blanc(m.end()))
+            if pourquoi:
+                illisibles.append((m.start(), pourquoi))
+            corps += lus
+    return corps, illisibles
+
+
 def problemes_du_modele(texte):
     """Les manquements du fichier, lisibles sans navigateur."""
     problemes, modeles = [], lire_modeles(texte)
@@ -92,10 +265,29 @@ def problemes_du_modele(texte):
             problemes.append("%s : un modele hors de l'en-tete (%s)" % (moteur, element))
         if re.search(r"<(noscript|iframe|img|link)\b|<script[^>]*\ssrc\s*=", script, re.I):
             problemes.append("%s : une balise charge quelque chose sans passer par l'accord" % moteur)
-        # Chaque adresse de mesure doit etre DANS une fonction inscrite aupres du bandeau.
-        dehors = re.split(r"mesureAudience\.inscrire\(function\(\)\{", script)[0]
-        if "googletagmanager.com" in dehors or "googletagmanager.com" not in script:
-            problemes.append("%s : la mesure n'attend pas l'accord" % moteur)
+        # Chaque adresse de mesure doit etre DANS le corps d'un rappel inscrit aupres du bandeau.
+        _, commentaire, non_fermes = natures(script)
+        for debut, pourquoi in non_fermes:
+            problemes.append("%s : %s (ligne %d du modele) -- la garde ne lit pas ce qui suit comme du code"
+                             % (moteur, pourquoi, script.count("\n", 0, debut) + 1))
+        adresses = [m for m in HOTE_MESURE.finditer(script) if not commentaire[m.start()]]
+        corps, illisibles = inscriptions(script)
+        if not adresses:
+            problemes.append("%s : la mesure n'attend pas l'accord -- aucune adresse de mesure dans ce modele" % moteur)
+        for m in adresses:
+            rangs = [rang for debut, fin, rang in corps if debut <= m.start() < fin]
+            if not rangs:
+                problemes.append("%s : la mesure n'attend pas l'accord -- adresse %s hors de tout rappel inscrit "
+                                 "(ligne %d du modele)"
+                                 % (moteur, m.group(0), script.count("\n", 0, m.start()) + 1))
+            elif 2 in rangs:
+                problemes.append("%s : la mesure n'attend pas l'accord -- adresse %s dans le rappel de retrait "
+                                 "(deuxieme argument de l'inscription, ligne %d du modele) : elle partirait au "
+                                 "retrait, pas a l'accord"
+                                 % (moteur, m.group(0), script.count("\n", 0, m.start()) + 1))
+        for i, pourquoi in illisibles:
+            problemes.append("%s : inscription illisible, la garde ne peut pas tenir ce modele pour accorde "
+                             "(ligne %d du modele) : %s" % (moteur, script.count("\n", 0, i) + 1, pourquoi))
         rempli = poser_jetons(script, JETONS)
         if rendu_dnn(rempli) != rempli and moteur != "GoogleTagManagerEngine":
             problemes.append("%s : DNN abimerait ce modele (crochets imbriques, ou deux-points entre crochets)" % moteur)

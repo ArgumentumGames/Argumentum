@@ -25,6 +25,19 @@ function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config
 CADRE_SANS_SCRIPT = """<AnalyticsEngine><EngineType>DotNetNuke.Services.Analytics.GoogleTagManagerEngine, X</EngineType>
 <ElementId>Body</ElementId><InjectTop>True</InjectTop><ScriptTemplate><![CDATA[<noscript><iframe
 src="https://www.googletagmanager.com/ns.html?id=[GTM_ID]"></iframe></noscript>]]></ScriptTemplate></AnalyticsEngine>"""
+# Une balise de mesure ecrite a la main, sans balise `src` : seule la lecture du corps du rappel la voit.
+HORS_RAPPEL = ("var _s=document.createElement('script');_s.async=true;"
+               "_s.src='%s';document.head.appendChild(_s);")
+GTAG = HORS_RAPPEL % "https://www.googletagmanager.com/gtm.js?id=[GTM_ID]"
+GA_SCRIPT = HORS_RAPPEL % "https://www.google-analytics.com/analytics.js"
+# Des endroits uniques du fichier de modele.
+FERMETURE_GTM = "'[GTM_ID]');\n          });\n"
+AVANT_GTM = "          // Google Tag Manager\n"
+INSCRIPTION_GTM = "\n          window.mesureAudience.inscrire(function(){\n"
+INSCRIPTION_GA = "if(window.mesureAudience) window.mesureAudience.inscrire(function(){\n"
+FERMETURE_GA = "\t\t\t\t\t});\n\t\t\t\t</script>"
+RETRAIT_GA = "}, function(){\n"
+HOTES_ATTENDUS = ("googletagmanager.com", "google-analytics.com", "analytics.google.com", "doubleclick.net")
 
 
 def abimer(avant, apres):
@@ -67,6 +80,103 @@ class Fichier(unittest.TestCase):
     def test_le_mode_information_est_vu(self):
         """Le bandeau de DNN tel quel : un seul bouton, et la mesure deja partie."""
         self.voit(abimer("type:'opt-in'", "type:'info'"), "accepter / refuser")
+
+    def consentement(self, texte):
+        """Les manquements qui parlent de la mesure, d'une inscription ou d'une course non fermee."""
+        return [p for p in accord.problemes_du_modele(texte)
+                if "l'accord --" in p or "inscription" in p or "ne se ferme pas" in p]
+
+    def test_une_adresse_hors_du_premier_rappel_est_vue(self):
+        """Ce que la regle d'avant laissait passer : apres la premiere inscription, ou sur un autre hote."""
+        self.voit(abimer(FERMETURE_GTM, FERMETURE_GTM + GTAG + "\n"),
+                  "adresse googletagmanager.com hors de tout rappel inscrit")
+        self.voit(abimer(AVANT_GTM, AVANT_GTM + GA_SCRIPT + "\n"),
+                  "adresse google-analytics.com hors de tout rappel inscrit")
+        self.voit(abimer(FERMETURE_GA, FERMETURE_GA.replace("</script>", GA_SCRIPT + "\n\t\t\t\t</script>")),
+                  "GoogleAnalyticsEngine : la mesure n'attend pas l'accord -- adresse google-analytics.com "
+                  "hors de tout rappel inscrit")
+
+    def test_chaque_hote_de_mesure_est_vu(self):
+        """Un hote de la liste, une adresse : chaque hote a son temoin."""
+        for hote in HOTES_ATTENDUS:
+            with self.subTest(hote):
+                self.voit(abimer(FERMETURE_GTM, FERMETURE_GTM + HORS_RAPPEL % ("https://www.%s/collect" % hote) + "\n"),
+                          "adresse %s hors de tout rappel inscrit" % hote)
+
+    def test_une_adresse_dans_le_rappel_de_retrait_est_vue(self):
+        """Le deuxieme rappel part au retrait : une adresse y partirait sans accord."""
+        self.voit(abimer(RETRAIT_GA, RETRAIT_GA + GTAG + "\n"), "dans le rappel de retrait")
+
+    def test_une_inscription_que_la_garde_ne_sait_pas_lire_est_vue(self):
+        for nom, avant, apres in (
+                ("un rappel nomme ailleurs", INSCRIPTION_GA,
+                 "if(window.mesureAudience) window.mesureAudience.inscrire(partir);\nfunction partir(){\n"),
+                ("la fermeture du rappel retiree", FERMETURE_GTM, "'[GTM_ID]');\n          );\n"),
+                ("une fleche sans corps entre accolades", INSCRIPTION_GA, INSCRIPTION_GA.replace("function(){", "()=>")),
+                ("un appel a trois arguments", RETRAIT_GA, "}, function(){}, function(){\n")):
+            with self.subTest(nom):
+                self.voit(abimer(avant, apres), "inscription illisible")
+        # Ni `leurre.inscrire(` ni `autre.mesureAudience.inscrire(` ne sont le bandeau.
+        for nomme in ("leurre.inscrire(", "autre.mesureAudience.inscrire("):
+            with self.subTest(nomme):
+                self.voit(abimer(INSCRIPTION_GTM, INSCRIPTION_GTM.replace("window.mesureAudience.inscrire(", nomme)),
+                          "hors de tout rappel inscrit")
+
+    def test_une_accolade_dans_une_chaine_ne_compte_pas(self):
+        for gabarit in ("'}'", "'{'"):
+            with self.subTest(gabarit):
+                self.assertEqual(self.consentement(abimer(INSCRIPTION_GTM, INSCRIPTION_GTM + "var gabarit=%s;\n" % gabarit)), [])
+
+    def test_une_accolade_imbriquee_ne_ferme_pas_le_rappel(self):
+        """Un bloc imbrique dans le rappel : la mesure qui le suit est encore dans le rappel."""
+        self.assertEqual(self.consentement(abimer(INSCRIPTION_GTM, INSCRIPTION_GTM + "if(true){ var x=1; }\n" + GTAG + "\n")), [])
+
+    def test_un_modele_sans_adresse_de_mesure_est_vu(self):
+        """Une adresse construite sans son hote n'est pas vue : la garde le dit au lieu de tenir le modele pour mesure."""
+        self.voit(abimer("'https://www.googletagmanager.com/gtm.js?id='+i", "'https://www.'+h+'/gtm.js?id='+i"),
+                  "aucune adresse de mesure dans ce modele")
+
+    def test_une_adresse_dans_un_commentaire_n_est_pas_une_adresse(self):
+        """Trois commentaires, une adresse : un texte, pas un appel."""
+        for nom, commentaire in (("de ligne", "// voir %s\n"), ("de bloc", "/* %s */\n"),
+                                 ("une note du modele", "<!-- %s -->\n")):
+            with self.subTest(nom):
+                self.assertEqual(self.consentement(abimer(AVANT_GTM, AVANT_GTM + commentaire % GTAG)), [])
+
+    def test_une_note_html_ne_cache_que_sa_ligne(self):
+        """Dans un script, un navigateur ne lit que la fin de la ligne : la suite est du code."""
+        self.voit(abimer(AVANT_GTM, "<!-- ancienne balise\n" + GTAG + "\n-->\n" + AVANT_GTM),
+                  "hors de tout rappel inscrit")
+
+    def test_une_adresse_en_majuscules_est_vue(self):
+        self.voit(abimer(FERMETURE_GTM, FERMETURE_GTM + HORS_RAPPEL % "https://WWW.GOOGLETAGMANAGER.COM/gtm.js?id=X" + "\n"),
+                  "adresse GOOGLETAGMANAGER.COM hors de tout rappel inscrit")
+        self.assertEqual(self.consentement(abimer("googletagmanager.com/gtm.js?id=", "GOOGLETAGMANAGER.COM/gtm.js?id=")), [])
+
+    def test_une_chaine_ou_un_commentaire_non_ferme_est_nomme(self):
+        """La garde ne lit plus ce qui suit : elle le dit, elle ne le tient pas pour lu."""
+        self.voit(abimer(FERMETURE_GTM, FERMETURE_GTM + "var note='non fermee;\n"), "une chaine ne se ferme pas")
+        self.voit(abimer(FERMETURE_GTM, FERMETURE_GTM + "/* non ferme\n"), "un commentaire de bloc ne se ferme pas")
+
+    def test_une_fleche_a_corps_entre_accolades_est_un_rappel(self):
+        self.assertEqual(self.consentement(abimer(INSCRIPTION_GA, INSCRIPTION_GA.replace("function(){", "()=>{"))), [])
+
+    def test_le_navigateur_et_la_lecture_cherchent_les_memes_hotes(self):
+        """Une seule liste : ce que le navigateur arrete, la lecture hors ligne le cherche."""
+        for hote in HOTES_ATTENDUS:
+            with self.subTest(hote):
+                for url in ("https://www.%s/g/collect" % hote, "https://region1.%s/g/collect" % hote):
+                    self.assertRegex(url, accord.APPEL_MESURE)
+                    self.assertEqual(accord.HOTE_MESURE.findall("j.src='%s';" % url), [hote])
+        for url in ("https://example.org/g/collect", "https://googletagmanager.com.example.org/g/collect"):
+            with self.subTest(url):
+                self.assertIsNone(accord.APPEL_MESURE.match(url))
+
+    def test_la_ligne_dite_est_celle_de_l_adresse(self):
+        texte = abimer(AVANT_GTM, AVANT_GTM + GA_SCRIPT + "\n")
+        script = [m[3] for m in accord.lire_modeles(texte) if m[0] == "GoogleTagManagerEngine"][0]
+        ligne = script.count("\n", 0, script.index("google-analytics.com")) + 1
+        self.voit(texte, "adresse google-analytics.com hors de tout rappel inscrit (ligne %d du modele)" % ligne)
 
 
 @unittest.skipUnless(PLAYWRIGHT, "Playwright absent (ou cache par -I) : les defauts de comportement ne sont pas joues")
