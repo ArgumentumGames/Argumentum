@@ -50,6 +50,13 @@ CONDITION D'EXECUTION
     - Releve reel : reseau vers le site public + Chromium (`playwright install
       chromium`). Le temoin de lecture est joue AVANT et APRES le releve ; s'il
       n'est pas vu entier, rien n'est conclu (code 3).
+    - `--politique-essai FICHIER` : le meme releve sous une politique CANDIDATE,
+      posee dans le navigateur seul (rien n'est ecrit sur le site). A jouer avant
+      de faire poser une valeur. Une page qui n'a pas recu la candidate n'est pas
+      mesuree ; les redirections ne sont pas nommees dans ce mode.
+    - `--largeur PIXELS` : la largeur de la fenetre (1280 par defaut). Une feuille
+      de style ne demande pas les memes images a un telephone : un releve a une
+      seule largeur ne dit rien de l'autre (mesure du 2026-12-31).
 
 SORTIE
     `0` : tout a ete mesure. `2` : au moins une ligne `ECHEC|`. `1` : argument
@@ -80,6 +87,8 @@ MODE_BLOQUANT = "bloquant"
 AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
          "(KHTML, like Gecko) Chrome/124.0 Safari/537.36 sondes-131")
 LOCALE = "fr-FR"
+# La largeur par defaut de Playwright : celle de tous les releves d'avant `--largeur`.
+LARGEUR = 1280
 
 ORIGINE_EN_LIGNE = "(en ligne)"
 ORIGINE_SANS_RESSOURCE = "(sans ressource)"
@@ -146,10 +155,15 @@ RE_CIBLE_CHEVRONS = re.compile(r"«\s*([a-z][a-z0-9+.-]*:[^»]*?)\s*»", re.I)
 # La directive en cause : un nom de directive CSP suivi d'un espace, entre
 # guillemets ou entre chevrons.
 RE_DIRECTIVE = re.compile(r"[\"]([a-z]+(?:-[a-z]+)+)(?=[ \"'])")
-# Forme 151 d'un refus en ligne : la directive ET sa source sont entre une
-# paire d'apostrophes (« 'script-src 'self'' ») ; la politique citée n'est pas
-# reconstruite ici, seul le nom de la directive est lu.
-RE_DIRECTIVE_151 = re.compile(r":\s*'([a-z]+(?:-[a-z]+)+)\s+")
+# Forme 151 d'un refus en ligne : la directive ET ses sources sont entre une
+# paire d'apostrophes, SANS deux-points (« directive 'script-src 'self''. »,
+# mesure du 2026-12-31 sur Chromium 151.0.7922.34). La premiere version exigeait
+# les deux-points d'une forme rapportee : la directive sortait vide, et seul le
+# temoin navigateur l'a vu. Les deux ecritures sont lues.
+RE_DIRECTIVE_151 = re.compile(r"\bdirective:?\s*'([a-z]+(?:-[a-z]+)+)\s+")
+# Le texte entier de cette directive : jusqu'a l'apostrophe fermante, celle que
+# suit le point de fin de phrase.
+RE_POLITIQUE_151 = re.compile(r"\bdirective:?\s*'([a-z]+(?:-[a-z]+)+\s.*?)'\.(?:\s|$)")
 RE_DIRECTIVE_CHEVRONS = re.compile(r"«\s*([a-z]+(?:-[a-z]+)+)(?=[ »])")
 # La directive qui n'etait pas explicite et dont une autre a servi de repli.
 RE_NOTE = re.compile(r"Note that '([a-z-]+)' was not explicitly set")
@@ -261,14 +275,15 @@ def politique_citee(texte):
 
     Mesure du 2026-12-14 : Chromium cite la directive TELLE QU'ELLE EST ECRITE
     dans l'en-tete (« connect-src 'self' https://region1.google-analytics.com »),
-    y compris quand elle vient du repli `default-src`. Un message sans citation
-    rend None.
+    y compris quand elle vient du repli `default-src`. Sous Chromium 151, un
+    refus en ligne la cite entre apostrophes. Un message sans citation rend None.
     """
     for m in RE_GUILLEMETS.finditer(texte or ""):
         valeur = " ".join(m.group(1).split())
         if re.match(r"[a-z][a-z-]*(\s|$)", valeur):
             return valeur
-    return None
+    m = RE_POLITIQUE_151.search(texte or "")
+    return " ".join(m.group(1).split()) if m else None
 
 
 def directives_politique(en_tete):
@@ -317,6 +332,11 @@ def parse_message(texte):
     if nature in NATURES_AVEC_RESSOURCE:
         cible = _impl("premiere_ressource")(corps)
     origine = origin_of(cible) if cible else None
+    if origine is None:
+        # Une image ecrite dans la feuille de style n'a pas d'hote : sa source,
+        # dans une politique, est son schema.
+        schema = re.match(r"(?:data|blob):", cible or "", re.I)
+        origine = schema.group(0).lower() if schema else None
     return {"mode": mode, "nature": nature, "motif_inconnu": inconnu,
             "directive": directive, "directive_non_explicite": non_explicite,
             "cible": cible, "origine": origine,
@@ -335,7 +355,25 @@ def filtre_console(messages):
     return list(messages)
 
 
-def attribution(violation, origine_page, politique=None):
+def tiers_seul_possible(origine_page, en_tete_ro, en_tete_csp, sous_documents):
+    """Vrai si un refus d'observation dont la directive n'est pas dans la
+    politique de la page ne peut venir que d'un document tiers DEJA VU : tous nos
+    documents portent la meme politique d'observation et aucune bloquante, et un
+    document tiers a servi la sienne.
+
+    Un cadre de notre origine sous une AUTRE politique, dont le texte n'est pas
+    lu, pourrait etre l'auteur du refus : le nom de la directive ne dit plus rien.
+    """
+    nous = [s for s in sous_documents if s.get("origine") in (None, origine_page)]
+    if en_tete_ro is None or en_tete_csp is not None:
+        return False
+    if any(s.get("en_tete_ro") != en_tete_ro or s.get("en_tete_csp") is not None for s in nous):
+        return False
+    return any(s.get("en_tete_ro") is not None for s in sous_documents
+               if s.get("origine") not in (None, origine_page))
+
+
+def attribution(violation, origine_page, politique=None, tiers_seul=False):
     """Qui rapporte la violation : la page (ou un de ses documents de meme
     origine), ou un document tiers.
 
@@ -350,10 +388,25 @@ def attribution(violation, origine_page, politique=None):
     l'URL source est d'une autre origine. Un document tiers (un cadre d'une
     autre origine) porte sa propre politique : citee hors de notre en-tete, sa
     violation est gardee et comptee a part.
+
+    Mesure du 2026-12-31 (Chromium 151) : le cadre de reCAPTCHA rapporte
+    « frame-ancestors 'self' » SANS document. Chromium cite la directive telle
+    qu'elle est ecrite dans l'en-tete qui refuse : un NOM de directive absent de
+    notre politique ne peut pas venir d'elle. Cela n'accuse un tiers que si
+    `tiers_seul_possible` l'a etabli pour la page ; un refus bloquant ne se
+    compare pas a une politique d'observation. Dans tous les autres cas on ne
+    tranche pas, et le releve est INCOMPLET.
     """
     document = violation.get("document") or ""
     origine = origin_of(document) if document else None
     if not origine:
+        citee = violation.get("politique_citee")
+        if citee and politique:
+            if citee in politique:
+                return ATTRIBUTEE
+            if (tiers_seul and violation.get("mode") == MODE_RO
+                    and citee.split()[0] not in [d.split()[0] for d in politique]):
+                return DOCUMENT_TIERS
         return ATTRIBUTION_INCONNUE
     if origine_page and origine == origine_page:
         return ATTRIBUTEE
@@ -376,10 +429,10 @@ def dedupe(violations):
         cle = (v.get("mode"), v.get("nature"), v.get("directive"), v.get("cible"),
                v.get("attribution"))
         if cle in uniques:
-            uniques[cle]["occurrences"] += 1
+            uniques[cle]["occurrences"] += v.get("occurrences", 1)
             continue
         copie = dict(v)
-        copie["occurrences"] = 1
+        copie["occurrences"] = v.get("occurrences", 1)
         uniques[cle] = copie
         ordre.append(copie)
     return ordre
@@ -423,6 +476,8 @@ def construit_page(url, statut=None, url_finale=None, en_tete_ro=None,
     """
     origine_page = origin_of(url_finale or url)
     politique = directives_politique(politique_ro)
+    sous_documents = [dict(s) for s in (sous_documents or ())]
+    tiers_seul = _impl("tiers_seul_possible")(origine_page, en_tete_ro, en_tete_csp, sous_documents)
     violations = []
     for type_console, texte, document in _impl("filtre_console")(messages):
         v = _impl("parse_message")(texte)
@@ -430,16 +485,15 @@ def construit_page(url, statut=None, url_finale=None, en_tete_ro=None,
             continue
         v["type_console"] = type_console
         v["document"] = document
-        v["attribution"] = _impl("attribution")(v, origine_page, politique)
+        v["attribution"] = _impl("attribution")(v, origine_page, politique, tiers_seul)
         violations.append(v)
     distinctes = _impl("dedupe")(violations)
-    sous_documents = [dict(s) for s in (sous_documents or ())]
     echec = erreur is not None or statut is None or statut >= 400
     zero_structurel = (en_tete_ro is None) and not echec
     page = {
         "url": url, "passe": passe, "statut": statut, "url_finale": url_finale,
         "erreur": erreur, "en_tete_ro": en_tete_ro, "en_tete_csp": en_tete_csp,
-        "sous_documents": sous_documents,
+        "politique_ro": politique_ro, "sous_documents": sous_documents,
         "sous_documents_sans_en_tete": sum(
             1 for s in sous_documents
             if s.get("en_tete_ro") is None and s.get("origine") in (None, origine_page)),
@@ -452,6 +506,26 @@ def construit_page(url, statut=None, url_finale=None, en_tete_ro=None,
     if sondes:
         page["sondes"] = sondes
     return page
+
+
+def reclasser(page):
+    """Rejoue la regle d'attribution sur une page relue d'un fichier. Rend le
+    nombre de lignes qui changent, ou None si le fichier ne porte pas la politique
+    servie (ou en porte une autre que celle de l'empreinte) : rien n'est alors
+    touche, et l'appelant le dit."""
+    politique_ro = page.get("politique_ro")
+    if politique_ro is None or empreinte(politique_ro) != page["en_tete_ro"]:
+        return None
+    politique = directives_politique(politique_ro)
+    tiers_seul = _impl("tiers_seul_possible")(page["origine_page"], page["en_tete_ro"],
+                                              page["en_tete_csp"], page["sous_documents"])
+    changees = 0
+    for v in page["violations"]:
+        neuve = _impl("attribution")(v, page["origine_page"], politique, tiers_seul)
+        changees += neuve != v["attribution"]
+        v["attribution"] = neuve
+    page["violations"] = _impl("dedupe")(page["violations"])
+    return changees
 
 
 def agregere(pages):
@@ -800,16 +874,61 @@ def sans_risque(texte):
     return str(texte).encode("ascii", "backslashreplace").decode("ascii")
 
 
-def releve(urls, passes=2, settle_ms=3500, timeout_ms=45000):
+def en_tetes_essai(entetes, valeur):
+    """Les en-tetes d'un document, la politique Report-Only remplacee par la
+    candidate. Tout le reste est rendu tel quel, politique bloquante comprise."""
+    gardes = dict((k, v) for k, v in entetes.items() if k.lower() != ENTETE_RO)
+    gardes[ENTETE_RO] = valeur
+    return gardes
+
+
+def essai_applique(page, valeur):
+    """Une page rejouee sous la candidate n'est une mesure que si le navigateur a
+    bien RECU la candidate, sur la page et sur ses sous-documents de meme
+    origine. Sinon le zero serait celui de l'ancienne politique : la page est
+    rendue non mesuree, et le verdict devient INCOMPLET."""
+    attendue = empreinte(valeur)
+    recues = [page["en_tete_ro"]] + [s.get("en_tete_ro") for s in page["sous_documents"]
+                                     if s.get("origine") == page["origine_page"]]
+    if not page["echec"] and any(x != attendue for x in recues):
+        page["zero_structurel"], page["saine"] = True, False
+    return page
+
+
+def poser_essai(context, base, valeur):
+    """Pose la candidate DANS LE NAVIGATEUR SEUL, sur les documents du site.
+    Lecture : rien n'est ecrit sur le serveur. Limite : la reponse est cherchee
+    redirections suivies, donc un essai ne nomme pas les pages redirigees."""
+    origine = origin_of(base)
+
+    def reecrire(route):
+        if route.request.resource_type != "document" or origin_of(route.request.url) != origine:
+            route.continue_()
+            return
+        reponse = route.fetch()
+        route.fulfill(response=reponse, headers=en_tetes_essai(reponse.headers, valeur))
+
+    context.route("**/*", reecrire)
+
+
+def contexte(navigateur, largeur=LARGEUR):
+    """Le contexte d'un releve : meme agent, meme langue, et la largeur dite."""
+    return navigateur.new_context(user_agent=AGENT, locale=LOCALE,
+                                  viewport={"width": largeur, "height": 720})
+
+
+def releve(urls, passes=2, settle_ms=3500, timeout_ms=45000, essai=None, base=None,
+           largeur=LARGEUR):
     """Le releve reel : temoin de lecture, `passes` passages sur le perimetre,
     temoin de lecture. Rend (pages, meta) ou (None, meta) si le temoin echoue.
+    `essai` : une politique candidate, rejouee dans le navigateur seul.
     """
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
         emettre("ECHEC|Playwright absent : `pip install playwright` puis `playwright install chromium`")
         return None, {"erreur": "Playwright absent"}
-    pages, meta = [], {"passees": [], "temoin_avant": None, "temoin_apres": None}
+    pages, meta = [], {"passees": [], "temoin_avant": None, "temoin_apres": None, "largeur": largeur}
     with sync_playwright() as p:
         navigateur = p.chromium.launch(headless=True)
         meta["navigateur"] = "chromium %s" % navigateur.version
@@ -820,11 +939,15 @@ def releve(urls, passes=2, settle_ms=3500, timeout_ms=45000):
             navigateur.close()
             return None, meta
         for passe in range(1, passes + 1):
-            context = navigateur.new_context(user_agent=AGENT, locale=LOCALE)
+            context = contexte(navigateur, largeur)
+            if essai:
+                poser_essai(context, base, essai)
             debut = time.time()
             for url in urls:
                 matiere = visiter(context, url, settle_ms=settle_ms, timeout_ms=timeout_ms)
                 page = construit_page(url, passe=passe, **matiere)
+                if essai:
+                    page = essai_applique(page, essai)
                 pages.append(page)
                 attribuees = sum(1 for v in page["violations"] if v["attribution"] == ATTRIBUTEE)
                 emettre("PAGE|passe=%d|%s|%s|statut=%s|en_tete_ro=%s|brutes=%d|distinctes=%d|attribuees=%d|tiers=%d|requetes=%d" % (
@@ -843,6 +966,8 @@ def releve(urls, passes=2, settle_ms=3500, timeout_ms=45000):
                     emettre("ECHEC|%s : %s" % (sans_risque(url), sans_risque(page["erreur"])))
                 elif page["statut"] is None or page["statut"] >= 400:
                     emettre("ECHEC|%s : statut %s" % (sans_risque(url), page["statut"]))
+                elif page["zero_structurel"] and essai:
+                    emettre("ECHEC|%s : la politique d'essai n'a pas ete recue -- le zero n'est pas une mesure" % sans_risque(url))
                 elif page["zero_structurel"]:
                     emettre("ECHEC|%s : en-tete %s NON SERVI -- le zero n'est pas une mesure" % (sans_risque(url), ENTETE_RO))
                 elif page["en_tete_csp"]:
@@ -896,9 +1021,13 @@ def markdown(pages, meta, base):
     ajouter("## Releve CSP Report-Only -- %s" % meta.get("date_utc", "?"))
     ajouter("")
     ajouter("- Base : `%s` ; %d page-passes mesurees (%s) ; passes : %s ; navigateur : %s ; "
-            "temporisation : %s ms par page." % (base, resultat["pages"], surface,
+            "fenetre : %s px de large ; temporisation : %s ms par page." % (base, resultat["pages"], surface,
                                                  ", ".join(str(x) for x in meta.get("passes", [])) or "?",
-                                                 meta.get("navigateur", "?"), meta.get("settle_ms", "?")))
+                                                 meta.get("navigateur", "?"), meta.get("largeur", LARGEUR),
+                                                 meta.get("settle_ms", "?")))
+    if meta.get("politique_essai"):
+        ajouter("- **ESSAI d'une politique candidate, posee dans le navigateur seul : le site ne la sert pas.** "
+                "`%s`" % meta["politique_essai"])
     ajouter("- **%s**" % resultat["texte"])
     ajouter("- Temoin de lecture : avant = %s, apres = %s." % (
         "VERT" if (meta.get("temoin_avant") or {}).get("ok") else "ROUGE",
@@ -1032,7 +1161,9 @@ T_BASE = ("[Report Only] Refused to set the document's base URI to 'https://tier
 
 # Formes MESUREES par po-2024 sous Chromium 151 / Playwright 1.62 (revue
 # 6339522798). Elles ne remplacent pas les témoins 136 : les deux formes restent
-# épinglées ; le témoin réel reste à rejouer sous Chromium 151.
+# épinglées. Le témoin réel a été rejoué sous Chromium 151.0.7922.34 le
+# 2026-12-31 : la forme du script est exacte, les deux formes en ligne ne
+# l'étaient pas (pas de deux-points). `T151_*_MESURE` sont les textes relevés.
 T151_SCRIPT = ("Loading the script 'https://tiers.invalid/x.js' violates the following Content Security "
                "Policy directive: \"script-src 'self'\". Note that 'script-src-elem' was not explicitly set, "
                "so 'script-src' is used as a fallback. The policy is report-only, so the violation has been "
@@ -1043,6 +1174,16 @@ T151_INLINE = ("Executing inline script violates the following Content Security 
 T151_STYLE = ("Applying inline style violates the following Content Security Policy directive: "
               "'style-src 'self''. The action has been blocked. The policy is report-only, so the "
               "violation has been logged but no further action has been taken.")
+T151_INLINE_MESURE = ("Executing inline script violates the following Content Security Policy directive "
+                      "'script-src 'self' https://cdn.invalid'. Either the 'unsafe-inline' keyword, a hash "
+                      "('sha256-a4ayc/80/OGda4BO/1o/V0etpOqiLx1JwB5S3beHW0s='), or a nonce ('nonce-...') is "
+                      "required to enable inline execution. The policy is report-only, so the violation has "
+                      "been logged but no further action has been taken.")
+T151_STYLE_MESURE = ("Applying inline style violates the following Content Security Policy directive "
+                     "'style-src 'self''. Either the 'unsafe-inline' keyword, a hash "
+                     "('sha256-X1RutGBrXCt9KkSaXMK7tHftWiRscFHOhxsS8tv8hBk='), or a nonce ('nonce-...') is "
+                     "required to enable inline execution. The policy is report-only, so the violation has "
+                     "been logged but no further action has been taken.")
 
 
 def _checks():
@@ -1217,6 +1358,88 @@ def _checks():
         if r["violations_document_tiers"] != 1 or r["violations_attribuees"] != 0:
             return "une violation tiers est comptee pour le site : %r" % (r,)
 
+    @check("sans document, seule la politique citee tranche, et sur le nom de la directive")
+    def _c24():
+        nous = ("script-src 'self' https://a.invalid", "default-src 'self'")
+        for citee, politique, tiers_seul, mode, attendu in (
+                ("frame-ancestors 'self'", nous, True, MODE_RO, DOCUMENT_TIERS),
+                ("frame-ancestors 'self'", nous, True, MODE_BLOQUANT, ATTRIBUTION_INCONNUE),
+                ("frame-ancestors 'self'", nous, False, MODE_RO, ATTRIBUTION_INCONNUE),
+                ("default-src 'self'", nous, True, MODE_RO, ATTRIBUTEE),
+                ("script-src 'self'", nous, True, MODE_RO, ATTRIBUTION_INCONNUE),
+                (None, nous, True, MODE_RO, ATTRIBUTION_INCONNUE),
+                ("frame-ancestors 'self'", (), True, MODE_RO, ATTRIBUTION_INCONNUE)):
+            lu = _impl("attribution")({"document": "", "politique_citee": citee, "mode": mode},
+                                      "https://site", politique, tiers_seul)
+            if lu != attendu:
+                return "cite %r sous %r (tiers seul %r, %s) : lu %r, attendu %r" % (
+                    citee, politique, tiers_seul, mode, lu, attendu)
+
+    @check("un cadre de meme origine sous une autre politique interdit d'accuser un tiers")
+    def _c25():
+        # Le cas construit par po-2023 (relecture de #2826) : la page sert
+        # « default-src 'self' », son cadre « img-src 'none' », et le refus du
+        # cadre arrive sans document. Il est a nous : jamais ZERO_VIOLATION.
+        politique = "default-src 'self'"
+        refus = ("[Report Only] Refused to load the image 'https://site/i.png' because it violates "
+                 "the following Content Security Policy directive: \"img-src 'none'\".")
+        ro, autre = empreinte(politique), empreinte("img-src 'none'")
+
+        def cadre(origine, en_tete_ro, en_tete_csp=None):
+            return {"url": origine + "/c", "statut": 200, "origine": origine,
+                    "en_tete_ro": en_tete_ro, "en_tete_csp": en_tete_csp}
+
+        tiers = cadre("https://tiers", autre)
+        for nom, cadres, csp, etat in (
+                ("cadre a nous sous une autre politique", [cadre("https://site", autre)], None, "INCOMPLET"),
+                ("le meme, plus un tiers", [cadre("https://site", autre), tiers], None, "INCOMPLET"),
+                ("cadre a nous avec une bloquante", [cadre("https://site", ro, autre), tiers], None, "INCOMPLET"),
+                ("page avec une bloquante", [tiers], autre, "INCOMPLET"),
+                ("aucun tiers sous sa propre politique", [cadre("https://tiers", None)], None, "INCOMPLET"),
+                ("tiers seul possible", [cadre("https://site", ro), tiers], None, "ZERO_VIOLATION")):
+            page = _impl("construit_page")("https://site/a", statut=200, en_tete_ro=ro, en_tete_csp=csp,
+                                           politique_ro=politique, sous_documents=cadres,
+                                           messages=[("info", refus, "")])
+            lu = _impl("verdict")([page])["etat"]
+            if lu != etat:
+                return "%s : verdict %s, attendu %s" % (nom, lu, etat)
+
+    @check("un releve relu d'un fichier est reclasse, ou laisse tel quel et compte comme tel")
+    def _c26():
+        politique = "default-src 'self'"
+        refus = ("[Report Only] Refused to frame 'https://tiers/' because it violates the following "
+                 "Content Security Policy directive: \"frame-ancestors 'self'\".")
+        cadre = {"url": "https://tiers/c", "statut": 200, "origine": "https://tiers",
+                 "en_tete_ro": "aa:10", "en_tete_csp": None}
+        page = construit_page("https://site/a", statut=200, en_tete_ro=empreinte(politique),
+                              politique_ro=politique, sous_documents=[cadre],
+                              messages=[("info", refus, "")] * 2)
+        page["violations"] = [dict(page["violations"][0], attribution=ATTRIBUTION_INCONNUE, occurrences=1),
+                              dict(page["violations"][0], occurrences=1)]
+        for champ, valeur in (("politique_ro", None), ("politique_ro", "autre")):
+            sans = json.loads(json.dumps(dict(page, **{champ: valeur})))
+            avant = json.dumps(sans, sort_keys=True)
+            if _impl("reclasser")(sans) is not None or json.dumps(sans, sort_keys=True) != avant:
+                return "une page sans sa politique est reclassee"
+        if _impl("reclasser")(page) != 1:
+            return "la ligne inconnue n'est pas reclassee"
+        lues = [(v["attribution"], v["occurrences"]) for v in page["violations"]]
+        if lues != [(DOCUMENT_TIERS, 2)]:
+            return "apres reclassement : %r" % (lues,)
+
+    @check("une image ecrite dans la feuille de style a son schema pour origine, et la largeur est dite")
+    def _c27():
+        # Forme mesuree le 2026-12-31 (Chromium 151, fenetre de 375 px).
+        texte = ("Loading the image 'data:image/svg+xml,%3csvg xmlns=%27http://www.w3.org/2000/svg%27%3e' "
+                 "violates the following Content Security Policy directive: \"img-src 'self'\". "
+                 "The policy is report-only, so the violation has been logged but no further action has been taken.")
+        v = _impl("parse_message")(texte)
+        if (v["nature"], v["directive"], v["origine"]) != ("image", "img-src", "data:"):
+            return "lu %r" % ((v["nature"], v["directive"], v["origine"]),)
+        for meta, attendu in (({}, "fenetre : 1280 px de large"), ({"largeur": 375}, "fenetre : 375 px de large")):
+            if attendu not in _impl("markdown")([], meta, "https://site"):
+                return "%r absent du rapport" % attendu
+
     @check("le perimetre est celui de P23-66 : 88 pages, une seule source")
     def _c15():
         m = perimetre()
@@ -1318,15 +1541,41 @@ def _checks():
     @check("Chromium 151 : directives en ligne entre apostrophes et tri ROUGE")
     def _c22():
         for texte, nature, directive in ((T151_INLINE, "script-en-ligne", "script-src"),
-                                         (T151_STYLE, "style-en-ligne", "style-src")):
+                                         (T151_STYLE, "style-en-ligne", "style-src"),
+                                         (T151_INLINE_MESURE, "script-en-ligne", "script-src"),
+                                         (T151_STYLE_MESURE, "style-en-ligne", "style-src")):
             v = _impl("parse_message")(texte)
             if not v or (v["mode"], v["nature"], v["directive"], v["cible"]) != (
                     MODE_RO, nature, directive, None):
                 return "lu %r pour %s" % (v, nature)
+        for texte, citee in ((T151_INLINE_MESURE, "script-src 'self' https://cdn.invalid"),
+                             (T151_STYLE_MESURE, "style-src 'self'")):
+            lue = _impl("parse_message")(texte)["politique_citee"]
+            if lue != citee:
+                return "politique citee %r, attendu %r" % (lue, citee)
         triplets = [("autre", None, None), ("script", "script-src", "https://tiers.invalid/x.js")]
         if sorted(triplets, key=repr) != [("autre", None, None),
                                           ("script", "script-src", "https://tiers.invalid/x.js")]:
             return "le tri tolere les champs absents"
+
+    @check("un essai remplace la seule politique Report-Only, et ne compte que s'il a ete recu")
+    def _c23():
+        rendus = _impl("en_tetes_essai")({"Content-Security-Policy-Report-Only": "vieille",
+                                          "content-security-policy": "bloquante", "x": "1"}, "neuve")
+        if rendus != {ENTETE_RO: "neuve", "content-security-policy": "bloquante", "x": "1"}:
+            return "en-tetes rendus %r" % (rendus,)
+        for principale, cadre, saine in (("neuve", "neuve", True), ("vieille", "neuve", False),
+                                         ("neuve", "vieille", False)):
+            page = construit_page("https://site/a", statut=200, url_finale="https://site/a",
+                                  en_tete_ro=empreinte(principale), politique_ro=principale,
+                                  sous_documents=[{"url": "https://site/b", "statut": 200,
+                                                   "origine": "https://site", "en_tete_csp": None,
+                                                   "en_tete_ro": empreinte(cadre)},
+                                                  {"url": "https://tiers/c", "statut": 200,
+                                                   "origine": "https://tiers", "en_tete_csp": None,
+                                                   "en_tete_ro": None}])
+            if _impl("essai_applique")(page, "neuve")["saine"] is not saine:
+                return "page %r, cadre %r : saine attendue %r" % (principale, cadre, saine)
 
     @check("un refus sans ressource produit un rapport, jamais un dictionnaire")
     def _c20():
@@ -1385,6 +1634,50 @@ def _m_sans_motifs_151(texte):
     return parse_message(texte)
 
 
+def _m_deux_points_exiges(texte):
+    """Le defaut vu par le temoin navigateur le 2026-12-31 : la directive d'un
+    refus en ligne n'est lue que derriere des deux-points."""
+    v = parse_message(texte)
+    if v and re.search(r"\bdirective\s+'", texte):
+        v["directive"] = None
+    return v
+
+
+def _m_essai_deux_politiques(entetes, valeur):
+    """La candidate s'ajoute a l'ancienne au lieu de la remplacer."""
+    return dict(entetes, **{ENTETE_RO: valeur})
+
+
+def _m_essai_cru_sur_parole(page, valeur):
+    """La page est comptee sans regarder ce que le navigateur a recu."""
+    return page
+
+
+def _m_essai_page_seule(page, valeur):
+    """Les sous-documents de meme origine restes sous l'ancienne politique
+    passent inapercus."""
+    if page["en_tete_ro"] != empreinte(valeur):
+        page["zero_structurel"], page["saine"] = True, False
+    return page
+
+
+def _m_politique_151_perdue(texte):
+    """La politique citee entre apostrophes n'est pas lue : un refus en ligne
+    provoque par un script tiers ne serait plus attribue a la page."""
+    v = parse_message(texte)
+    if v and RE_POLITIQUE_151.search(texte):
+        v["politique_citee"] = None
+    return v
+
+
+def _m_image_en_ligne_sans_origine(texte):
+    """Un refus d'image `data:` ne dit pas ce qu'il faudrait autoriser."""
+    v = parse_message(texte)
+    if v and v["origine"] == "data:":
+        v["origine"] = None
+    return v
+
+
 def _m_marque_ignore(texte):
     v = parse_message(texte)
     if v:
@@ -1424,11 +1717,11 @@ def _m_sans_chevrons(texte):
     return None if (v and "«" in texte) else v
 
 
-def _m_tiers_pour_nous(violation, origine_page, politique=None):
+def _m_tiers_pour_nous(violation, origine_page, politique=None, tiers_seul=False):
     return ATTRIBUTEE
 
 
-def _m_attribution_source_seule(violation, origine_page, politique=None):
+def _m_attribution_source_seule(violation, origine_page, politique=None, tiers_seul=False):
     """L'ancienne regle : l'origine de la SOURCE decide seule. Un script tiers
     sous notre politique (gtm.js, gtag/js) part alors en document-tiers -- le
     defaut mesure le 2026-12-14, qui cachait 6 refus connect-src."""
@@ -1439,6 +1732,55 @@ def _m_attribution_source_seule(violation, origine_page, politique=None):
     if origine_page and origine == origine_page:
         return ATTRIBUTEE
     return DOCUMENT_TIERS
+
+
+def _m_sans_document_jamais_tranche(violation, origine_page, politique=None, tiers_seul=False):
+    """Le defaut vu le 2026-12-31 : quatre lignes de reCAPTCHA sans document
+    rendaient tout le releve INCOMPLET."""
+    if not violation.get("document"):
+        return ATTRIBUTION_INCONNUE
+    return attribution(violation, origine_page, politique, tiers_seul)
+
+
+def _m_sans_document_toujours_tiers(violation, origine_page, politique=None, tiers_seul=False):
+    """Tout texte qui differe du notre est range chez un tiers : un refus a nous
+    dont la citation est abregee disparaitrait du verdict."""
+    lu = attribution(violation, origine_page, politique, tiers_seul)
+    if lu == ATTRIBUTION_INCONNUE and violation.get("politique_citee") and politique:
+        return DOCUMENT_TIERS
+    return lu
+
+
+def _m_mode_ignore_sans_document(violation, origine_page, politique=None, tiers_seul=False):
+    """Un refus bloquant compare a une politique d'observation."""
+    return attribution(dict(violation, mode=MODE_RO), origine_page, politique, tiers_seul)
+
+
+def _m_tiers_toujours_possible(origine_page, en_tete_ro, en_tete_csp, sous_documents):
+    """La regle de la premiere version de #2826 : les cadres ne sont pas regardes."""
+    return True
+
+
+def _m_cadres_sans_bloquante(origine_page, en_tete_ro, en_tete_csp, sous_documents):
+    """La politique bloquante de nos cadres passe inapercue."""
+    return tiers_seul_possible(origine_page, en_tete_ro, en_tete_csp,
+                               [dict(s, en_tete_csp=None) for s in sous_documents])
+
+
+def _m_page_sans_bloquante(origine_page, en_tete_ro, en_tete_csp, sous_documents):
+    """La politique bloquante de la page passe inapercue."""
+    return tiers_seul_possible(origine_page, en_tete_ro, None, sous_documents)
+
+
+def _m_tiers_non_exige(origine_page, en_tete_ro, en_tete_csp, sous_documents):
+    """Un tiers est accuse sans qu'aucun n'ait servi de politique."""
+    return tiers_seul_possible(origine_page, en_tete_ro, en_tete_csp, list(sous_documents) + [
+        {"origine": "https://suppose", "en_tete_ro": "x", "en_tete_csp": None}])
+
+
+def _m_reclasse_sans_politique(page):
+    """Un fichier sans politique est declare relu : rien n'est reclasse, rien n'est dit."""
+    return reclasser(page) or 0
 
 
 def _m_echec_aveugle(url, statut=None, url_finale=None, en_tete_ro=None, en_tete_csp=None,
@@ -1508,6 +1850,23 @@ MUTANTS = (
     ("attribution ne regarde que l'origine de la source, pas la politique citee",
      "attribution", _m_attribution_source_seule,
      "un script tiers sous NOTRE politique est attribue a la page"),
+    ("un refus sans document n'est jamais tranche", "attribution", _m_sans_document_jamais_tranche,
+     "sans document, seule la politique citee tranche, et sur le nom de la directive"),
+    ("un refus sans document est toujours chez un tiers", "attribution", _m_sans_document_toujours_tiers,
+     "sans document, seule la politique citee tranche, et sur le nom de la directive"),
+    ("un refus bloquant sans document est compare a la politique d'observation", "attribution",
+     _m_mode_ignore_sans_document,
+     "sans document, seule la politique citee tranche, et sur le nom de la directive"),
+    ("les politiques des cadres ne sont pas regardees", "tiers_seul_possible", _m_tiers_toujours_possible,
+     "un cadre de meme origine sous une autre politique interdit d'accuser un tiers"),
+    ("la politique bloquante d'un cadre est ignoree", "tiers_seul_possible", _m_cadres_sans_bloquante,
+     "un cadre de meme origine sous une autre politique interdit d'accuser un tiers"),
+    ("la politique bloquante de la page est ignoree", "tiers_seul_possible", _m_page_sans_bloquante,
+     "un cadre de meme origine sous une autre politique interdit d'accuser un tiers"),
+    ("un tiers est accuse sans avoir ete vu", "tiers_seul_possible", _m_tiers_non_exige,
+     "un cadre de meme origine sous une autre politique interdit d'accuser un tiers"),
+    ("un fichier sans politique est declare reclasse", "reclasser", _m_reclasse_sans_politique,
+     "un releve relu d'un fichier est reclasse, ou laisse tel quel et compte comme tel"),
     ("construit_page ne voit pas l'echec de navigation", "construit_page", _m_echec_aveugle,
      "une page en echec n'est jamais une page a 0 violation"),
     ("construit_page lit un en-tete absent comme servi", "construit_page", _m_en_tete_toujours_vu,
@@ -1524,6 +1883,18 @@ MUTANTS = (
      "Chromium 151 : mode, nature, ressource et repli sont lus"),
     ("les natures de Chromium 151 sont jetees", "parse_message", _m_sans_motifs_151,
      "Chromium 151 : mode, nature, ressource et repli sont lus"),
+    ("la directive en ligne n'est lue que derriere des deux-points", "parse_message",
+     _m_deux_points_exiges, "Chromium 151 : directives en ligne entre apostrophes et tri ROUGE"),
+    ("la politique citee entre apostrophes est perdue", "parse_message",
+     _m_politique_151_perdue, "Chromium 151 : directives en ligne entre apostrophes et tri ROUGE"),
+    ("une image de la feuille de style n'a pas d'origine", "parse_message", _m_image_en_ligne_sans_origine,
+     "une image ecrite dans la feuille de style a son schema pour origine, et la largeur est dite"),
+    ("la candidate s'ajoute a l'ancienne politique", "en_tetes_essai", _m_essai_deux_politiques,
+     "un essai remplace la seule politique Report-Only, et ne compte que s'il a ete recu"),
+    ("un essai est cru sans lire l'en-tete recu", "essai_applique", _m_essai_cru_sur_parole,
+     "un essai remplace la seule politique Report-Only, et ne compte que s'il a ete recu"),
+    ("un essai ne regarde pas les sous-documents", "essai_applique", _m_essai_page_seule,
+     "un essai remplace la seule politique Report-Only, et ne compte que s'il a ete recu"),
 )
 
 
@@ -1583,6 +1954,67 @@ def self_test():
     return 0 if not FAILURES else 2
 
 
+def temoin_essai(navigateur):
+    """L'essai contre le vrai navigateur : un serveur local sert une politique
+    trop courte. Sans essai, une image tierce et une image du cadre sont
+    refusees ; sous la candidate qui les autorise, plus rien, et la page reste
+    une mesure. Rend la liste des problemes."""
+    import http.server
+    import threading
+    corps = {"/": b"<img src='https://tiers.invalid/i.png'><iframe src='/cadre'></iframe>",
+             "/cadre": b"<img src='https://tiers.invalid/j.png'>",
+             "/etroit": b"<style>@media (max-width: 600px) { div { background: url(\"data:image/svg+xml,"
+                        b"%3csvg xmlns=%27http://www.w3.org/2000/svg%27/%3e\") } }</style><div>x</div>"}
+
+    class Serveur(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - nom impose par http.server
+            contenu = corps.get(self.path)
+            self.send_response(200 if contenu else 404)
+            self.send_header("Content-Type", "text/html")
+            self.send_header(ENTETE_RO, "default-src 'self'")
+            self.end_headers()
+            self.wfile.write(contenu or b"")
+
+        def log_message(self, *a):
+            pass
+
+    serveur = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Serveur)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d" % serveur.server_address[1]
+    candidate = "default-src 'self'; img-src https://tiers.invalid"
+    problemes = []
+    try:
+        for nom, essai, attendus in (("sans essai", None, 2), ("avec essai", candidate, 0)):
+            context = contexte(navigateur)
+            if essai:
+                poser_essai(context, base, essai)
+            page = construit_page(base + "/", passe=0, **visiter(context, base + "/", settle_ms=800))
+            context.close()
+            if essai:
+                page = essai_applique(page, essai)
+            lus = sum(1 for v in page["violations"] if v["nature"] == "image")
+            emettre("TEMOIN|essai|%s|%d image(s) refusee(s)|mesure=%s" % (nom, lus, page["saine"]))
+            if lus != attendus or not page["saine"]:
+                problemes.append("%s : %d refus (attendu %d), saine=%s" % (nom, lus, attendus, page["saine"]))
+        # Une feuille de style ne demande pas la meme image a deux largeurs.
+        for largeur, attendus in ((LARGEUR, 0), (375, 1)):
+            context = contexte(navigateur, largeur)
+            page = construit_page(base + "/etroit", passe=0,
+                                  **visiter(context, base + "/etroit", settle_ms=800))
+            context.close()
+            lus = sum(1 for v in page["violations"] if v["origine"] == "data:")
+            emettre("TEMOIN|largeur|%d px|%d image(s) data: refusee(s)|mesure=%s" % (largeur, lus, page["saine"]))
+            if lus != attendus or not page["saine"]:
+                problemes.append("%d px : %d refus (attendu %d), saine=%s" % (
+                    largeur, lus, attendus, page["saine"]))
+    finally:
+        serveur.shutdown()
+        serveur.server_close()
+    for x in problemes:
+        emettre("ECHEC|temoin d'essai|" + sans_risque(x))
+    return problemes
+
+
 def self_test_navigateur():
     """Le temoin de lecture contre le vrai navigateur (aucun reseau)."""
     try:
@@ -1595,9 +2027,11 @@ def self_test_navigateur():
         navigateur = p.chromium.launch(headless=True)
         emettre("NAVIGATEUR|chromium %s|locale %s" % (navigateur.version, LOCALE))
         resultat = temoin_lecture(navigateur)
+        essai = temoin_essai(navigateur)
         navigateur.close()
-    emettre("SELF-TEST-NAVIGATEUR|%s" % ("VERT" if resultat["ok"] else "ROUGE"))
-    return 0 if resultat["ok"] else 2
+    vert = resultat["ok"] and not essai
+    emettre("SELF-TEST-NAVIGATEUR|%s" % ("VERT" if vert else "ROUGE"))
+    return 0 if vert else 2
 
 
 # ---------------------------------------------------------------------------
@@ -1676,6 +2110,11 @@ def main(argv=None):
     analyse.add_argument("--articles", choices=("un", "tous"), default="un",
                          help="`un` : le perimetre de P23-66 (defaut) ; `tous` : ajoute les autres "
                               "articles de la premiere page de liste de chaque langue")
+    analyse.add_argument("--politique-essai", metavar="FICHIER",
+                         help="fichier portant une politique candidate : elle remplace, dans le navigateur "
+                              "seul, la politique Report-Only servie -- a rejouer AVANT de la poser")
+    analyse.add_argument("--largeur", type=int, default=LARGEUR, metavar="PIXELS",
+                         help="largeur de la fenetre (%d par defaut) ; 375 : un telephone" % LARGEUR)
     args = analyse.parse_args(argv)
 
     if args.self_test:
@@ -1690,6 +2129,21 @@ def main(argv=None):
             for l in p.get("violations") or ():
                 if isinstance(l.get("passes"), list):
                     l["passes"] = set(l["passes"])
+        relues = [reclasser(p) for p in releve_json["pages"]]
+        emettre("RECLASSEMENT|%d ligne(s) changee(s) sur %d page(s)|%d page(s) laissee(s) telles quelles, "
+                "leur politique n'est pas dans le fichier" % (
+                    sum(n or 0 for n in relues), sum(n is not None for n in relues),
+                    sum(n is None for n in relues)))
+        # Les verdicts par volet ont ete ecrits sous l'ancienne regle : les refaire.
+        # Les pages sont dans l'ordre du releve, le perimetre de P23-66 d'abord.
+        meta = releve_json["meta"]
+        if meta.get("verdicts"):
+            distinctes = list(dict.fromkeys(p["url"] for p in releve_json["pages"]))
+            perimetre_urls = set(distinctes[:meta["perimetre"]["url_n"]])
+            for nom, dedans in (("perimetre", True), ("complement", False)):
+                if nom in meta["verdicts"]:
+                    meta["verdicts"][nom] = verdict(
+                        [p for p in releve_json["pages"] if (p["url"] in perimetre_urls) is dedans])
         texte = markdown(releve_json["pages"], releve_json["meta"], releve_json["meta"].get("base", base))
         v = verdict(releve_json["pages"])
         emettre("VERDICT|%s|%s" % (v["etat"], v["texte"]))
@@ -1702,14 +2156,29 @@ def main(argv=None):
     if args.passes < 1:
         emettre("ECHEC|--passes attend 1 ou plus")
         return 1
+    if args.largeur < 200:
+        emettre("ECHEC|--largeur attend 200 pixels ou plus")
+        return 1
 
-    emettre("DEBUT|%s|base=%s" % (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), base))
+    essai = None
+    if args.politique_essai:
+        with open(args.politique_essai, "rb") as f:
+            essai = f.read().decode("utf-8").strip()
+        if not essai or "\n" in essai or not directives_politique(essai):
+            emettre("ECHEC|--politique-essai attend UNE ligne portant au moins une directive")
+            return 1
+
+    emettre("DEBUT|%s|base=%s|largeur=%d px" % (
+        time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), base, args.largeur))
+    if essai:
+        emettre("ESSAI|politique candidate, navigateur seul|%s" % sans_risque(essai))
     urls, complement, source, demandees = urls_du_perimetre(base, args.langs, args.routes, args.articles)
     for lang, provenance in sorted(source.items()):
         emettre("ARTICLE|%s|%s" % (lang, sans_risque(provenance)))
     emettre("PERIMETRE|%d URL distinctes (%d demandees)|%d hors perimetre de P23-66" % (
         len(urls), demandees, len(complement)))
-    pages, meta = releve(urls + complement, passes=args.passes, settle_ms=args.settle_ms)
+    pages, meta = releve(urls + complement, passes=args.passes, settle_ms=args.settle_ms,
+                         essai=essai, base=base, largeur=args.largeur)
     v = verdict(pages or [])
     volets = {}
     if pages:
@@ -1740,7 +2209,7 @@ def main(argv=None):
                      "perimetre": {"url_n": len(urls), "complement_n": len(complement),
                                    "source": "tools/131-p23-66-origines-csp.py",
                                    "articles": source},
-                     "verdict": v, "verdicts": volets})
+                     "politique_essai": essai, "verdict": v, "verdicts": volets})
         brut = json.dumps({"meta": meta, "pages": pages}, ensure_ascii=False, indent=1).encode("utf-8")
         with open(args.json, "wb") as f:
             f.write(brut)

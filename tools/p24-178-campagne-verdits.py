@@ -351,7 +351,6 @@ def mutations_inventaire(garde):
 
     joues = [p for p in sorted(appeles)
              if garde.RE_FICHIER_TEST.search(p) and p != GARDE_REL]
-    exemptes = sorted(garde.EXEMPTIONS)
 
     def appel_en_ligne_seule(candidats):
         """Le premier candidat joue par un SEUL workflow, sur un `run:` en ligne.
@@ -377,6 +376,23 @@ def mutations_inventaire(garde):
     def etat(miroir):
         w = garde.lire_workflows(miroir)
         return garde.appels_par_banc(w), set(garde.fichiers_tests(miroir))
+
+    def exempter(miroir, cible):
+        """Ajoute `cible` a la table EXEMPTIONS de la COPIE de la garde.
+
+        Les mutations A3 et A4 fabriquent leur exemption au lieu d'en prendre
+        une dans la table du depot : la table se vide a mesure que les bancs
+        sont branches, et une campagne qui en exigeait deux tombait en erreur
+        de liste le jour ou il n'en restait qu'une.
+        """
+        copie = miroir / GARDE_REL
+        texte = copie.read_text(encoding="utf-8")
+        if texte.count("\nEXEMPTIONS = {\n") != 1:
+            raise Anomalie("la table EXEMPTIONS de la garde n'a pas la forme attendue")
+        copie.write_text(
+            texte.replace("\nEXEMPTIONS = {\n",
+                          '\nEXEMPTIONS = {\n    "%s": "exemption fabriquee",\n' % cible),
+            encoding="utf-8", newline="\n")
 
     actions = []
 
@@ -414,26 +430,23 @@ def mutations_inventaire(garde):
         return cible
     actions.append(("banc suivi non branche", a2))
 
-    # A3 : une exemption devient perimee (le banc est joue)
+    # A3 : une exemption perimee (elle couvre un banc qu'un workflow joue)
     def a3(miroir):
-        cible = exemptes[0]
-        nom = miroir / ".github" / "workflows" / "python-tools-tests.yml"
-        nom.write_text(nom.read_text(encoding="utf-8") + _step(cible), encoding="utf-8",
-                       newline="\n")
+        cible = joues[0]
+        exempter(miroir, cible)
         appels_apres, _ = etat(miroir)
         if cible not in appels_apres:
-            raise Anomalie("A3 : %s n'est toujours pas joue" % cible)
+            raise Anomalie("A3 : %s n'est pas joue" % cible)
         return cible
     actions.append(("exemption perimee", a3))
 
-    # A4 : une exemption devient orpheline (le fichier n'est plus suivi)
+    # A4 : une exemption orpheline (elle couvre un fichier que git ne suit pas)
     def a4(miroir):
-        cible = exemptes[1]
-        (miroir / cible).unlink()
-        subprocess.run(["git", "-C", str(miroir), "rm", "-q", "--cached", "--", cible], check=True)
+        cible = "tools/test_zzz-p24-178-orpheline.py"
+        exempter(miroir, cible)
         _, fichiers_apres = etat(miroir)
         if cible in fichiers_apres:
-            raise Anomalie("A4 : %s est encore suivi par git" % cible)
+            raise Anomalie("A4 : %s est suivi par git" % cible)
         return cible
     actions.append(("exemption orpheline", a4))
 

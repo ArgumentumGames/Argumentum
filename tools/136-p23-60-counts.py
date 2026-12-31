@@ -8,8 +8,8 @@ All four commands work offline:
            operator runs them with a row-wise reader and saves one JSON object
            per output line (JSONL) in files named <query>.jsonl.
   keys     key statistics of the committed XML export, and where its GUIDs come
-           from (kept from the 2021 import file, or derived from a CSV path).
-           No rowset needed.
+           from (kept from the 2021 import file, or derived from the CSV key,
+           P24-204). No rowset needed.
   pk       check the join key the export writes on every block of every level-1
            entity (`Pk` for Fallacies 1408 and Virtues 223, `ScenarioGuid` for
            Scenarii 196) against the keys of the CSV: same distinct set, one
@@ -329,18 +329,33 @@ def fr_names(items):
     return {guid: (blocks[KEY_LANGUAGE].get(TITLE_ATTRIBUTE) or '') for guid, blocks in items.items()}
 
 
-def deterministic_guid(type_name, path):
-    """The GUID the exporter derives from a path: MD5 of 'Dnn2sxc|<type>|<path>', read in the
-    byte order of a .NET Guid (Dnn2sxcTaxonomyExporter.DeterministicGuid)."""
-    digest = hashlib.md5(('Dnn2sxc|%s|%s' % (type_name, path)).encode('utf-8')).digest()
+def deterministic_guid(type_name, suffix):
+    """The GUID the exporter derives: MD5 of 'Dnn2sxc|<type>|<suffix>', read in the byte order
+    of a .NET Guid (Dnn2sxcTaxonomyExporter.DeterministicGuid). `suffix` is the local path of a
+    node without a CSV row, or 'key|<key>' for a row whose key is not itself a GUID (P24-204)."""
+    digest = hashlib.md5(('Dnn2sxc|%s|%s' % (type_name, suffix)).encode('utf-8')).digest()
     return str(uuid.UUID(bytes_le=digest))
 
 
+def guid_from_key(type_name, key):
+    """The GUID the exporter gives the row of `key` (P24-204, Dnn2sxcTaxonomyExporter.EntityGuid):
+    a key that is itself a GUID (a hyphen and it parses) is taken as is, any other key is derived
+    from the key itself. Returns (guid, 'literal' | 'derived')."""
+    if '-' in key:
+        try:
+            return str(uuid.UUID(key)), 'literal'
+        except ValueError:
+            pass
+    return deterministic_guid(type_name, 'key|' + key), 'derived'
+
+
 def guid_origin(items, fixture_path=None, csv_path=None):
-    """Where the GUIDs of the export come from. The exporter keeps the GUID of an entity it
-    finds in the 2021 import file and derives every other GUID from the CSV path. A derived
-    GUID never met a 2sxc database before a first import of this file: only a kept GUID can
-    be the GUID of an entity that predates the export."""
+    """Where the GUIDs of the export come from (P24-204). The exporter keeps the GUID of an
+    entity it finds in the 2021 import file, takes a CSV key that is itself a GUID as is, and
+    derives every other GUID from the CSV key of its row -- MD5 of 'Dnn2sxc|<type>|key|<key>'.
+    No row of the Fallacy CSV is without a key, so no GUID of this export falls back to the
+    path. A derived GUID never met a 2sxc database before a first import of this file: only a
+    kept GUID can be the GUID of an entity that predates the export."""
     fixture_path = pathlib.Path(fixture_path or FIXTURE)
     csv_path = pathlib.Path(csv_path or CSV)
     for path in (fixture_path, csv_path):
@@ -351,17 +366,19 @@ def guid_origin(items, fixture_path=None, csv_path=None):
         if node.tag == 'Entity' and node.get('Type') == TYPE_NAME:
             blocks += 1
             kept.add(str(uuid.UUID(node.findtext('Guid', ''))))
-    with open(csv_path, encoding='utf-8-sig', newline='') as handle:
-        paths = {(row.get('path') or '').strip() for row in csv.DictReader(handle)} - {''}
-    derived = {deterministic_guid(TYPE_NAME, path) for path in paths}
+    keys = {key for key in csv_keys(csv_path, KEYED_TAXONOMIES['fallacies']['column']) if key}
+    made = [guid_from_key(TYPE_NAME, key) for key in keys]
+    derived = {guid for guid, kind in made if kind == 'derived'}
+    literal = {guid for guid, kind in made if kind == 'literal'}
     guids = set(items)
     return collections.OrderedDict([
         ('fixture_blocks', blocks),
         ('fixture_guids', len(kept)),
         ('guids_kept_from_the_fixture', sorted(kept & guids)),
-        ('csv_paths', len(paths)),
-        ('guids_derived_from_a_csv_path', len(derived & guids)),
-        ('guids_of_neither_origin', sorted(guids - kept - derived)),
+        ('csv_keys', len(keys)),
+        ('guids_derived_from_the_key', len(derived & guids)),
+        ('guids_taken_from_the_key_as_is', len(literal & guids)),
+        ('guids_of_neither_origin', sorted(guids - kept - derived - literal)),
     ])
 
 

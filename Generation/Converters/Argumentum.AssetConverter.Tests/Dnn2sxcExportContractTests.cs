@@ -43,10 +43,6 @@ namespace Argumentum.AssetConverter.Tests
 		private static string CsvPath => Path.Combine(Repo,
 			"Cards", "Fallacies", "Argumentum Fallacies - Taxonomy.csv");
 
-		private static string ImportFixturePath => Path.Combine(Repo,
-			"Generation", "Converters", "Argumentum.AssetConverter", "Data", "Dnn2sxc",
-			"2sxc Fallacy  Data 20210212131131.xml");
-
 		private static string CommittedExportPath => Path.Combine(Repo,
 			"Generation", "Converters", "Argumentum.AssetConverter", "Data", "Dnn2sxc",
 			"2sxcContentExport_Argumentum_Fallacies_0.0.1.xml");
@@ -59,27 +55,21 @@ namespace Argumentum.AssetConverter.Tests
 			return entity.Element(childName)?.Value ?? string.Empty;
 		}
 
-		/// <summary>Config Fallacies seule (Virtues désactivée), export vers un fichier temporaire.</summary>
+		/// <summary>Config Fallacies seule (autres taxonomies désactivées), export vers un fichier temporaire.</summary>
 		private static Dnn2sxcConfig NewConfig(string exportPath, string? importPath = null)
 		{
-			return new Dnn2sxcConfig
+			// La config PRODUCTION, RIEN recopié. Une copie propriété par propriété vivait ici :
+			// P24-204 a ajouté WriteOrder à la config, la copie ne l'a pas suivi, et l'export du
+			// test a perdu ses 1 407 <Order> — seuls les faits « régénération = export committé »
+			// l'ont vu. La config réelle est donc prise telle quelle (TaxonomyProbe.ConfigWithOnly) ;
+			// seul le fixture d'import qu'un fait contrôle est remplacé.
+			var config = TaxonomyProbe.ConfigWithOnly("Fallacies", exportPath);
+			if (importPath != null)
 			{
-				Virtues = new Dnn2sxcTaxonomyExportConfig(), // désactivée : CsvPath vide
-				Scenarii = new Dnn2sxcTaxonomyExportConfig(), // désactivée : CsvPath vide
-				Rules = new Dnn2sxcTaxonomyExportConfig(),    // désactivée : CsvPath vide (PR 4)
-				Fallacies = new Dnn2sxcTaxonomyExportConfig
-				{
-					EntityTypeName = "Fallacy",
-					RootName = "Fallacies",
-					ContextKey = "fallacy",
-					CsvPath = CsvPath,
-					ImportPath = importPath ?? ImportFixturePath,
-					ExportPath = exportPath,
-					Cultures = new Dnn2sxcConfig().Fallacies.Cultures,
-					KeyFieldName = "Pk",
-					KeyExpression = @"{fallacy.PK}",
-				},
-			};
+				config.Fallacies.ImportPath = importPath;
+			}
+
+			return config;
 		}
 
 		private static string TempExportPath()
@@ -231,14 +221,19 @@ namespace Argumentum.AssetConverter.Tests
 				NewConfig(exportPath, importPath: Path.Combine(Path.GetTempPath(), "dnn2sxc-fixture-absent.xml")).Apply();
 
 				var entities = ExportEntities(XDocument.Load(exportPath));
-				var roots = entities.Where(e => Val(e, "Language") == MasterCulture
+				// P24-204 : la hiérarchie ne vit que dans le bloc de la culture des relations ;
+				// la racine s'y distingue par l'absence de parent (ailleurs, aucun bloc n'en porte).
+				var relationCulture = new Dnn2sxcConfig().Fallacies.RelationCulture;
+				var roots = entities.Where(e => Val(e, "Language") == relationCulture
 					&& string.IsNullOrEmpty(Val(e, "Parent"))).ToList();
 
 				roots.Should().HaveCount(1, "exactement une racine sans parent, bootstrappée depuis la rangée CSV 0");
 				// Le nom final vient de la rangée CSV 0 (le bootstrap crée la racine, la boucle CSV la
 				// met ensuite à jour comme n'importe quelle rangée — même comportement qu'avec le fixture).
 				var rootRow = Fallacy.Load(CsvPath).First(f => f.Path == "0");
-				Val(roots[0], "Name").Should().Be(rootRow.TextEn,
+				var masterRoot = entities.Single(e => Val(e, "Language") == MasterCulture
+					&& Val(e, "Guid") == Val(roots[0], "Guid"));
+				Val(masterRoot, "Name").Should().Be(rootRow.TextEn,
 					"la racine reçoit le titre maître de la rangée CSV 0, comme toute autre rangée");
 			}
 			finally

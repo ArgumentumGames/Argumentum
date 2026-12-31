@@ -275,6 +275,50 @@ namespace Argumentum.AssetConverter.Tests
 			return entity.Element(childName)?.Value ?? string.Empty;
 		}
 
+		/// <summary>
+		/// La culture qui porte la hiérarchie et les valeurs non textuelles (P24-204) : la langue
+		/// maîtresse du SITE. Lue dans la config — c'est elle qui décide, pas le test.
+		/// </summary>
+		internal static string RelationCulture(string taxonomy)
+		{
+			var config = ConfigOf(taxonomy);
+			return string.IsNullOrWhiteSpace(config.RelationCulture)
+				? config.Cultures[0].Culture
+				: config.RelationCulture;
+		}
+
+		/// <summary>
+		/// La racine de l'arbre : le bloc de la <b>culture des relations</b> qui ne porte aucun
+		/// élément de hiérarchie (P24-204). Partout ailleurs, aucun bloc ne porte de hiérarchie —
+		/// « une racine par culture » se mesure donc par le <b>Guid</b> de la racine, pas par
+		/// l'absence de parent.
+		/// </summary>
+		internal static XElement RootOf(List<XElement> entities, string taxonomy)
+		{
+			var relationCulture = RelationCulture(taxonomy);
+			var hierarchy = HierarchyElements(ConfigOf(taxonomy));
+			var roots = entities
+				.Where(e => string.Equals(Val(e, "Language"), relationCulture, StringComparison.OrdinalIgnoreCase)
+					&& hierarchy.All(h => string.IsNullOrEmpty(Val(e, h))))
+				.ToList();
+
+			if (roots.Count != 1)
+			{
+				throw new InvalidOperationException(
+					$"{taxonomy} : {roots.Count} racines en {relationCulture} — une seule est attendue");
+			}
+
+			return roots[0];
+		}
+
+		/// <summary>Les blocs d'une entité, tous langues (le Guid partagé est la jointure).</summary>
+		internal static List<XElement> BlocksOf(List<XElement> entities, string guid)
+		{
+			return entities
+				.Where(e => string.Equals(Val(e, "Guid"), guid, StringComparison.Ordinal))
+				.ToList();
+		}
+
 		internal static List<XElement> Entities(string exportPath)
 		{
 			return XDocument.Load(exportPath).Root!.Elements("Entity").ToList();
@@ -909,17 +953,23 @@ namespace Argumentum.AssetConverter.Tests
 		[MemberData(nameof(WiredTaxonomies))]
 		public void Exactly_One_Root_Per_Culture(string taxonomy)
 		{
+			// P24-204 : la hiérarchie ne vit que dans le bloc de la culture des relations. Ailleurs,
+			// AUCUN bloc ne porte d'élément de hiérarchie — « une racine par culture » ne peut donc
+			// plus se mesurer par l'absence de parent : elle se mesure par le Guid de la racine,
+			// lue dans la culture des relations.
 			var entities = TaxonomyProbe.Entities(_exports.Export(taxonomy));
-			var hierarchy = TaxonomyProbe.HierarchyElements(TaxonomyProbe.ConfigOf(taxonomy));
+			var relationCulture = TaxonomyProbe.RelationCulture(taxonomy);
+			var root = TaxonomyProbe.RootOf(entities, taxonomy);
+			var rootGuid = TaxonomyProbe.Val(root, "Guid");
 
 			foreach (var culture in entities.GroupBy(e => TaxonomyProbe.Val(e, "Language")))
 			{
-				var roots = culture
-					.Where(e => hierarchy.All(h => string.IsNullOrEmpty(TaxonomyProbe.Val(e, h))))
+				var inCulture = culture
+					.Where(e => string.Equals(TaxonomyProbe.Val(e, "Guid"), rootGuid, StringComparison.Ordinal))
 					.ToList();
 
-				roots.Should().HaveCount(1,
-					$"{culture.Key} : l'arbre a une seule racine (rangée CSV 0 ou {taxonomy}.RootName)");
+				inCulture.Should().HaveCount(1,
+					$"{culture.Key} : la racine de {relationCulture} est présente une fois ({rootGuid})");
 			}
 		}
 
