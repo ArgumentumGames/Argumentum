@@ -393,7 +393,15 @@ TRANSITION += [node(200 + i, str(i), 0, 1, Name="Premiere copie %d" % i) for i i
 TRANSITION += [node(300 + i, str(i), i, 1, Name="Famille %d" % i) for i in range(1, 8)]
 TRANSITION += [node(400, "50", 1, 303, Name="Fiche")]
 
-SETS = {"transition": TRANSITION, "arbre": TREE, "versions": VERSIONS, "cercle": LOOP, "deux-fois": TWICE}
+# Une version anglaise elue, puis une version francaise elue qui part d'elle : la page francaise
+# saute l'etape anglaise et lit le reste du texte sur la fiche (contre-revue de po-2024, 31/12).
+CROSS = [node(15, "100", 6, 0, Name={"fr": "Faux dilemme", "en": "False dilemma"},
+              Description="Description FR", Example="Exemple FR"),
+         version(201, 15, "en", "elected", Description="Elected description", Example="Elected example"),
+         version(202, 201, "fr", "elected", Name="Dilemme lu")]
+
+SETS = {"transition": TRANSITION, "arbre": TREE, "versions": VERSIONS, "cercle": LOOP, "deux-fois": TWICE,
+        "langue-en-chaine": CROSS}
 
 
 def to(key, name):
@@ -452,6 +460,8 @@ SCENARIOS = [
         siblings=[to("101", "Neighbour one"), to("102", "Neighbour two")], proposals=[])),
     ("version-aucune-ici", "versions", "fallacy", "ar-SA", "100", dict(
         elected=0, name="معضلة زائفة", proposals=[])),
+    ("version-en-chaine", "langue-en-chaine", "fallacy", "fr-FR", "100", dict(
+        found=True, elected=202, name="Dilemme lu", description="Description FR", example="Exemple FR")),
     ("version-nest-pas-une-fiche", "versions", "fallacy", "fr-FR", "300", dict(found=False, id=0)),
     ("nom-elu-chez-l-enfant", "versions", "fallacy", "fr-FR", "103", dict(parent=to("100", "Dilemme elu"))),
     ("cercle", "cercle", "fallacy", "fr-FR", "1", dict(found=True, name="Une", elected=0, level=1)),
@@ -479,7 +489,11 @@ CORPORA = {
 
 
 def corpus(kind):
-    """(entites, attendus par cle) lus dans le CSV. Le parent vient de `path`."""
+    """(entites, attendus par cle) lus dans le CSV. Le parent vient de `path`.
+
+    Le rang d'un sophisme est le dernier nombre de `path`, comme l'export l'ecrit dans `Order`
+    (`RankAmongSiblings`, Dnn2sxcTaxonomyExporter.cs) ; `Virtue` n'a pas de rang. L'ordre des
+    lignes du CSV n'est PAS celui du site : la fiche 824 (rang 24) y suit la 825 (rang 3)."""
     name, pk, title, description, example, header, count = CORPORA[kind]
     with io.open(str(CARDS / name), encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
@@ -487,11 +501,13 @@ def corpus(kind):
         raise ValueError("%s : %d lignes (attendu %d) - remesurer avant de repingler" % (name, len(rows), count))
     by_path = {row["path"]: row for row in rows}
     ids = {row["path"]: 5000 + index for index, row in enumerate(rows)}
-    entities, expected = [], {}
-    for index, row in enumerate(rows):
+    entities, expected, ranks = [], {}, {}
+    for row in rows:
         path = row["path"]
         parent = None if path == "0" else by_path[path.rsplit(".", 1)[0] if "." in path else "0"]
-        entities.append(node(ids[path], row[pk], index if kind == "fallacy" else 0, ids[parent["path"]] if parent else 0,
+        rank = int(path.rsplit(".", 1)[-1]) if kind == "fallacy" else 0
+        ranks[row[pk]] = rank
+        entities.append(node(ids[path], row[pk], rank, ids[parent["path"]] if parent else 0,
                              Name=row[title], Description=row[description], Example=row[example]))
         depth = 0 if path == "0" else path.count(".") + 1
         expected[row[pk]] = dict(
@@ -499,7 +515,7 @@ def corpus(kind):
             printedLevel=min(depth, 4),
             header=[row[column].strip() for column in header if row[column].strip()] if depth > 1 else [],
             parent=to(parent[pk], parent[title].strip()) if parent else None)
-    return entities, expected
+    return entities, expected, ranks
 
 
 # --------------------------------------------------------------------------------------
@@ -578,7 +594,7 @@ def play_corpus(work, dotnet):
     """(ecarts, nombre de fiches). Les enfants sont recomptes a partir des parents."""
     found, played = {}, 0
     for kind in CORPORA:
-        entities, expected = corpus(kind)
+        entities, expected, ranks = corpus(kind)
         keys = list(expected)
         models, error = play(work, dotnet, {kind: entities},
                              [{"set": kind, "kind": kind, "culture": "fr-FR", "key": key} for key in keys])
@@ -588,6 +604,8 @@ def play_corpus(work, dotnet):
         for key in keys:
             if expected[key]["parent"]:
                 children[expected[key]["parent"][0]].append(key)
+        for same in children.values():
+            same.sort(key=lambda key: (ranks[key], int(key)))
         for key, model in zip(keys, models):
             played += 1
             for field, got, want in gaps(model, expected[key]):
@@ -612,6 +630,8 @@ RUN_MUTANTS = [
      "if (!IsHere(version)) { continue; }", {"version-elue.name", "version-elue.elected"}),
     ("origine-de-version-perdue", PAGE, "step = step.OriginalEntry;\n        }\n        return entry.Read(field).Trim();",
      "break;\n        }\n        return entry.Read(field).Trim();", {"version-elue.description", "version-elue.example"}),
+    ("etape-d-autre-langue-lue", PAGE, "if (IsHere(step)) {", "if (true) {",
+     {"version-en-chaine.description", "version-en-chaine.example"}),
     ("voisins-avec-soi-meme", PAGE, ".Where(e => e.Number != entry.Number)", "",
      {"fiche-fr.siblings", "famille.siblings"}),
     ("ordre-par-cle-seule", PAGE, ".OrderBy(e => e.Rank).ThenBy(e =>", ".OrderBy(e =>",
@@ -685,7 +705,7 @@ def verdict(app, work, dotnet, checks=TEXT_CHECKS, mutants=True):
 # --------------------------------------------------------------------------------------
 
 PINNED = {"regles textuelles": (TEXT_CHECKS, 9), "mutants de texte": (TEXT_MUTANTS, 23),
-          "mutants d'execution": (RUN_MUTANTS, 14), "scenarios": (SCENARIOS, 38)}
+          "mutants d'execution": (RUN_MUTANTS, 15), "scenarios": (SCENARIOS, 39)}
 
 
 def self_test(work, dotnet):
@@ -717,7 +737,7 @@ def self_test(work, dotnet):
             failures.append("la page ne suit pas la fiche (%s)" % error)
         # 4. le corpus rougit quand une fiche change de famille.
         played += 1
-        entities, expected = corpus("virtue")
+        entities, expected, _ = corpus("virtue")
         moved = next(e for e in entities if e["pk"] == "59")
         moved["rank"] = -1
         models, error = play(work, dotnet, {"virtue": entities},

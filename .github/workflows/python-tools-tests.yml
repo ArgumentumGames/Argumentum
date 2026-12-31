@@ -461,7 +461,7 @@
 #        Cable par P23-69 (#2457). Mode isole (`-I`).
 #        Condition d'execution documentee dans la docstring du fichier.
 #    29. tools/test_2457-p23-70-fallacy-detail.py -- std-lib + `dotnet`, OFFLINE, 9 regles
-#        textuelles, 23 mutants de texte, 14 mutants d'execution, 38 scenarios (166 attendus
+#        textuelles, 23 mutants de texte, 15 mutants d'execution, 39 scenarios (171 attendus
 #        ecrits a la main), les 1 631 fiches du corpus, --self-test (16 controles). Eprouve
 #        la page d'une fiche, sophisme ou vertu (#2812, grain A01-26 ; prototype #2457,
 #        P23-70) : AppCode/Encyclopedia/*.cs est compile TEL QUEL (niveau C# 7.3) et EXECUTE
@@ -2661,7 +2661,7 @@ jobs:
         run: python -I tools/2457-p23-69-app60-schema.py --self-test
 
   p23-70-fallacy-detail-contract:
-    name: Fallacy detail page contract (#2457, #2812)
+    name: "Fallacy detail page contract (#2457, #2812)"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -2675,7 +2675,7 @@ jobs:
           dotnet-version: '9.0.x'
 
       - name: Run the fallacy detail contract (#2812, A01-26)
-        # 9 regles, 23 mutants de texte, 14 mutants d'execution, 38 scenarios / 166 attendus
+        # 9 regles, 23 mutants de texte, 15 mutants d'execution, 39 scenarios / 171 attendus
         # et les 1 631 fiches du corpus, OFFLINE : aucune page demandee, aucun reseau.
         # AppCode/Encyclopedia/*.cs est compile par `dotnet` et execute ; la vue Razor est lue,
         # pas executee (docs/dnn/2812-a01-26-page-sophisme-2026-12-31.md dit ce qui a ete
