@@ -160,8 +160,8 @@ def mutate(source, pairs, label):
 
 
 def run_tool(path):
-    p = subprocess.run([sys.executable, '-I', str(path), '--self-test'],
-                       capture_output=True, text=True)
+    p = subprocess.run([sys.executable, '-I', '-X', 'utf8', str(path), '--self-test'],
+                       capture_output=True, text=True, encoding="utf-8")
     return p.returncode, p.stdout, p.stderr
 
 

@@ -458,7 +458,7 @@ def _docs_replay(number, base_ref, head_sha, root=None, repo=None, runner=None):
                     # (contre-revue web2 du 29/12, R-b). L'encodage de sortie du fils est donc
                     # POSÉ, jamais hérité. Seuls ses flux sont visés : `PYTHONIOENCODING` ne
                     # touche pas à l'encodage par défaut de `open()` dans le fils.
-                    run = subprocess.run([sys.executable, "-B", contract, DOCS_CONTRACT_CLASS],
+                    run = subprocess.run([sys.executable, "-X", "utf8", "-B", contract, DOCS_CONTRACT_CLASS],
                                          cwd=work, capture_output=True, timeout=DOCS_CONTRACT_TIMEOUT,
                                          env=_child_env())
                 except (OSError, subprocess.TimeoutExpired) as exc:
@@ -764,11 +764,15 @@ def _read_at_command(value):
     Le refus nomme la valeur lue ; il nomme aussi celle qu'il faut écrire : un
     message qui ne dit que la valeur refusée laisse le merger chercher (contre-revue
     web2 du 29/12, P24-177).
+
+    Une valeur sans fuseau est l'heure locale du poste : la commande acceptée est le
+    même instant, en UTC. Lui coller un `Z` décale la lecture d'une heure en hiver sur
+    un poste à UTC+1 (P24-202).
     """
     naive = _ts(value)
     if naive is None:
         return "--read-at 2026-12-29T14:03:00Z"
-    return "--read-at %sZ" % naive.strftime("%Y-%m-%dT%H:%M:%S")
+    return "--read-at %sZ" % naive.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def _as_read_at(value):
@@ -785,7 +789,9 @@ def _as_read_at(value):
     if dt is None or dt.tzinfo is None:
         raise Blind("--read-at attend une date ISO 8601 AVEC fuseau (Z ou +00:00), lu : %r\n"
                     "Commande qui produit une valeur acceptée : %s\n"
-                    "Une heure sans fuseau n'est jamais lue en UTC." % (value, _read_at_command(value)))
+                    "Une heure sans fuseau n'est jamais lue en UTC : la commande ci-dessus est cette heure-là, "
+                    "lue comme celle de ce poste et rendue en UTC."
+                    % (value, _read_at_command(value)))
     return dt
 
 
@@ -3103,8 +3109,12 @@ def self_test(out):
     rc, text = run_main(["4242", "--read-at", "2026-01-01T20:00:00"], _fx_runner(base))
     check("--read-at sans fuseau -> code 1, la cause est nommée",
           rc == 1 and "VERDICT" not in text and "--read-at" in text and "erreur interne" not in text)
-    check("--read-at sans fuseau : la commande qui produit une valeur acceptée est donnée",
-          "Commande qui produit une valeur acceptée" in text and "--read-at 2026-01-01T20:00:00Z" in text)
+    # P24-202 : une valeur sans fuseau est l'heure locale du poste ; la commande acceptee est le
+    # meme instant en UTC. Chemin independant de celui de la porte : mktime, puis fromtimestamp.
+    meme_instant = datetime.fromtimestamp(time.mktime((2026, 1, 1, 20, 0, 0, 0, 0, -1)), timezone.utc)
+    attendu = "--read-at %sZ" % meme_instant.strftime("%Y-%m-%dT%H:%M:%S")
+    check("--read-at sans fuseau : la commande qui produit une valeur acceptee est le meme instant, en UTC (%s)" % attendu,
+          "Commande qui produit une valeur acceptée" in text and attendu in text)
     rc, text = run_main(["4242", "--read-at", "2026-01-01T20:00:00Z"], _fx_runner(base))
     check("--read-at postérieur à la revue de base -> PASS, R15 vu dans la sortie",
           rc == 0 and "R15  OK" in text)

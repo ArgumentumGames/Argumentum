@@ -9,7 +9,7 @@ try:
 except ImportError:
     print("Installation de PyMuPDF...")
     import subprocess
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "pymupdf"])
+    subprocess.check_call([sys.executable, "-X", "utf8", "-m", "pip", "install", "pymupdf"])
     import fitz
 
 def pdf_to_png(pdf_path: str, output_dir: str = "comparison_output"):

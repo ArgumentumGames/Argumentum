@@ -281,7 +281,7 @@ def build(ctx):
     tmp = tempfile.NamedTemporaryFile(suffix=".json", delete=False)
     tmp.close()
     try:
-        argv = [sys.executable, "-I", DELTA_TOOL, "--repo", ctx["repo"],
+        argv = [sys.executable, "-I", "-X", "utf8", DELTA_TOOL, "--repo", ctx["repo"],
                 "--old", ctx["old_file"], "--csv-old", ctx["csv_old"],
                 "--new", ctx["new_file"], "--csv-new", ctx["csv_new"],
                 "--json", tmp.name]

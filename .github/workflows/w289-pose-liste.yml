@@ -2,22 +2,26 @@
 #
 # The tool (tools/2438-w289-pose-liste.py) rewrites files of the served tree from a canonical
 # list, puts a lot back by copy on failure and refuses outside a named green light. Its bench
-# plays 101 tests — one per named guard (85), the whole-gesture flows (13) and three closing
-# controls — and kills 85 mutants, one per guard, each a copy of the tool with one protection
-# removed. Until this workflow the bench only ran by hand, on the seat of whoever edited the
-# tool (376 s measured on web2, 2026-12-23).
+# plays one test per named guard, the whole-gesture flows and the closing controls, and kills
+# one mutant per guard, each a copy of the tool with one protection removed. The counts are not
+# written here: they move with the tool, and the job log prints them. Until this workflow the
+# bench only ran by hand, on the seat of whoever edited the tool (376 s measured on web2,
+# 2026-12-23).
 #
 # Windows only, like the W2-77 bench: `test_flux_droits_reels` exercises real NTFS rights
 # (icacls / SDDL). Elsewhere it is skipped with its skip message.
 #
 # What the job plays: every case except the rehearsal on a copy of the real served tree
 # (`--reel-servi`, `--reel-depot`), which needs the production root and the repository checkout
-# and is skipped with an explicit skip line when the two options are absent. The 85 mutants ARE
+# and is skipped with an explicit skip line when the two options are absent. The mutants ARE
 # played here.
 #
 # Path-filtered, unlike the Python suites of python-tools-tests.yml: the bench depends on the
-# files listed below and on nothing else, and it holds a Windows runner for several minutes. It
-# is NOT a required check: a required check that a path filter skips would stay pending forever.
+# files listed below and on nothing else, and it holds a Windows runner for several minutes. The
+# lists are a pattern, not names: the bench reads the shape of EVERY tools/*-lot-*.txt, so a new
+# or edited list has to trigger it.
+# This is NOT a required check: a required check that a path filter skips would stay pending
+# forever.
 #
 # No `continue-on-error`: a red run means a protection of the tool is gone, or the bench cannot play.
 name: W2-89 list-driven pose bench
@@ -27,16 +31,14 @@ on:
     branches: ["master"]
     paths:
       - "tools/2438-w289-pose-liste.py"
-      - "tools/2438-w289-lot-40.txt"
-      - "tools/2642-w289-lot-4.txt"
+      - "tools/*-lot-*.txt"
       - "tools/test_2438-w289-pose-liste.py"
       - ".github/workflows/w289-pose-liste.yml"
   push:
     branches: ["master"]
     paths:
       - "tools/2438-w289-pose-liste.py"
-      - "tools/2438-w289-lot-40.txt"
-      - "tools/2642-w289-lot-4.txt"
+      - "tools/*-lot-*.txt"
       - "tools/test_2438-w289-pose-liste.py"
       - ".github/workflows/w289-pose-liste.yml"
   workflow_dispatch:

@@ -915,7 +915,7 @@ def self_test(text, explorer_text, work, dotnet):
         holder = pathlib.Path(tempfile.mkdtemp(prefix="p2370-casse-"))
         broken_view = holder / "broken.cshtml"
         broken_view.write_text(broken, encoding="utf-8")
-        rc = subprocess.run([sys.executable, "-I", str(pathlib.Path(__file__).resolve()),
+        rc = subprocess.run([sys.executable, "-I", "-X", "utf8", str(pathlib.Path(__file__).resolve()),
                              "--view", str(broken_view), "--work", str(work), "--no-mutants"],
                             capture_output=True).returncode
         if rc != 1:

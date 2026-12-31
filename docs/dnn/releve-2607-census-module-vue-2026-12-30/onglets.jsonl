@@ -1,0 +1,32 @@
+{"is_deleted": "0", "portal_id": "1", "tab_id": "138", "tab_name": "Argumentum", "tab_path": "//Argumentum"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "139", "tab_name": "Activity Feed", "tab_path": "//ActivityFeed"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "140", "tab_name": "Search Results", "tab_path": "//SearchResults"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "141", "tab_name": "404 Error Page", "tab_path": "//404ErrorPage"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "142", "tab_name": "My Profile", "tab_path": "//ActivityFeed//MyProfile"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "143", "tab_name": "Friends", "tab_path": "//ActivityFeed//Friends"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "144", "tab_name": "Messages", "tab_path": "//ActivityFeed//Messages"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "145", "tab_name": "Admin", "tab_path": "//Admin"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "146", "tab_name": "File Management", "tab_path": "//Admin//FileManagement"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "147", "tab_name": "User Accounts", "tab_path": "//Admin//UserAccounts"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "148", "tab_name": "Actus", "tab_path": "//Actus"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "150", "tab_name": "Téléchargements", "tab_path": "//Téléchargements"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "151", "tab_name": "Amis", "tab_path": "//Amis"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "152", "tab_name": "Règles", "tab_path": "//Règles"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "153", "tab_name": "Tests", "tab_path": "//Tests"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "154", "tab_name": "QRCodes", "tab_path": "//Tests//QRCodes"}
+{"is_deleted": "1", "portal_id": "1", "tab_id": "156", "tab_name": "List", "tab_path": "//Acheterlejeu//List"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "157", "tab_name": "Detail", "tab_path": "//Acheterlejeu//Detail"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "158", "tab_name": "Mon Compte", "tab_path": "//Acheterlejeu//MonCompte"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "159", "tab_name": "Mes Commandes", "tab_path": "//Acheterlejeu//MonCompte//MesCommandes"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "160", "tab_name": "Mon Carnet d'adresses", "tab_path": "//Acheterlejeu//MonCompte//MonCarnetdadresses"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "161", "tab_name": "Ma Liste de courses", "tab_path": "//Acheterlejeu//MonCompte//MaListedecourses"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "162", "tab_name": "Mes Identifiants", "tab_path": "//Acheterlejeu//MonCompte//MesIdentifiants"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "163", "tab_name": "Mon Panier", "tab_path": "//Acheterlejeu//MonPanier"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "164", "tab_name": "Checkout", "tab_path": "//Acheterlejeu//Checkout"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "165", "tab_name": "Paiement", "tab_path": "//Acheterlejeu//Paiement"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "166", "tab_name": "Open Store Back Office", "tab_path": "//Acheterlejeu//OpenStoreBackOffice"}
+{"is_deleted": "1", "portal_id": "1", "tab_id": "167", "tab_name": "Conditions d'utilisation", "tab_path": "//Conditionsdutilisation"}
+{"is_deleted": "1", "portal_id": "1", "tab_id": "168", "tab_name": "Taxonomie", "tab_path": "//Taxonomie"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "169", "tab_name": "Argumentation", "tab_path": "//Argumentation"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "170", "tab_name": "Carte mentale fallacieuse", "tab_path": "//Argumentation//Cartementalefallacieuse"}
+{"is_deleted": "0", "portal_id": "1", "tab_id": "171", "tab_name": "Ontologie fallacieuse", "tab_path": "//Argumentation//Ontologiefallacieuse"}
