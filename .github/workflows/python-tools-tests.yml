@@ -923,6 +923,17 @@ jobs:
         # Contrat hors ligne, std-lib, faux site ecrit dans la suite ; 41 mutants du source joues dans la meme passe. Ni requete, ni site reel.
         run: "python -I -X utf8 tools/test_2173-fr-prefix-links.py"
 
+  w2-116-banc-mini-apps:
+    name: "Banc des mini-applications (#2812 W2-116)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Banc des mini-applications (#2812 W2-116)"
+        # #2812 (W2-116) : hors ligne, bibliotheque standard.
+        run: "python -I -X utf8 tools/test_2812-w2-116-banc-mini-apps.py"
+
 # --- slots 1c-1f ---
 # --- slots 20-23 ---
   w279-menu-owl-bench:
