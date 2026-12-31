@@ -278,6 +278,52 @@ namespace Argumentum.AssetConverter.Tests
 				"le nombre de fiches au jeu est celui du CSV");
 		}
 
+		/// <summary>
+		/// <c>Order</c> (P24-204) : le rang de la fiche parmi ses frères — le dernier segment de son
+		/// chemin CSV — écrit dans le seul bloc de la culture des relations, et seulement pour le
+		/// type qui déclare l'attribut (<c>Fallacy</c>, RAPPORTÉ par le plan d'import § 8). Les
+		/// trois autres types ne le déclarent pas : aucun élément, sinon le type l'ignore en silence.
+		/// </summary>
+		[Theory]
+		[MemberData(nameof(WiredTaxonomies))]
+		public void Order_Is_The_Rank_Among_Siblings_And_Only_Where_The_Type_Declares_It(string taxonomy)
+		{
+			var entities = TaxonomyProbe.Entities(_exports.Export(taxonomy));
+			var relationCulture = TaxonomyProbe.RelationCulture(taxonomy);
+			var config = TaxonomyProbe.ConfigOf(taxonomy);
+
+			if (!config.WriteOrder)
+			{
+				entities.Should().OnlyContain(e => e.Element("Order") == null,
+					$"le type de {taxonomy} ne déclare pas Order : aucun élément Order n'est écrit");
+				return;
+			}
+
+			entities
+				.Where(e => !string.Equals(TaxonomyProbe.Val(e, "Language"), relationCulture, StringComparison.OrdinalIgnoreCase))
+				.Should().OnlyContain(e => e.Element("Order") == null,
+					$"hors {relationCulture}, aucun élément Order");
+
+			var ordered = entities
+				.Where(e => string.Equals(TaxonomyProbe.Val(e, "Language"), relationCulture, StringComparison.OrdinalIgnoreCase))
+				.Where(e => e.Element("Order") != null)
+				.ToDictionary(e => TaxonomyProbe.Val(e, "Pk"), e => TaxonomyProbe.Val(e, "Order"), StringComparer.Ordinal);
+
+			var rows = Fallacy.Load(FallaciesCsvPath()).Where(r => r.Path != "0").ToList();
+			ordered.Should().HaveCount(rows.Count,
+				$"{relationCulture} : chaque fiche sauf la racine porte son rang — la racine n'a pas de frère");
+
+			var wrong = rows
+				.Select(r => new { r.PK, r.Path, Expected = r.Path.Substring(r.Path.LastIndexOf('.') + 1) })
+				.Select(r => new { r.PK, r.Path, r.Expected, Actual = ordered.TryGetValue(r.PK, out var found) ? found : "<absent>" })
+				.Where(r => r.Expected != r.Actual)
+				.Select(r => $"{r.PK} « {r.Path} » : « {r.Actual} » au lieu de « {r.Expected} »")
+				.ToList();
+			wrong.Should().BeEmpty(
+				"Order est le dernier segment du chemin CSV — {0} écart(s), ex. {1}",
+				wrong.Count, string.Join(" | ", wrong.Take(3)));
+		}
+
 		/// <summary>Le CSV des sophismes, tel que la config le déclare.</summary>
 		private static string FallaciesCsvPath()
 		{
