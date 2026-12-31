@@ -18,6 +18,11 @@ each detector must pass first on the healthy tool. Exit 0 when all are caught,
 1 when one survives. The environment variable P2360_SELF_TEST_BLIND=1 blinds
 one detector, so that the 1 is exercised too.
 
+P24-204 (31/12/2026): the export now writes the relation and non-text values (`Parent`, `Card`,
+`Order`) on the fr-FR block only, and derives the GUID of a row from its CSV key (`key|<Pk>`).
+Cases 22, 24, 24b, 29 and 32 follow that export; the 1405 derived GUIDs of the committed export
+are the ones of `MD5("Dnn2sxc|Fallacy|key|<Pk>")`.
+
 Execution condition: no artefact, no database server, no network, no connection
 string. The statements are played on an in-memory SQLite database built here,
 with the same text as for SQL Server except two scalar expressions (DIALECTS in
@@ -772,7 +777,8 @@ class Export(Shared, unittest.TestCase):
         # The synthetic GUIDs were invented by this file: neither origin can explain one.
         self.assertEqual(dict(out['guid_origin'], guids_of_neither_origin=len(out['guid_origin']['guids_of_neither_origin'])),
                          {'fixture_blocks': 6, 'fixture_guids': 3, 'guids_kept_from_the_fixture': [],
-                          'csv_paths': 1408, 'guids_derived_from_a_csv_path': 0, 'guids_of_neither_origin': 8})
+                          'csv_keys': 1408, 'guids_derived_from_the_key': 0,
+                          'guids_taken_from_the_key_as_is': 0, 'guids_of_neither_origin': 8})
 
     def test_23_read_export_is_strict(self):
         xml = export_xml()
@@ -811,12 +817,16 @@ class Export(Shared, unittest.TestCase):
         self.assertTrue(m.XML.is_file())
         out = m.export_report(m.read_export(m.XML))
         self.assertEqual((out['blocks'], out['entities'], out['languages']), (11264, 1408, EIGHT))
-        self.assertEqual(out['elements_absent_from_export'], ['Link', 'Order', 'path', 'pk'])
+        self.assertEqual(out['elements_absent_from_export'], ['Link', 'path', 'pk'])
         for tag in ('Author', 'Date', 'Difficulty', 'Family', 'Licence', 'Original', 'Subfamily', 'SubsubFamily'):
             self.assertEqual(dict(out['elements'][tag]), {'element_empty': 6, 'element_absent': 11258}, tag)
-        self.assertEqual(dict(out['elements']['Card']), {'element_empty': 5, 'element_absent': 11258, 'value': 1})
+        # P24-204 (31/12) : `Card` et `Order` sont écrits sur le seul bloc fr-FR ; `Parent` n'y
+        # vit plus que là (1407 entités, la racine porte l'élément absent) et disparaît des sept
+        # autres langues (passe finale `KeepNonTextValuesInTheRelationCultureOnly`).
+        self.assertEqual(dict(out['elements']['Card']), {'value': 1408, 'element_absent': 9856})
+        self.assertEqual(dict(out['elements']['Order']), {'value': 1407, 'element_absent': 9857})
         self.assertEqual(dict(out['elements']['Example']), {'value': 11208, 'element_empty': 56})
-        self.assertEqual(dict(out['elements']['Parent']), {'value': 11256, 'element_empty': 8})
+        self.assertEqual(dict(out['elements']['Parent']), {'value': 1407, 'element_absent': 9857})
         self.assertEqual(dict(out['elements']['Description']), {'value': 11264})
         self.assertEqual(out['parent'], {
             'entities_with_a_parent': 1407,
@@ -831,7 +841,8 @@ class Export(Shared, unittest.TestCase):
                               KEY(keys['parent_and_name_en']), KEY(keys['name_fr_and_name_en'])),
                              ((1316, 85, 92), (1408, 0, 0), (1408, 0, 0), (1324, 78, 84)), name)
         # Only three GUIDs of the export existed before it: the ones kept from the 2021 import
-        # file. The three are written here from the fixture file, not from the tool.
+        # file. The three are written here from the fixture file, not from the tool. The 1405
+        # others are derived from the CSV key (P24-204), not from the path any more.
         origin = out['guid_origin']
         self.assertEqual(origin, {
             'fixture_blocks': 6, 'fixture_guids': 3,
@@ -839,7 +850,8 @@ class Export(Shared, unittest.TestCase):
                 '6b62b0ad-9f21-4caf-a886-62d525a4c06b',      # Argument fallacieux / Fallacy
                 'a98b9317-3541-45dc-9b75-0cd48e440c8b',      # Insuffisance / Insufficiency
                 '68cec9b8-b301-4f7b-877f-108be7bbf339']),    # Argument bâclé / Sloppy argument
-            'csv_paths': 1408, 'guids_derived_from_a_csv_path': 1405, 'guids_of_neither_origin': []})
+            'csv_keys': 1408, 'guids_derived_from_the_key': 1405,
+            'guids_taken_from_the_key_as_is': 0, 'guids_of_neither_origin': []})
 
 
     def test_24b_the_plan_publishes_the_measured_figures(self):
@@ -865,6 +877,7 @@ class Export(Shared, unittest.TestCase):
             '`Guid`, `Language`, `Name`, `Description`': counts('Guid'),
             '`Pk`': counts('Pk'),
             '`Example`': counts('Example'), '`Parent`': counts('Parent'), '`Card`': counts('Card'),
+            '`Order`': counts('Order'),
             '`Author`, `Date`, `Difficulty`, `Family`, `Licence`, `Original`, `Subfamily`, `SubsubFamily`':
                 counts('Author')})
         # No element of the file is left out of the table (`Pk` was, from 19/12 to 23/12: this test
@@ -890,7 +903,7 @@ class Export(Shared, unittest.TestCase):
             for name in ('name_fr', 'parent_and_name_fr', 'parent_and_name_en', 'name_fr_and_name_en'):
                 self.assertEqual(KEY(keys[variant][name]), KEY(keys['exact'][name]), (variant, name))
         origin = out['guid_origin']
-        self.assertIn('%s GUID sur %s valent' % (spaced(origin['guids_derived_from_a_csv_path']),
+        self.assertIn('%s GUID sur %s valent' % (spaced(origin['guids_derived_from_the_key']),
                                                  spaced(out['entities'])), line_with('valent `MD5'))
         self.assertIn('Les %d autres sont ceux de 2021' % len(origin['guids_kept_from_the_fixture']),
                       line_with('Les %d autres' % len(origin['guids_kept_from_the_fixture'])))
@@ -899,12 +912,12 @@ class Export(Shared, unittest.TestCase):
         header, rows = plan_table(text, '**L\'essai à blanc est le juge.**')
         self.assertEqual(header, ['Aperçu 2sxc', 'Instrument', 'Attendu'])
         self.assertEqual({row[0]: row[2] for row in rows}, {
-            '`AmountOfEntitiesCreated`': spaced(origin['guids_derived_from_a_csv_path']),
+            '`AmountOfEntitiesCreated`': spaced(origin['guids_derived_from_the_key']),
             '`AmountOfEntitiesUpdated`': str(len(origin['guids_kept_from_the_fixture'])),
             '`AmountOfEntitiesDeleted`': '1 010, et seulement avec `ClearEntities = All`',
             '`DocumentElementsCount`': spaced(out['blocks']),
             '`LanguagesInDocumentCount`': str(len(out['languages'])),
-            '`AttributeNamesNotImported`': "`['Order']`"})
+            '`AttributeNamesNotImported`': '`[]`'})
         # The application counts are REPORTED (1 013 entities, 3 GUIDs in common), not measured
         # here: only their arithmetic is checked, never presented as a measurement of production.
         self.assertEqual(1013 - len(origin['guids_kept_from_the_fixture']), 1010)
@@ -1084,7 +1097,14 @@ class Export(Shared, unittest.TestCase):
         self.assertEqual(without, {m.deterministic_guid('Scenario', path) for path in (
             {'0'} | {row['path'].split('.')[0] for row in rows}
             | {row['path'].rsplit('.', 1)[0] for row in rows})})
-        leaf, node = m.deterministic_guid('Scenario', '1.1.1'), m.deterministic_guid('Scenario', '1.1')
+        node = m.deterministic_guid('Scenario', '1.1')
+        # P24-204 (31/12) : la fiche d'une rangée porte le GUID de sa clé (`ScenarioGuid` du CSV),
+        # pas celui de son chemin — seul un nœud sans rangée garde le GUID dérivé du chemin.
+        leaf = next(row['guid'].strip() for row in rows if (row.get('path') or '').strip() == '1.1.1')
+        self.assertEqual(leaf, 'e4d93cfd-9c3c-4beb-89cd-dd20d19c8d45', 'GUID de la rangée 1.1.1 du CSV')
+        self.assertNotIn(m.deterministic_guid('Scenario', '1.1.1'),
+                         m.read_blocks(config['xml'], 'Scenario'),
+                         'un nœud à rangée ne porte plus le GUID de son chemin')
 
         def scenarii(change):
             items = m.read_blocks(config['xml'], 'Scenario')
@@ -1316,16 +1336,18 @@ class Export(Shared, unittest.TestCase):
         # The 14 attributes of the type Fallacy in production, read by web2 on 06/12 (W2-35,
         # quoted in #2581), written by hand. As long as the type stays so, `Pk` is the one element
         # of the file the importer would drop, and the plan expects an empty list after W2-70.
+        # Since P24-204 (31/12) the file also carries `Order`, which the type declares: no
+        # attribute of the type is absent from the file any more.
         served_type = {'Name', 'Description', 'Example', 'Parent', 'Order', 'Original', 'Difficulty', 'Family',
                        'Subfamily', 'SubsubFamily', 'Card', 'Date', 'Author', 'Licence'}
         in_file = set(m.export_report(m.read_export(m.XML))['attributes_in_blocks'])
-        self.assertEqual((in_file - served_type, served_type - in_file), ({'Pk'}, {'Order'}))
+        self.assertEqual((in_file - served_type, served_type - in_file), ({'Pk'}, set()))
         header, rows = plan_table(text, '## 8. Ce qu\'il faut mesurer avant (W2-34), et les refus possibles')
         expected = {row[0]: row[1] for row in rows}
         self.assertEqual((expected['`content_type.export_elements_absent_from_type`'],
                           expected['`content_type.type_attributes_absent_from_export`'],
                           expected['Attribut `Pk` (`content_type.attributes`)']),
-                         ('`[]`', "`['Order']`", 'type `String`'))
+                         ('`[]`', '`[]`', 'type `String`'))
         conditions = text.split('## 10. Conditions à réunir avant tout import')[1].split('\n## ')[0]
         self.assertIn('**Le type `Fallacy` déclare `Pk`** (W2-70', conditions)
 
@@ -1563,11 +1585,12 @@ def check_keys():
 
 def check_origin():
     """Read on the committed export: the derived GUIDs are only found with the byte order
-    of a .NET Guid, so a GUID read the other way explains none of them."""
+    of a .NET Guid, so a GUID read the other way explains none of them. Since P24-204 they
+    are derived from the CSV key (`key|<Pk>`), not from the path."""
     out = m.export_report(m.read_export(m.XML))
     origin = out['guid_origin']
-    assert (len(origin['guids_kept_from_the_fixture']), origin['guids_derived_from_a_csv_path'],
-            origin['guids_of_neither_origin']) == (3, 1405, []), origin
+    assert (len(origin['guids_kept_from_the_fixture']), origin['guids_derived_from_the_key'],
+            origin['guids_taken_from_the_key_as_is'], origin['guids_of_neither_origin']) == (3, 1405, 0, []), origin
 
 
 def guid_read_big_endian():
