@@ -100,10 +100,6 @@ RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 # Mesure du 2026-12-30, sur la branche du census P23-104 (#2607) : 75 test_*.py suivis,
 # 67 joues, 8 exemptes -- le banc du census module -> vue s'ajoute, non joue en CI
 # (le jeton de ce siege n'a pas la portee `workflow`) ; la garde y joue 38 controles.
-# Mesure du 2026-12-31, sur l'arbre fusionne (master `16b4aabd` + W2-118 #2818) : 77 suivis,
-# 68 joues, 9 exemptes -- le banc des visites du site (W2-118) s'ajoute aux 8 exemptions de
-# `16b4aabd` (mesure le meme jour : 76 suivis, 68 joues, 8 exemptes) ; la garde y joue
-# 38 controles.
 # Aucun d'eux ne donne une raison de son absence, ni dans son en-tete ni dans une fiche : ils
 # n'ont pas ete branchees a leur livraison, et les brancher est un autre grain (ai-01,
 # relecture du 28/12). Cette garde n'invente pas la raison ; elle nomme le banc et ce qui se
