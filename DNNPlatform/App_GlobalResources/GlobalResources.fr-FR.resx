@@ -778,7 +778,7 @@ LE LOGICIEL EST FOURNI "EN L'ÉTAT" SANS GARANTIE D'AUCUNE SORTE, EXPRESSE OU IM
 		&lt;li&gt;&lt;a href="#enfants"&gt;Si vous avez moins de 15 ans&lt;/a&gt;&lt;/li&gt;
 	&lt;/ul&gt;
 	&lt;h2 id="editeur" align="left"&gt;Qui s’occupe de ce site&lt;/h2&gt;
-	&lt;p align="left"&gt;Le site est édité par ARGUMENTUM SAS, 5 B RUE MARTEL, 75010 PARIS 10. Cette société décide de l’usage de vos données et répond à vos questions. L’hébergement est assuré par MY INTELLIGENCE AGENCY, à la même adresse. Le détail figure dans les &lt;a href="[Portal:FULLURL]/terms"&gt;mentions légales&lt;/a&gt;.&lt;/p&gt;
+	&lt;p align="left"&gt;Le site est édité par ARGUMENTUM SAS, 5 B RUE MARTEL, 75010 PARIS 10. Cette société décide de l’usage de vos données et répond à vos questions. L’hébergement est assuré par MY INTELLIGENCE AGENCY, à la même adresse. Le détail figure dans les &lt;a href="/terms"&gt;mentions légales&lt;/a&gt;.&lt;/p&gt;
 	&lt;h2 id="ecrire" align="left"&gt;Quand vous nous écrivez&lt;/h2&gt;
 	&lt;p align="left"&gt;Le formulaire de contact nous transmet votre nom, votre adresse électronique, l’objet et le texte de votre message. Nous nous en servons pour vous répondre.&lt;/p&gt;
 	&lt;p align="left"&gt;Votre message nous arrive par courriel. Une copie reste enregistrée sur le site, avec la date et l’adresse IP, c’est-à-dire le numéro de votre connexion à Internet. Cette trace nous aide à repérer les abus.&lt;/p&gt;
@@ -801,7 +801,7 @@ LE LOGICIEL EST FOURNI "EN L'ÉTAT" SANS GARANTIE D'AUCUNE SORTE, EXPRESSE OU IM
 		&lt;li&gt;&lt;b&gt;Ceux dont le site a besoin.&lt;/b&gt; Ils retiennent votre langue, votre type d’appareil, votre réponse au bandeau et, si vous avez un compte, le fait que vous êtes connecté. Ils protègent aussi les formulaires. Celui de Google reCAPTCHA reste 180 jours.&lt;/li&gt;
 		&lt;li&gt;&lt;b&gt;Ceux de Google Analytics, seulement si vous acceptez.&lt;/b&gt; Ils nous disent combien de personnes viennent et quelles pages elles lisent. Ils restent 400 jours au plus.&lt;/li&gt;
 	&lt;/ul&gt;
-	&lt;p align="left"&gt;Votre réponse est gardée 180 jours. L’onglet « Cookies », en bas de la page, vous permet d’en changer quand vous voulez. Si vous refusez, les cookies de Google Analytics sont effacés.&lt;/p&gt;
+	&lt;p align="left"&gt;Votre réponse est gardée 180 jours. Le bouton « Cookies », en bas de la page, vous permet d’en changer quand vous voulez. Si vous refusez, les cookies de Google Analytics sont effacés.&lt;/p&gt;
 	&lt;h2 id="partage" align="left"&gt;Qui d’autre reçoit vos données&lt;/h2&gt;
 	&lt;p align="left"&gt;Seulement les entreprises qui font fonctionner un service que vous utilisez : Brevo pour la lettre d’information, Stripe pour le paiement, le transporteur pour la livraison, Google pour le formulaire et, si vous l’acceptez, pour la mesure d’audience. Nous les transmettons aussi à la justice ou à l’administration quand la loi nous y oblige.&lt;/p&gt;
 	&lt;p align="left"&gt;Google, Stripe et d’autres appartiennent à des groupes américains. Vos données peuvent donc être traitées hors d’Europe.&lt;/p&gt;
@@ -816,7 +816,7 @@ LE LOGICIEL EST FOURNI "EN L'ÉTAT" SANS GARANTIE D'AUCUNE SORTE, EXPRESSE OU IM
 	&lt;h2 id="raisons" align="left"&gt;Pourquoi nous en avons le droit&lt;/h2&gt;
 	&lt;p align="left"&gt;La loi demande une raison pour chaque usage. Pour la lettre d’information et la mesure d’audience, c’est votre accord, et vous pouvez le retirer quand vous voulez. Pour votre compte et vos commandes, c’est le service que vous nous demandez. Pour vos messages, les journaux et la sécurité, c’est notre intérêt légitime à vous répondre et à protéger le site.&lt;/p&gt;
 	&lt;h2 id="droits" align="left"&gt;Vos droits&lt;/h2&gt;
-	&lt;p align="left"&gt;Vous pouvez nous demander de voir ce que nous avons sur vous, de le corriger, de l’effacer, de vous en donner une copie ou de cesser de l’utiliser. Écrivez-nous avec le &lt;a href="[Portal:FULLURL]/"&gt;formulaire de contact&lt;/a&gt;, au bas de la page d’accueil, ou par courrier à ARGUMENTUM SAS. Il n’est pas nécessaire d’avoir un compte. La loi nous donne un mois pour vous répondre.&lt;/p&gt;
+	&lt;p align="left"&gt;Vous pouvez nous demander de voir ce que nous avons sur vous, de le corriger, de l’effacer, de vous en donner une copie ou de cesser de l’utiliser. Écrivez-nous avec le &lt;a href="/"&gt;formulaire de contact&lt;/a&gt;, au bas de la page d’accueil, ou par courrier à ARGUMENTUM SAS. Il n’est pas nécessaire d’avoir un compte. La loi nous donne un mois pour vous répondre.&lt;/p&gt;
 	&lt;p align="left"&gt;Si notre réponse ne vous convient pas, vous pouvez adresser une plainte à la &lt;a href="https://www.cnil.fr/fr/plaintes"&gt;CNIL&lt;/a&gt;, l’autorité française de protection des données.&lt;/p&gt;
 	&lt;h2 id="enfants" align="left"&gt;Si vous avez moins de 15 ans&lt;/h2&gt;
 	&lt;p align="left"&gt;Vous pouvez lire tout le site. Avant de créer un compte, de vous abonner ou de nous écrire, demandez l’accord d’un parent. Si un enfant nous a transmis des informations sans cet accord, écrivez-nous et nous les effacerons.&lt;/p&gt;

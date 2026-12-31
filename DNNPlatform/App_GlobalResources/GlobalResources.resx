@@ -240,7 +240,7 @@
 		&lt;li&gt;&lt;a href="#enfants"&gt;If you are under 15&lt;/a&gt;&lt;/li&gt;
 	&lt;/ul&gt;
 	&lt;h2 id="editeur" align="left"&gt;Who runs this site&lt;/h2&gt;
-	&lt;p align="left"&gt;The site is published by ARGUMENTUM SAS, 5 B RUE MARTEL, 75010 PARIS 10. This company decides how your data is used and answers your questions. The site is hosted by MY INTELLIGENCE AGENCY, at the same address. The details are in the &lt;a href="[Portal:FULLURL]/terms"&gt;legal notice&lt;/a&gt;.&lt;/p&gt;
+	&lt;p align="left"&gt;The site is published by ARGUMENTUM SAS, 5 B RUE MARTEL, 75010 PARIS 10. This company decides how your data is used and answers your questions. The site is hosted by MY INTELLIGENCE AGENCY, at the same address. The details are in the &lt;a href="/en/terms"&gt;legal notice&lt;/a&gt;.&lt;/p&gt;
 	&lt;h2 id="ecrire" align="left"&gt;When you write to us&lt;/h2&gt;
 	&lt;p align="left"&gt;The contact form sends us your name, your email address, and the subject and text of your message. We use them to reply to you.&lt;/p&gt;
 	&lt;p align="left"&gt;Your message reaches us by email. A copy stays on record on the site, with the date and the IP address, that is, the number of your Internet connection. This record helps us spot abuse.&lt;/p&gt;
@@ -263,7 +263,7 @@
 		&lt;li&gt;&lt;b&gt;Those the site needs.&lt;/b&gt; They remember your language, your type of device, your answer to the banner and, if you have an account, the fact that you are signed in. They also protect the forms. The Google reCAPTCHA one stays for 180 days.&lt;/li&gt;
 		&lt;li&gt;&lt;b&gt;Those of Google Analytics, only if you accept.&lt;/b&gt; They tell us how many people come and which pages they read. They stay for 400 days at most.&lt;/li&gt;
 	&lt;/ul&gt;
-	&lt;p align="left"&gt;Your answer is kept for 180 days. The “Cookies” tab, at the bottom of the page, lets you change it whenever you like. If you decline, the Google Analytics cookies are erased.&lt;/p&gt;
+	&lt;p align="left"&gt;Your answer is kept for 180 days. The “Cookies” button, at the bottom of the page, lets you change it whenever you like. If you decline, the Google Analytics cookies are erased.&lt;/p&gt;
 	&lt;h2 id="partage" align="left"&gt;Who else receives your data&lt;/h2&gt;
 	&lt;p align="left"&gt;Only the companies that run a service you use: Brevo for the newsletter, Stripe for payment, the carrier for delivery, Google for the form and, if you agree to it, for counting visits. We also pass your data on to the courts or the authorities when the law requires us to.&lt;/p&gt;
 	&lt;p align="left"&gt;Google, Stripe and others belong to American groups. Your data may therefore be processed outside Europe.&lt;/p&gt;
@@ -278,7 +278,7 @@
 	&lt;h2 id="raisons" align="left"&gt;Why we are allowed to&lt;/h2&gt;
 	&lt;p align="left"&gt;The law asks for a reason for every use. For the newsletter and for counting visits, it is your consent, and you can withdraw it whenever you like. For your account and your orders, it is the service you ask us for. For your messages, the logs and security, it is our legitimate interest in replying to you and protecting the site.&lt;/p&gt;
 	&lt;h2 id="droits" align="left"&gt;Your rights&lt;/h2&gt;
-	&lt;p align="left"&gt;You can ask us to let you see what we hold about you, to correct it, to erase it, to give you a copy of it or to stop using it. Write to us with the &lt;a href="[Portal:FULLURL]/"&gt;contact form&lt;/a&gt;, at the bottom of the home page, or by post to ARGUMENTUM SAS. You do not need an account. The law gives us one month to reply to you.&lt;/p&gt;
+	&lt;p align="left"&gt;You can ask us to let you see what we hold about you, to correct it, to erase it, to give you a copy of it or to stop using it. Write to us with the &lt;a href="/en/"&gt;contact form&lt;/a&gt;, at the bottom of the home page, or by post to ARGUMENTUM SAS. You do not need an account. The law gives us one month to reply to you.&lt;/p&gt;
 	&lt;p align="left"&gt;If our reply does not satisfy you, you can lodge a complaint with the &lt;a href="https://www.cnil.fr/fr/plaintes"&gt;CNIL&lt;/a&gt;, the French data protection authority.&lt;/p&gt;
 	&lt;h2 id="enfants" align="left"&gt;If you are under 15&lt;/h2&gt;
 	&lt;p align="left"&gt;You can read the whole site. Before you create an account, subscribe or write to us, ask a parent for permission. If a child has sent us information without that permission, write to us and we will erase it.&lt;/p&gt;

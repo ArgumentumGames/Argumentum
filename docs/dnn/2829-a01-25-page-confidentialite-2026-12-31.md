@@ -24,6 +24,10 @@ dans les huit langues, avec la date du haut de la page.
 | inscription possible avec Facebook, Google ou Microsoft | page d'inscription ; aucune inscription essayée | lu, pas éprouvé |
 | Brevo peut dire si une lettre a été ouverte | fonctionnement habituel de Brevo ; réglage du compte non ouvert | supposé |
 | le numéro de carte n'est pas enregistré chez nous | paiement confié à Stripe ; la base n'a pas été fouillée | supposé |
+
+Trois modules sont dans l'arbre du site **sans être posés sur une page** ; en poser un oblige à reprendre
+le texte : l'inscription aux stages (`EventsAndCourses6` : nom, adresse, téléphone, courriel),
+l'abonnement Mailchimp (`MobiusForms5`, un service que la page ne nomme pas), les commentaires (`disqus3`).
 | l'éditeur, l'hébergeur et leur adresse | mentions légales du site, inchangées | recopié |
 | factures gardées dix ans, réponse sous un mois, plainte à la CNIL, accord d'un parent avant 15 ans | la loi | à relire par une personne compétente |
 
@@ -35,9 +39,15 @@ délai que rien n'applique. Le jour où un effacement automatique existera, la p
 
 ## Les liens
 
-Les liens vers les mentions légales et vers l'accueil s'écrivent `[Portal:FULLURL]/terms` et
-`[Portal:FULLURL]/`. Un lien relatif casserait à l'adresse longue de la page
-(`…/ctl/Privacy/PortalId/1`), et `/terms` tout court ramènerait un lecteur arabe à la page française.
+Les liens vers les mentions légales et vers le formulaire (page d'accueil) partent de la racine du
+site et portent la langue : `/ar/terms` et `/ar/` dans le fichier arabe, `/en/…` dans le fichier
+neutre, `/terms` et `/` en français, qui n'a pas de forme préfixée (`/fr/terms` répond 404). Relevé
+sur le site le 31/12 par po-2024 : une adresse sans préfixe est servie en français, même juste après
+une page arabe. Le jeton `[Portal:FULLURL]`, essayé d'abord, rend le domaine **sans langue** : il
+ramenait sept langues sur huit au français. Un lien sans barre initiale casserait à l'adresse longue
+de la page (`…/ctl/Privacy/PortalId/1`).
+
+Les gardes `DnnLegal*GuardTests` déduisent ces liens du français : un préfixe oublié ou faux est rouge.
 
 ## Poser
 
@@ -57,7 +67,9 @@ refuse d'écrire : c'est attendu.
 
 ## Ce qui n'est pas vérifié
 
-- Les liens `[Portal:FULLURL]` sur un vrai serveur : leur forme est déduite des adresses par langue.
+- Les liens cliqués depuis la nouvelle page, sur un vrai serveur. Les adresses, elles, répondent :
+  `/<langue>/terms` et `/<langue>/` sont servies dans leur langue pour les sept autres langues, et les
+  huit accueils portent le formulaire (relevé du 31/12).
 - Les traductions n'ont été relues par aucun lecteur natif.
 - La valeur juridique du texte : c'est une description honnête du site, pas un avis de juriste.
 

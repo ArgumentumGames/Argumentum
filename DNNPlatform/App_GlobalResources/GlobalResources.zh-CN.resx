@@ -240,7 +240,7 @@
 		&lt;li&gt;&lt;a href="#enfants"&gt;如果您未满 15 岁&lt;/a&gt;&lt;/li&gt;
 	&lt;/ul&gt;
 	&lt;h2 id="editeur" align="left"&gt;谁在管理本网站&lt;/h2&gt;
-	&lt;p align="left"&gt;本网站由 ARGUMENTUM SAS 出版，地址：5 B RUE MARTEL, 75010 PARIS 10。该公司决定如何使用您的数据，并回答您的问题。网站由 MY INTELLIGENCE AGENCY 托管，地址相同。详情见&lt;a href="[Portal:FULLURL]/terms"&gt;法律声明&lt;/a&gt;。&lt;/p&gt;
+	&lt;p align="left"&gt;本网站由 ARGUMENTUM SAS 出版，地址：5 B RUE MARTEL, 75010 PARIS 10。该公司决定如何使用您的数据，并回答您的问题。网站由 MY INTELLIGENCE AGENCY 托管，地址相同。详情见&lt;a href="/zh/terms"&gt;法律声明&lt;/a&gt;。&lt;/p&gt;
 	&lt;h2 id="ecrire" align="left"&gt;当您给我们写信时&lt;/h2&gt;
 	&lt;p align="left"&gt;联系表单会把您的姓名、电子邮件地址、主题和留言内容发送给我们。我们用这些信息来回复您。&lt;/p&gt;
 	&lt;p align="left"&gt;您的留言会通过电子邮件送达我们。网站上会保留一份副本，并附有日期和 IP 地址，也就是您上网连接的编号。这份记录有助于我们发现滥用行为。&lt;/p&gt;
@@ -263,7 +263,7 @@
 		&lt;li&gt;&lt;b&gt;网站必需的 Cookie。&lt;/b&gt;它们会记住您的语言、设备类型、您对提示栏的回答，以及（如果您有账户）您已登录这一状态。它们还用来保护表单。Google reCAPTCHA 的 Cookie 保留 180 天。&lt;/li&gt;
 		&lt;li&gt;&lt;b&gt;Google Analytics 的 Cookie，仅在您同意时使用。&lt;/b&gt;它们告诉我们有多少人来访，以及他们阅读了哪些页面。它们最多保留 400 天。&lt;/li&gt;
 	&lt;/ul&gt;
-	&lt;p align="left"&gt;您的回答会保留 180 天。您可以随时通过页面底部的“Cookie”标签更改回答。如果您拒绝，Google Analytics 的 Cookie 会被删除。&lt;/p&gt;
+	&lt;p align="left"&gt;您的回答会保留 180 天。您可以随时通过页面底部的“Cookie”按钮更改回答。如果您拒绝，Google Analytics 的 Cookie 会被删除。&lt;/p&gt;
 	&lt;h2 id="partage" align="left"&gt;还有谁会收到您的数据&lt;/h2&gt;
 	&lt;p align="left"&gt;只有为您所使用的服务提供支持的公司：Brevo 负责新闻简报，Stripe 负责付款，承运商负责送货，Google 负责表单，并在您同意时负责访问统计。当法律要求时，我们也会将数据提供给司法机关或行政机关。&lt;/p&gt;
 	&lt;p align="left"&gt;Google、Stripe 等公司属于美国集团。因此，您的数据可能会在欧洲以外的地方处理。&lt;/p&gt;
@@ -278,7 +278,7 @@
 	&lt;h2 id="raisons" align="left"&gt;我们为什么有权这样做&lt;/h2&gt;
 	&lt;p align="left"&gt;法律要求每一项使用都要有理由。对于新闻简报和访问统计，理由是您的同意，您可以随时撤回。对于您的账户和订单，理由是您要求我们提供的服务。对于您的留言、日志和安全，理由是我们在回复您和保护网站方面的正当利益。&lt;/p&gt;
 	&lt;h2 id="droits" align="left"&gt;您的权利&lt;/h2&gt;
-	&lt;p align="left"&gt;您可以要求我们让您查看我们掌握的有关您的信息、更正、删除、向您提供副本或停止使用。请通过首页底部的&lt;a href="[Portal:FULLURL]/"&gt;联系表单&lt;/a&gt;给我们写信，或邮寄信件至 ARGUMENTUM SAS。您无需拥有账户。法律规定我们须在一个月内答复您。&lt;/p&gt;
+	&lt;p align="left"&gt;您可以要求我们让您查看我们掌握的有关您的信息、更正、删除、向您提供副本或停止使用。请通过首页底部的&lt;a href="/zh/"&gt;联系表单&lt;/a&gt;给我们写信，或邮寄信件至 ARGUMENTUM SAS。您无需拥有账户。法律规定我们须在一个月内答复您。&lt;/p&gt;
 	&lt;p align="left"&gt;如果您对我们的答复不满意，可以向法国数据保护机构 &lt;a href="https://www.cnil.fr/fr/plaintes"&gt;CNIL&lt;/a&gt; 投诉。&lt;/p&gt;
 	&lt;h2 id="enfants" align="left"&gt;如果您未满 15 岁&lt;/h2&gt;
 	&lt;p align="left"&gt;您可以阅读整个网站。在创建账户、订阅或给我们写信之前，请先征得父母同意。如果有儿童未经同意就向我们提供了信息，请写信告诉我们，我们会将其删除。&lt;/p&gt;
