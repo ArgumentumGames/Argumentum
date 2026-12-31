@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -431,22 +432,56 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		/// and the wait that preceded it.
 		/// </summary>
 		[Fact]
-		public void FlakyServer_RecordsAConnectionThatExpiresBeforeAnyRequest()
+		public void FlakyServer_RecordsAConnectionThatExpiresBeforeAnyRequest() => CheckExpiryAfterDelayedAccept(false);
+
+		[Fact]
+		public void FlakyServer_RecordsExpiryWhenAcceptIsDelayedPastTheOldFixedWait() => CheckExpiryAfterDelayedAccept(true);
+
+		[Fact]
+		public async Task FlakyServer_RecordsExpiryWithOccupiedThreadPool()
 		{
-			var server = new FlakyServer { ReceiveTimeout = TimeSpan.FromSeconds(1) };
+			using var release = new ManualResetEventSlim(false);
+			using var started = new CountdownEvent(4);
+			var workers = Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+			{
+				started.Signal();
+				release.Wait(TimeSpan.FromSeconds(20));
+			})).ToArray();
 			try
 			{
-				var idle = OpenRawConnection(server.Port);
-				Thread.Sleep(TimeSpan.FromSeconds(3));
+				started.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("the four pool workers must actually be occupied");
+				CheckExpiryAfterDelayedAccept(true);
+			}
+			finally
+			{
+				release.Set();
+				await Task.WhenAll(workers).WaitAsync(TimeSpan.FromSeconds(10));
+			}
+		}
+
+		private static void CheckExpiryAfterDelayedAccept(bool delayAccept)
+		{
+			var server = new FlakyServer(holdAccepts: delayAccept) { ReceiveTimeout = TimeSpan.FromSeconds(1) };
+			try
+			{
+				using var idle = OpenRawConnection(server.Port);
+				if (delayAccept)
+				{
+					var release = new Thread(() => { Thread.Sleep(TimeSpan.FromSeconds(4)); server.AcceptGate.Set(); }) { IsBackground = true };
+					release.Start();
+				}
+				WaitUntil(() => server.ExpiredConnectionCount >= 1 && server.Expiries.Count >= 1, TimeSpan.FromSeconds(10)).Should().BeTrue(
+					$"the expiry and its record must both be available before inspection ({server.Describe()})");
 
 				server.ExpiredConnectionCount.Should().Be(1,
 					$"a connection accepted and never written on is closed by the bench, and the record says so ({server.Describe()})");
 				server.Expiries.Should().HaveCount(1, "one connection expired, one record");
 				var expiry = server.Expiries[0];
 				expiry.ConnectionNumber.Should().Be(1, "the first connection accepted is the one that expired");
-				expiry.WaitedFor.Should().BeGreaterThanOrEqualTo(TimeSpan.FromSeconds(1),
-					"the bench waited its whole patience before giving the connection up");
-				idle.Dispose();
+				// The socket timeout and the UTC timestamps are not an exact monotonic stopwatch:
+				// on Windows a 1 s timeout was observed at 994 ms. Keep a 100 ms tolerance.
+				expiry.WaitedFor.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(900),
+					"the bench must not expire the connection substantially before its 1 s timeout");
 			}
 			finally
 			{

@@ -53,7 +53,7 @@ FEU = "#issuecomment-1"
 
 
 def run_tool(mode, *extra):
-    cmd = [sys.executable, "-I", TOOL, mode] + list(extra)
+    cmd = [sys.executable, "-I", "-X", "utf8", TOOL, mode] + list(extra)
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
@@ -614,7 +614,7 @@ def jouer_mutant(name, old, new):
             return name, n, None, [], None
         with open(tool, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(remplaces)
-        r = subprocess.run([sys.executable, "-I", test], capture_output=True, text=True,
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", test], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", cwd=tmp,
                            env=dict(os.environ, **{ENFANT: "1"}))
         return name, n, r.returncode, lignes_rouges(r), temoin(r)
@@ -672,7 +672,7 @@ class Batterie(unittest.TestCase):
         shutil.copy(os.path.join(os.path.dirname(TOOL), LECTEUR), os.path.join(tmp, LECTEUR))
         test = os.path.join(tmp, os.path.basename(SELF))
         shutil.copy(SELF, test)
-        r = subprocess.run([sys.executable, "-I", test, "--mutants", MUTANTS[0][0]],
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", test, "--mutants", MUTANTS[0][0]],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=tmp,
                            env=dict(os.environ, **{ENFANT: "1"}))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -682,7 +682,7 @@ class Batterie(unittest.TestCase):
     def test_le_contrat_rend_les_comptes_de_la_suite(self):
         """La CI lit les comptes ici (`--contrat`) au lieu de les écrire une deuxième fois dans
         le workflow : la commande rend ce que la suite compte, par le vrai chemin."""
-        r = subprocess.run([sys.executable, "-I", SELF, "--contrat"], capture_output=True, text=True,
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", SELF, "--contrat"], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", cwd=os.path.dirname(SELF) or None)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         d = json.loads(r.stdout)

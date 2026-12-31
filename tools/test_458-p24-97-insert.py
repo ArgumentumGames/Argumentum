@@ -698,10 +698,10 @@ class Ancres(unittest.TestCase):
             path = os.path.join(root, "README.md")
             with io.open(path, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(broken)
-            out = subprocess.run([sys.executable, "-I", os.path.join(HERE, "458-p24-97-insert.py"),
+            out = subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(HERE, "458-p24-97-insert.py"),
                                   "index-row", path, "--file", name, "--date", "2026-12-07",
                                   "--status", "current", "--what", "temoin"],
-                                 capture_output=True, text=True)
+                                 capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
             with io.open(path, encoding="utf-8") as handle:
                 self.assertEqual(handle.read(), broken)
@@ -714,18 +714,18 @@ class Ancres(unittest.TestCase):
             path = os.path.join(root, "README.md")
             with io.open(path, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(seeded_readme())
-            tool = [sys.executable, "-I", os.path.join(HERE, "458-p24-97-insert.py")]
-            out = subprocess.run(tool + ["index-anchors", path], capture_output=True, text=True)
+            tool = [sys.executable, "-I", "-X", "utf8", os.path.join(HERE, "458-p24-97-insert.py")]
+            out = subprocess.run(tool + ["index-anchors", path], capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             self.assertIn("64 ancres de seau posees", out.stdout)
             self.assertIn("6 rangees conservees", out.stdout)
             self.assertNotIn("pas ete reconnu", out.stdout)
             with io.open(path, encoding="utf-8") as handle:
                 self.assertEqual(handle.read(), ins.anchor_index(seeded_readme()))
-            out = subprocess.run(tool + ["check", path], capture_output=True, text=True)
+            out = subprocess.run(tool + ["check", path], capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             # une seconde migration est refusee, et n'ecrit rien
-            out = subprocess.run(tool + ["index-anchors", path], capture_output=True, text=True)
+            out = subprocess.run(tool + ["index-anchors", path], capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
             self.assertIn("deja ses ancres", out.stdout)
             with io.open(path, encoding="utf-8") as handle:

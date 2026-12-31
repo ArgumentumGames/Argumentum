@@ -97,6 +97,13 @@ RE_TEMOIN = re.compile(r"-ge\s+([0-9]+)")
 # 67 joues, 7 exemptes -- deux bancs `test_*.py` de plus depuis `128fa0a0` : celui des guillemets
 # (#2778) est joue par un workflow, celui des types de W2-70 (#2767) reste exempt ; la garde y
 # joue 38 controles (trois de plus : le plancher et le plafond de sauts de chaque bloc).
+# Mesure du 2026-12-30, sur la branche du census P23-104 (#2607) : 75 test_*.py suivis,
+# 67 joues, 8 exemptes -- le banc du census module -> vue s'ajoute, non joue en CI
+# (le jeton de ce siege n'a pas la portee `workflow`) ; la garde y joue 38 controles.
+# Mesure du 2026-12-31, sur l'arbre fusionne (master `16b4aabd` + W2-115 #2820) : 77 suivis,
+# 68 joues, 9 exemptes -- le banc des vues servies de P23-104 (W2-115) s'ajoute aux 8 exemptions
+# de `16b4aabd` (mesure le meme jour : 76 suivis, 68 joues, 8 exemptes) ; la garde y joue
+# 38 controles.
 # Aucun d'eux ne donne une raison de son absence, ni dans son en-tete ni dans une fiche : ils
 # n'ont pas ete branchees a leur livraison, et les brancher est un autre grain (ai-01,
 # relecture du 28/12). Cette garde n'invente pas la raison ; elle nomme le banc et ce qui se
@@ -111,12 +118,6 @@ EXEMPTIONS = {
         "banc unittest : il n'ecrit ni `Ran N tests` ni verdict, son verdict est son code de sortie",
     "tools/test_2173-http-https-probe.py":
         "contrat hors ligne (unittest) de la sonde HTTP de #2173 (P24-82)",
-    "tools/test_2642-w299-sendmail-service.py":
-        "contrat hors ligne (unittest) du service de journal de SendMail.cs (W2-99, #2642)",
-    "tools/test_986-virtues-cadrage-recount.py":
-        "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
-    "tools/test_validate_taxonomy_annotations.py":
-        "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
     "tools/test_2607-p23-104-vues-servees.py":
         "banc (unittest, std-lib) de l'outil des vues servies de P23-104 (W2-115, #2607) : "
         "Windows seulement -- attributs Win32 et jonctions NTFS, qu'un runner Linux ne peut "
@@ -124,6 +125,26 @@ EXEMPTIONS = {
         "sans droit de creer un lien symbolique, avec leur raison ; le brancher au workflow "
         "des bancs Windows est le grain de la lane de coordination (web2 ne pousse pas "
         "`.github/workflows/**`)",
+    "tools/test_2642-w299-sendmail-service.py":
+        "contrat hors ligne (unittest) du service de journal de SendMail.cs (W2-99, #2642)",
+    "tools/test_1460-lancements-enfants-utf8.py":
+        "contrat (unittest, std-lib + git, trois enfants) des lancements de l'interprete : chacun dit "
+        "`-X utf8`, et la lecture dit son encodage (#1460, P24-202) ; non joue en CI a ce jour, le "
+        "cablage est le geste d'ai-01 -- commande : python -I -X utf8 "
+        "tools/test_1460-lancements-enfants-utf8.py",
+    "tools/test_986-virtues-cadrage-recount.py":
+        "contrat (unittest, std-lib + git) de tools/986-virtues-cadrage-recount.py",
+    "tools/test_validate_taxonomy_annotations.py":
+        "contrat (unittest, std-lib) de validate_taxonomy_annotations.py (#518)",
+    "tools/test_2607-p23-104-census-module-vue.py":
+        "banc du census module -> vue du site 2sxc servi (P23-104, #2607) : std-lib seule, "
+        "hors ligne, aucune base, aucun reseau, aucune ecriture ; il lit le releve commite "
+        "(docs/dnn/releve-2607-census-module-vue-2026-12-30/) et joue 17 controles de "
+        "l'outil tools/2607-p23-104-census-module-vue.py, plus une campagne de 20 mutants "
+        "jouee sur une COPIE EN MEMOIRE de l'outil (le fichier du depot n'est jamais "
+        "ecrit). Non joue en CI a ce jour : le cablage est un autre grain -- le jeton de ce "
+        "siege n'a pas la portee `workflow` (Q-WORKFLOW-SCOPE, 24/12) ; la commande du job "
+        "est dans la fiche docs/dnn/2607-p23-104-census-module-vue-2026-12-30.md",
 }
 
 # Les scripts appeles par un workflow -- dans un item `run:` -- dont le nom n'est pas

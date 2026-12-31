@@ -899,7 +899,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "Banc W2-100 : les articles sur telephone (#2472, W2-100)"
         # Banc hors ligne de W2-100 (#2472), std-lib seule : lit les DEUX fichiers corriges du checkout (le gabarit d'articles et la feuille du theme) et verifie que le gabarit qui les rend ne bouge pas sous eux. Aucun site, aucun reseau.
-        # 5 cas joues, chacun avec son controle inverse (une mutation qui doit le faire echouer) : une garde qui ne sait pas echouer ne prouve rien.
+        # 6 cas joues, chacun avec son controle inverse (une mutation qui doit le faire echouer) : une garde qui ne sait pas echouer ne prouve rien.
         # Le bilan est lu : le verdict par `grep -E '^OK( \(skipped=[0-9]+\))?$'`, jamais par la derniere ligne (un banc qui ecrit apres son verdict la decointerait) ; le nombre de cas est un PLANCHER, pour qu'un banc vide de ses cas rougisse.
         # Source : tools/test_2472-w2-100-mobile-articles.py, depositaire du grain web2 ; fiche docs/site/2472-p24-179-jobs-ci-w2-2026-12-28.md.
         run: |
@@ -911,8 +911,8 @@ jobs:
           grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log > /dev/null || { echo "VERDICT ABSENT"; exit 1; }
           sautes=$(grep -Eo 'skipped=[0-9]+' banc.log | head -n 1 | cut -d= -f2) || true
           sautes=${sautes:-0}
-          echo "joues $((cas - sautes)) (plancher 5) | sautes $sautes (plafond 0)"
-          test $((cas - sautes)) -ge 5
+          echo "joues $((cas - sautes)) (plancher 6) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 6
           test "$sautes" -le 0
 
 # --- slots 24-27 ---

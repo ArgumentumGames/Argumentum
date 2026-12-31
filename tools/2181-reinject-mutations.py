@@ -686,7 +686,7 @@ def build(work: pathlib.Path, tag: str, replacements) -> pathlib.Path:
 
 
 def run(d: pathlib.Path):
-    p = subprocess.run([sys.executable, "-I", str(d / TRIO[2])],
+    p = subprocess.run([sys.executable, "-I", "-X", "utf8", str(d / TRIO[2])],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     out = p.stdout + p.stderr
     m = re.search(r"Ran (\d+) tests", out)

@@ -41,10 +41,10 @@ REAL_THEME = (REPO_ROOT / 'DNNPlatform' / 'Portals' / '_default' / 'Skins' / '2s
 
 
 def run_guard(script, *args, cwd=None):
-    proc = subprocess.run([sys.executable, '-I', str(script)] + list(args),
+    proc = subprocess.run([sys.executable, '-I', '-X', 'utf8', str(script)] + list(args),
                           cwd=str(cwd) if cwd else None,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          universal_newlines=True)
+                          universal_newlines=True, encoding="utf-8")
     return proc.returncode, proc.stdout, proc.stderr
 
 
@@ -72,10 +72,10 @@ runpy.run_path(guard, run_name='__main__')
 
 def run_guard_injected(script, refused_dir, *args):
     """Run the guard with the listing of refused_dir raising PermissionError."""
-    proc = subprocess.run([sys.executable, '-I', '-c', INJECTOR, str(refused_dir), str(script)]
+    proc = subprocess.run([sys.executable, '-I', '-X', 'utf8', '-c', INJECTOR, str(refused_dir), str(script)]
                           + list(args),
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          universal_newlines=True)
+                          universal_newlines=True, encoding="utf-8")
     return proc.returncode, proc.stdout, proc.stderr
 
 

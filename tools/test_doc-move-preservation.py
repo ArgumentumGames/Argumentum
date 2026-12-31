@@ -110,7 +110,7 @@ class Repo:
         self.write("docs/traps.md", traps)
 
     def run(self, *extra, into=("GUIDE.md", "docs"), sources=("GUIDE.md",), cwd=None):
-        cmd = [sys.executable, TOOL, "--repo", self.root, "--base", self.base]
+        cmd = [sys.executable, "-X", "utf8", TOOL, "--repo", self.root, "--base", self.base]
         for source in sources:
             cmd += ["--source", source]
         for spec in into:
@@ -191,7 +191,7 @@ class DocMovePreservationContract(unittest.TestCase):
 
     def test_09_missing_source_is_blind(self):
         self.repo.move()
-        done = subprocess.run([sys.executable, TOOL, "--repo", self.repo.root, "--base",
+        done = subprocess.run([sys.executable, "-X", "utf8", TOOL, "--repo", self.repo.root, "--base",
                                self.repo.base, "--source", "ABSENT.md", "--into", "docs"],
                               capture_output=True)
         self.assertEqual(done.returncode, 2)
@@ -199,7 +199,7 @@ class DocMovePreservationContract(unittest.TestCase):
 
     def test_10_unknown_base_ref_is_blind(self):
         self.repo.move()
-        done = subprocess.run([sys.executable, TOOL, "--repo", self.repo.root, "--base",
+        done = subprocess.run([sys.executable, "-X", "utf8", TOOL, "--repo", self.repo.root, "--base",
                                "refs/heads/does-not-exist", "--source", "GUIDE.md",
                                "--into", "docs"], capture_output=True)
         self.assertEqual(done.returncode, 2)

@@ -72,8 +72,8 @@ namespace Argumentum.AssetConverter.Tests.Utility
             var output = CaptureConsole(() =>
             {
                 ConsoleCaptureWitness.CaptureStarted.Set();
-                // On an isolated collection the other test cannot run until this one finishes.
-                ConsoleCaptureWitness.Written.Wait(TimeSpan.FromSeconds(5));
+                // The other collection may run before or after this one, but never concurrently.
+                ConsoleCaptureWitness.Written.Wait(TimeSpan.FromSeconds(1));
                 AnsiConsole.WriteLine("capture-own-output");
             });
             output.Should().Contain("capture-own-output");
@@ -151,7 +151,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
         [Fact]
         public void Write_WhenCaptureIsActive()
         {
-            if (ConsoleCaptureWitness.CaptureStarted.Wait(TimeSpan.FromSeconds(5)))
+            if (ConsoleCaptureWitness.CaptureStarted.Wait(TimeSpan.FromSeconds(1)))
             {
                 AnsiConsole.WriteLine(ConsoleCaptureWitness.Marker);
                 ConsoleCaptureWitness.Written.Set();

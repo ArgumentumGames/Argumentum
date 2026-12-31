@@ -330,6 +330,7 @@ def echec_apres(n, exc):
         etat["n"] += 1
         if etat["n"] > n:
             raise exc
+        k.setdefault("encoding", "utf-8")   # comme `_ouvrir` de l'outil : le journal est ecrit en UTF-8
         return open(chemin, mode, **k)
     return ouvrir
 

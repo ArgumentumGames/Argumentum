@@ -360,7 +360,7 @@ def trial(text):
     try:
         (folder / TOOL_NAME).write_bytes(text.encode("utf-8"))
         shutil.copyfile(TEST, folder / "test.py")
-        done = subprocess.run([sys.executable, "-I", str(folder / "test.py")],
+        done = subprocess.run([sys.executable, "-I", "-X", "utf8", str(folder / "test.py")],
                               capture_output=True, cwd=str(folder))
         out = (done.stdout + done.stderr).decode("utf-8", "replace").replace("\r\n", "\n")
         red = sorted(set("%s:%s" % (state, name) for state, name in re.findall(r"^(FAIL|ERROR): (\S+?) \(", out, re.M)))
