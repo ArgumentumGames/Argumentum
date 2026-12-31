@@ -459,6 +459,18 @@ namespace Argumentum.AssetConverter.Tests.Utility
 			}
 		}
 
+		private static void AssertExpiryUpperBound(TimeSpan waited) =>
+			waited.Should().BeLessThan(TimeSpan.FromSeconds(3),
+				"the receive timeout is measured from acceptance, not the earlier connection attempt");
+
+		[Fact]
+		public void ExpiryUpperBoundRejectsAnExcessiveWait()
+		{
+			Action act = () => AssertExpiryUpperBound(TimeSpan.FromSeconds(4));
+			act.Should().Throw<Exception>();
+			AssertExpiryUpperBound(TimeSpan.FromSeconds(1));
+		}
+
 		private static void CheckExpiryAfterDelayedAccept(bool delayAccept)
 		{
 			var server = new FlakyServer(holdAccepts: delayAccept) { ReceiveTimeout = TimeSpan.FromSeconds(1) };
@@ -483,8 +495,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				expiry.WaitedFor.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(900),
 					"the bench must not expire the connection substantially before its 1 s timeout");
 				if (delayAccept)
-					expiry.WaitedFor.Should().BeLessThan(TimeSpan.FromSeconds(3),
-						"the receive timeout is measured from acceptance, not the earlier connection attempt");
+					AssertExpiryUpperBound(expiry.WaitedFor);
 			}
 			finally
 			{
