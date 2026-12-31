@@ -15,8 +15,9 @@ rest of its export: the import plan's gate reads `export_elements_absent_from_ty
 (its table, l. 182 : "un element du fichier sera perdu sans message"), and its point 8
 (l. 231) says "meme regle pour `Virtue` et `Scenario` avant leur propre import".
 Measured on the schema document and on the committed exports (tools/136-p23-60-counts.py
-reads them): the Fallacy export carries 14 elements and the type declares the 13 others,
-so its key alone is missing; the Scenario export (since #2771, P24-191, merged
+reads them): the Fallacy export carries 15 elements (since P24-204, 2026-12-31, it writes
+`Order` too) and the type declares the 14 others, so its key alone is missing; the
+Scenario export (since #2771, P24-191, merged
 2026-12-29) carries 9 and the type of 2021 declares 7 of them (its nine fields: Title,
 Category, Subcategory, Original, Smooth talker, Drawer, Context, Issue, Suggestion);
 Virtue does not exist. The gesture is 9 rows in ONE transaction -- 1
@@ -2069,10 +2070,10 @@ def selftest():
             and set(exps["scenarii"]["elements"]) & {n for n, _t, _x in CHAMPS_SCENARIO}
             == {"Category", "Context", "Drawer", "Issue", "Subcategory", "Suggestion", "Title"}
             and set(exps["scenarii"]["elements"]) - {n for n, _t, _x in CHAMPS_SCENARIO} == {"ScenarioGuid", "SmoothTalker"})
-    b.check("plan : l export des fallacies porte quatorze elements dont le type de 2021 en declare treize (il porte "
-            "Order a la place de la cle) ; la cle seule manque (mesure hors ligne)",
-            set(exps["fallacies"]["elements"]) == ({n for n, _t, _x in CHAMPS_FALLACY} - {"Order"}) | {"Pk"}
-            and len(exps["fallacies"]["elements"]) == 14
+    b.check("plan : l export des fallacies porte quinze elements dont le type de 2021 en declare quatorze "
+            "(P24-204, 31/12 : l export porte aussi Order) ; la cle seule manque (mesure hors ligne)",
+            set(exps["fallacies"]["elements"]) == {n for n, _t, _x in CHAMPS_FALLACY} | {"Pk"}
+            and len(exps["fallacies"]["elements"]) == 15
             and set(exps["fallacies"]["elements"]) - {n for n, _t, _x in CHAMPS_FALLACY} == {"Pk"})
 
     # ---- the pose lot, guard by guard. A control watches the CONDITION of each refusal
