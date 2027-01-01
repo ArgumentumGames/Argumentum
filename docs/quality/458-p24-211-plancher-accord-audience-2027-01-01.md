@@ -109,17 +109,37 @@ python -I -X utf8 tools/test_458-p24-178-verdicts.py
 
 47 contrôles, contre 38 avant : les 9 contrôles d'un bloc (1 recette + 8 lectures).
 
-## 7. Ce qui n'a pas été vérifié
+## 7. La campagne de mutations (mesurée)
+
+`tools/p24-178-campagne-verdits.py` rejoue la garde sur un **miroir** du dépôt dans
+lequel une seule chose est cassée, et exige que la garde rougisse en nommant sa cible.
+**Mesuré** (code 0) :
+
+```
+CAMPAGNE : 54 mutations jouees, 54 vues, 0 non vues
+```
+
+Les 54 se décomposent ainsi : 1 témoin (miroir intact, garde verte) + 36 mutations de
+bloc (9 par bloc, 4 blocs) + 6 mutations d'inventaire + 7 mutations de la garde + 4
+combinaisons (une par bloc : le plafond relâché **et** la borne neutralisée). Les neuf
+mutations du bloc `accord-audience` — `set -euo pipefail` retiré, `python -I -X utf8`
+sans options, verdict lu par `tail -n 1`, plancher retiré, plafond retiré, plafond
+relâché, code de sortie retiré, plancher neutralisé, compte de cas figé — sont **toutes
+vues**, chacune avec son tueur nommé.
+
+## 8. Ce qui n'a pas été vérifié
 
 - **Le job lui-même n'a pas été observé** : la CI joue le bloc sur le runner, pas ici.
   Ce qui est vérifié ici, c'est que le bloc **sur cette machine** se comporte comme le
-  veut la recette (mesures § 2, § 6).
-- **Les deux cas navigateur ne sont pas joués** : ils exigent Playwright et un
+  veut la recette (mesures § 2, § 6) — le script du bloc, extrait du YAML par
+  `yaml.safe_load`, écrit en LF, joué par `bash` : `joues 9 (plancher 7) | sautes 0
+  (plafond 2)`, code 0 (ici Playwright est présent : les 9 cas sont joués).
+- **Les deux cas navigateur ne sont pas joués en CI** : ils exigent Playwright et un
   navigateur ; ils sont joués avant et après la pose, sur une machine de mainteneur.
 - **Le plancher 7 n'est plus le bon après la fusion de #2836** (§ 5) : tant que les deux
   PR sont ouvertes, il est exact pour chacune d'elles et faux pour leur réunion.
 
-## 8. Les commandes qui re-mesurent
+## 9. Les commandes qui re-mesurent
 
 ```bash
 python -I -X utf8 tools/test_458-p24-178-verdicts.py     # la garde, 47 contrôles
