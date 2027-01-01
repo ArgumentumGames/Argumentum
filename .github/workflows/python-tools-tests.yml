@@ -23,7 +23,7 @@
 #   CABLES A CE JOUR (34 reels, numeros 1 a 34 : le 27 est devenu reel avec
 #   #2516),
 #   avec la condition qui les autorise ici :
-#     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
+#     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 8 cas, arbres
 #        synthetiques ; aucun Target/ requis (le cas 7 est un grounding sur le depot
 #        reel, volontairement NON asserte).
 #     2. tools/dnn_i18n/test_roundtrip.py -- std-lib, offline. Condition d'execution
@@ -103,7 +103,7 @@
 #    12. tools/test_2190-served-mindmap-inventory.py -- std-lib + git, OFFLINE : le
 #        serveur HTTP est local et jetable, aucune préprod ni réseau externe. Témoin
 #        identique au blob, mutation d'octets et route absente doivent être distingués.
-#    13. tools/test_458-eav-reinject-guards.py -- std-lib, offline, 124 cas. Charge
+#    13. tools/test_458-eav-reinject-guards.py -- std-lib, offline, 225 cas. Charge
 #        tools/458-eav-reinject.py SANS se connecter (EXP.run_query remplace par un
 #        faux qui sert des rangees synthetiques) et eprouve les gardes de refus
 #        G1-G3 de la re-injection EAV (#2326, revue c.7053569313) : chaque garde
@@ -275,7 +275,7 @@
 #        (`python docs/corpus/rules-site-vs-cards.py --self-test`) : hors ligne,
 #        mutants sur un jeu d'essai en memoire, code de sortie 2 si un defaut
 #        n'est pas vu. Cable par P23-77.
-#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 36 cas + --self-test
+#    22. tools/test_136-p23-60-counts.py -- std-lib, OFFLINE, 38 cas + --self-test
 #        (20 mutants), ~10 s. Charge tools/136-p23-60-counts.py SANS connexion :
 #        les six SELECT sont joues sur une base SQLite fictive (16 entites de
 #        l'app 60 : brouillon sous un GUID partage, dimension pendante, attribut
@@ -1289,7 +1289,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Mutant campaign contract (#2499, P24-108)
-        # 65 cas, std-lib, offline, aucun .NET, aucun artefact : le contrat du harnais de la campagne de mutants de l instrumentation transport.
+        # 66 cas, std-lib, offline, aucun .NET, aucun artefact : le contrat du harnais de la campagne de mutants de l instrumentation transport.
         # Defaut corrige le 2026-12-10 (contre-revue po-2023, PR #2573) : l ancre M4, seule multi-lignes, etait perdue sur un checkout CRLF (blob LF materialise par core.autocrlf=true, defaut du cluster) ; le compte se fait desormais sur les octets normalises et la mutation remplace la region octet-exacte. La campagne refuse aussi un arbre de travail divergent de l etat commite sur les fichiers joues.
         # Extension du 2026-12-13 (correctif a) : le miroir ne survit plus a la campagne (une campagne verte le retire, un echec apres build le garde) ; 8 cas nouveaux, dont le retrait-impossible, eprouvable seulement sur Windows, saute sur ubuntu.
         run: python -I tools/test_2499-p24-108-mutant-battery.py
@@ -1601,7 +1601,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: CSP Report-Only survey instrument contract (#2607, P23-84)
-        # 53 cas std-lib, OFFLINE, ~0,1 s : analyse des messages console CSP, attribution (politique citee), agregation des passes, verdict, perimetre 88 URL, temoin de lecture (11 classes), codes de sortie.
+        # 55 cas std-lib, OFFLINE, ~0,1 s : analyse des messages console CSP, attribution (politique citee), agregation des passes, verdict, perimetre 88 URL, temoin de lecture (11 classes), codes de sortie.
         # Le contrat joue l'auto-test hors ligne du releve (19 controles, 15 mutants, std-lib). L'auto-test navigateur (Playwright) n'est PAS joue en CI.
         run: python -I tools/test_2607-p23-84-releve-csp.py
 
@@ -2089,7 +2089,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "Consent banner contract (#2829, A01-24)"
         # Hors ligne, std-lib seul : le modele de SiteAnalytics.config garde chaque balise de mesure derriere l'accord, dans les 8 langues, et chaque garde a son mutant. Les essais dans un vrai navigateur sont sautes ici (Playwright absent) ; ils se jouent avant et apres la pose.
-        # 9 cas : 7 joues ici, 2 sautes (les deux essais navigateur, qui exigent Playwright). Un troisieme saut rougit le job.
+        # 23 cas : 21 joues ici, 2 sautes (les deux essais navigateur, qui exigent Playwright). Un troisieme saut rougit le job.
         # Le bilan est lu : un banc vide de ses cas ou de ses mutants rougit. Ce sont des planchers : en ajouter ne demande rien ici.
         # Recette P24-178 (#458) : `set -euo pipefail`, `python -I -X utf8`, verdict lu par
         # `grep -E '^OK( \(skipped=[0-9]+\))?$'` -- pas par `tail -n 1`, qui lirait une autre
@@ -2127,7 +2127,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run tree-guard contract test (#1460)
-        # 7 cas, std-lib seulement. Aucun artefact, aucun bundle, aucun Target/.
+        # 8 cas, std-lib seulement. Aucun artefact, aucun bundle, aucun Target/.
         # C'est le cas NOMINAL de la garde : s'executer la ou il n'y a rien a mesurer.
         # Le cas 7 (grounding sur le depot reel) rend un verdict 0 ou 2 selon
         # la machine ; le test ne l'asserte pas, par design (cf. le fichier).
@@ -2181,7 +2181,7 @@ jobs:
           command -v pwsh || command -v powershell
 
       - name: Run the EAV reinject guard contract (#458 P23-24 G1-G3, P23-27 R1-R3, P23-38 R4-R5, #2181 --force, --only-cell, --fr-force, --app-map)
-        # 124 cas, std-lib, offline : aucune connexion, aucun web.config. Les gardes
+        # 225 cas, std-lib, offline : aucune connexion, aucun web.config. Les gardes
         # de refus G1-G3 (paire (app, guid) multi-entites, vainqueur de carte sans
         # marge, carte non injective) sont eprouvees chacune par un temoin sain et
         # une MUTATION : la garde neutralisee dans le source doit laisser passer
@@ -2258,7 +2258,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run the cutover day P2 home-render contract (#131 P24-45)
-        # 25 cas, std-lib, offline, ~0.1 s : la sonde P2 du script du jour J est lue
+        # 34 cas, std-lib, offline, ~0.1 s : la sonde P2 du script du jour J est lue
         # sur du HTML synthetique — aucun site servi, aucun curl : `fetch` est remplace
         # par un faux dans le cas bout-en-bout. Chaque defaut injecte rougit SON
         # controle ; un ecart de cette sonde laisse le code de sortie a 0 (elle
@@ -2478,7 +2478,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run the counts witnesses (#136, P23-60)
-        # 28 cas, std-lib, OFFLINE. Les six SELECT sont joues sur une base SQLite
+        # 38 cas, std-lib, OFFLINE. Les six SELECT sont joues sur une base SQLite
         # fictive (deux expressions scalaires changent, DIALECTS) ; le texte T-SQL
         # n'est PAS execute ici. Attendues ecrites a la main, jamais par l'outil.
         run: python tools/test_136-p23-60-counts.py
