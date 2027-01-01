@@ -132,7 +132,7 @@ dotnet test "Generation/Converters/Argumentum.AssetConverter.Tests/Argumentum.As
   --filter "FullyQualifiedName~Regeneration_Matches_The_Committed_Export_Byte_For_Byte"  # 5/5, exit 0
 ```
 
-**Suite complète mesurée le 01/01/2027** : `dotnet test` du projet de tests — **réussis 5 259, échecs 0, ignorés 6, total 5 265**, code de sortie **0** (dernière exécution : 2 min 18 s, sur l'arbre tel qu'il est poussé, après le rejoué par copie du §4).
+**Suite complète mesurée le 01/01/2027** : `dotnet test` du projet de tests — **réussis 5 259, échecs 0, ignorés 6, total 5 265**, code de sortie **0**, deux fois : sur l'arbre du grain (2 min 18 s, après le rejoué par copie du §4), puis **après la fusion d'`origin/master`** (`dedaf623`, cinq PR fusionnées entre-temps : #2834, #2835, #2836, #2839, #2840 — mêmes comptes, 2 min 3 s). Les bancs Python du tableau ci-dessous ont été rejoués sur la tête fusionnée : mêmes verdicts.
 
 **Bancs Python joués le 01/01/2027** — seuls comptent ceux qui **affirment** quelque chose ; la ligne de verdict est copiée de la sortie du banc :
 
