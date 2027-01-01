@@ -9,8 +9,9 @@
 @*
   #2812 - A01-26 (ex P23-118) : la page d'une fiche, sophisme ou vertu.
 
-  Une seule page du site sert toutes les fiches d'un type : /Sophismes/details/<Pk>. Sans cle,
-  elle montre la racine et ses sept familles. Le type vient de l'identifiant de la vue 2sxc :
+  Une seule page du site sert toutes les fiches d'un type : /Sophismes/pk/<Pk>. Sans cle,
+  elle montre la racine et ses sept familles. Ni « details » ni « album » dans l'adresse : deux
+  autres vues de l'application les reservent, et 2sxc les servirait a la place de celle-ci. Le type vient de l'identifiant de la vue 2sxc :
   « virtue » pour les vertus, tout le reste pour les sophismes.
 
   Tout ce qui se calcule est dans AppCode/Encyclopedia/EntryPage.cs, que le contrat
@@ -26,8 +27,8 @@
     : App.Data.GetAll<Fallacy>().Cast<IEntry>();
 
   // L'adresse vient de 2sxc : le nom de la page et le prefixe de langue ne sont pas recopies.
-  Func<string, string> urlOf = key => key == EntryPage.RootKey ? Link.To() : Link.To(parameters: "details=" + key);
-  var detail = EntryPage.Build(kind, MyContext.Culture.CurrentCode, MyPage.Parameters.Get("details"), all, urlOf);
+  Func<string, string> urlOf = key => key == EntryPage.RootKey ? Link.To() : Link.To(parameters: "pk=" + key);
+  var detail = EntryPage.Build(kind, MyContext.Culture.CurrentCode, MyPage.Parameters.Get("pk"), all, urlOf);
 
   // Les illustrations sont des copies allegees, nommees par la cle (tools/2812-a01-26-illustrations.py).
   // Le jeu imprime n'a qu'une image pour toutes les vertus.
