@@ -186,13 +186,30 @@ mutant("type-supprime-compte-vivant",
 mutant("controle-type-un-seul-fichier",
        "    for type_name, _field in TYPES_CLES:\n        nom = 'cles-' + slug(type_name)",
        "    for type_name, _field in TYPES_CLES[:1]:\n        nom = 'cles-' + slug(type_name)")
+# --- mutants du 01/01/2027 : le NULL LITTERAL de `sqlcmd` -------------------
+# `sqlcmd` imprime `NULL` en clair pour une valeur nulle. Enregistre tel quel
+# dans un rowset, ce texte fait passer un type SUPPRIME pour vivant
+# (`deleted_id`) et une entite SANS CLE pour une entitee a cle (`key_value`).
+# Constat sur la base servie : les trois types semblaient absents de
+# l'application 60, alors que la base en portait les trois.
+mutant("null-litteral-deleted-id-tolere",
+       "for colonne in ('deleted_id', 'key_value'):",
+       "for colonne in ('key_value',):")
+mutant("null-litteral-key-value-tolere",
+       "for colonne in ('deleted_id', 'key_value'):",
+       "for colonne in ('deleted_id',):")
+# Temoin d'inversion : le refus ne doit porter que sur le TEXTE `NULL`, pas sur
+# toute valeur textuelle. Un rowset dont la cle est un nombre en toutes
+# lettres reste lu.
+mutant("null-litteral-tout-refuse",
+       "if isinstance(valeur, str) and valeur.strip() in ('NULL', '<NULL>', '(NULL)'):",
+       "if isinstance(valeur, str):")
 # Temoin : la porte des ROWSET ne doit pas se confondre avec la porte des COLONNES
 # (REQUIRED) : sans ce controle, un affaiblissement du premier des deux serait
 # credite du refus du second.
 assert "COLONNES_ROWSET" in SRC, "le controle des rowset est la constante COLONNES_ROWSET"
 assert "'entities'" in SRC.split("COLONNES_ROWSET", 1)[1].split("class Refusal", 1)[0], (
     "la colonne entities est exigee du rowset des types")
-
 
 # ------------------------------------------------------------ dossiers de `report`
 def sans_colonne(colonne):
@@ -244,6 +261,13 @@ E_PERDUE_SEULE = 'etat sans ecart, une ligne de cles perdue (types intacts)'
 E_DELETED = 'etat sans ecart, types sans deleted_id'
 E_HOMONYME = 'etat sans ecart, un homonyme SUPPRIME du type Fallacy'
 E_AUTRE_TYPE = 'etat sans ecart, cles-fallacy au nom de Virtue'
+# Le NULL LITTERAL de `sqlcmd` (constat du 01/01/2027 sur la base servie) :
+# enregistre tel quel, le texte `NULL` fait passer un type supprime pour
+# vivant et une entite sans cle pour une entitee a cle. Les deux colonnes
+# sont donc un refus nomme, et le refus nomme le fichier, le rang et la
+# colonne.
+L_NULL_DELETED = 'etat sans ecart, types.jsonl porte le texte NULL dans deleted_id'
+L_NULL_KEY = 'etat sans ecart, cles-fallacy.jsonl porte le texte NULL dans key_value'
 
 # Les dossiers que le chemin de PRODUCTION `report --dir` relit. Un cas :
 # (libelle, jeu, {rowset: mutation des lignes}, ATTENDU) — `jeu` vaut 'banc' pour
@@ -295,6 +319,10 @@ DOSSIERS = (
      ('compte', 0, ())),
     (E_AUTRE_TYPE, 'etat', {'cles-fallacy': au_nom_de('Virtue')},
      ('refus', ('cles-fallacy.jsonl', 'Virtue', 'Fallacy'))),
+    (L_NULL_DELETED, 'etat', {'types': lambda lignes: [dict(r, deleted_id='NULL') for r in lignes]},
+     ('refus', ('types.jsonl', 'deleted_id', 'NULL'))),
+    (L_NULL_KEY, 'etat', {'cles-fallacy': lambda lignes: [dict(r, key_value='NULL') for r in lignes]},
+     ('refus', ('cles-fallacy.jsonl', 'key_value', 'NULL'))),
 )
 ATTENTE = {cas[0]: cas[3] for cas in DOSSIERS}
 assert len(ATTENTE) == len(DOSSIERS), 'deux dossiers portent le meme libelle'
@@ -404,6 +432,24 @@ ATTENDU_P24155 = {
     'controle-type-un-seul-fichier': (
         ('auto', 'rowset : le controle du type vaut pour CHAQUE fichier de cles'),
         ('cli', L_SCENARIO, 'ecart')),
+    # --- grains du 01/01/2027 : le NULL LITTERAL de `sqlcmd` ------------------
+    # Sans le refus, le type supprime compte vivant et l'entite sans cle compte
+    # entitee a cle : le dossier que l'outil sain refuse rend un compte, et le
+    # compte dit « un type absent » (constat du 01/01/2027).
+    'null-litteral-deleted-id-tolere': (
+        ('auto', 'rowset : le NULL imprime par sqlcmd dans deleted_id est un refus nomme'),
+        # sans le refus, le type SUPPRIME compte vivant... non : le texte `NULL`
+        # est vrai, le type compte SUPPRIME, et le compte rend « TYPE ABSENT DE
+        # L'APP 60 » — le symptome exact du constat du 01/01/2027.
+        ('cli', L_NULL_DELETED, 'ecart')),
+    'null-litteral-key-value-tolere': (
+        ('auto', 'rowset : le NULL imprime par sqlcmd dans key_value est un refus nomme'),
+        ('cli', L_NULL_KEY, 'ok')),
+    # Temoin d'inversion : le refus ne doit pas devenir « toute valeur
+    # textuelle est interdite » — l'etat sans ecart (cle `88`) doit rester lu.
+    'null-litteral-tout-refuse': (
+        ('auto', "rowset temoin : la valeur null en minuscules n'est PAS un refus"),
+        ('cli', L_ETAT, 'refus')),
 }
 
 # Les mutants du grain, NOMMES : l'appartenance au grain ne se deduit pas d'un
@@ -420,6 +466,9 @@ MUTANTS_GRAIN = (
     'rowset-type-rang-decale',
     'type-supprime-compte-vivant',
     'controle-type-un-seul-fichier',
+    'null-litteral-deleted-id-tolere',
+    'null-litteral-key-value-tolere',
+    'null-litteral-tout-refuse',
 )
 
 
