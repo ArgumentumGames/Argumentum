@@ -21,7 +21,9 @@ CE QUI EST ÉPINGLÉ :
   4. la dernière version publiée est la PLUS GRANDE, pas la première de la réponse ;
   5. le retard est le nombre de versions publiées plus récentes que l'installée ;
   6. un avis publié le jour du relevé est retenu (>=), un avis de la veille ne l'est pas ;
-  7. un avis dont la date est illisible est nommé, jamais rangé ni jeté ;
+  7. un avis dont la date est illisible est nommé, jamais rangé ni jeté ; une balise de
+     version illisible aussi — dans le rendu, par son nom : ce qui est écarté parce
+     qu'illisible n'est jamais seulement compté ;
   8. un dépôt introuvable (404) n'est pas une réponse absente, et l'un comme l'autre
      n'est jamais « à jour » ;
   9. les versions lues mais les avis non lus ne donnent pas « à jour » : l'étage n'est
@@ -44,10 +46,22 @@ vu : `--mutants` désactive une règle à la fois — la date illisible, la vers
 la préversion, le dépôt introuvable, les avis non lus, le jour du relevé, la préversion
 publiée, le compte du retard, la dernière publiée, l'inventaire vide, la colonne
 manquante, la ligne trop large, l'échappement, le code de sortie, l'égalité « à jour »,
-la distinction 404 — sur une COPIE EN MÉMOIRE de l'outil (le fichier du dépôt n'est
-jamais écrit), rejoue tout le banc et exige qu'il rougisse. Un mutant n'est crédité tué
+la distinction 404, le nom de la balise illisible, le nom de l'avis sans date — sur une
+COPIE EN MÉMOIRE de l'outil (le fichier du dépôt n'est jamais écrit), rejoue tout le banc
+et exige qu'il rougisse. Un mutant n'est crédité tué
 que si le banc est vert sur l'outil sain ; un mutant dont le texte n'est pas trouvé
 exactement une fois est MAL FORME, jamais ignoré.
+
+LA LISTE DES TUEURS EST COMPLÈTE. La campagne imprime TOUS les cas rouges d'un mutant,
+jamais les premiers : un tableau qui attribue un tueur le copie de cette sortie. Un cas
+crédité pour son NOM, sans figurer dans la liste, est un cas vacuant. `--mutants` lit
+ensuite le tableau des tueurs de la fiche et le confronte à cette liste : un écart — un
+cas crédité qui ne tue pas, un tueur omis, une rangée errante hors du tableau — est
+nommé, et la campagne sort en 1.
+
+DEUX CAS SONT DISCRIMINANTS. `test_08` met la plus grande version EN SECOND : en tête,
+il ne distinguait pas `max(...)` de « la première de la liste ». `test_10` asserte les
+NOMS des avis sans date : un compte seul n'éprouve pas qu'ils sont nommés.
 """
 import contextlib
 import importlib.util
@@ -55,6 +69,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -67,6 +82,7 @@ REPO = HERE.parent
 OUTIL = HERE / "2815-p24-207-releve-etages.py"
 INVENTAIRE = HERE / "2815-p24-207-inventaire-etages.csv"
 REPONSES = HERE / "2815-p24-207-reponses"
+FICHE = REPO / "docs" / "dnn" / "2815-p24-207-releve-etages-2027-01-01.md"
 
 _spec = importlib.util.spec_from_file_location("releve_etages", OUTIL)
 releve = importlib.util.module_from_spec(_spec)
@@ -189,9 +205,9 @@ class Reponses(unittest.TestCase):
              "prerelease": False, "draft": True},
         ])
         self.assertEqual([item[1] for item in publiees], ["v10.5.0"])
-        self.assertEqual(illisibles, 0)
+        self.assertEqual(illisibles, [])
 
-    def test_06_une_balise_illisible_est_comptee_a_part(self):
+    def test_06_une_balise_illisible_est_comptee_a_part_et_nommee(self):
         publiees, illisibles = releve.versions_publiees([
             {"tag_name": "nightly", "published_at": "2027-01-02T00:00:00Z",
              "prerelease": False, "draft": False},
@@ -199,7 +215,7 @@ class Reponses(unittest.TestCase):
              "prerelease": False, "draft": False},
         ])
         self.assertEqual([item[1] for item in publiees], ["v10.5.0"])
-        self.assertEqual(illisibles, 1)
+        self.assertEqual(illisibles, ["nightly"])
 
     def test_07_le_retard_compte_les_versions_plus_recentes(self):
         publiees, _ = releve.versions_publiees([
@@ -215,14 +231,20 @@ class Reponses(unittest.TestCase):
         self.assertEqual(plus_recente[1], "v10.6.0")
 
     def test_08_la_derniere_publiee_est_la_plus_grande_pas_la_premiere(self):
+        # La plus grande version est AU MILIEU : en tête, ce cas ne distinguait pas « la
+        # plus grande » de « la première de la liste » ; en dernier, il ne la
+        # distinguerait pas de « la dernière de la liste ».
         publiees, _ = releve.versions_publiees([
             {"tag_name": "v10.6.0", "published_at": "2027-01-05T00:00:00Z",
+             "prerelease": False, "draft": False},
+            {"tag_name": "v10.7.0", "published_at": "2027-01-10T00:00:00Z",
              "prerelease": False, "draft": False},
             {"tag_name": "v10.5.0", "published_at": "2026-12-30T00:00:00Z",
              "prerelease": False, "draft": False},
         ])
-        _compte, plus_recente = releve.retard((10, 4, 1), publiees)
-        self.assertEqual(plus_recente[1], "v10.6.0")
+        compte, plus_recente = releve.retard((10, 4, 1), publiees)
+        self.assertEqual(plus_recente[1], "v10.7.0")
+        self.assertEqual(compte, 3)
 
     def test_09_un_avis_du_jour_du_releve_est_retenu(self):
         retenus, sans_date = releve.advisories_depuis([
@@ -240,7 +262,8 @@ class Reponses(unittest.TestCase):
             {"ghsa_id": "GHSA-3", "published_at": "2026-12-31T10:00:00Z"},
         ], "2026-12-30")
         self.assertEqual([avis["ghsa_id"] for avis in retenus], ["GHSA-3"])
-        self.assertEqual(len(sans_date), 2)
+        # Nommés, pas seulement comptés : un `len` n'aurait pas su dire lesquels.
+        self.assertEqual([avis["ghsa_id"] for avis in sans_date], ["GHSA-1", "GHSA-2"])
 
 
 # ------------------------------------------------------------------ l'inventaire
@@ -500,6 +523,168 @@ class Commande(unittest.TestCase):
                          [attendu[4] for attendu in ATTENDU])
 
 
+# ------------------------------------------------------------------ les noms
+
+class Noms(unittest.TestCase):
+    """Ce que l'outil écarte parce qu'illisible est NOMMÉ dans le rendu.
+
+    Le corps de la PR #2849 nommait, pour « la balise illisible », une préversion que
+    l'outil n'a jamais signalée : le rendu n'imprimait qu'un compte, et un compte sans
+    nom se complète par une supposition.
+    """
+
+    def setUp(self):
+        self.dossier = pathlib.Path(tempfile.mkdtemp(prefix="p24-207-noms-"))
+        self.reponses = self.dossier / "reponses"
+
+    def tearDown(self):
+        shutil.rmtree(self.dossier, ignore_errors=True)
+
+    def ligne(self):
+        return {"etage": "DNN", "nom": "DNN Platform", "version": "10.4.1",
+                "date_releve": "2026-12-30", "depot": "dnnsoftware/Dnn.Platform",
+                "source": "", "numero": 2}
+
+    def test_36_une_preversion_a_balise_illisible_n_est_pas_signalee(self):
+        # Les deux balises sont illisibles ; la première est une préversion. Elle est
+        # écartée AVANT le test de lisibilité : elle n'a jamais été une version publiée.
+        # Ce sont deux balises de la réponse enregistrée de 2sxc, telles qu'enregistrées.
+        _publiees, illisibles = releve.versions_publiees([
+            {"tag_name": "v10.25.01b", "published_at": "2020-01-16T21:37:24Z",
+             "prerelease": True, "draft": False},
+            {"tag_name": "v08.05.06b", "published_at": "2016-10-04T20:12:06Z",
+             "prerelease": False, "draft": False},
+        ])
+        self.assertEqual(illisibles, ["v08.05.06b"])
+
+    def test_37_le_rendu_nomme_la_balise_illisible(self):
+        reponses_de_test(self.reponses, "dnnsoftware/Dnn.Platform",
+                         [("v10.5.0", "2026-12-30T00:00:00Z"),
+                          ("v08.05.06b", "2016-10-04T20:12:06Z")])
+        inventaire = inventaire_de_test(
+            self.dossier, [["DNN", "DNN Platform", "10.4.1", "2026-12-30",
+                            "dnnsoftware/Dnn.Platform"]])
+        mesures = [releve.mesurer(self.ligne(), self.reponses, False)]
+        self.assertEqual(mesures[0]["balises_illisibles"], 1)
+        self.assertEqual(mesures[0]["noms_balises_illisibles"], ["v08.05.06b"])
+        rendu = releve.tableau_markdown(mesures, {"titre": "t", "origine": "o"})
+        self.assertIn("1 balise(s) de version illisible(s)", rendu)
+        self.assertIn("`v08.05.06b`", rendu)
+        charge = releve.tableau_json(mesures, {"titre": "t", "origine": "o"})
+        self.assertEqual(charge["lignes"][0]["noms_balises_illisibles"], ["v08.05.06b"])
+        # Par la commande : ce que lit ai-01 est le stdout, pas le rendu d'une fonction.
+        code, sortie, _erreur = rendre("--inventaire", str(inventaire),
+                                       "--reponses", str(self.reponses))
+        self.assertEqual(code, 0)
+        self.assertIn("`v08.05.06b`", sortie)
+
+    def test_38_le_rendu_nomme_l_avis_sans_date(self):
+        # Deux avis sans date lisibles : l'un est un objet sans date, l'autre n'est pas
+        # un objet. Les deux sont nommés, et le rendu ne tombe pas sur le second.
+        self.reponses.mkdir(parents=True)
+        reponses_de_test(self.reponses, "dnnsoftware/Dnn.Platform",
+                         [("v10.5.0", "2026-12-30T00:00:00Z")])
+        (self.reponses / "repos__dnnsoftware__Dnn.Platform__advisories.json").write_text(
+            json.dumps([{"ghsa_id": "GHSA-1", "published_at": "2026-12-31T00:00:00Z"},
+                        {"ghsa_id": "GHSA-SANS-DATE", "published_at": "hier"},
+                        "entree sans objet"]), encoding="utf-8")
+        mesures = [releve.mesurer(self.ligne(), self.reponses, False)]
+        self.assertEqual(len(mesures[0]["avis_sans_date"]), 2)
+        rendu = releve.tableau_markdown(mesures, {"titre": "t", "origine": "o"})
+        self.assertIn("2 avis de sécurité de date illisible", rendu)
+        self.assertIn("`GHSA-SANS-DATE`", rendu)
+        self.assertIn("`%s`" % releve.SANS_OBJET, rendu)
+
+
+# ------------------------------------------------------------------ le tableau des tueurs de la fiche
+
+def tueurs_de_la_fiche(texte):
+    """({mutant: [cas crédités]}, [lignes errantes]) — le tableau « Mutant | Tué par » d'une fiche.
+
+    Une ligne errante est une ligne de tableau, HORS du tableau, dont la première
+    cellule est le nom d'un mutant du tableau : un reste de mise en page. La lecture du
+    seul tableau — il s'arrête à la première ligne vide — ne la verrait pas.
+    """
+    lus, errantes, dans_le_tableau = {}, [], False
+    for numero, ligne in enumerate(texte.split("\n"), 1):
+        if ligne.startswith("| Mutant | Tué par |"):
+            dans_le_tableau = True
+            continue
+        if dans_le_tableau and not ligne.startswith("|"):
+            dans_le_tableau = False
+            continue
+        if not ligne.startswith("|"):
+            continue
+        cellules = [cellule.strip() for cellule in ligne.strip().strip("|").split("|")]
+        if len(cellules) != 2 or set(cellules[0]) <= {"-"}:
+            continue
+        if dans_le_tableau:
+            lus[cellules[0]] = re.findall(r"`(test_\w+)`", cellules[1])
+        else:
+            errantes.append((numero, cellules[0]))
+    return lus, [(numero, nom) for numero, nom in errantes if nom in lus]
+
+
+def ecarts_avec_la_fiche(mesures, texte):
+    """Les lignes où la fiche dit autre chose que la mesure — chacune nommée."""
+    lus, errantes = tueurs_de_la_fiche(texte)
+    ecarts = ["ligne %d, HORS du tableau : un reste de « %s »" % (numero, nom)
+              for numero, nom in errantes]
+    for nom in sorted(set(lus) | set(mesures)):
+        if nom not in lus:
+            ecarts.append("%s : tué, absent du tableau de la fiche" % nom)
+        elif nom not in mesures:
+            ecarts.append("%s : dans le tableau de la fiche, pas un mutant tué du banc" % nom)
+        elif sorted(lus[nom]) != sorted(mesures[nom]):
+            ecarts.append("%s : la fiche crédite [%s], la mesure dit [%s]"
+                          % (nom, ", ".join(sorted(lus[nom])), ", ".join(sorted(mesures[nom]))))
+    return ecarts
+
+
+class Fiche(unittest.TestCase):
+    """La campagne confronte le tableau des tueurs de la fiche à ce qu'elle mesure."""
+
+    def test_39_le_tableau_des_tueurs_dune_fiche_est_lu_et_confronte(self):
+        texte = "\n".join([
+            "avant le tableau",
+            "| Mutant | Tué par |",
+            "|---|---|",
+            "| un état inconnu ne sort pas en 3 | `test_30_x`, `test_26_credite_pour_son_nom` |",
+            "| un inventaire vide passe | `test_14_un_inventaire_vide_est_refuse` |",
+            "| un mutant de trop | `test_01_x` |",
+            "",
+            "après le tableau : `test_99_hors_tableau`",
+            "| hors du tableau | `test_98_hors_tableau` |",
+            "",
+            "| un inventaire vide passe | `test_14_un_inventaire_vide_est_refuse` |",
+        ])
+        mesures = {"un état inconnu ne sort pas en 3": ["test_30_x"],
+                   "un inventaire vide passe": ["test_14_un_inventaire_vide_est_refuse"],
+                   "un tué absent de la fiche": ["test_02_y"]}
+        lus, errantes = tueurs_de_la_fiche(texte)
+        self.assertEqual(lus, {
+            "un état inconnu ne sort pas en 3": ["test_30_x", "test_26_credite_pour_son_nom"],
+            "un inventaire vide passe": ["test_14_un_inventaire_vide_est_refuse"],
+            "un mutant de trop": ["test_01_x"]})
+        # La ligne 11 est un reste de mise en page : une rangée du tableau, recopiée
+        # plus bas. Elle est vue, alors que le tableau lui-même s'est arrêté ligne 7.
+        self.assertEqual(errantes, [(11, "un inventaire vide passe")])
+        ecarts = ecarts_avec_la_fiche(mesures, texte)
+        joints = "\n".join(ecarts)
+        self.assertEqual(len(ecarts), 4)
+        self.assertIn("test_26_credite_pour_son_nom", joints)
+        self.assertIn("un mutant de trop", joints)
+        self.assertIn("un tué absent de la fiche", joints)
+        self.assertIn("HORS du tableau : un reste de « un inventaire vide passe »", joints)
+        # Concordante, une ligne ne donne aucun écart : le tableau de la fiche est
+        # alors exactement celui que la campagne imprime.
+        self.assertEqual(ecarts_avec_la_fiche(mesures, "\n".join([
+            "| Mutant | Tué par |", "|---|---|",
+            "| un état inconnu ne sort pas en 3 | `test_30_x` |",
+            "| un inventaire vide passe | `test_14_un_inventaire_vide_est_refuse` |",
+            "| un tué absent de la fiche | `test_02_y` |"])), [])
+
+
 # ------------------------------------------------------------------ contrôle inverse : les mutants
 
 # (nom, texte à remplacer, texte de remplacement). Le texte à remplacer doit se trouver
@@ -539,6 +724,10 @@ MUTANTS = (
      "elif comparer(installee, plus_recente[0]) == 0:", "elif False:"),
     ("un dépôt introuvable devient une réponse absente",
      "if isinstance(charge, dict) and \"__erreur__\" in charge:", "if False:"),
+    ("une balise illisible n'est pas nommée",
+     'nommer(mesure["noms_balises_illisibles"])', '""'),
+    ("un avis sans date n'est pas nommé",
+     'nommer(nom_avis(avis) for avis in mesure["avis_sans_date"])', '""'),
 )
 
 
@@ -574,7 +763,7 @@ def campagne_des_mutants():
     if not sain:
         print("BANC ROUGE SUR L OUTIL SAIN : aucun mutant ne peut etre credite")
         return 1
-    survcus, mal_formes = [], []
+    survcus, mal_formes, mesures = [], [], {}
     print("banc vert sur l outil sain ; %d mutants" % len(MUTANTS))
     for nom, ancien, nouveau in MUTANTS:
         mutant = outil_mute(source, ancien, nouveau)
@@ -587,11 +776,29 @@ def campagne_des_mutants():
             survcus.append(nom)
             print("  A SURVECU  %s" % nom)
         else:
-            print("  TUE        %s -- rouge : %s" % (nom, ", ".join(rouges[:3])))
+            # TOUS les cas rouges, un par ligne : une fiche qui attribue un tueur copie
+            # cette liste. Les trois premiers ont suffi à en cacher un quatrième.
+            mesures[nom] = rouges
+            print("  TUE        %s" % nom)
+            for rouge in rouges:
+                print("             - %s" % rouge)
     print("%d mutants : %d tues, %d ont survecu, %d mal formes"
           % (len(MUTANTS), len(MUTANTS) - len(survcus) - len(mal_formes),
              len(survcus), len(mal_formes)))
-    return 1 if (survcus or mal_formes) else 0
+    # La fiche dit-elle ce que la mesure dit ? La première version de son tableau
+    # créditait un cas pour son NOM, sans qu'il tue : la campagne lit le tableau et le
+    # confronte. Une fiche illisible n'est pas une fiche conforme.
+    try:
+        texte = FICHE.read_text(encoding="utf-8")
+    except (OSError, ValueError) as erreur:
+        print("FICHE : illisible (%s) : tableau des tueurs NON verifie" % erreur)
+        return 1
+    ecarts = ecarts_avec_la_fiche(mesures, texte)
+    for ecart in ecarts:
+        print("  ECART      %s" % ecart)
+    lus, _errantes = tueurs_de_la_fiche(texte)
+    print("fiche : %d ligne(s) lue(s), %d en écart" % (len(lus), len(ecarts)))
+    return 1 if (survcus or mal_formes or ecarts) else 0
 
 
 if __name__ == "__main__":

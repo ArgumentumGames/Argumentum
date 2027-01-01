@@ -1844,8 +1844,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "Releve mensuel des etages du site (#2815 P24-207)"
-        # 35 cas, std-lib seule, hors ligne : le banc rejoue les reponses enregistrees du depot (aucune reponse de GitHub n'est lue), aucun reseau, aucune ecriture, aucun artefact. L'outil, son inventaire et ses douze lignes sont lus du checkout.
-        # La campagne de mutants (--mutants) reste un geste a la main : 16 mutants, chacun nomme par le cas qui le tue.
+        # 39 cas, std-lib seule, hors ligne : le banc rejoue les reponses enregistrees du depot (aucune reponse de GitHub n'est lue), aucun reseau, aucune ecriture, aucun artefact. L'outil, son inventaire et ses douze lignes sont lus du checkout.
+        # La campagne de mutants (--mutants) reste un geste a la main : 18 mutants, chacun nomme par le cas qui le tue ; elle confronte ensuite le tableau des tueurs de la fiche a sa mesure.
         run: "python -I -X utf8 tools/test_2815-p24-207-releve-etages.py"
 
 # --- slots d0-d3 ---

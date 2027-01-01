@@ -39,8 +39,9 @@ CE QUI N'EST JAMAIS « À JOUR »
       DEPOT_INTROUVABLE   le dépôt n'existe pas (404) — il ne se confond pas avec « pas de version »
       REPONSE_ABSENTE     la réponse n'a pas pu être lue (fichier absent, `gh` muet, 403, 500)
     Une préversion n'est pas une version publiée : elle ne compte pas dans le retard.
-    Un avis de sécurité dont la date est illisible est nommé, jamais rangé dans « parus
-    depuis » ni jeté.
+    Ce qui est écarté parce qu'illisible est NOMMÉ dans « À examiner », jamais seulement
+    compté : une balise de version illisible ; un avis de sécurité dont la date est
+    illisible (ni rangé dans « parus depuis », ni jeté).
 
     Le code de sortie vaut ce que le tableau dit : 0 rendu sans état inconnu, 3 rendu avec
     au moins un état inconnu, 2 inventaire illisible ou vide, 1 usage invalide.
@@ -96,6 +97,10 @@ VERSION_RE = re.compile(r"^v?([0-9]+(?:\.[0-9]+)*)(?:[-+](.*))?$")
 PREVERSION_RE = re.compile(r"^(rc|alpha|beta|pre|preview|dev|snapshot|m\d*)", re.IGNORECASE)
 DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 
+# Ce que l'outil écarte parce qu'illisible est NOMMÉ dans « À examiner », jamais seulement
+# compté : un compte seul oblige à rouvrir la réponse pour savoir quoi regarder.
+SANS_OBJET = "(entrée sans objet)"
+
 
 class Anomalie(Exception):
     """Une entrée illisible : l'outil refuse au lieu de rendre un tableau vide."""
@@ -142,22 +147,27 @@ def comparer(premiere, seconde):
 
 
 def versions_publiees(releases):
-    """(les versions publiées, les balises illisibles) d'une réponse de versions.
+    """(les versions publiées, les balises illisibles NOMMÉES) d'une réponse de versions.
 
     Une préversion n'est pas une version publiée : la compter dirait « vous êtes en
     retard » sur une version que personne n'a publiée. Une balise illisible est
     comptée à part : elle est nommée, jamais absorbée.
+
+    Les préversions et les brouillons sont écartés AVANT le test de lisibilité : une
+    préversion à balise illisible n'a jamais été une version publiée, elle n'est donc
+    pas à signaler. Conséquence, à connaître quand on lit « À examiner » : la balise
+    nommée est celle d'une version qui se donnait pour publiée.
     """
-    publiees, illisibles = [], 0
+    publiees, illisibles = [], []
     for reponse in releases or []:
         if not isinstance(reponse, dict):
-            illisibles += 1
+            illisibles.append(SANS_OBJET)
             continue
         if reponse.get("draft") or reponse.get("prerelease"):
             continue
         version = lire_version(reponse.get("tag_name"))
         if version is None:
-            illisibles += 1
+            illisibles.append(str(reponse.get("tag_name") or "(balise absente)"))
             continue
         publiees.append((version, reponse.get("tag_name"), reponse.get("published_at")))
     return publiees, illisibles
@@ -336,19 +346,21 @@ def mesurer(ligne, dossier, en_ligne):
         return {"ligne": ligne, "etat": REPONSE_ABSENTE,
                 "motif": "aucun dépôt dans l'inventaire", "derniere": None,
                 "derniere_le": None, "retard": 0, "avis": [], "avis_sans_date": [],
-                "balises_illisibles": 0, "avis_lus": False, "versions_lues": False}
+                "balises_illisibles": 0, "noms_balises_illisibles": [],
+                "avis_lus": False, "versions_lues": False}
     etat_versions, charge_versions = lire_reponses(dossier, depot, "releases", en_ligne)
     etat_avis, charge_avis = lire_reponses(dossier, depot, "advisories", en_ligne)
     if etat_versions == "introuvable":
         return {"ligne": ligne, "etat": DEPOT_INTROUVABLE,
                 "motif": "dépôt %s introuvable (404)" % depot, "derniere": None,
                 "derniere_le": None, "retard": 0, "avis": [], "avis_sans_date": [],
-                "balises_illisibles": 0, "avis_lus": False, "versions_lues": False}
-    publiees, illisibles = (versions_publiees(charge_versions)
-                             if etat_versions == "ok" else ([], 0))
+                "balises_illisibles": 0, "noms_balises_illisibles": [],
+                "avis_lus": False, "versions_lues": False}
+    publiees, noms_illisibles = (versions_publiees(charge_versions)
+                                 if etat_versions == "ok" else ([], []))
     avis_retenus, avis_sans_date = (advisories_depuis(charge_avis, date_releve)
                                     if etat_avis == "ok" else ([], []))
-    etat, motif, plus_recente, compte = etat_de(ligne, publiees, illisibles,
+    etat, motif, plus_recente, compte = etat_de(ligne, publiees, noms_illisibles,
                                                  charge_avis, date_releve)
     # Une version publiée lue mais un avis non lu : l'étage n'est pas connu au entier.
     if etat in ETATS_ETABLIS and etat_avis != "ok":
@@ -358,7 +370,8 @@ def mesurer(ligne, dossier, en_ligne):
             "derniere": plus_recente[1] if plus_recente else None,
             "derniere_le": plus_recente[2] if plus_recente else None,
             "retard": compte, "avis": avis_retenus, "avis_sans_date": avis_sans_date,
-            "balises_illisibles": illisibles,
+            "balises_illisibles": len(noms_illisibles),
+            "noms_balises_illisibles": noms_illisibles,
             "avis_lus": etat_avis == "ok", "versions_lues": etat_versions == "ok"}
 
 
@@ -367,6 +380,18 @@ def mesurer(ligne, dossier, en_ligne):
 def echapper(texte):
     """Un `|` dans une cellule de tableau markdown la coupe en deux : il est échappé."""
     return str(texte).replace("|", "\\|")
+
+
+def nom_avis(avis):
+    """Le nom d'un avis : son identifiant, ou la marque d'une entrée sans objet."""
+    if not isinstance(avis, dict):
+        return SANS_OBJET
+    return str(avis.get("ghsa_id") or "(avis sans identifiant)")
+
+
+def nommer(noms):
+    """Des noms rendus en clair, séparés par une virgule, chacun dans un code."""
+    return ", ".join("`%s`" % echapper(nom) for nom in noms)
 
 
 def decrire_derniere(mesure):
@@ -419,11 +444,14 @@ def tableau_markdown(mesures, source):
                                                       LIBELLES[mesure["etat"]],
                                                       mesure["motif"] or "sans motif"))
         if mesure["balises_illisibles"]:
-            a_examiner.append("- **%s** : %d balise(s) de version illisible(s), non comptées"
-                              % (mesure["ligne"]["nom"], mesure["balises_illisibles"]))
+            a_examiner.append("- **%s** : %d balise(s) de version illisible(s), non comptées : %s"
+                              % (mesure["ligne"]["nom"], mesure["balises_illisibles"],
+                                 nommer(mesure["noms_balises_illisibles"])))
         if mesure["avis_sans_date"]:
             a_examiner.append("- **%s** : %d avis de sécurité de date illisible, ni comptés "
-                              "ni jetés" % (mesure["ligne"]["nom"], len(mesure["avis_sans_date"])))
+                              "ni jetés : %s"
+                              % (mesure["ligne"]["nom"], len(mesure["avis_sans_date"]),
+                                 nommer(nom_avis(avis) for avis in mesure["avis_sans_date"])))
     if a_examiner:
         lignes.append("### À examiner")
         lignes.append("")
@@ -458,6 +486,7 @@ def tableau_json(mesures, source):
             "avis": mesure["avis"],
             "avis_sans_date": mesure["avis_sans_date"],
             "balises_illisibles": mesure["balises_illisibles"],
+            "noms_balises_illisibles": mesure["noms_balises_illisibles"],
             "etat": mesure["etat"],
             "motif": mesure["motif"],
         } for mesure in mesures],
