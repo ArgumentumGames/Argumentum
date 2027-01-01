@@ -300,7 +300,12 @@ KEPT = {
 # meme digest sur deux registres differents (A01-14 : la legende de l'article 6 ; P24-194 :
 # les guillemets des articles 7, 8 et 9 en es, ar et pt). La valeur ci-dessous est mesuree sur
 # le registre fusionne -- elle ne peut pas etre celle de l'un des deux grains pris seul.
-DIGEST_OTHER = "bc4286a2cce9d0a67d69d24bbe35aa81be81b9dd386ba8cff26360cc51df2571"
+# Re-épinglé au grain P24-192 (#2471, 2026-12-31) : 1 cellule hors `fr` — le corps en chinois
+# de l'article 6 (`8EC968E1…|Content`), qui citait le titre de l'article 8 entre “ ” au lieu des
+# 《 》 réservés aux titres d'ouvrage (demande d'ai-01 du 29/12). Mesuré avant ré-épinglage :
+# UN SEUL défaut, ce digest ; `DIGEST_FR_KEPT` et toutes les empreintes `fr` sont inchangés
+# (aucune cellule `fr` touchée).
+DIGEST_OTHER = "f6b3225243f2bfa6c66f05d6e0905b6ffc674077cd9331274534c5d711c7000f"
 # Re-épinglés au grain P24-120 (#2471, 2026-12-15), l'article 8 : 6 rangées nouvelles.
 # `DIGEST_OTHER` a bougé — les 21 traductions y entrent par décision. `DIGEST_FR_KEPT` est
 # RECALCULÉ APRÈS l'entrée des 6 clés dans `WRITTEN`, et il est INCHANGÉ (mesuré : la même
