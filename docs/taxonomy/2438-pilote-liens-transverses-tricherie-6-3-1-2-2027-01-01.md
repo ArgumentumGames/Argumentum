@@ -24,7 +24,7 @@ dans le §4 ; les constats hors verdict sont dans le §6.4.
 - il ne rejoue **pas** les passes en navigateur ni la régénération : il ne parle que de la couche de
   liens, qui est monolingue.
 
-La tranche `6.3.1.2` est la deuxième des **quatre** en que la sous-famille `6.3` (131 liens) est
+La tranche `6.3.1.2` est la deuxième des **quatre** en lesquelles la sous-famille `6.3` (131 liens) est
 découpée, pour tenir la taille d’un dossier lisible : `6.3.1.1` (40 liens, dossier voisin),
 `6.3.1.2` (41 liens, ici), `6.3.2` (26), `6.3.3` (24). Les tranches `6.3.1.1`, `6.3.2` et `6.3.3` ne
 sont pas lues ici ; les projections de la famille qui les concernent sont signalées comme telles (§7).
@@ -92,6 +92,15 @@ python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
     --family Tricherie --prefix 6.3.1.2 --quasi-doublons
 ```
 
+Le relevé des **copies de définition** — les nœuds du périmètre dont la définition est identique à
+celle d’un nœud hors périmètre, et le verbe qui unit les deux, s’il y en a un — est le même
+instrument, en mode `--copies` :
+
+```
+python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
+    --family Tricherie --prefix 6.3.1.2 --copies
+```
+
 ---
 
 ## 3. Les huit verbes — renvoi
@@ -145,11 +154,11 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
    tombent hors hiérarchie**, où `est apparenté à` est permis.
 3. **La paire 05 / 07 est une seule relation écrite deux fois** : `Fausses obligations` `permet` →
    `Piège de gratitude` (05) et `Piège de gratitude` `exploite` → `Fausses obligations` (07).
-   Lleqslant 05 est gardé et le 07 retiré : le 07 dit l’inverse de ce qui se passe — ce sont les
+   Le lien 05 est gardé et le 07 est retiré : le 07 dit l’inverse de ce qui se passe — ce sont les
    déclarations impératives qui rendent possible la culpabilité de la dette, pas l’inverse. **Faut-il
    garder les deux liens en miroir, ou n’en garder qu’un ?**
-4. **Les quatre liens `inverse`** (35, 36, 38, 39) tiennent tous : l’axe est « **à qui la
-   responsabilité est imputée** », et les pôles sont « l’autre » (renvoyer la balle, blâmer la
+4. **Les quatre liens `inverse`** (35, 36, 38, 39) tiennent tous : l’axe est « **le destinataire de
+   l’imputation** », et les pôles sont « l’autre » (renvoyer la balle, blâmer la
    victime) contre « soi » (autoflagellation). Le lien 39 (`Personnalisation` `inverse` →
    `Projection psychologique`) est le plus fragile des quatre : les deux positions paraissent
    porter la même idée — la responsabilité ne vous appartient pas — et ne diffèrent que par le
@@ -198,13 +207,13 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
 | 31 | Effet de disposition (6.3.1.2.3.1.1.4) | `Leverages` | Biais des coûts irrécupérables (6.3.1.2.3.1.1.3) | **retirer** | « Vous avez tendance à vendre des actifs gagnants trop tôt et à conserver des actifs perdants trop longtemps. » est un cas de « Vous continuez une action inutile car vous avez déjà investi du temps, de l’argent ou des efforts. » — instance, pas levier. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
 | 32 | Effet autruche (6.3.1.2.3.1.3.1) | `Allows` | Biais de normalité (6.3.1.2.3.1.3.2) | **retirer** | « Vous évitez les informations négatives ou menaçantes. » n’ouvre pas la possibilité de « Vous sous-estimez la probabilité d’événements négatifs si ceux-ci ne se sont pas produits récemment. » : la source ne nomme ni la probabilité ni le passé récent, et le rapport est de composante causale. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
 | 33 | Biais de normalité (6.3.1.2.3.1.3.2) | `Leverages` | Oubli de la fréquence de base (3.2.2.2.1) | **changer le verbe** | hors hiérarchie ; la source **est une façon de faire** la cible : « Vous sous-estimez la probabilité d’événements négatifs si ceux-ci ne se sont pas produits récemment. » est ignorer les statistiques de départ dans le calcul des probabilités. Ce n’est donc pas un moyen au service d’une fin distincte : l’épreuve du 27/12 écarte `exploite` et `est apparenté à` est le résidu exact. **Verdict fragile** (rencontre 2). |
-| 34 | Hypocrisie morale (6.3.1.2.3.1.4) | `Leverages` | Contradiction interne (4.3.2.2) | **changer le verbe** | hors hiérarchie ; la source **est une façon de faire** la cible — « Vous vous autorisez à agir de manière contraire à vos principes ou valeurs après avoir accompli un acte positif ou moral. » est se contredire, comme « Votre argumentation comporte des éléments qui se contredisent entre eux. » — donc pas un moyen au service d’une fin distincte : l’épreuve du 27/12 écarte `exploite` et `est apparenté à` est le résidu exact. **Verdict fragile** (rencontre 2). |
-| 35 | Renvoyer la balle (6.3.1.2.3.2.1.1) | `Inverts` | Autoflagellation (6.3.1.2.3.2.1.3) | **garder** | l’axe est **à qui la responsabilité est imputée** : « Vous attribuez à une autre personne ou groupe une responsabilité qui est en réalité la vôtre. » occupe le pôle *l’autre*, « Vous vous accusez vous-même pour un malheur duquel vous n’êtes pas responsable. » le pôle *soi* — inversion sur un axe unique. |
+| 34 | Hypocrisie morale (6.3.1.2.3.1.4) | `Leverages` | Contradiction interne (4.3.2.2) | **changer le verbe** | hors hiérarchie ; ce n’est **pas** une instance : « Vous vous autorisez à agir de manière contraire à vos principes ou valeurs après avoir accompli un acte positif ou moral. » porte sur une **conduite**, « Votre argumentation comporte des éléments qui se contredisent entre eux. » sur une **argumentation**. Le mécanisme est le même — se contredire — sans relation plus précise : c’est le résidu honnête, `est apparenté à`, permis ici ; l’épreuve du 27/12 écarte `exploite` pour la même raison que sur les lignes 17 et 33. **Verdict fragile** (rencontre 2). |
+| 35 | Renvoyer la balle (6.3.1.2.3.2.1.1) | `Inverts` | Autoflagellation (6.3.1.2.3.2.1.3) | **garder** | l’axe est **le destinataire de l’imputation** : « Vous attribuez à une autre personne ou groupe une responsabilité qui est en réalité la vôtre. » occupe le pôle *l’autre*, « Vous vous accusez vous-même pour un malheur duquel vous n’êtes pas responsable. » le pôle *soi* — inversion sur un axe unique. |
 | 36 | Blâmer la victime (6.3.1.2.3.2.1.2) | `Inverts` | Autoflagellation (6.3.1.2.3.2.1.3) | **garder** | même axe, autre occupant du pôle *l’autre* : « Votre argument vise à rendre la victime responsable d’avoir subi un préjudice. » contre « Vous vous accusez vous-même pour un malheur duquel vous n’êtes pas responsable. » — inversion sur un axe unique. |
 | 37 | Blâmer la victime (6.3.1.2.3.2.1.2) | `Leverages` | Renvoyer la balle (6.3.1.2.3.2.1.1) | **retirer** | « Votre argument vise à rendre la victime responsable d’avoir subi un préjudice. » et « Vous attribuez à une autre personne ou groupe une responsabilité qui est en réalité la vôtre. » occupent le **même pôle** de l’axe de la responsabilité imputée : la source ne se sert pas de la cible comme d’un levier, et l’inversion ne peut pas se dire non plus. Aucun verbe ne s’énonce avec sa raison. |
 | 38 | Autoflagellation (6.3.1.2.3.2.1.3) | `Inverts` | Renvoyer la balle (6.3.1.2.3.2.1.1) | **garder** | réciproque du lien 35, même axe et mêmes pôles inversés : « Vous vous accusez vous-même pour un malheur duquel vous n’êtes pas responsable. » (pôle *soi*) contre « Vous attribuez à une autre personne ou groupe une responsabilité qui est en réalité la vôtre. » (pôle *l’autre*). |
-| 39 | Personnalisation (6.3.1.2.3.2.2) | `Inverts` | Projection psychologique (6.3.1.2.3.2.1) | **garder** | l’axe est **à qui la responsabilité est imputée** : « Vous attribuez une responsabilité personnelle, y compris l’éloge ou le blâme qui en résulte, à des événements sur lesquels vous avez peu ou pas de contrôle. » met la charge sur soi, « Vous attribuez vos propres défauts à votre adversaire afin de détourner l’attention de vos erreurs. » la met sur l’adversaire — inversion sur un axe unique. **Lecture fragile** (rencontre 4). |
-| 40 | Argument du changement (6.3.1.2.3.2.2.1) | `Leverages` | Conditionnement social (2.3.2.4) | **garder** | hors hiérarchie ; l’épreuve du 27/12 se lit mot pour mot : « Vous vous attendez à ce que les autres changent pour répondre à vos besoins et désirs, en vous appuyant typiquement le contrôle social. » — le levier est « en vous appuyant typiquement le contrôle social », la fin distincte est « répondre à vos besoins et désirs », et « Vous influencez un groupe en vous appuyant sur ses normes, ses rôles ou ses attentes sociales plutôt que sur des raisons. » se décrit sans décrire la source. Un moyen et une fin distincts : `exploite` tient. **Lecture fragile** (rencontre 1). |
+| 39 | Personnalisation (6.3.1.2.3.2.2) | `Inverts` | Projection psychologique (6.3.1.2.3.2.1) | **garder** | l’axe est **le destinataire de l’imputation** : « Vous attribuez une responsabilité personnelle, y compris l’éloge ou le blâme qui en résulte, à des événements sur lesquels vous avez peu ou pas de contrôle. » met la charge sur soi, « Vous attribuez vos propres défauts à votre adversaire afin de détourner l’attention de vos erreurs. » la met sur l’adversaire — inversion sur un axe unique. **Lecture fragile** (rencontre 4). |
+| 40 | Argument du changement (6.3.1.2.3.2.2.1) | `Leverages` | Conditionnement social (2.3.2.4) | **garder** | hors hiérarchie ; c’est l’épreuve du **27/12** qui passe — moyen et fin distincts : « Vous vous attendez à ce que les autres changent pour répondre à vos besoins et désirs, en vous appuyant typiquement le contrôle social. » — le levier est « en vous appuyant typiquement le contrôle social », la fin distincte est « répondre à vos besoins et désirs », et « Vous influencez un groupe en vous appuyant sur ses normes, ses rôles ou ses attentes sociales plutôt que sur des raisons. » se décrit sans décrire la source. L’épreuve du premier pilote (*il ne fonctionne pas sans elle*) **échouerait** ici : « typiquement » rend le levier *habituel*, non nécessaire — retirer le conditionnement social laisse la source intacte. Un moyen et une fin distincts : `exploite` tient. **Lecture fragile** (rencontre 1). |
 | 41 | Égotisme (6.3.1.2.3.3) | `Leverages` | Projection mentale (6.3.1.2.3.2) | **retirer** | « Vous avez une vision exagérément positive de vous-même. » est un cas de « Vous considérez que votre manière d’envisager le monde reflète exactement la réalité. » — instance, pas levier : retirer la cible ne prive pas la source de son mécanisme. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
 
 ---
@@ -236,7 +245,9 @@ la grille sait écrire quand les nœuds ne sont pas frères.
   mot (06, 12) et un quasi-doublon (20). **Grain nommé : confluence** (§6.4 A).
 - **Onze liens unissent deux frères par une relation d’instance** (01, 04, 09, 10, 11, 15, 23, 24, 30,
   31, 41) : la relation voulue est l’instance — un effet et son cas — mais `est apparenté à` est interdit
-  entre frères (règle #1247), et aucun autre verbe ne s’énonce.
+  entre frères (règle #1247), et aucun autre verbe ne s’énonce. **Lecture**, et non mesure : sur ces
+  onze, la qualification d’instance est solide pour six (04, 10, 11, 15, 30, 31) et lâche pour cinq
+  (01, 09, 23, 24, 41) — voir §6.4 B.
 - **Une flèche est à l’envers** (07) : la cible emploie la source, le lien écrit l’inverse.
 - **Trois paires réciproques dont aucun sens ne passe** (14/18, 25/26 et 27/29) : la relation entre
   les deux positions n’est ni production ni instance.
@@ -258,43 +269,114 @@ la grille sait écrire quand les nœuds ne sont pas frères.
 | `IsRelatedTo` | 87 | 0 | 0 % |
 | **total** | **568** | **314** | **55,3 %** |
 
-**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que le
-§6.3 des huit pilotes précédents : la couche est identique depuis `0a24a16b`. Par famille d’origine
-(liens entre frères / liens sortants) : 1 : 28/64 ; 2 : 78/134 ; 3 : 29/55 ; 4 : 16/29 ; 5 : 17/30 ;
-**6 : 126/210** ; 7 : 20/46.
+**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que
+le §6.3 des sept pilotes qui portent **cette** table : les cinq pilotes fusionnés (erreur de
+raisonnement 19/12, erreur mathématique 26/12, insuffisance 26/12, obstruction 26/12, influence
+29/12) et les trois tranches de la famille déjà lues (6.1, 6.2, `6.3.1.1`). Le §6.3 du **premier**
+pilote (abus de langage, 05/12) est un autre tableau — celui des verbes symétriques — et n’est pas
+comparé ici. La couche est identique depuis `0a24a16b`. Par famille d’origine (liens entre frères /
+liens sortants) : 1 : 28/64 ; 2 : 78/134 ; 3 : 29/55 ; 4 : 16/29 ; 5 : 17/30 ; **6 : 126/210** ;
+7 : 20/46.
 
 La mesure de couche dit le **poids**, pas le verdict : la famille « Tricherie » (126 liens entre frères
 sur 210) se lit sous-famille par sous-famille ; il reste deux morceaux de `6.3` après celui-ci.
 
 ### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
 
-**A. Trois liaisons unissent deux positions d’un même sophisme.** Même titre, définitions identiques
-ou quasi identiques (ratio `difflib` / préfiltre Jaccard de trigrammes) : `Piège de gratitude`
-(6.3.1.2.1.1.2.3 / 2.3.2.2.1.2.7, ratio 1,000, Jaccard 1,000), `Raisonnement émotionnel`
-(6.3.1.2.2 / 1.1.2.3.2, ratio 1,000, Jaccard 1,000), `Conclusion hâtive` (6.3.1.2.2.2.1 / 4.3.1,
-ratio 0,818, Jaccard 0,846). **Relevé, non tranché** : la fusion de deux positions est une décision
-de taxonomie.
+**A. Trois liaisons unissent deux positions d’un même sophisme ; deux copies de plus ne sont reliées
+par aucun lien.** Même titre, définitions identiques ou quasi identiques (ratio `difflib` /
+préfiltre Jaccard de trigrammes) : `Piège de gratitude` (6.3.1.2.1.1.2.3 / 2.3.2.2.1.2.7, ratio
+1,000, Jaccard 1,000), `Raisonnement émotionnel` (6.3.1.2.2 / 1.1.2.3.2, ratio 1,000, Jaccard
+1,000), `Conclusion hâtive` (6.3.1.2.2.2.1 / 4.3.1, ratio 0,818, Jaccard 0,846).
+
+Deux **copies exactes** de plus sont dans la tranche, et la couche ne les relie pas :
+`Projection mentale` (6.3.1.2.3.2 / 1.1.2.3.1) — que le seul `précède` de la couche unit, lien
+que le pilote Insuffisance a déjà retiré (n° 22) — et `Avoir toujours raison`
+(6.3.1.2.3.2.2.2 / 4.1.1.7), que **aucun lien** ne unit, dans aucun sens.
+
+La liste de fusion du grain de taxonomie compte donc **cinq paires**, dont deux aujourd’hui
+invisibles : personne ne les relie, et elles n’apparaîtront dans aucun journal de liens.
+**Relevé, non tranché** : la fusion de deux positions est une décision de taxonomie.
+
+*Mesure.* Le mode `--copies` de l’instrument (§2) liste les quatre paires de copies exactes du
+périmètre et le verbe qui unit chaque paire :
+
+```
+python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
+    --family Tricherie --prefix 6.3.1.2 --copies
+```
+
+Les deux dernières sont celles que la couche ne joint pas par un lien transversal :
+`Projection mentale` — que le seul `précède` déjà retiré unit — et `Avoir toujours raison`, que
+rien ne joint.
 
 **B. La structure du corpus et la grille ne se recouvrent pas.** Sur les 41 liens de la tranche,
 **onze** unissent un effet à une position dont il est le cas, entre frères (§6.2) — la relation
 voulue par le corpus est l’instance, que la grille ne peut écrire qu’avec `est apparenté à`, verbe
-interdit entre frères (règle #1247). **Constat, pas verdict** : la structure (un effet et son cas
-sous le même parent) est peut-être ce qu’il faut corriger, plutôt que les flèches.
+interdit entre frères (règle #1247).
 
-**C. Quatre paires réciproques, une seule relation.** `05`/`07` (le lien 05 garde, le 07 est l’inverse
-du même rapport), `14`/`18`, `25`/`26`, `27`/`29` — ces quatre paires portent la même relation deux
-fois, une fois dans chaque sens ; une seule d’entre elles (05) a un sens qui passe. Le corpus
-écrit donc la même relation en double, dans les deux directions, dont une seule est juste.
+**Lecture, et non mesure** : sur ces onze, la qualification d’instance est **solide pour six**
+(04, 10, 11, 15, 30, 31) et **lâche pour cinq** (01, 09, 23, 24, 41) — 01 met en regard deux
+sous-familles de `6.3.1`, 09 met « vous croyez être moins exposé » en regard d’une confiance
+excessive, 23 et 24 mettent l’impact émotionnel en regard d’une concentration, 41 met une vision
+positive de soi en regard d’une représentation du monde. Le grain de taxonomie ne doit donc pas
+hériter d’une liste de onze hyponymes comme d’une mesure : il en reçoit cinq à traiter.
+
+**Constat, pas verdict** : la structure (un effet et son cas sous le même parent) est peut-être
+ce qu’il faut corriger, plutôt que les flèches.
+
+**C. Neuf paires portent la relation deux fois, dans les deux sens ; une seule a un sens qui
+passe.** Sur les 41 paires de la tranche, la couche en porte **neuf** dont les deux cellules
+existent :
+
+| paire | cellules | verdicts |
+|---|---|---|
+| 01 / son retour | `Leverages` 6.3.1.2 → 6.3.1.1 **et** `Leverages` 6.3.1.1 → 6.3.1.2 | retirer / retirer |
+| 05 / 07 | `Allows` / `Leverages` | **garder / retirer** |
+| 06 / `précède` | `est apparenté à` / `précède` (Influence n° 98) | retirer / retirer |
+| 12 / `précède` | `est apparenté à` / `précède` (Insuffisance n° 23) | retirer / retirer |
+| 14 / 18 | `Leverages` / `Allows` | retirer / retirer |
+| 22 / 24 | `Allows` / `Leverages` | retirer / retirer |
+| 25 / 26 | `Allows` / `Leverages` | retirer / retirer |
+| 27 / 29 | `Leverages` / `Allows` | retirer / retirer |
+| 35 / 38 | `Inverts` / `Inverts` | garder / garder |
+
+**05/07 est la seule paire dont les deux cellules ne sont pas du même avis** : une seule reste, le
+05, dans le sens que la grille justifie. Sept de ces neuf paires ont **les deux cellules**
+retirées — 01 et son retour, 06 et son `précède`, 12 et son `précède`, 14/18, 22/24, 25/26, 27/29 —
+ce qui est la situation normale et attendue. Les nommer toutes ne change aucun verdict, mais le
+grain d’application devra **vérifier, pour chaque retrait, que l’autre cellule de la paire tombe
+aussi** (§7).
 
 **D. Les sept `permet` de la tranche : un seul tient.** `05` est gardé ; `18`, `22`, `25`, `28`, `29`
-et `32` sont retirés, faute pour la source de nommer la caractéristique de sa cible. C’est la
-deuxième tranche de la famille où les `permet` tombent presque tous — ceux qui tenaient en 6.1 et
-6.2 tenaient par une clause de rendu que leurs définitions portaient.
+et `32` sont retirés, faute pour la source de nommer la caractéristique de sa cible.
+
+C’est la **deuxième** tranche de la famille où les `permet` tombent en nombre, et non la
+première : mesuré sur les tranches déjà lues, 6.1 en porte 6 et en garde **2** (n° 08, 36), 6.2 en
+porte 4 et en garde **4** (n° 10, 11, 15, 30 — la contre-revue du 01/01 en retire le 30), `6.3.1.1`
+en porte 15 et n’en garde **aucun** : ils y tombent **tous**, et non « presque tous ». Ceux qui
+tenaient tenaient par une clause de rendu que leurs définitions portaient.
+
+*Mesure.* `python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc --family
+Tricherie --prefix <tranche> --format json`, puis comptage des liens de verbe `Allows` ; les
+« gardés » sont lus dans le tableau des verdicts de chaque dossier.
 
 **E. Les quatre `inverse` tiennent tous, mais l’axe est le même quatre fois.** `renvoyer la balle`,
-`blâmer la victime` et `autoflagellation` occupent trois positions sur un axe unique — à qui la
-responsabilité est imputée — et le corpus en tire deux paires inverses (35/38 et 36), plus une
-flèche écrite dans le même sens (37) que le lien 35.
+`blâmer la victime` et `autoflagellation` occupent trois positions sur un axe unique — le
+destinataire de l’imputation — et le corpus en tire **une paire réciproque** (35/38), **une flèche
+inverse simple** (36 : `Blâmer la victime` → `Autoflagellation` n’a **aucune** réciproque dans la
+couche) et **une flèche entre deux positions du même pôle** (37 : `Blâmer la victime` → `Renvoyer
+la balle` ; les deux positions occupent le pôle *l’autre*, comme le dit la ligne 37 elle-même).
+Le lien 37 n’est donc pas une flèche « dans le même sens que 35 » : il va d’un occupant du pôle
+*l’autre* à un autre occupant du même pôle.
+
+**F. Trois défauts de typographie dans la couche, à traiter au grain d’application du CSV.**
+`Argument du changement` (6.3.1.2.3.2.2.1) : « en vous appuyant typiquement **le** contrôle social » —
+il manque « sur ». `Biais de projection affective` (6.3.1.2.2.2.3.2) : « Vous **prétez** à tort » —
+l’accent de « prêter » manque. Le titre `Constructions erronnées` (6.3.1.2.2.2.3) : l’orthographe
+courante est « erronées ». Les citations du §5 sont **verbatim** : c’est bien la couche qui porte
+la faute, et le grain d’application la corrigera, pour les **huit colonnes de langue**, comme
+toujours.
 
 ### 6.5 Le contrôle des fragments cités
 
@@ -310,6 +392,12 @@ python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
 
 Il sort en 1 à la première citation introuvable, ou si le nombre de lignes, le numéro, la source, le
 verbe, la cible ou le verdict d’une ligne s’écartent de la tranche.
+
+**Ce que le contrôle ne lit pas.** Il est **aveugle aux jugements** : transformer un `garder` en
+`retirer` le laisse vert — il vérifie le vocabulaire du verdict, pas le bien-fondé de la raison — et
+il ne lit pas les mentions de fragilité (« Lecture fragile »). Il est donc **discriminant sur la
+fidélité à la couche** (numéro, source, verbe, cible, vocabulaire, fragments, ordre) et **muet sur
+les raisons**.
 
 ---
 
@@ -329,6 +417,13 @@ La famille « Tricherie » ne passe pas de 210 à 181 liens sortants sur la seul
 tranche — elle en perdrait 29, ceux que cette tranche juge : les trois autres tranches de `6.3`
 (`6.3.1.1`, 40 liens ; `6.3.2`, 26 ; `6.3.3`, 24) ne sont pas lues ici. Toute projection sur la
 famille entière est **supposée**, non mesurée.
+
+**Ce que le grain d’application devra vérifier.** La tranche porte **neuf paires dont les deux
+cellules existent** (§6.4 C) : pour chacun des 29 retraits, il faudra s’assurer que l’autre
+cellule de la paire tombe aussi — dans cette tranche ou dans le pilote de la famille d’origine.
+Sept des neuf tombent entièrement ; 35/38 garde ses deux cellules ; 05/07 est la seule paire dont
+les deux cellules ne sont pas du même avis, le 05 restant et le 07 tombant. C’est la garantie
+qu’une paire ne reste pas à moitié liée.
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales
 et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCountTests`,
