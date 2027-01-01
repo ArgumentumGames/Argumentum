@@ -377,9 +377,9 @@ class CorpusReelTests(unittest.TestCase):
         entetes, lignes, _ = mod.lire_csv(CSV_REEL)
         liens, _ = mod.liens_de_la_famille(entetes, lignes)
         nombre = len(mod.tous_les_liens(liens))
-        self.assertIn(nombre, (210, 64),
+        self.assertIn(nombre, (210, 62),
                       "la couche de la famille porte %d liens (210 avant l'application, "
-                      "64 apres) : un etat nouveau demande un arbitrage" % nombre)
+                      "62 apres) : un etat nouveau demande un arbitrage" % nombre)
 
     def test_plan_de_la_famille_si_les_documents_sont_presents(self):
         """Quand les six tranches sont fusionnees, le plan se construit et se verifie."""
@@ -392,8 +392,54 @@ class CorpusReelTests(unittest.TestCase):
         self.assertEqual(code, 0, rapport)
         self.assertIn("210 liens de la couche", rapport)
         self.assertEqual(plan["totaux"]["liens"], 210)
-        self.assertEqual(plan["totaux"]["operations"], 160)
-        self.assertEqual(plan["totaux"]["cellules"], 162)
+        self.assertEqual(plan["totaux"]["operations"], 164)
+        self.assertEqual(plan["totaux"]["cellules"], 168)
+
+
+class PlanFilaireTests(unittest.TestCase):
+    """Le plan est lu a travers `executer` : son cablage y est epingle."""
+
+    def test_inversion_la_cellule_hote_garde_ses_liens(self):
+        """La cellule de l'autre bout porte deja un lien : il doit survivre au plan."""
+        with tempfile.TemporaryDirectory() as dossier:
+            ecrire_csv(os.path.join(dossier, "mini.csv"), [
+                noeud(1, "6.1", "Racine"),
+                noeud(2, "6.1.1.1.1.1", "Alpha", Leverages="2.3"),
+                noeud(3, "2.3", "Epsilon", famille="Influence", Leverages="1.1"),
+                noeud(4, "1.1", "Delta", famille="Insuffisance"),
+            ])
+            doc = document([
+                (1, "Alpha (6.1.1.1.1.1)", "Leverages", "Epsilon (2.3)",
+                 "inverser le sens", "l'epreuve echoue dans un seul sens"),
+            ])
+            with open(os.path.join(dossier, "mini.md"), "w", encoding="utf-8") as f:
+                f.write(doc)
+            code, rapport, plan = mod.executer(
+                dossier, os.path.join(dossier, "mini.csv"), [("mini", "mini.md")])
+            self.assertEqual(code, 0, rapport)
+            par_cle = {(c["source"], c["colonne"]): c for c in plan["cellules"]}
+            hote = par_cle[("2.3", "crossLink_Leverages")]
+            self.assertEqual(hote["avant"], "1.1")
+            self.assertEqual(hote["apres"], "1.1;6.1.1.1.1.1")
+
+    def test_C7_l_autre_noeud_est_absent_du_csv(self):
+        """La source cite un chemin sans rangee : l'inversion doit etre refusee."""
+        with tempfile.TemporaryDirectory() as dossier:
+            ecrire_csv(os.path.join(dossier, "mini.csv"), [
+                noeud(1, "6.1", "Racine"),
+                noeud(2, "6.1.1.1.1.1", "Alpha", Leverages="9.9"),
+            ])
+            doc = document([
+                (1, "Alpha (6.1.1.1.1.1)", "Leverages", "Nulle part (9.9)",
+                 "inverser le sens", "l'epreuve echoue dans un seul sens"),
+            ])
+            with open(os.path.join(dossier, "mini.md"), "w", encoding="utf-8") as f:
+                f.write(doc)
+            code, rapport, plan = mod.executer(
+                dossier, os.path.join(dossier, "mini.csv"), [("mini", "mini.md")])
+            self.assertEqual(code, 2, rapport)
+            self.assertIn("le noeud 9.9 n'existe pas dans le CSV", rapport)
+            self.assertIsNone(plan)
 
 
 if __name__ == "__main__":

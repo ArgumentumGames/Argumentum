@@ -40,7 +40,7 @@ LE SEPTIEME VERDICT
 
 USAGE
   python tools/2438-p24-215-plan-liens.py
-      # controle seul : rapport sur stdout, aucune ecriture. Sortie 0 si les six
+      # controle seul : rapport sur stdout, aucune ecriture. Sortie 0 si les sept
       # controles passent, 2 sinon.
 
   python tools/2438-p24-215-plan-liens.py --emit docs/taxonomy/2438-p24-215-plan-tricherie.json
