@@ -94,7 +94,7 @@ Effacer `Cards!AM1:AM168` : ces 168 cellules étaient vides avant la pose, l'ong
 
 Sur décision du mainteneur (`Q-MUFFIN`, 29/12), la carte « Le muffin au cannabis » a changé de
 chemin (`7.2.1` → `7.1.8`) et de coordonnées (`7,0201` → `7,0108`) dans le CSV
-([fiche du grain](2581-q-muffin-deplacement-carte-2027-01-01.md), branche `fix/2581-p24-209-carte-muffin`) ; son guid n'a pas
+([fiche du grain](2581-q-muffin-deplacement-carte-2027-01-01.md), PR #2844) ; son guid n'a pas
 bougé.
 
 - **L'onglet `Cards` n'a été ni lu ni écrit** par ce grain. **SUPPOSÉ** : sa ligne porte encore

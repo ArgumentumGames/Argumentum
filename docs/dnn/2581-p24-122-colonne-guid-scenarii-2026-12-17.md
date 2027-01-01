@@ -81,7 +81,7 @@ print(hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest())
 ```
 
 **Changement délibéré du 01/01/2027** (P24-209, `Q-MUFFIN` — [fiche du grain](2581-q-muffin-deplacement-carte-2027-01-01.md),
-branche `fix/2581-p24-209-carte-muffin`) : la carte « Le muffin au cannabis » a changé de chemin (`7.2.1` → `7.1.8`) et de
+PR #2844) : la carte « Le muffin au cannabis » a changé de chemin (`7.2.1` → `7.1.8`) et de
 coordonnées ; son guid n'a pas bougé. Un couple `path;guid` change, l'empreinte change, et la
 constante du test est désormais :
 
