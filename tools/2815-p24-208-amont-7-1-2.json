@@ -1,0 +1,201 @@
+{
+  "archive": "codeload.github.com/2sic/app-gallery/tar.gz/refs/tags/v07.01.02",
+  "contenus": {
+    "package.json": "{\n  \"name\": \"app-gallery\",\n  \"version\": \"07.00.00\",\n  \"description\": \"A simple, easy to customize Gallery-App for DNN (DotNetNuke) based on the awesome fancybox 3\",\n  \"main\": \"(none)\",\n  \"scripts\": {\n    \"build-bs4\": \"webpack --env style=bs4\",\n    \"build-bs5\": \"webpack --env style=bs5\"\n  },\n  \"author\": \"2sic internet solutions 2021\",\n  \"license\": \"ISC\",\n  \"devDependencies\": {\n    \"@types/fancybox\": \"^3.5.2\",\n    \"autoprefixer\": \"^10.2.5\",\n    \"bootstrap\": \"^5.1.0\",\n    \"css-loader\": \"^5.2.4\",\n    \"file-loader\": \"^6.2.0\",\n    \"friendly-errors-webpack-plugin\": \"^1.7.0\",\n    \"mini-css-extract-plugin\": \"^1.6.0\",\n    \"optimize-css-assets-webpack-plugin\": \"^5.0.4\",\n    \"postcss-loader\": \"^5.2.0\",\n    \"sass\": \"^1.32.12\",\n    \"sass-loader\": \"^11.0.1\",\n    \"terser-webpack-plugin\": \"^5.1.1\",\n    \"ts-loader\": \"^9.1.2\",\n    \"typescript\": \"^4.2.4\",\n    \"webpack\": \"^5.36.2\",\n    \"webpack-cli\": \"^4.6.0\",\n    \"webpackbar\": \"^4.0.0\"\n  }\n}\n"
+  },
+  "exclus": [
+    ".git",
+    "node_modules",
+    ".data"
+  ],
+  "fichiers": {
+    ".gitignore": {
+      "sha256": "50b0f63a8fdecd33b7a6b47dceea98f9c925b7ef9b2999eb35b639f1f631aa7b",
+      "taille": 3760
+    },
+    ".vscode/tasks.json": {
+      "sha256": "5cadd4c393ca458322744e47a438d442441a523aa00a9ac24bff522aa4b914b4",
+      "taille": 267
+    },
+    "Icons/Preview-Albums.png": {
+      "sha256": "12ca1ba5d0a0f7fc8628760df5c70e8087b33cd2d9acb06c4495140a168c491a",
+      "taille": 13799
+    },
+    "Icons/Preview-Masonry.png": {
+      "sha256": "93bf04a2c7241f06c3167b6705a03ec911b4d061d54df1312f6ef3f6727b28ec",
+      "taille": 35644
+    },
+    "Icons/Preview-Tiles.png": {
+      "sha256": "64773f1eae391ea8f4a77ec68d3be4ce1f9083a67df16cc3c20f1309777f9ace",
+      "taille": 33910
+    },
+    "LICENSE": {
+      "sha256": "7df2d71eaf9a2944028faba68ce2036d1d5e79f0739c0617e5517aec57b4cbac",
+      "taille": 1085
+    },
+    "app-icon.png": {
+      "sha256": "4f46b4530086b112f9323cfd352b65c0acee98ce85174207164c66199397e6ee",
+      "taille": 17399
+    },
+    "bs3/readme.md": {
+      "sha256": "f776419eaa36eed6c4e3c09b8d27ecb23fa51d1d9d9c0e3069948b10fe3b6240",
+      "taille": 228
+    },
+    "bs4/SortImages.cs": {
+      "sha256": "fa882d7aec25fe35a1020184b6d1b5077eac4160dd1456de8cee00c3db9793d8",
+      "taille": 1114
+    },
+    "bs4/_Album.Part-Title-Description.cshtml": {
+      "sha256": "f8a699b371540c5158434ff03d935d3e0ec5e726ea506744d6b0fd0251e831d3",
+      "taille": 501
+    },
+    "bs4/_Album.cshtml": {
+      "sha256": "1687aff241520a4445e647efdc251fe822a61145699d039c097cb8ae66986e1b",
+      "taille": 5600
+    },
+    "bs4/_Albums.cshtml": {
+      "sha256": "2a70792cf90a7868b2b50144bdef0166629542b5ca932c65075cc137292f4890",
+      "taille": 1640
+    },
+    "bs4/dist/scripts.min.js": {
+      "sha256": "8034e82dfafcafac2f741c7c0e61a7035828410424fbc97c325e70d274995b54",
+      "taille": 492
+    },
+    "bs4/dist/scripts.min.js.map": {
+      "sha256": "10624086d877513556d1e8bf12ef00f4f027f2f21ded5a2daf6cb22f436ede05",
+      "taille": 2445
+    },
+    "bs4/dist/styles.min.css": {
+      "sha256": "369b0cf97c954635c243b821c143c459dbb041d447199220216da389a2fb4911",
+      "taille": 2057
+    },
+    "bs4/dist/styles.min.css.map": {
+      "sha256": "50af244801b3332c8980bc04acaff4350be707f38840134db198109afdf2568e",
+      "taille": 79001
+    },
+    "bs4/dist/styles.min.js": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "taille": 0
+    },
+    "bs4/shared/_Assets.cshtml": {
+      "sha256": "9b57c9129c983b186cd25705579758ac5434675ceec036ac61b93294117bcc98",
+      "taille": 1821
+    },
+    "bs4/styles/_sass-comments.scss": {
+      "sha256": "f9d70a03807a865313bac9e9b37b626655a86f82716dc62499320b0465789cf1",
+      "taille": 297
+    },
+    "bs4/styles/_style.scss": {
+      "sha256": "ee5ffb310192388f1a60b248d5d3abb5575f182d3f32eb0b33549711dee5ba2b",
+      "taille": 3227
+    },
+    "bs4/styles/_variables.scss": {
+      "sha256": "e1d3bf503b306ae1e0c831765e52e52dd015fab6653f85aa9166de0fb9177ac4",
+      "taille": 523
+    },
+    "bs4/styles/bs4.scss": {
+      "sha256": "8511e5223aa75d71133d07660cabc8b707c9e1ee2f5ad9e9bd18de9bbe7c33e0",
+      "taille": 791
+    },
+    "bs4/styles/readme.md": {
+      "sha256": "54516fb01020fffe370e8020c40a7167671c1a4af2db869807003d934e1d6bc6",
+      "taille": 244
+    },
+    "bs5/SortImages.cs": {
+      "sha256": "fa882d7aec25fe35a1020184b6d1b5077eac4160dd1456de8cee00c3db9793d8",
+      "taille": 1114
+    },
+    "bs5/_Album.Part-Title-Description.cshtml": {
+      "sha256": "f8a699b371540c5158434ff03d935d3e0ec5e726ea506744d6b0fd0251e831d3",
+      "taille": 501
+    },
+    "bs5/_Album.cshtml": {
+      "sha256": "1687aff241520a4445e647efdc251fe822a61145699d039c097cb8ae66986e1b",
+      "taille": 5600
+    },
+    "bs5/_Albums.cshtml": {
+      "sha256": "c3f926d37aeb82ba2e507c19d3146368f0eeda1bb2e0ed7135a58784d2deaf76",
+      "taille": 1642
+    },
+    "bs5/dist/scripts.min.js": {
+      "sha256": "8034e82dfafcafac2f741c7c0e61a7035828410424fbc97c325e70d274995b54",
+      "taille": 492
+    },
+    "bs5/dist/scripts.min.js.map": {
+      "sha256": "10624086d877513556d1e8bf12ef00f4f027f2f21ded5a2daf6cb22f436ede05",
+      "taille": 2445
+    },
+    "bs5/dist/styles.min.css": {
+      "sha256": "369b0cf97c954635c243b821c143c459dbb041d447199220216da389a2fb4911",
+      "taille": 2057
+    },
+    "bs5/dist/styles.min.css.map": {
+      "sha256": "e54ba95487299a0df54e779ca2cbf921e06499a3ea12ba473e98e560ee3f51ef",
+      "taille": 79001
+    },
+    "bs5/dist/styles.min.js": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "taille": 0
+    },
+    "bs5/shared/_Assets.cshtml": {
+      "sha256": "73b46a8de081409f1e20941b176062b12e3bd02a2e5543c31faa05ca4731290c",
+      "taille": 1821
+    },
+    "bs5/styles/_sass-comments.scss": {
+      "sha256": "f9d70a03807a865313bac9e9b37b626655a86f82716dc62499320b0465789cf1",
+      "taille": 297
+    },
+    "bs5/styles/_style.scss": {
+      "sha256": "ee5ffb310192388f1a60b248d5d3abb5575f182d3f32eb0b33549711dee5ba2b",
+      "taille": 3227
+    },
+    "bs5/styles/_variables.scss": {
+      "sha256": "e1d3bf503b306ae1e0c831765e52e52dd015fab6653f85aa9166de0fb9177ac4",
+      "taille": 523
+    },
+    "bs5/styles/bs5.scss": {
+      "sha256": "8511e5223aa75d71133d07660cabc8b707c9e1ee2f5ad9e9bd18de9bbe7c33e0",
+      "taille": 791
+    },
+    "bs5/styles/readme.md": {
+      "sha256": "54516fb01020fffe370e8020c40a7167671c1a4af2db869807003d934e1d6bc6",
+      "taille": 244
+    },
+    "package-lock.json": {
+      "sha256": "5086733312d894d2c99d457a695aabeacddc8d80cfeccd7f601fe023b55dd29f",
+      "taille": 148066
+    },
+    "package.json": {
+      "sha256": "c55b109e89fd23dba490fe74eca84d5248e5e743fef0bc241c88073c9f654cc5",
+      "taille": 936
+    },
+    "readme.md": {
+      "sha256": "1c4b9fd51be1ac8ccd132cd0c9fa165575d162df77d626621be47de3962b1ad2",
+      "taille": 2819
+    },
+    "src/ts/index.ts": {
+      "sha256": "c65813004f78294c7645ba5fa1fdc571efd2b28763619e9181ed4cdb8c417632",
+      "taille": 151
+    },
+    "src/ts/lib-2sxc-fancybox-options.ts": {
+      "sha256": "d30d9dcb09b58dedbec98ea6ed3e078bb0cbd6e06766ec95c731f5b968c03d35",
+      "taille": 303
+    },
+    "src/ts/lib-2sxc-fancybox.ts": {
+      "sha256": "ed1bd67c8b625ee10997579c98e710465ea72d76e27d9606f2bfa75ebc26de8c",
+      "taille": 690
+    },
+    "tsconfig.json": {
+      "sha256": "7ad9b3acd3923c5c34e738b7ce7735e760caad6c86dde032d9c375299c45fea2",
+      "taille": 202
+    },
+    "webpack.config.js": {
+      "sha256": "66d81734756f06126b591114337c7e99c3d2d1de458640f927bbc2713c82b792",
+      "taille": 2540
+    }
+  },
+  "guid_application": "3bfab1bb-e102-4176-adcf-f70594a6bdfe",
+  "source": "2sic/app-gallery",
+  "tag": "v07.01.02",
+  "version": "7.1.2"
+}

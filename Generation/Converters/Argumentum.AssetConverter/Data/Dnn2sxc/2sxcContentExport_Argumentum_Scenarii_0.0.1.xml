@@ -2149,7 +2149,7 @@
   <Entity Type="Scenario">
     <Guid>39d6c5c2-3e49-77c3-0a4f-d96fc2dd0211</Guid>
     <Language>en-US</Language>
-    <Title>Family and childhood</Title>
+    <Title>Neighbors and friends</Title>
     <Context />
     <Issue />
     <Suggestion />
@@ -2159,7 +2159,7 @@
   <Entity Type="Scenario">
     <Guid>39d6c5c2-3e49-77c3-0a4f-d96fc2dd0211</Guid>
     <Language>fr-FR</Language>
-    <Title>famille et enfance</Title>
+    <Title>voisins et amis</Title>
     <Context />
     <Issue />
     <Suggestion />
@@ -2170,7 +2170,7 @@
   <Entity Type="Scenario">
     <Guid>39d6c5c2-3e49-77c3-0a4f-d96fc2dd0211</Guid>
     <Language>ru-RU</Language>
-    <Title>Семья и детство</Title>
+    <Title>Соседи и друзья</Title>
     <Context />
     <Issue />
     <Suggestion />
@@ -2180,7 +2180,7 @@
   <Entity Type="Scenario">
     <Guid>39d6c5c2-3e49-77c3-0a4f-d96fc2dd0211</Guid>
     <Language>pt-BR</Language>
-    <Title>Família e infância</Title>
+    <Title>Vizinhos e amigos</Title>
     <Context />
     <Issue />
     <Suggestion />
@@ -2190,7 +2190,7 @@
   <Entity Type="Scenario">
     <Guid>39d6c5c2-3e49-77c3-0a4f-d96fc2dd0211</Guid>
     <Language>es-ES</Language>
-    <Title>familia e infancia</Title>
+    <Title>vecinos y amigos</Title>
     <Context />
     <Issue />
     <Suggestion />
@@ -2200,7 +2200,7 @@
   <Entity Type="Scenario">
     <Guid>39d6c5c2-3e49-77c3-0a4f-d96fc2dd0211</Guid>
     <Language>ar-SA</Language>
-    <Title>الأسرة والطفولة</Title>
+    <Title>الجيران والأصدقاء</Title>
     <Context />
     <Issue />
     <Suggestion />
@@ -2210,7 +2210,7 @@
   <Entity Type="Scenario">
     <Guid>39d6c5c2-3e49-77c3-0a4f-d96fc2dd0211</Guid>
     <Language>fa-IR</Language>
-    <Title>خانواده و کودکی</Title>
+    <Title>همسایه‌ها و دوستان</Title>
     <Context />
     <Issue />
     <Suggestion />
@@ -2220,7 +2220,7 @@
   <Entity Type="Scenario">
     <Guid>39d6c5c2-3e49-77c3-0a4f-d96fc2dd0211</Guid>
     <Language>zh-CN</Language>
-    <Title>家庭与童年</Title>
+    <Title>邻居与朋友</Title>
     <Context />
     <Issue />
     <Suggestion />
@@ -15829,7 +15829,7 @@
     <SmoothTalker>L’oncle</SmoothTalker>
     <Drawer>Le parent</Drawer>
     <Category>1072c9c1-2d74-ffa5-d830-b788380c2077</Category>
-    <Subcategory>39d6c5c2-3e49-77c3-0a4f-d96fc2dd0211</Subcategory>
+    <Subcategory>d66616e3-5752-20f5-e059-a3cda13f55ea</Subcategory>
     <ScenarioGuid>37f56ea7-1808-4f78-8a9d-00126c01dc3e</ScenarioGuid>
   </Entity>
   <Entity Type="Scenario">

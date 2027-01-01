@@ -80,6 +80,20 @@ lines = sorted((r["path"] + ";" + r["guid"] for r in rows), key=str.encode)
 print(hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest())
 ```
 
+**Changement délibéré du 01/01/2027** (P24-209, `Q-MUFFIN` — [fiche du grain](2581-q-muffin-deplacement-carte-2027-01-01.md),
+PR #2844) : la carte « Le muffin au cannabis » a changé de chemin (`7.2.1` → `7.1.8`) et de
+coordonnées ; son guid n'a pas bougé. Un couple `path;guid` change, l'empreinte change, et la
+constante du test est désormais :
+
+```text
+26ac5bac8d5130193b17094fcf314988bb19f2540ae77a009cacfa6067bc3ac2
+```
+
+La valeur `cdccc7ec…` ci-dessus est celle du 17/12 : elle décrit la table **d'avant** ce
+déplacement. Delta recompté hors du test, sur les deux blobs : 1 `path` disparu (`7.2.1`),
+1 apparu (`7.1.8`), **0 guid modifié sur un `path` commun** — et le guid `37f56ea7-…` qui
+portait `7.2.1` porte `7.1.8`.
+
 La forme est gardée aussi. « UUID v4 » était vrai du fichier, pas de la garde :
 `Guid.TryParseExact(…, "D")` accepte toute version, toute variante et le GUID nul. Mesuré sur le
 blob : 167 GUID sur 167 en version 4 ; variantes `8` (47), `b` (47), `9` (39), `a` (34) ; aucun

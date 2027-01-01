@@ -21,6 +21,11 @@
 // lui-même : la vérification « le faux répond comme le vrai » et le lot de mutants du faux
 // (`json()` qui lève, `json()` qui résout toujours) doivent rougir si le faux redevient menteur.
 //
+// P24-203 (#2642) : la tolérance que P24-182 avait posée sur le rejet non géré est RETIRÉE. Le
+// bundle livré ne lit plus le corps de la réponse acceptée (`result.status`, P24-197 / #2791) :
+// plus aucune source de rejet n'existe dans les scénarios, et le bilan exige zéro rejet non géré,
+// comme le banc P24-197. Un bundle d'avant #2791 (témoin `MF5_BUNDLE`) rougit donc désormais ici.
+//
 // Comportement éprouvé :
 //   - dès le clic, le bouton d'envoi est désactivé ; un second envoi pendant le vol est ignoré
 //     (un seul appel à `webApi.fetchRaw`) ;
@@ -65,8 +70,8 @@ const ALERT_IDS = ['msgIncomplete', 'msgRecap', 'msgError', 'msgSending', 'msgOk
 // Témoin (W2-105) : MF5_BUNDLE désigne un bundle hors dépôt (l'ancien) ; les scénarios courent dessus.
 const bundleText = fs.readFileSync(process.env.MF5_BUNDLE || BUNDLE_LIVE, 'utf8');
 
-// Un rejet non gere (bundle d'avant, mutant sans gestion du rejet) ne doit pas tuer le
-// processus : il est consigne, et le bilan du scenario exige qu'il n'y en ait aucun.
+// Un rejet non gere ne doit pas tuer le processus : il est consigne, et le bilan du scenario
+// exige qu'il n'y en ait AUCUN (P24-203 : sans tolerance — voir l'en-tete).
 const unhandled = [];
 process.on('unhandledRejection', reason => { unhandled.push(reason); });
 
@@ -95,16 +100,9 @@ function fakeResponse(spec = {}) {
 // Le banc se surveille lui-meme : le lot de mutants du faux remplace cette fabrique.
 let construireReponse = fakeResponse;
 
-// Le SEUL rejet tolere par le bilan : celui que l'application produit elle-meme en lisant le
-// corps vide d'une reponse 204 (`console.log("success", result.json())` dans `index.ts`, debug
-// actif). Mesure : une ligne `Uncaught (in promise) SyntaxError` dans la console du navigateur
-// apres chaque envoi reussi (P3-1 de po-2024 sur #2751, 26/12/2026). Le correctif
-// (`result.status` a la place de `result.json()`) demande un rebuild webpack : grain a part,
-// hors de ce banc.
-function estRejetDeLectureDuCorpsVide(reason) {
-  return reason instanceof SyntaxError
-    && /Unexpected end of JSON input/.test(String(reason && reason.message));
-}
+// P24-203 (#2642) : la tolerance « estRejetDeLectureDuCorpsVide » de P24-182 est retiree — le
+// bundle livre ne lit plus le corps de la reponse acceptee (P24-197, #2791), plus aucun rejet
+// non gere n'est attendu d'un scenario.
 
 // --------------------------------------------------------------------------- DOM factice
 
@@ -719,8 +717,10 @@ async function main() {
     unhandled.length = 0;
     try {
       await fn();
-      const inattendus = unhandled.filter(reason => !estRejetDeLectureDuCorpsVide(reason));
-      if (inattendus.length) throw new Error(`rejet non gere pendant le scenario (${inattendus.length})`);
+      if (unhandled.length) {
+        throw new Error(`rejet non gere pendant le scenario (${unhandled.length}) : ` +
+          unhandled.map(reason => String(reason && reason.message)).join(' | '));
+      }
       ok += 1;
       console.log(`OK ${name}`);
     } catch (error) {

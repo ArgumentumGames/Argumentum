@@ -1,12 +1,13 @@
 <#
 .SYNOPSIS
-  #2435 - behavioural bench of the skin's culture -> alias choice (P23-53).
+  #2435 - behavioural bench of the skin's culture -> alias choice (P23-53); also replays #131 (the
+  accented tabs) and #2812 (the fiche view, P24-214).
 
 .DESCRIPTION
-  Cuts the selection loop and its two helpers OUT OF theme-body.ascx, VERBATIM, compiles them with
-  the .NET Framework compiler (csc.exe of %WINDIR%\Microsoft.NET\Framework64\v4.0.30319 -- the C# 5
-  compiler a skin falls back to when the served web.config carries no <system.codedom> node, #2398)
-  and replays:
+  Cuts the selection loop and its helpers, the bare-view comparison and the whole decision block OUT
+  OF theme-body.ascx, VERBATIM, compiles them with the .NET Framework compiler (csc.exe of
+  %WINDIR%\Microsoft.NET\Framework64\v4.0.30319 -- the C# 5 compiler a skin falls back to when the
+  served web.config carries no <system.codedom> node, #2398) and replays:
 
     W2-26      the production alias table of portal 1 (13 rows, TWO of them fr-FR), in the reported
                enumeration order AND in the reversed one, for a request on www.argumentum.games and
@@ -15,7 +16,13 @@
                coordination decision (#2435), over every table of 1..3 rows drawn from 8 row kinds
                and both request hosts;
     RESIDUAL   the one tie no rule can break: two rows of one culture, same host, same primary
-               flag -- the first encountered wins, in the shipped rule and in the decision alike.
+               flag -- the first encountered wins, in the shipped rule and in the decision alike;
+    ACCENT     (#131) the accented tabs, read as bare views in the decoded and in the encoded form;
+    FICHE      (#2812) the whole decision block -- canonical, alternates, x-default -- on the address
+               forms of a fallacy or virtue page (/Sophismes/pk/<key>, /Vertus/pk/<key>), compared
+               with a three-line model, and with the rule of master before #2812, which must
+               reproduce the reported defect (0 alternate on a fiche page); the same address on
+               another tab (/en/Actus/pk/1045) must stay what it is today;
 
   The bench also PROVES which compiler ran, with an inverse control: the very same source plus ONE
   C# 6 construct (the null-conditional operator) must be REFUSED, with a CS error code that is not
@@ -91,6 +98,9 @@ $loop = Cut $text '      var requestAuthority = Request.Url.Authority;' '      /
 # #131 (P23-56): the tab-path composition, the bare-view comparison and its decoding helper.
 $tabpath = Cut $text '      var tabPath = neutralUrl.StartsWith' '      var scheme = Request.Url.Scheme;'
 $bare = Cut $text '      var normalizedRequestPath = DecodedForComparison' '      var canonicalUrl = bareView'
+# #2812 (P24-214): the WHOLE decision block -- bare view and fiche view, canonical, alternates and
+# x-default -- down to the line that adds it to the page head.
+$decision = Cut $text '      var normalizedRequestPath = DecodedForComparison' '      head.Controls.Add(new LiteralControl(marker.ToString()));'
 # DecodedForComparison needs no cut of its own: it sits inside the helpers block above.
 $decoded = ''
 
@@ -109,6 +119,15 @@ namespace DotNetNuke.Entities.Portals
         public string HTTPAlias;
         public string CultureCode;
         public bool IsPrimary;
+    }
+
+    // #2812: the active tab, as the gate of the fiche view reads it -- its ID alone. The skin's own
+    // text reads PortalSettings.Current.ActiveTab.TabID; each fiche case sets the ID before the call.
+    public class TabInfo { public int TabID; }
+    public class PortalSettings
+    {
+        public static PortalSettings Current = new PortalSettings();
+        public TabInfo ActiveTab = new TabInfo();
     }
 }
 
@@ -241,6 +260,200 @@ public static class Program
         var old = BareOld(host + "/R\u00e8gles", host + TabPath(host + "/R\u00e8gles"));
         var current = Bare(host + "/R\u00e8gles", host + TabPath(host + "/R\u00e8gles"));
         return "old_bare=" + old.ToString().ToLowerInvariant() + "|new_bare=" + current.ToString().ToLowerInvariant();
+    }
+
+    // #2812: THE WHOLE DECISION BLOCK -- VERBATIM FROM THE .ascx, from the bare-view comparison to
+    // the last alternate (canonical: fallback, bare, fiche; alternates; x-default). The inputs carry
+    // the emitter's own names, so the cut text needs no rewrite.
+    public static string Head(string requestPath, string currentUrl, string defaultUrl, int emitted,
+        System.Text.StringBuilder alternates, Dictionary<string, string> urlByCulture)
+    {
+        var marker = new System.Text.StringBuilder();
+        marker.Append("<link rel=\"canonical\" href=\"").Append(requestPath).Append("\" />\n");
+<<DECISION>>
+        return marker.ToString();
+    }
+
+    // THE RULE BEFORE #2812 (master), kept statement for statement: the bare view alone composes
+    // the canonical and emits alternates. It is the model of the reported defect -- a fiche page
+    // served its own path as canonical and 0 alternate.
+    public static string HeadOld(string requestPath, string currentUrl, string defaultUrl, int emitted,
+        System.Text.StringBuilder alternates)
+    {
+        var marker = new System.Text.StringBuilder();
+        marker.Append("<link rel=\"canonical\" href=\"").Append(requestPath).Append("\" />\n");
+        var normalizedRequestPath = DecodedForComparison(requestPath.TrimEnd('/'));
+        var normalizedCurrentUrl = currentUrl == null ? null : DecodedForComparison(currentUrl.TrimEnd('/'));
+        var bareView = normalizedCurrentUrl != null
+            && string.Equals(normalizedRequestPath, normalizedCurrentUrl, StringComparison.OrdinalIgnoreCase);
+        var canonicalUrl = bareView ? currentUrl : requestPath;
+        if (bareView)
+        {
+            marker.Clear();
+            marker.Append("<link rel=\"canonical\" href=\"").Append(canonicalUrl).Append("\" />\n");
+        }
+        if (bareView && emitted >= 2)
+        {
+            marker.Append(alternates.ToString());
+            if (defaultUrl != null)
+            {
+                marker.Append("<link rel=\"alternate\" hreflang=\"x-default\" href=\"").Append(defaultUrl).Append("\" />\n");
+            }
+        }
+        return marker.ToString();
+    }
+
+    // #2812: the composed URL of one tab, by culture, on the production host: the W2-26 choice
+    // plus the emitter loop's own composition (scheme://alias + tab path). The loop itself is not
+    // cut (it walks the portal's locales), so its one composition line is modelled here.
+    public static Dictionary<string, string> TabUrls(string tabPath)
+    {
+        var urls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in ChooseNew(W226Table(), "www.argumentum.games"))
+        {
+            urls[pair.Key] = "https://" + pair.Value.HTTPAlias + tabPath;
+        }
+        return urls;
+    }
+
+    // The block of tab alternates the emitter loop builds for a bare view of that tab.
+    public static System.Text.StringBuilder TabLinks(Dictionary<string, string> urls)
+    {
+        var alternates = new System.Text.StringBuilder();
+        foreach (var culture in urls.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+        {
+            alternates.Append("<link rel=\"alternate\" hreflang=\"").Append(culture)
+                .Append("\" href=\"").Append(urls[culture]).Append("\" />\n");
+        }
+        return alternates;
+    }
+
+    // The decision in three lines, composed straight: the oracle the emitter's own text is read
+    // against. A bare view or a fiche view takes the composed canonical (the key appended on a
+    // fiche), then one alternate per culture and x-default as soon as two are emitted; anything
+    // else takes the request path alone.
+    public static string ModelHead(string kind, string part, string raw, string current, string defaultUrl,
+        int emitted, Dictionary<string, string> urls)
+    {
+        var composed = kind == "bare" || kind == "fiche";
+        var key = kind == "fiche" ? part : "";
+        var canonical = composed ? current + key : raw;
+        var head = "<link rel=\"canonical\" href=\"" + canonical + "\" />\n";
+        if (!composed || emitted < 2) { return head; }
+        foreach (var culture in urls.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+        {
+            head += "<link rel=\"alternate\" hreflang=\"" + culture + "\" href=\"" + urls[culture] + key + "\" />\n";
+        }
+        head += "<link rel=\"alternate\" hreflang=\"x-default\" href=\"" + defaultUrl + key + "\" />\n";
+        return head;
+    }
+
+    public static int AlternatesOf(string head)
+    {
+        return System.Text.RegularExpressions.Regex.Matches(head, "rel=\"alternate\"").Count;
+    }
+
+    public static string OneLine(string text)
+    {
+        return text.Replace("\n", "\\n");
+    }
+
+    public static Dictionary<string, string> OneCulture(Dictionary<string, string> urls, string culture)
+    {
+        var one = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        one[culture] = urls[culture];
+        return one;
+    }
+
+    // #2812: the address forms of a fallacy or virtue page, read through the emitter's own decision
+    // block and compared with the model. Tab = the tab the emitter composes currentUrl from; Raw =
+    // the request path (query already removed); Culture = the request's culture ("" = no alias row
+    // carries it); Kind = bare, fiche or detail; Part = the key part every URL must carry. The
+    // served site answered 200 in the 8 languages for /Sophismes/pk/1045 and /Vertus/pk/1, and 404
+    // for the keys it refuses (2027-01-01). Its 8 alternates of the bare tab are pinned as well:
+    // the composed URLs must be the site's own.
+    // The key 0 is the root: the served site gives /en/Sophismes/pk/0 the title, the description
+    // and the breadcrumb of /en/Sophismes (2027-01-01). The case is therefore of kind bare: the
+    // root key takes the bare view's canonical address and alternates, key NOT appended.
+    // TabId = the ID of the active tab: 173 (/Sophismes), 174 (/Vertus) or 148 (/Actus), the
+    // tabid= of the served site (2027-01-01). The fiche view is read on the two encyclopedia tabs
+    // alone: /en/Actus/pk/1045 answers the news list (measured 2027-01-01), so that address keeps
+    // a canonical of its own and no alternate -- like the last four cases, none of them a page.
+    public static string Fiche()
+    {
+        var host = "https://www.argumentum.games";
+        var served = "ar-SA=" + host + "/ar/Sophismes;en-US=" + host + "/en/Sophismes;es-ES=" + host + "/es/Sophismes"
+            + ";fa-IR=" + host + "/fa/Sophismes;fr-FR=" + host + "/Sophismes;pt-BR=" + host + "/pt/Sophismes"
+            + ";ru-RU=" + host + "/ru/Sophismes;zh-CN=" + host + "/zh/Sophismes";
+        var tab = TabUrls("/Sophismes");
+        var composed = string.Join(";", tab.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(k => k.Key + "=" + k.Value).ToArray());
+        var en = host + "/en/Sophismes";
+        var fallacies = 173;
+        var virtues = 174;
+        var news = 148;
+        var cases = new[]
+        {
+            new { Name = "fiche_en", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/pk/1045", Culture = "en-US", Kind = "fiche", Part = "/pk/1045", Emitted = 8 },
+            new { Name = "fiche_fr", Tab = "/Sophismes", TabId = fallacies, Raw = host + "/Sophismes/pk/1045", Culture = "fr-FR", Kind = "fiche", Part = "/pk/1045", Emitted = 8 },
+            new { Name = "fiche_zh", Tab = "/Sophismes", TabId = fallacies, Raw = host + "/zh/Sophismes/pk/1045", Culture = "zh-CN", Kind = "fiche", Part = "/pk/1045", Emitted = 8 },
+            new { Name = "fiche_virtue", Tab = "/Vertus", TabId = virtues, Raw = host + "/en/Vertus/pk/1", Culture = "en-US", Kind = "fiche", Part = "/pk/1", Emitted = 8 },
+            new { Name = "fiche_trailing_slash", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/pk/1045/", Culture = "en-US", Kind = "fiche", Part = "/pk/1045", Emitted = 8 },
+            new { Name = "fiche_lower_tab", Tab = "/Sophismes", TabId = fallacies, Raw = host + "/en/sophismes/pk/1045", Culture = "en-US", Kind = "fiche", Part = "/pk/1045", Emitted = 8 },
+            new { Name = "fiche_upper_pk", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/PK/1045", Culture = "en-US", Kind = "fiche", Part = "/pk/1045", Emitted = 8 },
+            new { Name = "fiche_encoded_digits", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/pk/%31%30%34%35", Culture = "en-US", Kind = "fiche", Part = "/pk/1045", Emitted = 8 },
+            new { Name = "fiche_nine_digits", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/pk/123456789", Culture = "en-US", Kind = "fiche", Part = "/pk/123456789", Emitted = 8 },
+            new { Name = "fiche_one_culture", Tab = "/Sophismes", TabId = fallacies, Raw = host + "/Sophismes/pk/1045", Culture = "fr-FR", Kind = "fiche", Part = "/pk/1045", Emitted = 1 },
+            new { Name = "bare_en", Tab = "/Sophismes", TabId = fallacies, Raw = en, Culture = "en-US", Kind = "bare", Part = "", Emitted = 8 },
+            new { Name = "bare_en_trailing_slash", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/", Culture = "en-US", Kind = "bare", Part = "", Emitted = 8 },
+            new { Name = "bare_fr", Tab = "/Sophismes", TabId = fallacies, Raw = host + "/Sophismes", Culture = "fr-FR", Kind = "bare", Part = "", Emitted = 8 },
+            new { Name = "root_key_is_the_bare_page", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/pk/0", Culture = "en-US", Kind = "bare", Part = "", Emitted = 8 },
+            new { Name = "root_key_one_culture", Tab = "/Vertus", TabId = virtues, Raw = host + "/Vertus/pk/0", Culture = "fr-FR", Kind = "bare", Part = "", Emitted = 1 },
+            new { Name = "bare_one_culture", Tab = "/Sophismes", TabId = fallacies, Raw = host + "/Sophismes", Culture = "fr-FR", Kind = "bare", Part = "", Emitted = 1 },
+            new { Name = "refused_leading_zero", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/pk/0104", Culture = "en-US", Kind = "detail", Part = "", Emitted = 8 },
+            new { Name = "refused_ten_digits", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/pk/1234567890", Culture = "en-US", Kind = "detail", Part = "", Emitted = 8 },
+            new { Name = "refused_plus", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/pk/+1045", Culture = "en-US", Kind = "detail", Part = "", Emitted = 8 },
+            new { Name = "extra_segment", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/pk/1045/extra", Culture = "en-US", Kind = "detail", Part = "", Emitted = 8 },
+            new { Name = "other_detail_shape", Tab = "/Sophismes", TabId = fallacies, Raw = en + "/details/1045", Culture = "en-US", Kind = "detail", Part = "", Emitted = 8 },
+            new { Name = "other_tab", Tab = "/Sophismes", TabId = fallacies, Raw = host + "/en/T\u00e9l\u00e9chargements/pk/1045", Culture = "en-US", Kind = "detail", Part = "", Emitted = 8 },
+            new { Name = "article", Tab = "/Actus", TabId = news, Raw = host + "/en/Actus/details/un-article", Culture = "en-US", Kind = "detail", Part = "", Emitted = 8 },
+            new { Name = "no_alias_row_for_the_culture", Tab = "/Sophismes", TabId = fallacies, Raw = "http://argumentum2.dnndev.me/en/Sophismes/pk/1045", Culture = "", Kind = "detail", Part = "", Emitted = 8 },
+            new { Name = "other_tab_with_a_key", Tab = "/Actus", TabId = news, Raw = host + "/en/Actus/pk/1045", Culture = "en-US", Kind = "detail", Part = "", Emitted = 8 },
+            new { Name = "other_tab_with_the_root_key", Tab = "/Actus", TabId = news, Raw = host + "/en/Actus/pk/0", Culture = "en-US", Kind = "detail", Part = "", Emitted = 8 },
+        };
+        var failures = 0;
+        var first = "";
+        foreach (var c in cases)
+        {
+            var all = TabUrls(c.Tab);
+            var urls = c.Emitted == 1 ? OneCulture(all, c.Culture) : all;
+            var current = c.Culture.Length == 0 ? null : all[c.Culture];
+            DotNetNuke.Entities.Portals.PortalSettings.Current.ActiveTab.TabID = c.TabId;
+            var head = Head(c.Raw, current, urls["fr-FR"], c.Emitted, TabLinks(urls), urls);
+            var model = ModelHead(c.Kind, c.Part, c.Raw, current, urls["fr-FR"], c.Emitted, urls);
+            if (head != model)
+            {
+                failures++;
+                if (first.Length == 0) { first = "first=" + c.Name + " expected=" + OneLine(model) + " got=" + OneLine(head); }
+            }
+        }
+        return "cases=" + cases.Length + "|failures=" + failures
+            + "|served_urls=" + (composed == served ? "true" : "false") + "|" + first;
+    }
+
+    // #2812: the rule BEFORE the fix must reproduce the reported defect on a fiche address (its own
+    // path as canonical, 0 alternate -- measured on the served site in the 8 languages, 2027-01-01),
+    // and the shipped rule must emit the 9 links (8 cultures + x-default).
+    public static string FicheOldNew()
+    {
+        var urls = TabUrls("/Sophismes");
+        var raw = "https://www.argumentum.games/en/Sophismes/pk/1045";
+        var old = HeadOld(raw, urls["en-US"], urls["fr-FR"], 8, TabLinks(urls));
+        DotNetNuke.Entities.Portals.PortalSettings.Current.ActiveTab.TabID = 173;
+        var current = Head(raw, urls["en-US"], urls["fr-FR"], 8, TabLinks(urls), urls);
+        var self = "<link rel=\"canonical\" href=\"" + raw + "\" />\n";
+        return "old_alternates=" + AlternatesOf(old) + "|new_alternates=" + AlternatesOf(current)
+            + "|old_canonical_self=" + (old == self ? "true" : "false");
     }
 
     // The anchor of the compiler oracle: a line the EMITTER DOES NOT OWN. The probe replaces it
@@ -461,7 +674,7 @@ public static class Program
 }
 '@
 
-$source = $template.Replace('<<LOOP>>', $loop).Replace('<<HELPERS>>', $helpers).Replace('<<TABPATH>>', $tabpath).Replace('<<BARE>>', $bare).Replace('<<DECODED>>', $decoded)
+$source = $template.Replace('<<LOOP>>', $loop).Replace('<<HELPERS>>', $helpers).Replace('<<TABPATH>>', $tabpath).Replace('<<BARE>>', $bare).Replace('<<DECODED>>', $decoded).Replace('<<DECISION>>', $decision)
 
 # --- compile and replay -------------------------------------------------------------
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('p2353-' + [Guid]::NewGuid().ToString('N'))
@@ -548,6 +761,18 @@ try {
     Write-Key 'ACCENT-OLD' $accentOld
     if ($accent -notmatch 'failures=0') { Fail ('accent|' + $accent) }
     if ($accentOld -notmatch 'old_bare=false\|new_bare=true') { Fail ('accent-old-model|' + $accentOld) }
+
+    # #2812: a fiche view (the culture's tab URL + /pk/<key>) takes the composed canonical and one
+    # alternate per culture, key included; every other detail view keeps the request path alone. The
+    # composed URLs must be the ones the served site hands out, and the rule before the fix must
+    # reproduce the reported defect (0 alternate on a fiche page).
+    $fiche = [string]$program.GetMethod('Fiche').Invoke($null, @())
+    $ficheOld = [string]$program.GetMethod('FicheOldNew').Invoke($null, @())
+    Write-Key 'FICHE' $fiche
+    Write-Key 'FICHE-OLD' $ficheOld
+    if ($fiche -notmatch 'failures=0') { Fail ('fiche|' + $fiche) }
+    if ($fiche -notmatch 'served_urls=true') { Fail ('fiche-served-urls|' + $fiche) }
+    if ($ficheOld -notmatch 'old_alternates=0\|new_alternates=9\|old_canonical_self=true') { Fail ('fiche-old-model|' + $ficheOld) }
 
     Write-Key 'RESULT' 'OK'
     exit 0

@@ -461,7 +461,7 @@
 #        Cable par P23-69 (#2457). Mode isole (`-I`).
 #        Condition d'execution documentee dans la docstring du fichier.
 #    29. tools/test_2457-p23-70-fallacy-detail.py -- std-lib + `dotnet`, OFFLINE, 9 regles
-#        textuelles, 23 mutants de texte, 15 mutants d'execution, 39 scenarios (171 attendus
+#        textuelles, 25 mutants de texte, 15 mutants d'execution, 39 scenarios (171 attendus
 #        ecrits a la main), les 1 631 fiches du corpus, --self-test (16 controles). Eprouve
 #        la page d'une fiche, sophisme ou vertu (#2812, grain A01-26 ; prototype #2457,
 #        P23-70) : AppCode/Encyclopedia/*.cs est compile TEL QUEL (niveau C# 7.3) et EXECUTE
@@ -1390,7 +1390,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "Garde des articles et du registre (#2471, P24-192)"
         # Banc std-lib, hors ligne, sans reseau : le contrat entre les neuf articles du depot et la colonne `fr` du registre, et l'epingle par cellule des 294 cellules traduites des 14 entites `News` de l'application 52.
-        # Le job joue l'auto-test (23 controles sur donnees synthetiques) PUIS la garde sur le depot : un vert de l'un ne prouve pas l'autre, les deux doivent etre joues.
+        # Le job joue l'auto-test (25 controles sur donnees synthetiques : 23 jusqu'au 01/01/2027, plus le branchement de `run()` qui passe le nombre d'articles attendu et deux adresses de liens echangees) PUIS la garde sur le depot : un vert de l'un ne prouve pas l'autre, les deux doivent etre joues.
         run: "python -I -X utf8 tools/test_2471-p24-192-articles-registre.py --self-test && python -I -X utf8 tools/test_2471-p24-192-articles-registre.py"
 
 # --- slots 84-87 ---
@@ -1488,15 +1488,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "Jeux du site : garde des noms (#2471, P24-188)"
         # Condition d'execution : std-lib seule, OFFLINE, aucun artefact, aucune base -- le registre EAV et les cartes de regles sont lus dans le checkout, en lecture seule.
-        # P24-188 (#2471, #135), 2026-12-28 : deux regles. 1) le Title de chacun des cinq jeux (app 60, Game Rule) est le titre de sa carte, dans les 8 langues (40 paires) ; 2) chaque article (News) cite chaque jeu sous le Title de sa langue, autant de fois que le fr (2 rangees concernees, 48 citations comptees). Rouge sur le registre d'avant le grain : 35 ecarts (28 dans l'article 9, 7 dans l'article 5).
-        # Auto-test : 29 controles sur des donnees synthetiques (nom fautif, nom repete, jeu cite hors du fr, cellule vide, Title fautif, site et article qui changent ensemble, regles neutralisees, formes admises -- entites, casse, balise dans le nom, NFD, marques arabes --, instrument sans verdict), le dernier sur le registre et les cartes du depot. 17 mutants SOURCE joues le 2026-12-28, 0 survivant (fiche docs/dnn-localization/2471-p24-188-noms-jeux-cartes-2026-12-28.md).
+        # P24-188 (#2471, #135), 2026-12-28 ; P24-213, 2027-01-01 : trois regles. 1) le Title de chacun des cinq jeux (app 60, Game Rule) est le titre de sa carte, dans les 8 langues (40 paires) ; 2) chaque article (News) cite chaque jeu sous le Title de sa langue, autant de fois que le fr (2 rangees concernees, 48 citations comptees) -- un nom delimite dont le texte EST le titre, un nom plus long qui le contient n'est pas une citation ; 3) le registre porte ses cinq jeux (epingle JEUX_ATTENDUS : une rangee Game Rule retiree rougit). Rouge sur le registre d'avant le grain : 35 ecarts (28 dans l'article 9, 7 dans l'article 5).
+        # Auto-test : 31 controles sur des donnees synthetiques (nom fautif, nom repete, jeu cite hors du fr, cellule vide, Title fautif, site et article qui changent ensemble, regles neutralisees, formes admises -- entites, casse, balise dans le nom, NFD, marques arabes --, les deux temoins de po-2023 sur #2766 : un jeu retire du registre, un nom rallonge `The school of impostors` --, instrument sans verdict), le dernier sur le registre et les cartes du depot. 17 mutants SOURCE joues le 2026-12-28, 0 survivant (fiche docs/dnn-localization/2471-p24-188-noms-jeux-cartes-2026-12-28.md) ; 3 mutants rejoues le 2027-01-01, tous tues (fiche docs/dnn-localization/2471-p24-213-mutants-temoins-guillemet-2027-01-01.md).
         # Le compte des controles est epingle ICI, hors de l'outil : un controle ajoute ou retire rougit ce pas, et la ligne s'update dans le meme commit. Le dernier appel est la garde elle-meme sur le depot : rc 1 = ecarts, rc 2 = instrument sans verdict, jamais lus comme un vert.
         run: |
           # `bash -e` arrete le pas des que l'outil sort en erreur : sans `&& rc=0 || rc=$?`, le journal ne s'imprimait jamais (#1460).
           python -I tools/test_2471-p24-188-noms-jeux.py --self-test > garde.log 2>&1 && rc=0 || rc=$?
           cat garde.log
           test $rc -eq 0
-          grep -q "self-test : 29 " garde.log
+          grep -q "self-test : 31 " garde.log
           [ "$(grep -c 'ECHEC:' garde.log)" = 0 ]
           python -I tools/test_2471-p24-188-noms-jeux.py
 
@@ -1639,6 +1639,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Contrat des jetons latins des mnemoniques (#654, P24-199)
         # Contrat (unittest) de tools/mnemonics_to_latin.py (#654), repince sur le corpus d apres la conversion option B (#2328) : le plan est vide et les 76 cellules cibles portent le jeton latin.
+        # P24-200 : l ecriture est exacte au bit -- un plan vide ne touche pas le corpus, et un plan non vide ne change que les octets de la cellule visee. Trois controles (P24-200) : 35 -> 38 cas.
+        # P24-200, apres la contre-revue : chaque garde est epinglee par son controle, rouge sous son mutant (la garde 1 a deux verifications, donc deux controles) ; les refus sont nommes (REFUSED, sortie 2) ; un CSV a cellules multilignes est rejoue. Huit controles de plus : 38 -> 46 cas. Fiche : docs/quality/654-p24-200-ecriture-exacte-au-bit-2027-01-01.md.
         # Les cellules de REMARQUE sont epinglees aussi (P24-199, tranche du 29/12) : les 16 cellules issues de remark_fr doivent porter leur jeton, les 2 anomalies de miroir sont des detecteurs de changement, aucune autre cellule du perimetre (les 19 pks de MNEMONIC_PKS, sur ces 4 langues) ne doit en porter un ; hors de ce perimetre rien n est lu (le pk 115, rangee de figure, est nomme dans la fiche, section 6).
         # Le verdict est lu par motif, jamais par la derniere ligne ; le nombre de cas est un plancher, pour qu'un banc vide de ses cas rougisse.
         # Source : tools/test_mnemonics_to_latin.py ; fiche docs/quality/654-p24-199-jetons-latlins-mnemoniques-2026-12-29.md.
@@ -1651,8 +1653,8 @@ jobs:
           grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log > /dev/null || { echo "VERDICT ABSENT"; exit 1; }
           sautes=$(grep -Eo 'skipped=[0-9]+' banc.log | head -n 1 | cut -d= -f2) || true
           sautes=${sautes:-0}
-          echo "joues $((cas - sautes)) (plancher 35) | sautes $sautes (plafond 0)"
-          test $((cas - sautes)) -ge 35
+          echo "joues $((cas - sautes)) (plancher 46) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 46
           test "$sautes" -le 0
 
   p24-202-lancements-enfants-utf8:
@@ -1836,6 +1838,18 @@ jobs:
           test "$sautes" -le 0
 
 # --- slots cc-cf ---
+  p24-207-releve-etages:
+    name: "Releve mensuel des etages du site (#2815 P24-207)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Releve mensuel des etages du site (#2815 P24-207)"
+        # 39 cas, std-lib seule, hors ligne : le banc rejoue les reponses enregistrees du depot (aucune reponse de GitHub n'est lue), aucun reseau, aucune ecriture, aucun artefact. L'outil, son inventaire et ses douze lignes sont lus du checkout.
+        # La campagne de mutants (--mutants) reste un geste a la main : 18 mutants, chacun nomme par le cas qui le tue ; elle confronte ensuite le tableau des tueurs de la fiche a sa mesure.
+        run: "python -I -X utf8 tools/test_2815-p24-207-releve-etages.py"
+
 # --- slots d0-d3 ---
 # --- slots d4-d7 ---
   p23-101-seo-sondes-selftest:
@@ -2078,6 +2092,18 @@ jobs:
           test "${BASH_REMATCH[1]}" -ge 18
           test "${BASH_REMATCH[3]}" -ge 42
 
+  p24-208-galerie-portage:
+    name: "Portage de la galerie 2sxc (#2815 P24-208)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Portage de la galerie 2sxc (#2815 P24-208)"
+        # 16 cas, std-lib seule, hors ligne : le banc joue un petit depot de synthese versionne dans un depot git jetable, l outil y lit les blobs comme en CI ; aucune reponse de GitHub n est lue, aucun reseau, aucune ecriture dans le depot.
+        # La campagne de mutants (--mutants) reste un geste a la main : 12 mutants, chacun nomme par le cas qui le tue.
+        run: "python -I -X utf8 tools/test_2815-p24-208-galerie-portage.py"
+
 # --- slots f4-f7 ---
 # --- slots f8-fb ---
   consent-banner-contract:
@@ -2089,7 +2115,33 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "Consent banner contract (#2829, A01-24)"
         # Hors ligne, std-lib seul : le modele de SiteAnalytics.config garde chaque balise de mesure derriere l'accord, dans les 8 langues, et chaque garde a son mutant. Les essais dans un vrai navigateur sont sautes ici (Playwright absent) ; ils se jouent avant et apres la pose.
-        run: "python -I tools/test_2829-accord-audience.py"
+        # 9 cas : 7 joues ici, 2 sautes (les deux essais navigateur, qui exigent Playwright). Un troisieme saut rougit le job.
+        # Le bilan est lu : un banc vide de ses cas ou de ses mutants rougit. Ce sont des planchers : en ajouter ne demande rien ici.
+        # Recette P24-178 (#458) : `set -euo pipefail`, `python -I -X utf8`, verdict lu par
+        # `grep -E '^OK( \(skipped=[0-9]+\))?$'` -- pas par `tail -n 1`, qui lirait une autre
+        # ligne si le banc ecrit apres son verdict. Le bloc est rejoue par
+        # tools/test_458-p24-178-verdicts.py : un banc qui echoue, un banc vide, un banc retire,
+        # un banc qui ecrit `OK` puis sort en 1, un banc qui ecrit `FAILED` puis sort en 0 et un
+        # banc tout en sautes doivent le rougir ; le temoin (banc plein, vert) passe avant.
+        # Le plancher est le nombre de cas joues par CE banc sur CETTE tete : 21 depuis la
+        # fusion de #2836 (P24-210, les adresses inscrites au corps des rappels), mesure
+        # `Ran 23 tests` + `OK (skipped=2)` : 21 joues, 2 sautes navigateur.
+        shell: bash
+        run: |
+          # P24-178-BLOCK accord-audience
+          set -euo pipefail
+          BANC=tools/test_2829-accord-audience.py
+          python -I -X utf8 "$BANC" > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          grep -E '^Ran [0-9]+ tests?' banc.log >/dev/null || { echo "BILAN ABSENT"; exit 1; }
+          cas=$(grep -m1 -oE '^Ran [0-9]+ tests?' banc.log | grep -m1 -oE '[0-9]+')
+          grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log >/dev/null || { echo "VERDICT ILLISIBLE"; exit 1; }
+          sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
+          sautes=${sautes:-0}
+          echo "joues $((cas - sautes)) (plancher 21) | sautes $sautes (plafond 2)"
+          test $((cas - sautes)) -ge 21
+          test "$sautes" -le 2
 
 # --- slots fc-ff ---
 # === ci-suites:end ===
@@ -2689,7 +2741,7 @@ jobs:
           dotnet-version: '9.0.x'
 
       - name: Run the fallacy detail contract (#2812, A01-26)
-        # 9 regles, 23 mutants de texte, 15 mutants d'execution, 39 scenarios / 171 attendus
+        # 9 regles, 25 mutants de texte, 15 mutants d'execution, 39 scenarios / 171 attendus
         # et les 1 631 fiches du corpus, OFFLINE : aucune page demandee, aucun reseau.
         # AppCode/Encyclopedia/*.cs est compile par `dotnet` et execute ; la vue Razor est lue,
         # pas executee (docs/dnn/2812-a01-26-page-sophisme-2026-12-31.md dit ce qui a ete

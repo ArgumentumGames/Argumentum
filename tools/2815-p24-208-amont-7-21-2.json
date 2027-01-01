@@ -1,0 +1,265 @@
+{
+  "archive": "codeload.github.com/2sic/app-gallery/tar.gz/refs/tags/v07.21.02",
+  "contenus": {
+    "package.json": "{\n  \"name\": \"app-gallery\",\n  \"version\": \"07.00.00\",\n  \"description\": \"A simple, easy to customize Gallery-App for DNN (DotNetNuke) based on the awesome fancybox 3\",\n  \"main\": \"(none)\",\n  \"scripts\": {\n    \"build-prod-bs5\": \"concurrently -n vite,tsc -c cyan,yellow \\\"npm run build-bs5\\\" \\\"npm run build:tsc\\\"\",\n    \"build-bs5\": \"cross-env STYLE=bs5 vite build --watch\",\n    \"build:tsc\": \"tsc --noEmit --watch --preserveWatchOutput\"\n  },\n  \"author\": \"2sic internet solutions 2021\",\n  \"license\": \"ISC\",\n  \"devDependencies\": {\n    \"@types/fancybox\": \"^3.5.7\",\n    \"autoprefixer\": \"^10.5.4\",\n    \"concurrently\": \"^10.0.3\",\n    \"cross-env\": \"^10.1.0\",\n    \"postcss\": \"^8.5.22\",\n    \"sass\": \"^1.101.6\",\n    \"typescript\": \"^6.0.3\",\n    \"vite\": \"^8.1.5\"\n  },\n  \"dependencies\": {\n    \"bs5\": \"npm:bootstrap@^5.3.8\"\n  }\n}\n"
+  },
+  "exclus": [
+    ".git",
+    "node_modules",
+    ".data"
+  ],
+  "fichiers": {
+    ".gitignore": {
+      "sha256": "aa8bb8ae796b75e0d5434805cf98cfcb581b70f341c3b84778b508cad299a020",
+      "taille": 1556
+    },
+    ".vscode/tasks.json": {
+      "sha256": "99278ff726ad43132d98fb1d87a3298f4dab7c4305e9f7a796e028d7239cb4f4",
+      "taille": 268
+    },
+    "AppCode/Constants.cs": {
+      "sha256": "f0a90f10834d9d21ee4b0108855653b7fd1764fbcc08a90593da7dbaa2e17608",
+      "taille": 121
+    },
+    "AppCode/Data/Album.Generated.cs": {
+      "sha256": "768b11f0cd8955da75a70c3a468d5c6c2a0ee109a1b5ad69f01623854475dc8e",
+      "taille": 3402
+    },
+    "AppCode/Data/Album.cs": {
+      "sha256": "ae12f4a8764cb6b619f2eea986271fa49bd08ddf2412c5d86956ade202947737",
+      "taille": 267
+    },
+    "AppCode/Data/AlbumPresentation.Generated.cs": {
+      "sha256": "cc107f4976ba50a98ce9d5054434122e9da53afb226dd02a81d324ae7f21ab1e",
+      "taille": 2585
+    },
+    "AppCode/Data/AppResources.Generated.cs": {
+      "sha256": "6050ddd5c6dccd15fe37367b26ca36d8c62e7a9a570f033472e79b347f7176fd",
+      "taille": 2640
+    },
+    "AppCode/Data/AppSettings.Generated.cs": {
+      "sha256": "316bbd4bb3743bac01589e8330135a450501f40cc406d58d6a86c78b074e3ce5",
+      "taille": 1551
+    },
+    "AppCode/Razor/AlbumRazor.cs": {
+      "sha256": "94c9ccc8681084dcbe6496186c884bb0438127daf481f70708d641de2b803fd2",
+      "taille": 3269
+    },
+    "AppCode/Razor/AppRazor.Generated.cs": {
+      "sha256": "b34a990aa0f81236550bd9faff2720d4afdc644ffa8ed70152aad2c2eecb5eff",
+      "taille": 1007
+    },
+    "App_Data/app.json": {
+      "sha256": "2ae689486aeb75a6b281345934ee89a4f26680ce02499d51a836307ef4334b91",
+      "taille": 831
+    },
+    "App_Data/app.xml": {
+      "sha256": "37b8f96449a774071f47471d175a71c7f43b60a7729ab7741021d82fe4dfb6a0",
+      "taille": 102896
+    },
+    "Extensions/dotnet-project/1-prep/constants-and-warnings.props": {
+      "sha256": "e70a6850d40c37bbf9f0e5e43e6a1badec3d57842130be1748a0b495c03486aa",
+      "taille": 472
+    },
+    "Extensions/dotnet-project/1-prep/namespace-and-output-type.props": {
+      "sha256": "2e62b5624c257ca197811bc21a347abde94bac346f35fdd4977c0c80540154e7",
+      "taille": 407
+    },
+    "Extensions/dotnet-project/2-detect/detect-cms.props": {
+      "sha256": "8664e4e5a18767c14473bd913a25ad9f999f6978db5713a6a72c310d11452c51",
+      "taille": 1963
+    },
+    "Extensions/dotnet-project/2-detect/dnn/paths-and-detect.props": {
+      "sha256": "5054b2990a16e64abf1b9efcd0c31edcbd752e1ee1de819a118dd34d533cb8a4",
+      "taille": 1735
+    },
+    "Extensions/dotnet-project/2-detect/oqtane/paths-and-detect.props": {
+      "sha256": "c856d2e954193aaa7e1285cef6473dd5002015840a289323e0ef335613b1fc10",
+      "taille": 2741
+    },
+    "Extensions/dotnet-project/3-setup/dnn/import-dlls.props": {
+      "sha256": "37d28173ae3b2c5f06dec43cbc523f65c19fe8796bfbc658e0b9fde35eacff64",
+      "taille": 1650
+    },
+    "Extensions/dotnet-project/3-setup/dnn/properties.props": {
+      "sha256": "d89ff1f8dc6fa824b8879c6617e394b27b0d91a908e7b4a336e6fed6164ba15e",
+      "taille": 531
+    },
+    "Extensions/dotnet-project/3-setup/oqtane/import-dlls.props": {
+      "sha256": "dc1447db3ca3c5b6d2f8af3c707c531e9ae10a90cfd7d65bada7d5a333ddbe37",
+      "taille": 133
+    },
+    "Extensions/dotnet-project/3-setup/oqtane/properties.props": {
+      "sha256": "2d7a46e75f9ee41ce3563831336f98dfde09e8fcfc3c27b95b29194731df31b4",
+      "taille": 582
+    },
+    "Extensions/dotnet-project/8-final/ignore-editions.props": {
+      "sha256": "9427702723098bdca92fdc5845ef7eb2914db3db2579134cbd6e802be05e8597",
+      "taille": 1580
+    },
+    "Extensions/dotnet-project/8-final/import-dlls.props": {
+      "sha256": "1ed81b926bf173384a1882ca5ec21be3d37184f5620c6fc6fb08f35fed90c2f9",
+      "taille": 905
+    },
+    "Extensions/dotnet-project/8-final/publish-targetpath.props": {
+      "sha256": "41698545cbcbb6c356fc76e17fd27699259b880ce79126d53895614caae33dd5",
+      "taille": 2168
+    },
+    "Extensions/dotnet-project/9-devkit/dnn/all.props": {
+      "sha256": "185d44dc5083343558b5604426e9a2e658a42ff8a7a7a885d43552ebf6ee8863",
+      "taille": 296
+    },
+    "Extensions/dotnet-project/9-devkit/dnn/include-cshtml.props": {
+      "sha256": "7aaf5137c2bc13b21388b677b7c0d151b0184ac97c335e25e1cbb4d619598cab",
+      "taille": 245
+    },
+    "Extensions/dotnet-project/9-devkit/dnn/razor-analyzers.props": {
+      "sha256": "6924215bfdd3319be362a8f50566ac15404ca4fb371be58d000fd3ab821b11d5",
+      "taille": 848
+    },
+    "Extensions/dotnet-project/9-devkit/dnn/razor-tool-paths.props": {
+      "sha256": "b8b9b61ba2f19c4ff583fafbd781f37d28f6d51a181f0282a308f6da8225ab9e",
+      "taille": 367
+    },
+    "Extensions/dotnet-project/9-devkit/dnn/razor-tooling.props": {
+      "sha256": "7a704bb450b275a41516a9ae1d4917bd602555a1aa6d80e02092aa9cf78e0ff0",
+      "taille": 1358
+    },
+    "Extensions/dotnet-project/App_Data/extension.json": {
+      "sha256": "29e55537e636a0660127902e831a9883d761bc846495ac57a7f3fb8a6b0345c5",
+      "taille": 1480
+    },
+    "Extensions/dotnet-project/App_Data/package-index.json": {
+      "sha256": "9d695d0126d5acfcfa26af3e82493acb32f7004ec53c6deb15b6d5945a7c1a29",
+      "taille": 3844
+    },
+    "Extensions/dotnet-project/all-in-one.import.csproj": {
+      "sha256": "1c0b91ddc6a73f675fa450e575ffdb7803934f1d75becaf9ed5592c4c98464db",
+      "taille": 1720
+    },
+    "Extensions/dotnet-project/icon.png": {
+      "sha256": "cae97d7cbd97c6b7ec883754f599d2acdd67299f4ea57ee8c67e0500fea66ed3",
+      "taille": 59488
+    },
+    "Extensions/dotnet-project/templates/app.csproj": {
+      "sha256": "811160a97ea59241783bf7060cff538a7dcd8de6b5f120d611700e005a9bb512",
+      "taille": 477
+    },
+    "Extensions/dotnet-project/templates/app.sln": {
+      "sha256": "0de00f94eb2e650ab8098f3445ff1b431cf00a959a1885cdbe71e10a139fde36",
+      "taille": 1188
+    },
+    "Icons/Preview-Albums.png": {
+      "sha256": "12ca1ba5d0a0f7fc8628760df5c70e8087b33cd2d9acb06c4495140a168c491a",
+      "taille": 13799
+    },
+    "Icons/Preview-Masonry.png": {
+      "sha256": "93bf04a2c7241f06c3167b6705a03ec911b4d061d54df1312f6ef3f6727b28ec",
+      "taille": 35644
+    },
+    "Icons/Preview-Tiles.png": {
+      "sha256": "64773f1eae391ea8f4a77ec68d3be4ce1f9083a67df16cc3c20f1309777f9ace",
+      "taille": 33910
+    },
+    "app-icon.png": {
+      "sha256": "4f46b4530086b112f9323cfd352b65c0acee98ce85174207164c66199397e6ee",
+      "taille": 17399
+    },
+    "app.csproj": {
+      "sha256": "811160a97ea59241783bf7060cff538a7dcd8de6b5f120d611700e005a9bb512",
+      "taille": 477
+    },
+    "app.sln": {
+      "sha256": "0de00f94eb2e650ab8098f3445ff1b431cf00a959a1885cdbe71e10a139fde36",
+      "taille": 1188
+    },
+    "bs5/Album.cshtml": {
+      "sha256": "d05413719b52ef5b668677de7f93f2dbbf844680370d2b429e44672c3574d16a",
+      "taille": 3984
+    },
+    "bs5/Albums.cshtml": {
+      "sha256": "e593c93b6896b4589ae937598a5937b059f956ce6c0e75660e8a4e17196dcb7e",
+      "taille": 1349
+    },
+    "bs5/Assets.cshtml": {
+      "sha256": "7f8118d520b020ec2f2306366e2e3095f9b21e7e998fdb7a9078b5e49e0bd9eb",
+      "taille": 1699
+    },
+    "bs5/dist/scripts.min.js": {
+      "sha256": "000e04e8c133f1bfdf99e18af9c7c132001364af2c2969f13902f24de33c7ec7",
+      "taille": 189
+    },
+    "bs5/dist/scripts.min.js.map": {
+      "sha256": "c0233241ab82f51b95b2be376737f91c2d7cccf8524e9b25f9f2b2f2bcbd5457",
+      "taille": 1209
+    },
+    "bs5/dist/styles.min.css": {
+      "sha256": "20263a678d898cf531917004725e79c71bd7ca936c1765d880d8b10ff73a3926",
+      "taille": 2497
+    },
+    "bs5/dist/styles.min.css.map": {
+      "sha256": "f110352f39005f7a4bc9c24c973c46158d196018ce09c92c8c2a108cf2c1c535",
+      "taille": 1037
+    },
+    "bs5/styles/_style.scss": {
+      "sha256": "b064acc8d8a1014716a02df71e9b7afd6e05f971ae8f8cb53619f293b78cc998",
+      "taille": 3522
+    },
+    "bs5/styles/bs5.scss": {
+      "sha256": "d1951d522b1004e4a6332d2df450a232c88cdb26baba36bb3434cbac3dad2132",
+      "taille": 658
+    },
+    "bs5/styles/readme.md": {
+      "sha256": "540551ab338d17ba987e216ff4ffd81b1b3c455aa65fee82af07f626b9b1bdbf",
+      "taille": 244
+    },
+    "bs5/theme/theme.css": {
+      "sha256": "8f094799a34ef7936e8178532fd54f4063ccec3115f518cf235b1dc902e586c1",
+      "taille": 312
+    },
+    "license.txt": {
+      "sha256": "7df2d71eaf9a2944028faba68ce2036d1d5e79f0739c0617e5517aec57b4cbac",
+      "taille": 1085
+    },
+    "package-lock.json": {
+      "sha256": "055983ac8541cb92c47db92ee134ba6030d8616406e452ecbeffe96be273906a",
+      "taille": 98652
+    },
+    "package.json": {
+      "sha256": "2a33a1de4f618c604b7b487500b4c3f8d2b9677f13083af657fb388488399bae",
+      "taille": 809
+    },
+    "readme.md": {
+      "sha256": "8e714f01b089332c119f915e8afd2eca2c65c450d0ba19e01de71776f652df45",
+      "taille": 4688
+    },
+    "src/styles/_sass-comments.scss": {
+      "sha256": "f9d70a03807a865313bac9e9b37b626655a86f82716dc62499320b0465789cf1",
+      "taille": 297
+    },
+    "src/ts/index.ts": {
+      "sha256": "c65813004f78294c7645ba5fa1fdc571efd2b28763619e9181ed4cdb8c417632",
+      "taille": 151
+    },
+    "src/ts/lib-2sxc-fancybox-options.ts": {
+      "sha256": "d30d9dcb09b58dedbec98ea6ed3e078bb0cbd6e06766ec95c731f5b968c03d35",
+      "taille": 303
+    },
+    "src/ts/lib-2sxc-fancybox.ts": {
+      "sha256": "ed1bd67c8b625ee10997579c98e710465ea72d76e27d9606f2bfa75ebc26de8c",
+      "taille": 690
+    },
+    "tsconfig.json": {
+      "sha256": "d3f68a9e2f6359017b12f8dedc21f05bd41008735f63bf3e228673be3f2def5c",
+      "taille": 330
+    },
+    "vite.config.js": {
+      "sha256": "ae0eb4f0605ba320b8cc047968d6f5cbcbf4dbfb644b80929b0ceb69e82d9c56",
+      "taille": 2507
+    }
+  },
+  "guid_application": "3bfab1bb-e102-4176-adcf-f70594a6bdfe",
+  "source": "2sic/app-gallery",
+  "tag": "v07.21.02",
+  "version": "7.21.2"
+}
