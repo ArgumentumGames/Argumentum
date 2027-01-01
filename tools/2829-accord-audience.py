@@ -28,15 +28,17 @@ Les envois a Google Analytics sont comptes puis ARRETES dans le navigateur : le 
 pas les chiffres du site. Rien n'est ecrit sur le serveur.
 
 CE QUE LA LECTURE HORS LIGNE (`--modele`) VOIT dans le depot : chaque adresse d'un hote de mesure
-— les memes hotes que le navigateur arrete — tombe dans le corps du premier rappel inscrit aupres
-du bandeau, celui qui attend l'accord : `mesureAudience.inscrire(function(){...})` ou
-`window.mesureAudience.inscrire(...)`, relu accolade par accolade, hors chaines et hors
-commentaires. Le second rappel est celui du retrait : une adresse y partirait sans accord. Une
-inscription que la garde ne sait pas lire, une chaine ou un commentaire qui ne se ferme pas, sont
-des manquements. Limites : une adresse ecrite en morceaux ou construite au vol n'est pas vue ; une
-expression reguliere de script n'est pas reconnue (une accolade qui s'y trouve fait lire le rappel
-de travers : le plus souvent la garde refuse, rarement elle le lit plus long qu'il n'est) ; un
-gabarit `${...}` entre accents graves est lu comme une chaine entiere.
+— les memes hotes que le navigateur arrete — doit tomber dans le corps du premier rappel inscrit
+aupres du bandeau, celui qui attend l'accord : `mesureAudience.inscrire(function(){...})` ou
+`window.mesureAudience.inscrire(...)`, relu accolade par accolade, hors chaines. Le second rappel
+est celui du retrait : une adresse y partirait sans accord. Une adresse de mesure citee dans un
+commentaire n'est PAS une exception : un commentaire n'est pas un endroit ou un hote de mesure a
+besoin d'etre cite, et une adresse que la garde y cache est une adresse que le navigateur peut
+lire. Une inscription que la garde ne sait pas lire, une chaine ou un commentaire qui ne se ferme
+pas, sont des manquements. Limites : une adresse ecrite en morceaux ou construite au vol n'est pas
+vue ; une expression reguliere de script n'est pas reconnue (une accolade qui s'y trouve fait lire
+le rappel de travers : le plus souvent la garde refuse, rarement elle le lit plus long qu'il n'est) ;
+un gabarit `${...}` entre accents graves est lu comme une chaine entiere.
 
 CE QUE CE CONTROLE NE DIT PAS. Il ne regarde que la mesure d'audience : reCAPTCHA et Brevo appellent
 aussi leurs serveurs. Il ne dit rien de la loi.
@@ -107,9 +109,10 @@ def decouper(script):
     de script (`// une ligne`, `/* un bloc */`). Une note `<!-- ... -->` ne cache que la fin de sa
     ligne : c'est ce qu'en lit un navigateur quand elle est dans un script ; ecrite sur plusieurs
     lignes, la suite est lue comme du code -- la garde refuse plutot qu'elle ne laisse passer.
-    Ce qui est dans un commentaire n'est pas du code : une adresse de mesure y est un texte, pas
-    un appel. Une chaine ou un commentaire de bloc non ferme va jusqu'a la fin : la garde ne lit
-    plus rien derriere comme du code, et le dit."""
+    Ce qui est dans un commentaire n'est pas du code : la garde le lit comme tel pour trouver les
+    accolades, mais une adresse de mesure qui s'y trouve est signalee quand meme. Une chaine ou
+    un commentaire de bloc non ferme va jusqu'a la fin : la garde ne lit plus rien derriere comme
+    du code, et le dit."""
     morceaux, non_fermes, n, i = [], [], len(script), 0
     while i < n:
         debut = i
@@ -266,11 +269,14 @@ def problemes_du_modele(texte):
         if re.search(r"<(noscript|iframe|img|link)\b|<script[^>]*\ssrc\s*=", script, re.I):
             problemes.append("%s : une balise charge quelque chose sans passer par l'accord" % moteur)
         # Chaque adresse de mesure doit etre DANS le corps d'un rappel inscrit aupres du bandeau.
-        _, commentaire, non_fermes = natures(script)
+        _, _, non_fermes = natures(script)
         for debut, pourquoi in non_fermes:
             problemes.append("%s : %s (ligne %d du modele) -- la garde ne lit pas ce qui suit comme du code"
                              % (moteur, pourquoi, script.count("\n", 0, debut) + 1))
-        adresses = [m for m in HOTE_MESURE.finditer(script) if not commentaire[m.start()]]
+        # Une adresse de mesure n'est PAS une exception quand elle est dans un commentaire : un
+        # commentaire n'est pas un endroit ou un hote de mesure a besoin d'etre cite, et une adresse
+        # cachee la par la garde est une adresse que le navigateur peut lire.
+        adresses = list(HOTE_MESURE.finditer(script))
         corps, illisibles = inscriptions(script)
         if not adresses:
             problemes.append("%s : la mesure n'attend pas l'accord -- aucune adresse de mesure dans ce modele" % moteur)

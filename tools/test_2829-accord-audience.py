@@ -33,6 +33,9 @@ GA_SCRIPT = HORS_RAPPEL % "https://www.google-analytics.com/analytics.js"
 # Des endroits uniques du fichier de modele.
 FERMETURE_GTM = "'[GTM_ID]');\n          });\n"
 AVANT_GTM = "          // Google Tag Manager\n"
+NOTE_GTM = ("          <!-- Mesure d'audience : rien ne part avant l'accord du visiteur (#2829). "
+            "Controle : tools/2829-accord-audience.py -->")
+STYLE_GTM = "<style>.cc-window .cc-btn{"
 INSCRIPTION_GTM = "\n          window.mesureAudience.inscrire(function(){\n"
 INSCRIPTION_GA = "if(window.mesureAudience) window.mesureAudience.inscrire(function(){\n"
 FERMETURE_GA = "\t\t\t\t\t});\n\t\t\t\t</script>"
@@ -136,12 +139,25 @@ class Fichier(unittest.TestCase):
         self.voit(abimer("'https://www.googletagmanager.com/gtm.js?id='+i", "'https://www.'+h+'/gtm.js?id='+i"),
                   "aucune adresse de mesure dans ce modele")
 
-    def test_une_adresse_dans_un_commentaire_n_est_pas_une_adresse(self):
-        """Trois commentaires, une adresse : un texte, pas un appel."""
-        for nom, commentaire in (("de ligne", "// voir %s\n"), ("de bloc", "/* %s */\n"),
-                                 ("une note du modele", "<!-- %s -->\n")):
+    def test_une_adresse_cachee_par_un_commentaire_est_refusee(self):
+        """Cinq modeles abimes : la garde cache l'adresse, le navigateur, lui, la voit.
+
+        Un `//`, un `/*` ou une note HTML suffisent a cacher une adresse de mesure de la lecture
+        hors ligne ; ils ne suffisent pas a l'empecher de partir. Elle est donc refusee, comme
+        toute adresse qui n'est pas dans le corps d'un rappel inscrit aupres du bandeau."""
+        for nom, avant, apres in (
+                ("une note HTML sur une seule ligne", NOTE_GTM,
+                 "          <!-- Google tag --><script>" + GTAG + "</script>"),
+                ("une adresse CSS sans guillemets", STYLE_GTM,
+                 "<style>body{background:url(https://www.googletagmanager.com/gtm.js)}.cc-window .cc-btn{"),
+                ("un object sans guillemets", STYLE_GTM,
+                 "<object data=https://www.googletagmanager.com/gtm.js><style>.cc-window .cc-btn{"),
+                ("une expression reguliere terminee par deux barres", AVANT_GTM,
+                 "          location.href.replace(/^https?:\\/\\//,'');" + GTAG + "\n"),
+                ("une expression reguliere qui contient une etoile", AVANT_GTM,
+                 "          location.href.replace(/[/*]/g,'');" + GTAG + "\n")):
             with self.subTest(nom):
-                self.assertEqual(self.consentement(abimer(AVANT_GTM, AVANT_GTM + commentaire % GTAG)), [])
+                self.voit(abimer(avant, apres), "hors de tout rappel inscrit")
 
     def test_une_note_html_ne_cache_que_sa_ligne(self):
         """Dans un script, un navigateur ne lit que la fin de la ligne : la suite est du code."""
