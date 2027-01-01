@@ -13,7 +13,7 @@ CE QUE L'OUTIL NE FAIT PAS
   grain, apres la fusion de #2852 (une seule PR a la fois sur ce CSV) et apres
   la regeneration des cartes mentales (#2546 a touche 66 fichiers pour 18 liens).
 
-LES SIX CONTROLES (tous doivent passer, sinon sortie 2)
+LES SEPT CONTROLES (tous doivent passer, sinon sortie 2)
   C1 — chaque tranche a autant de lignes au §5 que son titre en annonce, et les
        parts du §6.1 (compte ET liste des n°) concordent avec la table du §5 ;
   C2 — chaque lien juge existe dans le CSV, tel que le document le dit
@@ -27,6 +27,16 @@ LES SIX CONTROLES (tous doivent passer, sinon sortie 2)
        (colonne `text_fr`) ;
   C6 — la cellule visee ne contient pas deja la cible (un changement de verbe ne
        peut pas creer un doublon).
+  C7 — le lien inverse du septieme verdict « inverser le sens » n'existe pas
+       deja dans le CSV (inverser ne peut pas creer un doublon) et son noeud
+       existe.
+
+LE SEPTIEME VERDICT
+  « Inverser le sens » (arbitrage du 06/12, §1.3) n'est pas un retrait : le lien
+  s'ecrit dans l'autre sens. L'operation porte alors deux cellules — celle de la
+  source, qui perd la cible, et celle de l'autre bout, qui la recoit — et la
+  seconde est parfois hors de la famille : l'outil lit donc TOUS les noeuds du
+  CSV, pas seulement ceux de la famille.
 
 USAGE
   python tools/2438-p24-215-plan-liens.py
@@ -95,7 +105,7 @@ LIBELLES = {
     "reflète": "Mirrors",
 }
 
-VERDICTS = ("garder", "retirer", "changer")
+VERDICTS = ("garder", "retirer", "changer", "inverser le sens")
 
 def normaliser_verdict(texte):
     """'**changer le verbe**' -> 'changer'."""
@@ -169,15 +179,45 @@ def noms_par_chemin(entetes, lignes):
             noms[ligne[i_path].strip()] = nom_du_noeud(entetes, ligne)
     return noms
 
-def liens_de_la_famille(entetes, lignes):
-    """{chemin source: {verbe: [cibles]}} pour les noeuds de la famille.
+def liens_de_tous_les_noeuds(entetes, lignes):
+    """{chemin: {colonne: [cibles]}} pour tous les noeuds du CSV.
 
     Une cible est un chemin de noeud. La couche est `crossLink_*` ; chaque cellule
-    porte des cibles separees par `;`.
+    porte des cibles separees par `;`. Ce dict porte TOUS les noeuds : le
+    septieme verdict ecrit dans la cellule de l'autre bout du lien, qui est
+    parfois hors famille.
     """
     colonnes = [(c, entetes.index(c)) for c in entetes if c.startswith("crossLink_")]
     if not colonnes:
         raise Anomalie("aucune colonne `crossLink_*` dans le CSV")
+    i_path = entetes.index("path")
+    liens = {}
+    for ligne in lignes:
+        if len(ligne) <= i_path or not ligne[i_path].strip():
+            continue
+        chemin = ligne[i_path].strip()
+        par_verbe = {}
+        for colonne, index in colonnes:
+            if index >= len(ligne):
+                continue
+            valeur = ligne[index].strip()
+            if not valeur:
+                continue
+            cibles = [c.strip() for c in valeur.split(";") if c.strip()]
+            if cibles:
+                par_verbe[colonne] = cibles
+        if par_verbe:
+            liens[chemin] = par_verbe
+    return liens
+
+
+def liens_de_la_famille(entetes, lignes):
+    """{chemin source: {verbe: [cibles]}} pour les noeuds de la famille.
+
+    La famille est choisie par la racine du chemin (6 = Tricherie) ; le noeud
+    `6` lui-meme est la racine.
+    """
+    tous = liens_de_tous_les_noeuds(entetes, lignes)
     i_fam = entetes.index("Famille") if "Famille" in entetes else None
     i_path = entetes.index("path")
     liens = {}
@@ -193,16 +233,7 @@ def liens_de_la_famille(entetes, lignes):
             famille = ligne[i_fam].strip()
             if chemin != RACINE and famille != FAMILLE:
                 hors_racine.append("%s (Famille : %r)" % (chemin, famille))
-        par_verbe = {}
-        for colonne, index in colonnes:
-            if index >= len(ligne):
-                continue
-            valeur = ligne[index].strip()
-            if not valeur:
-                continue
-            cibles = [c.strip() for c in valeur.split(";") if c.strip()]
-            if cibles:
-                par_verbe[colonne] = cibles
+        par_verbe = tous.get(chemin)
         if par_verbe:
             liens[chemin] = par_verbe
     return liens, hors_racine
@@ -378,10 +409,12 @@ def controler_tranche(tranche, anomalies):
         return
     total = 0
     for verdict in VERDICTS:
-        if verdict not in comptes:
-            anomalies.append("%s : le §6.1 ne compte pas le verdict %r" % (nom, verdict))
-            continue
         reel = sum(1 for v in tranche["verdicts"] if v["verdict"] == verdict)
+        if verdict not in comptes:
+            # un verdict absent du §6.1 n'est tolere que si la tranche n'en porte aucun
+            if reel:
+                anomalies.append("%s : le §6.1 ne compte pas le verdict %r" % (nom, verdict))
+            continue
         if comptes[verdict]["nombre"] != reel:
             anomalies.append("%s : §6.1 compte %d liens %r, la table §5 en porte %d"
                              % (nom, comptes[verdict]["nombre"], verdict, reel))
@@ -472,12 +505,39 @@ def controler_verbes(tranches, liens_csv, anomalies):
             anomalies.append("%s n° %02d : changement de verbe sans verbe nomme dans le §6.1"
                              % (nom, n))
 
+def controler_inversions(tranches, noms, liens_tous, anomalies):
+    """C7 : le lien inverse du septieme verdict n'existe pas deja.
+
+    Inverser le sens ecrit le lien dans l'autre sens : si cet autre sens est
+    deja porte par le CSV, l'operation creerait un doublon.
+    """
+    for tranche in tranches:
+        nom = tranche["document"]
+        for v in tranche["verdicts"]:
+            if v["verdict"] != "inverser le sens":
+                continue
+            colonne = VERBES[v["verbe"]]
+            if v["chemin_cible"] not in noms:
+                anomalies.append("%s n° %02d : le noeud %s n'existe pas dans le CSV"
+                                 % (nom, v["n"], v["chemin_cible"]))
+                continue
+            accueil = liens_tous.get(v["chemin_cible"], {}).get(colonne, [])
+            if v["chemin_source"] in accueil:
+                anomalies.append("%s n° %02d : le lien inverse existe deja (%s porte %s en %s)"
+                                 % (nom, v["n"], v["chemin_cible"],
+                                    v["chemin_source"], colonne))
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Le plan
 # ─────────────────────────────────────────────────────────────────────────────
 
-def construire_plan(tranches, liens_csv):
-    """Les operations, puis les cellules visees (avant -> apres)."""
+def construire_plan(tranches, liens_tous):
+    """Les operations, puis les cellules visees (avant -> apres).
+
+    `liens_tous` porte TOUS les noeuds du CSV : le septieme verdict ecrit
+    dans la cellule de l'autre bout du lien, qui est parfois hors famille.
+    """
     operations = []
     cellules_modifiees = {}
     for tranche in tranches:
@@ -488,6 +548,7 @@ def construire_plan(tranches, liens_csv):
             nouveau_verbe = None
             if v["verdict"] == "changer":
                 nouveau_verbe = LIBELLES[normaliser(tranche["changements"][v["n"]]).strip()]
+            inverser = (v["verdict"] == "inverser le sens")
             operations.append({
                 "tranche": tranche["tranche"],
                 "document": tranche["document"],
@@ -500,12 +561,15 @@ def construire_plan(tranches, liens_csv):
                 "cible_nom": v["cible"],
                 "verdict": v["verdict"],
                 "nouveau_verbe": nouveau_verbe,
+                "sens_inverse": inverser,
+                "source_apres": v["chemin_cible"] if inverser else v["chemin_source"],
+                "cible_apres": v["chemin_source"] if inverser else v["chemin_cible"],
             })
             # la cellule source : on retire la cible
             cle = (v["chemin_source"], colonne)
             avant = cellules_modifiees.get(cle, None)
             if avant is None:
-                avant = list(liens_csv.get(v["chemin_source"], {}).get(colonne, []))
+                avant = list(liens_tous.get(v["chemin_source"], {}).get(colonne, []))
             if v["chemin_cible"] in avant:
                 avant = [c for c in avant if c != v["chemin_cible"]]
             cellules_modifiees[cle] = avant
@@ -514,14 +578,25 @@ def construire_plan(tranches, liens_csv):
                 cle2 = (v["chemin_source"], VERBES[nouveau_verbe])
                 avant2 = cellules_modifiees.get(cle2, None)
                 if avant2 is None:
-                    avant2 = list(liens_csv.get(v["chemin_source"], {}).get(cle2[1], []))
+                    avant2 = list(liens_tous.get(v["chemin_source"], {}).get(cle2[1], []))
                 if v["chemin_cible"] not in avant2:
                     avant2 = avant2 + [v["chemin_cible"]]
                 avant2.sort(key=lambda c: [int(x) for x in c.split(".")])
                 cellules_modifiees[cle2] = avant2
+            if inverser:
+                # le lien s'ecrit dans l'autre sens : la cellule de l'autre bout
+                # recoit la source
+                cle3 = (v["chemin_cible"], colonne)
+                avant3 = cellules_modifiees.get(cle3, None)
+                if avant3 is None:
+                    avant3 = list(liens_tous.get(v["chemin_cible"], {}).get(colonne, []))
+                if v["chemin_source"] not in avant3:
+                    avant3 = avant3 + [v["chemin_source"]]
+                avant3.sort(key=lambda c: [int(x) for x in c.split(".")])
+                cellules_modifiees[cle3] = avant3
     cellules = []
     for (source, colonne), apres in sorted(cellules_modifiees.items()):
-        avant = liens_csv.get(source, {}).get(colonne, [])
+        avant = liens_tous.get(source, {}).get(colonne, [])
         if avant == apres:
             continue
         cellules.append({
@@ -545,9 +620,11 @@ def rapporter(tranches, liens_csv, operations, cellules, sha, taille, anomalies)
         verdicts = tranche["verdicts"]
         par_verdict = {v: sum(1 for x in verdicts if x["verdict"] == v) for v in VERDICTS}
         total += len(verdicts)
-        sortie.append("  tranche %-9s %2d liens  (garder %2d, retirer %2d, changer %2d)  %s"
+        sortie.append("  tranche %-9s %2d liens  (garder %2d, retirer %2d, changer %2d, "
+                      "inverser %d)  %s"
                       % (tranche["tranche"], len(verdicts), par_verdict["garder"],
-                         par_verdict["retirer"], par_verdict["changer"], tranche["document"]))
+                         par_verdict["retirer"], par_verdict["changer"],
+                         par_verdict["inverser le sens"], tranche["document"]))
     sortie.append("  famille    : %d liens de la couche, %d operations, %d cellules visees"
                   % (total, len(operations), len(cellules)))
     if anomalies:
@@ -556,7 +633,7 @@ def rapporter(tranches, liens_csv, operations, cellules, sha, taille, anomalies)
         for a in anomalies:
             sortie.append("  - " + a)
     else:
-        sortie.append("Les six controles passent.")
+        sortie.append("Les sept controles passent.")
     return "\n".join(sortie)
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -571,6 +648,7 @@ def executer(dossier_docs, chemin_csv, tranches_defaut=TRANCHES, ecrire=None):
     """
     entetes, lignes, octets = lire_csv(chemin_csv)
     noms = noms_par_chemin(entetes, lignes)
+    liens_tous = liens_de_tous_les_noeuds(entetes, lignes)
     liens_csv, hors_racine = liens_de_la_famille(entetes, lignes)
 
     tranches = []
@@ -597,10 +675,11 @@ def executer(dossier_docs, chemin_csv, tranches_defaut=TRANCHES, ecrire=None):
             controler_against_csv(tranche, liens_csv, noms, anomalies)
         controler_couverture(tranches, liens_csv, anomalies)
         controler_verbes(tranches, liens_csv, anomalies)
+        controler_inversions(tranches, noms, liens_tous, anomalies)
 
     operations, cellules = ([], [])
     if not anomalies:
-        operations, cellules = construire_plan(tranches, liens_csv)
+        operations, cellules = construire_plan(tranches, liens_tous)
 
     sha = sha256(octets)
     rapport = rapporter(tranches, liens_csv, operations, cellules, sha, len(octets), anomalies)
@@ -624,6 +703,8 @@ def executer(dossier_docs, chemin_csv, tranches_defaut=TRANCHES, ecrire=None):
                     "garder": sum(1 for v in t["verdicts"] if v["verdict"] == "garder"),
                     "retirer": sum(1 for v in t["verdicts"] if v["verdict"] == "retirer"),
                     "changer": sum(1 for v in t["verdicts"] if v["verdict"] == "changer"),
+                    "inverser": sum(1 for v in t["verdicts"]
+                                    if v["verdict"] == "inverser le sens"),
                 }
                 for t in tranches
             ],

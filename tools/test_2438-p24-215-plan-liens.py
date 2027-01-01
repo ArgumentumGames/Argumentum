@@ -7,7 +7,7 @@ sur des Synthetic (un mini CSV, un mini document de tranche), et il ancre deux
 faits sur le corpus reel : la forme du CSV des Sophismes, et -- quand les six
 documents de tranche sont presents -- le plan de la famille « Tricherie ».
 
-Chaque controle de l'outil (C1 a C6) a ici un mutant : un cas ou le controle
+Chaque controle de l'outil (C1 a C7) a ici un mutant : un cas ou le controle
 doit s'allumer. Un controle retire fait echouer son test (verifie a la main :
 `disable le controle -> le mutant passe -> le banc rougit`).
 
@@ -73,7 +73,7 @@ def document(verdicts, n_attendu=None, comptes=None, changements=None):
     lignes += ["", "### 6.1 Les verdicts, comptés", "",
                "| verdict | liens | part (arrondie) | n° |", "|---|---:|---:|---|"]
     total = 0
-    for verdict in ("garder", "retirer", "changer"):
+    for verdict in ("garder", "retirer", "changer", "inverser le sens"):
         nos = comptes.get(verdict, [])
         if not nos:
             lignes.append("| %s | 0 | 0 %% | — |" % verdict)
@@ -86,6 +86,19 @@ def document(verdicts, n_attendu=None, comptes=None, changements=None):
         lignes.append("| %s | %d | 50,0 %% | %s |" % (verdict, len(nos), cellule))
     lignes.append("| **total** | **%d** | **100 %%** | |" % total)
     return "\n".join(lignes) + "\n"
+
+
+def mini_corpus_inverse(dossier, deja=False):
+    """Un mini corpus pour le septieme verdict : Alpha -> Epsilon (hors famille).
+
+    Epsilon ne porte rien, sauf si `deja` : le mutant de C7.
+    """
+    ecrire_csv(os.path.join(dossier, "mini.csv"), [
+        noeud(1, "6.1", "Racine"),
+        noeud(2, "6.1.1.1.1.1", "Alpha", Leverages="2.3"),
+        noeud(3, "2.3", "Epsilon", famille="Influence",
+              Leverages="6.1.1.1.1.1" if deja else ""),
+    ])
 
 
 def mini_corpus(dossier):
@@ -164,7 +177,7 @@ class ControlesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as dossier:
             code, rapport = self._tourner(dossier)
             self.assertEqual(code, 0, rapport)
-            self.assertIn("Les six controles passent", rapport)
+            self.assertIn("Les sept controles passent", rapport)
 
     def test_C1_titre_annonce_un_autre_nombre(self):
         with tempfile.TemporaryDirectory() as dossier:
@@ -226,6 +239,47 @@ class ControlesTests(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("n'est pas celui du CSV", rapport)
 
+    def test_C1c_verdict_du_55_absent_du_61(self):
+        """Le §5 porte un « inverser le sens » que le §6.1 ne compte pas."""
+        with tempfile.TemporaryDirectory() as dossier:
+            mini_corpus_inverse(dossier)
+            doc = "\n".join([
+                "# Tranche de test", "",
+                "## 5. Les 1 verdicts", "",
+                "| # | source | verbe | cible | verdict | raison |",
+                "|---|---|---|---|---|---|",
+                "| 01 | Alpha (6.1.1.1.1.1) | `Leverages` | Epsilon (2.3) | "
+                "**inverser le sens** | l'épreuve echoue dans les deux sens |",
+                "", "### 6.1 Les verdicts, comptés", "",
+                "| verdict | liens | part (arrondie) | n° |", "|---|---:|---:|---|",
+                "| garder | 0 | 0 % | — |",
+                "| retirer | 0 | 0 % | — |",
+                "| changer | 0 | 0 % | — |",
+                "| **total** | **1** | **100 %** | |",
+                "",
+            ])
+            with open(os.path.join(dossier, "mini.md"), "w", encoding="utf-8") as f:
+                f.write(doc)
+            code, rapport, _ = mod.executer(dossier, os.path.join(dossier, "mini.csv"),
+                                            [("mini", "mini.md")])
+            self.assertEqual(code, 2)
+            self.assertIn("ne compte pas le verdict", rapport)
+
+    def test_C7_le_lien_inverse_existe_deja(self):
+        """Epsilon porte deja Alpha : inverser le sens y doublonnerait."""
+        with tempfile.TemporaryDirectory() as dossier:
+            mini_corpus_inverse(dossier, deja=True)
+            doc = document([
+                (1, "Alpha (6.1.1.1.1.1)", "Leverages", "Epsilon (2.3)",
+                 "inverser le sens", "l'épreuve echoue dans les deux sens"),
+            ])
+            with open(os.path.join(dossier, "mini.md"), "w", encoding="utf-8") as f:
+                f.write(doc)
+            code, rapport, _ = mod.executer(dossier, os.path.join(dossier, "mini.csv"),
+                                            [("mini", "mini.md")])
+            self.assertEqual(code, 2)
+            self.assertIn("le lien inverse existe deja", rapport)
+
     def test_C6_la_cellule_d_accueil_porte_deja_la_cible(self):
         """Gamma porte Alpha en `est apparenté à` : le changement de verbe y doublonne."""
         with tempfile.TemporaryDirectory() as dossier:
@@ -273,6 +327,36 @@ class PlanTests(unittest.TestCase):
             # la cellule d'origine du changement est videe
             self.assertEqual(par_cle[("6.1.1.1.1.3", "crossLink_Leverages")]["apres"], "")
 
+    def test_inversion_ecrit_dans_l_autre_cellule(self):
+        """« Inverser le sens » vide une cellule et ecrit dans celle d'en face."""
+        with tempfile.TemporaryDirectory() as dossier:
+            mini_corpus_inverse(dossier)
+            entetes, lignes, _ = mod.lire_csv(os.path.join(dossier, "mini.csv"))
+            liens_tous = mod.liens_de_tous_les_noeuds(entetes, lignes)
+            doc = document([
+                (1, "Alpha (6.1.1.1.1.1)", "Leverages", "Epsilon (2.3)",
+                 "inverser le sens", "l'épreuve echoue dans les deux sens"),
+            ])
+            with open(os.path.join(dossier, "mini.md"), "w", encoding="utf-8") as f:
+                f.write(doc)
+            tranche = mod.lire_tranche(doc, "mini.md")
+            tranche["tranche"] = "mini"
+            operations, cellules = mod.construire_plan([tranche], liens_tous)
+            self.assertEqual(len(operations), 1)
+            operation = operations[0]
+            self.assertEqual(operation["verdict"], "inverser le sens")
+            self.assertTrue(operation["sens_inverse"])
+            self.assertEqual(operation["source_apres"], "2.3")
+            self.assertEqual(operation["cible_apres"], "6.1.1.1.1.1")
+            par_cle = {(c["source"], c["colonne"]): c for c in cellules}
+            # la cellule de la source est videe
+            self.assertEqual(
+                par_cle[("6.1.1.1.1.1", "crossLink_Leverages")]["apres"], "")
+            # la cellule de l'autre bout recoit la source
+            ecrite = par_cle[("2.3", "crossLink_Leverages")]
+            self.assertEqual(ecrite["avant"], "")
+            self.assertEqual(ecrite["apres"], "6.1.1.1.1.1")
+
 
 class CorpusReelTests(unittest.TestCase):
     """Deux ancrages sur le corpus reel."""
@@ -293,9 +377,9 @@ class CorpusReelTests(unittest.TestCase):
         entetes, lignes, _ = mod.lire_csv(CSV_REEL)
         liens, _ = mod.liens_de_la_famille(entetes, lignes)
         nombre = len(mod.tous_les_liens(liens))
-        self.assertIn(nombre, (210, 68),
+        self.assertIn(nombre, (210, 64),
                       "la couche de la famille porte %d liens (210 avant l'application, "
-                      "68 apres) : un etat nouveau demande un arbitrage" % nombre)
+                      "64 apres) : un etat nouveau demande un arbitrage" % nombre)
 
     def test_plan_de_la_famille_si_les_documents_sont_presents(self):
         """Quand les six tranches sont fusionnees, le plan se construit et se verifie."""
@@ -308,7 +392,8 @@ class CorpusReelTests(unittest.TestCase):
         self.assertEqual(code, 0, rapport)
         self.assertIn("210 liens de la couche", rapport)
         self.assertEqual(plan["totaux"]["liens"], 210)
-        self.assertEqual(plan["totaux"]["operations"], 155)
+        self.assertEqual(plan["totaux"]["operations"], 160)
+        self.assertEqual(plan["totaux"]["cellules"], 162)
 
 
 if __name__ == "__main__":
