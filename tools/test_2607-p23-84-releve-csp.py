@@ -28,7 +28,7 @@ que par `releve`, jamais au chargement) et eprouve :
   6. l'en-tete absent et la navigation echouee ne sont JAMAIS des pages a 0 violation ;
   7. une violation d'un document TIERS n'est pas attribuee au site ;
   8. le verdict ne dit « 0 violation » que sur un releve complet ;
-  9. le perimetre est celui de P23-66 : 88 URL, une seule source ;
+  9. le perimetre est celui de P23-66 : 104 URL, une seule source ;
   10. le temoin de lecture n'utilise que des noms qui ne resolvent pas (`.invalid`).
 
 CE QUE CE TEST NE FAIT PAS. Il ne lance aucun navigateur : le canal de lecture
@@ -475,12 +475,12 @@ class PerimeterContract(unittest.TestCase):
         urls = m.build_urls(m.DEFAULT_BASE, m.LANGS, m.ROUTES,
                             dict((l, "https://site/%s/Actus/details/a" % l) for l in m.LANGS),
                             m.STATIC_ROOTS, m.LOGIN_ROUTE)
-        self.assertEqual(len(urls), 88)
-        self.assertEqual(len(set(urls)), 88)
+        self.assertEqual(len(urls), 104)
+        self.assertEqual(len(set(urls)), 104)
         familles = {}
         for u in urls:
             familles[releve.famille_de(u)] = familles.get(releve.famille_de(u), 0) + 1
-        self.assertEqual(familles, {"route": 40, "article": 8, "statique": 32, "connexion": 8})
+        self.assertEqual(familles, {"route": 56, "article": 8, "statique": 32, "connexion": 8})
 
     def test_the_same_agent_and_locale_as_p23_66(self):
         """Sans cela, deux releves ne se comparent pas.
