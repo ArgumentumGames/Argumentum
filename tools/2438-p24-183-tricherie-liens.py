@@ -10,10 +10,16 @@ première occurrence d'un `path` gagne, jeton inconnu compté à part.
     python -I tools/2438-p24-183-tricherie-liens.py --base origin/master --family Tricherie
     python -I tools/2438-p24-183-tricherie-liens.py --base origin/master --family Tricherie --sub 6.1
     python -I tools/2438-p24-183-tricherie-liens.py --base origin/master --family Tricherie --format json
+    python -I tools/2438-p24-183-tricherie-liens.py --base origin/master --census-identiques --sub 6.1
 
 Sortie Markdown : la table des liens (source, verbe, cible, place, même famille), les
 définitions des deux extrémités (les fragments que le dossier cite sont des sous-chaînes de
 ces textes) et les comptes (par verbe, par place, par sous-famille).
+
+Mode `--census-identiques` : les nœuds dont la **définition** est identique à celle d'un
+autre nœud de la couche, avec la mention du fait qu'un lien les joint ou non. La table des
+liens ne voit que les nœuds que les liens touchent ; ce recensement parcourt la couche
+entière. C'est lui qui permet de nommer les doublons qu'aucun lien ne relie.
 """
 
 from __future__ import print_function
@@ -144,7 +150,7 @@ def check_doc(rows, links):
         if verb_cell.strip("`") != link["verb"]:
             problems.append("ligne %d : verbe %r, attendu %r" % (i, verb_cell, link["verb"]))
         verdict_cell = verdict_cell.strip("*").strip()
-        if verdict_cell not in ("garder", "retirer", "changer le verbe"):
+        if verdict_key(verdict_cell) is None:
             problems.append("ligne %d : verdict %r, hors vocabulaire" % (i, verdict_cell))
         for frag in re.findall("«(.+?)»", reason):
             f = norm(frag)
@@ -155,25 +161,127 @@ def check_doc(rows, links):
     return problems
 
 
+def verdict_key(verdict):
+    """La cle de compte d'un verdict : garder, retirer, changer le verbe.
+
+    Le vocabulaire des dossiers est `garder`, `retirer` et `changer le verbe` ; la forme
+    `changer → <verbe>` (suivie d'un nouveau verbe) est admise depuis le sixième pilote
+    et se compte comme `changer le verbe`.
+    """
+    verdict = (verdict or "").strip().strip("*").strip()
+    if verdict in ("garder", "retirer", "changer le verbe"):
+        return verdict
+    if re.match(r"^changer\s*(→|->)\s*\S", verdict):
+        return "changer le verbe"
+    return None
+
+
 def doc_summary(rows, links):
     """Comptes dérivés du tableau du dossier : verdicts, verbes, places, lignes touchées."""
-    par_verdict = collections.Counter(c[4].strip("*").strip() for c in rows)
+    par_verdict = collections.Counter()
     par_verbe = collections.Counter()
     par_place = collections.Counter()
+    par_verdict_place = collections.Counter()
+    par_verdict_verbe = collections.Counter()
     touchees = set()
     for cells, link in zip(rows, links):
+        cle = verdict_key(cells[4]) or cells[4].strip("*").strip()
+        par_verdict[cle] += 1
         par_verbe[link["verb"]] += 1
         par_place[link["place"]] += 1
-        if cells[4].strip("*").strip() != "garder":
+        par_verdict_place[(cle, link["place"])] += 1
+        par_verdict_verbe[(cle, link["verb"])] += 1
+        if cle != "garder":
             touchees.add(link["src"])
     return {
         "verdicts": dict(par_verdict),
         "par_verbe": dict(par_verbe),
         "par_place": dict(par_place),
+        "verdicts_par_place": {"%s / %s" % k: v for k, v in sorted(par_verdict_place.items())},
+        "verdicts_par_verbe": {"%s / %s" % k: v for k, v in sorted(par_verdict_verbe.items())},
         "lignes_touchees": len(touchees),
         "sources_distinctes": len(set(l["src"] for l in links)),
     }
 
+
+
+def key_desc(texte):
+    """Clé d'égalité des définitions : NFC, et rien d'autre (égalité stricte du texte)."""
+    return unicodedata.normalize("NFC", texte or "")
+
+
+def census_identiques(lay, sub=None):
+    """Les nœuds dont la définition est identique à celle d'un autre nœud de la couche.
+
+    Retourne (paires, resume). Chaque paire est (path_a, path_b, lie) : `lie` dit si un
+    lien transversal joint les deux nœuds, dans un sens ou dans l'autre. `sub` ne garde que
+    les paires dont un membre est dans la sous-famille demandée ; le résumé porte toujours
+    sur la couche entière.
+    """
+    groupes = collections.defaultdict(list)
+    for path, node in lay.nodes.items():
+        cle = key_desc(node["desc"])
+        if cle:
+            groupes[cle].append(path)
+
+    lies = set()
+    for verb, src, tgt in lay.links:
+        lies.add((src, tgt))
+        lies.add((tgt, src))
+
+    paires = []
+    for cle, membres in groupes.items():
+        if len(membres) < 2:
+            continue
+        membres = sorted(membres, key=lambda p: [int(x) for x in p.split(".")])
+        for i in range(len(membres)):
+            for j in range(i + 1, len(membres)):
+                a, b = membres[i], membres[j]
+                paires.append((a, b, (a, b) in lies))
+    paires.sort(key=lambda t: ([int(x) for x in t[0].split(".")], [int(x) for x in t[1].split(".")]))
+
+    multi = [v for v in groupes.values() if len(v) > 1]
+    groupes_norm = collections.defaultdict(list)
+    for path, node in lay.nodes.items():
+        cle = norm(node["desc"])
+        if cle:
+            groupes_norm[cle].append(path)
+    multi_norm = [v for v in groupes_norm.values() if len(v) > 1]
+    resume = {
+        "groupes": len(multi),
+        "noeuds": sum(len(v) for v in multi),
+        "noeuds_racine_6": sum(1 for v in multi for p in v if p.startswith("6.")),
+        "groupes_norm": len(multi_norm),
+        "noeuds_norm": sum(len(v) for v in multi_norm),
+        "noeuds_racine_6_norm": sum(1 for v in multi_norm for p in v if p.startswith("6.")),
+    }
+    if sub:
+        paires = [p for p in paires if p[0].startswith(sub + ".") or p[1].startswith(sub + ".")]
+    return paires, resume
+
+
+def markdown_census(paires, resume, nodes, sub=None):
+    out = []
+    out.append("# Définitions identiques — %s" % (("sous-famille " + sub) if sub else "couche entière"))
+    out.append("")
+    out.append("Paires dont un membre appartient à %s :" % (("la sous-famille " + sub) if sub else "la couche"))
+    out.append("")
+    out.append("| noeud A | titre A | noeud B | titre B | meme titre | lien |")
+    out.append("|---|---|---|---|---|---|")
+    for a, b, lie in paires:
+        na, nb = nodes[a], nodes[b]
+        out.append("| `%s` | %s | `%s` | %s | %s | %s |" % (
+            a, na["title"], b, nb["title"],
+            "oui" if norm(na["title"]) == norm(nb["title"]) else "non",
+            "oui" if lie else "non"))
+    out.append("")
+    out.append("Ordre de grandeur, couche entière : **%d groupes** de deux nœuds ou plus, "
+               "**%d nœuds** concernés, dont **%d** en racine `6` — égalité stricte du texte "
+               "de la définition. Par la règle de lecture du §6.5 (blancs, apostrophe, casse) : "
+               "**%d groupes**, **%d nœuds**, dont **%d** en racine `6`." % (
+                   resume["groupes"], resume["noeuds"], resume["noeuds_racine_6"],
+                   resume["groupes_norm"], resume["noeuds_norm"], resume["noeuds_racine_6_norm"]))
+    return "\n".join(out)
 
 
 def markdown(rows, meta, family, sub):
@@ -215,6 +323,9 @@ def main(argv=None):
     ap.add_argument("--check-doc", default="",
                     help="confronte le tableau des verdicts d'un dossier à la couche, et les "
                          "fragments cités aux définitions ; sort en 1 si quelque chose ne va pas")
+    ap.add_argument("--census-identiques", action="store_true",
+                    help="recense les nœuds dont la définition est identique à celle d'un "
+                         "autre nœud, et dit si un lien les joint")
     args = ap.parse_args(argv)
 
     global GRAM
@@ -223,6 +334,14 @@ def main(argv=None):
     meta["chemin"] = path
     lay = GRAM.parse(data, GRAM.interdeck_of(argparse.Namespace(csv=path, layer="fallacies")))
     rows = collect(lay, args.family or None, args.sub or None)
+    if args.census_identiques:
+        paires, resume = census_identiques(lay, args.sub or None)
+        print("base     : %s" % meta["source"])
+        print("famille  : %s" % (args.family or "(toutes)"))
+        print("sous-fam : %s" % (args.sub or "(toutes)"))
+        print("")
+        print(markdown_census(paires, resume, lay.nodes, args.sub or None))
+        return 0
     if args.check_doc:
         doc_rows = parse_table(args.check_doc)
         problems = check_doc(doc_rows, rows)
@@ -233,6 +352,8 @@ def main(argv=None):
         print("verdicts  : %s" % json.dumps(summary["verdicts"], ensure_ascii=False, sort_keys=True))
         print("par verbe : %s" % json.dumps(summary["par_verbe"], ensure_ascii=False, sort_keys=True))
         print("par place : %s" % json.dumps(summary["par_place"], ensure_ascii=False, sort_keys=True))
+        print("verdicts par place : %s" % json.dumps(summary["verdicts_par_place"], ensure_ascii=False, sort_keys=True))
+        print("verdicts par verbe : %s" % json.dumps(summary["verdicts_par_verbe"], ensure_ascii=False, sort_keys=True))
         print("lignes du CSV touchees par un verdict non `garder` : %d" % summary["lignes_touchees"])
         print("sources distinctes porteuses d'un lien : %d" % summary["sources_distinctes"])
         if problems:
