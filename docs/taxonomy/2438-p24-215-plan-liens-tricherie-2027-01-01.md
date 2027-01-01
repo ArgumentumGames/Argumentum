@@ -7,7 +7,7 @@ Les six tranches de la famille « Tricherie » (P24-183, #2856 à #2861) ont jug
 
 ## 1. Ce que ce grain fait, et ce qu’il ne fait pas
 
-**Il fait :** lire les six documents de tranche, confronter leurs tables de verdicts à la couche `crossLink_*` du CSV des Sophismes, refuser toute incohérence, et produire le plan : 164 opérations sur 168 cellules.
+**Il fait :** lire les six documents de tranche, confronter leurs tables de verdicts à la couche `crossLink_*` du CSV des Sophismes, refuser toute incohérence, et produire le plan : 166 opérations sur 169 cellules.
 
 **Il ne fait pas :** écrire le CSV. Ni le lire autrement qu’en lecture, ni toucher aux cartes mentales, ni toucher à l’ontologie. L’écriture est un autre grain, pour trois raisons mesurées :
 
@@ -54,7 +54,7 @@ L’outil ne produit un plan que si les sept contrôles passent ; sinon il sort 
 
 ## 4. Les chiffres de la famille, mesurés
 
-Les six tranches, lues dans leurs documents et confrontées au CSV. **Mesuré** le 01/01/2027, après les contre-revues de web2 ; les six documents sont ceux des six PR #2856 à #2861 (un commit de branche n’est pas une référence durable : la fusion est un squash) ; les chiffres sont ceux de leurs tables du §5.
+Les six tranches, lues dans leurs documents et confrontées au CSV. **Mesuré** le 01/01/2027, après les contre-revues de web2 et l’arbitrage de la coordination sur la forme forte de l’épreuve de `exploite` ; les six documents sont ceux des six PR #2856 à #2861 (un commit de branche n’est pas une référence durable : la fusion est un squash) ; les chiffres sont ceux de leurs tables du §5.
 
 | Tranche | Liens | Garder | Retirer | Changer le verbe | Inverser le sens | Document |
 |---|---:|---:|---:|---:|---:|---|
@@ -62,9 +62,9 @@ Les six tranches, lues dans leurs documents et confrontées au CSV. **Mesuré** 
 | `6.2` | 34 | 10 | 23 | 1 | 0 | [`2438-pilote-liens-transverses-tricherie-6-2-2027-01-01`](2438-pilote-liens-transverses-tricherie-6-2-2027-01-01.md) |
 | `6.3.1.1` | 40 | 0 | 40 | 0 | 0 | [`2438-pilote-liens-transverses-tricherie-6-3-1-1-2027-01-01`](2438-pilote-liens-transverses-tricherie-6-3-1-1-2027-01-01.md) |
 | `6.3.1.2` | 41 | 9 | 29 | 3 | 0 | [`2438-pilote-liens-transverses-tricherie-6-3-1-2-2027-01-01`](2438-pilote-liens-transverses-tricherie-6-3-1-2-2027-01-01.md) |
-| `6.3.2` | 26 | 5 | 17 | 3 | 1 | [`2438-pilote-liens-transverses-tricherie-6-3-2-2027-01-01`](2438-pilote-liens-transverses-tricherie-6-3-2-2027-01-01.md) |
+| `6.3.2` | 26 | 3 | 19 | 3 | 1 | [`2438-pilote-liens-transverses-tricherie-6-3-2-2027-01-01`](2438-pilote-liens-transverses-tricherie-6-3-2-2027-01-01.md) |
 | `6.3.3` | 24 | 8 | 8 | 8 | 0 | [`2438-pilote-liens-transverses-tricherie-6-3-3-2027-01-01`](2438-pilote-liens-transverses-tricherie-6-3-3-2027-01-01.md) |
-| **famille** | **210** | **46** | **147** | **16** | **1** | six documents |
+| **famille** | **210** | **44** | **149** | **16** | **1** | six documents |
 
 Ces six lignes concordent avec le §6.1 de chaque document : C1 le vérifie à chaque exécution, et le banc a son mutant pour ce contrôle.
 
@@ -72,17 +72,17 @@ Ces six lignes concordent avec le §6.1 de chaque document : C1 le vérifie à c
 
 | Mesure | Valeur | Nature |
 |---|---:|---|
-| opérations (retraits + changements de verbe + inversions de sens) | **164** | mesuré |
-| dont retraits | 147 | mesuré |
+| opérations (retraits + changements de verbe + inversions de sens) | **166** | mesuré |
+| dont retraits | 149 | mesuré |
 | dont changements de verbe | 16 | mesuré |
 | dont inversions de sens | 1 | mesuré |
 | nouveaux verbes : `est apparenté à` / `inverse` / `s’oppose à` | 13 / 2 / 1 | mesuré |
-| nœuds sources touchés | 139 | mesuré |
-| cellules du CSV visées | 168 | mesuré |
-| colonnes touchées : `Leverages` / `IsRelatedTo` / `Allows` / `Opposes` / `Inverts` / `PredatesOn` | 97 / 32 / 30 / 4 / 3 / 2 | mesuré |
-| liens sortants de la famille après application | 62 | dérivé (210 − 147 − 1 : le lien inversé bascule hors de la famille) |
+| nœuds sources touchés | 140 | mesuré |
+| cellules du CSV visées | 169 | mesuré |
+| colonnes touchées : `Leverages` / `IsRelatedTo` / `Allows` / `Opposes` / `Inverts` / `PredatesOn` | 98 / 32 / 30 / 4 / 3 / 2 | mesuré |
+| liens sortants de la famille après application | 60 | dérivé (210 − 149 − 1 : le lien inversé bascule hors de la famille) |
 
-**Pourquoi 164 opérations font 168 cellules** (**dérivé**, chaque terme mesuré) : les opérations portent sur 151 cellules (139 en portent une, 11 en portent deux, 1 en porte trois) ; l’inversion écrit une cellule de plus, celle de l’autre bout, et chacun des 16 changements de verbe en écrit une, la cellule d’accueil : 151 + 1 + 16 = 168. Les cellules visées appartiennent à 140 nœuds : les 139 sources, et le nœud de l’autre bout de l’inversion.
+**Pourquoi 166 opérations font 169 cellules** (**dérivé**, chaque terme mesuré) : les opérations portent sur 152 cellules (139 en portent une, 12 en portent deux, 1 en porte trois) ; l’inversion écrit une cellule de plus, celle de l’autre bout, et chacun des 16 changements de verbe en écrit une, la cellule d’accueil : 152 + 1 + 16 = 169. Les cellules visées appartiennent à 141 nœuds : les 140 sources, et le nœud de l’autre bout de l’inversion.
 
 Le **geste** que le plan décrit, en trois formes :
 
@@ -107,21 +107,21 @@ source 6.3.2.1.2.1  crossLink_Allows    7.2.3         ->  inverser le sens
 Le banc ([`tools/test_2438-p24-215-plan-liens.py`](../../tools/test_2438-p24-215-plan-liens.py), 24 cas, std-lib seule, hors ligne, ~0,3 s) joue trois choses :
 
 1. **un mutant par contrôle** — un cas où le contrôle doit s’allumer. Un contrôle retiré fait rougir son cas ; c’est vérifié à la main, hors de la CI : le contrôle de couverture (C3) retiré fait rougir les deux cas C3, le contrôle des verbes (C4 et C6) retiré fait rougir les deux cas C4 et C6, et les deux contrôles restitués rendent le banc vert ;
-2. **deux ancrages sur le corpus réel** — la forme du CSV (BOM, 106 colonnes, 393 nœuds de la famille) et l’état de la couche transverse : elle porte **210 liens avant l’application, 62 après** ; tout autre nombre est un état nouveau, et le banc rougit en le nommant ;
+2. **deux ancrages sur le corpus réel** — la forme du CSV (BOM, 106 colonnes, 393 nœuds de la famille) et l’état de la couche transverse : elle porte **210 liens avant l’application, 60 après** ; tout autre nombre est un état nouveau, et le banc rougit en le nommant ;
 3. **le câblage du plan, lu à travers `executer`** — deux cas apportés par la contre-revue de web2 (PR #2862, commentaire `8286926553`) : la cellule de l’autre bout d’une inversion **garde le lien qu’elle portait déjà**, et une inversion dont la cible **n’a pas de ligne dans le CSV est refusée** (sortie 2, aucun plan). Sans eux, deux lignes de l’outil se retiraient sans que le banc rougisse : le plan construit sur la seule famille (il effaçait alors un lien existant et se trompait sur `avant`, en sortie 0), et le refus « nœud absent » de C7.
 
-Un cas de plus joue le plan sur les **six documents réels** quand ils sont dans le dépôt ; il **saute** tant que les six tranches ne sont pas fusionnées (les 23 autres cas jouent toujours, et la CI compte les cas joués : un banc vide rougit le job).
+Les six documents réels sont dans le dépôt — les trois derniers y entrent par ce PR, qui ferme #2859, #2860 et #2861 : le cas qui construit le plan sur eux **joue** désormais, et les **24 cas** du banc jouent tous (la CI compte les cas joués et plafonne les sautes : un banc vide rougit le job).
 
 ## 6. Ce que ce dossier ne prouve pas
 
 - **Le plan n’est pas écrit dans le dépôt.** Il est régénérable à l’identique par la commande du §2 : un artefact dérivé ne se commite pas, il se rejoue.
-- **Les six documents n’étaient pas dans le dépôt au moment de la mesure.** Ils sont dans six PR ouvertes (#2856 à #2861) ; la mesure ci-dessus a été faite sur les têtes de ces PR, extraites dans un répertoire de travail, jamais sur `master`. Dès leur fusion, la commande du §2 jouera sur `docs/taxonomy/` sans option. **Les chiffres du §4 sont un instantané daté** : une tête de tranche qui change une table du §5 les déplace, et le banc les épingle — `164` opérations, `168` cellules, `62` liens après — en rougissant.
+- **Les six documents sont maintenant dans le dépôt** : les trois derniers y entrent par ce PR, qui ferme #2859, #2860 et #2861. La mesure du §4 est celle de ce rejeu — la commande du §2 joue sur `docs/taxonomy/` sans option, et c’est elle qui donne **44 garder, 149 retirer, 16 changer de verbe, 1 inverser le sens**, **166 opérations sur 169 cellules**, **60 liens sortants** après et une couche de **568 à 419**. Les chiffres restent **datés** : une tête de tranche qui change une table du §5 les déplace, et le banc les épingle en rougissant.
 - **Les autres familles ne sont pas dans le plan.** « Insuffisance », « Erreur de raisonnement », « Erreur mathématique », « Obstruction » et « Influence » ont leurs verdicts dans leurs propres documents ; l’outil ne les lit pas encore, et leur ajout est un travail distinct (leurs tables n’ont pas toutes la même forme, et « Influence » a été relue deux fois).
 - **Aucune écriture n’a été faite.** Le CSV n’a pas été modifié, les cartes mentales non plus ; le SHA-256 du §2 est celui de `origin/master` et le restera tant que personne n’y touche.
 
 ## 7. La suite
 
-1. **fusionner les six tranches** (#2856 à #2861) : le plan se joue alors sur `docs/taxonomy/` ;
+1. **les six tranches sont fusionnées** (#2856 à #2858 sur `master`, #2859 à #2861 par ce PR) : le plan se joue sur `docs/taxonomy/` ;
 2. **la PR d’application**, après la fusion de #2852 : le CSV, puis les cartes mentales et les ontologies, avec une écriture exacte au bit près — la leçon de P24-200 ;
 3. **l’instrument** gagne alors son dernier test : l’écriture sur une copie, avec la preuve que seuls les octets des cellules visées changent.
 

@@ -4,8 +4,8 @@
 
 Bibliotheque standard seule (`unittest`). Le banc eprouve le contrat de l'outil
 sur des Synthetic (un mini CSV, un mini document de tranche), et il ancre deux
-faits sur le corpus reel : la forme du CSV des Sophismes, et -- quand les six
-documents de tranche sont presents -- le plan de la famille « Tricherie ».
+faits sur le corpus reel : la forme du CSV des Sophismes, et -- les six
+documents de tranche y sont desormais -- le plan de la famille « Tricherie ».
 
 Chaque controle de l'outil (C1 a C7) a ici un mutant : un cas ou le controle
 doit s'allumer. Un controle retire fait echouer son test (verifie a la main :
@@ -377,9 +377,9 @@ class CorpusReelTests(unittest.TestCase):
         entetes, lignes, _ = mod.lire_csv(CSV_REEL)
         liens, _ = mod.liens_de_la_famille(entetes, lignes)
         nombre = len(mod.tous_les_liens(liens))
-        self.assertIn(nombre, (210, 62),
+        self.assertIn(nombre, (210, 60),
                       "la couche de la famille porte %d liens (210 avant l'application, "
-                      "62 apres) : un etat nouveau demande un arbitrage" % nombre)
+                      "60 apres) : un etat nouveau demande un arbitrage" % nombre)
 
     def test_plan_de_la_famille_si_les_documents_sont_presents(self):
         """Quand les six tranches sont fusionnees, le plan se construit et se verifie."""
@@ -392,8 +392,8 @@ class CorpusReelTests(unittest.TestCase):
         self.assertEqual(code, 0, rapport)
         self.assertIn("210 liens de la couche", rapport)
         self.assertEqual(plan["totaux"]["liens"], 210)
-        self.assertEqual(plan["totaux"]["operations"], 164)
-        self.assertEqual(plan["totaux"]["cellules"], 168)
+        self.assertEqual(plan["totaux"]["operations"], 166)
+        self.assertEqual(plan["totaux"]["cellules"], 169)
 
 
 class PlanFilaireTests(unittest.TestCase):

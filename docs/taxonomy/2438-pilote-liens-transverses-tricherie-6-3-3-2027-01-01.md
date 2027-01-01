@@ -139,8 +139,9 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
   particulier n’est pas substituable au générique ».
 
 Deux épreuves sont précisées hors de ce tableau, sans être modifiées : celle de `exploite`, par les
-trois clauses qui gouvernent la famille (§6.6) ; celle de `précède`, par la règle du premier pilote
-sur les dates (§4.1).
+trois clauses qui gouvernent la famille (§6.6) ; celle de `précède`, par la règle des dates — écrite
+par le premier pilote (son §3.1), appliquée par le pilote `Insuffisance` à ses neuf liens
+`précède` (§4, rencontre 1).
 
 ---
 
@@ -156,8 +157,11 @@ en est écrite à chaque fois.
 1. **Le lien 01** — `Dogmatisme` `précède` → `Fondamentalisme`. La première lecture gardait le lien sur
    une date extérieure au corpus et demandait : **faut-il exiger du lien une date interne au
    corpus ?** Oui, et la règle existait déjà. Aucune définition de la couche ne porte de date, de
-   source ni d’attribution ; le premier pilote en a tiré la règle et l’a appliquée à ses neuf liens
-   `précède`, y compris cinq copies exactes : « aucune date n’établit l’ordre ». La famille
+   source ni d’attribution ; le pilote `Insuffisance` (26/12) l’a appliquée à ses neuf liens
+   `précède`, y compris cinq copies exactes : « aucune date n’établit l’ordre ». La règle elle-même
+   est celle du premier pilote (son §3.1) : c’est lui qui l’a écrite, non qui l’a appliquée
+   — sa table de verdicts ne porte aucune ligne au verbe `précède` (mesuré : 43 lignes, 0 au verbe
+   `PredatesOn`). La famille
    « Tricherie » n’a que deux liens `précède` sortants — celui-ci, et le lien 25 de la tranche `6.1`
    (`Légende urbaine` → `Creepypasta`), retiré sur cette même règle. La seconde moitié de l’épreuve
    (la cible hérite du schéma de la source ou y répond) n’est pas davantage écrite : les deux
@@ -224,7 +228,7 @@ autres (§6.6).
 
 | # | source | verbe | cible | verdict | raison |
 |---|---|---|---|---|---|
-| 01 | Dogmatisme (6.3.3.1) | `PredatesOn` | Fondamentalisme (6.3.3.2) | **retirer** | `précède` : « Vous fondez votre raisonnement sur une croyance tenue pour indiscutable, sans tenir compte des preuves contraires. » et « Vous adhérez strictement et littéralement à un ensemble de principes fondamentaux, souvent avec hostilité envers les autres perspectives. » ne portent ni date, ni source, ni attribution : aucune date n’établit l’ordre (règle du premier pilote, §4.1). Les deux nœuds sont frères, et aucun autre verbe ne s’énonce avec sa raison. |
+| 01 | Dogmatisme (6.3.3.1) | `PredatesOn` | Fondamentalisme (6.3.3.2) | **retirer** | `précède` : « Vous fondez votre raisonnement sur une croyance tenue pour indiscutable, sans tenir compte des preuves contraires. » et « Vous adhérez strictement et littéralement à un ensemble de principes fondamentaux, souvent avec hostilité envers les autres perspectives. » ne portent ni date, ni source, ni attribution : aucune date n’établit l’ordre (règle des dates du premier pilote — son §3.1 — appliquée par le pilote `Insuffisance` à ses neuf liens `précède`). Les deux nœuds sont frères, et aucun autre verbe ne s’énonce avec sa raison. |
 | 02 | Objectivisme (6.3.3.1.1.1.1) | `Opposes` | Manipulation mentale (2.3) | **retirer** | l’épreuve de `s’oppose à` échoue : « Vous adhérez à une philosophie qui insiste sur l’importance de l’objectivité et de la raison, parfois au détriment de la compassion ou de l’empathie. » et « Vous utilisez des procédés qui orientent subtilement le point de vue de vos interlocuteurs, souvent sans qu’ils s’en rendent compte. » peuvent se tenir ensemble — il suffit de professer l’objectivité en orientant son interlocuteur. `est apparenté à` est permis (hors hiérarchie) mais n’énonce aucune famille de mécanisme commune à une doctrine et à un nœud de famille de techniques d’influence : aucun verbe ne s’énonce avec sa raison (§4.2). |
 | 03 | Matérialisme (6.3.3.1.4) | `Opposes` | Vitalisme (6.3.3.1.5) | **garder** | « Vous pensez que la matière est la seule réalité et que tous les phénomènes, y compris la conscience, peuvent s’expliquer par des processus matériels. » et « Vous adhérez à l’idée qu’une force vitale, au-delà des processus physiques et chimiques, serait nécessaire à la vie. » ne peuvent être tenus ensemble : si la matière est la seule réalité, aucune force vitale n’est nécessaire. `s’oppose à` tient. |
 | 04 | Matérialisme (6.3.3.1.4) | `Opposes` | Idéalisme subjectif (6.3.3.1.6) | **garder** | même épreuve : « Vous pensez que la matière est la seule réalité et que tous les phénomènes, y compris la conscience, peuvent s’expliquer par des processus matériels. » et « Vous pensez que la réalité est entièrement mentale ou spirituelle, et que le monde matériel est une illusion. » s’excluent. `s’oppose à` tient — le lien 06 en est la réciproque et porte le même verbe (§6.4 B). |
@@ -379,8 +383,12 @@ Les onze autres rapprochent un nœud d’un autre qui en dérive par le nom ou p
 
 La première lecture voyait dans les dix-huit un usage du corpus, « canonique → copie », dont le lien 01
 sortait, et le gardait malgré tout. Il serait le seul `précède` de la couche conservé sur une date
-extérieure au corpus. Le premier pilote en a jugé autrement, et sa règle vaut pour la famille : «
-aucune date n’établit l’ordre » (§4.1).
+extérieure au corpus. C’est le pilote `Insuffisance` qui en a jugé autrement, sur ses neuf liens
+`précède` — « aucune date n’établit l’ordre » — ; la règle elle-même est celle du premier pilote
+(son §3.1), et elle vaut pour la famille (§4, rencontre 1). Le premier pilote ne juge aucun lien
+`précède` : sa table en compte 0 (mesuré), et son §3.1 cite le lien 01 comme exemple attesté de
+`précède` — exemple que la lecture de la famille contredit ; une note datée le signale désormais
+(§3.1 du dossier du premier pilote).
 
 **Le ratio dépend du sens** : celui du lien 01 vaut 0,271 lu de la source vers la cible et 0,367 dans
 l’autre sens (c’est le lien 07) ; chaque ratio cité dans ce dossier l’est dans le sens du lien qui le
@@ -470,14 +478,14 @@ six dossiers, lues à leur tête du 01/01 (PR #2856 à #2861) par l’instrument
 | `6.2` | 34 | 10 | 1 | 0 | 23 | 11 |
 | `6.3.1.1` | 40 | 0 | 0 | 0 | 40 | 0 |
 | `6.3.1.2` | 41 | 9 | 3 | 0 | 29 | 12 |
-| `6.3.2` | 26 | 5 | 3 | 1 | 17 | 8 |
+| `6.3.2` | 26 | 3 | 3 | 1 | 19 | 6 |
 | `6.3.3` | 24 | 8 | 8 | 0 | 8 | 16 |
-| **famille** | **210** | **46** | **16** | **1** | **147** | **62** |
+| **famille** | **210** | **44** | **16** | **1** | **149** | **60** |
 
-La famille passerait de **210 à 62 liens sortants** (dont 25 entre frères) et la couche entière de
-**568 à 421** liens :
+La famille passerait de **210 à 60 liens sortants** (dont 23 entre frères) et la couche entière de
+**568 à 419** liens :
 
-`Leverages` 314 → 209, `Allows` 60 → 29, `IsRelatedTo` 87 → 79, `Inverts` 41 → 42,
+`Leverages` 314 → 207, `Allows` 60 → 29, `IsRelatedTo` 87 → 79, `Inverts` 41 → 42,
 `Opposes` 25 → 23, `PredatesOn` 31 → 29, `Denounces` 9 → 9, `Mirrors` 1 → 1.
 
 `est apparenté à` : la famille retire **21** liens de la colonne `IsRelatedTo` et en ajoute **13** ;
@@ -485,9 +493,10 @@ la colonne passe de 87 à 79 liens. **Mesuré** : **0** lien `est apparenté à`
 comme après l’application (règle #1247).
 
 Ces chiffres valent **sous l’hypothèse que les six tables sont appliquées telles quelles**, et sous
-la forme faible de la clause 1 de l’épreuve de `exploite` (§6.6) : sous la forme forte, les liens
-24 et 25 de la tranche `6.3.2` tombent aussi, et la famille irait à 60 liens sortants, la couche à
-419 liens. Ce n’est pas l’état final de la couche : les autres familles ne sont pas lues.
+la forme forte de la clause 1 de l’épreuve de `exploite` (§6.6) — celle que la coordination a
+arbitrée le 01/01/2027 : les liens 24 et 25 de la tranche `6.3.2` sont retirés, et la famille
+passe à 60 liens sortants, la couche à 419 liens. Ce n’est pas l’état final de la couche : les autres
+familles ne sont pas lues.
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales
 et de l’OWL, la relecture des tests de couche (`CrossLinkArrowCountTests`,

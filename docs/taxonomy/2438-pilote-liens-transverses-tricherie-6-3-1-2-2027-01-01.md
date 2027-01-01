@@ -466,14 +466,15 @@ passe de **568 à 539** liens : `PredatesOn` 31 → 31, `Denounces` 9 → 9, `Le
 (20 retraits et 3 changements de colonne), `Allows` 60 → 54, `Opposes` 25 → 25, `Inverts` 41 → 41,
 `Mirrors` 1 → 1, `IsRelatedTo` 87 → 87 (3 retraits et 3 arrivées).
 
-La famille « Tricherie » passe de **210 à 62 liens sortants** si les six tranches sont lues ensemble
-— **mesuré**, au 01/01/2027, après les contre-revues de web2 : l’instrument de plan (#2862,
+La famille « Tricherie » passe de **210 à 60 liens sortants** si les six tranches sont lues ensemble
+— **mesuré**, au 01/01/2027, après les contre-revues de web2 et l’arbitrage de la coordination sur la
+forme forte de l’épreuve de `exploite` : l’instrument de plan (#2862,
 `tools/2438-p24-215-plan-liens.py`) rejoue sur la couche de `d9647bfc` les six tables du §5 des six
-dossiers de tranche (les PR #2856 à #2861) et compte **46 garder, 147 retirer, 16 changer de verbe,
-1 inverser le sens** — 164 opérations sur 168 cellules. La couche passe de **568 à 421** liens :
-`Leverages` 314 → 209, `Allows` 60 → 29, `IsRelatedTo` 87 → 79, `Opposes` 25 → 23, `Inverts` 41 → 42,
-`PredatesOn` 31 → 29, `Denounces` 9 → 9, `Mirrors` 1 → 1. De ces 62 liens, 26 vont à un nœud de la
-famille (25 entre frères, 1 à un cousin). Si cette tranche seule est lue, la famille passe à 181
+dossiers de tranche (les PR #2856 à #2861) et compte **44 garder, 149 retirer, 16 changer de verbe,
+1 inverser le sens** — 166 opérations sur 169 cellules. La couche passe de **568 à 419** liens :
+`Leverages` 314 → 207, `Allows` 60 → 29, `IsRelatedTo` 87 → 79, `Opposes` 25 → 23, `Inverts` 41 → 42,
+`PredatesOn` 31 → 29, `Denounces` 9 → 9, `Mirrors` 1 → 1. De ces 60 liens, 24 vont à un nœud de la
+famille (23 entre frères, 1 à un cousin). Si cette tranche seule est lue, la famille passe à 181
 (**dérivé** : 210 − 29).
 
 **Ce que le grain d’application devra vérifier — trois choses, pas deux.**

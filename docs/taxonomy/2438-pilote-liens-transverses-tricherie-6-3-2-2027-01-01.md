@@ -136,7 +136,7 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
 
 ## 4. Rencontres — six points à valider par la contre-lecture
 
-1. **Les deux liens gardés sur la même source** (24 et 25, `Biais de groupe` `exploite` → `Biais de
+1. **Les deux liens de la même source** (24 et 25, `Biais de groupe` `exploite` → `Biais de
    désirabilité sociale` et `Biais de comparaison sociale`) : le dossier soutient que le désir d’être
    perçu favorablement, ou la comparaison aux autres, sont le **moyen** par lequel la position
    s’extrême en groupe, et que la fin — des positions plus extrêmes — est distincte de la cible. Les
@@ -145,7 +145,7 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
    l’épreuve** — un lien gardé et l’autre retiré n’aurait aucun fondement dans le corpus, puisque les
    deux liens sont de même forme. L’épreuve qui gouverne `exploite` dans cette tranche est écrite au
    §6.1 ; la rencontre 6 en porte la question, et les deux formes possibles y ont leurs conséquences
-   chiffrées.
+chiffrées. **L’arbitrage de la coordination du 01/01/2027 tranche pour la forme forte** : les deux
 2. **Le lien 05** — `Illusion d’agence externe` `inverse` → `Chance morale` : l’axe proposé est
    **à qui le fait imputé est-il attribué**, la source au pôle *extérieur* et la cible au pôle *soi*.
    La formulation initiale — « à qui l’action est attribuée » — portait sur le mauvais objet : la source
@@ -191,7 +191,7 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
    instrument ?** Forme forte (dans les 25 liens `exploite` des deux pilotes fusionnés qui
    appliquent l’épreuve du 27/12, la définition de la source nomme le mécanisme : 24 et 25 tombent)
    ou forme faible (24 et 25 tiennent). Les deux formes et leurs conséquences chiffrées sont au §6.1 ;
-   **la tranche applique la forme faible, en attendant l’arbitrage de la coordination**.
+   **la coordination a tranché le 01/01/2027 pour la forme forte** : les liens 24 et 25 sont retirés (leur ligne du §5).
 
 ---
 
@@ -222,8 +222,8 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
 | 21 | Xenocentrisme (6.3.2.2.2.4) | `Leverages` | Dévalorisation culturelle de soi (6.3.2.2.2.2) | **retirer** | « Vous préférez les pratiques culturelles d’autres cultures à celles de votre propre société. » n’a pas « Vous considérez votre propre culture comme inférieure à celle d’autres pays. » pour levier : la préférence est le geste, le jugement de dévalorisation en est le contenu, non l’instrument ; entre frères, `est apparenté à` est interdit (règle #1247). |
 | 22 | Primitivisme (6.3.2.2.2.4.5) | `Leverages` | Évasion (6.3.2.2.2.4.4) | **retirer** | « Vous idéalisez des cultures perçues comme » **[citation tronquée]** n’a pas « Vous évitez ou à niez les réalités de votre propre culture ou environnement en vous plongeant dans une culture ou un contexte différent. » pour levier : la fuite est l’effet de l’idéalisation, non son instrument ; la flèche renversée (`Évasion` `exploite` → `Primitivisme`) échoue de la même façon, la définition de la source ne nommant pas l’idéalisation. Aucun verbe ne s’énonce dans aucun des deux sens. |
 | 23 | Biais d’autorité (6.3.2.3.1.4.1) | `IsRelatedTo` | Argument d’autorité (1.2.1) | **garder** | hors hiérarchie ; « Vous croyez qu’une affirmation est vraie uniquement parce qu’une autorité la soutient, sans examiner les faits. » est un cas de « Vous accordez plus de crédibilité ou de confiance aux opinions ou affirmations des autorités ou des experts. » : la source **est une façon de faire** la cible (aucun levier, aucune fin distincte) ; `est apparenté à` est le résidu exact, et il est permis ici. |
-| 24 | Biais de groupe (6.3.2.3.1.7) | `Leverages` | Biais de désirabilité sociale (6.3.2.3.1.2) | **garder** | « Vous tendez à adopter des positions plus extrêmes ou risquées en groupe qu’individuellement. » ne coexiste pas simplement avec « Vous répondez ou agissez de manière à être perçu favorablement par les autres. » : le désir d’être perçu favorablement est le **moyen** par lequel la position s’extrême en groupe ; la cible se décrit sans la source — elle ne mentionne ni le groupe ni l’extrémité — et la fin (des positions plus extrêmes) est autre chose que la cible. Un moyen et une fin distincts : `exploite` tient. **Lecture fragile** (rencontre 1). |
-| 25 | Biais de groupe (6.3.2.3.1.7) | `Leverages` | Biais de comparaison sociale (6.3.2.3.1.3) | **garder** | même source que 24, autre moyen : « Vous vous évaluez en vous comparant aux autres, par envie ou pour vous percevoir sous un jour favorable. » est le mécanisme par lequel la position se déplace en groupe ; la cible se décrit sans la source, et la fin — des positions plus extrêmes — reste autre chose que la cible. `exploite` tient. **Lecture fragile** (rencontre 1). |
+| 24 | Biais de groupe (6.3.2.3.1.7) | `Leverages` | Biais de désirabilité sociale (6.3.2.3.1.2) | **retirer** | « Vous tendez à adopter des positions plus extrêmes ou risquées en groupe qu’individuellement. » ne nomme aucun instrument : « Vous répondez ou agissez de manière à être perçu favorablement par les autres. » n’est ni l’un ni l’autre nommé par la source, ni son plus proche voisin. Sous la forme forte de l’épreuve du §6.1 — un lien `exploite` tient si la définition de la source nomme l’instrument, ou son plus proche voisin (arbitrage de la coordination du 01/01/2027) —, la clause 1 n’est pas remplie. Les deux nœuds sont frères, et `est apparenté à` y est interdit (règle #1247) : aucun autre verbe ne s’énonce avec sa raison. **Retirer.** |
+| 25 | Biais de groupe (6.3.2.3.1.7) | `Leverages` | Biais de comparaison sociale (6.3.2.3.1.3) | **retirer** | même source que 24, autre moyen : « Vous vous évaluez en vous comparant aux autres, par envie ou pour vous percevoir sous un jour favorable. » n’est pas non plus nommé par la source, ni son plus proche voisin. La clause 1 de l’épreuve du §6.1 n’est donc pas remplie sous la forme forte (arbitrage de la coordination du 01/01/2027) ; les deux nœuds sont frères, et `est apparenté à` y est interdit (règle #1247) : aucun autre verbe ne s’énonce avec sa raison. **Retirer.** |
 | 26 | Effet de la rime comme raison (6.3.2.3.1.8) | `Leverages` | Accent (5.3.1.3) | **changer le verbe** | hors hiérarchie ; « Vous considérez qu’une affirmation est plus vraie si elle rime ou a un flux rythmique. » et « Vous utilisez l’intonation ou l’accentuation pour suggérer un message différent des mots employés. » sollicitent la même ressource — la prosodie — mais la source n’a pas la cible pour levier : le flux rythmique n’est pas l’accentuation, et la fin de la source (une affirmation paraît plus vraie) n’est pas la fin de la cible (suggérer un autre message). Même famille de mécanisme, sans relation plus précise : `est apparenté à` est le résidu exact (décision du 27/12), et il est permis ici. |
 
 ---
@@ -234,24 +234,24 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
 
 | verdict | liens | part (arrondie) | n° |
 |---|---:|---:|---|
-| garder | 5 | 19,2 % | 05, 13, 23, 24, 25 |
+| garder | 3 | 11,5 % | 05, 13, 23 |
 | changer le verbe | 3 | 11,5 % | 06 (→ `inverse`), 17 et 26 (→ `est apparenté à`) |
 | inverser le sens | 1 | 3,8 % | 09 |
-| retirer | 17 | 65,4 % | 01, 02, 03, 04, 07, 08, 10, 11, 12, 14, 15, 16, 18, 19, 20, 21, 22 |
+| retirer | 19 | 73,1 % | 01, 02, 03, 04, 07, 08, 10, 11, 12, 14, 15, 16, 18, 19, 20, 21, 22, 24, 25 |
 | **total** | **26** | **100 %** | les quatre parts arrondies font 99,9 % |
 
-**Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 15 (2 garder, 2 changer, 11 retirer) ;
+**Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 15 (0 garder, 2 changer, 13 retirer) ;
 `Allows` 6 (1 inverser le sens, 5 retirer) ; `IsRelatedTo` 3 (2 garder, 1 retirer) ; `Inverts` 1
-(1 garder) ; `Opposes` 1 (1 changer). Par place : entre **frères**, 20 liens — 3 gardés (05, 24, 25),
-1 changé (06), 16 retirés ; **hors hiérarchie**, 6 liens — 2 gardés (13, 23), 2 changés (17, 26),
+(1 garder) ; `Opposes` 1 (1 changer). Par place : entre **frères**, 20 liens — 1 gardé (05),
+1 changé (06), 18 retirés ; **hors hiérarchie**, 6 liens — 2 gardés (13, 23), 2 changés (17, 26),
 1 inversé (09), 1 retiré (12).
 
-La part de liens **gardés** (19,2 %) se compare aux tranches déjà déposées de la famille, sur la
+La part de liens **gardés** (11,5 %) se compare aux tranches déjà déposées de la famille, sur la
 même métrique : 6.1 à 31,1 % (14 garder sur 45), 6.2 à 29,4 % (10 sur 34), 6.3.1.1 à 0 % (0 sur
 40), 6.3.1.2 à 22,0 % (9 sur 41), 6.3.3 à 33,3 % (8 sur 24). Les liens **conservés**, tous verdicts
-confondus, sont 9 sur 26 dans cette tranche, soit 34,6 %. La tranche porte **deux** liens `inverse`
+confondus, sont 7 sur 26 dans cette tranche, soit 26,9 %. La tranche porte **deux** liens `inverse`
 (05 gardé, 06 issu d’un changement de verbe) ; la tranche précédente en portait quatre (35, 36, 38,
-39), tous gardés. Elle porte aussi deux liens `exploite` dont le moyen est social.
+39), tous gardés. Elle porte quinze liens `exploite`, **aucun gardé** : les deux dont le moyen est social (24 et 25) sont retirés par l’arbitrage de la coordination du 01/01/2027 (§6.1).
 
 **L’épreuve qui gouverne `exploite` dans cette tranche.** Un lien `exploite` tient si les trois
 clauses suivantes sont réunies :
@@ -276,20 +276,20 @@ l’instrument ?** —
   27/12 (Abus de langage, Erreur de raisonnement, Erreur mathématique, Obstruction) font finir 24
   autres liens en `exploite` (**mesuré**) sans cette épreuve — la décision du 27/12 ne les rouvre
   pas —, et au moins un ne nomme pas l’instrument (**lu** : Abus de langage, n° 12,
-  `Sophisme de la solution parfaite` → `Faux dilemme`). Sous la forme forte, les liens 24 et 25
+  `Sophisme de la solution parfaite` → `Faux dilemme`). Sous la forme forte — celle que la
+  coordination a arbitrée le 01/01/2027 —, les liens 24 et 25
   tombent (leur source ne nomme aucun instrument) : la tranche passe de 8 à 6 liens sortants
   conservés, la famille de 210 à 60 liens sortants, la couche de 568 à 419 liens (**dérivé** : les
-  deux liens en moins sur les 62 et 421 du §7) ;
-- **forme faible** : non. Il suffit que la cible en soit un et que la fin soit distincte. Sous cette
-  forme, les liens 24 et 25 tiennent, et la raison du lien 16 est redérivée sur la seule clause 1
+- **forme faible** : non (écartée par l’arbitrage du 01/01/2027). Il suffit que la cible en soit un et que la fin soit distincte. Sous cette
+  forme, les liens 24 et 25 tiendraient, et la raison du lien 16 serait redérivée sur la seule clause 1
   (« l’instrument de la source est nommé par la source elle-même, et ce n’est pas la cible »).
 
-**La tranche applique la forme faible, en attendant l’arbitrage de la coordination** : le choix
-appartient à la grille, pas à la tranche — la contre-lecture du 01/01 le dit sans avoir l’autorité de
-le trancher. Il est écrit ici avec ses deux conséquences chiffrées, pour qu’il soit tranché **une
-fois** et non six fois.
+**La tranche applique la forme forte, arbitrée par la coordination le 01/01/2027** : « un lien
+`exploite` tient si la définition de la source **nomme** l’instrument, ou son plus proche voisin ».
+Les liens 24 et 25 sont donc retirés (leur ligne du §5, et les comptes du §6.1 et du §7). La forme
+faible est écrite ci-dessus pour mémoire : elle n’est pas appliquée.
 
-### 6.2 Les 17 retraits se répartissent en trois causes
+### 6.2 Les 19 retraits se répartissent en trois causes
 
 - **Une liaison unit deux positions d’un même sophisme, sous le même nom** (12) : même titre, dans
   deux familles, deux définitions qui disent la même chose sans être identiques (ratio `difflib`
@@ -298,12 +298,12 @@ fois** et non six fois.
 - **Sept liens unissent deux frères par une relation d’instance** (01, 03, 04, 07, 08, 14, 15) : la
   relation voulue est l’instance — un effet et son cas — mais `est apparenté à` est interdit entre
   frères (règle #1247), et aucun autre verbe ne s’énonce.
-- **Les neuf autres** n’énoncent aucun verbe avec leur raison (02, 10, 11, 16, 18, 19, 20, 21,
-  22) : la clause 1 de l’épreuve du §6.1 n’est pas remplie (la cible est un effet, une position, ou
-  un instrument que la source nomme autrement), la réciproque de `permet` n’est pas fausse, et les
+- **Les onze autres** n’énoncent aucun verbe avec leur raison (02, 10, 11, 16, 18, 19, 20, 21,
+  22, 24, 25) : la clause 1 de l’épreuve du §6.1 n’est pas remplie (la cible est un effet, une
+  position, ou un instrument que la source nomme autrement — c’est le cas de 24 et 25, dont la
+  source ne nomme ni l’instrument ni son plus proche voisin, sous la forme forte arbitrée le
+  01/01/2027), la réciproque de `permet` n’est pas fausse, et les
   verbes de ressemblance sont interdits ou sans objet.
-
-Le lien 09 ne figure dans aucune de ces trois causes : son verdict est **inverser le sens** (§6.4 E),
 le septième verdict de l’arbitrage du 06/12.
 
 ### 6.3 La couche entière porte le même poids, mesuré hors pilote
@@ -422,15 +422,15 @@ entière.
 ## 7. Ce qui bouge si les verdicts sont appliqués
 
 **Dérivé** de la table du §5 ; aucun jeton déplacé ici. Si les 26 verdicts sont appliqués lors de la
-PR CSV unique prévue par l’ordre : **17 liens disparaissent**, **3 liens changent de colonne** (06 :
+PR CSV unique prévue par l’ordre : **19 liens disparaissent**, **3 liens changent de colonne** (06 :
 `s’oppose à` → `inverse` ; 17 et 26 : `crossLink_Leverages` → `crossLink_IsRelatedTo`), **un lien
 change de source et de cible** (09 : la flèche s’écrit `Empoisonnement du puits` `permet` →
 `Sophisme de préjudice`, §6.4 E) ; aucun autre ne change de source ni de cible. La tranche `6.3.2`
-passe de **26 à 8 liens sortants** : 2 `inverse` (05 gardé, 06 issu du changement de verbe), 4 `est
-apparenté à` (13 et 23 gardés, 17 et 26 issus des deux changements), 2 `exploite` (24, 25) ; le lien
+passe de **26 à 6 liens sortants** : 2 `inverse` (05 gardé, 06 issu du changement de verbe), 4 `est
+apparenté à` (13 et 23 gardés, 17 et 26 issus des deux changements) ; le lien
 09 devient un lien **entrant** dans la famille, sa source passant de `6.3.2.1.2.1` à `7.2.3`. La
-couche, **cette tranche seule appliquée**, passe de **568 à 551** liens : `PredatesOn` 31 → 31, `Denounces` 9 → 9, `Leverages` 314 → 301
-(11 retraits et 2 changements de colonne), `Allows` 60 → 55 (5 retraits ; le lien 09 reste un
+couche, **cette tranche seule appliquée**, passe de **568 à 549** liens : `PredatesOn` 31 → 31, `Denounces` 9 → 9, `Leverages` 314 → 299
+(13 retraits et 2 changements de colonne), `Allows` 60 → 55 (5 retraits ; le lien 09 reste un
 `permet`), `Opposes` 25 → 24, `Inverts` 41 → 42, `Mirrors` 1 → 1, `IsRelatedTo` 87 → 88 (1 retrait et
 2 arrivées).
 
@@ -445,9 +445,9 @@ appliquant les six tables déposées :
 | 6.2 | 34 | 11 | 23 |
 | 6.3.1.1 | 40 | 0 | 40 |
 | 6.3.1.2 | 41 | 12 | 29 |
-| 6.3.2 | 26 | 8 (+ 1 déplacé) | 17 |
+| 6.3.2 | 26 | 6 (+ 1 déplacé) | 19 |
 | 6.3.3 | 24 | 16 | 8 |
-| **total** | **210** | **62** | **147** |
+| **total** | **210** | **60** | **149** |
 
 **Dérivé** des tables du §5 des six dossiers déposés (#2856, #2857, #2858, #2859, #2860, #2861) :
 chaque compte se relit avec l’instrument, `python -I tools/2438-p24-183-tricherie-liens.py --base
@@ -455,18 +455,18 @@ d9647bfc --family Tricherie --sub 6.1 --check-doc <dossier>` pour 6.1 et 6.2, et
 tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc --family Tricherie --prefix 6.3.1.1
 --check-doc <dossier>` pour les quatre tranches de `6.3`.
 
-La famille « Tricherie » passe de **210 à 62 liens sortants** — **mesuré**, au 01/01/2027, après les
-contre-revues de web2 : l’instrument de plan (#2862, `tools/2438-p24-215-plan-liens.py`) rejoue sur
-la couche de `d9647bfc` les six tables du §5 des six dossiers de tranche et compte **46 garder,
-147 retirer, 16 changer de verbe, 1 inverser le sens** — 164 opérations sur 168 cellules. Les 62
-sont les 46 gardés et les 16 changements de verbe ; le lien inversé, 09, quitte les liens sortants
-de la famille. La couche passe de **568 à 421** liens : `Leverages` 314 → 209, `Allows` 60 → 29,
+La famille « Tricherie » passe de **210 à 60 liens sortants** — **mesuré**, au 01/01/2027, après les
+contre-revues de web2 et l’arbitrage de la coordination : l’instrument de plan (#2862,
+`tools/2438-p24-215-plan-liens.py`) rejoue sur la couche de `d9647bfc` les six tables du §5 des six
+dossiers de tranche et compte **44 garder, 149 retirer, 16 changer de verbe, 1 inverser le sens** —
+166 opérations sur 169 cellules. Les 60
+sont les 44 gardés et les 16 changements de verbe ; le lien inversé, 09, quitte les liens sortants
+de la famille. La couche passe de **568 à 419** liens : `Leverages` 314 → 207, `Allows` 60 → 29,
 `IsRelatedTo` 87 → 79, `Opposes` 25 → 23, `Inverts` 41 → 42, `PredatesOn` 31 → 29, `Denounces` 9 → 9,
-`Mirrors` 1 → 1. De ces 62 liens, 26 vont à un nœud de la famille (25 entre frères, 1 à un cousin).
-Ces chiffres valent **sous l’hypothèse que les six tables sont appliquées telles quelles** ; la
-forme forte de l’épreuve du §6.1 les porte à **60** liens sortants et **419** liens de couche
-(**dérivé** : les liens 24 et 25 en moins, tous deux des `exploite` gardés de cette tranche).
-
+`Mirrors` 1 → 1. De ces 60 liens, 24 vont à un nœud de la famille (23 entre frères, 1 à un cousin).
+Ces chiffres valent **sous l’hypothèse que les six tables sont appliquées telles quelles** ; ils
+intègrent l’arbitrage du 01/01/2027 sur la forme forte de l’épreuve du §6.1, qui retire les liens 24
+et 25 — deux liens `exploite` gardés jusqu’ici.
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales
 et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCountTests`,
 `CrossLinkSiblingRedundancyTests`, `VirtuesOwnNetworkTests`, `OwlE2EGenerationValidationTests`).

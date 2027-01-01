@@ -2065,9 +2065,9 @@ jobs:
         # tranche de la famille « Tricherie », les confronte a la couche `crossLink_*`
         # du CSV des Sophismes, et chacun de ses sept controles (C1 a C7) a son mutant :
         # un controle retire fait rougir son cas (verifie a la main, hors de la CI).
-        # Le cas qui construit le plan sur les six documents REELS saute tant que les
-        # six tranches ne sont pas fusionnees ; les 23 autres cas jouent toujours, et le
-        # plancher les compte : un banc vide de ses cas rougit le job.
+        # Les six documents de tranche sont dans le depot (PR #2862) : le cas qui construit
+        # le plan sur eux joue, les 24 cas jouent, et le plancher les compte : un banc vide
+        # de ses cas rougit le job.
         shell: bash
         run: |
           python -I tools/test_2438-p24-215-plan-liens.py > banc.log 2>&1 && rc=0 || rc=$?
@@ -2077,9 +2077,9 @@ jobs:
           cas=$(grep -m1 -oE '^Ran [0-9]+ tests?' banc.log | grep -m1 -oE '[0-9]+')
           sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
           sautes=${sautes:-0}
-          echo "joues $((cas - sautes)) (plancher 23) | sautes $sautes (plafond 1)"
-          test $((cas - sautes)) -ge 23
-          test "$sautes" -le 1
+          echo "joues $((cas - sautes)) (plancher 24) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 24
+          test "$sautes" -le 0
 
 # --- slots dc-df ---
 # --- slots e0-e3 ---
