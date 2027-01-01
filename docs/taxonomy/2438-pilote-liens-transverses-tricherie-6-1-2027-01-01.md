@@ -253,7 +253,7 @@ décision du 27/12 appliquée en §4).
 |---|---:|---:|---|
 | garder | 14 | 31,1 % | 01, 08, 09, 10, 15, 18, 19, 21, 24, 26, 29, 33, 36, 37 |
 | retirer | 30 | 66,7 % | 02, 03, 04, 05, 06, 07, 11, 12, 13, 14, 16, 17, 20, 22, 23, 25, 27, 30, 31, 32, 34, 35, 38, 39, 40, 41, 42, 43, 44, 45 |
-| changer le verbe | 1 | 2,2 % | 28 |
+| changer le verbe | 1 | 2,2 % | 28 (→ `est apparenté à`) |
 | **total** | **45** | **100 %** | les trois parts arrondies font 100,0 % |
 
 **Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 31 (9 garder, 1 changer le verbe, 21 retirer) ;
