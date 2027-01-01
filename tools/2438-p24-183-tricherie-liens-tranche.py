@@ -93,8 +93,9 @@ def copie_tri(path):
 
 
 def copies(lay, prefix):
-    """Les noeuds du perimetre dont la definition est identique a celle d'un noeud hors perimetre.
+    """Les noeuds du perimetre dont la definition est identique a celle d'un autre noeud.
 
+    Le jumeau peut etre dans le perimetre ou hors de lui : le mode liste tous les jumeaux.
     Le perimetre est le sous-arbre du prefixe : tous ses noeuds, sources de liens ou non.
     L'egalite des definitions est celle de la regle de lecture (§6.5) : NFC, casse pliee,
     apostrophes unifiees, blancs reduits. La colonne `lien` dit si la couche unit les deux noeuds,
@@ -140,7 +141,8 @@ def main(argv=None):
                          "Influence §6.4 C)")
     ap.add_argument("--copies", action="store_true",
                     help="liste les noeuds du perimetre dont la definition est identique a "
-                         "celle d'un noeud hors perimetre, et dit si la couche unit les deux")
+                         "celle d'un autre noeud (jumeau du perimetre ou hors perimetre), "
+                         "et dit si la couche unit les deux")
     ap.add_argument("--format", default="markdown", choices=["markdown", "json"])
     ap.add_argument("--check-doc", default="",
                     help="confronte le tableau des verdicts d'un dossier à la tranche, et les "
