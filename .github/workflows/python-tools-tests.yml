@@ -2077,7 +2077,32 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "Consent banner contract (#2829, A01-24)"
         # Hors ligne, std-lib seul : le modele de SiteAnalytics.config garde chaque balise de mesure derriere l'accord, dans les 8 langues, et chaque garde a son mutant. Les essais dans un vrai navigateur sont sautes ici (Playwright absent) ; ils se jouent avant et apres la pose.
-        run: "python -I tools/test_2829-accord-audience.py"
+        # 9 cas : 7 joues ici, 2 sautes (les deux essais navigateur, qui exigent Playwright). Un troisieme saut rougit le job.
+        # Le bilan est lu : un banc vide de ses cas ou de ses mutants rougit. Ce sont des planchers : en ajouter ne demande rien ici.
+        # Recette P24-178 (#458) : `set -euo pipefail`, `python -I -X utf8`, verdict lu par
+        # `grep -E '^OK( \(skipped=[0-9]+\))?$'` -- pas par `tail -n 1`, qui lirait une autre
+        # ligne si le banc ecrit apres son verdict. Le bloc est rejoue par
+        # tools/test_458-p24-178-verdicts.py : un banc qui echoue, un banc vide, un banc retire,
+        # un banc qui ecrit `OK` puis sort en 1, un banc qui ecrit `FAILED` puis sort en 0 et un
+        # banc tout en sautes doivent le rougir ; le temoin (banc plein, vert) passe avant.
+        # Le plancher est le nombre de cas joues par CE banc sur CETTE tete (7) : le banc de
+        # #2836 (P24-210) en joue 21, son plancher est donc a porter a 21 quand cette PR sera fusionnee.
+        shell: bash
+        run: |
+          # P24-178-BLOCK accord-audience
+          set -euo pipefail
+          BANC=tools/test_2829-accord-audience.py
+          python -I -X utf8 "$BANC" > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          grep -E '^Ran [0-9]+ tests?' banc.log >/dev/null || { echo "BILAN ABSENT"; exit 1; }
+          cas=$(grep -m1 -oE '^Ran [0-9]+ tests?' banc.log | grep -m1 -oE '[0-9]+')
+          grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log >/dev/null || { echo "VERDICT ILLISIBLE"; exit 1; }
+          sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
+          sautes=${sautes:-0}
+          echo "joues $((cas - sautes)) (plancher 7) | sautes $sautes (plafond 2)"
+          test $((cas - sautes)) -ge 7
+          test "$sautes" -le 2
 
 # --- slots fc-ff ---
 # === ci-suites:end ===
