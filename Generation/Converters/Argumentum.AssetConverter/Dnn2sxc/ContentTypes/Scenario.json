@@ -1,0 +1,1105 @@
+{
+  "_": {
+    "V": 1
+  },
+  "ContentType": {
+    "Id": "7c936cb0-e125-4597-9fcf-cf0e244da5e0",
+    "Name": "Scenario",
+    "Scope": "Default",
+    "Description": "Les scénarios du jeu : la fiche, ses versions et leur categorie.",
+    "Attributes": [
+      {
+        "Name": "Title",
+        "Type": "String",
+        "InputType": "string-default",
+        "IsTitle": true,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "df312600-7395-5694-8dce-20b7690e2407",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-default"
+                },
+                "Name": {
+                  "en-us": "Title"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Category",
+        "Type": "Entity",
+        "InputType": "entity-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "847ca030-715a-5656-9dda-fe489fd505bd",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "entity-default"
+                },
+                "Name": {
+                  "en-us": "Category"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "97e02d61-87c8-5482-b3fe-56dd143904e7",
+            "Type": {
+              "Id": "@Entity",
+              "Name": "@Entity"
+            },
+            "Attributes": {
+              "Boolean": {
+                "AllowMultiValue": {
+                  "en-us": false
+                }
+              },
+              "String": {
+                "EntityType": {
+                  "en-us": "Scenario"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Subcategory",
+        "Type": "Entity",
+        "InputType": "entity-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "e81222a3-6e88-57eb-8405-29135e8f5dd9",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "entity-default"
+                },
+                "Name": {
+                  "en-us": "Subcategory"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "9b1a7d41-5e9a-5fba-a537-038c292deecc",
+            "Type": {
+              "Id": "@Entity",
+              "Name": "@Entity"
+            },
+            "Attributes": {
+              "Boolean": {
+                "AllowMultiValue": {
+                  "en-us": false
+                }
+              },
+              "String": {
+                "EntityType": {
+                  "en-us": "Scenario"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Original",
+        "Type": "Entity",
+        "InputType": "entity-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "71163e02-ab9e-59ff-a9e5-5e9821efd07f",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "entity-default"
+                },
+                "Name": {
+                  "en-us": "Original"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "20e8f35c-16f8-5a80-a676-b0f129fd4b15",
+            "Type": {
+              "Id": "@Entity",
+              "Name": "@Entity"
+            },
+            "Attributes": {
+              "Boolean": {
+                "AllowMultiValue": {
+                  "en-us": false
+                }
+              },
+              "String": {
+                "EntityType": {
+                  "en-us": "Scenario"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "SmoothTalker",
+        "Type": "String",
+        "InputType": "string-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "6c190425-ce42-5bbf-a253-9ba7e3440e9d",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-default"
+                },
+                "Name": {
+                  "en-us": "SmoothTalker"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Drawer",
+        "Type": "String",
+        "InputType": "string-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "3bf9b65e-f569-5d99-98f0-6d783be4367b",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-default"
+                },
+                "Name": {
+                  "en-us": "Drawer"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Context",
+        "Type": "String",
+        "InputType": "string-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "db78938a-5dd9-5fc9-b120-aadb02b49f08",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-default"
+                },
+                "Name": {
+                  "en-us": "Context"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "6f296b94-6457-5804-8a54-6c91503986bf",
+            "Type": {
+              "Id": "@string-default",
+              "Name": "@string-default"
+            },
+            "Attributes": {
+              "Number": {
+                "RowCount": {
+                  "*": 10
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Issue",
+        "Type": "String",
+        "InputType": "string-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "a17e2107-6396-51f6-b5d1-a3301df7bf3e",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-default"
+                },
+                "Name": {
+                  "en-us": "Issue"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "191c4a71-2ddb-5d0b-92cf-17a1d2fb32d3",
+            "Type": {
+              "Id": "@string-default",
+              "Name": "@string-default"
+            },
+            "Attributes": {
+              "Number": {
+                "RowCount": {
+                  "*": 10
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Suggestion",
+        "Type": "String",
+        "InputType": "string-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "adc19c55-c8ac-5cb6-bc39-22ad8b82a6e6",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-default"
+                },
+                "Name": {
+                  "en-us": "Suggestion"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "a52601b7-4823-5871-be61-b3d7da4631b9",
+            "Type": {
+              "Id": "@string-default",
+              "Name": "@string-default"
+            },
+            "Attributes": {
+              "Number": {
+                "RowCount": {
+                  "*": 10
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "ScenarioGuid",
+        "Type": "String",
+        "InputType": "string-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "269252b9-e4ad-53aa-b04f-3a7aca47ec33",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-default"
+                },
+                "Name": {
+                  "en-us": "ScenarioGuid"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "InnerContent",
+        "Type": "Entity",
+        "InputType": "entity-content-blocks",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "e00437f7-05bc-539a-a68d-dddb296c8816",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "entity-content-blocks"
+                },
+                "Name": {
+                  "en-us": "InnerContent"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "021753d6-006c-52fc-8347-b011abe94ec2",
+            "Type": {
+              "Id": "@Entity",
+              "Name": "@Entity"
+            },
+            "Attributes": {
+              "Boolean": {
+                "AllowMultiValue": {
+                  "en-us": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Reason",
+        "Type": "String",
+        "InputType": "string-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "1f5ff708-7c40-56a0-be62-8cae5926b7c4",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-default"
+                },
+                "Name": {
+                  "en-us": "Reason"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "State",
+        "Type": "String",
+        "InputType": "string-dropdown",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "3aa0f0f6-76d6-5f48-b5b6-ae2ab9ddfeae",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-dropdown"
+                },
+                "Name": {
+                  "en-us": "State"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "dc654974-fb9f-526b-a076-a686cd624207",
+            "Type": {
+              "Id": "@string-dropdown",
+              "Name": "@string-dropdown"
+            },
+            "Attributes": {
+              "String": {
+                "DropdownValues": {
+                  "en-us": ":Non applicable\nproposed:Proposée\nelected:Élue\nrejected:Refusée"
+                },
+                "DropdownValuesFormat": {
+                  "en-us": "value-label"
+                }
+              },
+              "Boolean": {
+                "EnableTextEntry": {
+                  "en-us": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Langue",
+        "Type": "String",
+        "InputType": "string-dropdown",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "c7c96c60-abf0-5600-9295-59b0a0a75f68",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-dropdown"
+                },
+                "Name": {
+                  "en-us": "Langue"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "349e47fc-0323-5949-b675-68b123714f28",
+            "Type": {
+              "Id": "@string-dropdown",
+              "Name": "@string-dropdown"
+            },
+            "Attributes": {
+              "String": {
+                "DropdownValues": {
+                  "en-us": "fr:Français\nen:Anglais\nru:Russe\npt:Portugais\nes:Espagnol\nar:Arabe\nfa:Persan\nzh:Chinois"
+                },
+                "DropdownValuesFormat": {
+                  "en-us": "value-label"
+                }
+              },
+              "Boolean": {
+                "EnableTextEntry": {
+                  "en-us": false
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "Metadata": [],
+    "Entities": []
+  }
+}
