@@ -479,11 +479,11 @@ class TestApplyPlan(unittest.TestCase):
     def test_guard_2_refuses_when_the_serialisation_of_the_cell_does_not_round_trip(self):
         """Guard 2: the targeted cell must serialise back to its own bytes.
 
-        The targeted cell here is unquoted and carries two bare quotes. The scanner and
-        csv.reader agree on it -- guard 1 is silent, both read `Силлогизм "Каместрес"`
-        -- but serialising that value needs quoting and doubled quotes, and does not
-        give the bytes found in the file. The tool does not understand that cell's
-        quoting: it refuses instead of re-quoting it its own way.
+        The targeted cell here is unquoted and carries two bare quotes, inside a UTF-8
+        Cyrillic text. The scanner and csv.reader agree on it -- guard 1 is silent, both
+        read the same value -- but serialising that value needs quoting and doubled
+        quotes, and does not give the bytes found in the file. The tool does not
+        understand that cell's quoting: it refuses instead of re-quoting it its own way.
         """
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "virtues.csv")
