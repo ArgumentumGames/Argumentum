@@ -144,12 +144,14 @@ sur les dates (§4.1).
 
 ---
 
-## 4. Les cinq rencontres — ce que la contre-lecture en a fait
+## 4. Les cinq rencontres, et la paire 12/16 — ce que la contre-lecture en a fait
 
-La première lecture laissait cinq points ouverts. La contre-lecture de web2 (deux commentaires du
-01/01 sur #2861) en a proposé une lecture, mesurée. Chacune est tranchée ici **par l’épreuve**, et le
-tableau du §5 porte la décision : cinq verdicts changent — **01, 02, 06, 07 et 12**. Deux décisions ne
-suivent pas la lecture proposée (02 et 01) ; la raison en est écrite à chaque fois.
+La première lecture laissait cinq points ouverts (les liens 01, 02, 07, 08 et la paire 06/16). La
+contre-lecture de web2 (deux commentaires du 01/01 sur #2861) en a proposé une lecture, mesurée, et
+en a soulevé un sixième : la paire 12/16, lue deux fois de façon contradictoire. Chacun des six
+est tranché ici **par l’épreuve**, et le tableau du §5 porte la décision : cinq verdicts changent
+(**01, 02, 06, 07 et 12**). Deux décisions ne suivent pas la lecture proposée (02 et 01) ; la raison
+en est écrite à chaque fois.
 
 1. **Le lien 01** — `Dogmatisme` `précède` → `Fondamentalisme`. La première lecture gardait le lien sur
    une date extérieure au corpus et demandait : **faut-il exiger du lien une date interne au
