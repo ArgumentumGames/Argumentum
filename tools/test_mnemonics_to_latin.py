@@ -16,7 +16,12 @@ What it pins (the contract #654 Option B depends on):
   4. build_conversion_plan — on a synthetic CSV that mirrors the real structure, produces the
      expected plan and correctly classifies kept-Latin vs transliterated.
   5. apply_plan — modifies ONLY title_<lang> (remark_*/description_* untouched), preserves
-     BOM + CRLF, and is idempotent (apply twice == apply once).
+     BOM + CRLF, and is idempotent (apply twice == apply once). Since P24-200 the writing is
+     byte-faithful: an empty plan writes nothing at all, and a non-empty plan changes the
+     bytes of the targeted cell only — the quotes of the untouched cells are not rewritten.
+     Since the counter-review of #2855 (01/01/2027) every guard of the writing is pinned by
+     its own control (red under its own mutant), each refusal is named (`REFUSED: …`, exit 2),
+     and a CSV whose cells carry line ends, commas and doubled quotes is replayed.
   6. GROUNDING on the real Virtues CSV — after the Option B conversion (#2328), the plan is
      EMPTY (0 titles, 0 remarks, 0 ambiguous) and all 76 target cells (19 mnemonic pks x 4
      languages) already carry the Latin mnemonic. If the corpus drifts, this test surfaces it
@@ -33,10 +38,12 @@ Exit code: 0 = all pass. The grounding test is skipped if the real CSV is absent
 in a checkout without Cards/).
 """
 
+import contextlib
 import io
 import os
 import sys
 import csv
+import shutil
 import tempfile
 import unittest
 
@@ -324,6 +331,287 @@ class TestApplyPlan(unittest.TestCase):
             self.assertEqual(n1, 2)
             self.assertEqual(n2, 0, "second apply must change nothing (already Latin)")
 
+    # ── P24-200: the writing is byte-faithful ────────────────────────────────
+    #
+    # The tool used to re-serialise the WHOLE file with csv.writer (QUOTE_MINIMAL).
+    # On a CSV whose empty fields are quoted (""), that rewrite drops the quotes of
+    # the cells it was not asked to touch: the diff of the corpus then carries bytes
+    # that no cell asked for. Measured on the real corpus (01/01/2027): an --apply
+    # with an EMPTY plan turned 932 041 bytes into 932 035, and exited 0.
+    #
+    # The two controls below pin the writing: an empty plan touches nothing, and a
+    # non-empty plan changes the bytes of the targeted cell only.
+
+    RAW_HEADER = (b"pk,title_fr,title_ru,title_ar,title_zh,title_fa,remark_ru,description_ru\r\n")
+
+    def _write_raw(self, path, body):
+        with open(path, "wb") as f:
+            f.write(b"\xef\xbb\xbf" + self.RAW_HEADER + body)
+
+    def test_apply_with_an_empty_plan_leaves_the_file_byte_identical(self):
+        body = '112,Syllogisme Camestres,"Силлогизм Camestres","","","","z",""\r\n'.encode("utf-8")
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            self._write_raw(p, body)
+            with open(p, "rb") as f:
+                before = f.read()
+            plan, ambig = M.build_conversion_plan(self._read_csv(p))
+            self.assertEqual(ambig, [])
+            self.assertEqual(len(plan), 0, "this fixture must have nothing left to convert")
+            n = M.apply_plan(p, plan)
+            with open(p, "rb") as f:
+                after = f.read()
+            self.assertEqual(n, 0)
+            self.assertEqual(after, before,
+                             "an apply that converts nothing must not rewrite a single byte")
+
+    def test_apply_changes_only_the_bytes_of_the_target_cell(self):
+        body = '112,Syllogisme Camestres,"Силлогизм Каместрес","","","","z",""\r\n'.encode("utf-8")
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            self._write_raw(p, body)
+            with open(p, "rb") as f:
+                before = f.read()
+            plan, ambig = M.build_conversion_plan(self._read_csv(p))
+            self.assertEqual(ambig, [])
+            self.assertEqual(len(plan), 1)
+            n = M.apply_plan(p, plan)
+            with open(p, "rb") as f:
+                after = f.read()
+            self.assertEqual(n, 1)
+            expected = before.replace('"Силлогизм Каместрес"'.encode("utf-8"),
+                                      '"Силлогизм Camestres"'.encode("utf-8"))
+            self.assertEqual(after, expected,
+                             "only the targeted cell's bytes may change (quotes of the "
+                             "untouched empty fields included)")
+
+    # ── P24-200, after the counter-review of #2855: every guard is pinned ──────
+    #
+    # The three controls above look at the RESULT of the nominal cases. They prove the
+    # tool of before was wrong; they say nothing about a tool that has LOST a guard:
+    # neutralised one by one (counter-review of #2855, 01/01/2027), the three guards
+    # left this bench green three times. Guard 3 is invisible to the bytes -- the file
+    # is identical with it or without -- so no byte equality will ever see it go.
+    #
+    # One control per guard, red under its own mutant and green under the others.
+    # Guard 1 holds two checks that each fire alone, so it has two controls.
+
+    CONVERTED = '112,Syllogisme Camestres,"Силлогизм Camestres","","","","z",""\r\n'
+    TO_CONVERT = '112,Syllogisme Camestres,"Силлогизм Каместрес","","","","z",""\r\n'
+    # A stray quote in a cell nobody scans: the scanner reads a quoted section that
+    # csv.reader does not see, and swallows the line end that follows.
+    STRAY_QUOTE = ('112,Syllogisme Camestres,"Силлогизм Каместрес","","","","z",dit "Camestres\r\n'
+                   '113,Syllogisme Festino,"Силлогизм Фестино","","","","z",""\r\n')
+    # Text after the closing quote of a quoted cell: same number of records, different
+    # cells.
+    TEXT_AFTER_QUOTE = '112,Syllogisme Camestres,"Силлогизм Каместрес","","","","z","a"b\r\n'
+    # A targeted cell that is not quoted and carries two bare quotes.
+    BARE_QUOTES = '112,Syllogisme Camestres,Силлогизм "Каместрес","","","","z",""\r\n'
+    # Two records of the same pk.
+    TWICE_112 = ('112,Syllogisme Camestres,"Силлогизм Каместрес","","","","z",""\r\n'
+                 '112,Syllogisme Camestres,"Силлогизм Каместрес","","","","z",""\r\n')
+    # The same pk twice, the second record already converted.
+    TWICE_112_ONE_LEFT = ('112,Syllogisme Camestres,"Силлогизм Каместрес","","","","z",""\r\n'
+                           '112,Syllogisme Camestres,"Силлогизм Camestres","","","","z",""\r\n')
+    # A modification date far in the past (2001-09-09T01:46:40Z): a file written
+    # today cannot carry it.
+    FIXED_MTIME_NS = 1_000_000_000_000_000_000
+
+    def _refuses(self, p, plan, cause):
+        """apply_plan must refuse BEFORE writing: the cause is named, the file is intact."""
+        with open(p, "rb") as f:
+            before = f.read()
+        with self.assertRaises(ValueError) as cm:
+            M.apply_plan(p, plan)
+        self.assertIn(cause, str(cm.exception))
+        with open(p, "rb") as f:
+            self.assertEqual(f.read(), before, "a refusal wrote bytes")
+
+    def test_apply_with_an_empty_plan_does_not_open_the_file_for_writing(self):
+        """Guard 3, on what a rewrite changes and byte equality cannot see.
+
+        Measured at `7bfc1712`: with the guard removed the file is opened, truncated
+        and rewritten with the very same bytes, and the two controls above stay green.
+        Here the modification date is pinned to a fixed past instant before the call:
+        a rewrite today moves it.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            self._write_raw(p, self.CONVERTED.encode("utf-8"))
+            os.utime(p, ns=(self.FIXED_MTIME_NS, self.FIXED_MTIME_NS))
+            plan, ambig = M.build_conversion_plan(self._read_csv(p))
+            self.assertEqual((ambig, plan), ([], []))
+            n = M.apply_plan(p, plan)
+            self.assertEqual(n, 0)
+            self.assertEqual(os.stat(p).st_mtime_ns, self.FIXED_MTIME_NS,
+                             "the file was written although the plan was empty")
+
+    def test_guard_1_refuses_when_the_scanner_does_not_count_the_records_of_csv_reader(self):
+        """Guard 1, check (a): the number of records.
+
+        A stray quote in a cell nobody scans (`description_ru`) opens a quoted section
+        for the scanner, which then swallows the line end: it reads 2 records where
+        csv.reader reads 3 rows. The two lists have the header in common, and it agrees
+        -- only the count tells the two apart.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            self._write_raw(p, self.STRAY_QUOTE.encode("utf-8"))
+            plan, ambig = M.build_conversion_plan(self._read_csv(p))
+            self.assertEqual((ambig, len(plan)), ([], 2))
+            self._refuses(p, plan, "records/scanner disagree with csv.reader (2 vs 3)")
+
+    def test_guard_1_refuses_when_a_record_does_not_decode_like_csv_reader(self):
+        """Guard 1, check (b): the cells of each record.
+
+        Text after the closing quote of a quoted cell (`"a"b`, in `description_ru`):
+        csv.reader reads `ab` (it appends what follows the quote), the scanner reads
+        `a` (the cell ends at its closing quote). Same number of records, so check (a)
+        sees nothing; the cells of the record tell the two apart.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            self._write_raw(p, self.TEXT_AFTER_QUOTE.encode("utf-8"))
+            plan, ambig = M.build_conversion_plan(self._read_csv(p))
+            self.assertEqual((ambig, len(plan)), ([], 1))
+            self._refuses(p, plan, "scanner disagrees with csv.reader on a record")
+
+    def test_guard_2_refuses_when_the_serialisation_of_the_cell_does_not_round_trip(self):
+        """Guard 2: the targeted cell must serialise back to its own bytes.
+
+        The targeted cell here is unquoted and carries two bare quotes, inside a UTF-8
+        Cyrillic text. The scanner and csv.reader agree on it -- guard 1 is silent, both
+        read the same value -- but serialising that value needs quoting and doubled
+        quotes, and does not give the bytes found in the file. The tool does not
+        understand that cell's quoting: it refuses instead of re-quoting it its own way.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            self._write_raw(p, self.BARE_QUOTES.encode("utf-8"))
+            plan, ambig = M.build_conversion_plan(self._read_csv(p))
+            self.assertEqual((ambig, len(plan)), ([], 1))
+            self._refuses(p, plan, "cell serialisation is not reproducible")
+
+    def test_apply_refuses_a_pk_carried_by_two_records(self):
+        """A named refusal: the target is ambiguous.
+
+        Two records of the same pk. At `7bfc1712` the last one won silently, and the
+        refusal came from guard 2, naming the serialisation -- a cause that was not
+        the real one. The refusal is now its own, and it names the pk and its records.
+        It fires whether or not the second record had a cell to convert: at `7bfc1712`
+        the plan that targeted the first record only was skipped in silence (0
+        replacement, "file unchanged"), and the corpus kept its transliteration.
+        """
+        cases = [
+            ("both records convertible", self.TWICE_112, 2),
+            ("only the first record convertible", self.TWICE_112_ONE_LEFT, 1),
+        ]
+        for label, body, entries in cases:
+            with self.subTest(case=label):
+                with tempfile.TemporaryDirectory() as d:
+                    p = os.path.join(d, "virtues.csv")
+                    self._write_raw(p, body.encode("utf-8"))
+                    plan, ambig = M.build_conversion_plan(self._read_csv(p))
+                    self.assertEqual((ambig, len(plan)), ([], entries))
+                    self._refuses(p, plan,
+                                  "pk 112 is carried by 2 records (numbers 2, 3, header = 1)")
+
+    def test_apply_refuses_a_plan_entry_whose_cell_cannot_be_located(self):
+        """A named refusal: a plan entry that cannot be applied never reads as "nothing to do".
+
+        Reachable by a direct call only -- the plan builder emits columns it has read.
+        Measured at `7bfc1712`: both returned 0 in silence; the tool of before crashed
+        on both (`KeyError`, `IndexError`).
+        """
+        entry = {"pk": 112, "field": "title", "lang": "ru",
+                 "translit_token": "Каместрес", "mnemonic": "Camestres"}
+        cases = [
+            ("column absent from the header", self.TO_CONVERT, dict(entry, lang="pt"),
+             "plan entry (pk 112, title_pt) names a column absent from the header"),
+            ("record shorter than its header", "112,Syllogisme Camestres\r\n", entry,
+             "record 2 carries 2 cell(s): column title_ru is absent from it"),
+        ]
+        for label, body, plan_entry, cause in cases:
+            with self.subTest(case=label):
+                with tempfile.TemporaryDirectory() as d:
+                    p = os.path.join(d, "virtues.csv")
+                    self._write_raw(p, body.encode("utf-8"))
+                    self._refuses(p, [plan_entry], cause)
+
+    def test_apply_refuses_by_name_and_exit_code_2_when_a_guard_fires(self):
+        """The refusals reach the command line as a named message, not as a traceback.
+
+        The guards raise, and main() used not to catch: traceback, exit 1. A refusal
+        is named -- the form this tool already used for its ambiguous cells
+        (`REFUSED: …` on stderr, exit 2). The nominal path keeps its code 0.
+        """
+        refusals = [
+            ("guard 1 (a) -- the number of records", self.STRAY_QUOTE),
+            ("guard 1 (b) -- the cells of a record", self.TEXT_AFTER_QUOTE),
+            ("guard 2 -- the serialisation of the cell", self.BARE_QUOTES),
+            ("a target carried by two records", self.TWICE_112),
+        ]
+        for label, body in refusals:
+            with self.subTest(refusal=label):
+                with tempfile.TemporaryDirectory() as d:
+                    p = os.path.join(d, "virtues.csv")
+                    self._write_raw(p, body.encode("utf-8"))
+                    with open(p, "rb") as f:
+                        before = f.read()
+                    out, err = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        rc = M.main(["--csv", p, "--apply"])
+                    self.assertEqual(rc, 2, err.getvalue())
+                    self.assertTrue(err.getvalue().startswith("REFUSED: "), err.getvalue())
+                    with open(p, "rb") as f:
+                        self.assertEqual(f.read(), before, "a refusal wrote bytes")
+        # the nominal path keeps exit 0 and says what it did
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            self._write_raw(p, self.TO_CONVERT.encode("utf-8"))
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                rc = M.main(["--csv", p, "--apply"])
+            self.assertEqual((rc, err.getvalue()), (0, ""))
+            self.assertIn("Applied 1 replacement(s) to ", out.getvalue())
+
+    def test_apply_changes_only_the_bytes_of_the_target_cells_in_a_multi_line_csv(self):
+        """The cell shapes the Virtues CSV does not carry today, in one file.
+
+        A quoted cell with a bare LF inside, placed BEFORE the targeted cell (the
+        offsets of the target are counted across it), a quoted cell with CRLF and a
+        comma inside, doubled quotes, empty cells written `""`, no line ending after
+        the last record. Two cells are converted (ar, fa); everything else is copied
+        byte for byte.
+        """
+        body = ('112,Syllogisme Camestres,,"قياس كامستريس","\n","قیاس کامسترس",'
+                '"dit ""Camestres"" ici","ligne une\nligne deux"\r\n'
+                '113,Syllogisme Festino,Силлогизм Festino,قياس Festino,Festino三段论,قیاس Festino,'
+                '"première, ligne\r\ndeuxième ligne",""')
+        ar_old, ar_new = "قياس كامستريس", "قياس Camestres"
+        fa_old, fa_new = "قیاس کامسترس", "قیاس Camestres"
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            self._write_raw(p, body.encode("utf-8"))
+            with open(p, "rb") as f:
+                before = f.read()
+            plan, ambig = M.build_conversion_plan(self._read_csv(p))
+            self.assertEqual(ambig, [])
+            self.assertEqual([(e["pk"], e["lang"]) for e in plan], [(112, "ar"), (112, "fa")])
+            n = M.apply_plan(p, plan)
+            with open(p, "rb") as f:
+                after = f.read()
+            self.assertEqual(n, 2)
+            self.assertEqual(before.count(ar_old.encode("utf-8")), 1)
+            self.assertEqual(before.count(fa_old.encode("utf-8")), 1)
+            expected = before.replace(ar_old.encode("utf-8"), ar_new.encode("utf-8"))
+            expected = expected.replace(fa_old.encode("utf-8"), fa_new.encode("utf-8"))
+            self.assertEqual(after, expected,
+                             "only the bytes of the two targeted cells may change")
+            self.assertFalse(after.endswith(b"\r\n"), "the last record must keep its shape")
+            self.assertEqual(after.count(b"\n"), before.count(b"\n"),
+                             "the line ends inside the cells must be left alone")
+
 
 # ─── 6. GROUNDING on the real Virtues CSV ────────────────────────────────────
 
@@ -387,6 +675,30 @@ class TestGroundingRealCSV(unittest.TestCase):
             self.assertIn(pk, rows, f"mnemonic pk {pk} missing from corpus")
             self.assertIsNotNone(M.extract_mnemonic_latin(rows[pk]["title_fr"]),
                                  f"pk {pk} title_fr lost its mnemonic")
+
+    def test_apply_on_the_real_corpus_changes_no_byte(self):
+        """P24-200: on today's corpus, --apply with an empty plan rewrote the file.
+
+        Measured 01/01/2027 with the previous writing (csv.writer, QUOTE_MINIMAL):
+        932 041 bytes in, 932 035 bytes out, exit 0, "Applied 0 replacement(s)" —
+        six bytes of quoting drift for zero conversion. The corpus is read, never
+        rewritten, when there is nothing to convert.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            shutil.copyfile(REAL_CSV, p)
+            with open(p, "rb") as f:
+                before = f.read()
+            plan, ambig = M.build_conversion_plan(self._rows())
+            self.assertEqual(ambig, [])
+            n = M.apply_plan(p, plan)
+            with open(p, "rb") as f:
+                after = f.read()
+            self.assertEqual(n, 0)
+            self.assertEqual(len(after), len(before),
+                             f"the corpus changed size: {len(before)} -> {len(after)}")
+            self.assertEqual(after, before,
+                             "the corpus was rewritten although there was nothing to convert")
 
 
 # ─── 6b. GROUNDING on the remark cells (what a remark must carry) ─────────────

@@ -78,6 +78,26 @@ The Source Code is all here - so you can easily customize to your hearts desire!
     * Removed all jQuery dependencies
     * Hybrid - now works in Dnn and Oqtane
 
+## Reconstruire le bundle (dépôt Argumentum, #2642 / P24-203)
+
+Les octets livrés (`live/dist/scripts.min.js` et `staging/dist/scripts.min.js`, identiques) ne se
+reproduisent **à l'octet** qu'avec **terser 5.9.0** — la version qu'épinglait `package-lock.json`
+au commit `b35007ef` (27/12/2026) — et **pas** avec le lockfile d'aujourd'hui, qui épingle
+**terser 5.51.4** (bump #2756) : même source, autres octets — 14 552 o au lieu de 14 602 o,
+`33c2aad8…` au lieu de `5942be06…` (mesuré par web2 le 29/12/2026, contre-revue de #2791). `npm ci`
+échoue sur ce lockfile en `ERESOLVE` (`friendly-errors-webpack-plugin@1.7.0` déclare des peers
+`webpack ^2.0.0 || ^3.0.0 || ^4.0.0`) ; `--legacy-peer-deps` est nécessaire.
+
+Recette (copie jetable, `node_modules` de l'app) :
+
+    npm ci --legacy-peer-deps
+    npm install terser@5.9.0 --no-save
+    NODE_OPTIONS=--openssl-legacy-provider ./node_modules/.bin/webpack --no-watch
+
+Les bancs (`test_2642-*.cjs`) vérifient un comportement, pas une empreinte : un bundle reconstruit
+avec un autre terser passerait les trois bancs sans être le fichier livré. Comparer l'empreinte
+(`sha256sum`) au blob du dépôt avant de poser.
+
 
 [//]: # "Note: use full http-link, so we can copy/paste this from wiki to readme.md"
 [2sxc]: https://2sxc.org/en/

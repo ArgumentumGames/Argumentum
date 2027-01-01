@@ -57,8 +57,8 @@ namespace AppCode.Encyclopedia
     public List<EntryLink> Children = new List<EntryLink>();
     public string MindMapUrl;
 
-    // Les cles dont l'illustration peut servir au partage : la fiche, puis ses ancetres,
-    // du plus proche au plus lointain. La carte, elle, ne montre que la sienne.
+    // Les cles dont l'illustration peut servir, sur la carte comme au partage : la fiche, puis ses
+    // ancetres, du plus proche au plus lointain. La page prend la premiere qui a une image.
     public List<string> PictureKeys = new List<string>();
 
     // La fiche (jamais une version) : la barre d'outils et les blocs s'accrochent a elle.

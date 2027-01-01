@@ -141,6 +141,39 @@ une exception — sous mutation, un plantage est nomme (« attendu un REFUS, eu 
 KeyError: 48 »), jamais compte pour un refus. Sans le refus de forme, `pair` vaut None
 et le deballage leve TypeError : le cas epingle le MESSAGE du refus, son jumeau (N78)
 epingle le plantage qui le remplace.
+
+FICHE AU FRANCAIS DEPLACE (W2-123, #2457 c.8270650833). Quand 2sxc enregistre une fiche
+depuis l'ecran d'edition du site, le francais quitte la rangee sans langue pour celle de
+`fr-FR`. L'outil lisait alors un francais vide et repondait `MISSING_ENTITY_OR_FIELD` :
+un re-export du registre viderait ces textes dans le depot. Le francais se lit desormais
+comme dans l'outil d'export (rangee sans langue quand elle en porte un, sinon rangee
+fr-FR), et l'ecrivain REFUSE ces fiches en les nommant — il n'ecrit le francais que sur
+la rangee sans langue. Proprietes de plus (`FicheFrDeplacee`, 21 cas) :
+  D1  la base fr d'une fiche deplacee est FR_DEPLACEE (ni FR_MISSING, ni FR_FORCE) et
+      chacune de ses traductions DEPLACEE (ni MISSING_ENTITY_OR_FIELD) ; aucune ecriture
+      n'en resulte ;
+  D2  le dry-run nomme les fiches et a un verdict a lui (rc 1) ; deux francais differents
+      sont dits ; avec une autre cause, le verdict est celui des causes mixtes ;
+  D3  `--apply` refuse par un message qui les nomme, avant tout dossier de sauvegarde et
+      sans appel du writer ;
+  D4  le rapport porte `fr_moved_refused` (la cle est ABSENTE sans fiche deplacee) ;
+  D5  une fiche NON deplacee est classee comme avant (FR_SAME, FR_DRIFT) ;
+  D6  `--only-cell` borne l'EVALUATION : une fiche deplacee hors perimetre ne bloque
+      rien, nommee elle est refusee et nommee ;
+  D7  une cible sans dimension fr-FR declare aucune fiche deplacee ; la cle fr-FR est
+      reconnue quelle que soit sa casse, et resolue PAR ZONE ;
+  D8  une cible batie a la main (sans `fr_dim_by_app`) se lit comme avant ;
+  D9  la carte d'apps lit le francais de meme : une cellule reconnue par la seule rangee
+      fr-FR compte dans « fr reconnu », une ligne dit combien, la requete DEMANDE les
+      deux rangees ;
+  D10 mutants joues : lecture aveugle a la rangee fr-FR (base absente, base vide), base
+      declaree deplacee alors que les deux rangees portent le meme francais, verdict sans
+      nom, apply qui laisse passer, carte aveugle.
+L'aiguille du mutant de la mesure des GUID communs (G4,
+`test_mutation_les_guids_communs_sont_l_overlap`) a ete ADAPTEE a la nouvelle expression
+de `common` (l'intersection avec le registre des GUIDs portes par l'une ou l'autre
+rangee) : `mutated_source` echoue bruyamment sur une aiguille perimee ; le sens de la
+mutation n'a pas change.
 """
 import contextlib
 import csv
@@ -3649,8 +3682,11 @@ class CarteNommeeAppMap(unittest.TestCase):
         C'est ce que G4 refuse : une app qui porte des GUIDs de la cible sans partager
         ceux de l'app du registre n'a AUCUN GUID commun, et le nom ne l'etablit pas.
         """
-        mod = self.ns_mutant([('len({g for g, _ in kv} & d["guids"])',
-                               'len({g for g, _ in kv})')], named={48: 48})
+        mod = self.ns_mutant([('len(({g for g, _ in by_cand.get(cand, {})}\n'
+                               '                             | {g for g, _ in fr_cand.get(cand, {})}) & d["guids"])',
+                               'len({g for g, _ in by_cand.get(cand, {})}\n'
+                               '                             | {g for g, _ in fr_cand.get(cand, {})})')],
+                             named={48: 48})
         reg = self.reg((48, self.FRAG, "Html", "447 o nouveau"))
         rows = [{"app": 48, "g": self.AUTRE, "f": "Html", "val": "x"}]
         out = self.assert_carte(self.carte(rows, reg, mod=mod))
@@ -4626,6 +4662,637 @@ WHERE v.ValueId=@vid0 AND v.[Value]=@old
                 # vide, elle ne vaut le vide qu'une fois son refus neutralise.
                 self.assertEqual(vus[("reel", "base_NULL_mesuree_vide")], (True, self.ISSUES["NULL"]))
                 self.assertEqual(vus[("base_null_acceptee", "base_NULL_mesuree_vide")], (True, "PASSE"))
+
+
+class FicheFrDeplacee(unittest.TestCase):
+    """W2-123 (#2457 c.8270650833) : le francais d'une fiche enregistree depuis l'ecran
+    d'edition du site a quitte la rangee sans langue pour celle de fr-FR.
+
+    L'outil lisait le francais sur la seule rangee sans langue. Une fiche deplacee y
+    etait classee FR_MISSING, et chacune de ses traductions MISSING_ENTITY_OR_FIELD —
+    un refus qui parlait d'une cible ABSENTE alors que la fiche est la, lue. Desormais
+    le francais se lit comme dans l'outil d'export (rangee sans langue quand elle en
+    porte un, sinon rangee fr-FR), et l'outil REFUSE d'ecrire ces fiches en les NOMMANT :
+    le writer n'ecrit le francais que sur la rangee sans langue.
+
+      D1  la base fr d'une fiche deplacee est FR_DEPLACEE — ni FR_MISSING, ni FR_EXCLUDED
+          sous --fr-exclude, ni FR_FORCE sous --fr-force ; chacune de ses traductions
+          DEPLACEE — ni MISSING_ENTITY_OR_FIELD ; aucune ecriture n'en resulte ;
+      D2  le dry-run nomme les fiches (GUID complet, type, champ par champ avec l'ecart
+          au registre, nombre de traductions) et a un verdict a lui, rc 1 ; deux
+          francais DIFFERENTS (l'un sans langue, l'autre sur fr-FR) sont dits ; avec une
+          AUTRE cause, le verdict est celui des causes mixtes ;
+      D3  --apply refuse par un message qui les nomme, avant tout dossier de sauvegarde
+          et sans appel du writer ;
+      D4  le rapport FR porte `fr_moved_refused` (GUID complet, type, champ, etat de la
+          rangee sans langue, longueurs, ecarts au registre) ; la cle est ABSENTE sans
+          fiche deplacee ;
+      D5  une fiche NON deplacee de la meme cible est classee comme avant : base egale
+          au registre -> FR_SAME ; le meme francais sur les deux rangees -> FR_SAME ;
+          base VIDE sans rangee fr-FR -> FR_DRIFT (une reecriture, pas une fiche
+          deplacee) ;
+      D6  les autres fiches s'ecrivent : --only-cell borne l'EVALUATION, une fiche
+          deplacee hors perimetre ne bloque ni le dry-run ni l'apply ; nommee, elle est
+          refusee, et nommee ;
+      D7  une cible sans dimension fr-FR dans la zone declare aucune fiche deplacee —
+          lecture d'avant, a la ligne pres (FR_MISSING / MISSING_ENTITY_OR_FIELD) ; la
+          cle fr-FR est reconnue quelle que soit sa casse, et resolue PAR ZONE ;
+      D8  une cible lue qui ne porte pas la cle `fr_dim_by_app` (cible batie a la main
+          dans ce banc) se lit comme une cible sans dimension fr-FR ;
+      D9  la CARTE D'APPS lit le francais de meme : une cellule reconnue par la seule
+          rangee fr-FR compte dans « fr reconnu », une ligne dit combien, la requete
+          DEMANDE les deux rangees (epinglee : le faux les sert toujours) ; une app du
+          registre dont tout le francais est deplace n'est plus refusee par G2 ;
+      D10 mutants : la lecture aveugle a la rangee fr-FR (base absente, base vide), la
+          lecture qui declare deplacee une base egale sur les deux rangees, le verdict
+          sans nom, l'apply qui laisse passer, la carte aveugle. Chaque cas epingle la
+          DIFFERENCE entre l'outil et sa copie mutee sur le meme registre.
+
+    Cible synthetique : celle de `GardesCiblesManquantes` (fixtures empruntees par
+    affectation, sans en heriter les cas), plus la dimension fr-FR (id 30) de la zone 3
+    et les rangees des fiches. Hors ligne : `EXP.run_query` remplace, writer remplace
+    par un capteur. Aucune base, aucun PowerShell.
+
+    Formes JOUEES et formes MESUREES. La base servie n'a montre qu'une forme (sonde du
+    01/01, lecture seule : 15 cellules sur la seule rangee fr-FR, aucune sur les deux,
+    5 fiches de l'app 52). « Vide sans langue + fr-FR », « NULL sans langue + fr-FR »,
+    « deux francais differents » et « meme francais sur les deux rangees » sont des
+    gardes sur la REGLE, pas des observations.
+    """
+
+    # Les fiches de la cible synthetique (app 33, zone 3 ; champ `Title` sauf mention).
+    DEPLACEE = "51515151-0000-0000-0000-000000000051"      # sans langue ABSENTE ; francais sur fr-FR
+    LES_DEUX = "53535353-0000-0000-0000-000000000053"      # PLEINE sans langue, AUTRE francais sur fr-FR
+    VIDE = "55555555-0000-0000-0000-000000000055"          # sans langue VIDE ; rien sur fr-FR
+    NON_DEPLACEE = "54545454-0000-0000-0000-000000000054"  # sans langue = registre ; rien sur fr-FR
+    MEME = "56565656-0000-0000-0000-000000000056"          # le MEME francais sur les deux rangees
+    VIDE_ET_FR = "57575757-0000-0000-0000-000000000057"    # sans langue VIDE ; francais sur fr-FR
+    # Un nom de la liste fermee de --fr-force (P24-87) : le corps de l'actu « Lancement
+    # d'Argumentum » (app 52, champ Content). Son guid8 est l'une des CINQ fiches mesurees
+    # deplacees sur la base servie (sonde du 01/01) : le levier nomme, sur cette cellule,
+    # ecrirait un francais sans langue a cote de celui que sert la rangee fr-FR.
+    W2_40 = "857B89C4-AE62-4376-AC23-C728213800D9"
+    FR_DIM = 30  # DimensionId de fr-FR dans la zone 3 (celui de la base servie, sonde du 01/01)
+
+    # Fixtures du parent, EMPRUNTEES par affectation : heriter de la classe ferait
+    # rejouer ses six cas sous la nouvelle.
+    setUp = GardesCiblesManquantes.setUp
+    write_registry = GardesCiblesManquantes.write_registry
+    registre_sain = GardesCiblesManquantes.registre_sain
+    run_main = GardesCiblesManquantes.run_main
+    SAIN = GardesCiblesManquantes.SAIN
+    ABSENTE_TRAD = GardesCiblesManquantes.ABSENTE_TRAD
+
+    @staticmethod
+    def dim_de(lang):
+        """DimensionId de `lang` dans la cible synthetique du parent : `7 + i`, i etant le
+        rang de sa cle externe parmi les cles triees (en-US = 8)."""
+        spec = importlib.util.spec_from_file_location(
+            "eavexp_probe_deplacee", HERE / "458-eav-content-export.py")
+        exp = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(exp)
+        cles = sorted(exp.DIM_EXTERNAL_KEY.values())
+        return 7 + cles.index(exp.DIM_EXTERNAL_KEY[lang])
+
+    @classmethod
+    def vals(cls, avec_fr=True):
+        """Rangees de la cible, champ par champ : (guid, champ, dim, vid, valeur)."""
+        fr = cls.FR_DIM
+        return [
+            # Fiche NON deplacee : sa base est sur la rangee sans langue.
+            (cls.NON_DEPLACEE, "Title", None, 710, "Titre U"),
+            (cls.NON_DEPLACEE, "Title", cls.dim_de("en"), 711, "U en"),
+            # Fiche DEPLACEE, la forme mesuree : AUCUNE rangee sans langue ; le francais
+            # sur la rangee fr-FR, la traduction a son rang.
+            (cls.DEPLACEE, "Title", fr, 720, "Titre M"),
+            (cls.DEPLACEE, "Title", cls.dim_de("en"), 721, "M en"),
+            (cls.DEPLACEE, "Teaser", fr, 722, "Titre M teaser"),
+            # Deux francais DIFFERENTS : l'un sans langue, l'autre sur fr-FR.
+            (cls.LES_DEUX, "Title", None, 740, "Titre sans langue 12"),
+            (cls.LES_DEUX, "Title", fr, 741, "Titre fr-FR 12"),
+            # Base VIDE, sans rangee fr-FR : une reecriture (FR_DRIFT), comme avant.
+            (cls.VIDE, "Title", None, 750, ""),
+            # Le MEME francais sur les deux rangees : rien n'a bouge.
+            (cls.MEME, "Title", None, 760, "Titre E"),
+            (cls.MEME, "Title", fr, 761, "Titre E"),
+            # Base VIDE et francais sur fr-FR.
+            (cls.VIDE_ET_FR, "Title", None, 770, ""),
+            (cls.VIDE_ET_FR, "Title", fr, 771, "Titre VF"),
+            # La cellule de W2_40, deplacee : le nom de --fr-force, sans rangee sans langue.
+            (cls.W2_40, "Content", fr, 780, "Corps de l actu"),
+        ]
+
+    @classmethod
+    def rows_valeurs(cls, avec_fr=True):
+        """Ce que rend la lecture de la cible (`fetch_target`) : une rangee par valeur."""
+        sain = GardesCiblesManquantes.TargetLog().rows()
+        ids = {}
+        out = list(sain)
+        for g, champ, dim, vid, val in cls.vals(avec_fr):
+            if dim != cls.FR_DIM or avec_fr:
+                ids[g] = ids.get(g, 15010) + 1
+                out.append({"app": 33, "entity_guid": g, "entity_id": ids[g], "field": champ,
+                            "dimension_id": dim, "vid": vid, "val": val})
+        return out
+
+    @classmethod
+    def rows_carte(cls, avec_fr=True):
+        """Ce que rend la requete de la carte d'apps : la rangee sans langue (pas de
+        `dext`) et, depuis W2-123, la rangee fr-FR (`dext`). Les VID et EntityId n'y
+        sont pas : la carte lit des valeurs, pas des rangees."""
+        sain = GardesCiblesManquantes.SAIN
+        out = [{"app": 33, "g": sain, "f": "Title", "val": "Base A"}]
+        for g, champ, dim, vid, val in cls.vals(avec_fr):
+            if dim is not None and dim != cls.FR_DIM:
+                continue  # une traduction : la requete de la carte ne la lit pas
+            r = {"app": 33, "g": g, "f": champ, "val": val}
+            if dim == cls.FR_DIM:
+                if avec_fr:
+                    r["dext"] = "fr-FR"
+                else:
+                    continue
+            out.append(r)
+        return out
+
+    class TargetLog(GardesCiblesManquantes.TargetLog):
+        """La cible du parent, plus la dimension fr-FR et les rangees des fiches.
+
+        `fr` = False : la zone 3 n'a PAS de dimension fr-FR, et aucune rangee n'en
+        porte (une dimension absente ne porte rien) — la lecture d'avant W2-123.
+        `ext_fr` : l'orthographe de la cle de la dimension fr-FR (casse indifferente).
+        `zone_fr` : la zone ou porte la dimension fr-FR (3 = celle de l'app 33).
+        """
+
+        def __init__(self, fr=True, ext_fr="fr-FR", zone_fr=3):
+            super().__init__()
+            self.fr = fr
+            self.ext_fr = ext_fr
+            self.zone_fr = zone_fr
+
+        def __call__(self, conn, sql):
+            if self.fr and "FROM TsDynDataDimension" in sql:
+                return (super().__call__(conn, sql)
+                        + [{"id": FicheFrDeplacee.FR_DIM, "ext": self.ext_fr,
+                            "zone": self.zone_fr}])
+            if "ct.Name IN" in sql and "vd.ValueId IS NULL" in sql:  # build_app_map
+                self.sqls.append(sql)
+                return FicheFrDeplacee.rows_carte(self.fr)
+            return super().__call__(conn, sql)
+
+        def rows(self):
+            return FicheFrDeplacee.rows_valeurs(self.fr)
+
+    def registre_deplacee(self):
+        """La fiche DEPLACEE au registre : deux bases fr (Title egale au francais servi,
+        Teaser differente) et une traduction."""
+        return [(self.DEPLACEE, "Title", {"fr": "Titre M", "en": "M en"}),
+                (self.DEPLACEE, "Teaser", {"fr": "Titre M teaser du registre"})]
+
+    def run_copy(self, replacements, extra=(), registry=None):
+        """Joue main() sur une COPIE mutee de l'outil, sur la cible du cas.
+
+        Rend (issue, charge, sortie, appels_du_writer) : `issue` vaut 'ok' (charge =
+        code de sortie), 'refus' (un REFUS de garde sort en SystemExit ; charge = son
+        message) ou 'plante' (un plantage n'est pas un comportement).
+        """
+        mod = NsView(load_source(mutated_source(replacements)))
+        mod.EXP.run_query = self.log
+        mod.EXP.read_connection_string = lambda p: "Server=synthetic;Database=x"
+        appels = []
+        mod.run_writer = lambda *a, **k: appels.append((a, k)) or 0
+        if registry is not None:
+            self.write_registry(registry)
+        argv = ["--config", str(self.tmp / "web.config"), "--registry", str(self.registry),
+                "--fr-report", str(self.fr_report)] + list(extra)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            sortie, charge = issue(mod.main, argv)
+        return sortie, charge, buf.getvalue(), appels
+
+    def rapport(self):
+        return json.loads(self.fr_report.read_text(encoding="utf-8"))
+
+    # -- D1 : la lecture -------------------------------------------------------------------------
+    def test_une_fiche_deplacee_est_lue_sur_la_rangee_fr_fr(self):
+        """D1 : FR_DEPLACEE / DEPLACEE a la place de FR_MISSING / MISSING_ENTITY_OR_FIELD,
+        et aucune ecriture n'en resulte."""
+        self.write_registry([self.registre_sain()] + self.registre_deplacee())
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("  DEPLACEE: 1", out)
+        self.assertIn("  FR_DEPLACEE: 2", out)
+        self.assertIn("  FR_SAME: 1", out)  # le temoin sain n'a pas bouge
+        # Les comptes, pas les mots : la ligne du dry-run parle toujours de FR_DRIFT.
+        for absent in ("  FR_MISSING:", "  MISSING_ENTITY_OR_FIELD:", "  FR_EXCLUDED:",
+                       "  FR_DRIFT:", "  FR_FORCE:", "  CONFLICT:"):
+            self.assertNotIn(absent, out)
+        self.assertIn("DRY-RUN: 0 ecriture(s) dimensionnees prevues (0 INSERT + 0 UPDATE)"
+                      " + 0 REECRITURE(S) de base fr", out)
+
+    def test_aucun_levier_ne_fait_passer_une_fiche_deplacee(self):
+        """D1 : --fr-exclude ne la range pas parmi les exclues ; --fr-force ne la nomme
+        pas pour reecriture. Un reglage d'ECRITURE ne dit pas que l'outil sait LIRE la
+        fiche. Le nom de --fr-force est reel (liste fermee, P24-87)."""
+        m, w = self.DEPLACEE, self.W2_40
+        self.write_registry([self.registre_sain()] + self.registre_deplacee()
+                            + [(w, "Content", {"fr": "Corps de l actu du registre"})])
+        leviers = ["--fr-exclude", f"{m}:Title", "--fr-force", f"{w}:Content"]
+        rc, out = self.run_main(leviers)
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("  FR_DEPLACEE: 3", out)
+        for absent in ("  FR_FORCE:", "  FR_EXCLUDED:", "  FR_MISSING:", "  FR_DRIFT:"):
+            self.assertNotIn(absent, out)
+        self.assertIn(f"  - {w} Content : base fr = Content "
+                      f"(registre {len('Corps de l actu du registre')}c, "
+                      f"lu fr-FR {len('Corps de l actu')}c) ; traductions = 0 cellule(s)", out)
+        rc, out = self.run_main(leviers + ["--apply", "--backup-dir", str(self.tmp / "backup")])
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("REFUS d'appliquer: 2 fiche(s) au francais deplace", out)
+        self.assertEqual(self.writer_calls, [], "le writer a ete appele avant le refus")
+
+    # -- D2 : le dry-run nomme -------------------------------------------------------------------
+    def test_le_dry_run_nomme_les_fiches_et_a_un_verdict_a_lui(self):
+        """D2 : une ligne par fiche, champ par champ ; un verdict qui ne parle ni de
+        cible absente ni de cible manquante."""
+        self.write_registry([self.registre_sain()] + self.registre_deplacee())
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("\n1 fiche(s) au francais DEPLACE sur la rangee fr-FR "
+                      "(enregistree(s) depuis l ecran d edition du site) — 2 base(s) fr "
+                      "et 1 traduction(s) refusees : le writer n ecrit le francais que "
+                      "sur la rangee sans langue", out)
+        self.assertIn(f"  - {self.DEPLACEE} Content : base fr = Title (=registre), "
+                      f"Teaser (registre {len('Titre M teaser du registre')}c, "
+                      f"lu fr-FR {len('Titre M teaser')}c) ; traductions = 1 cellule(s)", out)
+        self.assertIn("VERDICT: ECHEC (1 fiche(s) au francais deplace sur la rangee fr-FR "
+                      "— l apply les refuse)", out)
+        for absent in ("cibles manquantes a arbitrer", "SANS valeur sur la cible",
+                       "sans entite/champ resolu"):
+            self.assertNotIn(absent, out)
+
+    def test_deux_francais_differents_sont_refuses_et_dits(self):
+        """D2 : la rangee sans langue est PLEINE, d'un AUTRE francais que fr-FR. Le
+        registre est egal a la rangee sans langue : la lecture d'avant disait FR_SAME
+        (« rien a faire ») pendant qu'un autre francais se servait, peut-etre."""
+        self.write_registry([self.registre_sain(),
+                             (self.LES_DEUX, "Title", {"fr": "Titre sans langue 12"})])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("  FR_DEPLACEE: 1", out)
+        self.assertIn(f"  - {self.LES_DEUX} Content : base fr = Title "
+                      f"(registre {len('Titre sans langue 12')}c, "
+                      f"lu fr-FR {len('Titre fr-FR 12')}c) ; traductions = 0 cellule(s)"
+                      " ; AUTRE francais plein sur la rangee sans langue : Title", out)
+        self.assertIn("VERDICT: ECHEC (1 fiche(s) au francais deplace sur la rangee fr-FR", out)
+
+    def test_avec_une_autre_cause_le_verdit_est_celui_des_causes_mixtes(self):
+        """D2 : une fiche deplacee ET une cible reellement absente — le verdict nomme
+        les deux familles de causes ; chaque liste reste nommee a cote."""
+        self.write_registry([self.registre_sain()] + self.registre_deplacee()
+                            + [(self.ABSENTE_TRAD, "Title", {"en": "B en"})])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("  FR_DEPLACEE: 2", out)
+        self.assertIn("  MISSING_ENTITY_OR_FIELD: 1", out)
+        self.assertIn("1 cellule(s) sans entite/champ resolu sur la cible (extrait):", out)
+        self.assertIn(f"  - {self.DEPLACEE} Content : base fr = Title (=registre)", out)
+        self.assertIn("VERDICT: ECHEC (conflits, cibles manquantes, bases fr NULL ou fiches "
+                      "au francais deplace a arbitrer)", out)
+        # Toute la phrase des causes mixtes disparait si l'une des deux familles
+        # s'efface : temoin de chaque cote.
+        self.assertNotIn("VERDICT: ECHEC (conflits ou cibles manquantes a arbitrer)", out)
+
+    # -- D3 : l'apply refuse ---------------------------------------------------------------------
+    def test_l_apply_refuse_en_nommant_avant_toute_sauvegarde_et_tout_writer(self):
+        """D3 : le refus nomme les fiches, vient avant le dossier de sauvegarde, et le
+        writer n'est pas appele."""
+        self.write_registry([self.registre_sain()] + self.registre_deplacee())
+        sauve = self.tmp / "backup"
+        rc, out = self.run_main(["--apply", "--backup-dir", str(sauve)])
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("REFUS d'appliquer: 1 fiche(s) au francais deplace sur la rangee "
+                      "fr-FR (enregistree(s) depuis l ecran d edition du site) — "
+                      "2 base(s) fr et 1 traduction(s) ne s ecrivent pas par cet outil. "
+                      f"Fiches : {self.DEPLACEE} Content. "
+                      "Les autres fiches s ecrivent par --only-cell.", out)
+        self.assertNotIn("VERDICT: apply termine", out)
+        self.assertEqual(self.writer_calls, [], "le writer a ete appele avant le refus")
+        self.assertFalse(sauve.exists(), "le dossier de sauvegarde a ete cree avant le refus")
+
+    # -- D4 : le rapport FR ----------------------------------------------------------------------
+    def test_le_rapport_fr_nomme_les_bases_refusees(self):
+        """D4 : GUID complet, type, champ, etat de la rangee sans langue, longueurs et
+        ecart au registre ; la cle est ABSENTE (pas vide) sans fiche deplacee."""
+        self.write_registry([self.registre_sain()] + self.registre_deplacee())
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        m = self.DEPLACEE
+        self.assertEqual(self.rapport()["fr_moved_refused"], [
+            {"key": f"{m}/Title", "content_type": "Content", "field": "Title",
+             "dim0": "absente", "fr_dim": 30, "len_fr_fr": len("Titre M"),
+             "len_registre": len("Titre M"), "same_as_registry": True},
+            {"key": f"{m}/Teaser", "content_type": "Content", "field": "Teaser",
+             "dim0": "absente", "fr_dim": 30, "len_fr_fr": len("Titre M teaser"),
+             "len_registre": len("Titre M teaser du registre"), "same_as_registry": False}])
+        self.write_registry([self.registre_sain(),
+                             (self.NON_DEPLACEE, "Title", {"fr": "Titre U"})])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertNotIn("fr_moved_refused", self.rapport())
+
+    # -- D5 : la garde ne deborde pas ------------------------------------------------------------
+    def test_une_fiche_non_deplacee_est_classee_comme_avant(self):
+        """D5 : les trois temoins de la meme cible — base egale au registre, meme
+        francais sur les deux rangees, base VIDE sans rangee fr-FR."""
+        self.write_registry([self.registre_sain(),
+                             (self.NON_DEPLACEE, "Title", {"fr": "Titre U", "en": "U en"}),
+                             (self.MEME, "Title", {"fr": "Titre E"}),
+                             (self.VIDE, "Title", {"fr": "Titre V du registre"})])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("  FR_SAME: 3", out)
+        self.assertIn("  FR_DRIFT: 1", out)
+        self.assertIn("  SKIP_SAME: 1", out)
+        self.assertIn("DRY-RUN: 0 ecriture(s) dimensionnees prevues (0 INSERT + 0 UPDATE)"
+                      " + 1 REECRITURE(S) de base fr", out)
+        self.assertIn("VERDICT: plan coherent, pret pour --apply", out)
+        self.assertNotIn("DEPLACEE", out)
+        payload = self.rapport()
+        self.assertNotIn("fr_moved_refused", payload)
+        self.assertEqual([(r["key"], r["len_base"], r["len_registre"]) for r in payload["fr_drift"]],
+                         [(f"{self.VIDE}/Title", 0, len("Titre V du registre"))])
+
+    # -- D6 : les autres fiches s'ecrivent -------------------------------------------------------
+    def test_only_cell_borne_l_evaluation_et_les_autres_fiches_s_ecrivent(self):
+        """D6 : hors perimetre, la fiche deplacee n'est ni evaluee ni refusee, et
+        l'apply borne ecrit la cellule nommee ; nommee, elle est refusee, et nommee."""
+        u = self.NON_DEPLACEE
+        self.write_registry([self.registre_sain()] + self.registre_deplacee()
+                            + [(u, "Title", {"fr": "Titre U", "en": "U en", "ru": "U ru"})])
+        # La traduction `ru` de la fiche non deplacee est ABSENTE de la cible : un INSERT.
+        perimetre = ["--only-cell", f"{u}:Title:fr", "--only-cell", f"{u}:Title:ru"]
+        rc, out = self.run_main(perimetre)
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("  FR_SAME: 1", out)
+        self.assertIn("  INSERT: 1", out)
+        self.assertNotIn("DEPLACEE", out)
+        self.assertIn("VERDICT: plan coherent, pret pour --apply", out)
+        rc, out = self.run_main(perimetre + ["--apply", "--backup-dir", str(self.tmp / "backup")])
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertEqual(len(self.writer_calls), 1, out[-600:])
+        ecritures, bases_fr = self.writer_calls[0][0][1], self.writer_calls[0][0][2]
+        self.assertEqual([(a["op"], a["entity_guid"], a["field"], a["lang"]) for a in ecritures],
+                         [("INSERT", u, "Title", "ru")])
+        self.assertEqual(bases_fr, [])
+        rc, out = self.run_main(["--only-cell", f"{self.DEPLACEE}:Title:en"])
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("  DEPLACEE: 1", out)
+        self.assertIn(f"  - {self.DEPLACEE} Content : base fr = (aucune au registre)"
+                      " ; traductions = 1 cellule(s)", out)
+        self.assertIn("VERDICT: ECHEC (1 fiche(s) au francais deplace sur la rangee fr-FR "
+                      "— l apply les refuse)", out)
+        rc, out = self.run_main(["--only-cell", f"{self.DEPLACEE}:Title:en",
+                                 "--apply", "--backup-dir", str(self.tmp / "backup-2")])
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn(f"Fiches : {self.DEPLACEE} Content.", out)
+        self.assertEqual(len(self.writer_calls), 1, "un second appel du writer : la fiche "
+                         "deplacee a ete ecrite")
+
+    # -- D7 : sans dimension fr-FR, la lecture est celle d'avant --------------------------------
+    def test_sans_dimension_fr_fr_la_lecture_est_celle_d_avant(self):
+        """D7 : la zone n'a pas de dimension fr-FR — aucune fiche ne peut etre lue
+        deplacee, et le refus est celui d'avant, a la ligne pres."""
+        self.log = self.TargetLog(fr=False)
+        self.write_registry([self.registre_sain(),
+                             (self.DEPLACEE, "Title", {"fr": "Titre M", "en": "M en"})])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("  FR_MISSING: 1", out)
+        self.assertIn("  MISSING_ENTITY_OR_FIELD: 1", out)
+        self.assertNotIn("DEPLACEE", out)
+        self.assertIn("VERDICT: ECHEC (conflits ou cibles manquantes a arbitrer)", out)
+        self.assertNotIn("fr_moved_refused", self.fr_report.read_text(encoding="utf-8"))
+        self.assertNotIn("lue(s) sur la rangee fr-FR", out)
+
+    def test_la_dimension_fr_fr_est_resolue_par_zone_et_sans_casse(self):
+        """D7 : `fr_dim_by_app` — la dimension fr-FR de la zone de l'app, sous quelque
+        casse que sa cle s'ecrive ; une dimension fr-FR d'AUTRE zone ne compte pas.
+
+        Chaque cible est BRANCHEE avant d'etre lue, et l'on verifie qu'elle a servi :
+        sans cela, un faux remplace apres le branchement laisse l'outil lire l'ancien —
+        le cas de la casse passait ainsi par accident (mesure du 01/01)."""
+        def lire_apres_avoir_branche():
+            self.mod.EXP.run_query = self.log
+            self.log.sqls.clear()
+            lu = self.mod.fetch_target(None, {33: 33})["fr_dim_by_app"]
+            self.assertTrue(self.log.sqls, "la cible n a pas servi : l outil a lu un autre faux")
+            return lu
+
+        self.log = self.TargetLog()
+        self.assertEqual(lire_apres_avoir_branche(), {33: 30})
+        self.log = self.TargetLog(ext_fr="fr-fr")
+        self.assertEqual(lire_apres_avoir_branche(), {33: 30})
+        # Meme id (30), mais dans la zone 2 : la zone de l'app 33 n'a pas de fr-FR.
+        self.log = self.TargetLog(zone_fr=2)
+        self.assertEqual(lire_apres_avoir_branche(), {33: None})
+        self.write_registry([self.registre_sain(),
+                             (self.DEPLACEE, "Title", {"fr": "Titre M", "en": "M en"})])
+        rc, out = self.run_main()
+        self.assertNotIn("DEPLACEE", out)
+        self.assertIn("  FR_MISSING: 1", out)
+
+    # -- D8 : la regle, cellule par cellule ------------------------------------------------------
+    def test_fr_deplacee_lit_l_etat_des_deux_rangees(self):
+        """D8 : la regle elle-meme — (sur_fr, deplacee, dim0) pour chaque forme."""
+        g = self.DEPLACEE
+
+        def cible(sans_langue, sur_fr, nulle=False, dim=30):
+            existing = {}
+            if sans_langue is not None:
+                existing[(33, g, "Title", 0)] = sans_langue
+            if sur_fr is not None:
+                existing[(33, g, "Title", dim)] = sur_fr
+            return {"existing": existing, "null_base": {(33, g, "Title", 0)} if nulle else set(),
+                    "fr_dim_by_app": {33: dim}}
+
+        lire = self.mod.fr_deplacee
+        self.assertEqual(lire(cible(None, "Titre M"), 33, g, "Title"), ("Titre M", True, "absente"))
+        self.assertEqual(lire(cible("", "Titre VF"), 33, g, "Title"), ("Titre VF", True, "vide"))
+        # NULL n'est pas vide (P24-76) : refuse de meme, et dit NULL.
+        self.assertEqual(lire(cible("", "Titre NF", nulle=True), 33, g, "Title"),
+                         ("Titre NF", True, "NULL"))
+        self.assertEqual(lire(cible("Titre E", "Titre E"), 33, g, "Title"), ("Titre E", False, "pleine"))
+        self.assertEqual(lire(cible("Titre sans langue 12", "Titre fr-FR 12"), 33, g, "Title"),
+                         ("Titre fr-FR 12", True, "pleine"))
+        self.assertEqual(lire(cible("Titre U", None), 33, g, "Title"), ("", False, "pleine"))
+        self.assertEqual(lire(cible("", None), 33, g, "Title"), ("", False, "vide"))
+        self.assertEqual(lire(cible(None, None), 33, g, "Title"), ("", False, "absente"))
+        # Pas de dimension fr-FR dans la zone : jamais deplacee, meme si une valeur se
+        # trouvait sous l'id 30.
+        c = cible(None, "Titre M")
+        c["fr_dim_by_app"] = {33: None}
+        self.assertEqual(lire(c, 33, g, "Title"), ("", False, "absente"))
+
+    def test_une_cible_sans_cle_fr_dim_se_lit_comme_avant(self):
+        """D8 : une cible batie a la main (sans `fr_dim_by_app`, comme celles de ce banc
+        d'avant W2-123) se lit comme une cible sans dimension fr-FR — pas de plantage."""
+        g = self.DEPLACEE
+        en = self.dim_de("en")
+        cible = {"existing": {(33, g, "Title", 0): "Titre M", (33, g, "Title", 30): "Autre francais",
+                             (33, g, "Title", en): "M en"},
+                 "null_base": set(), "lang_dim_by_app": {33: {"en": en}},
+                 "existing_vid": {}, "entities": {(33, g): 15012}}
+        fr_plan = [{"app_id": 33, "content_type": "Content", "entity_guid": g, "field": "Title",
+                    "lang": "fr", "value": "Titre M"}]
+        plan = [dict(fr_plan[0], lang="en", value="M en")]
+        self.assertEqual([a["op"] for a in self.mod.compute_fr_actions(fr_plan, cible, {33: 33}, set())],
+                         ["FR_SAME"])
+        self.assertEqual([a["op"] for a in self.mod.compute_actions(plan, cible, {33: 33})],
+                         ["SKIP_SAME"])
+        # La cle presente : les deux rangees portent un francais DIFFERENT — refuse, et dit.
+        cible["fr_dim_by_app"] = {33: 30}
+        fr = self.mod.compute_fr_actions(fr_plan, cible, {33: 33}, set())
+        self.assertEqual([(a["op"], a["db_value"], a["dim0"], a["fr_dim"]) for a in fr],
+                         [("FR_DEPLACEE", "Autre francais", "pleine", 30)])
+        tr = self.mod.compute_actions(plan, cible, {33: 33})
+        self.assertEqual([(a["op"], a["db_value"], a["dim0"]) for a in tr],
+                         [("DEPLACEE", "Autre francais", "pleine")])
+
+    # -- D9 : la carte d'apps lit le francais de meme --------------------------------------------
+    def test_la_carte_compte_le_francais_lu_sur_la_rangee_fr_fr(self):
+        """D9 : « fr reconnu » compte la cellule reconnue par la seule rangee fr-FR ; la
+        ligne le dit ; la preuve porte le nombre — et rien sans elle."""
+        self.write_registry([self.registre_sain()] + self.registre_deplacee())
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("app 33 -> 33 (fr reconnu 2/3 ; candidats 33:2/3)", out)
+        self.assertIn("    dont 1 lue(s) sur la rangee fr-FR (fiches enregistrees depuis l "
+                      "ecran d edition du site)", out)
+        self.assertEqual(self.rapport()["app_map"], [{
+            "registry_app": 33, "target_app": 33, "matched": "2/3",
+            "candidats": [{"app": 33, "cells_fr": 3, "matched": 2, "overlap_guids": 8}],
+            "lus_sur_fr_fr": 1}])
+        # Temoin de l'autre branche : aucune cellule du registre ne correspond a une
+        # fiche deplacee — ni ligne, ni cle.
+        self.write_registry([self.registre_sain(),
+                             (self.NON_DEPLACEE, "Title", {"fr": "Titre U"})])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("app 33 -> 33 (fr reconnu 2/2 ; candidats 33:2/2)", out)
+        self.assertNotIn("lue(s) sur la rangee fr-FR", out)
+        self.assertNotIn("lus_sur_fr_fr", self.rapport()["app_map"][0])
+
+    def test_une_app_dont_tout_le_francais_est_deplace_n_est_pas_refusee_par_g2(self):
+        """D9 : la lecture d'avant ne reconnaissait AUCUN contenu fr d'une telle app —
+        G2 refusait la carte, avant toute lecture des fiches (temoin : la copie aveugle)."""
+        tout_deplace = [(self.DEPLACEE, "Title", {"fr": "Titre M"})]
+        self.write_registry(tout_deplace)
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("app 33 -> 33 (fr reconnu 1/1 ; candidats 33:1/1)", out)
+        self.assertIn("  FR_DEPLACEE: 1", out)
+        sortie, charge, out_m, _ = self.run_copy(
+            [("elif not any(valeurs) and fr in sur_fr.get((g, f), ()):", "elif False:")],
+            registry=tout_deplace)
+        self.assertEqual(sortie, "refus", (sortie, charge))
+        self.assertIn("REFUS (G2): app 33 — aucun contenu fr reconnu chez le candidat vainqueur",
+                      str(charge))
+
+    def test_la_requete_de_la_carte_demande_les_deux_rangees(self):
+        """D9 : le faux sert toujours les deux rangees — seule l'epingle sur le texte
+        de la requete prouve que l'outil les DEMANDE. Sans elle, un outil dont la
+        requete ne lirait plus la rangee fr-FR passerait tout le banc."""
+        self.write_registry([self.registre_sain()] + self.registre_deplacee())
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        requetes = [s for s in self.log.sqls if "ct.Name IN" in s and "vd.ValueId IS NULL" in s]
+        self.assertEqual(len(requetes), 1, len(requetes))
+        self.assertIn("LEFT JOIN TsDynDataDimension dd ON dd.DimensionId = vd.DimensionId",
+                      requetes[0])
+        self.assertIn("dd.ExternalKey AS dext", requetes[0])
+        self.assertIn("(vd.ValueId IS NULL OR LOWER(dd.ExternalKey) = N'fr-fr')", requetes[0])
+
+    # -- D10 : mutants ---------------------------------------------------------------------------
+    def test_mutant_lecture_aveugle_base_absente(self):
+        """La copie qui ne lit pas la rangee fr-FR rend la lecture d'AVANT — le cas
+        reel epingle l'autre lecture, sur le meme registre."""
+        self.write_registry([self.registre_sain()] + self.registre_deplacee())
+        rc, out = self.run_main()
+        self.assertIn("  FR_DEPLACEE: 2", out)
+        sortie, charge, out_m, _ = self.run_copy(
+            [('return (sur_fr, bool(sur_fr), "absente")', 'return (sur_fr, False, "absente")')])
+        self.assertEqual(sortie, "ok", charge)
+        self.assertIn("  FR_MISSING: 2", out_m)
+        self.assertIn("  MISSING_ENTITY_OR_FIELD: 1", out_m)
+        self.assertNotIn("FR_DEPLACEE", out_m)
+        self.assertIn("VERDICT: ECHEC (conflits ou cibles manquantes a arbitrer)", out_m)
+
+    def test_mutant_lecture_aveugle_base_vide(self):
+        """Une base VIDE sans langue et un francais sur fr-FR : fiche deplacee. La copie
+        qui ne regarde que la base absente la promet en reecriture (FR_DRIFT) : le
+        writer ecrirait un francais sans langue a cote de celui de la rangee fr-FR."""
+        self.write_registry([self.registre_sain(),
+                             (self.VIDE_ET_FR, "Title", {"fr": "Titre VF du registre"})])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("  FR_DEPLACEE: 1", out)
+        self.assertIn(f"  - {self.VIDE_ET_FR} Content : base fr = Title "
+                      f"(registre {len('Titre VF du registre')}c, lu fr-FR {len('Titre VF')}c)"
+                      " ; traductions = 0 cellule(s)", out)
+        sortie, charge, out_m, _ = self.run_copy(
+            [('return (sur_fr, bool(sur_fr), "vide")', 'return (sur_fr, False, "vide")')])
+        self.assertEqual(sortie, "ok", charge)
+        self.assertIn("  FR_DRIFT: 1", out_m)
+        self.assertIn("+ 1 REECRITURE(S) de base fr", out_m)
+        self.assertNotIn("FR_DEPLACEE", out_m)
+
+    def test_mutant_lecture_qui_declare_deplacee_une_base_egale(self):
+        """Le meme francais sur les deux rangees : rien n'a bouge. La copie qui
+        declare deplacee toute base pleine refuse une fiche saine."""
+        self.write_registry([self.registre_sain(), (self.MEME, "Title", {"fr": "Titre E"})])
+        rc, out = self.run_main()
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("  FR_SAME: 2", out)
+        sortie, charge, out_m, _ = self.run_copy(
+            [('return (sur_fr, bool(sur_fr) and sur_fr != base, "pleine")',
+              'return (sur_fr, bool(sur_fr), "pleine")')])
+        self.assertEqual(sortie, "ok", charge)
+        self.assertIn("  FR_DEPLACEE: 1", out_m)
+        self.assertNotEqual(charge, 0, "la copie a rendu un plan coherent")
+
+    def test_mutant_verdict_sans_nom(self):
+        """Sans son verdict a lui, le dry-run parle de « cibles manquantes » — ce que
+        la fiche n'est pas."""
+        self.write_registry([self.registre_sain()] + self.registre_deplacee())
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1)
+        self.assertIn("VERDICT: ECHEC (1 fiche(s) au francais deplace sur la rangee fr-FR "
+                      "— l apply les refuse)", out)
+        sortie, charge, out_m, _ = self.run_copy([(
+            'if deplacees and not (conflicts or missing or fr_missing or fr_null):\n'
+            '                # La cause est NOMMEE quand elle est seule (W2-123)',
+            'if False:\n                # La cause est NOMMEE quand elle est seule (W2-123)')])
+        self.assertEqual((sortie, charge), ("ok", 1))
+        self.assertNotIn("VERDICT: ECHEC (1 fiche(s) au francais deplace", out_m)
+        self.assertIn("VERDICT: ECHEC (conflits, cibles manquantes, bases fr NULL ou fiches au "
+                      "francais deplace a arbitrer)", out_m)
+
+    def test_mutant_apply_qui_laisse_passer(self):
+        """Sans le refus de l'apply, la copie cree le dossier de sauvegarde et appelle
+        le writer sur un plan qui porte une fiche deplacee."""
+        self.write_registry([self.registre_sain()] + self.registre_deplacee())
+        rc, out = self.run_main(["--apply", "--backup-dir", str(self.tmp / "backup")])
+        self.assertEqual(rc, 1, out[-900:])
+        self.assertIn("REFUS d'appliquer: 1 fiche(s) au francais deplace", out)
+        sortie, charge, out_m, appels = self.run_copy([(
+            '    if deplacees:\n        # W2-123 : refuse AVANT tout dossier de sauvegarde',
+            '    if False:\n        # W2-123 : refuse AVANT tout dossier de sauvegarde')],
+            extra=["--apply", "--backup-dir", str(self.tmp / "backup-mutant")])
+        self.assertEqual(sortie, "ok", charge)
+        self.assertNotIn("REFUS d'appliquer: 1 fiche(s) au francais deplace", out_m)
+        self.assertTrue((self.tmp / "backup-mutant").exists(),
+                        "attendu : la copie a cree le dossier de sauvegarde")
+        self.assertNotEqual(appels, [], "attendu : la copie a appele le writer")
 
 
 if __name__ == "__main__":
