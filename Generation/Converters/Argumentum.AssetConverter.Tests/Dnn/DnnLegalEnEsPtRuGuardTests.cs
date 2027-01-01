@@ -43,6 +43,13 @@ namespace Argumentum.AssetConverter.Tests
 		// La note d'en-tête est insérée juste après le <div> d'ouverture du fr : 4 balises.
 		private static readonly string[] NoteTags = { "<p align=\"left\">", "<em>", "</em>", "</p>" };
 
+		/// <summary>
+		/// Un lien interne du fr (« /terms ») s'écrit « /es/terms » en espagnol : sans préfixe, le site
+		/// sert le français (relevé du 31/12, #2832). Tout le reste de la balise doit rester celui du fr.
+		/// </summary>
+		internal static string LocalizeInternalLink(string tag, string prefix) =>
+			Regex.Replace(tag, "(?<=^<a\\b[^>]*\\shref=\")/(?!/)", "/" + prefix + "/");
+
 		// « en » = le resx NEUTRE (fallback anglais, servi sous /en).
 		private static readonly Dictionary<string, string> ResxFile = new Dictionary<string, string>
 		{
@@ -147,14 +154,38 @@ namespace Argumentum.AssetConverter.Tests
 		[InlineData("ru", "MESSAGE_PORTAL_PRIVACY.Text")]
 		public void TagSequence_Is_Fr_Plus_HeaderNote(string locale, string key)
 		{
-			var fr = Tag.Matches(ResxValue(FrResx, key)).Select(m => m.Value).ToList();
+			var fr = Tag.Matches(ResxValue(FrResx, key)).Select(m => LocalizeInternalLink(m.Value, locale)).ToList();
 			var loc = Tag.Matches(ResxValue(ResxFile[locale], key)).Select(m => m.Value).ToList();
 
 			fr.Should().NotBeEmpty();
 			loc.Should().HaveCount(fr.Count + NoteTags.Length, $"{locale} {key} : balises du fr + la note d'en-tête");
 			loc.Skip(1).Take(NoteTags.Length).Should().Equal(NoteTags, "la note suit immédiatement le <div> d'ouverture");
-			loc.Take(1).Concat(loc.Skip(1 + NoteTags.Length)).Should().Equal(fr, $"{locale} {key} : HTML du fr intact, balise pour balise");
+			loc.Take(1).Concat(loc.Skip(1 + NoteTags.Length)).Should().Equal(fr, $"{locale} {key} : HTML du fr intact, balise pour balise, liens internes dans la langue");
 		}
+
+		/// <summary>
+		/// Le fr de /privacy porte exactement ces deux liens internes. C'est lui qui donne aux sept autres
+		/// langues ce qu'elles doivent porter : un jeton « [Portal:FULLURL] » ou un lien relatif y ramènerait
+		/// le lecteur au français, ou casserait à l'adresse longue de la page, sans rougir ailleurs.
+		/// </summary>
+		[Fact]
+		public void Privacy_Fr_Links_Are_Rooted()
+		{
+			var links = Tag.Matches(ResxValue(FrResx, "MESSAGE_PORTAL_PRIVACY.Text")).Select(m => m.Value)
+				.Where(t => t.StartsWith("<a ", StringComparison.Ordinal) && !t.Contains("href=\"#") && !t.Contains("href=\"https://"));
+			links.Should().Equal("<a href=\"/terms\">", "<a href=\"/\">");
+		}
+
+		[Theory]
+		[InlineData("<a href=\"/terms\">", "<a href=\"/es/terms\">")]
+		[InlineData("<a href=\"/\">", "<a href=\"/es/\">")]
+		[InlineData("<a class=\"x\" href=\"/terms\">", "<a class=\"x\" href=\"/es/terms\">")]
+		[InlineData("<a href=\"#cookies\">", "<a href=\"#cookies\">")]
+		[InlineData("<a href=\"//cdn.example/x\">", "<a href=\"//cdn.example/x\">")]
+		[InlineData("<a href=\"https://www.cnil.fr/fr/plaintes\">", "<a href=\"https://www.cnil.fr/fr/plaintes\">")]
+		[InlineData("<p align=\"left\">", "<p align=\"left\">")]
+		public void Only_Internal_Links_Are_Localized(string fr, string expected) =>
+			LocalizeInternalLink(fr, "es").Should().Be(expected);
 
 		[Theory]
 		[InlineData("en", "MESSAGE_PORTAL_TERMS.Text")]

@@ -120,7 +120,9 @@ namespace Argumentum.AssetConverter.Tests
 		{
 			var frTags = Tag.Matches(ResxValue(FrResx, key)).Select(m => m.Value).ToList();
 			// attendu : le fr, mirroité pour les langues RTL (E4), plus la note
-			var expected = frTags.Select(IsRtl(locale) ? (Func<string, string>)MirrorTag : t => t).ToList();
+			// et les liens internes dans la langue (« /ar/terms », #2832)
+			var expected = frTags.Select(IsRtl(locale) ? (Func<string, string>)MirrorTag : t => t)
+				.Select(t => DnnLegalEnEsPtRuGuardTests.LocalizeInternalLink(t, locale.Substring(0, 2))).ToList();
 			var noteTags = NoteTagsFor(locale);
 			var loc = Tag.Matches(ResxValue(LocaleResx(locale), key)).Select(m => m.Value).ToList();
 
@@ -128,7 +130,7 @@ namespace Argumentum.AssetConverter.Tests
 			loc.Should().HaveCount(expected.Count + noteTags.Length, $"{locale} {key} : balises du fr + la note d'en-tête");
 			loc.Skip(1).Take(noteTags.Length).Should().Equal(noteTags, "la note suit immédiatement le <div> d'ouverture");
 			loc.Take(1).Concat(loc.Skip(1 + noteTags.Length)).Should().Equal(expected,
-				$"{locale} {key} : HTML du fr intact, balise pour balise (mirroité RTL si ar/fa)");
+				$"{locale} {key} : HTML du fr intact, balise pour balise (mirroité RTL si ar/fa), liens internes dans la langue");
 		}
 
 		[Theory]
