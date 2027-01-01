@@ -24,11 +24,10 @@ sont dans le §4 ; les constats hors verdict sont dans le §6.4.
 - il ne rejoue **pas** les passes en navigateur ni la régénération : il ne parle que de la couche de
   liens, qui est monolingue.
 
-La tranche `6.3.2` est la troisième des **quatre tranches** en que la sous-famille `6.3` (131 liens)
-est découpée, pour tenir la taille d’un dossier lisible : `6.3.1.1` (40 liens, #2858), `6.3.1.2`
-(41 liens, #2859), `6.3.2` (26, ici), `6.3.3` (24, #2861). Les tranches `6.3.1.1`, `6.3.1.2` et
-`6.3.3` ne sont pas lues ici ; les projections de la famille qui les concernent sont signalées comme
-telles (§7).
+La tranche `6.3.2` est la troisième des **quatre tranches** en lesquelles la sous-famille `6.3`
+(131 liens) est découpée, pour tenir la taille d’un dossier lisible : `6.3.1.1` (40 liens, #2858),
+`6.3.1.2` (41 liens, #2859), `6.3.2` (26, ici), `6.3.3` (24, #2861). Les tranches `6.3.1.1`,
+`6.3.1.2` et `6.3.3` ne sont pas lues ici ; l’effet des six tables réunies est mesuré au §7.
 
 ---
 
