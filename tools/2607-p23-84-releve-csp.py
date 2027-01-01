@@ -18,7 +18,7 @@ exprès). Ce releve repond aux deux, page par page.
 
 CE QUE CELA FAIT (et ne fait pas)
     - Charge chaque URL du perimetre de P23-66 (les 104 pages : 8 langues x 7
-      routes — les 5 du bilan P23-54 et, depuis le 2026-01-01, `/Sophismes` et
+      routes — les 5 du bilan P23-54 et, depuis le 2027-01-01, `/Sophismes` et
       `/Vertus` —, un article par langue, les 4 gabarits de carte mentale et
       `/Login`) dans un Chromium (Playwright), en LECTURE SEULE, et lit la console.
     - Garde chaque ligne « Content Security Policy », en extrait le mode

@@ -10,6 +10,8 @@
 
 Le relevé CSP a **une seule source** pour son périmètre : la liste `ROUTES` du module `tools/131-p23-66-origines-csp.py`, que `tools/2607-p23-84-releve-csp.py` charge par chemin. Les deux pages ouvertes aux visiteurs le 01/01 y entrent, et le périmètre passe de **88 à 104 URL**.
 
+Cette source unique vaut pour la **chaîne CSP** : `tools/2173-fr-prefix-links.py` (ligne 107) porte sa propre copie des cinq routes et ne bouge pas avec celle-ci.
+
 | Famille | Avant | Après |
 |---|---:|---:|
 | route (5 routes du bilan P23-54, puis `/Sophismes` et `/Vertus`) | 40 | **56** |
@@ -27,7 +29,7 @@ Trois fichiers changent :
 ## Le périmètre, mesuré
 
 - **Les seize adresses répondent** (05:31Z, `curl -s -o /dev/null -m 60 -A 'Mozilla/5.0 sondes-131' -w '%{http_code} %{size_download} %{url_effective}'`) : `/Sophismes` et `/Vertus`, dans les 8 langues, **200**, sans redirection. [MESURÉ]
-- **Les pages listent les mêmes fiches dans les 8 langues** : `/Sophismes` → clés `1`, `175`, `594`, `696` ; `/Vertus` → clés `1`, `34`, `59`, `79` (lecture des liens de la page servie, 05:33Z). [MESURÉ]
+- **Les pages listent les mêmes fiches dans les 8 langues** : sept clés par page — `/Sophismes` → `1`, `175`, `594`, `696`, `798`, `887`, `1280` ; `/Vertus` → `1`, `34`, `59`, `79`, `134`, `152`, `179` (liens des deux pages servies, relus en français à 09:51Z). La lecture de 05:33Z n'en avait retenu que quatre : c'était un échantillon, pas la liste. [MESURÉ]
 - **La politique servie sur les deux pages est celle du reste du site** : en-tête `Content-Security-Policy-Report-Only` d'empreinte `9fdb73141d92:865`, identique à celui de `/` et à celui que portent les 320 visites du premier relevé (W2-119). Ses `script-src` couvrent les origines tierces que ces pages chargent (`cdnjs.cloudflare.com`, `d426a943.sibforms.com`, `www.googletagmanager.com`, `www.google.com/recaptcha/`, `cdn.jsdelivr.net`). [MESURÉ — lecture HTTP, sans navigateur]
   - *Réserve :* la lecture HTTP ne voit que ce que le HTML déclare. Ce qui est **réellement** chargé est mesuré par le relevé, en navigateur.
 
@@ -47,7 +49,7 @@ Quatre passes, toutes en observation (`Content-Security-Policy-Report-Only`), av
 - **Sonde des pages de fiche, 375 px** : 06:37:38Z → 06:43:33Z, code de sortie 0. Les seize adresses de fiche (`/Sophismes/pk/175` et `/Vertus/pk/34`, dans les 8 langues) répondent **200**, plus un article, 4 statiques et la connexion par langue.
 - **Sonde des pages de fiche, 1280 px** : 06:43:33Z → 06:49:24Z, code de sortie 0. Mêmes pages, **200**, **0 violation**.
 
-[MESURÉ — les quatre rapports sont dans `.tmp/w2-124/releve-c/` et `.tmp/w2-124/releve-fiche/`, hors dépôt ; les commandes sont § 6]
+[MESURÉ — les quatre rapporteurs de ce relevé sont au dépôt, dans [`2607-w2-124-releves/`](2607-w2-124-releves/) (`c-375.md`, `c-1280.md`, `f-375.md`, `f-1280.md`) ; les commandes sont § 6]
 
 **Violations rapportées par des documents tiers, comptées à part :** `frame-ancestors` `https://www.google.com` — 2 lignes brutes sur la passe 375 px, 3 sur la passe 1280 px, 1 sur la sonde 1280 px. Ce sont les documents tiers (le cadre de Google) que le site **héberge** qui se plaignent, pas une politique du site : comptés à part, jamais comme un zéro du site.
 
@@ -71,7 +73,7 @@ Le refus a son **contre-preuve** : sans lui, le test de contrat `test_a_route_th
 - **Firefox et Safari**, l'administration connectée, un visiteur hors d'Europe : hors du champ de l'instrument.
 - **La valeur bloquante** : un relevé en observation dit ce que la politique **refuserait**, jamais ce qu'elle casse.
 - **Le quatrième passage à zéro** n'est pas un relevé « à une autre heure » complet : la sonde des pages de fiche est une passe, à deux largeurs, dans la même heure.
-- **Le décompte des deux relevés est désormais tenu** — correction de la première version de cette fiche, qui disait « ce n'est pas encore le cas ». La condition écrite dans #2607 est « deux relevés **complets** à zéro **sous la valeur servie**, aux deux largeurs ». Le second relevé (01:17Z → 02:02Z : 160 pages puis 320 visites) et le troisième (05:37Z → 06:26Z : 176 page-passes puis 352) sont deux relevés complets, à des heures différentes, tous deux à zéro, tous deux sous la valeur servie d'empreinte `9fdb73141d92:865`. Le périmètre du troisième **contient** celui du second : les seize adresses nouvelles y sont ajoutées, aucune n'est retirée. [MESURÉ] Ce qui manque au mode bloquant n'est donc plus ce décompte, mais **A01-23** (le relevé dans une session connectée) et le **feu vert nommé** d'ai-01. [RAPPORTÉ — #2607 ; la décision reste à ai-01]
+- **Le décompte des deux relevés est désormais tenu** — correction de la première version de cette fiche, qui disait « ce n'est pas encore le cas ». La condition écrite dans #2607 est « deux relevés **complets** à zéro **sous la valeur servie**, aux deux largeurs ». Le second relevé (01:17:04Z → 02:02:41Z : 160 page-passes puis 320) et le troisième (05:37:08Z → 06:26:24Z : 176 page-passes puis 352) sont deux relevés complets, à des heures différentes, tous deux à zéro, tous deux sous la valeur servie d'empreinte `9fdb73141d92:865`. Le périmètre du troisième **contient** celui du second : les seize adresses nouvelles y sont ajoutées, aucune n'est retirée. Leurs rapporteurs sont au dépôt, dans [`2607-w2-124-releves/`](2607-w2-124-releves/) : `b-375.md` et `b-1280.md` pour le second, `c-375.md`, `c-1280.md`, `f-375.md` et `f-1280.md` pour le troisième. [MESURÉ] Ce qui manque au mode bloquant n'est donc plus ce décompte, mais **A01-23** (le relevé dans une session connectée) et le **feu vert nommé** d'ai-01. [RAPPORTÉ — #2607 ; la décision reste à ai-01]
 - **Référence rectifiée** : la première version de cette fiche attribuait la condition du mode bloquant à « A01-22 ». A01-22 est la **valeur corrigée** livrée par #2826 ; la condition elle-même est celle écrite dans #2607 (« deux relevés complets à zéro, aux deux largeurs »), avec A01-23 pour le relevé en session connectée.
 
 ## La suite

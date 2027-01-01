@@ -28,7 +28,7 @@ CE QUE CELA FAIT (et ne fait pas)
 
 PERIMETRE (celui du grain P23-66)
     - 8 langues x 7 routes : les 5 du bilan P23-54, plus `/Sophismes` et
-      `/Vertus` (ouvertes aux visiteurs le 2026-01-01, grain W2-121) ;
+      `/Vertus` (ouvertes aux visiteurs le 2027-01-01, grain W2-121) ;
     - un article d'Actus par langue ;
     - `/fallacies_<lang>.html` et `/Virtues_<lang>.html` (les fichiers STATIQUES sont
       a la racine du site, sans prefixe de langue — `/en/fallacies_en.html` est un 404
@@ -61,7 +61,7 @@ import urllib.parse
 DEFAULT_BASE = "https://www.argumentum.games"
 LANGS = ["fr", "en", "ru", "pt", "es", "ar", "fa", "zh"]
 # Les 5 routes du bilan P23-54 (tools/131-p23-54-sondes.py, ROUTES), plus les deux
-# pages ouvertes aux visiteurs le 2026-01-01 (grain W2-121) : `/Sophismes` et
+# pages ouvertes aux visiteurs le 2027-01-01 (grain W2-121) : `/Sophismes` et
 # `/Vertus`. Le releve de P23-84 lit cette liste : le perimetre n'a qu'UNE source.
 ROUTES = ["/", "/Argumentation", "/Règles", "/Téléchargements", "/Amis",
           "/Sophismes", "/Vertus"]
