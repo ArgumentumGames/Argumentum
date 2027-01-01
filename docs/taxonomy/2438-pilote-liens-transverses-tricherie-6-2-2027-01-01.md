@@ -23,7 +23,7 @@ y sont lus comme des précédents. **Aucun CSV n’est modifié** : l’applicat
 toutes les familles relues.
 
 La sous-famille lue est **`6.2`** (« Changement de cap ») : 51 nœuds, 10 cartes, **34 liens sortants**. Le **lien entrant**
-qui arrive d’une autre famille (`La pendule arrêtée`, famille « Erreur de raisonnement », `s’oppose à` `La pendule cassée
+qui arrive d’une autre famille (`La pendule arrêtée`, famille « Insuffisance », `s’oppose à` `La pendule cassée
 inverse`) reste hors périmètre : il sera relu avec la famille qui le porte — mais il pèse sur le lien 02 (§4, rencontre 1).
 Les 9 liens **internes** à la sous-famille (source et cible toutes deux en `6.2`) sont jugés ici même, au §5.
 
@@ -34,7 +34,7 @@ Les 9 liens **internes** à la sous-famille (source et cible toutes deux en `6.2
 **Il fait :**
 
 1. il rend **34 verdicts**, un par lien sortant de la sous-famille, selon la grille validée le 06/12 (§5) ;
-2. il nomme **cinq rencontres** : des cas où la grille validée ne tranche pas d’elle-même, ou où deux liens voisins
+2. il nomme **six rencontres** : des cas où la grille validée ne tranche pas d’elle-même, ou où deux liens voisins
    appellent des verdicts opposés (§4) ;
 3. il mesure ce que la couche porte **au-delà du pilote** quand la lecture des définitions révèle un défaut de couche
    (§6.3, §6.4) ;
@@ -115,6 +115,14 @@ normalisées, préfiltre Jaccard de trigrammes) :
 python -I tools/2438-p24-183-tricherie-quasi-doublons.py --base d9647bfc --family Tricherie --sub 6.2
 ```
 
+Les **copies exactes** (définitions strictement identiques) du §6.4 A sont mesurées par le mode
+`--census-identiques` de l’instrument du §2 :
+
+```
+python -I tools/2438-p24-183-tricherie-liens.py --base d9647bfc --family Tricherie --sub 6.2 \
+    --census-identiques
+```
+
 
 ```
 python -I tools/2438-p24-183-tricherie-liens.py --base d9647bfc --family Tricherie --sub 6.2 \
@@ -148,7 +156,7 @@ source, et **la fin qu’elle nomme doit être extraite mot pour mot** de cette 
 
 ---
 
-## 4. Rencontres — cinq points à valider par la contre-lecture
+## 4. Rencontres — six points à valider par la contre-lecture
 
 **1. Le lien 02 (`La pendule cassée inverse` → `La pendule arrêtée`, `est apparenté à`) : le corpus porte déjà l’opposé.**
 La source (6.2.1.1.4) est « Vous remettez en cause toute la crédibilité d’une personne en raison d’une seule erreur. »
@@ -180,10 +188,19 @@ la réalité ». **Ce dossier retire les trois** : la proximité de thème — l
 **5. Le lien 30 (`Pour la forme` → `Appui de principe`, `permet`) : le lien le plus fragile du dossier.** La source est
 « Vous considérez un geste symbolique comme un substitut adéquat là où une action réelle serait nécessaire. » et la
 cible « Vous vous défendez contre une accusation de préjugé en invoquant le soutien d’une seule personne concernée. »
-La réciproque est fausse — on peut invoquer l’appui de quelqu’un sans avoir fait de geste symbolique — et le lien tient
-par le **substitut symbolique**, non par une fin commune. **Ce dossier garde le lien**, en le marquant comme fragile :
-une contre-lecture qui exige un mécanisme commun plutôt qu’un substitut le retire, et le compte passe de 12 à 11 liens
-gardés.
+La source **dit** que l’appui d’une seule personne tient lieu de preuve : la cible est donc un **cas** de la source, et la
+réciproque que l’épreuve de `permet` exige fausse — la cible peut se produire sans la source — **n’est pas** fausse. Entre
+frères, `est apparenté à` est interdit (§3) : le verbe de remplacement n’existe pas. **Ce dossier retire le lien 30**, comme
+le lit la contre-revue du 01/01 (web2) ; le compte passe de 12 à 11 liens gardés, et de 22 à 23 retraits.
+
+**6. Le lien 05 (`Refus de légitimer` → `Refus du débat`, `exploite`) : la fin citée est le levier lui-même.** La source est
+« Vous refusez de discuter sous prétexte que cela légitimerait les arguments de votre interlocuteur. » et la cible
+« Vous esquivez le débat pour empêcher tout échange constructif fondé sur des arguments rationnels. » L’épreuve du 27/12
+demande que la fin nommée par la source soit **distincte** de la cible : ici la fin citée est « refusez de discuter »,
+c’est-à-dire la cible elle-même. La source n’est donc pas un moyen au service d’une fin distincte, elle est **une façon de
+faire** la cible — le même écart que le lien 03 du dossier « Insuffisance » (`Tabou` → `Refus du débat`), que la décision du
+27/12 a tranché en `est apparenté à`. **Ce dossier fait passer le lien 05 de `exploite` à `est apparenté à`** ; un owner qui
+contesterait ce point ramène le lien à `garder`, et le compte à 11 garder, 0 changement de verbe, 23 retraits.
 
 ---
 
@@ -195,7 +212,7 @@ gardés.
 | 02 | La pendule cassée inverse (6.2.1.1.4) | `IsRelatedTo` | La pendule arrêtée (1.1.2.1.3.1) | **retirer** | « Vous remettez en cause toute la crédibilité d’une personne en raison d’une seule erreur. » et « Vous pensez qu’une chose vraie une fois le sera toujours, même si cette vérité n’est due qu’au hasard. » : deux positions **opposées**, et le corpus porte déjà le lien inverse sous `s’oppose à`. Ni levier, ni schéma commun (rencontre 1, §4). |
 | 03 | Changement de terrain (6.2.1.1.5) | `IsRelatedTo` | Changement de terrain (7.2.1.1.1.3) | **retirer** | même titre, définition **quasi identique** (ratio `difflib` 0,981) : « Vous modifiez constamment les bases de votre argumentation pour éviter d’admettre votre défaite sur un point précis et pour désorienter votre interlocuteur. » et « Vous modifiez constamment les bases de votre argumentation pour éviter d’admettre une défaite sur un point précis et pour désorienter votre interlocuteur. » — le lien unit deux positions d’un même sophisme. Grain nommé : confluence (§6.4 A). |
 | 04 | Confondre une explication et une excuse (6.2.1.2) | `Leverages` | Sophisme jingle-jangle (5.3.2.2.3) | **retirer** | « Vous confondez la cause d’un acte avec sa justification afin d’esquiver la critique. » ne dit pas « Vous utilisez des termes différents pour désigner la même idée, ou le même terme pour désigner des idées différentes. » : ni la source ni la cible ne nomme le mécanisme de l’autre ; le levier exigé par l’épreuve du 27/12 manque. |
-| 05 | Refus de légitimer (6.2.1.2.1) | `Leverages` | Refus du débat (7.1) | **garder** | « Vous refusez de discuter sous prétexte que cela légitimerait les arguments de votre interlocuteur. » : la source se sert de « Refus du débat » pour « refusez de discuter » — moyen et fin distincts, la fin citée mot pour mot ; la cible se décrit sans la source et existe sans elle (« Vous esquivez le débat pour empêcher tout échange constructif fondé sur des arguments rationnels. »). |
+| 05 | Refus de légitimer (6.2.1.2.1) | `Leverages` | Refus du débat (7.1) | **changer le verbe** | « Vous refusez de discuter sous prétexte que cela légitimerait les arguments de votre interlocuteur. » : la fin que la source nomme — « refusez de discuter » — est la cible elle-même (« Vous esquivez le débat pour empêcher tout échange constructif fondé sur des arguments rationnels. ») ; la source n’est donc pas un moyen au service d’une fin distincte, elle est une façon de faire la cible — même écart que le lien 03 du dossier *Insuffisance* (`Tabou` → `Refus du débat`) : le verbe devient `est apparenté à` (rencontre 6, §4). |
 | 06 | Piège kafkaïen (6.2.1.2.2) | `IsRelatedTo` | Empoisonnement du puits (7.2.3) | **retirer** | « Vous interprétez toute tentative de défense comme une confirmation de culpabilité. » et « Vous discréditez l’autre partie au moyen d’informations préjudiciables afin d’affaiblir sa position. » : deux mécanismes distincts — interpréter un aveu comme une culpabilité, ou produire une information préjudiciable ; ni levier, ni schéma commun, et `est apparenté à` reste un résidu sans raison. |
 | 07 | Prouver la non-existence (6.2.1.4.1) | `Leverages` | Appel à l’ignorance (1.1.1.1) | **garder** | « Au lieu de prouver l’existence d’un phénomène que vous affirmez, vous exigez que votre adversaire en prouve la non-existence. » : la source se sert de « Appel à l’ignorance » pour « vous exigez que votre adversaire en prouve la non-existence » — moyen et fin distincts, la fin citée mot pour mot ; la cible existe sans elle (« Vous jugez une proposition vraie uniquement parce qu’elle n’a pas été prouvée fausse, ou fausse parce qu’elle n’a pas été prouvée vraie. »). |
 | 08 | Mots compliqués (6.2.1.5) | `Denounces` | Défaut d’élucidation (5.1.1.1) | **garder** | l’épreuve de `dénonce` se lit : « Vous critiquez l’emploi de termes spécialisés pour affaiblir l’argumentation adverse, en laissant entendre qu’ils masquent un manque de substance. » est un reproche — « Vous employez des définitions trop complexes qui obscurcissent plutôt qu’elles n’éclairent vos propos. » ; la source dénonce le geste de la cible, et la cible existe sans elle. |
@@ -220,7 +237,7 @@ gardés.
 | 27 | Porte de sortie (6.2.2.6) | `Leverages` | Couverture (6.2.2.5) | **retirer** | « Vous préparez un moyen rapide de détourner ou d’abandonner un argument dès que vous êtes mis sous pression. » ne nomme pas « Vous adaptez votre position pour esquiver des critiques tout en prétendant maintenir le même discours. » : le mot « esquiver » est commun, mais « tout en prétendant maintenir le même discours » ne l’est pas — le levier exigé manque. |
 | 28 | Argumentum a silentio (6.2.3.1) | `IsRelatedTo` | Appel à l’ignorance (1.1.1.1) | **retirer** | « Vous fondez votre raisonnement sur l’absence de preuves, alors que cette absence n’est pas une preuve en soi. » et « Vous jugez une proposition vraie uniquement parce qu’elle n’a pas été prouvée fausse, ou fausse parce qu’elle n’a pas été prouvée vraie. » : deux formulations du même sophisme. Grain nommé : confluence (§6.4 A, rencontre 3, §4). |
 | 29 | Trivialisme (6.2.3.2) | `IsRelatedTo` | Contradiction interne (4.3.2.2) | **retirer** | « Vous affirmez que tout est vrai, ce qui vide de sens la notion même de vérité. » n’est pas « Votre argumentation comporte des éléments qui se contredisent entre eux. » : vider la vérité de son sens n’est pas se contredire ; ni levier, ni schéma commun. |
-| 30 | Pour la forme (6.2.3.3.1) | `Allows` | Appui de principe (6.2.3.3.4) | **garder** | « Vous considérez un geste symbolique comme un substitut adéquat là où une action réelle serait nécessaire. » rend possible « Vous vous défendez contre une accusation de préjugé en invoquant le soutien d’une seule personne concernée. » : le geste symbolique tient lieu d’action, l’appui d’une seule personne tient lieu de preuve. La réciproque est fausse. Lecture fragile : le lien tient par le substitut symbolique, non par une fin commune (rencontre 5, §4). |
+| 30 | Pour la forme (6.2.3.3.1) | `Allows` | Appui de principe (6.2.3.3.4) | **retirer** | « Vous considérez un geste symbolique comme un substitut adéquat là où une action réelle serait nécessaire. » : la cible est un **cas** de la source — l’appui d’une seule personne tient lieu de preuve, comme le geste symbolique tient lieu d’action — et la réciproque que l’épreuve de `permet` exige fausse (la cible peut se produire sans la source) ne l’est pas. Entre frères, `est apparenté à` est interdit (§3) : le verbe de remplacement n’existe pas (rencontre 5, §4). |
 | 31 | Poussière d’ange (6.2.3.3.2) | `Leverages` | Erreur numérique (3.3.2.3) | **retirer** | « Vous attribuez l’efficacité d’un produit à un composant actif présent en quantité infime. » ne dit rien de « Vous utilisez des chiffres inexacts ou mal interprétés dans votre argumentation. » : une quantité infime n’est pas un chiffre inexact ; ni levier, ni schéma commun. |
 | 32 | Appui de principe (6.2.3.3.4) | `Leverages` | Preuve anecdotique (1.1.2.1) | **garder** | « Vous vous défendez contre une accusation de préjugé en invoquant le soutien d’une seule personne concernée. » : la source se sert de « Preuve anecdotique » pour « vous défendez contre une accusation de préjugé » — moyen et fin distincts, la fin citée mot pour mot ; « une seule personne » est « un événement isolé » ; la cible existe sans elle (« Vous basez votre argumentation sur un événement isolé, qui ne suffit pas à démontrer une règle générale. »). |
 | 33 | Appui de principe (6.2.3.3.4) | `Leverages` | Appel à l’identité (6.2.3.3.3) | **retirer** | « Vous vous défendez contre une accusation de préjugé en invoquant le soutien d’une seule personne concernée. » ne nomme pas « Sans juger de son bien-fondé, vous évaluez la validité d’une proposition selon la communauté à laquelle appartient son auteur. » : invoquer l’appui de quelqu’un n’est pas juger selon la communauté de l’auteur ; ni levier, ni schéma commun. Entre frères, `est apparenté à` est interdit. |
@@ -234,24 +251,26 @@ gardés.
 
 | verdict | liens | part (arrondie) | n° |
 |---|---:|---:|---|
-| garder | 12 | 35,3 % | 05, 07, 08, 09, 10, 11, 12, 15, 16, 30, 32, 34 |
-| retirer | 22 | 64,7 % | 01, 02, 03, 04, 06, 13, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 33 |
-| changer le verbe | 0 | 0 % | — |
-| **total** | **34** | **100 %** | les deux parts arrondies font 100,0 % |
+| garder | 10 | 29,4 % | 07, 08, 09, 10, 11, 12, 15, 16, 32, 34 |
+| retirer | 23 | 67,6 % | 01, 02, 03, 04, 06, 13, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33 |
+| changer le verbe | 1 | 2,9 % | 05 |
+| **total** | **34** | **100 %** | les trois parts arrondies font 99,9 % |
 
-**Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 21 (6 garder, 15 retirer) ; `IsRelatedTo` 7 (0 garder,
-7 retirer) ; `Allows` 4 (4 garder, 0 retirer) ; `Denounces` 1 (1 garder) ; `Opposes` 1 (1 garder). Par place : entre
-**frères**, 8 liens — 4 gardés (10, 11, 15, 30), 4 retirés (21, 26, 27, 33) ; **hors hiérarchie**, 26 liens — 8 gardés
-(05, 07, 08, 09, 12, 16, 32, 34), 18 retirés.
+**Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 21 (5 garder, 1 changer le verbe, 15 retirer) ;
+`IsRelatedTo` 7 (0 garder, 7 retirer) ; `Allows` 4 (3 garder, 1 retirer) ; `Denounces` 1 (1 garder) ; `Opposes` 1 (1 garder).
+Par place : entre **frères**, 8 liens — 3 gardés (10, 11, 15), 5 retirés (21, 26, 27, 30, 33) ; **hors hiérarchie**,
+26 liens — 7 gardés (07, 08, 09, 12, 16, 32, 34), 1 changement de verbe (05), 18 retirés.
 
-La part gardée (35,3 %) est celle des deux pilotes précédents (35,6 % pour `6.1`, 35,1 % pour « Influence »), mais le
-profil des verbes diffère : `permet` tient **4 liens sur 4** — tous les liens `permet` de la sous-famille tiennent —, là où
-`6.1` en tenait 2 sur 6 ; `est apparenté à` ne tient **aucun** des 7 siens, là où `6.1` en tenait 2 sur 6 ; `exploite` tient
-6 liens sur 21 (28,6 %), un peu plus que les 11 sur 31 (35,5 %) de `6.1` — non pas parce que la grille se serait
-assouplie, mais parce que la sous-famille ne porte presque que des liens `exploite` dont la source ne nomme pas le
-levier.
+La part des liens conservés (11 liens sur 34, soit 32,4 %, dont un qui change de verbe) est un peu en deçà de celle du
+dossier `6.1` (33,3 %, dans sa version révisée du 01/01) et de celle du sixième pilote (35,1 %), et le profil des verbes
+diffère : `permet` tient **3 liens sur 4** — trois des quatre liens `permet` de la sous-famille tiennent —, là où `6.1` en
+tenait 2 sur 6 ; `est apparenté à` ne tient **aucun** des 7 liens stockés sous ce verbe (le lien 05 y entre et devient le
+seul `est apparenté à` gardé de la sous-famille), là où `6.1` en tenait 2 sur 6 ; `exploite` tient 5 liens sur 21 (23,8 %),
+un peu **moins** que les 9 sur 31 (29,0 %) du dossier `6.1` dans sa version révisée du 01/01 (PR #2856) — non pas parce
+que la grille se serait assouplie, mais parce que la sous-famille ne porte presque que des liens `exploite` dont la source
+ne nomme pas le levier.
 
-### 6.2 Les 22 retraits se répartissent en quatre causes
+### 6.2 Les 23 retraits se répartissent en quatre causes
 
 **Trois liens joignent deux positions d’un même sophisme** (01, 03, 28) : deux **quasi-doublons** (même titre,
 définition quasi identique — ratio `difflib` 0,894 pour 01 et 0,981 pour 03 ; les deux passent le seuil intra-famille
@@ -267,11 +286,24 @@ premier joue le pour et le contre, le second les sens d’un même mot. **Grain 
 **Un lien est contredit par le corpus lui-même** (02) : la paire porte déjà, dans l’autre sens, un lien `s’oppose à` (§4,
 rencontre 1 ; §6.4 B).
 
-**Dix-sept liens ne laissent aucun verbe s’énoncer avec sa raison** (04, 06, 13, 14, 17, 19, 20, 21, 22, 23, 24, 25, 26,
-27, 29, 31, 33) : quatorze `exploite` (04, 13, 14, 17, 20, 21, 22, 23, 24, 25, 26, 27, 31, 33) et trois `est apparenté à`
-(06, 19, 29). Définition de la source et définition de la cible ne disent ni le même geste, ni le même défaut, ni un
-levier de l’une sur l’autre ; et quand les deux nœuds sont frères (21, 26, 27, 33), `reflète` et `est apparenté à` sont
-interdits entre frères (§3) : le verbe de remplacement n’existe pas.
+**Dix-huit liens ne laissent aucun verbe s’énoncer avec leur raison** (04, 06, 13, 14, 17, 19, 20, 21, 22, 23, 24, 25,
+26, 27, 29, 30, 31, 33) : quatorze `exploite` (04, 13, 14, 17, 20, 21, 22, 23, 24, 25, 26, 27, 31, 33), trois
+`est apparenté à` (06, 19, 29) et un `permet` (30 — la cible est un cas de la source, la réciproque que l’épreuve exige
+fausse ne l’est pas, et `est apparenté à` est interdit entre frères). Définition de la source et définition de la cible ne
+disent ni le même geste, ni le même défaut, ni un levier de l’une sur l’autre ; et quand les deux nœuds sont frères (21, 26,
+27, 30, 33), `reflète` et `est apparenté à` sont interdits entre frères (§3) : le verbe de remplacement n’existe pas.
+
+**Un lien change de verbe** (05) : `Refus de légitimer` → `Refus du débat` est stocké sous `exploite`, mais la fin que la
+source nomme — « refusez de discuter » — est la cible elle-même ; la source est une façon de faire la cible, et l’épreuve
+du 27/12 écarte `exploite` au profit d’`est apparenté à` (§4, rencontre 6 ; précédent : le lien 03 du dossier
+« Insuffisance »). Le lien reste dans la couche, sa colonne change.
+
+**Deux nœuds de `6.2` portent une définition strictement identique à celle d’un nœud d’une autre famille, sans lien** :
+`Piège kafkaïen` (6.2.1.2.2) = `Piège kafkaïen` (1.3.2.3.2.1), et `Solution parfaite` (6.2.1.1.1.1) = `Solution parfaite`
+(7.2.2.2) = `Sophisme de la solution parfaite` (5.1.2.2.5) — mesuré par le mode `--census-identiques` de l’instrument du
+§2, qui retient l’égalité **stricte** du texte de la définition. Aucun verdict ne dépend de ces paires — aucun lien ne
+les joint — et elles sont plus franches que les quasi-doublons 01 et 03 : comme eux, elles relèvent de l’arbitrage de
+fusion de l’owner (§6.4 A). **Relevé, non tranché.**
 
 ### 6.3 La couche entière porte le même poids, mesuré hors pilote
 
@@ -304,6 +336,11 @@ définitions normalisées 0,894 (lien 01) et 0,981 (lien 03), au-dessus du seuil
 Influence (§6.4 C, « quasi-doublons »). Le lien 18 est un **homonyme** — `Équivoque
 antithétique` et `Équivoque` partagent un radical sans partager de mécanisme. Les trois sont des retraits de
 confluence ou d’homonymie du §6.2. **Relevé, non tranché** : la fusion de deux positions est une décision de taxonomie.
+Deux nœuds de `6.2` portent en outre une définition **strictement identique** à celle d’un nœud d’une autre famille,
+sans lien entre les deux : `Piège kafkaïen` (6.2.1.2.2) = `Piège kafkaïen` (1.3.2.3.2.1), et `Solution parfaite`
+(6.2.1.1.1.1) = `Solution parfaite` (7.2.2.2) = `Sophisme de la solution parfaite` (5.1.2.2.5) — mesuré par
+`--census-identiques` (§2), sur l’égalité stricte du texte et non sur le ratio de quasi-doublon. Aucun verdict ne dépend
+de ces paires ; comme les quasi-doublons, elles relèvent de la fusion, qui est une décision de taxonomie.
 
 **B. Deux nœuds dont le nom et la définition ne disent pas la même chose — et le corpus le sait.** `La pendule
 arrêtée` (1.1.2.1.3.1) est défini par « Vous pensez qu’une chose vraie une fois le sera toujours, même si cette vérité
@@ -348,13 +385,14 @@ cite la grille d’un autre dossier, pas le corpus.
 ## 7. Ce qui bouge si les verdicts sont appliqués
 
 **Dérivé** de la table du §5 ; aucun jeton déplacé ici. Si les 34 verdicts sont appliqués lors de la PR CSV unique
-prévue par l’ordre : **22 liens disparaissent**, **aucun ne change de colonne** ; **20 lignes** du CSV sont touchées
-(source d’au moins un verdict non `garder` — moins que les 22 verdicts non `garder`, plusieurs sources portant deux
-liens modifiés ; 28 sources distinctes portent un lien dans la sous-famille). La sous-famille `6.2` passe de **34 à 12
-liens sortants** : 6 `exploite`, 4 `permet`, 1 `dénonce`, 1 `s’oppose à`. La famille « Tricherie » passe de 210 à 188
-liens sortants si le troisième morceau est lu dans le même sens ; la couche passe de **568 à 546** liens :
-`PredatesOn` 31 → 31, `Denounces` 9 → 9, `Leverages` 314 → 299, `Allows` 60 → 60, `Opposes` 25 → 25, `Inverts` 41 → 41,
-`Mirrors` 1 → 1, `IsRelatedTo` 87 → 80.
+prévue par l’ordre : **23 liens disparaissent** et **un lien change de colonne** (05 : `crossLink_Leverages` →
+`crossLink_IsRelatedTo`) ; **22 lignes** du CSV sont touchées (source d’au moins un verdict non `garder` — moins que
+les 24 verdicts non `garder`, plusieurs sources portant deux liens modifiés ; 28 sources distinctes portent un lien
+dans la sous-famille). La sous-famille `6.2` passe de **34 à 11 liens sortants** : 5 `exploite`, 1 `est apparenté à`,
+3 `permet`, 1 `dénonce`, 1 `s’oppose à`. La famille « Tricherie » passe de 210 à 187 liens sortants — c’est l’effet de ce
+seul dossier, le troisième morceau (`6.3`, 131 liens) reste à lire ; la couche passe de **568 à 545** liens :
+`PredatesOn` 31 → 31, `Denounces` 9 → 9, `Leverages` 314 → 298, `Allows` 60 → 59, `Opposes` 25 → 25, `Inverts` 41 → 41,
+`Mirrors` 1 → 1, `IsRelatedTo` 87 → 81.
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales et de l’OWL, et
 la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingRedundancyTests`,
@@ -366,9 +404,12 @@ la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingR
 
 - il ne juge **pas** le lien entrant depuis une autre famille (`La pendule arrêtée` → `La pendule cassée inverse`), ni les
   liens entre frères hors `6.2` qui partagent un nœud avec la sous-famille ;
-- les verdicts 09, 10, 11, 30 et 32 sont des **lectures** (le tableau du §5 porte trois drapeaux « lecture fragile ») :
-  la source ne dit pas le dessein, ou le lien tient par un substitut plutôt que par un mécanisme ; les rencontres 1 à 5
-  en sont d’autres. Un avis contraire les retourne sans toucher le reste ;
+- les verdicts 09, 10, 11 et 32 sont des **lectures** (le tableau du §5 porte **un** drapeau « lecture fragile », sur le
+  n° 09) : la source ne dit pas le dessein, ou le lien tient par un substitut plutôt que par un mécanisme ; les rencontres
+  1 à 6 en sont d’autres. Un avis contraire les retourne sans toucher le reste ;
+- les verdicts 05 et 30 sont les deux points retournés par la contre-revue du 01/01 (web2) : le lien 05 change de verbe
+  (`exploite` → `est apparenté à`, §4 rencontre 6) et le lien 30 est retiré (§4 rencontre 5). Un owner qui contesterait
+  ces deux points ramène le compte à 12 garder, 0 changement de verbe, 22 retraits ;
 - il ne tranche pas les **confluences** qu’il nomme (§6.2, §6.4 A à C) : fusionner ou distinguer des positions est
   une décision de taxonomie ;
 - il ne dit rien du troisième morceau de la famille (`6.3`, 131 liens), ni de la famille « Tricherie » elle-même tant
