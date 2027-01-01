@@ -460,19 +460,17 @@
 #        instructions lit des lexemes : elle ne prouve pas la grammaire T-SQL.
 #        Cable par P23-69 (#2457). Mode isole (`-I`).
 #        Condition d'execution documentee dans la docstring du fichier.
-#    29. tools/test_2457-p23-70-fallacy-detail.py -- std-lib + `dotnet`, OFFLINE, 8 regles
-#        textuelles, 9 mutants de texte, 7 mutants d'execution, 28 scenarios (172 attendus
-#        ecrits a la main), --self-test (15 controles), ~2 min. Eprouve la vue de detail d'un
-#        sophisme (#2457, grain P23-70) : source App.Data["Fallacy"], cascade de langue de
-#        l'explorateur (comparee LIGNE A LIGNE a sa lambda loc), garde http(s) de P23-68,
-#        404 par IPageService, parent et descendants dans le sens DOCUMENTE de 2sxc
-#        (Children = ce que mon champ designe), reserve des blocs de #2457, et un seul nom
-#        de page pour les 8 langues. Le bloc @functions de la vue est compile VERBATIM
-#        (niveau C# 5) et EXECUTE sur des entites fictives (fr, ar RTL, fa) : le balisage
-#        n'est pas execute. `dotnet` absent = code 1, jamais un saut ; le SDK .NET 9 est
-#        installe par le job (global.json latestFeature). La compilation par le moteur du
-#        site est docs/dnn/136-compilation-vue-hors-ligne.ps1, hors CI.
-#        Cable par P23-70 (#2457).
+#    29. tools/test_2457-p23-70-fallacy-detail.py -- std-lib + `dotnet`, OFFLINE, 9 regles
+#        textuelles, 23 mutants de texte, 15 mutants d'execution, 39 scenarios (171 attendus
+#        ecrits a la main), les 1 631 fiches du corpus, --self-test (16 controles). Eprouve
+#        la page d'une fiche, sophisme ou vertu (#2812, grain A01-26 ; prototype #2457,
+#        P23-70) : AppCode/Encyclopedia/*.cs est compile TEL QUEL (niveau C# 7.3) et EXECUTE
+#        sur des fiches fictives (blocs, versions elues et proposees, cle inconnue) puis sur
+#        les deux CSV vivants. La vue Razor, les classes AppCode/Data et la feuille de style
+#        sont LUES, pas executees : le rendu par le vrai moteur est dans
+#        docs/dnn/2812-a01-26-page-sophisme-2026-12-31.md. `dotnet` absent = code 1, jamais
+#        un saut ; le SDK .NET 9 est installe par le job (global.json latestFeature).
+#        Cable par P23-70 (#2457), reecrit par A01-26 (#2812).
 #        Condition d'execution documentee dans la docstring du fichier.
 #    30. tools/test_2173-pagination-finie.py --self-test -- std-lib, OFFLINE, 6 regles
 #        + 21 mutants + 38 controles, ~1 s. Contrat de la pagination finie de l app
@@ -653,7 +651,7 @@
 #        pas joue, il compte comme un trou). Aucun CSV de donnees n est ecrit : les cas
 #        travaillent sur des copies jetables, et le grain n ecrit aucun CSV du depot.
 #        Cable par P24-78 (#2457). Mode isole (`-I`).
-#    33. tools/test_2572-p24-111-typo-portal.py -- std-lib, OFFLINE, 31 cas + 29 mutants,
+#    33. tools/test_2572-p24-111-typo-portal.py -- std-lib, OFFLINE, 32 cas + 29 mutants,
 #        aucun artefact, aucun réseau, le dépôt réel est lu en lecture seule. Prend l'outil
 #        « typo/orthographe du portail » (#2572, P24-111,
 #        tools/2572-p24-111-typo-portal.py) par la LIGNE DE COMMANDE : code de sortie,
@@ -679,10 +677,12 @@
 #        d'AVANT — les 8 blobs de master 159410de, EMBARQUÉS dans
 #        tools/2572-p24-111-avant.tar.gz (un `git archive` de ce commit, 171 Ko) et
 #        épinglés dans la suite par leur oid et leur sha256 — et les compare, octet à octet
-#        et sans normalisation, aux blobs DÉPOSÉS (`HEAD:<chemin>`, lus par `git cat-file`).
-#        Jamais l'arbre de travail. Les objets de 159410de ne sont pas dans un clone de
-#        profondeur 1 : le cas qui les recoupe avec l'archive se SAUTE, nommé (c'est le
-#        « skipped=1 » attendu de ce job) ; le rejeu lui-même se JOUE, sur l'archive dont
+#        et sans normalisation, aux blobs DÉPOSÉS (bd332158), épinglés par leur oid et leur
+#        sha256. Ni HEAD ni l'arbre de travail : depuis A01-25 (#2829, 31/12) le texte de
+#        /privacy est un autre, et seules les corrections de /terms restent lues au dépôt.
+#        Les objets de 159410de et de bd332158 ne sont pas dans un clone de profondeur 1 :
+#        les deux cas qui les recoupent avec git se SAUTENT, nommés (c'est le
+#        « skipped=2 » attendu de ce job) ; le rejeu lui-même se JOUE, sur l'archive dont
 #        l'empreinte est vérifiée. L'étape « Le rejeu blob a blob a ete JOUE » exige la
 #        ligne de bilan : un rejeu sauté laisse la suite verte, pas le job.
 #        L'étape `--mutants` applique vingt-neuf mutants à une COPIE de l'outil HORS de tout
@@ -711,18 +711,20 @@
 #        dossier non listable nommé sans traceback, 4 aucun `.ascx` scanné — 2, 3 et 4
 #        ne sont jamais lus comme un vert. Câblé par #2596 (po-2024). Mode isolé (`-I`).
 #
-#    35. tools/test_2813-p24-205-types-modele.py -- std-lib, OFFLINE, 31 cas + 13
+#    35. tools/test_2813-p24-205-types-modele.py -- std-lib, OFFLINE, 36 cas + 18
 #        mutants ; joue la garde tools/2813-p24-205-types-modele.py sur les six
 #        definitions de types 2sxc du depot
 #        (Generation/Converters/Argumentum.AssetConverter/Dnn2sxc/ContentTypes/).
 #        La garde refuse un champ sans mode de saisie, un mode hors catalogue releve
 #        dans les bundles du depot, un nom de type ou de champ qui n'est pas un
 #        identifiant (une espace casse le generateur de classes de 2sxc -- mesure du
-#        30/12), un `@All` qui contredit le mode de l'attribut, et toute divergence
-#        entre les champs de `Fallacy`/`Virtue`/`Scenario` et `Dnn2sxc/Entity.cs`.
+#        30/12), un `@All` qui contredit le mode de l'attribut, toute divergence
+#        entre les champs de `Fallacy`/`Virtue`/`Scenario` et `Dnn2sxc/Entity.cs`,
+#        un identifiant de type de fiche different de celui du site, et un champ de
+#        texte long reduit a une seule ligne de saisie.
 #        Le job exige le verdict VERT, un auto-test complet (ok = total), une
-#        batterie soldee (13 mutants joues, 13 tues, 0 non vus, 0 casses, 0 leves) et
-#        un plancher de 31 cas : un banc qui ne joue plus ses controles rougit.
+#        batterie soldee (18 mutants joues, 18 tues, 0 non vus, 0 casses, 0 leves) et
+#        un plancher de 36 cas : un banc qui ne joue plus ses controles rougit.
 #        Cable par P24-205 (po-2024, #2813). Mode isole (`-I`).
 #
 #
@@ -844,20 +846,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Typo portal contract (#2572, P24-111)
-        # 31 cas std-lib, hors ligne ; 29 mutants joues par --mutants (derniere etape),
+        # 32 cas std-lib, hors ligne ; 29 mutants joues par --mutants (derniere etape),
         # chacun nomme le cas qui le tue (TUEURS) et un temoin non mute doit etre vert avant.
         # Le depot reel est lu en lecture seule ; les 8 fichiers resx ne sont pas ecrits.
         # Le rejeu blob a blob lit l'archive embarquee des octets d'avant
-        # (tools/2572-p24-111-avant.tar.gz) et les blobs de HEAD : jamais l'arbre de
-        # travail, dont les fins de ligne dependent du poste (core.autocrlf).
+        # (tools/2572-p24-111-avant.tar.gz) et compare aux empreintes des blobs deposes :
+        # jamais l'arbre de travail, dont les fins de ligne dependent du poste.
         run: |
           python -I tools/test_2572-p24-111-typo-portal.py > suite.log 2>&1 && rc=0 || rc=$?
           cat suite.log
           test $rc -eq 0
 
       - name: Le rejeu blob a blob a ete JOUE (#2572, P24-111), pas saute
-        # Le cas de reproductibilite doit S'EXECUTER en CI. Un saut (archive absente, git
-        # muet, blob de HEAD illisible) laisse la suite verte. Cette ligne ne s'imprime
+        # Le cas de reproductibilite doit S'EXECUTER en CI. Un saut (archive absente)
+        # laisse la suite verte. Cette ligne ne s'imprime
         # que quand les 8 fichiers ont ete rejoues et compares aux blobs deposes.
         # Scalaire de bloc : la ligne epinglee porte « : «, qu'un `run:` nu lit comme un mapping.
         run: |
@@ -1422,6 +1424,18 @@ jobs:
         # Controles inverses joues (2026-12-13, Windows et Linux) : licence renommee, octet de licence change, octet de woff2 change, sha256 du manifest change, bloc epingle altere, bloc epingle retire, extCSS redemandant Vazirmatn - tous code 1, message nomme. Sur master : code 0.
         run: python -I tools/pin-arabic-fonts.py --check
 
+  p24-192-articles-registre:
+    name: "Garde des articles et du registre (#2471, P24-192)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Garde des articles et du registre (#2471, P24-192)"
+        # Banc std-lib, hors ligne, sans reseau : le contrat entre les neuf articles du depot et la colonne `fr` du registre, et l'epingle par cellule des 294 cellules traduites des 14 entites `News` de l'application 52.
+        # Le job joue l'auto-test (25 controles sur donnees synthetiques : 23 jusqu'au 01/01/2027, plus le branchement de `run()` qui passe le nombre d'articles attendu et deux adresses de liens echangees) PUIS la garde sur le depot : un vert de l'un ne prouve pas l'autre, les deux doivent etre joues.
+        run: "python -I -X utf8 tools/test_2471-p24-192-articles-registre.py --self-test && python -I -X utf8 tools/test_2471-p24-192-articles-registre.py"
+
 # --- slots 84-87 ---
   w278-liens-owl-bench:
     name: Served .owl links bench (#2634, W2-78, P24-130)
@@ -1517,15 +1531,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "Jeux du site : garde des noms (#2471, P24-188)"
         # Condition d'execution : std-lib seule, OFFLINE, aucun artefact, aucune base -- le registre EAV et les cartes de regles sont lus dans le checkout, en lecture seule.
-        # P24-188 (#2471, #135), 2026-12-28 : deux regles. 1) le Title de chacun des cinq jeux (app 60, Game Rule) est le titre de sa carte, dans les 8 langues (40 paires) ; 2) chaque article (News) cite chaque jeu sous le Title de sa langue, autant de fois que le fr (2 rangees concernees, 48 citations comptees). Rouge sur le registre d'avant le grain : 35 ecarts (28 dans l'article 9, 7 dans l'article 5).
-        # Auto-test : 29 controles sur des donnees synthetiques (nom fautif, nom repete, jeu cite hors du fr, cellule vide, Title fautif, site et article qui changent ensemble, regles neutralisees, formes admises -- entites, casse, balise dans le nom, NFD, marques arabes --, instrument sans verdict), le dernier sur le registre et les cartes du depot. 17 mutants SOURCE joues le 2026-12-28, 0 survivant (fiche docs/dnn-localization/2471-p24-188-noms-jeux-cartes-2026-12-28.md).
+        # P24-188 (#2471, #135), 2026-12-28 ; P24-213, 2027-01-01 : trois regles. 1) le Title de chacun des cinq jeux (app 60, Game Rule) est le titre de sa carte, dans les 8 langues (40 paires) ; 2) chaque article (News) cite chaque jeu sous le Title de sa langue, autant de fois que le fr (2 rangees concernees, 48 citations comptees) -- un nom delimite dont le texte EST le titre, un nom plus long qui le contient n'est pas une citation ; 3) le registre porte ses cinq jeux (epingle JEUX_ATTENDUS : une rangee Game Rule retiree rougit). Rouge sur le registre d'avant le grain : 35 ecarts (28 dans l'article 9, 7 dans l'article 5).
+        # Auto-test : 31 controles sur des donnees synthetiques (nom fautif, nom repete, jeu cite hors du fr, cellule vide, Title fautif, site et article qui changent ensemble, regles neutralisees, formes admises -- entites, casse, balise dans le nom, NFD, marques arabes --, les deux temoins de po-2023 sur #2766 : un jeu retire du registre, un nom rallonge `The school of impostors` --, instrument sans verdict), le dernier sur le registre et les cartes du depot. 17 mutants SOURCE joues le 2026-12-28, 0 survivant (fiche docs/dnn-localization/2471-p24-188-noms-jeux-cartes-2026-12-28.md) ; 3 mutants rejoues le 2027-01-01, tous tues (fiche docs/dnn-localization/2471-p24-213-mutants-temoins-guillemet-2027-01-01.md).
         # Le compte des controles est epingle ICI, hors de l'outil : un controle ajoute ou retire rougit ce pas, et la ligne s'update dans le meme commit. Le dernier appel est la garde elle-meme sur le depot : rc 1 = ecarts, rc 2 = instrument sans verdict, jamais lus comme un vert.
         run: |
           # `bash -e` arrete le pas des que l'outil sort en erreur : sans `&& rc=0 || rc=$?`, le journal ne s'imprimait jamais (#1460).
           python -I tools/test_2471-p24-188-noms-jeux.py --self-test > garde.log 2>&1 && rc=0 || rc=$?
           cat garde.log
           test $rc -eq 0
-          grep -q "self-test : 29 " garde.log
+          grep -q "self-test : 31 " garde.log
           [ "$(grep -c 'ECHEC:' garde.log)" = 0 ]
           python -I tools/test_2471-p24-188-noms-jeux.py
 
@@ -1668,6 +1682,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Contrat des jetons latins des mnemoniques (#654, P24-199)
         # Contrat (unittest) de tools/mnemonics_to_latin.py (#654), repince sur le corpus d apres la conversion option B (#2328) : le plan est vide et les 76 cellules cibles portent le jeton latin.
+        # P24-200 : l ecriture est exacte au bit -- un plan vide ne touche pas le corpus, et un plan non vide ne change que les octets de la cellule visee. Trois controles (P24-200) : 35 -> 38 cas.
+        # P24-200, apres la contre-revue : chaque garde est epinglee par son controle, rouge sous son mutant (la garde 1 a deux verifications, donc deux controles) ; les refus sont nommes (REFUSED, sortie 2) ; un CSV a cellules multilignes est rejoue. Huit controles de plus : 38 -> 46 cas. Fiche : docs/quality/654-p24-200-ecriture-exacte-au-bit-2027-01-01.md.
         # Les cellules de REMARQUE sont epinglees aussi (P24-199, tranche du 29/12) : les 16 cellules issues de remark_fr doivent porter leur jeton, les 2 anomalies de miroir sont des detecteurs de changement, aucune autre cellule du perimetre (les 19 pks de MNEMONIC_PKS, sur ces 4 langues) ne doit en porter un ; hors de ce perimetre rien n est lu (le pk 115, rangee de figure, est nomme dans la fiche, section 6).
         # Le verdict est lu par motif, jamais par la derniere ligne ; le nombre de cas est un plancher, pour qu'un banc vide de ses cas rougisse.
         # Source : tools/test_mnemonics_to_latin.py ; fiche docs/quality/654-p24-199-jetons-latlins-mnemoniques-2026-12-29.md.
@@ -1680,8 +1696,8 @@ jobs:
           grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log > /dev/null || { echo "VERDICT ABSENT"; exit 1; }
           sautes=$(grep -Eo 'skipped=[0-9]+' banc.log | head -n 1 | cut -d= -f2) || true
           sautes=${sautes:-0}
-          echo "joues $((cas - sautes)) (plancher 35) | sautes $sautes (plafond 0)"
-          test $((cas - sautes)) -ge 35
+          echo "joues $((cas - sautes)) (plancher 46) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 46
           test "$sautes" -le 0
 
   p24-202-lancements-enfants-utf8:
@@ -1865,6 +1881,18 @@ jobs:
           test "$sautes" -le 0
 
 # --- slots cc-cf ---
+  p24-207-releve-etages:
+    name: "Releve mensuel des etages du site (#2815 P24-207)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Releve mensuel des etages du site (#2815 P24-207)"
+        # 39 cas, std-lib seule, hors ligne : le banc rejoue les reponses enregistrees du depot (aucune reponse de GitHub n'est lue), aucun reseau, aucune ecriture, aucun artefact. L'outil, son inventaire et ses douze lignes sont lus du checkout.
+        # La campagne de mutants (--mutants) reste un geste a la main : 18 mutants, chacun nomme par le cas qui le tue ; elle confronte ensuite le tableau des tueurs de la fiche a sa mesure.
+        run: "python -I -X utf8 tools/test_2815-p24-207-releve-etages.py"
+
 # --- slots d0-d3 ---
 # --- slots d4-d7 ---
   p23-101-seo-sondes-selftest:
@@ -2107,6 +2135,18 @@ jobs:
           test "${BASH_REMATCH[1]}" -ge 18
           test "${BASH_REMATCH[3]}" -ge 42
 
+  p24-208-galerie-portage:
+    name: "Portage de la galerie 2sxc (#2815 P24-208)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Portage de la galerie 2sxc (#2815 P24-208)"
+        # 16 cas, std-lib seule, hors ligne : le banc joue un petit depot de synthese versionne dans un depot git jetable, l outil y lit les blobs comme en CI ; aucune reponse de GitHub n est lue, aucun reseau, aucune ecriture dans le depot.
+        # La campagne de mutants (--mutants) reste un geste a la main : 12 mutants, chacun nomme par le cas qui le tue.
+        run: "python -I -X utf8 tools/test_2815-p24-208-galerie-portage.py"
+
 # --- slots f4-f7 ---
 # --- slots f8-fb ---
   consent-banner-contract:
@@ -2118,7 +2158,33 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "Consent banner contract (#2829, A01-24)"
         # Hors ligne, std-lib seul : le modele de SiteAnalytics.config garde chaque balise de mesure derriere l'accord, dans les 8 langues, et chaque garde a son mutant. Les essais dans un vrai navigateur sont sautes ici (Playwright absent) ; ils se jouent avant et apres la pose.
-        run: "python -I tools/test_2829-accord-audience.py"
+        # 9 cas : 7 joues ici, 2 sautes (les deux essais navigateur, qui exigent Playwright). Un troisieme saut rougit le job.
+        # Le bilan est lu : un banc vide de ses cas ou de ses mutants rougit. Ce sont des planchers : en ajouter ne demande rien ici.
+        # Recette P24-178 (#458) : `set -euo pipefail`, `python -I -X utf8`, verdict lu par
+        # `grep -E '^OK( \(skipped=[0-9]+\))?$'` -- pas par `tail -n 1`, qui lirait une autre
+        # ligne si le banc ecrit apres son verdict. Le bloc est rejoue par
+        # tools/test_458-p24-178-verdicts.py : un banc qui echoue, un banc vide, un banc retire,
+        # un banc qui ecrit `OK` puis sort en 1, un banc qui ecrit `FAILED` puis sort en 0 et un
+        # banc tout en sautes doivent le rougir ; le temoin (banc plein, vert) passe avant.
+        # Le plancher est le nombre de cas joues par CE banc sur CETTE tete : 21 depuis la
+        # fusion de #2836 (P24-210, les adresses inscrites au corps des rappels), mesure
+        # `Ran 23 tests` + `OK (skipped=2)` : 21 joues, 2 sautes navigateur.
+        shell: bash
+        run: |
+          # P24-178-BLOCK accord-audience
+          set -euo pipefail
+          BANC=tools/test_2829-accord-audience.py
+          python -I -X utf8 "$BANC" > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          grep -E '^Ran [0-9]+ tests?' banc.log >/dev/null || { echo "BILAN ABSENT"; exit 1; }
+          cas=$(grep -m1 -oE '^Ran [0-9]+ tests?' banc.log | grep -m1 -oE '[0-9]+')
+          grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log >/dev/null || { echo "VERDICT ILLISIBLE"; exit 1; }
+          sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
+          sautes=${sautes:-0}
+          echo "joues $((cas - sautes)) (plancher 21) | sautes $sautes (plafond 2)"
+          test $((cas - sautes)) -ge 21
+          test "$sautes" -le 2
 
 # --- slots fc-ff ---
 # === ci-suites:end ===
@@ -2704,28 +2770,28 @@ jobs:
         run: python -I tools/2457-p23-69-app60-schema.py --self-test
 
   p23-70-fallacy-detail-contract:
-    name: Fallacy detail page contract (#2457, P23-70)
+    name: "Fallacy detail page contract (#2457, #2812)"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up .NET SDK 9 (the bank compiles the view's block with it)
+      - name: Set up .NET SDK 9 (the bank compiles the page model with it)
         # The test writes a global.json pinning major.minor 9.0 with latestFeature.
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '9.0.x'
 
-      - name: Run the fallacy detail contract (#2457, P23-70)
-        # 8 regles, 9 mutants de texte, 7 mutants d'execution, 28 scenarios / 172 attendus,
-        # OFFLINE : aucune page demandee, aucun reseau. Le bloc @functions de la vue est
-        # compile par `dotnet` et execute sur des entites fictives ; le balisage n'est pas
-        # execute (la compilation par le moteur du site est
-        # docs/dnn/136-compilation-vue-hors-ligne.ps1, hors CI). Un mutant qui survit sort en 1.
+      - name: Run the fallacy detail contract (#2812, A01-26)
+        # 9 regles, 23 mutants de texte, 15 mutants d'execution, 39 scenarios / 171 attendus
+        # et les 1 631 fiches du corpus, OFFLINE : aucune page demandee, aucun reseau.
+        # AppCode/Encyclopedia/*.cs est compile par `dotnet` et execute ; la vue Razor est lue,
+        # pas executee (docs/dnn/2812-a01-26-page-sophisme-2026-12-31.md dit ce qui a ete
+        # mesure sur le site). Un mutant qui survit sort en 1.
         run: python -I tools/test_2457-p23-70-fallacy-detail.py
 
-      - name: Inverse control (#2457, P23-70) - blinded rule, broken input, played counts
+      - name: Inverse control (#2812, A01-26) - blinded rule, broken input, played counts
         # Chaque regle aveuglee laisse survivre son mutant ; moteur absent, bloc retire et
         # vue cassee sortent en 1 ; les comptes joues sont compares a des constantes. Le
         # compte final est epingle HORS de l'outil, ici : un controle ajoute ou retire
@@ -2736,5 +2802,5 @@ jobs:
           python -I tools/test_2457-p23-70-fallacy-detail.py --self-test > selftest.log 2>&1 && rc=0 || rc=$?
           if [ $rc -eq 0 ]; then tail -3 selftest.log; else cat selftest.log; fi
           test $rc -eq 0
-          grep -q "self-test : 15 controles joues, 0 echecs" selftest.log
+          grep -q "self-test : 16 controles joues, 0 echecs" selftest.log
 

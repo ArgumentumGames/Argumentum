@@ -14,7 +14,7 @@ Ce que ce banc regarde
       SCRIPTS_HORS_TEST.
    Un banc retire d'un workflow, un banc ajoute au depot sans etre branche, une exemption vide
    ou perimee : chacun rougit, et est nomme.
-2. LA RECETTE : les trois blocs designates (marques `# P24-178-BLOCK <id>`) doivent declarer
+2. LA RECETTE : les quatre blocs designes (marques `# P24-178-BLOCK <id>`) doivent declarer
    `set -euo pipefail`, lancer le banc par `python -I -X utf8`, lire le verdict par
    `grep -E '^OK( \\(skipped=[0-9]+\\))?$'`, plafonner les sauts et plancher les cas joues
    (`cas - sautes`). Le plafond est BORNE : sa valeur ne peut pas depasser PLAFOND_MAX
@@ -52,10 +52,11 @@ from pathlib import Path
 
 WORKFLOWS_RELPATH = ".github/workflows"
 
-# Les trois blocs dont la recette est imposee (grain P24-178, #458). Chacun porte un
+# Les quatre blocs dont la recette est imposee (grain P24-178, #458 ; le quatrieme,
+# `accord-audience`, est ajoute par P24-211, #2829). Chacun porte un
 # marqueur `# P24-178-BLOCK <id>` DANS son script : le marqueur est donc relu par le
 # workflow lui-meme, qui ne le voit pas.
-BLOCS_ATTENDUS = ("mailchimp", "package-names", "insert-97")
+BLOCS_ATTENDUS = ("mailchimp", "package-names", "insert-97", "accord-audience")
 
 MARQUEUR = "# P24-178-BLOCK "
 
@@ -68,7 +69,9 @@ RE_BANC = re.compile(r"(?<![\w./-])(tools/[\w][\w./-]*\.py)")
 
 # Le plafond de sauts est BORNE (P24-198, #1460). Mesure du 2026-12-29 : les trois blocs
 # du depot plafonnent a 0, 0 et 2 -- le seul qui tolere des sauts est le banc mailchimp,
-# dont les deux cas de compilation 2sxc ne sont pas joues sans le binaire. Un bloc qui
+# dont les deux cas de compilation 2sxc ne sont pas joues sans le binaire. Le quatrieme
+# bloc (P24-211, `accord-audience`) plafonne a 2 lui aussi : ses deux cas navigateur ne
+# sont joues que si Playwright est present. Un bloc qui
 # tolere plus de deux sauts ne controle plus ses cas, et la garde ne le voyait pas : elle
 # eprouvait la PRESENCE du plafond, pas sa VALEUR (point P3 de web2 sur #2769, 29/12 :
 # les mutations `plafond 0 -> 99` et `plafond 2 -> 99` laissaient la garde verte).
@@ -668,7 +671,7 @@ def main(argv=None):
             rouge("inventaire / %s : NON VU (attendu : %s) -- %s"
                   % (libelle, attendu, detail or "le controle n'a rien rappele"))
 
-    # 2. la recette des trois blocs et leurs essais
+    # 2. la recette des quatre blocs et leurs essais
     blocs, doubles = blocs_marques(workflows)
     for ident in doubles:
         rouge("bloc %s : marqueur porte par deux blocs ou plus" % ident)
