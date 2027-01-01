@@ -24,10 +24,10 @@ sont dans le §4 ; les constats hors verdict sont dans le §6.4.
 - il ne rejoue **pas** les passes en navigateur ni la régénération : il ne parle que de la couche de
   liens, qui est monolingue.
 
-La tranche `6.3.1.1` est la première des **quatre** en que la sous-famille `6.3` (131 liens) est
-découpée, pour tenir la taille d’un dossier lisible : `6.3.1.1` (40 liens), `6.3.1.2` (41),
-`6.3.2` (26), `6.3.3` (24). Les trois autres tranches ne sont pas lues ici ; les projections de la
-famille qui les concernent sont signalées comme telles (§7).
+La tranche `6.3.1.1` est la première des **quatre** en lesquelles la sous-famille `6.3` (131 liens)
+est découpée, pour tenir la taille d’un dossier lisible : `6.3.1.1` (40 liens), `6.3.1.2` (41),
+`6.3.2` (26), `6.3.3` (24). Les trois autres tranches sont déposées : `6.3.1.2` (#2859), `6.3.2`
+(#2860) et `6.3.3` (#2861) ; elles ne sont pas lues ici, et l’effet des six tables réunies est mesuré au §7.
 
 ---
 
@@ -282,7 +282,8 @@ Par famille d’origine
 **6 : 126/210** ; 7 : 20/46.
 
 La mesure de couche dit le **poids**, pas le verdict : la famille « Tricherie » (126 liens entre frères
-sur 210) se lit sous-famille par sous-famille ; il reste trois morceaux de `6.3` après celui-ci.
+sur 210) se lit sous-famille par sous-famille ; les trois autres morceaux de `6.3` sont déposés
+(`6.3.1.2`, #2859 ; `6.3.2`, #2860 ; `6.3.3`, #2861).
 
 ### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
 
@@ -390,7 +391,8 @@ dossiers de tranche (les PR #2856 à #2861) : **46 garder, 147 retirer, 16 chang
 1 inverser le sens**. La famille passe de **210 à 62 liens sortants**, et la couche de **568 à
 421** : `Leverages` 314 → 209, `Allows` 60 → 29, `IsRelatedTo` 87 → 79, `Opposes` 25 → 23,
 `Inverts` 41 → 42, `PredatesOn` 31 → 29, `Denounces` 9 → 9, `Mirrors` 1 → 1. Les 40 liens de
-cette tranche en font partie : sans elle, la famille passerait à 170.
+cette tranche en font partie ; la projection de cette tranche seule (210 → 170) est
+écrite ci-dessus.
 
 *Mesure.* L’instrument de plan (#2862, `tools/2438-p24-215-plan-liens.py`) rejoue ces six tables
 sur la couche et produit ces chiffres ; la tranche seule se lit par
