@@ -2097,8 +2097,9 @@ jobs:
         # tools/test_458-p24-178-verdicts.py : un banc qui echoue, un banc vide, un banc retire,
         # un banc qui ecrit `OK` puis sort en 1, un banc qui ecrit `FAILED` puis sort en 0 et un
         # banc tout en sautes doivent le rougir ; le temoin (banc plein, vert) passe avant.
-        # Le plancher est le nombre de cas joues par CE banc sur CETTE tete (7) : le banc de
-        # #2836 (P24-210) en joue 21, son plancher est donc a porter a 21 quand cette PR sera fusionnee.
+        # Le plancher est le nombre de cas joues par CE banc sur CETTE tete : 21 depuis la
+        # fusion de #2836 (P24-210, les adresses inscrites au corps des rappels), mesure
+        # `Ran 23 tests` + `OK (skipped=2)` : 21 joues, 2 sautes navigateur.
         shell: bash
         run: |
           # P24-178-BLOCK accord-audience
@@ -2112,8 +2113,8 @@ jobs:
           grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log >/dev/null || { echo "VERDICT ILLISIBLE"; exit 1; }
           sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
           sautes=${sautes:-0}
-          echo "joues $((cas - sautes)) (plancher 7) | sautes $sautes (plafond 2)"
-          test $((cas - sautes)) -ge 7
+          echo "joues $((cas - sautes)) (plancher 21) | sautes $sautes (plafond 2)"
+          test $((cas - sautes)) -ge 21
           test "$sautes" -le 2
 
 # --- slots fc-ff ---
