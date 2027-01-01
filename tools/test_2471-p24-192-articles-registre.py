@@ -32,7 +32,7 @@ Sorties :
   2  instrument sans verdict (saisie absente, fichier illisible)
 
 Options :
-  --self-test          auto-test sur données synthétiques (23 contrôles)
+  --self-test          auto-test sur données synthétiques (25 contrôles)
   --registry <fichier> registre à lire (défaut : `docs/dnn-localization/eav-content.csv`)
   --articles <dossier> dossier des articles (défaut : `docs/publication/articles`)
   --repertoire <dossier>  racine du dépôt (défaut : la racine de ce fichier)
@@ -726,7 +726,7 @@ def _fixture(root, md_body, title, teaser, content_fr):
 
 
 def self_test():
-    """23 contrôles sur données synthétiques ; chaque règle doit rougir sur son mutant."""
+    """25 contrôles sur données synthétiques ; chaque règle doit rougir sur son mutant."""
     checks, failures = 0, []
 
     def ok(cond, label):
@@ -800,6 +800,24 @@ def self_test():
         p = rule1_problems(articles, bad)
         ok(len(p) == 1 and "adresses des liens" in p[0],
            "règle 1 : une adresse de lien différente doit rougir")
+
+        # 5d. règle 1 : deux liens dont les adresses sont échangées — même texte, mêmes
+        # adresses, seul l'ordre les distingue (une comparaison triée ne les verrait plus)
+        deux_body = ("Un paragraphe de corps, avec un lien [un lien](https://exemple.org/x) "
+                     "et un autre [un autre](https://exemple.org/y).")
+        deux_content = ('<p><em>La légende.</em></p>\n<p>Un paragraphe de corps, avec un lien '
+                        '<a href="https://exemple.org/y">un lien</a> et un autre '
+                        '<a href="https://exemple.org/x">un autre</a>.</p>')
+        deux_articles, deux_registry = _fixture(root / "deux", deux_body, title, teaser, deux_content)
+        p = rule1_problems(deux_articles, cells_of(read_registry(deux_registry)[1]))
+        ok(len(p) == 1 and "adresses des liens" in p[0],
+           "règle 1 : deux adresses de liens échangées doivent rougir")
+
+        # 5e. règle 1 : le branchement de `run()` — c'est lui qui passe le nombre d'articles
+        # attendu à la règle ; éprouver `rule1_problems` seule ne prouve pas le câblage
+        p, _ = run(registry, articles)
+        ok(any("le dépôt porte 1 article(s) ; %d attendu(s)" % ARTICLES_ATTENDUS in x for x in p),
+           "règle 1 : `run()` sur un dépôt d'un seul article doit rougir du compte attendu")
 
         # 6. règle 2 : une cellule traduite qui bouge
         key = "GUID1|Content"
