@@ -6,8 +6,9 @@
 Ce dossier est le **huitième pilote** de #2438, et le **deuxième morceau** de la lecture de la famille « Tricherie » (racine `6`). L’ordre du pool
 ([#458](https://github.com/ArgumentumGames/Argumentum/issues/458), point 9 de l’ordre po-2024) demande cette famille
 « coupée par sous-famille, une PR par morceau, en document seul » : la famille porte **210 liens sortants**, répartis sur
-trois sous-familles, et chaque sous-famille fera un dossier. Celui-ci lit la sous-famille **`6.2`** — **34 liens**. Le
-premier morceau (`6.1`, 45 liens) est dans son propre dossier ; le troisième (`6.3`, 131 liens) reste à lire.
+trois sous-familles, et chaque morceau a son dossier. Celui-ci lit la sous-famille **`6.2`** — **34 liens**. Le
+premier morceau (`6.1`, 45 liens) est dans son propre dossier (#2856) ; `6.3` est lue en quatre tranches — `6.3.1.1`
+(#2858), `6.3.1.2` (#2859), `6.3.2` (#2860), `6.3.3` (#2861). L’effet des six tables réunies est mesuré au §7.
 
 Il applique la grille **sans la réécrire** : le sens des huit verbes est celui du premier pilote
 ([`2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md`](2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md), §3),
@@ -50,7 +51,8 @@ Les 9 liens **internes** à la sous-famille (source et cible toutes deux en `6.2
 - il ne redéfinit **pas** les huit verbes (§3 est un renvoi) ;
 - il ne tranche pas les **doublons de nœuds** qu’il constate : fusionner deux positions est un changement de taxonomie,
   qui appartient à l’owner (§6.4) ;
-- il ne juge pas le **lien entrant** d’une autre famille, ni l’autre morceau de la famille « Tricherie ».
+- il ne juge pas le **lien entrant** d’une autre famille, ni les cinq autres tranches de la famille « Tricherie »
+  (#2856, #2858 à #2861).
 
 ---
 
@@ -62,7 +64,11 @@ le **`path`** taxonomique (par exemple `6.2.2.1`), jamais le `PK` ; les 34 cible
 
 Le fichier lu est le blob `5c01accf9bb50527b393b9f3f33df8ee225a9d1d`, d’empreinte SHA-256
 `2a4ebc6da3ccafb23130302aa47611218c39f9cf6533d8280ed316e1a788f230` : 4 192 289 octets, 1 408 nœuds, 175 cartes, 568 liens.
-C’est le blob qu’ont lu les sept pilotes précédents ; la couche n’a pas bougé depuis. **Mesuré.**
+C’est le blob qu’ont lu les pilotes « insuffisance » (26/12) et « influence » (29/12), et le dossier de `6.1` ;
+les pilotes « erreur de raisonnement » (19/12), « erreur mathématique » et « obstruction » (26/12) ont lu un blob
+antérieur, dont la couche de liens transverses est identique à celle-ci. **Mesuré** : les colonnes `crossLink_*` des
+six blobs que le CSV a connus depuis l’application du premier pilote (#2546, le 14/12/2026) sont identiques, lien pour
+lien.
 
 | verbe (colonne) | libellé servi sur la carte | liens de `6.2` | liens de la famille « Tricherie » |
 |---|---|---:|---:|
@@ -319,12 +325,16 @@ fusion de l’owner (§6.4 A). **Relevé, non tranché.**
 | `IsRelatedTo` | 87 | 0 | 0 % |
 | **total** | **568** | **314** | **55,3 %** |
 
-**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que le §6.3 des sept
-pilotes précédents : la couche est identique depuis `0a24a16b`. Par famille d’origine (liens entre frères / liens
+**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que
+le §6.3 des six dossiers qui portent **cette** table : les cinq pilotes fusionnés après le premier
+(erreur de raisonnement 19/12, erreur mathématique 26/12, insuffisance 26/12, obstruction 26/12,
+influence 29/12) et la tranche `6.1`. Le §6.3 du **premier** pilote (abus de langage, 05/12) est un
+autre tableau — celui des verbes symétriques — et n’est pas comparé ici. La couche est identique
+depuis `0a24a16b`. Par famille d’origine (liens entre frères / liens
 sortants) : 1 : 28/64 ; 2 : 78/134 ; 3 : 29/55 ; 4 : 16/29 ; 5 : 17/30 ; **6 : 126/210** ; 7 : 20/46.
 
-La mesure de couche dit le **poids**, pas le verdict : la famille « Tricherie » (126 liens entre frères sur 210) se lit
-sous-famille par sous-famille ; il reste le troisième morceau (`6.3`, 131 liens).
+La mesure de couche dit le **poids**, pas le verdict : la famille « Tricherie » (126 liens entre frères sur 210) a été lue
+sous-famille par sous-famille, en six tranches ; ce que ses tables conservent est mesuré au §7.
 
 ### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
 
@@ -389,10 +399,18 @@ prévue par l’ordre : **23 liens disparaissent** et **un lien change de colonn
 `crossLink_IsRelatedTo`) ; **22 lignes** du CSV sont touchées (source d’au moins un verdict non `garder` — moins que
 les 24 verdicts non `garder`, plusieurs sources portant deux liens modifiés ; 28 sources distinctes portent un lien
 dans la sous-famille). La sous-famille `6.2` passe de **34 à 11 liens sortants** : 5 `exploite`, 1 `est apparenté à`,
-3 `permet`, 1 `dénonce`, 1 `s’oppose à`. La famille « Tricherie » passe de 210 à 187 liens sortants — c’est l’effet de ce
-seul dossier, le troisième morceau (`6.3`, 131 liens) reste à lire ; la couche passe de **568 à 545** liens :
+3 `permet`, 1 `dénonce`, 1 `s’oppose à`. **Cette sous-famille seule appliquée**, la famille « Tricherie » passerait de
+210 à 187 liens sortants, et la couche de **568 à 545** liens :
 `PredatesOn` 31 → 31, `Denounces` 9 → 9, `Leverages` 314 → 298, `Allows` 60 → 59, `Opposes` 25 → 25, `Inverts` 41 → 41,
 `Mirrors` 1 → 1, `IsRelatedTo` 87 → 81.
+
+La famille « Tricherie » passe de **210 à 62 liens sortants** si les six tranches sont lues ensemble — **mesuré**, au
+01/01/2027, après les contre-revues de web2 : l’instrument de plan (#2862, `tools/2438-p24-215-plan-liens.py`) rejoue
+sur la couche de `d9647bfc` les six tables du §5 des six dossiers de tranche (les PR #2856 à #2861) et compte **46 garder,
+147 retirer, 16 changer de verbe, 1 inverser le sens** — 164 opérations sur 168 cellules. La couche passe de **568 à 421**
+liens : `Leverages` 314 → 209, `Allows` 60 → 29, `IsRelatedTo` 87 → 79, `Opposes` 25 → 23, `Inverts` 41 → 42,
+`PredatesOn` 31 → 29, `Denounces` 9 → 9, `Mirrors` 1 → 1. De ces 62 liens, 26 vont à un nœud de la famille (25 entre
+frères, 1 à un cousin). Si cette tranche seule est lue, la famille passe à 187 (**dérivé** : 210 − 23).
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales et de l’OWL, et
 la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingRedundancyTests`,
@@ -412,10 +430,10 @@ la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingR
   ces deux points ramène le compte à 12 garder, 0 changement de verbe, 22 retraits ;
 - il ne tranche pas les **confluences** qu’il nomme (§6.2, §6.4 A à C) : fusionner ou distinguer des positions est
   une décision de taxonomie ;
-- il ne dit rien du troisième morceau de la famille (`6.3`, 131 liens), ni de la famille « Tricherie » elle-même tant
-  qu’il n’est pas lu ;
-- il ne vérifie pas que les verdicts restent valables après l’application des sept pilotes précédents : la couche
-  appliquée au CSV n’est pas encore dans `master` ;
+- il ne juge rien, sur le fond, des cinq autres tranches de la famille (#2856, #2858 à #2861) : leurs comptes entrent
+  dans la mesure de famille du §7, qui les suppose appliquées telles que déposées ;
+- il ne vérifie pas que ses verdicts restent valables après l’application des pilotes fusionnés qui ne le sont pas
+  encore (celui de « Abus de langage » l’est depuis #2546) : leurs verdicts ne sont pas encore dans `master` ;
 - ses comptes de couche viennent de l’instrument de grammaire et de l’instrument de table, tous deux versionnés et
   rejouables (§2).
 
