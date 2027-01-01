@@ -253,7 +253,7 @@ contesterait ce point ramène le lien à `garder`, et le compte à 11 garder, 0 
 |---|---:|---:|---|
 | garder | 10 | 29,4 % | 07, 08, 09, 10, 11, 12, 15, 16, 32, 34 |
 | retirer | 23 | 67,6 % | 01, 02, 03, 04, 06, 13, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33 |
-| changer le verbe | 1 | 2,9 % | 05 |
+| changer le verbe | 1 | 2,9 % | 05 (→ `est apparenté à`) |
 | **total** | **34** | **100 %** | les trois parts arrondies font 99,9 % |
 
 **Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 21 (5 garder, 1 changer le verbe, 15 retirer) ;
