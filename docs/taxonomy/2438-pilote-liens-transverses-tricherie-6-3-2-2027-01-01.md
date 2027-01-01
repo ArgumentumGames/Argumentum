@@ -24,11 +24,11 @@ sont dans le §4 ; les constats hors verdict sont dans le §6.4.
 - il ne rejoue **pas** les passes en navigateur ni la régénération : il ne parle que de la couche de
   liens, qui est monolingue.
 
-La tranche `6.3.2` est la troisième des **quatre** en que la sous-famille `6.3` (131 liens) est
-découpée, pour tenir la taille d’un dossier lisible : `6.3.1.1` (40 liens, dossier voisin),
-`6.3.1.2` (41 liens, dossier voisin), `6.3.2` (26, ici), `6.3.3` (24). Les tranches `6.3.1.1`,
-`6.3.1.2` et `6.3.3` ne sont pas lues ici ; les projections de la famille qui les concernent sont
-signalées comme telles (§7).
+La tranche `6.3.2` est la troisième des **quatre tranches** en que la sous-famille `6.3` (131 liens)
+est découpée, pour tenir la taille d’un dossier lisible : `6.3.1.1` (40 liens, #2858), `6.3.1.2`
+(41 liens, #2859), `6.3.2` (26, ici), `6.3.3` (24, #2861). Les tranches `6.3.1.1`, `6.3.1.2` et
+`6.3.3` ne sont pas lues ici ; les projections de la famille qui les concernent sont signalées comme
+telles (§7).
 
 ---
 
@@ -92,6 +92,14 @@ La mesure de similitude des définitions (quasi-doublons et copies) est le même
 python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
     --family Tricherie --prefix 6.3.2 --quasi-doublons
 ```
+
+Le même instrument, en mode `--copies`, liste les nœuds du périmètre dont la définition est
+**identique** à celle d’un autre nœud, dans le périmètre ou hors de lui. Sur cette tranche
+(`--family Tricherie --prefix 6.3.2 --copies`) : **0 nœud copié, 0 paire** — **mesuré**. Ce zéro
+est cohérent avec le §6.4 A : la seule paire de même titre parmi les 26 liens de la tranche
+(`--quasi-doublons`, n° 12 : `Sophisme de régression`, `6.3.2.1.3.2` et `3.2.1.3`) a deux
+définitions distinctes (ratio `difflib` 0,330). Le même mode, joué sur la tranche `6.3.1.2`, rend
+4 paires (#2859) : il voit ce qu’il ne trouve pas ici.
 
 ---
 
@@ -181,10 +189,10 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
    les liens 24 et 25 ne partagent pas. L’épreuve est écrite au §6.1 ; la question qu’elle porte est
    une **décision de grille, pas de tranche** — la contre-lecture le dit, et n’a pas d’autorité
    pour la trancher : **la clause « la cible est l’instrument » exige-t-elle que la source nomme cet
-   instrument ?** Forme forte (les neuf liens `exploite` des pilotes fusionnés nomment tous le
-   mécanisme : 24 et 25 tombent) ou forme faible (24 et 25 tiennent). Les deux formes et leurs
-   conséquences chiffrées sont au §6.1 ; **la tranche applique la forme faible, en attendant
-   l’arbitrage de la coordination**.
+   instrument ?** Forme forte (dans les 25 liens `exploite` des deux pilotes fusionnés qui
+   appliquent l’épreuve du 27/12, la définition de la source nomme le mécanisme : 24 et 25 tombent)
+   ou forme faible (24 et 25 tiennent). Les deux formes et leurs conséquences chiffrées sont au §6.1 ;
+   **la tranche applique la forme faible, en attendant l’arbitrage de la coordination**.
 
 ---
 
@@ -241,7 +249,7 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
 
 La part de liens **gardés** (19,2 %) se compare aux tranches déjà déposées de la famille, sur la
 même métrique : 6.1 à 31,1 % (14 garder sur 45), 6.2 à 29,4 % (10 sur 34), 6.3.1.1 à 0 % (0 sur
-40), 6.3.1.2 à 22,0 % (9 sur 41), 6.3.3 à 50,0 % (12 sur 24). Les liens **conservés**, tous verdicts
+40), 6.3.1.2 à 22,0 % (9 sur 41), 6.3.3 à 33,3 % (8 sur 24). Les liens **conservés**, tous verdicts
 confondus, sont 9 sur 26 dans cette tranche, soit 34,6 %. La tranche porte **deux** liens `inverse`
 (05 gardé, 06 issu d’un changement de verbe) ; la tranche précédente en portait quatre (35, 36, 38,
 39), tous gardés. Elle porte aussi deux liens `exploite` dont le moyen est social.
@@ -258,11 +266,21 @@ clauses suivantes sont réunies :
 La clause 1 pose la seule question ouverte de cette tranche : **exige-t-elle que la source nomme
 l’instrument ?** —
 
-- **forme forte** : oui. C’est la pratique des **neuf** liens `exploite` des pilotes déjà fusionnés
-  (27, 43, 57, 58, 54, 63, 69, 70, 97) : dans les neuf, la définition de la source nomme le
-  mécanisme, et le moyen est ce que la cible nomme. Sous cette forme, les liens 24 et 25 tombent
-  (leur source ne nomme aucun instrument) : la tranche passe de 8 à 6 liens sortants conservés, la
-  famille de 210 à 62 liens sortants, la couche de 568 à 421 liens ;
+- **forme forte** : oui. C’est la pratique des deux pilotes déjà fusionnés qui appliquent l’épreuve
+  du 27/12 (§4.5 du cinquième pilote, Insuffisance ; puis Influence). **Mesuré** sur leurs tables
+  du §5 : 25 liens y finissent en `exploite` — Insuffisance garde les n° 27, 43, 57 et 58 ; Influence
+  garde seize `exploite` (07, 09, 14, 19, 20, 23, 28, 29, 34, 42, 46, 61, 113, 115, 117, 125) et en
+  fait changer cinq vers `exploite` (54, 63, 69, 70, 97). **Lu par la lane, à contre-lire** : dans
+  les 25, la définition de la source nomme le mécanisme, et le moyen est ce que la cible nomme —
+  deux fois par son plus proche voisin (Influence 61 : « évasive » pour « si vagues » ; Influence
+  125 : « le rythme » pour « le temps de parole et les pauses »). Les quatre pilotes antérieurs au
+  27/12 (Abus de langage, Erreur de raisonnement, Erreur mathématique, Obstruction) font finir 24
+  autres liens en `exploite` (**mesuré**) sans cette épreuve — la décision du 27/12 ne les rouvre
+  pas —, et au moins un ne nomme pas l’instrument (**lu** : Abus de langage, n° 12,
+  `Sophisme de la solution parfaite` → `Faux dilemme`). Sous la forme forte, les liens 24 et 25
+  tombent (leur source ne nomme aucun instrument) : la tranche passe de 8 à 6 liens sortants
+  conservés, la famille de 210 à 60 liens sortants, la couche de 568 à 419 liens (**dérivé** : les
+  deux liens en moins sur les 62 et 421 du §7) ;
 - **forme faible** : non. Il suffit que la cible en soit un et que la fin soit distincte. Sous cette
   forme, les liens 24 et 25 tiennent, et la raison du lien 16 est redérivée sur la seule clause 1
   (« l’instrument de la source est nommé par la source elle-même, et ce n’est pas la cible »).
@@ -311,13 +329,17 @@ le même que sur `d9647bfc`). Par famille d’origine (liens entre frères / lie
 7 (Obstruction) : 20/46.
 
 Sur la couche, les deux notions ne coïncident pas : **315** liens sont internes à une famille, dont
-**314** entre frères (l’écart tient à `Opposes` : 23 internes, 22 entre frères) — **rapporté**,
-mesuré par la contre-lecture du 01/01 sur la couche, non rejoué ici. Dans cette tranche, les deux
-notions coïncident : les 20 liens internes sont tous entre frères (**rapporté**, même source). Un
-lecteur qui reporte « internes » et « entre frères » sur la couche doit les distinguer.
+**314** entre frères (l’écart tient à `Opposes` : 23 internes, 22 entre frères) — **mesuré**, comme
+le reste du tableau : `python -I tools/2438-p24-183-tricherie-liens.py --base d9647bfc --format
+json`, sans `--family`, rend `internes` 315 et `par_place` « frères » 314, « hors hiérarchie » 254
+(la contre-lecture du 01/01 l’avait rapporté). Le seul lien interne qui ne soit pas entre frères est
+`6.2.3.4.1` `Opposes` → `6.2.1.1.1`, un cousin à l’intérieur de la famille « Tricherie ». Dans cette
+tranche, les deux notions coïncident : les 20 liens internes sont tous entre frères (**mesuré**, §2).
+Un lecteur qui reporte « internes » et « entre frères » sur la couche doit les distinguer.
 
 La mesure de couche dit le **poids**, pas le verdict : la famille « Tricherie » (126 liens entre
-frères sur 210) se lit sous-famille par sous-famille ; il reste un morceau de `6.3` après celui-ci.
+frères sur 210) se lit sous-famille par sous-famille ; le morceau qui suivait celui-ci, `6.3.3`, est
+déposé (#2861).
 
 ### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
 
@@ -347,8 +369,9 @@ Le verbe d’axe qui passe est `inverse`, dans les deux cas. **État d’après*
 verbe de 06, `6.3.2.1.1.2` porte **deux** liens `inverse` (vers `Chance morale` et vers
 `Dispositionalisme`) — **le seul nœud de la couche dans ce cas** : les 41 liens `Inverts` de la couche
 sont sur **41 sources distinctes** (aucune n’en porte deux) ; le passage de 06 à `inverse` y porte le
-compteur à 42 liens sur 41 sources (**rapporté**, mesuré par la contre-lecture du 01/01 sur la
-couche). Les deux liens sont sur **deux axes différents** — « à qui le fait imputé est-il attribué »
+compteur à 42 liens sur 41 sources (**mesuré**, plan de la famille appliqué, §7 : `6.3.2.1.1.2` est
+alors la seule source de la couche qui en porte deux). Les deux liens sont sur **deux axes différents**
+— « à qui le fait imputé est-il attribué »
 (05) et « la cause est-elle dans la personne ou hors de la personne » (06) — et ils sont quasi
 redondants : « attribuer à un agent extérieur » contre « expliquer par la personne » se tiennent sur
 un axe très proche de celui de 05. **Décision : les deux liens d’axe sont gardés**, sur deux axes
@@ -420,19 +443,26 @@ appliquant les six tables déposées :
 | 6.3.1.1 | 40 | 0 | 40 |
 | 6.3.1.2 | 41 | 12 | 29 |
 | 6.3.2 | 26 | 8 (+ 1 déplacé) | 17 |
-| 6.3.3 | 24 | 18 | 6 |
-| **total** | **210** | **64** | **145** |
+| 6.3.3 | 24 | 16 | 8 |
+| **total** | **210** | **62** | **147** |
 
 **Dérivé** des tables du §5 des six dossiers déposés (#2856, #2857, #2858, #2859, #2860, #2861) :
 chaque compte se relit avec l’instrument, `python -I tools/2438-p24-183-tricherie-liens.py --base
 d9647bfc --family Tricherie --sub 6.1 --check-doc <dossier>` pour 6.1 et 6.2, et `python -I
 tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc --family Tricherie --prefix 6.3.1.1
---check-doc <dossier>` pour les quatre tranches de `6.3`. Ce n’est **pas** une mesure sur un CSV
-appliqué : les six tables sont appliquées telles quelles. La famille « Tricherie » passe de **210 à
-64 liens sortants** (dont 26 entre frères), et la couche entière de **568 à 423** liens : `Leverages` 314 → 210, `Allows` 60 → 29, `IsRelatedTo` 87 → 79,
-`Inverts` 41 → 42, `Opposes` 25 → 23, `PredatesOn` 31 → 30, `Denounces` 9 → 9, `Mirrors` 1 → 1. Ces
-chiffres valent **sous l’hypothèse que les six tables sont appliquées telles quelles** ; la forme
-forte de l’épreuve du §6.1 les porte à 62 liens sortants et 421 liens de couche.
+--check-doc <dossier>` pour les quatre tranches de `6.3`.
+
+La famille « Tricherie » passe de **210 à 62 liens sortants** — **mesuré**, au 01/01/2027, après les
+contre-revues de web2 : l’instrument de plan (#2862, `tools/2438-p24-215-plan-liens.py`) rejoue sur
+la couche de `d9647bfc` les six tables du §5 des six dossiers de tranche et compte **46 garder,
+147 retirer, 16 changer de verbe, 1 inverser le sens** — 164 opérations sur 168 cellules. Les 62
+sont les 46 gardés et les 16 changements de verbe ; le lien inversé, 09, quitte les liens sortants
+de la famille. La couche passe de **568 à 421** liens : `Leverages` 314 → 209, `Allows` 60 → 29,
+`IsRelatedTo` 87 → 79, `Opposes` 25 → 23, `Inverts` 41 → 42, `PredatesOn` 31 → 29, `Denounces` 9 → 9,
+`Mirrors` 1 → 1. De ces 62 liens, 26 vont à un nœud de la famille (25 entre frères, 1 à un cousin).
+Ces chiffres valent **sous l’hypothèse que les six tables sont appliquées telles quelles** ; la
+forme forte de l’épreuve du §6.1 les porte à **60** liens sortants et **419** liens de couche
+(**dérivé** : les liens 24 et 25 en moins, tous deux des `exploite` gardés de cette tranche).
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales
 et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCountTests`,
