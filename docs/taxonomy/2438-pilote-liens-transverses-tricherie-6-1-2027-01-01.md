@@ -6,8 +6,9 @@
 Ce dossier est le **septième pilote** de #2438, et le **premier morceau** de la lecture de la famille « Tricherie » (racine `6`). L’ordre du pool
 ([#458](https://github.com/ArgumentumGames/Argumentum/issues/458), point 9 de l’ordre po-2024) demande cette famille
 « coupée par sous-famille, une PR par morceau, en document seul » : la famille porte **210 liens sortants**, répartis sur
-trois sous-familles, et chaque sous-famille fera un dossier. Celui-ci lit la sous-famille **`6.1`** — **45 liens**.
-Les deux autres morceaux (`6.2`, 34 liens ; `6.3`, 131 liens) restent à lire.
+trois sous-familles, et chaque morceau a son dossier. Celui-ci lit la sous-famille **`6.1`** — **45 liens**. Les cinq
+autres tranches sont déposées : `6.2` (#2857), `6.3.1.1` (#2858), `6.3.1.2` (#2859), `6.3.2` (#2860) et `6.3.3`
+(#2861) ; l’effet des six tables réunies est mesuré au §7.
 
 Il applique la grille **sans la réécrire** : le sens des huit verbes est celui du premier pilote
 ([`2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md`](2438-pilote-liens-transverses-abus-de-langage-2026-12-05.md), §3),
@@ -22,8 +23,13 @@ toutes les familles relues.
 
 La sous-famille lue est **`6.1`** : 85 nœuds, 8 cartes, **45 liens sortants**. Les **6 liens entrants** qui arrivent d’une
 autre famille (depuis `Propagande grise`, `Propagande noire`, `Effet gaslighting`, `Interrogatoire clandestin`,
-`Prêcher le faux pour savoir le vrai`, `Référence à une autorité douteuse`) restent hors périmètre : ils seront relus
-avec la famille qui les porte. Les 27 liens **internes** à la sous-famille (source et cible toutes deux en `6.1`) sont
+`Prêcher le faux pour savoir le vrai`, `Référence à une autorité douteuse`) restent hors périmètre. Ils ont tous les six
+un verdict dans le pilote fusionné de la famille de leur source — **mesuré** sur les six tables : trois `garder`
+(`Propagande grise`, `Propagande noire`, `Interrogatoire clandestin`), un `retirer` (`Effet gaslighting`), deux
+`changer` (`Prêcher le faux pour savoir le vrai`, vers `exploite` ; `Référence à une autorité douteuse`, vers `est
+apparenté à`). Le premier de ces deux changements est déjà dans la couche, appliqué avec les 43 verdicts de « Abus de
+langage » (#2546) ; les cinq autres verdicts ne le sont pas. Appliqués, ils laisseraient **5 liens entrants** sur la
+sous-famille (**dérivé**). Les 27 liens **internes** à la sous-famille (source et cible toutes deux en `6.1`) sont
 jugés ici même, au §5.
 
 ---
@@ -49,7 +55,8 @@ jugés ici même, au §5.
 - il ne redéfinit **pas** les huit verbes (§3 est un renvoi) ;
 - il ne tranche pas les **doublons de nœuds** qu’il constate : fusionner deux positions est un changement de taxonomie,
   qui appartient à l’owner (§6.4) ;
-- il ne juge pas les **6 liens entrants** d’une autre famille, ni les deux autres sous-familles de « Tricherie ».
+- il ne juge pas les **6 liens entrants** d’une autre famille (leur verdict est porté par les pilotes fusionnés : en tête
+  du dossier), ni les cinq autres tranches de « Tricherie » (#2857 à #2861).
 
 ---
 
@@ -158,7 +165,7 @@ compte passe de **14 garder à 13**, et la sous-famille `6.1` de 15 à 14 liens 
 « de prétendus souvenirs qui sont en réalité erronés » — et le lien tient ; celle du n° 05 ne la nomme pas — « des
 données dépassées » n’est pas « une base erronée » : une donnée dépassée n’est pas nécessairement fausse — et le lien
 tombe. **La décision repose sur une différence de définition, pas sur une préférence** : une contre-lecture qui juge
-« dépassées » comme une base erronée relève le n° 05 et le ferait passer de 16 à 17 liens gardés.
+« dépassées » comme une base erronée relève le n° 05 et le ferait passer de 14 à 15 liens gardés.
 
 **3. Le lien 21 (`Stratégie de la tension` → `Appel au doute et à la crainte`) : la cible est la copie de la mère de la
 source.** La source (`6.1.1.2.2.2.1.1`) est un enfant de `6.1.1.2.2.2.1` — `Appel au doute et à la crainte` — dont la
@@ -261,17 +268,21 @@ décision du 27/12 appliquée en §4).
 (0 garder, 1 retirer) ; `Opposes` 0 ; `Denounces` 0 ; `Mirrors` 0. Par place : entre **frères**, 27 liens — 7 gardés,
 20 retirés ; **hors hiérarchie**, 18 liens — 7 gardés, 1 changement de verbe, 10 retirés.
 
-La part des liens conservés (15 liens sur 45, soit 33,3 %, dont un qui change de verbe) est un peu en deçà de celle
-du sixième pilote (35,1 %), et le profil des verbes lui ressemble : `exploite` en conserve 9 sur 31 (29,0 %) — le
-n° 28, lui aussi stocké sous `exploite`, passe à `est apparenté à` — là où le sixième pilote en tenait 16 sur 73 (21,9 %)
-et le premier 14 sur 27 (51,9 %) ; `inverse` tient son unique lien ; `permet` tient 2 liens sur 6 ; `est apparenté à`
-tient 2 sur 6 ; `précède` ne tient aucune fois.
+La part des liens conservés (15 liens sur 45, soit 33,3 %, dont un qui change de verbe ; 31,1 % pour les seuls `garder`)
+est en deçà de celle du sixième pilote — **mesuré** sur sa table : 55 sur 134, soit 41,0 %, `garder` et changements de
+verbe compris ; 35,1 % pour les seuls `garder`. Le profil des verbes se rapproche sur trois d’entre eux : `exploite` en
+conserve 9 sur 31 (29,0 %) — le n° 28, lui aussi stocké sous `exploite`, passe à `est apparenté à` — là où le sixième
+pilote en gardait 16 sur 73 (21,9 %) et le premier 14 sur 27 (51,9 %) ; `inverse` tient son unique lien, et 12 des 14
+liens du sixième pilote ; `précède` ne tient aucune fois, ici comme sur les 14 du sixième. Il s’en écarte sur `permet`
+(2 sur 6 ici, 5 sur 7 là-bas) et sur `est apparenté à` (2 sur 6, 3 sur 10). **Mesuré** sur les tables des trois pilotes.
+Sur les six tranches de la famille, la part conservée va de 0 % (`6.3.1.1`, 40 liens) à 66,7 % (`6.3.3`, 16 sur
+24) — **dérivé** des six tables.
 
 ### 6.2 Les 30 retraits se répartissent en trois causes
 
-**Cinq liens joignent deux positions d’un même sophisme** (02, 16, 20, 22, 38) : quatre **copies** (même titre ;
-définition identique mot pour mot pour 02, 16 et 20, à une virgule près pour 22) et un **homonyme** (même titre,
-définitions différentes : 38).
+**Cinq liens joignent deux positions d’un même sophisme** (02, 16, 20, 22, 38) : trois **copies** (même titre, définition
+identique mot pour mot : 02, 16, 20), un **quasi-doublon** (même titre, définitions identiques à une virgule près : 22)
+et un **homonyme** (même titre, définitions différentes : 38).
 Aucun n’a de date à invoquer, et le lien ne dit pas une relation entre deux sophismes : il relie deux positions d’un
 même sophisme. Retirer est juste dans les deux issues possibles — si l’owner fusionne les positions, le lien disparaît
 avec l’une d’elles ; s’il les garde comme deux positions assumées, aucune flèche n’a de sens entre deux nœuds qui
@@ -310,8 +321,8 @@ il reste parmi les liens conservés.
 pilote : la couche est identique depuis `0a24a16b`. Par famille d’origine (liens entre frères / liens sortants) :
 1 : 28/64 ; 2 : 78/134 ; 3 : 29/55 ; 4 : 16/29 ; 5 : 17/30 ; **6 : 126/210** ; 7 : 20/46.
 
-La mesure de couche dit le **poids**, pas le verdict : la famille « Tricherie » (126 liens entre frères sur 210) et les
-deux sous-familles restantes (34 et 131 liens) se liront lien par lien.
+La mesure de couche dit le **poids**, pas le verdict : la famille « Tricherie » (126 liens entre frères sur 210) a été lue
+lien par lien, en six tranches ; ce que ses tables conservent est mesuré au §7.
 
 ### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
 
@@ -319,17 +330,19 @@ deux sous-familles restantes (34 et 131 liens) se liront lien par lien.
 (`norm` : NFC, casse, espaces) ; cinq d’entre eux sont joints par un lien sortant de la sous-famille : `Homme de
 paille` (6.1.1.1.1.2.1 / 1.3.3.2.1), `Stratégie du chat mort` (6.1.1.2.1.5 / 7.2.1.1.1.2.1), `Appel au doute et à la
 crainte` (6.1.1.2.2.2.1 / 2.2.2.4.1), `Appel à la panique morale` (6.1.1.2.2.2.2 / 2.2.2.4.2), `Bouc émissaire`
-(6.1.3.1.1.3.2 / 2.3.2.4.1.2). Quatre sont des copies (définition identique mot pour mot), un un homonyme. Les cinq
-sont les retraits de confluence du §6.2. **Relevé, non tranché** : la fusion de deux positions est une décision de
-taxonomie.
+(6.1.3.1.1.3.2 / 2.3.2.4.1.2). Trois sont des **copies** (définition identique mot pour mot : 02, 16, 20), la quatrième
+un **quasi-doublon** (définitions identiques à une virgule près — la virgule avant « afin » : 22), le cinquième un
+**homonyme** (définitions différentes : 38). **Mesuré** : le recensement des définitions identiques (commande du F) garde
+les trois copies et écarte les deux autres. Les cinq sont les retraits de confluence du §6.2. **Relevé, non tranché** :
+la fusion de deux positions est une décision de taxonomie.
 
-**B. Une définition identique sous deux titres différents, dans la sous-famille.** `Potin` (6.1.1.2.2.3) et `Potin`
-(2.3.2.3.3.4) portent la **même définition** (« Vous partagez des histoires informelles ou des rumeurs sur la vie
-privée d’autres personnes… »). Le lien 19 vise la copie de la famille « Influence » ; le lien 23 vise la copie de la
-famille « Tricherie ». Les liens 18 et 23 joignent **les mêmes deux positions** — `Campagne de dénigrement` et
-`Potin` — dans les deux directions et sous deux verbes différents (`exploite` et `permet`) ; le lien 19 vise la copie de
-la famille « Influence », le lien 23 la copie de « Tricherie ». **Deux flèches entre les mêmes deux positions, sous
-deux verbes et deux directions** — une observation pour l’owner (§4, rencontre 5).
+**B. Une définition identique sous un même titre, dans deux familles.** `Potin` (6.1.1.2.2.3, famille « Tricherie ») et
+`Potin` (2.3.2.3.3.4, famille « Influence ») portent le **même titre** et la **même définition** (« Vous partagez des
+histoires informelles ou des rumeurs sur la vie personnelle d’autres personnes… »). Trois liens de la sous-famille
+touchent l’une des deux positions : le lien 19 vise la copie de la famille « Influence » ; les liens 18 et 23 joignent
+**les mêmes deux positions** — `Campagne de dénigrement` et la copie de « Tricherie » — dans les deux directions et sous
+deux verbes différents (`exploite` et `permet`). **Deux flèches entre les mêmes deux positions, sous deux verbes et deux
+directions** — une observation pour l’owner (§4, rencontre 5).
 
 **C. Une cible qui est la copie de la propre mère de la source.** Le lien 21 part de `Stratégie de la tension`
 (6.1.1.2.2.2.1.1) vers `Appel au doute et à la crainte` (2.2.2.4.1) alors que la mère de la source, `Appel au doute et
@@ -391,10 +404,19 @@ prévue par l’ordre : **30 liens disparaissent**, **un lien change de colonne*
 à`) ; **29 lignes** du CSV sont touchées (source d’au moins un verdict non `garder` — moins que les 31 verdicts non
 `garder`, plusieurs sources portant deux liens modifiés ; 41 sources distinctes portent un lien dans la sous-famille).
 La sous-famille `6.1` passe de **45 à 15 liens sortants** : 9 `exploite`, 2 `permet`, 3 `est apparenté à`, 1 `inverse`.
-La famille « Tricherie » passe de 210 à 180 liens sortants si les deux autres morceaux sont lus dans le même sens ; la
-couche passe de **568 à 538** liens : `PredatesOn` 31 → 30, `Denounces` 9 → 9, `Leverages` 314 → 292, `Allows` 60 → 56,
+**Cette sous-famille seule appliquée**, la famille « Tricherie » passerait de 210 à 180 liens sortants, et la couche de
+**568 à 538** liens : `PredatesOn` 31 → 30, `Denounces` 9 → 9, `Leverages` 314 → 292, `Allows` 60 → 56, `Opposes` 25 → 25,
 `Opposes` 25 → 25, `Inverts` 41 → 41, `Mirrors` 1 → 1, `IsRelatedTo` 87 → 84. Le n° 28 quitte la colonne `Leverages`
 pour la colonne `IsRelatedTo` ; 21 liens `exploite` et 4 liens `est apparenté à` disparaissent.
+
+La famille « Tricherie » passe de **210 à 62 liens sortants** si les six tranches sont lues ensemble — **mesuré**, au
+01/01/2027, après les contre-revues de web2 : l’instrument de plan (#2862, `tools/2438-p24-215-plan-liens.py`) rejoue
+sur la couche de `d9647bfc` les six tables du §5 des six dossiers de tranche (les PR #2856 à #2861) et compte **46 garder,
+147 retirer, 16 changer de verbe, 1 inverser le sens** — 164 opérations sur 168 cellules. La couche passe de **568 à 421**
+liens : `Leverages` 314 → 209, `Allows` 60 → 29, `IsRelatedTo` 87 → 79, `Opposes` 25 → 23, `Inverts` 41 → 42,
+`PredatesOn` 31 → 29, `Denounces` 9 → 9, `Mirrors` 1 → 1. De ces 62 liens, 26 vont à un nœud de la famille (25 entre
+frères, 1 à un cousin). La sous-famille `6.1` y garde ses 15 liens sortants ; les cinq autres tranches lui laissent
+7 liens entrants (**dérivé** du même plan).
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales et de l’OWL, et
 la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingRedundancyTests`,
@@ -404,8 +426,8 @@ la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingR
 
 ## 8. Ce que le pilote n’établit pas
 
-- il ne juge **aucun** des 6 liens entrants depuis une autre famille, ni les liens entre frères hors `6.1` qui
-  partagent un nœud avec la sous-famille ;
+- il ne juge **aucun** des 6 liens entrants depuis une autre famille (leurs verdicts, portés par les pilotes fusionnés,
+  sont rappelés en tête du dossier), ni les liens entre frères hors `6.1` qui partagent un nœud avec la sous-famille ;
 - les verdicts 08, 10 et 21 sont des **lectures** (deux drapeaux « lecture fragile » dans la table du §5 : les nos 08 et
   10 ; le n° 21 est une lecture signalée par la rencontre 3 du §4, sans drapeau dans la table) : la définition de la
   source n’y dit pas le dessein, ou la fin de la source s’y ressemble à celle de la cible ; les rencontres 1 à 5 en sont
@@ -413,10 +435,11 @@ la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingR
   sa conséquence (14 garder → 13) ; un avis contraire les retourne sans toucher le reste ;
 - il ne tranche pas les **confluences** qu’il nomme (§6.2, §6.4 A à C et F) : fusionner ou distinguer des positions est
   une décision de taxonomie ;
-- il ne dit rien des deux autres morceaux de la famille (`6.2`, 34 liens ; `6.3`, 131 liens), ni de la famille
-  « Tricherie » elle-même tant qu’ils ne sont pas lus ;
-- il ne vérifie pas que les verdicts restent valables après l’application des six pilotes précédents : la couche
-  appliquée au CSV n’est pas encore dans `master` ;
+- il ne juge rien, sur le fond, des cinq autres tranches de la famille (`6.2`, #2857 ; `6.3.1.1`, #2858 ; `6.3.1.2`,
+  #2859 ; `6.3.2`, #2860 ; `6.3.3`, #2861) : leurs comptes entrent dans la mesure de famille du §7, qui les suppose
+  appliquées telles que déposées ;
+- il ne vérifie pas que ses verdicts restent valables après l’application des cinq pilotes fusionnés qui ne le sont pas
+  encore (celui de « Abus de langage » l’est depuis #2546) : leurs verdicts ne sont pas encore dans `master` ;
 - ses comptes de couche viennent de l’instrument de grammaire et de l’instrument de table, tous deux versionnés et
   rejouables (§2) — à la différence du sixième pilote, dont le détail par famille venait d’un instrument non versionné ;
 - son instrument de table est **rejouable mais pas joué par la CI** : aucun workflow ne l’appelle ; le contrôle du §6.5
