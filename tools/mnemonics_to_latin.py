@@ -50,9 +50,12 @@ USAGE
 
 DEPENDENCIES: Python 3 stdlib only (csv, argparse, os, sys, re, collections).
 
-Exit codes: 0 = plan built / applied cleanly; 2 = one or more AMBIGUOUS cells detected
-            (residue not a single clean token) — the plan still prints but --apply is refused
-            until the ambiguous cells are reviewed and resolved in this file.
+Exit codes: 0 = plan built / applied cleanly; 1 = CSV not found;
+            2 = one or more AMBIGUOUS cells detected (residue not a single clean token) — the
+            plan still prints but --apply is refused until the ambiguous cells are reviewed and
+            resolved in this file;
+            2 also = a guard of apply_plan refused the writing (`REFUSED: <cause>` on stderr,
+            nothing written — see the comment block above split_records).
 """
 
 import argparse
@@ -257,61 +260,240 @@ def render_report(plan, ambiguous, csv_path):
     return "\n".join(lines)
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Byte-faithful writing (P24-200, #654)
+#
+# The writing used to re-serialise the WHOLE file with csv.writer (QUOTE_MINIMAL, CRLF).
+# That is not a byte-faithful edit: on today's corpus (measured 01/01/2027) an --apply
+# with an EMPTY plan rewrote 932 041 bytes into 932 035 — six bytes of quoting drift —
+# and still exited 0 with "Applied 0 replacement(s)". The repository's rule on the
+# dataset CSVs is surgical editing; a tool that rewrites the whole file is not that.
+#
+# The writing below is surgical: the file is split into records (quote-aware), the
+# bytes of the targeted cell are replaced in place, and every other byte is copied
+# verbatim. Three guards keep it safe:
+#   1. the scanner's decoding of every record is cross-checked against csv.reader's;
+#      if the two disagree, nothing is written at all;
+#   2. a cell is rewritten only when its serialisation round-trips exactly
+#      (serialize(value) == the bytes found in the file);
+#   3. when the plan is empty, the file is not opened for writing at all.
+#
+# Two refusals are named as well, so that they never read as "nothing to do": a plan
+# entry whose pk is carried by more than one record (the target is ambiguous), and a
+# plan entry whose cell cannot be located (column absent from the header, or absent
+# from a record shorter than its header). Every refusal is a WriteRefused: nothing
+# has been written, and main() answers `REFUSED: <cause>` + exit 2.
+#
+# NOT ATOMIC (known, inherited): the file is truncated then rewritten in place; a
+# write interrupted between the two leaves the file truncated, with no backup.
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+class WriteRefused(ValueError):
+    """A guard of apply_plan refused the writing; the message names the cause.
+
+    Nothing has been written when it is raised: every guard fires before the file is
+    opened for writing. main() turns it into `REFUSED: <cause>` + exit 2 -- the form
+    this tool already used for its ambiguous-cells refusal. A refusal is named: never
+    a traceback, never a silent "nothing to do".
+    """
+
+
+def split_records(text):
+    """Split raw CSV text into records, quote-aware.
+
+    Returns a list of (record_text, terminator): the record's text without its line
+    ending, and the line ending exactly as found ("\\r\\n", "\\n", or "" at end of file).
+    A quoted cell may contain newlines: they stay inside their record.
+    """
+    records = []
+    start = 0
+    i = 0
+    n = len(text)
+    in_quotes = False
+    while i < n:
+        ch = text[i]
+        if in_quotes:
+            if ch == '"':
+                if i + 1 < n and text[i + 1] == '"':  # escaped quote
+                    i += 2
+                    continue
+                in_quotes = False
+            i += 1
+            continue
+        if ch == '"':
+            in_quotes = True
+            i += 1
+            continue
+        if ch == "\r" and i + 1 < n and text[i + 1] == "\n":
+            records.append((text[start:i], "\r\n"))
+            i += 2
+            start = i
+            continue
+        if ch == "\n":
+            records.append((text[start:i], "\n"))
+            i += 1
+            start = i
+            continue
+        i += 1
+    if start < n:
+        records.append((text[start:], ""))
+    return records
+
+
+def scan_fields(record):
+    """Return [(start, end, value)] for each field of one record.
+
+    start/end delimit the field's serialised bytes inside `record` (the quotes are
+    part of the span); value is the decoded text (a doubled quote inside a quoted
+    field decodes to one quote).
+    """
+    if not record:
+        return []
+    fields = []
+    i = 0
+    n = len(record)
+    start = 0
+    while True:
+        if i < n and record[i] == '"':
+            i += 1
+            buf = []
+            while i < n:
+                ch = record[i]
+                if ch == '"':
+                    if i + 1 < n and record[i + 1] == '"':
+                        buf.append('"')
+                        i += 2
+                        continue
+                    i += 1
+                    break
+                buf.append(ch)
+                i += 1
+            fields.append((start, i, "".join(buf)))
+            j = record.find(",", i)
+            if j == -1:
+                break
+            i = j + 1
+            start = i
+        else:
+            j = record.find(",", i)
+            if j == -1:
+                fields.append((start, n, record[start:n]))
+                break
+            fields.append((start, j, record[start:j]))
+            i = j + 1
+            start = i
+    return fields
+
+
+def serialize_field(value, quoted):
+    """Serialise a field value; `quoted` keeps the original quoting style when True."""
+    if quoted or any(c in value for c in ',"\r\n'):
+        return '"' + value.replace('"', '""') + '"'
+    return value
+
+
 def apply_plan(csv_path, plan):
-    """Apply the plan in place, modifying ONLY the title_<lang> field of each target row.
+    """Apply the plan in place, changing ONLY the bytes of the targeted cells.
 
-    Strategy: parse the CSV with csv.reader (preserves column order), replace the transliterated
-    token ONLY inside the title_<lang> field (the description_*/remark_* fields of the same row
-    are left untouched — they are out of the title-only scope of dispatch q9xpks, even when they
-    also contain the transliterated mnemonic), then reserialise with QUOTE_MINIMAL + CRLF + BOM.
+    The description_*/remark_* fields of a targeted row are left untouched — they are
+    out of the title-only scope of dispatch q9xpks, even when they also contain the
+    transliterated mnemonic. Every byte outside a rewritten cell is copied verbatim
+    (quoting, delimiters, line endings, BOM).
 
-    Round-trip fidelity: verified that QUOTE_MINIMAL + lineterminator='\\r\\n' reproduces the
-    original bytes byte-for-byte (modulo the BOM, which we re-prepend). So the diff between the
-    input and the written file is exactly the 52 swapped mnemonic tokens, nothing else.
+    Returns the number of cells modified. When the plan touches nothing, the file is
+    NOT written: it stays byte-identical (P24-200).
 
-    Returns the count of fields modified.
+    Raises WriteRefused (a ValueError) BEFORE anything is written when a guard fires,
+    or when a plan entry cannot be applied unambiguously -- see the comment block
+    above split_records. A plan entry whose pk or whose transliterated token is not in
+    the file is a mismatch, not an error: it is skipped, as it always was.
     """
     import io
     with open(csv_path, "rb") as f:
         raw_bytes = f.read()
     has_bom = raw_bytes.startswith(b"\xef\xbb\xbf")
     # utf-8-sig strips the BOM when decoding (so we detected it at byte level above).
-    raw = raw_bytes.decode("utf-8-sig")
+    text = raw_bytes.decode("utf-8-sig")
 
-    reader = csv.reader(io.StringIO(raw))
-    rows = list(reader)
-    if not rows:
+    records = split_records(text)
+    if not records:
         return 0
-    header = rows[0]
+    header = [value for (_s, _e, value) in scan_fields(records[0][0])]
     col_idx = {name: i for i, name in enumerate(header)}
 
-    by_pk = {}
-    for e in plan:
-        by_pk.setdefault(e["pk"], []).append(e)
+    # Guard 1 — the scanner must decode exactly like the standard library does.
+    # Two independent checks: the number of records (1a), and the cells of each record
+    # of the common prefix (1b). Each can fire alone -- the bench pins them separately.
+    rows_std = list(csv.reader(io.StringIO(text, newline="")))
+    if len(rows_std) != len(records):
+        raise WriteRefused("records/scanner disagree with csv.reader (%d vs %d) — refusing to write"
+                           % (len(records), len(rows_std)))
+    for row_std, (rec_text, _terminator) in zip(rows_std, records):
+        if [value for (_s, _e, value) in scan_fields(rec_text)] != row_std:
+            raise WriteRefused("scanner disagrees with csv.reader on a record — refusing to write")
 
-    applied = 0
-    for row in rows[1:]:
+    records_of_pk = {}  # pk -> the indexes of every record carrying it (0 = header)
+    for index, (rec_text, _terminator) in enumerate(records):
+        if index == 0:
+            continue
+        values = [value for (_s, _e, value) in scan_fields(rec_text)]
         try:
-            pk = int(row[col_idx["pk"]])
+            pk = int(values[col_idx["pk"]])
         except (KeyError, IndexError, ValueError):
             continue
-        if pk not in by_pk:
-            continue
-        for e in by_pk[pk]:
-            idx = col_idx[f"{e['field']}_{e['lang']}"]
-            old = row[idx]
-            token = e["translit_token"]
-            if token not in old:
-                continue  # already converted / mismatch — skip, do not fail the run
-            new = old.replace(token, e["mnemonic"], 1)
-            if new != old:
-                row[idx] = new
-                applied += 1
+        records_of_pk.setdefault(pk, []).append(index)
 
-    buf = io.StringIO()
-    writer = csv.writer(buf, quoting=csv.QUOTE_MINIMAL, lineterminator="\r\n")
-    writer.writerows(rows)
-    out_bytes = (b"\xef\xbb\xbf" if has_bom else b"") + buf.getvalue().encode("utf-8")
+    edits = {}
+    for e in plan:
+        indexes = records_of_pk.get(e["pk"])
+        if not indexes:
+            continue  # pk absent from the file — mismatch — skip, do not fail the run
+        if len(indexes) > 1:
+            # Named refusal. Without it the last record won silently, and guard 2 then
+            # refused with a cause that named the serialisation, not the real one.
+            raise WriteRefused("pk %s is carried by %d records (numbers %s, header = 1) — "
+                               "refusing to write: the target is ambiguous"
+                               % (e["pk"], len(indexes),
+                                  ", ".join(str(i + 1) for i in indexes)))
+        record_index = indexes[0]
+        column = col_idx.get("%s_%s" % (e["field"], e["lang"]))
+        if column is None:
+            # Named refusal. The plan builder only emits columns it has read, so this
+            # is reachable by a direct call only -- and must not read as "nothing to do".
+            raise WriteRefused("plan entry (pk %s, %s_%s) names a column absent from the header "
+                               "— refusing to write" % (e["pk"], e["field"], e["lang"]))
+        fields = scan_fields(records[record_index][0])
+        if column >= len(fields):
+            raise WriteRefused("record %d carries %d cell(s): column %s_%s is absent from it "
+                               "— refusing to write"
+                               % (record_index + 1, len(fields), e["field"], e["lang"]))
+        start, end, value = fields[column]
+        token = e["translit_token"]
+        if token not in value:
+            continue  # already converted / mismatch — skip, do not fail the run
+        edits.setdefault(record_index, []).append(
+            (start, end, value, value.replace(token, e["mnemonic"], 1)))
+
+    if not edits:
+        return 0  # nothing to change — the file is not opened for writing at all
+
+    applied = 0
+    new_records = list(records)
+    for record_index, items in edits.items():
+        rec_text = records[record_index][0]
+        for start, end, old_value, new_value in sorted(items, key=lambda it: it[0], reverse=True):
+            raw_cell = rec_text[start:end]
+            quoted = raw_cell.startswith('"')
+            # Guard 2 — the cell's serialisation must round-trip exactly.
+            if serialize_field(old_value, quoted) != raw_cell:
+                raise WriteRefused("cell serialisation is not reproducible — refusing to write")
+            rec_text = rec_text[:start] + serialize_field(new_value, quoted) + rec_text[end:]
+            applied += 1
+        new_records[record_index] = (rec_text, records[record_index][1])
+
+    out_text = "".join(rec + terminator for rec, terminator in new_records)
+    out_bytes = (b"\xef\xbb\xbf" if has_bom else b"") + out_text.encode("utf-8")
 
     with open(csv_path, "wb") as f:
         f.write(out_bytes)
@@ -371,8 +553,16 @@ def main(argv=None):
             print("REFUSED: --apply cannot run while ambiguous cells exist. Resolve them in "
                   "STRUCTURAL_TOKENS / extract_translit_token first.", file=sys.stderr)
             return 2
-        n = apply_plan(args.csv, plan)
-        print(f"Applied {n} replacement(s) to {args.csv}")
+        try:
+            n = apply_plan(args.csv, plan)
+        except WriteRefused as exc:
+            # A named refusal, not a traceback: nothing has been written.
+            print(f"REFUSED: {exc}", file=sys.stderr)
+            return 2
+        if n:
+            print(f"Applied {n} replacement(s) to {args.csv}")
+        else:
+            print(f"Applied 0 replacement(s) to {args.csv} — file unchanged (not written)")
         return 0
 
     # dry-run: always print the plan summary (first 60 entries) for eyeballing

@@ -27,12 +27,20 @@ CE QUI EST ÉPINGLÉ :
   7. Chaque actualité (`app 52`, type `News`) a Title, Teaser et Content non vides dans
      les 8 langues (#2182). Le contrôle inverse vide une cellule dans une COPIE du
      registre et exige l'échec sur cette cellule précise.
+  8. Le français d'une fiche enregistrée depuis l'écran d'édition du site est lu sur la
+     rangée fr-FR quand la rangée sans langue ne le porte plus (W2-123, #2457) : une
+     fiche déplacée, une fiche non déplacée, une fiche sans français, deux français
+     différents refusés en nommant la cellule, le pivot exécuté tel quel sur des
+     rangées synthétiques, et l'outil aveugle à la rangée fr-FR, qui lit un français
+     vide — le défaut mesuré sur la base servie.
 """
 import importlib.util
 import pathlib
 import re
+import sqlite3
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -368,6 +376,211 @@ class NewsAreCompleteInEightLanguages(unittest.TestCase):
         with self.assertRaises(AssertionError) as ctx:
             self.assert_news_complete([item for item in rows if item is not target])
         self.assertIn(f"{target['entity_guid']}|Teaser: rangée absente", str(ctx.exception))
+
+
+class FrenchOfAMovedFicheIsRead(unittest.TestCase):
+    """W2-123 (#2457, c.8270650833) : le français d'une fiche enregistrée depuis l'écran
+    d'édition du site quitte la rangée sans langue pour celle de la dimension fr-FR.
+
+    Lu sur la seule rangée sans langue, il revenait VIDE : un ré-export l'aurait vidé
+    dans le registre (mesuré le 01/01 sur la base servie : 15 cellules de 5 actualités).
+    Le SELECT rend deux colonnes, `fr` (sans langue) et `fr_dim` (fr-FR), et
+    `resolve_fr` lit la première, sinon la seconde, rangée par rangée.
+    """
+
+    FR_DIM = eav.FR_DIM
+    DIMS = {"en": [31], "ru": [32], "pt": [33], "es": [34], "ar": [35], "fa": [36],
+            "zh": [37], FR_DIM: [30]}
+    SANS_LANGUE = "00000000-0000-0000-0000-0000000000A1"
+    DEPLACEE = "00000000-0000-0000-0000-0000000000B2"
+    SANS_FR = "00000000-0000-0000-0000-0000000000C3"
+
+    @staticmethod
+    def raw(guid, fr, fr_dim, field="Title"):
+        """Une rangée telle que le SELECT la rend : chaîne vide pour une colonne NULL."""
+        return {"app_id": "52", "content_type": "News", "entity_id": "1", "sort_order": "0",
+                "entity_guid": guid, "field": field, "fr": fr, eav.FR_DIM: fr_dim}
+
+    def read(self, *raws):
+        return {r["key"]: r for r in eav.finish_rows(list(raws))}
+
+    def tool_with(self, needle, replacement):
+        """Une COPIE de l'outil, une ligne changée : l'aiguille doit exister, sinon la
+        mutation serait muette et le cas épinglerait autre chose que cette ligne."""
+        src = TOOL.read_text(encoding="utf-8")
+        self.assertIn(needle, src, f"aiguille de mutation introuvable: {needle!r}")
+        ns = {"__file__": str(TOOL)}
+        exec(compile(src.replace(needle, replacement), str(TOOL), "exec"), ns)  # noqa: S102
+        return ns
+
+    # -- une fiche non déplacée, une fiche déplacée ---------------------------------
+    def test_an_unmoved_fiche_keeps_its_dimensionless_french(self):
+        r = self.read(self.raw(self.SANS_LANGUE, "Titre A", ""))[self.SANS_LANGUE + "|Title"]
+        self.assertEqual((r["fr"], r["fr_source"]), ("Titre A", "sans-langue"))
+
+    def test_a_moved_fiche_is_read_on_the_fr_fr_row(self):
+        r = self.read(self.raw(self.DEPLACEE, "", "Titre B"))[self.DEPLACEE + "|Title"]
+        self.assertEqual((r["fr"], r["fr_source"]), ("Titre B", "fr-FR"))
+        # La colonne du pivot ne survit pas à la lecture : le CSV garde ses colonnes.
+        self.assertNotIn(eav.FR_DIM, r)
+        self.assertNotIn(eav.FR_DIM, eav.COLUMNS)
+        with tempfile.TemporaryDirectory(prefix="argumentum-w2123-") as tmp:
+            out = pathlib.Path(tmp) / "registre.csv"
+            eav.write_csv([r], out)
+            with out.open("r", encoding="utf-8", newline="") as fh:
+                lines = fh.read().splitlines()
+        self.assertEqual(lines[0].split(","), eav.COLUMNS)
+        # Colonne `fr` remplie, les 7 traductions vides : le CSV ne porte ni la
+        # colonne du pivot ni l'origine du français.
+        self.assertTrue(lines[1].endswith(",Titre B,,,,,,,"), lines[1])
+        self.assertEqual(eav.moved_fr([r]), 1)
+
+    def test_a_fiche_without_french_stays_empty(self):
+        r = self.read(self.raw(self.SANS_FR, "", ""))[self.SANS_FR + "|Title"]
+        self.assertEqual((r["fr"], r["fr_source"]), ("", ""))
+        self.assertEqual(eav.moved_fr([r]), 0)
+
+    def test_null_columns_read_as_absent_not_as_a_crash(self):
+        # Une cellule NULL peut parvenir comme None : elle se lit « absente ».
+        r = self.read(self.raw(self.SANS_FR, None, None))[self.SANS_FR + "|Title"]
+        self.assertEqual((r["fr"], r["fr_source"]), ("", ""))
+        r = self.read(self.raw(self.DEPLACEE, None, "Titre B"))[self.DEPLACEE + "|Title"]
+        self.assertEqual(r["fr"], "Titre B")
+
+    def test_the_read_is_the_same_for_every_tool_row(self):
+        # Trois fiches côte à côte, l'ordre du registre : chacune lit SA rangée.
+        rows = self.read(self.raw(self.SANS_LANGUE, "Titre A", ""),
+                         self.raw(self.DEPLACEE, "", "Titre B"),
+                         self.raw(self.SANS_FR, "", ""))
+        self.assertEqual([rows[g + "|Title"]["fr"] for g in
+                          (self.SANS_LANGUE, self.DEPLACEE, self.SANS_FR)],
+                         ["Titre A", "Titre B", ""])
+        self.assertEqual([rows[g + "|Title"]["fr_source"] for g in
+                          (self.SANS_LANGUE, self.DEPLACEE, self.SANS_FR)],
+                         ["sans-langue", "fr-FR", ""])
+
+    # -- deux français sur la même cellule ------------------------------------------
+    def test_two_equal_french_values_read_the_dimensionless_one(self):
+        r = self.read(self.raw(self.SANS_LANGUE, "Titre A", "Titre A"))[self.SANS_LANGUE + "|Title"]
+        self.assertEqual((r["fr"], r["fr_source"]), ("Titre A", "sans-langue"))
+
+    def test_two_different_french_values_are_refused_by_name(self):
+        # Laquelle le site affiche n'a pas été mesuré : l'outil n'exporte pas un choix.
+        with self.assertRaises(SystemExit) as ctx:
+            self.read(self.raw(self.SANS_LANGUE, "Un", "Deux"))
+        self.assertIn(f"deux rangées, différemment: {self.SANS_LANGUE}|Title", str(ctx.exception))
+        self.assertIn("sans langue 2 c., fr-FR 4 c.", str(ctx.exception))
+
+    # -- le SELECT : deux colonnes, jamais une --------------------------------------
+    PIVOT = re.compile(r"MAX\(CASE WHEN \((.*?)\) THEN CAST\(v\.Value AS nvarchar\(max\)\) END\) AS (\w+)")
+
+    def pivots(self, dims):
+        return {alias: cond for cond, alias in self.PIVOT.findall(eav.fetch_sql(dims))}
+
+    def test_the_pivot_keeps_the_two_french_columns_apart(self):
+        pivots = self.pivots(self.DIMS)
+        # Le sans-langue se reconnaît à l'absence de rangée de dimension, pas à un id.
+        self.assertIn("MAX(CASE WHEN vd.ValueId IS NULL THEN CAST(v.Value AS nvarchar(max)) END) AS fr,",
+                      eav.fetch_sql(self.DIMS))
+        self.assertEqual(pivots[eav.FR_DIM], "vd.DimensionId = 30")
+        self.assertEqual({k: v for k, v in pivots.items() if k != eav.FR_DIM},
+                         {"en": "vd.DimensionId = 31", "ru": "vd.DimensionId = 32",
+                          "pt": "vd.DimensionId = 33", "es": "vd.DimensionId = 34",
+                          "ar": "vd.DimensionId = 35", "fa": "vd.DimensionId = 36",
+                          "zh": "vd.DimensionId = 37"})
+        # Un fr-FR réparti sur plusieurs zones : autant d'ids que de zones, rien de plus.
+        deux_zones = dict(self.DIMS, **{eav.FR_DIM: [4, 30]})
+        self.assertEqual(self.pivots(deux_zones)[eav.FR_DIM], "vd.DimensionId = 4 OR vd.DimensionId = 30")
+        for lang in ("fr", eav.FR_DIM, *eav.LANGS):
+            self.assertIn(f"ISNULL(p.{lang}, '') AS {lang}", eav.fetch_sql(self.DIMS))
+
+    def test_a_base_without_fr_fr_dimension_selects_nothing_for_it(self):
+        # Installation sans dimension fr-FR : la colonne existe et reste NULL pour
+        # toute rangée — un `IN ()` vide casserait le SQL.
+        dims = dict(self.DIMS, **{eav.FR_DIM: []})
+        self.assertEqual(self.pivots(dims)[eav.FR_DIM], "1 = 0")
+
+    def test_dimensions_are_looked_up_by_key_folded(self):
+        # La collation de la base ignore la casse : une rangée fr-FR écrite autrement
+        # doit être résolue, sinon le français déplacé redevient vide, en silence.
+        dims = [7, 8, 9, 10, 11, 12, 13, 30]
+        exts = [*eav.DIM_EXTERNAL_KEY.values(), "fr-fr"]
+        rows = [{"id": i, "ext": ext} for i, ext in zip(dims, exts)]
+        with mock.patch.object(eav, "run_query", return_value=rows):
+            lu = eav.language_dimensions("synthétique")
+        self.assertEqual(lu[eav.FR_DIM], [30])
+        self.assertEqual(lu["en"], [7])
+        # Pas de dimension fr-FR sur l'installation : aucun id, et pas de refus.
+        with mock.patch.object(eav, "run_query", return_value=rows[:-1]):
+            self.assertEqual(eav.language_dimensions("synthétique")[eav.FR_DIM], [])
+        # Une langue traduite absente reste un refus, comme avant.
+        with mock.patch.object(eav, "run_query", return_value=rows[1:]):
+            with self.assertRaises(SystemExit) as ctx:
+                eav.language_dimensions("synthétique")
+        self.assertIn("dimensions de culture absentes: en", str(ctx.exception))
+
+    def test_the_pivot_runs_as_written_on_synthetic_rows(self):
+        # Le pivot TEL QUEL (le texte que l'outil envoie), exécuté par SQLite sur des
+        # rangées synthétiques — le nom de type `nvarchar(max)` y devient TEXT, seul
+        # écart : CASE et LEFT JOIN se lisent de même chez SQLite et SQL Server. Ce que
+        # SQL Server rend sur la base servie se mesure par `verify`, pas ici.
+        sql = eav.fetch_sql(self.DIMS)
+        # Ancre : la LIGNE de fermeture de la sous-requete. Sans le saut de ligne,
+        # `) AS p` se lit deja dans `ISNULL(p.pt, '') AS pt` et la tranche est vide.
+        inner = sql[sql.index("SELECT v.EntityId,"):sql.index("\n) AS p")]
+        self.assertIn("GROUP BY v.EntityId, v.AttributeId", inner)
+        # SQLite ne connait pas le nom de type `nvarchar(max)` : il prend TEXT à sa
+        # place, et rien d'autre ne change — le texte exécuté est celui de l'outil,
+        # au nom du type près (un CAST par colonne pivotée, plus celui du sans-langue).
+        self.assertEqual(inner.count("nvarchar(max)"), 2 + len(eav.LANGS))
+        self.assertNotIn("CONVERT", inner)  # l'autre syntaxe de SQL Server, absente ici
+        conn = sqlite3.connect(":memory:")
+        self.addCleanup(conn.close)
+        conn.executescript("""
+CREATE TABLE TsDynDataValue (ValueId INTEGER PRIMARY KEY, EntityId INTEGER, AttributeId INTEGER, Value TEXT);
+CREATE TABLE TsDynDataValueDimension (ValueId INTEGER, DimensionId INTEGER);
+-- 1 : fiche non déplacée ; 2 : fiche déplacée ; 3 : traduite seulement ;
+-- 4 : déplacée ET traduite ; 5 : déplacée, deux valeurs (le MAX prend l'une).
+INSERT INTO TsDynDataValue (ValueId, EntityId, AttributeId, Value) VALUES
+ (1, 1, 10, 'Titre A'), (2, 2, 10, 'Titre B'), (3, 3, 10, 'Title C'),
+ (4, 4, 10, 'Title D'), (5, 4, 10, 'Titre D'), (6, 5, 10, 'Zut'), (7, 5, 10, 'Abc');
+INSERT INTO TsDynDataValueDimension (ValueId, DimensionId) VALUES
+ (2, 30), (3, 31), (4, 31), (5, 30), (6, 30), (7, 30);
+""")
+        names = [d[0] for d in conn.execute(inner.replace("nvarchar(max)", "TEXT")).description]
+        lu = {row[names.index("EntityId")]: dict(zip(names, row))
+              for row in conn.execute(inner.replace("nvarchar(max)", "TEXT"))}
+        self.assertEqual(sorted(lu), [1, 2, 3, 4, 5])
+        self.assertEqual((lu[1]["fr"], lu[1][eav.FR_DIM], lu[1]["en"]), ("Titre A", None, None))
+        self.assertEqual((lu[2]["fr"], lu[2][eav.FR_DIM], lu[2]["en"]), (None, "Titre B", None))
+        self.assertEqual((lu[3]["fr"], lu[3][eav.FR_DIM], lu[3]["en"]), (None, None, "Title C"))
+        self.assertEqual((lu[4]["fr"], lu[4][eav.FR_DIM], lu[4]["en"]), (None, "Titre D", "Title D"))
+        self.assertEqual(lu[5][eav.FR_DIM], "Zut")  # MAX : déterminisme, pas une résolution
+        # Chaque rangée lue par l'outil, colonnes NULL rendues vides comme dans le SELECT.
+        lu_par_entite = {}
+        for eid in (1, 2, 3, 4):
+            row = {"entity_guid": f"guid-{eid}", "field": "Title",
+                   "fr": lu[eid]["fr"] or "", eav.FR_DIM: lu[eid][eav.FR_DIM] or ""}
+            eav.resolve_fr(row)
+            lu_par_entite[eid] = (row["fr"], row["fr_source"])
+        self.assertEqual(lu_par_entite, {1: ("Titre A", "sans-langue"), 2: ("Titre B", "fr-FR"),
+                                          3: ("", ""), 4: ("Titre D", "fr-FR")})
+
+    # -- le défaut, rejoué : l'outil d'avant lit un français vide -------------------
+    def test_the_tool_blind_to_the_fr_fr_row_reads_an_empty_french(self):
+        # L'outil d'avant ne lisait que la rangée sans langue. Réintroduit dans une
+        # copie, il vide la fiche déplacée : c'est le contrôle qui, sans la correction,
+        # est rouge (les cas ci-dessus, joués sur cette copie).
+        blind = self.tool_with('row["fr"] = base or moved', 'row["fr"] = base')
+        row = self.raw(self.DEPLACEE, "", "Titre B")
+        blind["resolve_fr"](row)
+        self.assertEqual(row["fr"], "")
+        # Un pivot qui ne lirait pas la dimension fr-FR produit le même aveuglement.
+        sourd = self.tool_with("dimension_pivot(dims[FR_DIM], FR_DIM)", "dimension_pivot([], FR_DIM)")
+        self.assertNotIn("vd.DimensionId = 30", sourd["fetch_sql"](self.DIMS))
+        # Et l'outil du dépôt, lui, lit le français où il est.
+        row = self.raw(self.DEPLACEE, "", "Titre B")
+        self.assertEqual((eav.resolve_fr(row), row["fr"]), ("fr-FR", "Titre B"))
 
 
 if __name__ == "__main__":

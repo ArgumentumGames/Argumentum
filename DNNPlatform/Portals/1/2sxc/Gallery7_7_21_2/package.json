@@ -1,0 +1,26 @@
+{
+  "name": "app-gallery",
+  "version": "07.00.00",
+  "description": "A simple, easy to customize Gallery-App for DNN (DotNetNuke) based on the awesome fancybox 3",
+  "main": "(none)",
+  "scripts": {
+    "build-prod-bs5": "concurrently -n vite,tsc -c cyan,yellow \"npm run build-bs5\" \"npm run build:tsc\"",
+    "build-bs5": "cross-env STYLE=bs5 vite build --watch",
+    "build:tsc": "tsc --noEmit --watch --preserveWatchOutput"
+  },
+  "author": "2sic internet solutions 2021",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/fancybox": "^3.5.7",
+    "autoprefixer": "^10.5.4",
+    "concurrently": "^10.0.3",
+    "cross-env": "^10.1.0",
+    "postcss": "^8.5.22",
+    "sass": "^1.101.6",
+    "typescript": "^6.0.3",
+    "vite": "^8.1.5"
+  },
+  "dependencies": {
+    "bs5": "npm:bootstrap@^5.3.8"
+  }
+}
