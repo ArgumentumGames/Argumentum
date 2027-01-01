@@ -25,9 +25,9 @@ dans le §4 ; les constats hors verdict sont dans le §6.4.
   liens, qui est monolingue.
 
 La tranche `6.3.1.2` est la deuxième des **quatre** en lesquelles la sous-famille `6.3` (131 liens) est
-découpée, pour tenir la taille d’un dossier lisible : `6.3.1.1` (40 liens, dossier voisin),
-`6.3.1.2` (41 liens, ici), `6.3.2` (26), `6.3.3` (24). Les tranches `6.3.1.1`, `6.3.2` et `6.3.3` ne
-sont pas lues ici ; les projections de la famille qui les concernent sont signalées comme telles (§7).
+découpée, pour tenir la taille d’un dossier lisible : `6.3.1.1` (40 liens, #2858), `6.3.1.2`
+(41 liens, ici), `6.3.2` (26, #2860), `6.3.3` (24, #2861). Les tranches `6.3.1.1`, `6.3.2` et `6.3.3` ne
+sont pas lues ici ; l’effet des six tables réunies est mesuré au §7.
 
 ---
 
@@ -283,7 +283,8 @@ liens sortants) : 1 : 28/64 ; 2 : 78/134 ; 3 : 29/55 ; 4 : 16/29 ; 5 : 17/30 ; *
 7 : 20/46.
 
 La mesure de couche dit le **poids**, pas le verdict : la famille « Tricherie » (126 liens entre frères
-sur 210) se lit sous-famille par sous-famille ; il reste deux morceaux de `6.3` après celui-ci.
+sur 210) se lit sous-famille par sous-famille ; les deux autres morceaux de `6.3` sont déposés
+(`6.3.2`, #2860 ; `6.3.3`, #2861).
 
 ### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
 
