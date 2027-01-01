@@ -2078,6 +2078,18 @@ jobs:
           test "${BASH_REMATCH[1]}" -ge 18
           test "${BASH_REMATCH[3]}" -ge 42
 
+  p24-208-galerie-portage:
+    name: "Portage de la galerie 2sxc (#2815 P24-208)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Portage de la galerie 2sxc (#2815 P24-208)"
+        # 16 cas, std-lib seule, hors ligne : le banc joue un petit depot de synthese versionne dans un depot git jetable, l outil y lit les blobs comme en CI ; aucune reponse de GitHub n est lue, aucun reseau, aucune ecriture dans le depot.
+        # La campagne de mutants (--mutants) reste un geste a la main : 12 mutants, chacun nomme par le cas qui le tue.
+        run: "python -I -X utf8 tools/test_2815-p24-208-galerie-portage.py"
+
 # --- slots f4-f7 ---
 # --- slots f8-fb ---
   consent-banner-contract:
