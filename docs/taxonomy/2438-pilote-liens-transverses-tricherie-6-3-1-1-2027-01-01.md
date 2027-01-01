@@ -12,8 +12,8 @@
 
 **Il fait** : il lit les **40 liens transverses sortants** dont la source est dans la tranche `6.3.1.1`
 de la famille « Tricherie » (racine 6), et rend un verdict argumenté pour chacun, sur la grille des huit
-verbes (§3). Les 40 verdicts sont dans le §5 ; les rencontres à valider par la contre-lecture sont
-dans le §4 ; les constats hors verdict sont dans le §6.4.
+verbes (§3). Les 40 verdicts sont dans le §5 ; les rencontres, lues par la contre-lecture du 01/01,
+sont dans le §4 ; les constats hors verdict sont dans le §6.4.
 
 **Il ne fait pas** :
 
@@ -91,6 +91,15 @@ python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
     --family Tricherie --prefix 6.3.1.1 --quasi-doublons
 ```
 
+Le relevé des **copies de définition** — les nœuds du périmètre dont la définition est identique à
+celle d’un nœud hors périmètre, et le verbe qui unit les deux, s’il y en a un — est le même
+instrument, en mode `--copies` :
+
+```
+python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
+    --family Tricherie --prefix 6.3.1.1 --copies
+```
+
 ---
 
 ## 3. Les huit verbes — renvoi
@@ -122,7 +131,7 @@ interdit est tenu par la même règle : `est apparenté à` ne vaut pas entre de
 
 ---
 
-## 4. Rencontres — cinq points à valider par la contre-lecture
+## 4. Rencontres — cinq points, lus par la contre-lecture du 01/01
 
 1. **Le lien 14 (`s’oppose à`) ne tient pas** : « Vous oubliez une tâche ou vous n’y prêtez pas
    attention par manque de concentration. » et « Vous retenez mieux les informations après les avoir
@@ -137,22 +146,28 @@ interdit est tenu par la même règle : `est apparenté à` ne vaut pas entre de
    verdicts de la grille n’exprime l’inversion — le premier pilote l’a nommé comme un septième
    verdict (§4 du 05/12) ; ici le lien est donc retiré, et la direction juste est nommée dans la
    raison.
-3. **Quatre flèches portent une relation d’instance entre frères** (04, 08, 10 et 12) : l’effet de
-   leurre est un cas de l’effet de contraste (04 et 08), la mentalisation un cas de l’illusion de
-   connaissance asymétrique (10 et 12). La relation honnête serait `est apparenté à` — que la règle
-   #1247 interdit entre frères. **La flèche n’a donc pas de verbe** : c’est un fait de structure,
-   pas une faute de rédaction (rencontre structurelle, §6.4 B).
+3. **Quatre flèches portent une relation d’instance entre frères** (04, 08, 10 et 12) : l’effet
+   de leurre est un cas de l’effet de contraste (04 et 08), **l’illusion de connaissance
+   asymétrique un cas du biais de mentalisation** (10 et 12 — dans les deux cas, c’est
+   l’illusion qui est le cas particulier et la mentalisation le genre ; la contre-revue du
+   01/01 a montré que la phrase inverse était écrite). La relation honnête serait
+   `est apparenté à` — que la règle #1247 interdit entre frères. **La flèche n’a donc pas de
+   verbe** : c’est un fait de structure, pas une faute de rédaction (rencontre structurelle,
+   §6.4 B).
 4. **Cinq liaisons unissent deux positions d’un même sophisme** (17, 21, 26, 34, 39) : deux
-   **copies** mot pour mot (26 et 39, ratio 1,000) et trois **quasi-doublons** (mêmes titres ;
-   ratios 0,825 / 0,837 / 0,812 pour 21, 34 et 17 — au-dessus du seuil de 0,80 du critère du pilote
-   Influence §6.4 C ; le lien 17 est à la limite, son préfiltre Jaccard de 0,55 n’étant pas atteint :
-   0,544). Elles ne portent ni date, ni schéma, ni mécanisme : elles relient deux positions d’un
-   même sophisme.
-5. **Les deux verdicts qui ne sont pas des retraits sont fragiles** : le lien 40
-   (`Preuve anecdotique` `exploite` `Insensibilité à la taille de l’échantillon`) et le lien 29
-   (`Biais d’économie de temps` `exploite` `Erreur numérique`). Ils sont les deux seules flèches de
-   la tranche où la relation se lit dans la définition de la source ; la contre-lecture est
-   particulièrement attendue sur eux (§5).
+   **copies** mot pour mot (26 et 39, ratio 1,000) et **deux quasi-doublons au critère** (21 et
+   34 — ratios 0,825 et 0,837, Jaccard 0,681 et 0,648, au-dessus du seuil de 0,80 et du
+   préfiltre de 0,55 du critère du pilote Influence §6.4 C). Le lien 17 (ratio 0,812) est un
+   **quasi-doublon par lecture** : son préfiltre Jaccard n’est pas atteint (0,544), il ne passe
+   pas au critère — il s’y ajoute à la lecture. Elles ne portent ni date, ni schéma, ni
+   mécanisme : elles relient deux positions d’un même sophisme.
+5. **Les deux verdicts qui n’étaient pas des retraits sont retirés après contre-lecture** : le
+   lien 40 (`Preuve anecdotique` `exploite` `Insensibilité à la taille de l’échantillon`) et
+   le lien 29 (`Biais d’économie de temps` `exploite` `Erreur numérique`). Les deux gardaient
+   une relation que la définition de la source n’écrit pas : **ni clause de levier pour 40** —
+   le même écart que les liens 36 et 37, déjà retirés — **ni mécanisme commun pour 29** — le
+   même écart que le lien 31 du dossier 6.2 (`Poussière d’ange` → `Erreur numérique`), déjà
+   retiré. **La tranche ne garde donc aucun lien** ; le §6.4 B en donne la raison de famille.
 
 ---
 
@@ -169,9 +184,9 @@ interdit est tenu par la même règle : `est apparenté à` ne vaut pas entre de
 | 07 | Effet de leurre (6.3.1.1.1.2.1.4) | `IsRelatedTo` | Leurre (2.3.2.2.1.1.4) | **retirer** | « Vous êtes influencé par une option supplémentaire qui rend une des options existantes plus attrayante. » est un effet cognitif ; « Vous séduisez votre auditoire avec une offre prometteuse, puis la changez pour arriver à vos fins. » est une manipulation : la ressemblance est dans l’image du leurre, pas dans un mécanisme partagé, et aucun des sept autres verbes ne s’énonce avec sa raison. |
 | 08 | Effet de leurre (6.3.1.1.1.2.1.4) | `Leverages` | Effet de contraste (6.3.1.1.1.2.1.1) | **retirer** | réciproque du lien 04 : « Vous êtes influencé par une option supplémentaire » est un cas de « la comparaison d’alternatives contrastées », pas un procédé qui s’en sert ; le levier exigé manque, et `est apparenté à` est interdit entre frères (rencontre 3). |
 | 09 | Effet d’autoréférence (6.3.1.1.1.2.2) | `Leverages` | Effet de cadrage (6.3.1.1.1.2.1) | **retirer** | « Vous vous souvenez mieux des informations liées directement à vous-même. » ne nomme rien de « Vous réagissez différemment selon la manière dont une information ou une situation est présentée. » : la mémoire de ce qui vous concerne et la présentation d’une information sont deux mécanismes distincts ; le levier exigé manque. |
-| 10 | Biais de mentalisation (6.3.1.1.1.2.2.1) | `Allows` | Illusion de connaissance asymétrique (6.3.1.1.1.2.2.4) | **retirer** | « Vous croyez comprendre les autres mieux qu’ils ne vous comprennent. » contient déjà la surestimation que « Vous pensez savoir ce que les autres ont en tête, souvent en surestimant votre capacité à comprendre leurs pensées et leurs émotions. » énonce : la réciproque de `permet` n’est pas fausse, et les verbes de ressemblance sont interdits entre frères. |
+| 10 | Biais de mentalisation (6.3.1.1.1.2.2.1) | `Allows` | Illusion de connaissance asymétrique (6.3.1.1.1.2.2.4) | **retirer** | la cible est un cas de la source : « Vous croyez comprendre les autres mieux qu’ils ne vous comprennent. » est une instance de « Vous pensez savoir ce que les autres ont en tête, souvent en surestimant votre capacité à comprendre leurs pensées et leurs émotions. » — la réciproque de `permet` n’est pas fausse, et les verbes de ressemblance sont interdits entre frères (rencontre 3). |
 | 11 | Biais de mentalisation (6.3.1.1.1.2.2.1) | `Leverages` | Réalisme naïf (6.3.1.1.1.2.2.5) | **retirer** | « Vous pensez savoir ce que les autres ont en tête » ne dit rien de « Vous croyez que votre perception du monde est la réalité objective. » : la théorie de l’esprit et le réalisme naïf sont deux mécanismes distincts ; le levier exigé manque. |
-| 12 | Illusion de connaissance asymétrique (6.3.1.1.1.2.2.4) | `Leverages` | Biais de mentalisation (6.3.1.1.1.2.2.1) | **retirer** | réciproque du lien 10 : « Vous croyez comprendre les autres mieux qu’ils ne vous comprennent. » ne sert pas de levier à « Vous pensez savoir ce que les autres ont en tête » ; la relation est une instance, et `est apparenté à` est interdit entre frères. |
+| 12 | Illusion de connaissance asymétrique (6.3.1.1.1.2.2.4) | `Leverages` | Biais de mentalisation (6.3.1.1.1.2.2.1) | **retirer** | réciproque du lien 10 : « Vous croyez comprendre les autres mieux qu’ils ne vous comprennent. » ne sert pas de levier à « Vous pensez savoir ce que les autres ont en tête » ; la source est un cas de la cible, et `est apparenté à` est interdit entre frères (rencontre 3). |
 | 13 | Réalisme naïf (6.3.1.1.1.2.2.5) | `Allows` | Illusion de connaissance asymétrique (6.3.1.1.1.2.2.4) | **retirer** | « Vous croyez que votre perception du monde est la réalité objective. » et « Vous croyez comprendre les autres mieux qu’ils ne vous comprennent. » ne nomment aucun mécanisme commun : le réalisme naïf porte sur le monde, l’illusion de connaissance sur les autres ; la source ne rend pas la cible possible. |
 | 14 | Distraction (6.3.1.1.1.3.2) | `Opposes` | Effet test (6.3.1.1.1.3.3) | **retirer** | l’épreuve de `s’oppose à` échoue : « Vous oubliez une tâche ou vous n’y prêtez pas attention par manque de concentration. » et « Vous retenez mieux les informations après les avoir révisées ou testées. » peuvent être tenues ensemble — la distraction et l’effet test sont complémentaires (rencontre 1). |
 | 15 | Effet test (6.3.1.1.1.3.3) | `Leverages` | Effet de génération (6.3.1.1.1.3.6) | **retirer** | « Vous retenez mieux les informations après les avoir révisées ou testées. » ne dit pas que ce procédé se sert de « Vous vous souvenez mieux des informations que vous avez générées vous-même. » : les deux effets de mémoire sont proches, mais le levier exigé manque. |
@@ -188,7 +203,7 @@ interdit est tenu par la même règle : `est apparenté à` ne vaut pas entre de
 | 26 | Effet du lampadaire (6.3.1.1.2.1.7) | `Allows` | Effet du lampadaire (1.3.1.1.3) | **retirer** | même titre, définition **identique mot pour mot** (ratio `difflib` 1,000) : « Vous cherchez vos réponses là où il est facile de regarder, en ignorant des pistes plus importantes mais moins accessibles. » — le lien unit deux positions d’un même sophisme. Grain nommé : confluence (§6.4 A). |
 | 27 | Effet du lampadaire (6.3.1.1.2.1.7) | `Leverages` | Heuristique de disponibilité (6.3.1.1.2.1.6) | **retirer** | « Vous cherchez vos réponses là où il est facile de regarder » ne dit pas que vous évaluez « la fréquence ou la probabilité d’un événement en fonction de la facilité avec laquelle vous pouvez en rappeler des exemples » : la facilité de regarder et la facilité de rappeler sont deux mécanismes ; le levier exigé manque. |
 | 28 | Négligence de la durée (6.3.1.1.2.2.1) | `Allows` | Règle du pic et de la fin (6.3.1.1.2.2.3) | **retirer** | la flèche est à l’envers : « Vous jugez une expérience principalement d’après son pic d’intensité et sa fin. » explique « Vous sous-estimez l’importance de la durée d’une expérience dans son évaluation globale. » ; la réciproque de `permet` n’est donc pas fausse, et la source ne nomme pas la caractéristique de la cible. |
-| 29 | Biais d’économie de temps (6.3.1.1.2.2.2) | `Leverages` | Erreur numérique (3.3.2.3) | **changer le verbe** | `exploite` échoue : « Vous surestimez le temps que vous gagnerez en augmentant votre vitesse. » n’a pas de clause de levier. Mais « Vous utilisez des chiffres inexacts ou mal interprétés dans votre argumentation. » englobe la source : une majoration du temps gagné est un chiffre inexact ; le particulier n’est pas substituable au générique, et aucun des sept autres verbes ne s’énonce avec sa raison — d’où `est apparenté à`. **Verdict fragile** (rencontre 5). |
+| 29 | Biais d’économie de temps (6.3.1.1.2.2.2) | `Leverages` | Erreur numérique (3.3.2.3) | **retirer** | `exploite` échoue : « Vous surestimez le temps que vous gagnerez en augmentant votre vitesse. » n’a pas de clause de levier. `est apparenté à` échoue aussi : la cible est bornée à « dans votre argumentation » et la source n’argumente pas ; ce qui est commun est la matière — une majoration du temps gagné — et non le geste. C’est le même écart que le lien 31 du dossier 6.2 (`Poussière d’ange` → `Erreur numérique`), déjà retiré : un lien qui ne partage que la matière n’énonce aucun verbe. |
 | 30 | Règle du pic et de la fin (6.3.1.1.2.2.3) | `Leverages` | Négligence de la durée (6.3.1.1.2.2.1) | **retirer** | réciproque du lien 28 : « Vous jugez une expérience principalement d’après son pic d’intensité et sa fin. » ne se sert pas de « Vous sous-estimez l’importance de la durée d’une expérience dans son évaluation globale. » comme d’un levier ; le levier exigé manque. |
 | 31 | Insensibilité à la taille de l’échantillon (6.3.1.1.2.3.1) | `Allows` | Corrélation illusoire (6.3.1.1.2.3.2) | **retirer** | « Vous ne tenez pas compte de la taille de l’échantillon lorsque vous évaluez la fiabilité des données. » ne nomme pas « Vous percevez une relation entre deux variables qui ne sont pas liées. » : la source ne rend pas la cible possible. |
 | 32 | Insensibilité à la taille de l’échantillon (6.3.1.1.2.3.1) | `Allows` | Illusion de validité (6.3.1.1.2.3.3) | **retirer** | « Vous ne tenez pas compte de la taille de l’échantillon lorsque vous évaluez la fiabilité des données. » ne nomme pas « Vous surestimez vos capacités interprétatives et prédictives en présence de corrélations. » : la source ne rend pas la cible possible. |
@@ -199,7 +214,7 @@ interdit est tenu par la même règle : `est apparenté à` ne vaut pas entre de
 | 37 | Corrélation illusoire (6.3.1.1.2.3.2) | `Leverages` | Preuve anecdotique (6.3.1.1.2.3.4) | **retirer** | « Vous percevez une relation entre deux variables qui ne sont pas liées. » ne se sert pas de « Vous basez votre argumentation sur un événement isolé » comme d’un levier ; le levier exigé manque. |
 | 38 | Preuve anecdotique (6.3.1.1.2.3.4) | `Allows` | Corrélation illusoire (6.3.1.1.2.3.2) | **retirer** | « Vous basez votre argumentation sur un événement isolé, qui ne suffit pas à démontrer une règle générale. » ne nomme pas « Vous percevez une relation entre deux variables qui ne sont pas liées. » : la source ne rend pas la cible possible. |
 | 39 | Preuve anecdotique (6.3.1.1.2.3.4) | `IsRelatedTo` | Preuve anecdotique (1.1.2.1) | **retirer** | même titre, définition **identique mot pour mot** (ratio `difflib` 1,000) : « Vous basez votre argumentation sur un événement isolé, qui ne suffit pas à démontrer une règle générale. » — le lien unit deux positions d’un même sophisme. Grain nommé : confluence (§6.4 A). |
-| 40 | Preuve anecdotique (6.3.1.1.2.3.4) | `Leverages` | Insensibilité à la taille de l’échantillon (6.3.1.1.2.3.1) | **garder** | « Vous basez votre argumentation sur un événement isolé, qui ne suffit pas à démontrer une règle générale. » porte la caractéristique de la cible — ne pas tenir compte de la taille de l’échantillon, puisque l’événement isolé « ne suffit pas à démontrer une règle générale » ; la fin est propre à la source (« basez votre argumentation »), distincte de la fin de la cible (« évaluez la fiabilité des données »), et la cible se décrit sans elle. **Lecture fragile** (rencontre 5). |
+| 40 | Preuve anecdotique (6.3.1.1.2.3.4) | `Leverages` | Insensibilité à la taille de l’échantillon (6.3.1.1.2.3.1) | **retirer** | « Vous basez votre argumentation sur un événement isolé, qui ne suffit pas à démontrer une règle générale. » ne porte pas la caractéristique de la cible : la taille de l’échantillon n’est pas nommée, et le lien entre les deux se tire, il n’est pas écrit ; c’est le même écart que les liens 36 et 37, retirés pour la même raison. Le verbe honnête serait `est apparenté à`, interdit entre frères (rencontre 3). |
 
 ---
 
@@ -209,28 +224,30 @@ interdit est tenu par la même règle : `est apparenté à` ne vaut pas entre de
 
 | verdict | liens | part (arrondie) | n° |
 |---|---:|---:|---|
-| garder | 1 | 2,5 % | 40 |
-| changer le verbe | 1 | 2,5 % | 29 (→ `est apparenté à`) |
-| retirer | 38 | 95,0 % | 01 à 28 sauf 29, 30 à 39 |
+| garder | 0 | 0 % | — |
+| changer le verbe | 0 | 0 % | — |
+| retirer | 40 | 100 % | 01 à 40 |
 | **total** | **40** | **100 %** | |
 
-**Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 18 (1 garder, 1 changer, 16 retirer) ;
-`Allows` 15 (15 retirer) ; `IsRelatedTo` 6 (6 retirer) ; `Opposes` 1 (1 retirer). Par place : entre
-**frères**, 29 liens — 1 gardé, 28 retirés ; **hors hiérarchie**, 11 liens — 1 changé, 10 retirés.
+**Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 18 (18 retirer) ; `Allows` 15
+(15 retirer) ; `IsRelatedTo` 6 (6 retirer) ; `Opposes` 1 (1 retirer). Par place : entre
+**frères**, 29 liens — 29 retirés ; **hors hiérarchie**, 11 liens — 11 retirés.
 
-La part de liens gardés de cette tranche (2,5 %) est la plus basse de tous les pilotes : les huit qui
-l’ont précédée gardaient de 13 % (Obstruction) à 60 % (Abus de langage) des liens de leur tranche. La
-tranche ne porte presque que des flèches d’**effet à effet**, que la grille ne sait pas écrire (§6.4 B).
+**Aucun lien de la tranche n’est gardé** : c’est la plus basse part de tous les pilotes — les
+huit qui l’ont précédée gardaient de 13 % (Obstruction) à 60 % (Abus de langage) des liens de
+leur tranche. La tranche ne porte que des flèches d’**effet à effet**, que la grille ne sait
+pas écrire (§6.4 B).
 
-### 6.2 Les 38 retraits se répartissent en cinq causes
+### 6.2 Les 40 retraits se répartissent en cinq causes
 
 - **Cinq liaisons unissent deux positions d’un même sophisme** (17, 21, 26, 34, 39) : deux copies
-  mot pour mot (26, 39) et trois quasi-doublons (17, 21, 34). **Grain nommé : confluence** (§6.4 A).
+  mot pour mot (26, 39) et trois quasi-doublons — deux au critère (21, 34), un par lecture (17).
+  **Grain nommé : confluence** (§6.4 A).
 - **Trois flèches sont à l’envers** (03, 19, 28) : la cible emploie la source, le lien écrit l’inverse.
 - **Un lien est une opposition qui n’en est pas une** (14) : les deux positions se tiennent ensemble.
 - **Quatre liens unissent deux frères par une relation d’instance** (04, 08, 10 et 12) : la relation
   honnête serait `est apparenté à`, que la règle #1247 interdit entre frères.
-- **Les vingt-cinq autres** n’énoncent aucun verbe avec leur raison : la définition de la source ne
+- **Les vingt-sept autres** n’énoncent aucun verbe avec leur raison : la définition de la source ne
   nomme pas la caractéristique de sa cible, la réciproque de `permet` n’est pas fausse, et les
   verbes de ressemblance sont interdits ou sans objet.
 
@@ -258,28 +275,52 @@ sur 210) se lit sous-famille par sous-famille ; il reste trois morceaux de `6.3`
 
 ### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
 
-**A. Cinq liaisons unissent deux positions d’un même sophisme.** Même titre, définitions identiques
-ou quasi identiques (ratio `difflib` / préfiltre Jaccard de trigrammes) : `Effet de vérité illusoire`
-(6.3.1.1.2.1.1 / 2.3.1.1.1.8, ratio 0,812, Jaccard 0,544 — le préfiltre de 0,55 du critère du pilote
-Influence §6.4 C n’est pas atteint), `Appel à la nouveauté` (6.3.1.1.2.1.3 / 1.2.3.2, ratio 0,825,
-Jaccard 0,681), `Effet du lampadaire` (6.3.1.1.2.1.7 / 1.3.1.1.3, ratio 1,000, Jaccard 1,000),
+**A. Cinq liaisons unissent deux positions d’un même sophisme.** Même titre, définitions
+identiques ou quasi identiques (ratio `difflib` / préfiltre Jaccard de trigrammes) :
+`Effet de vérité illusoire` (6.3.1.1.2.1.1 / 2.3.1.1.1.8, ratio 0,812, Jaccard 0,544 — le
+préfiltre de 0,55 du critère du pilote Influence §6.4 C n’est pas atteint),
+`Appel à la nouveauté` (6.3.1.1.2.1.3 / 1.2.3.2, ratio 0,825, Jaccard 0,681),
+`Effet du lampadaire` (6.3.1.1.2.1.7 / 1.3.1.1.3, ratio 1,000, Jaccard 1,000),
 `Insensibilité à la taille de l’échantillon` (6.3.1.1.2.3.1 / 3.1.1.1.1.2, ratio 0,837, Jaccard
-0,648), `Preuve anecdotique` (6.3.1.1.2.3.4 / 1.1.2.1, ratio 1,000, Jaccard 1,000). **Relevé, non
-tranché** : la fusion de deux positions est une décision de taxonomie.
+0,648), `Preuve anecdotique` (6.3.1.1.2.3.4 / 1.1.2.1, ratio 1,000, Jaccard 1,000). Deux copies
+exactes de plus sont dans le périmètre, sans qu’aucun lien transversal ne les unit :
+`Corrélation illusoire` (6.3.1.1.2.3.2 / 3.2.1.5, ratio 1,000) et `Sophisme du psychologue`
+(6.3.1.1.1.2.2.5.1 / 1.1.2.3, ratio 1,000) ; leur seul lien est le `précède` que les pilotes
+des familles sources ont déjà retiré (erreur mathématique, n° 31 ; Insuffisance, n° 21).
+**Relevé, non tranché** : la fusion de deux positions est une décision de taxonomie.
 
-**B. La structure du corpus et la grille ne se recouvrent pas.** Sur les 40 liens de la tranche,
-**douze** portent une intention que les huit verbes ne savent pas écrire — cinq confluences
-(§6.4 A), quatre relations d’instance, trois flèches à l’envers (§6.4 C) — et un treizième est une
-opposition qui n’en est pas une (§6.4 D) ; les **vingt-sept** autres n’énoncent aucun verbe avec
-leur raison, et deux d’entre eux seulement subsistent (le lien 29, changé de verbe, le lien 40,
-gardé). La tranche est faite de flèches d’effet à effet, et l’intention du corpus y est presque
-toujours l’**instance**
-(l’effet de leurre est un effet de contraste) ou la **composante causale** (l’irradiation est un
-biais d’attention ; la règle du pic et de la fin explique la négligence de la durée). Ni l’une ni
-l’autre ne s’écrit avec l’un des huit verbes : `est apparenté à` — le seul qui porte le résidu — est
-interdit entre frères (règle #1247), et `exploite` exige une clause de levier que les définitions
-d’effet n’ont pas. **Constat, pas verdict** : la structure (un effet et son genre sous le même
-parent) est peut-être ce qu’il faut corriger, plutôt que les flèches.
+*Mesure.* Le mode `--copies` de l’instrument (§2) liste les **quatre paires de copies
+exactes** du périmètre et le verbe qui unit chaque paire : `Effet du lampadaire` (`Allows`,
+`précède`), `Preuve anecdotique` (`est apparenté à`, `précède`), `Corrélation illusoire`
+(`précède`), `Sophisme du psychologue` (`précède`).
+
+```
+python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
+    --family Tricherie --prefix 6.3.1.1 --copies
+```
+
+Le tableau ci-dessus ajoute à ces quatre paires les trois quasi-doublons du critère (17, 21,
+34) : le mode `--copies` exige l’égalité stricte des définitions, là où le mode
+`--quasi-doublons` mesure le ratio et le Jaccard. La colonne « lien » est ce qui distingue les
+deux copies déjà couvertes par un lien transversal (`Effet du lampadaire`,
+`Preuve anecdotique`) des deux copies que la couche ne joint que par le `précède` déjà retiré
+(`Corrélation illusoire`, `Sophisme du psychologue`).
+
+**B. La structure du corpus et la grille ne se recouvrent pas.** Sur les 40 liens de la
+tranche, **douze** portent une intention que les huit verbes ne savent pas écrire — cinq
+confluences (§6.4 A), quatre relations d’instance, trois flèches à l’envers (§6.4 C) — et un
+treizième est une opposition qui n’en est pas une (§6.4 D) ; les **vingt-sept** autres
+n’énoncent aucun verbe avec leur raison. Deux d’entre eux — le lien 29, dont le verbe était
+changé, et le lien 40, qui était gardé — subsistaient avant la contre-lecture du 01/01 : ils
+sont retirés eux aussi (§4, rencontre 5), si bien qu’**aucun lien de la tranche ne subsiste**.
+La tranche est faite de flèches d’effet à effet, et l’intention du
+corpus y est presque toujours l’**instance** (l’effet de leurre est un effet de contraste) ou
+la **composante causale** (l’irradiation est un biais d’attention ; la règle du pic et de la
+fin explique la négligence de la durée). Ni l’une ni l’autre ne s’écrit avec l’un des huit
+verbes : `est apparenté à` — le seul qui porte le résidu — est interdit entre frères (règle
+#1247), et `exploite` exige une clause de levier que les définitions d’effet n’ont pas.
+**Constat, pas verdict** : la structure (un effet et son genre sous le même parent) est
+peut-être ce qu’il faut corriger, plutôt que les flèches.
 
 **C. Trois flèches sont à l’envers** (03, 19, 28) : le lien écrit « la source produit la cible » là
 où la cible produit la source. Le premier pilote a nommé « inverser le sens » comme un septième
@@ -315,16 +356,22 @@ verbe, la cible ou le verdict d’une ligne s’écartent de la couche.
 
 ## 7. Ce qui bouge si les verdicts sont appliqués
 
-**Dérivé** de la table du §5 ; aucun jeton déplacé ici. Si les 40 verdicts sont appliqués lors de la
-PR CSV unique prévue par l’ordre : **38 liens disparaissent**, **1 lien change de colonne** (29 :
-`crossLink_Leverages` → `crossLink_IsRelatedTo`) ; **aucun ne change de source ni de cible**. La
-tranche `6.3.1.1` passe de **40 à 2 liens sortants** : 1 `exploite`, 1 `est apparenté à`. La couche
-passe de **568 à 531** liens : `PredatesOn` 31 → 31, `Denounces` 9 → 9, `Leverages` 314 → 298,
-`Allows` 60 → 45, `Opposes` 25 → 24, `Inverts` 41 → 41, `Mirrors` 1 → 1, `IsRelatedTo` 87 → 82.
+**Dérivé** de la table du §5 ; aucun jeton déplacé ici. Si les 40 verdicts sont appliqués lors
+de la PR CSV unique prévue par l’ordre : **40 liens disparaissent**, **aucun ne change de
+colonne, de source ni de cible**. La tranche `6.3.1.1` passe de **40 à 0 lien sortant**. La
+couche passe de **568 à 528** liens : `PredatesOn` 31 → 31, `Denounces` 9 → 9, `Leverages` 314
+→ 296, `Allows` 60 → 45, `Opposes` 25 → 24, `Inverts` 41 → 41, `Mirrors` 1 → 1, `IsRelatedTo`
+87 → 81.
 
-La famille « Tricherie » ne passe pas de 210 à 188 liens sortants sur la seule lecture de cette
-tranche : les trois autres tranches de `6.3` (`6.3.1.2`, 41 liens ; `6.3.2`, 26 ; `6.3.3`, 24) ne
-sont pas lues ici. Toute projection sur la famille entière est **supposée**, non mesurée.
+Dans la famille « Tricherie » — **210 liens sortants**, mesurés sur la même base : `6.1` 45,
+`6.2` 34, `6.3` 131, dont `6.3.1` 81 et `6.3.1.1` 40 — les 40 liens de la tranche en font
+partie. La famille passe donc à **170 liens sortants** si elle seule est lue. Les trois autres
+tranches de `6.3` (`6.3.1.2`, 41 liens ; `6.3.2`, 26 ; `6.3.3`, 24) ne sont pas lues ici :
+une projection sur la famille entière reste **supposée**, non mesurée.
+
+*Mesure.* `python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc --family
+Tricherie --format json`, puis comptage des `src` par préfixe. La sous-branche `6.3.1.1` en
+tient 40 sur les 81 de `6.3.1`.
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales
 et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCountTests`,
