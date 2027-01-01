@@ -1,6 +1,6 @@
 # #2812 — Le nom des deux pages dans le fil d'Ariane, et les liens entre langues de chaque fiche (grain P24-214)
 
-**Date :** 2027-01-01 · **Lane :** po-2024 · **Contre-revue :** web2 (demandée) · **Ordre :** ai-01, 1er janvier 2027, 01:58Z (tableau de bord du workspace).
+**Date :** 2027-01-01 · **Lane :** po-2024 · **Contre-revue :** web2, le 1er janvier 2027 — favorable ; réserves R1 à R4 ([c.8275222591](https://github.com/ArgumentumGames/Argumentum/pull/2848#issuecomment-8275222591)), traitées par la révision qui suit (§ 2, § 2.2, § 5, § 6) · **Ordre :** ai-01, 1er janvier 2027, 01:58Z (tableau de bord du workspace).
 
 **En bref.** Deux défauts, mesurés sur le site servi le 1er janvier 2027 et corrigés dans le dépôt. **Rien n'est servi** : la pose est à web2, après la fusion (§ 6).
 
@@ -9,7 +9,7 @@
 
 **Ce que le grain ne fait pas.** Il ne met pas les deux pages dans le menu principal. Elles en restent écartées, et `NOINDEX, NOFOLLOW`, jusqu'à ce que le propriétaire les ait vues (#2812). Les gabarits du menu lisent les mêmes clés : le jour où les pages y entrent, leur nom sera déjà traduit.
 
-Sauf mention contraire, les chiffres sont **mesurés**. Deux choses sont **supposées**, parce qu'aucune page n'a été lue après une pose : les deux dernières colonnes du tableau de § 1.3 et tout le § 6. Ce sont les verdicts du banc, rejoué sur le texte même du thème. Les lectures du site sont anonymes (aucun compte, aucun en-tête d'authentification), faites le 1er janvier 2027 entre 02:58Z et 04:13Z par des scripts hors dépôt ; les tableaux de cette fiche sont remplis par programme depuis leurs sorties brutes.
+Sauf mention contraire, les chiffres sont **mesurés**. Trois choses sont **supposées**, parce qu'aucune page n'a été lue après une pose : les deux dernières colonnes du tableau de § 1.3, le nom après la flèche de chaque paire du tableau de § 2.2 et tout le § 6. Ce sont les verdicts du banc, rejoué sur le texte même du thème. Les lectures du site sont anonymes (aucun compte, aucun en-tête d'authentification), faites le 1er janvier 2027 entre 02:58Z et 04:13Z, puis entre 07:49Z et 07:52Z (§ 2.2 et § 5), par des scripts hors dépôt ; les tableaux de cette fiche sont remplis par programme depuis leurs sorties brutes.
 
 **La préproduction n'a pas été lue** : depuis ce poste, son nom se résout en une adresse de bouclage et la connexion y est refusée (mesuré le 2027-01-01T05:30:49Z) ; le contrôle, le site de production, répond 200. Les deux identifiants d'onglet posés dans le thème (173 et 174) sont ceux mesurés sur le site servi.
 
@@ -36,8 +36,8 @@ Sauf mention contraire, les chiffres sont **mesurés**. Deux choses sont **suppo
 
 ### 1.2 Les liens entre langues
 
-| Adresse demandée, dans les huit langues | Réponses, puis balises `hreflang` par page |
-|---|---|
+| Adresse demandée, dans les huit langues | Réponses | Balises `hreflang` par page |
+|---|---|---|
 | `/Sophismes` (page nue) | 200 × 8 | 9, dont `x-default` × 1 |
 | `/Sophismes/pk/1045` | 200 × 8 | 0 |
 | `/Vertus/pk/1` | 200 × 8 | 0 |
@@ -101,7 +101,7 @@ Une règle qui traiterait `0` comme une clé de fiche donnerait à ce seul conte
 
 L'ordre d'ai-01 : « avec le mot que le site emploie déjà ». La source est la colonne de chaque langue dans `docs/dnn-localization/eav-content.csv` (685 lignes de données : l'export du registre des articles du site). Le compte porte sur la forme exacte du mot, sans tenir compte de la casse, et sur les lignes de l'export qui le contiennent.
 
-7 fichiers, +49 / −0 dans `DNNPlatform/Portals/_default/Skins/2shineBS5/App_LocalResources/` : `Menu.Tab173.Text` et `Menu.Tab174.Text`, insérées après `Menu.Tab171.Text`. Rien dans `fr-FR`, ni dans le fichier de base, ni dans `de-DE`.
+7 fichiers, +49 / −0 dans `DNNPlatform/Portals/_default/Skins/2shineBS5/App_LocalResources/` : `Menu.Tab173.Text` et `Menu.Tab174.Text`, insérées après `Menu.Tab171.Text`. Rien dans `fr-FR`, ni dans le fichier de base, ni dans `de-DE`. **Le français n'a pas de clé : c'est la règle que tient un fait du dépôt** (`SkinTitleLocalizationContractTests.FrAndInvariantResxCarryNoMenuTabKeys`). Le nom de l'onglet est en français (« Sophismes », « Vertus ») ; sans clé, le fil d'Ariane et le menu lisent le nom de l'onglet. **Après la pose, le fil d'Ariane dit donc « Sophismes » et « Vertus » en français, comme aujourd'hui, et le mot posé dans les sept autres langues ; le menu en fera autant le jour où les deux pages y entreront** — **supposé**, d'après le code : aucune page n'a été lue après une pose.
 
 | Culture | `Menu.Tab173.Text` (les sophismes) | Usage dans les articles | `Menu.Tab174.Text` (les vertus) | Usage dans les articles |
 |---|---|---|---|---|
@@ -120,6 +120,8 @@ python -X utf8 -I -c "import csv,io,re;R=list(csv.reader(io.StringIO(open('docs/
 ```
 
 Rendu attendu : `92 21`.
+
+**Ce que ce compte dit, et ce qu'il ne dit pas.** Une sous-chaîne compte aussi les mots qui la prolongent. Le radical à la place du mot, même commande, sur le fichier de la source (rejoué le 1er janvier 2027) : « Falacia », 83 occurrences, dont les 57 de « Falacias » ; « Софизм », 119 occurrences, dont les 14 de « Софизмы » ; « مغالطه », 116 occurrences, dont les 38 de « مغالطه‌ها » ; « فضیلت », 27 occurrences, dont les 25 de « فضیلت‌ها ». La table dit l'usage du mot posé dans les articles ; elle ne départage pas une forme d'une forme rivale. Cette comparaison se lit au § 2.1, avec un seul instrument pour les deux côtés.
 
 ### 2.1 Les formes rivales
 
@@ -141,8 +143,31 @@ Les mêmes formes se lisent dans l'export 2sxc du dépôt (`DNNPlatform/Portals/
 
 ### 2.2 Deux réserves pour la contre-revue
 
-- **Le nom de l'entrée racine diffère du mot posé, dans deux langues.** La page appelle sa racine « السفسطة » en arabe et « 谬论 » en chinois (deux lectures concordantes : le titre de la page racine, et le libellé du lien de racine sur une fiche). Le fil d'Ariane dira « المغالطات » et « 谬误 », les mots des articles du site : 38 et 159 occurrences, contre 4 et 3 pour l'autre forme. En anglais, la page dit « Fallacy » et le fil d'Ariane « Fallacies ». Le choix suit la règle donnée ; il n'a pas été relu par un locuteur natif. Changer le nom de la racine serait une autre décision : c'est une cellule du corpus, pas une clé de thème.
-- **Aucun des sept mots n'a été relu par un natif.**
+**Le fil d'Ariane nomme le genre ; la page racine porte un autre nom — dans les huit langues.** Le fil d'Ariane dira « Fallacies » après la pose ; la page racine, elle, s'appelle « Fallacy » — et « Valid argument » sur l'onglet des vertus. Les seize pages racine des deux onglets ont été lues (lecture anonyme du 1er janvier 2027, 07:49Z puis 07:51Z, deux lectures concordantes ; le nom servi est le `og:title` de la page, décodé et mis en NFC). Mesuré, par programme : **aucun des seize noms servis n'est égal au nom que le fil d'Ariane porte ou portera** — le mot posé dans les sept langues à clé, le nom de l'onglet en français ; les seize noms servis sont ceux de la ligne racine des deux CSV du corpus.
+
+| Langue | Onglet 173 (les sophismes) : entrée racine → fil d'Ariane | Onglet 174 (les vertus) : entrée racine → fil d'Ariane |
+|---|---|---|
+| français | « Argument fallacieux » → « Sophismes » (pas de clé : inchangé) | « Argument valable » → « Vertus » (pas de clé : inchangé) |
+| anglais | « Fallacy » → « Fallacies » | « Valid argument » → « Virtues » |
+| russe | « Софизмы (ложные аргументы) » → « Софизмы » | « Обоснованный аргумент » → « Добродетели » |
+| portugais | « Falácia » → « Falácias » | « Argumento válido » → « Virtudes » |
+| espagnol | « Falacia » → « Falacias » | « Argumento válido » → « Virtudes » |
+| arabe | « السفسطة » → « المغالطات » | « حجة معتبرة » → « الفضائل » |
+| persan | « بحث و جدل سفسطه‌آمیز » → « مغالطه‌ها » | « استدلال معتبر » → « فضیلت‌ها » |
+| chinois | « 谬论 » → « 谬误 » | « 有效论证 » → « 美德 » |
+
+Après la flèche : le mot posé, donc le fil d'Ariane **après la pose** — **supposé**, aucune page n'a été lue après une pose ; en français, le fil d'Ariane d'aujourd'hui, qui ne change pas, puisqu'il n'y a pas de clé. Dans trois paires — russe, portugais, espagnol, sur l'onglet des sophismes — l'un des deux noms contient l'autre : mesuré. Partout ailleurs, c'est un autre nom, ou le même radical sous une autre fin (« Fallacy », « Fallacies ») : **lu** sur la table, non mesuré. L'usage des deux radicaux dans les articles du site se lit au § 2.1, avec un seul instrument pour les deux côtés : arabe, 88 formes du radical retenu contre 4 du rival ; chinois, 131 contre 3 ; persan, 127 contre 1.
+
+- **Aucun des sept mots n'a été relu par un locuteur natif.** Le choix suit la règle donnée (§ 2) ; un locuteur pourrait préférer l'autre forme là où la racine du corpus en porte une.
+- **Le nom de l'entrée racine n'a pas été touché.** Le changer serait une autre décision : c'est une cellule du corpus, pas une clé de thème.
+
+À rejouer hors du site, depuis la racine du dépôt (les quatorze paires des sept langues à clé : le nom de la racine vient des deux CSV, le mot posé des sept `.resx`) :
+
+```
+python -X utf8 -I -c "import csv,io,re;R=lambda p:list(csv.reader(io.StringIO(open(p,'rb').read().decode('utf-8-sig'),newline='')));A=R('Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv');B=R('Cards/Fallacies/Argumentum Virtues - Taxonomy.csv');d='DNNPlatform/Portals/_default/Skins/2shineBS5/App_LocalResources/2shine.';rac=lambda X,k,l:[x for x in X[1:] if x[0].strip()=='0'][0][X[0].index(k+'_'+l)];mot=lambda c,o:re.search('name=.Menu.Tab%d..[^>]*>[^<]*<value>([^<]*)'%o,open(d+c+'.resx',encoding='utf-8-sig').read()).group(1).strip();P=[(l,o,rac(X,k,l),mot(c,o)) for l,c in zip('en ru pt es ar fa zh'.split(),'en-US ru-RU pt-BR es-ES ar-SA fa-IR zh-CN'.split()) for X,k,o in ((A,'text',173),(B,'title',174))];[print(l,o,repr(r),repr(m),'EGAUX' if r==m else 'differents') for l,o,r,m in P];print('RACINES-SANS-SITE|%d paires|egales=%d'%(len(P),sum(r==m for _,_,r,m in P)))"
+```
+
+Rendu attendu : quatorze lignes `differents`, puis `RACINES-SANS-SITE|14 paires|egales=0`. Les deux paires françaises se lisent dans le tableau : leur second nom est celui de l'onglet, servi aujourd'hui dans les huit langues (§ 1.1).
 
 ## 3. Ce qui change dans le dépôt
 
@@ -169,7 +194,7 @@ Le code reste du C# 5 : le banc compile le bloc avec le compilateur du framework
 - `docs/dnn/2435-alias-choice-harness.ps1` : une clé `FICHE` (26 cas) et une clé `FICHE-OLD` (la règle d'avant, rejouée).
 - `SkinHreflangContractTests` : 22 faits nouveaux (26 → 48).
 - `SkinResxMetaContractTests` : 3 faits nouveaux (5 → 8).
-- `SkinTitleLocalizationContractTests` : les onglets 173 et 174 rejoignent `InteriorTabIds` ; aucun fait nouveau.
+- `SkinTitleLocalizationContractTests` : les onglets 173 et 174 rejoignent `InteriorTabIds` ; aucun fait nouveau. Le fait tient la présence de la clé ; il ne tient pas le titre servi de ces deux onglets, qui, lui, ne la lit pas (§ 5).
 
 ## 4. Ce qui le prouve
 
@@ -429,7 +454,23 @@ Filtre `Skin` de la suite xUnit, sur le même poste : 71 faits sur la base d'ava
 
 ## 5. Ce qui n'est pas prouvé, et ce qui reste
 
-**Pas servi.** Aucune page lue après une pose : ce que le site servira est **supposé**, d'après le banc et les tests. Le titre de l'onglet du navigateur est écrit par la vue (le nom de la fiche ou de la racine) : les clés posées ne devraient pas le changer — **supposé**.
+**Pas servi.** Aucune page lue après une pose : ce que le site servira est **supposé**, d'après le banc et les tests.
+
+**Le titre de l'onglet du navigateur ne devrait pas changer — dérivé du code et de onze pages servies, à confirmer après la pose.** La vue d'une fiche ou de la racine écrit le titre elle-même : `<nom de l'entrée> – Argumentum` (`DNNPlatform/Portals/1/2sxc/Argumentum/_FallacyDetail_Root.cshtml`, `Kit.Page.SetTitle(detail.Name + " – Argumentum", …)`), où `detail.Name` est le nom de l'entrée dans la langue de la page. Ni le nom de l'onglet, ni la clé `Menu.Tab<id>.Text` n'y entrent. Dans le thème, la clé est lue à quatre endroits : le fil d'Ariane (`controls/theme-body.ascx`), les deux gabarits du menu (`nav/main`, `nav/main-mobile`) et `controls/optimize-page-title.ascx` — ce dernier est le seul qui écrive un titre avec elle : « <fils d'Ariane> | <portail> », comme sur `/en/Actus` (« News | Argumentum »), et seulement si l'onglet n'a pas de titre propre.
+
+Mesuré (lecture anonyme, 07:49Z, onze pages) :
+
+| Adresse | Réponse | Titre servi | D'où vient le titre |
+|---|---|---|---|
+| `/en/Sophismes` | 200 | « Fallacy – Argumentum » | la vue : le nom de l'entrée racine |
+| `/en/Sophismes/pk` | 200 | « Fallacy – Argumentum » | la vue : sans clé, la racine |
+| `/en/Sophismes/pk/1045` | 200 | « Humor effect – Argumentum » | la vue : le nom de la fiche |
+| `/en/Sophismes/pk/999999999`, `/en/Sophismes/pk/01`, `/zh/Sophismes/pk/999999999`, `/Sophismes/pk/999999999` | 404 | « Sophismes » | le nom de l'onglet, seul |
+| `/en/Vertus/pk/999999999` | 404 | « Vertus » | le nom de l'onglet, seul |
+| `/en/Sophismes/details/1045` | 200 | « Sophismes » | le nom de l'onglet, seul |
+| `/en/Actus`, `/en/Actus/pk/1045` | 200 | « News \| Argumentum » | le contrôle du thème |
+
+Sur les neuf pages lues des deux onglets de l'encyclopédie, la composition du contrôle du thème n'est donc jamais celle qui est servie. La page racine sert le nom de l'entrée racine, pas le nom de l'onglet — « Fallacy – Argumentum » sur `/en/Sophismes`, et de même seize fois sur seize sur les seize pages racine des deux onglets (§ 2.2) ; le nom de l'onglet, seul, vient des pages que la vue ne titre pas. Pourquoi celles-ci le servent : **supposé** — l'onglet porte un titre propre, et le contrôle s'efface alors. La pose ne touche ni la vue, ni ce qui écrit le nom de l'onglet en titre : le titre servi ne devrait pas bouger. La contre-revue proposait de passer ce « supposé » à « mesuré » : il reste **supposé**, aucune page n'ayant été lue après une pose. Ce qui est mesuré, c'est d'où vient le titre servi aujourd'hui.
 
 **Les mots.** Aucun des sept n'a été relu par un locuteur natif (§ 2.2).
 
@@ -445,22 +486,24 @@ Filtre `Skin` de la suite xUnit, sur le même poste : 71 faits sur la base d'ava
 4. Une clé bien formée mais inconnue (`/pk/123456789`) répond 404 et reçoit quand même neuf langues équivalentes : l'émetteur ne sait pas si l'entrée existe.
 5. `x-default` d'une fiche vise la fiche française de la même clé : cela suppose que chaque clé existe dans les huit langues. Vrai pour le corpus importé d'après sa fiche (A01-26) ; non vérifié clé par clé ici.
 6. Les pages portent `NOINDEX, NOFOLLOW` : tant que c'est le cas, ces balises n'ont aucun effet sur les moteurs de recherche.
+7. Sur les deux onglets, le titre des pages que la vue ne titre pas est le nom français de l'onglet — mesuré ci-dessus en anglais et en chinois ; les cinq autres langues n'ont pas été lues : « Sophismes » sur `/en/Sophismes/pk/999999999` (404), `/zh/Sophismes/pk/999999999` (404) et `/en/Sophismes/details/1045` (200) ; « Vertus » sur `/en/Vertus/pk/999999999` (404). Les clés posées ne changent rien à ces titres-là.
 
 ## 6. Pour la pose (web2)
 
 **Fichiers à poser**, dans `DNNPlatform/Portals/_default/Skins/2shineBS5/` : les sept fichiers de langue de `App_LocalResources/` (`2shine.en-US`, `es-ES`, `pt-BR`, `ru-RU`, `ar-SA`, `fa-IR`, `zh-CN`, extension `.resx`) et `controls/theme-body.ascx`.
 
-**Lectures anonymes à faire après la pose.** Attendu, **supposé** d'après le banc :
+**Lectures anonymes à faire après la pose.** Attendu, **supposé** : les trois premières colonnes d'après le banc, la dernière d'après le code du thème et les clés posées :
 
 | Adresse | Canonique attendue | `hreflang` attendus | Autre attendu |
 |---|---|---|---|
-| `/en/Sophismes/pk/1045` | `https://www.argumentum.games/en/Sophismes/pk/1045` | 9, tous finissant par `/pk/1045` | fil d'Ariane « Fallacies » |
+| `/en/Sophismes/pk/1045` | `https://www.argumentum.games/en/Sophismes/pk/1045` | 9, tous finissant par `/pk/1045` | fil d'Ariane « Fallacies » ; titre « Humor effect – Argumentum », inchangé |
 | `/en/Sophismes/PK/1045` | la même que ci-dessus | 9, tous finissant par `/pk/1045` | — |
-| `/en/Sophismes/pk/0` | `https://www.argumentum.games/en/Sophismes` | 9, sans la clé | — |
+| `/en/Sophismes/pk/0` | `https://www.argumentum.games/en/Sophismes` | 9, sans la clé | fil d'Ariane « Fallacies » |
 | `/en/Sophismes/pk/0104` | la sienne | 0 | inchangé |
-| `/en/Sophismes` | `https://www.argumentum.games/en/Sophismes` | 9 | inchangé |
+| `/en/Sophismes` | `https://www.argumentum.games/en/Sophismes` | 9 | canonique et langues inchangées ; fil d'Ariane « Fallacies » ; titre « Fallacy – Argumentum », inchangé |
 | `/en/Actus/pk/1045` | la sienne | 0 | inchangé — la porte ne s'ouvre que sur les onglets 173 et 174 |
-| `/en/Vertus/pk/1` | `https://www.argumentum.games/en/Vertus/pk/1` | 9, tous finissant par `/pk/1` | — |
+| `/en/Vertus/pk/1` | `https://www.argumentum.games/en/Vertus/pk/1` | 9, tous finissant par `/pk/1` | fil d'Ariane « Virtues » |
+| `/Sophismes/pk/1045` | `https://www.argumentum.games/Sophismes/pk/1045` | 9, tous finissant par `/pk/1045` | fil d'Ariane « Sophismes », inchangé : pas de clé en français |
 
 **Retour arrière :** remettre en place le `theme-body.ascx` et les sept fichiers de langue d'avant.
 
@@ -476,3 +519,7 @@ Filtre `Skin` de la suite xUnit, sur le même poste : 71 faits sur la base d'ava
 - **Le nom de l'unité avant le compte.** Un premier compte d'« articles » comptait des occurrences, sans tenir compte de la casse ; un autre, des mots entiers en minuscules. Deux nombres pour un même mot, tous deux justes, tous deux inutilisables sans leur règle.
 - **Pas de « mot entier » en chinois.** Un seuil de mots entiers classe le chinois en usage faible (2), alors que le mot paraît 159 fois. Le critère retenu : au moins 5 lignes.
 - **Un point de code recopié à la main n'est pas une mesure.** Un yeh persan (U+064A pour U+06CC) tapé dans une table de test ; vu par la comparaison point de code par point de code. Depuis, chaque cellule non latine vient d'un fichier lu par programme.
+- **Deux instruments dans une même phrase.** Une phrase de la réserve sur le nom de la racine alignait quatre nombres : les deux premiers (38 et 159) venaient du compte par sous-chaîne (§ 2), les deux autres (4 et 3) du découpage en mots (§ 2.1). Les quatre étaient justes ; la phrase ne disait pas qu'elle changeait d'instrument en cours de route. Corrigé : la comparaison entre une forme et sa rivale se lit au § 2.1, un seul instrument pour les deux côtés.
+- **Une réserve comptée sur deux langues au lieu de huit.** La réserve sur le nom de la racine ne comptait que l'arabe et le chinois, l'anglais à part — alors que la page racine française et celle des vertus en anglais, lues elles aussi, portaient déjà un nom différent de celui de leur fil d'Ariane. J'avais compté les deux cas où aucun des deux mots ne contient l'autre, et appelé cela « le nom diffère ». Les seize pages racine lues, la phrase est : aucun des seize noms servis n'est égal au nom du fil d'Ariane après la pose. Une réserve se compte sur tout le périmètre, avec sa règle d'égalité écrite, avant d'être rédigée.
+- **Un « supposé » qui avait une ligne à citer.** Le titre de l'onglet du navigateur était donné pour « écrit par la vue », sans citer la ligne. Elle est citée (§ 5), et la lecture de onze pages a montré le cas que la phrase oubliait : les pages que la vue ne titre pas servent le nom français de l'onglet.
+- **Un tableau dont les lignes ont plus de cellules que l'en-tête perd sa dernière colonne.** Le tableau de § 1.2 annonçait deux colonnes et en donnait trois : sur GitHub, la troisième — les balises `hreflang` mesurées, 9 puis 0 puis 0 — n'était pas rendue. Trouvé par un contrôle de forme qui compare, pour chaque tableau, le nombre de cellules de chaque ligne à celui de l'en-tête.
