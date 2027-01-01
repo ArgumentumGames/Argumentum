@@ -31,9 +31,11 @@
   var detail = EntryPage.Build(kind, MyContext.Culture.CurrentCode, MyPage.Parameters.Get("pk"), all, urlOf);
 
   // Les illustrations sont des copies allegees, nommees par la cle (tools/2812-a01-26-illustrations.py).
+  // Le site garde ces fichiers un an chez le visiteur : la date dans l'adresse lui montre une image refaite.
   Func<string, string> pictureOf = key => {
     var url = App.Folder.Url + "/images/" + kind + "/" + key + ".png";
-    return System.IO.File.Exists(System.Web.Hosting.HostingEnvironment.MapPath(url)) ? url : null;
+    var file = new System.IO.FileInfo(System.Web.Hosting.HostingEnvironment.MapPath(url));
+    return file.Exists ? url + "?v=" + file.LastWriteTimeUtc.ToString("yyyyMMddHHmm") : null;
   };
   // La fiche montre son illustration et, sans elle, celle de son groupe le plus proche. Toutes les
   // vertus remontent ainsi a leur racine : le jeu imprime n'a qu'une image pour elles. Un sophisme qui

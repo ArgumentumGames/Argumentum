@@ -204,7 +204,8 @@ def check_markup(s):
     # Une fiche sans illustration montre celle de son groupe le plus proche, et le dit.
     for needle in ("var pictureKey = detail.PictureKeys.FirstOrDefault(key => pictureOf(key) != null);",
                    "var picture = pictureKey == null ? null : pictureOf(pictureKey);",
-                   'var borrowed = picture != null && kind == "fallacy" && pictureKey != detail.Key;'):
+                   'var borrowed = picture != null && kind == "fallacy" && pictureKey != detail.Key;',
+                   'return file.Exists ? url + "?v=" + file.LastWriteTimeUtc.ToString("yyyyMMddHHmm") : null;'):
         if needle not in flat(view):
             return "l'image de la fiche n'est plus choisie par : " + needle
     containers = re.findall(r'<div class="argu-entry[ "][^>]*>', view)
