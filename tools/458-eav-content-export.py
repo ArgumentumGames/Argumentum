@@ -50,6 +50,12 @@ USAGE
               verify (exactly 1 diff) -> classify the three mutation shapes
               (one per class, exactly). Proves the verifier - and the
               classifier - can see a difference, in the right bucket.
+
+THE FRENCH OF A MOVED FICHE (W2-123)
+    A fiche saved from the site's edit screen carries its French on the fr-FR
+    row instead of the dimension-less one. The French read is the dimension-less
+    value, else the fr-FR one; `export` and `verify` print how many cells were
+    read that way, and a cell carrying two different French values is refused.
 """
 from __future__ import annotations
 
@@ -78,8 +84,20 @@ DEFAULT_CONFIG = REPO_ROOT / "DNNPlatform" / "web.config"
 # another ("ids differ across installs"): the 2026-10-20 figure ("dims 7-13")
 # no longer describes this base. The query resolves the cultures by
 # ExternalKey, so the ids do not concern it.
+#
+# THE FRENCH OF A MOVED FICHE (W2-123, #2457 c.8270650833). When 2sxc saves a
+# fiche from the site's edit screen, its French leaves the dimension-less row
+# for the fr-FR one (measured 2027-01-01 on the served base: the 15 French
+# cells of 5 News of app 52, no cell on both rows). Read on the dimension-less
+# row alone, that French comes back EMPTY: a re-export would empty those texts
+# in the registry. The read therefore takes the dimension-less value, else the
+# fr-FR one (`resolve_fr`). The fr-FR ids are looked up like the others; an
+# installation where the dimension does not exist simply has none, and the
+# pivot then selects nothing for it.
 # ---------------------------------------------------------------------------
 LANGS = ["en", "ru", "pt", "es", "ar", "fa", "zh"]
+FR_EXTERNAL_KEY = "fr-FR"
+FR_DIM = "fr_dim"  # the pivot's fr-FR column: never a column of the CSV
 DIM_EXTERNAL_KEY = {
     "en": "en-US",
     "ru": "ru-RU",
@@ -336,8 +354,15 @@ def run_query(connection_string: str, sql: str) -> list[dict]:
 
 
 def language_dimensions(connection_string: str) -> dict[str, list[int]]:
-    """Resolve culture dimensions by ExternalKey (ids differ across installs)."""
-    names = "', '".join(DIM_EXTERNAL_KEY.values())
+    """Resolve culture dimensions by ExternalKey (ids differ across installs).
+
+    Seven keys are the export languages. Under FR_DIM come the fr-FR ids: none
+    on an installation whose zones hold no fr-FR dimension, which is allowed
+    (nothing can have moved there). The keys of the base are compared folded:
+    its collation ignores case, and a fr-FR row spelled otherwise must not read
+    as "no such dimension" - that would empty the moved French again, silently.
+    """
+    names = "', '".join([*DIM_EXTERNAL_KEY.values(), FR_EXTERNAL_KEY])
     rows = run_query(
         connection_string,
         "SET NOCOUNT ON; SELECT DimensionId AS id, ExternalKey AS ext "
@@ -347,11 +372,66 @@ def language_dimensions(connection_string: str) -> dict[str, list[int]]:
     )
     by_ext: dict[str, list[int]] = {}
     for row in rows:
-        by_ext.setdefault(row["ext"], []).append(int(row["id"]))
-    missing = [lang for lang, ext in DIM_EXTERNAL_KEY.items() if ext not in by_ext]
+        by_ext.setdefault(str(row["ext"]).casefold(), []).append(int(row["id"]))
+    missing = [lang for lang, ext in DIM_EXTERNAL_KEY.items()
+               if ext.casefold() not in by_ext]
     if missing:
         raise SystemExit(f"dimensions de culture absentes: {', '.join(missing)}")
-    return {lang: by_ext[DIM_EXTERNAL_KEY[lang]] for lang in LANGS}
+    dims = {lang: by_ext[DIM_EXTERNAL_KEY[lang].casefold()] for lang in LANGS}
+    dims[FR_DIM] = by_ext.get(FR_EXTERNAL_KEY.casefold(), [])
+    return dims
+
+
+def dimension_pivot(ids: list[int], alias: str) -> str:
+    """One pivot column: the value carried by the given dimension ids, else NULL.
+
+    An empty list selects nothing (`1 = 0`): the column stays NULL for every
+    row instead of breaking the SQL on an empty `IN`.
+    """
+    cond = " OR ".join(f"vd.DimensionId = {i}" for i in ids) or "1 = 0"
+    return f"MAX(CASE WHEN ({cond}) THEN CAST(v.Value AS nvarchar(max)) END) AS {alias}"
+
+
+def fetch_sql(dims: dict[str, list[int]]) -> str:
+    """The SELECT of fetch_rows, built from the resolved dimensions (no base access).
+
+    `fr` is the dimension-less value, `fr_dim` the fr-FR one: two columns, kept
+    apart on purpose. Which one is the French is decided row by row in
+    `resolve_fr`, where a cell carrying two different values is refused.
+    """
+    pivot_cols = ",\n               ".join(
+        [dimension_pivot(dims[FR_DIM], FR_DIM)]
+        + [dimension_pivot(dims[lang], lang) for lang in LANGS]
+    )
+    selected = ", ".join(f"ISNULL(p.{lang}, '') AS {lang}" for lang in [FR_DIM, *LANGS])
+    return f"""
+SET NOCOUNT ON;
+SELECT ct.AppId AS app_id,
+       ct.Name AS content_type,
+       e.EntityId AS entity_id,
+       CONVERT(nvarchar(64), e.EntityGuid) AS entity_guid,
+       a.StaticName AS field,
+       a.Type AS field_type,
+       a.SortOrder AS sort_order,
+       ISNULL(p.fr, '') AS fr,
+       {selected}
+FROM (
+    SELECT v.EntityId,
+           v.AttributeId,
+           MAX(CASE WHEN vd.ValueId IS NULL THEN CAST(v.Value AS nvarchar(max)) END) AS fr,
+           {pivot_cols}
+    FROM TsDynDataValue v
+    LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId
+    GROUP BY v.EntityId, v.AttributeId
+) AS p
+JOIN TsDynDataEntity e ON e.EntityId = p.EntityId AND e.TransDeletedId IS NULL
+JOIN TsDynDataContentType ct ON ct.ContentTypeId = e.ContentTypeId
+JOIN TsDynDataAttribute a ON a.AttributeId = p.AttributeId
+     AND a.TransDeletedId IS NULL
+     AND a.Type IN ('String', 'Hyperlink')
+WHERE {where_clause()}
+ORDER BY ct.AppId, ct.Name, CONVERT(nvarchar(64), e.EntityGuid), a.SortOrder;
+"""
 
 
 def where_clause() -> str:
@@ -395,43 +475,34 @@ def apply_entity_allow(rows: list[dict]) -> list[dict]:
 def fetch_rows(connection_string: str) -> list[dict]:
     """Query the whitelisted content and return one dict per (entity, field)."""
     dims = language_dimensions(connection_string)
-    cols = []
-    for lang in LANGS:
-        cond = " OR ".join(f"vd.DimensionId = {i}" for i in dims[lang])
-        cols.append(
-            f"MAX(CASE WHEN ({cond}) THEN CAST(v.Value AS nvarchar(max)) END) AS {lang}"
+    return finish_rows(run_query(connection_string, fetch_sql(dims)))
+
+
+def resolve_fr(row: dict) -> str:
+    """Read one cell's French in place; return where it was read.
+
+    "sans-langue"  the dimension-less value is there: the usual case;
+    "fr-FR"        it is not, and the fr-FR dimension carries the French - a
+                   fiche saved from the site's edit screen (W2-123);
+    ""              neither row carries one: the cell has no French.
+
+    Two DIFFERENT non-empty values on the two rows are refused, cell named:
+    which of them the site displays has not been measured, and picking one here
+    would export a guess. The FR_DIM column is dropped once read: the CSV keeps
+    its columns, and `fr_source` says where each French came from.
+    """
+    base = row.get("fr") or ""
+    moved = row.get(FR_DIM) or ""
+    if base and moved and base != moved:
+        raise SystemExit(
+            f"français porté par deux rangées, différemment: {row.get('key') or row} "
+            f"(sans langue {len(base)} c., fr-FR {len(moved)} c.) — arbitrer la cellule "
+            "avant d'exporter"
         )
-    pivot_cols = ",\n               ".join(cols)
-    selected_langs = ", ".join(f"ISNULL(p.{lang}, '') AS {lang}" for lang in LANGS)
-    sql = f"""
-SET NOCOUNT ON;
-SELECT ct.AppId AS app_id,
-       ct.Name AS content_type,
-       e.EntityId AS entity_id,
-       CONVERT(nvarchar(64), e.EntityGuid) AS entity_guid,
-       a.StaticName AS field,
-       a.Type AS field_type,
-       a.SortOrder AS sort_order,
-       ISNULL(p.fr, '') AS fr,
-       {selected_langs}
-FROM (
-    SELECT v.EntityId,
-           v.AttributeId,
-           MAX(CASE WHEN vd.ValueId IS NULL THEN CAST(v.Value AS nvarchar(max)) END) AS fr,
-           {pivot_cols}
-    FROM TsDynDataValue v
-    LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId
-    GROUP BY v.EntityId, v.AttributeId
-) AS p
-JOIN TsDynDataEntity e ON e.EntityId = p.EntityId AND e.TransDeletedId IS NULL
-JOIN TsDynDataContentType ct ON ct.ContentTypeId = e.ContentTypeId
-JOIN TsDynDataAttribute a ON a.AttributeId = p.AttributeId
-     AND a.TransDeletedId IS NULL
-     AND a.Type IN ('String', 'Hyperlink')
-WHERE {where_clause()}
-ORDER BY ct.AppId, ct.Name, CONVERT(nvarchar(64), e.EntityGuid), a.SortOrder;
-"""
-    return finish_rows(run_query(connection_string, sql))
+    row["fr"] = base or moved
+    row["fr_source"] = "sans-langue" if base else ("fr-FR" if moved else "")
+    row.pop(FR_DIM, None)
+    return row["fr_source"]
 
 
 def finish_rows(rows: list[dict]) -> list[dict]:
@@ -441,6 +512,7 @@ def finish_rows(rows: list[dict]) -> list[dict]:
             (int(row["app_id"]), row["content_type"]), ""
         )
         row["key"] = f'{row["entity_guid"]}|{row["field"]}'
+        resolve_fr(row)
     # Applied here, not in the SQL, so that export and verify see the same rows.
     return apply_field_allow(apply_entity_allow(rows))
 
@@ -623,7 +695,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
     csv_rows = read_csv(pathlib.Path(args.csv))
     problems, diffs = compare(csv_rows, db_rows)
     print(f"CSV   : {len(csv_rows)} lignes")
-    print(f"Base  : {len(db_rows)} lignes")
+    print(f"Base  : {len(db_rows)} lignes (dont {moved_fr(db_rows)} français lu(s) sur la "
+          "rangée fr-FR)")
     print(f"Écarts: {diffs}")
     if problems:
         for problem in problems:
@@ -780,8 +853,15 @@ def cmd_export(args: argparse.Namespace) -> int:
     filled = sum(1 for row in rows if row.get("fr"))
     print(f"{len(rows)} lignes écrites dans {out_path}")
     print(f"  dont {filled} avec une valeur de base non vide")
+    print(f"  dont {moved_fr(rows)} lue(s) sur la rangée fr-FR (fiche enregistrée depuis "
+          "l'écran d'édition du site)")
     print(f"  types: {len({(r['app_id'], r['content_type']) for r in rows})}")
     return 0
+
+
+def moved_fr(rows: list[dict]) -> int:
+    """Cells whose French was read on the fr-FR row (W2-123), on DB rows."""
+    return sum(1 for row in rows if row.get("fr_source") == "fr-FR")
 
 
 def main(argv: list[str] | None = None) -> int:
