@@ -21,7 +21,7 @@
     <Language>fr-FR</Language>
     <Name>Argument fallacieux</Name>
     <Description>Votre discours vise à tromper votre auditoire.</Description>
-    <Example>Tout ce qui rare est cher. Un cheval bon marché est rare. Donc un cheval bon marché est cher.</Example>
+    <Example>Tout ce qui est rare est cher. Un cheval bon marché est rare. Donc un cheval bon marché est cher.</Example>
     <Family />
     <Subfamily />
     <SubsubFamily />

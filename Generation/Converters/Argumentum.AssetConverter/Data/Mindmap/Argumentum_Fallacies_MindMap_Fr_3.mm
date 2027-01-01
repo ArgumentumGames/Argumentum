@@ -10,7 +10,7 @@
             <font size="4">Votre discours vise à tromper votre auditoire.</font>
           </p>
           <p>
-            <i>Tout ce qui rare est cher. Un cheval bon marché est rare. Donc un cheval bon marché est cher. </i>
+            <i>Tout ce qui est rare est cher. Un cheval bon marché est rare. Donc un cheval bon marché est cher. </i>
           </p>
         </body>
       </html>

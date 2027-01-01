@@ -711,7 +711,22 @@
 #        dossier non listable nommé sans traceback, 4 aucun `.ascx` scanné — 2, 3 et 4
 #        ne sont jamais lus comme un vert. Câblé par #2596 (po-2024). Mode isolé (`-I`).
 #
-#    35. tools/test_2813-p24-206-export-site-csv.py -- std-lib, OFFLINE, 19 cas + 12
+#    35. tools/test_2813-p24-205-types-modele.py -- std-lib, OFFLINE, 36 cas + 18
+#        mutants ; joue la garde tools/2813-p24-205-types-modele.py sur les six
+#        definitions de types 2sxc du depot
+#        (Generation/Converters/Argumentum.AssetConverter/Dnn2sxc/ContentTypes/).
+#        La garde refuse un champ sans mode de saisie, un mode hors catalogue releve
+#        dans les bundles du depot, un nom de type ou de champ qui n'est pas un
+#        identifiant (une espace casse le generateur de classes de 2sxc -- mesure du
+#        30/12), un `@All` qui contredit le mode de l'attribut, toute divergence
+#        entre les champs de `Fallacy`/`Virtue`/`Scenario` et `Dnn2sxc/Entity.cs`,
+#        un identifiant de type de fiche different de celui du site, et un champ de
+#        texte long reduit a une seule ligne de saisie.
+#        Le job exige le verdict VERT, un auto-test complet (ok = total), une
+#        batterie soldee (18 mutants joues, 18 tues, 0 non vus, 0 casses, 0 leves) et
+#        un plancher de 36 cas : un banc qui ne joue plus ses controles rougit.
+#        Cable par P24-205 (po-2024, #2813). Mode isole (`-I`).
+#    36. tools/test_2813-p24-206-export-site-csv.py -- std-lib, OFFLINE, 19 cas + 12
 #        mutants ; joue l'outil tools/2813-p24-206-export-site-csv.py sur un releve du
 #        site (l'export XML natif d'un type 2sxc) et sur les CSV du depot. La suite
 #        prend l'outil par la ligne de commande, sur un depot jetable dont les en-tetes
@@ -812,6 +827,33 @@ jobs:
       - name: "Recomptage du cadrage des Vertus : contrat (#986)"
         # 29 cas, std-lib + git, corpus de 7 rangees ecrit dans la suite : aucune donnee du depot.
         run: "python -I -X utf8 tools/test_986-virtues-cadrage-recount.py"
+
+  p2813-p24-205-types-modele:
+    name: "P24-205 : les definitions des types 2sxc et leur modele (#2813)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "P24-205 : les definitions des types 2sxc et leur modele (#2813)"
+        # Suite de la garde des definitions de types 2sxc (tools/2813-p24-205-types-modele.py) : std-lib, hors ligne, aucun artefact, aucune base. Le verdict de la garde et le bilan des mutants sont lus dans le journal : un banc vide de ses controles rougit.
+        run: |
+          python -I -X utf8 tools/test_2813-p24-205-types-modele.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          grep -q '^VERDICT : VERT$' banc.log || { echo 'LA GARDE NEST PAS VERTE'; exit 1; }
+          [[ "$(grep '^SELFTEST: ' banc.log)" =~ ^SELFTEST:\ ([0-9]+)/([0-9]+)$ ]] || { echo 'AUTO-TEST ABSENT OU ILLISIBLE'; exit 1; }
+          ok=${BASH_REMATCH[1]} total=${BASH_REMATCH[2]}
+          test "$ok" -eq "$total"
+          [[ "$(grep '^BATTERIE : ' banc.log)" =~ ^BATTERIE\ :\ ([0-9]+)\ mutants\ joues,\ ([0-9]+)\ tues,\ 0\ non\ vus,\ 0\ casses,\ 0\ leves ]] || { echo 'BATTERIE ABSENTE OU NON SOLDEE'; exit 1; }
+          joues=${BASH_REMATCH[1]} tues=${BASH_REMATCH[2]}
+          [[ "$(grep '^Ran ' banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo 'AUCUN CAS JOUE'; exit 1; }
+          cas=${BASH_REMATCH[1]}
+          echo "cas $cas (plancher 36) | auto-test $ok (plancher 8) | mutants tues $tues/$joues (plancher 18)"
+          test "$cas" -ge 36
+          test "$ok" -ge 8
+          test "$tues" -eq "$joues"
+          test "$joues" -ge 18
 
 # --- slots 04-07 ---
   p24-111-typo-portal:
@@ -1221,6 +1263,17 @@ jobs:
         run: python -X utf8 -I tools/2581-p24-147-compte-cles-base.py --self-test
 
 # --- slots 50-53 ---
+  p24-212-coherence-exemple-racine:
+    name: "P24-212 -- l'exemple francais de la racine reste coherent avec le CSV, les copies de Data/ et les cartes mentales"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "P24-212 -- l'exemple francais de la racine reste coherent avec le CSV, les copies de Data/ et les cartes mentales"
+        # 15 cas, std-lib, hors ligne. Le corpus de synthese joue la coherence de l'exemple de la racine (PK 0) : les trois CSV le portent a l'identique, chaque wrapper in-line a l'octet pres le .content.svg de son dossier et exactement un, aucun artefact ne porte une quote-partie des phrases, et la formule perimee lue dans l'ontologie figee ne survit pas ailleurs.
+        run: "python -I -X utf8 tools/test_2438-p24-212-coherence-exemple-racine.py"
+
 # --- slots 54-57 ---
   crosslink-obstructions-2539:
     name: Cross-link obstructions vs known list (#2539)
