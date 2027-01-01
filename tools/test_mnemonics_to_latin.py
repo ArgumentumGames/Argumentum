@@ -16,7 +16,9 @@ What it pins (the contract #654 Option B depends on):
   4. build_conversion_plan — on a synthetic CSV that mirrors the real structure, produces the
      expected plan and correctly classifies kept-Latin vs transliterated.
   5. apply_plan — modifies ONLY title_<lang> (remark_*/description_* untouched), preserves
-     BOM + CRLF, and is idempotent (apply twice == apply once).
+     BOM + CRLF, and is idempotent (apply twice == apply once). Since P24-200 the writing is
+     byte-faithful: an empty plan writes nothing at all, and a non-empty plan changes the
+     bytes of the targeted cell only — the quotes of the untouched cells are not rewritten.
   6. GROUNDING on the real Virtues CSV — after the Option B conversion (#2328), the plan is
      EMPTY (0 titles, 0 remarks, 0 ambiguous) and all 76 target cells (19 mnemonic pks x 4
      languages) already carry the Latin mnemonic. If the corpus drifts, this test surfaces it
@@ -37,6 +39,7 @@ import io
 import os
 import sys
 import csv
+import shutil
 import tempfile
 import unittest
 
@@ -324,6 +327,60 @@ class TestApplyPlan(unittest.TestCase):
             self.assertEqual(n1, 2)
             self.assertEqual(n2, 0, "second apply must change nothing (already Latin)")
 
+    # ── P24-200: the writing is byte-faithful ────────────────────────────────
+    #
+    # The tool used to re-serialise the WHOLE file with csv.writer (QUOTE_MINIMAL).
+    # On a CSV whose empty fields are quoted (""), that rewrite drops the quotes of
+    # the cells it was not asked to touch: the diff of the corpus then carries bytes
+    # that no cell asked for. Measured on the real corpus (01/01/2027): an --apply
+    # with an EMPTY plan turned 932 041 bytes into 932 035, and exited 0.
+    #
+    # The two controls below pin the writing: an empty plan touches nothing, and a
+    # non-empty plan changes the bytes of the targeted cell only.
+
+    RAW_HEADER = (b"pk,title_fr,title_ru,title_ar,title_zh,title_fa,remark_ru,description_ru\r\n")
+
+    def _write_raw(self, path, body):
+        with open(path, "wb") as f:
+            f.write(b"\xef\xbb\xbf" + self.RAW_HEADER + body)
+
+    def test_apply_with_an_empty_plan_leaves_the_file_byte_identical(self):
+        body = '112,Syllogisme Camestres,"Силлогизм Camestres","","","","z",""\r\n'.encode("utf-8")
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            self._write_raw(p, body)
+            with open(p, "rb") as f:
+                before = f.read()
+            plan, ambig = M.build_conversion_plan(self._read_csv(p))
+            self.assertEqual(ambig, [])
+            self.assertEqual(len(plan), 0, "this fixture must have nothing left to convert")
+            n = M.apply_plan(p, plan)
+            with open(p, "rb") as f:
+                after = f.read()
+            self.assertEqual(n, 0)
+            self.assertEqual(after, before,
+                             "an apply that converts nothing must not rewrite a single byte")
+
+    def test_apply_changes_only_the_bytes_of_the_target_cell(self):
+        body = '112,Syllogisme Camestres,"Силлогизм Каместрес","","","","z",""\r\n'.encode("utf-8")
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            self._write_raw(p, body)
+            with open(p, "rb") as f:
+                before = f.read()
+            plan, ambig = M.build_conversion_plan(self._read_csv(p))
+            self.assertEqual(ambig, [])
+            self.assertEqual(len(plan), 1)
+            n = M.apply_plan(p, plan)
+            with open(p, "rb") as f:
+                after = f.read()
+            self.assertEqual(n, 1)
+            expected = before.replace('"Силлогизм Каместрес"'.encode("utf-8"),
+                                      '"Силлогизм Camestres"'.encode("utf-8"))
+            self.assertEqual(after, expected,
+                             "only the targeted cell's bytes may change (quotes of the "
+                             "untouched empty fields included)")
+
 
 # ─── 6. GROUNDING on the real Virtues CSV ────────────────────────────────────
 
@@ -387,6 +444,30 @@ class TestGroundingRealCSV(unittest.TestCase):
             self.assertIn(pk, rows, f"mnemonic pk {pk} missing from corpus")
             self.assertIsNotNone(M.extract_mnemonic_latin(rows[pk]["title_fr"]),
                                  f"pk {pk} title_fr lost its mnemonic")
+
+    def test_apply_on_the_real_corpus_changes_no_byte(self):
+        """P24-200: on today's corpus, --apply with an empty plan rewrote the file.
+
+        Measured 01/01/2027 with the previous writing (csv.writer, QUOTE_MINIMAL):
+        932 041 bytes in, 932 035 bytes out, exit 0, "Applied 0 replacement(s)" —
+        six bytes of quoting drift for zero conversion. The corpus is read, never
+        rewritten, when there is nothing to convert.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "virtues.csv")
+            shutil.copyfile(REAL_CSV, p)
+            with open(p, "rb") as f:
+                before = f.read()
+            plan, ambig = M.build_conversion_plan(self._rows())
+            self.assertEqual(ambig, [])
+            n = M.apply_plan(p, plan)
+            with open(p, "rb") as f:
+                after = f.read()
+            self.assertEqual(n, 0)
+            self.assertEqual(len(after), len(before),
+                             f"the corpus changed size: {len(before)} -> {len(after)}")
+            self.assertEqual(after, before,
+                             "the corpus was rewritten although there was nothing to convert")
 
 
 # ─── 6b. GROUNDING on the remark cells (what a remark must carry) ─────────────

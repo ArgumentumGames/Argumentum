@@ -1639,6 +1639,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Contrat des jetons latins des mnemoniques (#654, P24-199)
         # Contrat (unittest) de tools/mnemonics_to_latin.py (#654), repince sur le corpus d apres la conversion option B (#2328) : le plan est vide et les 76 cellules cibles portent le jeton latin.
+        # P24-200 : l ecriture est exacte au bit -- un plan vide ne touche pas le corpus, et un plan non vide ne change que les octets de la cellule visee. Trois controles (P24-200) : 35 -> 38 cas.
         # Les cellules de REMARQUE sont epinglees aussi (P24-199, tranche du 29/12) : les 16 cellules issues de remark_fr doivent porter leur jeton, les 2 anomalies de miroir sont des detecteurs de changement, aucune autre cellule du perimetre (les 19 pks de MNEMONIC_PKS, sur ces 4 langues) ne doit en porter un ; hors de ce perimetre rien n est lu (le pk 115, rangee de figure, est nomme dans la fiche, section 6).
         # Le verdict est lu par motif, jamais par la derniere ligne ; le nombre de cas est un plancher, pour qu'un banc vide de ses cas rougisse.
         # Source : tools/test_mnemonics_to_latin.py ; fiche docs/quality/654-p24-199-jetons-latlins-mnemoniques-2026-12-29.md.
@@ -1651,8 +1652,8 @@ jobs:
           grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log > /dev/null || { echo "VERDICT ABSENT"; exit 1; }
           sautes=$(grep -Eo 'skipped=[0-9]+' banc.log | head -n 1 | cut -d= -f2) || true
           sautes=${sautes:-0}
-          echo "joues $((cas - sautes)) (plancher 35) | sautes $sautes (plafond 0)"
-          test $((cas - sautes)) -ge 35
+          echo "joues $((cas - sautes)) (plancher 38) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 38
           test "$sautes" -le 0
 
   p24-202-lancements-enfants-utf8:
