@@ -145,6 +145,14 @@ lecture : le « faux effet » naît d’une inférence fautive, non d’une pré
 sur des prémisses vraies. **Ce dossier garde le lien** (rencontre 1, ligne 08 du §5) ; un avis contraire le retire sans
 toucher le reste.
 
+**La contre-revue du 01/01 (web2) est cet avis contraire** : la définition de la source ne nommerait ni conséquence ni
+inférence, et le « à tort » de la cible porterait sur le lien entre prémisses et conséquences, non sur la vérité des
+prémisses ; web2 retirerait le lien. **Le dossier le garde**, pour la raison nommée dans la ligne 08 : l’épreuve du
+verbe `permet` — la source ouvre la possibilité de la cible, et la réciproque doit être fausse — est passée des deux
+côtés (un faux effet s’énonce sur des prémisses vraies), et le « à tort » de la cible est précisément ce qu’une base
+erronée produit. La lecture contraire est écrite ici pour que l’arbitrage reste ouvert : si l’owner la retient, le
+compte passe de **14 garder à 13**, et la sous-famille `6.1` de 15 à 14 liens sortants.
+
 **2. Les liens 05 et 10 : la même cible, deux sources qui ne se ressemblent pas.** `Information obsolète` (05) et
 `Faux souvenir` (10) visent tous deux `Prémisse fausse`. La source du n° 10 nomme la caractéristique de la cible —
 « de prétendus souvenirs qui sont en réalité erronés » — et le lien tient ; celle du n° 05 ne la nomme pas — « des
@@ -159,11 +167,16 @@ donc la famille pour rejoindre la copie de sa propre mère. **Ce dossier garde l
 de la tension est une façon de semer le doute et la crainte, et sa fin — « justifier des mesures extrêmes » — lui est
 propre) ; le choix de la copie plutôt que de la mère est une observation pour l’owner (§6.4 C).
 
-**4. Les liens 42 et 44 : le sens de la relation décide du verdict.** `Biais de confirmation` (42) et
-`Omission d’une preuve clé` sont frères ; le premier est le plus large, le second un cas de lui — la source n’en fait
-pas son levier, et `est apparenté à` est interdit entre frères : le lien tombe. `Biais de publication` (44) vise
-`Pensée sélective`, qui est **le générique** : la source y est un cas, et le lien tient. La même grammaire, deux verdicts
-opposés ; une contre-lecture qui lit 42 dans l’autre sens doit relire 44 dans le même sens.
+**4. Les liens 42 et 44 : la relation de cas, dans les deux sens.** `Biais de confirmation` (42) et
+`Omission d’une preuve clé` sont frères ; le premier est le plus large, le second un cas de lui — la cible se décrit en
+décrivant la source, ce que l’épreuve du 27/12 exige pour `exploite` (§3, et le §4.5 du
+[pilote « Insuffisance »](2438-pilote-liens-transverses-insuffisance-2026-12-26.md)) : la source n’en fait pas son
+levier, et `est apparenté à` est interdit entre frères : le lien tombe. `Biais de publication` (44) vise
+`Pensée sélective`, qui est **le générique** : la source y est un cas — elle est une façon de faire la cible, non un moyen
+distinct pour une autre fin — et elle n’énonce aucune fin propre, que l’épreuve du 27/12 exige. **Le lien tombe donc
+aussi**, pour le motif miroir : le verbe honnête serait `est apparenté à`, interdit entre frères. Les deux liens
+tombent, pour deux motifs symétriques : 42 parce que la cible est un cas de la source, 44 parce que la source est un cas
+de la cible.
 
 **5. Les paires 12/17 et 18/23 : la même relation, deux verbes différents.** `Désinformation` → `Rumeur` (12, `exploite`)
 et `Rumeur` → `Désinformation` (17, `permet`) portent la même relation en sens inverse, sous deux verbes différents ;
@@ -179,7 +192,8 @@ Les fragments cités (entre guillemets) sont des sous-chaînes de la définition
 source ou de la cible de leur ligne, à l’espace, à l’apostrophe et à la casse près ; un instrument en contrôle chacun
 (§6.5). Les numéros sont ceux de la lecture de la couche, par `path` croissant de la source. « Frères » = même nœud
 parent dans le `path`. Quand le verdict propose un autre verbe, la colonne du verbe montre le verbe **stocké** et le
-verdict nomme le nouveau — aucun des 45 liens ne change de verbe ici.
+verdict nomme le nouveau — **un seul lien change de verbe ici** (le n° 28, `exploite` → `est apparenté à`, par la
+décision du 27/12 appliquée en §4).
 
 | # | source (`path`) | verbe | cible (`path`) | verdict | raison |
 |---|---|---|---|---|---|
@@ -204,13 +218,13 @@ verdict nomme le nouveau — aucun des 45 liens ne change de verbe ici.
 | 19 | Campagne de murmures (6.1.1.2.2.1.1) | `Leverages` | Potin (2.3.2.3.3.4) | **garder** | « Vous répandez des rumeurs nuisibles ou des insinuations à propos d’une cible » : la source se sert de « Potin » — « Vous partagez des histoires informelles ou des rumeurs sur la vie personnelle d’autres personnes » — et la fin lui est propre (« tout en évitant d’être identifié »). La cible est la copie de `Potin` (6.1.1.2.2.3), de définition identique (§6.4 B). |
 | 20 | Appel au doute et à la crainte (6.1.1.2.2.2.1) | `Leverages` | Appel au doute et à la crainte (2.2.2.4.1) | **retirer** | même titre, définition identique mot pour mot — « Vous diffusez des informations négatives, souvent vagues, pour semer la peur et la méfiance, et rallier le public à votre cause » : le lien unit deux positions d’un même sophisme. Grain nommé : confluence (§6.4 A). |
 | 21 | Stratégie de la tension (6.1.1.2.2.2.1.1) | `Leverages` | Appel au doute et à la crainte (2.2.2.4.1) | **garder** | la source est un cas de la cible : « Vous créez un climat de tension » est « Vous diffusez des informations négatives, souvent vagues, pour semer la peur et la méfiance » ; la fin lui est propre — « pour justifier des mesures extrêmes » —, distincte de « rallier le public à votre cause ». La cible est la copie de la propre mère de la source (rencontre 3, §4 ; §6.4 C). |
-| 22 | Appel à la panique morale (6.1.1.2.2.2.2) | `IsRelatedTo` | Appel à la panique morale (2.2.2.4.2) | **retirer** | même titre, définitions identiques à l’ordre des mots près — « Vous suscitez l’indignation en présentant certaines actions comme immorales » : le lien unit deux positions d’un même sophisme. Grain nommé : confluence (§6.4 A). |
+| 22 | Appel à la panique morale (6.1.1.2.2.2.2) | `IsRelatedTo` | Appel à la panique morale (2.2.2.4.2) | **retirer** | même titre, définitions identiques à une virgule près — la seule différence est la virgule avant « afin » (ratio 0,996 ; identiques mot pour mot une fois la ponctuation retirée) — « Vous suscitez l’indignation en présentant certaines actions comme immorales » : le lien unit deux positions d’un même sophisme. Grain nommé : confluence (§6.4 A). |
 | 23 | Potin (6.1.1.2.2.3) | `Allows` | Campagne de dénigrement (6.1.1.2.2.1) | **retirer** | `permet` : « Vous partagez des histoires informelles ou des rumeurs sur la vie personnelle d’autres personnes » n’ouvre pas la possibilité de « Vous diffusez de fausses accusations, des ragots et des calomnies pour nuire à la réputation » : le partage et la diffusion calomnieuse sont deux actes distincts, et l’effet (nuire) est celui de la cible. |
 | 24 | Légende urbaine (6.1.1.2.3.1) | `IsRelatedTo` | Argument par ouï-dire (1.1.2.1.1) | **garder** | même structure que le n° 15 : « une histoire dont l’origine est douteuse » est « des propos rapportés et donc invérifiables » ; le particulier n’est pas substituable au générique : `est apparenté à` est le résidu exact. |
 | 25 | Légende urbaine (6.1.1.2.3.1) | `PredatesOn` | Creepypasta (6.1.1.2.3.2) | **retirer** | `précède` : aucune date ni attribution n’établit l’ordre entre la légende urbaine et la creepypasta ; les deux nœuds sont frères, et leurs définitions ne diffèrent que par « destinée à faire peur ». |
 | 26 | Creepypasta (6.1.1.2.3.2) | `Leverages` | Appel à la terreur (2.2.2.4) | **garder** | « une histoire d’origine douteuse destinée à faire peur » : la source se sert de « Appel à la terreur » — « Vous provoquez la peur chez votre auditoire » — pour faire peur ; la fin de la source n’est pas celle de la cible (« pour le persuader, en délaissant les arguments raisonnables »), et la cible se décrit sans elle. |
 | 27 | Tapis volant (6.1.1.2.3.3) | `Leverages` | Appel au mépris (2.2.2.1) | **retirer** | « Vous appuyez votre argument sur un récit stéréotypé hostile envers une religion ou une culture » n’est pas « Vous présentez un élément de sorte qu’il paraisse condamnable, indigne d’attention ou indigne d’estime » : le récit stéréotypé n’est pas l’élément présenté comme condamnable ; ni levier, ni schéma commun. |
-| 28 | Mème (6.1.1.2.4) | `Leverages` | Humour (2.1.2) | **garder** | « sans tenir compte de leur véracité » est « sans vous appuyer sur des faits » : la source est un cas de la cible — un argument bâti sur des « éléments culturels populaires » est un argument d’humour — et le particulier n’est pas substituable au générique : `est apparenté à` est le résidu exact. |
+| 28 | Mème (6.1.1.2.4) | `Leverages` | Humour (2.1.2) | **changer → est apparenté à** | « sans tenir compte de leur véracité » est « sans vous appuyer sur des faits » : la source est un cas de la cible — un argument bâti sur des « éléments culturels populaires » est un argument d’humour — et le particulier n’est pas substituable au générique ; la source est une façon de faire la cible, non un moyen distinct pour une autre fin : l’épreuve du 27/12 écarte `exploite`, `est apparenté à` est le résidu exact. |
 | 29 | Foutaise (6.1.1.3.3) | `Leverages` | Vendre des vessies pour des lanternes (6.1.1.3.4) | **garder** | « Vous tenez des propos manifestement mensongers » est « sans aucun fondement » : la source se sert de « Vendre des vessies pour des lanternes » pour « obtenir l’adhésion de votre auditoire » ; la fin est propre à la source, et la cible se décrit sans elle. |
 | 30 | Étouffer l’affaire (6.1.1.3.7) | `Leverages` | Négation de la contre-preuve (7.1.3.5) | **retirer** | « Vous dissimulez progressivement des faits ou des raisons » n’est pas « vous la rejetez entièrement sans justification » : cacher et refuser de répondre sont deux gestes distincts ; l’effet commun (le fait n’est pas examiné) est celui de la cible. |
 | 31 | Parjure (6.1.1.3.8) | `Leverages` | Falsification (6.1.1.3.6) | **retirer** | « Votre argument viole un serment que vous avez fait face à une autorité » ne dit pas « Vous modifiez, au cours de la discussion, les raisons ou les faits » : ni levier, ni schéma commun ; entre frères, `est apparenté à` est interdit. |
@@ -226,7 +240,7 @@ verdict nomme le nouveau — aucun des 45 liens ne change de verbe ici.
 | 41 | Argument par la lecture sélective (6.1.3.1.2.1) | `Leverages` | Omission d’une preuve clé (6.1.3.1.2.2) | **retirer** | « Vous choisissez de mettre en évidence les arguments les plus faibles de l’autre camp » ne dit pas « Vous ignorez volontairement une preuve essentielle qui remet en question votre point de vue » : l’une choisit ce qu’elle met en avant chez l’adversaire, l’autre écarte ce qui contredit sa propre position ; ni levier, ni schéma commun. Entre frères, `est apparenté à` est interdit. |
 | 42 | Biais de confirmation (6.1.3.1.2.3) | `Leverages` | Omission d’une preuve clé (6.1.3.1.2.2) | **retirer** | « en excluant tout ce qui peut la contester » exclut plus large que « une preuve essentielle qui remet en question votre point de vue » : la cible est un cas de la source, non son levier ; entre frères, `est apparenté à` est interdit. Contraste avec le n° 44 (rencontre 4, §4). |
 | 43 | Scotomisation (6.1.3.1.2.4) | `Leverages` | Omission d’une preuve clé (6.1.3.1.2.2) | **retirer** | « Votre argument nie des événements qui vous sont pourtant arrivés » n’est pas « Vous ignorez volontairement une preuve essentielle » : nier le passé et écarter une pièce sont deux gestes distincts ; ni levier, ni schéma commun. Entre frères, `est apparenté à` est interdit. |
-| 44 | Biais de publication (6.1.3.1.3) | `Leverages` | Pensée sélective (6.1.3.1.2) | **garder** | « en omettant celles qui échouent ou qui sont moins concluantes » est « Vous ne retenez que les faits nécessaires pour soutenir votre conclusion » : la source est un cas de la cible, son champ propre (la diffusion des études) est distinct de celui de la cible, et la cible existe sans elle. Lecture fragile : la source n’énonce pas de fin propre, que l’épreuve du 27/12 exige (rencontre 4, §4). |
+| 44 | Biais de publication (6.1.3.1.3) | `Leverages` | Pensée sélective (6.1.3.1.2) | **retirer** | la source est une façon de faire la cible : « Vous favorisez la diffusion des études qui donnent des résultats positifs, en omettant celles qui échouent ou qui sont moins concluantes » est « Vous ne retenez que les faits nécessaires pour soutenir votre conclusion » ; la source n’énonce aucune fin propre, que l’épreuve du 27/12 exige, et ne nomme rien du générique. Le verbe honnête serait `est apparenté à`, interdit entre frères : le lien tombe (rencontre 4, §4). |
 | 45 | Biais de financement (6.1.3.1.4) | `Leverages` | Pensée sélective (6.1.3.1.2) | **retirer** | « Vos opinions ou vos conclusions sont influencées par les sources de financement » ne dit pas « Vous ne retenez que les faits nécessaires pour soutenir votre conclusion » : le biais de financement n’est pas une pensée sélective ; ni levier, ni schéma commun. Entre frères, `est apparenté à` est interdit. |
 
 ---
@@ -237,40 +251,46 @@ verdict nomme le nouveau — aucun des 45 liens ne change de verbe ici.
 
 | verdict | liens | part (arrondie) | n° |
 |---|---:|---:|---|
-| garder | 16 | 35,6 % | 01, 08, 09, 10, 15, 18, 19, 21, 24, 26, 28, 29, 33, 36, 37, 44 |
-| retirer | 29 | 64,4 % | 02, 03, 04, 05, 06, 07, 11, 12, 13, 14, 16, 17, 20, 22, 23, 25, 27, 30, 31, 32, 34, 35, 38, 39, 40, 41, 42, 43, 45 |
-| changer le verbe | 0 | 0 % | — |
-| **total** | **45** | **100 %** | les deux parts arrondies font 100,0 % |
+| garder | 14 | 31,1 % | 01, 08, 09, 10, 15, 18, 19, 21, 24, 26, 29, 33, 36, 37 |
+| retirer | 30 | 66,7 % | 02, 03, 04, 05, 06, 07, 11, 12, 13, 14, 16, 17, 20, 22, 23, 25, 27, 30, 31, 32, 34, 35, 38, 39, 40, 41, 42, 43, 44, 45 |
+| changer le verbe | 1 | 2,2 % | 28 |
+| **total** | **45** | **100 %** | les trois parts arrondies font 100,0 % |
 
-**Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 31 (11 garder, 20 retirer) ; `Allows` 6 (2 garder,
-4 retirer) ; `IsRelatedTo` 6 (2 garder, 4 retirer) ; `Inverts` 1 (1 garder) ; `PredatesOn` 1 (0 garder, 1 retirer) ;
-`Opposes` 0 ; `Denounces` 0 ; `Mirrors` 0. Par place : entre **frères**, 27 liens — 8 gardés, 19 retirés ;
-**hors hiérarchie**, 18 liens — 8 gardés, 10 retirés.
+**Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 31 (9 garder, 1 changer le verbe, 21 retirer) ;
+`Allows` 6 (2 garder, 4 retirer) ; `IsRelatedTo` 6 (2 garder, 4 retirer) ; `Inverts` 1 (1 garder) ; `PredatesOn` 1
+(0 garder, 1 retirer) ; `Opposes` 0 ; `Denounces` 0 ; `Mirrors` 0. Par place : entre **frères**, 27 liens — 7 gardés,
+20 retirés ; **hors hiérarchie**, 18 liens — 7 gardés, 1 changement de verbe, 10 retirés.
 
-La part gardée (35,6 %) est celle du sixième pilote (35,1 %), et le profil des verbes lui ressemble : `exploite` tient
-11 liens sur 31 (35,5 %), là où le sixième pilote en tenait 16 sur 73 (21,9 %) et le premier 14 sur 27 (51,9 %) ;
-`inverse` tient son unique lien ; `permet` tient 2 liens sur 6 ; `est apparenté à` tient 2 sur 6 ; `précède` ne tient
-aucune fois.
+La part des liens conservés (15 liens sur 45, soit 33,3 %, dont un qui change de verbe) est un peu en deçà de celle
+du sixième pilote (35,1 %), et le profil des verbes lui ressemble : `exploite` en conserve 9 sur 31 (29,0 %) — le
+n° 28, lui aussi stocké sous `exploite`, passe à `est apparenté à` — là où le sixième pilote en tenait 16 sur 73 (21,9 %)
+et le premier 14 sur 27 (51,9 %) ; `inverse` tient son unique lien ; `permet` tient 2 liens sur 6 ; `est apparenté à`
+tient 2 sur 6 ; `précède` ne tient aucune fois.
 
-### 6.2 Les 29 retraits se répartissent en trois causes
+### 6.2 Les 30 retraits se répartissent en trois causes
 
-**Cinq liens joignent deux positions d’un même sophisme** (02, 16, 20, 22, 38) : quatre **copies** (définition
-identique mot pour mot, même titre : 02, 16, 20, 22) et un **homonyme** (même titre, définitions différentes : 38).
+**Cinq liens joignent deux positions d’un même sophisme** (02, 16, 20, 22, 38) : quatre **copies** (même titre ;
+définition identique mot pour mot pour 02, 16 et 20, à une virgule près pour 22) et un **homonyme** (même titre,
+définitions différentes : 38).
 Aucun n’a de date à invoquer, et le lien ne dit pas une relation entre deux sophismes : il relie deux positions d’un
 même sophisme. Retirer est juste dans les deux issues possibles — si l’owner fusionne les positions, le lien disparaît
 avec l’une d’elles ; s’il les garde comme deux positions assumées, aucune flèche n’a de sens entre deux nœuds qui
 disent la même chose. **Grain nommé : confluence** (§6.4 A).
 
-**Dix-neuf liens entre frères ne passent pas l’épreuve de leur verbe** (03, 04, 05, 06, 07, 12, 13, 17, 23, 25, 31,
-32, 35, 39, 40, 41, 42, 43, 45) : quatorze `exploite` (03, 04, 05, 06, 12, 31, 32, 35, 39, 40, 41, 42, 43, 45),
-quatre `permet` (07, 13, 17, 23) et un `précède` (25). Ce n’est pas la règle #1247 qui les condamne — elle ne vise que
-les verbes de ressemblance — mais l’épreuve du verbe : la définition de la source ne dit pas qu’elle repose sur la
+**Vingt liens entre frères ne passent pas l’épreuve de leur verbe** (03, 04, 05, 06, 07, 12, 13, 17, 23, 25, 31,
+32, 35, 39, 40, 41, 42, 43, 44, 45) : quinze `exploite` (03, 04, 05, 06, 12, 31, 32, 35, 39, 40, 41, 42, 43, 44,
+45), quatre `permet` (07, 13, 17, 23) et un `précède` (25). Ce n’est pas la règle #1247 qui les condamne — elle ne vise
+que les verbes de ressemblance — mais l’épreuve du verbe : la définition de la source ne dit pas qu’elle repose sur la
 cible, ou n’en ouvre pas la possibilité. Et le verbe de remplacement n’existe pas : `reflète` et `est apparenté à` sont
 interdits entre frères (§3).
 
 **Cinq liens hors hiérarchie ne laissent aucun verbe s’énoncer avec sa raison** (11, 14, 27, 30, 34) : quatre sous
 `exploite` (11, 27, 30, 34) et un sous `est apparenté à` (14) ; définition de la source et définition de la cible ne
 disent ni le même geste, ni le même défaut, ni un levier de l’un sur l’autre.
+
+**Un lien change de verbe** (28) : la source est une façon de faire la cible, donc le verbe honnête est
+`est apparenté à` (décision du 27/12, §4.5 du [pilote « Insuffisance »](2438-pilote-liens-transverses-insuffisance-2026-12-26.md)) ;
+il reste parmi les liens conservés.
 
 ### 6.3 La couche entière porte le même poids, mesuré hors pilote
 
@@ -328,6 +348,26 @@ nœuds sont les racines de deux branches voisines, et le nom de l’un ne recouv
 portent cette relation dans les deux sens (rencontre 5, §4) ; ils tombent tous deux, mais le décalage entre le nom et
 la définition est **une observation pour l’owner**.
 
+**F. Cinq nœuds de `6.1` portent la définition d’un autre nœud, sans qu’aucun lien ne les joigne.** Le A ne nomme que
+les groupes de même titre *joints par un lien sortant* ; la couche en porte cinq autres où c’est la **définition** qui
+est identique, et le lien qui manque : `Exagération` (6.1.1.1.1.2) = `Exagération` (2.1.2.2.2) ; `Lance à incendie de
+mensonges` (6.1.1.2.1.6) = `Lance à incendie du mensonge` (2.3.2.3.1.1.2) — les titres diffèrent, « de mensonges » et
+« du mensonge » ; `Campagne de murmures` (6.1.1.2.2.1.1) = `Campagne de murmures` (5.3.3.2.1) ; `Potin`
+(6.1.1.2.2.3) = `Potin` (2.3.2.3.3.4) — voir B ; `Indiscrétion anonyme` (6.1.1.2.2.3.1) = `Indiscrétion anonyme`
+(5.3.3.1.1.2). **Mesuré** par l’instrument versionné :
+
+```
+python -I tools/2438-p24-183-tricherie-liens.py --base d9647bfc --census-identiques --sub 6.1
+```
+
+Il sort huit paires dont un membre est en `6.1` : les trois du A (jointes par un lien) et les cinq ci-dessus (sans
+lien). **Aucun verdict du §5 ne dépend d’elles** — mais le §6.2 renvoie à l’owner une décision de fusion, et ces cinq
+paires la concernent au même titre que les trois du A. **Relevé, non tranché.**
+
+Ordre de grandeur, couche entière : **39 groupes** de deux nœuds ou plus, **79 nœuds** concernés, dont **18** en
+racine `6` — le même chiffre par l’égalité stricte du texte de la définition et par la règle de lecture du §6.5
+(blancs, apostrophe, casse), que l’instrument sort avec la même commande.
+
 ### 6.5 Le contrôle des fragments cités
 
 Les fragments guillemetés du §5 sont des sous-chaînes exactes de la définition ou du titre de la source ou de la cible
@@ -347,13 +387,14 @@ cite la grille d’un autre dossier, pas le corpus.
 ## 7. Ce qui bouge si les verdicts sont appliqués
 
 **Dérivé** de la table du §5 ; aucun jeton déplacé ici. Si les 45 verdicts sont appliqués lors de la PR CSV unique
-prévue par l’ordre : **29 liens disparaissent**, **aucun ne change de colonne** ; **27 lignes** du CSV sont touchées
-(source d’au moins un verdict non `garder` — moins que les 29 verdicts non `garder`, plusieurs sources portant deux
-liens modifiés ; 41 sources distinctes portent un lien dans la sous-famille). La sous-famille `6.1` passe de **45 à 16
-liens sortants** : 11 `exploite`, 2 `permet`, 2 `est apparenté à`, 1 `inverse`. La famille « Tricherie » passe de 210 à
-181 liens sortants si les deux autres morceaux sont lus dans le même sens ; la couche passe de **568 à 539** liens :
-`PredatesOn` 31 → 30, `Denounces` 9 → 9, `Leverages` 314 → 294, `Allows` 60 → 56, `Opposes` 25 → 25, `Inverts` 41 → 41,
-`Mirrors` 1 → 1, `IsRelatedTo` 87 → 83.
+prévue par l’ordre : **30 liens disparaissent**, **un lien change de colonne** (le n° 28, `exploite` → `est apparenté
+à`) ; **29 lignes** du CSV sont touchées (source d’au moins un verdict non `garder` — moins que les 31 verdicts non
+`garder`, plusieurs sources portant deux liens modifiés ; 41 sources distinctes portent un lien dans la sous-famille).
+La sous-famille `6.1` passe de **45 à 15 liens sortants** : 9 `exploite`, 2 `permet`, 3 `est apparenté à`, 1 `inverse`.
+La famille « Tricherie » passe de 210 à 180 liens sortants si les deux autres morceaux sont lus dans le même sens ; la
+couche passe de **568 à 538** liens : `PredatesOn` 31 → 30, `Denounces` 9 → 9, `Leverages` 314 → 292, `Allows` 60 → 56,
+`Opposes` 25 → 25, `Inverts` 41 → 41, `Mirrors` 1 → 1, `IsRelatedTo` 87 → 84. Le n° 28 quitte la colonne `Leverages`
+pour la colonne `IsRelatedTo` ; 21 liens `exploite` et 4 liens `est apparenté à` disparaissent.
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales et de l’OWL, et
 la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingRedundancyTests`,
@@ -365,17 +406,21 @@ la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingR
 
 - il ne juge **aucun** des 6 liens entrants depuis une autre famille, ni les liens entre frères hors `6.1` qui
   partagent un nœud avec la sous-famille ;
-- les verdicts 08, 10, 21 et 44 sont des **lectures** (quatre drapeaux « lecture fragile » dans la table du §5) : la
-  définition de la source n’y dit pas le dessein, la fin de la source s’y ressemble à celle de la cible, ou la source
-  n’énonce pas de fin ; les rencontres 1 à 5 en sont d’autres. Un avis contraire les retourne sans toucher le reste ;
-- il ne tranche pas les **confluences** qu’il nomme (§6.2, §6.4 A à C) : fusionner ou distinguer des positions est
+- les verdicts 08, 10 et 21 sont des **lectures** (deux drapeaux « lecture fragile » dans la table du §5 : les nos 08 et
+  10 ; le n° 21 est une lecture signalée par la rencontre 3 du §4, sans drapeau dans la table) : la définition de la
+  source n’y dit pas le dessein, ou la fin de la source s’y ressemble à celle de la cible ; les rencontres 1 à 5 en sont
+  d’autres. La lecture contraire du n° 08, formulée par la contre-revue du 01/01, est écrite en rencontre 1 (§4) avec
+  sa conséquence (14 garder → 13) ; un avis contraire les retourne sans toucher le reste ;
+- il ne tranche pas les **confluences** qu’il nomme (§6.2, §6.4 A à C et F) : fusionner ou distinguer des positions est
   une décision de taxonomie ;
 - il ne dit rien des deux autres morceaux de la famille (`6.2`, 34 liens ; `6.3`, 131 liens), ni de la famille
   « Tricherie » elle-même tant qu’ils ne sont pas lus ;
 - il ne vérifie pas que les verdicts restent valables après l’application des six pilotes précédents : la couche
   appliquée au CSV n’est pas encore dans `master` ;
 - ses comptes de couche viennent de l’instrument de grammaire et de l’instrument de table, tous deux versionnés et
-  rejouables (§2) — à la différence du sixième pilote, dont le détail par famille venait d’un instrument non versionné.
+  rejouables (§2) — à la différence du sixième pilote, dont le détail par famille venait d’un instrument non versionné ;
+- son instrument de table est **rejouable mais pas joué par la CI** : aucun workflow ne l’appelle ; le contrôle du §6.5
+  est donc à rejouer par le lecteur, avec la commande du §2.
 
 ---
 
