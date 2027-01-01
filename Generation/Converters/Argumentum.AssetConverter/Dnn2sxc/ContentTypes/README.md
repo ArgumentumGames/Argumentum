@@ -32,7 +32,13 @@ Chaque champ (`Attribute`) porte :
 | `Type` | `String`, `Number`, `Boolean`, `DateTime`, `Entity`, `Hyperlink`, `Empty`, `Custom` |
 | `InputType` | le **mode de saisie** : `string-default`, `string-dropdown`, `number-dropdown`, `entity-default`, `entity-content-blocks`, `boolean-default`, `datetime-default`… |
 | `IsTitle` | le champ titre du type -- **un seul** par type |
-| `Metadata` | les metadonnees du champ : `@All` (qui porte le mode de saisie une seconde fois), `@Entity` (la cible et le nombre de valeurs), `@string-dropdown` (la liste des valeurs) |
+| `Metadata` | les metadonnees du champ : `@All` (qui porte le mode de saisie une seconde fois), `@Entity` (la cible et le nombre de valeurs), `@string-dropdown` (la liste des valeurs), `@string-default` (le nombre de lignes de saisie, `Number.RowCount`) |
+
+L'`Id` du type est l'identifiant **du type deja pose sur le site** : l'import de 2sxc
+**ajoute** et ne remplace jamais un type, donc un `Id` different creerait un second
+type du meme nom, a cote de celui qui porte le corpus (mesure d'ai-01 du 01/01).
+`Fallacy`, `Virtue` et `Scenario` portent le GUID du site ; `Vote`, `FieldReport` et
+`Comment` portent le nom lisible.
 
 Un champ **sans mode de saisie** s'affiche dans l'administration avec un mode
 « inconnu » : c'est ce que l'administration montrait des 14 champs cres par SQL dans
@@ -42,8 +48,8 @@ l'app 60. La definition le porte donc toujours.
 
 | Controle | Ce qu'il refuse |
 |---|---|
-| `tools/2813-p24-205-types-modele.py` | un champ sans mode de saisie ou avec un mode que 2sxc ne connait pas ; un nom de type ou de champ qui n'est pas un nom de classe ; un type sans un seul champ titre ; un type dont la liste de champs ne correspond plus a `Entity.cs` ; une clause du grain absente (les trois champs de version, `Original` a une seule valeur et vise son propre type, `Vote.Version`, les cles de `FieldReport`) |
-| `tools/test_2813-p24-205-types-modele.py` | la suite de l'out precedent : elle prend l'outil par la ligne de commande, joue des documents qui DOIVENT etre refuses, et joue une batterie de 13 mutants (chacun neutralise une garde ; le document temoin doit alors etre accepte) |
+| `tools/2813-p24-205-types-modele.py` | un champ sans mode de saisie ou avec un mode que 2sxc ne connait pas ; un nom de type ou de champ qui n'est pas un nom de classe ; un type sans un seul champ titre ; un type dont la liste de champs ne correspond plus a `Entity.cs` ; une clause du grain absente (les trois champs de version, `Original` a une seule valeur et vise son propre type, `Vote.Version`, les cles de `FieldReport`) ; un identifiant de type de fiche different de celui du site ; un champ de texte long (`Description`, `Example`, `Context`, `Issue`, `Suggestion`) reduit a une seule ligne de saisie |
+| `tools/test_2813-p24-205-types-modele.py` | la suite de l'out precedent : elle prend l'outil par la ligne de commande, joue des documents qui DOIVENT etre refuses, et joue une batterie de 18 mutants (chacun neutralise une garde ; le document temoin doit alors etre accepte) |
 
 Les modes de saisie connus ne sont pas recopies a la main : la garde les tire des bundles
 systeme de l'install 2sxc, dans le depot

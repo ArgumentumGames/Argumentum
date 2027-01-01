@@ -829,11 +829,11 @@ jobs:
           joues=${BASH_REMATCH[1]} tues=${BASH_REMATCH[2]}
           [[ "$(grep '^Ran ' banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo 'AUCUN CAS JOUE'; exit 1; }
           cas=${BASH_REMATCH[1]}
-          echo "cas $cas (plancher 31) | auto-test $ok (plancher 8) | mutants tues $tues/$joues (plancher 13)"
-          test "$cas" -ge 31
+          echo "cas $cas (plancher 36) | auto-test $ok (plancher 8) | mutants tues $tues/$joues (plancher 18)"
+          test "$cas" -ge 36
           test "$ok" -ge 8
           test "$tues" -eq "$joues"
-          test "$joues" -ge 13
+          test "$joues" -ge 18
 
 # --- slots 04-07 ---
   p24-111-typo-portal:

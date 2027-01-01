@@ -18,12 +18,25 @@ CE QUE LA GARDE REGARDE
 
   2. LA LISTE DES CHAMPS. Les trois types de fiches (`Fallacy`, `Virtue`, `Scenario`)
      sont compares a `Dnn2sxc/Entity.cs`, la classe que l'export ecrit : un champ d'un
-     cote et pas de l'autre est ROUGE, et nomme.
+     cote et pas de l'autre est ROUGE, et nomme. Un type de fiche porte en outre les
+     champs que l'export ecrit pour un AUTRE type mais que le site porte pour lui
+     (`Virtue` porte `Order`, `Family`, `Date`...) : sans eux, un site refait depuis
+     ces fichiers n'aurait pas le type entier (avis d'ai-01 du 01/01).
 
   3. LES CLAUSES DU GRAIN. Les trois champs de version (`Reason`, `State`, `Langue`)
      sur les trois types de fiches ; `Original` a une seule valeur et vise son propre
      type ; `Vote` relie une version et porte la valeur +1/-1 ; `FieldReport` lie
      `Fallacy` et `Scenario` par des relations ET garde leurs cles (`Pk`, `ScenarioGuid`).
+
+  4. L'IDENTITE DES TYPES DE FICHES. Les trois types de fiches portent l'identifiant
+     du type deja pose sur le site (mesure d'ai-01 du 01/01) : l'import **ajoute** et
+     ne remplace jamais un type, donc un identifiant different creerait un second type
+     du meme nom, a cote du premier, sans un mot.
+
+  5. LES LIGNES DE SAISIE. Les champs de texte long (`Description`, `Example`,
+     `Context`, `Issue`, `Suggestion`) offrent plusieurs lignes de saisie
+     (metadonnee `@string-default`, `Number.RowCount`) : une seule ligne ne convient
+     pas a une description (avis d'ai-01 du 01/01).
 
 SORTIE. `VERDICT : VERT` ou `VERDICT : ROUGE` suivi d'une ligne `PROBLEME : <cible> :
 <motif>` par probleme, qui nomme le type et le champ. Code de sortie 1 si un probleme.
@@ -67,11 +80,35 @@ CHAMPS_ATTENDUS = {
         "Category", "Subcategory", "Original", "ScenarioGuid",
     ],
 }
-# Champs que le SITE porte et que l'export n'ecrit pas (decision du 30/12).
+# Champs que le SITE porte et que l'export n'ecrit pour AUCUN type (decision du 30/12).
 SITE_SEUL = {
     "Fallacy": ["InnerContent", "Reason", "State", "Langue"],
-    "Virtue": ["Reason", "State", "Langue"],
-    "Scenario": ["Reason", "State", "Langue"],
+    "Virtue": ["InnerContent", "Reason", "State", "Langue"],
+    "Scenario": ["InnerContent", "Reason", "State", "Langue"],
+}
+# Champs que l'export ecrit pour un AUTRE type, mais que le site porte pour ce type
+# la (avis d'ai-01 du 01/01, point 3) : `Virtue` doit porter le type entier.
+CHAMPS_PARTAGES = {
+    "Fallacy": [],
+    "Virtue": [
+        "Order", "Difficulty", "Family", "Subfamily", "SubsubFamily",
+        "Card", "Date", "Author", "Licence",
+    ],
+    "Scenario": [],
+}
+# Les champs de texte long : plusieurs lignes de saisie (avis d'ai-01 du 01/01, point 4).
+TEXTE_LONG = {
+    "Fallacy": ["Description", "Example"],
+    "Virtue": ["Description", "Example"],
+    "Scenario": ["Context", "Issue", "Suggestion"],
+}
+LIGNES_SAISIE_MIN = 2
+# Les identifiants des types deja poses sur le site (mesure d'ai-01 du 01/01 ;
+# `Fallacy` et `Scenario` se lisent aussi dans l'export app 60 du 07/07).
+IDENTIFIANTS_EXPECTES = {
+    "Fallacy": "ce2041a3-622e-428c-809a-9e0cff5648a2",
+    "Virtue": "f0d259f5-a574-716b-6b27-41fc14fea848",
+    "Scenario": "7c936cb0-e125-4597-9fcf-cf0e244da5e0",
 }
 STRUCTURE = ["Guid", "Language"]
 TYPES_CARD = ["Fallacy", "Virtue", "Scenario"]
@@ -332,7 +369,11 @@ def controle_champs(definitions, noms_entity):
             problemes.append("%s : definition absente" % type_nom)
             continue
         champs = [a.get("Name") for a in ct.get("Attributes") or []]
-        attendus = set(CHAMPS_ATTENDUS[type_nom]) | set(SITE_SEUL[type_nom])
+        attendus = (
+            set(CHAMPS_ATTENDUS[type_nom])
+            | set(SITE_SEUL[type_nom])
+            | set(CHAMPS_PARTAGES[type_nom])
+        )
         presents = set(champs)
         for manquant in sorted(attendus - presents):
             problemes.append("%s : champ attendu absent : %s" % (type_nom, manquant))
@@ -346,6 +387,8 @@ def controle_champs(definitions, noms_entity):
                 problemes.append(
                     "%s : l'exclusion de %s n'a plus lieu d'etre, Entity.cs la porte" % (type_nom, nom)
                 )
+        # Un champ partage est ecrit par l'export pour un autre type : la classe le
+        # porte donc, et c'est l'autre type qui l'exige de la classe.
     # Un champ d'Entity.cs que personne ne declare : la classe a bouge, les definitions
     # non. Un champ que le SITE porte (l'exclusion) est declare, lui.
     declares = set()
@@ -486,6 +529,69 @@ def controle_clauses(definitions):
 
 
 # --------------------------------------------------------------------------------------
+# Famille 4 : l'identite des types de fiches
+# --------------------------------------------------------------------------------------
+def controle_identifiants(definitions):
+    """Les trois types de fiches doivent porter l'identifiant du type deja pose.
+
+    L'import 2sxc **ajoute** et ne remplace jamais un type : un identifiant different
+    creerait un second type du meme nom, a cote de celui qui porte le corpus, sans un
+    mot (mesure d'ai-01 du 01/01, import joue sur le poste).
+    """
+    problemes = []
+    for type_nom in sorted(IDENTIFIANTS_EXPECTES):
+        ct = type_de_conteneur(definitions.get(type_nom) or {})
+        if ct is None:
+            continue
+        ident = ct.get("Id")
+        if ident != IDENTIFIANTS_EXPECTES[type_nom]:
+            problemes.append("%s : identifiant « %s » au lieu de « %s »" % (type_nom, ident, IDENTIFIANTS_EXPECTES[type_nom]))
+    return problemes
+
+
+# --------------------------------------------------------------------------------------
+# Famille 5 : les lignes de saisie
+# --------------------------------------------------------------------------------------
+def lignes_de_saisie(champ):
+    """Le nombre de lignes de saisie porte par la metadonnee `@string-default`."""
+    meta = meta_de(champ, "@string-default")
+    if meta is None:
+        return None
+    nombre = (meta.get("Attributes") or {}).get("Number") or {}
+    brut = nombre.get("RowCount")
+    valeurs = list(brut.values()) if isinstance(brut, dict) else [brut]
+    for valeur in valeurs:
+        try:
+            return int(valeur)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def controle_lignes_de_saisie(definitions):
+    """Les champs de texte long doivent offrir plusieurs lignes de saisie.
+
+    Une seule ligne ne convient pas a une description (avis d'ai-01 du 01/01) : le
+    mode `@string-default` porte le nombre de lignes dans `Number.RowCount`.
+    """
+    problemes = []
+    for type_nom in sorted(TEXTE_LONG):
+        ct = type_de_conteneur(definitions.get(type_nom) or {})
+        if ct is None:
+            continue
+        par_nom = {a.get("Name"): a for a in ct.get("Attributes") or []}
+        for nom in TEXTE_LONG[type_nom]:
+            attribut = par_nom.get(nom)
+            if attribut is None:
+                continue
+            lignes = lignes_de_saisie(attribut)
+            decrit = "aucune metadonnee @string-default" if lignes is None else "%d ligne(s)" % lignes
+            if lignes is None or lignes < LIGNES_SAISIE_MIN:
+                problemes.append("%s.%s : %s de saisie (attendu au moins %d lignes)" % (type_nom, nom, decrit, LIGNES_SAISIE_MIN))
+    return problemes
+
+
+# --------------------------------------------------------------------------------------
 # La garde
 # --------------------------------------------------------------------------------------
 def controler(dossier_types, fichier_entity, dossiers_bundles):
@@ -498,6 +604,8 @@ def controler(dossier_types, fichier_entity, dossiers_bundles):
         problemes += controle_forme(nom, definitions[nom], cat)
     problemes += controle_champs(definitions, noms_entity)
     problemes += controle_clauses(definitions)
+    problemes += controle_identifiants(definitions)
+    problemes += controle_lignes_de_saisie(definitions)
     nb_champs = 0
     for nom in definitions:
         ct = type_de_conteneur(definitions[nom])

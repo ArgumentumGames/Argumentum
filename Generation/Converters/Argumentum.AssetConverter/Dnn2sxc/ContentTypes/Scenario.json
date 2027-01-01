@@ -3,7 +3,7 @@
     "V": 1
   },
   "ContentType": {
-    "Id": "Scenario",
+    "Id": "7c936cb0-e125-4597-9fcf-cf0e244da5e0",
     "Name": "Scenario",
     "Scope": "Default",
     "Description": "Les scénarios du jeu : la fiche, ses versions et leur categorie.",
@@ -527,6 +527,21 @@
                 }
               }
             }
+          },
+          {
+            "Version": 1,
+            "Guid": "6f296b94-6457-5804-8a54-6c91503986bf",
+            "Type": {
+              "Id": "@string-default",
+              "Name": "@string-default"
+            },
+            "Attributes": {
+              "Number": {
+                "RowCount": {
+                  "*": 10
+                }
+              }
+            }
           }
         ]
       },
@@ -590,6 +605,21 @@
                 },
                 "VisibleInEditUI": {
                   "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "191c4a71-2ddb-5d0b-92cf-17a1d2fb32d3",
+            "Type": {
+              "Id": "@string-default",
+              "Name": "@string-default"
+            },
+            "Attributes": {
+              "Number": {
+                "RowCount": {
+                  "*": 10
                 }
               }
             }
@@ -659,6 +689,21 @@
                 }
               }
             }
+          },
+          {
+            "Version": 1,
+            "Guid": "a52601b7-4823-5871-be61-b3d7da4631b9",
+            "Type": {
+              "Id": "@string-default",
+              "Name": "@string-default"
+            },
+            "Attributes": {
+              "Number": {
+                "RowCount": {
+                  "*": 10
+                }
+              }
+            }
           }
         ]
       },
@@ -722,6 +767,87 @@
                 },
                 "VisibleInEditUI": {
                   "en-us": true
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "InnerContent",
+        "Type": "Entity",
+        "InputType": "entity-content-blocks",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "e00437f7-05bc-539a-a68d-dddb296c8816",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "entity-content-blocks"
+                },
+                "Name": {
+                  "en-us": "InnerContent"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "021753d6-006c-52fc-8347-b011abe94ec2",
+            "Type": {
+              "Id": "@Entity",
+              "Name": "@Entity"
+            },
+            "Attributes": {
+              "Boolean": {
+                "AllowMultiValue": {
+                  "en-us": false
                 }
               }
             }

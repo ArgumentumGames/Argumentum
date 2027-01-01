@@ -233,7 +233,7 @@ class Depot(unittest.TestCase):
         verdict = json.loads(resultat.stdout)
         self.assertEqual(verdict["verdict"], "VERT", verdict["problemes"])
         self.assertEqual(verdict["mesures"]["types"], 6)
-        self.assertEqual(verdict["mesures"]["champs"], 65)
+        self.assertEqual(verdict["mesures"]["champs"], 76)
         self.assertEqual(verdict["mesures"]["entity_cs"], 26)
 
 
@@ -445,6 +445,43 @@ class ClausesDuGrain(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------
+# 4 bis. L'identite des types de fiches et les lignes de saisie
+# --------------------------------------------------------------------------------------
+class IdentiteEtSaisie(unittest.TestCase):
+    def refuser(self, mutation, motif):
+        with dans_un_dossier() as fixture:
+            mutation(fixture)
+            resultat = fixture.lancer()
+            self.assertEqual(resultat.returncode, 1, resultat.stdout + resultat.stderr)
+            self.assertIn("VERDICT : ROUGE", resultat.stdout)
+            self.assertIn(motif, resultat.stdout)
+
+    def test_un_identifiant_homonyme_est_refuse(self):
+        self.refuser(
+            lambda f: mutation_id("Fallacy", "Fallacy")(f), "Fallacy : identifiant « Fallacy »"
+        )
+
+    def test_un_identifiant_de_virtue_est_refuse(self):
+        self.refuser(
+            lambda f: mutation_id("Virtue", "Virtue")(f), "Virtue : identifiant « Virtue »"
+        )
+
+    def test_un_identifiant_de_scenario_est_refuse(self):
+        self.refuser(
+            lambda f: mutation_id("Scenario", "Scenario")(f), "Scenario : identifiant « Scenario »"
+        )
+
+    def test_les_lignes_de_saisie_peuvent_disparaitre(self):
+        self.refuser(
+            lambda f: mutation_sans_lignes("Scenario", "Context")(f),
+            "Scenario.Context : aucune metadonnee @string-default",
+        )
+
+    def test_un_champ_partage_manquant_est_refuse(self):
+        self.refuser(lambda f: f.ecarter("Virtue", "Order"), "Virtue : champ attendu absent : Order")
+
+
+# --------------------------------------------------------------------------------------
 # 5. Le cablage : l'ordre des gestes, lu dans le source
 # --------------------------------------------------------------------------------------
 class Cablage(unittest.TestCase):
@@ -463,9 +500,15 @@ class Cablage(unittest.TestCase):
                 ]
         raise AssertionError("fonction absente : %s" % nom_fonction)
 
-    def test_la_garde_appelle_les_trois_familles(self):
+    def test_la_garde_appelle_les_familles(self):
         appels = self.appels_de("controler")
-        for famille in ("controle_forme", "controle_champs", "controle_clauses"):
+        for famille in (
+            "controle_forme",
+            "controle_champs",
+            "controle_clauses",
+            "controle_identifiants",
+            "controle_lignes_de_saisie",
+        ):
             self.assertIn(famille, appels, appels)
 
     def test_le_point_d_entree_appelle_la_garde(self):
@@ -512,8 +555,17 @@ ANCRE_ALL = """                problemes.append(
                 )"""
 ANCRE_CHAMPS = "    problemes += controle_champs(definitions, noms_entity)"
 ANCRE_CLAUSES = "    problemes += controle_clauses(definitions)"
+ANCRE_IDENTIFIANT = (
+    '            problemes.append("%s : identifiant « %s » au lieu de « %s »" '
+    "% (type_nom, ident, IDENTIFIANTS_EXPECTES[type_nom]))"
+)
+ANCRE_LIGNES = (
+    '                problemes.append("%s.%s : %s de saisie (attendu au moins %d lignes)" '
+    "% (type_nom, nom, decrit, LIGNES_SAISIE_MIN))"
+)
 
 PASS = "            pass  # mutant : la garde est neutralisee"
+PASS_LONG = "                pass  # mutant : la garde est neutralisee"
 
 
 def mutation_champ(nom_type, nom_champ, **changements):
@@ -590,6 +642,33 @@ def mutation_type_en_plus(nom_fichier, nom_type, champs):
     return mutation
 
 
+def mutation_id(nom_type, identifiant):
+    """L'identifiant du type de contenu change : l'import creerait un second type."""
+
+    def mutation(fixture):
+        doc = fixture.doc(nom_type)
+        doc["ContentType"]["Id"] = identifiant
+        fixture.ecrire(nom_type, doc)
+
+    return mutation
+
+
+def mutation_sans_lignes(nom_type, nom_champ):
+    """La metadonnee `@string-default` -- le nombre de lignes de saisie -- est retiree."""
+
+    def mutation(fixture):
+        doc = fixture.doc(nom_type)
+        attribut = fixture.attribut(doc, nom_champ)
+        attribut["Metadata"] = [
+            meta
+            for meta in attribut.get("Metadata") or []
+            if (meta.get("Type") or {}).get("Id") != "@string-default"
+        ]
+        fixture.ecrire(nom_type, doc)
+
+    return mutation
+
+
 MUTANTS = [
     ("le mode de saisie n'est plus exige", ANCRE_MODE, PASS,
      mutation_sans_mode("Fallacy", "Pk"), "champ sans mode de saisie"),
@@ -634,6 +713,17 @@ MUTANTS = [
      '    pass  # mutant : la garde est neutralisee',
      mutation_meta("Virtue", "Original", "@Entity", "Boolean.AllowMultiValue", True),
      "plusieurs valeurs"),
+    ("l'identifiant de Fallacy peut changer", ANCRE_IDENTIFIANT, PASS,
+     mutation_id("Fallacy", "Fallacy"), "identifiant"),
+    ("l'identifiant de Virtue peut changer", ANCRE_IDENTIFIANT, PASS,
+     mutation_id("Virtue", "Virtue"), "identifiant"),
+    ("l'identifiant de Scenario peut changer", ANCRE_IDENTIFIANT, PASS,
+     mutation_id("Scenario", "Scenario"), "identifiant"),
+    ("les lignes de saisie peuvent disparaitre", ANCRE_LIGNES, PASS_LONG,
+     mutation_sans_lignes("Fallacy", "Description"), "de saisie"),
+    ("un champ partage peut disparaitre", ANCRE_ATTENDU,
+     '            pass  # mutant : la garde est neutralisee',
+     lambda f: f.ecarter("Virtue", "Order"), "champ attendu absent"),
 ]
 
 

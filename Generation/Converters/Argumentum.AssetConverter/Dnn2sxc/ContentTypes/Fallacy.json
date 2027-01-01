@@ -3,7 +3,7 @@
     "V": 1
   },
   "ContentType": {
-    "Id": "Fallacy",
+    "Id": "ce2041a3-622e-428c-809a-9e0cff5648a2",
     "Name": "Fallacy",
     "Scope": "Default",
     "Description": "Les sophismes du jeu : la fiche, ses versions et son arbre.",
@@ -137,6 +137,21 @@
                 }
               }
             }
+          },
+          {
+            "Version": 1,
+            "Guid": "9f0de18f-9ba5-5858-87e8-7fdb628bfb02",
+            "Type": {
+              "Id": "@string-default",
+              "Name": "@string-default"
+            },
+            "Attributes": {
+              "Number": {
+                "RowCount": {
+                  "*": 10
+                }
+              }
+            }
           }
         ]
       },
@@ -200,6 +215,21 @@
                 },
                 "VisibleInEditUI": {
                   "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "079af55c-0739-54fb-9398-38af17ba1493",
+            "Type": {
+              "Id": "@string-default",
+              "Name": "@string-default"
+            },
+            "Attributes": {
+              "Number": {
+                "RowCount": {
+                  "*": 10
                 }
               }
             }
