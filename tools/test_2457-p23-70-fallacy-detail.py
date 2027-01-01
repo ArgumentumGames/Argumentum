@@ -15,7 +15,11 @@ langage C# 7.3). On donne a `EntryPage.Build` :
   - LE CORPUS ENTIER (les deux CSV vivants, 1 408 sophismes et 223 vertus) : la famille, la
     profondeur, l'en-tete, le parent et les enfants de chaque fiche sont compares au CSV.
 
-CE QU'IL LIT SEULEMENT. La vue Razor `_FallacyDetail_Root.cshtml`, les deux classes de
+  - DES ENVOIS de la correction dans la carte (#2865, A01-33) : ce que `ProposalDraft.From` ecrit
+    ou refuse, et qui a le droit d'ecrire.
+
+CE QU'IL LIT SEULEMENT. Le point d'entree `api/ProposalController.cs` et le script de saisie (les
+droits, le jeton, aucune ecriture sur la fiche, aucun texte rendu en HTML). La vue Razor `_FallacyDetail_Root.cshtml`, les deux classes de
 `AppCode/Data` et la feuille de style : des regles textuelles les epinglent (un bloc absent n'ecrit
 rien, une cle inconnue rend 404, aucun HTML non encode, aucune ressource d'un autre site, les
 couleurs des deux gabarits imprimes).
@@ -50,9 +54,12 @@ STYLE = "src/styles/entry.css"
 PAGE = "AppCode/Encyclopedia/EntryPage.cs"
 LABELS = "AppCode/Encyclopedia/EntryLabels.cs"
 FIELDS = "AppCode/Encyclopedia/IEntry.cs"
+PROPOSAL = "AppCode/Encyclopedia/Proposal.cs"
+API = "api/ProposalController.cs"
+SCRIPT = "src/js/entry-propose.js"
 FALLACY = "AppCode/Data/Fallacy.cs"
 VIRTUE = "AppCode/Data/Virtue.cs"
-FILES = (VIEW, EXPLORER, STYLE, PAGE, LABELS, FIELDS, FALLACY, VIRTUE)
+FILES = (VIEW, EXPLORER, STYLE, PAGE, LABELS, FIELDS, PROPOSAL, API, SCRIPT, FALLACY, VIRTUE)
 
 LANGUAGES = ("fr", "en", "ru", "pt", "es", "ar", "fa", "zh")
 CULTURES = {"fr": "fr-FR", "en": "en-US", "ru": "ru-RU", "pt": "pt-BR",
@@ -65,7 +72,7 @@ GLOBAL_JSON = '{\n  "sdk": {\n    "version": "9.0.100",\n    "rollForward": "lat
 # --------------------------------------------------------------------------------------
 
 def load(app):
-    """Les huit fichiers, et les deux gabarits imprimes : {nom: texte}."""
+    """Les fichiers de FILES, et les deux gabarits imprimes : {nom: texte}."""
     sources = {name: io.open(str(app / name), encoding="utf-8-sig").read() for name in FILES}
     for key, name in (("printed-fallacy", "Argumentum_Fallacies_Face_2_fr.json"),
                       ("printed-virtue", "Argumentum_Virtues_Face_fr.json")):
@@ -129,7 +136,8 @@ def check_adaptors(s):
                    '_item.String("Pk", required: false)', '_item.Int("Order", required: false)',
                    "IEntry IEntry.ParentEntry { get { return Parent; } }",
                    "IEntry IEntry.OriginalEntry { get { return Original; } }",
-                   '_item.String(field, required: false) ?? ""'):
+                   '_item.String(field, required: false) ?? ""',
+                   "bool IEntry.Has(string field) { return _item.ContainsKey(field); }"):
         if needle not in fallacy:
             return "la classe Fallacy n'ecrit plus : " + needle
     return None
@@ -183,7 +191,7 @@ def check_head(s):
 
 
 ALLOWED_TARGETS = ("@App.Folder.Url/src/styles/entry.css", "@step.Url", "@link.Url", "@link.Url",
-                   "@detail.MindMapUrl", "@detail.Link", "@picture")
+                   "@detail.MindMapUrl", "@detail.Link", "@picture", "@script")
 
 
 def check_markup(s):
@@ -211,14 +219,46 @@ def check_markup(s):
     containers = re.findall(r'<div class="argu-entry[ "][^>]*>', view)
     if len(containers) != 2 or any('lang="@detail.Lang" dir="@detail.Dir"' not in flat(c) for c in containers):
         return "un des deux conteneurs ne porte pas la langue et la direction de la page"
-    if "@if (detail.Proposals.Count > 0 && MyUser.IsContentAdmin) {" not in view:
-        return "les versions proposees ne sont plus reservees aux editeurs"
+    if "@if (detail.Proposals.Count > 0 && mayPropose) {" not in view:
+        return "les versions proposees ne sont plus reservees a ceux qui peuvent en ecrire"
+    return None
+
+
+MAY_WRITE = "ProposalDraft.MayWrite(MyUser.IsContentAdmin, MyUser.Roles.Select(role => role.Name))"
+
+
+def check_proposal(s):
+    """La correction dans la carte : le meme droit dans la page et dans l'API, et rien d'ecrit sur la fiche."""
+    view, api, script = flat(view_of(s)), flat(csharp(s[API])), flat(csharp(s[SCRIPT]))
+    for needle in ("var mayPropose = detail.TakesVersions && " + MAY_WRITE + ";",
+                   'if (mayPropose) { Kit.Page.Activate("2sxc.JsCore");',
+                   '@if (mayPropose) { <div class="argu-propose" data-module="@MyContext.Module.Id"',
+                   '<p class="argu-propose-note" role="status"></p> </div> <script src="@script" defer></script> }'):
+        if view.count(needle) != 1:
+            return "la page n'ecrit plus : " + needle
+    for name in ("Name", "Description", "Example"):
+        if view.count('data-field="%s"' % name) != 1:
+            return "le champ %s n'est plus designe une fois dans la carte" % name
+    gate = "if (!" + MAY_WRITE + ") { throw new HttpResponseException(HttpStatusCode.Forbidden); }"
+    for needle in ("[DnnAuthorize] public class ProposalController : Custom.Hybrid.ApiTyped",
+                   "[HttpPost] [ValidateAntiForgeryToken] public object Send([FromBody] ProposalInput input) { " + gate,
+                   "EntryPage.NormalizeLanguage(MyContext.Culture.CurrentCode) != input.Lang",
+                   "if (draft.Refusal != null) { return new { refusal = draft.Refusal }; }",
+                   "App.Data.Create(draft.ContentType, draft.Values)"):
+        if api.count(needle) != 1:
+            return "l'API n'ecrit plus : " + needle
+    if "AllowAnonymous" in api or re.search(r"App\.Data\.(?:Update|Delete)|\.Publish", api) or api.count("public object ") != 1:
+        return "l'API a une autre porte, ou touche a une entite existante"
+    if re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|https?://", script):
+        return "le script rend du HTML ou nomme un autre site"
     return None
 
 
 def check_labels(s):
     names = ("ParentTexts", "SiblingsTexts", "ChildrenTexts", "MindMapTexts", "FindOutMoreTexts",
-             "ProposalsTexts", "FallacyNotFoundTexts", "VirtueNotFoundTexts")
+             "ProposalsTexts", "FallacyNotFoundTexts", "VirtueNotFoundTexts", "ProposeTexts", "ReasonTexts",
+             "SendTexts", "CancelTexts", "UnchangedTexts", "ReasonMissingTexts", "EmptyTexts", "TooLongTexts",
+             "AlreadyTexts", "FailedTexts")
     for name in names:
         entries = dictionary(s[LABELS], name)
         if entries is None or sorted(key for key, _ in entries) != sorted(LANGUAGES):
@@ -272,14 +312,17 @@ def check_local(s):
     style = css(s[STYLE])
     if re.search(r"url\(|@import|@font-face", style):
         return "la feuille de style charge une ressource"
-    if re.search(r"https?://|<script", view_of(s)):
-        return "la vue nomme un autre site ou porte un script"
+    if re.search(r"https?://", view_of(s)) or view_of(s).count("<script") != 1:
+        return "la vue nomme un autre site, ou porte un autre script que celui de la saisie"
+    if 'var url = App.Folder.Url + "/src/js/entry-propose.js";' not in view_of(s):
+        return "le script de la saisie ne vient plus de l'application"
     return None
 
 
 TEXT_CHECKS = [("source", check_source), ("adaptateurs", check_adaptors), ("blocs", check_blocks),
                ("introuvable", check_not_found), ("en-tete", check_head), ("balisage", check_markup),
-               ("libelles", check_labels), ("couleurs", check_colours), ("local", check_local)]
+               ("libelles", check_labels), ("couleurs", check_colours), ("local", check_local),
+               ("saisie", check_proposal)]
 
 # (regle, fichier, motif, remplacement) : chaque mutant ne doit violer que sa regle.
 TEXT_MUTANTS = [
@@ -299,7 +342,7 @@ TEXT_MUTANTS = [
     ("en-tete", VIEW, "if (picture != null) { Kit.Page", "{ Kit.Page"),
     ("balisage", VIEW, "@detail.Description</p>", "@Html.Raw(detail.Description)</p>"),
     ("balisage", VIEW, "@if (detail.Link != null) {", "@if (true) {"),
-    ("balisage", VIEW, "detail.Proposals.Count > 0 && MyUser.IsContentAdmin", "detail.Proposals.Count > 0"),
+    ("balisage", VIEW, "detail.Proposals.Count > 0 && mayPropose", "detail.Proposals.Count > 0"),
     ("balisage", VIEW, '<li><a href="@step.Url">', '<li><a href="@step.Name">'),
     ("balisage", VIEW, "detail.PictureKeys.FirstOrDefault(key =>", "detail.PictureKeys.LastOrDefault(key =>"),
     ("balisage", VIEW, "pictureKey != detail.Key;", "false;"),
@@ -309,6 +352,15 @@ TEXT_MUTANTS = [
     ("couleurs", STYLE, ".argu-family-7 ", ".argu-family-8 "),
     ("local", STYLE, "margin-inline: auto;", "margin-inline: auto; background: url(https://exemple.org/f.png);"),
     ("local", VIEW, '<section class="argu-entry-community"', '<script></script><section class="argu-entry-community"'),
+    ("local", VIEW, 'App.Folder.Url + "/src/js/', '"/ailleurs/" + "/src/js/'),
+    ("saisie", VIEW, "var mayPropose = detail.TakesVersions\n    && ", "var mayPropose = "),
+    ("saisie", VIEW, "@if (mayPropose) {", "@if (true) {"),
+    ("saisie", API, "[DnnAuthorize]", "[AllowAnonymous]"),
+    ("saisie", API, "  [ValidateAntiForgeryToken]\n", ""),
+    ("saisie", API, "throw new HttpResponseException(HttpStatusCode.Forbidden);", ""),
+    ("saisie", API, "!= input.Lang", "== null"),
+    ("saisie", API, "App.Data.Create(draft.ContentType, draft.Values)", "App.Data.Update(1, draft.Values)"),
+    ("saisie", SCRIPT, "field.textContent = shown", "field.innerHTML = shown"),
 ]
 
 
@@ -488,6 +540,67 @@ SCENARIOS = [
         mindMapUrl="/fallacies_%s.html#pk=100" % lang)) for lang in LANGUAGES]
 
 
+# Un type sans les champs d'une version, comme l'application du site avant A01-28.
+BARE = [dict(entry, bare=True) for entry in TREE]
+SETS["sans-champs"] = BARE
+SCENARIOS += [("prend-des-versions", "arbre", "fallacy", "fr-FR", "100", dict(takesVersions=True)),
+              ("type-sans-champs", "sans-champs", "fallacy", "fr-FR", "100", dict(found=True, takesVersions=False))]
+
+
+def send(**fields):
+    return dict(dict(Kind="fallacy", Key="100", Lang="fr", Reason="Plus clair"), **fields)
+
+
+def refused(why):
+    return dict(refusal=why, type=None, values=None)
+
+
+def written(original, lang="fr", kind="Fallacy", reason="Plus clair", **fields):
+    return dict(refusal=None, type=kind, values=dict(
+        fields, Reason=reason, State="proposed", Langue=lang, Original=original))
+
+
+# (nom, jeu, culture, envoi, attendu) : ce que le serveur ecrit, ou pourquoi il refuse.
+SENDS = [
+    ("un-champ", "arbre", "fr-FR", send(Name="Dilemme"), written(15, Name="Dilemme")),
+    ("trois-champs", "arbre", "fr-FR", send(Name="A", Description="B", Example="C\r\nD"),
+     written(15, Name="A", Description="B", Example="C\nD")),
+    ("en-anglais", "arbre", "en-US", send(Lang="en", Description="Clearer"), written(15, "en", Description="Clearer")),
+    ("vertu", "arbre", "fr-FR", send(Kind="virtue", Name="Dilemme"), written(15, kind="Virtue", Name="Dilemme")),
+    # La balise est du texte : elle est gardee telle quelle, et la page l'encode.
+    ("balise-gardee", "arbre", "fr-FR", send(Name="<b>A</b>"), written(15, Name="<b>A</b>")),
+    # L'espace insecable et le separateur sans chasse sont du texte ; un caractere de commande, non.
+    ("espaces-et-commandes", "arbre", "fr-FR", send(Name=" Quoi\u00a0?\u200c\u0000\u0007 "), written(15, Name="Quoi\u00a0?\u200c")),
+    # Le visiteur ne decide ni de l'etat, ni de l'original : ces champs n'existent pas dans l'envoi.
+    ("etat-impose", "arbre", "fr-FR", send(Name="A", State="elected", Original="1"), written(15, Name="A")),
+    ("version-de-la-version", "versions", "fr-FR", send(Name="Autre"), written(202, Name="Autre")),
+    ("texte-de-l-elue-inchange", "versions", "fr-FR", send(Name="Dilemme elu", Description="Premiere elue"), refused("unchanged")),
+    ("rien-de-change", "arbre", "fr-FR", send(Name="Faux dilemme", Example=" Exemple FR\r\n"), refused("unchanged")),
+    ("rien-d-envoye", "arbre", "fr-FR", send(), refused("unchanged")),
+    ("champ-vide", "arbre", "fr-FR", send(Name="A", Example="  "), refused("empty")),
+    ("nom-trop-long", "arbre", "fr-FR", send(Name="x" * 201), refused("long")),
+    ("nom-au-plus-long", "arbre", "fr-FR", send(Name="x" * 200), written(15, Name="x" * 200)),
+    ("texte-trop-long", "arbre", "fr-FR", send(Description="x" * 2001), refused("long")),
+    ("raison-trop-longue", "arbre", "fr-FR", send(Name="A", Reason="x" * 2001), refused("long")),
+    ("sans-raison", "arbre", "fr-FR", send(Name="A", Reason=" \n "), refused("reason")),
+    ("raison-absente", "arbre", "fr-FR", send(Name="A", Reason=None), refused("reason")),
+    ("deja-proposee", "versions", "fr-FR", send(Description="Texte propose"), refused("already")),
+    ("presque-deja-proposee", "versions", "fr-FR", send(Description="Texte propose", Name="Autre"),
+     written(202, Description="Texte propose", Name="Autre")),
+    ("cle-inconnue", "arbre", "fr-FR", send(Key="999", Name="A"), refused("entry")),
+    ("cle-de-version", "versions", "fr-FR", send(Key="300", Name="A"), refused("entry")),
+    ("cle-absente", "arbre", "fr-FR", send(Key=None, Name="A"), refused("entry")),
+    ("genre-inconnu", "arbre", "fr-FR", send(Kind="Scenario", Name="A"), refused("entry")),
+    ("langue-inconnue", "arbre", "fr-FR", send(Lang="fr-FR", Name="A"), refused("entry")),
+    ("langue-absente", "arbre", "fr-FR", send(Lang=None, Name="A"), refused("entry")),
+    ("type-sans-champs", "sans-champs", "fr-FR", send(Name="A"), refused("entry")),
+    ("corps-illisible", "arbre", "fr-FR", None, refused("entry")),
+]
+# (nom, editeur, roles, attendu)
+ACCOUNTS = [("editeur", True, [], True), ("contributeur", False, ["Registered Users", "Contributeurs"], True),
+            ("simple-compte", False, ["Registered Users", "contributeurs "], False), ("sans-role", False, None, False)]
+
+
 # --------------------------------------------------------------------------------------
 # Le corpus entier : ce que dit le CSV, compare a ce que la page calcule.
 # --------------------------------------------------------------------------------------
@@ -553,7 +666,7 @@ def build(work, sources, dotnet):
     for name in ("Harness.csproj", "Program.cs"):
         shutil.copyfile(str(HARNESS / name), str(work / name))
     (work / "global.json").write_text(GLOBAL_JSON, encoding="utf-8")
-    for name in (PAGE, LABELS, FIELDS):
+    for name in (PAGE, LABELS, FIELDS, PROPOSAL):
         with io.open(str(work / name.rsplit("/", 1)[1]), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(sources[name])
     proc = subprocess.run([dotnet, "build", str(work / "Harness.csproj"), "-c", "Debug", "-nologo", "-v", "q",
@@ -597,6 +710,16 @@ def play_scenarios(work, dotnet):
         return None, error
     found = {}
     for (name, _s, _k, _c, _key, expected), model in zip(SCENARIOS, models):
+        for field, got, want in gaps(model, expected):
+            found["%s.%s" % (name, field)] = "%r (attendu %r)" % (got, want)
+    requests = [{"set": s, "culture": c, "send": body} for _n, s, c, body, _e in SENDS]
+    requests += [{"editor": editor, "roles": roles} for _n, editor, roles, _e in ACCOUNTS]
+    models, error = play(work, dotnet, SETS, requests)
+    if error:
+        return None, error
+    wanted = [("envoi " + item[0], item[-1]) for item in SENDS]
+    wanted += [("compte " + item[0], {"mayWrite": item[-1]}) for item in ACCOUNTS]
+    for (name, expected), model in zip(wanted, models):
         for field, got, want in gaps(model, expected):
             found["%s.%s" % (name, field)] = "%r (attendu %r)" % (got, want)
     return found, None
@@ -659,6 +782,23 @@ RUN_MUTANTS = [
      {"deux-fois.id", "deux-fois.name"}),
     ("copies-toutes-gardees", PAGE, ".GroupBy(KeyOf).Select(same => same.OrderByDescending(e => e.Number).First())",
      ".OrderByDescending(e => e.Number)", {"transition-famille.family", "transition-racine.children"}),
+    ("version-sans-champs", PAGE, ".All(entry.Has);", ".Any(entry.Has);", {"type-sans-champs.takesVersions"}),
+    ("envoi-sans-champs", PROPOSAL, "if (!page.Found || !page.TakesVersions)", "if (!page.Found)",
+     {"envoi type-sans-champs.refusal"}),
+    ("role-ignore", PROPOSAL, "roles.Any(name => name == ContributorRole)", "roles.Any()", {"compte simple-compte.mayWrite"}),
+    ("original-sans-l-elue", PROPOSAL, "(page.Elected ?? page.Entry).Number", "page.Entry.Number",
+     {"envoi version-de-la-version.values"}),
+    ("inchange-ecrit", PROPOSAL, "if (text == Clean(shown)) { return null; }", "", {"envoi rien-de-change.refusal"}),
+    ("vide-accepte", PROPOSAL, "if (text.Length == 0) { return RefusedEmpty; }", "", {"envoi champ-vide.refusal"}),
+    ("longueur-ignoree", PROPOSAL, "if (text.Length > max) { return RefusedLong; }", "",
+     {"envoi nom-trop-long.refusal", "envoi texte-trop-long.refusal"}),
+    ("raison-facultative", PROPOSAL, "if (reason.Length == 0) { return Refuse(RefusedReason); }", "",
+     {"envoi sans-raison.refusal"}),
+    ("doublon-ecrit", PROPOSAL, "return Refuse(RefusedAlready);", "{ }", {"envoi deja-proposee.refusal"}),
+    ("langue-de-l-envoi-ignoree", PROPOSAL, "|| !EntryPage.Languages.Contains(input.Lang) ", "",
+     {"envoi langue-inconnue.refusal", "envoi langue-absente.refusal"}),
+    ("commandes-gardees", PROPOSAL, "lines.Where(c => c == '\\n' || !char.IsControl(c)).ToArray()", "lines.ToArray()",
+     {"envoi espaces-et-commandes.values"}),
 ]
 # Un mutant peut rendre la cle « 0100 » valide sans qu'aucune fiche ne la porte : la fiche fictive
 # qui suit la porte, pour que la regle d'ecriture unique soit eprouvee pour de vrai.
@@ -688,8 +828,8 @@ def verdict(app, work, dotnet, checks=TEXT_CHECKS, mutants=True):
             failures += ["ECHEC corpus %s = %s" % item for item in sorted(found.items())[:12]]
             if len(found) > 12:
                 failures.append("ECHEC corpus : %d ecarts en tout" % len(found))
-        lines.append("pages executees : %d scenarios, %d attendus ; corpus : %d fiches"
-                     % (len(SCENARIOS), sum(len(s[5]) for s in SCENARIOS), played))
+        lines.append("pages executees : %d scenarios, %d attendus ; %d envois, %d comptes ; corpus : %d fiches"
+                     % (len(SCENARIOS), sum(len(s[5]) for s in SCENARIOS), len(SENDS), len(ACCOUNTS), played))
         for name, target, old, new, wanted in (RUN_MUTANTS if mutants and why is None else ()):
             if sources[target].count(old) != 1:
                 failures.append("ECHEC mutant %s : motif trouve %d fois" % (name, sources[target].count(old)))
@@ -716,8 +856,9 @@ def verdict(app, work, dotnet, checks=TEXT_CHECKS, mutants=True):
 # Le controle inverse
 # --------------------------------------------------------------------------------------
 
-PINNED = {"regles textuelles": (TEXT_CHECKS, 9), "mutants de texte": (TEXT_MUTANTS, 25),
-          "mutants d'execution": (RUN_MUTANTS, 15), "scenarios": (SCENARIOS, 39)}
+PINNED = {"regles textuelles": (TEXT_CHECKS, 10), "mutants de texte": (TEXT_MUTANTS, 34),
+          "mutants d'execution": (RUN_MUTANTS, 26), "scenarios": (SCENARIOS, 41), "envois": (SENDS, 28),
+          "comptes": (ACCOUNTS, 4)}
 
 
 def self_test(work, dotnet):

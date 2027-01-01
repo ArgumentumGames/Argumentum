@@ -18,7 +18,8 @@
   tools/test_2457-p23-70-fallacy-detail.py compile et execute hors du site. Ici ne restent que
   les branchements 2sxc et le balisage.
 
-  L'edition sur place (P23-119) ajoute son bouton a cette page ; elle n'ecrit jamais sur la fiche.
+  La correction dans la carte (#2865, A01-33) : un compte autorise tape dans la carte, et
+  api/ProposalController.cs en fait une version. Elle n'ecrit jamais sur la fiche.
 *@
 @{
   var kind = MyView.Identifier == "virtue" ? "virtue" : "fallacy";
@@ -44,6 +45,16 @@
   var picture = pictureKey == null ? null : pictureOf(pictureKey);
   var borrowed = picture != null && kind == "fallacy" && pictureKey != detail.Key;
   var item = detail.Entry as ITypedItem;
+  // Le meme droit que celui de l'API. Sans lui, la page n'a ni bouton, ni script.
+  var mayPropose = detail.TakesVersions
+    && ProposalDraft.MayWrite(MyUser.IsContentAdmin, MyUser.Roles.Select(role => role.Name));
+  string script = null;
+  if (mayPropose) {
+    Kit.Page.Activate("2sxc.JsCore");
+    var url = App.Folder.Url + "/src/js/entry-propose.js";
+    var written = System.IO.File.GetLastWriteTimeUtc(System.Web.Hosting.HostingEnvironment.MapPath(url));
+    script = url + "?v=" + written.ToString("yyyyMMddHHmm");
+  }
 
   // Un bloc dont l'application n'existe plus fait lever 2sxc : sans cette garde, un seul bloc casse
   // remplacerait toute la fiche par une erreur. L'editeur connecte lit la cause a sa place.
@@ -100,15 +111,30 @@
         @if (picture != null) {
           <div class="argu-card-picture@(borrowed ? " argu-card-picture-borrowed" : "")" data-picture="@pictureKey"><img src="@picture" alt="" /></div>
         }
-        <h1 class="argu-card-title">@detail.Name</h1>
+        <h1 class="argu-card-title" data-field="Name">@detail.Name</h1>
         <div class="argu-card-text">
-          @if (detail.Description.Length > 0) {
-            <p class="argu-card-description">@detail.Description</p>
+          @if (detail.Description.Length > 0 || mayPropose) {
+            <p class="argu-card-description" data-field="Description" hidden="@(detail.Description.Length == 0)">@detail.Description</p>
           }
-          @if (detail.Example.Length > 0) {
-            <p class="argu-card-example">@detail.Example</p>
+          @if (detail.Example.Length > 0 || mayPropose) {
+            <p class="argu-card-example" data-field="Example" hidden="@(detail.Example.Length == 0)">@detail.Example</p>
           }
         </div>
+        @if (mayPropose) {
+          <div class="argu-propose" data-module="@MyContext.Module.Id"
+               data-unchanged="@detail.Labels.Unchanged" data-reason="@detail.Labels.ReasonMissing"
+               data-empty="@detail.Labels.Empty" data-long="@detail.Labels.TooLong"
+               data-already="@detail.Labels.Already" data-failed="@detail.Labels.Failed">
+            <button type="button" class="argu-propose-open">@detail.Labels.Propose</button>
+            <div class="argu-propose-form" hidden>
+              <label>@detail.Labels.Reason <textarea rows="3" maxlength="@ProposalDraft.MaxText"></textarea></label>
+              <button type="button" class="argu-propose-send">@detail.Labels.Send</button>
+              <button type="button" class="argu-propose-cancel">@detail.Labels.Cancel</button>
+            </div>
+            <p class="argu-propose-note" role="status"></p>
+          </div>
+          <script src="@script" defer></script>
+        }
         @if (detail.PrintedLevel > 0) {
           <span class="argu-card-level" aria-hidden="true">@detail.PrintedLevel</span>
         }
@@ -154,15 +180,19 @@
         }
       </section>
     }
-    @* Une proposition n'est montree qu'aux editeurs tant qu'aucune regle de moderation n'est posee (#2582). *@
-    @if (detail.Proposals.Count > 0 && MyUser.IsContentAdmin) {
+    @* Une proposition n'est montree qu'a ceux qui peuvent en ecrire, jusqu'aux votes (#2582). *@
+    @if (detail.Proposals.Count > 0 && mayPropose) {
       <section class="argu-entry-proposals">
         <h2>@detail.Labels.Proposals</h2>
         @foreach (var proposal in detail.Proposals) {
-          <article data-version="@proposal.Number">
+          <article id="version-@proposal.Number">
             <h3>@(proposal.Name.Length > 0 ? proposal.Name : detail.Name)</h3>
-            <p>@proposal.Description</p>
-            <p>@proposal.Example</p>
+            @if (proposal.Description.Length > 0) {
+              <p>@proposal.Description</p>
+            }
+            @if (proposal.Example.Length > 0) {
+              <p class="argu-entry-proposed-example">@proposal.Example</p>
+            }
             <p class="argu-entry-reason">@proposal.Reason</p>
           </article>
         }
