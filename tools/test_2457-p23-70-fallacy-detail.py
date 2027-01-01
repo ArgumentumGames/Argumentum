@@ -113,8 +113,8 @@ def check_source(s):
         return "la vue n'est pas en Razor type"
     for needle in ("App.Data.GetAll<Virtue>().Cast<IEntry>()", "App.Data.GetAll<Fallacy>().Cast<IEntry>()",
                    'MyView.Identifier == "virtue" ? "virtue" : "fallacy"',
-                   'EntryPage.Build(kind, MyContext.Culture.CurrentCode, MyPage.Parameters.Get("details"), all, urlOf)',
-                   'key == EntryPage.RootKey ? Link.To() : Link.To(parameters: "details=" + key)'):
+                   'EntryPage.Build(kind, MyContext.Culture.CurrentCode, MyPage.Parameters.Get("pk"), all, urlOf)',
+                   'key == EntryPage.RootKey ? Link.To() : Link.To(parameters: "pk=" + key)'):
         if needle not in view:
             return "la vue n'ecrit plus : " + needle
     return None
@@ -275,7 +275,8 @@ TEXT_CHECKS = [("source", check_source), ("adaptateurs", check_adaptors), ("bloc
 # (regle, fichier, motif, remplacement) : chaque mutant ne doit violer que sa regle.
 TEXT_MUTANTS = [
     ("source", VIEW, "@inherits Custom.Hybrid.RazorTyped", "@inherits Custom.Hybrid.Razor14"),
-    ("source", VIEW, 'MyPage.Parameters.Get("details")', 'MyPage.Parameters.Get("id")'),
+    # « details » est l'adresse de la vue des regles, dans la meme application (#2812, A01-27).
+    ("source", VIEW, 'MyPage.Parameters.Get("pk")', 'MyPage.Parameters.Get("details")'),
     ("source", VIEW, "App.Data.GetAll<Virtue>()", "App.Data.GetAll<Fallacy>()"),
     ("adaptateurs", VIRTUE, "return Original;", "return Parent;"),
     ("adaptateurs", FALLACY, 'String("Pk", required: false)', 'String("Pk")'),
