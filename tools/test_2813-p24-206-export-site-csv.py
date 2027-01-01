@@ -4,6 +4,7 @@ r"""Suite de l'export du site vers le CSV (#2813, P24-206) -- std-lib, hors lign
     python -I -X utf8 tools/test_2813-p24-206-export-site-csv.py             # la suite
     python -I -X utf8 tools/test_2813-p24-206-export-site-csv.py --mutants   # la batterie seule
     python -I -X utf8 tools/test_2813-p24-206-export-site-csv.py --contrat   # les comptes, pour la CI
+    python -I -X utf8 tools/test_2813-p24-206-export-site-csv.py --outil F  # le controle inverse
 
 CE QU'ELLE GARDE, ET POURQUOI ELLE EST SEPAREE DE L'AUTO-TEST.
 `tools/2813-p24-206-export-site-csv.py --selftest` verifie ses fonctions internes sur
@@ -20,7 +21,8 @@ CE QUE L'AUTO-TEST NE PEUT PAS VOIR
   2. LE REFUS REEL. Chaque garde se prouve par une entree qui DOIT etre refusee : un
      XML illisible, une cle absente de l'en-tete, une cle dupliquee, une colonne de la
      table de correspondance absente de l'en-tete, une version sans fiche, une version
-     de langue inconnue.
+     de langue inconnue, une version elue sans langue DECLAREE (le lot entier est
+     refuse), un echec de pose au second fichier (aucun lot partiel ne doit rester).
   3. LE CABLE. La suite lit le source (AST) et verifie que l'ecriture passe bien par
      P24-78 (`apply_plan`), que le BOM est preserve, et que les quatre branches du
      grain existent.
@@ -99,6 +101,27 @@ def releve(blocs):
             + "".join(blocs) + "</SexyContentData>\n")
 
 
+def fiches_de_base(fixture):
+    """Les fiches des trois jeux, sans version.
+
+    C'est le releve minimal qui fait poser les TROIS CSV : un lot partiel ne peut
+    etre vu qu'a partir du second fichier.
+    """
+    return [
+        fixture.fiche_fallacy("g1", "1", "fr-FR", {
+            "Name": "fr un", "Description": "desc fr un", "Example": "ex fr un"}),
+        fixture.fiche_fallacy("g1", "1", "en-US", {
+            "Name": "en one", "Description": "desc en one", "Example": "ex en one"}),
+        fixture.fiche_fallacy("g2", "2", "fr-FR", {
+            "Name": "fr deux", "Description": "desc fr deux", "Example": "ex fr deux"}),
+        fixture.fiche_virtue("v1", "0", "fr-FR", {
+            "Name": "vertu fr", "Description": "desc fr", "Example": "rem fr"}),
+        fixture.fiche_scenario("s1", "fr-FR", {
+            "Title": "titre fr", "Context": "ctx fr", "Issue": "enjeu fr",
+            "Suggestion": "sugg fr", "SmoothTalker": "bar fr", "Drawer": "pioch fr"}),
+    ]
+
+
 class Fixture(object):
     """Un depot jetable : les en-tetes REELS, deux rangees par jeu, et des releves."""
 
@@ -149,11 +172,18 @@ class Fixture(object):
         return bloc("Scenario", guid, culture, valeurs, "ScenarioGuid", guid)
 
     def version_fallacy(self, guid, original, pk, langue, valeurs, etat="elected"):
+        """Une version. `langue` vaut None pour une version SANS `Langue`.
+
+        La culture est celle du site (`fr-FR`) : 2sxc ecrit toutes les versions dans
+        la langue principale du site, c'est precisement pourquoi la version porte
+        `Langue` (decision du proprietaire, 30/12).
+        """
         champs = dict(valeurs)
         champs["Original"] = original
         champs["Reason"] = "raison"
         champs["State"] = etat
-        champs["Langue"] = langue
+        if langue is not None:
+            champs["Langue"] = langue
         return bloc("Fallacy", guid, "fr-FR", champs, "Pk", pk)
 
     def remplacer_cellule(self, relatif, avant, apres):
@@ -213,19 +243,7 @@ class VerdictsDuGrain(unittest.TestCase):
 
     def base(self, fixture):
         """Les fiches des trois jeux, sans version."""
-        return [
-            fixture.fiche_fallacy("g1", "1", "fr-FR", {
-                "Name": "fr un", "Description": "desc fr un", "Example": "ex fr un"}),
-            fixture.fiche_fallacy("g1", "1", "en-US", {
-                "Name": "en one", "Description": "desc en one", "Example": "ex en one"}),
-            fixture.fiche_fallacy("g2", "2", "fr-FR", {
-                "Name": "fr deux", "Description": "desc fr deux", "Example": "ex fr deux"}),
-            fixture.fiche_virtue("v1", "0", "fr-FR", {
-                "Name": "vertu fr", "Description": "desc fr", "Example": "rem fr"}),
-            fixture.fiche_scenario("s1", "fr-FR", {
-                "Title": "titre fr", "Context": "ctx fr", "Issue": "enjeu fr",
-                "Suggestion": "sugg fr", "SmoothTalker": "bar fr", "Drawer": "pioch fr"}),
-        ]
+        return fiches_de_base(fixture)
 
     def test_1_releve_sans_changement_rend_un_csv_identique_a_l_octet(self):
         with dans_un_dossier() as fixture:
@@ -372,6 +390,90 @@ class RefusReels(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------
+# Les deux reserves de la contre-revue po-2023 du 01/01
+# --------------------------------------------------------------------------------------
+class Reserves(unittest.TestCase):
+    """Les deux comportements refuses : la langue absente, le lot partiel.
+
+    1. UNE LANGUE ABSENTE. 2sxc ecrit toutes les versions dans la langue principale
+       du site : une `Langue` absente ne veut pas dire « francais », elle ne veut rien
+       dire. Deuter ecrivait dans la colonne francaise, sans anomalie ni conflit.
+       Le controle inverse est le meme releve AVEC `Langue` : il ecrit la colonne
+       anglaise et ne touche pas a la francaise.
+    2. UN ECHEC AU SECOND FICHIER. L'ecriture se fait en deux temps : tout est
+       prepare et verifie, puis tout est pose. Un echec au second fichier ne laisse
+       donc aucun lot partiel, et l'annonce dit un etat VERIFIE.
+    """
+
+    def test_version_sans_langue_declaree_est_refusee(self):
+        with dans_un_dossier() as fixture:
+            # la forme exacte de la contre-revue : fiche francaise `fr un`, version
+            # elue `English corrected`, `Langue` ABSENTE, culture du site `fr-FR`.
+            blocs = [fixture.fiche_fallacy("g1", "1", "fr-FR", {
+                        "Name": "fr un", "Description": "desc fr un",
+                        "Example": "ex fr un"}),
+                     fixture.fiche_fallacy("g1", "1", "en-US", {
+                        "Name": "en one", "Description": "desc en one",
+                        "Example": "ex en one"}),
+                     fixture.version_fallacy("v1", "g1", "1", None, {
+                        "Name": "English corrected", "Description": "desc en one",
+                        "Example": "ex en one"})]
+            xml = fixture.ecrire_releve("releve.xml", blocs)
+            resultat = fixture.lancer("--releve", xml, "--out", fixture.out)
+            sortie = resultat.stdout + resultat.stderr
+            self.assertEqual(resultat.returncode, 2, sortie)
+            self.assertIn("REFUS", sortie)
+            self.assertIn("langue", sortie.lower())
+            # et surtout : la colonne francaise n'a pas ete touchee
+            chemin = fixture.sortie(FALLACIES)
+            if os.path.exists(chemin):
+                with open(chemin, "rb") as f:
+                    contenu = f.read()
+                self.assertNotIn(b"English corrected", contenu,
+                                 "la version sans langue a ete ecrite")
+
+    def test_le_controle_inverse_ecrit_la_colonne_anglaise(self):
+        """Le meme releve, AVEC `Langue` : c'est l'absence qui est refusee."""
+        with dans_un_dossier() as fixture:
+            blocs = [fixture.fiche_fallacy("g1", "1", "fr-FR", {
+                        "Name": "fr un", "Description": "desc fr un",
+                        "Example": "ex fr un"}),
+                     fixture.fiche_fallacy("g1", "1", "en-US", {
+                        "Name": "en one", "Description": "desc en one",
+                        "Example": "ex en one"}),
+                     fixture.version_fallacy("v1", "g1", "1", "en", {
+                        "Name": "English corrected", "Description": "desc en one",
+                        "Example": "ex en one"})]
+            xml = fixture.ecrire_releve("releve.xml", blocs)
+            resultat = fixture.lancer("--releve", xml, "--out", fixture.out)
+            self.assertEqual(resultat.returncode, 0, resultat.stderr)
+            lignes = fixture.lire_csv(fixture.sortie(FALLACIES))
+            self.assertEqual(lignes[1][lignes[0].index("text_en")], "English corrected")
+            self.assertEqual(lignes[1][lignes[0].index("text_fr")], "fr un")
+
+    def test_un_echec_de_pose_au_second_fichier_ne_laisse_pas_de_lot_partiel(self):
+        with dans_un_dossier() as fixture:
+            xml = fixture.ecrire_releve("releve.xml", fiches_de_base(fixture))
+            # la cible du SECOND fichier est un dossier : la pose doit echouer
+            os.makedirs(os.path.join(fixture.out, os.path.basename(VIRTUES)),
+                        exist_ok=True)
+            resultat = fixture.lancer("--releve", xml, "--out", fixture.out)
+            self.assertEqual(resultat.returncode, 1, resultat.stdout + resultat.stderr)
+            # aucun fichier n'est reste derriere lui (la cible du second fichier est
+            # un dossier : elle doit y etre toujours, pas un fichier a la place)
+            for relatif in (FALLACIES, VIRTUES, SCENARII):
+                self.assertFalse(os.path.isfile(fixture.sortie(relatif)),
+                                 "le lot est partiel : %s" % relatif)
+            # et l'annonce est un etat verifie, pas une promesse
+            self.assertIn("rien n'a ete ecrit", resultat.stderr)
+            self.assertIn("verifie", resultat.stderr)
+            # le depot n'a pas ete touche
+            with open(os.path.join(fixture.repo, *FALLACIES.split("/")), "rb") as f:
+                depot = f.read()
+            self.assertIn(b"fr un", depot)
+
+
+# --------------------------------------------------------------------------------------
 # Le corpus reel
 # --------------------------------------------------------------------------------------
 EXPORT_FALLACIES = ("Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/"
@@ -468,8 +570,8 @@ MUTANTS = [
      "return False", "version_en", "ecrit"),
     ("un etat non elu est accepte", "if version.etat != ETAT_ELU:", "if False:",
      "proposee", "ecrit"),
-    ("la langue de la version est ignoree", "code = self.champs.get(\"Langue\", \"\").strip()",
-     "code = \"\"", "version_en", "ecrit"),
+    ("la langue de la version est ignoree", "return self.champs.get(\"Langue\", \"\").strip()",
+     "return \"\"", "version_en", "ecrit"),
     ("une valeur deja appliquee devient un conflit", "elif valeur_depot == valeur_site:",
      "elif False:", "deja", "ecrit"),
     ("le depot change n'est plus une ecriture", "if valeur_depot == valeur_base:",
@@ -481,6 +583,15 @@ MUTANTS = [
     ("le BOM est perdu", "bom = raw.startswith(BOM)", "bom = False", "version_en", "bom"),
     ("l'ecriture de P24-78 est neutralisee", "apres, _attendu = module.apply_plan(jeu)",
      "apres = jeu[\"raw\"]", "version_en", "ecrit"),
+    ("une version sans langue declaree est acceptee",
+     "raise Refus(\"%s : version elue sans langue declaree (champ `Langue` vide) — le lot est refuse entier\" % nom)",
+     "pass", "sans_langue", "refus"),
+    ("la remise en l'etat apres un echec de pose est supprimee",
+     "        try:\n            if pose[\"origine\"] is None:\n                os.remove(pose[\"chemin\"])\n            else:\n                with open(pose[\"chemin\"], \"wb\") as fh:\n                    fh.write(pose[\"origine\"])\n        except OSError:\n            pass",
+     "        pass", "echec_pose", "atomique"),
+    ("l'echec de pose est masque",
+     "raise ErreurEcriture(message, [pose[\"chemin\"] for pose in poses], intact)",
+     "return []", "echec_pose", "atomique"),
 ]
 
 
@@ -529,6 +640,22 @@ def play(mutant, dossier):
             blocs.append(fixture.version_fallacy("v1", "g1", "1", "en", {
                 "Name": "EN VERSION", "Description": "desc en one", "Example": "ex en one"}))
             fixture.remplacer_cellule(FALLACIES, b",en one,", b",en UN,")
+        elif temoin == "sans_langue":
+            # une version elue SANS `Langue` : la langue visee est ambigue
+            blocs.append(fixture.version_fallacy("v1", "g1", "1", None, {
+                "Name": "EN VERSION", "Description": "desc en one", "Example": "ex en one"}))
+        elif temoin == "echec_pose":
+            # il faut TROIS fichiers a poser, et la cible du second est un dossier
+            blocs.extend([
+                fixture.fiche_virtue("v1", "0", "fr-FR", {
+                    "Name": "vertu fr", "Description": "desc fr", "Example": "rem fr"}),
+                fixture.fiche_scenario("s1", "fr-FR", {
+                    "Title": "titre fr", "Context": "ctx fr", "Issue": "enjeu fr",
+                    "Suggestion": "sugg fr", "SmoothTalker": "bar fr",
+                    "Drawer": "pioch fr"}),
+            ])
+            os.makedirs(os.path.join(fixture.out, os.path.basename(VIRTUES)),
+                        exist_ok=True)
         xml = fixture.ecrire_releve("releve.xml", blocs)
         resultat = fixture.lancer("--releve", xml, "--out", fixture.out, outil=chemin_outil)
         if "Traceback" in (resultat.stderr or ""):
@@ -548,6 +675,19 @@ def play(mutant, dossier):
             if resultat.returncode != 2:
                 return "tue", "le conflit n'est plus signale (code %d)" % resultat.returncode
             return "non_vu", "le conflit est signale"
+        if attente == "refus":
+            # une version sans langue declaree doit etre REFUSEE (code 2)
+            if resultat.returncode != 2:
+                return "tue", ("la version sans langue declaree n'a pas ete refusee "
+                               "(code %d)" % resultat.returncode)
+            return "non_vu", "la version sans langue declaree est refusee"
+        if attente == "atomique":
+            # l'echec de pose doit etre vu, et le lot ne doit pas rester partiel
+            if resultat.returncode == 0:
+                return "tue", "l'echec de pose n'a pas ete vu (code 0)"
+            if os.path.isfile(fixture.sortie(FALLACIES)):
+                return "tue", "le premier fichier est reste : le lot est partiel"
+            return "non_vu", "aucun lot partiel n'est reste"
         if attente == "ecrit":
             if temoin == "proposee":
                 # une version NON elue ne doit rien ecrire
@@ -613,12 +753,18 @@ def compter(suite):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if "--outil" in argv:
+        # Le CONTROLE INVERSE : la suite est jouee contre une autre version de
+        # l'outil. P24-78 doit accompagner l'outil fourni (il est charge par lui).
+        index = argv.index("--outil")
+        globals()["OUTIL"] = argv[index + 1]
+        argv = argv[:index] + argv[index + 2:]
     if "--contrat" in argv:
         suite = unittest.TestLoader().loadTestsFromModule(sys.modules[__name__])
         print(json.dumps({
             "cas": compter(suite),
             "mutants": len(MUTANTS),
-            "plancher_auto_test": 28,
+            "plancher_auto_test": 31,
         }, ensure_ascii=False))
         return 0
     if "--mutants" in argv:

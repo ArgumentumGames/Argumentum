@@ -713,19 +713,24 @@
 #        dossier non listable nommé sans traceback, 4 aucun `.ascx` scanné — 2, 3 et 4
 #        ne sont jamais lus comme un vert. Câblé par #2596 (po-2024). Mode isolé (`-I`).
 #
-#    35. tools/test_2813-p24-206-export-site-csv.py -- std-lib, OFFLINE, 16 cas + 9
+#    35. tools/test_2813-p24-206-export-site-csv.py -- std-lib, OFFLINE, 19 cas + 12
 #        mutants ; joue l'outil tools/2813-p24-206-export-site-csv.py sur un releve du
 #        site (l'export XML natif d'un type 2sxc) et sur les CSV du depot. La suite
 #        prend l'outil par la ligne de commande, sur un depot jetable dont les en-tetes
 #        sont ceux du depot reel (copies a la volee), et joue les quatre verdicts du
 #        grain : un releve sans changement rend un CSV identique a l'octet, une
 #        version elue change une cellule et une seule, une version anglaise ne change
-#        que la colonne anglaise, un conflit est liste et rien n'est ecrit. Un cas joue
-#        le corpus REEL (l'export des fallacies du depot) : la table de correspondance
-#        vise les vraies colonnes du vrai CSV. Le job exige un auto-test complet
-#        (28 verifications, 0 echec), une batterie soldee (9 mutants joues, 9 tues,
-#        0 non vus, 0 casses, 0 leves) et un plancher de 16 cas : un banc qui ne joue
-#        plus ses controles rougit. Cable par P24-206 (po-2024, #2813). Mode isole (`-I`).
+#        que la colonne anglaise, un conflit est liste et rien n'est ecrit. Deux cas
+#        jouent les reserves de la contre-revue po-2023 du 01/01 : une version elue
+#        sans `Langue` declaree est REFUSEE (le lot entier), avec son controle
+#        inverse (le meme releve AVEC `Langue` ecrit la colonne anglaise) ; un echec de
+#        pose au second fichier ne laisse AUCUN lot partiel, et l'etat annonce est
+#        verifie. Un cas joue le corpus REEL (l'export des fallacies du depot) : la
+#        table de correspondance vise les vraies colonnes du vrai CSV. Le job exige un
+#        auto-test complet (31 verifications, 0 echec), une batterie soldee (12 mutants
+#        joues, 12 tues, 0 non vus, 0 casses, 0 leves) et un plancher de 19 cas : un
+#        banc qui ne joue plus ses controles rougit. Cable par P24-206 (po-2024, #2813).
+#        Mode isole (`-I`).
 #
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -1722,11 +1727,11 @@ jobs:
           joues=${BASH_REMATCH[1]} tues=${BASH_REMATCH[2]}
           [[ "$(grep '^Ran ' banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo 'AUCUN CAS JOUE'; exit 1; }
           cas=${BASH_REMATCH[1]}
-          echo "cas $cas (plancher 16) | auto-test $verifs (plancher 28) | mutants tues $tues/$joues (plancher 9)"
-          test "$cas" -ge 16
-          test "$verifs" -ge 28
+          echo "cas $cas (plancher 19) | auto-test $verifs (plancher 31) | mutants tues $tues/$joues (plancher 12)"
+          test "$cas" -ge 19
+          test "$verifs" -ge 31
           test "$tues" -eq "$joues"
-          test "$joues" -ge 9
+          test "$joues" -ge 12
 
 # --- slots a4-a7 ---
 # --- slots a8-ab ---

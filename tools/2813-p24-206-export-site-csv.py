@@ -28,6 +28,21 @@ CE QUE FAIT L'OUTIL
   export. Elle est LISTEE, jamais ecrite. Des qu'un conflit existe, RIEN n'est ecrit :
   le lot est refuse entier, pas cellule par cellule.
 
+  LA LANGUE. Une version elue porte le champ `Langue` : c'est lui qui dit dans quelle
+  colonne ecrire. 2sxc ecrit TOUTES les versions dans la langue principale du site, si
+  bien qu'une `Langue` absente ne veut pas dire « francais » : elle ne veut rien dire.
+  Une version elue sans `Langue` declaree est donc REFUSEE, et le refus porte sur le
+  LOT ENTIER (contre-revue po-2023, 01/01). Deuter sur la colonne francaise etait
+  possible, et silencieux.
+
+  LA POSE. Les octets a ecrire sont tous calcules et verifies (par P24-78) AVANT la
+  premiere pose. Chaque fichier est ecrit sous un nom temporaire, dans le dossier de
+  sa cible, et les cibles ne sont remplacees que lorsque TOUS les temporaires sont
+  poses. Un echec — au second fichier comme au premier — ne laisse donc aucun lot
+  partiel : les cibles sont remises a leur etat d'origine, et cet etat est VERIFIE
+  avant d'annoncer quoi que ce soit. « rien n'a ete ecrit » est une mesure, jamais une
+  promesse.
+
 LES QUATRE VERDICTS DU GRAIN (#2813)
 
   1. un releve sans changement rend un CSV identique a l'octet ;
@@ -62,6 +77,11 @@ RACINE = os.path.dirname(ICI)
 CHEMIN_P78 = os.path.join(ICI, "2457-p24-78-proposition-pr.py")
 
 BOM = b"\xef\xbb\xbf"
+
+# La marque d'un fichier illisible : elle n'est jamais egale a elle-meme ailleurs,
+# mais elle se compare par identite — deux mesures de la meme cible rendent la meme
+# marque, ce qui suffit a dire « cette cible n'a pas bouge ».
+INCONNU = object()
 
 # Les huit cultures du corpus, et le code court que portent le champ `Langue` d'une
 # version et les colonnes du CSV. Mesure : `Dnn2sxcConfig.cs` (les huit entrees `Cultures`
@@ -197,18 +217,22 @@ class Entite:
         return self.champs.get("State", "").strip()
 
     def code(self) -> str:
-        """La langue de la version : le champ `Langue`, sinon la culture de l'entite.
+        """La langue DECLAREE de la version : le champ `Langue`, vide s'il est absent.
 
-        2sxc ecrit toujours dans la langue principale du site : c'est precisement
-        pourquoi la version porte `Langue` (decision du proprietaire, 30/12).
+        Le repli sur la culture est INTERDIT : 2sxc ecrit toutes les versions dans la
+        langue principale du site, si bien qu'une `Langue` absente ne veut pas dire
+        « francais » — elle ne veut rien dire (contre-revue po-2023, 01/01). Le
+        repli, lui, existe pour l'affichage : voir `langue_affichee`.
         """
-        code = self.champs.get("Langue", "").strip()
-        if code:
-            return code
-        return CULTURE_CODE.get(self.culture, "")
+        return self.champs.get("Langue", "").strip()
+
+    def langue_affichee(self) -> str:
+        """La langue pour l'affichage : la declaree, sinon celle de l'entite."""
+        return self.code() or CULTURE_CODE.get(self.culture, "")
 
     def etiquette(self) -> str:
-        return "%s guid=%s langue=%s" % (self.type, self.guid or "?", self.code() or "?")
+        return "%s guid=%s langue=%s" % (self.type, self.guid or "?",
+                                         self.langue_affichee() or "?")
 
 
 def lire_releve(chemins) -> list:
@@ -342,6 +366,12 @@ def construire_plan(entites: list, repo: str, module) -> dict:
             if version.etat != ETAT_ELU:
                 continue
             code = version.code()
+            if not code:
+                # Une version elue sans `Langue` declaree : la colonne visee est
+                # AMBIGUE. Deviner le francais (le repli sur la culture) ecrirait
+                # dans la mauvaise colonne sans rien signaler ; le refus porte sur
+                # le lot entier (contre-revue po-2023, 01/01).
+                raise Refus("%s : version elue sans langue declaree (champ `Langue` vide) — le lot est refuse entier" % nom)
             if code not in CODE_CULTURE:
                 plan["anomalies"].append(
                     "%s : version de langue inconnue (« %s ») — ecartee"
@@ -440,20 +470,43 @@ def construire_plan(entites: list, repo: str, module) -> dict:
 
 
 # ---------------------------------------------------------------- l'ecriture
-def ecrire(plan: dict, module, out: str, appliquer: bool) -> list:
-    """Applique les changements et rend la liste des fichiers ecrits.
+SUFFIX_TEMP = ".p24-206.tmp"
 
-    Le verificateur de P24-78 relit les deux fichiers en octets : meme BOM, meme
-    nombre d'enregistrements, memes terminateurs, et EXACTEMENT les cellules attendues
-    differentes. Une verification en echec = rien n'est ecrit.
 
-    Un conflit interdit TOUTE ecriture : le lot est refuse entier. Le controle est
-    ici, dans l'ecriture, et pas seulement dans la ligne de commande — un appelant
-    qui oublierait le test prealable n'ecrirait pas non plus.
+class ErreurEcriture(Exception):
+    """Une pose a echoue : le lot a ete remis en l'etat, et l'etat est dit.
+
+    `intact` dit si le retour a l'etat initial a ete VERIFIE octet par octet.
+    Annoncer « rien n'a ete ecrit » sans cette verification serait une affirmation,
+    pas une mesure (contre-revue po-2023, 01/01).
     """
-    if plan["conflits"]:
-        return []
-    ecrits = []
+
+    def __init__(self, message, chemins, intact):
+        Exception.__init__(self, message)
+        self.chemins = chemins
+        self.intact = intact
+
+
+def _octets_existants(chemin: str):
+    """Les octets d'un fichier ; None s'il n'existe pas ; INCONNU s'il est illisible."""
+    try:
+        with open(chemin, "rb") as fh:
+            return fh.read()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return INCONNU
+
+
+def _preparer(plan: dict, module, out: str, appliquer: bool) -> list:
+    """Calcule et verifie TOUTES les poses, sans ecrire un seul octet.
+
+    `apply_plan` (P24-78) relit les octets qu'il va ecrire : une verification en
+    echec doit tomber AVANT la premiere pose, sinon le lot peut etre a moitie pose.
+    Les cibles et leurs octets d'origine sont releves ici : la remise en l'etat apres
+    un echec a besoin des deux.
+    """
+    poses = []
     for nom, jeu in plan["jeux"].items():
         if "raw" not in jeu:
             continue
@@ -467,14 +520,90 @@ def ecrire(plan: dict, module, out: str, appliquer: bool) -> list:
             if not os.path.isdir(out):
                 os.makedirs(out, exist_ok=True)
             chemin = os.path.join(out, os.path.basename(jeu["chemin"]))
-            with open(chemin, "wb") as fh:
-                fh.write(apres)
-            ecrits.append((chemin, bool(jeu["changes"])))
         elif appliquer and jeu["changes"]:
-            with open(jeu["chemin"], "wb") as fh:
-                fh.write(apres)
-            ecrits.append((jeu["chemin"], True))
-    return ecrits
+            chemin = jeu["chemin"]
+        else:
+            continue
+        poses.append({
+            "chemin": chemin,
+            "octets": apres,
+            "change": bool(jeu["changes"]),
+            "origine": _octets_existants(chemin),
+        })
+    return poses
+
+
+def _poser(poses: list) -> list:
+    """Pose les fichiers prepares. Un echec ne laisse aucun lot partiel.
+
+    Chaque fichier est ecrit d'abord sous un nom temporaire, dans le dossier de sa
+    cible ; les cibles ne sont remplacees que lorsque TOUS les temporaires sont
+    poses. Si une pose echoue, les cibles deja remplacees sont remises a leur etat
+    d'origine, les temporaires sont retires, et l'etat obtenu est MESURE.
+    """
+    if not poses:
+        return []
+    temporaires = []
+    remplacees = []
+    try:
+        for pose in poses:
+            temporaire = pose["chemin"] + SUFFIX_TEMP
+            with open(temporaire, "wb") as fh:
+                fh.write(pose["octets"])
+            temporaires.append((temporaire, pose["chemin"]))
+        for temporaire, cible in temporaires:
+            os.replace(temporaire, cible)
+            remplacees.append(cible)
+    except OSError as exc:
+        message = "%s" % exc
+    else:
+        return [(pose["chemin"], pose["change"]) for pose in poses]
+
+    # --- l'echec : on remet le lot en l'etat, puis on le MESURE
+    for temporaire, _cible in temporaires:
+        try:
+            if os.path.exists(temporaire):
+                os.remove(temporaire)
+        except OSError:
+            pass
+    for pose in poses:
+        if pose["chemin"] not in remplacees:
+            continue
+        try:
+            if pose["origine"] is None:
+                os.remove(pose["chemin"])
+            else:
+                with open(pose["chemin"], "wb") as fh:
+                    fh.write(pose["origine"])
+        except OSError:
+            pass
+    intact = True
+    for pose in poses:
+        if pose["chemin"] not in remplacees:
+            continue
+        if _octets_existants(pose["chemin"]) != pose["origine"]:
+            intact = False
+            break
+    raise ErreurEcriture(message, [pose["chemin"] for pose in poses], intact)
+
+
+def ecrire(plan: dict, module, out: str, appliquer: bool) -> list:
+    """Applique les changements et rend la liste des fichiers ecrits.
+
+    Le verificateur de P24-78 relit les deux fichiers en octets : meme BOM, meme
+    nombre d'enregistrements, memes terminateurs, et EXACTEMENT les cellules attendues
+    differentes. Une verification en echec = rien n'est ecrit.
+
+    Un conflit interdit TOUTE ecriture : le lot est refuse entier. Le controle est
+    ici, dans l'ecriture, et pas seulement dans la ligne de commande — un appelant
+    qui oublierait le test prealable n'ecrirait pas non plus.
+
+    La pose est en deux temps : tout est prepare et verifie, puis tout est pose.
+    Un echec au second fichier ne laisse donc aucun lot partiel derriere lui.
+    """
+    if plan["conflits"]:
+        return []
+    return _poser(_preparer(plan, module, out, appliquer))
 
 
 # ---------------------------------------------------------------- le rapport
@@ -734,6 +863,38 @@ def auto_test() -> int:
                 contenu = fh.read()
             verifie("12-identique", contenu == FIXTURE_CSV, "le CSV sorti differe")
             verifie("12-inchange", ecrits[0][1] is False, "le fichier est marque change")
+
+        # une version elue sans langue declaree est refusee : le lot entier
+        xml_sans_langue = VERSION_EN.replace("    <Langue>en</Langue>\n", "")
+        racine, xml = _jeu_de_test(dossier, FIXTURE_CSV,
+                                   releve(ENTITES_BASE + xml_sans_langue), module)
+        try:
+            construire_plan(lire_releve([xml]), racine, module)
+            verifie("13-langue", False, "aucun refus")
+        except Refus as exc:
+            verifie("13-langue", "langue" in str(exc), str(exc))
+
+        # un echec de pose au second fichier ne laisse pas de lot partiel
+        out = os.path.join(dossier, "out4")
+        os.makedirs(out, exist_ok=True)
+        # la seconde cible est un DOSSIER : la pose doit echouer
+        os.makedirs(os.path.join(out, "second.csv"), exist_ok=True)
+        plan_faux = {
+            "jeux": {
+                "Premier": {"chemin": os.path.join(out, "premier.csv"),
+                            "raw": b"un\r\n", "changes": []},
+                "Second": {"chemin": os.path.join(out, "second.csv"),
+                           "raw": b"deux\r\n", "changes": []},
+            },
+            "conflits": [],
+        }
+        try:
+            ecrire(plan_faux, module, out, False)
+            verifie("14-echec", False, "aucune exception")
+        except ErreurEcriture as exc:
+            verifie("14-echec", not os.path.exists(os.path.join(out, "premier.csv")),
+                    "le premier fichier est reste : le lot est partiel")
+            verifie("14-intact", exc.intact, "l'etat du lot n'a pas ete verifie")
     finally:
         shutil.rmtree(dossier, ignore_errors=True)
 
@@ -787,8 +948,23 @@ def main(argv=None) -> int:
     # ligne de commande : un appelant qui oublierait le test ne pourrait pas ecrire.
     try:
         ecrits = ecrire(plan, module, args.out, args.appliquer)
+    except ErreurEcriture as exc:
+        # L'etat du lot est une MESURE : `intact` dit si le retour a l'etat initial
+        # a ete verifie octet par octet. On ne l'annonce jamais sans le dire.
+        print("ERREUR ecriture : %s" % exc, file=sys.stderr)
+        if exc.intact:
+            print("rien n'a ete ecrit : les cibles ont ete verifiees intactes.",
+                  file=sys.stderr)
+        else:
+            print("ATTENTION : le lot n'a pas pu etre remis en l'etat ; verifiez : %s"
+                  % ", ".join(exc.chemins), file=sys.stderr)
+        return 1
     except (OSError, AssertionError) as exc:
-        print("ERREUR ecriture, rien n'a ete ecrit : %s" % exc, file=sys.stderr)
+        # L'echec est survenu pendant la PREPARATION (verification de P24-78) : aucune
+        # cible n'a encore ete remplacee.
+        print("ERREUR ecriture : %s" % exc, file=sys.stderr)
+        print("aucune cible n'a ete remplacee (la preparation echoue avant la pose).",
+              file=sys.stderr)
         return 1
 
     if plan["conflits"]:
