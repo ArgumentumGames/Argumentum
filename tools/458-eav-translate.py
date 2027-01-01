@@ -833,6 +833,21 @@ def main():
         art9_ar = ('<a href="https://www.argumentum.games/ar/R%C3%A8gles">ت</a> '
                    '<a href="https://www.argumentum.games/ar/T%C3%A9l%C3%A9chargements">ت</a> '
                    '<a href="https://www.argumentum.games/fallacies_ar.html">ت</a>')
+        # The three bounds of the rule, PINNED as controls (ai-01's P24-192 pool:
+        # "les trois bornes que ta fiche de #2768 signale"; fiche P24-190 § 4).
+        # Each form below is one the rule does NOT touch: the address without a
+        # protocol, the host without `www`, the language case. The control
+        # asserts the bound ITSELF, so a later widening of the rule turns the
+        # bench red instead of silently changing what the rule accepts — the
+        # same method as the three controls of P24-190 (the code was right; the
+        # proof was missing).
+        # Measured on the registry (31/12, P24-192): 1 202 URL in the eight
+        # language columns of the 685 records, and NONE of these three forms —
+        # the bounds have never bitten the corpus.
+        def bound_kept(u, lang):
+            """[] when the rule leaves the address alone, else what it changed."""
+            norm = _norm_url(u, lang)
+            return [] if norm == u else [f"{u} -> {norm}"]
         controls = [
             (validate(fr_cell, '<a href="/ru/Règles/details/x">т</a>', "ru"), False, "own prefix must pass"),
             (validate(fr_cell, '<a href="/Règles/details/x">т</a>', "ru"), False, "unprefixed target must pass"),
@@ -901,6 +916,18 @@ def main():
             (validate('<a href="/fallacies_fr.htmlx">t</a>',
                       '<a href="/fallacies_ru.htmlx">т</a>', "ru"),
              True, "the address must end after .html"),
+            # The three bounds of the rule, pinned (P24-192): a form the rule
+            # does not touch must stay untouched — the control is on the
+            # NORMALISATION, not on the verdict, so it holds whatever the
+            # validator then says about the cell.
+            (bound_kept("//www.argumentum.games/ru/Règles", "ru"), False,
+             "an address without a protocol stays outside the language segment"),
+            (bound_kept("https://argumentum.games/ru/Règles", "ru"), False,
+             "the host without www stays outside the language segment"),
+            (bound_kept("https://www.argumentum.games/RU/Règles", "ru"), False,
+             "the language case stays outside the language segment"),
+            (bound_kept("https://www.argumentum.games/fallacies_RU.html", "ru"), False,
+             "the language case of a page name stays outside the language segment"),
         ]
         for problems, want_problems, why in controls:
             assert bool(problems) == want_problems, f"{why}: {problems}"
@@ -1674,7 +1701,8 @@ def main():
               f"in-cell CRLF preserved), {len(rows)} rows, {len(todo)} to translate, "
               f"{stats.get('demo', 0)} demo rows excluded; URL rule on {len(controls)} controls: "
               f"accepts the own prefix, rejects a foreign one, holds the site's host and the "
-              f"end of the address; DEMO anchored on 14 inverse controls, 3 of them HTML "
+              f"end of the address, and pins the three bounds (no protocol, no www, language "
+              f"case); DEMO anchored on 14 inverse controls, 3 of them HTML "
               f"attribute names, the real newsletter form kept; Text admitted and "
               f"the demo legal page excluded on the real select; the 4 accounting "
               f"classes partition 6 fabricated answers; output-limit key per priced model "

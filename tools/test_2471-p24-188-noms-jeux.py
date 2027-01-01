@@ -18,8 +18,8 @@ vérité du contenu). Les deux sont lus dans le checkout : std-lib seule, hors l
 artefact, aucune base. Rien n'est écrit.
 
 LE RÉFÉRENTIEL. Un JEU est une rangée du registre dont `content_type` vaut `Game Rule` et
-le champ `Title` (5 au 28/12). Sa CARTE est celle dont le titre `fr` (première ligne `## `
-de la colonne `Text`) est égal au `Title` `fr` du jeu.
+le champ `Title` (5 au 01/01/2027, épinglé par la règle 3). Sa CARTE est celle dont le
+titre `fr` (première ligne `## ` de la colonne `Text`) est égal au `Title` `fr` du jeu.
 
 RÈGLE 1 — LE `Title` EST LE TITRE DE LA CARTE. Pour chaque jeu, dans les 8 langues, la
 valeur `Title` est égale, caractère pour caractère (NFC), au titre de sa carte. Sans elle,
@@ -29,12 +29,22 @@ RÈGLE 2 — LES ARTICLES CITENT LES JEUX SOUS LEUR `Title`. Une rangée d'artic
 dans chacune des 7 traductions que dans le `fr`, et il ne peut l'être que sous son
 `Title`. Le `fr` est le repère : un nom fautif dans une traduction se lit comme un
 `Title` cité zéro fois là où le `fr` cite le jeu une fois.
+RÈGLE 3 — LE RÉFÉRENTIEL EST COMPLET. Le registre porte le nombre de jeux attendus,
+épinglé ici (`JEUX_ATTENDUS`, 5 au 01/01/2027). Sans cette épingle, retirer une rangée
+`Game Rule` laissait la garde verte : deux jeux n'en faisaient plus qu'un, et la règle 2
+comparait ce qui restait (témoin de po-2023 sur #2766, contre-revue du 28/12). Un jeu
+ajouté ou retiré est donc un écart tant que l'épingle n'est pas mise à jour.
 
-COMMENT SE COMPTE UNE CITATION. Dans le texte rendu : balises ôtées, entités HTML
-décodées, NFC, sans casse. `l&rsquo;&eacute;cole des menteurs` en bas de phrase et
-`L’école des menteurs` sont une même citation. Deux titres ne doivent jamais être l'un
-dans l'autre (mesuré le 28/12 : aucun, dans les 8 langues) : sinon un compte en cacherait
-deux, et l'instrument le dit au lieu de conclure.
+COMMENT SE COMPTE UNE CITATION. Le texte est rendu — balises ôtées, `<em>` gardé, entités
+HTML décodées, NFC, sans casse — puis un NOM est un segment délimité : entre guillemets
+(`« … »`, `“ … ”`, `" … "`) ou dans un `<em>`. Les guillemets qui doublent un `<em>` (le
+russe écrit `«Школа лжецов»` dans le sien) ne comptent qu'une fois. Une citation est un nom
+dont le texte EST le titre, ou une occurrence du titre hors de tout nom délimité (mesuré
+le 01/01/2027 : aucune dans le registre). Un nom PLUS LONG qui contient le titre n'est pas
+une citation : `The school of impostors` ne cite pas « The school » (témoin de po-2023,
+contre-revue du 28/12). Deux titres ne doivent jamais être l'un dans l'autre (mesuré le
+28/12 : aucun, dans les 8 langues) : sinon un compte en cacherait deux, et l'instrument le
+dit au lieu de conclure.
 
 CE QUE LA GARDE NE VOIT PAS (dit ici pour ne pas être lu comme un vert)
   - un nom fautif dans le `fr` que toutes les traductions portent à l'identique : le `fr`
@@ -43,7 +53,9 @@ CE QUE LA GARDE NE VOIT PAS (dit ici pour ne pas être lu comme un vert)
     `2538A3F0…|Text`) intègre les noms dans des phrases : « the school of liars », « l’école
     des menteurs », et en portugais « Escola dos Mentirosos », sans article — un écart
     avec le titre de la carte, hors du périmètre demandé, rapporté dans la fiche du grain ;
-  - le rendu de la page servie : aucune base n'est lue, aucun site n'est demandé.
+  - le rendu de la page servie : aucune base n'est lue, aucun site n'est demandé ;
+  - un nom rallongé écrit en texte nu, hors guillemets et hors `<em>` : le titre y est
+    cherché comme une occurrence, sans borne de nom ; un titre cité en texte nu reste compté.
 
 SORTIES. 0 : vert. 1 : au moins un écart (`ECART règle N | clé | détail`). 2 : l'instrument
 ne voit pas (`INSTRUMENT : …` — colonne absente, aucun jeu, aucun article, aucun article
@@ -74,7 +86,12 @@ COLONNES_REGISTRE = ("key", "content_type", "entity_guid", "field") + LANGS
 ARTICLE = "News"
 JEU = "Game Rule"
 TITRE = "Title"
+# Le nombre de jeux que le registre porte : une rangée `Game Rule` de champ `Title` retirée
+# du registre doit rougir (règle 3). Mesuré sur `master` `d9647bfc` le 01/01/2027 : cinq.
+JEUX_ATTENDUS = 5
 BALISE = re.compile(r"<[^>]+>", re.S)
+EM = re.compile(r"\x01(.*?)\x02", re.S)
+GUILLEMETS = re.compile(r"[«»“”\"]([^«»“”\"]{1,160}?)[«»“”\"]", re.S)
 
 
 def nfc(texte):
@@ -84,6 +101,41 @@ def nfc(texte):
 def norm(texte):
     """Le texte rendu, sans casse : balises ôtées, entités décodées, NFC."""
     return nfc(html.unescape(BALISE.sub("", texte))).casefold()
+
+
+def texte_nomme(texte):
+    """Le texte rendu d'une cellule, `<em>` et `</em>` gardés comme deux sentinelles : les
+    noms délimités se lisent sur ce texte, aux mêmes positions que la recherche."""
+    brut = re.sub(r"<em\b[^>]*>", "\x01", texte, flags=re.I)
+    brut = re.sub(r"</em\s*>", "\x02", brut, flags=re.I)
+    return norm(brut)
+
+
+def noms(texte):
+    """Les noms délimités d'un texte normalisé : (début, fin, nom). Un guillemet ou un
+    `<em>` ; un `<em>` qui n'est qu'un guillemet de plus ne compte qu'une fois."""
+    guillemets = [(m.start(), m.end(), m.group(1)) for m in GUILLEMETS.finditer(texte)]
+    out = [(a, b, t.strip()) for a, b, t in guillemets]
+    for m in EM.finditer(texte):
+        a, b = m.span(1)
+        if any(a < y and x < b for x, y, _ in guillemets):
+            continue
+        out.append((a, b, m.group(1).strip().strip("«»“”\"'").strip()))
+    return out
+
+
+def citations(texte, titre_norm):
+    """Combien de fois un titre est cité dans un texte normalisé : un nom délimité dont le
+    texte EST le titre, ou une occurrence hors de tout nom délimité. Un nom plus long qui
+    contient le titre (`The school of impostors`) n'en est pas une citation."""
+    segs = noms(texte)
+    n = sum(1 for _, _, t in segs if t == titre_norm)
+    for m in re.finditer(re.escape(titre_norm), texte):
+        a, b = m.span()
+        if any(a < y and x < b for x, y, _ in segs):
+            continue
+        n += 1
+    return n
 
 
 def lire_csv(chemin):
@@ -113,10 +165,12 @@ class Rapport:
         self.mesures = {}
 
 
-def verifier(rangees, cartes, regles=None):
+def verifier(rangees, cartes, regles=None, jeux_attendus=None):
     """Les défauts d'un registre lu face à des cartes lues — `Rapport`, ou `Instrument`.
     `regles` nomme les règles jouées (`titre`, `citations`) ; une règle absente est
-    neutralisée : usage de l'auto-test seul."""
+    neutralisée : usage de l'auto-test seul. `jeux_attendus` : le nombre de rangées
+    `Game Rule` de champ `Title` que le registre doit porter (règle 3) ; `None` la
+    neutralise."""
     actives = set(regles) if regles is not None else {"titre", "citations"}
     r = Rapport()
     if not rangees or not cartes:
@@ -157,8 +211,10 @@ def verifier(rangees, cartes, regles=None):
         if t:
             porteurs.setdefault(t, []).append(pk)
     jeux = []  # (clé, pk, rangée)
+    lignes_jeu = 0
     for ligne in corps:
         if ligne[colonnes["content_type"]] == JEU and ligne[colonnes["field"]] == TITRE:
+            lignes_jeu += 1
             cle = "%s|%s" % (ligne[colonnes["entity_guid"]][:8], TITRE)
             t = nfc(ligne[colonnes["fr"]]).strip()
             if len(porteurs.get(t, [])) != 1:
@@ -171,6 +227,10 @@ def verifier(rangees, cartes, regles=None):
     if not jeux:
         raise Instrument("aucun jeu : pas de rangée `%s` de champ `%s` appariée à une carte" % (JEU, TITRE))
     r.mesures["jeux"] = len(jeux)
+    # --- règle 3 : le référentiel est complet --------------------------------------------
+    if jeux_attendus is not None and lignes_jeu != jeux_attendus:
+        r.ecarts.append(("règle 3", "registre|%s" % JEU,
+                         "le registre porte %d jeu(x) ; %d attendu(s)" % (lignes_jeu, jeux_attendus)))
 
     # --- règle 1 : le `Title` est le titre de la carte -------------------------------------
     titres, comptes_titres = {}, {}
@@ -209,7 +269,8 @@ def verifier(rangees, cartes, regles=None):
     if "citations" in actives:
         for ligne in articles:
             cle = "%s|%s" % (ligne[colonnes["entity_guid"]][:8], ligne[colonnes["field"]])
-            comptes = {lang: {j: norm(ligne[colonnes[lang]]).count(comptes_titres[j][lang]) for j in comptes_titres}
+            textes = {lang: texte_nomme(ligne[colonnes[lang]]) for lang in LANGS}
+            comptes = {lang: {j: citations(textes[lang], comptes_titres[j][lang]) for j in comptes_titres}
                        for lang in LANGS}
             if any(comptes["fr"].values()):
                 cites += 1
@@ -220,7 +281,7 @@ def verifier(rangees, cartes, regles=None):
                         r.ecarts.append(("règle 2", cle, "%s : %s (%s) cité %d fois, le fr %d fois" % (
                             lang, pk, titres[cle_j][lang], comptes[lang][cle_j], comptes["fr"][cle_j])))
     for ligne in articles:
-        if any(norm(ligne[colonnes["fr"]]).count(comptes_titres[j]["fr"]) for j in comptes_titres):
+        if any(citations(texte_nomme(ligne[colonnes["fr"]]), comptes_titres[j]["fr"]) for j in comptes_titres):
             break
     else:
         raise Instrument("aucun article ne cite un jeu : la règle 2 ne verrait rien")
@@ -300,7 +361,7 @@ def nfd(texte):
     return unicodedata.normalize("NFD", texte)
 
 
-def controle(mutations, voulu, regles=None, instrument=None):
+def controle(mutations, voulu, regles=None, instrument=None, jeux_attendus=None):
     """Une copie mutée, jouée. `voulu` : les écarts attendus, dans l'ordre, sous la forme
     (règle, clé, fragment du détail — ou n-uplet de fragments, tous exigés). `instrument` :
     le texte que `Instrument` doit porter à la place de tout verdict."""
@@ -308,7 +369,7 @@ def controle(mutations, voulu, regles=None, instrument=None):
     for fonction in mutations:
         fonction(rangees, cartes)
     try:
-        r = verifier(rangees, cartes, regles)
+        r = verifier(rangees, cartes, regles, jeux_attendus)
     except Instrument as exc:
         return bool(instrument) and instrument in str(exc), "INSTRUMENT : %s" % exc
     except Exception as exc:  # un plantage n'est jamais un vert : le contrôle le nomme
@@ -333,7 +394,8 @@ def temoin():
 
 def temoin_depot(racine):
     try:
-        r = verifier(lire_csv(racine / REGISTRE), lire_csv(racine / CARTES))
+        r = verifier(lire_csv(racine / REGISTRE), lire_csv(racine / CARTES),
+                     jeux_attendus=JEUX_ATTENDUS)
     except Exception as exc:  # fichiers illisibles, instrument ou plantage : le témoin tombe
         return False, "%s : %s" % (type(exc).__name__, exc)
     return not r.ecarts, "%d écart(s), le premier : %s" % (len(r.ecarts), r.ecarts[:1])
@@ -404,6 +466,16 @@ CONTROLES = [
      lambda: controle([lambda q, c: next(l for l in q[1:] if l[3].startswith(N1)).__setitem__(2, ARTICLE)],
                       [("règle 2", N1 + "|Text", "en : Rules_01 (The school) cité 0 fois, le fr 1 fois")])),
 
+    ("témoin de po-2023 : un jeu retiré du registre est un écart d'inventaire (règle 3)",
+     lambda: controle([lambda q, c: q.__delitem__(next(i for i, l in enumerate(q) if l[3].startswith(G2)))],
+                      [("règle 3", "registre|" + JEU, "le registre porte 1 jeu(x) ; 2 attendu(s)")],
+                      None, None, 2)),
+    ("témoin de po-2023 : un nom plus long qui contient le titre n'est pas une citation "
+     "(`The school of impostors`)",
+     lambda: controle([lambda q, c: poser(q, A1, "Content", "en",
+                                          "<em>The school of impostors</em><em>The mill</em>")],
+                      [("règle 2", A1 + "|Content", "en : Rules_01 (The school) cité 0 fois, le fr 1 fois")])),
+
     ("instrument : colonne absente du registre",
      lambda: controle([lambda q, c: [l.pop(ENTETE_REGISTRE.index("ar")) for l in q]], [], None, "colonne `ar` absente du registre")),
     ("instrument : colonne absente des cartes",
@@ -459,7 +531,7 @@ def main(argv=None):
     registre = pathlib.Path(args.registry) if args.registry else racine / REGISTRE
     cartes_chemin = pathlib.Path(args.cards) if args.cards else racine / CARTES
     try:
-        r = verifier(lire_csv(registre), lire_csv(cartes_chemin))
+        r = verifier(lire_csv(registre), lire_csv(cartes_chemin), jeux_attendus=JEUX_ATTENDUS)
     except (Instrument, OSError, UnicodeDecodeError, csv.Error, IndexError) as exc:
         print("INSTRUMENT : %s" % exc)
         print("garde des noms de jeux : SANS VERDICT (l'instrument ne voit pas)")
@@ -473,6 +545,8 @@ def main(argv=None):
         m["paires"], sum(1 for e in r.ecarts if e[0] == "règle 1")))
     print("règle 2 — les articles citent chaque jeu sous son `Title`, autant que le fr : %d écart(s)" % (
         sum(1 for e in r.ecarts if e[0] == "règle 2")))
+    print("règle 3 — le registre porte ses %d jeu(x) : %d écart(s)" % (
+        JEUX_ATTENDUS, sum(1 for e in r.ecarts if e[0] == "règle 3")))
     if r.ecarts:
         print("garde des noms de jeux : ROUGE (%d écart(s))" % len(r.ecarts))
         return 1

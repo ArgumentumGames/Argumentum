@@ -1,0 +1,206 @@
+@charset "utf-8";
+/* La page d'une fiche (#2812, A01-26).
+   Les couleurs sont celles des cartes imprimees : gabarits Argumentum_Fallacies_Face_2_fr.json et
+   Argumentum_Virtues_Face_fr.json, une famille par numero, la meme palette pour les sophismes et
+   pour les vertus. Le contrat les compare aux gabarits.
+   Aucune police n'est telechargee : les noms sont ceux de la carte, le visiteur qui ne les a pas
+   lit la page dans une police etroite de son systeme. */
+
+.argu-entry {
+    --argu-color: #555555;
+    --argu-title: #333333;
+    --argu-text: #333333;
+    --argu-display: 'Bebas Neue', 'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+    --argu-body: 'DINPro', 'DIN Alternate', 'Bahnschrift', 'Roboto', 'Segoe UI', Arial, sans-serif;
+    font-family: var(--argu-body);
+    max-width: 72rem;
+    margin-inline: auto;
+}
+
+.argu-family-1 { --argu-color: #811da3; --argu-title: #380050; --argu-text: #601362; }
+.argu-family-2 { --argu-color: #ff66eb; --argu-title: #990085; --argu-text: #b3009b; }
+.argu-family-3 { --argu-color: #08af93; --argu-title: #14555b; --argu-text: #14555b; }
+.argu-family-4 { --argu-color: #8dc801; --argu-title: #2f5000; --argu-text: #476205; }
+.argu-family-5 { --argu-color: #0054a4; --argu-title: #001350; --argu-text: #0c2861; }
+.argu-family-6 { --argu-color: #ffc307; --argu-title: #524100; --argu-text: #9e7800; }
+.argu-family-7 { --argu-color: #dc0f0a; --argu-title: #3c0b0b; --argu-text: #960a07; }
+
+/* Les ecritures arabe, persane et chinoise : les polices de la carte imprimee, puis celles du
+   systeme. Un espacement entre lettres dechire les liaisons arabes. */
+.argu-entry:lang(ar), .argu-entry:lang(fa) {
+    --argu-display: 'Vazirmatn', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+    --argu-body: 'Vazirmatn', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+}
+.argu-entry:lang(zh) {
+    --argu-display: 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    --argu-body: 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+}
+
+/* Le chemin dans l'arbre */
+.argu-entry-path ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 0;
+    list-style: none;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    font-size: .95rem;
+}
+.argu-entry-path li:not(:last-child)::after {
+    content: '/';
+    margin-inline: .6rem;
+    color: #767676;
+}
+
+.argu-entry-main {
+    display: grid;
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: start;
+}
+
+/* La carte */
+.argu-card {
+    position: relative;
+    background: #fff;
+    /* La colonne du site coupe l'ombre a gauche : le filet garde le bord visible. */
+    border: 1px solid rgba(0, 0, 0, .1);
+    border-radius: 14px;
+    box-shadow: 0 2px 14px rgba(0, 0, 0, .22);
+    padding: 1.5rem 1.75rem 2.75rem;
+    overflow: hidden;
+}
+.argu-card-header {
+    text-align: center;
+    font-family: var(--argu-display);
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    margin-bottom: .75rem;
+}
+.argu-card-family {
+    margin: 0;
+    font-size: 1.7rem;
+    line-height: 1;
+    letter-spacing: .05em;
+    color: var(--argu-text);
+}
+.argu-card-subfamily {
+    margin: .3rem 0 0;
+    font-size: 1.05rem;
+    line-height: 1.15;
+    letter-spacing: .05em;
+    color: var(--argu-title);
+}
+.argu-card-picture {
+    background: var(--argu-color);
+    padding: 1rem 1.25rem;
+    text-align: center;
+}
+.argu-card-picture img {
+    display: block;
+    margin-inline: auto;
+    max-width: 100%;
+    max-height: 17rem;
+    height: auto;
+}
+/* L'image d'un groupe, pretee a une fiche qui n'a pas encore la sienne. */
+.argu-card-picture-borrowed img { opacity: .5; }
+/* La racine des sophismes n'a pas de famille : ses deux oiseaux sont poses sur du blanc. */
+[data-kind="fallacy"].argu-family-0 .argu-card-picture { background: #fff; }
+.argu-entry .argu-card-title {
+    margin: 0;
+    padding: .7rem .75rem;
+    background: var(--argu-title);
+    border-top: .5rem solid var(--argu-color);
+    color: #fff;
+    font-family: var(--argu-body);
+    font-size: 1.3rem;
+    font-weight: 900;
+    line-height: 1.15;
+    letter-spacing: .05em;
+    text-align: center;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+.argu-card-picture + .argu-card-title { border-top: 0; }
+.argu-card-description {
+    margin: 1rem 0 .75rem;
+    color: var(--argu-title);
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.35;
+    text-transform: uppercase;
+}
+.argu-card-example {
+    margin: 0;
+    color: #3d3d3d;
+    font-size: 1.05rem;
+    font-weight: 500;
+    line-height: 1.45;
+    white-space: pre-line;
+}
+.argu-card-level {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    background: var(--argu-title);
+    color: #fff;
+    font-weight: 700;
+}
+.argu-entry:lang(ar) .argu-card *, .argu-entry:lang(fa) .argu-card * { letter-spacing: normal; }
+
+/* Sa place dans l'arbre */
+.argu-entry-place h2, .argu-entry-proposals h2 {
+    margin: 0 0 .75rem;
+    padding-bottom: .35rem;
+    border-bottom: 3px solid var(--argu-color);
+    color: var(--argu-title);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+.argu-entry-place section { margin-bottom: 2rem; }
+.argu-entry-place ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.argu-entry-place li a {
+    display: block;
+    padding: .45rem .9rem;
+    border: 1px solid var(--argu-title);
+    border-radius: 999px;
+    color: var(--argu-title);
+    text-decoration: none;
+}
+.argu-entry-place li a:hover, .argu-entry-place li a:focus-visible {
+    background: var(--argu-title);
+    color: #fff;
+}
+.argu-entry-more a { margin-inline-end: 1.5rem; }
+
+.argu-entry-blocks, .argu-entry-proposals { margin-top: 2.5rem; }
+.argu-entry-proposals article {
+    margin-bottom: 1rem;
+    padding: 1rem 1.25rem;
+    border-inline-start: 4px solid var(--argu-color);
+    background: #f6f6f6;
+}
+.argu-entry-reason { font-style: italic; }
+.argu-entry-blocks-error { color: #a4120c; }
+
+@media (max-width: 767.98px) {
+    .argu-entry-main { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+    /* Des marges automatiques seules laisseraient la carte prendre la largeur de son plus long mot. */
+    .argu-card { width: 100%; max-width: 24rem; margin-inline: auto; padding-inline: 1.25rem; }
+    .argu-card-family { font-size: clamp(1rem, 5.2vw, 1.7rem); }
+    .argu-entry .argu-card-title { font-size: clamp(.95rem, 4.4vw, 1.3rem); padding-inline: .5rem; }
+}

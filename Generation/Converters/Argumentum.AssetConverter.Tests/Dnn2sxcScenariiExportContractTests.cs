@@ -25,9 +25,10 @@ namespace Argumentum.AssetConverter.Tests
 	/// <c>Suggestion</c>, <c>SmoothTalker</c>, <c>Drawer</c> — et la hiérarchie passe par les deux
 	/// relations du type, <c>Category</c> et <c>Subcategory</c>. Les 8 cultures sont exportées.</para>
 	/// <para><b>Ce que cette suite ne prouve pas</b> : l'acceptation par 2sxc sur le portail, ni la
-	/// correction de la rangée du corpus dont l'étiquette contredit son chemin — épinglée,
-	/// pas corrigée, par
-	/// <see cref="The_Label_Is_Constant_On_Every_Path_Except_The_Pinned_Ones"/>.</para>
+	/// décision du mainteneur qui a fait passer « Le muffin au cannabis » du groupe « 7.2 » au
+	/// groupe « 7.1 » (Q-MUFFIN, 29/12) — appliquée le 01/01/2027 dans le corpus, l'export et ce
+	/// test, qui ne verrait plus rien à épingler :
+	/// <see cref="The_Label_Is_Constant_On_Every_Path"/>.</para>
 	/// </remarks>
 	public class Dnn2sxcScenariiExportContractTests
 	{
@@ -518,20 +519,21 @@ namespace Argumentum.AssetConverter.Tests
 		}
 
 		[Fact]
-		public void The_Label_Is_Constant_On_Every_Path_Except_The_Pinned_Ones()
+		public void The_Label_Is_Constant_On_Every_Path()
 		{
 			// MESURÉ sur le CSV, dans les 8 langues : le chemin fait la hiérarchie, l'étiquette est
-			// ce que la carte imprime. Le 30/12 (Q-PROMOTION : décision du mainteneur, relayée par
-			// ai-01 le 29/12), la rangée 4.2.7 (« La promotion ratée ») a été alignée sur ses 30
-			// sœurs dans les 8 langues : la famille « 4 » ne porte plus qu'une étiquette.
-			// Il reste UNE rangée sur 167 qui contredit son chemin :
-			//   groupe « 7.2 » : 11 « voisins et amis », 1 « famille et enfance » (« Le muffin au
-			//     cannabis », chemin 7.2.1) — la PREMIÈRE rangée du groupe, donc le titre du nœud,
-			//     qui doublonne celui de « 7.1 ».
+			// ce que la carte imprime. Deux décisions du mainteneur, relayées par ai-01 le 29/12,
+			// ont aligné les DEUX rangées qui contredisaient leur chemin :
+			//   30/12 (Q-PROMOTION) — la rangée 4.2.7 (« La promotion ratée ») a été alignée sur ses
+			//     30 sœurs dans les 8 langues : la famille « 4 » ne porte plus qu'une étiquette ;
+			//   01/01/2027 (Q-MUFFIN) — la rangée « Le muffin au cannabis » a quitté le groupe
+			//     « 7.2 » pour le groupe « 7.1 » : elle est devenue 7.1.8, et le groupe « 7.2 »
+			//     porte de nouveau une seule étiquette (« voisins et amis », 11 rangées), celui de
+			//     « 7.1 » une seule aussi (« famille et enfance », 8 rangées). Les deux nœuds ne
+			//     portent plus le même titre.
 			// Les 8 langues sont d'accord rangée par rangée : ce n'est pas un défaut de traduction.
-			// Corriger une carte n'appartient pas à un agent (décision du mainteneur) : la rangée
-			// est ÉPINGLÉE ici pour que la correction, le jour où elle vient, soit vue — et pour que
-			// personne ne lise le doublon de titre comme un défaut de l'export.
+			// Il ne reste AUCUNE rangée épinglée : la garde est la même qu'avant ces deux
+			// corrections, et elle rougira de nouveau si une rangée contredit son chemin.
 			var csv = new HarvestCardIdsCsv(CsvPath);
 			var paths = csv.LoadColumn("path");
 			paths.Should().HaveCount(167, "167 feuilles");
@@ -546,9 +548,11 @@ namespace Argumentum.AssetConverter.Tests
 
 				var groupRows = paths.Zip(csv.LoadColumn(group), (path, label) => (path, label));
 				PathsWhoseLabelsVary(groupRows, 2)
-					.Should().Equal(new[] { "7.2" }, $"{group} : un seul groupe porte deux étiquettes");
+					.Should().BeEmpty($"{group} : aucun groupe ne porte deux étiquettes");
 				RowsAgainstTheMajority(groupRows, 2, "7.2")
-					.Should().Equal(new[] { "7.2.1" }, $"{group} : une seule rangée du groupe « 7.2 » dit « famille et enfance »");
+					.Should().BeEmpty($"{group} : le groupe « 7.2 » porte une seule étiquette dans les 8 langues");
+				RowsAgainstTheMajority(groupRows, 2, "7.1")
+					.Should().BeEmpty($"{group} : le groupe « 7.1 » porte une seule étiquette dans les 8 langues");
 			}
 		}
 
@@ -628,9 +632,16 @@ namespace Argumentum.AssetConverter.Tests
 		/// triées par ordinal, jointes par un saut de ligne, sans saut final. #2581 dit « frappée une
 		/// fois » : quatre témoins ne figeaient que quatre lignes. Un changement délibéré se paie d'une
 		/// constante à recalculer — la valeur lue est dans le message d'échec.
+		/// <para>
+		/// 01/01/2027 (P24-209, Q-MUFFIN) : la carte « Le muffin au cannabis » a quitté le groupe
+		/// « 7.2 » pour le groupe « 7.1 » — son <c>path</c> est devenu « 7.1.8 », son <c>guid</c> est
+		/// resté « 37f56ea7-1808-4f78-8a9d-00126c01dc3e ». Un seul couple change, l'empreinte
+		/// change ; le delta a été recompté hors du test (un <c>path</c> disparu, un apparu, aucun
+		/// <c>guid</c> modifié sur un <c>path</c> commun).
+		/// </para>
 		/// </summary>
 		private const string GuidTableFingerprint =
-			"cdccc7ec2c3c5f77dedb4213ea8cc7e77cb5dd10bbd7f55a12724298314316f9";
+			"26ac5bac8d5130193b17094fcf314988bb19f2540ae77a009cacfa6067bc3ac2";
 
 		/// <summary>Les couples path → guid du CSV, en ordre de fichier.</summary>
 		private static IReadOnlyList<(string Path, string Guid)> LoadGuidTable()

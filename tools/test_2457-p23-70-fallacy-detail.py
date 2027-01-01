@@ -1,37 +1,33 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Contrat de la page d'un sophisme (#2457, grain P23-70) - stdlib + `dotnet`, hors ligne.
+"""Contrat de la page d'une fiche (#2812, grain A01-26 ; prototype #2457, P23-70).
 
-    python -I tools/test_2457-p23-70-fallacy-detail.py                # verdict + rendu fr et ar
+    python -I tools/test_2457-p23-70-fallacy-detail.py                # verdict
     python -I tools/test_2457-p23-70-fallacy-detail.py --self-test    # controle inverse
-    python -I tools/test_2457-p23-70-fallacy-detail.py --view F [--work D] [--render-out F]
+    python -I tools/test_2457-p23-70-fallacy-detail.py --app DOSSIER [--no-mutants]
 
-CE QUE CE CONTRAT EXECUTE. Le bloc `@functions` de la vue
-`DNNPlatform/Portals/1/2sxc/Argumentum/_FallacyDetail_Root.cshtml` est copie VERBATIM dans
-un projet console compile par `dotnet` (outillage : `tools/2457-p23-70-harness/`, niveau de
-langage C# 5, SDK .NET 9 epingle par un global.json ecrit dans le dossier de travail), avec
-des doublures minimales des types 2sxc qu'il touche. On lui donne des entites FICTIVES (deux
-langues dont une RTL) et on compare le modele de page rendu aux attendus ecrits a la main
-ci-dessous. La semantique des deux methodes de relation est celle DOCUMENTEE dans
-DNNPlatform/bin/ToSic.Eav.Data.xml (Children = ce que MON champ designe, Parents = ce qui me
-designe) : c'est une lecture de documentation, pas une execution de 2sxc.
+Std-lib + `dotnet` (SDK 9), hors ligne.
 
-CE QU'IL N'EXECUTE PAS. Le balisage Razor (il est epingle par des regles textuelles : aucun
-`Html.Raw`, tout `href` vient d'une propriete gardee, `lang`/`dir` viennent du modele), ni la
-compilation par le moteur du site (`docs/dnn/136-compilation-vue-hors-ligne.ps1`), ni l'API
-`CmsContext`/`App.Data` reelle (adaptateur non execute), ni le rendu dans un navigateur.
+CE QUE CE CONTRAT EXECUTE. Les fichiers `AppCode/Encyclopedia/*.cs` de l'application 2sxc,
+copies tels quels et compiles par `dotnet` (outillage : `tools/2457-p23-70-harness/`, niveau de
+langage C# 7.3). On donne a `EntryPage.Build` :
+  - des fiches FICTIVES, avec des versions, et on compare la page a des attendus ecrits a la main ;
+  - LE CORPUS ENTIER (les deux CSV vivants, 1 408 sophismes et 223 vertus) : la famille, la
+    profondeur, l'en-tete, le parent et les enfants de chaque fiche sont compares au CSV.
 
-UN MUTANT QUI SURVIT EST UN ECHEC (code 1). Deux familles de mutants :
-  - TEXTE (hors compilation) : une regle par mutant, qui ne doit violer que sa regle ;
-  - EXECUTION (recompilation) : langue ignoree, lien `javascript:` accepte, cascade sans
-    anglais, direction toujours ltr, carte mentale figee en fr, arbre Parent/descendants
-    inverse, lien sans cible rendu - chacun doit rougir sur ses scenarios declares.
-`--self-test` est le controle inverse : chaque regle aveuglee laisse survivre son mutant,
-une comparaison empoisonnee rougit, une sonde de fixture prouve que la sortie suit l'entree,
-un moteur `dotnet` absent ECHOUE au lieu de verdir, le processus lui-meme sort en 1 sur
-une vue cassee, et les comptes joues sont compares a des constantes distinctes des listes
-qu'ils comptent (le contrat n'a pas maigri).
+CE QU'IL LIT SEULEMENT. La vue Razor `_FallacyDetail_Root.cshtml`, les deux classes de
+`AppCode/Data` et la feuille de style : des regles textuelles les epinglent (un bloc absent n'ecrit
+rien, une cle inconnue rend 404, aucun HTML non encode, aucune ressource d'un autre site, les
+couleurs des deux gabarits imprimes).
+
+CE QU'IL NE PROUVE PAS. La compilation par le site (Razor, .NET Framework, classes generees par
+2sxc), le rendu dans un navigateur et l'effet reel du statut 404 : la fiche
+`docs/dnn/2812-a01-26-page-sophisme-2026-12-31.md` dit ce qui a ete mesure dans l'application
+d'essai.
+
+UN MUTANT QUI SURVIT EST UN ECHEC (code 1). `dotnet` absent est un echec, jamais un saut.
 """
+import csv
 import io
 import json
 import os
@@ -41,625 +37,502 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
-from urllib.parse import quote
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent
 APP = REPO / "DNNPlatform" / "Portals" / "1" / "2sxc" / "Argumentum"
-VIEW = APP / "_FallacyDetail_Root.cshtml"
-EXPLORER = APP / "_FallacyExplorer_Root.cshtml"
 HARNESS = HERE / "2457-p23-70-harness"
-DOC = REPO / "docs" / "dnn" / "2457-p23-70-page-sophisme-2026-12-05.md"
+CARDS = REPO / "Cards" / "Fallacies"
 
-LANGUAGES = frozenset(["fr", "en", "ru", "pt", "es", "ar", "fa", "zh"])
-RTL = frozenset(["ar", "fa"])
-# Type `Fallacy` de l'app 60, mesure en preproduction le 30/11/2026 (14 attributs).
-MEASURED_ATTRIBUTES = frozenset([
-    "Name", "Description", "Example", "Parent", "Order", "Original", "Difficulty",
-    "Family", "Subfamily", "SubsubFamily", "Card", "Date", "Author", "Licence",
-])
-# `Link` : absent par dessein (mesure du 30/11). `Pk` : propose par le modele du site
-# (docs/dnn/2457-modele-site-collaboratif-2026-12-03.md §3.1), pas encore dans le type.
-PROPOSED_ATTRIBUTES = frozenset(["Link", "Pk"])
+VIEW = "_FallacyDetail_Root.cshtml"
+EXPLORER = "_FallacyExplorer_Root.cshtml"
+STYLE = "src/styles/entry.css"
+PAGE = "AppCode/Encyclopedia/EntryPage.cs"
+LABELS = "AppCode/Encyclopedia/EntryLabels.cs"
+FIELDS = "AppCode/Encyclopedia/IEntry.cs"
+FALLACY = "AppCode/Data/Fallacy.cs"
+VIRTUE = "AppCode/Data/Virtue.cs"
+FILES = (VIEW, EXPLORER, STYLE, PAGE, LABELS, FIELDS, FALLACY, VIRTUE)
 
-# Nom de page propose, tenu ICI et pas lu dans la vue : l'attendu des URL est recalcule par
-# une autre bibliotheque que celle de la vue (quote() contre Uri.EscapeDataString). Le MEME
-# segment dans les 8 langues : mesure du 05/12/2026 sur www.argumentum.games (/en/Actus,
-# /en/Regles = 200 ; /en/Rules = 404 ; /fr/Actus = 404).
-PAGE_NAME = "Sophismes"
+LANGUAGES = ("fr", "en", "ru", "pt", "es", "ar", "fa", "zh")
 CULTURES = {"fr": "fr-FR", "en": "en-US", "ru": "ru-RU", "pt": "pt-BR",
             "es": "es-ES", "ar": "ar-SA", "fa": "fa-IR", "zh": "zh-CN"}
-
-LABELS_FR = {"example": "Exemple", "parent": "Rattaché à", "children": "Thèmes dérivés",
-             "mindMap": "Voir sur la carte mentale", "notFound": "Sophisme introuvable"}
-LABELS_AR = {"example": "مثال", "parent": "ينتمي إلى", "children": "مواضيع فرعية",
-             "mindMap": "انظر إلى الخريطة الذهنية", "notFound": "المغالطة غير موجودة"}
-LABELS_FA = {"example": "مثال", "parent": "بخشی از", "children": "زیرموضوع‌ها",
-             "mindMap": "دیدن روی نقشه ذهنی", "notFound": "این مغالطه یافت نشد"}
-LABEL_KEYS = ("example", "parent", "children", "mindMap", "notFound")
-NON_FR = "non-fr"     # sentinelle : libelles non vides et non francais, sans copier les textes
-
-# Un nom d'attribut suffixe de langue (`Name_fr`) est le defaut que la vue de #136 a
-# supprime : il est cherche dans TOUTE la vue.
-SUFFIXED = re.compile(r'"[A-Za-z]+_(?:fr|en|ru|pt|es|ar|fa|zh)"')
-
 GLOBAL_JSON = '{\n  "sdk": {\n    "version": "9.0.100",\n    "rollForward": "latestFeature"\n  }\n}\n'
 
 
-def code(text):
-    """Le texte sans ses commentaires Razor (le contrat ne lit pas les commentaires)."""
+# --------------------------------------------------------------------------------------
+# Lecture
+# --------------------------------------------------------------------------------------
+
+def load(app):
+    """Les huit fichiers, et les deux gabarits imprimes : {nom: texte}."""
+    sources = {name: io.open(str(app / name), encoding="utf-8-sig").read() for name in FILES}
+    for key, name in (("printed-fallacy", "Argumentum_Fallacies_Face_2_fr.json"),
+                      ("printed-virtue", "Argumentum_Virtues_Face_fr.json")):
+        sources[key] = json.loads(io.open(str(CARDS / name), encoding="utf-8-sig").read())["css"]
+    return sources
+
+
+def razor(text):
+    """Le texte sans ses commentaires Razor : le contrat ne lit pas les commentaires."""
     return re.sub(r"@\*.*?\*@", "", text, flags=re.S)
 
 
-def skip_literal(text, index):
-    quote_char = text[index]
-    index += 1
-    while index < len(text):
-        if text[index] == "\\":
-            index += 2
-        elif text[index] == quote_char:
-            return index + 1
-        else:
-            index += 1
-    return -1
+def csharp(text):
+    return re.sub(r"^\s*//.*$", "", text, flags=re.M)
 
 
-def scan_braces(text, index):
-    """Index de l'accolade qui ferme celle ouverte en `index`, ou -1."""
-    depth = 0
-    while index < len(text):
-        if text.startswith("//", index):
-            end = text.find("\n", index)
-            index = len(text) if end < 0 else end
-        elif text.startswith("/*", index):
-            end = text.find("*/", index)
-            if end < 0:
-                return -1
-            index = end + 2
-        elif text.startswith('@"', index) or text.startswith('$"', index):
-            return -1                                  # chaine verbatim/interpolee : non couverte
-        elif text[index] in '"\'':
-            index = skip_literal(text, index)
-            if index < 0:
-                return -1
-        elif text[index] == "{":
-            depth += 1
-            index += 1
-        elif text[index] == "}":
-            depth -= 1
-            index += 1
-            if depth == 0:
-                return index - 1
-        else:
-            index += 1
-    return -1
+def css(text):
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
 
 
-def block_after(text, marker):
-    """Le contenu entre l'accolade qui suit `marker` et la sienne (None si introuvable)."""
-    start = text.find(marker)
-    if start < 0:
+def view_of(s):
+    """La vue sans ses commentaires, ceux du balisage et ceux du code."""
+    return csharp(razor(s[VIEW]))
+
+
+def flat(text):
+    return " ".join(text.split())
+
+
+def dictionary(text, name):
+    """Les entrees `{ "xx", "..." }` du dictionnaire `name`, ou None."""
+    found = re.search(re.escape(name) + r"\s*=\s*new Dictionary<string, string>\s*\{(.*?)\};", text, flags=re.S)
+    if not found:
         return None
-    opening = text.find("{", start + len(marker))
-    if opening < 0:
-        return None
-    closing = scan_braces(text, opening)
-    return None if closing < 0 else text[opening + 1:closing]
-
-
-def extract_functions(text):
-    return block_after(text, "@functions")
-
-
-def norm(line):
-    return " ".join(line.split())
-
-
-def lines_of(block):
-    return [norm(line) for line in block.replace("\r\n", "\n").split("\n") if line.strip()]
-
-
-def dict_entries(text, name):
-    """Les entrees `{ "xx", "..." }` du dictionnaire `name`, dans l'ordre du texte."""
-    body = block_after(text, name)
-    if body is None:
-        return None
-    return [(key, value) for key, value in
-            re.findall(r'\{\s*"([a-zA-Z]{2})"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}', body)]
+    return re.findall(r'\{\s*"([a-z]{2})"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}', found.group(1))
 
 
 # --------------------------------------------------------------------------------------
-# Regles textuelles (hors compilation). Chacune rend None (tenue) ou le motif de l'echec.
+# Regles textuelles. Chacune rend None (tenue) ou le motif de l'echec.
 # --------------------------------------------------------------------------------------
 
-def check_source(t, _explorer):
-    if 'App.Data["Fallacy"]' not in t:
-        return 'la vue ne lit pas App.Data["Fallacy"]'
-    if 'AsList(App.Data["Fallacy"]).Cast<IEntity>()' not in t:
-        return "la vue ne projette pas les entites de l'application en IEntity"
-    for forbidden in ("App.Query", "FallaciesFromCSV", 'field + "_"'):
-        if forbidden in t:
-            return "la vue lit encore une autre source : " + forbidden
-    suffixed = sorted(set(SUFFIXED.findall(t)))
-    if suffixed:
-        return "champ a suffixe de langue : " + ", ".join(suffixed)
+def check_source(s):
+    view = flat(view_of(s))
+    if not view.startswith("@inherits Custom.Hybrid.RazorTyped "):
+        return "la vue n'est pas en Razor type"
+    for needle in ("App.Data.GetAll<Virtue>().Cast<IEntry>()", "App.Data.GetAll<Fallacy>().Cast<IEntry>()",
+                   'MyView.Identifier == "virtue" ? "virtue" : "fallacy"',
+                   'EntryPage.Build(kind, MyContext.Culture.CurrentCode, MyPage.Parameters.Get("pk"), all, urlOf)',
+                   'key == EntryPage.RootKey ? Link.To() : Link.To(parameters: "pk=" + key)'):
+        if needle not in view:
+            return "la vue n'ecrit plus : " + needle
     return None
 
 
-def read_fields(t):
-    """Les champs lus par la cascade : directement (Localize) ou par la cle (KeyValue)."""
-    fields = set(re.findall(r'\bLocalize\(\s*\w+\s*,\s*"([A-Za-z]+)"\s*,', t))
-    fields |= set(re.findall(r'\bKeyValue\(\s*\w+\s*,\s*"([A-Za-z]+)"\s*\)', t))
-    return fields
-
-
-def check_attributes(t, _explorer):
-    used = read_fields(t)
-    unknown = sorted(used - MEASURED_ATTRIBUTES - PROPOSED_ATTRIBUTES)
-    if unknown:
-        return "attribut(s) absent(s) du type mesure et du modele : " + ", ".join(unknown)
-    missing = sorted({"Name", "Description", "Example", "Link", "Pk"} - used)
-    if missing:
-        return "attribut(s) attendu(s) non lu(s) : " + ", ".join(missing)
-    if 'Localize(entity, "Link"' not in t or 'KeyValue(entity, "Pk")' not in t:
-        return "Link et Pk ne passent pas par la meme cascade que les autres champs"
-    key_body = block_after(t, "public static int? KeyValue(IEntity entity, string field)")
-    if key_body is None or "Localize(entity, field," not in key_body:
-        return "la cle Pk n'est pas lue par la cascade (Localize)"
-    # Sens 2sxc (ToSic.Eav.Data.xml) : le parent de taxonomie est un Children(), les
-    # descendants un Parents(). L'inversion est jouee par un mutant d'execution.
-    if 'var parent = entity.Children(field: "Parent").FirstOrDefault();' not in t:
-        return 'le parent n\'est pas lu par Children(field: "Parent")'
-    if 'foreach (var child in entity.Parents(field: "Parent"))' not in t:
-        return 'les descendants ne sont pas lus par Parents(field: "Parent")'
+def check_adaptors(s):
+    fallacy, virtue = csharp(s[FALLACY]), csharp(s[VIRTUE])
+    if fallacy.replace("Fallacy", "Virtue") != virtue:
+        return "les classes Fallacy et Virtue ne disent plus la meme chose"
+    for needle in ("public partial class Fallacy : IEntry",
+                   "int IEntry.Number { get { return Id; } }",
+                   '_item.String("Pk", required: false)', '_item.Int("Order", required: false)',
+                   "IEntry IEntry.ParentEntry { get { return Parent; } }",
+                   "IEntry IEntry.OriginalEntry { get { return Original; } }",
+                   '_item.String(field, required: false) ?? ""'):
+        if needle not in fallacy:
+            return "la classe Fallacy n'ecrit plus : " + needle
     return None
 
 
-CASCADE_DECLARE = 'var cascade = new[] { lang, "en" };'
-CASCADE_LOOP = "foreach (var prefix in cascade)"
-
-
-def check_cascade(t, explorer_text):
-    """Meme cascade que _FallacyExplorer_Root.cshtml : le corps est compare LIGNE A LIGNE."""
-    if CASCADE_DECLARE not in t:
-        return "la cascade n'est pas : langue demandee, puis anglais"
-    if "StartsWith(prefix" not in t:
-        return "la cascade est declaree mais le prefixe n'est pas utilise"
-    mine = block_after(t, "public static string Localize(IEntity entity, string field, string[] cascade)")
-    theirs = block_after(explorer_text, "Func<IEntity, string, string> loc = (entity, field) =>")
-    if mine is None or theirs is None:
-        return "corps de la cascade introuvable (vue ou explorateur)"
-    left, right = lines_of(mine), lines_of(theirs)
-    if left != right:
-        for index in range(max(len(left), len(right))):
-            a = left[index] if index < len(left) else "(absent)"
-            b = right[index] if index < len(right) else "(absent)"
-            if a != b:
-                return "le corps de Localize differe de la lambda loc de l'explorateur : %r contre %r" % (a, b)
-    positions = [mine.find(CASCADE_LOOP),
-                 mine.find("return null;", mine.find(CASCADE_LOOP) + 1),
-                 mine.find("if (languages == null || !languages.Any())")]
-    if any(position < 0 for position in positions) or not positions[0] < positions[2] < positions[1]:
-        return "la valeur sans langue n'est pas lue apres la cascade"
+def check_blocks(s):
+    view = flat(view_of(s))
+    # Mesure sur le site : un bloc dont l'application est introuvable fait lever 2sxc, et la fiche
+    # entiere devient une page d'erreur. Le rendu des blocs est donc sous un catch.
+    guarded = ('if (item != null) { '
+               'try { blocks = new HtmlString(Kit.Render.All(item, field: "InnerContent").ToString()); } '
+               'catch (Exception x) { blocksError = x.Message; } }')
+    if view.count(guarded) != 1 or view.count("Kit.Render") != 1:
+        return "un bloc casse peut de nouveau remplacer toute la fiche"
+    expected = ('@if (item.IsNotEmpty("InnerContent") || MyUser.IsContentAdmin) { '
+                '<section class="argu-entry-blocks"> @blocks '
+                '@if (blocksError != null && MyUser.IsContentAdmin) { '
+                '<p class="argu-entry-blocks-error">2sxc : @blocksError</p> } </section> }')
+    if view.count(expected) != 1:
+        return "les blocs de la fiche ne sont pas rendus une fois, sous leur condition"
     return None
 
 
-def check_languages(t, explorer_text):
-    supported = block_after(t, "HashSet<string> Supported")
-    keys = re.findall(r'"([a-z]{2})"', supported) if supported is not None else []
-    if len(keys) != 8 or set(keys) != LANGUAGES:
-        return "langues admises differentes des 8 : " + ",".join(sorted(keys))
-    names = dict_entries(t, "Dictionary<string, string> PageNames")
-    if names is not None:
-        return "le nom de page varie par langue (aucune page mesuree du site ne le fait)"
-    if 'public const string PageName = "' not in t:
-        return "le nom de page n'est pas une constante unique"
-    for label in ("LabelExample", "LabelParent", "LabelChildren", "LabelMindMap", "LabelNotFound"):
-        entries = dict_entries(t, "Dictionary<string, string> " + label)
-        if entries is None or set(key for key, _ in entries) != LANGUAGES:
-            return "les libelles de %s ne couvrent pas les 8 langues" % label
+def check_not_found(s):
+    view = flat(view_of(s))
+    if "} else { Kit.Page.SetHttpStatus(404, detail.Labels.NotFound); }" not in view:
+        return "une cle inconnue n'est pas servie en 404"
+    if view.count("SetHttpStatus") != 1:
+        return "le statut est ecrit ailleurs que pour une cle inconnue"
+    if "@if (!detail.Found) {" not in view:
+        return "le balisage ne separe pas la fiche introuvable"
+    return None
+
+
+def check_head(s):
+    view = flat(view_of(s))
+    # Mesure sur le site : sans repere, 2sxc colle le titre devant celui de la page ; et son
+    # SetDescription encode les accents deux fois, d'ou l'ecriture directe de la balise.
+    if "Kit.Page.SetDescription" in view:
+        return "la description passe de nouveau par 2sxc, qui l'encode deux fois"
+    for needle in ('Kit.Page.SetTitle(detail.Name + " – Argumentum", '
+                   'DotNetNuke.Entities.Portals.PortalSettings.Current.ActiveTab.Title);',
+                   'host.FindControl("MetaDescription") as System.Web.UI.HtmlControls.HtmlMeta;',
+                   "if (meta != null) { meta.Content = detail.Description; meta.Visible = true; }",
+                   'Kit.Page.AddOpenGraph("og:title", detail.Name);',
+                   'Kit.Page.AddOpenGraph("og:description", detail.Description);',
+                   'if (picture != null) { Kit.Page.AddOpenGraph("og:image", Link.Image(picture, type: "full")); }'):
+        if needle not in view:
+            return "l'en-tete de la page n'ecrit plus : " + needle
+    return None
+
+
+ALLOWED_TARGETS = ("@App.Folder.Url/src/styles/entry.css", "@step.Url", "@link.Url", "@link.Url",
+                   "@detail.MindMapUrl", "@detail.Link", "@picture")
+
+
+def check_markup(s):
+    view = view_of(s)
+    # Un seul HtmlString : le rendu des blocs, que 2sxc a deja ecrit en HTML.
+    if "Html.Raw" in view or view.count("new HtmlString(") != 1 or re.search(r"^\s*@:", view, flags=re.M):
+        return "la page rend du texte non encode"
+    targets = re.findall(r"""\b(?:href|src)\s*=\s*["']([^"']*)["']""", view)
+    if sorted(targets) != sorted(ALLOWED_TARGETS):
+        return "les cibles de liens et d'images ont change : %s" % sorted(targets)
+    for guard, target in (("@if (detail.Link != null) {", '<a href="@detail.Link" target="_blank" rel="noopener">'),
+                          ("@if (detail.MindMapUrl != null) {", '<a href="@detail.MindMapUrl">'),
+                          ("@if (picture != null) {",
+                           '<div class="argu-card-picture@(borrowed ? " argu-card-picture-borrowed" : "")" '
+                           'data-picture="@pictureKey"><img src="@picture" alt="" /></div>')):
+        if (guard + " " + target) not in flat(view):
+            return "une cible n'est plus derriere sa garde : " + target
+    # Une fiche sans illustration montre celle de son groupe le plus proche, et le dit.
+    for needle in ("var pictureKey = detail.PictureKeys.FirstOrDefault(key => pictureOf(key) != null);",
+                   "var picture = pictureKey == null ? null : pictureOf(pictureKey);",
+                   'var borrowed = picture != null && kind == "fallacy" && pictureKey != detail.Key;',
+                   'return file.Exists ? url + "?v=" + file.LastWriteTimeUtc.ToString("yyyyMMddHHmm") : null;'):
+        if needle not in flat(view):
+            return "l'image de la fiche n'est plus choisie par : " + needle
+    containers = re.findall(r'<div class="argu-entry[ "][^>]*>', view)
+    if len(containers) != 2 or any('lang="@detail.Lang" dir="@detail.Dir"' not in flat(c) for c in containers):
+        return "un des deux conteneurs ne porte pas la langue et la direction de la page"
+    if "@if (detail.Proposals.Count > 0 && MyUser.IsContentAdmin) {" not in view:
+        return "les versions proposees ne sont plus reservees aux editeurs"
+    return None
+
+
+def check_labels(s):
+    names = ("ParentTexts", "SiblingsTexts", "ChildrenTexts", "MindMapTexts", "FindOutMoreTexts",
+             "ProposalsTexts", "FallacyNotFoundTexts", "VirtueNotFoundTexts")
+    for name in names:
+        entries = dictionary(s[LABELS], name)
+        if entries is None or sorted(key for key, _ in entries) != sorted(LANGUAGES):
+            return "%s ne couvre pas les 8 langues, une fois chacune" % name
         values = dict(entries)
-        if any(not text.strip() for text in values.values()):
-            return "un libelle de %s est vide" % label
-        for lang in sorted(LANGUAGES - {"fr"}):
+        if any(not value.strip() for value in values.values()):
+            return "%s porte un libelle vide" % name
+        for lang in LANGUAGES[1:]:
             if values[lang] == values["fr"]:
-                return "le libelle %s de %s est le texte francais" % (label, lang)
-    mine = dict_entries(t, "Dictionary<string, string> FindOutMore")
-    theirs = dict_entries(explorer_text, "var findOutMore = new Dictionary<string, string>")
-    if mine is None or mine != theirs:
-        return "les libelles du lien different du dictionnaire de l'explorateur"
+                return "%s : le libelle %s est le texte francais" % (name, lang)
+    explorer = dictionary(razor(s[EXPLORER]), "findOutMore")
+    if explorer is None or dictionary(s[LABELS], "FindOutMoreTexts") != explorer:
+        return "le lien « en savoir plus » differe de celui de l'explorateur"
     return None
 
 
-LINK_ANCHOR = '<a href="@detail.Link" target="_blank" rel="noopener">'
+# La famille n (son rang sous la racine) et la classe de couleur de chaque gabarit imprime.
+PRINTED_FALLACY = ("insuffisance", "influence", "erreurMathématique", "erreurDeRaisonnement",
+                   "abusDeLangage", "tricherie", "obstruction")
+PRINTED_VIRTUE = ("argumentPertinent", "présentationIntègre", "sensQuantitatif", "inférenceMaîtrisée",
+                  "justesseLexicale", "honnêtetéIntellectuelle", "échangeEnrichissant")
 
 
-def check_link(t, _explorer):
-    body = block_after(t, "public static bool IsSafeHttpLink(string link)")
-    if body is None:
-        return "la garde IsSafeHttpLink a disparu"
-    for needle in ("!string.IsNullOrWhiteSpace(link)",
-                   'link.StartsWith("http://", StringComparison.OrdinalIgnoreCase)',
-                   'link.StartsWith("https://", StringComparison.OrdinalIgnoreCase)'):
-        if needle not in body:
-            return "la garde n'exige pas : " + needle
-    if "javascript:" in body or "mailto:" in body:
-        return "la garde admet un schema qui n'est pas http(s)"
-    safe_branch = re.search(r"else if \(IsSafeHttpLink\(rawLink\)\) \{\s*page\.Link = rawLink;", t)
-    if not safe_branch:
-        return "page.Link n'est pas assigne dans la branche qui passe la garde"
-    if t.count("page.Link = ") != 1:
-        return "page.Link est assigne ailleurs que derriere la garde"
-    guarded = block_after(t, "@if (detail.Link != null)")
-    if guarded is None or LINK_ANCHOR not in guarded:
-        return "le href du lien n'est pas rendu dans la branche gardee par detail.Link != null"
-    if t.count(LINK_ANCHOR) != 1:
-        return "la vue doit ecrire un seul lien externe garde"
+def printed_colours(text, name):
+    """(fond, titre, texte) de la classe `card.<name>` d'un gabarit imprime."""
+    found = re.search(r"card\." + re.escape(name) + r"\s*(?:,[^{]*)?\{([^}]*)\}", css(text))
+    if not found:
+        return None
+    values = dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})", found.group(1)))
+    return tuple(values.get(key, "").lower() for key in ("color-background", "color-background-title", "color-text-1"))
+
+
+def check_colours(s):
+    style = css(s[STYLE])
+    for index in range(7):
+        found = re.search(r"\.argu-family-%d\s*\{([^}]*)\}" % (index + 1), style)
+        if not found:
+            return "la famille %d n'a pas de couleur" % (index + 1)
+        values = dict(re.findall(r"--argu-([a-z]+):\s*(#[0-9a-fA-F]{6})", found.group(1)))
+        mine = tuple(values.get(key, "").lower() for key in ("color", "title", "text"))
+        for printed, name in ((s["printed-fallacy"], PRINTED_FALLACY[index]),
+                              (s["printed-virtue"], PRINTED_VIRTUE[index])):
+            if mine != printed_colours(printed, name):
+                return "la famille %d n'a pas les couleurs imprimees de %s : %s contre %s" % (
+                    index + 1, name, mine, printed_colours(printed, name))
     return None
 
 
-# Valeurs de `href` admises dans le balisage (avec leurs guillemets, comme relevees) et le
-# nombre de fois ou chacune doit y etre.
-ALLOWED_HREFS = {
-    '"@App.Path/src/styles/argumentum.css"': 1,
-    '"@detail.Link"': 1,
-    '"@detail.Parent.Url"': 1,
-    '"@child.Url"': 1,
-    '"@detail.MindMapUrl"': 1,
-}
-
-
-def declared_members(functions, class_name):
-    body = block_after(functions, "class %s" % class_name)
-    if body is None:
-        return set()
-    return set(re.findall(r"public\s+(?:static\s+)?[\w<>\[\],\s\.]+?\s+(\w+)\s*[;=({]", body))
-
-
-def check_markup(t, _explorer):
-    if "Html.Raw" in t:
-        return "la page rend du HTML non encode (Html.Raw)"
-    start = t.find('<link rel="stylesheet"')
-    if start < 0:
-        return "le balisage est introuvable"
-    markup = t[start:]
-    hrefs = re.findall(r"""href\s*=\s*(@?"[^"]*"|@?'[^']*')""", markup)
-    for href in sorted(set(hrefs)):
-        if href not in ALLOWED_HREFS:
-            return "href hors de la liste gardee : " + href
-    for href, expected in ALLOWED_HREFS.items():
-        if hrefs.count(href) != expected:
-            return "%s rendu %d fois (attendu %d)" % (href, hrefs.count(href), expected)
-    if markup.count('<div class="fallacy-detail') != 2:
-        return "les deux branches (trouve / introuvable) ne portent pas chacune leur conteneur"
-    for match in re.finditer(r'<div class="fallacy-detail[^"]*"([^>]*)>', markup):
-        attributes = match.group(1)
-        if 'lang="@detail.Lang"' not in attributes or 'dir="@detail.Dir"' not in attributes:
-            return "un conteneur ne porte pas lang et dir venus du modele"
-    functions = extract_functions(t) or ""
-    page_members = declared_members(functions, "FallacyPage")
-    link_members = declared_members(functions, "FallacyLink")
-    label_members = declared_members(functions, "FallacyLabels")
-    statics = declared_members(functions, "FallacyDetail")
-    for member in sorted(set(re.findall(r"@detail\.([A-Za-z]\w*)", markup))):
-        if member not in page_members:
-            return "le balisage lit detail.%s, absent du modele" % member
-    for member in sorted(set(re.findall(r"@detail\.Parent\.([A-Za-z]\w*)", markup))):
-        if member not in link_members:
-            return "le balisage lit detail.Parent.%s, absent de FallacyLink" % member
-    for member in sorted(set(re.findall(r"@detail\.Labels\.([A-Za-z]\w*)", markup))):
-        if member not in label_members:
-            return "le balisage lit detail.Labels.%s, absent de FallacyLabels" % member
-    for member in sorted(set(re.findall(r"@child\.([A-Za-z]\w*)", markup))):
-        if member not in link_members:
-            return "le balisage lit child.%s, absent de FallacyLink" % member
-    for member in sorted(set(re.findall(r"@FallacyDetail\.([A-Za-z]\w*)", markup))):
-        if member not in statics:
-            return "le balisage appelle FallacyDetail.%s, statique inconnu" % member
-    if re.search(r"^\s*@:", markup, flags=re.M):
-        return "une ligne @: rend du texte sans encodage Razor"
+def check_local(s):
+    """Aucune ressource d'un autre site : ni police, ni image, ni script."""
+    style = css(s[STYLE])
+    if re.search(r"url\(|@import|@font-face", style):
+        return "la feuille de style charge une ressource"
+    if re.search(r"https?://|<script", view_of(s)):
+        return "la vue nomme un autre site ou porte un script"
     return None
 
 
-RESERVED = '<section id="fallacy-blocks" class="fallacy-blocks" data-reserved="2457"></section>'
+TEXT_CHECKS = [("source", check_source), ("adaptateurs", check_adaptors), ("blocs", check_blocks),
+               ("introuvable", check_not_found), ("en-tete", check_head), ("balisage", check_markup),
+               ("libelles", check_labels), ("couleurs", check_colours), ("local", check_local)]
 
-
-def check_reserved(t, _explorer):
-    if t.count(RESERVED) != 1:
-        return "la place reservee des blocs de #2457 n'est pas un conteneur vide unique"
-    return None
-
-
-def check_adapter(t, _explorer):
-    call = "FallacyDetail.Build(CmsContext.Culture.CurrentCode, requestedKey, fallacies)"
-    if t.count(call) != 1:
-        return "la page ne construit pas son modele sur la culture du visiteur"
-    for needle in ('var requestedKey = CmsContext.Page.Parameters.Get("details");',
-                   'System.Web.HttpContext.Current.Request.QueryString["details"]',
-                   'int.TryParse(requestedKey.Trim(), out wanted)',
-                   'SetHttpStatus(404)'):
-        if needle not in t:
-            return "l'adaptateur n'ecrit pas : " + needle
-    not_found = block_after(t, "if (!detail.Found)")
-    if not_found is None or "SetHttpStatus(404)" not in not_found:
-        return "un sophisme introuvable n'est pas servi en 404"
-    if "GetService<ToSic.Sxc.Web.IPageService>()" not in not_found:
-        return "le statut 404 n'est pas mis par le service de page de 2sxc"
-    return None
-
-
-TEXT_CHECKS = [
-    ("source", check_source),
-    ("attributs", check_attributes),
-    ("cascade", check_cascade),
-    ("langues", check_languages),
-    ("lien", check_link),
-    ("balisage", check_markup),
-    ("place-reservee", check_reserved),
-    ("adaptateur", check_adapter),
-]
-
-# (regle, motif, remplacement) : un mutant par assertion, chacun ne doit violer que sa regle.
+# (regle, fichier, motif, remplacement) : chaque mutant ne doit violer que sa regle.
 TEXT_MUTANTS = [
-    ("source", 'App.Data["Fallacy"]', 'App.Query["FallaciesFromCSV"].List'),
-    ("attributs", 'Localize(entity, "Link", cascade)', 'Localize(entity, "path", cascade)'),
-    ("cascade", 'new[] { lang, "en" }', 'new[] { "en", lang }'),
-    ("langues", '{ "fa", "مثال" }, ', ''),
-    ("langues", 'public const string PageName = "Sophismes";',
-     'public static readonly Dictionary<string, string> PageNames = new Dictionary<string, string>'
-     ' { { "fr", "Sophismes" }, { "en", "Fallacies" } };'),
-    ("lien", 'link.StartsWith("https://", StringComparison.OrdinalIgnoreCase)',
-     'link.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase)'),
-    ("balisage", 'href="@detail.Parent.Url"', 'href="@detail.Parent.Name"'),
-    ("place-reservee", ' data-reserved="2457"', ''),
-    ("adaptateur", "Build(CmsContext.Culture.CurrentCode,", 'Build("fr-FR",'),
+    ("source", VIEW, "@inherits Custom.Hybrid.RazorTyped", "@inherits Custom.Hybrid.Razor14"),
+    # « details » est l'adresse de la vue des regles, dans la meme application (#2812, A01-27).
+    ("source", VIEW, 'MyPage.Parameters.Get("pk")', 'MyPage.Parameters.Get("details")'),
+    ("source", VIEW, "App.Data.GetAll<Virtue>()", "App.Data.GetAll<Fallacy>()"),
+    ("adaptateurs", VIRTUE, "return Original;", "return Parent;"),
+    ("adaptateurs", FALLACY, 'String("Pk", required: false)', 'String("Pk")'),
+    ("blocs", VIEW, "        @blocks\n", ""),
+    ("blocs", VIEW, "catch (Exception x) { blocksError = x.Message; }", "finally { }"),
+    ("blocs", VIEW, "blocksError != null && MyUser.IsContentAdmin", "blocksError != null"),
+    ("blocs", VIEW, 'item.IsNotEmpty("InnerContent") || MyUser.IsContentAdmin', "true"),
+    ("introuvable", VIEW, "SetHttpStatus(404", "SetHttpStatus(200"),
+    ("en-tete", VIEW, "meta.Content = detail.Description;", "Kit.Page.SetDescription(detail.Description);"),
+    ("en-tete", VIEW, ", DotNetNuke.Entities.Portals.PortalSettings.Current.ActiveTab.Title);", ");"),
+    ("en-tete", VIEW, "if (picture != null) { Kit.Page", "{ Kit.Page"),
+    ("balisage", VIEW, "@detail.Description</p>", "@Html.Raw(detail.Description)</p>"),
+    ("balisage", VIEW, "@if (detail.Link != null) {", "@if (true) {"),
+    ("balisage", VIEW, "detail.Proposals.Count > 0 && MyUser.IsContentAdmin", "detail.Proposals.Count > 0"),
+    ("balisage", VIEW, '<li><a href="@step.Url">', '<li><a href="@step.Name">'),
+    ("balisage", VIEW, "detail.PictureKeys.FirstOrDefault(key =>", "detail.PictureKeys.LastOrDefault(key =>"),
+    ("balisage", VIEW, "pictureKey != detail.Key;", "false;"),
+    ("libelles", LABELS, '{ "zh", "同组" }', '{ "zh", "Dans le même groupe" }'),
+    ("libelles", LABELS, '{ "es", "saber más" }', '{ "es", "saber mas" }'),
+    ("couleurs", STYLE, "--argu-color: #8dc801", "--argu-color: #8dc802"),
+    ("couleurs", STYLE, ".argu-family-7 ", ".argu-family-8 "),
+    ("local", STYLE, "margin-inline: auto;", "margin-inline: auto; background: url(https://exemple.org/f.png);"),
+    ("local", VIEW, '<section class="argu-entry-community"', '<script></script><section class="argu-entry-community"'),
 ]
 
 
-def run_text_checks(text, explorer_text, checks=TEXT_CHECKS):
-    return [(name, why) for name, why in
-            ((name, check(code(text), explorer_text)) for name, check in checks) if why]
+def run_text(sources, checks=TEXT_CHECKS):
+    return [(name, why) for name, why in ((name, check(sources)) for name, check in checks) if why]
 
 
-def run_text_mutants(text, explorer_text, checks=TEXT_CHECKS):
+def run_text_mutants(sources, checks=TEXT_CHECKS):
     failures = []
-    stripped = code(text)          # un mutant porte sur le CODE : un commentaire ne compte pas
-    for index, (rule, old, new) in enumerate(TEXT_MUTANTS):
+    for index, (rule, name, old, new) in enumerate(TEXT_MUTANTS):
         label = "%s#%d" % (rule, index)
+        stripped = view_of(sources) if name == VIEW else {STYLE: css}.get(name, csharp)(sources[name])
         if old not in stripped:
-            failures.append("mutant %s : motif a remplacer introuvable" % label)
+            failures.append("mutant %s : motif introuvable dans %s" % (label, name))
             continue
-        broken = stripped.replace(old, new, 1)
-        hit = [n for n, why in ((n, check(broken, explorer_text)) for n, check in checks) if why]
+        broken = dict(sources)
+        broken[name] = stripped.replace(old, new, 1)
+        hit = [found for found, _why in run_text(broken, checks)]
         if hit != [rule]:
             failures.append("mutant %s : regles violees %s (attendu [%s])" % (label, hit, rule))
     return failures
 
 
 # --------------------------------------------------------------------------------------
-# Le rendu execute : fixtures, attendus, comparaison.
+# Les fiches fictives et leurs attendus, ecrits a la main.
 # --------------------------------------------------------------------------------------
 
-def node(id_, pk, parent=0, **fields):
-    values = {}
-    for name, entries in fields.items():
-        values[name] = [(lang, text) for lang, text in entries]
-    return {"id": id_, "pk": pk, "parent": parent, "fields": values}
+def node(id_, pk, rank=0, parent=0, original=0, **fields):
+    return {"id": id_, "pk": pk, "rank": rank, "parent": parent, "original": original,
+            "fields": {name: (value if isinstance(value, dict) else {"fr": value})
+                       for name, value in fields.items()}}
 
 
-NODES = [
-    node(1, "100",
-         Name=[("fr-FR", "Faux dilemme"), ("en-US", "False dilemma")],
-         Description=[("fr-FR", "Description FR <script>alert(1)</script>"), ("en-US", "Description EN")],
-         Example=[("fr-FR", "Exemple FR")],
-         Link=[("", "https://exemple.org/fr/foi")]),
-    node(2, "200", parent=1,
-         Name=[("fr-FR", "Enfant A")],
-         Example=[("en-US", "Example only EN")]),
-    node(3, "210", parent=1,
-         Name=[("", "Enfant B (sans langue)")],
-         Description=[("", "Description sans langue")]),
-    node(4, "400",
-         Name=[("fr-FR", "Parent FR"), ("ar-SA", "المغالطة الأم")]),
-    node(5, "500", parent=4,
-         Name=[("fr-FR", "Sous FR"), ("ar-SA", "فرعي")]),
-    node(6, "600", parent=4,
-         Name=[("fr-FR", "Dangereux")],
-         Link=[("fr-FR", "javascript:alert(1)")]),
-    node(7, "700", parent=1,
-         Name=[("fr-FR", "Majuscule")],
-         Link=[("fr-FR", "HTTPS://EXEMPLE.ORG/X")]),
-    node(8, "800", parent=1,
-         Name=[("fr-FR", "Data")],
-         Link=[("fr-FR", "data:text/html,<script>")]),
-    node(9, "900", parent=1,
-         Name=[("fr-FR", "Sans lien")]),
-]
-
-NO_PK_NODES = [dict(item, pk=None) for item in NODES]
-
-# Melange : des entites porteuses d'une cle et d'autres creees sans (cle "pk" pour toute
-# l'application des qu'UNE entite porte Pk). Un noeud sans cle n'a ni page ni lien.
-MIXED_NODES = [
-    node(1, "100",
-         Name=[("fr-FR", "Faux dilemme")]),
-    node(2, "101", parent=1,
-         Name=[("fr-FR", "Enfant avec cle")]),
-    node(3, None, parent=1,
-         Name=[("fr-FR", "Enfant sans cle")]),
-    node(4, "104", parent=3,
-         Name=[("fr-FR", "Petit-enfant")]),
+TREE = [
+    node(1, "0", 0, 0, Name={"fr": "Racine", "en": "Root", "ar": "الجذر"}, Description="Les sept familles."),
+    # Les familles sont ecrites dans le desordre : le rang compte, pas la position ni la cle.
+    node(30, "7", 3, 1, Name={"fr": "Famille trois", "en": "Family three"}),
+    node(10, "40", 1, 1, Name={"fr": "Famille une", "en": "Family one", "ar": "العائلة الأولى"}),
+    node(20, "9", 2, 1, Name={"fr": "Famille deux", "en": "Family two"}),
+    node(11, "41", 4, 10, Name={"fr": "Sous-famille", "en": "Subfamily", "ar": "الفرع"}),
+    node(12, "42", 5, 11, Name={"fr": "Groupe", "en": "Group", "ar": "المجموعة"}),
+    node(15, "100", 6, 12, Name={"fr": "Faux dilemme", "en": "False dilemma", "ar": "معضلة زائفة"},
+         Description={"fr": "Description <script>alert(1)</script>", "en": "Description EN"},
+         Example={"fr": "Exemple FR", "en": "Example EN"}, Link="https://exemple.org/dilemme"),
+    node(16, "102", 9, 12, Name={"fr": "Voisin deux", "en": "Neighbour two"}, Link="javascript:alert(1)"),
+    node(17, "101", 8, 12, Name={"fr": "Voisin un", "en": "Neighbour one"}, Link="HTTPS://EXEMPLE.ORG/X"),
+    node(18, "103", 7, 15, Name={"fr": "Enfant", "en": "Child"}),
+    # Sans cle ou sans nom : jamais un lien, jamais une page.
+    node(19, "", 7, 15, Name="Enfant sans cle"),
+    node(21, "104", 7, 15, Name=""),
 ]
 
 
-def detail_url(lang, key):
-    prefix = "/" if lang == "fr" else "/" + lang + "/"
-    return prefix + quote(PAGE_NAME, safe="") + "/details/" + key
+def version(id_, original, langue, state, **fields):
+    return node(id_, "", original=original, Langue=langue, State=state, **fields)
 
 
-def map_url(lang, pk=None):
-    return "/fallacies_%s.html" % lang + (("#pk=" + pk) if pk else "")
+VERSIONS = TREE + [
+    # La premiere elue, puis une version qui part d'elle, elue aussi : la seconde l'emporte et
+    # garde l'exemple de la premiere.
+    version(201, 15, "fr", "elected", Description="Premiere elue", Example="Exemple elu"),
+    version(202, 201, "fr-FR", "elected", Name="Dilemme elu"),
+    # Les autres ne changent pas la page francaise : proposee, refusee, sans langue, anglaise.
+    version(203, 15, "fr", "proposed", Description="Texte propose", Reason="Plus clair"),
+    version(204, 15, "fr", "refused", Name="Refusee"),
+    version(205, 15, "", "elected", Name="Sans langue"),
+    version(206, 15, "en", "elected", Name="Elected dilemma"),
+    # Une version a qui l'on a rempli une cle et un parent par erreur n'est ni une page ni un enfant.
+    node(207, "300", 1, 15, 15, Name="Fausse fiche", Langue="fr", State="proposed"),
+    # Une version elue sur un voisin change aussi son nom dans la liste.
+    version(208, 17, "fr", "elected", Name="Voisin elu"),
+    # Une version francaise partie d'une version anglaise ne prend rien de l'anglaise.
+    version(209, 206, "fr", "proposed", Example="Depuis l'anglais"),
+]
+
+# Une saisie fautive : deux fiches qui se designent l'une l'autre, et deux versions en cercle.
+LOOP = [
+    node(1, "1", 1, 2, Name="Une"),
+    node(2, "2", 2, 1, Name="Deux"),
+    version(3, 4, "fr", "elected", Name="Cercle"),
+    version(4, 3, "fr", "elected", Name="Cercle"),
+]
+
+# Le meme corpus importe deux fois sous des identifiants differents : la derniere copie gagne.
+TWICE = [node(1, "0", 0, 0, Name="Ancienne racine"), node(2, "5", 1, 1, Name="Ancienne"),
+         node(11, "0", 0, 0, Name="Racine"), node(12, "5", 1, 11, Name="Nouvelle")]
+
+# L'application du site pendant l'import (A01-19) : la racine garde son identifiant, donc les
+# anciennes fiches, sans cle, sont encore ses enfants a cote des nouvelles ; et des fiches
+# importees deux fois portent la meme cle.
+TRANSITION = [node(1, "0", 0, 0, Name="Racine")]
+TRANSITION += [node(100 + i, "", 0, 1, Name="Ancienne %d" % i) for i in range(1, 8)]
+TRANSITION += [node(200 + i, str(i), 0, 1, Name="Premiere copie %d" % i) for i in range(1, 8)]
+TRANSITION += [node(300 + i, str(i), i, 1, Name="Famille %d" % i) for i in range(1, 8)]
+TRANSITION += [node(400, "50", 1, 303, Name="Fiche")]
+
+# Une version anglaise elue, puis une version francaise elue qui part d'elle : la page francaise
+# saute l'etape anglaise et lit le reste du texte sur la fiche (contre-revue de po-2024, 31/12).
+CROSS = [node(15, "100", 6, 0, Name={"fr": "Faux dilemme", "en": "False dilemma"},
+              Description="Description FR", Example="Exemple FR"),
+         version(201, 15, "en", "elected", Description="Elected description", Example="Elected example"),
+         version(202, 201, "fr", "elected", Name="Dilemme lu")]
+
+SETS = {"transition": TRANSITION, "arbre": TREE, "versions": VERSIONS, "cercle": LOOP, "deux-fois": TWICE,
+        "langue-en-chaine": CROSS}
 
 
-def child(key, name, lang):
-    return (key, name, detail_url(lang, key))
+def to(key, name):
+    return [key, name, "url:" + key]
 
 
-def build_expectations():
-    """Nom du scenario -> (entree, attendus). Tout attendu est ecrit a la main."""
-    scenarios = []
-
-    def add(scenario_name, culture, requested, nodes, **expected):
-        scenarios.append((scenario_name, {"culture": culture, "key": requested, "nodes": nodes},
-                          expected))
-
-    add("fr-racine", "fr-FR", "100", NODES,
-        found=True, id=1, key="100", keyKind="pk", requestedCulture="fr-FR", lang="fr", dir="ltr",
-        name="Faux dilemme", description="Description FR <script>alert(1)</script>",
-        example="Exemple FR", link="https://exemple.org/fr/foi", linkState="safe", parent=None,
-        children=[child("800", "Data", "fr"), child("200", "Enfant A", "fr"),
-                  child("210", "Enfant B (sans langue)", "fr"), child("700", "Majuscule", "fr"),
-                  child("900", "Sans lien", "fr")],
-        mindMapUrl=map_url("fr", "100"), labels=LABELS_FR)
-
-    add("ar-rtl", "ar-SA", "400", NODES,
-        found=True, lang="ar", dir="rtl", requestedCulture="ar-SA",
-        name="المغالطة الأم", parent=None,
-        children=[child("500", "فرعي", "ar")],
-        mindMapUrl=map_url("ar", "400"), labels=LABELS_AR, linkState="none")
-
-    add("fa-rtl", "fa-IR", "100", NODES,
-        found=True, lang="fa", dir="rtl", name="False dilemma",
-        children=[child("210", "Enfant B (sans langue)", "fa")],
-        mindMapUrl=map_url("fa", "100"), labels=LABELS_FA)
-
-    add("ar-repli-anglais", "ar", "100", NODES,
-        found=True, lang="ar", dir="rtl", name="False dilemma",
-        description="Description EN", example=None,
-        children=[child("210", "Enfant B (sans langue)", "ar")])
-
-    add("fr-enfant", "fr-FR", "200", NODES,
-        found=True, lang="fr", name="Enfant A", example="Example only EN",
-        parent=("100", "Faux dilemme", detail_url("fr", "100")),
-        children=[], mindMapUrl=map_url("fr", "200"))
-
-    add("ru-sans-langue", "ru-RU", "210", NODES,
-        found=True, lang="ru", dir="ltr", name="Enfant B (sans langue)",
-        description="Description sans langue",
-        parent=("100", "False dilemma", detail_url("ru", "100")),
-        mindMapUrl=map_url("ru", "210"))
-
-    add("ru-parent-sans-nom", "ru-RU", "500", NODES,
-        found=True, lang="ru", name=None, parent=None, children=[],
-        mindMapUrl=map_url("ru", "500"))
-
-    add("lien-javascript", "fr-FR", "600", NODES,
-        found=True, name="Dangereux", link=None, linkState="dropped",
-        parent=("400", "Parent FR", detail_url("fr", "400")))
-
-    add("lien-majuscule", "fr-FR", "700", NODES,
-        found=True, name="Majuscule", link="HTTPS://EXEMPLE.ORG/X", linkState="safe")
-
-    add("lien-data", "fr-FR", "800", NODES,
-        found=True, name="Data", link=None, linkState="dropped")
-
-    add("sans-lien", "fr-FR", "900", NODES,
-        found=True, name="Sans lien", link=None, linkState="none")
-
-    add("inconnu", "fr-FR", "999", NODES,
-        found=False, lang="fr", dir="ltr", key="999", name=None, children=[], labels=LABELS_FR)
-
-    add("cle-non-numerique", "fr-FR", "../../web.config", NODES,
-        found=False, lang="fr", key="../../web.config")
-
-    add("cle-absente", "fr-FR", None, NODES,
-        found=False, lang="fr", key=None)
-
-    add("sans-pk", "fr-FR", "4", NO_PK_NODES,
-        found=True, id=4, key="4", keyKind="id", name="Parent FR",
-        children=[child("6", "Dangereux", "fr"), child("5", "Sous FR", "fr")],
-        mindMapUrl=map_url("fr"))
-
-    add("melange-cle", "fr-FR", "100", MIXED_NODES,
-        found=True, keyKind="pk", key="100",
-        children=[child("101", "Enfant avec cle", "fr")],
-        mindMapUrl=map_url("fr", "100"))
-
-    add("melange-cle-parent", "fr-FR", "104", MIXED_NODES,
-        found=True, name="Petit-enfant", parent=None, children=[])
-
-    add("melange-cle-sans-page", "fr-FR", "3", MIXED_NODES,
-        found=False, keyKind="pk", key="3")
-
-    add("culture-non-admise", "xx-YY", "100", NODES,
-        found=True, lang="fr", dir="ltr", requestedCulture="xx-YY")
-
-    add("culture-absente", None, "100", NODES,
-        found=True, lang="fr", dir="ltr", requestedCulture=None)
-
-    for lang in sorted(LANGUAGES):
-        expected = dict(found=True, lang=lang, dir=("rtl" if lang in RTL else "ltr"),
-                        mindMapUrl=map_url(lang, "100"))
-        if lang == "fr":
-            expected.update(name="Faux dilemme", labels=LABELS_FR)
-        else:
-            expected.update(name="False dilemma", labels=NON_FR,
-                            children=[child("210", "Enfant B (sans langue)", lang)])
-        scenarios.append(("langue-" + lang, {"culture": CULTURES[lang], "key": "100", "nodes": NODES},
-                          expected))
-    return scenarios
+SCENARIOS = [
+    ("fiche-fr", "arbre", "fallacy", "fr-FR", "100", dict(
+        found=True, id=15, key="100", lang="fr", dir="ltr", elected=0, name="Faux dilemme",
+        description="Description <script>alert(1)</script>", example="Exemple FR",
+        link="https://exemple.org/dilemme", family=1, level=4, printedLevel=4,
+        header=["Famille une", "Sous-famille", "Groupe"],
+        path=[to("0", "Racine"), to("40", "Famille une"), to("41", "Sous-famille"), to("42", "Groupe")],
+        parent=to("42", "Groupe"), siblings=[to("101", "Voisin un"), to("102", "Voisin deux")],
+        children=[to("103", "Enfant")], mindMapUrl="/fallacies_fr.html#pk=100",
+        pictures=["100", "42", "41", "40", "0"], proposals=[])),
+    ("fiche-en", "arbre", "fallacy", "en-US", "100", dict(
+        found=True, lang="en", dir="ltr", name="False dilemma", description="Description EN",
+        header=["Family one", "Subfamily", "Group"], siblings=[to("101", "Neighbour one"), to("102", "Neighbour two")],
+        mindMapUrl="/fallacies_en.html#pk=100")),
+    ("fiche-ar", "arbre", "fallacy", "ar-SA", "100", dict(
+        found=True, lang="ar", dir="rtl", name="معضلة زائفة", parent=to("42", "المجموعة"),
+        header=["العائلة الأولى", "الفرع", "المجموعة"], mindMapUrl="/fallacies_ar.html#pk=100")),
+    ("direction-fa", "arbre", "fallacy", "fa-IR", "100", dict(lang="fa", dir="rtl")),
+    ("sans-cle", "arbre", "fallacy", "fr-FR", None, dict(
+        found=True, key="0", name="Racine", family=0, level=0, printedLevel=0, header=[], path=[], parent=None,
+        siblings=[], children=[to("40", "Famille une"), to("9", "Famille deux"), to("7", "Famille trois")])),
+    ("cle-vide", "arbre", "fallacy", "en-US", "  ", dict(found=True, key="0", name="Root")),
+    ("famille", "arbre", "fallacy", "fr-FR", "7", dict(
+        found=True, family=3, level=1, printedLevel=1, header=[], parent=to("0", "Racine"),
+        siblings=[to("40", "Famille une"), to("9", "Famille deux")], children=[])),
+    ("sous-famille", "arbre", "fallacy", "fr-FR", "41", dict(
+        family=1, level=2, printedLevel=2, header=["Famille une", "Sous-famille"])),
+    ("profondeur-cinq", "arbre", "fallacy", "fr-FR", "103", dict(level=5, printedLevel=4, family=1, children=[])),
+    ("vertu", "arbre", "virtue", "fr-FR", "100", dict(
+        found=True, name="Faux dilemme", mindMapUrl=None, siblings=[to("101", "Voisin un"), to("102", "Voisin deux")])),
+    ("lien-refuse", "arbre", "fallacy", "fr-FR", "102", dict(found=True, link=None)),
+    ("lien-majuscule", "arbre", "fallacy", "fr-FR", "101", dict(found=True, link="HTTPS://EXEMPLE.ORG/X")),
+    ("lien-absent", "arbre", "fallacy", "fr-FR", "42", dict(found=True, link=None)),
+    ("cle-inconnue", "arbre", "fallacy", "fr-FR", "999", dict(found=False, id=0, key="999", name=None, children=[])),
+    ("cle-chemin", "arbre", "fallacy", "fr-FR", "../../web.config", dict(found=False, id=0)),
+    ("cle-zeros", "arbre", "fallacy", "fr-FR", "0100", dict(found=False)),
+    ("cle-signe", "arbre", "fallacy", "fr-FR", "+100", dict(found=False)),
+    ("cle-espaces", "arbre", "fallacy", "fr-FR", " 100 ", dict(found=True, key="100")),
+    ("cle-longue", "arbre", "fallacy", "fr-FR", "100000000000000000000", dict(found=False)),
+    ("culture-inconnue", "arbre", "fallacy", "xx-YY", "100", dict(found=True, lang="fr", dir="ltr")),
+    ("culture-absente", "arbre", "fallacy", None, "100", dict(found=True, lang="fr")),
+    ("version-elue", "versions", "fallacy", "fr-FR", "100", dict(
+        found=True, id=15, elected=202, name="Dilemme elu", description="Premiere elue", example="Exemple elu",
+        link="https://exemple.org/dilemme", siblings=[to("101", "Voisin elu"), to("102", "Voisin deux")],
+        children=[to("103", "Enfant")],
+        proposals=[[203, "", "Texte propose", "", "Plus clair"], [207, "Fausse fiche", "", "", ""],
+                   [209, "", "", "Depuis l'anglais", ""]])),
+    ("version-autre-langue", "versions", "fallacy", "en-US", "100", dict(
+        found=True, elected=206, name="Elected dilemma", description="Description EN", example="Example EN",
+        siblings=[to("101", "Neighbour one"), to("102", "Neighbour two")], proposals=[])),
+    ("version-aucune-ici", "versions", "fallacy", "ar-SA", "100", dict(
+        elected=0, name="معضلة زائفة", proposals=[])),
+    ("version-en-chaine", "langue-en-chaine", "fallacy", "fr-FR", "100", dict(
+        found=True, elected=202, name="Dilemme lu", description="Description FR", example="Exemple FR")),
+    ("version-nest-pas-une-fiche", "versions", "fallacy", "fr-FR", "300", dict(found=False, id=0)),
+    ("nom-elu-chez-l-enfant", "versions", "fallacy", "fr-FR", "103", dict(parent=to("100", "Dilemme elu"))),
+    ("cercle", "cercle", "fallacy", "fr-FR", "1", dict(found=True, name="Une", elected=0, level=1)),
+    ("deux-fois", "deux-fois", "fallacy", "fr-FR", "5", dict(
+        found=True, id=12, name="Nouvelle", parent=to("0", "Racine"), siblings=[], family=1)),
+    ("transition-famille", "transition", "fallacy", "fr-FR", "50", dict(
+        found=True, family=3, level=2, header=["Famille 3", "Fiche"], parent=to("3", "Famille 3"))),
+    ("transition-racine", "transition", "fallacy", "fr-FR", None, dict(
+        children=[to(str(i), "Famille %d" % i) for i in range(1, 8)])),
+] + [("langue-" + lang, "arbre", "fallacy", CULTURES[lang], "100", dict(
+        found=True, lang=lang, dir="rtl" if lang in ("ar", "fa") else "ltr",
+        mindMapUrl="/fallacies_%s.html#pk=100" % lang)) for lang in LANGUAGES]
 
 
-SCENARIOS = build_expectations()
+# --------------------------------------------------------------------------------------
+# Le corpus entier : ce que dit le CSV, compare a ce que la page calcule.
+# --------------------------------------------------------------------------------------
+
+CORPORA = {
+    "fallacy": ("Argumentum Fallacies - Taxonomy.csv", "PK", "text_fr", "desc_fr", "example_fr",
+                ("Famille", "Sous-Famille", "Soussousfamille"), 1408),
+    "virtue": ("Argumentum Virtues - Taxonomy.csv", "pk", "title_fr", "description_fr", "remark_fr",
+               ("family_fr", "subfamily_fr", "subsubfamily_fr"), 223),
+}
 
 
-def fixture(scenario):
-    entities = []
-    for item in scenario["nodes"]:
-        fields = {}
-        if item["pk"] is not None:
-            fields["Pk"] = [{"langs": [], "text": item["pk"]}]
-        for name, values in item["fields"].items():
-            fields[name] = [{"langs": ([lang] if lang else []), "text": text} for lang, text in values]
-        entities.append({"id": item["id"], "parent": item["parent"], "fields": fields})
-    return {"culture": scenario["culture"], "key": scenario["key"], "entities": entities}
+def corpus(kind):
+    """(entites, attendus par cle) lus dans le CSV. Le parent vient de `path`.
+
+    Le rang d'un sophisme est le dernier nombre de `path`, comme l'export l'ecrit dans `Order`
+    (`RankAmongSiblings`, Dnn2sxcTaxonomyExporter.cs) ; `Virtue` n'a pas de rang. L'ordre des
+    lignes du CSV n'est PAS celui du site : la fiche 824 (rang 24) y suit la 825 (rang 3)."""
+    name, pk, title, description, example, header, count = CORPORA[kind]
+    with io.open(str(CARDS / name), encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    if len(rows) != count:
+        raise ValueError("%s : %d lignes (attendu %d) - remesurer avant de repingler" % (name, len(rows), count))
+    by_path = {row["path"]: row for row in rows}
+    ids = {row["path"]: 5000 + index for index, row in enumerate(rows)}
+    entities, expected, ranks = [], {}, {}
+    for row in rows:
+        path = row["path"]
+        parent = None if path == "0" else by_path[path.rsplit(".", 1)[0] if "." in path else "0"]
+        rank = int(path.rsplit(".", 1)[-1]) if kind == "fallacy" else 0
+        ranks[row[pk]] = rank
+        entities.append(node(ids[path], row[pk], rank, ids[parent["path"]] if parent else 0,
+                             Name=row[title], Description=row[description], Example=row[example]))
+        depth = 0 if path == "0" else path.count(".") + 1
+        expected[row[pk]] = dict(
+            found=True, name=row[title].strip(), family=0 if path == "0" else int(path.split(".")[0]), level=depth,
+            printedLevel=min(depth, 4),
+            header=[row[column].strip() for column in header if row[column].strip()] if depth > 1 else [],
+            parent=to(parent[pk], parent[title].strip()) if parent else None)
+    return entities, expected, ranks
 
 
-def compare(model, expected):
-    """Les ecarts d'un modele rendu aux attendus du scenario (liste vide = conforme)."""
-    bad = []
-    for field, want in expected.items():
-        if field == "children":
-            got = [(item["key"], item["name"], item["url"]) if item else None
-                   for item in model.get("children") or []]
-            if got != want:
-                bad.append("children = %r (attendu %r)" % (got, want))
-        elif field == "parent":
-            item = model.get("parent")
-            got = (item["key"], item["name"], item["url"]) if item else None
-            if got != want:
-                bad.append("parent = %r (attendu %r)" % (got, want))
-        elif field == "labels":
-            got = model.get("labels") or {}
-            if want == NON_FR:
-                values = [got.get(key) for key in LABEL_KEYS]
-                if any(not value for value in values):
-                    bad.append("labels incomplets : %r" % (got,))
-                elif set(values) == set(LABELS_FR.values()):
-                    bad.append("labels restes en francais : %r" % (got,))
-            else:
-                for key in LABEL_KEYS:
-                    if got.get(key) != want[key]:
-                        bad.append("labels.%s = %r (attendu %r)" % (key, got.get(key), want[key]))
-        else:
-            if model.get(field) != want:
-                bad.append("%s = %r (attendu %r)" % (field, model.get(field), want))
-    return bad
-
-
-PREAMBLE = "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing ToSic.Eav.Data;\n"
-
+# --------------------------------------------------------------------------------------
+# L'execution
+# --------------------------------------------------------------------------------------
 
 def dotnet_path():
     override = os.environ.get("P23_70_DOTNET")
@@ -675,269 +548,236 @@ def dotnet_env():
     return env
 
 
-def prepare(work):
-    work.mkdir(parents=True, exist_ok=True)
-    for name in ("Harness.csproj", "Stubs.cs", "Program.cs"):
+def build(work, sources, dotnet):
+    """Compile les fichiers de l'application. Rend None, ou le motif de l'echec."""
+    for name in ("Harness.csproj", "Program.cs"):
         shutil.copyfile(str(HARNESS / name), str(work / name))
     (work / "global.json").write_text(GLOBAL_JSON, encoding="utf-8")
-
-
-def compile_view(work, block, dotnet):
-    """Ecrit le bloc de la vue et compile le banc. Rend (ok, message)."""
-    with io.open(str(work / "ViewFunctions.cs"), "w", encoding="utf-8-sig", newline="\n") as handle:
-        handle.write(PREAMBLE + block + "\n")
-    started = time.time()
-    proc = subprocess.run([dotnet, "build", str(work / "Harness.csproj"), "-c", "Debug", "-nologo",
-                           "-v", "q", "-clp:NoSummary", "-nodeReuse:false",
-                           "-p:UseSharedCompilation=false"],
-                          cwd=str(work), capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=420, env=dotnet_env())
+    for name in (PAGE, LABELS, FIELDS):
+        with io.open(str(work / name.rsplit("/", 1)[1]), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(sources[name])
+    proc = subprocess.run([dotnet, "build", str(work / "Harness.csproj"), "-c", "Debug", "-nologo", "-v", "q",
+                           "-clp:NoSummary", "-nodeReuse:false", "-p:UseSharedCompilation=false"],
+                          cwd=str(work), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          timeout=420, env=dotnet_env())
     if proc.returncode != 0:
-        tail = [line for line in ((proc.stdout or "") + (proc.stderr or "")).splitlines()
-                if line.strip()][-6:]
-        return False, "compilation du banc en echec : " + " | ".join(tail)
-    return True, "%.1f s" % (time.time() - started)
+        lines = [line for line in ((proc.stdout or "") + (proc.stderr or "")).splitlines() if line.strip()]
+        return "compilation en echec : " + " | ".join(lines[-4:])
+    return None
 
 
-def run_scenario(work, dotnet, scenario, tag):
-    path = work / ("scenario-%s.json" % tag)
+def play(work, dotnet, sets, requests):
+    """Rend (modeles, erreur) pour une liste de demandes."""
+    path = work / "requests.json"
     with io.open(str(path), "w", encoding="utf-8", newline="\n") as handle:
-        json.dump(fixture(scenario), handle, ensure_ascii=False)
+        json.dump({"sets": sets, "requests": requests}, handle, ensure_ascii=False)
     proc = subprocess.run([dotnet, str(work / "bin" / "Debug" / "net9.0" / "Harness.dll"), str(path)],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          timeout=120, env=dotnet_env())
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+                          env=dotnet_env())
     if proc.returncode != 0:
-        return None, "execution en echec (code %d) : %s" % (
-            proc.returncode, ((proc.stderr or "") + (proc.stdout or "")).strip()[:300])
+        return None, "execution en echec (code %d) : %s" % (proc.returncode, (proc.stderr or proc.stdout or "")[:300])
     try:
-        return json.loads(proc.stdout), None
+        models = json.loads(proc.stdout)
     except ValueError:
-        return None, "sortie du banc illisible : %r" % (proc.stdout[:200],)
+        return None, "sortie illisible : %r" % proc.stdout[:200]
+    if len(models) != len(requests):
+        return None, "%d pages rendues pour %d demandes" % (len(models), len(requests))
+    return models, None
 
 
-def measure(block, work, dotnet, tag, cache=None):
-    """Compile le banc sur ce bloc et rend {scenario: modele}. cache : bloc -> resultats."""
-    key = hash(block)
-    if cache is not None and key in cache:
-        return cache[key], None
-    ok, message = compile_view(work, block, dotnet)
-    if not ok:
-        return None, message
-    results = {}
-    for name, scenario, _expected in SCENARIOS:
-        model, error = run_scenario(work, dotnet, scenario, "%s-%s" % (tag, name))
-        if error:
-            return None, "%s : %s" % (name, error)
-        results[name] = model
-    if cache is not None:
-        cache[key] = results
-    return results, None
+def gaps(model, expected):
+    """Les champs du modele qui different de l'attendu : [(champ, rendu, attendu)]."""
+    return [(field, model.get(field), want) for field, want in expected.items() if model.get(field) != want]
 
 
-RUN_MUTANTS = [
-    ("langue-ignoree",
-     [("var lang = requested.Split('-')[0];", 'var lang = "fr";')],
-     {"ar-rtl.lang", "fa-rtl.lang", "langue-ar.lang", "langue-zh.lang"}),
-    ("lien-javascript-accepte",
-     [('(link.StartsWith("http://", StringComparison.OrdinalIgnoreCase)',
-       '(true || link.StartsWith("http://", StringComparison.OrdinalIgnoreCase)')],
-     {"lien-javascript.link", "lien-javascript.linkState", "lien-data.link", "lien-data.linkState"}),
-    ("cascade-sans-anglais",
-     [('var cascade = new[] { lang, "en" };', "var cascade = new[] { lang };")],
-     {"ar-repli-anglais.name", "ar-repli-anglais.description", "fr-enfant.example"}),
-    ("direction-toujours-ltr",
-     [('return lang == "ar" || lang == "fa";', "return false;")],
-     {"ar-rtl.dir", "fa-rtl.dir", "langue-ar.dir", "langue-fa.dir"}),
-    ("carte-figee-en-fr",
-     [('var url = "/fallacies_" + lang + ".html";', 'var url = "/fallacies_fr.html";')],
-     {"ar-rtl.mindMapUrl", "fa-rtl.mindMapUrl", "langue-ar.mindMapUrl"}),
-    ("arbre-inverse",
-     [('var parent = entity.Children(field: "Parent").FirstOrDefault();',
-       'var parent = entity.Parents(field: "Parent").FirstOrDefault();'),
-      ('foreach (var child in entity.Parents(field: "Parent"))',
-       'foreach (var child in entity.Children(field: "Parent"))')],
-     {"fr-enfant.parent", "fr-racine.children", "ar-rtl.children"}),
-    ("lien-sans-cible-rendu",
-     [('if (parentLink.Name != null && parentLink.Url != null) { page.Parent = parentLink; }',
-       'if (parentLink.Name != null) { page.Parent = parentLink; }'),
-      ('if (link == null || link.Name == null || link.Url == null) { continue; }',
-       'if (link == null || link.Name == null) { continue; }')],
-     {"melange-cle.children", "melange-cle-parent.parent"}),
-]
-
-
-def run_execution(text, work, dotnet, cache=None, mutants=True):
-    """Rend (lignes, echecs, duree). Compare le rendu execute pour chaque scenario."""
-    lines, failures = [], []
-    block = extract_functions(code(text))
-    if block is None:
-        return lines, ["bloc @functions introuvable : aucun rendu n'est execute"], 0.0
-    started = time.time()
-    results, error = measure(block, work, dotnet, "sain", cache)
+def play_scenarios(work, dotnet):
+    requests = [{"set": s, "kind": k, "culture": c, "key": key} for _n, s, k, c, key, _e in SCENARIOS]
+    models, error = play(work, dotnet, SETS, requests)
     if error:
-        return lines, ["rendu : " + error], time.time() - started
-    for name, _scenario, expected in SCENARIOS:
-        for why in compare(results[name], expected):
-            failures.append("%s : %s" % (name, why))
-    lines.append("rendu execute : %d scenarios, %d attendus"
-                 % (len(SCENARIOS), sum(len(scenario[2]) for scenario in SCENARIOS)))
+        return None, error
+    found = {}
+    for (name, _s, _k, _c, _key, expected), model in zip(SCENARIOS, models):
+        for field, got, want in gaps(model, expected):
+            found["%s.%s" % (name, field)] = "%r (attendu %r)" % (got, want)
+    return found, None
+
+
+def play_corpus(work, dotnet):
+    """(ecarts, nombre de fiches). Les enfants sont recomptes a partir des parents."""
+    found, played = {}, 0
+    for kind in CORPORA:
+        entities, expected, ranks = corpus(kind)
+        keys = list(expected)
+        models, error = play(work, dotnet, {kind: entities},
+                             [{"set": kind, "kind": kind, "culture": "fr-FR", "key": key} for key in keys])
+        if error:
+            return {kind: error}, played
+        children = {key: [] for key in keys}
+        for key in keys:
+            if expected[key]["parent"]:
+                children[expected[key]["parent"][0]].append(key)
+        for same in children.values():
+            same.sort(key=lambda key: (ranks[key], int(key)))
+        for key, model in zip(keys, models):
+            played += 1
+            for field, got, want in gaps(model, expected[key]):
+                found["%s %s.%s" % (kind, key, field)] = "%r (attendu %r)" % (got, want)
+            if [link[0] for link in model["children"]] != children[key]:
+                found["%s %s.children" % (kind, key)] = "%r (attendu %r)" % (
+                    [link[0] for link in model["children"]], children[key])
+    return found, played
+
+
+# (nom, fichier, motif, remplacement, ecarts dont un au moins doit paraitre)
+RUN_MUTANTS = [
+    ("langue-ignoree", PAGE, 'page.Lang = NormalizeLanguage(culture) ?? "fr";', 'page.Lang = "fr";',
+     {"fiche-ar.lang", "fiche-en.mindMapUrl"}),
+    ("direction-toujours-ltr", PAGE, 'page.Lang == "ar" || page.Lang == "fa" ? "rtl" : "ltr"', '"ltr"',
+     {"fiche-ar.dir", "direction-fa.dir"}),
+    ("version-comptee-comme-fiche", PAGE, "everything.Where(e => e.OriginalEntry == null && IsKey(KeyOf(e)))",
+     "everything.Where(e => IsKey(KeyOf(e)))", {"version-nest-pas-une-fiche.found", "version-elue.children"}),
+    ("langue-de-version-ignoree", PAGE, "return NormalizeLanguage(version.Read(EntryFields.Language)) == lang;",
+     "return true;", {"version-elue.name", "version-autre-langue.name", "version-aucune-ici.elected"}),
+    ("etat-de-version-ignore", PAGE, "if (!IsState(version, EntryFields.StateElected) || !IsHere(version)) { continue; }",
+     "if (!IsHere(version)) { continue; }", {"version-elue.name", "version-elue.elected"}),
+    ("origine-de-version-perdue", PAGE, "step = step.OriginalEntry;\n        }\n        return entry.Read(field).Trim();",
+     "break;\n        }\n        return entry.Read(field).Trim();", {"version-elue.description", "version-elue.example"}),
+    ("etape-d-autre-langue-lue", PAGE, "if (IsHere(step)) {", "if (true) {",
+     {"version-en-chaine.description", "version-en-chaine.example"}),
+    ("voisins-avec-soi-meme", PAGE, ".Where(e => e.Number != entry.Number)", "",
+     {"fiche-fr.siblings", "famille.siblings"}),
+    ("ordre-par-cle-seule", PAGE, ".OrderBy(e => e.Rank).ThenBy(e =>", ".OrderBy(e =>",
+     {"famille.family", "sans-cle.children"}),
+    ("lien-javascript-accepte", PAGE, "page.Link = IsSafeHttpLink(link) ? link : null;", "page.Link = link;",
+     {"lien-refuse.link"}),
+    ("cle-inconnue-montre-la-racine", PAGE, "if (entry == null) { return page; }",
+     'if (entry == null) { entry = entries.First(e => e.Key == RootKey); }', {"cle-inconnue.found"}),
+    ("cle-a-plusieurs-ecritures", PAGE, "&& (text == \"0\" || text[0] != '0');", ";", {"cle-zeros.found"}),
+    ("lien-sans-nom-rendu", PAGE, "if (!IsKey(key) || name.Length == 0) { return null; }",
+     "if (!IsKey(key)) { return null; }", {"fiche-fr.children"}),
+    ("ancienne-copie-prefere", PAGE, "same.OrderByDescending(e => e.Number).First()", "same.First()",
+     {"deux-fois.id", "deux-fois.name"}),
+    ("copies-toutes-gardees", PAGE, ".GroupBy(KeyOf).Select(same => same.OrderByDescending(e => e.Number).First())",
+     ".OrderByDescending(e => e.Number)", {"transition-famille.family", "transition-racine.children"}),
+]
+# Un mutant peut rendre la cle « 0100 » valide sans qu'aucune fiche ne la porte : la fiche fictive
+# qui suit la porte, pour que la regle d'ecriture unique soit eprouvee pour de vrai.
+TREE.append(node(22, "0100", 99, 1, Name="Cle mal ecrite"))
+VERSIONS.append(TREE[-1])
+
+
+def verdict(app, work, dotnet, checks=TEXT_CHECKS, mutants=True):
+    sources = load(app)
+    failures = ["ECHEC %s : %s" % item for item in run_text(sources, checks)]
+    lines = []
     if mutants:
-        for name, replacements, targets in RUN_MUTANTS:
-            broken_text = code(text)
-            for old, new in replacements:
-                if old not in broken_text:
-                    failures.append("mutant d'execution %s : motif a remplacer introuvable (%s)" % (name, old))
-                    broken_text = None
-                    break
-                broken_text = broken_text.replace(old, new, 1)
-            if broken_text is None:
-                continue
-            broken_block = extract_functions(broken_text)
-            broken_results, broken_error = measure(broken_block, work, dotnet, name, cache)
-            if broken_error:
-                failures.append("mutant d'execution %s : %s" % (name, broken_error))
-                continue
-            hit_fields = set()
-            for scenario, _scenario, expected in SCENARIOS:
-                for why in compare(broken_results[scenario], expected):
-                    field = why.split(" = ")[0].split(" ")[0]
-                    hit_fields.add("%s.%s" % (scenario, field))
-            if not (hit_fields & targets):
-                failures.append("mutant d'execution %s : survit (aucun ecart sur %s ; vu %s)"
-                                % (name, sorted(targets), sorted(hit_fields)[:6]))
-    return lines, failures, time.time() - started
-
-
-def render(model, title):
-    head = "--- %s : culture demandee %r, langue %s, direction %s, cle %r (%s)" % (
-        title, model.get("requestedCulture"), model.get("lang"), model.get("dir"),
-        model.get("key"), model.get("keyKind"))
-    out = [head]
-    if not model.get("found"):
-        out.append("    INTROUVABLE : " + (model.get("labels") or {}).get("notFound", ""))
-        return out
-    out.append("    titre       : %s" % (model.get("name") or "(aucun)"))
-    out.append("    description : %s" % (model.get("description") or "(aucune)"))
-    out.append("    exemple     : %s" % (model.get("example") or "(aucun)"))
-    out.append("    lien        : %s (%s)" % (model.get("link") or "(aucun)", model.get("linkState")))
-    parent = model.get("parent")
-    out.append("    parent      : %s" % (("%s -> %s" % (parent["name"], parent["url"]))
-                                        if parent else "(aucun)"))
-    children = model.get("children") or []
-    out.append("    enfants     : %s" % (", ".join("%s -> %s" % (item["name"], item["url"])
-                                                   for item in children) or "(aucun)"))
-    out.append("    carte       : %s (%s)" % (model.get("mindMapUrl"),
-                                              (model.get("labels") or {}).get("mindMap")))
-    return out
-
-
-def verdict(text, explorer_text, work, dotnet, checks=TEXT_CHECKS, cache=None, mutants=True):
-    lines, failures = [], []
-    for name, why in run_text_checks(text, explorer_text, checks):
-        failures.append("ECHEC %s : %s" % (name, why))
-    if mutants:
-        for why in run_text_mutants(text, explorer_text, checks):
-            failures.append("ECHEC " + why)
+        failures += ["ECHEC " + why for why in run_text_mutants(sources, checks)]
     if dotnet is None:
-        failures.append("ECHEC moteur : `dotnet` introuvable - le rendu n'est PAS prouve "
+        failures.append("ECHEC moteur : `dotnet` introuvable - la page n'est PAS prouvee "
                         "(poser P23_70_DOTNET ou installer le SDK .NET 9)")
     else:
-        exec_lines, exec_failures, seconds = run_execution(text, work, dotnet, cache, mutants)
-        lines += exec_lines
-        for why in exec_failures:
-            failures.append("ECHEC rendu : " + why)
-        lines.append("duree du rendu execute : %.1f s" % seconds)
+        why = build(work, sources, dotnet)
+        found, played = {}, 0
+        if why is None:
+            found, why = play_scenarios(work, dotnet)
+        if why:
+            failures.append("ECHEC " + why)
+        else:
+            failures += ["ECHEC page %s = %s" % item for item in sorted(found.items())]
+            found, played = play_corpus(work, dotnet)
+            failures += ["ECHEC corpus %s = %s" % item for item in sorted(found.items())[:12]]
+            if len(found) > 12:
+                failures.append("ECHEC corpus : %d ecarts en tout" % len(found))
+        lines.append("pages executees : %d scenarios, %d attendus ; corpus : %d fiches"
+                     % (len(SCENARIOS), sum(len(s[5]) for s in SCENARIOS), played))
+        for name, target, old, new, wanted in (RUN_MUTANTS if mutants and why is None else ()):
+            if sources[target].count(old) != 1:
+                failures.append("ECHEC mutant %s : motif trouve %d fois" % (name, sources[target].count(old)))
+                continue
+            broken = dict(sources)
+            broken[target] = sources[target].replace(old, new, 1)
+            why = build(work, broken, dotnet)
+            hit = {}
+            if why is None:
+                hit, why = play_scenarios(work, dotnet)
+            if why:
+                failures.append("ECHEC mutant %s : %s" % (name, why))
+            elif not set(hit) & wanted:
+                failures.append("ECHEC mutant %s : survit (attendu un ecart sur %s ; vu %s)"
+                                % (name, sorted(wanted), sorted(hit)[:6]))
     lines = failures + lines
     lines.append("%s : %d regles textuelles, %d mutants de texte, %d mutants d'execution"
-                 % ("KO" if failures else "OK", len(checks),
-                    len(TEXT_MUTANTS) if mutants else 0, len(RUN_MUTANTS) if mutants else 0))
+                 % ("KO" if failures else "OK", len(checks), len(TEXT_MUTANTS) if mutants else 0,
+                    len(RUN_MUTANTS) if mutants else 0))
     return lines, (1 if failures else 0)
 
 
-def self_test(text, explorer_text, work, dotnet):
-    """Controle inverse. Les comptes affiches sont les controles joues, jamais des constantes."""
+# --------------------------------------------------------------------------------------
+# Le controle inverse
+# --------------------------------------------------------------------------------------
+
+PINNED = {"regles textuelles": (TEXT_CHECKS, 9), "mutants de texte": (TEXT_MUTANTS, 25),
+          "mutants d'execution": (RUN_MUTANTS, 15), "scenarios": (SCENARIOS, 39)}
+
+
+def self_test(work, dotnet):
     played, failures = 0, []
-    cache = {}
-    # 1. chaque regle TEXTUELLE aveuglee laisse survivre son mutant : le verdict doit rougir.
-    for name, _ in TEXT_CHECKS:
+    sources = load(APP)
+    # 1. chaque regle aveuglee laisse survivre ses mutants, et eux seuls.
+    for name, _check in TEXT_CHECKS:
         played += 1
-        blinded = [(n, ((lambda _t, _e: None) if n == name else check)) for n, check in TEXT_CHECKS]
-        findings = run_text_checks(text, explorer_text, blinded)
-        if findings:
-            failures.append("regle %s aveuglee : le controle sain rougit deja (%s)"
-                            % (name, findings[0][1]))
-            continue
-        surviving = run_text_mutants(text, explorer_text, blinded)
+        blinded = [(n, ((lambda _s: None) if n == name else check)) for n, check in TEXT_CHECKS]
+        surviving = run_text_mutants(sources, blinded)
         expected = ["mutant %s#%d : regles violees [] (attendu [%s])" % (rule, index, rule)
-                    for index, (rule, _old, _new) in enumerate(TEXT_MUTANTS) if rule == name]
-        if surviving != expected:
-            failures.append("regle %s aveuglee : mutants survivants %s (attendu %s)"
-                            % (name, surviving, expected))
-    # 2. controle sain : le verdict complet doit etre vert.
+                    for index, (rule, _f, _o, _n) in enumerate(TEXT_MUTANTS) if rule == name]
+        if not expected or surviving != expected:
+            failures.append("regle %s aveuglee : %s (attendu %s)" % (name, surviving, expected))
+    # 2. un attendu faux rougit : la comparaison lit bien la page.
     played += 1
-    _lines, rc = verdict(text, explorer_text, work, dotnet, cache=cache)
-    if rc != 0:
-        failures.append("controle sain : code %d (attendu 0)" % rc)
-    # 3. comparaison vivante : un attendu empoisonne rougit, et la sortie suit la fixture.
-    played += 1
-    block = extract_functions(code(text))
-    results, error = measure(block, work, dotnet, "sonde", cache)
-    if error:
-        failures.append("sonde : %s" % error)
+    why = build(work, sources, dotnet) if dotnet else "dotnet introuvable"
+    if why:
+        failures.append("page saine : " + why)
     else:
-        if not compare(results["ar-rtl"], {"name": "Faux dilemme"}):
-            failures.append("comparaison empoisonnee : un nom francais passe pour le rendu arabe")
-        probe = {"culture": "fr-FR", "key": "100",
-                 "nodes": [node(1, "100", Name=[("fr-FR", "SONDE 7f3a")])]}
-        model, probe_error = run_scenario(work, dotnet, probe, "sonde-fixture")
-        if probe_error or (model or {}).get("name") != "SONDE 7f3a":
-            failures.append("sonde de fixture : la sortie ne suit pas l'entree (%r, %r)"
-                            % (model, probe_error))
-    # 4. moteur absent : le contrat ECHOUE, il ne verdit pas.
+        models, error = play(work, dotnet, SETS, [{"set": "arbre", "kind": "fallacy", "culture": "ar-SA", "key": "100"}])
+        if error or not gaps(models[0], {"name": "Faux dilemme"}):
+            failures.append("un nom francais passe pour le rendu arabe (%s)" % error)
+        # 3. la sortie suit l'entree.
+        played += 1
+        models, error = play(work, dotnet, {"sonde": [node(1, "0", Name="SONDE 7f3a")]},
+                             [{"set": "sonde", "kind": "virtue", "culture": "fr-FR", "key": None}])
+        if error or models[0]["name"] != "SONDE 7f3a":
+            failures.append("la page ne suit pas la fiche (%s)" % error)
+        # 4. le corpus rougit quand une fiche change de famille.
+        played += 1
+        entities, expected, _ = corpus("virtue")
+        moved = next(e for e in entities if e["pk"] == "59")
+        moved["rank"] = -1
+        models, error = play(work, dotnet, {"virtue": entities},
+                             [{"set": "virtue", "kind": "virtue", "culture": "fr-FR", "key": "59"}])
+        if error or not gaps(models[0], {"family": expected["59"]["family"]}):
+            failures.append("une famille deplacee garde sa couleur (%s)" % error)
+    # 5. sans moteur, le contrat echoue.
     played += 1
-    _lines, rc = verdict(text, explorer_text, work, None)
-    if rc != 1:
-        failures.append("moteur absent : code %d (attendu 1)" % rc)
-    # 5. bloc @functions absent : le contrat ECHOUE.
+    if verdict(APP, work, None, mutants=False)[1] != 1:
+        failures.append("moteur absent : le contrat ne sort pas en 1")
+    # 6. le processus lui-meme sort en 1 sur une application cassee, et en 0 sur sa copie saine.
+    for label, old, new, code in (("saine", "", "", 0), ("cassee", "        @blocks\n", "", 1)):
+        played += 1
+        copy = pathlib.Path(tempfile.mkdtemp(prefix="a0126-copie-", dir=str(work)))
+        for name in FILES:
+            (copy / name).parent.mkdir(parents=True, exist_ok=True)
+            text = sources[name].replace(old, new, 1) if name == VIEW and old else sources[name]
+            with io.open(str(copy / name), "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(text)
+        proc = subprocess.run([sys.executable, "-I", "-X", "utf8", str(pathlib.Path(__file__).resolve()),
+                               "--app", str(copy), "--no-mutants"], capture_output=True)
+        if proc.returncode != code:
+            failures.append("application %s : code %d (attendu %d)" % (label, proc.returncode, code))
+    # 7. le contrat n'a pas maigri.
     played += 1
-    _lines, rc = verdict(text.replace("@functions {", "// sans fonctions {", 1),
-                         explorer_text, work, dotnet)
-    if rc != 1:
-        failures.append("bloc @functions retire : code %d (attendu 1)" % rc)
-    # 6. le processus lui-meme sort en 1 sur une vue cassee (cassee dans son CODE : le
-    #    premier App.Data["Fallacy"] du fichier est dans un commentaire).
-    played += 1
-    stripped = code(text)
-    broken = stripped.replace('App.Data["Fallacy"]', 'App.Query["FallaciesFromCSV"].List', 1)
-    if broken == stripped:
-        failures.append("vue cassee : motif a remplacer introuvable")
-    else:
-        holder = pathlib.Path(tempfile.mkdtemp(prefix="p2370-casse-"))
-        broken_view = holder / "broken.cshtml"
-        broken_view.write_text(broken, encoding="utf-8")
-        rc = subprocess.run([sys.executable, "-I", "-X", "utf8", str(pathlib.Path(__file__).resolve()),
-                             "--view", str(broken_view), "--work", str(work), "--no-mutants"],
-                            capture_output=True).returncode
-        if rc != 1:
-            failures.append("processus sur la vue cassee : code %d (attendu 1)" % rc)
-    # 7. le self-test a bien joue tous ses controles : un controle retire avec son compteur
-    #    ne peut plus passer pour un self-test complet. Ici ont ete joues les regles textuelles
-    #    et les controles 2 a 6 (le controle sain porte le numero 2 : il vient apres les regles).
-    played += 1
-    if played - 1 != len(TEXT_CHECKS) + 5:
-        failures.append("avant ce controle, le self-test en a joue %d (attendu %d : une par regle textuelle + 5)"
-                        % (played - 1, len(TEXT_CHECKS) + 5))
-    # 8. le contrat n'a pas maigri : les comptes joues sont compares a des constantes
-    #    ecrites une fois pour toutes, distinctes des listes qu'ils comptent.
-    played += 1
-    for label, counted, pinned in (
-            ("regles textuelles", len(TEXT_CHECKS), 8),
-            ("mutants de texte", len(TEXT_MUTANTS), 9),
-            ("mutants d'execution", len(RUN_MUTANTS), 7),
-            ("scenarios", len(SCENARIOS), 28),
-            ("attendus", sum(len(scenario[2]) for scenario in SCENARIOS), 172)):
-        if counted != pinned:
-            failures.append("%s joues : %d (epingle : %d)" % (label, counted, pinned))
+    for label, (items, pinned) in PINNED.items():
+        if len(items) != pinned:
+            failures.append("%s : %d (epingle : %d)" % (label, len(items), pinned))
     for line in failures:
         print("SELF-TEST ECHEC " + line)
     print("self-test : %d controles joues, %d echecs" % (played, len(failures)))
@@ -951,48 +791,18 @@ def main():
         except AttributeError:
             pass
     argv = sys.argv[1:]
-    view = VIEW
-    if "--view" in argv:
-        view = pathlib.Path(argv[argv.index("--view") + 1])
-    if not view.is_file():
-        print("vue introuvable : %s" % view)
+    app = pathlib.Path(argv[argv.index("--app") + 1]) if "--app" in argv else APP
+    missing = [name for name in FILES if not (app / name).is_file()]
+    if missing:
+        print("fichier(s) absent(s) de %s : %s" % (app, ", ".join(missing)))
         return 1
-    if not (HARNESS / "Harness.csproj").is_file():
-        print("banc introuvable : %s" % HARNESS)
-        return 1
-    text = io.open(str(view), encoding="utf-8").read()
-    explorer_text = code(io.open(str(EXPLORER), encoding="utf-8").read()) if EXPLORER.is_file() else ""
-    dotnet = dotnet_path()
-    mutants = "--no-mutants" not in argv
-
-    if "--work" in argv:
-        work = pathlib.Path(argv[argv.index("--work") + 1])
-        prepare(work)
-        lines, rc = verdict(text, explorer_text, work, dotnet, mutants=mutants)
-        print("\n".join(lines))
-        return rc
-
-    with tempfile.TemporaryDirectory(prefix="p2370-", ignore_cleanup_errors=True) as temporary:
+    with tempfile.TemporaryDirectory(prefix="a0126-", ignore_cleanup_errors=True) as temporary:
         work = pathlib.Path(temporary)
-        prepare(work)
         if "--self-test" in argv:
-            return self_test(text, explorer_text, work, dotnet)
-        cache = {}
-        lines, rc = verdict(text, explorer_text, work, dotnet, cache=cache, mutants=mutants)
+            return self_test(work, dotnet_path())
+        lines, code = verdict(app, work, dotnet_path(), mutants="--no-mutants" not in argv)
         print("\n".join(lines))
-        block = extract_functions(code(text))
-        if block is not None and dotnet is not None:
-            results, error = measure(block, work, dotnet, "rendu", cache)
-            if error is None:
-                print("\nRENDU DU NOEUD FICTIF (modele de page, pas le balisage) :")
-                print("\n".join(render(results["fr-racine"], "fr (ltr)")))
-                print("\n".join(render(results["ar-rtl"], "ar (RTL)")))
-                if "--render-out" in argv:
-                    out = pathlib.Path(argv[argv.index("--render-out") + 1])
-                    out.write_text("\n".join(render(results["fr-racine"], "fr (ltr)")
-                                             + [""] + render(results["ar-rtl"], "ar (RTL)")) + "\n",
-                                   encoding="utf-8")
-        return rc
+        return code
 
 
 if __name__ == "__main__":

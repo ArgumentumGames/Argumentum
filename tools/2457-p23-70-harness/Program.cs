@@ -1,127 +1,135 @@
-// Driver of the fallacy detail view bank (#2457, P23-70).
+// Driver of the entry page bank (#2812, A01-26; the bank itself dates from #2457, P23-70).
 //
-// Reads ONE scenario (JSON file path in argv[0]) :
-//   { "culture": "ar-SA", "key": "400", "entities": [
-//       { "id": 4, "parent": 0, "fields": {
-//           "Name": [ { "langs": ["fr-FR"], "text": "..." }, { "langs": [], "text": "..." } ] } } ] }
-// A value carries either language keys (`langs`, e.g. "en-US") or none (`[]`).
+// Reads ONE file (path in argv[0]):
+//   { "sets": { "<name>": [ { "id": 15, "pk": "100", "rank": 7, "parent": 12, "original": 0,
+//                             "fields": { "Name": { "fr": "...", "en": "..." } } } ] },
+//     "requests": [ { "set": "<name>", "kind": "fallacy", "culture": "ar-SA", "key": "100" } ] }
+// and prints the page models, one per request, as ONE line of JSON.
 //
-// Builds the doubles from it, calls FallacyDetail.Build - the block @functions of the view,
-// copied verbatim into ViewFunctions.cs - and prints the page model as ONE line of JSON.
-// The expectations are NOT here: they are written by hand in
+// EntryPage.Build - AppCode/Encyclopedia of the 2sxc app, copied verbatim next to this file -
+// does the work. The expectations are NOT here: they are written by hand in
 // tools/test_2457-p23-70-fallacy-detail.py, which is the only one to compare.
-//
-// C# 5 only, like the view's block (see Harness.csproj): no `out var`, no interpolation.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using ToSic.Eav.Data;
+using AppCode.Encyclopedia;
+
+// The double of a 2sxc entity. Read() gives the value of the requested language, else the one of
+// the primary language (fr), else an empty string: what 2sxc 22.01 was measured to do (#2457,
+// 30/12/2026).
+public sealed class FakeEntry : IEntry
+{
+    public string Lang;
+    public int ParentId;
+    public int OriginalId;
+    public Dictionary<int, FakeEntry> Index;
+    public Dictionary<string, Dictionary<string, string>> Fields = new Dictionary<string, Dictionary<string, string>>();
+
+    public int Number { get; set; }
+    public string Key { get; set; }
+    public int Rank { get; set; }
+    public IEntry ParentEntry { get { return Find(ParentId); } }
+    public IEntry OriginalEntry { get { return Find(OriginalId); } }
+
+    private IEntry Find(int id)
+    {
+        FakeEntry found;
+        return id != 0 && Index.TryGetValue(id, out found) ? found : null;
+    }
+
+    public string Read(string field)
+    {
+        Dictionary<string, string> values;
+        string text;
+        if (!Fields.TryGetValue(field, out values)) { return ""; }
+        if (values.TryGetValue(Lang, out text) || values.TryGetValue("fr", out text)) { return text ?? ""; }
+        return "";
+    }
+}
 
 public static class Program
 {
-    private static string GetString(JsonElement element, string name)
+    private static string Text(JsonElement element, string name)
     {
         JsonElement found;
-        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out found))
-        {
-            return null;
-        }
-        return found.ValueKind == JsonValueKind.Null ? null : found.GetString();
+        return element.TryGetProperty(name, out found) && found.ValueKind == JsonValueKind.String ? found.GetString() : null;
     }
 
-    private static List<FakeEntity> ReadEntities(JsonElement root)
+    private static int Number(JsonElement element, string name)
     {
-        var entities = new List<FakeEntity>();
-        foreach (var item in root.GetProperty("entities").EnumerateArray())
+        JsonElement found;
+        return element.TryGetProperty(name, out found) && found.ValueKind == JsonValueKind.Number ? found.GetInt32() : 0;
+    }
+
+    private static List<FakeEntry> Read(JsonElement set, string lang)
+    {
+        var index = new Dictionary<int, FakeEntry>();
+        var entries = new List<FakeEntry>();
+        foreach (var item in set.EnumerateArray())
         {
-            var entity = new FakeEntity();
-            entity.EntityId = item.GetProperty("id").GetInt32();
-            JsonElement parent;
-            if (item.TryGetProperty("parent", out parent) && parent.ValueKind == JsonValueKind.Number)
+            var entry = new FakeEntry
             {
-                entity.ParentId = parent.GetInt32();
-            }
+                Lang = lang, Index = index, Number = Number(item, "id"), Key = Text(item, "pk"),
+                Rank = Number(item, "rank"), ParentId = Number(item, "parent"), OriginalId = Number(item, "original")
+            };
             foreach (var field in item.GetProperty("fields").EnumerateObject())
             {
-                var attribute = new FakeAttribute();
-                attribute.Name = field.Name;
-                foreach (var value in field.Value.EnumerateArray())
-                {
-                    var fake = new FakeValue();
-                    fake.Text = GetString(value, "text");
-                    JsonElement languages;
-                    if (value.TryGetProperty("langs", out languages))
-                    {
-                        foreach (var language in languages.EnumerateArray())
-                        {
-                            var fakeLanguage = new FakeLanguage();
-                            fakeLanguage.Key = language.GetString();
-                            fake.LanguagesList.Add(fakeLanguage);
-                        }
-                    }
-                    attribute.ValuesList.Add(fake);
-                }
-                entity.Attributes[field.Name] = attribute;
+                entry.Fields[field.Name] = field.Value.EnumerateObject().ToDictionary(v => v.Name, v => v.Value.GetString());
             }
-            entities.Add(entity);
+            index[entry.Number] = entry;
+            entries.Add(entry);
         }
-        foreach (var entity in entities) { entity.All = entities; }
-        return entities;
+        return entries;
     }
 
-    private static Dictionary<string, object> Link(FallacyLink link)
+    private static object Link(EntryLink link)
     {
-        if (link == null) { return null; }
-        var result = new Dictionary<string, object>();
-        result["key"] = link.Key;
-        result["name"] = link.Name;
-        result["url"] = link.Url;
-        return result;
+        return link == null ? null : new[] { link.Key, link.Name, link.Url };
     }
 
     public static int Main(string[] args)
     {
         if (args.Length != 1 || !File.Exists(args[0]))
         {
-            Console.Error.WriteLine("usage: Harness <scenario.json>");
+            Console.Error.WriteLine("usage: Harness <requests.json>");
             return 2;
         }
-        JsonElement root;
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        var results = new List<object>();
+        var cache = new Dictionary<string, List<FakeEntry>>();
         using (var document = JsonDocument.Parse(File.ReadAllText(args[0])))
         {
-            root = document.RootElement.Clone();
+            var sets = document.RootElement.GetProperty("sets");
+            foreach (var request in document.RootElement.GetProperty("requests").EnumerateArray())
+            {
+                var culture = Text(request, "culture");
+                var lang = (culture ?? "fr").Split('-')[0];
+                var name = Text(request, "set");
+                List<FakeEntry> entries;
+                if (!cache.TryGetValue(name + "/" + lang, out entries))
+                {
+                    entries = Read(sets.GetProperty(name), lang);
+                    cache[name + "/" + lang] = entries;
+                }
+                var page = EntryPage.Build(Text(request, "kind"), culture, Text(request, "key"), entries, key => "url:" + key);
+                results.Add(new Dictionary<string, object>
+                {
+                    { "found", page.Found }, { "lang", page.Lang }, { "dir", page.Dir }, { "key", page.Key },
+                    { "id", page.Entry == null ? 0 : page.Entry.Number },
+                    { "elected", page.Elected == null ? 0 : page.Elected.Number },
+                    { "name", page.Name }, { "description", page.Description }, { "example", page.Example },
+                    { "link", page.Link }, { "family", page.Family }, { "level", page.Level },
+                    { "printedLevel", page.PrintedLevel }, { "header", page.Header },
+                    { "path", page.Path.Select(Link) }, { "parent", Link(page.Parent) },
+                    { "siblings", page.Siblings.Select(Link) }, { "children", page.Children.Select(Link) },
+                    { "mindMapUrl", page.MindMapUrl }, { "pictures", page.PictureKeys },
+                    { "proposals", page.Proposals.Select(p => new object[] { p.Number, p.Name, p.Description, p.Example, p.Reason }) }
+                });
+            }
         }
-        var entities = ReadEntities(root);
-        var page = FallacyDetail.Build(GetString(root, "culture"), GetString(root, "key"), entities.Cast<IEntity>());
-
-        var children = new List<object>();
-        foreach (var child in page.Children) { children.Add(Link(child)); }
-        var labels = new Dictionary<string, object>();
-        labels["example"] = page.Labels.Example;
-        labels["parent"] = page.Labels.Parent;
-        labels["children"] = page.Labels.Children;
-        labels["mindMap"] = page.Labels.MindMap;
-        labels["notFound"] = page.Labels.NotFound;
-        var result = new Dictionary<string, object>();
-        result["found"] = page.Found;
-        result["id"] = page.Id;
-        result["key"] = page.Key;
-        result["keyKind"] = page.KeyKind;
-        result["requestedCulture"] = page.RequestedCulture;
-        result["lang"] = page.Lang;
-        result["dir"] = page.Dir;
-        result["name"] = page.Name;
-        result["description"] = page.Description;
-        result["example"] = page.Example;
-        result["link"] = page.Link;
-        result["linkState"] = page.LinkState;
-        result["parent"] = Link(page.Parent);
-        result["children"] = children;
-        result["mindMapUrl"] = page.MindMapUrl;
-        result["labels"] = labels;
-        Console.WriteLine(JsonSerializer.Serialize(result));
+        Console.WriteLine(JsonSerializer.Serialize(results));
         return 0;
     }
 }

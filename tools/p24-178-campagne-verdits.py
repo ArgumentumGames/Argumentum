@@ -12,7 +12,7 @@ nommant sa cible.
 
 Quatre familles de mutations :
 
-1. LES BLOCS (27 : 9 par bloc P24-178). Le script d'un bloc -- `set -euo
+1. LES BLOCS (36 : 9 par bloc P24-178). Le script d'un bloc -- `set -euo
    pipefail`, le lancement par `python -I -X utf8`, la lecture du verdict, le
    plancher, le plafond de sauts (retire ou relache), le controle du code de
    sortie, la lecture du compte de cas -- est casse dans le workflow du miroir,
@@ -25,7 +25,7 @@ Quatre familles de mutations :
    doit rougir quand meme : ses propres essais (joues sur des donnees mutatees)
    doivent voir le controle disparu. Un controle qu'on neutralise et qui
    laisse la garde verte est un controle decoratif.
-4. LES COMBINAISONS (3 : une par bloc). DEUX mutations sont jouees ensemble : le
+4. LES COMBINAISONS (4 : une par bloc). DEUX mutations sont jouees ensemble : le
    plafond d'un bloc est RELACHE (0 -> 99) ET la BORNE qui plafonne la valeur de
    ce plafond est neutralisee dans la copie de la garde. La garde doit rougir
    malgre cela : c'est l'ESSAI du bloc (un banc qui joue le plancher et saute
@@ -62,7 +62,9 @@ GARDE_REL = "tools/test_458-p24-178-verdicts.py"
 # 2026-12-29 (P24-198) : 1 controle d'inventaire + 10 essais d'inventaire +
 # 3 blocs x (1 recette + 8 lectures). Le huitieme essai est celui qui rend le
 # plafond decisif (un banc qui joue le plancher et saute plus que le plafond).
-CONTROLES_ATTENDUS = 38
+# Le quatrieme bloc (P24-211, `accord-audience`) ajoute 9 controles :
+# CONTROLES_ATTENDUS = 47.
+CONTROLES_ATTENDUS = 47
 
 RE_MARQUEUR = re.compile(r"^\s*#\s*P24-178-BLOCK\s+(\S+)\s*$")
 
