@@ -9,17 +9,22 @@ Deux règles, deux sorties, un fichier de sortie lisible :
   texte du dépôt (`<n>-<slug>.fr.md`) doit être celui que le registre sert dans la colonne
   `fr` : le titre `# …` = la cellule `Title`, le premier paragraphe = la cellule `Teaser`,
   le reste (légende comprise) = la cellule `Content`. La comparaison se fait en jetons de
-  texte visible, les deuxmarkup (markdown d'un côté, HTML de l'autre) étant réduit à ce
-  qu'un lecteur voit. Une dérive ici veut dire : l'article du dépôt a été retouché et la
-  colonne `fr` du registre ne l'a pas été — le site sert alors un texte que le dépôt ne
-  porte plus.
+  texte visible, les deux markup (markdown d'un côté, HTML de l'autre) étant réduit à ce
+  qu'un lecteur voit : le balisage disparaît, et la ponctuation de bord d'un jeton aussi.
+  Les adresses des liens sont comparées à part, champ par champ et dans l'ordre : le
+  texte d'un lien peut rester le même quand son adresse change. Une dérive ici veut dire :
+  l'article du dépôt a été retouché et la colonne `fr` du registre ne l'a pas été — le
+  site sert alors un texte que le dépôt ne porte plus. Le dépôt porte le nombre d'articles
+  attendu : un article retiré du dépôt est un écart, pas un silence.
 
   Règle 2 — l'ÉPINGLE par cellule. Les cellules traduites (les sept langues autres que
   `fr`) des ENTITÉS `News` de l'application 52 — quatorze entités, dont les neuf
   articles — ne sont nommées nulle part : le contrat du registre les couvre d'un seul
   digest (`DIGEST_OTHER` de `tools/2495-six-pages-fr-check.py`), où une dérive serait
   absorbée à la première ré-épingle. Ici, chaque cellule porte son empreinte, et l'écart
-  nomme la cellule fautive.
+  nomme la cellule fautive. Les cellules du registre et les épingles se répondent dans
+  les deux sens : une cellule du registre sans épingle est nommée (une entité `News`
+  neuve n'entrerait pas sans bruit), une épingle sans cellule est nommée aussi.
 
 Sorties :
   0  VERT  — `garde des articles et du registre : VERT (… …)`
@@ -27,7 +32,7 @@ Sorties :
   2  instrument sans verdict (saisie absente, fichier illisible)
 
 Options :
-  --self-test          auto-test sur données synthétiques (22 contrôles)
+  --self-test          auto-test sur données synthétiques (23 contrôles)
   --registry <fichier> registre à lire (défaut : `docs/dnn-localization/eav-content.csv`)
   --articles <dossier> dossier des articles (défaut : `docs/publication/articles`)
   --repertoire <dossier>  racine du dépôt (défaut : la racine de ce fichier)
@@ -58,6 +63,9 @@ LANGS = ("en", "ru", "pt", "es", "ar", "fa", "zh")
 NEWS_APP = "52"
 NEWS_TYPE = "News"
 FIELDS = ("Title", "Teaser", "Content")
+# Le nombre d'articles que le dépôt porte : un article retiré du dépôt est un écart, pas un
+# silence (mesuré sur `master` `cfc40143` le 31/12 : neuf articles, `docs/publication/articles/`).
+ARTICLES_ATTENDUS = 9
 
 # L'épingle par cellule : les cellules traduites des neuf articles, une empreinte chacune.
 # Ces cellules vivaient toutes dans le digest global `DIGEST_OTHER` du contrat du registre,
@@ -585,14 +593,37 @@ def sha16(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
+def md_links(text):
+    """Les adresses des liens d'un fragment markdown, dans l'ordre.
+
+    Les images ne sont pas des liens : leur adresse vit dans le champ `Image` du registre,
+    pas dans le texte. Un titre de lien (`[texte](adresse "titre")`) est réduit à l'adresse.
+    """
+    adresses = []
+    for adresse in re.findall(r"(?<!!)\[[^\]]*\]\(([^)]*)\)", text):
+        adresses.append(adresse.split(" ", 1)[0].strip())
+    return adresses
+
+
+def html_links(value):
+    """Les adresses des liens d'une valeur HTML, dans l'ordre."""
+    return re.findall(r"<a\b[^>]*\bhref=\"([^\"]*)\"", value, re.I)
+
+
 # ---------------------------------------------------------------- les deux règles
 
-def rule1_problems(articles_dir, cells):
-    """Le contrat : le texte du dépôt = la colonne `fr` du registre."""
+def rule1_problems(articles_dir, cells, attendus=None):
+    """Le contrat : le texte du dépôt = la colonne `fr` du registre.
+
+    `attendus` : le nombre d'articles que le dépôt doit porter. Un article retiré du
+    dépôt n'est pas un silence : c'est un écart."""
     problems = []
     files = sorted(p for p in os.listdir(articles_dir) if p.endswith(".fr.md"))
     if not files:
         return ["aucun article dans %s" % articles_dir]
+    if attendus is not None and len(files) != attendus:
+        problems.append("le dépôt porte %d article(s) ; %d attendu(s)"
+                        % (len(files), attendus))
     for name in files:
         title, image, caption, teaser, body = article_blocks(
             os.path.join(articles_dir, name))
@@ -614,6 +645,13 @@ def rule1_problems(articles_dir, cells):
                     "%s : %s — la colonne `fr` ne porte pas le texte du dépôt "
                     "(%d jetons dans le registre, %d dans le dépôt ; premier écart : %s)"
                     % (name, field, len(got), len(exp), _first_gap(exp, got)))
+            adresses_exp, adresses_got = md_links(want), html_links(have)
+            if adresses_exp != adresses_got:
+                problems.append(
+                    "%s : %s — les adresses des liens ne sont pas celles du dépôt "
+                    "(%d dans le registre, %d dans le dépôt ; premier écart : %s)"
+                    % (name, field, len(adresses_got), len(adresses_exp),
+                       _first_gap(adresses_exp, adresses_got)))
     return problems
 
 
@@ -628,7 +666,11 @@ def _first_gap(exp, got):
 
 
 def rule2_problems(cells):
-    """L'épingle par cellule : chaque cellule traduite porte son empreinte."""
+    """L'épingle par cellule : chaque cellule traduite porte son empreinte.
+
+    Les cellules du registre et les épingles se répondent dans les deux sens : une
+    cellule du registre sans épingle est un écart (une entité `News` neuve n'entrerait
+    pas sans bruit), une épingle sans cellule au registre en est un aussi."""
     problems = []
     for key, digests in sorted(PINNED.items()):
         guid, field = key.split("|")
@@ -641,6 +683,11 @@ def rule2_problems(cells):
             got = sha16(have.get(lang, ""))
             if got != want:
                 problems.append("%s|%s : empreinte %s (attendue %s)" % (key, lang, got, want))
+    epingles = set(PINNED)
+    for guid, field in sorted(cells):
+        key = "%s|%s" % (guid, field)
+        if key not in epingles:
+            problems.append("%s : cellule du registre sans épingle" % key)
     return problems
 
 
@@ -648,7 +695,8 @@ def run(registry, articles_dir):
     """Renvoie (écarts, résumé) ; un écart par ligne."""
     header, rows = read_registry(registry)
     cells = cells_of(rows)
-    problems = rule1_problems(articles_dir, cells) + rule2_problems(cells)
+    problems = (rule1_problems(articles_dir, cells, ARTICLES_ATTENDUS)
+                + rule2_problems(cells))
     summary = "articles : %d ; cellules épinglées : %d" % (
         len([p for p in os.listdir(articles_dir) if p.endswith(".fr.md")]),
         len(PINNED) * len(LANGS))
@@ -678,7 +726,7 @@ def _fixture(root, md_body, title, teaser, content_fr):
 
 
 def self_test():
-    """28 contrôles sur données synthétiques ; chaque règle doit rougir sur son mutant."""
+    """23 contrôles sur données synthétiques ; chaque règle doit rougir sur son mutant."""
     checks, failures = 0, []
 
     def ok(cond, label):
@@ -719,7 +767,8 @@ def self_test():
 
         # 3. règle 1 : un corps qui diverge
         bad = dict(cells)
-        bad[("GUID1", "Content")] = dict(cells[("GUID1", "Content")], fr="<p>Autre chose.</p>")
+        bad[("GUID1", "Content")] = dict(
+            cells[("GUID1", "Content")], fr=content_fr.replace("Un paragraphe de corps", "Un autre corps"))
         p = rule1_problems(articles, bad)
         ok(len(p) == 1 and "Content" in p[0], "règle 1 : un corps différent doit rougir")
 
@@ -738,6 +787,19 @@ def self_test():
         (notitle / "3-notitre.fr.md").write_text("Du texte sans titre.\n", encoding="utf-8", newline="\n")
         p = rule1_problems(notitle, cells)
         ok(len(p) == 1 and "titre" in p[0], "règle 1 : un article sans titre doit rougir")
+
+        # 5b. règle 1 : le dépôt ne porte plus le nombre d'articles attendu
+        p = rule1_problems(articles, cells, 2)
+        ok(len(p) == 1 and "article(s)" in p[0],
+           "règle 1 : un article retiré du dépôt doit rougir")
+
+        # 5c. règle 1 : l'adresse d'un lien change, le texte reste le même
+        bad = dict(cells)
+        bad[("GUID1", "Content")] = dict(
+            cells[("GUID1", "Content")], fr=content_fr.replace("exemple.org/x", "exemple.org/y"))
+        p = rule1_problems(articles, bad)
+        ok(len(p) == 1 and "adresses des liens" in p[0],
+           "règle 1 : une adresse de lien différente doit rougir")
 
         # 6. règle 2 : une cellule traduite qui bouge
         key = "GUID1|Content"
@@ -762,6 +824,13 @@ def self_test():
         p = rule2_problems(gone)
         ok(any("n'est pas au registre" in x for x in p),
            "règle 2 : une cellule absente du registre doit rougir")
+
+        # 7b. règle 2 : une cellule du registre sans épingle (une entité `News` neuve)
+        neuve = dict(cells)
+        neuve[("GUID2", "Title")] = {lang: "Un titre" for lang in ("fr",) + LANGS}
+        p = rule2_problems(neuve)
+        ok(len(p) == 1 and "sans épingle" in p[0] and "GUID2" in p[0],
+           "règle 2 : une cellule du registre sans épingle doit rougir")
         globals()["PINNED"] = saved
 
         # 8. l'instrument sans verdict : un registre sans la colonne `fr`
@@ -775,7 +844,6 @@ def self_test():
             ok(False, "instrument : un registre sans la colonne `fr` doit être refusé")
         except ValueError:
             ok(True, "instrument : un registre sans la colonne `fr` doit être refusé")
-        checks += 1
 
         # 9. l'instrument sans verdict : un registre illisible
         try:
@@ -783,7 +851,6 @@ def self_test():
             ok(False, "instrument : un registre absent doit être refusé")
         except OSError:
             ok(True, "instrument : un registre absent doit être refusé")
-        checks += 1
 
         # 10. la normalisation : deux markups, un texte
         ok(tokens(md_text("# Titre\n\n*Capitale* et **gras**")) ==

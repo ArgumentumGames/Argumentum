@@ -1390,7 +1390,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "Garde des articles et du registre (#2471, P24-192)"
         # Banc std-lib, hors ligne, sans reseau : le contrat entre les neuf articles du depot et la colonne `fr` du registre, et l'epingle par cellule des 294 cellules traduites des 14 entites `News` de l'application 52.
-        # Le job joue l'auto-test (22 controles sur donnees synthetiques) PUIS la garde sur le depot : un vert de l'un ne prouve pas l'autre, les deux doivent etre joues.
+        # Le job joue l'auto-test (23 controles sur donnees synthetiques) PUIS la garde sur le depot : un vert de l'un ne prouve pas l'autre, les deux doivent etre joues.
         run: "python -I -X utf8 tools/test_2471-p24-192-articles-registre.py --self-test && python -I -X utf8 tools/test_2471-p24-192-articles-registre.py"
 
 # --- slots 84-87 ---

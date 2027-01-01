@@ -8,7 +8,7 @@ Tous les chiffres sont **mesurés** le 31/12 sur ce siège, sauf mention RAPPORT
 ## En bref
 
 - **Ce que le grain change** : (1) une **garde** à deux règles qui lie les neuf articles du dépôt à la colonne `fr` du registre et qui épingle **une par une** les 294 cellules traduites des 14 entités `News` de l'application 52 ; (2) **quatre contrôles inverses** ajoutés à l'auto-test de la règle d'URL, qui épinglent les **trois bornes** que la fiche de #2768 signalait comme ni prouvées ni corrigées ; (3) **une cellule chinoise** du registre, dont le titre d'article passe des guillemets `“ ”` aux chevrons `《 》` (demande d'ai-01 du 29/12) ; (4) le **ré-épinglage** du digest des colonnes hors `fr`, que (3) déplace.
-- **Ce qui est vert** : la garde (auto-test 22 contrôles, puis VERT sur le dépôt : 9 articles, 294 cellules épinglées) ; l'auto-test de la règle d'URL (25 → **29** contrôles, exit 0) ; les six suites CI jouées ; le contrat du registre (685 enregistrements, VERT).
+- **Ce qui est vert** : la garde (auto-test 23 contrôles, puis VERT sur le dépôt : 9 articles, 294 cellules épinglées) ; l'auto-test de la règle d'URL (25 → **29** contrôles, exit 0) ; les six suites CI jouées ; le contrat du registre (685 enregistrements, VERT).
 - **Ce qui est nouveau, en preuve** : les trois bornes sont **épinglées**, chacune par un contrôle nommé ; quatre mutants qui élargissent la règle sont **rouges** sur l'outil du grain et **verts** sur la base `cfc40143` — le VERT de la base est la preuve que le contrôle manquait.
 - **Ce que le grain ne fait pas** : il ne corrige pas les bornes (il les prouve), il ne traduit rien, il n'appelle aucune clé, il ne touche pas au site, et les **deux témoins de po-2023 sur #2766** ne sont pas de son ressort : ils portent sur la garde du grain **P24-188** (fusionné le 28/12), et ai-01 les a renvoyés « à reprendre dans un autre grain ».
 
@@ -41,16 +41,19 @@ Trois sorties : `0` VERT, `1` ROUGE (un écart par ligne), `2` **instrument sans
 | Règle | Ce qu'elle vérifie | Sortie rouge, mesurée |
 |---|---|---|
 | 1 — le contrat | pour chaque article du dépôt, la cellule `fr` de l'entité correspondante porte le même texte | `9-version-2.fr.md : Content — la colonne \`fr\` ne porte pas le texte du dépôt (533 jetons dans le registre, 535 dans le dépôt ; premier écart : « et » contre « 2.0 » (jeton 421))` |
+| 1 — les adresses | les adresses des liens, champ par champ et dans l'ordre : le texte d'un lien peut rester le même quand son adresse change | `6-ict-strate-discours.fr.md : Content — les adresses des liens ne sont pas celles du dépôt (11 dans le registre, 11 dans le dépôt ; premier écart : « https://…/CoursIA-v2 » contre « https://…/CoursIA » (jeton 0))` |
+| 1 — le nombre d'articles | le dépôt porte les neuf articles attendus : un article retiré du dépôt est un écart, pas un silence | `le dépôt porte 8 article(s) ; 9 attendu(s)` |
 | 2 — l'épingle | chaque cellule traduite porte l'empreinte attendue | `8EC968E1-8B0C-47CC-9B9C-FC2892CA6BEF\|Content\|zh : empreinte d14a791ee2f3aeae (attendue 7f6efc3fb72b6470)` |
+| 2 — la couverture | les cellules du registre et les épingles se répondent dans les deux sens : une entité `News` neuve n'entre pas sans bruit | `11111111-2222-3333-4444-555555555555\|Title : cellule du registre sans épingle` |
 
-Les deux messages ci-dessus sont **la sortie mesurée d'un contrôle négatif** : deux fautes injectées dans une **copie hors dépôt** du registre et du dépôt (le dépôt lui-même n'a jamais été touché), une dérive de `fr` et une dérive de cellule traduite. Le banc rouge de la garde **nomme** les deux fautes ; c'est le contrôle qui manque si la garde est désarmée, pas un « le banc est rouge ».
+Les messages ci-dessus sont **la sortie mesurée d'un contrôle négatif** : des fautes injectées dans une **copie hors dépôt** du registre et du dépôt (le dépôt lui-même n'a jamais été touché). Le banc rouge de la garde **nomme** les fautes ; c'est le contrôle qui manque si la garde est désarmée, pas un « le banc est rouge ».
 
-L'auto-test joue **22 contrôles** sur données synthétiques : vert au départ ; rouge sur un `Teaser` divergent, sur un `Content` divergent, sur un article sans entité, sur un article sans titre, sur une cellule traduite déplacée, sur une épingle périmée, sur une cellule absente ; **instrument sans verdict** sur un registre sans la colonne `fr` et sur un registre illisible ; et cinq équivalences de normalisation (fence, citation, séparateur de tableau, `*`, lien) plus trois contrôles de forme des épingles.
+L'auto-test joue **23 contrôles** sur données synthétiques : vert au départ ; rouge sur un `Teaser` divergent, sur un `Content` divergent, sur un article sans entité, sur un article sans titre, sur un article **retiré du dépôt**, sur une **adresse de lien** changée, sur une cellule traduite déplacée, sur une épingle périmée, sur une cellule absente, sur une **cellule sans épingle** ; **instrument sans verdict** sur un registre sans la colonne `fr` et sur un registre illisible ; et quatre équivalences de normalisation (fence, citation, séparateur de tableau, insécable) plus trois contrôles de forme des épingles.
 
 **Commandes** :
 
 ```bash
-python -I -X utf8 tools/test_2471-p24-192-articles-registre.py --self-test   # auto-test : VERT (22 contrôles)
+python -I -X utf8 tools/test_2471-p24-192-articles-registre.py --self-test   # auto-test : VERT (23 contrôles)
 python -I -X utf8 tools/test_2471-p24-192-articles-registre.py                # garde : VERT (articles : 9 ; cellules épinglées : 294)
 ```
 
@@ -106,7 +109,26 @@ Demande d'ai-01 du 29/12 : le corps **chinois** de l'article 6 (`8EC968E1-8B0C-4
 
 Conséquence sur le contrat du registre : `DIGEST_OTHER` (les sept colonnes autres que `fr`) passe de `bc4286a2…` à `f6b32252…` ; **`DIGEST_FR_KEPT` est inchangé** (`168f4226…`) — aucune valeur `fr` n'a bougé. Le ré-épinglage est fait, avec le motif écrit à côté de la constante.
 
-## 5. Ce qui a été fait, et ce qui ne l'a pas été
+## 5. La contre-revue du 01/01/2027, et ce qu'elle change
+
+La contre-revue d'ai-01 (c. 8269302252) a joué quatre fautes dans des copies : la garde les tenait **toutes** vertes. Trois sont maintenant rouges ; la quatrième est **assumée et dite**.
+
+| Faute posée dans une copie | Garde d'avant | Garde d'après |
+|---|---|---|
+| l'article 6 est retiré du dépôt | VERT (articles : 8) | **ROUGE** — `le dépôt porte 8 article(s) ; 9 attendu(s)` |
+| une entité `News` neuve, avec ses sept traductions, sans épingle | VERT | **ROUGE** — trois cellules « sans épingle » |
+| l'adresse d'un lien de l'article 6 est changée dans le dépôt | VERT | **ROUGE** — « les adresses des liens ne sont pas celles du dépôt », avec le premier écart |
+| un point devient un point d'interrogation | VERT | VERT — **assumé** : la ponctuation de bord d'un jeton est retirée |
+
+**Mesuré** : la même commande (`python -I -X utf8 tools/test_2471-p24-192-articles-registre.py --registry … --articles …`), les mêmes copies, deux outils : l'outil d'avant (tête `1a58e900`) rend VERT sur les quatre ; l'outil de cette passe rend ROUGE sur les trois premières. Les quatre fautes sont posées dans des **copies hors dépôt** ; le dépôt n'a pas été touché.
+
+**Le compte de l'auto-test.** Il annonçait 22 contrôles et en jouait **20** : deux cas comptaient deux fois (`checks += 1` après un `ok(…)` qui compte déjà). Les deux comptes parasites sont retirés, trois contrôles neufs sont ajoutés (article retiré du dépôt, adresse de lien changée, cellule du registre sans épingle) : l'auto-test joue et annonce **23**.
+
+**La ponctuation.** `tokens()` retire la ponctuation de bord d'un jeton : un point qui devient un point d'interrogation n'est pas vu. C'est un choix assumé — le balisage disparaît aussi, et le dépôt est en markdown contre un registre en HTML — mais il est désormais dit dans le docstring de l'outil et dans celui de la règle 1.
+
+**Ce que la comparaison des adresses ne couvre pas.** L'adresse d'une **image** vit dans le champ `Image` du registre, pas dans le texte `fr` : elle n'est pas comparée ici. Les adresses des **liens** le sont, champ par champ (`Teaser` d'un côté, `Content` de l'autre). **Mesuré** : les neuf articles portent **75** adresses de liens, et les deux côtés sont identiques, dans le même ordre, pour les neuf.
+
+## 6. Ce qui a été fait, et ce qui ne l'a pas été
 
 **Fait** : la garde et son auto-test ; les quatre contrôles inverses des trois bornes et la campagne de mutants sur deux bases ; la correction de la cellule chinoise ; le ré-épinglage du digest ; le job CI ; cette fiche.
 
@@ -119,7 +141,7 @@ Conséquence sur le contrat du registre : `DIGEST_OTHER` (les sept colonnes autr
 - la **contre-lecture** n'est pas rejouée sur le contenu des traductions : le grain vérifie des empreintes et des contrats, pas la qualité des textes.
 - les **deux témoins de po-2023 sur #2766** (un jeu `Game Rule` retiré, un nom de jeu rallongé) portent sur la garde du grain **P24-188**, pas sur celle-ci : la garde de ce grain ne vérifie ni la présence des noms de jeux ni leur exactitude littérale (elle porte le contrat articles ↔ `fr` et l'épingle des 294 cellules). ai-01 les a renvoyés « à reprendre dans un autre grain » ; ils sont **relus ici** et laissés à ce grain-là. Aucun titre de jeu actuel n'est faux.
 
-## 6. Reproduire
+## 7. Reproduire
 
 ```bash
 # la garde : auto-test puis garde sur le dépôt
