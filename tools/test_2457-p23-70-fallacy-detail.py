@@ -221,6 +221,12 @@ def check_markup(s):
         return "un des deux conteneurs ne porte pas la langue et la direction de la page"
     if "@if (detail.Proposals.Count > 0 && mayPropose) {" not in view:
         return "les versions proposees ne sont plus reservees a ceux qui peuvent en ecrire"
+    # Un texte vide n'est ecrit que pour qui peut le remplir ; un texte present n'est cache a personne.
+    for name, css_class in (("Description", "description"), ("Example", "example")):
+        needle = ('@if (detail.%s.Length > 0 || mayPropose) { <p class="argu-card-%s" data-field="%s" '
+                  'hidden="@(detail.%s.Length == 0)">@detail.%s</p> }' % (name, css_class, name, name, name))
+        if flat(view).count(needle) != 1:
+            return "la carte n'ecrit plus le texte ainsi : " + needle
     return None
 
 
@@ -343,6 +349,11 @@ TEXT_MUTANTS = [
     ("balisage", VIEW, "@detail.Description</p>", "@Html.Raw(detail.Description)</p>"),
     ("balisage", VIEW, "@if (detail.Link != null) {", "@if (true) {"),
     ("balisage", VIEW, "detail.Proposals.Count > 0 && mayPropose", "detail.Proposals.Count > 0"),
+    # Releve par web2 sur #2868 : la description cachee a tous, ou un paragraphe vide servi a tous.
+    ("balisage", VIEW, 'hidden="@(detail.Description.Length == 0)"', 'hidden="true"'),
+    ("balisage", VIEW, 'hidden="@(detail.Example.Length == 0)"', 'hidden="true"'),
+    ("balisage", VIEW, "detail.Description.Length > 0 || mayPropose", "detail.Description.Length > 0 || true"),
+    ("balisage", VIEW, "detail.Example.Length > 0 || mayPropose", "detail.Example.Length > 0 || true"),
     ("balisage", VIEW, '<li><a href="@step.Url">', '<li><a href="@step.Name">'),
     ("balisage", VIEW, "detail.PictureKeys.FirstOrDefault(key =>", "detail.PictureKeys.LastOrDefault(key =>"),
     ("balisage", VIEW, "pictureKey != detail.Key;", "false;"),
@@ -856,7 +867,7 @@ def verdict(app, work, dotnet, checks=TEXT_CHECKS, mutants=True):
 # Le controle inverse
 # --------------------------------------------------------------------------------------
 
-PINNED = {"regles textuelles": (TEXT_CHECKS, 10), "mutants de texte": (TEXT_MUTANTS, 34),
+PINNED = {"regles textuelles": (TEXT_CHECKS, 10), "mutants de texte": (TEXT_MUTANTS, 38),
           "mutants d'execution": (RUN_MUTANTS, 26), "scenarios": (SCENARIOS, 41), "envois": (SENDS, 28),
           "comptes": (ACCOUNTS, 4)}
 

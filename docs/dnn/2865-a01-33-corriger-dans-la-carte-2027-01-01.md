@@ -19,7 +19,12 @@ La fiche, elle, ne change pas. Ce qui s'enregistre est une entité **neuve** : u
 
 ## Qui peut écrire
 
-Les éditeurs du site, et les comptes du rôle DNN **« Contributeurs »** : c'est la décision de l'owner du 31/12 (au départ, les seuls comptes que nous créons nous-mêmes). Le rôle **n'existe pas encore sur le site** ; le créer fait partie de #2582. D'ici là, seuls les éditeurs voient le bouton.
+Deux sortes de comptes, pour deux raisons différentes :
+
+- **les éditeurs du site**, c'est-à-dire tout compte à qui DNN donne déjà le droit de modifier le contenu (`MyUser.IsContentAdmin`). Ils peuvent déjà changer la fiche elle-même : leur ouvrir la correction ne leur donne rien de plus. Ce n'est pas une liste de comptes, c'est une permission ;
+- **les comptes du rôle DNN « Contributeurs »** : c'est la décision de l'owner du 31/12, au départ les seuls comptes que nous créons nous-mêmes.
+
+Le rôle **n'existe pas encore sur le site** ; le créer fait partie de #2582. D'ici là, seuls les éditeurs voient le bouton. Son nom est comparé lettre à lettre : écrit `contributeurs`, ou avec une espace de trop, il ne donnerait aucun droit et la page n'en dirait rien.
 
 Les versions proposées sont montrées aux mêmes comptes. Elles deviendront publiques avec les votes (#2582) : avant eux, le visiteur verrait deux textes sans pouvoir rien en faire.
 
