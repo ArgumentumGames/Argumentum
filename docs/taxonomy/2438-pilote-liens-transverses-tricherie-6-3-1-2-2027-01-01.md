@@ -274,7 +274,7 @@ et cinq liens hors hiérarchie où la source est une façon de faire la cible (0
 | **total** | **568** | **314** | **55,3 %** |
 
 **Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que
-le §6.3 des sept pilotes qui portent **cette** table : les cinq pilotes fusionnés (erreur de
+le §6.3 des huit dossiers qui portent **cette** table : les cinq pilotes fusionnés (erreur de
 raisonnement 19/12, erreur mathématique 26/12, insuffisance 26/12, obstruction 26/12, influence
 29/12) et les trois tranches de la famille déjà lues (6.1, 6.2, `6.3.1.1`). Le §6.3 du **premier**
 pilote (abus de langage, 05/12) est un autre tableau — celui des verbes symétriques — et n’est pas
