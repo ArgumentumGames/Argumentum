@@ -78,6 +78,56 @@ def quasi_doublons(tranche):
     return "\n".join(out)
 
 
+def sous_prefixe(path, prefix):
+    """Le `path` est-il dans le sous-arbre du prefixe ? (comparaison par composants)."""
+    want = prefix.split(".")
+    return path.split(".")[:len(want)] == want
+
+
+def copie_tri(path):
+    """Tri d'un `path` par composants numeriques."""
+    try:
+        return [int(x) for x in path.split(".")]
+    except ValueError:
+        return [path]
+
+
+def copies(lay, prefix):
+    """Les noeuds du perimetre dont la definition est identique a celle d'un noeud hors perimetre.
+
+    Le perimetre est le sous-arbre du prefixe : tous ses noeuds, sources de liens ou non.
+    L'egalite des definitions est celle de la regle de lecture (§6.5) : NFC, casse pliee,
+    apostrophes unifiees, blancs reduits. La colonne `lien` dit si la couche unit les deux noeuds,
+    et par quel verbe ; `aucun` veut dire que la couche ne porte aucun lien entre eux.
+    """
+    groupes = {}
+    for path, node in lay.nodes.items():
+        groupes.setdefault(LIENS.norm(node["desc"]), []).append(path)
+    liens = {}
+    for verb, src, tgt in lay.links:
+        liens.setdefault(frozenset((src, tgt)), set()).add(verb)
+    out = ["| noeud du perimetre | titre | jumeau | titre | meme titre | lien |",
+           "|---|---|---|---|---|---|"]
+    noeuds = paires = 0
+    for path in sorted(lay.nodes, key=copie_tri):
+        if not sous_prefixe(path, prefix):
+            continue
+        jumeaux = [p for p in groupes[LIENS.norm(lay.nodes[path]["desc"])] if p != path]
+        if not jumeaux:
+            continue
+        noeuds += 1
+        for autre in sorted(jumeaux, key=copie_tri):
+            paires += 1
+            verbes = liens.get(frozenset((path, autre)), set())
+            out.append("| `%s` | %s | `%s` | %s | %s | %s |" % (
+                path, lay.nodes[path]["title"], autre, lay.nodes[autre]["title"],
+                "oui" if LIENS.norm(lay.nodes[path]["title"]) == LIENS.norm(lay.nodes[autre]["title"]) else "non",
+                ", ".join(sorted(verbes)) if verbes else "aucun"))
+    out.append("")
+    out.append("Noeuds copies du perimetre : %d ; paires : %d." % (noeuds, paires))
+    return "\n".join(out)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--base", default="", help="révision git à lire (défaut : l'arbre de travail)")
@@ -88,6 +138,9 @@ def main(argv=None):
                     help="mesure, pour chaque paire de la tranche, le ratio de similitude des "
                          "définitions normalisées et le Jaccard de trigrammes (critère du pilote "
                          "Influence §6.4 C)")
+    ap.add_argument("--copies", action="store_true",
+                    help="liste les noeuds du perimetre dont la definition est identique a "
+                         "celle d'un noeud hors perimetre, et dit si la couche unit les deux")
     ap.add_argument("--format", default="markdown", choices=["markdown", "json"])
     ap.add_argument("--check-doc", default="",
                     help="confronte le tableau des verdicts d'un dossier à la tranche, et les "
@@ -122,6 +175,9 @@ def main(argv=None):
         return 0
     if args.quasi_doublons:
         print(quasi_doublons(tranche))
+        return 0
+    if args.copies:
+        print(copies(lay, args.prefix))
         return 0
     if args.format == "json":
         print(json.dumps({"meta": meta, "prefixe": args.prefix, "liens": tranche},
