@@ -89,3 +89,23 @@ Effacer `Cards!AM1:AM168` : ces 168 cellules étaient vides avant la pose, l'ong
   fevrier 2022`, `temp`) n'ont pas été lus au-delà de leur nom et de leurs dimensions.
 - L'accès au classeur a utilisé le jeton du connecteur Google du poste de travail (hors dépôt) :
   aucun identifiant ni jeton n'est consigné ici.
+
+## Annexe du 01/01/2027 — le CSV a changé sous l'onglet
+
+Sur décision du mainteneur (`Q-MUFFIN`, 29/12), la carte « Le muffin au cannabis » a changé de
+chemin (`7.2.1` → `7.1.8`) et de coordonnées (`7,0201` → `7,0108`) dans le CSV
+([fiche du grain](2581-q-muffin-deplacement-carte-2027-01-01.md), branche `fix/2581-p24-209-carte-muffin`) ; son guid n'a pas
+bougé.
+
+- **L'onglet `Cards` n'a été ni lu ni écrit** par ce grain. **SUPPOSÉ** : sa ligne porte encore
+  `7.2.1` en colonne `A`. L'empreinte « lue sur la feuille » du tableau ci-dessus
+  (`cdccc7ec…`) **n'est donc plus garantie égale à celle du CSV**, qui vaut désormais
+  `26ac5bac8d5130193b17094fcf314988bb19f2540ae77a009cacfa6067bc3ac2`.
+- La ligne y est retrouvée **par son `path`** : tant que l'onglet n'est pas aligné, la table de
+  l'onglet et celle du CSV diffèrent d'un couple — un lecteur qui les confronte verrait un `path`
+  disparu et un `path` apparu portant le **même** guid.
+- Rien ne rebascule tout seul dans le CSV : les entrées de `GSheetSync` sont `Enabled = false` et
+  `DryRun = true`, et le téléchargement s'arrête sur la structure des colonnes (ci-dessus).
+- Aligner l'onglet serait une **pose de deux cellules** (`A` et `coordonnées` de la ligne du
+  muffin), par la procédure de ce rapport (mesure avant, pose, relecture). **Non faite** :
+  écriture sur un service extérieur, elle attend un mandat de coordination.
