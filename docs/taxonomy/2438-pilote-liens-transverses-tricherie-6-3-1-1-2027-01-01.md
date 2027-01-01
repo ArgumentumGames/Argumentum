@@ -92,8 +92,9 @@ python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
 ```
 
 Le relevé des **copies de définition** — les nœuds du périmètre dont la définition est identique à
-celle d’un nœud hors périmètre, et le verbe qui unit les deux, s’il y en a un — est le même
-instrument, en mode `--copies` :
+celle d’un autre nœud, jumeau du périmètre ou hors périmètre (ici, les quatre jumeaux relevés sont
+hors périmètre — mesuré), et le verbe qui unit les deux, s’il y en a un — est le même instrument,
+en mode `--copies` :
 
 ```
 python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
@@ -233,6 +234,9 @@ interdit est tenu par la même règle : `est apparenté à` ne vaut pas entre de
 (15 retirer) ; `IsRelatedTo` 6 (6 retirer) ; `Opposes` 1 (1 retirer). Par place : entre
 **frères**, 29 liens — 29 retirés ; **hors hiérarchie**, 11 liens — 11 retirés.
 
+**Mesuré** : aucune des 26 sources distinctes porteuses d’un lien n’est une carte ; trois cibles en
+sont (`Preuve anecdotique`, `Appel à la pitié`, `Cadrage`).
+
 **Aucun lien de la tranche n’est gardé** : c’est la plus basse part de tous les pilotes — les
 huit qui l’ont précédée gardaient de 13 % (Obstruction) à 60 % (Abus de langage) des liens de
 leur tranche. La tranche ne porte que des flèches d’**effet à effet**, que la grille ne sait
@@ -242,7 +246,9 @@ pas écrire (§6.4 B).
 
 - **Cinq liaisons unissent deux positions d’un même sophisme** (17, 21, 26, 34, 39) : deux copies
   mot pour mot (26, 39) et trois quasi-doublons — deux au critère (21, 34), un par lecture (17).
-  **Grain nommé : confluence** (§6.4 A).
+  **Grain nommé : confluence** (§6.4 A). Ces cinq liaisons sont les seules de la tranche ; la liste
+  de fusion du grain de taxonomie en compte **sept** (§6.4 A) : les deux autres paires sont des
+  copies exactes que la couche ne joint que par un `précède`.
 - **Trois flèches sont à l’envers** (03, 19, 28) : la cible emploie la source, le lien écrit l’inverse.
 - **Un lien est une opposition qui n’en est pas une** (14) : les deux positions se tiennent ensemble.
 - **Quatre liens unissent deux frères par une relation d’instance** (04, 08, 10 et 12) : la relation
@@ -283,10 +289,14 @@ préfiltre de 0,55 du critère du pilote Influence §6.4 C n’est pas atteint),
 `Effet du lampadaire` (6.3.1.1.2.1.7 / 1.3.1.1.3, ratio 1,000, Jaccard 1,000),
 `Insensibilité à la taille de l’échantillon` (6.3.1.1.2.3.1 / 3.1.1.1.1.2, ratio 0,837, Jaccard
 0,648), `Preuve anecdotique` (6.3.1.1.2.3.4 / 1.1.2.1, ratio 1,000, Jaccard 1,000). Deux copies
-exactes de plus sont dans le périmètre, sans qu’aucun lien transversal ne les unit :
-`Corrélation illusoire` (6.3.1.1.2.3.2 / 3.2.1.5, ratio 1,000) et `Sophisme du psychologue`
-(6.3.1.1.1.2.2.5.1 / 1.1.2.3, ratio 1,000) ; leur seul lien est le `précède` que les pilotes
-des familles sources ont déjà retiré (erreur mathématique, n° 31 ; Insuffisance, n° 21).
+exactes de plus sont dans le périmètre : `Corrélation illusoire` (6.3.1.1.2.3.2 / 3.2.1.5,
+ratio 1,000) et `Sophisme du psychologue` (6.3.1.1.1.2.2.5.1 / 1.1.2.3, ratio 1,000) ; chacune
+n’est jointe à son jumeau que par un `précède` — verdict `retirer` par les pilotes des familles
+sources (erreur mathématique, n° 31 ; Insuffisance, n° 21) — **mais ces verdicts ne sont pas
+encore joués sur le CSV : le lien est toujours présent dans la couche de `d9647bfc`** (`3.2.1.5`
+porte `crossLink_PredatesOn = 6.3.1.1.2.3.2` ; `1.1.2.3` porte `crossLink_PredatesOn =
+6.3.1.1.1.2.2.5.1` ; mesuré). La paire `Corrélation illusoire` n’est pas isolée : son nœud de la
+tranche porte en outre trois liens sortants (n° 35 `Allows`, 36 et 37 `Leverages`, tous retirés).
 **Relevé, non tranché** : la fusion de deux positions est une décision de taxonomie.
 
 *Mesure.* Le mode `--copies` de l’instrument (§2) liste les **quatre paires de copies
@@ -303,8 +313,10 @@ Le tableau ci-dessus ajoute à ces quatre paires les trois quasi-doublons du cri
 34) : le mode `--copies` exige l’égalité stricte des définitions, là où le mode
 `--quasi-doublons` mesure le ratio et le Jaccard. La colonne « lien » est ce qui distingue les
 deux copies déjà couvertes par un lien transversal (`Effet du lampadaire`,
-`Preuve anecdotique`) des deux copies que la couche ne joint que par le `précède` déjà retiré
-(`Corrélation illusoire`, `Sophisme du psychologue`).
+`Preuve anecdotique`) des deux copies que la couche ne joint que par le `précède` — jugé
+`retirer` par les pilotes des familles sources, mais toujours présent dans la couche
+(`Corrélation illusoire`, `Sophisme du psychologue`). La liste de fusion du grain de taxonomie
+compte donc **sept paires**, pas cinq : les cinq liaisons du §6.2, et ces deux copies exactes.
 
 **B. La structure du corpus et la grille ne se recouvrent pas.** Sur les 40 liens de la
 tranche, **douze** portent une intention que les huit verbes ne savent pas écrire — cinq
@@ -365,13 +377,21 @@ couche passe de **568 à 528** liens : `PredatesOn` 31 → 31, `Denounces` 9 →
 
 Dans la famille « Tricherie » — **210 liens sortants**, mesurés sur la même base : `6.1` 45,
 `6.2` 34, `6.3` 131, dont `6.3.1` 81 et `6.3.1.1` 40 — les 40 liens de la tranche en font
-partie. La famille passe donc à **170 liens sortants** si elle seule est lue. Les trois autres
-tranches de `6.3` (`6.3.1.2`, 41 liens ; `6.3.2`, 26 ; `6.3.3`, 24) ne sont pas lues ici :
-une projection sur la famille entière reste **supposée**, non mesurée.
+partie. La famille passe donc à **170 liens sortants si elle seule est lue** (dérivé : 210 − 40).
 
-*Mesure.* `python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc --family
-Tricherie --format json`, puis comptage des `src` par préfixe. La sous-branche `6.3.1.1` en
-tient 40 sur les 81 de `6.3.1`.
+**La projection de la famille entière est mesurée, elle aussi** — au 01/01/2027, après les
+contre-revues de web2, en rejouant sur la couche de `d9647bfc` les six tables du §5 des six
+dossiers de tranche (les PR #2856 à #2861) : **46 garder, 147 retirer, 16 changer de verbe,
+1 inverser le sens**. La famille passe de **210 à 62 liens sortants**, et la couche de **568 à
+421** : `Leverages` 314 → 209, `Allows` 60 → 29, `IsRelatedTo` 87 → 79, `Opposes` 25 → 23,
+`Inverts` 41 → 42, `PredatesOn` 31 → 29, `Denounces` 9 → 9, `Mirrors` 1 → 1. Les 40 liens de
+cette tranche en font partie : sans elle, la famille passerait à 170.
+
+*Mesure.* L’instrument de plan (#2862, `tools/2438-p24-215-plan-liens.py`) rejoue ces six tables
+sur la couche et produit ces chiffres ; la tranche seule se lit par
+`python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc --family Tricherie
+--format json`, puis comptage des `src` par préfixe. La sous-branche `6.3.1.1` en tient 40 sur
+les 81 de `6.3.1`.
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales
 et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCountTests`,
