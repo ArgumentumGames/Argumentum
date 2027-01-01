@@ -271,8 +271,13 @@ pas écrire (§6.4 B).
 | `IsRelatedTo` | 87 | 0 | 0 % |
 | **total** | **568** | **314** | **55,3 %** |
 
-**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que le
-§6.3 des huit pilotes précédents : la couche est identique depuis `0a24a16b`. Par famille d’origine
+**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que
+le §6.3 des sept dossiers qui portent **cette** table : les cinq pilotes fusionnés après le premier
+(erreur de raisonnement 19/12, erreur mathématique 26/12, insuffisance 26/12, obstruction 26/12,
+influence 29/12) et les deux tranches de la famille déjà lues (6.1, 6.2). Le §6.3 du **premier**
+pilote (abus de langage, 05/12) est un autre tableau — celui des verbes symétriques — et n’est pas
+comparé ici. La couche est identique depuis `0a24a16b`.
+Par famille d’origine
 (liens entre frères / liens sortants) : 1 : 28/64 ; 2 : 78/134 ; 3 : 29/55 ; 4 : 16/29 ; 5 : 17/30 ;
 **6 : 126/210** ; 7 : 20/46.
 
