@@ -162,14 +162,15 @@ def check_doc(rows, links):
 
 
 def verdict_key(verdict):
-    """La cle de compte d'un verdict : garder, retirer, changer le verbe.
+    """La cle de compte d'un verdict : garder, retirer, changer le verbe, inverser le sens.
 
     Le vocabulaire des dossiers est `garder`, `retirer` et `changer le verbe` ; la forme
     `changer → <verbe>` (suivie d'un nouveau verbe) est admise depuis le sixième pilote
-    et se compte comme `changer le verbe`.
+    et se compte comme `changer le verbe`. `inverser le sens` est le septième verdict de
+    l'arbitrage du 06/12 : la flèche s'écrit dans l'autre sens, et le lien n'est pas retiré.
     """
     verdict = (verdict or "").strip().strip("*").strip()
-    if verdict in ("garder", "retirer", "changer le verbe"):
+    if verdict in ("garder", "retirer", "changer le verbe", "inverser le sens"):
         return verdict
     if re.match(r"^changer\s*(→|->)\s*\S", verdict):
         return "changer le verbe"
