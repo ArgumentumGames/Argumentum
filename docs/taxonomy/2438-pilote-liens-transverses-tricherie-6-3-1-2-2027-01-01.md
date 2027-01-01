@@ -93,8 +93,9 @@ python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
 ```
 
 Le relevé des **copies de définition** — les nœuds du périmètre dont la définition est identique à
-celle d’un nœud hors périmètre, et le verbe qui unit les deux, s’il y en a un — est le même
-instrument, en mode `--copies` :
+celle d’un autre nœud, jumeau du périmètre ou hors périmètre (ici, les quatre jumeaux relevés sont
+hors périmètre — mesuré), et le verbe qui unit les deux, s’il y en a un — est le même instrument,
+en mode `--copies` :
 
 ```
 python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
@@ -234,10 +235,13 @@ Trois interdits sont repris sans être rappelés à chaque ligne :
 Par place : entre **frères**, 29 liens — 5 gardés (05, 35, 36, 38, 39), 24 retirés ; **hors hiérarchie**,
 12 liens — 4 gardés (03, 16, 19, 40), 3 changés (17, 33, 34), 5 retirés (02, 06, 12, 20, 28).
 
-La part de liens gardés (22,0 %) se compare aux trois tranches déjà lues de la famille : 6.1 à
-35,6 %, 6.2 à 35,3 %, 6.3.1.1 à 2,5 %. La tranche porte trois paires `inverse` justes, un `exploite`
-qui passe l’épreuve du 27/12, et quatre liens hors hiérarchie où la relation est une instance — ce que
-la grille sait écrire quand les nœuds ne sont pas frères.
+La part de liens gardés (22,0 %) se compare aux cinq autres tranches de la famille, à leurs têtes du
+01/01/2027, après les contre-revues de web2 : 6.1 à 31,1 % (14 garder sur 45), 6.2 à 29,4 % (10 sur
+34), 6.3.1.1 à 0 % (0 sur 40), 6.3.2 à 19,2 % (5 sur 26), 6.3.3 à 33,3 % (8 sur 24) — 46 garder sur
+les 210 liens de la famille (**dérivé** des six tables du §5, les PR #2856 à #2861). La tranche porte
+quatre liens `inverse` justes (trois paires de nœuds), un `exploite` qui passe l’épreuve du 27/12,
+et cinq liens hors hiérarchie où la source est une façon de faire la cible (03, 16, 19 gardés ; 17 et
+33 changés en `est apparenté à`) — ce que la grille sait écrire quand les nœuds ne sont pas frères.
 
 ### 6.2 Les 29 retraits se répartissent en cinq causes
 
@@ -283,32 +287,45 @@ sur 210) se lit sous-famille par sous-famille ; il reste deux morceaux de `6.3` 
 
 ### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
 
-**A. Trois liaisons unissent deux positions d’un même sophisme ; deux copies de plus ne sont reliées
-par aucun lien.** Même titre, définitions identiques ou quasi identiques (ratio `difflib` /
-préfiltre Jaccard de trigrammes) : `Piège de gratitude` (6.3.1.2.1.1.2.3 / 2.3.2.2.1.2.7, ratio
-1,000, Jaccard 1,000), `Raisonnement émotionnel` (6.3.1.2.2 / 1.1.2.3.2, ratio 1,000, Jaccard
+**A. Trois liaisons unissent deux positions d’un même sophisme ; la liste de fusion en compte cinq
+paires, dont une seule est sans lien.** Même titre, définitions identiques ou quasi identiques (ratio
+`difflib` / préfiltre Jaccard de trigrammes) : `Piège de gratitude` (6.3.1.2.1.1.2.3 / 2.3.2.2.1.2.7,
+ratio 1,000, Jaccard 1,000), `Raisonnement émotionnel` (6.3.1.2.2 / 1.1.2.3.2, ratio 1,000, Jaccard
 1,000), `Conclusion hâtive` (6.3.1.2.2.2.1 / 4.3.1, ratio 0,818, Jaccard 0,846).
 
-Deux **copies exactes** de plus sont dans la tranche, et la couche ne les relie pas :
-`Projection mentale` (6.3.1.2.3.2 / 1.1.2.3.1) — que le seul `précède` de la couche unit, lien
-que le pilote Insuffisance a déjà retiré (n° 22) — et `Avoir toujours raison`
-(6.3.1.2.3.2.2.2 / 4.1.1.7), que **aucun lien** ne unit, dans aucun sens.
+Deux **copies exactes** de plus sont dans la tranche. `Projection mentale` (6.3.1.2.3.2 /
+1.1.2.3.1) est jointe à son jumeau par **un seul** lien, un `précède` : `1.1.2.3.1` porte
+`crossLink_PredatesOn = 6.3.1.2.3.2`. `Avoir toujours raison` (6.3.1.2.3.2.2.2 / 4.1.1.7), elle,
+n’est jointe par **aucun lien**, dans aucun sens : aucun de ses deux nœuds ne porte de lien, sortant
+ou entrant (**mesuré**).
 
-La liste de fusion du grain de taxonomie compte donc **cinq paires**, dont deux aujourd’hui
-invisibles : personne ne les relie, et elles n’apparaîtront dans aucun journal de liens.
-**Relevé, non tranché** : la fusion de deux positions est une décision de taxonomie.
+La liste de fusion du grain de taxonomie compte donc **cinq paires**. **Quatre apparaissent encore
+dans un journal de liens** : trois par un lien dont la source est dans la tranche (`est apparenté à` :
+06, 12, 20), les deux premières portant de plus le `précède` en sens inverse (Influence n° 98 ;
+Insuffisance n° 23) ; la quatrième, `Projection mentale`, par le seul `précède` d’Insuffisance n° 22.
+**Une seule est invisible** : `Avoir toujours raison`. Les trois `précède` portent le verdict
+`retirer` de leur pilote et les trois liens de la tranche le verdict `retirer` du §5 — verdicts **non
+encore joués sur le CSV** : les six liens sont présents dans la couche de `d9647bfc`. Si les verdicts
+sont appliqués, les cinq paires disparaissent de tout journal de liens (**dérivé**). **Relevé, non
+tranché** : la fusion de deux positions est une décision de taxonomie.
 
 *Mesure.* Le mode `--copies` de l’instrument (§2) liste les quatre paires de copies exactes du
-périmètre et le verbe qui unit chaque paire :
+périmètre et le verbe qui unit chaque paire — les quatre jumeaux sont hors périmètre :
 
 ```
 python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
     --family Tricherie --prefix 6.3.1.2 --copies
 ```
 
-Les deux dernières sont celles que la couche ne joint pas par un lien transversal :
-`Projection mentale` — que le seul `précède` déjà retiré unit — et `Avoir toujours raison`, que
-rien ne joint.
+| noeud du perimetre | titre | jumeau | titre | meme titre | lien |
+|---|---|---|---|---|---|
+| `6.3.1.2.1.1.2.3` | Piège de gratitude | `2.3.2.2.1.2.7` | Piège de gratitude | oui | IsRelatedTo, PredatesOn |
+| `6.3.1.2.2` | Raisonnement émotionnel | `1.1.2.3.2` | Raisonnement émotionnel | oui | IsRelatedTo, PredatesOn |
+| `6.3.1.2.3.2` | Projection mentale | `1.1.2.3.1` | Projection mentale | oui | PredatesOn |
+| `6.3.1.2.3.2.2.2` | Avoir toujours raison | `4.1.1.7` | Avoir toujours raison | oui | aucun |
+
+La dernière ligne est la seule paire que la couche ne joint pas ; l’avant-dernière n’est jointe que
+par le `précède` du jumeau.
 
 **B. La structure du corpus et la grille ne se recouvrent pas.** Sur les 41 liens de la tranche,
 **onze** unissent un effet à une position dont il est le cas, entre frères (§6.2) — la relation
@@ -347,15 +364,40 @@ retirées — 01 et son retour, 06 et son `précède`, 12 et son `précède`, 14
 ce qui est la situation normale et attendue. Les nommer toutes ne change aucun verdict, mais le
 grain d’application devra **vérifier, pour chaque retrait, que l’autre cellule de la paire tombe
 aussi** (§7).
+**Neuf liens entrent dans la tranche depuis l’extérieur, et huit sont déjà jugés.** **Mesuré** sur la
+couche de `d9647bfc` : neuf liens dont la source est hors tranche ont leur cible dans la tranche. Huit
+sont dans la table d’un pilote fusionné — cinq `retirer`, trois `changer → exploite` :
+
+| pilote | n° | cellule de la couche | cible (dans la tranche) | verdict |
+|---|---:|---|---|---|
+| erreur mathématique | 01 | `3.1` `précède` → `6.3.1.2.2.1.3` | `Généralisation abusive` | retirer |
+| Influence | 63 | `2.3.1.1.2` `précède` → `6.3.1.2.3.1.3.3` | `Validation subjective` | changer → exploite |
+| Influence | 69 | `2.3.1.1.5` `précède` → `6.3.1.2.1.1` | `Biais de négativité` | changer → exploite |
+| Influence | 97 | `2.3.2.2.1.1.4.1` `précède` → `6.3.1.2.3.1.1.3` | `Biais des coûts irrécupérables` | changer → exploite |
+| Influence | 98 | `2.3.2.2.1.2.7` `précède` → `6.3.1.2.1.1.2.3` | `Piège de gratitude` | retirer |
+| Insuffisance | 22 | `1.1.2.3.1` `précède` → `6.3.1.2.3.2` | `Projection mentale` | retirer |
+| Insuffisance | 23 | `1.1.2.3.2` `précède` → `6.3.1.2.2` | `Raisonnement émotionnel` | retirer |
+| Insuffisance | 53 | `1.3.1.2` `précède` → `6.3.1.2.3.1.2.2` | `Biais rétrospectif` | retirer |
+
+Le neuvième est le retour du lien 01 (`6.3.1.1` `exploite` → `6.3.1.2`) : il appartient au dossier de
+la tranche `6.3.1.1` (#2858), qui le retire (son n° 01). Les cinq `retirer` tombent avec leur pilote ;
+deux sont la réciproque d’un retrait de la tranche (06 et Influence n° 98 ; 12 et Insuffisance n° 23).
+**Les trois `changer → exploite` ne tombent pas** : elles quittent `crossLink_PredatesOn` pour
+`crossLink_Leverages` et **restent**, sous un autre verbe, sur un nœud de la tranche. Aucune ne forme
+de paire réciproque avec un lien de la tranche (**mesuré** : `Validation subjective` et `Biais de
+négativité` ne portent aucun lien sortant ; `Biais des coûts irrécupérables` (6.3.1.2.3.1.1.3) n’en
+porte qu’un, vers `Effet IKEA` — le lien 30, retiré). Aucun verdict du §5 n’en dépend.
 
 **D. Les sept `permet` de la tranche : un seul tient.** `05` est gardé ; `18`, `22`, `25`, `28`, `29`
 et `32` sont retirés, faute pour la source de nommer la caractéristique de sa cible.
 
-C’est la **deuxième** tranche de la famille où les `permet` tombent en nombre, et non la
-première : mesuré sur les tranches déjà lues, 6.1 en porte 6 et en garde **2** (n° 08, 36), 6.2 en
-porte 4 et en garde **4** (n° 10, 11, 15, 30 — la contre-revue du 01/01 en retire le 30), `6.3.1.1`
-en porte 15 et n’en garde **aucun** : ils y tombent **tous**, et non « presque tous ». Ceux qui
-tenaient tenaient par une clause de rendu que leurs définitions portaient.
+C’est la **deuxième** tranche de la famille où les `permet` tombent en nombre, et non la première :
+lus dans les six dossiers de tranche, à leurs têtes du 01/01/2027 — 6.1 en porte 6 et en garde **2**
+(n° 08, 36 ; #2856) ; 6.2 en porte 4 et en garde **3** (n° 10, 11, 15 ; le 30 y a été retiré sur la
+contre-revue du 01/01 — #2857) ; `6.3.1.1` en porte 15 et n’en garde **aucun** (#2858) : ils y tombent
+**tous**, et non « presque tous » ; `6.3.2` en porte 6 et n’en garde aucun non plus (cinq retraits,
+une inversion de sens — #2860) ; `6.3.3` n’en porte aucun (#2861). Sur la famille, 38 `permet`, dont
+6 gardés. Ceux qui tenaient tenaient par une clause de rendu que leurs définitions portaient.
 
 *Mesure.* `python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc --family
 Tricherie --prefix <tranche> --format json`, puis comptage des liens de verbe `Allows` ; les
@@ -372,11 +414,21 @@ Le lien 37 n’est donc pas une flèche « dans le même sens que 35 » : il va 
 
 **F. Trois défauts de typographie dans la couche, à traiter au grain d’application du CSV.**
 `Argument du changement` (6.3.1.2.3.2.2.1) : « en vous appuyant typiquement **le** contrôle social » —
-il manque « sur ». `Biais de projection affective` (6.3.1.2.2.2.3.2) : « Vous **prétez** à tort » —
-l’accent de « prêter » manque. Le titre `Constructions erronnées` (6.3.1.2.2.2.3) : l’orthographe
-courante est « erronées ». Les citations du §5 sont **verbatim** : c’est bien la couche qui porte
-la faute, et le grain d’application la corrigera, pour les **huit colonnes de langue**, comme
-toujours.
+il manque « sur ». `Biais de projection affective` (6.3.1.2.2.2.3.2) : « Vous **prétez** à tort » — la
+forme verbale est fautive : pour « vous prêtez », l’accent circonflexe est remplacé par un accent
+aigu. Le titre `Constructions erronnées` (6.3.1.2.2.2.3) : l’orthographe courante est « erronées ».
+Les citations du §5 sont **verbatim** : c’est bien la couche qui porte la faute.
+
+**Mesuré** : les trois fautes sont françaises et tiennent en trois cellules — la colonne `desc_fr`
+des deux nœuds de définition, `text_fr` pour le titre. **Lu**, non mesuré : les quinze autres cellules
+de langue de ces trois nœuds ne montrent rien à corriger en typographie (anglais, espagnol, portugais
+et russe lus par la lane, l’anglais aussi par web2 ; arabe, chinois et persan parcourus sans être
+jugés). Le grain d’application corrigera ces trois cellules et fera porter la recherche de la faute
+sur les huit langues, comme toujours.
+
+*Relevé, non tranché, hors grain* : le titre persan de `Biais de projection affective` (`text_fa` de
+6.3.1.2.2.2.3.2) se traduit par « biais de prévision des effets affectifs », non par « biais de
+projection affective » — une question de traduction, que ce dossier ne tranche pas.
 
 ### 6.5 Le contrôle des fragments cités
 
@@ -413,17 +465,28 @@ passe de **568 à 539** liens : `PredatesOn` 31 → 31, `Denounces` 9 → 9, `Le
 (20 retraits et 3 changements de colonne), `Allows` 60 → 54, `Opposes` 25 → 25, `Inverts` 41 → 41,
 `Mirrors` 1 → 1, `IsRelatedTo` 87 → 87 (3 retraits et 3 arrivées).
 
-La famille « Tricherie » ne passe pas de 210 à 181 liens sortants sur la seule lecture de cette
-tranche — elle en perdrait 29, ceux que cette tranche juge : les trois autres tranches de `6.3`
-(`6.3.1.1`, 40 liens ; `6.3.2`, 26 ; `6.3.3`, 24) ne sont pas lues ici. Toute projection sur la
-famille entière est **supposée**, non mesurée.
+La famille « Tricherie » passe de **210 à 62 liens sortants** si les six tranches sont lues ensemble
+— **mesuré**, au 01/01/2027, après les contre-revues de web2 : l’instrument de plan (#2862,
+`tools/2438-p24-215-plan-liens.py`) rejoue sur la couche de `d9647bfc` les six tables du §5 des six
+dossiers de tranche (les PR #2856 à #2861) et compte **46 garder, 147 retirer, 16 changer de verbe,
+1 inverser le sens** — 164 opérations sur 168 cellules. La couche passe de **568 à 421** liens :
+`Leverages` 314 → 209, `Allows` 60 → 29, `IsRelatedTo` 87 → 79, `Opposes` 25 → 23, `Inverts` 41 → 42,
+`PredatesOn` 31 → 29, `Denounces` 9 → 9, `Mirrors` 1 → 1. De ces 62 liens, 26 vont à un nœud de la
+famille (25 entre frères, 1 à un cousin). Si cette tranche seule est lue, la famille passe à 181
+(**dérivé** : 210 − 29).
 
-**Ce que le grain d’application devra vérifier.** La tranche porte **neuf paires dont les deux
-cellules existent** (§6.4 C) : pour chacun des 29 retraits, il faudra s’assurer que l’autre
-cellule de la paire tombe aussi — dans cette tranche ou dans le pilote de la famille d’origine.
-Sept des neuf tombent entièrement ; 35/38 garde ses deux cellules ; 05/07 est la seule paire dont
-les deux cellules ne sont pas du même avis, le 05 restant et le 07 tombant. C’est la garantie
-qu’une paire ne reste pas à moitié liée.
+**Ce que le grain d’application devra vérifier — trois choses, pas deux.**
+
+1. **Les 29 retraits de la tranche.** Elle porte **neuf paires dont les deux cellules existent**
+   (§6.4 C) : pour chaque retrait, il faudra s’assurer que l’autre cellule de la paire tombe aussi —
+   dans cette tranche ou dans le dossier qui la juge. Sept des neuf tombent entièrement ; 35/38 garde
+   ses deux cellules ; 05/07 est la seule paire dont les deux cellules ne sont pas du même avis, le 05
+   restant et le 07 tombant. C’est la garantie qu’une paire ne reste pas à moitié liée.
+2. **Les cinq cellules déjà jugées `retirer` par les pilotes fusionnés** (§6.4 C : erreur
+   mathématique n° 01 ; Influence n° 98 ; Insuffisance n° 22, 23, 53) : elles tombent avec leur pilote.
+3. **Les trois cellules déjà jugées `changer → exploite`** (Influence n° 63, 69, 97) : elles **ne
+   tombent pas**. Elles changent de colonne et restent, sous un autre verbe, sur un nœud de la
+   tranche ; aucune ne forme de paire avec un lien de la tranche.
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales
 et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCountTests`,
