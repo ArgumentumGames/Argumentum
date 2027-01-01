@@ -284,6 +284,12 @@
   // serves /Actus and /actus alike) and ignoring one optional trailing slash (/en and /en/ are the
   // same bare view; measured 2026-10-26: the unnormalised comparison emitted no alternates on /en).
   //
+  // #2812: the ONE detail view whose address is translated is a fallacy or virtue page: its key is
+  // the same in every culture, and each culture serves it at <its tab URL>/pk/<key> (measured
+  // 2027-01-01 on the served site: /Sophismes/pk/1045 and /Vertus/pk/1 answer 200 in the 8
+  // languages). Such a view gets what a bare view gets, each URL carrying the key: the composed
+  // canonical and one alternate per culture. FichePart tells it from any other detail view.
+  //
   // Per-culture URLs are COMPOSED FROM THE CULTURAL ALIAS ROWS (PortalAlias.CultureCode), never
   // from NavigateURL(…culture…): #1991 measured that with portal content localization DISABLED,
   // NavigateURL returns NEUTRAL URLs, so the 8 alternates would collapse onto one. The alias rows
@@ -373,6 +379,9 @@
       var scheme = Request.Url.Scheme;
       var current = System.Threading.Thread.CurrentThread.CurrentCulture.Name;
       var alternates = new System.Text.StringBuilder();
+      // #2812: the same composed URL, by culture, for the fiche view (the bare view keeps the block
+      // built in the loop).
+      var urlByCulture = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
       string currentUrl = null, defaultUrl = null;
       var emitted = 0;
 
@@ -384,6 +393,7 @@
         var url = scheme + "://" + alias.HTTPAlias + tabPath;
         alternates.Append("<link rel=\"alternate\" hreflang=\"").Append(culture)
                   .Append("\" href=\"").Append(url).Append("\" />\n");
+        urlByCulture[culture] = url;
         emitted++;
 
         if (string.Equals(culture, current, StringComparison.OrdinalIgnoreCase)) { currentUrl = url; }
@@ -407,7 +417,17 @@
       var bareView = normalizedCurrentUrl != null
         && string.Equals(normalizedRequestPath, normalizedCurrentUrl, StringComparison.OrdinalIgnoreCase);
       var canonicalUrl = bareView ? currentUrl : requestPath;
-      if (bareView)
+      // #2812: a fiche view (the current culture's tab URL + /pk/<key>) has ONE address per
+      // culture, so it takes the composed canonical too, key included: the lower-case form of the
+      // request is then declared a duplicate of that one form, as /actus is of /Actus. The root key
+      // (/pk/0, the bare page itself) gets an EMPTY part, so it takes the bare view's URLs. The part
+      // is ASCII by construction (FichePart), so no decoded text is ever written as a URL.
+      // The gate is on the two encyclopedia tabs alone (IsEncyclopediaTab): any other tab ignores
+      // the segment, and would otherwise announce alternates for an address of its own.
+      var fichePart = IsEncyclopediaTab ? FichePart(normalizedRequestPath, normalizedCurrentUrl) : null;
+      var ficheView = fichePart != null;
+      if (ficheView) { canonicalUrl = currentUrl + fichePart; }
+      if (bareView || ficheView)
       {
         // Replace the fallback emitted above, so every path emits exactly one canonical.
         marker.Clear();
@@ -421,6 +441,20 @@
         if (defaultUrl != null)
         {
           marker.Append("<link rel=\"alternate\" hreflang=\"x-default\" href=\"").Append(defaultUrl).Append("\" />\n");
+        }
+      }
+      else if (ficheView && emitted >= 2)
+      {
+        // One alternate per culture, each carrying the key; same culture order as the bare view.
+        foreach (var culture in urlByCulture.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+        {
+          marker.Append("<link rel=\"alternate\" hreflang=\"").Append(culture)
+                .Append("\" href=\"").Append(urlByCulture[culture]).Append(fichePart).Append("\" />\n");
+        }
+        // x-default: the portal's default language (decision 2 of #458), key included.
+        if (defaultUrl != null)
+        {
+          marker.Append("<link rel=\"alternate\" hreflang=\"x-default\" href=\"").Append(defaultUrl).Append(fichePart).Append("\" />\n");
         }
       }
 
@@ -442,8 +476,8 @@
     return alias.IsPrimary ? tier : tier + 1;
   }
 
-  // #131 (P23-56): one path, one form, for the bare-view comparison only -- never for a URL that is
-  // written to the page. Percent-escapes are decoded once ("/R%C3%A8gles" and "/Règles" are the same
+  // #131 (P23-56): one path, one form, for the bare-view and fiche comparisons only -- never for a
+  // URL that is written to the page. Percent-escapes are decoded once ("/R%C3%A8gles" and "/Règles" are the same
   // path), then the text is put in the composed Unicode form (a browser sends composed characters;
   // a tab name pasted elsewhere may be stored decomposed -- SUPPOSED, not measured: it costs
   // nothing and guards the same equality).
@@ -463,6 +497,56 @@
     var slashAt = value.IndexOf('/');
     return slashAt >= 0 ? value.Substring(0, slashAt) : value;
   }
+
+  // #2812: the key part of a fiche request (/pk/1045), or null when the request is not a fiche
+  // view. The request path must be the current culture's composed tab URL followed by /pk/<key>,
+  // compared like the bare view (the two decoded forms, case-insensitively). The key obeys the
+  // rule of the page itself (AppCode/Encyclopedia/EntryPage.cs, IsKey): digits only, at most 9,
+  // "0" or no leading zero, so that one page keeps one address ("0100" and "+100" are not keys).
+  // The name "pk" is matched case-insensitively because the site serves /PK/1045 and /pk/1045
+  // alike (measured 2027-01-01); the part returned is always the lower-case form, so the URLs
+  // composed from it exist in ONE form. Anything else returns null and keeps the request-path
+  // canonical without any alternate: an article (/actus/details/<slug>), a key the page refuses
+  // (/pk/0100), more than the key (/pk/1045/extra), or another tab's path. The part is ASCII by
+  // construction, so nothing decoded is ever written to the page as a URL.
+  // The key "0" is the root entry: the page serves it as the bare page itself (measured
+  // 2027-01-01: /en/Sophismes/pk/0 has the title, the description and the breadcrumb of
+  // /en/Sophismes). Its part is therefore empty, and the request takes the bare view's canonical
+  // address and alternates: one content keeps one set, instead of a second one under /pk/0.
+  private static string FichePart(string normalizedRequestPath, string normalizedCurrentUrl)
+  {
+    if (normalizedCurrentUrl == null
+      || normalizedRequestPath.Length <= normalizedCurrentUrl.Length
+      || normalizedRequestPath[normalizedCurrentUrl.Length] != '/'
+      || !string.Equals(normalizedRequestPath.Substring(0, normalizedCurrentUrl.Length), normalizedCurrentUrl, StringComparison.OrdinalIgnoreCase))
+    {
+      return null;
+    }
+    var match = FicheAddress.Match(normalizedRequestPath.Substring(normalizedCurrentUrl.Length));
+    return match.Success ? (match.Groups[1].Value == "0" ? "" : "/pk/" + match.Groups[1].Value) : null;
+  }
+
+  private static readonly System.Text.RegularExpressions.Regex FicheAddress =
+    new System.Text.RegularExpressions.Regex(@"^/pk/(0|[1-9][0-9]{0,8})$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+  // #2812: the two tabs the fiche pages live on -- 173 (the fallacies, /Sophismes) and 174 (the
+  // virtues, /Vertus): the tabid=173 and tabid=174 of the served site (measured 2027-01-01). They
+  // are the only ones that read /pk/<key>: on any other tab the page ignores the segment
+  // (/en/Actus/pk/1045 answers the news list, measured 2027-01-01), so its address must keep what
+  // it has today -- a canonical of its own and no alternate -- instead of getting a set of nine.
+  private const int FallaciesTabId = 173;
+  private const int VirtuesTabId = 174;
+
+  private static bool IsEncyclopediaTab
+  {
+    get
+    {
+      var portal = DotNetNuke.Entities.Portals.PortalSettings.Current;
+      var tab = portal == null ? null : portal.ActiveTab;
+      return tab != null && (tab.TabID == FallaciesTabId || tab.TabID == VirtuesTabId);
+    }
+  }
+
   // #458: the breadcrumb's node label is DNN's page name — Tabs.TabName, i.e. the internal FRENCH
   // name — served as-is in every culture (measured 2026-11-03 on preprod: 4/32 nodes matched their
   // menu label, and those 4 were the French control). The menu already serves a translated label

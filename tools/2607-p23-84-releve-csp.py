@@ -17,9 +17,10 @@ posee les couvre toutes, ni si le site ecrit du `eval` (que la valeur refuse
 exprès). Ce releve repond aux deux, page par page.
 
 CE QUE CELA FAIT (et ne fait pas)
-    - Charge chaque URL du perimetre de P23-66 (les 88 pages : 8 langues x 5 routes,
-      un article par langue, les 4 gabarits de carte mentale et `/Login`) dans un
-      Chromium (Playwright), en LECTURE SEULE, et lit la console.
+    - Charge chaque URL du perimetre de P23-66 (les 104 pages : 8 langues x 7
+      routes — les 5 du bilan P23-54 et, depuis le 2027-01-01, `/Sophismes` et
+      `/Vertus` —, un article par langue, les 4 gabarits de carte mentale et
+      `/Login`) dans un Chromium (Playwright), en LECTURE SEULE, et lit la console.
     - Garde chaque ligne « Content Security Policy », en extrait le mode
       (report-only / bloquant), la nature du refus, la directive en cause, la
       ressource refusee et son origine, et le document qui rapporte.
@@ -57,6 +58,10 @@ CONDITION D'EXECUTION
     - `--largeur PIXELS` : la largeur de la fenetre (1280 par defaut). Une feuille
       de style ne demande pas les memes images a un telephone : un releve a une
       seule largeur ne dit rien de l'autre (mesure du 2026-12-31).
+    - `--routes` : une route commence par `/`. Une route qui ne commence pas par `/`
+      est refusee, en la nommant, AVANT toute visite : sous Git Bash, un argument
+      qui commence par `/` est transforme en chemin Windows (`C:/Program Files/Git/…`)
+      et le releve visiterait des adresses qui n'existent pas (W2-124).
 
 SORTIE
     `0` : tout a ete mesure. `2` : au moins une ligne `ECHEC|`. `1` : argument
@@ -100,7 +105,7 @@ _perimetre = None
 
 
 def perimetre():
-    """Le module de P23-66, charge par chemin : le perimetre des 88 pages n'a
+    """Le module de P23-66, charge par chemin : le perimetre des 104 pages n'a
     qu'UNE source. Le nom du fichier commence par un chiffre, d'ou importlib."""
     global _perimetre
     if _perimetre is None:
@@ -1440,19 +1445,19 @@ def _checks():
             if attendu not in _impl("markdown")([], meta, "https://site"):
                 return "%r absent du rapport" % attendu
 
-    @check("le perimetre est celui de P23-66 : 88 pages, une seule source")
+    @check("le perimetre est celui de P23-66 : 104 pages, une seule source")
     def _c15():
         m = perimetre()
         urls = m.build_urls(m.DEFAULT_BASE, m.LANGS, m.ROUTES,
                             dict((l, "https://site/%s/Actus/details/a" % l) for l in m.LANGS),
                             m.STATIC_ROOTS, m.LOGIN_ROUTE)
-        if len(urls) != 88 or len(set(urls)) != 88:
+        if len(urls) != 104 or len(set(urls)) != 104:
             return "perimetre de %d URL (%d distinctes)" % (len(urls), len(set(urls)))
         familles = {}
         for u in urls:
             f = _impl("famille_de")(u)
             familles[f] = familles.get(f, 0) + 1
-        if familles != {"route": 40, "article": 8, "statique": 32, "connexion": 8}:
+        if familles != {"route": 56, "article": 8, "statique": 32, "connexion": 8}:
             return "familles %r" % (familles,)
 
     @check("le temoin de lecture exige onze classes de refus, ecrites a la main")
@@ -1874,7 +1879,7 @@ MUTANTS = (
     ("verdict compte les zeros structurels comme des zeros", "verdict", _m_verdict_zero,
      "le verdict ne dit 0 violation que sur une mesure complete"),
     ("famille_de range la page de connexion parmi les routes", "famille_de", _m_famille_login_route,
-     "le perimetre est celui de P23-66 : 88 pages, une seule source"),
+     "le perimetre est celui de P23-66 : 104 pages, une seule source"),
     ("le temoin de lecture n'exige plus l'eval", "attendues_temoins", _m_attendues_amputees,
      "le temoin de lecture exige onze classes de refus, ecrites a la main"),
     ("le repli d'origine est le dictionnaire", "origine_repli", _m_repli_dictionnaire,
@@ -2159,6 +2164,17 @@ def main(argv=None):
     if args.largeur < 200:
         emettre("ECHEC|--largeur attend 200 pixels ou plus")
         return 1
+    # Une route qui ne commence pas par '/' n'est pas une route. Sous Git Bash, un
+    # argument qui commence par '/' est transforme en chemin Windows AVANT
+    # d'arriver ici (`C:/Program Files/Git/Sophismes/pk/175`), et le releve
+    # visiterait alors des adresses qui n'existent pas : 16 pages en echec sur 64,
+    # en 400 ou en `ERR_NAME_NOT_RESOLVED` (mesure du 2027-01-01, W2-124).
+    # Le refus nomme la route et precede toute visite.
+    for r in (args.routes or ()):
+        if not r.startswith("/"):
+            emettre("ECHEC|route invalide|%s|une route commence par '/' : sous Git Bash, "
+                    "un argument qui commence par '/' devient un chemin Windows" % sans_risque(r))
+            return 1
 
     essai = None
     if args.politique_essai:
@@ -2183,10 +2199,10 @@ def main(argv=None):
     volets = {}
     if pages:
         complement_pages = [p for p in pages if p["url"] in set(complement)]
-        pages_88 = [p for p in pages if p["url"] not in set(complement)]
-        v88 = verdict(pages_88)
-        volets["perimetre"] = v88
-        emettre("VERDICT|perimetre P23-66|%s|%s" % (v88["etat"], v88["texte"]))
+        pages_perimetre = [p for p in pages if p["url"] not in set(complement)]
+        v_perimetre = verdict(pages_perimetre)
+        volets["perimetre"] = v_perimetre
+        emettre("VERDICT|perimetre P23-66|%s|%s" % (v_perimetre["etat"], v_perimetre["texte"]))
         if complement_pages:
             vc = verdict(complement_pages)
             volets["complement"] = vc
