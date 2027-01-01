@@ -32,8 +32,13 @@ namespace Argumentum.AssetConverter.Tests
 		};
 
 		/// <summary>Interior tabs of the current menu (138 Accueil carries no key by design —
-		/// the home title is the brand name, registry Q-2026-10-24-1).</summary>
-		private static readonly int[] InteriorTabIds = { 148, 149, 150, 151, 152, 169, 170, 171 };
+		/// the home title is the brand name, registry Q-2026-10-24-1). 173 and 174 joined with #2812:
+		/// the two encyclopedia tabs (the fallacy pages, the virtue pages), kept out of the MAIN menu
+		/// by decision until the owner has seen them, whose label the breadcrumb and this title
+		/// control read. On such a page the view then replaces the title with the entry's name
+		/// (measured 2027-01-01: "Humor effect – Argumentum" on /en/Sophismes/pk/1045), so what the
+		/// visitor read in French was the breadcrumb: "Sophismes", "Vertus".</summary>
+		private static readonly int[] InteriorTabIds = { 148, 149, 150, 151, 152, 169, 170, 171, 173, 174 };
 
 		private static string[] DataKeys(string culture) =>
 			XDocument.Load(Path.Combine(ResxDir, "2shine." + culture + ".resx"))

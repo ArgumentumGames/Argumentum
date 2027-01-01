@@ -38,6 +38,13 @@
   <data name="Menu.Tab171.Text" xml:space="preserve">
     <value>Онтология софизмов</value>
   </data>
+  <!-- #2812: tabs 173 (the fallacy pages) and 174 (the virtue pages), named with the word the site's articles already use in this language (counted on 2027-01-01, not reviewed by a native speaker). -->
+  <data name="Menu.Tab173.Text" xml:space="preserve">
+    <value>Софизмы</value>
+  </data>
+  <data name="Menu.Tab174.Text" xml:space="preserve">
+    <value>Добродетели</value>
+  </data>
   <data name="Imprint.Text" xml:space="preserve">
     <value>Выходные данные</value>
   </data>
