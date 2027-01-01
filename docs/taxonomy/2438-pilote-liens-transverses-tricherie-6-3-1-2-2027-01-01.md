@@ -1,0 +1,351 @@
+# #2438 — pilote de requalification des liens transverses : la tranche `6.3.1.2` de la famille « Tricherie »
+
+- **Issue** : #2438 (pilotage des liens transverses), pool #458 point 9 (ordre po-2024)
+- **Lane** : po-2024
+- **Date** : 2027-01-01
+- **Base** : `master` `d9647bfc` (blob `5c01accf9bb50527b393b9f3f33df8ee225a9d1d`)
+- **Statut** : lecture seule — aucune cellule du CSV n’est modifiée par ce dossier
+
+---
+
+## 1. Ce que ce pilote fait, et ce qu’il ne fait pas
+
+**Il fait** : il lit les **41 liens transverses sortants** dont la source est dans la tranche `6.3.1.2`
+de la famille « Tricherie » (racine 6), et rend un verdict argumenté pour chacun, sur la grille des huit
+verbes (§3). Les 41 verdicts sont dans le §5 ; les rencontres à valider par la contre-lecture sont
+dans le §4 ; les constats hors verdict sont dans le §6.4.
+
+**Il ne fait pas** :
+
+- il ne modifie **aucune** cellule du CSV — la PR d’application, une seule pour toute la famille, est
+  un autre grain ;
+- il ne tranche **aucune** question de taxonomie (faut-il fusionner deux positions quasi identiques ?),
+  il les relève ;
+- il ne rejoue **pas** les passes en navigateur ni la régénération : il ne parle que de la couche de
+  liens, qui est monolingue.
+
+La tranche `6.3.1.2` est la deuxième des **quatre** en que la sous-famille `6.3` (131 liens) est
+découpée, pour tenir la taille d’un dossier lisible : `6.3.1.1` (40 liens, dossier voisin),
+`6.3.1.2` (41 liens, ici), `6.3.2` (26), `6.3.3` (24). Les tranches `6.3.1.1`, `6.3.2` et `6.3.3` ne
+sont pas lues ici ; les projections de la famille qui les concernent sont signalées comme telles (§7).
+
+---
+
+## 2. Le corpus mesuré
+
+**Mesuré** sur `master` `d9647bfc` : blob `5c01accf9bb50527b393b9f3f33df8ee225a9d1d`, sha256
+`2a4ebc6da3ccafb23130302aa47611218c39f9cf6533d8280ed316e1a788f230`, 4 192 289 octets — 1 408 nœuds,
+175 cartes, 568 liens transverses.
+
+La tranche :
+
+| mesure | valeur |
+|---|---:|
+| liens sortants | 41 |
+| sources distinctes | 35 |
+| cibles distinctes | 33 |
+| liens internes à la famille « Tricherie » | 29 |
+| entre **frères** | 29 |
+| hors hiérarchie | 12 |
+| liens sous un verbe **dirigé** (`précède`, `dénonce`, `exploite`, `permet`) | 31 |
+| liens sous un verbe **symétrique** (`s’oppose à`, `inverse`, `reflète`, `est apparenté à`) | 10 |
+| nœuds touchés (sources + cibles) | 54 |
+
+Par verbe : `Leverages` 24, `Allows` 7, `IsRelatedTo` 6, `Inverts` 4.
+
+Découpage interne, mesuré : `6.3.1.2` porte 41 liens, dont **1** dont la source est le nœud
+`6.3.1.2` lui-même ; `6.3.1.2.1` 10 (`6.3.1.2.1.1` 6, `6.3.1.2.1.2` 4) ; `6.3.1.2.2` 18 (2 liens
+dont la source est le nœud lui-même, `6.3.1.2.2.1` 5, `6.3.1.2.2.2` 8, `6.3.1.2.2.3` 3) ;
+`6.3.1.2.3` 12 (`6.3.1.2.3.1` 5, `6.3.1.2.3.2` 6, `6.3.1.2.3.3` 1).
+
+**Rejeu** (lecture seule, depuis la racine d’un checkout) :
+
+```
+python -I tools/2539-crosslink-grammar-witnesses.py --base d9647bfc \
+    --query C-LIENS --query C-FAM --query C-HIE --format markdown
+```
+
+La table du §5, les comptes par verbe et par place viennent d’un instrument **versionné** de la
+lecture du blob, qui suit la même règle de lecture que la grammaire (`parse` : découpage sur `;`,
+cible résolue sur `path`, première occurrence gagne). L’instrument de base ne sait filtrer que sur
+les deux premiers composants du `path` ; un second instrument prend un **préfixe de profondeur
+libre**, ce qui permet de lire une tranche :
+
+```
+python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
+    --family Tricherie --prefix 6.3.1.2
+```
+
+Le contrôle des fragments cités est le même outil, en mode contrôle (§6.5) :
+
+```
+python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
+    --family Tricherie --prefix 6.3.1.2 --check-doc \
+    docs/taxonomy/2438-pilote-liens-transverses-tricherie-6-3-1-2-2027-01-01.md
+```
+
+La mesure de similitude des définitions (quasi-doublons et copies) est le même instrument, en mode
+`--quasi-doublons` :
+
+```
+python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
+    --family Tricherie --prefix 6.3.1.2 --quasi-doublons
+```
+
+---
+
+## 3. Les huit verbes — renvoi
+
+Le sens est celui du premier pilote (§3), repris du résolveur
+([`CrossLinkResolver.cs`](../../Generation/Converters/Argumentum.AssetConverter/Mindmapper/CrossLinkResolver.cs),
+l. 24–27 : les quatre derniers verbes sont symétriques). Rappel des épreuves appliquées ici, citées
+sans modification :
+
+| verbe | épreuve (premier pilote, §3) |
+|---|---|
+| précède | « La source est attestée **avant** la cible, et la cible hérite de son schéma ou y répond. L’épreuve : nommer la date ou l’attribution qui établit l’ordre. » |
+| dénonce | « L’épreuve : la source peut-elle se paraphraser « vous reprochez à votre adversaire de… » ? » |
+| exploite | « Le procédé de la source **utilise la cible comme levier** : il ne fonctionne pas sans elle, alors que la cible peut exister sans lui. L’épreuve : retirer la cible et demander si la source perd son mécanisme. » |
+| permet | « La source **ouvre la possibilité** de la cible : une fois le geste de la source fait, la cible devient disponible. L’épreuve : la réciproque doit être fausse (la cible peut se produire sans la source). Ce que le verbe ne dit pas : une simple coexistence, ni une identité. » |
+| s’oppose à | « L’épreuve : peut-on tenir les deux à la fois ? » |
+| inverse | « La source et la cible sont **le même défaut à polarité opposée sur un axe unique**. L’épreuve : nommer l’axe, puis montrer que chaque terme en occupe le pôle opposé. » |
+| reflète | « Même schéma inférentiel sous une autre surface » ; « L’épreuve : écrire le schéma commun et montrer la substitution. » |
+| est apparenté à | « Résidu honnête : **même famille de mécanisme, sans relation plus précise** » ; « L’épreuve : lequel des sept autres verbes peut être énoncé **avec sa raison** ? Si un seul le peut, c’est lui qu’il faut écrire. » |
+
+Trois interdits sont repris sans être rappelés à chaque ligne :
+
+- **règle #1247** : `reflète` et `est apparenté à` sont **interdits entre frères** (le parent encode
+  déjà la proximité) ; `est apparenté à` est en outre interdit quand les deux nœuds portent le **même
+  nom** — c’est un doublon, pas une parenté ;
+- **décision du 27/12** (pilote « Insuffisance » §4.5) : « `exploite` demande un **moyen et une fin
+  distincts**. On doit pouvoir écrire « la source se sert de [la cible] pour… », la cible se
+  décrivant sans décrire la source, et la suite de la phrase disant autre chose que la cible. Si la
+  source **est une façon de faire** la cible, le verbe est `est apparenté à`. » ;
+- **règle du 06/12** : `reflète` exige une substitution qui **conserve la forme de l’erreur** — « le
+  particulier n’est pas substituable au générique ».
+
+---
+
+## 4. Rencontres — cinq points à valider par la contre-lecture
+
+1. **Les deux verdicts `garder` les plus contestables** : le lien 05 (`Fausses obligations` `permet`
+   → `Piège de gratitude`) et le lien 40 (`Argument du changement` `exploite` → `Conditionnement
+   social`). Pour le 05, la clause « imposant des attentes irréalistes à vous-même ou aux autres »
+   nomme-t-elle la caractéristique de la cible (« vous pensez que vous devriez être plus reconnaissant
+   dans votre situation actuelle ») ? Pour le 40, « en vous appuyant typiquement le contrôle social »
+   est-il le levier nommé (« en vous appuyant sur ses normes, ses rôles ou ses attentes sociales ») et
+   « pour répondre à vos besoins et désirs » la fin distincte ? **Les deux lectures sont possibles ;
+   la contre-lecture est attendue sur elles.**
+2. **Les trois changements de verbe** (17, 33, 34) : dans les trois cas, la source **est une façon de
+   faire** la cible, ce que la décision du 27/12 fait passer à `est apparenté à` — la relation est
+   une instance, pas un levier. Le lien 17 (`Généralisation abusive` → `Argument bâclé`) est le plus
+   discutable des trois : la définition de la cible — « à partir d’impressions ou d’anecdotes, sans
+   preuve solide » — ne nomme ni les impressions ni les anecdotes ; c’est « sans preuve solide » qui
+   répond à « une généralisation qui n’est pas valide dans cette situation ». **Les trois liens
+   tombent hors hiérarchie**, où `est apparenté à` est permis.
+3. **La paire 05 / 07 est une seule relation écrite deux fois** : `Fausses obligations` `permet` →
+   `Piège de gratitude` (05) et `Piège de gratitude` `exploite` → `Fausses obligations` (07).
+   Lleqslant 05 est gardé et le 07 retiré : le 07 dit l’inverse de ce qui se passe — ce sont les
+   déclarations impératives qui rendent possible la culpabilité de la dette, pas l’inverse. **Faut-il
+   garder les deux liens en miroir, ou n’en garder qu’un ?**
+4. **Les quatre liens `inverse`** (35, 36, 38, 39) tiennent tous : l’axe est « **à qui la
+   responsabilité est imputée** », et les pôles sont « l’autre » (renvoyer la balle, blâmer la
+   victime) contre « soi » (autoflagellation). Le lien 39 (`Personnalisation` `inverse` →
+   `Projection psychologique`) est le plus fragile des quatre : les deux positions paraissent
+   porter la même idée — la responsabilité ne vous appartient pas — et ne diffèrent que par le
+   **receveur** de l’imputation (l’événement, l’adversaire). **L’axe est-il un axe unique ?**
+5. **Les quatre liens de la famille « événement futur »** (21, 22, 23, 24) unissent trois positions
+   (`Constructions erronnées`, `Focalisme`, `Biais d’impact`, `Biais de projection affective`) sans
+   qu’aucun verbe ne s’énonce : le rapport est de **composante causale** ou d’**instance**, non de
+   production. **Constat, pas verdict** (§6.4 B).
+
+---
+
+## 5. Les 41 verdicts
+
+| # | source | verbe | cible | verdict | raison |
+|---|---|---|---|---|---|
+| 01 | Biais émotionnels (6.3.1.2) | `Leverages` | Biais d’attention (6.3.1.1) | **retirer** | « Votre jugement et votre raisonnement sont influencés par vos émotions. » ne se sert pas de « Vous accordez plus d’attention à certains types d’informations en fonction de vos intérêts ou de votre état émotionnel. » comme d’un levier : retirer la cible ne prive pas la source de son mécanisme. La relation est une instance — le biais émotionnel est un cas du biais d’attention — et les deux nœuds sont **frères** (6.3.1.1 et 6.3.1.2 sous le même parent), où `est apparenté à` est interdit (règle #1247). |
+| 02 | Psychologie inversée (6.3.1.2.1.1.1.1) | `Leverages` | Appel à la liberté (2.3.2.2.1.2.5) | **retirer** | « Vous faites le contraire de ce qu’on vous demande, en pensant que c’est ce que l’autre personne veut vraiment. » ne nomme ni le rappel de la liberté de choix ni l’incitation à accepter : la cible « Vous rappelez à votre interlocuteur sa liberté de choix pour l’inciter à accepter votre proposition. » se décrit sans la source, et la source ne sert pas de la cible. Aucun verbe ne s’énonce avec sa raison. |
+| 03 | Sophisme d’une masse fixe de travail (6.3.1.2.1.1.1.3.1) | `IsRelatedTo` | Réductionnisme causal (4.1.3.1) | **garder** | hors hiérarchie ; « Vous assumez à tort que la quantité de travail disponible dans une économie est fixe, ignorant le potentiel de création d’emplois. » est une application du réductionnisme causal : attribuer l’emploi à une quantité fixe en négligeant un facteur est attribuer une cause de façon trop simpliste. La source **est une façon de faire** la cible, sans levier ni fin distincte — `est apparenté à` est le résidu exact (décision du 27/12), et il est permis ici. |
+| 04 | Disqualification du positif (6.3.1.2.1.1.2.1.1) | `Leverages` | Amplification et minimisation (6.3.1.2.1.1.2.1.2) | **retirer** | « Vous rejetez les expériences positives en affirmant qu’elles ne comptent pas. » est un cas de « Vous exagérez l’importance des problèmes ou minimisez l’importance de vos réussites. » — la relation est une instance, pas un levier : retirer la cible ne prive pas la source de son mécanisme. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 05 | Fausses obligations (6.3.1.2.1.1.2.2) | `Allows` | Piège de gratitude (6.3.1.2.1.1.2.3) | **garder** | « Vous utilisez des déclarations impératives comme « doit » ou « ne doit pas », imposant des attentes irréalistes à vous-même ou aux autres. » rend possible « Vous vous sentez coupable ou frustré parce que vous pensez que vous devriez être plus reconnaissant dans votre situation actuelle » (première proposition de la cible) : la clause « imposant des attentes irréalistes à vous-même » porte la caractéristique de la cible, le mot « doit » rejoignant « devriez ». La réciproque est fausse — le piège de gratitude peut se produire sans déclarations impératives. **Lecture fragile** (rencontre 1). |
+| 06 | Piège de gratitude (6.3.1.2.1.1.2.3) | `IsRelatedTo` | Piège de gratitude (2.3.2.2.1.2.7) | **retirer** | même titre, définition **identique mot pour mot** (ratio `difflib` 1,000) : « Vous vous sentez coupable ou frustré parce que vous pensez que vous devriez être plus reconnaissant dans votre situation actuelle, ou vous utilisez ce sentiment d’autrui pour asseoir votre contrôle. » — le lien unit deux positions d’un même sophisme. Grain nommé : confluence (§6.4 A). |
+| 07 | Piège de gratitude (6.3.1.2.1.1.2.3) | `Leverages` | Fausses obligations (6.3.1.2.1.1.2.2) | **retirer** | la flèche est à l’envers : « Vous vous sentez coupable ou frustré parce que vous pensez que vous devriez être plus reconnaissant dans votre situation actuelle » ne se sert pas de « Vous utilisez des déclarations impératives comme « doit » ou « ne doit pas », imposant des attentes irréalistes à vous-même ou aux autres. » comme d’un levier ; c’est l’inverse qui se passe, et le lien 05 l’écrit dans ce sens. |
+| 08 | Biais d’optimisme (6.3.1.2.1.2.1) | `Leverages` | Supériorité illusoire (6.3.1.2.1.2.2) | **retirer** | « Vous croyez être moins exposé que les autres aux événements négatifs. » ne nomme rien de « Vous surestimez vos propres qualités et capacités par rapport à celles des autres. » : l’exposition aux événements négatifs et les qualités surestimées sont deux caractéristiques distinctes, et retirer la cible ne prive pas la source de son mécanisme. Aucun verbe ne s’énonce avec sa raison. |
+| 09 | Biais d’optimisme (6.3.1.2.1.2.1) | `Leverages` | Excès de confiance (6.3.1.2.1.2.3) | **retirer** | « Vous croyez être moins exposé que les autres aux événements négatifs. » ne se sert pas de « Vous avez une confiance excessive dans la justesse de vos croyances ou de vos prédictions. » comme d’un levier, et sa fin (« aux événements négatifs ») n’est pas la fin de la cible. La relation est une instance entre **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 10 | Cynisme naïf (6.3.1.2.1.2.2.2) | `Leverages` | Angle mort du biais (6.3.1.2.1.2.2.1) | **retirer** | « Vous supposez que les autres sont plus égoïstes et manipulateurs que vous. » est un cas de « Vous êtes moins conscient de vos propres biais que de ceux des autres. » — la relation est une instance, pas un levier. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 11 | Effet du tiers (6.3.1.2.1.2.2.4) | `Leverages` | Angle mort du biais (6.3.1.2.1.2.2.1) | **retirer** | « Vous pensez que les messages médiatiques affectent les autres plus qu’ils ne vous affectent. » est un cas de « Vous êtes moins conscient de vos propres biais que de ceux des autres. » — instance, pas levier. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 12 | Raisonnement émotionnel (6.3.1.2.2) | `IsRelatedTo` | Raisonnement émotionnel (1.1.2.3.2) | **retirer** | même titre, définition **identique mot pour mot** (ratio `difflib` 1,000) : « Vous considérez que quelque chose est vrai parce que vous le ressentez fortement, même en l’absence de preuve. » — le lien unit deux positions d’un même sophisme. Grain nommé : confluence (§6.4 A). |
+| 13 | Raisonnement émotionnel (6.3.1.2.2) | `Leverages` | Effet de valence (6.3.1.2.1) | **retirer** | « Vous considérez que quelque chose est vrai parce que vous le ressentez fortement, même en l’absence de preuve. » ne nomme pas « La valence positive ou négative de vos émotions rend votre jugement excessivement optimiste ou pessimiste. » : la conviction fondée sur une émotion forte et le jugement excessivement optimiste sont deux mécanismes distincts. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 14 | Biais du risque zéro (6.3.1.2.2.1.1) | `Leverages` | Biais de négligence de la probabilité (6.3.1.2.2.1.5) | **retirer** | « Vous préférez éliminer un petit risque complètement plutôt que de réduire un plus grand risque. » ne se sert pas de « Vous ignorez ou minimisez la probabilité d’événements dans vos évaluations et prises de décision. » comme d’un levier : traiter un petit risque comme entier n’est pas ignorer sa probabilité, c’est l’inverse. Aucun verbe ne s’énonce avec sa raison. |
+| 15 | Effet de pseudo-certitude (6.3.1.2.2.1.2) | `Leverages` | Biais de négligence de la probabilité (6.3.1.2.2.1.5) | **retirer** | « Vous considérez un résultat comme certain alors qu’il reste incertain dans une décision à plusieurs étapes. » ne se sert pas de « Vous ignorez ou minimisez la probabilité d’événements » comme d’un levier : la source est une surestimation de la certitude, la cible une abstention de la probabilité. La relation est une instance entre **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 16 | Généralisation abusive (6.3.1.2.2.1.3) | `IsRelatedTo` | Conclusion hâtive (4.3.1) | **garder** | hors hiérarchie ; « Vous faites une généralisation qui n’est pas valide dans cette situation. » est un cas de « Vous tirez des conclusions trop vite, sans disposer de suffisamment de preuves. » — la source **est une façon de faire** la cible, sans levier ni fin distincte (décision du 27/12) ; `est apparenté à` est le résidu exact et il est permis ici. |
+| 17 | Généralisation abusive (6.3.1.2.2.1.3) | `Leverages` | Argument bâclé (1.1) | **changer le verbe** | hors hiérarchie ; la source **est une façon de faire** la cible — une généralisation qui n’est pas valide dans cette situation est un argument construit sans preuve solide — donc pas un moyen au service d’une fin distincte : l’épreuve du 27/12 écarte `exploite` et `est apparenté à` est le résidu exact. **Verdict fragile** (rencontre 2). |
+| 18 | Biais de négligence de la probabilité (6.3.1.2.2.1.5) | `Allows` | Biais du risque zéro (6.3.1.2.2.1.1) | **retirer** | « Vous ignorez ou minimisez la probabilité d’événements dans vos évaluations et prises de décision. » n’ouvre pas la possibilité de « Vous préférez éliminer un petit risque complètement plutôt que de réduire un plus grand risque. » : ignorer une probabilité ne rend pas disponible une préférence entre deux risques, qui est un arbitrage de probabilité. La réciproque (lien 14) ne passe pas non plus. |
+| 19 | Conclusion hâtive (6.3.1.2.2.2.1) | `IsRelatedTo` | Argument bâclé (1.1) | **garder** | hors hiérarchie ; « Vous tirez des conclusions trop vite, sans disposer de preuves suffisantes. » est un cas de « Vous construisez un argument à partir d’impressions ou d’anecdotes, sans preuve solide. » : la source **est une façon de faire** la cible, sans levier ni fin distincte (décision du 27/12) ; `est apparenté à` est le résidu exact et il est permis ici. |
+| 20 | Conclusion hâtive (6.3.1.2.2.2.1) | `IsRelatedTo` | Conclusion hâtive (4.3.1) | **retirer** | même titre, définition quasi identique (ratio `difflib` 0,818, Jaccard 0,846) : « Vous tirez des conclusions trop vite, sans disposer de preuves suffisantes. » et « Vous tirez des conclusions trop vite, sans disposer de suffisamment de preuves. » — le lien unit deux positions d’un même sophisme. Grain nommé : confluence (§6.4 A). |
+| 21 | Effet d’attente (6.3.1.2.2.2.2) | `Leverages` | Constructions erronnées (6.3.1.2.2.2.3) | **retirer** | « Vos attentes préalables modifient la façon dont vous vivez réellement l’événement. » ne se sert pas de « Vous construisez une représentation imparfaite d’un événement futur, menant à des prédictions inexactes. » comme d’un levier : la fin de la source (l’événement vécu) n’est pas la fin de la cible, et le rapport est de composante causale. Aucun verbe ne s’énonce avec sa raison. |
+| 22 | Focalisme (6.3.1.2.2.2.3.1) | `Allows` | Biais d’impact (6.3.1.2.2.2.3.3) | **retirer** | « Vous vous concentrez trop sur certains aspects d’un événement futur, en ignorant d’autres facteurs importants. » ne nomme pas la caractéristique de « Vous surestimez l’impact émotionnel des événements futurs, tant en intensité qu’en durée. » : la source ne parle ni d’impact ni d’émotion. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 23 | Biais de projection affective (6.3.1.2.2.2.3.2) | `Leverages` | Focalisme (6.3.1.2.2.2.3.1) | **retirer** | « Vous prétez à tort vos émotions et préférences actuelles à des évènements futurs. » est un cas de « Vous vous concentrez trop sur certains aspects d’un événement futur, en ignorant d’autres facteurs importants. » — instance, pas levier : retirer la cible ne prive pas la source de son mécanisme. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 24 | Biais d’impact (6.3.1.2.2.2.3.3) | `Leverages` | Focalisme (6.3.1.2.2.2.3.1) | **retirer** | « Vous surestimez l’impact émotionnel des événements futurs, tant en intensité qu’en durée. » est un cas de « Vous vous concentrez trop sur certains aspects d’un événement futur, en ignorant d’autres facteurs importants. » — instance, pas levier. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 25 | Passéisme (6.3.1.2.2.2.4.2) | `Allows` | Déclinisme (6.3.1.2.2.2.4.3) | **retirer** | « Vous vous souvenez du passé de manière plus positive qu’il ne l’était en réalité. » n’ouvre pas la possibilité de « Vous croyez que la société ou le monde se détériore constamment. » : la source ne nomme ni la société ni la croyance en la dégradation. Le rapport est de composante causale, non de production ; aucun verbe ne s’énonce avec sa raison. |
+| 26 | Déclinisme (6.3.1.2.2.2.4.3) | `Leverages` | Passéisme (6.3.1.2.2.2.4.2) | **retirer** | « Vous croyez que la société ou le monde se détériore constamment. » ne se sert pas de « Vous vous souvenez du passé de manière plus positive qu’il ne l’était en réalité. » comme d’un levier : la croyance en la dégradation ne se déduit pas du souvenir, et la fin de la source n’est pas celle de la cible. Aucun verbe ne s’énonce avec sa raison. |
+| 27 | Biais du statu quo (6.3.1.2.2.3.1) | `Leverages` | Biais d’omission (6.3.1.2.2.3.3) | **retirer** | « Vous avez tendance à préférer le maintien de l’état actuel des choses, même lorsque de meilleures options existent. » ne se sert pas de « Vous jugez les actions négatives comme étant plus graves que les inactions équivalentes. » comme d’un levier : la fin de la source (maintenir l’état actuel) n’est pas la fin de la cible, et retirer la cible ne prive pas la source de son mécanisme. Aucun verbe ne s’énonce avec sa raison. |
+| 28 | Réactance (6.3.1.2.2.3.2) | `Allows` | Appel à la liberté (2.3.2.2.1.2.5) | **retirer** | « Vous résistez à faire ce qui vous est dit de faire, pour préserver votre liberté de choix. » ne nomme pas le mécanisme de « Vous rappelez à votre interlocuteur sa liberté de choix pour l’inciter à accepter votre proposition. » : la source préserve **sa** liberté, la cible rappelle **celle de l’interlocuteur** pour le faire accepter. Aucun verbe ne s’énonce avec sa raison. **Lecture proche** (rencontre 1). |
+| 29 | Biais d’omission (6.3.1.2.2.3.3) | `Allows` | Biais du statu quo (6.3.1.2.2.3.1) | **retirer** | « Vous jugez les actions négatives comme étant plus graves que les inactions équivalentes. » n’ouvre pas la possibilité de « Vous avez tendance à préférer le maintien de l’état actuel des choses, même lorsque de meilleures options existent. » : la source ne nomme ni le maintien de l’état ni les options meilleures. La réciproque (lien 27) ne passe pas non plus. |
+| 30 | Biais des coûts irrécupérables (6.3.1.2.3.1.1.3) | `Leverages` | Effet IKEA (6.3.1.2.3.1.1.2) | **retirer** | « Vous continuez une action inutile car vous avez déjà investi du temps, de l’argent ou des efforts. » est un cas de « Vous valorisez plus les choses dans lesquelles vous avez investi du temps et de l’effort. » — la relation est une instance, pas un levier : les deux positions portent le même mécanisme, l’investissement passé augmentant la valeur perçue. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 31 | Effet de disposition (6.3.1.2.3.1.1.4) | `Leverages` | Biais des coûts irrécupérables (6.3.1.2.3.1.1.3) | **retirer** | « Vous avez tendance à vendre des actifs gagnants trop tôt et à conserver des actifs perdants trop longtemps. » est un cas de « Vous continuez une action inutile car vous avez déjà investi du temps, de l’argent ou des efforts. » — instance, pas levier. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 32 | Effet autruche (6.3.1.2.3.1.3.1) | `Allows` | Biais de normalité (6.3.1.2.3.1.3.2) | **retirer** | « Vous évitez les informations négatives ou menaçantes. » n’ouvre pas la possibilité de « Vous sous-estimez la probabilité d’événements négatifs si ceux-ci ne se sont pas produits récemment. » : la source ne nomme ni la probabilité ni le passé récent, et le rapport est de composante causale. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+| 33 | Biais de normalité (6.3.1.2.3.1.3.2) | `Leverages` | Oubli de la fréquence de base (3.2.2.2.1) | **changer le verbe** | hors hiérarchie ; la source **est une façon de faire** la cible : « Vous sous-estimez la probabilité d’événements négatifs si ceux-ci ne se sont pas produits récemment. » est ignorer les statistiques de départ dans le calcul des probabilités. Ce n’est donc pas un moyen au service d’une fin distincte : l’épreuve du 27/12 écarte `exploite` et `est apparenté à` est le résidu exact. **Verdict fragile** (rencontre 2). |
+| 34 | Hypocrisie morale (6.3.1.2.3.1.4) | `Leverages` | Contradiction interne (4.3.2.2) | **changer le verbe** | hors hiérarchie ; la source **est une façon de faire** la cible — « Vous vous autorisez à agir de manière contraire à vos principes ou valeurs après avoir accompli un acte positif ou moral. » est se contredire, comme « Votre argumentation comporte des éléments qui se contredisent entre eux. » — donc pas un moyen au service d’une fin distincte : l’épreuve du 27/12 écarte `exploite` et `est apparenté à` est le résidu exact. **Verdict fragile** (rencontre 2). |
+| 35 | Renvoyer la balle (6.3.1.2.3.2.1.1) | `Inverts` | Autoflagellation (6.3.1.2.3.2.1.3) | **garder** | l’axe est **à qui la responsabilité est imputée** : « Vous attribuez à une autre personne ou groupe une responsabilité qui est en réalité la vôtre. » occupe le pôle *l’autre*, « Vous vous accusez vous-même pour un malheur duquel vous n’êtes pas responsable. » le pôle *soi* — inversion sur un axe unique. |
+| 36 | Blâmer la victime (6.3.1.2.3.2.1.2) | `Inverts` | Autoflagellation (6.3.1.2.3.2.1.3) | **garder** | même axe, autre occupant du pôle *l’autre* : « Votre argument vise à rendre la victime responsable d’avoir subi un préjudice. » contre « Vous vous accusez vous-même pour un malheur duquel vous n’êtes pas responsable. » — inversion sur un axe unique. |
+| 37 | Blâmer la victime (6.3.1.2.3.2.1.2) | `Leverages` | Renvoyer la balle (6.3.1.2.3.2.1.1) | **retirer** | « Votre argument vise à rendre la victime responsable d’avoir subi un préjudice. » et « Vous attribuez à une autre personne ou groupe une responsabilité qui est en réalité la vôtre. » occupent le **même pôle** de l’axe de la responsabilité imputée : la source ne se sert pas de la cible comme d’un levier, et l’inversion ne peut pas se dire non plus. Aucun verbe ne s’énonce avec sa raison. |
+| 38 | Autoflagellation (6.3.1.2.3.2.1.3) | `Inverts` | Renvoyer la balle (6.3.1.2.3.2.1.1) | **garder** | réciproque du lien 35, même axe et mêmes pôles inversés : « Vous vous accusez vous-même pour un malheur duquel vous n’êtes pas responsable. » (pôle *soi*) contre « Vous attribuez à une autre personne ou groupe une responsabilité qui est en réalité la vôtre. » (pôle *l’autre*). |
+| 39 | Personnalisation (6.3.1.2.3.2.2) | `Inverts` | Projection psychologique (6.3.1.2.3.2.1) | **garder** | l’axe est **à qui la responsabilité est imputée** : « Vous attribuez une responsabilité personnelle, y compris l’éloge ou le blâme qui en résulte, à des événements sur lesquels vous avez peu ou pas de contrôle. » met la charge sur soi, « Vous attribuez vos propres défauts à votre adversaire afin de détourner l’attention de vos erreurs. » la met sur l’adversaire — inversion sur un axe unique. **Lecture fragile** (rencontre 4). |
+| 40 | Argument du changement (6.3.1.2.3.2.2.1) | `Leverages` | Conditionnement social (2.3.2.4) | **garder** | hors hiérarchie ; l’épreuve du 27/12 se lit mot pour mot : « Vous vous attendez à ce que les autres changent pour répondre à vos besoins et désirs, en vous appuyant typiquement le contrôle social. » — le levier est « en vous appuyant typiquement le contrôle social », la fin distincte est « répondre à vos besoins et désirs », et « Vous influencez un groupe en vous appuyant sur ses normes, ses rôles ou ses attentes sociales plutôt que sur des raisons. » se décrit sans décrire la source. Un moyen et une fin distincts : `exploite` tient. **Lecture fragile** (rencontre 1). |
+| 41 | Égotisme (6.3.1.2.3.3) | `Leverages` | Projection mentale (6.3.1.2.3.2) | **retirer** | « Vous avez une vision exagérément positive de vous-même. » est un cas de « Vous considérez que votre manière d’envisager le monde reflète exactement la réalité. » — instance, pas levier : retirer la cible ne prive pas la source de son mécanisme. Les deux nœuds sont **frères** : `est apparenté à` y est interdit (règle #1247). |
+
+---
+
+## 6. Ce que le pilote établit
+
+### 6.1 Les verdicts, comptés
+
+| verdict | liens | part (arrondie) | n° |
+|---|---:|---:|---|
+| garder | 9 | 22,0 % | 03, 05, 16, 19, 35, 36, 38, 39, 40 |
+| changer le verbe | 3 | 7,3 % | 17, 33, 34 (→ `est apparenté à`) |
+| retirer | 29 | 70,7 % | 01, 02, 04, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 37, 41 |
+| **total** | **41** | **100 %** | |
+
+**Dérivé** de la table du §5. Par verbe d’origine : `Leverages` 24 (1 garder, 3 changer, 20 retirer) ;
+`Allows` 7 (1 garder, 6 retirer) ; `IsRelatedTo` 6 (3 garder, 3 retirer) ; `Inverts` 4 (4 garder).
+Par place : entre **frères**, 29 liens — 5 gardés (05, 35, 36, 38, 39), 24 retirés ; **hors hiérarchie**,
+12 liens — 4 gardés (03, 16, 19, 40), 3 changés (17, 33, 34), 5 retirés (02, 06, 12, 20, 28).
+
+La part de liens gardés (22,0 %) se compare aux trois tranches déjà lues de la famille : 6.1 à
+35,6 %, 6.2 à 35,3 %, 6.3.1.1 à 2,5 %. La tranche porte trois paires `inverse` justes, un `exploite`
+qui passe l’épreuve du 27/12, et quatre liens hors hiérarchie où la relation est une instance — ce que
+la grille sait écrire quand les nœuds ne sont pas frères.
+
+### 6.2 Les 29 retraits se répartissent en cinq causes
+
+- **Trois liaisons unissent deux positions d’un même sophisme** (06, 12, 20) : deux copies mot pour
+  mot (06, 12) et un quasi-doublon (20). **Grain nommé : confluence** (§6.4 A).
+- **Onze liens unissent deux frères par une relation d’instance** (01, 04, 09, 10, 11, 15, 23, 24, 30,
+  31, 41) : la relation voulue est l’instance — un effet et son cas — mais `est apparenté à` est interdit
+  entre frères (règle #1247), et aucun autre verbe ne s’énonce.
+- **Une flèche est à l’envers** (07) : la cible emploie la source, le lien écrit l’inverse.
+- **Trois paires réciproques dont aucun sens ne passe** (14/18, 25/26 et 27/29) : la relation entre
+  les deux positions n’est ni production ni instance.
+- **Les huit autres** n’énoncent aucun verbe avec leur raison : la définition de la source ne nomme
+  pas la caractéristique de sa cible, la réciproque de `permet` n’est pas fausse, et les verbes de
+  ressemblance sont interdits ou sans objet.
+
+### 6.3 La couche entière porte le même poids, mesuré hors pilote
+
+| verbe | liens de la couche | dont entre frères | part |
+|---|---:|---:|---:|
+| `Inverts` | 41 | 41 | 100 % |
+| `Opposes` | 25 | 22 | 88,0 % |
+| `Allows` | 60 | 50 | 83,3 % |
+| `Leverages` | 314 | 197 | 62,7 % |
+| `PredatesOn` | 31 | 4 | 12,9 % |
+| `Denounces` | 9 | 0 | 0 % |
+| `Mirrors` | 1 | 0 | 0 % |
+| `IsRelatedTo` | 87 | 0 | 0 % |
+| **total** | **568** | **314** | **55,3 %** |
+
+**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que le
+§6.3 des huit pilotes précédents : la couche est identique depuis `0a24a16b`. Par famille d’origine
+(liens entre frères / liens sortants) : 1 : 28/64 ; 2 : 78/134 ; 3 : 29/55 ; 4 : 16/29 ; 5 : 17/30 ;
+**6 : 126/210** ; 7 : 20/46.
+
+La mesure de couche dit le **poids**, pas le verdict : la famille « Tricherie » (126 liens entre frères
+sur 210) se lit sous-famille par sous-famille ; il reste deux morceaux de `6.3` après celui-ci.
+
+### 6.4 Ce que la lecture des définitions impose de constater (hors verdict)
+
+**A. Trois liaisons unissent deux positions d’un même sophisme.** Même titre, définitions identiques
+ou quasi identiques (ratio `difflib` / préfiltre Jaccard de trigrammes) : `Piège de gratitude`
+(6.3.1.2.1.1.2.3 / 2.3.2.2.1.2.7, ratio 1,000, Jaccard 1,000), `Raisonnement émotionnel`
+(6.3.1.2.2 / 1.1.2.3.2, ratio 1,000, Jaccard 1,000), `Conclusion hâtive` (6.3.1.2.2.2.1 / 4.3.1,
+ratio 0,818, Jaccard 0,846). **Relevé, non tranché** : la fusion de deux positions est une décision
+de taxonomie.
+
+**B. La structure du corpus et la grille ne se recouvrent pas.** Sur les 41 liens de la tranche,
+**onze** unissent un effet à une position dont il est le cas, entre frères (§6.2) — la relation
+voulue par le corpus est l’instance, que la grille ne peut écrire qu’avec `est apparenté à`, verbe
+interdit entre frères (règle #1247). **Constat, pas verdict** : la structure (un effet et son cas
+sous le même parent) est peut-être ce qu’il faut corriger, plutôt que les flèches.
+
+**C. Quatre paires réciproques, une seule relation.** `05`/`07` (le lien 05 garde, le 07 est l’inverse
+du même rapport), `14`/`18`, `25`/`26`, `27`/`29` — ces quatre paires portent la même relation deux
+fois, une fois dans chaque sens ; une seule d’entre elles (05) a un sens qui passe. Le corpus
+écrit donc la même relation en double, dans les deux directions, dont une seule est juste.
+
+**D. Les sept `permet` de la tranche : un seul tient.** `05` est gardé ; `18`, `22`, `25`, `28`, `29`
+et `32` sont retirés, faute pour la source de nommer la caractéristique de sa cible. C’est la
+deuxième tranche de la famille où les `permet` tombent presque tous — ceux qui tenaient en 6.1 et
+6.2 tenaient par une clause de rendu que leurs définitions portaient.
+
+**E. Les quatre `inverse` tiennent tous, mais l’axe est le même quatre fois.** `renvoyer la balle`,
+`blâmer la victime` et `autoflagellation` occupent trois positions sur un axe unique — à qui la
+responsabilité est imputée — et le corpus en tire deux paires inverses (35/38 et 36), plus une
+flèche écrite dans le même sens (37) que le lien 35.
+
+### 6.5 Le contrôle des fragments cités
+
+Chaque « … » du §5 est une sous-chaîne **verbatim** de la définition ou du titre de l’une des deux
+extrémités du lien, après normalisation (NFC, casse pliée, apostrophes unifiées, blancs réduits).
+Le contrôle est rejoué par l’instrument, en confrontant la table des verdicts à la tranche :
+
+```
+python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
+    --family Tricherie --prefix 6.3.1.2 --check-doc \
+    docs/taxonomy/2438-pilote-liens-transverses-tricherie-6-3-1-2-2027-01-01.md
+```
+
+Il sort en 1 à la première citation introuvable, ou si le nombre de lignes, le numéro, la source, le
+verbe, la cible ou le verdict d’une ligne s’écartent de la tranche.
+
+---
+
+## 7. Ce qui bouge si les verdicts sont appliqués
+
+**Dérivé** de la table du §5 ; aucun jeton déplacé ici. Si les 41 verdicts sont appliqués lors de la
+PR CSV unique prévue par l’ordre : **29 liens disparaissent**, **3 liens changent de colonne** (17, 33
+et 34 : `crossLink_Leverages` → `crossLink_IsRelatedTo`) ; **aucun ne change de source ni de cible**.
+La tranche `6.3.1.2` passe de **41 à 12 liens sortants** : 6 `est apparenté à` (03, 16, 19 gardés,
+17, 33, 34 issus des trois changements de verbe), 1 `exploite` (40), 1 `permet` (05) et 4 `inverse`
+(35, 36, 38, 39). La couche
+passe de **568 à 539** liens : `PredatesOn` 31 → 31, `Denounces` 9 → 9, `Leverages` 314 → 291
+(20 retraits et 3 changements de colonne), `Allows` 60 → 54, `Opposes` 25 → 25, `Inverts` 41 → 41,
+`Mirrors` 1 → 1, `IsRelatedTo` 87 → 87 (3 retraits et 3 arrivées).
+
+La famille « Tricherie » ne passe pas de 210 à 181 liens sortants sur la seule lecture de cette
+tranche — elle en perdrait 29, ceux que cette tranche juge : les trois autres tranches de `6.3`
+(`6.3.1.1`, 40 liens ; `6.3.2`, 26 ; `6.3.3`, 24) ne sont pas lues ici. Toute projection sur la
+famille entière est **supposée**, non mesurée.
+
+Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales
+et de l’OWL, et la relecture des tests de couche (`CrossLinkArrowCountTests`,
+`CrossLinkSiblingRedundancyTests`, `VirtuesOwnNetworkTests`, `OwlE2EGenerationValidationTests`).
+
+---
+
+## 8. Ce que le pilote n’établit pas
+
+- **Les trois autres tranches de `6.3`** : ni `6.3.1.1`, ni `6.3.2`, ni `6.3.3` ne sont lues ici.
+- **La décision de taxonomie** : la fusion des positions quasi identiques (§6.4 A) n’appartient pas à
+  ce dossier.
+- **La structure** : le constat du §6.4 B (des effets et leur cas sous le même parent) n’est pas une
+  proposition de correction — la refonte de la taxonomie est un autre grain.
+- **Les traductions** : les huit colonnes de langue ne sont pas lues ; la couche de liens est
+  monolingue.
+- **L’effet de la suppression sur le rendu** : aucune carte mentale n’est régénérée, aucun test de
+  couche n’est rejoué ici.
+
+*po-2024*
