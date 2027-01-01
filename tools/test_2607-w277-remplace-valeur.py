@@ -2701,9 +2701,15 @@ if __name__ == "__main__":
             motifs.append(M_SAUVEGARDE)
             l_sauve = L_SAUVE + "absent de la commande"
         else:
-            volume, vol_racine = os.path.splitdrive(backup)[0] + "\\", os.path.splitdrive(os.path.join(d, "root"))[0] + "\\"
+            # L outil resout le webroot (Resolve-Path) avant d en tirer son volume : il ecrit le nom reel du
+            # disque. Le banc en fait autant -- son propre chemin suit l orthographe du dossier de lancement,
+            # dont la casse peut differer (mesure 01/01 : trois assertions rouges sous un lancement en chemin
+            # relatif depuis un dossier epelle en minuscule). La garde de l outil compare les deux volumes sans
+            # tenir compte de la casse (-ine) : la decision du banc aussi ; le texte attendu, lui, est exact.
+            volume = os.path.splitdrive(backup)[0] + "\\"
+            vol_racine = os.path.splitdrive(os.path.realpath(os.path.join(d, "root")))[0] + "\\"
             racine = os.path.join(d, "root")
-            if volume != vol_racine:
+            if volume.lower() != vol_racine.lower():
                 m_chemin = "-BackupDir doit etre sur le volume du webroot (%s) : %s" % (vol_racine, volume)
                 l_sauve = L_SAUVE + backup + " -- autre volume que le webroot (%s au lieu de %s)" % (volume, vol_racine)
             elif backup.rstrip("\\").lower() == racine.lower() or backup.lower().startswith(racine.lower() + "\\"):

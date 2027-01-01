@@ -3,7 +3,7 @@
 **Date :** 2027-01-01 · **Lane :** web2 (`myia-web2:Argumentum`) · **Grain :** W2-122
 **Outil :** [`2607-w277-remplace-valeur.ps1`](2607-w277-remplace-valeur.ps1) (treizième révision) · **Banc :** `tools/test_2607-w277-remplace-valeur.py` (cas C62) · **Fiche de l'outil :** [`2607-w277-remplace-valeur-2026-12-16.md`](2607-w277-remplace-valeur-2026-12-16.md)
 **Décision :** ai-01, 01/01 01:29Z (tableau workspace) : « l'essai à blanc de l'outil d'en-tête doit annoncer ce que `-Apply` refuserait (référence du feu vert, fenêtre, dossier de sauvegarde). À faire avant la pose du mode bloquant. »
-**État :** PR ouverte le 01/01 ; contre-revue et fusion restent à faire. Rien n'a été posé sur l'arbre servi : ce grain ne touche que l'outil, son banc et la documentation.
+**État :** PR #2845 ouverte le 01/01 ; un second commit corrige le banc, sans toucher à l'outil (voir « Mesures », « Un second défaut du banc ») ; contre-revue et fusion restent à faire. Rien n'a été posé sur l'arbre servi : ce grain ne touche que l'outil, son banc et la documentation.
 
 ## Ce qu'il faut retenir
 
@@ -12,6 +12,7 @@
 3. **La section d'`-Apply` ne change pas** : l'outil retouché est le texte d'origine plus trois insertions, rien d'autre (mesuré caractère par caractère). Les assertions et les mutants d'avant sont toujours là et toujours verts.
 4. **Ce que l'annonce ne sait pas est écrit dans sa sortie** : l'horloge et le disque sont relus par `-Apply` au moment de la pose ; la collision d'horodatage, un `web.config` modifié depuis l'essai et un échec d'écriture ne se savent pas d'avance ; la référence du feu vert n'est vérifiée par personne.
 5. **La pose du mode bloquant n'est ni jouée ni préparée par cette fiche.**
+6. **Le banc a été corrigé après l'ouverture de la PR** : son attendu pour le volume du webroot dépendait de l'orthographe du lancement. Sous la forme exacte de la CI, depuis un dossier courant écrit en minuscule, il était rouge (634/637) alors que l'outil avait raison. Il lit désormais le volume résolu, comme l'outil (voir « Mesures »).
 
 ## Le cas
 
@@ -92,7 +93,7 @@ Sans lettre de lecteur libre sur l'hôte, `autre-volume` n'est pas joué : le ba
 
 ## Preuve que `-Apply` ne change pas
 
-- `git diff --numstat` : outil `112 0`, banc `351 1` (la ligne changée du banc est le total des mutants).
+- `git diff --numstat` contre `master` (`dedaf623`), sur l'arbre final : outil `112 0`, banc `357 1` (la ligne retirée du banc est celle du total des mutants). Le second commit vaut `8 2` sur le banc, par rapport à la première tête de la PR, et `0 0` sur l'outil.
 - Comparaison caractère par caractère de l'outil d'avant et de l'outil retouché (`difflib.SequenceMatcher`, `autojunk` coupé) : trois blocs insérés — 592, 7 545 et 227 caractères — et rien de modifié ni de retiré.
 - Les 13 725 caractères qui suivent la fin de la branche d'essai à blanc — toute la section d'`-Apply` — sont identiques.
 - L'en-tête est identique jusqu'au paragraphe ajouté.
@@ -101,12 +102,14 @@ Sans lettre de lecteur libre sur l'hôte, `autre-volume` n'est pas joué : le ba
 
 ## Mesures
 
-Toutes prises le 01/01 sur le siège de web2, sous Windows PowerShell 5.1, par `python -X utf8 tools/test_2607-w277-remplace-valeur.py` lancé à la racine du clone (le banc ne prend pas d'argument).
+Toutes prises le 01/01 sur le siège de web2, sous Windows PowerShell 5.1 (le banc ne prend pas d'argument).
 
 - **Avant la retouche** (outil et banc d'avant) : `BANC: 484/484 assertions OK | 61 cas | mutants tues 87/87 | environnement herite : sain`, sortie 0, de 02:52:34Z à 02:59:27Z.
 - **Après la retouche, sur une copie à part** : `BANC: 637/637 assertions OK | 62 cas | mutants tues 109/109 | environnement herite : sain`, sortie 0, de 03:37:29Z à 03:45:54Z.
-- **Après la retouche, dans le clone, sur les octets livrés** : même verdict, sortie 0, de 03:46:16Z à 03:54:31Z. Ligne `INFO C40 environnement herite sain : le refus en environnement degrade n a PAS ete joue ici`.
-- **Cas C62 seul** (sur la copie) : `C62 SEUL : 153/153 assertions OK | cas : C62 | mutants C62 : 22 joues, 0 rouges`.
+- **Après la retouche, dans le clone** (octets de la première tête de la PR, `998164c4`) : même verdict, sortie 0, de 03:46:16Z à 03:54:31Z. Ligne `INFO C40 environnement herite sain : le refus en environnement degrade n a PAS ete joue ici`.
+- **Cas C62 seul** (sur la copie, avec le banc d'avant sa correction) : `C62 SEUL : 153/153 assertions OK | cas : C62 | mutants C62 : 22 joues, 0 rouges`.
+
+Ces quatre mesures précèdent la correction du banc racontée plus bas. Les trois passages complets ont été pris par `python -I -X utf8 <banc>`, le chemin du banc étant **absolu et écrit comme sur le disque**. La première version de cette fiche disait « `python -X utf8 tools/…py` lancé à la racine du clone » : c'était inexact. La forme qui rougissait en est une autre : chemin relatif, dossier courant écrit en minuscule (voir « Un second défaut du banc »).
 
 Les trois totaux se recoupent (dérivé) : 484 + 153 = 637, 61 + 1 = 62, 87 + 22 = 109.
 
@@ -117,6 +120,15 @@ Les trois totaux se recoupent (dérivé) : 484 + 153 = 637, 61 + 1 = 62, 87 + 22
 
 **Une erreur du banc, corrigée avant la pose.** La première passe du cas C62 a donné 144/145 : le scénario `horloge-reelle` était rouge parce que l'expression attendue par le banc, `(dans|hors de la) fenetre`, ne reconnaissait pas `dans la fenetre`. Corrigée dans le banc ; l'outil n'a pas changé.
 
+**Un second défaut du banc, trouvé après l'ouverture de la PR.** Lancé sous la forme exacte de la CI — `python -I -u tools/test_2607-w277-remplace-valeur.py`, chemin relatif, depuis un dossier courant dont la lettre de lecteur est écrite en minuscule — le banc a rendu `BANC: 634/637 assertions OK | 62 cas | mutants tues 109/109 | environnement herite : sain`, sortie 1 (lancé à 04:06:03Z) : trois assertions rouges, toutes sur le scénario `autre-volume` : motifs annoncés, ligne de statut du dossier de sauvegarde, refus de `-Apply`. L'annonce et `-Apply` écrivaient toutes deux le motif `-BackupDir doit etre sur le volume du webroot (<vol>) : <vol>` avec le volume du webroot **en majuscule** ; le banc attendait la même ligne avec ce volume **en minuscule**.
+
+- **Cause (mesurée).** L'outil résout le webroot (`Resolve-Path … ProviderPath`) avant d'en tirer son volume, et `Resolve-Path` rend le nom tel qu'il est sur le disque. Le banc construisait son attendu à partir de son propre chemin non résolu (`os.path.abspath(__file__)`), qui suit l'orthographe du dossier depuis lequel l'interpréteur a été lancé. Les deux orthographes ne diffèrent que par la casse d'une lettre de lecteur. Elles coïncidaient dans les quatre mesures ci-dessus (chemin absolu écrit comme sur le disque) et coïncident sur le runner de la CI : le travail `W2-77 value-replacement tool bench (#2607)` est vert sur la tête `998164c4` (lu le 01/01 à 04:20Z). L'outil était cohérent avec lui-même — l'annonce et `-Apply` écrivaient la même ligne — ; seul l'attendu du banc dépendait du lancement.
+- **Correctif, dans le banc seul** (l'outil ne change pas, blob identique) : le volume attendu du webroot vient du chemin résolu (`os.path.realpath`), et la décision « autre volume » compare les deux volumes sans tenir compte de la casse, comme la garde de l'outil (`-ine`). Aucune aiguille de mutant ne portait sur ces lignes : les 22 mutants du cas et les 87 d'avant sont inchangés.
+- **Après le correctif, sous la forme qui rougissait** : `BANC: 637/637 assertions OK | 62 cas | mutants tues 109/109 | environnement herite : sain`, sortie 0, aucune ligne `FAIL`, de 04:20:31Z à 04:28:47Z.
+- **Après le correctif, sous la forme des quatre premières mesures** (`python -I -u <chemin absolu du banc, écrit comme sur le disque>`) : même verdict, sortie 0, aucune ligne `FAIL`, de 04:29:12Z à 04:37:35Z.
+
+**Contrôle qui échoue sans ce second correctif :** le passage à 634/637 ci-dessus, même forme de lancement.
+
 ## Ce que cette livraison ne prouve pas
 
 - **La pose du mode bloquant** n'est ni jouée ni préparée : ce grain ne porte que l'annonce.
@@ -124,8 +136,8 @@ Les trois totaux se recoupent (dérivé) : 484 + 153 = 637, 61 + 1 = 62, 87 + 22
 - **La référence du feu vert est recopiée, jamais contrôlée** : elle engage son auteur.
 - **Le contexte hérité dégradé n'a pas été rejoué dans cette révision** : son total, 110 mutants, est dérivé (88 + 22), pas mesuré. Le refus en environnement dégradé n'a pas été joué non plus sur cet hôte (contexte sain).
 - **Le scénario `autre-volume` dépend d'une lettre de lecteur libre** : joué ici, il peut ne pas l'être ailleurs.
-- **Le travail CI qui joue le banc n'a pas été relu dans ce grain**, et son commentaire d'en-tête porte encore les totaux d'avant. web2 ne peut pas pousser un workflow : la mise à jour de ce commentaire revient à la lane qui le peut.
-- **Le témoin `2607-w277-controle-niveau-illisible.py` n'a pas été rejoué** dans cette révision.
+- **Le banc n'a pas été joué sur le runner de la CI dans cette révision corrigée** : le travail `w277-remplace-valeur.yml` (lu : il joue le banc par `python -I -u tools/…py` quand l'outil ou le banc changent, et n'est pas un contrôle requis) est vert sur la première tête de la PR ; sur la tête corrigée, son verdict se lit sur la PR. Son commentaire d'en-tête porte encore les totaux d'avant : web2 ne peut pas pousser un workflow, la mise à jour de ce commentaire revient à la lane qui le peut.
+- **Le témoin `2607-w277-controle-niveau-illisible.py` a été rejoué le 01/01 à 04:29Z**, sous `python -I`, après le second correctif du banc : ses trois variantes sont jouées, sortie 0 (condition de sortie du témoin : les trois variantes jouées). Il n'est joué par aucun travail CI, et il n'éprouve pas l'annonce.
 
 ## Retour arrière
 
