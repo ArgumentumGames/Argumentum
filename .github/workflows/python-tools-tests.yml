@@ -653,7 +653,7 @@
 #        pas joue, il compte comme un trou). Aucun CSV de donnees n est ecrit : les cas
 #        travaillent sur des copies jetables, et le grain n ecrit aucun CSV du depot.
 #        Cable par P24-78 (#2457). Mode isole (`-I`).
-#    33. tools/test_2572-p24-111-typo-portal.py -- std-lib, OFFLINE, 31 cas + 29 mutants,
+#    33. tools/test_2572-p24-111-typo-portal.py -- std-lib, OFFLINE, 32 cas + 29 mutants,
 #        aucun artefact, aucun réseau, le dépôt réel est lu en lecture seule. Prend l'outil
 #        « typo/orthographe du portail » (#2572, P24-111,
 #        tools/2572-p24-111-typo-portal.py) par la LIGNE DE COMMANDE : code de sortie,
@@ -679,10 +679,12 @@
 #        d'AVANT — les 8 blobs de master 159410de, EMBARQUÉS dans
 #        tools/2572-p24-111-avant.tar.gz (un `git archive` de ce commit, 171 Ko) et
 #        épinglés dans la suite par leur oid et leur sha256 — et les compare, octet à octet
-#        et sans normalisation, aux blobs DÉPOSÉS (`HEAD:<chemin>`, lus par `git cat-file`).
-#        Jamais l'arbre de travail. Les objets de 159410de ne sont pas dans un clone de
-#        profondeur 1 : le cas qui les recoupe avec l'archive se SAUTE, nommé (c'est le
-#        « skipped=1 » attendu de ce job) ; le rejeu lui-même se JOUE, sur l'archive dont
+#        et sans normalisation, aux blobs DÉPOSÉS (bd332158), épinglés par leur oid et leur
+#        sha256. Ni HEAD ni l'arbre de travail : depuis A01-25 (#2829, 31/12) le texte de
+#        /privacy est un autre, et seules les corrections de /terms restent lues au dépôt.
+#        Les objets de 159410de et de bd332158 ne sont pas dans un clone de profondeur 1 :
+#        les deux cas qui les recoupent avec git se SAUTENT, nommés (c'est le
+#        « skipped=2 » attendu de ce job) ; le rejeu lui-même se JOUE, sur l'archive dont
 #        l'empreinte est vérifiée. L'étape « Le rejeu blob a blob a ete JOUE » exige la
 #        ligne de bilan : un rejeu sauté laisse la suite verte, pas le job.
 #        L'étape `--mutants` applique vingt-neuf mutants à une COPIE de l'outil HORS de tout
@@ -803,20 +805,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Typo portal contract (#2572, P24-111)
-        # 31 cas std-lib, hors ligne ; 29 mutants joues par --mutants (derniere etape),
+        # 32 cas std-lib, hors ligne ; 29 mutants joues par --mutants (derniere etape),
         # chacun nomme le cas qui le tue (TUEURS) et un temoin non mute doit etre vert avant.
         # Le depot reel est lu en lecture seule ; les 8 fichiers resx ne sont pas ecrits.
         # Le rejeu blob a blob lit l'archive embarquee des octets d'avant
-        # (tools/2572-p24-111-avant.tar.gz) et les blobs de HEAD : jamais l'arbre de
-        # travail, dont les fins de ligne dependent du poste (core.autocrlf).
+        # (tools/2572-p24-111-avant.tar.gz) et compare aux empreintes des blobs deposes :
+        # jamais l'arbre de travail, dont les fins de ligne dependent du poste.
         run: |
           python -I tools/test_2572-p24-111-typo-portal.py > suite.log 2>&1 && rc=0 || rc=$?
           cat suite.log
           test $rc -eq 0
 
       - name: Le rejeu blob a blob a ete JOUE (#2572, P24-111), pas saute
-        # Le cas de reproductibilite doit S'EXECUTER en CI. Un saut (archive absente, git
-        # muet, blob de HEAD illisible) laisse la suite verte. Cette ligne ne s'imprime
+        # Le cas de reproductibilite doit S'EXECUTER en CI. Un saut (archive absente)
+        # laisse la suite verte. Cette ligne ne s'imprime
         # que quand les 8 fichiers ont ete rejoues et compares aux blobs deposes.
         # Scalaire de bloc : la ligne epinglee porte « : «, qu'un `run:` nu lit comme un mapping.
         run: |

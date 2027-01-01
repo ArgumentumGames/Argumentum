@@ -752,227 +752,79 @@ LE LOGICIEL EST FOURNI "EN L'ÉTAT" SANS GARANTIE D'AUCUNE SORTE, EXPRESSE OU IM
     <value xml:space="preserve">Gérer</value>
   </data>
   <data name="MESSAGE_PORTAL_PRIVACY.Text" xml:space="preserve">
-    <value xml:space="preserve">&lt;div style="padding: 0px 15px 0px 20px"&gt;&lt;h1 align="center"&gt;
-Déclaration de confidentialité sur le site :&lt;/h1&gt;
-	&lt;h1 align="center"&gt;
-[Portal:PortalName]&lt;/h1&gt;&lt;p align="left"&gt;
-	&lt;a name="AAAA"&gt;&lt;b&gt;Date de dernière mise à jour&lt;/b&gt;&lt;/a&gt; : le 12/12/2026&lt;/p&gt;
-	&lt;p align="justify"&gt;
-	Sur le site [Portal:PortalName] (si après dénommé le &amp;quot;Site&amp;quot;), nous nous 
-	attachons à protéger vos données personnelles. Cette déclaration de 
-	confidentialité s’applique uniquement à ce site ; elle ne peut pas s&amp;#8217;appliquer à d&amp;#8217;autres sites, 
-	en ligne ou non, ni à d&amp;#8217;autres produits ou services. En accédant au Site, 
-	vous acceptez l’enregistrement de vos informations et les conditions 
-	d’utilisation décrites dans cette déclaration de confidentialité. &lt;/p&gt;
-	&lt;h5 style="padding-top: 2px" align="left"&gt;
-	Sur cette page&lt;/h5&gt;
-	&lt;div align="left"&gt;
-		&lt;table cellpadding="0" cellspacing="0" border="0" style="margin-top: 7px; margin-bottom: 12px"&gt;&lt;tr valign="top"&gt;&lt;td class="onThisPage"&gt;
-		&lt;ul&gt;
-			&lt;li&gt;
-			&lt;p align="left"&gt;&lt;a href="#EKAA"&gt;&lt;font size="2"&gt;Collecte de vos informations personnelles&lt;/font&gt;&lt;/a&gt;&lt;/li&gt;
-			&lt;li&gt;
-			&lt;p align="left"&gt;&lt;a href="#EJAA"&gt;&lt;font size="2"&gt;Utilisation de vos données personnelles&lt;/font&gt;&lt;/a&gt;&lt;/li&gt;&lt;li&gt;
-			&lt;p align="left"&gt;&lt;a href="#EIAA"&gt;&lt;font size="2"&gt;Contrôle de vos informations personnelles&lt;/font&gt;&lt;/a&gt;&lt;/li&gt;&lt;li&gt;
-			&lt;p align="left"&gt;&lt;a href="#EHAA"&gt;&lt;font size="2"&gt;Accès à vos données personnelles&lt;/font&gt;&lt;/a&gt;&lt;/li&gt;&lt;li&gt;
-			&lt;p align="left"&gt;&lt;a href="#EGAA"&gt;&lt;font size="2"&gt;Sécurité de vos informations personnelles&lt;/font&gt;&lt;/a&gt;&lt;/li&gt;&lt;li&gt;
-			&lt;p align="left"&gt;&lt;a href="#EFAA"&gt;&lt;font size="2"&gt;Protection des informations personnelles des enfants&lt;/font&gt;&lt;/a&gt;&lt;/li&gt;&lt;li&gt;
-			&lt;p align="left"&gt;&lt;a href="#EEAA"&gt;&lt;font size="2"&gt;Cookies&lt;/font&gt;&lt;/a&gt;&lt;/li&gt;&lt;li&gt;
-			&lt;p align="left"&gt;&lt;a href="#EEAA"&gt;&lt;font size="2"&gt;Application de cette déclaration de confidentialité&lt;/font&gt;&lt;/a&gt;&lt;/li&gt;&lt;li&gt;
-			&lt;p align="left"&gt;&lt;a href="#EBAA"&gt;&lt;font size="2"&gt;Modifications de cette déclaration de confidentialité&lt;/font&gt;&lt;/a&gt;&lt;/li&gt;&lt;li&gt;
-			&lt;p align="left"&gt;&lt;a href="#EAAA"&gt;&lt;font size="2"&gt;Contacts&lt;/font&gt;&lt;/a&gt;&lt;/ul&gt;
-			&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/div&gt;
-	&lt;a name="EKAA"&gt;&lt;/a&gt;&lt;h2 align="left"&gt;Collecte de vos 
-	informations personnelles&lt;/h2&gt;&lt;p align="justify"&gt;Nous vous demanderons des informations lorsque nous aurons besoin de données permettant de vous identifier 
-	personnellement (informations personnelles) ou dans le but de vous 
-	contacter. En général, ces informations sont nécessaires lorsque nous vous 
-	fournissons un service ou effectuons une transaction dont vous avez fait la 
-	demande, par exemple pour des informations sur des produits et services 
-	de ce Site, l’inscription à un concours, la commande de bulletins 
-	d’information par courrier électronique, l’accès à un site prioritaire à 
-	accès limité ou l’achat et l’enregistrement de produits sur ce Site. Les 
-	informations personnelles que nous collectons peuvent comprendre votre nom, 
-	votre fonction, le nom de votre entreprise ou de votre organisation, votre 
-	adresse de messagerie professionnelle, votre numéro de téléphone 
-	professionnel, votre adresse postale professionnelle ou personnelle, des 
-	informations sur votre fonction ou sur votre entreprise, et des informations 
-	sur votre carte de crédit.  &lt;/p&gt;&lt;p align="justify"&gt;Le Site peut également 
-	collecter des informations sur votre visite, dont le nom de votre 
-	fournisseur d’accès Internet et l’adresse IP utilisés pour accéder à 
-	Internet, la date et l’heure d’accès au site, les pages auxquelles vous 
-	accédez sur le Site et l’URL du site à partir duquel vous êtes arrivé sur notre 
-	site. Ces informations sont destinées à l’analyse des tendances et à 
-	l’administration et l’amélioration du Site.&lt;/p&gt;&lt;p align="justify"&gt;Afin 
-	d’éviter que votre adresse de messagerie ou d’autres informations 
-	personnelles ne soient récupérées et mal utilisées par d’autres, nous vous recommande d’être prudent quant à 
-	l’utilisation d’une adresse de messagerie existante ou d’autres informations 
-	personnelles dans des groupes de discussion, des conversations ou autres 
-	forums publics.&lt;/p&gt;&lt;div style="margin-top: 3px; margin-bottom: 10px"&gt;
-		&lt;p align="left"&gt;&lt;a class="topOfPage" href="#top"&gt;Haut 
-		de page&lt;/a&gt;&lt;/div&gt;&lt;a name="EJAA"&gt;&lt;/a&gt;&lt;h2 align="left"&gt;Utilisation de vos données 
-	personnelles&lt;/h2&gt;&lt;p align="justify"&gt;Les informations personnelles collectées sur ce Site 
-	sont utilisées pour le fonctionnement du Site et pour nous permettre de vous 
-	fournir le service ou de mener à bien la transaction que vous avez demandé 
-	ou autorisé.  &lt;/p&gt;&lt;p align="justify"&gt;Dans le cadre de ces utilisations, ce 
-	Site peut utiliser des informations personnelles dans le but de vous fournir 
-	un service clientèle plus efficace, pour améliorer le Site et tout autre 
-	produit ou service de ce Site et pour vous faciliter la navigation en vous 
-	évitant d’entrer plusieurs fois les mêmes informations ou en adaptant le 
-	site à vos préférences ou vos intérêts. Afin de vous proposer un 
-	environnement constant dans vos interactions avec notre Site, les 
-	informations collectées peuvent être utilisées en combinaison avec celles 
-	collectées par d’autres services de notre Site.&lt;/p&gt;
-	&lt;p align="justify"&gt;
-	Nous pouvons utiliser vos informations personnelles pour vous faire parvenir 
-	des informations importantes sur le produit ou le service que vous utilisez.&lt;/p&gt;&lt;p align="justify"&gt;Nous combinons les données de visites du site avec des données 
-	démographiques anonymes dans le but d’effectuer des recherches ; les volumes 
-	d’informations obtenus sont utilisés de manière à vous fournir le contenu 
-	que vous attendez. Dans certaines zones d’accès limité de notre Site, avec votre accord, nous 
-	combinerons les données de visite du site avec vos données personnelles de 
-	manière à vous proposer des contenus personnalisés. Sans votre autorisation, 
-	nous ne serons pas en mesure de vous fournir un service personnalisé et nous 
-	ne pourrons pas combiner vos données personnelles avec celles des visites du 
-	site.&lt;/p&gt;&lt;p align="justify"&gt; Lorsque vous vous inscrivez à un bulletin 
-	d’information ou que vous déclarer que vous souhaitez recevoir des messages 
-	électroniques publicitaires, notre Site peut utiliser des liens personnalisés ou 
-	d’autres technologies similaires pour suivre les liens sur lesquels vous 
-	cliquez dans les messages électroniques. Nous pouvons associer ces 
-	informations à vos informations personnelles afin de vous envoyer des 
-	messages ou des informations encore plus ciblés.&lt;/p&gt;&lt;p align="justify"&gt;Certains services sur notre Site offrent aux particuliers la possibilité 
-	d’afficher publiquement certaines informations personnelles, par exemple 
-	pour un de nos partenaires qui souhaite publier 
-	ses informations de contact dans le cadre des services qu’il propose. La 
-	participation à de tels services est toujours facultative. &lt;/p&gt;
-	&lt;p align="justify"&gt;Notre Site 
-	utilise parfois d’autres entreprises pour fournir certains services de sa 
-	part. Il peut s’agir par exemple de l’hébergement de sites Web, de 
-	l’empaquetage, de l’expédition et de la livraison de prix, de réponses à des 
-	questions posées par un client sur les produits et services ou encore de 
-	l’envoi d’informations sur nos produits, nos offres spéciales ou d’autres 
-	nouveaux services. Nous ne transmettrons à ces entreprises que les 
-	informations personnelles nécessaires à leur service. Ces entreprises sont 
-	tenues de respecter la confidentialité de ces informations et ne peuvent en 
-	aucun cas les utiliser dans un autre but. &lt;/p&gt;&lt;p align="justify"&gt;Nous 
-	communiquerons vos informations personnelles uniquement si la loi l’exige ou 
-	si nous pensons en toute bonne fois qu’il est nécessaire de nous conformer à 
-	des décrets de loi ou à une procédure légale, protéger et défendre nos 
-	droits ou nos propriétés et agir dans des cas d’urgence pour protéger la 
-	sécurité personnelle de nos employés et utilisateurs du site. &lt;/p&gt;
-	&lt;p align="justify"&gt;Les informations personnelles collectées sur le Site 
-	peuvent être stockées et utilisées en France ou dans tout autre pays par ses 
-	filiales, ses partenaires ou ses agents sont présents. En utilisant le Site, 
-	vous consentez à de tels transferts de vos informations personnelles en 
-	dehors de votre pays.&lt;/p&gt;
-	&lt;p align="justify"&gt;Nous respectons et nous conformons à la
-	&lt;a href="https://www.cnil.fr/index.php?id=301" target="_new"&gt;&lt;b&gt;loi du 6 janvier 1978&lt;/b&gt;&lt;/a&gt; 
-	(lien vers le site de la CNIL). &lt;/p&gt;&lt;div style="margin-top: 3px; margin-bottom: 10px"&gt;
-		&lt;p align="left"&gt;&lt;a class="topOfPage" href="#top"&gt;Haut 
-		de page&lt;/a&gt;&lt;/div&gt;&lt;a name="EIAA"&gt;&lt;/a&gt;&lt;h2 align="left"&gt;Contrôle de vos informations 
-	personnelles&lt;/h2&gt;&lt;p align="justify"&gt;Sauf indication contraire dans cette 
-	déclaration, les informations personnelles que vous fournissez sur le Site 
-	ne seront pas transmises en dehors de ses filiales et partenaires sans 
-	votre autorisation. Tel que décrit dans la section qui suit, vous pouvez 
-	accéder à vos informations personnelles et choisir comme vous souhaitez être 
-	contacté.&lt;/p&gt;&lt;p align="justify"&gt;Cette déclaration de confidentialité et les choix que vous 
-	faites sur le Site ne s’appliquent pas forcément aux informations 
-	personnelles que vous nous avez fournies dans le contexte d’autres produits 
-	ou services distincts.&lt;/p&gt;&lt;p align="justify"&gt;Nous pouvons vous envoyer 
-	régulièrement des courriers électroniques pour vous informer des problèmes 
-	de service technique ou de sécurité liés à un produit ou un service que vous 
-	avez demandé, ou accuser réception d’une demande de produit ou de service. 
-	Dans certains services offerts sur notre Site, le contact avec le client 
-	est un élément essentiel du service. Vous ne pourrez pas annuler votre 
-	inscription à ces publipostages car ils font partie intégrante du service 
-	que vous avez choisi.&lt;/p&gt;&lt;div style="margin-top: 3px; margin-bottom: 10px"&gt;
-		&lt;p align="left"&gt;&lt;a class="topOfPage" href="#top"&gt;Haut 
-		de page&lt;/a&gt;&lt;/div&gt;&lt;a name="EHAA"&gt;&lt;/a&gt;&lt;h2 align="left"&gt;Accès à vos données personnelles&lt;/h2&gt;
-	&lt;p align="left"&gt;
-	Vous pouvez rectifier vos données personnelles et vos informations de 
-	contact sur ce Site après vous être identifié.&lt;/p&gt;&lt;p align="justify"&gt;Certains services 
-	que nous offrons peuvent recueillir des informations non accessibles par 
-	le biais de vos paramètres personnels. Toutefois, dans ce cas, vous pouvez 
-	accéder à vos données personnelles en nous contactant comme 
-	expliqué au bas de cette déclaration, ou via d&amp;#8217;autres sources de 
-	communication décrites par le service. &lt;/p&gt;&lt;div style="margin-top: 3px; margin-bottom: 10px"&gt;
-		&lt;p align="left"&gt;&lt;a class="topOfPage" href="#top"&gt;Haut 
-		de page&lt;/a&gt;&lt;/div&gt;&lt;a name="EGAA"&gt;&lt;/a&gt;&lt;h2 align="left"&gt;Sécurité de vos informations 
-	personnelles&lt;/h2&gt;&lt;p align="justify"&gt;Nous vous garantissons rigoureusement la protection de 
-	vos informations personnelles. Nous faisons appel à diverses technologies et 
-	procédures de sécurité afin d&amp;#8217;assurer la protection de vos données 
-	personnelles et éviter qu&amp;#8217;elles ne soient consultées, utilisées ou 
-	divulguées sans autorisation. Par exemple, nous stockons les données que 
-	vous nous fournissez sur des serveurs dont l&amp;#8217;accès est limité et qui sont 
-	situés dans des installations surveillées. De plus, lorsque nous 
-	transmettons des informations confidentielles sensibles sur Internet (un 
-	numéro de carte de crédit, par exemple), ces informations sont protégées au 
-	moyen d&amp;#8217;un système de cryptage tel que le protocole SSL (Secure Socket 
-	Layer) ou toutes autres techniques permettant le chiffrement de ces 
-	informations. &lt;/p&gt;&lt;div style="margin-top: 3px; margin-bottom: 10px"&gt;
-		&lt;p align="left"&gt;&lt;a class="topOfPage" href="#top"&gt;Haut 
-		de page&lt;/a&gt;&lt;/div&gt;&lt;a name="EFAA"&gt;&lt;/a&gt;&lt;h2 align="left"&gt;Protection des informations 
-	personnelles des enfants&lt;/h2&gt;&lt;p align="left"&gt;Notre Site ne 
-	collecte pas volontairement les informations personnelles des enfants.&lt;/p&gt;&lt;div style="margin-top: 3px; margin-bottom: 10px"&gt;
-		&lt;p align="left"&gt;&lt;a class="topOfPage" href="#top"&gt;Haut 
-		de page&lt;/a&gt;&lt;/div&gt;&lt;a name="EEAA"&gt;&lt;/a&gt;&lt;h2 align="left"&gt;Cookies &lt;/h2&gt;
-	&lt;p align="justify"&gt;Les cookies sont 
-	utilisés sur ce Site pour assurer l’intégrité du processus d’inscription et 
-	pour personnaliser le Site. Un cookie est un petit fichier texte placé sur 
-	votre disque dur par un serveur de pages Web. Il ne peut pas être utilisé 
-	pour exécuter des programmes ou pour infecter votre ordinateur avec des 
-	virus. Les cookies vous sont adressés exclusivement et peuvent être lus 
-	uniquement par les serveurs Web appartenant au domaine qui vous a livré le 
-	cookie. &lt;/p&gt;&lt;p align="justify"&gt;L&amp;#8217;une des principales fonctions pratiques des cookies est de 
-	vous faire gagner du temps. Par exemple, si vous personnalisez une page Web, 
-	ou naviguez dans un site, le cookie aidera le site à trouver vos 
-	informations spécifiques au cours des visites suivantes. Cela permet, 
-	notamment, de simplifier le processus de livraison des contenus qui vous 
-	intéressent et la navigation sur le site. Lorsque vous revenez sur le site, les informations que vous avez fournies auparavant sont réutilisées 
-	pour vous permettre d&amp;#8217;utiliser plus facilement les fonctions du site que 
-	vous avez personnalisé.&lt;/p&gt;&lt;p align="justify"&gt;Nous pouvons également utiliser des pixels 
-	invisibles, également connus sous le nom de GIF invisible, pour aider à 
-	l’implantation du cookie. Nous utilisons cette technologie comme un outil de 
-	compilation de statistiques relatives à l’utilisation de notre Site. Ces 
-	statistiques incluent le nombre de visiteurs ayant cliqué sur les éléments 
-	clés (par exemple des liens ou des graphismes) d’une page Web, d’une page de 
-	journal Web ou d’un bulletin d’information de notre Site. Nous sommes susceptibles de partager des statistiques 
-	compilées avec des entreprises partenaires, mais nous n’autorisons pas 
-	d’autres entreprises à placer des images .gif ou des cookies sur nos sites, 
-	sauf dans le cas d’un intérêt particulier temporaire pour nos clients (par 
-	exemple par l’intégration d’un service d’un site basé sur des cookies 
-	tiers ou des .gif clairs).&lt;/p&gt;&lt;p align="justify"&gt;Vous pouvez accepter ou refuser les 
-	cookies. La plupart des navigateurs Web acceptent les cookies 
-	automatiquement, mais vous pouvez modifier les paramètres de votre 
-	navigateur pour leur refuser l&amp;#8217;accès à votre ordinateur si vous le 
-	souhaitez. Si vous choisissez de refuser les cookies, vous risquez de ne pas 
-	pouvoir utiliser complètement les fonctions interactives de ce site ou 
-	d&amp;#8217;autres sites Web que vous visiterez. &lt;/p&gt;&lt;div style="margin-top: 3px; margin-bottom: 10px"&gt;
-		&lt;p align="left"&gt;&lt;a class="topOfPage" href="#top"&gt;Haut 
-		de page&lt;/a&gt;&lt;/div&gt;&lt;a name="EDAA"&gt;&lt;/a&gt;&lt;a name="ECAA"&gt;&lt;/a&gt;&lt;h2 align="left"&gt;Application de cette déclaration 
-	de confidentialité&lt;/h2&gt;&lt;p align="left"&gt;Si vous avez des questions concernant 
-	cette déclaration, contactez-nous par le biais du formulaire que nous 
-	mettons à votre disposition auquel vous avez accès après vous être 
-	identifié.&lt;/p&gt;&lt;div style="margin-top: 3px; margin-bottom: 10px"&gt;
-		&lt;p align="left"&gt;&lt;a class="topOfPage" href="#top"&gt;Haut 
-		de page&lt;/a&gt;&lt;/div&gt;&lt;a name="EBAA"&gt;&lt;/a&gt;&lt;h2 align="left"&gt;Modifications de cette 
-	déclaration de confidentialité&lt;/h2&gt;&lt;p align="justify"&gt;Nous mettons occasionnellement à jour 
-	cette déclaration de confidentialité. Dans ce cas, nous corrigeons également 
-	la date de « &lt;a href="#AAAA"&gt;&lt;b&gt;dernière mise à jour&lt;/b&gt;&lt;/a&gt; » en haut de la 
-	déclaration de confidentialité. En cas de modifications substantielles de 
-	cette déclaration, nous vous le signalerons en plaçant une notice visible 
-	sur la page d’accueil du site ou en vous envoyant directement une notification. 
-	Nous vous encourageons à consulter régulièrement cette déclaration de 
-	confidentialité afin de rester informé de comment nous vous aidons à 
-	protéger les informations personnelles que nous collectons. L’utilisation 
-	continue de ce service constitue votre accord quant à cette déclaration de 
-	confidentialité et à ses mises à jour. &lt;/p&gt;&lt;div style="margin-top: 3px; margin-bottom: 10px"&gt;
-		&lt;p align="left"&gt;&lt;a class="topOfPage" href="#top"&gt;Haut 
-		de page&lt;/a&gt;&lt;/div&gt;&lt;a name="EAAA"&gt;&lt;/a&gt;&lt;h2 align="left"&gt;Contacts&lt;/h2&gt;
-	&lt;p align="justify"&gt;Vos commentaires concernant cette déclaration de 
-	confidentialité sont les bienvenus. Si vous estimez que notre Site n’a pas respecté cette déclaration de confidentialité, 
-	contactez-nous par voie électronique ou par courrier postal à l’adresse 
-	se trouvant sur les &lt;a href="/terms"&gt;&lt;b&gt;conditions d’utilisation&lt;/b&gt;&lt;/a&gt;, et nous userons de tous moyens raisonnables pour rapidement 
-	déterminer le problème et y remédier.&lt;/p&gt;
-	&lt;p align="left"&gt;&lt;a class="topOfPage" href="#top"&gt;Haut de page&lt;/a&gt;&lt;/p&gt;&lt;/div&gt;</value>
+    <value xml:space="preserve">&lt;div style="padding: 0px 15px 0px 20px"&gt;
+	&lt;h1 align="center"&gt;Vos données personnelles sur [Portal:PortalName]&lt;/h1&gt;
+	&lt;p align="left"&gt;&lt;b&gt;Date de dernière mise à jour&lt;/b&gt; : le 31/12/2026&lt;/p&gt;
+	&lt;p align="left"&gt;Vous pouvez lire ce site sans nous dire qui vous êtes. Nous vous demandons des informations dans quatre cas seulement : quand vous nous écrivez, quand vous vous abonnez à la lettre d’information, quand vous créez un compte et quand vous passez commande.&lt;/p&gt;
+	&lt;p align="left"&gt;Cette page dit ce que nous gardons dans chaque cas, à quoi cela sert, qui d’autre le reçoit, et comment le faire corriger ou effacer.&lt;/p&gt;
+	&lt;h2 align="left"&gt;L’essentiel&lt;/h2&gt;
+	&lt;ul&gt;
+		&lt;li&gt;Nous ne vendons pas vos données et nous ne les louons pas.&lt;/li&gt;
+		&lt;li&gt;Google Analytics ne compte votre visite que si vous l’acceptez.&lt;/li&gt;
+		&lt;li&gt;Nous n’enregistrons jamais votre numéro de carte bancaire.&lt;/li&gt;
+		&lt;li&gt;Vous pouvez nous demander à tout moment de vous montrer, de corriger ou d’effacer ce que nous avons sur vous.&lt;/li&gt;
+	&lt;/ul&gt;
+	&lt;h2 align="left"&gt;Sur cette page&lt;/h2&gt;
+	&lt;ul&gt;
+		&lt;li&gt;&lt;a href="#ecrire"&gt;Quand vous nous écrivez&lt;/a&gt;&lt;/li&gt;
+		&lt;li&gt;&lt;a href="#lettre"&gt;Quand vous vous abonnez à la lettre d’information&lt;/a&gt;&lt;/li&gt;
+		&lt;li&gt;&lt;a href="#compte"&gt;Quand vous créez un compte&lt;/a&gt;&lt;/li&gt;
+		&lt;li&gt;&lt;a href="#commande"&gt;Quand vous passez commande&lt;/a&gt;&lt;/li&gt;
+		&lt;li&gt;&lt;a href="#visite"&gt;Quand vous lisez le site&lt;/a&gt;&lt;/li&gt;
+		&lt;li&gt;&lt;a href="#cookies"&gt;Les cookies&lt;/a&gt;&lt;/li&gt;
+		&lt;li&gt;&lt;a href="#partage"&gt;Qui d’autre reçoit vos données&lt;/a&gt;&lt;/li&gt;
+		&lt;li&gt;&lt;a href="#duree"&gt;Combien de temps nous les gardons&lt;/a&gt;&lt;/li&gt;
+		&lt;li&gt;&lt;a href="#droits"&gt;Vos droits&lt;/a&gt;&lt;/li&gt;
+		&lt;li&gt;&lt;a href="#enfants"&gt;Si vous avez moins de 15 ans&lt;/a&gt;&lt;/li&gt;
+	&lt;/ul&gt;
+	&lt;h2 id="editeur" align="left"&gt;Qui s’occupe de ce site&lt;/h2&gt;
+	&lt;p align="left"&gt;Le site est édité par ARGUMENTUM SAS, 5 B RUE MARTEL, 75010 PARIS 10. Cette société décide de l’usage de vos données et répond à vos questions. L’hébergement est assuré par MY INTELLIGENCE AGENCY, à la même adresse. Le détail figure dans les &lt;a href="/terms"&gt;mentions légales&lt;/a&gt;.&lt;/p&gt;
+	&lt;h2 id="ecrire" align="left"&gt;Quand vous nous écrivez&lt;/h2&gt;
+	&lt;p align="left"&gt;Le formulaire de contact nous transmet votre nom, votre adresse électronique, l’objet et le texte de votre message. Nous nous en servons pour vous répondre.&lt;/p&gt;
+	&lt;p align="left"&gt;Votre message nous arrive par courriel. Une copie reste enregistrée sur le site, avec la date et l’adresse IP, c’est-à-dire le numéro de votre connexion à Internet. Cette trace nous aide à repérer les abus.&lt;/p&gt;
+	&lt;p align="left"&gt;Le formulaire est protégé par Google reCAPTCHA, qui distingue les personnes des robots. Google reçoit pour cela votre adresse IP et des informations sur votre navigateur.&lt;/p&gt;
+	&lt;h2 id="lettre" align="left"&gt;Quand vous vous abonnez à la lettre d’information&lt;/h2&gt;
+	&lt;p align="left"&gt;Nous ne vous demandons que votre adresse électronique. La société Brevo garde la liste des abonnés et envoie les lettres pour nous. Elle peut nous indiquer si une lettre a été ouverte et quels liens ont été suivis.&lt;/p&gt;
+	&lt;p align="left"&gt;Chaque lettre contient un lien pour vous désabonner.&lt;/p&gt;
+	&lt;h2 id="compte" align="left"&gt;Quand vous créez un compte&lt;/h2&gt;
+	&lt;p align="left"&gt;Un compte demande un nom affiché, une adresse électronique et un mot de passe. Il sert à vous reconnaître et à retrouver vos commandes.&lt;/p&gt;
+	&lt;p align="left"&gt;Vous pouvez aussi vous inscrire avec votre compte Facebook, Google ou Microsoft. Ce service nous transmet alors de quoi créer votre compte, comme votre nom et votre adresse électronique, et il sait que vous vous connectez ici.&lt;/p&gt;
+	&lt;h2 id="commande" align="left"&gt;Quand vous passez commande&lt;/h2&gt;
+	&lt;p align="left"&gt;Nous gardons le contenu de votre commande et les adresses dont nous avons besoin pour la livrer et la facturer. Le transporteur reçoit votre nom et votre adresse de livraison.&lt;/p&gt;
+	&lt;p align="left"&gt;Le paiement par carte est confié à la société Stripe. Votre numéro de carte n’est pas enregistré sur notre site.&lt;/p&gt;
+	&lt;h2 id="visite" align="left"&gt;Quand vous lisez le site&lt;/h2&gt;
+	&lt;p align="left"&gt;Notre serveur note chaque page demandée : la date, la page, l’adresse IP, le navigateur et le site d’où vous venez. Ces journaux servent à compter les visites, à trouver les pannes et à repérer les attaques.&lt;/p&gt;
+	&lt;p align="left"&gt;Pour s’afficher, certaines pages prennent des polices, des images ou des outils chez d’autres services : Google, Cloudflare, jsDelivr, GitHub, CDNFonts, Brevo et, dans certains articles, Facebook. Ces services reçoivent alors votre adresse IP.&lt;/p&gt;
+	&lt;h2 id="cookies" align="left"&gt;Les cookies&lt;/h2&gt;
+	&lt;p align="left"&gt;Un cookie est un petit fichier que le site dépose dans votre navigateur pour se souvenir de quelque chose. Il y en a de deux sortes.&lt;/p&gt;
+	&lt;ul&gt;
+		&lt;li&gt;&lt;b&gt;Ceux dont le site a besoin.&lt;/b&gt; Ils retiennent votre langue, votre type d’appareil, votre réponse au bandeau et, si vous avez un compte, le fait que vous êtes connecté. Ils protègent aussi les formulaires. Celui de Google reCAPTCHA reste 180 jours.&lt;/li&gt;
+		&lt;li&gt;&lt;b&gt;Ceux de Google Analytics, seulement si vous acceptez.&lt;/b&gt; Ils nous disent combien de personnes viennent et quelles pages elles lisent. Ils restent 400 jours au plus.&lt;/li&gt;
+	&lt;/ul&gt;
+	&lt;p align="left"&gt;Votre réponse est gardée 180 jours. Le bouton « Cookies », en bas de la page, vous permet d’en changer quand vous voulez. Si vous refusez, les cookies de Google Analytics sont effacés.&lt;/p&gt;
+	&lt;h2 id="partage" align="left"&gt;Qui d’autre reçoit vos données&lt;/h2&gt;
+	&lt;p align="left"&gt;Seulement les entreprises qui font fonctionner un service que vous utilisez : Brevo pour la lettre d’information, Stripe pour le paiement, le transporteur pour la livraison, Google pour le formulaire et, si vous l’acceptez, pour la mesure d’audience. Nous les transmettons aussi à la justice ou à l’administration quand la loi nous y oblige.&lt;/p&gt;
+	&lt;p align="left"&gt;Google, Stripe et d’autres appartiennent à des groupes américains. Vos données peuvent donc être traitées hors d’Europe.&lt;/p&gt;
+	&lt;h2 id="duree" align="left"&gt;Combien de temps nous les gardons&lt;/h2&gt;
+	&lt;ul&gt;
+		&lt;li&gt;Votre compte et vos adresses : tant que le compte existe.&lt;/li&gt;
+		&lt;li&gt;Votre abonnement à la lettre d’information : jusqu’à ce que vous vous désabonniez.&lt;/li&gt;
+		&lt;li&gt;Vos messages : jusqu’à ce que vous nous demandiez de les effacer.&lt;/li&gt;
+		&lt;li&gt;Les journaux du serveur : tant qu’ils servent à compter les visites et à protéger le site.&lt;/li&gt;
+		&lt;li&gt;Les factures : dix ans, comme la loi l’exige.&lt;/li&gt;
+	&lt;/ul&gt;
+	&lt;h2 id="raisons" align="left"&gt;Pourquoi nous en avons le droit&lt;/h2&gt;
+	&lt;p align="left"&gt;La loi demande une raison pour chaque usage. Pour la lettre d’information et la mesure d’audience, c’est votre accord, et vous pouvez le retirer quand vous voulez. Pour votre compte et vos commandes, c’est le service que vous nous demandez. Pour vos messages, les journaux et la sécurité, c’est notre intérêt légitime à vous répondre et à protéger le site.&lt;/p&gt;
+	&lt;h2 id="droits" align="left"&gt;Vos droits&lt;/h2&gt;
+	&lt;p align="left"&gt;Vous pouvez nous demander de voir ce que nous avons sur vous, de le corriger, de l’effacer, de vous en donner une copie ou de cesser de l’utiliser. Écrivez-nous avec le &lt;a href="/"&gt;formulaire de contact&lt;/a&gt;, au bas de la page d’accueil, ou par courrier à ARGUMENTUM SAS. Il n’est pas nécessaire d’avoir un compte. La loi nous donne un mois pour vous répondre.&lt;/p&gt;
+	&lt;p align="left"&gt;Si notre réponse ne vous convient pas, vous pouvez adresser une plainte à la &lt;a href="https://www.cnil.fr/fr/plaintes"&gt;CNIL&lt;/a&gt;, l’autorité française de protection des données.&lt;/p&gt;
+	&lt;h2 id="enfants" align="left"&gt;Si vous avez moins de 15 ans&lt;/h2&gt;
+	&lt;p align="left"&gt;Vous pouvez lire tout le site. Avant de créer un compte, de vous abonner ou de nous écrire, demandez l’accord d’un parent. Si un enfant nous a transmis des informations sans cet accord, écrivez-nous et nous les effacerons.&lt;/p&gt;
+	&lt;h2 id="securite" align="left"&gt;Comment nous les protégeons&lt;/h2&gt;
+	&lt;p align="left"&gt;Les échanges entre votre navigateur et le site sont chiffrés. Chez nous, seules les personnes qui s’occupent du site peuvent consulter vos données.&lt;/p&gt;
+	&lt;h2 id="changement" align="left"&gt;Quand cette page change&lt;/h2&gt;
+	&lt;p align="left"&gt;Nous corrigeons la date en haut de la page. Si le changement touche à l’usage de vos données, nous le signalons aussi sur la page d’accueil.&lt;/p&gt;
+&lt;/div&gt;</value>
   </data>
   <data name="MESSAGE_PORTAL_TERMS.Text" xml:space="preserve">
     <value xml:space="preserve">&lt;div style=&quot;padding: 0px 15px 0px 20px&quot;&gt;

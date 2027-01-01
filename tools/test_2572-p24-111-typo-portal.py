@@ -36,14 +36,18 @@ LE REJEU, BLOB A BLOB (defaut releve par ai-01 sur #2572 : 23 cas verts, 1 rouge
 cas qui ne rejouait plus rien)
   Sur un poste `core.autocrlf=true`, l arbre de travail porte des CRLF la ou les blobs
   portent des LF : comparer un blob a un fichier de l arbre de travail y rougit toujours.
-  Et une fois la correction commitee, `HEAD:` ne porte plus les octets d avant. Le cas de
+  Et une fois la correction commitee, `HEAD:` ne porte plus les octets d avant ; une fois le
+  TEXTE remplace (A01-25, #2829 : /privacy recrite le 31/12), il ne porte plus non plus les
+  octets deposes. Aucun des deux cotes ne se lit donc plus dans HEAD. Le cas de
   reproductibilite rejoue donc l outil — par import, `corrige_fichier`, le chemin de
   `run()` sans les E/S — sur les octets d AVANT, et compare le resultat aux octets DEPOSES :
     - les octets d avant : les 8 blobs de master 159410de, EMBARQUES dans l archive
       `tools/2572-p24-111-avant.tar.gz` (un `git archive` de ce commit) et epingles ICI par
       leur identite (oid du blob, sha256 des octets) — ecrits deux fois : les donnees dans
       l archive, les empreintes dans ce fichier ;
-    - les octets deposes : les blobs de `HEAD:<chemin>`, lus par `git cat-file`.
+    - les octets deposes : les 8 blobs que le correctif a livres (bd332158), epingles ICI
+      par leur identite (oid du blob, sha256 des octets) : l oid et l empreinte de ce que
+      l outil rend sont recalcules et compares.
   Ni les uns ni les autres ne sont lus dans l arbre de travail. L archive rend le rejeu
   jouable partout, y compris sur un clone `fetch-depth: 1` (la CI) et hors depot (la
   batterie de mutants). Quand un objet git manque, le cas qui le lit le DIT (saut nomme) :
@@ -160,6 +164,39 @@ AVANT = {
     "GlobalResources.fa-IR.resx": (
         "0f6f8ceb5a0a2e72b410118d2b00d0e42067b056",
         "253359db4a3682e194c87efb799b46e41ddbb07741c57422cf02208474fd6483"),
+}
+
+# --- les octets DÉPOSÉS : épinglés par leur identité --------------------------------------
+# Ce que le correctif a livré (DEPOSE_COMMIT), fichier -> (oid du blob, sha256), mesurés le
+# 31/12/2026, avant que le grain A01-25 (#2829) ne remplace le texte de /privacy, par
+#   git rev-parse bd332158:DNNPlatform/App_GlobalResources/<fichier>
+#   git cat-file blob <oid> | sha256sum
+DEPOSE_COMMIT = "bd33215870b4da5449a417d606cf99cf60166cbe"
+DEPOSE = {
+    "GlobalResources.resx": (
+        "0aea10a3fad23e7df2ee272b495a700082f9918f",
+        "a3d46d38266a08db466e938cd8b20792e6ff04683d95f9cfba1a759c290a8f0d"),
+    "GlobalResources.fr-FR.resx": (
+        "b56b3cd2abc09eb7b0ac9e0638f9c9c408f203db",
+        "fc2380923958aec2bf44a77773faa984dbcff442a562666dd38dc8c9a783f1e3"),
+    "GlobalResources.es-ES.resx": (
+        "0011bfbfa9c7b45960f6c367c464c40dab6adb72",
+        "ec17af18c673528685220d19ed8c252dd2703d2f861f875ac7d479fc206edb6f"),
+    "GlobalResources.pt-BR.resx": (
+        "313a39e3ce39cbb902da5a766f2c4482ac70b6e1",
+        "8df36f8ce4a0289b45499db09ae8f63e7b3ff8340baa9024b1608718bcf74464"),
+    "GlobalResources.ru-RU.resx": (
+        "75acda915decd3b578dbf97736368e0e6ef64b64",
+        "9e3aa6f98e76234ffeb191bcbed13489c214783087a323a38e80f02eb1737cf3"),
+    "GlobalResources.zh-CN.resx": (
+        "b334e1cfe967c8c4308a9935987eed21ed41fbf6",
+        "6b2a4a96af3e708ef82fcffe39fbcc6a33b777b71871f7fc5333caf1f76fc16a"),
+    "GlobalResources.ar-SA.resx": (
+        "f7a8892f9480a67ffc42285c83de0e9e13eed196",
+        "50ba2ac1d61e1b8bfe36d3a2d460e8d63bde8bb9771992f476bad0d3815e26e3"),
+    "GlobalResources.fa-IR.resx": (
+        "d6ffd1361bb2b20b351fb4b10d1df47053052a31",
+        "cc62a5867e0830bd6fd894eda3703da1f83a7b63245086bb85becbc8374d0795"),
 }
 
 
@@ -319,6 +356,12 @@ def _git(*args):
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout if r.returncode == 0 else None
+
+
+def _identite(octets):
+    """(oid du blob git, sha256) de ces octets, recalcules ici, sans git."""
+    entete = ("blob %d" % len(octets)).encode() + bytes(1)
+    return hashlib.sha1(entete + octets).hexdigest(), hashlib.sha256(octets).hexdigest()
 
 
 def _octets_avant():
@@ -666,9 +709,13 @@ class Verification(Base):
 
 
 class Depot(unittest.TestCase):
-    """Le depot reel, VU PAR L OUTIL : son code de sortie doit dire « avant » ou « apres »,
-    jamais « refuse ». (Ce cas lit l arbre de travail des deux cotes, l outil et la suite :
-    meme sur un poste `autocrlf=true`, les deux lisent les memes octets.)"""
+    """Le depot reel : les corrections de /terms y sont toujours.
+
+    /privacy n est plus lu ici : son texte a ete reecrit le 31/12 (A01-25, #2829), les
+    comptes de l outil (7 transitions, la date du 12/12, 65 apostrophes) decrivent l ancien.
+    Sur le depot d aujourd hui, l outil REFUSE donc d ecrire, et c est voulu. /terms, lui,
+    n a pas change : ses corrections restent gardees. (Ce cas lit l arbre de travail : les
+    comptes portent sur les valeurs, pas sur les fins de ligne du poste.)"""
 
     def setUp(self):
         if not os.path.isdir(os.path.join(REPO, DIR)):
@@ -678,25 +725,27 @@ class Depot(unittest.TestCase):
             with open(os.path.join(REPO, DIR, f), "rb") as fh:
                 self.avant[f] = fh.read()
 
-    def test_le_depot_est_dans_un_etat_connu(self):
-        """Le code de sortie dit « avant » ou « apres », jamais « refuse » : un depot
-        dans un etat inconnu (un compte qui ne colle plus) doit le dire."""
-        r = subprocess.run([sys.executable, "-I", "-X", "utf8", TOOL, "--repo", REPO],
-                           capture_output=True, text=True, encoding="utf-8")
-        self.assertIn(r.returncode, (0, 1), "depot dans un etat inconnu :\n" + r.stdout)
-        corrige = all(_est_corrigee(f, self.avant[f]) for f in FILES)
-        if corrige:
-            self.assertEqual(r.returncode, 0, "depot corrige mais loutil ne le voit pas :\n" + r.stdout)
-        else:
-            self.assertEqual(r.returncode, 1, "depot non corrige mais loutil le croit corrige :\n"
-                             + r.stdout)
+    def test_terms_du_depot_porte_toujours_les_corrections(self):
+        """L outil voit l etat « apres » dans les 8 fichiers, et la mesure ecrite ici aussi ;
+        une correction defaite dans le fr rougit (controle inverse, sur une copie)."""
+        outil = _outil()
+        for f in FILES:
+            self.assertEqual(outil.etat_fichier(self.avant[f], TERMS, f == FR), "post", f)
+            self.assertNotIn("st1:personname", _valeur(self.avant[f], TERMS), f)
+        termes = _valeur(self.avant[FR], TERMS)
+        self.assertEqual((termes.count("quant à"), termes.count("quand à")), (2, 0))
+        s, e = _span(self.avant[FR], TERMS)
+        defait = (self.avant[FR][:s]
+                  + self.avant[FR][s:e].replace("quant à".encode(), "quand à".encode(), 1)
+                  + self.avant[FR][e:])
+        self.assertNotEqual(outil.etat_fichier(defait, TERMS, True), "post")
 
 
 class Rejeu(unittest.TestCase):
     """Le correctif depose est REPRODUCTIBLE, et le rejeu VOIT un ecart.
 
     Les octets d avant viennent de l archive embarquee (identite verifiee par ses
-    empreintes), les octets deposes des blobs de `HEAD:` — jamais de l arbre de travail,
+    empreintes), les octets deposes de leurs empreintes (DEPOSE) — jamais de l arbre de travail,
     qui porte les fins de ligne du poste (le defaut releve par ai-01 : 1 cas rouge sur 24
     sur un poste `core.autocrlf=true`).
     """
@@ -705,20 +754,6 @@ class Rejeu(unittest.TestCase):
         if not os.path.isfile(ARCHIVE):
             self.skipTest("archive embarquee absente : %s" % os.path.basename(ARCHIVE))
         self.avant = _octets_avant()      # identité vérifiée, sinon AssertionError
-
-    def _depose(self):
-        """Les octets DEPOSES ({fichier: octets}), lus dans les blobs de HEAD. Rend (octets,
-        None), ou (None, raison) quand ils ne sont pas lisibles : la raison nomme le saut."""
-        if not os.path.isdir(os.path.join(REPO, DIR)):
-            return None, "dépôt réel absent (suite jouée hors dépôt)"
-        tete = _git("rev-parse", "--verify", "HEAD")
-        if not tete:
-            return None, "pas de commit lu à la racine %s (git absent, pas de dépôt)" % REPO
-        lus = {f: _git("cat-file", "blob", "HEAD:" + DIR + "/" + f) for f in FILES}
-        manquants = [f for f in FILES if not lus[f]]
-        if manquants:
-            return None, "%d fichier(s) non lisible(s) dans HEAD (%s)" % (len(manquants), manquants[0])
-        return lus, None
 
     def test_l_archive_embarquee_porte_les_huit_blobs_epingles(self):
         """L archive est un `git archive` d AVANT_COMMIT : elle porte les 8 fichiers du
@@ -762,24 +797,31 @@ class Rejeu(unittest.TestCase):
 
     def test_le_correctif_depose_est_reproductible(self):
         """Rejouer l outil sur les octets d AVANT (les 8 blobs de 159410de, embarques) redonne,
-        octet pour octet, les octets DEPOSES (les blobs de HEAD) : la correction publiee n est
-        pas un coup de main. Hors depot : saut nomme, jamais un vert a vide — la CI exige
-        la ligne « REJEU : JOUE, 8/8 fichiers »."""
-        depose, raison = self._depose()
-        if depose is None:
-            self.skipTest("reproductibilité non mesurée : %s" % raison)
+        octet pour octet, les octets DEPOSES par le correctif : l oid git et le sha256 de la
+        sortie sont ceux epingles dans DEPOSE. La correction publiee n est pas un coup de
+        main. La CI exige la ligne « REJEU : JOUE, 8/8 fichiers »."""
         outil = _outil()
-        ecarts = []
+        self.assertEqual(sorted(DEPOSE), sorted(FILES))
         for f in FILES:
-            for key in KEYS:
-                self.assertEqual(outil.etat_fichier(depose[f], key, f == FR), "post",
-                                 "%s : le dépôt n'est pas dans l'état « après » (%s)" % (f, key))
-            self.assertTrue(_est_corrigee(f, depose[f]), "%s : dépôt non corrigé (mesure de la suite)" % f)
             rejoue = outil.corrige_fichier(self.avant[f], f == FR)
-            ecarts += _ecarts_rejeu(f, rejoue, depose[f])
-        self.assertEqual(ecarts, [])
+            self.assertTrue(_est_corrigee(f, rejoue), "%s : non corrigé (mesure de la suite)" % f)
+            self.assertEqual(_identite(rejoue), DEPOSE[f],
+                             "%s : l'outil ne redonne pas le blob déposé" % f)
+            self.assertNotEqual(_identite(rejoue + b" "), DEPOSE[f], f)      # l'empreinte voit un octet
         print("\nREJEU : JOUE, %d/%d fichiers - l'outil rejoue sur les blobs d'avant (%s) redonne "
-              "les blobs de HEAD, octet pour octet" % (len(FILES), len(FILES), AVANT_COMMIT[:8]))
+              "les blobs deposes (%s), octet pour octet"
+              % (len(FILES), len(FILES), AVANT_COMMIT[:8], DEPOSE_COMMIT[:8]))
+
+    def test_les_blobs_deposes_sont_ceux_de_git(self):
+        """Provenance des empreintes : les blobs epingles sont ceux de DEPOSE_COMMIT dans git.
+        Objets absents (clone superficiel, suite hors depot) : saut NOMME."""
+        lus = {f: _git("cat-file", "blob", "%s:%s/%s" % (DEPOSE_COMMIT, DIR, f)) for f in FILES}
+        manquants = [f for f in FILES if lus[f] is None]
+        if manquants:
+            self.skipTest("%d blob(s) déposé(s) absent(s) du dépôt local (%s…) : clone superficiel "
+                          "ou suite hors dépôt" % (len(manquants), manquants[0]))
+        for f in FILES:
+            self.assertEqual(_identite(lus[f]), DEPOSE[f], f)
 
     def test_un_ecart_des_octets_deposes_est_vu(self):
         """Contrôle inverse : la comparaison du rejeu rougit sur CHAQUE écart entre les
