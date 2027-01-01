@@ -30,6 +30,9 @@ que par `releve`, jamais au chargement) et eprouve :
   8. le verdict ne dit « 0 violation » que sur un releve complet ;
   9. le perimetre est celui de P23-66 : 104 URL, une seule source ;
   10. le temoin de lecture n'utilise que des noms qui ne resolvent pas (`.invalid`).
+ 11. une route qui ne commence pas par `/` est refusee, en la nommant, avant toute
+     visite (sous Git Bash, un argument qui commence par `/` arrive transforme en
+     chemin Windows).
 
 CE QUE CE TEST NE FAIT PAS. Il ne lance aucun navigateur : le canal de lecture
 (savoir si la console de Playwright porte les violations Report-Only) est prouve
@@ -481,6 +484,22 @@ class PerimeterContract(unittest.TestCase):
         for u in urls:
             familles[releve.famille_de(u)] = familles.get(releve.famille_de(u), 0) + 1
         self.assertEqual(familles, {"route": 56, "article": 8, "statique": 32, "connexion": 8})
+
+    def test_a_route_that_is_not_a_route_is_refused_before_any_visit(self):
+        """Sous Git Bash, un argument qui commence par '/' arrive transforme en
+        chemin Windows. Le releve doit le dire et ne visiter aucune adresse.
+
+        Mesure du 2027-01-01 (W2-124) : sans ce refus, la sonde des pages de
+        fiche visitait `https://www.argumentum.gamesC:/Program Files/Git/…` —
+        16 pages en echec sur 64, en 400 ou en `ERR_NAME_NOT_RESOLVED`.
+        """
+        sortie = io.StringIO()
+        with contextlib.redirect_stdout(sortie):
+            code = releve.main(["--base", "https://site.invalid", "--routes",
+                                "C:/Program Files/Git/Sophismes/pk/175"])
+        self.assertEqual(code, 1)
+        self.assertIn("ECHEC|route invalide", sortie.getvalue())
+        self.assertNotIn("DEBUT|", sortie.getvalue())
 
     def test_the_same_agent_and_locale_as_p23_66(self):
         """Sans cela, deux releves ne se comparent pas.

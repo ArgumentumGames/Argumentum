@@ -58,6 +58,10 @@ CONDITION D'EXECUTION
     - `--largeur PIXELS` : la largeur de la fenetre (1280 par defaut). Une feuille
       de style ne demande pas les memes images a un telephone : un releve a une
       seule largeur ne dit rien de l'autre (mesure du 2026-12-31).
+    - `--routes` : une route commence par `/`. Une route qui ne commence pas par `/`
+      est refusee, en la nommant, AVANT toute visite : sous Git Bash, un argument
+      qui commence par `/` est transforme en chemin Windows (`C:/Program Files/Git/…`)
+      et le releve visiterait des adresses qui n'existent pas (W2-124).
 
 SORTIE
     `0` : tout a ete mesure. `2` : au moins une ligne `ECHEC|`. `1` : argument
@@ -2160,6 +2164,17 @@ def main(argv=None):
     if args.largeur < 200:
         emettre("ECHEC|--largeur attend 200 pixels ou plus")
         return 1
+    # Une route qui ne commence pas par '/' n'est pas une route. Sous Git Bash, un
+    # argument qui commence par '/' est transforme en chemin Windows AVANT
+    # d'arriver ici (`C:/Program Files/Git/Sophismes/pk/175`), et le releve
+    # visiterait alors des adresses qui n'existent pas : 16 pages en echec sur 64,
+    # en 400 ou en `ERR_NAME_NOT_RESOLVED` (mesure du 2027-01-01, W2-124).
+    # Le refus nomme la route et precede toute visite.
+    for r in (args.routes or ()):
+        if not r.startswith("/"):
+            emettre("ECHEC|route invalide|%s|une route commence par '/' : sous Git Bash, "
+                    "un argument qui commence par '/' devient un chemin Windows" % sans_risque(r))
+            return 1
 
     essai = None
     if args.politique_essai:
