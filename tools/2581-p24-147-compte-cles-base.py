@@ -568,26 +568,35 @@ def controler_rowsets(sets):
                               "vivant). Re-enregistrer le rowset avec la requete imprimee par "
                               "l'outil." % (nom, rang, ', '.join(manquantes)))
     # Le NULL LITTERAL : `sqlcmd` imprime `NULL` en clair pour une valeur nulle.
-    # Enregistre tel quel dans un rowset, ce texte fait passer un type SUPPRIME
-    # pour vivant (`deleted_id`) et une entite SANS CLE pour une entitee a cle
-    # (`key_value`) : le compte rend alors un type absent ou un faux zero, sans
-    # que rien ne le dise (constat du 01/01/2027 sur la base servie : les trois
-    # types semblaient absents de l'application 60).
+    # Enregistre tel quel dans un rowset, ce texte fait passer un type VIVANT
+    # pour supprime (`deleted_id` : ce texte est vrai) et une entite SANS CLE
+    # pour une entite a cle (`key_value`) : le compte rend alors un type absent
+    # ou un faux zero, sans que rien ne le dise (constat du 01/01/2027 sur la
+    # base servie : les trois types semblaient absents de l'application 60).
     for nom in noms_requetes():
         if nom == 'columns':
             continue
         for rang, r in enumerate(sets.get(nom) or [], 1):
             for colonne in ('deleted_id', 'key_value'):
                 valeur = r.get(colonne)
-                if isinstance(valeur, str) and valeur.strip() in ('NULL', '<NULL>', '(NULL)'):
-                    raise Refusal("%s.jsonl, rang %d : la colonne «%s» porte le TEXTE `NULL`, "
+                # `deleted_id` est un IDENTIFIANT : aucune valeur textuelle n'y est
+                # legitime, et le texte d'un null s'y reconnait SANS tenir compte
+                # de la casse (trou mesure par po-2024 le 01/01/2027 : `null` et
+                # `(null)` passaient la porte et rendaient le symptome de
+                # production). `key_value` est une VALEUR : le texte `null` en
+                # minuscules y peut etre legitime, la comparaison y reste EXACTE.
+                if not isinstance(valeur, str):
+                    continue
+                cible = valeur.strip().upper() if colonne == 'deleted_id' else valeur.strip()
+                if cible in ('NULL', '<NULL>', '(NULL)'):
+                    raise Refusal("%s.jsonl, rang %d : la colonne «%s» porte le TEXTE `%s`, "
                                   "pas une valeur nulle. `sqlcmd` imprime `NULL` en clair pour "
                                   "une valeur nulle : le convertisseur qui lit sa sortie doit "
                                   "traduire ce texte en null avant d'enregistrer le rowset. "
-                                  "Enregistre tel quel, un type supprime compte comme vivant "
-                                  "et une entite sans cle compte comme entitee a cle. "
+                                  "Enregistre tel quel, un type vivant compte comme supprime "
+                                  "et une entite sans cle compte comme entite a cle. "
                                   "Re-enregistrer le rowset avec la requete imprimee par l'outil."
-                                  % (nom, rang, colonne))
+                                  % (nom, rang, colonne, valeur.strip()))
 
     for type_name, _field in TYPES_CLES:
         nom = 'cles-' + slug(type_name)
@@ -1130,7 +1139,7 @@ def self_test():
           str(issue_rapport(enrichi, langs=8)[1])[:200])
 
     # 9b. le NULL LITTERAL de `sqlcmd` : enregistre tel quel, il fait passer un
-    #     type supprime pour vivant et une entite sans cle pour une entitee a
+    #     type vivant pour supprime et une entite sans cle pour une entite a
     #     cle. Les deux colonnes sont traitees, et le refus les NOMME.
     null_del = {nom: [dict(r, deleted_id='NULL') if nom in ('types', 'attributes') else r
                       for r in lignes]
@@ -1146,8 +1155,22 @@ def self_test():
     check('rowset : le NULL imprime par sqlcmd dans key_value est un refus nomme',
           nature == 'refus' and 'key_value' in str(texte) and 'cles-fallacy.jsonl' in str(texte),
           (nature, str(texte)[:200]))
-    # Temoin d'inversion : une valeur VRAIE (y compris le texte `null` en
-    # minuscules, qui est une valeur comme une autre) n'est pas un refus.
+    # Trou de casse mesure par po-2024 le 01/01/2027 (contre-revue) : `deleted_id`
+    # est un IDENTIFIANT, aucune valeur textuelle n'y est legitime — le texte
+    # d'un null s'y reconnait SANS tenir compte de la casse. Sur `key_value`,
+    # colonne de valeur, la comparaison reste EXACTE : le temoin d'inversion
+    # ci-dessous le tient.
+    for ecriture in ('null', '(null)'):
+        null_min = {nom: [dict(r, deleted_id=ecriture) if nom in ('types', 'attributes') else r
+                          for r in lignes]
+                    for nom, lignes in sain.items()}
+        nature, texte, code = issue_rapport(null_min, langs=8)
+        check('rowset : le texte %s dans deleted_id (null litteral, sans tenir compte '
+              'de la casse) est un refus nomme' % ecriture,
+              nature == 'refus' and 'deleted_id' in str(texte) and 'types.jsonl' in str(texte),
+              (nature, str(texte)[:200]))
+    # Temoin d'inversion : sur `key_value`, une valeur VRAIE (y compris le texte
+    # `null` en minuscules, qui est une valeur comme une autre) n'est pas un refus.
     null_faux = {nom: [dict(r, key_value='null') if nom.startswith('cles-') else r
                        for r in lignes]
                  for nom, lignes in sain.items()}
