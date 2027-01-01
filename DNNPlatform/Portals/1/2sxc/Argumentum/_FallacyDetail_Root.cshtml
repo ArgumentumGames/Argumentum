@@ -31,12 +31,16 @@
   var detail = EntryPage.Build(kind, MyContext.Culture.CurrentCode, MyPage.Parameters.Get("pk"), all, urlOf);
 
   // Les illustrations sont des copies allegees, nommees par la cle (tools/2812-a01-26-illustrations.py).
-  // Le jeu imprime n'a qu'une image pour toutes les vertus.
   Func<string, string> pictureOf = key => {
     var url = App.Folder.Url + "/images/" + kind + "/" + key + ".png";
     return System.IO.File.Exists(System.Web.Hosting.HostingEnvironment.MapPath(url)) ? url : null;
   };
-  var picture = detail.Found ? pictureOf(kind == "virtue" ? EntryPage.RootKey : detail.Key) : null;
+  // La fiche montre son illustration et, sans elle, celle de son groupe le plus proche. Toutes les
+  // vertus remontent ainsi a leur racine : le jeu imprime n'a qu'une image pour elles. Un sophisme qui
+  // emprunte la montre estompee : la carte ne laisse pas croire que l'image est la sienne.
+  var pictureKey = detail.PictureKeys.FirstOrDefault(key => pictureOf(key) != null);
+  var picture = pictureKey == null ? null : pictureOf(pictureKey);
+  var borrowed = picture != null && kind == "fallacy" && pictureKey != detail.Key;
   var item = detail.Entry as ITypedItem;
 
   // Un bloc dont l'application n'existe plus fait lever 2sxc : sans cette garde, un seul bloc casse
@@ -49,7 +53,6 @@
   }
 
   if (detail.Found) {
-    var shared = detail.PictureKeys.Select(pictureOf).FirstOrDefault(url => url != null);
     // Sans repere, 2sxc colle le titre DEVANT celui de la page : le titre de la page sert de repere.
     Kit.Page.SetTitle(detail.Name + " – Argumentum", DotNetNuke.Entities.Portals.PortalSettings.Current.ActiveTab.Title);
     // Kit.Page.SetDescription encode les accents une fois de trop (mesure sur le site, 2sxc 22.1) :
@@ -60,7 +63,7 @@
     Kit.Page.AddOpenGraph("og:type", "article");
     Kit.Page.AddOpenGraph("og:title", detail.Name);
     Kit.Page.AddOpenGraph("og:description", detail.Description);
-    if (shared != null) { Kit.Page.AddOpenGraph("og:image", Link.Image(shared, type: "full")); }
+    if (picture != null) { Kit.Page.AddOpenGraph("og:image", Link.Image(picture, type: "full")); }
   } else {
     Kit.Page.SetHttpStatus(404, detail.Labels.NotFound);
   }
@@ -93,7 +96,7 @@
           </header>
         }
         @if (picture != null) {
-          <div class="argu-card-picture"><img src="@picture" alt="" /></div>
+          <div class="argu-card-picture@(borrowed ? " argu-card-picture-borrowed" : "")" data-picture="@pictureKey"><img src="@picture" alt="" /></div>
         }
         <h1 class="argu-card-title">@detail.Name</h1>
         <div class="argu-card-text">

@@ -63,6 +63,8 @@
 .argu-card {
     position: relative;
     background: #fff;
+    /* La colonne du site coupe l'ombre a gauche : le filet garde le bord visible. */
+    border: 1px solid rgba(0, 0, 0, .1);
     border-radius: 14px;
     box-shadow: 0 2px 14px rgba(0, 0, 0, .22);
     padding: 1.5rem 1.75rem 2.75rem;
@@ -102,6 +104,10 @@
     max-height: 17rem;
     height: auto;
 }
+/* L'image d'un groupe, pretee a une fiche qui n'a pas encore la sienne. */
+.argu-card-picture-borrowed img { opacity: .5; }
+/* La racine des sophismes n'a pas de famille : ses deux oiseaux sont poses sur du blanc. */
+[data-kind="fallacy"].argu-family-0 .argu-card-picture { background: #fff; }
 .argu-entry .argu-card-title {
     margin: 0;
     padding: .7rem .75rem;

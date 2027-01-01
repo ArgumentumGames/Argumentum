@@ -176,7 +176,7 @@ def check_head(s):
                    "if (meta != null) { meta.Content = detail.Description; meta.Visible = true; }",
                    'Kit.Page.AddOpenGraph("og:title", detail.Name);',
                    'Kit.Page.AddOpenGraph("og:description", detail.Description);',
-                   'if (shared != null) { Kit.Page.AddOpenGraph("og:image", Link.Image(shared, type: "full")); }'):
+                   'if (picture != null) { Kit.Page.AddOpenGraph("og:image", Link.Image(picture, type: "full")); }'):
         if needle not in view:
             return "l'en-tete de la page n'ecrit plus : " + needle
     return None
@@ -196,9 +196,17 @@ def check_markup(s):
         return "les cibles de liens et d'images ont change : %s" % sorted(targets)
     for guard, target in (("@if (detail.Link != null) {", '<a href="@detail.Link" target="_blank" rel="noopener">'),
                           ("@if (detail.MindMapUrl != null) {", '<a href="@detail.MindMapUrl">'),
-                          ("@if (picture != null) {", '<div class="argu-card-picture"><img src="@picture" alt="" /></div>')):
+                          ("@if (picture != null) {",
+                           '<div class="argu-card-picture@(borrowed ? " argu-card-picture-borrowed" : "")" '
+                           'data-picture="@pictureKey"><img src="@picture" alt="" /></div>')):
         if (guard + " " + target) not in flat(view):
             return "une cible n'est plus derriere sa garde : " + target
+    # Une fiche sans illustration montre celle de son groupe le plus proche, et le dit.
+    for needle in ("var pictureKey = detail.PictureKeys.FirstOrDefault(key => pictureOf(key) != null);",
+                   "var picture = pictureKey == null ? null : pictureOf(pictureKey);",
+                   'var borrowed = picture != null && kind == "fallacy" && pictureKey != detail.Key;'):
+        if needle not in flat(view):
+            return "l'image de la fiche n'est plus choisie par : " + needle
     containers = re.findall(r'<div class="argu-entry[ "][^>]*>', view)
     if len(containers) != 2 or any('lang="@detail.Lang" dir="@detail.Dir"' not in flat(c) for c in containers):
         return "un des deux conteneurs ne porte pas la langue et la direction de la page"
@@ -287,11 +295,13 @@ TEXT_MUTANTS = [
     ("introuvable", VIEW, "SetHttpStatus(404", "SetHttpStatus(200"),
     ("en-tete", VIEW, "meta.Content = detail.Description;", "Kit.Page.SetDescription(detail.Description);"),
     ("en-tete", VIEW, ", DotNetNuke.Entities.Portals.PortalSettings.Current.ActiveTab.Title);", ");"),
-    ("en-tete", VIEW, "if (shared != null) { Kit.Page", "{ Kit.Page"),
+    ("en-tete", VIEW, "if (picture != null) { Kit.Page", "{ Kit.Page"),
     ("balisage", VIEW, "@detail.Description</p>", "@Html.Raw(detail.Description)</p>"),
     ("balisage", VIEW, "@if (detail.Link != null) {", "@if (true) {"),
     ("balisage", VIEW, "detail.Proposals.Count > 0 && MyUser.IsContentAdmin", "detail.Proposals.Count > 0"),
     ("balisage", VIEW, '<li><a href="@step.Url">', '<li><a href="@step.Name">'),
+    ("balisage", VIEW, "detail.PictureKeys.FirstOrDefault(key =>", "detail.PictureKeys.LastOrDefault(key =>"),
+    ("balisage", VIEW, "pictureKey != detail.Key;", "false;"),
     ("libelles", LABELS, '{ "zh", "同组" }', '{ "zh", "Dans le même groupe" }'),
     ("libelles", LABELS, '{ "es", "saber más" }', '{ "es", "saber mas" }'),
     ("couleurs", STYLE, "--argu-color: #8dc801", "--argu-color: #8dc802"),
@@ -705,7 +715,7 @@ def verdict(app, work, dotnet, checks=TEXT_CHECKS, mutants=True):
 # Le controle inverse
 # --------------------------------------------------------------------------------------
 
-PINNED = {"regles textuelles": (TEXT_CHECKS, 9), "mutants de texte": (TEXT_MUTANTS, 23),
+PINNED = {"regles textuelles": (TEXT_CHECKS, 9), "mutants de texte": (TEXT_MUTANTS, 25),
           "mutants d'execution": (RUN_MUTANTS, 15), "scenarios": (SCENARIOS, 39)}
 
 
