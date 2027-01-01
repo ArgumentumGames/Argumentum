@@ -1,0 +1,548 @@
+[
+ {
+  "tag_name": "v10.5.0",
+  "published_at": "2026-12-30T01:42:21Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.5.0"
+ },
+ {
+  "tag_name": "v10.4.1",
+  "published_at": "2026-10-28T01:00:31Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.4.1"
+ },
+ {
+  "tag_name": "v10.4.0",
+  "published_at": "2026-10-06T23:32:54Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.4.0"
+ },
+ {
+  "tag_name": "v10.3.3",
+  "published_at": "2026-07-23T03:57:59Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.3.3"
+ },
+ {
+  "tag_name": "v10.3.2",
+  "published_at": "2026-05-05T21:11:57Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.3.2"
+ },
+ {
+  "tag_name": "v10.3.1",
+  "published_at": "2026-04-15T03:01:33Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.3.1"
+ },
+ {
+  "tag_name": "v10.2.5",
+  "published_at": "2026-04-22T16:29:15Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.2.5"
+ },
+ {
+  "tag_name": "v10.2.4",
+  "published_at": "2026-04-15T01:56:44Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.2.4"
+ },
+ {
+  "tag_name": "v10.3.0",
+  "published_at": "2026-03-25T04:22:51Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.3.0"
+ },
+ {
+  "tag_name": "v10.2.3",
+  "published_at": "2026-03-04T05:18:34Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.2.3"
+ },
+ {
+  "tag_name": "v10.2.2",
+  "published_at": "2026-02-11T00:54:35Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.2.2"
+ },
+ {
+  "tag_name": "v10.2.1",
+  "published_at": "2025-12-31T05:19:17Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.2.1"
+ },
+ {
+  "tag_name": "v10.2.0",
+  "published_at": "2025-12-16T22:40:53Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.2.0"
+ },
+ {
+  "tag_name": "v9.13.10",
+  "published_at": "2025-12-16T21:19:42Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.10"
+ },
+ {
+  "tag_name": "v10.1.2",
+  "published_at": "2025-10-14T20:49:57Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.1.2"
+ },
+ {
+  "tag_name": "v10.1.1",
+  "published_at": "2025-09-25T17:46:33Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.1.1"
+ },
+ {
+  "tag_name": "v10.1.0",
+  "published_at": "2025-08-19T02:56:51Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.1.0"
+ },
+ {
+  "tag_name": "v10.0.1",
+  "published_at": "2025-05-19T23:12:58Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.0.1"
+ },
+ {
+  "tag_name": "v10.0.0",
+  "published_at": "2025-04-09T05:03:30Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v10.0.0"
+ },
+ {
+  "tag_name": "v9.13.9",
+  "published_at": "2025-04-21T23:33:20Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.9"
+ },
+ {
+  "tag_name": "v9.13.8",
+  "published_at": "2025-03-05T01:16:51Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.8"
+ },
+ {
+  "tag_name": "v9.13.7",
+  "published_at": "2024-12-18T01:33:24Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.7"
+ },
+ {
+  "tag_name": "v9.13.6",
+  "published_at": "2024-11-20T00:10:51Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.6"
+ },
+ {
+  "tag_name": "v9.13.5",
+  "published_at": "2024-11-05T21:48:12Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.5"
+ },
+ {
+  "tag_name": "v9.13.4",
+  "published_at": "2024-08-13T20:05:08Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.4"
+ },
+ {
+  "tag_name": "v9.13.3",
+  "published_at": "2024-03-06T20:32:43Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.3"
+ },
+ {
+  "tag_name": "v9.13.2",
+  "published_at": "2024-01-17T07:10:26Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.2"
+ },
+ {
+  "tag_name": "v9.13.1",
+  "published_at": "2023-12-06T06:27:48Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.1"
+ },
+ {
+  "tag_name": "v9.13.0",
+  "published_at": "2023-09-27T00:41:06Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.13.0"
+ },
+ {
+  "tag_name": "v9.12.0",
+  "published_at": "2023-06-21T23:42:35Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.12.0"
+ },
+ {
+  "tag_name": "v9.11.2",
+  "published_at": "2023-03-28T19:08:26Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.11.2"
+ },
+ {
+  "tag_name": "v9.11.1",
+  "published_at": "2023-02-22T05:45:03Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.11.1"
+ },
+ {
+  "tag_name": "v9.11.0",
+  "published_at": "2022-09-28T04:48:48Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.11.0"
+ },
+ {
+  "tag_name": "v9.10.2",
+  "published_at": "2021-10-20T01:31:00Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.10.2"
+ },
+ {
+  "tag_name": "v9.10.1",
+  "published_at": "2021-08-24T19:58:20Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.10.1"
+ },
+ {
+  "tag_name": "v9.10.0",
+  "published_at": "2021-07-21T08:07:27Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.10.0"
+ },
+ {
+  "tag_name": "v9.9.1",
+  "published_at": "2021-04-13T19:48:18Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.9.1"
+ },
+ {
+  "tag_name": "v9.9.0",
+  "published_at": "2021-02-24T03:07:52Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.9.0"
+ },
+ {
+  "tag_name": "v9.8.1",
+  "published_at": "2021-01-06T08:56:35Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.8.1"
+ },
+ {
+  "tag_name": "v9.8.0",
+  "published_at": "2020-11-10T20:44:55Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.8.0"
+ },
+ {
+  "tag_name": "v9.7.2",
+  "published_at": "2020-09-21T22:21:42Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.7.2"
+ },
+ {
+  "tag_name": "v9.7.1",
+  "published_at": "2020-09-09T04:42:03Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.7.1"
+ },
+ {
+  "tag_name": "v9.7.0",
+  "published_at": "2020-08-25T20:39:37Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.7.0"
+ },
+ {
+  "tag_name": "v9.6.2",
+  "published_at": "2020-07-07T17:26:30Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.6.2"
+ },
+ {
+  "tag_name": "v9.6.1",
+  "published_at": "2020-05-12T20:04:50Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.6.1"
+ },
+ {
+  "tag_name": "v9.6.0",
+  "published_at": "2020-04-29T05:43:02Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.6.0"
+ },
+ {
+  "tag_name": "v9.5.0",
+  "published_at": "2020-02-18T21:25:01Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.5.0"
+ },
+ {
+  "tag_name": "v9.5.0-rc2",
+  "published_at": "2020-02-15T22:31:33Z",
+  "prerelease": true,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.5.0-rc2"
+ },
+ {
+  "tag_name": "v9.4.4",
+  "published_at": "2019-12-09T22:27:12Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.4.4"
+ },
+ {
+  "tag_name": "v9.4.3",
+  "published_at": "2019-12-03T04:43:29Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.4.3"
+ },
+ {
+  "tag_name": "v9.4.2",
+  "published_at": "2019-11-12T23:17:42Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.4.2"
+ },
+ {
+  "tag_name": "v9.4.1",
+  "published_at": "2019-10-02T05:35:13Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.4.1"
+ },
+ {
+  "tag_name": "v9.4.0",
+  "published_at": "2019-09-12T01:48:31Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.4.0"
+ },
+ {
+  "tag_name": "v9.3.2",
+  "published_at": "2019-05-01T18:41:04Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.3.2"
+ },
+ {
+  "tag_name": "v9.3.1",
+  "published_at": "2019-04-03T18:08:43Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.3.1"
+ },
+ {
+  "tag_name": "v9.2.2",
+  "published_at": "2018-10-01T18:52:14Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.2.2"
+ },
+ {
+  "tag_name": "v9.2.1",
+  "published_at": "2018-08-07T21:49:02Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.2.1"
+ },
+ {
+  "tag_name": "v9.2.0",
+  "published_at": "2018-03-23T13:59:26Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.2.0"
+ },
+ {
+  "tag_name": "v9.1.1",
+  "published_at": "2017-07-05T21:24:07Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.1.1"
+ },
+ {
+  "tag_name": "v9.1.0",
+  "published_at": "2017-04-27T15:52:30Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.1.0"
+ },
+ {
+  "tag_name": "v9.0.2",
+  "published_at": "2017-02-17T00:32:13Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.0.2"
+ },
+ {
+  "tag_name": "v9.0.1",
+  "published_at": "2017-01-25T23:37:06Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.0.1"
+ },
+ {
+  "tag_name": "v9.0.0",
+  "published_at": "2016-12-08T16:02:14Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v9.0.0"
+ },
+ {
+  "tag_name": "v8.0.4",
+  "published_at": "2016-08-22T17:51:09Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v8.0.4"
+ },
+ {
+  "tag_name": "v8.0.3",
+  "published_at": "2016-06-23T19:59:25Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v8.0.3"
+ },
+ {
+  "tag_name": "v8.0.2",
+  "published_at": "2016-05-02T18:48:44Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v8.0.2"
+ },
+ {
+  "tag_name": "v8.0.1",
+  "published_at": "2016-04-13T18:33:00Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v8.0.1"
+ },
+ {
+  "tag_name": "v8.0.0",
+  "published_at": "2016-01-18T20:30:07Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v8.0.0"
+ },
+ {
+  "tag_name": "v7.4.2",
+  "published_at": "2021-11-06T00:59:42Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v7.4.2"
+ },
+ {
+  "tag_name": "v7.4.0.353-stable",
+  "published_at": "2015-03-03T16:03:10Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v7.4.0.353-stable"
+ },
+ {
+  "tag_name": "v7.3.4.45-stable",
+  "published_at": "2015-03-03T16:01:42Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v7.3.4.45-stable"
+ },
+ {
+  "tag_name": "v7.3.3.118-stable",
+  "published_at": "2015-03-03T15:57:56Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v7.3.3.118-stable"
+ },
+ {
+  "tag_name": "v7.3.2.109-stable",
+  "published_at": "2015-03-03T15:55:36Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v7.3.2.109-stable"
+ },
+ {
+  "tag_name": "v7.3.1.20-stable",
+  "published_at": "2015-03-03T15:53:49Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v7.3.1.20-stable"
+ },
+ {
+  "tag_name": "v7.3.0.499-stable",
+  "published_at": "2015-03-03T15:43:18Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v7.3.0.499-stable"
+ },
+ {
+  "tag_name": "v7.2.2.303-stable",
+  "published_at": "2015-03-03T15:44:55Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v7.2.2.303-stable"
+ },
+ {
+  "tag_name": "v7.2.1.367-stable",
+  "published_at": "2015-03-03T15:35:40Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v7.2.1.367-stable"
+ },
+ {
+  "tag_name": "v7.2.0.607-stable",
+  "published_at": "2015-03-03T15:31:50Z",
+  "prerelease": false,
+  "draft": false,
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/releases/tag/v7.2.0.607-stable"
+ }
+]

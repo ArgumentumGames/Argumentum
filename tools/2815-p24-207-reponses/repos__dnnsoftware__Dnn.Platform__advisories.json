@@ -1,0 +1,506 @@
+[
+ {
+  "ghsa_id": "GHSA-45gx-9qmm-4w4c",
+  "published_at": "2026-12-30T20:25:53Z",
+  "updated_at": "2026-12-30T20:25:53Z",
+  "severity": "medium",
+  "summary": "User API Tokens Remain Valid After Account Deletion (soft-delete)",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-45gx-9qmm-4w4c"
+ },
+ {
+  "ghsa_id": "GHSA-g3w8-q3w8-x767",
+  "published_at": "2026-12-30T20:07:02Z",
+  "updated_at": "2026-12-30T20:07:02Z",
+  "severity": "high",
+  "summary": "Unauthorized Role Modification and Privilege Escalation in Social Groups",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-g3w8-q3w8-x767"
+ },
+ {
+  "ghsa_id": "GHSA-vxvf-hj3m-9v73",
+  "published_at": "2026-12-30T19:32:59Z",
+  "updated_at": "2026-12-30T19:32:59Z",
+  "severity": "critical",
+  "summary": "Remote Code Execution by Portal Administrators Through Theme Management",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-vxvf-hj3m-9v73"
+ },
+ {
+  "ghsa_id": "GHSA-ggxq-v2jp-727v",
+  "published_at": "2026-12-30T19:54:36Z",
+  "updated_at": "2026-12-30T19:54:36Z",
+  "severity": "critical",
+  "summary": "Stored Cross-Site Scripting in the User Profile Editor",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-ggxq-v2jp-727v"
+ },
+ {
+  "ghsa_id": "GHSA-9299-7mpq-hxgr",
+  "published_at": "2026-12-30T19:48:47Z",
+  "updated_at": "2026-12-30T19:48:47Z",
+  "severity": "critical",
+  "summary": "Stored Cross-Site Scripting in Private Messaging",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-9299-7mpq-hxgr"
+ },
+ {
+  "ghsa_id": "GHSA-r99g-r2vx-2c6g",
+  "published_at": "2026-12-30T06:38:05Z",
+  "updated_at": "2026-12-30T06:38:06Z",
+  "severity": "critical",
+  "summary": "Stored Cross-Site Scripting in Server Log Management",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-r99g-r2vx-2c6g"
+ },
+ {
+  "ghsa_id": "GHSA-3g4x-3j63-68xv",
+  "published_at": "2026-12-30T19:41:30Z",
+  "updated_at": "2026-12-30T19:41:30Z",
+  "severity": "critical",
+  "summary": "Reflected Cross-Site Scripting in Client Callback Handling",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-3g4x-3j63-68xv"
+ },
+ {
+  "ghsa_id": "GHSA-v8g9-9rcp-73qr",
+  "published_at": "2026-12-30T19:24:00Z",
+  "updated_at": "2026-12-30T19:24:00Z",
+  "severity": "medium",
+  "summary": "Account Enumeration and Resource Exhaustion in Email-Based Password Reset",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-v8g9-9rcp-73qr"
+ },
+ {
+  "ghsa_id": "GHSA-hwxx-q643-mfxr",
+  "published_at": "2026-12-30T18:43:13Z",
+  "updated_at": "2026-12-30T18:43:13Z",
+  "severity": "high",
+  "summary": "Stored XSS via SVG upload — bypass of CVE-2026-40321 (GHSA-ffq7-898w-9jc4) fix using an XSLT processing instruction",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-hwxx-q643-mfxr"
+ },
+ {
+  "ghsa_id": "GHSA-2ppr-8jj2-jwqv",
+  "published_at": "2026-12-30T19:10:35Z",
+  "updated_at": "2026-12-30T19:10:35Z",
+  "severity": "critical",
+  "summary": "Reflected Cross-Site Scripting in Security Roles Management",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-2ppr-8jj2-jwqv"
+ },
+ {
+  "ghsa_id": "GHSA-x863-wpx2-2xp6",
+  "published_at": "2026-12-30T06:31:40Z",
+  "updated_at": "2026-12-30T06:31:40Z",
+  "severity": "medium",
+  "summary": "Improper Authorization Allows Cross-Site Settings Modification",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-x863-wpx2-2xp6"
+ },
+ {
+  "ghsa_id": "GHSA-pfwc-hgq7-f4jr",
+  "published_at": "2026-12-30T18:23:24Z",
+  "updated_at": "2026-12-30T18:23:24Z",
+  "severity": "high",
+  "summary": "Cross-Site Scripting Filter Bypass Due to Improper Input Validation",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-pfwc-hgq7-f4jr"
+ },
+ {
+  "ghsa_id": "GHSA-4mvc-vhq3-3qjc",
+  "published_at": "2026-12-30T07:44:24Z",
+  "updated_at": "2026-12-30T07:44:24Z",
+  "severity": "low",
+  "summary": "Improper Authorization in Image Processing",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-4mvc-vhq3-3qjc"
+ },
+ {
+  "ghsa_id": "GHSA-r966-vhqh-rxm8",
+  "published_at": "2026-12-30T07:35:16Z",
+  "updated_at": "2026-12-30T07:35:16Z",
+  "severity": "medium",
+  "summary": "Information Disclosure Through Improper Image Path Validation",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-r966-vhqh-rxm8"
+ },
+ {
+  "ghsa_id": "GHSA-7q9j-2fmj-h4j3",
+  "published_at": "2026-12-30T20:58:10Z",
+  "updated_at": "2026-12-30T20:58:10Z",
+  "severity": "high",
+  "summary": "Stored Cross-Site Scripting in the Recycle Bin",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-7q9j-2fmj-h4j3"
+ },
+ {
+  "ghsa_id": "GHSA-ff24-5pf5-p7fq",
+  "published_at": "2026-12-30T21:19:53Z",
+  "updated_at": "2026-12-30T21:19:54Z",
+  "severity": "critical",
+  "summary": "Missing Authorization Allows Portal Administrators to Modify Installation-Wide Settings",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-ff24-5pf5-p7fq"
+ },
+ {
+  "ghsa_id": "GHSA-g8w5-h3rm-g8rj",
+  "published_at": "2026-08-25T19:40:45Z",
+  "updated_at": "2026-08-25T19:40:45Z",
+  "severity": "high",
+  "summary": "Authorization bypass in image processor",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-g8w5-h3rm-g8rj"
+ },
+ {
+  "ghsa_id": "GHSA-mjq6-87j6-5f4g",
+  "published_at": "2026-08-25T19:29:10Z",
+  "updated_at": "2026-08-25T19:29:10Z",
+  "severity": "medium",
+  "summary": "Optional JavaScript restrictions for HTML module content",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-mjq6-87j6-5f4g"
+ },
+ {
+  "ghsa_id": "GHSA-hxc3-xv8x-w2g3",
+  "published_at": "2026-08-25T19:10:55Z",
+  "updated_at": "2026-08-25T19:10:56Z",
+  "severity": "high",
+  "summary": "Portal administrator remote code execution",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-hxc3-xv8x-w2g3"
+ },
+ {
+  "ghsa_id": "GHSA-fpr5-67pq-3hf5",
+  "published_at": "2026-08-25T19:05:10Z",
+  "updated_at": "2026-08-25T19:05:11Z",
+  "severity": "critical",
+  "summary": "User registration approval authorization bypass",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-fpr5-67pq-3hf5"
+ },
+ {
+  "ghsa_id": "GHSA-r4c4-vmqp-vxf2",
+  "published_at": "2026-08-25T18:53:26Z",
+  "updated_at": "2026-08-25T18:53:26Z",
+  "severity": "medium",
+  "summary": "Unauthorized likes on private journal posts",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-r4c4-vmqp-vxf2"
+ },
+ {
+  "ghsa_id": "GHSA-56m6-r25g-78x6",
+  "published_at": "2026-08-25T18:49:30Z",
+  "updated_at": "2026-08-25T18:49:30Z",
+  "severity": "high",
+  "summary": "Content approval workflow bypass",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-56m6-r25g-78x6"
+ },
+ {
+  "ghsa_id": "GHSA-4q79-2m2q-gw8w",
+  "published_at": "2026-08-25T18:40:25Z",
+  "updated_at": "2026-08-25T18:40:25Z",
+  "severity": "medium",
+  "summary": "GroupEdit postback tampering lets one group owner update another group",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-4q79-2m2q-gw8w"
+ },
+ {
+  "ghsa_id": "GHSA-hqgc-qj63-mx24",
+  "published_at": "2026-08-25T18:34:04Z",
+  "updated_at": "2026-08-25T18:34:04Z",
+  "severity": "medium",
+  "summary": "Permission precedence flaw in module permissions",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-hqgc-qj63-mx24"
+ },
+ {
+  "ghsa_id": "GHSA-hmwm-c2hx-wmxh",
+  "published_at": "2026-08-25T18:29:22Z",
+  "updated_at": "2026-08-25T18:29:22Z",
+  "severity": "medium",
+  "summary": "Server-Side request forgery in journal module",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-hmwm-c2hx-wmxh"
+ },
+ {
+  "ghsa_id": "GHSA-74j7-h73j-qmc9",
+  "published_at": "2026-08-25T18:23:32Z",
+  "updated_at": "2026-08-25T18:23:32Z",
+  "severity": "medium",
+  "summary": "Unauthorized file metadata disclosure in restricted folders",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-74j7-h73j-qmc9"
+ },
+ {
+  "ghsa_id": "GHSA-38xj-rgg3-5cjj",
+  "published_at": "2026-08-25T18:15:34Z",
+  "updated_at": "2026-08-25T18:15:34Z",
+  "severity": "high",
+  "summary": "Stored XSS potentially leading to host privilege escalation",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-38xj-rgg3-5cjj"
+ },
+ {
+  "ghsa_id": "GHSA-86mr-4mmw-j9g2",
+  "published_at": "2026-08-25T17:59:38Z",
+  "updated_at": "2026-08-25T17:59:38Z",
+  "severity": "medium",
+  "summary": "Unauthorized comments on private journal posts",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-86mr-4mmw-j9g2"
+ },
+ {
+  "ghsa_id": "GHSA-ffq7-898w-9jc4",
+  "published_at": "2026-04-10T18:30:27Z",
+  "updated_at": "2026-04-13T14:59:42Z",
+  "severity": "high",
+  "summary": "Stored cross-site-scripting (XSS) via SVG upload",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-ffq7-898w-9jc4"
+ },
+ {
+  "ghsa_id": "GHSA-2rhw-gw3f-477j",
+  "published_at": "2026-04-10T18:23:53Z",
+  "updated_at": "2026-04-10T23:00:42Z",
+  "severity": "low",
+  "summary": "Same HostGUID for all new installs",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-2rhw-gw3f-477j"
+ },
+ {
+  "ghsa_id": "GHSA-fcpv-w245-r2q7",
+  "published_at": "2026-04-13T19:16:37Z",
+  "updated_at": "2026-04-13T19:16:38Z",
+  "severity": "low",
+  "summary": "Security code analysis rules triggered",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-fcpv-w245-r2q7"
+ },
+ {
+  "ghsa_id": "GHSA-fpj4-9qhx-5m6m",
+  "published_at": "2026-04-10T17:31:51Z",
+  "updated_at": "2026-04-10T22:54:36Z",
+  "severity": "medium",
+  "summary": "Force Friend Request Acceptance",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-fpj4-9qhx-5m6m"
+ },
+ {
+  "ghsa_id": "GHSA-w9pf-h6m6-v89h",
+  "published_at": "2026-01-27T20:22:51Z",
+  "updated_at": "2026-01-27T22:43:32Z",
+  "severity": "critical",
+  "summary": "Stored XSS via Module Title",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-w9pf-h6m6-v89h"
+ },
+ {
+  "ghsa_id": "GHSA-vm5q-8qww-h238",
+  "published_at": "2026-01-27T20:22:15Z",
+  "updated_at": "2026-01-27T22:43:22Z",
+  "severity": "high",
+  "summary": "Stored XSS in Module Deletion Confirmation Modal",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-vm5q-8qww-h238"
+ },
+ {
+  "ghsa_id": "GHSA-2g5g-hcgh-q3rp",
+  "published_at": "2026-01-27T20:21:27Z",
+  "updated_at": "2026-01-27T22:43:08Z",
+  "severity": "high",
+  "summary": "Stored XSS in Scheduler LogNotes",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-2g5g-hcgh-q3rp"
+ },
+ {
+  "ghsa_id": "GHSA-9r3h-mpf8-25gj",
+  "published_at": "2026-01-27T20:21:02Z",
+  "updated_at": "2026-01-27T20:21:02Z",
+  "severity": "high",
+  "summary": "Stored XSS in Module Description",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-9r3h-mpf8-25gj"
+ },
+ {
+  "ghsa_id": "GHSA-jjwg-4948-6wxp",
+  "published_at": "2026-01-27T20:20:28Z",
+  "updated_at": "2026-01-27T20:20:28Z",
+  "severity": "medium",
+  "summary": "Potential XSS vulnerability in modules' header and footer",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-jjwg-4948-6wxp"
+ },
+ {
+  "ghsa_id": "GHSA-3m8r-w7xg-jqvw",
+  "published_at": "2025-10-28T20:46:19Z",
+  "updated_at": "2025-10-28T21:17:12Z",
+  "severity": "critical",
+  "summary": "Insufficient Access Control - Image Upload allows for Site Content Overwrite",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-3m8r-w7xg-jqvw"
+ },
+ {
+  "ghsa_id": "GHSA-hmvq-8p83-cq52",
+  "published_at": "2025-10-28T20:43:23Z",
+  "updated_at": "2025-10-28T21:16:07Z",
+  "severity": "medium",
+  "summary": "Stored cross-site-scripting (XSS) via SVG upload",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-hmvq-8p83-cq52"
+ },
+ {
+  "ghsa_id": "GHSA-2374-6cvw-qmx6",
+  "published_at": "2025-10-28T20:41:57Z",
+  "updated_at": "2025-10-28T21:07:16Z",
+  "severity": "medium",
+  "summary": "CKEditor Provider allows unauthenticated upload out-of-the-box",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-2374-6cvw-qmx6"
+ },
+ {
+  "ghsa_id": "GHSA-cgqj-mw4m-v7hp",
+  "published_at": "2025-09-23T01:05:18Z",
+  "updated_at": "2025-09-23T14:33:35Z",
+  "severity": "medium",
+  "summary": "Vulnerability in CKEditor's File Uploader functionality through Unicode obfuscation",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-cgqj-mw4m-v7hp"
+ },
+ {
+  "ghsa_id": "GHSA-mgfv-2362-jq96",
+  "published_at": "2025-06-20T06:47:09Z",
+  "updated_at": "2025-06-20T17:42:25Z",
+  "severity": "high",
+  "summary": "NTLM hash leakage via SMB Share Interaction with malicious user input",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-mgfv-2362-jq96"
+ },
+ {
+  "ghsa_id": "GHSA-gj8m-5492-q98h",
+  "published_at": "2025-09-23T00:41:56Z",
+  "updated_at": "2025-09-23T14:33:25Z",
+  "severity": "low",
+  "summary": "Stored XSS Using Backend Admin Credentials",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-gj8m-5492-q98h"
+ },
+ {
+  "ghsa_id": "GHSA-vc6j-mcqj-rgfp",
+  "published_at": "2025-04-08T05:15:08Z",
+  "updated_at": "2025-04-08T10:55:13Z",
+  "severity": "medium",
+  "summary": "Possible Denial of Service (DoS) in DNN.PLATFORM registration",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-vc6j-mcqj-rgfp"
+ },
+ {
+  "ghsa_id": "GHSA-fjhg-3mrh-mm7h",
+  "published_at": "2025-06-20T05:38:02Z",
+  "updated_at": "2026-06-30T10:46:53Z",
+  "severity": "high",
+  "summary": "Possibly bypass of IP Filters",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-fjhg-3mrh-mm7h"
+ },
+ {
+  "ghsa_id": "GHSA-jc4g-c8ww-5738",
+  "published_at": "2025-09-23T01:21:21Z",
+  "updated_at": "2025-09-23T14:34:00Z",
+  "severity": "medium",
+  "summary": "Reflected Cross-Site Scripting (XSS) using url to profile",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-jc4g-c8ww-5738"
+ },
+ {
+  "ghsa_id": "GHSA-2qxc-mf4x-wr29",
+  "published_at": "2025-09-22T22:21:39Z",
+  "updated_at": "2025-09-23T14:33:15Z",
+  "severity": "critical",
+  "summary": "Stored Cross-Site Scripting (XSS) in Prompt module",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-2qxc-mf4x-wr29"
+ },
+ {
+  "ghsa_id": "GHSA-pf4h-vrv6-cmvr",
+  "published_at": "2025-06-20T05:27:45Z",
+  "updated_at": "2025-09-22T20:54:39Z",
+  "severity": "medium",
+  "summary": "Reflected Cross-Site Scripting (XSS) in some TokenReplace situations with SkinObjects",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-pf4h-vrv6-cmvr"
+ },
+ {
+  "ghsa_id": "GHSA-m4hf-fxcg-cp34",
+  "published_at": "2025-05-23T03:37:15Z",
+  "updated_at": "2025-05-23T14:08:48Z",
+  "severity": "medium",
+  "summary": "Stored Cross-Site Scripting (XSS) possible with svg files rendered inline",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-m4hf-fxcg-cp34"
+ },
+ {
+  "ghsa_id": "GHSA-wwc9-wmm3-2pmf",
+  "published_at": "2025-06-20T05:17:00Z",
+  "updated_at": "2025-06-20T17:42:05Z",
+  "severity": "medium",
+  "summary": "Stored Cross-Site Scripting (XSS) in Activity Feed",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-wwc9-wmm3-2pmf"
+ },
+ {
+  "ghsa_id": "GHSA-7rcc-q6rq-jpcm",
+  "published_at": "2025-09-22T21:28:40Z",
+  "updated_at": "2025-09-23T13:46:24Z",
+  "severity": "medium",
+  "summary": "Stored Cross-Site Scripting (XSS) in Profile Biography field",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-7rcc-q6rq-jpcm"
+ },
+ {
+  "ghsa_id": "GHSA-5fj9-542v-w4rq",
+  "published_at": "2025-09-23T01:18:57Z",
+  "updated_at": "2025-09-23T14:33:49Z",
+  "severity": "medium",
+  "summary": "Reflected Cross-Site Scripting (XSS) in CKEditor File Browser",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-5fj9-542v-w4rq"
+ },
+ {
+  "ghsa_id": "GHSA-79m3-rvx2-3qq9",
+  "published_at": "2025-05-23T03:29:03Z",
+  "updated_at": "2025-05-23T14:08:45Z",
+  "severity": "medium",
+  "summary": "Reflected Cross-Site Scripting (XSS) in module actions in edit mode",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-79m3-rvx2-3qq9"
+ },
+ {
+  "ghsa_id": "GHSA-73p4-7q5m-r5wc",
+  "published_at": "2026-08-25T17:47:23Z",
+  "updated_at": "2026-08-25T17:47:23Z",
+  "severity": "medium",
+  "summary": "Journal private files authorization bypass",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-73p4-7q5m-r5wc"
+ },
+ {
+  "ghsa_id": "GHSA-6c87-vxw3-jr98",
+  "published_at": "2026-08-25T17:54:41Z",
+  "updated_at": "2026-08-25T17:54:41Z",
+  "severity": "medium",
+  "summary": "Private message attachment authorization bypass",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-6c87-vxw3-jr98"
+ },
+ {
+  "ghsa_id": "GHSA-62mf-vhhw-xmf8",
+  "published_at": "2025-05-23T03:15:02Z",
+  "updated_at": "2025-05-23T14:08:40Z",
+  "severity": "low",
+  "summary": "Site Import could use an external source with a crafted request",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-62mf-vhhw-xmf8"
+ },
+ {
+  "ghsa_id": "GHSA-vxcm-4rwh-chpc",
+  "published_at": "2025-04-08T04:15:41Z",
+  "updated_at": "2025-04-08T10:55:08Z",
+  "severity": "medium",
+  "summary": " A registered user may enumerate and access files they should not have access to",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-vxcm-4rwh-chpc"
+ },
+ {
+  "ghsa_id": "GHSA-3f7v-qx94-666m",
+  "published_at": "2025-04-08T03:55:11Z",
+  "updated_at": "2025-04-08T10:55:03Z",
+  "severity": "medium",
+  "summary": "Server-Side Request Forgery (SSRF) in DotNetNuke.Core",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-3f7v-qx94-666m"
+ },
+ {
+  "ghsa_id": "GHSA-vrq9-6m4c-5prp",
+  "published_at": "2026-08-25T17:38:11Z",
+  "updated_at": "2026-08-25T17:38:11Z",
+  "severity": "medium",
+  "summary": "Profile pictures can be viewed by any visitor",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-vrq9-6m4c-5prp"
+ },
+ {
+  "ghsa_id": "GHSA-wq2j-w9pm-7x2p",
+  "published_at": "2025-09-22T20:48:11Z",
+  "updated_at": "2025-09-22T20:52:12Z",
+  "severity": "medium",
+  "summary": "Loading unused themes on annonymous clients through query parameters",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-wq2j-w9pm-7x2p"
+ },
+ {
+  "ghsa_id": "GHSA-2rrc-g594-rhqw",
+  "published_at": "2025-04-08T03:34:58Z",
+  "updated_at": "2025-04-08T10:54:58Z",
+  "severity": "medium",
+  "summary": "Unexpected external content may be displayed in ImageHandler",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-2rrc-g594-rhqw"
+ },
+ {
+  "ghsa_id": "GHSA-48q9-3p26-8595",
+  "published_at": "2025-04-08T03:27:05Z",
+  "updated_at": "2025-04-08T10:54:58Z",
+  "severity": "medium",
+  "summary": "The possibility of bypassing Captcha",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-48q9-3p26-8595"
+ },
+ {
+  "ghsa_id": "GHSA-8q89-mqw7-9pp7",
+  "published_at": "2025-04-08T02:57:20Z",
+  "updated_at": "2025-04-08T10:54:53Z",
+  "severity": "low",
+  "summary": "File contents aren't checked when uploading files",
+  "html_url": "https://github.com/dnnsoftware/Dnn.Platform/security/advisories/GHSA-8q89-mqw7-9pp7"
+ }
+]

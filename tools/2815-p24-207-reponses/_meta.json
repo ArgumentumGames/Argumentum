@@ -1,0 +1,7 @@
+{
+ "enregistre_le": "2027-01-01T06:11Z",
+ "enregistre_par": "po-2024 (grain P24-207, #2815)",
+ "source": "GitHub REST API v3, via `gh api --paginate --slurp`",
+ "depot": "Pour chaque dépôt de l'inventaire : l'API `releases` et l'API `security-advisories`, reduites aux champs que l'outil lit (tag_name, published_at, prerelease, draft, html_url ; ghsa_id, published_at, updated_at, severity, summary, html_url).",
+ "avertissement": "Ce dossier est une piece de comparaison, pas un etat du site. Le releve du mois se fait avec `--en-ligne`, qui lit GitHub au moment de la commande et nomme sa source dans le tableau rendu."
+}
