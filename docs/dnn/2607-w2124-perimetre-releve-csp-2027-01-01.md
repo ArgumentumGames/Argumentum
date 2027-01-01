@@ -70,13 +70,15 @@ Le refus a son **contre-preuve** : sans lui, le test de contrat `test_a_route_th
 - **Le bandeau d'accord** (#2829) n'est pas posé : rien de ce que le relevé mesure ne dit quoi que ce soit des adresses de Google une fois le bandeau accepté (même réserve que le relevé de W2-119).
 - **Firefox et Safari**, l'administration connectée, un visiteur hors d'Europe : hors du champ de l'instrument.
 - **La valeur bloquante** : un relevé en observation dit ce que la politique **refuserait**, jamais ce qu'elle casse.
-- **Le quatrième passage à zéro** n'est pas un relevé « à une autre heure » complet : la sonde des pages de fiche est une passe, à deux largeurs, dans la même heure. Le mode bloquant se discute après deux relevés **complets** à zéro, à des heures différentes (A01-22) — ce n'est pas encore le cas.
+- **Le quatrième passage à zéro** n'est pas un relevé « à une autre heure » complet : la sonde des pages de fiche est une passe, à deux largeurs, dans la même heure.
+- **Le décompte des deux relevés est désormais tenu** — correction de la première version de cette fiche, qui disait « ce n'est pas encore le cas ». La condition écrite dans #2607 est « deux relevés **complets** à zéro **sous la valeur servie**, aux deux largeurs ». Le second relevé (01:17Z → 02:02Z : 160 pages puis 320 visites) et le troisième (05:37Z → 06:26Z : 176 page-passes puis 352) sont deux relevés complets, à des heures différentes, tous deux à zéro, tous deux sous la valeur servie d'empreinte `9fdb73141d92:865`. Le périmètre du troisième **contient** celui du second : les seize adresses nouvelles y sont ajoutées, aucune n'est retirée. [MESURÉ] Ce qui manque au mode bloquant n'est donc plus ce décompte, mais **A01-23** (le relevé dans une session connectée) et le **feu vert nommé** d'ai-01. [RAPPORTÉ — #2607 ; la décision reste à ai-01]
+- **Référence rectifiée** : la première version de cette fiche attribuait la condition du mode bloquant à « A01-22 ». A01-22 est la **valeur corrigée** livrée par #2826 ; la condition elle-même est celle écrite dans #2607 (« deux relevés complets à zéro, aux deux largeurs »), avec A01-23 pour le relevé en session connectée.
 
 ## La suite
 
 1. La PR de ce grain, avec les quatre passes ci-dessus.
 2. Si ai-01 veut les pages de fiche dans le périmètre de P23-66 : y entrer `/Sophismes/pk/<clé>` et `/Vertus/pk/<clé>` pose une question que la sonde ne pose pas — quelle clé (une seule par langue, ou toutes ?). Décision d'ai-01.
-3. Le mode bloquant ne se discute qu'après deux relevés complets à zéro, à des heures différentes (A01-22).
+3. Le mode bloquant ne se discute qu'après deux relevés complets à zéro (décompte **tenu** depuis 06:26Z — § « Ce que ce changement ne prouve pas »), le relevé dans une session connectée (A01-23) et un feu vert nommé d'ai-01.
 
 ## Commandes
 
