@@ -186,13 +186,44 @@ mutant("type-supprime-compte-vivant",
 mutant("controle-type-un-seul-fichier",
        "    for type_name, _field in TYPES_CLES:\n        nom = 'cles-' + slug(type_name)",
        "    for type_name, _field in TYPES_CLES[:1]:\n        nom = 'cles-' + slug(type_name)")
+# --- mutants du 01/01/2027 : le NULL LITTERAL de `sqlcmd` -------------------
+# `sqlcmd` imprime `NULL` en clair pour une valeur nulle. Enregistre tel quel
+# dans un rowset, ce texte fait passer un type VIVANT pour supprime
+# (`deleted_id` : ce texte est vrai) et une entite SANS CLE pour une entite a
+# cle (`key_value`). Constat sur la base servie : les trois types semblaient
+# absents de l'application 60, alors que la base en portait les trois.
+mutant("null-litteral-deleted-id-tolere",
+       "for colonne in ('deleted_id', 'key_value'):",
+       "for colonne in ('key_value',):")
+mutant("null-litteral-key-value-tolere",
+       "for colonne in ('deleted_id', 'key_value'):",
+       "for colonne in ('deleted_id',):")
+# Temoin d'inversion : le refus ne doit porter que sur le TEXTE `NULL`, pas sur
+# toute valeur textuelle. Un rowset dont la cle est un nombre en toutes
+# lettres reste lu.
+mutant("null-litteral-tout-refuse",
+       "if cible in ('NULL', '<NULL>', '(NULL)'):",
+       "if True:")
+# Trou de casse mesure par po-2024 le 01/01/2027 (contre-revue) : `deleted_id`
+# est un IDENTIFIANT, aucune valeur textuelle n'y est legitime — le texte d'un
+# null s'y reconnait SANS tenir compte de la casse. `null` et `(null)`
+# passaient la porte et rendaient le symptome de production. `key_value` est une
+# VALEUR : la comparaison y reste exacte (temoin d'inversion ci-dessus).
+mutant("null-litteral-casse-toleree",
+       "cible = valeur.strip().upper() if colonne == 'deleted_id' else valeur.strip()",
+       "cible = valeur.strip()")
+# L'inverse du trou : la majuscule ne doit pas passer a `key_value` — la valeur
+# `null` en minuscules y est legitime. Une correction excessive (la majuscule
+# partout) doit etre VUE par le temoin d'inversion.
+mutant("null-litteral-casse-key-value",
+       "cible = valeur.strip().upper() if colonne == 'deleted_id' else valeur.strip()",
+       "cible = valeur.strip().upper()")
 # Temoin : la porte des ROWSET ne doit pas se confondre avec la porte des COLONNES
 # (REQUIRED) : sans ce controle, un affaiblissement du premier des deux serait
 # credite du refus du second.
 assert "COLONNES_ROWSET" in SRC, "le controle des rowset est la constante COLONNES_ROWSET"
 assert "'entities'" in SRC.split("COLONNES_ROWSET", 1)[1].split("class Refusal", 1)[0], (
     "la colonne entities est exigee du rowset des types")
-
 
 # ------------------------------------------------------------ dossiers de `report`
 def sans_colonne(colonne):
@@ -244,6 +275,19 @@ E_PERDUE_SEULE = 'etat sans ecart, une ligne de cles perdue (types intacts)'
 E_DELETED = 'etat sans ecart, types sans deleted_id'
 E_HOMONYME = 'etat sans ecart, un homonyme SUPPRIME du type Fallacy'
 E_AUTRE_TYPE = 'etat sans ecart, cles-fallacy au nom de Virtue'
+# Le NULL LITTERAL de `sqlcmd` (constat du 01/01/2027 sur la base servie) :
+# enregistre tel quel, le texte `NULL` fait passer un type vivant pour
+# supprime et une entite sans cle pour une entite a cle. Les deux colonnes
+# sont donc un refus nomme, et le refus nomme le fichier, le rang et la
+# colonne.
+L_NULL_DELETED = 'etat sans ecart, types.jsonl porte le texte NULL dans deleted_id'
+L_NULL_KEY = 'etat sans ecart, cles-fallacy.jsonl porte le texte NULL dans key_value'
+# Trou de casse (po-2024, 01/01/2027) : le meme texte, en minuscules, dans
+# `deleted_id` — un identifiant, ou la casse du null litteral ne dit rien.
+L_NULL_MINUSCULES = 'etat sans ecart, types.jsonl porte le texte null (minuscules) dans deleted_id'
+# Son inverse : la MEME valeur, en minuscules, dans `key_value` — une valeur
+# comme une autre, qui doit rester lue.
+L_KEY_NULL_MIN = 'cles-fallacy.jsonl porte la valeur null (minuscules) dans key_value'
 
 # Les dossiers que le chemin de PRODUCTION `report --dir` relit. Un cas :
 # (libelle, jeu, {rowset: mutation des lignes}, ATTENDU) — `jeu` vaut 'banc' pour
@@ -295,6 +339,16 @@ DOSSIERS = (
      ('compte', 0, ())),
     (E_AUTRE_TYPE, 'etat', {'cles-fallacy': au_nom_de('Virtue')},
      ('refus', ('cles-fallacy.jsonl', 'Virtue', 'Fallacy'))),
+    (L_NULL_DELETED, 'etat', {'types': lambda lignes: [dict(r, deleted_id='NULL') for r in lignes]},
+     ('refus', ('types.jsonl', 'deleted_id', 'NULL'))),
+    (L_NULL_KEY, 'etat', {'cles-fallacy': lambda lignes: [dict(r, key_value='NULL') for r in lignes]},
+     ('refus', ('cles-fallacy.jsonl', 'key_value', 'NULL'))),
+    (L_NULL_MINUSCULES, 'etat',
+     {'types': lambda lignes: [dict(r, deleted_id='null') for r in lignes]},
+     ('refus', ('types.jsonl', 'deleted_id', 'null'))),
+    (L_KEY_NULL_MIN, 'banc',
+     {'cles-fallacy': lambda lignes: [dict(r, key_value='null') for r in lignes]},
+     ('compte', 1, ())),
 )
 ATTENTE = {cas[0]: cas[3] for cas in DOSSIERS}
 assert len(ATTENTE) == len(DOSSIERS), 'deux dossiers portent le meme libelle'
@@ -404,6 +458,35 @@ ATTENDU_P24155 = {
     'controle-type-un-seul-fichier': (
         ('auto', 'rowset : le controle du type vaut pour CHAQUE fichier de cles'),
         ('cli', L_SCENARIO, 'ecart')),
+    # --- grains du 01/01/2027 : le NULL LITTERAL de `sqlcmd` ------------------
+    # Sans le refus, le type VIVANT compte supprime et l'entite sans cle compte
+    # entite a cle : le dossier que l'outil sain refuse rend un compte, et le
+    # compte dit « TYPE ABSENT DE L'APP 60 » — le symptome exact du constat du
+    # 01/01/2027 (la base porte les trois types, le rowset les dit supprimes).
+    'null-litteral-deleted-id-tolere': (
+        ('auto', 'rowset : le NULL imprime par sqlcmd dans deleted_id est un refus nomme'),
+        ('cli', L_NULL_DELETED, 'ecart')),
+    'null-litteral-key-value-tolere': (
+        ('auto', 'rowset : le NULL imprime par sqlcmd dans key_value est un refus nomme'),
+        ('cli', L_NULL_KEY, 'ok')),
+    # Temoin d'inversion : le refus ne doit pas devenir « toute valeur
+    # textuelle est interdite » — l'etat sans ecart (cle `88`) doit rester lu.
+    'null-litteral-tout-refuse': (
+        ('auto', "rowset temoin : la valeur null en minuscules n'est PAS un refus"),
+        ('cli', L_ETAT, 'refus')),
+    # Trou de casse (contre-revue de po-2024, 01/01/2027) : sans la mise en
+    # majuscules sur `deleted_id`, le dossier aux minuscules n'est plus refuse
+    # et le compte rend le symptome de production.
+    'null-litteral-casse-toleree': (
+        ('auto', 'rowset : le texte null dans deleted_id (null litteral, sans tenir compte '
+            'de la casse) est un refus nomme'),
+        ('cli', L_NULL_MINUSCULES, 'ecart')),
+    # L'inverse du trou : la majuscule sur `key_value` aussi serait une
+    # correction excessive — la valeur `null` (minuscules) y est legitime. Le
+    # temoin d'inversion doit voir cette derive.
+    'null-litteral-casse-key-value': (
+        ('auto', "rowset temoin : la valeur null en minuscules n'est PAS un refus"),
+        ('cli', L_KEY_NULL_MIN, 'refus')),
 }
 
 # Les mutants du grain, NOMMES : l'appartenance au grain ne se deduit pas d'un
@@ -420,6 +503,11 @@ MUTANTS_GRAIN = (
     'rowset-type-rang-decale',
     'type-supprime-compte-vivant',
     'controle-type-un-seul-fichier',
+    'null-litteral-deleted-id-tolere',
+    'null-litteral-key-value-tolere',
+    'null-litteral-tout-refuse',
+    'null-litteral-casse-toleree',
+    'null-litteral-casse-key-value',
 )
 
 
