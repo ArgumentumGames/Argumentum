@@ -320,12 +320,14 @@ le septième verdict de l’arbitrage du 06/12.
 | `IsRelatedTo` | 87 | 0 | 0 % |
 | **total** | **568** | **314** | **55,3 %** |
 
-**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que
-le §6.3 des neuf dossiers qui portent **cette** table : les cinq pilotes fusionnés après le premier
-(erreur de raisonnement 19/12, erreur mathématique 26/12, insuffisance 26/12, obstruction 26/12,
-influence 29/12) et les quatre tranches de la famille déjà lues (6.1, 6.2, 6.3.1.1, 6.3.1.2). Le §6.3
-du **premier** pilote (abus de langage, 05/12) est un autre tableau — celui des verbes symétriques —
-et n’est pas comparé ici. La couche est identique depuis `0a24a16b`.
+**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que la
+table de couche des cinq pilotes fusionnés après le premier (erreur de raisonnement 19/12, erreur
+mathématique 26/12, insuffisance 26/12, obstruction 26/12, influence 29/12) et des quatre tranches de la
+famille déjà lues (6.1, 6.2, 6.3.1.1, 6.3.1.2).
+Deux réserves, mesurées par la contre-lecture du 01/01 : le tableau de « erreur de raisonnement » est
+à son §6.2 — son §6.3 est, comme celui du premier pilote (abus de langage, 05/12), celui des verbes
+symétriques, et n’est pas comparé ici — et le décompte par famille d’origine manque au seul pilote
+« insuffisance » ; les tranches de la famille le portent toutes. La couche est identique depuis `0a24a16b`.
 Par famille d’origine (liens entre frères / liens sortants) :
 1 (Insuffisance) : 28/64 ; 2 (Influence) : 78/134 ; 3 (Erreur mathématique) : 29/55 ;
 4 (Erreur de raisonnement) : 16/29 ; 5 (Abus de langage) : 17/30 ; **6 (Tricherie) : 126/210** ;

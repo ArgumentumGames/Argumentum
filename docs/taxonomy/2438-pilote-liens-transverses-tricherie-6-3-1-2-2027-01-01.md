@@ -273,12 +273,14 @@ et cinq liens hors hiérarchie où la source est une façon de faire la cible (0
 | `IsRelatedTo` | 87 | 0 | 0 % |
 | **total** | **568** | **314** | **55,3 %** |
 
-**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que
-le §6.3 des huit dossiers qui portent **cette** table : les cinq pilotes fusionnés (erreur de
-raisonnement 19/12, erreur mathématique 26/12, insuffisance 26/12, obstruction 26/12, influence
-29/12) et les trois tranches de la famille déjà lues (6.1, 6.2, `6.3.1.1`). Le §6.3 du **premier**
-pilote (abus de langage, 05/12) est un autre tableau — celui des verbes symétriques — et n’est pas
-comparé ici. La couche est identique depuis `0a24a16b`. Par famille d’origine (liens entre frères /
+**Mesuré** sur `master` `d9647bfc`, requête `C-HIE` de la commande du §2 — les mêmes chiffres que la
+table de couche des cinq pilotes fusionnés après le premier (erreur de raisonnement 19/12, erreur
+mathématique 26/12, insuffisance 26/12, obstruction 26/12, influence 29/12) et des trois tranches de la
+famille déjà lues (6.1, 6.2, `6.3.1.1`).
+Deux réserves, mesurées par la contre-lecture du 01/01 : le tableau de « erreur de raisonnement » est
+à son §6.2 — son §6.3 est, comme celui du premier pilote (abus de langage, 05/12), celui des verbes
+symétriques, et n’est pas comparé ici — et le décompte par famille d’origine manque au seul pilote
+« insuffisance » ; les tranches de la famille le portent toutes. La couche est identique depuis `0a24a16b`. Par famille d’origine (liens entre frères /
 liens sortants) : 1 : 28/64 ; 2 : 78/134 ; 3 : 29/55 ; 4 : 16/29 ; 5 : 17/30 ; **6 : 126/210** ;
 7 : 20/46.
 
@@ -443,8 +445,11 @@ python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
     docs/taxonomy/2438-pilote-liens-transverses-tricherie-6-3-1-2-2027-01-01.md
 ```
 
-Il sort en 1 à la première citation introuvable, ou si le nombre de lignes, le numéro, la source, le
-verbe, la cible ou le verdict d’une ligne s’écartent de la tranche.
+Il **collecte** les problèmes et les affiche tous (`PROBLEMES (n)`, puis un par ligne) avant de sortir
+en 1 ; il sort en 0 quand il n’en trouve aucun — il ne s’arrête pas à la première faute. Ce qu’il
+confronte à la tranche, ligne par ligne : le **nombre de lignes, le numéro, la source, le verbe et
+la cible** ; le **verdict**, lui, n’est vérifié que **par son vocabulaire** (`garder`, `retirer`, `changer le verbe`,
+`inverser le sens`).
 
 **Ce que le contrôle ne lit pas.** Il est **aveugle aux jugements** : transformer un `garder` en
 `retirer` le laisse vert — il vérifie le vocabulaire du verdict, pas le bien-fondé de la raison — et

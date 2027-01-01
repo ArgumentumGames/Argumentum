@@ -384,8 +384,11 @@ racine `6` — le même chiffre par l’égalité stricte du texte de la défini
 ### 6.5 Le contrôle des fragments cités
 
 Les fragments guillemetés du §5 sont des sous-chaînes exactes de la définition ou du titre de la source ou de la cible
-de leur ligne, après normalisation des blancs, de l’apostrophe et de la casse. Un instrument **versionné** le vérifie
-et sort en erreur dès qu’un fragment ne se retrouve pas :
+de leur ligne, après normalisation des blancs, de l’apostrophe et de la casse. Un instrument **versionné** le vérifie : il **collecte** les problèmes et les affiche tous
+(`PROBLEMES (n)`, puis un par ligne) avant de sortir en 1 — il ne s’arrête pas à la première
+faute ; il sort en 0 quand il n’en trouve aucun. Le contrôle est **aveugle aux jugements** : il
+ne vérifie du verdict que son **vocabulaire** (`garder`, `retirer`, `changer le verbe`, `inverser le sens`), jamais
+le bien-fondé de la raison, et il ne lit pas les mentions de fragilité (« Lecture fragile »).
 
 ```
 python -I tools/2438-p24-183-tricherie-liens.py --base d9647bfc --family Tricherie --sub 6.1 \
