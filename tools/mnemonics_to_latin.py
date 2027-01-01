@@ -50,9 +50,12 @@ USAGE
 
 DEPENDENCIES: Python 3 stdlib only (csv, argparse, os, sys, re, collections).
 
-Exit codes: 0 = plan built / applied cleanly; 2 = one or more AMBIGUOUS cells detected
-            (residue not a single clean token) — the plan still prints but --apply is refused
-            until the ambiguous cells are reviewed and resolved in this file.
+Exit codes: 0 = plan built / applied cleanly; 1 = CSV not found;
+            2 = one or more AMBIGUOUS cells detected (residue not a single clean token) — the
+            plan still prints but --apply is refused until the ambiguous cells are reviewed and
+            resolved in this file;
+            2 also = a guard of apply_plan refused the writing (`REFUSED: <cause>` on stderr,
+            nothing written — see the comment block above split_records).
 """
 
 import argparse
@@ -274,7 +277,26 @@ def render_report(plan, ambiguous, csv_path):
 #   2. a cell is rewritten only when its serialisation round-trips exactly
 #      (serialize(value) == the bytes found in the file);
 #   3. when the plan is empty, the file is not opened for writing at all.
+#
+# Two refusals are named as well, so that they never read as "nothing to do": a plan
+# entry whose pk is carried by more than one record (the target is ambiguous), and a
+# plan entry whose cell cannot be located (column absent from the header, or absent
+# from a record shorter than its header). Every refusal is a WriteRefused: nothing
+# has been written, and main() answers `REFUSED: <cause>` + exit 2.
+#
+# NOT ATOMIC (known, inherited): the file is truncated then rewritten in place; a
+# write interrupted between the two leaves the file truncated, with no backup.
 # ─────────────────────────────────────────────────────────────────────────────
+
+
+class WriteRefused(ValueError):
+    """A guard of apply_plan refused the writing; the message names the cause.
+
+    Nothing has been written when it is raised: every guard fires before the file is
+    opened for writing. main() turns it into `REFUSED: <cause>` + exit 2 -- the form
+    this tool already used for its ambiguous-cells refusal. A refusal is named: never
+    a traceback, never a silent "nothing to do".
+    """
 
 
 def split_records(text):
@@ -381,6 +403,11 @@ def apply_plan(csv_path, plan):
 
     Returns the number of cells modified. When the plan touches nothing, the file is
     NOT written: it stays byte-identical (P24-200).
+
+    Raises WriteRefused (a ValueError) BEFORE anything is written when a guard fires,
+    or when a plan entry cannot be applied unambiguously -- see the comment block
+    above split_records. A plan entry whose pk or whose transliterated token is not in
+    the file is a mismatch, not an error: it is skipped, as it always was.
     """
     import io
     with open(csv_path, "rb") as f:
@@ -396,15 +423,17 @@ def apply_plan(csv_path, plan):
     col_idx = {name: i for i, name in enumerate(header)}
 
     # Guard 1 — the scanner must decode exactly like the standard library does.
+    # Two independent checks: the number of records (1a), and the cells of each record
+    # of the common prefix (1b). Each can fire alone -- the bench pins them separately.
     rows_std = list(csv.reader(io.StringIO(text, newline="")))
     if len(rows_std) != len(records):
-        raise ValueError("records/scanner disagree with csv.reader (%d vs %d) — refusing to write"
-                         % (len(records), len(rows_std)))
+        raise WriteRefused("records/scanner disagree with csv.reader (%d vs %d) — refusing to write"
+                           % (len(records), len(rows_std)))
     for row_std, (rec_text, _terminator) in zip(rows_std, records):
         if [value for (_s, _e, value) in scan_fields(rec_text)] != row_std:
-            raise ValueError("scanner disagrees with csv.reader on a record — refusing to write")
+            raise WriteRefused("scanner disagrees with csv.reader on a record — refusing to write")
 
-    pk_of_record = {}
+    records_of_pk = {}  # pk -> the indexes of every record carrying it (0 = header)
     for index, (rec_text, _terminator) in enumerate(records):
         if index == 0:
             continue
@@ -413,19 +442,32 @@ def apply_plan(csv_path, plan):
             pk = int(values[col_idx["pk"]])
         except (KeyError, IndexError, ValueError):
             continue
-        pk_of_record[pk] = index
+        records_of_pk.setdefault(pk, []).append(index)
 
     edits = {}
     for e in plan:
-        record_index = pk_of_record.get(e["pk"])
-        if record_index is None:
-            continue
+        indexes = records_of_pk.get(e["pk"])
+        if not indexes:
+            continue  # pk absent from the file — mismatch — skip, do not fail the run
+        if len(indexes) > 1:
+            # Named refusal. Without it the last record won silently, and guard 2 then
+            # refused with a cause that named the serialisation, not the real one.
+            raise WriteRefused("pk %s is carried by %d records (numbers %s, header = 1) — "
+                               "refusing to write: the target is ambiguous"
+                               % (e["pk"], len(indexes),
+                                  ", ".join(str(i + 1) for i in indexes)))
+        record_index = indexes[0]
         column = col_idx.get("%s_%s" % (e["field"], e["lang"]))
         if column is None:
-            continue
+            # Named refusal. The plan builder only emits columns it has read, so this
+            # is reachable by a direct call only -- and must not read as "nothing to do".
+            raise WriteRefused("plan entry (pk %s, %s_%s) names a column absent from the header "
+                               "— refusing to write" % (e["pk"], e["field"], e["lang"]))
         fields = scan_fields(records[record_index][0])
         if column >= len(fields):
-            continue
+            raise WriteRefused("record %d carries %d cell(s): column %s_%s is absent from it "
+                               "— refusing to write"
+                               % (record_index + 1, len(fields), e["field"], e["lang"]))
         start, end, value = fields[column]
         token = e["translit_token"]
         if token not in value:
@@ -445,7 +487,7 @@ def apply_plan(csv_path, plan):
             quoted = raw_cell.startswith('"')
             # Guard 2 — the cell's serialisation must round-trip exactly.
             if serialize_field(old_value, quoted) != raw_cell:
-                raise ValueError("cell serialisation is not reproducible — refusing to write")
+                raise WriteRefused("cell serialisation is not reproducible — refusing to write")
             rec_text = rec_text[:start] + serialize_field(new_value, quoted) + rec_text[end:]
             applied += 1
         new_records[record_index] = (rec_text, records[record_index][1])
@@ -511,7 +553,12 @@ def main(argv=None):
             print("REFUSED: --apply cannot run while ambiguous cells exist. Resolve them in "
                   "STRUCTURAL_TOKENS / extract_translit_token first.", file=sys.stderr)
             return 2
-        n = apply_plan(args.csv, plan)
+        try:
+            n = apply_plan(args.csv, plan)
+        except WriteRefused as exc:
+            # A named refusal, not a traceback: nothing has been written.
+            print(f"REFUSED: {exc}", file=sys.stderr)
+            return 2
         if n:
             print(f"Applied {n} replacement(s) to {args.csv}")
         else:
