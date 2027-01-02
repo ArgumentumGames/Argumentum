@@ -111,7 +111,11 @@ plus (`LevierListeFermee`) :
       coherent » ; en --apply le writer recoit exactement cela ;
   N6  la sauvegarde d'avant porte, pour chaque base nommee, SA rangee (ValueId lu a la
       cible) — la sauvegarde inscrivait celle du bloc pour toute base nommee ;
-  N7  une entree retiree de la liste fait refuser SON nom.
+  N7  une entree retiree de la liste fait refuser SON nom ;
+  N8  un nom qui SORT de la liste est refuse comme un autre, avant toute lecture — la
+      base fr `Content` de W2-40 (857B89C4…) l'a quittee le 02/01 (suite de #2847,
+      c.8290446788 : cette actu est une fiche deplacee) ; sa ligne, réintroduite dans
+      une copie, rend l'ancien plan. Le nom `Link` de W2-40 reste (`LevierW240`).
 La garde « #2181 identique » est de plus JOUEE devant deux FR_FORCE de cartes, le bloc
 non nomme (`Garde2181Levier`) : intact il passe, modifie il refuse — la garde n'a pas
 change.
@@ -148,7 +152,7 @@ depuis l'ecran d'edition du site, le francais quitte la rangee sans langue pour 
 un re-export du registre viderait ces textes dans le depot. Le francais se lit desormais
 comme dans l'outil d'export (rangee sans langue quand elle en porte un, sinon rangee
 fr-FR), et l'ecrivain REFUSE ces fiches en les nommant — il n'ecrit le francais que sur
-la rangee sans langue. Proprietes de plus (`FicheFrDeplacee`, 21 cas) :
+la rangee sans langue. Proprietes de plus (`FicheFrDeplacee`, 22 cas) :
   D1  la base fr d'une fiche deplacee est FR_DEPLACEE (ni FR_MISSING, ni FR_FORCE) et
       chacune de ses traductions DEPLACEE (ni MISSING_ENTITY_OR_FIELD) ; aucune ecriture
       n'en resulte ;
@@ -1655,11 +1659,13 @@ class LevierListeFermee(unittest.TestCase):
     revocable par l'owner : la page passe tout de suite sur la pre-version v2.1.0-review ;
     le motif de la protection du 29/11 (#2181 c.7256008446, decision 1) tombe.
 
-    Depuis P24-87 (03/12), la liste en compte CINQ : s'y ajoutent les deux bases fr de
-    W2-40 — le lien « En savoir plus » de la page des sophismes (830C93A5…) et le corps
-    de l'actu « Lancement d'Argumentum » (857B89C4…) — decision d'ai-01 du 03/12
-    (#2173 c.7378251852, volet (a)). Le banc de W2-40 est une classe a part
-    (`LevierW240`) : les deux cellules sont dans une AUTRE app que le bloc et les cartes.
+    Depuis P24-87 (03/12), s'y ajoute la base fr `Link` de W2-40 — le lien « En savoir
+    plus » de la page des sophismes (830C93A5…) — decision d'ai-01 du 03/12 (#2173
+    c.7378251852, volet (a)). La seconde base fr de W2-40, le corps de l'actu « Lancement
+    d'Argumentum » (857B89C4…), y est entree par la meme decision et en est SORTIE le
+    02/01 (ai-01, #2847 c.8290446788 : cette actu a ete enregistree depuis l'ecran
+    d'edition du site). Le banc de W2-40 est une classe a part (`LevierW240`) : ses
+    cellules sont dans une AUTRE app que le bloc et les cartes.
 
     Le banc est celui de `PerimetreBorneOnlyCell`, COMPOSE (cf. `LevierBaseFrBloc`), plus
     les deux cartes : au registre, une rangee chacune comme au registre officiel apres
@@ -1789,17 +1795,19 @@ class LevierListeFermee(unittest.TestCase):
     def test_la_liste_est_fermee_et_chaque_entree_cite_sa_decision(self):
         noms = self.mod.FR_FORCE_NAMES
         self.assertEqual(set(noms), {(self.BLOC, "Text"), (self.LIGHT, "Link"), (self.A0, "Link"),
-                                     (self.W2_40_LINK, "Link"), (self.W2_40_CONTENT, "Content")})
+                                     (self.W2_40_LINK, "Link")})
         # Chaque decision se CITE : une issue et un commentaire, tous deux numerotes.
         self.assertIn("#2181 c.7218258887", noms[(self.BLOC, "Text")])
         self.assertIn("#2181 c.7256008446", noms[(self.BLOC, "Text")])
         decision_cartes = "#135 c.7345303588 (decision de coordination du 02/12)"
         self.assertEqual(noms[(self.LIGHT, "Link")], decision_cartes)
         self.assertEqual(noms[(self.A0, "Link")], decision_cartes)
-        # Les deux cellules de base de W2-40 : la decision d'ai-01 du 03/12 (volet (a)).
+        # La base fr `Link` de W2-40 : la decision d'ai-01 du 03/12 (volet (a)). Sa base
+        # fr `Content` en est sortie le 02/01 (suite de #2847) : elle n'y est PLUS.
         decision_w2_40 = "#2173 c.7378251852 (decision d'ai-01 du 03/12)"
         self.assertEqual(noms[(self.W2_40_LINK, "Link")], decision_w2_40)
-        self.assertEqual(noms[(self.W2_40_CONTENT, "Content")], decision_w2_40)
+        self.assertNotIn((self.W2_40_CONTENT, "Content"), noms)
+        self.assertFalse(hasattr(self.mod, "W2_40_CONTENT_GUID"))
 
     def test_chaque_nom_de_la_liste_est_accepte(self):
         for g, f in ((self.BLOC, "Text"), (self.LIGHT, "Link"), (self.A0, "Link")):
@@ -1819,6 +1827,7 @@ class LevierListeFermee(unittest.TestCase):
                     "830C93A4" + self.W2_40_LINK[8:],
                 "la cellule de W2-40 de l'actu, UN chiffre de difference":
                     "857B89C3" + self.W2_40_CONTENT[8:],
+                "la base fr Content de W2-40, sortie de la liste le 02/01": self.W2_40_CONTENT,
                 "une carte sous un autre champ": self.LIGHT,
                 "le bloc sous un autre champ": self.BLOC,
                 "la cellule de W2-40 du lien sous un autre champ": self.W2_40_LINK,
@@ -1828,6 +1837,7 @@ class LevierListeFermee(unittest.TestCase):
                   "la cellule de W2-40 du lien sous un autre champ": "LinkText",
                   "la cellule de W2-40 de l'actu sous un autre champ": "Title",
                   "la cellule de W2-40 de l'actu, UN chiffre de difference": "Content",
+                  "la base fr Content de W2-40, sortie de la liste le 02/01": "Content",
                   "une autre entite du registre": "Summary"}
         for label, g in hors.items():
             with self.subTest(cas=label):
@@ -1840,8 +1850,7 @@ class LevierListeFermee(unittest.TestCase):
                 self.assertEqual([l.split(" : ")[0] for l in liste],
                                  [f"  - {self.BLOC} champ Text", f"  - {self.LIGHT} champ Link",
                                   f"  - {self.A0} champ Link",
-                                  f"  - {self.W2_40_LINK} champ Link",
-                                  f"  - {self.W2_40_CONTENT} champ Content"], out[-700:])
+                                  f"  - {self.W2_40_LINK} champ Link"], out[-700:])
         # Un nom de la liste sans ses tirets n'est pas une cle : refus de FORME.
         rc, out = self.h.run_main(["--fr-force", self.LIGHT.replace("-", "") + ":Link"])
         self.assertEqual(rc, 1, out[-300:])
@@ -2081,7 +2090,7 @@ class LevierListeFermee(unittest.TestCase):
                 rc, out = self.h.run_main(["--fr-force", f"{cle[0]}:{cle[1]}"])
                 self.assertEqual(rc, 1, out[-500:])
                 self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee", out)
-                self.assertEqual(sum(1 for l in out.splitlines() if l.startswith("  - ")), 4,
+                self.assertEqual(sum(1 for l in out.splitlines() if l.startswith("  - ")), 3,
                                  out[-600:])
                 # Temoin : les deux autres noms de la liste passent encore.
                 for autre in set(entrees) - {cle}:
@@ -2090,6 +2099,26 @@ class LevierListeFermee(unittest.TestCase):
                     self.assertEqual(rc, 0, (autre, out[-600:]))
                     self.assertIn("FR_FORCE: 1", out)
 
+    # -- un nom qui SORT de la liste (suite de #2847) ----------------------------------
+    def test_le_nom_sorti_de_la_liste_est_refuse_et_son_retour_est_vu(self):
+        # La base fr `Content` de W2-40 a quitte la liste le 02/01 : la nommer est le
+        # refus de la liste fermee, avant toute lecture — pas un plan FR_FORCE.
+        rc, out = self.h.run_main(["--fr-force", f"{self.W2_40_CONTENT}:Content"])
+        self.assertEqual(rc, 1, out[-500:])
+        self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee — refuse : "
+                      f"{self.W2_40_CONTENT} champ Content", out)
+        self.assertEqual(self.h.log.sqls, [], "le refus tombe avant la connexion")
+        # Contrôle inverse : la ligne d'avant, réintroduite dans une copie, rend le nom
+        # accepté par la liste — le refus n'est alors plus celui de la liste fermée.
+        ligne = ('    (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 '
+                '(decision d\'ai-01 du 03/12)",\n')
+        self.sur_une_copie([(ligne, ligne + '    ("857B89C4-AE62-4376-AC23-C728213800D9", '
+                                     '"Content"): "retour",\n')])
+        self.assertEqual(set(self.h.mod.FR_FORCE_NAMES) - set(self.mod.FR_FORCE_NAMES),
+                         {(self.W2_40_CONTENT, "Content")})
+        rc, out = self.h.run_main(["--fr-force", f"{self.W2_40_CONTENT}:Content"])
+        self.assertNotIn("liste fermee", out, out[-500:])
+
 
 class LevierW240(unittest.TestCase):
     """P24-87 (#2173 c.7378251852, volet (a)) : les deux bases fr de W2-40.
@@ -2097,8 +2126,16 @@ class LevierW240(unittest.TestCase):
     W2-40 pose 9 cellules du registre : la base fr `Link` du lien « En savoir plus » de la
     page des sophismes (830C93A5…, app 33) et le corps de l'actu « Lancement
     d'Argumentum » (857B89C4…, app 52) sur ses huit langues. L'outil n'ecrit une base
-    francaise que par `--fr-force` : ces deux noms doivent porter la LISTE FERMEE
-    (P24-87). L'essai a blanc, puis la pose, appartiennent a web2 (W2-40).
+    francaise que par `--fr-force` : le nom `Link` porte la LISTE FERMEE (P24-87).
+    L'essai a blanc, puis la pose, appartiennent a web2 (W2-40).
+
+    Depuis le 02/01 (suite de #2847, c.8290446788), le nom `Content` n'y est PLUS :
+    l'actu a ete enregistree depuis l'ecran d'edition du site, et l'outil refuse la
+    fiche (FR_DEPLACEE) qu'on la nomme ou non — c'est la classe `FicheFrDeplacee`.
+    Ici la cible est synthetique et NON deplacee : sans son nom, la base fr `Content`
+    suit la regle commune (FR_DRIFT, ecrite par FR_UPDATE en --apply). Le banc epingle
+    ce que la ligne de commande de W2-40 rend DEPUIS, et que le nom sorti est refuse
+    avant toute lecture.
 
     Le banc est celui de `PerimetreBorneOnlyCell` (cible synthetique, aucune base lue),
     COMPLETE de quatre rangees de registre et de quatre rangees de cible :
@@ -2114,9 +2151,9 @@ class LevierW240(unittest.TestCase):
 
     Valeurs, ids et numeros de dimension sont SYNTHETIQUES : cette suite ne lit aucune
     base et ne touche aucun registre officiel. Ce qu'elle ne dit pas : que les deux
-    noms designent des cellules REELLES du registre — c'est l'ancre
-    `test_les_deux_noms_designent_des_cellules_du_registre`, qui lit le registre
-    officiel (et se saute hors du depot, comme les sept cas de l'arbre).
+    cellules sont REELLES au registre — c'est l'ancre
+    `test_les_deux_cellules_sont_au_registre_et_un_seul_nom_est_dans_la_liste`, qui lit
+    le registre officiel (et se saute hors du depot, comme les sept cas de l'arbre).
     """
     LINK = "830C93A5-68F0-423B-B385-20E72251A3CC"
     CONTENT = "857B89C4-AE62-4376-AC23-C728213800D9"
@@ -2225,7 +2262,8 @@ class LevierW240(unittest.TestCase):
         return argv
 
     def noms(self):
-        return ["--fr-force", f"{self.LINK}:Link", "--fr-force", f"{self.CONTENT}:Content"]
+        """Le seul nom de W2-40 que la liste fermee porte depuis le 02/01."""
+        return ["--fr-force", f"{self.LINK}:Link"]
 
     def capteur(self, mod=None):
         """`run_writer` remplace par un capteur : ce que l'apply PASSE est affirme,
@@ -2252,8 +2290,8 @@ class LevierW240(unittest.TestCase):
         self.addCleanup(setattr, self.h, "mod", self.mod)
         self.capteur()
 
-    # -- l'ancre : les deux noms designent des cellules REELLES du registre --------
-    def test_les_deux_noms_designent_des_cellules_du_registre(self):
+    # -- l'ancre : les cellules sont REELLES au registre, un seul nom est liste --------
+    def test_les_deux_cellules_sont_au_registre_et_un_seul_nom_est_dans_la_liste(self):
         if not REGISTRE_OFFICIEL.exists():
             self.skipTest("hors du depot (copie de batterie) : le registre officiel n'est pas la")
         with open(REGISTRE_OFFICIEL, "r", encoding="utf-8-sig", newline="") as fh:
@@ -2273,9 +2311,10 @@ class LevierW240(unittest.TestCase):
         self.assertTrue(actu["fr"], "la base fr du corps de l'actu est vide au registre")
         self.assertTrue(all(actu[lang] for lang in self.mod.LANGS),
                         "les sept traductions du corps de l'actu ne sont pas toutes au registre")
-        # Et les deux noms sont dans la liste fermee de l'outil.
+        # Un seul des deux noms est dans la liste fermee de l'outil : `Content` en est
+        # sortie le 02/01 (suite de #2847) — la cellule, elle, reste au registre.
         self.assertIn((self.LINK, "Link"), self.mod.FR_FORCE_NAMES)
-        self.assertIn((self.CONTENT, "Content"), self.mod.FR_FORCE_NAMES)
+        self.assertNotIn((self.CONTENT, "Content"), self.mod.FR_FORCE_NAMES)
 
     # -- le levier change l'operation, sans rien changer d'autre -------------------
     def test_sans_le_levier_les_deux_bases_suivent_la_regle_commune(self):
@@ -2285,38 +2324,40 @@ class LevierW240(unittest.TestCase):
         self.assertNotIn("FR_FORCE", out)
         self.assertIn("+ 2 REECRITURE(S) de base fr (FR_DRIFT non exclues)", out)
 
-    def test_le_levier_nomme_les_deux_bases(self):
+    def test_le_levier_nomme_la_base_du_lien_seule(self):
+        # Le nom `Link` nomme SA base ; l'autre suit la regle commune : sur une cible
+        # NON deplacee, elle derive (FR_DRIFT) et s'ecrit par le chemin commun.
         rc, out = self.h.run_main(self.perimetre() + self.noms())
         self.assertEqual(rc, 0, out[-900:])
-        self.assertIn("base fr (dim-0) :\n  FR_FORCE: 2", out)
-        self.assertNotIn("FR_DRIFT:", out)
+        self.assertIn("base fr (dim-0) :\n  FR_DRIFT: 1", out)
+        self.assertIn("  FR_FORCE: 1", out)
 
-    # -- le plan attendu par W2-40 -------------------------------------------------
-    def test_replique_w2_40_le_plan_attendu(self):
-        # Ce que la decision d'ai-01 du 03/12 attend de l'essai a blanc : exactement 2
-        # FR_FORCE, les 7 ecritures des cellules non francaises, 0 cible manquante,
-        # « plan coherent ».
+    # -- le plan de la ligne de commande de W2-40, depuis le 02/01 -----------------
+    def test_le_plan_depuis_le_02_janvier(self):
+        # 1 FR_FORCE (la base du lien, nommee), 1 FR_DRIFT (la base du corps, regle
+        # commune), les 7 ecritures des cellules non francaises, 0 cible manquante,
+        # « plan coherent ». Le plan d'avant (2 FR_FORCE) n'est plus atteignable : le
+        # cas du nom sorti le dit, et son mutant le rejoue.
         argv = self.perimetre() + self.noms()
         self.assertEqual(sum(1 for a in argv if a == "--only-cell"), 9)
-        self.assertEqual(sum(1 for a in argv if a == "--fr-force"), 2)
+        self.assertEqual(sum(1 for a in argv if a == "--fr-force"), 1)
         rc, out = self.h.run_main(argv)
         self.assertEqual(rc, 0, out[-1800:])
         self.assertIn("perimetre (--only-cell): 9 cellule(s) nommee(s)", out)
-        self.assertIn("base fr (dim-0) :\n  FR_FORCE: 2", out)
+        self.assertIn("base fr (dim-0) :\n  FR_DRIFT: 1", out)
+        self.assertIn("  FR_FORCE: 1", out)
         self.assertIn(f"  - {self.LINK} Link.Link [fr] "
                       f"db={len(self.LIEN_SERVI)}c -> registre={len(self.LIEN_REGISTRE)}c", out)
-        self.assertIn(f"  - {self.CONTENT} News.Content [fr] "
-                      f"db={len(self.CONTENU_SERVI)}c -> registre={len(self.CONTENU_REGISTRE)}c", out)
         self.assertIn("DRY-RUN: 7 ecriture(s) dimensionnees prevues (7 INSERT + 0 UPDATE) "
-                      "+ 2 REECRITURE(S) de base fr (FR_DRIFT non exclues, dont 2 NOMMEE(S) "
+                      "+ 2 REECRITURE(S) de base fr (FR_DRIFT non exclues, dont 1 NOMMEE(S) "
                       "par --fr-force). Aucune ecriture effectuee.", out)
         self.assertIn("VERDICT: plan coherent, pret pour --apply", out)
         # Rien d'autre : ni conflit, ni cible manquante, ni exclusion.
-        for interdit in ("FR_DRIFT:", "FR_EXCLUDED", "CONFLICT", "UPDATE:", "MISSING",
+        for interdit in ("FR_EXCLUDED", "CONFLICT", "UPDATE:", "MISSING",
                          "\n  FORCE:", "REFUS", "ECHEC", "EXCLUE(S)"):
             self.assertNotIn(interdit, out, interdit)
 
-    def test_replique_w2_40_l_apply_transmet_exactement_ce_plan_au_writer(self):
+    def test_l_apply_transmet_exactement_ce_plan_au_writer(self):
         vu = self.capteur()
         rc, out = self.h.run_main(self.perimetre() + self.noms()
                                   + ["--apply", "--backup-dir", str(self.h.tmp / "backup")])
@@ -2328,17 +2369,20 @@ class LevierW240(unittest.TestCase):
         self.assertEqual(sorted({w["dim"] for w in vu["writes"]}), self.DIMS)
         self.assertEqual(sorted({w["value"] for w in vu["writes"]}),
                          sorted("Contenu %s du registre" % lang for lang in self.mod.LANGS))
-        # Les 2 bases nommees : chacune dans SON app.
+        # La base nommee prend le chemin nomme, dans SON app ; l'autre, non nommee, le
+        # chemin commun — chacun dans la sienne.
         self.assertEqual([(w["entity_guid"], w["op"], w["target_app"]) for w in vu["fr"]],
-                         [(self.LINK, "FR_FORCE", 33), (self.CONTENT, "FR_FORCE", 52)])
+                         [(self.CONTENT, "FR_UPDATE", 52), (self.LINK, "FR_FORCE", 33)])
 
     # -- un nom hors liste reste refuse --------------------------------------------
     def test_un_nom_hors_liste_est_refuse_avant_toute_lecture(self):
         hors = {"la cellule du lien, UN chiffre de difference": "830C93A4" + self.LINK[8:],
                 "la cellule de l'actu, UN chiffre de difference": "857B89C3" + self.CONTENT[8:],
+                "la base fr Content de W2-40, sortie de la liste le 02/01": self.CONTENT,
                 "la cellule du lien sous un autre champ": self.LINK,
                 "la cellule de l'actu sous un autre champ": self.CONTENT}
         champs = {"la cellule de l'actu, UN chiffre de difference": "Content",
+                  "la base fr Content de W2-40, sortie de la liste le 02/01": "Content",
                   "la cellule du lien sous un autre champ": "LinkText",
                   "la cellule de l'actu sous un autre champ": "Title"}
         for label, g in hors.items():
@@ -2353,9 +2397,36 @@ class LevierW240(unittest.TestCase):
                                  [f"  - 8A8636A4-069A-4692-A139-4773B161931B champ Text",
                                   f"  - 6A24AE92-8177-44EF-841B-6A7C41937597 champ Link",
                                   f"  - C50AC298-0283-46F8-A86D-72E5115F7BF5 champ Link",
-                                  f"  - {self.LINK} champ Link",
-                                  f"  - {self.CONTENT} champ Content"], out[-700:])
+                                  f"  - {self.LINK} champ Link"], out[-700:])
         self.assertEqual(self.h.log.sqls, [], "aucune lecture de la cible")
+
+    def test_la_ligne_de_commande_de_w2_40_d_avant_est_refusee(self):
+        # La ligne de commande de W2-40 telle qu'elle fut jouee le 04/12 — les deux noms
+        # — n'est plus acceptee : `Content` a quitte la liste le 02/01. Refus de liste,
+        # avant toute lecture ; le nom `Link`, lui, est toujours accepte.
+        for argv in ([f"{self.CONTENT}:Content"], [f"{self.LINK}:Link", f"{self.CONTENT}:Content"]):
+            with self.subTest(noms=argv):
+                noms = [a for paire in zip(["--fr-force"] * len(argv), argv) for a in paire]
+                rc, out = self.h.run_main(self.perimetre() + noms)
+                self.assertEqual(rc, 1, out[-600:])
+                self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee — refuse : "
+                              f"{self.CONTENT} champ Content", out)
+        self.assertEqual(self.h.log.sqls, [], "le refus tombe avant toute connexion")
+
+    def test_mutation_la_ligne_d_avant_rend_l_ancien_plan(self):
+        # La ligne d'avant, réintroduite dans une copie : les deux noms passent la liste
+        # et le plan est de nouveau 2 FR_FORCE. Le refus tient donc à cette ligne et à
+        # rien d'autre — le cas qui le nomme, joué sur cette copie, rougit.
+        ligne = ('    (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 '
+                '(decision d\'ai-01 du 03/12)",\n')
+        self.sur_une_copie([(ligne, ligne + '    ("857B89C4-AE62-4376-AC23-C728213800D9", '
+                                     '"Content"): "ligne d avant",\n')])
+        self.assertIn((self.CONTENT, "Content"), self.h.mod.FR_FORCE_NAMES)
+        rc, out = self.h.run_main(self.perimetre() + self.noms()
+                                  + ["--fr-force", f"{self.CONTENT}:Content"])
+        self.assertEqual(rc, 0, out[-900:])
+        self.assertIn("base fr (dim-0) :\n  FR_FORCE: 2", out)
+        self.assertNotIn("FR_DRIFT:", out)
 
     def test_mutation_le_nom_hors_liste_passe_rougit(self):
         # La garde de la liste fermee neutralisee : le quasi-identique passe le premier
@@ -2369,27 +2440,20 @@ class LevierW240(unittest.TestCase):
         self.assertIn("REFUS: --fr-force nomme une base fr qui n'est pas au plan", out)
 
     def test_mutation_une_entree_retiree_fait_refuser_son_nom(self):
-        entrees = {
-            (self.LINK, "Link"): (
-                '    (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 '
-                '(decision d\'ai-01 du 03/12)",\n'),
-            (self.CONTENT, "Content"): (
-                '    (W2_40_CONTENT_GUID, "Content"): "#2173 c.7378251852 '
-                '(decision d\'ai-01 du 03/12)",\n'),
-        }
-        for cle, ligne in entrees.items():
-            with self.subTest(entree=cle):
-                self.sur_une_copie([(ligne, "")])
-                rc, out = self.h.run_main(["--fr-force", f"{cle[0]}:{cle[1]}"])
-                self.assertEqual(rc, 1, out[-500:])
-                self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee", out)
-                self.assertEqual(sum(1 for l in out.splitlines() if l.startswith("  - ")), 4,
-                                 out[-600:])
-                # Temoin : l'AUTRE nom de W2-40 passe encore (le plan est complet).
-                autre = (self.CONTENT, "Content") if cle[0] == self.LINK else (self.LINK, "Link")
-                rc, out = self.h.run_main(self.perimetre() + ["--fr-force", f"{autre[0]}:{autre[1]}"])
-                self.assertEqual(rc, 0, out[-600:])
-                self.assertIn("FR_FORCE: 1", out)
+        # Un seul nom de W2-40 est liste depuis le 02/01 : retire, il est refuse comme un
+        # autre, et la liste imprimee compte une ligne de moins.
+        ligne = ('    (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 '
+                 '(decision d\'ai-01 du 03/12)",\n')
+        self.sur_une_copie([(ligne, "")])
+        rc, out = self.h.run_main(["--fr-force", f"{self.LINK}:Link"])
+        self.assertEqual(rc, 1, out[-500:])
+        self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee", out)
+        self.assertEqual(sum(1 for l in out.splitlines() if l.startswith("  - ")), 3,
+                         out[-600:])
+        # Temoin : sans nom, les deux bases de W2-40 suivent toujours la regle commune.
+        rc, out = self.h.run_main(self.perimetre())
+        self.assertEqual(rc, 0, out[-600:])
+        self.assertIn("FR_DRIFT: 2", out)
 
 
 class WriterFrForce(unittest.TestCase):
@@ -4676,8 +4740,10 @@ class FicheFrDeplacee(unittest.TestCase):
     le writer n'ecrit le francais que sur la rangee sans langue.
 
       D1  la base fr d'une fiche deplacee est FR_DEPLACEE — ni FR_MISSING, ni FR_EXCLUDED
-          sous --fr-exclude, ni FR_FORCE sous --fr-force ; chacune de ses traductions
-          DEPLACEE — ni MISSING_ENTITY_OR_FIELD ; aucune ecriture n'en resulte ;
+          sous --fr-exclude, ni FR_FORCE sous --fr-force (un nom REEL de la liste fermee,
+          celui du lien de W2-40 : depuis le 02/01, suite de #2847, le nom `Content` de
+          W2-40 en est sortie, et est refuse avant toute lecture) ; chacune de ses
+          traductions DEPLACEE — ni MISSING_ENTITY_OR_FIELD ; aucune ecriture n'en resulte ;
       D2  le dry-run nomme les fiches (GUID complet, type, champ par champ avec l'ecart
           au registre, nombre de traductions) et a un verdict a lui, rc 1 ; deux
           francais DIFFERENTS (l'un sans langue, l'autre sur fr-FR) sont dits ; avec une
@@ -4727,11 +4793,16 @@ class FicheFrDeplacee(unittest.TestCase):
     NON_DEPLACEE = "54545454-0000-0000-0000-000000000054"  # sans langue = registre ; rien sur fr-FR
     MEME = "56565656-0000-0000-0000-000000000056"          # le MEME francais sur les deux rangees
     VIDE_ET_FR = "57575757-0000-0000-0000-000000000057"    # sans langue VIDE ; francais sur fr-FR
-    # Un nom de la liste fermee de --fr-force (P24-87) : le corps de l'actu « Lancement
-    # d'Argumentum » (app 52, champ Content). Son guid8 est l'une des CINQ fiches mesurees
-    # deplacees sur la base servie (sonde du 01/01) : le levier nomme, sur cette cellule,
-    # ecrirait un francais sans langue a cote de celui que sert la rangee fr-FR.
-    W2_40 = "857B89C4-AE62-4376-AC23-C728213800D9"
+    # Deux cellules REELLES de W2-40, pour que le levier nomme soit joue sur une fiche
+    # deplacee de la cible synthetique (tout y est en app 33) :
+    # - le lien « En savoir plus » de la page des sophismes (830C93A5…, champ Link) : un
+    #   nom de la liste fermee depuis P24-87. Nomme sur cette fiche deplacee, il
+    #   ecrirait un francais sans langue a cote de celui que sert la rangee fr-FR ;
+    # - le corps de l'actu « Lancement d'Argumentum » (857B89C4…, champ Content) : un
+    #   nom de la liste jusqu'au 02/01, SORTI depuis (suite de #2847). Son guid8 est l'une
+    #   des CINQ fiches mesurees deplacees sur la base servie (sonde du 01/01).
+    W2_40_LINK = "830C93A5-68F0-423B-B385-20E72251A3CC"
+    W2_40_CONTENT = "857B89C4-AE62-4376-AC23-C728213800D9"
     FR_DIM = 30  # DimensionId de fr-FR dans la zone 3 (celui de la base servie, sonde du 01/01)
 
     # Fixtures du parent, EMPRUNTEES par affectation : heriter de la classe ferait
@@ -4778,8 +4849,9 @@ class FicheFrDeplacee(unittest.TestCase):
             # Base VIDE et francais sur fr-FR.
             (cls.VIDE_ET_FR, "Title", None, 770, ""),
             (cls.VIDE_ET_FR, "Title", fr, 771, "Titre VF"),
-            # La cellule de W2_40, deplacee : le nom de --fr-force, sans rangee sans langue.
-            (cls.W2_40, "Content", fr, 780, "Corps de l actu"),
+            # La cellule du lien de W2_40, deplacee : un nom de --fr-force, sans rangee
+            # sans langue.
+            (cls.W2_40_LINK, "Link", fr, 780, "Lien servi sur fr-FR"),
         ]
 
     @classmethod
@@ -4892,23 +4964,38 @@ class FicheFrDeplacee(unittest.TestCase):
     def test_aucun_levier_ne_fait_passer_une_fiche_deplacee(self):
         """D1 : --fr-exclude ne la range pas parmi les exclues ; --fr-force ne la nomme
         pas pour reecriture. Un reglage d'ECRITURE ne dit pas que l'outil sait LIRE la
-        fiche. Le nom de --fr-force est reel (liste fermee, P24-87)."""
-        m, w = self.DEPLACEE, self.W2_40
+        fiche. Le nom de --fr-force est reel, et TOUJOURS dans la liste fermee (celui du
+        lien de W2-40, P24-87)."""
+        m, w = self.DEPLACEE, self.W2_40_LINK
         self.write_registry([self.registre_sain()] + self.registre_deplacee()
-                            + [(w, "Content", {"fr": "Corps de l actu du registre"})])
-        leviers = ["--fr-exclude", f"{m}:Title", "--fr-force", f"{w}:Content"]
+                            + [(w, "Link", {"fr": "Lien du registre"})])
+        leviers = ["--fr-exclude", f"{m}:Title", "--fr-force", f"{w}:Link"]
         rc, out = self.run_main(leviers)
         self.assertEqual(rc, 1, out[-900:])
         self.assertIn("  FR_DEPLACEE: 3", out)
         for absent in ("  FR_FORCE:", "  FR_EXCLUDED:", "  FR_MISSING:", "  FR_DRIFT:"):
             self.assertNotIn(absent, out)
-        self.assertIn(f"  - {w} Content : base fr = Content "
-                      f"(registre {len('Corps de l actu du registre')}c, "
-                      f"lu fr-FR {len('Corps de l actu')}c) ; traductions = 0 cellule(s)", out)
+        self.assertIn(f"  - {w} Content : base fr = Link "
+                      f"(registre {len('Lien du registre')}c, "
+                      f"lu fr-FR {len('Lien servi sur fr-FR')}c) ; traductions = 0 cellule(s)", out)
         rc, out = self.run_main(leviers + ["--apply", "--backup-dir", str(self.tmp / "backup")])
         self.assertEqual(rc, 1, out[-900:])
         self.assertIn("REFUS d'appliquer: 2 fiche(s) au francais deplace", out)
         self.assertEqual(self.writer_calls, [], "le writer a ete appele avant le refus")
+
+    def test_le_nom_sorti_de_la_liste_est_refuse_avant_toute_lecture(self):
+        """Suite de #2847 (c.8290446788) : la base fr `Content` de W2-40 a quitte la
+        liste fermee le 02/01 — cette actu est l'une des fiches deplacees de la base
+        servie. La nommer est le refus de la liste, avant toute lecture : le levier n'y
+        mene plus, et la fiche se corrige par l'ecran d'edition du site."""
+        self.write_registry([self.registre_sain()])
+        self.log.sqls.clear()
+        rc, out = self.run_main(["--fr-force", f"{self.W2_40_CONTENT}:Content"])
+        self.assertEqual(rc, 1, out[-600:])
+        self.assertIn("REFUS: --fr-force n'accepte que les noms de sa liste fermee — refuse : "
+                      f"{self.W2_40_CONTENT} champ Content", out)
+        self.assertEqual(self.log.sqls, [], "le refus tombe avant toute lecture")
+        self.assertNotIn((self.W2_40_CONTENT, "Content"), self.mod.FR_FORCE_NAMES)
 
     # -- D2 : le dry-run nomme -------------------------------------------------------------------
     def test_le_dry_run_nomme_les_fiches_et_a_un_verdict_a_lui(self):
