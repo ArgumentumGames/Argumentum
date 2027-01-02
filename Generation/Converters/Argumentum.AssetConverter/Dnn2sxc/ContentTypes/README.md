@@ -48,8 +48,8 @@ l'app 60. La definition le porte donc toujours.
 
 | Controle | Ce qu'il refuse |
 |---|---|
-| `tools/2813-p24-205-types-modele.py` | un champ sans mode de saisie ou avec un mode que 2sxc ne connait pas ; un nom de type ou de champ qui n'est pas un nom de classe ; un type sans un seul champ titre ; un type dont la liste de champs ne correspond plus a `Entity.cs` ; une clause du grain absente (les trois champs de version, `Original` a une seule valeur et vise son propre type, `Vote.Version`, les cles de `FieldReport`) ; un identifiant de type de fiche different de celui du site ; un champ de texte long (`Description`, `Example`, `Context`, `Issue`, `Suggestion`) reduit a une seule ligne de saisie |
-| `tools/test_2813-p24-205-types-modele.py` | la suite de l'out precedent : elle prend l'outil par la ligne de commande, joue des documents qui DOIVENT etre refuses, et joue une batterie de 18 mutants (chacun neutralise une garde ; le document temoin doit alors etre accepte) |
+| `tools/2813-p24-205-types-modele.py` | un champ sans mode de saisie ou avec un mode que 2sxc ne connait pas ; un nom de type ou de champ qui n'est pas un nom de classe ; un type sans un seul champ titre ; un type dont la liste de champs ne correspond plus a `Entity.cs` ; une clause du grain absente (les trois champs de version, `Original` a une seule valeur et vise son propre type, `Vote.Version`, les cles de `FieldReport`) ; un identifiant de type de fiche different de celui du site ; un champ de texte long (`Description`, `Example`, `Context`, `Issue`, `Suggestion`) reduit a une seule ligne de saisie ; **la cible d'une relation** (dix-huit relations sont epinglees) ; **une cible posee sur un champ qui n'en a pas** (`InnerContent`, `Vote.Version`) ; **un champ sans cible devenu du texte** (sans cible ne veut pas dire sans relation : `InnerContent` et `Vote.Version` restent de type `Entity`) ; **le champ titre de chaque type** ; **l'identifiant lisible** de `Comment`, `FieldReport` et `Vote` |
+| `tools/test_2813-p24-205-types-modele.py` | la suite de l'outil precedent : elle prend l'outil par la ligne de commande, joue des documents qui DOIVENT etre refuses, et joue une batterie de mutants (chacun neutralise une garde ; le document temoin doit alors etre accepte) ; les comptes se lisent dans la fiche du grain |
 
 Les modes de saisie connus ne sont pas recopies a la main : la garde les tire des bundles
 systeme de l'install 2sxc, dans le depot
@@ -68,8 +68,12 @@ Le job de CI est `p2813-p24-205-types-modele` (`.github/workflows/python-tools-t
 
 ## Ce que ce dossier n'etablit pas
 
-- Que l'install 2sxc 22 **importe** ces fichiers tels quels : l'import a ete joue par
-  une autre lane (A01-19, 30/12), sur le serveur ; il n'est pas rejoue ici.
+- Que l'install 2sxc 22 **importe** ces fichiers tels quels : l'import a ete joue
+  le 01/01 par ai-01, dans l'application d'essai (2sxc 22.1). Ce qu'il mesure :
+  l'import **ajoute** et ne retire rien — un champ retire du fichier **reste**, une
+  liste de valeurs ne change pas, un champ ajoute est cree ; un meme nom avec un
+  autre `Id` cree un **second type du meme nom**, a cote du premier, sans un mot.
+  L'import de *ces* six fichiers n'est pas rejoue ici : c'est A01-28.
 - Que le site **ecrit** dans ces types : les ecritures passent par l'application, pas
   par ce dossier.
 - Que les valeurs des listes (`State`, `Langue`, `Provenance`, `TargetKind`) sont celles
@@ -77,4 +81,5 @@ Le job de CI est `p2813-p24-205-types-modele` (`.github/workflows/python-tools-t
   8 cultures du jeu.
 
 La fiche du grain est `docs/dnn/2813-p24-205-types-modele-2027-01-01.md` : elle dit
-champ par champ d'ou vient chaque champ.
+champ par champ d'ou vient chaque champ. Sa suite, `docs/dnn/2813-p24-219-cibles-titres-identifiants-2027-01-02.md`,
+dit d'ou viennent les cibles, les champs titre et les identifiants lisibles.

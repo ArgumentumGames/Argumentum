@@ -38,6 +38,19 @@ CE QUE LA GARDE REGARDE
      (metadonnee `@string-default`, `Number.RowCount`) : une seule ligne ne convient
      pas a une description (avis d'ai-01 du 01/01).
 
+  6. LES CIBLES, LES TITRES ET LES IDENTIFIANTS LISIBLES (P24-219, avis d'ai-01 du
+     01/01). Chaque relation vise le type qu'elle annonce : `Fallacy.Family` vise
+     `Fallacy`, `Virtue.Family` vise `Virtue`, `Scenario.Category` vise `Scenario`,
+     `FieldReport.Fallacy` vise `Fallacy`, `Comment.ParentComment` vise `Comment`...
+     `InnerContent` et `Vote.Version` restent SANS cible : c'est voulu (les blocs de
+     la page ; une version, de quel que soit type), et la garde le dit. Sans cible ne
+     veut pas dire sans relation : ils restent de type `Entity` (relecture de po-2023
+     du 02/01), comme les dix-huit autres. Chaque type
+     porte le champ titre attendu (`Name`, `Title`, `Text`, `Argument`, `Voter`), et
+     les trois types que l'import recree (`Vote`, `FieldReport`, `Comment`) gardent
+     un identifiant LISIBLE : un GUID y creerait un second type du meme nom, a cote
+     du premier, sans un mot.
+
 SORTIE. `VERDICT : VERT` ou `VERDICT : ROUGE` suivi d'une ligne `PROBLEME : <cible> :
 <motif>` par probleme, qui nomme le type et le champ. Code de sortie 1 si un probleme.
 
@@ -112,6 +125,57 @@ IDENTIFIANTS_EXPECTES = {
 }
 STRUCTURE = ["Guid", "Language"]
 TYPES_CARD = ["Fallacy", "Virtue", "Scenario"]
+
+# --- Les cibles des relations (P24-219, avis d'ai-01 du 01/01) ------------------------
+# Chaque champ de type `Entity` vise un type ; ce type est epingle ici. Les trois
+# `Original` ne sont pas repris : la clause du grain les epingle deja (une seule
+# valeur, et sa propre cible).
+CIBLES = {
+    ("Fallacy", "Parent"): "Fallacy",
+    ("Fallacy", "Family"): "Fallacy",
+    ("Fallacy", "Subfamily"): "Fallacy",
+    ("Fallacy", "SubsubFamily"): "Fallacy",
+    ("Fallacy", "Author"): "Contributor",
+    ("Fallacy", "Licence"): "License",
+    ("Virtue", "Parent"): "Virtue",
+    ("Virtue", "Family"): "Virtue",
+    ("Virtue", "Subfamily"): "Virtue",
+    ("Virtue", "SubsubFamily"): "Virtue",
+    ("Virtue", "Author"): "Contributor",
+    ("Virtue", "Licence"): "License",
+    ("Scenario", "Category"): "Scenario",
+    ("Scenario", "Subcategory"): "Scenario",
+    ("Comment", "ParentComment"): "Comment",
+    ("FieldReport", "Fallacy"): "Fallacy",
+    ("FieldReport", "Scenario"): "Scenario",
+    ("FieldReport", "Contributor"): "Contributor",
+}
+# Les deux qui n'ont PAS de cible, c'est voulu : les blocs de la page, et une version
+# (de `Fallacy`, de `Virtue` ou de `Scenario` : c'est `Original` qui dit de quel type
+# elle est). La garde le dit, et refuse une cible qui viendrait s'y poser. Sans cible
+# ne veut pas dire sans relation : chacun reste de type `Entity` (relecture de po-2023
+# du 02/01) -- un champ devenu texte etait accepte, la page perdait ses blocs.
+SANS_CIBLE = (
+    ("Fallacy", "InnerContent"),
+    ("Virtue", "InnerContent"),
+    ("Scenario", "InnerContent"),
+    ("Vote", "Version"),
+)
+# Le champ titre de chaque type (P24-219). Source : la fiche P24-205, § 4.1 a § 4.6
+# (`Name` sur les deux types de fiches nommes, `Title` sur le scenario, `Text` sur le
+# commentaire, `Voter` sur le vote) ; `FieldReport.Argument` est mesure dans le
+# depot (seul champ porte `IsTitle`).
+TITRES = {
+    "Fallacy": "Name",
+    "Virtue": "Name",
+    "Scenario": "Title",
+    "Comment": "Text",
+    "FieldReport": "Argument",
+    "Vote": "Voter",
+}
+# Les trois types que l'import recree : ils gardent un identifiant lisible (fiche
+# P24-205, § 3). Un GUID y creerait un second type du meme nom, a cote du premier.
+IDENTIFIANTS_LISIBLES = ("Comment", "FieldReport", "Vote")
 
 # Les trois champs de version, sur les trois types de fiches (decision du 30/12).
 CHAMPS_VERSION = ["Reason", "State", "Langue"]
@@ -282,6 +346,17 @@ def valeurs_de(meta, chemin):
     if isinstance(brut, dict):
         return brut.get("en-us")
     return brut
+
+
+def attribut_de(definitions, type_nom, nom):
+    """L'attribut d'un champ d'un type, ou None si le type ou le champ n'existe pas."""
+    ct = type_de_conteneur(definitions.get(type_nom) or {})
+    if not ct:
+        return None
+    for attribut in ct.get("Attributes") or []:
+        if attribut.get("Name") == nom:
+            return attribut
+    return None
 
 
 # --------------------------------------------------------------------------------------
@@ -529,6 +604,100 @@ def controle_clauses(definitions):
 
 
 # --------------------------------------------------------------------------------------
+# Famille 3 bis : les cibles, les titres et les identifiants lisibles (P24-219)
+# --------------------------------------------------------------------------------------
+def controle_cibles(definitions):
+    """La cible de chaque relation ; et les quatre sans cible restent des relations.
+
+    Les trois `Original` sont epingles par la clause du grain (une seule valeur, et
+    sa propre cible) : ils ne sont pas repris ici.
+
+    Les quatre champs sans cible (`InnerContent` des trois types de fiches,
+    `Vote.Version`) ne visent aucun type, et c'est voulu ; mais ils restent des
+    relations. Un champ sans cible devenu texte passait la garde (relecture de
+    po-2023 du 02/01) : la page perdait ses blocs, le champ etant toujours la.
+    """
+    problemes = []
+    for (type_nom, nom), attendu in sorted(CIBLES.items()):
+        attribut = attribut_de(definitions, type_nom, nom)
+        if attribut is None:
+            problemes.append("%s.%s : champ absent" % (type_nom, nom))
+            continue
+        if attribut.get("Type") != "Entity":
+            problemes.append(
+                "%s.%s : type « %s » (attendu « Entity »)" % (type_nom, nom, attribut.get("Type"))
+            )
+            continue
+        meta = meta_de(attribut, "@Entity")
+        if meta is None:
+            problemes.append("%s.%s : metadonnee @Entity absente" % (type_nom, nom))
+            continue
+        cible = valeurs_de(meta, "String.EntityType")
+        if cible != attendu:
+            problemes.append(
+                "%s.%s : vise « %s » (attendu « %s »)" % (type_nom, nom, cible, attendu)
+            )
+    for type_nom, nom in SANS_CIBLE:
+        attribut = attribut_de(definitions, type_nom, nom)
+        if attribut is None:
+            continue
+        if attribut.get("Type") != "Entity":
+            problemes.append(
+                "%s.%s : type « %s » (attendu « Entity » : sans cible ne veut pas dire sans relation)"
+                % (type_nom, nom, attribut.get("Type"))
+            )
+            continue
+        meta = meta_de(attribut, "@Entity")
+        if meta is None:
+            continue
+        cible = valeurs_de(meta, "String.EntityType")
+        if cible:
+            problemes.append(
+                "%s.%s : vise « %s » (sans cible : c'est voulu)" % (type_nom, nom, cible)
+            )
+    return problemes
+
+
+def controle_titres(definitions):
+    """Le champ titre de chaque type : le bon champ.
+
+    Le *nombre* de champs titre est deja compte par `controle_forme` (un seul
+    attendu) : la clause d'ici ne dit que **lequel**. C'est elle qui distingue un
+    type au bon titre d'un type dont le titre a change de champ.
+    """
+    problemes = []
+    for type_nom, nom_attendu in sorted(TITRES.items()):
+        ct = type_de_conteneur(definitions.get(type_nom) or {})
+        if ct is None:
+            continue
+        attribut = attribut_de(definitions, type_nom, nom_attendu)
+        if attribut is None:
+            problemes.append("%s : champ titre « %s » absent" % (type_nom, nom_attendu))
+            continue
+        if not attribut.get("IsTitle"):
+            problemes.append(
+                "%s : le champ titre « %s » ne porte pas IsTitle" % (type_nom, nom_attendu)
+            )
+    return problemes
+
+
+def controle_identifiants_lisibles(definitions):
+    """Les trois types recrees par l'import gardent un identifiant lisible."""
+    problemes = []
+    for type_nom in IDENTIFIANTS_LISIBLES:
+        ct = type_de_conteneur(definitions.get(type_nom) or {})
+        if ct is None:
+            continue
+        ident = ct.get("Id") or ""
+        if ident != type_nom:
+            problemes.append(
+                "%s : identifiant « %s » au lieu du nom lisible « %s »"
+                % (type_nom, ident, type_nom)
+            )
+    return problemes
+
+
+# --------------------------------------------------------------------------------------
 # Famille 4 : l'identite des types de fiches
 # --------------------------------------------------------------------------------------
 def controle_identifiants(definitions):
@@ -604,6 +773,9 @@ def controler(dossier_types, fichier_entity, dossiers_bundles):
         problemes += controle_forme(nom, definitions[nom], cat)
     problemes += controle_champs(definitions, noms_entity)
     problemes += controle_clauses(definitions)
+    problemes += controle_cibles(definitions)
+    problemes += controle_titres(definitions)
+    problemes += controle_identifiants_lisibles(definitions)
     problemes += controle_identifiants(definitions)
     problemes += controle_lignes_de_saisie(definitions)
     nb_champs = 0

@@ -712,7 +712,7 @@
 #        dossier non listable nommé sans traceback, 4 aucun `.ascx` scanné — 2, 3 et 4
 #        ne sont jamais lus comme un vert. Câblé par #2596 (po-2024). Mode isolé (`-I`).
 #
-#    35. tools/test_2813-p24-205-types-modele.py -- std-lib, OFFLINE, 36 cas + 18
+#    35. tools/test_2813-p24-205-types-modele.py -- std-lib, OFFLINE, 42 cas + 23
 #        mutants ; joue la garde tools/2813-p24-205-types-modele.py sur les six
 #        definitions de types 2sxc du depot
 #        (Generation/Converters/Argumentum.AssetConverter/Dnn2sxc/ContentTypes/).
@@ -723,9 +723,17 @@
 #        entre les champs de `Fallacy`/`Virtue`/`Scenario` et `Dnn2sxc/Entity.cs`,
 #        un identifiant de type de fiche different de celui du site, et un champ de
 #        texte long reduit a une seule ligne de saisie.
+#        Depuis P24-219, elle refuse aussi une relation qui vise un autre type, une
+#        cible posee sur un champ qui n'en a pas par construction, le champ titre
+#        d'un type, et l'identifiant lisible de `Comment`, `FieldReport` et `Vote` ;
+#        depuis la relecture de po-2023 (02/01), un champ sans cible devenu du texte
+#        (`InnerContent`, `Vote.Version` restent des relations) et une relation
+#        ciblee devenue du texte.
 #        Le job exige le verdict VERT, un auto-test complet (ok = total), une
-#        batterie soldee (18 mutants joues, 18 tues, 0 non vus, 0 casses, 0 leves) et
-#        un plancher de 36 cas : un banc qui ne joue plus ses controles rougit.
+#        batterie soldee (23 mutants joues, 23 tues, 0 non vus, 0 casses, 0 leves) et
+#        des planchers de cas et de mutants egaux aux comptes du banc (42 cas,
+#        23 mutants au 02/01, lus par `--contrat`) : un banc qui ne joue plus ses
+#        controles rougit.
 #        Cable par P24-205 (po-2024, #2813). Mode isole (`-I`).
 #    36. tools/test_2813-p24-206-export-site-csv.py -- std-lib, OFFLINE, 28 cas + 38
 #        mutants ; joue l'outil tools/2813-p24-206-export-site-csv.py sur un releve du
@@ -860,11 +868,11 @@ jobs:
           joues=${BASH_REMATCH[1]} tues=${BASH_REMATCH[2]}
           [[ "$(grep '^Ran ' banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo 'AUCUN CAS JOUE'; exit 1; }
           cas=${BASH_REMATCH[1]}
-          echo "cas $cas (plancher 36) | auto-test $ok (plancher 8) | mutants tues $tues/$joues (plancher 18)"
-          test "$cas" -ge 36
+          echo "cas $cas (plancher 42) | auto-test $ok (plancher 8) | mutants tues $tues/$joues (plancher 23)"
+          test "$cas" -ge 42
           test "$ok" -ge 8
           test "$tues" -eq "$joues"
-          test "$joues" -ge 18
+          test "$joues" -ge 23
 
 # --- slots 04-07 ---
   p24-111-typo-portal:
