@@ -239,6 +239,20 @@
 .argu-entry-reason { font-style: italic; }
 .argu-entry-blocks-error { color: #a4120c; }
 
+/* Les articles du site qui parlent de la fiche (#2865, P24-217). */
+.argu-entry-articles { margin-top: 2.5rem; }
+.argu-entry-articles h2 {
+    margin: 0 0 .75rem;
+    padding-bottom: .35rem;
+    border-bottom: 3px solid var(--argu-color);
+    color: var(--argu-title);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+.argu-entry-articles ul { margin: 0; padding-inline-start: 1.2rem; }
+.argu-entry-articles li { margin-bottom: .35rem; }
+.argu-entry-articles-error { color: #a4120c; }
+
 @media (max-width: 767.98px) {
     .argu-entry-main { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
     /* Des marges automatiques seules laisseraient la carte prendre la largeur de son plus long mot. */

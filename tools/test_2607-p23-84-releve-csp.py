@@ -28,7 +28,7 @@ que par `releve`, jamais au chargement) et eprouve :
   6. l'en-tete absent et la navigation echouee ne sont JAMAIS des pages a 0 violation ;
   7. une violation d'un document TIERS n'est pas attribuee au site ;
   8. le verdict ne dit « 0 violation » que sur un releve complet ;
-  9. le perimetre est celui de P23-66 : 104 URL, une seule source ;
+  9. le perimetre est celui de P23-66 : 120 URL, une seule source ;
   10. le temoin de lecture n'utilise que des noms qui ne resolvent pas (`.invalid`).
  11. une route qui ne commence pas par `/` est refusee, en la nommant, avant toute
      visite (sous Git Bash, un argument qui commence par `/` arrive transforme en
@@ -478,12 +478,29 @@ class PerimeterContract(unittest.TestCase):
         urls = m.build_urls(m.DEFAULT_BASE, m.LANGS, m.ROUTES,
                             dict((l, "https://site/%s/Actus/details/a" % l) for l in m.LANGS),
                             m.STATIC_ROOTS, m.LOGIN_ROUTE)
-        self.assertEqual(len(urls), 104)
-        self.assertEqual(len(set(urls)), 104)
+        self.assertEqual(len(urls), 120)
+        self.assertEqual(len(set(urls)), 120)
         familles = {}
         for u in urls:
             familles[releve.famille_de(u)] = familles.get(releve.famille_de(u), 0) + 1
-        self.assertEqual(familles, {"route": 56, "article": 8, "statique": 32, "connexion": 8})
+        self.assertEqual(familles, {"route": 72, "article": 8, "statique": 32, "connexion": 8})
+
+    def test_the_two_detail_sheets_are_in_the_single_source(self):
+        """W2-127 : la coordination a choisi les deux fiches de detail qui entrent
+        dans le perimetre (2027-01-02). Elles sont dans la source unique, donc
+        mesurees par le releve complet et non par une sonde a part.
+        """
+        m = releve.perimetre()
+        urls = m.build_urls(m.DEFAULT_BASE, m.LANGS, m.ROUTES,
+                            dict((l, "https://site/%s/Actus/details/a" % l) for l in m.LANGS),
+                            m.STATIC_ROOTS, m.LOGIN_ROUTE)
+        for route in ("/Sophismes/pk/813", "/Vertus/pk/1"):
+            self.assertIn(route, m.ROUTES)
+            for lang in m.LANGS:
+                prefix = "" if lang == "fr" else "/" + lang
+                url = "%s%s%s" % (m.DEFAULT_BASE, prefix, route)
+                self.assertIn(url, urls)
+                self.assertEqual(releve.famille_de(url), "route")
 
     def test_a_route_that_is_not_a_route_is_refused_before_any_visit(self):
         """Sous Git Bash, un argument qui commence par '/' arrive transforme en

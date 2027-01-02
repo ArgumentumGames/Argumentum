@@ -14,6 +14,8 @@ namespace AppCode.Encyclopedia
     public string FindOutMore;
     public string Proposals;
     public string NotFound;
+    // Les articles qui citent la fiche (#2865, P24-217) : le titre de la brique.
+    public string Articles;
     // La correction dans la carte (#2865, A01-33) : les boutons, puis ce que la page repond.
     public string Propose;
     public string Reason;
@@ -59,6 +61,13 @@ namespace AppCode.Encyclopedia
       { "fr", "Versions proposées" }, { "en", "Proposed versions" }, { "ru", "Предложенные версии" },
       { "pt", "Versões propostas" }, { "es", "Versiones propuestas" }, { "ar", "الصيغ المقترحة" },
       { "fa", "نسخه‌های پیشنهادی" }, { "zh", "建议版本" }
+    };
+
+    // La brique « Dans nos articles » (#2865, P24-217) : le titre, dans les huit langues.
+    public static readonly Dictionary<string, string> ArticlesTexts = new Dictionary<string, string> {
+      { "fr", "Dans nos articles" }, { "en", "In our articles" }, { "ru", "В наших статьях" },
+      { "pt", "Em nossos artigos" }, { "es", "En nuestros artículos" }, { "ar", "في مقالاتنا" },
+      { "fa", "در مقالات ما" }, { "zh", "我们的文章" }
     };
 
     public static readonly Dictionary<string, string> FallacyNotFoundTexts = new Dictionary<string, string> {
@@ -151,6 +160,7 @@ namespace AppCode.Encyclopedia
         MindMap = MindMapTexts[lang],
         FindOutMore = FindOutMoreTexts[lang],
         Proposals = ProposalsTexts[lang],
+        Articles = ArticlesTexts[lang],
         Propose = ProposeTexts[lang],
         Reason = ReasonTexts[lang],
         Send = SendTexts[lang],

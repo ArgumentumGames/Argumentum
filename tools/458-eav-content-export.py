@@ -56,6 +56,15 @@ THE FRENCH OF A MOVED FICHE (W2-123)
     row instead of the dimension-less one. The French read is the dimension-less
     value, else the fr-FR one; `export` and `verify` print how many cells were
     read that way, and a cell carrying two different French values is refused.
+
+THE WITNESSES FOLLOW THE SOURCE (#2847 c.8290446788)
+    A witness is a value read from the base that must come back at export. It
+    identifies a cell; it does not pin the owner's wording. The first one was
+    pinned on `<!-- Begin Sendinblue Form -->`; once the newsletter block had
+    become a Brevo iframe (registry: 2026-11-30, P24-65, #2428), `selftest`
+    refused on the served base. A body of HTML is now identified by its
+    markup and by the host of the form it embeds; a title, which does not
+    move, by its wording.
 """
 from __future__ import annotations
 
@@ -132,13 +141,16 @@ WHITELIST = [
     (44, "Person", "editorial"),
     (47, "Link", "editorial"),
     (47, "App-Resources", "label"),
-    # Newsletter (home page, accordion item 10172): the served Sendinblue form is
-    # app 48 E10181 `Html` - 13314 chars, dim 0 only, reached through
+    # Newsletter (home page, accordion item 10172): the served newsletter form
+    # is app 48 E10181 `Html` - dim 0 only, reached through
     # ContentGroupReference E10179 -> E10180 -> E10181 and rendered by
     # SnippetInject3/_SnippetInject.cshtml as `@Html.Raw(Content.Html)`
-    # (docs/dnn-localization/458-newsletter-store-chain-2026-10-26.md). Only
-    # `Html` is exported (FIELD_ALLOW); the form skeleton inside it (action,
-    # hidden fields, input names) is frozen by the translation grain, not here.
+    # (docs/dnn-localization/458-newsletter-store-chain-2026-10-26.md). In the
+    # registry it is a 13314-char Sendinblue block through 2026-11-29 and a
+    # 447-char Brevo iframe from 2026-11-30 on (P24-65, #2428; measured on the
+    # registry's history and on the served base, 2027-01-02). Only `Html` is
+    # exported (FIELD_ALLOW); the form skeleton inside it (action, hidden
+    # fields, input names) is frozen by the translation grain, not here.
     (48, "HtmlFragment", "editorial"),
     (49, "Slider", "editorial"),
     (49, "Slide", "editorial"),
@@ -206,7 +218,8 @@ FIELD_ALLOW = {
 # FIELD_ALLOW. HtmlFragment holds arbitrary HTML, so a field bound is not enough:
 # any other fragment of app 48 (draft, unserved, demo) would be published with
 # it. Bounded to the measured carrier E10181 (store-chain doc, link 6); the
-# WITNESSES entry proves at export that this id is the Sendinblue form, so a
+# WITNESSES entry proves at export that this id carries the newsletter form
+# (its value opens with markup and names the form provider's host), so a
 # wrong id fails loud instead of exporting nothing. EntityId, not EntityGuid:
 # the GUID is not in the measurement docs - it lands in the registry key with
 # the row, and a later change can pin it there. App 50 is not entity-bounded:
@@ -230,13 +243,28 @@ FORBIDDEN_TOKENS = (
 
 # Positive controls. A whitelist entry that matches nothing exports nothing and
 # stays silent - the earlier `(52, "Content")` entry did exactly that. Each
-# witness is the start of a value served on the home page (measured 2026-10-27:
-# the Sendinblue block is 13314 chars, the length of E10181 `Html`; the contact
-# button renders `@Resources.ButtonSend` as "Envoyer"); export and selftest fail
-# if one is missing. (app, content_type, field, fr prefix)
+# witness is a value served on the site; export and selftest fail if one is
+# missing. (app, content_type, field, fr prefix[, marker the value must contain])
+#
+# A witness follows the source, never the reverse (ai-01 on #2847,
+# c.8290446788): the wording of a cell belongs to the owner, and a witness
+# pinned to it refuses the export as soon as the owner edits the cell. That is
+# what happened to the first entry as first written: pinned on
+# `<!-- Begin Sendinblue Form -->`, it refused `selftest` on the served base
+# once the newsletter cell had become a Brevo iframe (registry: 13314 chars
+# through 2026-11-29, 447 from 2026-11-30, P24-65, then P24-73 on
+# 2026-12-01; refusal measured 2027-01-01 and 2027-01-02, W2-123, #2457). So:
+# - a body of HTML is identified by its markup and by the host of the form it
+#   embeds: `sibforms.com` is in each of the three states the registry holds
+#   for that cell, so a change of layout around the form keeps the witness;
+# - the contact button and the news page h1 are short labels, pinned by their
+#   wording, as asked for a title. The h1 was read on the served page and its
+#   cell in the base on 2027-01-02; its carrier is the ViewConfiguration of
+#   WHITELIST.
 WITNESSES = [
-    (48, "HtmlFragment", "Html", "<!-- Begin Sendinblue Form -->"),
+    (48, "HtmlFragment", "Html", "<", "sibforms.com"),
     (50, "App-Resources", "ButtonSend", "Envoyer"),
+    (52, "ViewConfiguration", "Title", "Dernières nouvelles"),
 ]
 
 
@@ -553,18 +581,30 @@ def assert_export_safe(rows: list[dict]) -> None:
         seen[row["key"]] = row["content_type"]
 
 
+def _is_witness_carrier(row: dict, witness: tuple) -> bool:
+    """True if `row` is the cell `witness` describes.
+
+    The first four elements name the cell and the prefix of its French; an
+    optional fifth is a marker the value must also contain (a body of HTML is
+    identified by what it embeds, not by how its markup opens).
+    """
+    app, ctype, field, prefix = witness[:4]
+    marker = witness[4] if len(witness) > 4 else None
+    if int(row["app_id"]) != app or row["content_type"] != ctype or row["field"] != field:
+        return False
+    fr = row.get("fr") or ""
+    return fr.startswith(prefix) and (marker is None or marker in fr)
+
+
 def assert_witnesses(rows: list[dict]) -> None:
     """Every WITNESSES carrier must come back from the base, or nothing is written."""
-    for app, ctype, field, prefix in WITNESSES:
-        if not any(
-            int(row["app_id"]) == app
-            and row["content_type"] == ctype
-            and row["field"] == field
-            and (row.get("fr") or "").startswith(prefix)
-            for row in rows
-        ):
+    for witness in WITNESSES:
+        app, ctype, field, prefix = witness[:4]
+        marker = witness[4] if len(witness) > 4 else None
+        if not any(_is_witness_carrier(row, witness) for row in rows):
             raise SystemExit(
                 f"témoin absent: ({app}, {ctype}).{field} commençant par {prefix!r}"
+                + (f" et portant {marker!r}" if marker else "")
             )
 
 

@@ -72,6 +72,8 @@ Deux faits de code encadrent toute la grille et sont **mesurés** :
 - **Exemple** (attesté) : `Dogmatisme` (6.3.3.1) —précède→ `Fondamentalisme` (6.3.3.2) — le phénomène général précède la forme historique qui en dérive.
 - **Contre-exemple** (attesté, et c'est le défaut) : `Preuve anecdotique` (1.1.2.1) —précède→ `Preuve anecdotique` (6.3.1.1.2.3.4). Même nom, même définition : aucune date ne peut être nommée entre deux copies d'un même sophisme ; le lien marque un doublon, pas une précédence.
 
+> **Note datée du 01/01/2027.** L'exemple ci-dessus a été **jugé depuis** : la lecture de la famille « Tricherie » **retire** ce lien — ligne 01 du §5 du dossier `2438-pilote-liens-transverses-tricherie-6-3-3-2027-01-01.md` — « aucune date n'établit l'ordre ». Le §3.1 n'est pas réécrit : la règle qu'il écrit reste celle que le pilote `Insuffisance` applique à ses neuf liens `précède`.
+
 ### 3.2 `dénonce` (`Denounces`) — dirigé
 
 **Sens.** Le geste de la source **consiste à dénoncer** la cible — l'accuser d'être un défaut, souvent à tort. L'épreuve : la source peut-elle se paraphraser « vous reprochez à votre adversaire de… » ? Ce que le verbe ne dit pas : que la source *est* le procédé (elle le vise), ni une duplication.
