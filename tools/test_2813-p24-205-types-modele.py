@@ -23,7 +23,9 @@ CE QUE L'AUTO-TEST NE PEUT PAS VOIR
      plusieurs valeurs, un `Original` qui vise un autre type, un champ de version
      absent, un `Vote` sans version, un `FieldReport` sans ses cles, un champ d'Entity.cs
      que personne ne declare, une definition qui perd un champ attendu, une exclusion
-     devenue obsolete, un `Entity.cs` illisible.
+     devenue obsolete, un `Entity.cs` illisible. Trois refus de plus (P24-219) : une
+     relation qui vise un autre type, une cible posee sur un champ qui n'en a pas par
+     construction, le champ titre d'un type, l'identifiant lisible d'un type recree.
   3. LES DEUX CONTENUS. Le conteneur a un type (le format que l'install 2sxc 22 lit
      encore sur le disque) et le conteneur en bundle (le format que 2sxc 22 livre) sont
      acceptes tous les deux ; un type ecrit a la main est accepte comme celui du lane.
@@ -166,6 +168,30 @@ def champ(nom, type_champ, mode, titre=False):
     }
 
 
+def meta_entity(cible):
+    """La metadonnee `@Entity` d'une relation : elle porte la cible visee."""
+    return {
+        "Version": 1,
+        "Guid": "5e2d950d-90ba-504b-8757-f098c9dcf341",
+        "Type": {"Id": "@Entity", "Name": "@Entity"},
+        "Attributes": {
+            "Boolean": {"AllowMultiValue": {"en-us": False}},
+            "String": {"EntityType": {"en-us": cible}},
+        },
+    }
+
+
+def champ_entite(nom, cible, mode="entity-default"):
+    """Un champ de type `Entity`, avec la cible qu'il vise."""
+    return {
+        "Name": nom,
+        "Type": "Entity",
+        "InputType": mode,
+        "IsTitle": False,
+        "Metadata": [meta_all(nom, mode), meta_entity(cible)],
+    }
+
+
 def type_ecrit(nom, champs, description=""):
     """Un type ecrit a la main, dans la forme native."""
     return {
@@ -194,7 +220,7 @@ COMMENT_ECRIT = type_ecrit(
         champ("Author", "String", "string-default"),
         champ("CreatedAt", "DateTime", "datetime-default"),
         champ("Hidden", "Boolean", "boolean-default"),
-        champ("ParentComment", "Entity", "entity-default"),
+        champ_entite("ParentComment", "Comment"),
     ],
     "Un commentaire porte sur une cible, dans une langue.",
 )
@@ -443,6 +469,20 @@ class ClausesDuGrain(unittest.TestCase):
             fixture.ecrire("Vote", doc)
         self.refuser(mutation, "Vote.Value : valeur « -1 » absente de la liste")
 
+    # --- P24-219 : les cibles des relations -------------------------------------------
+    def test_une_relation_qui_vise_un_autre_type(self):
+        def mutation(fixture):
+            doc = fixture.doc("Virtue")
+            fixture.meta_de(doc, "Family", "@Entity")["Attributes"]["String"]["EntityType"]["en-us"] = "Fallacy"
+            fixture.ecrire("Virtue", doc)
+        self.refuser(mutation, "Virtue.Family : vise « Fallacy » (attendu « Virtue »)")
+
+    def test_une_cible_posee_sur_un_champ_sans_cible(self):
+        self.refuser(
+            lambda f: mutation_cible_absente("Vote", "Version", "Fallacy")(f),
+            "Vote.Version : vise « Fallacy » (sans cible : c'est voulu)",
+        )
+
 
 # --------------------------------------------------------------------------------------
 # 4 bis. L'identite des types de fiches et les lignes de saisie
@@ -480,6 +520,19 @@ class IdentiteEtSaisie(unittest.TestCase):
     def test_un_champ_partage_manquant_est_refuse(self):
         self.refuser(lambda f: f.ecarter("Virtue", "Order"), "Virtue : champ attendu absent : Order")
 
+    # --- P24-219 : le champ titre et l'identifiant lisible ------------------------------
+    def test_le_champ_titre_peut_changer(self):
+        self.refuser(
+            lambda f: mutation_titre_perdu("Virtue", "Name", "Example")(f),
+            "Virtue : le champ titre « Name » ne porte pas IsTitle",
+        )
+
+    def test_un_identifiant_lisible_peut_devenir_un_guid(self):
+        self.refuser(
+            lambda f: mutation_id("Vote", "11111111-2222-3333-4444-555555555555")(f),
+            "Vote : identifiant « 11111111-2222-3333-4444-555555555555 » au lieu du nom lisible « Vote »",
+        )
+
 
 # --------------------------------------------------------------------------------------
 # 5. Le cablage : l'ordre des gestes, lu dans le source
@@ -506,6 +559,9 @@ class Cablage(unittest.TestCase):
             "controle_forme",
             "controle_champs",
             "controle_clauses",
+            "controle_cibles",
+            "controle_titres",
+            "controle_identifiants_lisibles",
             "controle_identifiants",
             "controle_lignes_de_saisie",
         ):
@@ -563,9 +619,14 @@ ANCRE_LIGNES = (
     '                problemes.append("%s.%s : %s de saisie (attendu au moins %d lignes)" '
     "% (type_nom, nom, decrit, LIGNES_SAISIE_MIN))"
 )
+# --- P24-219 : une ancre par clause, pour un mutant par clause ------------------------
+ANCRE_CIBLES = "    problemes += controle_cibles(definitions)"
+ANCRE_TITRES = "    problemes += controle_titres(definitions)"
+ANCRE_LISIBLES = "    problemes += controle_identifiants_lisibles(definitions)"
 
 PASS = "            pass  # mutant : la garde est neutralisee"
 PASS_LONG = "                pass  # mutant : la garde est neutralisee"
+PASS_CLAUSE = "    pass  # mutant : la clause est neutralisee"
 
 
 def mutation_champ(nom_type, nom_champ, **changements):
@@ -613,6 +674,46 @@ def mutation_meta(nom_type, nom_champ, type_meta, chemin, valeur):
         doc = fixture.doc(nom_type)
         groupe, clef = chemin.split(".", 1)
         fixture.meta_de(doc, nom_champ, type_meta)["Attributes"][groupe][clef]["en-us"] = valeur
+        fixture.ecrire(nom_type, doc)
+
+    return mutation
+
+
+def mutation_cible_absente(nom_type, nom_champ, cible):
+    """Une cible posee sur un champ qui n'en a pas : la cle `String.EntityType` est creee.
+
+    `Vote.Version` et les `InnerContent` portent une metadonnee `@Entity` **sans**
+    `String.EntityType` : c'est leur etat de depart, mesure sur le depot.
+    """
+
+    def mutation(fixture):
+        doc = fixture.doc(nom_type)
+        attribut = fixture.attribut(doc, nom_champ)
+        meta = None
+        for candidate in attribut.get("Metadata") or []:
+            if (candidate.get("Type") or {}).get("Id") == "@Entity":
+                meta = candidate
+                break
+        if meta is None:
+            raise AssertionError("metadonnee @Entity absente : %s %s" % (nom_champ, nom_type))
+        groupe = (meta.setdefault("Attributes", {})).setdefault("String", {})
+        groupe["EntityType"] = {"en-us": cible}
+        fixture.ecrire(nom_type, doc)
+
+    return mutation
+
+
+def mutation_titre_perdu(nom_type, nom_titre, nom_autre):
+    """Le champ titre change de nom : un autre champ le devient, le nombre de titres reste un.
+
+    Sans cette precaution, `controle_forme` refuserait le document pour son compte
+    (deux titres, ou zero) et le mutant de la clause des titres ne serait pas tue.
+    """
+
+    def mutation(fixture):
+        doc = fixture.doc(nom_type)
+        fixture.attribut(doc, nom_titre)["IsTitle"] = False
+        fixture.attribut(doc, nom_autre)["IsTitle"] = True
         fixture.ecrire(nom_type, doc)
 
     return mutation
@@ -724,6 +825,13 @@ MUTANTS = [
     ("un champ partage peut disparaitre", ANCRE_ATTENDU,
      '            pass  # mutant : la garde est neutralisee',
      lambda f: f.ecarter("Virtue", "Order"), "champ attendu absent"),
+    # --- P24-219 : un mutant par clause -------------------------------------------------
+    ("une relation peut viser un autre type", ANCRE_CIBLES, PASS_CLAUSE,
+     mutation_meta("Virtue", "Family", "@Entity", "String.EntityType", "Fallacy"), "vise"),
+    ("le champ titre d'un type peut changer", ANCRE_TITRES, PASS_CLAUSE,
+     mutation_titre_perdu("Virtue", "Name", "Example"), "champ titre"),
+    ("un identifiant lisible peut devenir un guid", ANCRE_LISIBLES, PASS_CLAUSE,
+     mutation_id("Vote", "11111111-2222-3333-4444-555555555555"), "identifiant"),
 ]
 
 
@@ -766,6 +874,9 @@ class Batterie(unittest.TestCase):
         casses = sum(1 for verdict, _ in resultats if verdict == "casse")
         leves = sum(1 for verdict, _ in resultats if verdict == "leve")
         for mutant, (verdict, detail) in zip(MUTANTS, resultats):
+            # Une ligne par mutant : la table publiee dans la fiche est COPIEE de
+            # celle-ci, jamais ecrite a la main.
+            print("MUTANT | %s | %s | %s" % (mutant[0], verdict, detail))
             if verdict != "tue":
                 print("MUTANT %s : %s (%s)" % (mutant[0], verdict, detail))
         print("BATTERIE : %d mutants joues, %d tues, %d non vus, %d casses, %d leves"
