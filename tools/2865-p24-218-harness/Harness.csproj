@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Bank of the scenario page (#2865, P24-218), on the model of tools/2457-p23-70-harness.
+    Not a project of the solution: tools/test_2865-p24-218-scenario-detail.py copies this file,
+    Program.cs and the app's AppCode/Encyclopedia/*.cs into a temporary directory and builds them
+    there, with a global.json pinning the .NET 9 SDK (the version of the CI job).
+    No package reference: nothing is downloaded.
+
+    LangVersion 7.3 pins the LANGUAGE LEVEL OF THE APP'S FILES. The site compiles them itself,
+    with Roslyn and against .NET Framework 4.8: a newer syntax or a type that only exists in
+    .NET 9 would build here and break there. The bank cannot see the second case.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>Harness</AssemblyName>
+    <RootNamespace>Harness</RootNamespace>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

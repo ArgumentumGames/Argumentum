@@ -1,0 +1,62 @@
+@charset "utf-8";
+/* La page d'un scenario (#2865, P24-218).
+   Elle se lit APRES entry.css, qu'elle reprend tout entier : chemin, carte, place dans l'arbre,
+   blocs. Ici n'est que ce qui change. La couleur est celle du bandeau de la carte imprimee
+   (Argumentum_Scenarii_Face_fr.json) : une seule pour les sept categories, le dos de la carte
+   portant leur illustration. Les deux roles et la suggestion sont disposes comme sur la carte.
+   Aucune police n'est telechargee, aucune image n'est nommee ici : les vignettes viennent de
+   l'application, et la page s'en passe si elles manquent. */
+
+.argu-entry[data-kind="scenario"] {
+    --argu-color: #af1313;
+    --argu-title: #af1313;
+    --argu-text: #333333;
+}
+
+/* Le bandeau de la carte imprimee est rouge, son texte noir : pas de filet d'une autre couleur. */
+.argu-entry[data-kind="scenario"] .argu-card-title { border-top: 0; }
+.argu-entry[data-kind="scenario"] .argu-card-description { color: #000; }
+
+/* L'illustration d'une categorie a son propre fond : elle est posee sur du blanc, sans teinte. */
+.argu-entry[data-kind="scenario"] .argu-card-picture { background: #fff; }
+
+/* La carte imprimee : deux roles cote a cote, chacun entre sa vignette et le milieu ; la
+   suggestion sous une vignette. Vides, ces lignes ne sont pas ecrites. */
+.argu-card-roles {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0;
+    padding: 1rem 0;
+    border-block: 2px solid var(--argu-color);
+    list-style: none;
+}
+.argu-card-role {
+    display: flex;
+    flex-basis: 50%;
+    align-items: center;
+    justify-content: center;
+    gap: .4em;
+    font-size: 1.05rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.argu-card-role img { flex: none; }
+.argu-card-role[data-field="Drawer"] img { width: 2em; height: 2em; }
+.argu-card-role[data-field="SmoothTalker"] img { width: 1.7em; height: 1.7em; }
+.argu-card-suggestion {
+    display: flex;
+    align-items: flex-start;
+    gap: .4em;
+    margin: 1rem 0 0;
+    font-size: 1.05rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.argu-card-suggestion img { flex: none; width: 1.8em; height: 1.8em; margin-top: -.1em; }
+
+/* Etroit, les deux roles se lisent l'un sous l'autre. */
+@media (max-width: 767.98px) {
+    .argu-card-roles { flex-direction: column; gap: .75rem; }
+    .argu-card-role { flex-basis: auto; justify-content: flex-start; }
+}

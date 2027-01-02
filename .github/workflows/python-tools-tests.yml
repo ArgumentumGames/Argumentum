@@ -2259,6 +2259,39 @@ jobs:
 
 # --- slots e4-e7 ---
 # --- slots e8-eb ---
+  p24-218-scenario-detail-contract:
+    name: "Scenario detail page contract (#2865, P24-218)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET SDK 9 (the bank compiles the page model with it)
+        # The test writes a global.json pinning 9.0 with latestFeature.
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Run the scenario detail contract (#2865, P24-218)
+        # Scenarios fictifs avec des versions, puis l'export suivi entier (196 entites x 8 langues), OFFLINE : aucune page demandee, aucun reseau.
+        # AppCode/Encyclopedia/ScenarioPage.cs est compile par dotnet et execute ; la vue Razor est lue, pas executee. Un mutant qui survit sort en 1.
+        # L'outil des illustrations (2865-p24-218-illustrations.py) y est joue en --check, jamais par un pas a lui : il n'est pas un banc.
+        run: "python -I tools/test_2865-p24-218-scenario-detail.py"
+
+      - name: Inverse control (#2865, P24-218) - blinded rule, broken input, played counts
+        # Chaque regle aveuglee laisse survivre son mutant ; moteur absent, vue cassee et dos de
+        # carte absent sortent en 1 ; les comptes joues sont compares a des constantes. Le compte
+        # final est epingle HORS de l'outil, ici : un controle ajoute ou retire rougit ce pas, et la
+        # ligne s'update dans le meme commit.
+        shell: bash
+        run: |
+          # `bash -e` arrete le pas des que l'outil sort en erreur : sans `&& rc=0 || rc=$?`, le journal ne s'imprimait jamais (#1460).
+          python -I tools/test_2865-p24-218-scenario-detail.py --self-test > selftest.log 2>&1 && rc=0 || rc=$?
+          if [ $rc -eq 0 ]; then tail -3 selftest.log; else cat selftest.log; fi
+          test $rc -eq 0
+          grep -q "self-test : 24 controles joues, 0 echecs" selftest.log
+
 # --- slots ec-ef ---
 # --- slots f0-f3 ---
   w282-pose-descriptions-bench:

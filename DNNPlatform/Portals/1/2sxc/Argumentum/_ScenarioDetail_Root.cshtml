@@ -1,0 +1,237 @@
+@inherits Custom.Hybrid.RazorTyped
+@using System
+@using System.Collections.Generic
+@using System.Linq
+@using System.Web
+@using AppCode.Encyclopedia
+@using ToSic.Eav.Data
+@using ToSic.Sxc.Data
+@*
+  #2865 - P24-218 : la page d'un scenario, sur le modele de celle d'un sophisme (_FallacyDetail_Root.cshtml).
+
+  Une seule page du site sert tous les scenarios : /Scenarios/pk/<Guid>. Sans cle, elle montre la
+  racine et ses sept categories ; une categorie et une sous-categorie ont aussi leur page, qui
+  liste ce qu'elles contiennent. Ni « details » ni « album » dans l'adresse : deux autres vues de
+  l'application les reservent, et 2sxc les servirait a la place de celle-ci.
+
+  La cle est le Guid de l'entite. Pour un scenario, c'est son ScenarioGuid (mesure du 02/01/2027 sur
+  l'export : 167 egales sur 167) ; un groupe n'a que lui. La rubrique vient des deux relations du
+  type, Category et Subcategory, ecrites dans le seul bloc de francais de l'export : comme le
+  Parent d'un sophisme, que les pages en ligne lisent dans les huit langues.
+
+  Les entites se lisent ici sans classe generee : un type du site auquel il manque un champ donne
+  une page sans lui. Le type de 2021 nommait « Smooth talker » (avec une espace) le baratineur,
+  et la pose le renomme (P24-191) : la page lit le nom que le site porte. Le type servi declare
+  InnerContent (attribut 2197, mesure de web2 du 02/01), sans aucune valeur : les blocs d'un
+  editeur ne sont rendus que si le champ en porte une.
+
+  Tout ce qui se calcule est dans AppCode/Encyclopedia/ScenarioPage.cs, que le contrat
+  tools/test_2865-p24-218-scenario-detail.py compile et execute hors du site. Ici ne restent que
+  la lecture des entites et le balisage.
+
+  La correction dans la carte (#2865, A01-33) n'est pas ouverte aux scenarios : son API refuse ce
+  genre. La page montre la version elue, si le type du site en porte un jour les champs.
+*@
+@functions {
+  // Ce que la page lit d'une entite Scenario, et rien d'autre.
+  private sealed class Node : IEntry
+  {
+    public IEntity Entity;
+    public ITypedItem Item;
+    public Dictionary<int, Node> Nodes;
+
+    public int Number { get { return Item.Id; } }
+    public string Key { get { return Entity.EntityGuid.ToString("D").ToLowerInvariant(); } }
+    // Le type n'a pas de rang.
+    public int Rank { get { return 0; } }
+    // La sous-categorie d'un scenario, la categorie d'une sous-categorie.
+    public IEntry ParentEntry { get { return Child(ScenarioPage.SubcategoryField) ?? Child(ScenarioPage.CategoryField); } }
+    public IEntry OriginalEntry { get { return Child(EntryFields.Original); } }
+
+    public string Read(string field)
+    {
+      if (field == ScenarioPage.SmoothTalkerField && !Item.ContainsKey(field)
+          && Item.ContainsKey(ScenarioPage.SmoothTalkerLegacyField)) {
+        field = ScenarioPage.SmoothTalkerLegacyField;
+      }
+      return Item.String(field, required: false) ?? "";
+    }
+
+    public bool Has(string field) { return Item.ContainsKey(field); }
+
+    private Node Child(string field)
+    {
+      if (!Has(field)) { return null; }
+      var first = Item.Children(field).FirstOrDefault();
+      Node node;
+      return first != null && Nodes.TryGetValue(first.Id, out node) ? node : null;
+    }
+  }
+}
+@{
+  // Les scenarios de l'application : une entite porte ses textes dans la langue de la page, et la
+  // rubrique au-dessus.
+  var nodes = new Dictionary<int, Node>();
+  var all = new List<IEntry>();
+  foreach (var entity in AsList(App.Data[ScenarioPage.TypeName]).Cast<IEntity>().Where(e => e != null).ToList()) {
+    var node = new Node { Entity = entity, Item = AsItem(entity), Nodes = nodes };
+    nodes[node.Number] = node;
+    all.Add(node);
+  }
+
+  // L'adresse vient de 2sxc : le nom de la page et le prefixe de langue ne sont pas recopies.
+  var rootKey = ScenarioPage.RootKeyOf(all);
+  Func<string, string> urlOf = key => key == rootKey ? Link.To() : Link.To(parameters: "pk=" + key);
+  var detail = ScenarioPage.Build(MyContext.Culture.CurrentCode, MyPage.Parameters.Get("pk"), all, urlOf);
+
+  // Les illustrations des categories et les trois vignettes de la carte sont des copies allegees
+  // (tools/2865-p24-218-illustrations.py). Le site garde ces fichiers un an chez le visiteur : la
+  // date dans l'adresse lui montre un fichier refait.
+  Func<string, string> fileOf = name => {
+    var url = App.Folder.Url + "/images/scenario/" + name + ".png";
+    var file = new System.IO.FileInfo(System.Web.Hosting.HostingEnvironment.MapPath(url));
+    return file.Exists ? url + "?v=" + file.LastWriteTimeUtc.ToString("yyyyMMddHHmm") : null;
+  };
+  // Une carte montre l'illustration de sa categorie : c'est le dos de la carte imprimee, la meme
+  // pour tous les scenarios de la categorie. Une categorie montre la sienne ; sans fichier, la
+  // carte n'a pas d'image.
+  var pictureKey = detail.PictureKeys.FirstOrDefault(key => fileOf(key) != null);
+  var picture = pictureKey == null ? null : fileOf(pictureKey);
+  var drawerIcon = fileOf("drawer");
+  var smoothTalkerIcon = fileOf("smooth-talker");
+  var quoteIcon = fileOf("quote");
+  var item = detail.Entry == null ? null : ((Node)detail.Entry).Item;
+  var description = detail.Context.Length > 0 ? detail.Context : detail.Name;
+
+  // Un bloc dont l'application n'existe plus fait lever 2sxc : sans cette garde, un seul bloc casse
+  // remplacerait toute la page par une erreur. L'editeur connecte lit la cause a sa place. Un type
+  // sans le champ des blocs n'en a jamais.
+  var takesBlocks = item != null && detail.Entry.Has(ScenarioPage.BlocksField);
+  IHtmlString blocks = null;
+  string blocksError = null;
+  var hasBlocks = false;
+  if (takesBlocks) {
+    try { hasBlocks = item.IsNotEmpty(ScenarioPage.BlocksField); }
+    catch (Exception x) { blocksError = x.Message; }
+    if (hasBlocks) {
+      try { blocks = new HtmlString(Kit.Render.All(item, field: ScenarioPage.BlocksField).ToString()); }
+      catch (Exception x) { blocksError = x.Message; }
+    }
+  }
+
+  if (detail.Found) {
+    // Sans repere, 2sxc colle le titre DEVANT celui de la page : le titre de la page sert de repere.
+    Kit.Page.SetTitle(detail.Name + " – Argumentum", DotNetNuke.Entities.Portals.PortalSettings.Current.ActiveTab.Title);
+    // Kit.Page.SetDescription encode les accents une fois de trop (mesure sur le site, 2sxc 22.1) :
+    // la balise de la page est donc ecrite directement.
+    var host = System.Web.HttpContext.Current.Handler as System.Web.UI.Page;
+    var meta = host == null ? null : host.FindControl("MetaDescription") as System.Web.UI.HtmlControls.HtmlMeta;
+    if (meta != null) { meta.Content = description; meta.Visible = true; }
+    Kit.Page.AddOpenGraph("og:type", "article");
+    Kit.Page.AddOpenGraph("og:title", detail.Name);
+    Kit.Page.AddOpenGraph("og:description", description);
+    if (picture != null) { Kit.Page.AddOpenGraph("og:image", Link.Image(picture, type: "full")); }
+  } else {
+    Kit.Page.SetHttpStatus(404, detail.Labels.NotFound);
+  }
+}
+<link rel="stylesheet" href="@App.Folder.Url/src/styles/entry.css" data-enableoptimizations="150" />
+<link rel="stylesheet" href="@App.Folder.Url/src/styles/scenario.css" data-enableoptimizations="150" />
+@if (!detail.Found) {
+  <div class="argu-entry argu-entry-notfound" lang="@detail.Lang" dir="@detail.Dir">
+    <h1>@detail.Labels.NotFound</h1>
+  </div>
+} else {
+  <div class="argu-entry" lang="@detail.Lang" dir="@detail.Dir"
+       data-kind="@ScenarioPage.Kind" data-key="@detail.Key" data-elected="@(detail.Elected == null ? 0 : detail.Elected.Number)">
+    @if (detail.Path.Count > 0) {
+      <nav class="argu-entry-path" aria-label="@detail.Labels.Parent">
+        <ol>
+          @foreach (var step in detail.Path) {
+            <li><a href="@step.Url">@step.Name</a></li>
+          }
+        </ol>
+      </nav>
+    }
+    <div class="argu-entry-main">
+      <article class="argu-card argu-card-scenario" @Kit.Toolbar.Default(item)>
+        @if (detail.Header.Count > 0) {
+          <header class="argu-card-header">
+            <p class="argu-card-family">@detail.Header[0]</p>
+            @if (detail.Header.Count > 1) {
+              <p class="argu-card-subfamily">@string.Join(" | ", detail.Header.Skip(1))</p>
+            }
+          </header>
+        }
+        @if (picture != null) {
+          <div class="argu-card-picture" data-picture="@pictureKey"><img src="@picture" alt="" /></div>
+        }
+        <h1 class="argu-card-title" data-field="Title">@detail.Name</h1>
+        @* Les textes de la carte, dans l'ordre de la carte imprimee : le contexte, l'enjeu, les
+           deux roles, la suggestion. Vides, ils n'ecrivent rien ; les vignettes manquantes aussi. *@
+        @if (detail.Context.Length > 0) {
+          <p class="argu-card-description" data-field="Context">@detail.Context</p>
+        }
+        @if (detail.Issue.Length > 0) {
+          <p class="argu-card-description" data-field="Issue">@detail.Issue</p>
+        }
+        @if (detail.Drawer.Length > 0 || detail.SmoothTalker.Length > 0) {
+          <ul class="argu-card-roles">
+            @if (detail.Drawer.Length > 0) {
+              <li class="argu-card-role" data-field="Drawer">
+                @if (drawerIcon != null) { <img src="@drawerIcon" alt="" /> }
+                <span>@detail.Drawer</span>
+              </li>
+            }
+            @if (detail.SmoothTalker.Length > 0) {
+              <li class="argu-card-role" data-field="SmoothTalker">
+                @if (smoothTalkerIcon != null) { <img src="@smoothTalkerIcon" alt="" /> }
+                <span>@detail.SmoothTalker</span>
+              </li>
+            }
+          </ul>
+        }
+        @if (detail.Suggestion.Length > 0) {
+          <p class="argu-card-suggestion" data-field="Suggestion">
+            @if (quoteIcon != null) { <img src="@quoteIcon" alt="" /> }
+            <span>@detail.Suggestion</span>
+          </p>
+        }
+      </article>
+      <div class="argu-entry-place">
+        @if (detail.Children.Count > 0) {
+          <section>
+            <h2>@detail.Labels.Children</h2>
+            <ul>
+              @foreach (var link in detail.Children) {
+                <li><a href="@link.Url">@link.Name</a></li>
+              }
+            </ul>
+          </section>
+        }
+        @if (detail.Siblings.Count > 0) {
+          <section>
+            <h2>@detail.Labels.Siblings</h2>
+            <ul>
+              @foreach (var link in detail.Siblings) {
+                <li><a href="@link.Url">@link.Name</a></li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    </div>
+    @* Les blocs poses par un editeur dans la fiche : galerie, chronologie, podcast... Un champ
+       vide n'ecrit rien ; l'editeur connecte, lui, voit ou poser le premier bloc. *@
+    @if (takesBlocks && (hasBlocks || MyUser.IsContentAdmin)) {
+      <section class="argu-entry-blocks">
+        @blocks
+        @if (blocksError != null && MyUser.IsContentAdmin) {
+          <p class="argu-entry-blocks-error">2sxc : @blocksError</p>
+        }
+      </section>
+    }
+    @* Place reservee : comptes rendus de partie, commentaires, votes (#2813, #2582). *@
+    <section class="argu-entry-community" data-reserved="2457"></section>
+  </div>
+}
