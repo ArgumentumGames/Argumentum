@@ -64,7 +64,7 @@ Corpus planté (rappel) : lot a 33 props (97,0 % meilleur), lot c 152 props (97,
 
 ## 3. Rappel — 30 défauts plantés
 
-30 défauts (6 classes : FR laissé, mauvais registre, contresens, faute lexicale, terminologie, calque) plantés dans une copie du corpus, manifeste dans `planted-defects.json`.
+30 défauts, **fabriqués par règle** (`instruments/plant-defects.py`, graine 1520) et plantés dans une copie du corpus en **7 classes** — manifeste dans `planted-defects.json` : contresens par négation inversée 4 · exemple échangé avec un nœud frère 6 · texte FR laissé dans la cellule cible 5 · proposition amputée 3 · mauvais registre 2 · nom ou nombre changé 1 · exemple hors-sujet (pris dans une autre grappe) 9. *(Corrigé le 2027-01-02 : la première rédaction annonçait « 6 classes » et en nommait six qui ne sont pas celles du manifeste.)*
 
 - **27/30 retrouvés (90 %)**, rang moyen **2,65** dans la liste des propositions.
 - **51 retrouvailles au total** (un défaut peut être trouvé au lot a ET au lot c) — **les 51 citent la cellule plantée à l'identique** (`extrait_fautif` == cellule plantée) ; dans tous les cas la correction proposée diffère du texte planté.
@@ -75,6 +75,8 @@ Corpus planté (rappel) : lot a 33 props (97,0 % meilleur), lot c 152 props (97,
 | 708 | pt | desc | cl. 3 — texte FR laissé dans la cellule cible |
 | 274 | zh | desc | cl. 5 — mauvais registre (tutoiement / « You ») |
 | 1212 | pt | example | cl. 1 — contresens (négation inversée) |
+
+**Ce que mesure ce rappel** (précisé le 2027-01-02, relecture de l'avis #2876) : le **bras qui propose**, pas un relecteur. Un défaut est « retrouvé » quand une proposition du sélecteur vise la cellule plantée (`instruments/per-arm.py`, fonction `recall()`, qui lit `resultats/selector-runs.jsonl`) ; le verdict du juge n'entre pas dans ce compte. Ce que ce chiffre ne dit pas : §8, point 8.
 
 ## 4. Passes incrémentales (6.1 + 2.1, ≤ 3 passes, seules les « meilleur » appliquées)
 
@@ -550,10 +552,14 @@ Le juge (sol, 0.00343 $/appel mesuré sur 725 appels pour 696 verdicts persisté
 1. **Le juge est un modèle (gpt-5.6-sol), pas un relecteur natif.** « Précision » = accord sélecteur→Sol ; ce n'est pas une vérité humaine. Les **125 candidats** (borne haute **136** avec l'incrémental « meilleur » seul ; 138 en comptant aussi les 2 propositions non retenues) sont des **propositions**, pas des corrections validées — la relecture native reste à faire (aucune n'est appliquée au dépôt).
 2. **Le témoin sol est jugé par lui-même** (auto-faveur possible). Elle jouerait en faveur de sol — qui reste en dessous de Luna ; la conclusion y gagne en robustesse sans devenir une vérité humaine.
 3. **Périmètre = Fallacies seulement** (5 grappes, 507 nœuds, 8 langues). Rien sur Scenarii, Rules, Virtues, ni sur les champs `link_*`.
-4. **L'étalonnage couvre 6 classes de défauts plantés** — il valide le juge sur ces classes, pas sur toutes les nuances d'une relecture réelle (style, cohérence inter-cartes, terminologie de famille).
+4. **L'étalonnage porte sur 6 défauts plantés, de 5 classes** — les classes 1, 2, 3, 4 et 7 : `stage_etalonnage()` prend les défauts d'indices 0, 4, 10, 16, 22 et 27 du manifeste (*mesuré le 2027-01-02 sur le manifeste et `resultats/etalonnage.json` ; la première rédaction disait « 6 classes »*). Il valide le juge sur des défauts grossiers : ni sur les deux classes fines (registre, nom ou nombre), ni sur les nuances d'une relecture réelle (style, cohérence inter-cartes, terminologie de famille).
 5. **Les tailles de lot ne sont pas tranchées statistiquement** : lot b mesuré sur une seule grappe (6.3), lot a sur 4–7 propositions par grappe. La hiérarchie observée (c ≥ a > b) est une tendance, pas un classement démontré.
 6. **Haiku et Luna partagent le même prix tarifaire mais pas le même volume réel de tokens** — le coût par cellule utile intègre les volumes mesurés, il ne se déduit pas du seul tarif. Le bras sol n'a pas été mesuré sur les plantés (hors mandat initial).
 7. **Première version du dossier corrigée sur revue** (ai-01, 11/11) : la précision est désormais **par bras** (Luna seul : 362/377), les candidats sont **des cellules distinctes du corpus propre** (125), jamais le total brut de propositions ni celles de la copie plantée. L'annexe C consigne les chiffres initiaux et pourquoi ils mesuraient le mauvais objet.
+8. **Le rappel ne dit rien d'un relecteur, ni des contresens réels.** (Ajouté le 2027-01-02, relecture de l'avis #2876.)
+   - Les **27/30 et 29/30 mesurent le bras qui propose** (§3). **Haiku n'a jamais été juge dans cet essai** : le juge était toujours gpt-5.6-sol (`instruments/essai.py`, `ARMS`).
+   - Les 30 défauts ont été **fabriqués par règle**, non écrits par un lecteur. *Mesuré* sur `planted-defects.json` : **9** sont visibles par une recherche de motif (5 textes français laissés tels quels ; 4 négations inversées par un préfixe fixe, celui de `NEG_PREFIX`) ; **3** sont des phrases coupées avant la fin ; **15** sont des exemples remplacés en entier par celui d'un autre nœud ; **3 seulement** tiennent en un mot. *Lu* : aucun des 30 n'est un contresens plausible, un mot faux dans une phrase correcte ; le plus proche est « Google it » devenu « Your it ».
+   - **Ne pas choisir un relecteur d'après le tableau du §1.** Un relecteur s'essaie sur des défauts réels, trouvés par quelqu'un d'autre.
 
 ## 9. Conclusion (3 lignes)
 
