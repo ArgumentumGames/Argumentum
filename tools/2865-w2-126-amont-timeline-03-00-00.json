@@ -1,0 +1,109 @@
+{
+  "archive": "codeload.github.com/2sic/app-timeline/tar.gz/refs/tags/v03.00.00",
+  "contenus": {
+    "package.json": "{\n  \"name\": \"app-timeline\",\n  \"version\": \"3.0.0\",\n  \"description\": \"The standard App for 2sic to use for timelines.\",\n  \"scripts\": {\n    \"build-bs4\": \"webpack --env style=bs4\",\n    \"build-bs5\": \"webpack --env style=bs5\"\n  },\n  \"author\": \"2sic internet solutions\",\n  \"license\": \"MIT\",\n  \"devDependencies\": {\n    \"autoprefixer\": \"^10.4.0\",\n    \"file-loader\": \"^6.2.0\",\n    \"friendly-errors-webpack-plugin\": \"^1.7.0\",\n    \"mini-css-extract-plugin\": \"^2.4.4\",\n    \"optimize-css-assets-webpack-plugin\": \"^6.0.1\",\n    \"css-loader\": \"^6.5.1\",\n    \"sass-loader\": \"^12.3.0\",\n    \"style-loader\": \"^3.3.1\",\n    \"ts-loader\": \"^9.2.6\",\n    \"typescript\": \"^4.4.4\",\n    \"postcss-loader\": \"^6.2.0\",\n    \"sass\": \"^1.43.4\",\n    \"terser-webpack-plugin\": \"^5.2.5\",\n    \"webpack\": \"^5.64.1\",\n    \"webpack-cli\": \"^4.9.1\",\n    \"webpack-fix-style-only-entries\": \"^0.6.1\",\n    \"webpackbar\": \"^5.0.2\"\n  },\n  \"dependencies\": {\n    \"bootstrap\": \"^4.4.1\"\n  }\n}\n"
+  },
+  "exclus": [
+    ".git",
+    "node_modules",
+    ".data"
+  ],
+  "fichiers": {
+    ".gitignore": {
+      "sha256": "dba27c31aad935787bb275c3e5e4e957708f15386de599eff1db476022cd7e4c",
+      "taille": 12
+    },
+    "Icons/fontawesome/css/fontawesome-nobrands.min.css": {
+      "sha256": "fe44fa907e2c4844de6d80224731ae40fb3d21716df5e4c2e49f69eaeeb30ba1",
+      "taille": 23315
+    },
+    "Icons/fontawesome/webfonts/fa-solid-900.woff": {
+      "sha256": "3b60c77e0c81c1c9cdc9adb96ade6dbac7ef2b9402a316185855de7122e517db",
+      "taille": 98996
+    },
+    "LICENSE": {
+      "sha256": "7df2d71eaf9a2944028faba68ce2036d1d5e79f0739c0617e5517aec57b4cbac",
+      "taille": 1085
+    },
+    "app-icon.png": {
+      "sha256": "0c80e51ca6b8cc45a1d9782343d12cbffff7864bf9de47c121cd952e4cdc58af",
+      "taille": 40369
+    },
+    "bs4/_Timeline.cshtml": {
+      "sha256": "228155c1c507d853a84cfe07ccc30ec02004f4a2e919ee3ae3ee7b50b2ded447",
+      "taille": 1781
+    },
+    "bs4/dist/bs4.min.css": {
+      "sha256": "eb5c1bb40e291e2aaf24e0d9bc4beac5960adf121e372d9fcb86450892b880bc",
+      "taille": 6411
+    },
+    "bs4/dist/bs4.min.css.map": {
+      "sha256": "b1b8188cf70d3b49fe6013c3bdc6e47f74b46900b7e3a4b8dd4de7ea3e9ed82d",
+      "taille": 11053
+    },
+    "bs4/styles/_variables.scss": {
+      "sha256": "86ba2d6516c6d6a9c93a01205f7fff81f2268e86a513417bbdca41782b065c48",
+      "taille": 423
+    },
+    "bs4/styles/bs4.scss": {
+      "sha256": "32bd4cd43a4a490efcc18e5cda7559daf7f0e40f35fb285fd5184fd5d9b49105",
+      "taille": 771
+    },
+    "bs5/_Timeline.cshtml": {
+      "sha256": "228155c1c507d853a84cfe07ccc30ec02004f4a2e919ee3ae3ee7b50b2ded447",
+      "taille": 1781
+    },
+    "bs5/dist/bs5.min.css": {
+      "sha256": "f995c1809e394588056bb662f0f5975933e7402bf621c069306571de896f4ee8",
+      "taille": 6410
+    },
+    "bs5/dist/bs5.min.css.map": {
+      "sha256": "00663441fd62fa261e632eaedc4d281e444da27b90b0a89b8b6b7636902b968a",
+      "taille": 10945
+    },
+    "bs5/styles/_variables.scss": {
+      "sha256": "88a4eee57365e12ecdf77f11ca2d71c84b13a91551f955ded8e184939154c55a",
+      "taille": 323
+    },
+    "bs5/styles/bs5.scss": {
+      "sha256": "12cef290ad5a6b12c89c3db258c76f5d2fb8475fd50c96a6ccb9be9b135b4121",
+      "taille": 772
+    },
+    "package-lock.json": {
+      "sha256": "ff60c79774c7c3f87057ce9fee6858581b6ca61862f9bb79046b6c7383dcb749",
+      "taille": 100940
+    },
+    "package.json": {
+      "sha256": "f2376db607a91641723a6e8bf929474dc0218b7abc481cd4471e51865b6ac29c",
+      "taille": 932
+    },
+    "readme.md": {
+      "sha256": "29ab6c79a90fb7ae845acb48b031260396317158faa0f2dfd1a09e1e7aa1a001",
+      "taille": 2247
+    },
+    "shared/_Assets.cshtml": {
+      "sha256": "1b6ec125524dfa0d993848baecd80bb169dc89d6c5f5f09d6597d9e165b1ae86",
+      "taille": 425
+    },
+    "shared/_IconAndImage.cshtml": {
+      "sha256": "f2de67afbc3917a23a08b6318c09fc9f51591656db5c5ec89ea0258da06bdea5",
+      "taille": 764
+    },
+    "shared/styles/_styles.scss": {
+      "sha256": "86a1007eebf6c298efc3487693ee9493f858a992e86eb223bfc9cd860941ad5d",
+      "taille": 3829
+    },
+    "tsconfig.json": {
+      "sha256": "40e253ad63bda2d3eca26072f66fa6a51f9dc27a42356fd9e6d20c6dd71e717f",
+      "taille": 186
+    },
+    "webpack.config.js": {
+      "sha256": "7dd8f4cabf3b8126a7b54c5d93bc82a09851b7d3c1e8e34fa76fc9a3cc810450",
+      "taille": 2593
+    }
+  },
+  "guid_application": "f7b4714c-f706-4f6d-8d41-1bee4601d5cc",
+  "source": "2sic/app-timeline",
+  "tag": "v03.00.00",
+  "version": "03.00.00"
+}

@@ -1,0 +1,225 @@
+{
+  "archive": "codeload.github.com/2sic/app-faq/tar.gz/refs/tags/v04.01.01",
+  "contenus": {
+    "package.json": "{\n  \"name\": \"app-faq4\",\n  \"version\": \"04.00.00\",\n  \"description\": \"The standard App for 2sic to use as FAQ.\",\n  \"main\": \"(none)\",\n  \"scripts\": {\n    \"build-bs3\": \"webpack --env style=bs3\",\n    \"build-bs4\": \"webpack --env style=bs4\",\n    \"build-bs5\": \"webpack --env style=bs5\"\n  },\n  \"author\": \"2sic internet solutions\",\n  \"license\": \"MIT\",\n  \"devDependencies\": {\n    \"autoprefixer\": \"^10.3.5\",\n    \"css-loader\": \"^6.3.0\",\n    \"file-loader\": \"^6.2.0\",\n    \"friendly-errors-webpack-plugin\": \"^1.7.0\",\n    \"mini-css-extract-plugin\": \"^2.3.0\",\n    \"optimize-css-assets-webpack-plugin\": \"^6.0.1\",\n    \"postcss-loader\": \"^6.1.1\",\n    \"sass\": \"^1.42.1\",\n    \"sass-loader\": \"^12.1.0\",\n    \"slidetoggle\": \"^3.2.2\",\n    \"style-loader\": \"^3.3.0\",\n    \"terser-webpack-plugin\": \"^5.2.4\",\n    \"ts-loader\": \"^9.2.6\",\n    \"typescript\": \"^4.4.3\",\n    \"webpack\": \"^5.53.0\",\n    \"webpack-cli\": \"^4.8.0\",\n    \"webpackbar\": \"^4.0.0\"\n  },\n  \"dependencies\": {\n    \"bootstrap\": \"^4.4.1\"\n  }\n}\n"
+  },
+  "exclus": [
+    ".git",
+    "node_modules",
+    ".data"
+  ],
+  "fichiers": {
+    ".gitignore": {
+      "sha256": "f4ebf274f1695a535ababb53f1fca212405b4b5b92f86bcdcf4fa07d17a90bc1",
+      "taille": 13
+    },
+    ".vscode/tasks.json": {
+      "sha256": "839629c9e836d572f28bcec6785d33aca0942970c617b2e32cf8c3344dc09361",
+      "taille": 263
+    },
+    "Icons/fontawesome/css/fontawesome-nobrands.min.css": {
+      "sha256": "a1b1bc5071506f5c7ac887954a2cdf3c681832b84714b848aca1e14eaf6e5f78",
+      "taille": 39800
+    },
+    "Icons/fontawesome/readme.md": {
+      "sha256": "56417ecca3d0659b92b8304e4883bfaebd35568afc5cdc2fd807f212d9fe4d71",
+      "taille": 158
+    },
+    "Icons/fontawesome/webfonts/fa-solid-900.woff": {
+      "sha256": "3b60c77e0c81c1c9cdc9adb96ade6dbac7ef2b9402a316185855de7122e517db",
+      "taille": 98996
+    },
+    "LICENSE": {
+      "sha256": "7df2d71eaf9a2944028faba68ce2036d1d5e79f0739c0617e5517aec57b4cbac",
+      "taille": 1085
+    },
+    "app-icon.png": {
+      "sha256": "9661ddfcaed69306bae549857ab90068a43357b0ad6cfb03da88371da97515fe",
+      "taille": 23955
+    },
+    "bs3/_FAQ.PartAssets.cshtml": {
+      "sha256": "4f0de51ebb80f1994eb96ab321fa7206c65dc4cb20cac546e75cc7e11d67d776",
+      "taille": 1671
+    },
+    "bs3/_FAQ.cshtml": {
+      "sha256": "3232f606f98291a055949ed0d26b7338b18b828cd3aae73eed72c9fcfbb0f8da",
+      "taille": 3837
+    },
+    "bs3/dist/scripts.min.js": {
+      "sha256": "c4b7f3a5a822b289b07ad026455272698cfde9e64de9eda1d1cb318799fb5c95",
+      "taille": 5765
+    },
+    "bs3/dist/scripts.min.js.map": {
+      "sha256": "a86329826fd9149551fd47a60f83785dfccd996871863fc2fc0bb99af1a5932d",
+      "taille": 23109
+    },
+    "bs3/dist/styles.min.css": {
+      "sha256": "be3774f94f97ae14199b7a63c6691f79158fd398813abbe6f13973cf85856ff6",
+      "taille": 2820
+    },
+    "bs3/dist/styles.min.css.map": {
+      "sha256": "36d6a204b8a6adc72f663afd7a9a6b9ecef9afc2a8a5ca90801f5674c656ebe2",
+      "taille": 42962
+    },
+    "bs3/dist/styles.min.js": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "taille": 0
+    },
+    "bs3/styles/_sass-comments.scss": {
+      "sha256": "59869315828655d740e04302e1deecabb1bbd7968e90b0fec62a367c68464d40",
+      "taille": 296
+    },
+    "bs3/styles/_styles.scss": {
+      "sha256": "0c55f8f5c5fdf848f0160495b41ce594a3adc6a74a1020f5530630478ced649a",
+      "taille": 2867
+    },
+    "bs3/styles/bs3.scss": {
+      "sha256": "b14e9bdee312493d8f703b927a9066199ac45431e1feec61a803006d14a0389a",
+      "taille": 960
+    },
+    "bs3/styles/bs4-polyfills/_breakpoints.scss": {
+      "sha256": "563d030b6039a10d3f48014ceaad7d4ac29ed786b874a1299e41c9d2bbbc56f6",
+      "taille": 4593
+    },
+    "bs3/styles/bs4-polyfills/_map-bs3-vars-to-bs4.scss": {
+      "sha256": "4e21ffc76d556e21cf3feee0f1b337fcef5be5b34bafaeb1d820bbc3c39a0b58",
+      "taille": 2520
+    },
+    "bs3/styles/bs4-polyfills/readme.md": {
+      "sha256": "2e0cc34a671eaa558e685c9ff6857bddf6b8ce0373844c37d407048b76e5b70e",
+      "taille": 230
+    },
+    "bs3/styles/readme.md": {
+      "sha256": "a918501595b02ecaac43d79b246eda2d6882a4eb8feabf4773ab5dd5fa4b19ad",
+      "taille": 244
+    },
+    "bs4/_FAQ.PartAssets.cshtml": {
+      "sha256": "7ed32890ec22f6e5fa17b40246da3f6a395ee398e3e6f415631cedfd13eaf87f",
+      "taille": 1671
+    },
+    "bs4/_FAQ.cshtml": {
+      "sha256": "feaafa9763f07d330c7897bd46cc854171ab2956122e9cc381ecd95ea26369a8",
+      "taille": 3931
+    },
+    "bs4/dist/scripts.min.js": {
+      "sha256": "c4b7f3a5a822b289b07ad026455272698cfde9e64de9eda1d1cb318799fb5c95",
+      "taille": 5765
+    },
+    "bs4/dist/scripts.min.js.map": {
+      "sha256": "a86329826fd9149551fd47a60f83785dfccd996871863fc2fc0bb99af1a5932d",
+      "taille": 23109
+    },
+    "bs4/dist/styles.min.css": {
+      "sha256": "50abe8ba39d69ceac36c1f8ff442aaaabbebd1d216a587ed00bc6614a6420fe8",
+      "taille": 1650
+    },
+    "bs4/dist/styles.min.css.map": {
+      "sha256": "dc1399d5b5e32c8f407796d06155e75c192eaf694de02a6bb823de1353bee997",
+      "taille": 4084
+    },
+    "bs4/dist/styles.min.js": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "taille": 0
+    },
+    "bs4/styles/_styles.scss": {
+      "sha256": "a3bac72510bdcaf84429e9cf507858e55a89f4f07420820feafd6ff2f1d48b9b",
+      "taille": 1526
+    },
+    "bs4/styles/_variables.scss": {
+      "sha256": "5c6c3a0a16991833ac9b04660b04cdfee380e13658739c6ec6d5bb7f83095ff4",
+      "taille": 205
+    },
+    "bs4/styles/bs4.scss": {
+      "sha256": "a1308ccb06f0ab81acee41d1f34b66359a351a6052eab8dcd3d6b34ab4610281",
+      "taille": 1270
+    },
+    "bs4/styles/readme.md": {
+      "sha256": "54516fb01020fffe370e8020c40a7167671c1a4af2db869807003d934e1d6bc6",
+      "taille": 244
+    },
+    "bs5/_FAQ.PartAssets.cshtml": {
+      "sha256": "1445f45bca891d9d6cea0137016a184741413004ad48482edc1e037522113525",
+      "taille": 1671
+    },
+    "bs5/_FAQ.cshtml": {
+      "sha256": "feaafa9763f07d330c7897bd46cc854171ab2956122e9cc381ecd95ea26369a8",
+      "taille": 3931
+    },
+    "bs5/dist/scripts.min.js": {
+      "sha256": "c4b7f3a5a822b289b07ad026455272698cfde9e64de9eda1d1cb318799fb5c95",
+      "taille": 5765
+    },
+    "bs5/dist/scripts.min.js.map": {
+      "sha256": "66e532072a193356fe7078d6ad15ac48fbdcc62a103b83b4dffd485d45f22c9f",
+      "taille": 23140
+    },
+    "bs5/dist/styles.min.css": {
+      "sha256": "50abe8ba39d69ceac36c1f8ff442aaaabbebd1d216a587ed00bc6614a6420fe8",
+      "taille": 1650
+    },
+    "bs5/dist/styles.min.css.map": {
+      "sha256": "8de33cd3e6f9f05844b00332c6302c9023d8ecaf9c4365c4a9220935135e03c9",
+      "taille": 4084
+    },
+    "bs5/dist/styles.min.js": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "taille": 0
+    },
+    "bs5/styles/_styles.scss": {
+      "sha256": "a3bac72510bdcaf84429e9cf507858e55a89f4f07420820feafd6ff2f1d48b9b",
+      "taille": 1526
+    },
+    "bs5/styles/_variables.scss": {
+      "sha256": "5c6c3a0a16991833ac9b04660b04cdfee380e13658739c6ec6d5bb7f83095ff4",
+      "taille": 205
+    },
+    "bs5/styles/bs5.scss": {
+      "sha256": "a1308ccb06f0ab81acee41d1f34b66359a351a6052eab8dcd3d6b34ab4610281",
+      "taille": 1270
+    },
+    "bs5/styles/readme.md": {
+      "sha256": "54516fb01020fffe370e8020c40a7167671c1a4af2db869807003d934e1d6bc6",
+      "taille": 244
+    },
+    "package-lock.json": {
+      "sha256": "ffa44b9c39435a2639af90c3459463aeef1dc09413a5c785b7fd9267ead8a5fa",
+      "taille": 104140
+    },
+    "package.json": {
+      "sha256": "325a210eac75323b7eab6187ffebe81dceb96831e9feb8b66a2ece99fbc8c4d0",
+      "taille": 969
+    },
+    "readme.md": {
+      "sha256": "01fcbaa6091899ea4eea32ffa4e3e9ed5cce7535959c688ca42b95b38e44d12a",
+      "taille": 1718
+    },
+    "shared/Helpers.cs": {
+      "sha256": "bb8c5f217264b26bcfc20dafc1794c4ea7d8920bef6f64a71dc4080593152308",
+      "taille": 1586
+    },
+    "src/ts/index.ts": {
+      "sha256": "c36a3d4b7604a9aa4a9f8d9ec0b4195092dad8a2275b7d5fa37ac76f8795f562",
+      "taille": 1149
+    },
+    "src/ts/lib-2sxc-accordion-options.ts": {
+      "sha256": "89ef8b6ea30674ce63c438c36e8623182d0e7253c66fa5a85fedc0238be95241",
+      "taille": 134
+    },
+    "src/ts/lib-2sxc-accordion.ts": {
+      "sha256": "64c9ddda3f82a7836350bd9d57939e14fd4777f922676408ae187c1100f347aa",
+      "taille": 2489
+    },
+    "tsconfig.json": {
+      "sha256": "d080088c895f667cfbfc23cc2deddaa08a5ae2c8a1a57ad605556b1d7ab3d047",
+      "taille": 231
+    },
+    "webpack.config.js": {
+      "sha256": "d1d7779caa26f272a04e0708e320bc6feef7b375b53dedbc53bcf71db9c02228",
+      "taille": 2542
+    }
+  },
+  "guid_application": "468b2772-43bb-4008-9ded-396bd5eaab4f",
+  "source": "2sic/app-faq",
+  "tag": "v04.01.01",
+  "version": "04.01.01"
+}

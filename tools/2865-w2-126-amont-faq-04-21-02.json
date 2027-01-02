@@ -1,0 +1,255 @@
+{
+  "archive": "codeload.github.com/2sic/app-faq/tar.gz/refs/tags/v04.21.02",
+  "contenus": {
+    "package.json": "{\n  \"name\": \"app-faq4\",\n  \"version\": \"04.00.00\",\n  \"description\": \"The standard App for 2sic to use as FAQ.\",\n  \"main\": \"(none)\",\n  \"scripts\": {\n    \"build-prod-bs5\": \"concurrently -n vite,tsc -c cyan,yellow \\\"npm run build-bs5\\\" \\\"npm run build:tsc\\\"\",\n    \"build-bs5\": \"cross-env STYLE=bs5 vite build --watch\",\n    \"build:tsc\": \"tsc --noEmit --watch --preserveWatchOutput\"\n  },\n  \"author\": \"2sic internet solutions\",\n  \"license\": \"MIT\",\n  \"devDependencies\": {\n    \"autoprefixer\": \"^10.5.4\",\n    \"concurrently\": \"^10.0.3\",\n    \"cross-env\": \"^10.1.0\",\n    \"postcss\": \"^8.5.22\",\n    \"sass\": \"^1.101.6\",\n    \"typescript\": \"^6.0.3\",\n    \"vite\": \"^8.1.5\",\n    \"slidetoggle\": \"^4.0.0\"\n  },\n  \"dependencies\": {\n    \"bs5\": \"npm:bootstrap@^5.3.8\"\n  }\n}\n"
+  },
+  "exclus": [
+    ".data",
+    ".git",
+    "AppCode/code-generator.log (journal de generation ; le depot ignore *.log)",
+    "App_Data/SiteFiles/",
+    "node_modules"
+  ],
+  "fichiers": {
+    ".gitignore": {
+      "sha256": "3c362294aa4dc5cf9632f78dd65c2a4407c2f0b68cc0740f7cac712d5f5c30e1",
+      "taille": 39
+    },
+    ".vscode/tasks.json": {
+      "sha256": "839629c9e836d572f28bcec6785d33aca0942970c617b2e32cf8c3344dc09361",
+      "taille": 263
+    },
+    "AppCode/Data/AppResources.Generated.cs": {
+      "sha256": "d1ad99ea6ff0ff196e42e8128847fa4a83bc011aad9007522290c5b4d37131a0",
+      "taille": 2371
+    },
+    "AppCode/Data/AppSettings.Generated.cs": {
+      "sha256": "2428813c80535975facbb920e757c5e16b0e78ef474077462ca71765473b8693",
+      "taille": 1950
+    },
+    "AppCode/Data/Category.Generated.cs": {
+      "sha256": "ac1e62417b5440fcac1a4adeb4767fe7c6e659c4c74dad3f385ba6de6abcd2ed",
+      "taille": 1735
+    },
+    "AppCode/Data/Question.Generated.cs": {
+      "sha256": "ec4b5282edd1a89d33d1a5ee309d36912fa51aa86bde051d78156fa492be29f9",
+      "taille": 3699
+    },
+    "AppCode/Data/ViewConfiguration.Generated.cs": {
+      "sha256": "3a7a087e881fb86ddb929ea94b8273ed15ae7797d4b2f881d84012e55a42d7f8",
+      "taille": 3034
+    },
+    "AppCode/Razor/AppRazor.Generated.cs": {
+      "sha256": "750cf70da8ae0e82ea82524309f7b18fb020a8a487be9e827093e60cd5e2b9c1",
+      "taille": 1019
+    },
+    "AppCode/Razor/AppRazor.cs": {
+      "sha256": "34efc0fc1b888e28b7966d53ebd55ec67c2a40c39623a4de6010f1f80ca0d651",
+      "taille": 807
+    },
+    "App_Data/app.json": {
+      "sha256": "2ae689486aeb75a6b281345934ee89a4f26680ce02499d51a836307ef4334b91",
+      "taille": 831
+    },
+    "App_Data/app.xml": {
+      "sha256": "616a7244cc6e5b9cfb26beee32433d93582c06be61273cc60c1fac4e329960e9",
+      "taille": 210031
+    },
+    "Extensions/dotnet-project/1-prep/constants-and-warnings.props": {
+      "sha256": "e70a6850d40c37bbf9f0e5e43e6a1badec3d57842130be1748a0b495c03486aa",
+      "taille": 472
+    },
+    "Extensions/dotnet-project/1-prep/namespace-and-output-type.props": {
+      "sha256": "2e62b5624c257ca197811bc21a347abde94bac346f35fdd4977c0c80540154e7",
+      "taille": 407
+    },
+    "Extensions/dotnet-project/2-detect/detect-cms.props": {
+      "sha256": "8664e4e5a18767c14473bd913a25ad9f999f6978db5713a6a72c310d11452c51",
+      "taille": 1963
+    },
+    "Extensions/dotnet-project/2-detect/dnn/paths-and-detect.props": {
+      "sha256": "5054b2990a16e64abf1b9efcd0c31edcbd752e1ee1de819a118dd34d533cb8a4",
+      "taille": 1735
+    },
+    "Extensions/dotnet-project/2-detect/oqtane/paths-and-detect.props": {
+      "sha256": "c856d2e954193aaa7e1285cef6473dd5002015840a289323e0ef335613b1fc10",
+      "taille": 2741
+    },
+    "Extensions/dotnet-project/3-setup/dnn/import-dlls.props": {
+      "sha256": "37d28173ae3b2c5f06dec43cbc523f65c19fe8796bfbc658e0b9fde35eacff64",
+      "taille": 1650
+    },
+    "Extensions/dotnet-project/3-setup/dnn/properties.props": {
+      "sha256": "d89ff1f8dc6fa824b8879c6617e394b27b0d91a908e7b4a336e6fed6164ba15e",
+      "taille": 531
+    },
+    "Extensions/dotnet-project/3-setup/oqtane/import-dlls.props": {
+      "sha256": "dc1447db3ca3c5b6d2f8af3c707c531e9ae10a90cfd7d65bada7d5a333ddbe37",
+      "taille": 133
+    },
+    "Extensions/dotnet-project/3-setup/oqtane/properties.props": {
+      "sha256": "2d7a46e75f9ee41ce3563831336f98dfde09e8fcfc3c27b95b29194731df31b4",
+      "taille": 582
+    },
+    "Extensions/dotnet-project/8-final/ignore-editions.props": {
+      "sha256": "9427702723098bdca92fdc5845ef7eb2914db3db2579134cbd6e802be05e8597",
+      "taille": 1580
+    },
+    "Extensions/dotnet-project/8-final/import-dlls.props": {
+      "sha256": "1ed81b926bf173384a1882ca5ec21be3d37184f5620c6fc6fb08f35fed90c2f9",
+      "taille": 905
+    },
+    "Extensions/dotnet-project/8-final/publish-targetpath.props": {
+      "sha256": "41698545cbcbb6c356fc76e17fd27699259b880ce79126d53895614caae33dd5",
+      "taille": 2168
+    },
+    "Extensions/dotnet-project/9-devkit/dnn/all.props": {
+      "sha256": "185d44dc5083343558b5604426e9a2e658a42ff8a7a7a885d43552ebf6ee8863",
+      "taille": 296
+    },
+    "Extensions/dotnet-project/9-devkit/dnn/include-cshtml.props": {
+      "sha256": "7aaf5137c2bc13b21388b677b7c0d151b0184ac97c335e25e1cbb4d619598cab",
+      "taille": 245
+    },
+    "Extensions/dotnet-project/9-devkit/dnn/razor-analyzers.props": {
+      "sha256": "6924215bfdd3319be362a8f50566ac15404ca4fb371be58d000fd3ab821b11d5",
+      "taille": 848
+    },
+    "Extensions/dotnet-project/9-devkit/dnn/razor-tool-paths.props": {
+      "sha256": "b8b9b61ba2f19c4ff583fafbd781f37d28f6d51a181f0282a308f6da8225ab9e",
+      "taille": 367
+    },
+    "Extensions/dotnet-project/9-devkit/dnn/razor-tooling.props": {
+      "sha256": "7a704bb450b275a41516a9ae1d4917bd602555a1aa6d80e02092aa9cf78e0ff0",
+      "taille": 1358
+    },
+    "Extensions/dotnet-project/App_Data/extension.json": {
+      "sha256": "29e55537e636a0660127902e831a9883d761bc846495ac57a7f3fb8a6b0345c5",
+      "taille": 1480
+    },
+    "Extensions/dotnet-project/App_Data/package-index.json": {
+      "sha256": "9d695d0126d5acfcfa26af3e82493acb32f7004ec53c6deb15b6d5945a7c1a29",
+      "taille": 3844
+    },
+    "Extensions/dotnet-project/all-in-one.import.csproj": {
+      "sha256": "1c0b91ddc6a73f675fa450e575ffdb7803934f1d75becaf9ed5592c4c98464db",
+      "taille": 1720
+    },
+    "Extensions/dotnet-project/icon.png": {
+      "sha256": "cae97d7cbd97c6b7ec883754f599d2acdd67299f4ea57ee8c67e0500fea66ed3",
+      "taille": 59488
+    },
+    "Extensions/dotnet-project/templates/app.csproj": {
+      "sha256": "811160a97ea59241783bf7060cff538a7dcd8de6b5f120d611700e005a9bb512",
+      "taille": 477
+    },
+    "Extensions/dotnet-project/templates/app.sln": {
+      "sha256": "0de00f94eb2e650ab8098f3445ff1b431cf00a959a1885cdbe71e10a139fde36",
+      "taille": 1188
+    },
+    "Icons/fontawesome/css/fontawesome-nobrands.min.css": {
+      "sha256": "a1b1bc5071506f5c7ac887954a2cdf3c681832b84714b848aca1e14eaf6e5f78",
+      "taille": 39800
+    },
+    "Icons/fontawesome/readme.md": {
+      "sha256": "56417ecca3d0659b92b8304e4883bfaebd35568afc5cdc2fd807f212d9fe4d71",
+      "taille": 158
+    },
+    "Icons/fontawesome/webfonts/fa-solid-900.woff": {
+      "sha256": "3b60c77e0c81c1c9cdc9adb96ade6dbac7ef2b9402a316185855de7122e517db",
+      "taille": 98996
+    },
+    "app-icon.png": {
+      "sha256": "9661ddfcaed69306bae549857ab90068a43357b0ad6cfb03da88371da97515fe",
+      "taille": 23955
+    },
+    "app.csproj": {
+      "sha256": "811160a97ea59241783bf7060cff538a7dcd8de6b5f120d611700e005a9bb512",
+      "taille": 477
+    },
+    "app.sln": {
+      "sha256": "0de00f94eb2e650ab8098f3445ff1b431cf00a959a1885cdbe71e10a139fde36",
+      "taille": 1188
+    },
+    "bs5/FAQ.cshtml": {
+      "sha256": "191297cec2a7a60d819d68f44d86736d395145393278785db8a3463232b199b0",
+      "taille": 4576
+    },
+    "bs5/dist/scripts.min.js": {
+      "sha256": "c56663f5874168dc5ed94e41434c1e731193252b7e2b3cdddf184462a243bafe",
+      "taille": 3975
+    },
+    "bs5/dist/scripts.min.js.map": {
+      "sha256": "70611b2691fd6eb04512dc54baf972befe13819161929dc0cf8b89862f66a906",
+      "taille": 17056
+    },
+    "bs5/dist/styles.min.css": {
+      "sha256": "78092d34e38d8db24436648adb25bf5ceebea9dc3dfd4e85158247cdb24fbd53",
+      "taille": 5552
+    },
+    "bs5/dist/styles.min.css.map": {
+      "sha256": "db1e5f49f6c3c17c2b9615065b03df89ab2d672b2bbdbb9454358f3e0c747ab0",
+      "taille": 1707
+    },
+    "bs5/styles/_styles.scss": {
+      "sha256": "978b1043dc90e71c997b13db9e46596c27ae7410a721c865944e7ad926c6a231",
+      "taille": 58
+    },
+    "bs5/styles/bs5.scss": {
+      "sha256": "723929b2a42d4cdd53b9e480c661fc76a7f1f3b63e86ef3f833de8b5f2af4ff2",
+      "taille": 1153
+    },
+    "bs5/styles/readme.md": {
+      "sha256": "e116b3901bcff94bb4bbd5a3193042d2905064ed0a7224dbfa35ac0d7ee67f8a",
+      "taille": 245
+    },
+    "license.txt": {
+      "sha256": "f90eb2ff74e82f38ad1100003358a90e4ae3a26988162b90631dca73baab1729",
+      "taille": 1085
+    },
+    "package-lock.json": {
+      "sha256": "01d84c22260e2b38fd3f16b2380ba7ad9e5ad2a33564fc9749daf8dede937f16",
+      "taille": 97270
+    },
+    "package.json": {
+      "sha256": "7c7731a71ea3053a386929a0c5ba1ff4a564379b407ba6df42c9753a981527ff",
+      "taille": 745
+    },
+    "readme.md": {
+      "sha256": "e5879bfabe4ac99d4e479f7f7ae46e3a8724b3e1738ab2bdec4b9f3fd0ff59d0",
+      "taille": 2866
+    },
+    "shared/Assets.cshtml": {
+      "sha256": "09a7a4c6f1fe83ad10af6d7658e3bd3b8a897ba360842f6dcddb359f093db20a",
+      "taille": 1660
+    },
+    "src/ts/index.ts": {
+      "sha256": "909689ad4e10b3e8f342838bfeac3fdfaad2262556c1ea40a555b59023f69db1",
+      "taille": 1659
+    },
+    "src/ts/lib-2sxc-accordion-options.ts": {
+      "sha256": "5a210da55860ca48f46954970996ffb962a25e1014ca43d9b95e3c507820f1f1",
+      "taille": 187
+    },
+    "src/ts/lib-2sxc-accordion.ts": {
+      "sha256": "ce0ddf1f2c76a05e5f994db4342bb9a0afb928357417fa88c12e5ebcdbf67058",
+      "taille": 2609
+    },
+    "src/ts/lib-2sxc-bs5-accordion.ts": {
+      "sha256": "8f131f0bf0423d4abe04dbd2cef89ec7c90b463de1bdf85cbc3f3a04de8a9389",
+      "taille": 1952
+    },
+    "tsconfig.json": {
+      "sha256": "d3f68a9e2f6359017b12f8dedc21f05bd41008735f63bf3e228673be3f2def5c",
+      "taille": 330
+    },
+    "vite.config.js": {
+      "sha256": "ae0eb4f0605ba320b8cc047968d6f5cbcbf4dbfb644b80929b0ceb69e82d9c56",
+      "taille": 2507
+    }
+  },
+  "guid_application": "468b2772-43bb-4008-9ded-396bd5eaab4f",
+  "source": "2sic/app-faq",
+  "tag": "v04.21.02",
+  "version": "4.21.2"
+}
