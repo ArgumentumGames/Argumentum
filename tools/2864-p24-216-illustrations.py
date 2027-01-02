@@ -26,17 +26,19 @@ dont le choix n'est pas « retenu » est fautive. `--ecrire` garde les champs é
 une ligne vide par image nouvelle ; `--verifier` nomme chaque ligne fautive (code 1) et
 compte ce qui reste à compléter — fautif, sous `--strict`.
 
-LE TRI (l'étape 3 de l'Epic). Pour chaque image du dossier, cinq défauts, chacun refusé avec
+LE TRI (l'étape 3 de l'Epic). Pour chaque image du dossier, six défauts, chacun refusé avec
 sa preuve, et code 2 dès qu'un fichier est refusé :
   illisible    pas un PNG 8 bits non entrelacé, ou un bloc abîmé ;
   dimensions   grand côté en dessous de 640 px (deux fois le côté affiché sur le site,
                `tools/2812-a01-26-illustrations.py`), ou poids au-dessus de 2 MiB (un blob
                plus gros casse la CI, `.github/workflows/large-blob-guard.yml`) ;
   encre        plus de 1 % de l'encre posée hors de la teinte dominante — deux couleurs dont
-               la distance (RGB) ne dépasse pas 16 unités font une seule teinte : le bruit
-               d'encodage n'en fait pas deux ; un pixel plus clair que le blanc de la chaîne
-               d'encre n'en porte pas, le papier blanc d'un dessin opaque n'est pas une
-               teinte —, ou part de fond transparent en dessous de 5 % ;
+               la teinte (l'angle, en degrés) s'écarte de 15 degrés au plus font une seule
+               encre, quelle que soit leur clarté : un halo clair le long des traits est de
+               la même encre, le bruit d'encodage n'en fait pas une seconde ; les gris, qui
+               n'ont pas de teinte, se comparent entre eux, à part ; un pixel plus clair que
+               le blanc de la chaîne d'encre n'en porte pas, le papier blanc d'un dessin
+               opaque n'est pas une teinte —, ou part de fond transparent en dessous de 5 % ;
   texte        une ligne d'au moins huit signes de même hauteur, alignés sur une même base,
                dont un au moins porte un trou (le contre d'un « a ») et dont les largeurs
                varient d'un quart ;
@@ -90,7 +92,7 @@ POIDS_MAX = 2 * 1024 * 1024  # un blob plus gros casse la CI
 SEUIL_ENCRE = 128  # un pixel est de l'encre posée à moitié couvert ou plus
 BLANC = 235  # plus clair, un pixel ne porte pas d'encre (le « white » de la chaîne d'encre)
 PART_VIDE_MIN = 0.05  # part minimale de pixels tout à fait transparents
-ECART_TEINTE = 16  # deux couleurs dont la distance (RGB) ne dépasse pas 16 unités font une teinte
+ECART_TEINTE = 15  # deux couleurs dont la teinte s'écarte de 15 degrés au plus font une encre ; les gris, sans teinte, se comparent entre eux
 PART_HORS_TEINTE = 0.01  # part maximale de l'encre posée hors de la teinte dominante
 SEUIL_MEME = 8  # distance maximale (sur 64) de deux images dites « la même »
 
@@ -296,26 +298,58 @@ def teintes_encre(rgba):
     return len(alphas), alphas.count(0), teintes
 
 
+def angle_de_teinte(couleur):
+    """La teinte d'une couleur sur 24 bits : l'angle en degrés (0 à 360), ou None pour un gris.
+
+    La teinte est l'angle du cercle chromatique ; elle ne dit rien de la clarté. Un gris —
+    trois composantes égales — n'a pas de teinte : il se compare à part.
+    """
+    r, g, b = couleur >> 16, (couleur >> 8) & 255, couleur & 255
+    maxi, mini = max(r, g, b), min(r, g, b)
+    if maxi == mini:
+        return None
+    ecart = maxi - mini
+    if maxi == r:
+        return (60.0 * (g - b) / ecart) % 360
+    if maxi == g:
+        return 60.0 * (b - r) / ecart + 120
+    return 60.0 * (r - g) / ecart + 240
+
+
+def meme_teinte(a, b):
+    """Deux couleurs sur 24 bits font-elles une seule encre ?
+
+    Leur teinte s'écarte de `ECART_TEINTE` degrés au plus sur le cercle (360 degrés), quelle que
+    soit leur clarté : un trait et son halo clair sont une même encre, le bruit d'encodage non
+    plus d'une seconde. Deux gris en font toujours une ; un gris et une couleur, jamais : un
+    gris n'a pas de teinte, il se compare à part.
+    """
+    ha, hb = angle_de_teinte(a), angle_de_teinte(b)
+    if ha is None or hb is None:
+        return ha is None and hb is None
+    ecart = abs(ha - hb)
+    return min(ecart, 360 - ecart) <= ECART_TEINTE
+
+
 def teinte_dominante(teintes):
     """Rend (couleur sur 24 bits, part hors teinte, [(couleur, pixels)]) : la teinte la plus posée.
 
-    Sont de cette teinte les couleurs dont la distance (RGB, euclidienne) à la dominante ne
-    dépasse pas `ECART_TEINTE` : le bruit d'encodage ne fait pas une seconde teinte. La chaîne
-    d'encre pose UNE couleur, exacte ; une plaque passée par un encodeur qui l'altère d'une
-    ou deux unités n'en a pas pour autant deux. `part hors teinte` est la part de l'encre posée
-    qui s'écarte de la dominante ; la liste nomme les trois principales couleurs écartées.
+    Sont de cette teinte les couleurs dont la teinte (l'angle, en degrés) s'écarte de celle de la
+    dominante de `ECART_TEINTE` degrés au plus, quelle que soit leur clarté : le halo clair le
+    long des traits est de la même encre, et le bruit d'encodage ne fait pas une seconde teinte.
+    Les gris, qui n'ont pas de teinte, se comparent entre eux, à part : un gris est de la même
+    encre qu'un gris, jamais d'une couleur. La chaîne d'encre pose UNE couleur, exacte ; une
+    plaque passée par un encodeur qui l'altère n'a pas pour autant deux encres. `part hors
+    teinte` est la part de l'encre posée qui s'écarte de la dominante ; la liste nomme les trois
+    principales couleurs écartées.
     """
     total = sum(teintes.values())
     if not total:
         return None, 0.0, []
     couleur = max(teintes, key=teintes.get)
-    r0, g0, b0 = couleur >> 16, (couleur >> 8) & 255, couleur & 255
     hors = {}
     for c, n in teintes.items():
-        dr = (c >> 16) - r0
-        dg = ((c >> 8) & 255) - g0
-        db = (c & 255) - b0
-        if dr * dr + dg * dg + db * db > ECART_TEINTE * ECART_TEINTE:
+        if not meme_teinte(c, couleur):
             hors[c] = n
     principales = sorted(hors.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
     return couleur, sum(hors.values()) / total, principales
@@ -1019,7 +1053,7 @@ def _refus_encre(total, transparents, teintes):
         detail = ", ".join("#%06x %d px" % (rgb, n) for rgb, n in autres)
         refus.append({"defaut": "encre",
                       "preuve": "%.1f %% de l'encre posée hors de la teinte dominante #%06x "
-                                "(au plus %.0f %% admis, écart toléré %d unités RGB) ; "
+                                "(au plus %.0f %% admis, écart toléré %d degrés de teinte) ; "
                                 "les couleurs hors teinte les plus posées : %s : "
                                 "l'encre doit être d'une seule teinte"
                                 % (100 * part_hors, dominante, 100 * PART_HORS_TEINTE,

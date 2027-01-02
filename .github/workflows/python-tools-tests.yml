@@ -755,20 +755,21 @@
 #        0 echec), une batterie soldee (38 mutants joues, 38 tues, 0 non vus, 0 casses,
 #        0 leves) et un plancher de 28 cas : un banc qui ne joue plus ses controles
 #        rougit. Cable par P24-206 (po-2024, #2813). Mode isole (`-I`).
-#    37. tools/test_2864-p24-216-illustrations.py -- std-lib, OFFLINE, 2 cas (47
-#        témoins, 57 mutants) ; joue l'outil des illustrations
+#    37. tools/test_2864-p24-216-illustrations.py -- std-lib, OFFLINE (60 témoins,
+#        73 mutants) ; joue l'outil des illustrations
 #        (tools/2864-p24-216-illustrations.py : la liste des fiches sans image, le
 #        manifeste, le tri) par sa ligne de commande, sur un dépôt jetable dont
 #        l'en-tête de CSV est celui du dépôt réel, puis sur le dépôt réel (recomptage
 #        indépendant de la liste, manifeste commité vérifié sans faute). Le tri
-#        refuse, preuve à l'appui, un fichier illisible, une image trop petite ou
-#        trop lourde, une seconde encre qui se voit (plus de 1 % de l'encre posée
-#        hors de la teinte dominante, à 16 unités RGB près), l'absence de fond
-#        transparent, une ligne de texte (huit signes ou plus sur une même base,
+#        refuse, preuve à l'appui, un fichier illisible (contrôle CRC des blocs PNG),
+#        une image trop petite ou trop lourde, une seconde encre qui se voit (plus de
+#        1 % de l'encre posée hors de la teinte dominante, la teinte s'écartant de
+#        15 degrés au plus ; les gris se comparent entre eux, à part), l'absence de
+#        fond transparent, une ligne de texte (huit signes ou plus sur une même base,
 #        dont un troué, aux largeurs variées), la copie d'une référence, un doublon.
 #        Le job exige le verdict vert, les deux lignes de bilan (sans accents dans
-#        le journal : `TEMOINS : 47 temoins joues, 47 rendus par l'outil sain`,
-#        `BATTERIE : 57 mutants joues, 57 tues, 0 non vus, 0 casses, 0 leves`) et
+#        le journal : `TEMOINS : 60 temoins joues, 60 rendus par l'outil sain`,
+#        `BATTERIE : 73 mutants joues, 73 tues, 0 non vus, 0 casses, 0 leves`) et
 #        un plancher de 2 cas : un banc vidé de ses contrôles rougit. Câblé par
 #        P24-216 (po-2024, #2864). Mode isolé (`-I`).
 #
@@ -2367,12 +2368,12 @@ jobs:
           m_joues=${BASH_REMATCH[1]} m_tues=${BASH_REMATCH[2]}
           [[ "$(grep '^Ran ' banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo 'AUCUN CAS JOUE'; exit 1; }
           cas=${BASH_REMATCH[1]}
-          echo "cas $cas (plancher 2) | temoins rendus $rendus/$joues (plancher 47) | mutants tues $m_tues/$m_joues (plancher 57)"
+          echo "cas $cas (plancher 2) | temoins rendus $rendus/$joues (plancher 60) | mutants tues $m_tues/$m_joues (plancher 73)"
           test "$cas" -ge 2
           test "$rendus" -eq "$joues"
-          test "$joues" -ge 47
+          test "$joues" -ge 60
           test "$m_tues" -eq "$m_joues"
-          test "$m_joues" -ge 57
+          test "$m_joues" -ge 73
 
 # --- slots fc-ff ---
 # === ci-suites:end ===

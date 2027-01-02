@@ -112,6 +112,66 @@ def png_rgba(largeur, hauteur, pixels, niveau=6):
             + bloc(b"IDAT", zlib.compress(bytes(brut), niveau)) + bloc(b"IEND", b""))
 
 
+def _bloc_png(marque, corps):
+    return (struct.pack(">I", len(corps)) + marque + corps
+            + struct.pack(">I", zlib.crc32(marque + corps) & 0xFFFFFFFF))
+
+
+def _paeth(a, b, c):
+    p = a + b - c
+    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+    if pa <= pb and pa <= pc:
+        return a
+    if pb <= pc:
+        return b
+    return c
+
+
+def png_avec_filtres(largeur, hauteur, pixels, filtres, niveau=6):
+    """Un PNG 8 bits RGBA non entrelacé dont chaque rangée porte le filtre imposé (0 à 4 :
+    aucun, Sub, Up, Average, Paeth), `filtres` se répétant d'une rangée à l'autre."""
+    pas = largeur * 4
+    brut = bytearray()
+    precedent = bytes(pas)
+    for y in range(hauteur):
+        rang = pixels[y * pas:(y + 1) * pas]
+        filtre = filtres[y % len(filtres)]
+        brut.append(filtre)
+        if filtre == 0:
+            brut.extend(rang)
+        elif filtre == 1:
+            brut.extend((rang[i] - (rang[i - 4] if i >= 4 else 0)) & 255 for i in range(pas))
+        elif filtre == 2:
+            brut.extend((rang[i] - precedent[i]) & 255 for i in range(pas))
+        elif filtre == 3:
+            brut.extend((rang[i] - (((rang[i - 4] if i >= 4 else 0) + precedent[i]) >> 1)) & 255
+                        for i in range(pas))
+        elif filtre == 4:
+            brut.extend((rang[i] - _paeth(rang[i - 4] if i >= 4 else 0, precedent[i],
+                                          precedent[i - 4] if i >= 4 else 0)) & 255
+                        for i in range(pas))
+        else:
+            raise ValueError("filtre inconnu : %r" % (filtre,))
+        precedent = rang
+    entete = struct.pack(">IIBBBBB", largeur, hauteur, 8, 6, 0, 0, 0)
+    return (SIGNATURE + _bloc_png(b"IHDR", entete)
+            + _bloc_png(b"IDAT", zlib.compress(bytes(brut), niveau)) + _bloc_png(b"IEND", b""))
+
+
+def png_palette(largeur, hauteur, indices, palette, alphas, niveau=6):
+    """Un PNG 8 bits à palette (type 3) : `indices` = un octet par pixel, `palette` =
+    [(r, g, b)] et `alphas` = un octet par entrée, écrits dans le bloc tRNS."""
+    brut = bytearray()
+    for y in range(hauteur):
+        brut.append(0)
+        brut.extend(indices[y * largeur:(y + 1) * largeur])
+    entete = struct.pack(">IIBBBBB", largeur, hauteur, 8, 3, 0, 0, 0)
+    return (SIGNATURE + _bloc_png(b"IHDR", entete)
+            + _bloc_png(b"PLTE", bytes(v for rgb in palette for v in rgb))
+            + _bloc_png(b"tRNS", bytes(alphas))
+            + _bloc_png(b"IDAT", zlib.compress(bytes(brut), niveau)) + _bloc_png(b"IEND", b""))
+
+
 class Toile(object):
     """Une image qu'on dessine."""
 
@@ -145,9 +205,13 @@ class Toile(object):
         return png_rgba(self.largeur, self.hauteur, bytes(self.pixels), niveau)
 
 
-ENCRE = (0x81, 0x1D, 0xA3, 255)
+ENCRE = (0x81, 0x1D, 0xA3, 255)  # teinte 284,8 degrés
 NOIR = (0, 0, 0, 255)
-PRESQUE = (0x89, 0x23, 0xA7, 255)  # l'encre à onze unités RGB : un bruit d'encodage
+PRESQUE = (0x89, 0x23, 0xA7, 255)  # l'encre à onze unités RGB et 1,6 degré : un bruit d'encodage
+HALO = (0xC5, 0x64, 0xE6, 255)  # même teinte que l'encre (0,007 degré), 119 unités RGB plus clair
+TEINTE_PROCHE = (0x66, 0x1D, 0xAB, 255)  # 13,9 degrés de l'encre : la même encre
+TEINTE_ECARTEE = (0x61, 0x1D, 0xAB, 255)  # 16,0 degrés de l'encre : une autre encre
+DEMI = (0, 0, 0, 128)  # un pixel couvert à moitié : la moitié de l'encre seulement
 VIDE = (0, 0, 0, 0)
 
 
@@ -229,6 +293,50 @@ def plaque_lourde():
     """Une plaque d'une seule teinte dont le fichier pèse plus de 2 MiB (900 x 900 x 4
     octets, sans compression)."""
     return Toile(900, 900, fond=ENCRE).png(niveau=0)
+
+
+def plaque_bandes(largeurs, retouche=None):
+    """Des barres verticales d'encre, une par colonne de l'empreinte (9 colonnes, 8 rangées) :
+    la largeur de la barre c fait le bit c de l'empreinte (la colonne c plus posée que la c+1),
+    et le même dans les 8 rangées. `retouche` = (colonne, largeur dans la seule rangée haute) :
+    change le bit de cette colonne dans la première rangée de l'empreinte, et là seulement."""
+    toile = Toile(800, 800)
+    bornes = [c * 800 // 9 for c in range(10)]
+    for c, w in enumerate(largeurs):
+        toile.rectangle(bornes[c], 0, bornes[c] + w, 800, ENCRE)
+    if retouche:
+        c, w = retouche
+        toile.rectangle(bornes[c] + largeurs[c], 0, bornes[c] + w, 100, ENCRE)
+    return toile.png()
+
+
+def plaque_bandeau(couleur, largeur=800, hauteur=800):
+    """La plaque saine, plus un bandeau de cette couleur posé en travers du disque."""
+    toile = toile_saine(largeur, hauteur)
+    toile.rectangle(250, 380, 550, 420, couleur)
+    return toile.png()
+
+
+def plaque_part_hors_teinte(largeur_noir, hauteur_noir):
+    """De l'encre pleine (400 x 400 px) plus un carré noir de largeur_noir x hauteur_noir px :
+    la part de l'encre posée hors teinte se calcule (le carré / 160 000 + le carré)."""
+    toile = Toile(800, 800)
+    toile.rectangle(100, 100, 500, 500, ENCRE)
+    toile.rectangle(600, 600, 600 + largeur_noir, 600 + hauteur_noir, NOIR)
+    return toile.png()
+
+
+def plaque_palette():
+    """Le disque sain, encodé en PNG à palette (type 3) : l'indice 0 est l'encre opaque,
+    l'indice 1 le fond transparent (tRNS)."""
+    pixels = toile_saine().pixels
+    indices = bytes(0 if pixels[i * 4 + 3] == 255 else 1 for i in range(800 * 800))
+    return png_palette(800, 800, indices, [ENCRE[:3], (0, 0, 0)], [255, 0])
+
+
+def plaque_filtree(filtres):
+    """Le disque sain, dont chaque rangée porte le filtre PNG imposé (0 à 4)."""
+    return png_avec_filtres(800, 800, bytes(toile_saine().pixels), filtres)
 
 
 def entete_reel(chemin_relatif):
@@ -413,6 +521,23 @@ def _liste_identiques(fixture):
     fixture.ecrire_image("4.1.png", plaque_saine())
     return attendu(fixture.lancer("liste"), 0, [
         "IMAGES IDENTIQUES OCTET POUR OCTET : 1 paire — 1.png = 4.1.png\n"], ["2 paires"])
+
+
+@scenario("liste_identiques_meme_taille")
+def _liste_identiques_meme_taille(fixture):
+    """Deux images de MÊME TAILLE en octets (zlib sans compression) dont un pixel diffère :
+    elles ne sont pas identiques, la paire n'est pas nommée."""
+    toile = toile_saine()
+    autre = toile_saine()
+    autre.point(1, 1, ENCRE)  # un pixel d'encre hors du disque : les octets ne sont plus les mêmes
+    a, b = toile.png(niveau=0), autre.png(niveau=0)
+    if len(a) != len(b):
+        return attendu(fixture.lancer("liste"), 0, ["TAILLES DIFFERENTES : %d et %d"
+                                                     % (len(a), len(b))])
+    fixture.ecrire_image("1.png", a)
+    fixture.ecrire_image("4.1.png", b)
+    return attendu(fixture.lancer("liste"), 0, ["IMAGES SANS FICHE : 0\n"],
+                   ["IMAGES IDENTIQUES"])
 
 
 @scenario("liste_sans_fiche")
@@ -878,7 +1003,7 @@ def _tri_teintes(fixture):
     fixture.ecrire_image("proposition.png", plaque_deux_teintes(), fixture.propositions)
     return attendu(fixture.trier(), 2, [
         "REFUS proposition.png : encre — 4.5 % de l'encre posée hors de la teinte dominante "
-        "#811da3 (au plus 1 % admis, écart toléré 16 unités RGB) ; les couleurs hors teinte "
+        "#811da3 (au plus 1 % admis, écart toléré 15 degrés de teinte) ; les couleurs hors teinte "
         "les plus posées : #000000 10000 px : l'encre doit être d'une seule teinte\n"],
         ["REFUS proposition.png : texte"])
 
@@ -905,6 +1030,105 @@ def _tri_presque(fixture):
         "ACCEPTE proposition.png — 800 × 800, encre #811da3 (0.0 %% hors teinte), "
         "fond transparent %.1f %%\n" % (100 * toile.part_transparente()),
         "TRI : 1 fichier, 1 accepté, 0 refusés " + BILAN_TRI + "\n"], ["REFUS"])
+
+
+@scenario("tri_halo")
+def _tri_halo(fixture):
+    """Un halo clair de la MÊME TEINTE que le trait est la même encre : la plaque est acceptée
+    (119 unités RGB plus clair, la distance RGB le refusait)."""
+    fixture.ecrire_image("proposition.png", plaque_bandeau(HALO), fixture.propositions)
+    return attendu(fixture.trier(), 0, [
+        "ACCEPTE proposition.png — 800 × 800, encre #811da3 (0.0 % hors teinte), "
+        "fond transparent 65.3 %\n",
+        "TRI : 1 fichier, 1 accepté, 0 refusés " + BILAN_TRI + "\n"], ["REFUS"])
+
+
+@scenario("tri_teinte_juste_au_dessous")
+def _tri_teinte_juste_au_dessous(fixture):
+    """Une couleur à 13,9 degrés de la teinte de l'encre est la même encre (le seuil est 15) :
+    la plaque est acceptée."""
+    fixture.ecrire_image("proposition.png", plaque_bandeau(TEINTE_PROCHE), fixture.propositions)
+    return attendu(fixture.trier(), 0, [
+        "ACCEPTE proposition.png — 800 × 800, encre #811da3 (0.0 % hors teinte), "
+        "fond transparent 65.3 %\n",
+        "TRI : 1 fichier, 1 accepté, 0 refusés " + BILAN_TRI + "\n"], ["REFUS"])
+
+
+@scenario("tri_teinte_juste_au_dessus")
+def _tri_teinte_juste_au_dessus(fixture):
+    """Une couleur à 16,0 degrés de la teinte de l'encre est une autre encre : refus, la part
+    hors teinte mesurée et la couleur nommée."""
+    fixture.ecrire_image("proposition.png", plaque_bandeau(TEINTE_ECARTEE), fixture.propositions)
+    return attendu(fixture.trier(), 2, [
+        "REFUS proposition.png : encre — 5.4 % de l'encre posée hors de la teinte dominante "
+        "#811da3 (au plus 1 % admis, écart toléré 15 degrés de teinte) ; les couleurs hors teinte "
+        "les plus posées : #611dab 12000 px : l'encre doit être d'une seule teinte\n",
+        "TRI : 1 fichier, 0 acceptés, 1 refusé " + BILAN_TRI + "\n"], ["ACCEPTE"])
+
+
+@scenario("tri_encre_juste_au_dessous")
+def _tri_encre_juste_au_dessous(fixture):
+    """Une autre encre à 0,990 % de l'encre posée (1 600 px sur 161 600) : sous le plafond de
+    1 %, la plaque est acceptée."""
+    fixture.ecrire_image("proposition.png", plaque_part_hors_teinte(40, 40), fixture.propositions)
+    return attendu(fixture.trier(), 0, [
+        "ACCEPTE proposition.png — 800 × 800, encre #811da3 (1.0 % hors teinte), "
+        "fond transparent 74.8 %\n",
+        "TRI : 1 fichier, 1 accepté, 0 refusés " + BILAN_TRI + "\n"], ["REFUS"])
+
+
+@scenario("tri_encre_juste_au_dessus")
+def _tri_encre_juste_au_dessus(fixture):
+    """Une autre encre à 1,002 % de l'encre posée (1 620 px sur 161 620) : au-dessus du plafond
+    de 1 %, la plaque est refusée."""
+    fixture.ecrire_image("proposition.png", plaque_part_hors_teinte(36, 45), fixture.propositions)
+    return attendu(fixture.trier(), 2, [
+        "REFUS proposition.png : encre — 1.0 % de l'encre posée hors de la teinte dominante "
+        "#811da3 (au plus 1 % admis, écart toléré 15 degrés de teinte) ; les couleurs hors teinte "
+        "les plus posées : #000000 1620 px : l'encre doit être d'une seule teinte\n",
+        "TRI : 1 fichier, 0 acceptés, 1 refusé " + BILAN_TRI + "\n"], ["ACCEPTE"])
+
+
+@scenario("tri_demi_couvert")
+def _tri_demi_couvert(fixture):
+    """Un bandeau à moitié transparent (alpha 128) porte de l'encre : 12 000 px de noir hors
+    de la teinte, la plaque est refusée."""
+    toile = toile_saine()
+    toile.rectangle(250, 380, 550, 420, DEMI)
+    fixture.ecrire_image("proposition.png", toile.png(), fixture.propositions)
+    return attendu(fixture.trier(), 2, [
+        "REFUS proposition.png : encre — 5.4 % de l'encre posée hors de la teinte dominante "
+        "#811da3 (au plus 1 % admis, écart toléré 15 degrés de teinte) ; les couleurs hors teinte "
+        "les plus posées : #000000 12000 px : l'encre doit être d'une seule teinte\n",
+        "TRI : 1 fichier, 0 acceptés, 1 refusé " + BILAN_TRI + "\n"], ["ACCEPTE"])
+
+
+@scenario("tri_meme_juste_au_dessus")
+def _tri_meme_juste_au_dessus(fixture):
+    """Deux plaques dont les empreintes diffèrent de 8 bits sur 64 (le seuil) : la seconde est
+    le doublon de la première, refusée."""
+    fixture.ecrire_image("a.png", plaque_bandes([60, 70, 50, 80, 40, 75, 55, 85, 45]),
+                         fixture.propositions)
+    fixture.ecrire_image("b.png", plaque_bandes([75, 70, 50, 80, 40, 75, 55, 85, 45]),
+                         fixture.propositions)
+    return attendu(fixture.trier(), 2, [
+        "ACCEPTE a.png — 800 × 800, encre #811da3 (0.0 % hors teinte), fond transparent 30.0 %\n",
+        "REFUS b.png : doublon — même image que a.png (distance 8 sur 64, au plus 8)\n",
+        "TRI : 2 fichiers, 1 accepté, 1 refusé " + BILAN_TRI + "\n"])
+
+
+@scenario("tri_meme_juste_au_dessous")
+def _tri_meme_juste_au_dessous(fixture):
+    """Deux plaques dont les empreintes diffèrent de 9 bits sur 64 (un de plus que le seuil) :
+    deux images, toutes deux acceptées."""
+    fixture.ecrire_image("a.png", plaque_bandes([60, 70, 50, 80, 40, 75, 55, 85, 45]),
+                         fixture.propositions)
+    fixture.ecrire_image("b.png", plaque_bandes([75, 70, 50, 80, 40, 75, 55, 85, 45],
+                                                retouche=(8, 89)), fixture.propositions)
+    return attendu(fixture.trier(), 0, [
+        "ACCEPTE a.png — 800 × 800, encre #811da3 (0.0 % hors teinte), fond transparent 30.0 %\n",
+        "ACCEPTE b.png — 800 × 800, encre #811da3 (0.0 % hors teinte), fond transparent 27.4 %\n",
+        "TRI : 2 fichiers, 2 acceptés, 0 refusés " + BILAN_TRI + "\n"], ["REFUS", "doublon"])
 
 
 @scenario("tri_hachures")
@@ -965,6 +1189,51 @@ def _tri_illisible(fixture):
     """Un fichier illisible est refusé, et dit pourquoi."""
     fixture.ecrire_image("proposition.png", SIGNATURE + b"pas une image", fixture.propositions)
     return attendu(fixture.trier(), 2, ["REFUS proposition.png : illisible —"], ["ACCEPTE"])
+
+
+@scenario("tri_png_crc")
+def _tri_png_crc(fixture):
+    """Un PNG dont un octet du contenu de IDAT est abîmé : le contrôle CRC le refuse et nomme
+    le bloc."""
+    octets = bytearray(plaque_saine())
+    octets[octets.index(b"IDAT") + 6] ^= 0xFF
+    fixture.ecrire_image("proposition.png", bytes(octets), fixture.propositions)
+    return attendu(fixture.trier(), 2, [
+        "REFUS proposition.png : illisible — contrôle CRC en échec sur le bloc 'IDAT'\n",
+        "TRI : 1 fichier, 0 acceptés, 1 refusé " + BILAN_TRI + "\n"], ["ACCEPTE"])
+
+
+@scenario("tri_png_palette")
+def _tri_png_palette(fixture):
+    """Le disque sain en PNG à palette (type 3) : la transparence du bloc tRNS est lue, la
+    plaque est acceptée avec ses mesures."""
+    fixture.ecrire_image("proposition.png", plaque_palette(), fixture.propositions)
+    return attendu(fixture.trier(), 0, [
+        "ACCEPTE proposition.png — 800 × 800, encre #811da3 (0.0 % hors teinte), "
+        "fond transparent 65.3 %\n",
+        "TRI : 1 fichier, 1 accepté, 0 refusés " + BILAN_TRI + "\n"], ["REFUS"])
+
+
+@scenario("tri_png_filtre4")
+def _tri_png_filtre4(fixture):
+    """Le disque sain dont toutes les rangées portent le filtre Paeth (4) : les pixels se
+    relisent, la plaque est acceptée."""
+    fixture.ecrire_image("proposition.png", plaque_filtree((4,)), fixture.propositions)
+    return attendu(fixture.trier(), 0, [
+        "ACCEPTE proposition.png — 800 × 800, encre #811da3 (0.0 % hors teinte), "
+        "fond transparent 65.3 %\n",
+        "TRI : 1 fichier, 1 accepté, 0 refusés " + BILAN_TRI + "\n"], ["REFUS"])
+
+
+@scenario("tri_png_filtres")
+def _tri_png_filtres(fixture):
+    """Le disque sain dont les rangées portent tour à tour les filtres Sub (1), Up (2) et
+    Average (3) : les pixels se relisent, la plaque est acceptée."""
+    fixture.ecrire_image("proposition.png", plaque_filtree((1, 2, 3)), fixture.propositions)
+    return attendu(fixture.trier(), 0, [
+        "ACCEPTE proposition.png — 800 × 800, encre #811da3 (0.0 % hors teinte), "
+        "fond transparent 65.3 %\n",
+        "TRI : 1 fichier, 1 accepté, 0 refusés " + BILAN_TRI + "\n"], ["REFUS"])
 
 
 @scenario("tri_copie")
@@ -1149,16 +1418,56 @@ MUTANTS = [
     ("une seconde encre passe, quelle que soit sa part",
      "if dominante is not None and part_hors > PART_HORS_TEINTE:", "if False:", "tri_teintes"),
     ("aucune couleur n'est comptée hors de la teinte dominante",
-     "if dr * dr + dg * dg + db * db > ECART_TEINTE * ECART_TEINTE:", "if False:",
-     "tri_teintes"),
-    ("deux couleurs à onze unités l'une de l'autre font deux teintes : l'encre bruitée est refusée",
-     "ECART_TEINTE = 16  #", "ECART_TEINTE = 0  #", "tri_presque"),
-    ("l'écart qui fait une seule teinte couvre tout l'écran",
-     "ECART_TEINTE = 16  #", "ECART_TEINTE = 400  #", "tri_teintes"),
+     "if not meme_teinte(c, couleur):", "if False:", "tri_teintes"),
+    ("deux teintes à un degré près font deux encres : l'encre bruitée est refusée",
+     "ECART_TEINTE = 15  #", "ECART_TEINTE = 0  #", "tri_presque"),
+    ("l'écart de teinte toléré passe à vingt degrés : le juste-au-dessus est accepté",
+     "ECART_TEINTE = 15  #", "ECART_TEINTE = 20  #", "tri_teinte_juste_au_dessus"),
+    ("l'écart de teinte toléré tombe à dix degrés : le juste-au-dessous est refusé",
+     "ECART_TEINTE = 15  #", "ECART_TEINTE = 10  #", "tri_teinte_juste_au_dessous"),
+    ("la distance RGB de seize unités remplace la teinte",
+     "    ecart = abs(ha - hb)\n    return min(ecart, 360 - ecart) <= ECART_TEINTE",
+     "    dr = (a >> 16) - (b >> 16)\n    dg = ((a >> 8) & 255) - ((b >> 8) & 255)\n"
+     "    db = (a & 255) - (b & 255)\n    return dr * dr + dg * dg + db * db <= 16 * 16",
+     "tri_halo"),
+    ("un gris est de la même encre que n'importe quelle couleur",
+     "if ha is None or hb is None:\n        return ha is None and hb is None",
+     "if ha is None or hb is None:\n        return True", "tri_teintes"),
+    ("l'écart de teinte ne compte plus : toute couleur fait une encre",
+     "return min(ecart, 360 - ecart) <= ECART_TEINTE", "return True",
+     "tri_teinte_juste_au_dessus"),
     ("une seconde encre passe tant qu'elle pèse la moitié de l'encre",
      "PART_HORS_TEINTE = 0.01  #", "PART_HORS_TEINTE = 0.5  #", "tri_teintes"),
     ("le moindre pixel d'une autre couleur fait une seconde encre",
      "PART_HORS_TEINTE = 0.01  #", "PART_HORS_TEINTE = 0.0  #", "tri_bruit"),
+    ("le plafond de l'encre hors teinte passe à 2 % : le juste-au-dessus est accepté",
+     "PART_HORS_TEINTE = 0.01  #", "PART_HORS_TEINTE = 0.02  #", "tri_encre_juste_au_dessus"),
+    ("le plafond de l'encre hors teinte tombe à 0,5 % : le juste-au-dessous est refusé",
+     "PART_HORS_TEINTE = 0.01  #", "PART_HORS_TEINTE = 0.005  #", "tri_encre_juste_au_dessous"),
+    ("un pixel couvert à moitié ne porte pas d'encre",
+     "if a >= SEUIL_ENCRE and 299 * r + 587 * g + 114 * b < 1000 * BLANC:",
+     "if a > SEUIL_ENCRE and 299 * r + 587 * g + 114 * b < 1000 * BLANC:", "tri_demi_couvert"),
+    ("le seuil « même image » passe de 8 à 12 : le juste-au-dessous passe pour un doublon",
+     "SEUIL_MEME = 8  #", "SEUIL_MEME = 12  #", "tri_meme_juste_au_dessous"),
+    ("le seuil « même image » tombe à 4 : le juste-au-dessus passe pour une autre image",
+     "SEUIL_MEME = 8  #", "SEUIL_MEME = 4  #", "tri_meme_juste_au_dessus"),
+    ("le contrôle CRC d'un bloc n'est plus vérifié",
+     "if (zlib.crc32(marque + corps) & 0xFFFFFFFF) != crc:", "if False:", "tri_png_crc"),
+    ("la transparence d'une palette (tRNS) n'est plus lue",
+     "alphas[:len(transp)] = transp[:n]", "pass", "tri_png_palette"),
+    ("filtre 1 (Sub) : n'accumule plus le voisin de gauche",
+     "acc = (ligne[i] + acc) & 255", "acc = ligne[i]", "tri_png_filtres"),
+    ("filtre 2 (Up) : soustrait le pixel d'au-dessus au lieu de l'ajouter",
+     "ligne = bytearray((a + b) & 255 for a, b in zip(ligne, precedent))",
+     "ligne = bytearray((a - b) & 255 for a, b in zip(ligne, precedent))", "tri_png_filtres"),
+    ("filtre 3 (Average) : n'ajoute plus le pixel d'au-dessus à la moyenne",
+     "((ligne[i - bpp] + precedent[i]) >> 1)", "(ligne[i - bpp] >> 1)", "tri_png_filtres"),
+    ("filtre 4 (Paeth) : prend le haut quand le gauche est le plus proche",
+     "                if pa <= pb and pa <= pc:\n                    pred = a",
+     "                if pa <= pb and pa <= pc:\n                    pred = b", "tri_png_filtre4"),
+    ("les images identiques octet pour octet sont repérées par leur seule taille",
+     "somme = hashlib.sha256(f.read()).hexdigest()", "somme = len(f.read())",
+     "liste_identiques_meme_taille"),
     ("une image sans fond transparent passe",
      "if part_vide < PART_VIDE_MIN:", "if False:", "tri_fond"),
     ("le texte n'est plus cherché",
