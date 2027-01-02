@@ -20,7 +20,7 @@
 #   d'execution sera documentee. C'est la distinction posee en tete de
 #   docs/quality/1460-charpente-suite-regression.md.
 #
-#   CABLES A CE JOUR (36 reels, numeros 1 a 36 : le 27 est devenu reel avec
+#   CABLES A CE JOUR (37 reels, numeros 1 a 37 : le 27 est devenu reel avec
 #   #2516),
 #   avec la condition qui les autorise ici :
 #     1. tools/test_1460-structure-charpente-pilot.py -- std-lib, 7 cas, arbres
@@ -727,7 +727,7 @@
 #        batterie soldee (18 mutants joues, 18 tues, 0 non vus, 0 casses, 0 leves) et
 #        un plancher de 36 cas : un banc qui ne joue plus ses controles rougit.
 #        Cable par P24-205 (po-2024, #2813). Mode isole (`-I`).
-#    36. tools/test_2864-p24-216-illustrations.py -- std-lib, OFFLINE, 2 cas (47
+#    37. tools/test_2864-p24-216-illustrations.py -- std-lib, OFFLINE, 2 cas (47
 #        témoins, 57 mutants) ; joue l'outil des illustrations
 #        (tools/2864-p24-216-illustrations.py : la liste des fiches sans image, le
 #        manifeste, le tri) par sa ligne de commande, sur un dépôt jetable dont
