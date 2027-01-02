@@ -1860,6 +1860,18 @@ jobs:
           test "$joues" -ge 38
 
 # --- slots a4-a7 ---
+  p2865-w2-126-portage:
+    name: "Portage des trois mini-applications 2sxc (#2865, W2-126)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Portage des trois mini-applications 2sxc (#2865, W2-126)"
+        # 10 cas, std-lib seule, hors ligne : le banc joue un depot de synthese versionne dans un depot git jetable, l outil y lit les blobs comme en CI ; aucun reseau, aucune ecriture dans le depot.
+        # La campagne de mutants (--mutants) reste un geste a la main : 9 mutants, chacun nomme par le cas qui le tue.
+        run: "python -I -X utf8 tools/test_2865-w2-126-portage.py"
+
 # --- slots a8-ab ---
   p23-104-census-module-vue:
     name: "Census module -> vue du site 2sxc servi (#2607 P23-104)"

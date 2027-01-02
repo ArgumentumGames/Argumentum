@@ -1,0 +1,125 @@
+@inherits AppCode.Razor.AppRazor
+@using System.Linq
+@using ToSic.Razor.Blade
+@using AppCode.Data
+
+@* --- This is the Bootstrap 5 edition of the file --- *@
+@{
+  // The config determines what categories to show, ordering of questions etc.
+  var config = As<ViewConfiguration>(MyItem);
+  var hasVisibleCategories = App.Settings.UseCategories && config.Categories.Count() > 1;
+  
+  // Toolbar Configurations for later, with Data button on 2nd position
+  var mainToolbar = Kit.Toolbar.Default()
+    .Settings(hover: hasVisibleCategories ? "right" : "left")
+    .Data("Question", tweak: b => b.Position(2));
+  
+  // Toolbar to manage categories
+  var catToolbar = Kit.Toolbar.Empty()
+    .Settings(hover: "left")
+    .Data("Category");
+
+  // Toolbar without Layout Button
+  var qToolbar = Kit.Toolbar.Default().Layout("-").Delete();
+  
+  // Bootstrap 5 attributes and utility classes
+
+  var bsToggleAttr = "data-bs-toggle";
+  var bsTargetAttr = "data-bs-target";
+  var marginRight = "me-3";
+
+  var questions = AsList<Question>(MyData.GetStream("Questions"));
+  var isFallback = AsList<Question>(MyData.GetStream("QuestionsFromCurrentConfig")).Count() == 0;
+
+  if (App.Settings.GoogleRichSearchResults) {
+    // Generate Metadata
+    Kit.Page.AddJsonLd(new Dictionary<string, object> {
+      { "@context", "https://schema.org" },
+      { "@type", "FAQPage" },
+      { "mainEntity", questions.Select(faq => new Dictionary<string, object> {
+          { "@type", "Question" },
+          { "name", faq.Question },
+          { "acceptedAnswer", new Dictionary<string, object> {
+              { "@type", "Answer" },
+              { "text", Kit.Scrub.All(faq.Answer) }
+          }}
+      }).ToList() }
+    });
+  }
+}
+
+@if (MyUser.IsContentAdmin && config.IsDemoItem) {
+  <div class="alert alert-warning">
+    @Html.Raw(Kit.Scrub.Only(App.Resources.MessageNotInitialized, "p"))
+  </div>
+}
+
+<div class="app-faq4-js-@UniqueKey position-relative" @mainToolbar.For(config)>
+	<div class="app-faq4-wrapper" @Kit.Edit.Attribute("quick-edit-config", new { modules = new { enable = true }})>
+
+    @if (config.ShowTitle) {
+      <h2 class="app-faq4-title mb-3">@config.Title</h2>
+    }
+
+    @* Display the categories *@
+    @if (hasVisibleCategories)
+    {
+			<div class="app-faq4-category-wrapper mb-3" @catToolbar>
+        <ul class="px-0">
+          <li class="btn btn-outline-primary" data-filter="nofilter">
+            @App.Resources.LabelShowAll
+          </li>
+          @foreach (var category in config.Categories) {
+            <li class="btn btn-outline-primary" data-filter='@category.Key'>
+              @category.Name
+            </li>
+          }
+        </ul>
+      </div>
+    }
+    
+    @* List the questions and answers *@
+    <div class="app-faq4-question-wrapper accordion accordion-flush" @Kit.Edit.Attribute("quick-edit-config", new { modules = new { enable = true }})>
+
+      @if (MyUser.IsContentAdmin && isFallback) {
+        <div class="alert alert-warning">
+          @Html.Raw(Kit.Scrub.Only(App.Resources.MessageNoResultsForCategory, "p"))
+        </div>
+      }
+      
+      @foreach (var question in questions)
+      {
+        // get the categories for interactive (JavaScript) filtering
+        var qCats = question.Categories.Select(x => x.Key);
+        // figure out expand state and icon (with fallback icon)
+        var expand = question.InitiallyExpanded; 
+        var icon = Text.First(question.Icon, "fa-question-circle");     
+
+        @* Render the question accordion title + the answer in a collapsible section *@
+        <div class="accordion-item" data-filterelem="@Kit.Json.ToJson(qCats)" @qToolbar.For(question)>
+          <h2 class="accordion-header" id="a-@UniqueKey-@question.Id">
+            <button type="button"
+              class='accordion-button @(expand ? "" : "collapsed")'
+              @AdminHelperLabel(question)
+              @bsToggleAttr="collapse"
+              @bsTargetAttr="#a-@question.Id"
+              aria-expanded="true"
+              aria-controls="a-@question.Id"
+            >
+              <span><i class="@marginRight co-icon fas @icon" aria-hidden="true"></i></span>
+              @Tags.Nl2Br(question.Question)
+            </button>
+          </h2>
+          <div id="a-@question.Id" class='accordion-collapse collapse @(expand ? "show" : "")' aria-labelledby="a-@question.Id">
+            <div class="accordion-body" data-accordion-child="@question.Id">
+              @question.Html("Answer")
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+	</div>
+</div>
+
+@Html.Partial("../shared/Assets.cshtml")

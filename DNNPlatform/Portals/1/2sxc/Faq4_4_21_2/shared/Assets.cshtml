@@ -1,0 +1,34 @@
+@inherits Custom.Hybrid.RazorTyped
+@using ToSic.Razor.Blade
+@* --- This is the Bootstrap5 Edition of the Files --- *@
+@{
+  var faqJsData = new {
+    moduleId = "app-faq4-js-" + UniqueKey
+  };
+  
+  var accordionOptions = new {
+    tagStickyHeader = "header",           // This is the sticky header in the page, the height of which must be respected on scroll
+    classIsExpanded = "show",                  // This marks open accordions
+    classInactive = "collapsed",          // This marks inactive accordions
+    attrChild = "data-accordion-child",   // This attribute contains a key which is used in the #-fragment for navigating to a section
+    attrParent = "data-bs-target",             // This attribute marks the title tag which will trigger expand/collapse, the value must be same as in the child
+    accordionOpener = "accordion-button",
+  };
+}
+
+@* Include bootstrap 5 if the CSS framework of the skin isn't known *@
+@Kit.Page.Activate(condition: Kit.Css.IsUnknown, features: "Bootstrap5")
+
+@* Activate font-Awesome 5 from the global resources and activate https://r.2sxc.org/turnon *@
+@Kit.Page.Activate("FontAwesome5")
+
+@* When the page is ready, run appFaq4 init JS *@
+@Kit.Page.TurnOn("window.appFaq4.init()", data: faqJsData)
+
+@* When the page is ready, run initAccordion init JS *@
+
+@Kit.Page.TurnOn("window.appFaq4.initAccordionBs5()", data: accordionOptions)
+
+@* Load the JavaScripts/Styles from the Bootstrap 5 edition folder *@
+<link rel="stylesheet" href="@MyView.Folder.Url/dist/styles.min.css" @Kit.Page.AssetAttributes()>
+<script type="text/javascript" src="@MyView.Folder.Url/dist/scripts.min.js" @Kit.Page.AssetAttributes()></script>

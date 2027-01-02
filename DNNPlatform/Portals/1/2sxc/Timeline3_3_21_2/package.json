@@ -1,0 +1,27 @@
+{
+  "name": "app-timeline",
+  "version": "3.0.0",
+  "description": "The standard App for 2sic to use for timelines.",
+  "scripts": {
+
+    "build-prod-bs5": "concurrently -n vite,tsc -c cyan,yellow \"npm run build-bs5\" \"npm run build:tsc\"",
+
+    "build-bs5": "cross-env STYLE=bs5 vite build --watch",
+    "build:tsc": "tsc --noEmit --watch --preserveWatchOutput"
+  },
+  "author": "2sic internet solutions",
+  "license": "MIT",
+  "devDependencies": {
+    "autoprefixer": "^10.5.4",
+    "concurrently": "^10.0.4",
+    "cross-env": "^10.1.0",
+    "postcss": "^8.5.23",
+    "sass": "^1.102.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.1.5"
+  },
+  "dependencies": {
+
+    "bs5": "npm:bootstrap@^5.3.8"
+  }
+}

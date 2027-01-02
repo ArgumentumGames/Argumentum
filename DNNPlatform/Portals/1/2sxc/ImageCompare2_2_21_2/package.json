@@ -1,0 +1,24 @@
+{
+  "name": "app-imagecompare2",
+  "version": "02.00.00",
+  "description": "Image Compare App for .net CMSs",
+  "main": "(none)",
+  "scripts": {
+    "build-prod": "concurrently -n vite,tsc -c cyan,yellow \"npm run build:vite\" \"npm run build:tsc\"",
+    "build:vite": "vite build --watch",
+    "build:tsc": "tsc --noEmit --watch --preserveWatchOutput"
+  },
+  "author": "2sic internet solutions",
+  "license": "ISC",
+  "devDependencies": {
+    "autoprefixer": "^10.5.4",
+    "concurrently": "^10.0.3",
+    "postcss": "^8.5.22",
+    "sass": "^1.101.6",
+    "typescript": "^6.0.3",
+    "vite": "^8.1.5"
+  },
+  "dependencies": {
+    "beerslider": "^1.0.3"
+  }
+}
