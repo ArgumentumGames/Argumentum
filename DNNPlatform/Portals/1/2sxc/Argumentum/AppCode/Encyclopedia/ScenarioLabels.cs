@@ -22,13 +22,13 @@ namespace AppCode.Encyclopedia
     // sous-categorie, ses scenarios.
     public static readonly Dictionary<string, string> ChildrenTexts = new Dictionary<string, string> {
       { "fr", "Dans cette rubrique" }, { "en", "In this section" }, { "ru", "В этом разделе" },
-      { "pt", "Nesta secção" }, { "es", "En esta sección" }, { "ar", "في هذا القسم" },
+      { "pt", "Nesta seção" }, { "es", "En esta sección" }, { "ar", "في هذا القسم" },
       { "fa", "در این بخش" }, { "zh", "本栏目内" }
     };
 
     public static readonly Dictionary<string, string> SiblingsTexts = new Dictionary<string, string> {
       { "fr", "Dans la même rubrique" }, { "en", "In the same section" }, { "ru", "В том же разделе" },
-      { "pt", "Na mesma secção" }, { "es", "En la misma sección" }, { "ar", "في القسم نفسه" },
+      { "pt", "Na mesma seção" }, { "es", "En la misma sección" }, { "ar", "في القسم نفسه" },
       { "fa", "در همان بخش" }, { "zh", "同一栏目" }
     };
 

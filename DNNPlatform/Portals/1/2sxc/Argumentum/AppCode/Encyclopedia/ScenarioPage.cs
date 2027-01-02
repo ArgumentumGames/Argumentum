@@ -34,7 +34,8 @@ namespace AppCode.Encyclopedia
     // Les groupes sont des entites du meme type, sans les textes d'une carte.
     public const string CategoryField = "Category";
     public const string SubcategoryField = "Subcategory";
-    // Le champ des blocs d'un editeur, que le type de 2021 ne declare pas.
+    // Le champ des blocs d'un editeur : le type servi le declare (attribut 2197, mesure de web2 du
+    // 02/01), sans aucune valeur.
     public const string BlocksField = "InnerContent";
 
     public bool Found;

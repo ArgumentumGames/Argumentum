@@ -21,8 +21,9 @@
 
   Les entites se lisent ici sans classe generee : un type du site auquel il manque un champ donne
   une page sans lui. Le type de 2021 nommait « Smooth talker » (avec une espace) le baratineur,
-  et la pose le renomme (P24-191) : la page lit le nom que le site porte. Il ne declare pas
-  InnerContent : les blocs d'un editeur ne sont rendus que s'il vient a le porter.
+  et la pose le renomme (P24-191) : la page lit le nom que le site porte. Le type servi declare
+  InnerContent (attribut 2197, mesure de web2 du 02/01), sans aucune valeur : les blocs d'un
+  editeur ne sont rendus que si le champ en porte une.
 
   Tout ce qui se calcule est dans AppCode/Encyclopedia/ScenarioPage.cs, que le contrat
   tools/test_2865-p24-218-scenario-detail.py compile et execute hors du site. Ici ne restent que
