@@ -17,10 +17,12 @@ posee les couvre toutes, ni si le site ecrit du `eval` (que la valeur refuse
 exprès). Ce releve repond aux deux, page par page.
 
 CE QUE CELA FAIT (et ne fait pas)
-    - Charge chaque URL du perimetre de P23-66 (les 104 pages : 8 langues x 7
-      routes — les 5 du bilan P23-54 et, depuis le 2027-01-01, `/Sophismes` et
-      `/Vertus` —, un article par langue, les 4 gabarits de carte mentale et
-      `/Login`) dans un Chromium (Playwright), en LECTURE SEULE, et lit la console.
+    - Charge chaque URL du perimetre de P23-66 (les 120 pages : 8 langues x 9
+      routes — les 5 du bilan P23-54, puis, depuis le 2027-01-01, `/Sophismes`
+      et `/Vertus`, et, depuis le 2027-01-02, les deux fiches de detail
+      `/Sophismes/pk/813` et `/Vertus/pk/1` —, un article par langue, les 4
+      gabarits de carte mentale et `/Login`) dans un Chromium (Playwright), en
+      LECTURE SEULE, et lit la console.
     - Garde chaque ligne « Content Security Policy », en extrait le mode
       (report-only / bloquant), la nature du refus, la directive en cause, la
       ressource refusee et son origine, et le document qui rapporte.
@@ -105,7 +107,7 @@ _perimetre = None
 
 
 def perimetre():
-    """Le module de P23-66, charge par chemin : le perimetre des 104 pages n'a
+    """Le module de P23-66, charge par chemin : le perimetre des 120 pages n'a
     qu'UNE source. Le nom du fichier commence par un chiffre, d'ou importlib."""
     global _perimetre
     if _perimetre is None:
@@ -1445,19 +1447,19 @@ def _checks():
             if attendu not in _impl("markdown")([], meta, "https://site"):
                 return "%r absent du rapport" % attendu
 
-    @check("le perimetre est celui de P23-66 : 104 pages, une seule source")
+    @check("le perimetre est celui de P23-66 : 120 pages, une seule source")
     def _c15():
         m = perimetre()
         urls = m.build_urls(m.DEFAULT_BASE, m.LANGS, m.ROUTES,
                             dict((l, "https://site/%s/Actus/details/a" % l) for l in m.LANGS),
                             m.STATIC_ROOTS, m.LOGIN_ROUTE)
-        if len(urls) != 104 or len(set(urls)) != 104:
+        if len(urls) != 120 or len(set(urls)) != 120:
             return "perimetre de %d URL (%d distinctes)" % (len(urls), len(set(urls)))
         familles = {}
         for u in urls:
             f = _impl("famille_de")(u)
             familles[f] = familles.get(f, 0) + 1
-        if familles != {"route": 56, "article": 8, "statique": 32, "connexion": 8}:
+        if familles != {"route": 72, "article": 8, "statique": 32, "connexion": 8}:
             return "familles %r" % (familles,)
 
     @check("le temoin de lecture exige onze classes de refus, ecrites a la main")
@@ -1879,7 +1881,7 @@ MUTANTS = (
     ("verdict compte les zeros structurels comme des zeros", "verdict", _m_verdict_zero,
      "le verdict ne dit 0 violation que sur une mesure complete"),
     ("famille_de range la page de connexion parmi les routes", "famille_de", _m_famille_login_route,
-     "le perimetre est celui de P23-66 : 104 pages, une seule source"),
+     "le perimetre est celui de P23-66 : 120 pages, une seule source"),
     ("le temoin de lecture n'exige plus l'eval", "attendues_temoins", _m_attendues_amputees,
      "le temoin de lecture exige onze classes de refus, ecrites a la main"),
     ("le repli d'origine est le dictionnaire", "origine_repli", _m_repli_dictionnaire,

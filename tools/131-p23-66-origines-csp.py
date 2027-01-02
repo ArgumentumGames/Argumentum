@@ -27,8 +27,10 @@ CE QUE CELA FAIT (et ne fait pas)
     - N'ecrit rien dans le depot : stdout, ou le fichier `--json`.
 
 PERIMETRE (celui du grain P23-66)
-    - 8 langues x 7 routes : les 5 du bilan P23-54, plus `/Sophismes` et
-      `/Vertus` (ouvertes aux visiteurs le 2027-01-01, grain W2-121) ;
+    - 8 langues x 9 routes : les 5 du bilan P23-54, plus `/Sophismes` et
+      `/Vertus` (ouvertes aux visiteurs le 2027-01-01, grain W2-121), plus les
+      deux fiches de detail `/Sophismes/pk/813` et `/Vertus/pk/1` (choisies par
+      la coordination le 2027-01-02, grain W2-127) ;
     - un article d'Actus par langue ;
     - `/fallacies_<lang>.html` et `/Virtues_<lang>.html` (les fichiers STATIQUES sont
       a la racine du site, sans prefixe de langue — `/en/fallacies_en.html` est un 404
@@ -62,9 +64,11 @@ DEFAULT_BASE = "https://www.argumentum.games"
 LANGS = ["fr", "en", "ru", "pt", "es", "ar", "fa", "zh"]
 # Les 5 routes du bilan P23-54 (tools/131-p23-54-sondes.py, ROUTES), plus les deux
 # pages ouvertes aux visiteurs le 2027-01-01 (grain W2-121) : `/Sophismes` et
-# `/Vertus`. Le releve de P23-84 lit cette liste : le perimetre n'a qu'UNE source.
+# `/Vertus`, plus les deux fiches de detail choisies par la coordination le
+# 2027-01-02 (grain W2-127) : `/Sophismes/pk/813` (elle a son propre dessin) et
+# `/Vertus/pk/1`. Le releve de P23-84 lit cette liste : le perimetre n'a qu'UNE source.
 ROUTES = ["/", "/Argumentation", "/Règles", "/Téléchargements", "/Amis",
-          "/Sophismes", "/Vertus"]
+          "/Sophismes", "/Vertus", "/Sophismes/pk/813", "/Vertus/pk/1"]
 # Les fichiers statiques sont a la racine du site, SANS prefixe de langue.
 # Les quatre gabarits : le principal, qui INLINE son SVG, et son jumeau `_ext`, qui
 # charge le meme SVG par un `<object data="...">` — mesure du 2026-12-04 sur
