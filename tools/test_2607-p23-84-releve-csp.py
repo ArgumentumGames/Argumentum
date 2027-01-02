@@ -28,8 +28,11 @@ que par `releve`, jamais au chargement) et eprouve :
   6. l'en-tete absent et la navigation echouee ne sont JAMAIS des pages a 0 violation ;
   7. une violation d'un document TIERS n'est pas attribuee au site ;
   8. le verdict ne dit « 0 violation » que sur un releve complet ;
-  9. le perimetre est celui de P23-66 : 88 URL, une seule source ;
+  9. le perimetre est celui de P23-66 : 120 URL, une seule source ;
   10. le temoin de lecture n'utilise que des noms qui ne resolvent pas (`.invalid`).
+ 11. une route qui ne commence pas par `/` est refusee, en la nommant, avant toute
+     visite (sous Git Bash, un argument qui commence par `/` arrive transforme en
+     chemin Windows).
 
 CE QUE CE TEST NE FAIT PAS. Il ne lance aucun navigateur : le canal de lecture
 (savoir si la console de Playwright porte les violations Report-Only) est prouve
@@ -475,12 +478,45 @@ class PerimeterContract(unittest.TestCase):
         urls = m.build_urls(m.DEFAULT_BASE, m.LANGS, m.ROUTES,
                             dict((l, "https://site/%s/Actus/details/a" % l) for l in m.LANGS),
                             m.STATIC_ROOTS, m.LOGIN_ROUTE)
-        self.assertEqual(len(urls), 88)
-        self.assertEqual(len(set(urls)), 88)
+        self.assertEqual(len(urls), 120)
+        self.assertEqual(len(set(urls)), 120)
         familles = {}
         for u in urls:
             familles[releve.famille_de(u)] = familles.get(releve.famille_de(u), 0) + 1
-        self.assertEqual(familles, {"route": 40, "article": 8, "statique": 32, "connexion": 8})
+        self.assertEqual(familles, {"route": 72, "article": 8, "statique": 32, "connexion": 8})
+
+    def test_the_two_detail_sheets_are_in_the_single_source(self):
+        """W2-127 : la coordination a choisi les deux fiches de detail qui entrent
+        dans le perimetre (2027-01-02). Elles sont dans la source unique, donc
+        mesurees par le releve complet et non par une sonde a part.
+        """
+        m = releve.perimetre()
+        urls = m.build_urls(m.DEFAULT_BASE, m.LANGS, m.ROUTES,
+                            dict((l, "https://site/%s/Actus/details/a" % l) for l in m.LANGS),
+                            m.STATIC_ROOTS, m.LOGIN_ROUTE)
+        for route in ("/Sophismes/pk/813", "/Vertus/pk/1"):
+            self.assertIn(route, m.ROUTES)
+            for lang in m.LANGS:
+                prefix = "" if lang == "fr" else "/" + lang
+                url = "%s%s%s" % (m.DEFAULT_BASE, prefix, route)
+                self.assertIn(url, urls)
+                self.assertEqual(releve.famille_de(url), "route")
+
+    def test_a_route_that_is_not_a_route_is_refused_before_any_visit(self):
+        """Sous Git Bash, un argument qui commence par '/' arrive transforme en
+        chemin Windows. Le releve doit le dire et ne visiter aucune adresse.
+
+        Mesure du 2027-01-01 (W2-124) : sans ce refus, la sonde des pages de
+        fiche visitait `https://www.argumentum.gamesC:/Program Files/Git/…` —
+        16 pages en echec sur 64, en 400 ou en `ERR_NAME_NOT_RESOLVED`.
+        """
+        sortie = io.StringIO()
+        with contextlib.redirect_stdout(sortie):
+            code = releve.main(["--base", "https://site.invalid", "--routes",
+                                "C:/Program Files/Git/Sophismes/pk/175"])
+        self.assertEqual(code, 1)
+        self.assertIn("ECHEC|route invalide", sortie.getvalue())
+        self.assertNotIn("DEBUT|", sortie.getvalue())
 
     def test_the_same_agent_and_locale_as_p23_66(self):
         """Sans cela, deux releves ne se comparent pas.

@@ -18,7 +18,13 @@
   tools/test_2457-p23-70-fallacy-detail.py compile et execute hors du site. Ici ne restent que
   les branchements 2sxc et le balisage.
 
-  L'edition sur place (P23-119) ajoute son bouton a cette page ; elle n'ecrit jamais sur la fiche.
+  La correction dans la carte (#2865, A01-33) : un compte autorise tape dans la carte, et
+  api/ProposalController.cs en fait une version. Elle n'ecrit jamais sur la fiche.
+
+  Les articles qui citent la fiche (#2865, P24-217) : AppCode/Encyclopedia/ArticleCitations.cs
+  lit la liste que l'outil tools/2865-p24-217-liens-articles-cartes.py etablit, et la vue
+  n'ecrit que les titres, dans la langue du visiteur. Une fiche que personne ne cite
+  n'ecrit rien.
 *@
 @{
   var kind = MyView.Identifier == "virtue" ? "virtue" : "fallacy";
@@ -31,13 +37,29 @@
   var detail = EntryPage.Build(kind, MyContext.Culture.CurrentCode, MyPage.Parameters.Get("pk"), all, urlOf);
 
   // Les illustrations sont des copies allegees, nommees par la cle (tools/2812-a01-26-illustrations.py).
-  // Le jeu imprime n'a qu'une image pour toutes les vertus.
+  // Le site garde ces fichiers un an chez le visiteur : la date dans l'adresse lui montre une image refaite.
   Func<string, string> pictureOf = key => {
     var url = App.Folder.Url + "/images/" + kind + "/" + key + ".png";
-    return System.IO.File.Exists(System.Web.Hosting.HostingEnvironment.MapPath(url)) ? url : null;
+    var file = new System.IO.FileInfo(System.Web.Hosting.HostingEnvironment.MapPath(url));
+    return file.Exists ? url + "?v=" + file.LastWriteTimeUtc.ToString("yyyyMMddHHmm") : null;
   };
-  var picture = detail.Found ? pictureOf(kind == "virtue" ? EntryPage.RootKey : detail.Key) : null;
+  // La fiche montre son illustration et, sans elle, celle de son groupe le plus proche. Toutes les
+  // vertus remontent ainsi a leur racine : le jeu imprime n'a qu'une image pour elles. Un sophisme qui
+  // emprunte la montre estompee : la carte ne laisse pas croire que l'image est la sienne.
+  var pictureKey = detail.PictureKeys.FirstOrDefault(key => pictureOf(key) != null);
+  var picture = pictureKey == null ? null : pictureOf(pictureKey);
+  var borrowed = picture != null && kind == "fallacy" && pictureKey != detail.Key;
   var item = detail.Entry as ITypedItem;
+  // Le meme droit que celui de l'API. Sans lui, la page n'a ni bouton, ni script.
+  var mayPropose = detail.TakesVersions
+    && ProposalDraft.MayWrite(MyUser.IsContentAdmin, MyUser.Roles.Select(role => role.Name));
+  string script = null;
+  if (mayPropose) {
+    Kit.Page.Activate("2sxc.JsCore");
+    var url = App.Folder.Url + "/src/js/entry-propose.js";
+    var written = System.IO.File.GetLastWriteTimeUtc(System.Web.Hosting.HostingEnvironment.MapPath(url));
+    script = url + "?v=" + written.ToString("yyyyMMddHHmm");
+  }
 
   // Un bloc dont l'application n'existe plus fait lever 2sxc : sans cette garde, un seul bloc casse
   // remplacerait toute la fiche par une erreur. L'editeur connecte lit la cause a sa place.
@@ -48,8 +70,15 @@
     catch (Exception x) { blocksError = x.Message; }
   }
 
+  // Les articles qui citent la fiche (#2865, P24-217). La liste est etablie par
+  // tools/2865-p24-217-liens-articles-cartes.py : une citation porte la phrase de
+  // l'article qui la prouve. Une fiche que aucun article ne cite n'ecrit rien. La fiche
+  // est prise par son genre ET sa cle : les deux taxonomies partagent leurs cles.
+  var citationsUrl = App.Folder.Url + "/data/articles-cartes.tsv";
+  var citationsPath = System.Web.Hosting.HostingEnvironment.MapPath(citationsUrl);
+  var citations = ArticleCitations.For(citationsPath, kind, detail.Key, detail.Lang);
+
   if (detail.Found) {
-    var shared = detail.PictureKeys.Select(pictureOf).FirstOrDefault(url => url != null);
     // Sans repere, 2sxc colle le titre DEVANT celui de la page : le titre de la page sert de repere.
     Kit.Page.SetTitle(detail.Name + " – Argumentum", DotNetNuke.Entities.Portals.PortalSettings.Current.ActiveTab.Title);
     // Kit.Page.SetDescription encode les accents une fois de trop (mesure sur le site, 2sxc 22.1) :
@@ -60,7 +89,7 @@
     Kit.Page.AddOpenGraph("og:type", "article");
     Kit.Page.AddOpenGraph("og:title", detail.Name);
     Kit.Page.AddOpenGraph("og:description", detail.Description);
-    if (shared != null) { Kit.Page.AddOpenGraph("og:image", Link.Image(shared, type: "full")); }
+    if (picture != null) { Kit.Page.AddOpenGraph("og:image", Link.Image(picture, type: "full")); }
   } else {
     Kit.Page.SetHttpStatus(404, detail.Labels.NotFound);
   }
@@ -93,17 +122,32 @@
           </header>
         }
         @if (picture != null) {
-          <div class="argu-card-picture"><img src="@picture" alt="" /></div>
+          <div class="argu-card-picture@(borrowed ? " argu-card-picture-borrowed" : "")" data-picture="@pictureKey"><img src="@picture" alt="" /></div>
         }
-        <h1 class="argu-card-title">@detail.Name</h1>
+        <h1 class="argu-card-title" data-field="Name">@detail.Name</h1>
         <div class="argu-card-text">
-          @if (detail.Description.Length > 0) {
-            <p class="argu-card-description">@detail.Description</p>
+          @if (detail.Description.Length > 0 || mayPropose) {
+            <p class="argu-card-description" data-field="Description" hidden="@(detail.Description.Length == 0)">@detail.Description</p>
           }
-          @if (detail.Example.Length > 0) {
-            <p class="argu-card-example">@detail.Example</p>
+          @if (detail.Example.Length > 0 || mayPropose) {
+            <p class="argu-card-example" data-field="Example" hidden="@(detail.Example.Length == 0)">@detail.Example</p>
           }
         </div>
+        @if (mayPropose) {
+          <div class="argu-propose" data-module="@MyContext.Module.Id"
+               data-unchanged="@detail.Labels.Unchanged" data-reason="@detail.Labels.ReasonMissing"
+               data-empty="@detail.Labels.Empty" data-long="@detail.Labels.TooLong"
+               data-already="@detail.Labels.Already" data-failed="@detail.Labels.Failed">
+            <button type="button" class="argu-propose-open">@detail.Labels.Propose</button>
+            <div class="argu-propose-form" hidden>
+              <label>@detail.Labels.Reason <textarea rows="3" maxlength="@ProposalDraft.MaxText"></textarea></label>
+              <button type="button" class="argu-propose-send">@detail.Labels.Send</button>
+              <button type="button" class="argu-propose-cancel">@detail.Labels.Cancel</button>
+            </div>
+            <p class="argu-propose-note" role="status"></p>
+          </div>
+          <script src="@script" defer></script>
+        }
         @if (detail.PrintedLevel > 0) {
           <span class="argu-card-level" aria-hidden="true">@detail.PrintedLevel</span>
         }
@@ -149,15 +193,33 @@
         }
       </section>
     }
-    @* Une proposition n'est montree qu'aux editeurs tant qu'aucune regle de moderation n'est posee (#2582). *@
-    @if (detail.Proposals.Count > 0 && MyUser.IsContentAdmin) {
+    @* Les articles du site qui parlent de cette fiche (#2865, P24-217). Une fiche que
+       personne ne cite n'ecrit rien : la section n'est pas rendue du tout. *@
+    @if (citations.Items.Count > 0) {
+      <section class="argu-entry-articles">
+        <h2>@detail.Labels.Articles</h2>
+        <ul>
+          @foreach (var citation in citations.Items) {
+            <li data-article="@citation.Article" data-url-key="@citation.UrlKey">@citation.Title</li>
+          }
+        </ul>
+      </section>
+    } else if (MyUser.IsContentAdmin && citations.FileMissing) {
+      <p class="argu-entry-articles-error">2sxc : @citations.Error</p>
+    }
+    @* Une proposition n'est montree qu'a ceux qui peuvent en ecrire, jusqu'aux votes (#2582). *@
+    @if (detail.Proposals.Count > 0 && mayPropose) {
       <section class="argu-entry-proposals">
         <h2>@detail.Labels.Proposals</h2>
         @foreach (var proposal in detail.Proposals) {
-          <article data-version="@proposal.Number">
+          <article id="version-@proposal.Number">
             <h3>@(proposal.Name.Length > 0 ? proposal.Name : detail.Name)</h3>
-            <p>@proposal.Description</p>
-            <p>@proposal.Example</p>
+            @if (proposal.Description.Length > 0) {
+              <p>@proposal.Description</p>
+            }
+            @if (proposal.Example.Length > 0) {
+              <p class="argu-entry-proposed-example">@proposal.Example</p>
+            }
             <p class="argu-entry-reason">@proposal.Reason</p>
           </article>
         }

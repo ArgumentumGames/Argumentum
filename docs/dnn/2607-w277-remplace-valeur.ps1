@@ -18,6 +18,12 @@
   Codes de sortie : 0 = dry-run, apply reussi, ou deja a la valeur cible (rien ecrit) ;
   2 = REFUS avant toute ecriture du web.config ;
   1 = arret inattendu, ou echec apres une tentative d ecriture (retour arriere alors tente et relu).
+  Essai a blanc (W2-122) : sa derniere partie dit ce que -Apply refuserait de ces memes arguments --
+  fenetre de pose, reference du feu vert, dossier de sauvegarde (fourni, lisible, volume, arbre servi,
+  nature), marqueur du banc -- avec les motifs de -Apply, dans l ordre ou -Apply les lit, et sans rien
+  creer pour le savoir ; sa sortie reste 0. Ce sont des lectures a l instant de l essai : -Apply relit
+  l horloge et le disque au moment de la pose, l horodatage des fichiers et un echec d ecriture ne se
+  savent pas d avance, et la reference du feu vert n est verifiee par personne.
   Encodage attendu : UTF-8 avec BOM ; fins de ligne d une seule forme (CRLF, LF ou CR), comptees par
   forme : tout melange est refuse (CRLF constate sur le fichier servi le 15/12).
   Controles avant toute ecriture : une seule zone <customHeaders> ; une seule balise <add> du nom dans
@@ -389,6 +395,107 @@ function Compare-Trees($a, $b) {
     return 0
 }
 
+# W2-122 : ce que -Apply refuserait, dit par l essai a blanc (appelee seulement sans -Apply). Les sept
+# refus que -Apply lit avant le premier fichier de la pose sont relus ici, dans le meme ordre et avec
+# les memes motifs ; rien n est cree pour le savoir, et la sortie reste 0 : un essai a blanc qui annonce
+# un refus n est pas un refus. Six precedent sa tentative de creation du dossier de sauvegarde ; le
+# septieme (chemin deja present qui n est pas un dossier) la suit et ne refuse que sur un chemin deja
+# present, donc sans rien avoir cree. Ce sont des lectures a l instant de l essai : -Apply relit l horloge
+# et le disque au moment de la pose, et la reference du feu vert n est verifiee par personne. Une entree
+# que cet essai ne lit pas (horloge factice ou chemin de sauvegarde illisible) est dite non lue : -Apply
+# s arreterait dessus (sortie 1) s il allait jusqu a elle. Tout refus de -Apply qui ne depend que des
+# arguments a sa lecture ici ; le banc (cas C62) tient l egalite des motifs annonces et des refus reels,
+# et le compte des deux cotes.
+function Annonce-Gardes {
+    $refusA = @()
+    $arretA = ''
+    # L horloge, lue comme -Apply la lit en premier : factice (-NowForTest), sinon reelle.
+    $nowA = [DateTimeOffset]::UtcNow
+    $horlogeA = 'reelle : -Apply la relit au moment de la pose'
+    if ($NowForTest) {
+        $horlogeA = 'factice : -NowForTest'
+        try {
+            $tA = [DateTime]::ParseExact($NowForTest, 'yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+            $nowA = New-Object DateTimeOffset($tA, [TimeSpan]::Zero)
+        } catch { $arretA = 'horloge factice -NowForTest (' + $_.Exception.GetBaseException().GetType().Name + ')' }
+    }
+    if ($arretA) {
+        # -Apply lit l horloge factice avant toute garde : il n irait pas plus loin.
+        $fenetreA = 'non lue par cet essai'
+        $feuA = 'non lue par cet essai (-Apply s arrete avant, sur l horloge factice)'
+        $dossierA = 'non lue par cet essai (-Apply s arrete avant, sur l horloge factice)'
+        $marqueurA = 'non lue par cet essai (-Apply s arrete avant, sur l horloge factice)'
+    } else {
+        # Garde 1 : la fenetre de pose.
+        if ($nowA.Hour -ge 5) { $refusA += ('hors de la fenetre de pose 00:00-05:00Z (horloge ' + $nowA.ToString('yyyy-MM-dd HH:mm') + 'Z)') }
+        $fenetreA = 'hors de la fenetre 00:00-05:00Z'
+        if ($nowA.Hour -lt 5) { $fenetreA = 'dans la fenetre 00:00-05:00Z' }
+        $fenetreA += ' (horloge ' + $nowA.ToString('yyyy-MM-dd HH:mm') + 'Z, ' + $horlogeA + ')'
+        # Garde 2 : le feu vert.
+        $feuKoA = (-not $GreenLight -or $GreenLight -notmatch '^[\x21-\x7E]+$')
+        if ($feuKoA) { $refusA += '-Apply exige -GreenLight (reference du feu vert nomme, ASCII imprimable sans espace)' }
+        if (-not $GreenLight) { $feuA = 'absent de la commande' }
+        elseif ($GreenLight -notmatch '^[\x21-\x7E]+$') { $feuA = $GreenLight + ' -- pas ASCII imprimable sans espace' }
+        else { $feuA = $GreenLight + ' -- ASCII imprimable sans espace ; reference verifiee par personne (l outil l ecrit dans sa sortie de -Apply et dans la fiche de pose)' }
+        # Garde 3 : le dossier de sauvegarde est fourni.
+        if (-not $BackupDir) { $refusA += '-Apply exige -BackupDir (dossier de sauvegarde hors de l arbre servi)' }
+        # Garde 4 : l horloge factice n est honoree que sur une racine portant le marqueur du banc.
+        $testMarkerA = Join-Path $Root '.w277-bench-fixture'
+        $marqueurA = 'sans objet : pas de -NowForTest, -Apply lit l horloge reelle'
+        if ($NowForTest) {
+            if (-not (Test-Path -LiteralPath $testMarkerA -PathType Leaf)) {
+                $refusA += '-NowForTest est reserve au banc : la racine ne porte pas le marqueur .w277-bench-fixture (horloge reelle imposee)'
+                $marqueurA = 'absent de la racine, alors que -NowForTest est fourni'
+            } else { $marqueurA = 'present a la racine : -Apply accepte l horloge factice' }
+        }
+        # Gardes 5 a 7 : le chemin du dossier de sauvegarde, resolu comme -Apply le resout. Un chemin que cet
+        # essai ne lit pas est dit non lisible : -Apply s arreterait dessus (sortie 1) si aucune garde
+        # anterieure ne refusait. Un dossier absent n est pas cree ici : -Apply tenterait de le creer.
+        $dossierA = 'absent de la commande'
+        if ($BackupDir) {
+            $backupA = ''
+            $typeA = ''
+            try { $backupA = [System.IO.Path]::GetFullPath($BackupDir) } catch { $typeA = $_.Exception.GetBaseException().GetType().Name }
+            if ($typeA) {
+                $dossierA = 'non lisible par cet essai (' + $typeA + ')'
+                if ($refusA.Count -eq 0) { $arretA = 'chemin -BackupDir (' + $typeA + ')' }
+            } else {
+                $rootVolA = [System.IO.Path]::GetPathRoot($Root)
+                $bakVolA = [System.IO.Path]::GetPathRoot($backupA)
+                $bakNoSlashA = $backupA.TrimEnd('\')
+                if (-not $bakVolA -or ($bakVolA -ine $rootVolA)) {
+                    $refusA += ('-BackupDir doit etre sur le volume du webroot (' + $rootVolA + ') : ' + $bakVolA)
+                    $dossierA = $backupA + ' -- autre volume que le webroot (' + $bakVolA + ' au lieu de ' + $rootVolA + ')'
+                } elseif ($bakNoSlashA -eq $Root -or $bakNoSlashA.StartsWith($Root + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $refusA += '-BackupDir est dans l arbre servi'
+                    $dossierA = $backupA + ' -- dans l arbre servi'
+                } else {
+                    $existeA = Test-Path -LiteralPath $backupA
+                    if ($existeA -and -not (Test-Path -LiteralPath $backupA -PathType Container)) {
+                        $refusA += '-BackupDir n est pas un dossier'
+                        $dossierA = $backupA + ' -- present et n est pas un dossier'
+                    } elseif ($existeA) { $dossierA = $backupA + ' -- dossier deja present, sur le volume du webroot, hors de l arbre servi' }
+                    else { $dossierA = $backupA + ' -- absent a la lecture : -Apply tenterait de le creer (premiere creation de la pose ; un echec de creation est un arret 1)' }
+                }
+            }
+        }
+    }
+    ''
+    'ce que -Apply refuserait de ces arguments -- gardes de -Apply relues par cet essai a blanc, dans l ordre ou -Apply les lit ; rien n a ete cree pour le savoir :'
+    '  fenetre de pose       : ' + $fenetreA
+    '  feu vert              : ' + $feuA
+    '  dossier de sauvegarde : ' + $dossierA
+    '  marqueur du banc      : ' + $marqueurA
+    if ($arretA) { '=> -Apply s arreterait en sortie 1 (ARRET INATTENDU), avant toute creation, sur une entree qu il ne lit pas : ' + $arretA }
+    elseif ($refusA.Count -eq 0) { '=> -Apply ne refuserait sur aucune des gardes lues ici' }
+    else {
+        '=> -Apply refuserait (sortie 2) sur ' + $refusA.Count + ' garde(s), dans l ordre ou il les lit ; la premiere l arreterait, avant toute creation. Motifs tels que -Apply les ecrirait :'
+        foreach ($rA in @($refusA)) { '  REFUSERAIT (2) : ' + $rA }
+    }
+    'non annonce ici, ne se sait qu au moment de la pose : l horloge et le disque sont relus par -Apply ; un fichier de la pose du meme horodatage deja pris ; web.config modifie depuis cet essai ; un echec d ecriture (retour arriere alors tente et relu).'
+    'non verifie par l outil : la reference du feu vert -- il l ecrit dans sa sortie de -Apply et dans la fiche de pose, sans la controler.'
+}
+
 $mode = 'DRY-RUN (aucune ecriture)'
 if ($Apply) { $mode = 'APPLY' }
 'horloge ' + [DateTimeOffset]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss') + 'Z | edition ' + $PSVersionTable.PSEdition + ' ' + $PSVersionTable.PSVersion + ' | mode ' + $mode
@@ -552,6 +659,11 @@ if (-not $Apply) {
     'DRY-RUN : rien n a ete ecrit'
     'effet de bord annonce de -Apply : redemarrage du domaine d application du site (pas d iisreset)'
     'retour arriere : Copie de la sauvegarde vers web.config (Copy-Item -Force sur le fichier existant), puis relecture HTTP'
+    try {
+        Annonce-Gardes
+    } catch {
+        'ce que -Apply refuserait : NON LU par cet essai (' + $_.Exception.GetBaseException().GetType().Name + ') -- les gardes de -Apply restent a lire par -Apply lui-meme'
+    }
     exit 0
 }
 

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Xml.Linq;
 using Xunit;
 
 namespace Argumentum.AssetConverter.Tests
@@ -31,6 +32,31 @@ namespace Argumentum.AssetConverter.Tests
 
 		private static readonly string AliasChoiceBenchFile = Path.Combine(
 			TestRepoRoot.Find(), "docs", "dnn", "2435-alias-choice-harness.ps1");
+
+		/// <summary>
+		/// #2812: the theme's language files for the seven cultures of the site other than its default
+		/// (fr-FR, which the base file serves). Each must name the tabs the emitter gates on: the
+		/// breadcrumb reads <c>Menu.Tab&lt;id&gt;.Text</c> from exactly these files.
+		/// </summary>
+		private static readonly string[] ThemeCultureFiles =
+		{
+			"2shine.en-US.resx", "2shine.es-ES.resx", "2shine.pt-BR.resx", "2shine.ru-RU.resx",
+			"2shine.ar-SA.resx", "2shine.fa-IR.resx", "2shine.zh-CN.resx",
+		};
+
+		private static readonly string ThemeResxDir = Path.Combine(
+			TestRepoRoot.Find(), "DNNPlatform", "Portals", "_default", "Skins", "2shineBS5", "App_LocalResources");
+
+		/// <summary>
+		/// #2812: the 2sxc view that serves a fallacy or virtue page, and the page logic it binds
+		/// to -- the rule of the key. Both are read as TEXT here; the Python contract
+		/// tools/test_2457-p23-70-fallacy-detail.py compiles and executes the latter.
+		/// </summary>
+		private static readonly string FicheViewFile = Path.Combine(
+			TestRepoRoot.Find(), "DNNPlatform", "Portals", "1", "2sxc", "Argumentum", "_FallacyDetail_Root.cshtml");
+
+		private static readonly string EntryPageFile = Path.Combine(
+			TestRepoRoot.Find(), "DNNPlatform", "Portals", "1", "2sxc", "Argumentum", "AppCode", "Encyclopedia", "EntryPage.cs");
 
 		private const string EmitterStart = "private void EmitLanguageAlternates()";
 		private const string EmitterEnd = "protected string ResourceFilePath";
@@ -113,6 +139,153 @@ namespace Argumentum.AssetConverter.Tests
 			block.Contains("DecodedForComparison(requestPath.TrimEnd('/'))", StringComparison.Ordinal)
 			&& block.Contains("currentUrl.TrimEnd('/')", StringComparison.Ordinal)
 			&& block.Contains("var canonicalUrl = bareView ? currentUrl : requestPath;", StringComparison.Ordinal);
+
+		/// <summary>
+		/// #2812: a fallacy or virtue page is the ONE detail view whose address is translated — its
+		/// key is the same in every culture and each culture serves it at
+		/// <c>&lt;its tab URL&gt;/pk/&lt;key&gt;</c> (measured on the served site, 2027-01-01:
+		/// /Sophismes/pk/1045 and /Vertus/pk/1 answer 200 in the 8 languages, while an article at
+		/// /actus/details/&lt;slug&gt; has no translated address). It therefore gets what a bare view
+		/// gets — composed canonical, one alternate per culture, x-default — each URL carrying the
+		/// key. <c>FichePart</c> recognizes it: the request path is the current culture's composed
+		/// tab URL plus <c>/pk/&lt;key&gt;</c>, and the key obeys the page's own rule
+		/// (AppCode/Encyclopedia/EntryPage.cs, <c>IsKey</c>: digits, at most 9, "0" or no leading
+		/// zero). The name "pk" is matched case-insensitively because the site serves /PK/1045 and
+		/// /pk/1045 alike (measured 2027-01-01); the part returned is the lower-case form, so the
+		/// URLs composed from it exist in one form. The key "0" is the ROOT entry: the page serves
+		/// /pk/0 as the bare page itself (measured on the served site 2027-01-01: same title,
+		/// description and breadcrumb as the bare address), so its part is empty and the request
+		/// takes the bare view's canonical address and alternates -- one content, one set. The two
+		/// encyclopedia tabs ALONE read the key: on any other tab the page ignores the segment
+		/// (measured on the served site 2027-01-01: /en/Actus/pk/1045 answers the news list), so the
+		/// gate <c>IsEncyclopediaTab</c> sits before the call (<see cref="FichePartCall"/>). Every
+		/// operand is named here; the behavioural proof (and the served-URL equality) is the FICHE
+		/// part of the bench.
+		/// </summary>
+		private static bool ADetailPageWithATranslatedAddressGetsItsAlternates(string block) =>
+			block.Contains("private static string FichePart(string normalizedRequestPath, string normalizedCurrentUrl)", StringComparison.Ordinal)
+			&& block.Contains(FichePartCall, StringComparison.Ordinal)
+			&& block.Contains("var ficheView = fichePart != null;", StringComparison.Ordinal)
+			&& block.Contains("if (ficheView) { canonicalUrl = currentUrl + fichePart; }", StringComparison.Ordinal)
+			&& block.Contains("else if (ficheView && emitted >= 2)", StringComparison.Ordinal)
+			&& block.Contains(".Append(urlByCulture[culture]).Append(fichePart)", StringComparison.Ordinal)
+			&& block.Contains(".Append(defaultUrl).Append(fichePart)", StringComparison.Ordinal)
+			&& block.Contains("urlByCulture[culture] = url;", StringComparison.Ordinal)
+			// Only the part BEHIND the tab is matched, against the current culture's tab URL compared
+			// without case (measured on the served site 2027-01-01: /en/sophismes/pk/1045 and
+			// /en/SOPHISMES/pk/1045 answer 200 like /en/Sophismes/pk/1045), and the part written into
+			// the URLs is the lower-case form -- or null, which is what says "not such a page".
+			&& block.Contains("var match = FicheAddress.Match(normalizedRequestPath.Substring(normalizedCurrentUrl.Length));", StringComparison.Ordinal)
+			&& block.Contains("normalizedCurrentUrl.Length), normalizedCurrentUrl, StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal)
+			&& block.Contains(FichePartReturn, StringComparison.Ordinal);
+
+		/// <summary>
+		/// The line of <c>FichePart</c> that composes the key part: the emitter's convention, read by
+		/// the checks below and by their mutants. An empty part for the root key, "/pk/" plus the key
+		/// for any other, null for anything that is not such a page.
+		/// </summary>
+		private const string FichePartReturn =
+			"return match.Success ? (match.Groups[1].Value == \"0\" ? \"\" : \"/pk/\" + match.Groups[1].Value) : null;";
+
+		/// <summary>
+		/// The call of <c>FichePart</c> in the decision block, behind the gate of the two encyclopedia
+		/// tabs (IsEncyclopediaTab). Read by the checks below and by their mutants: the gate is part
+		/// of the call, so a mutation of one is a mutation of the other.
+		/// </summary>
+		private const string FichePartCall =
+			"var fichePart = IsEncyclopediaTab ? FichePart(normalizedRequestPath, normalizedCurrentUrl) : null;";
+
+		/// <summary>
+		/// The root key must NOT be appended: /pk/0 is the bare page under a second address (measured
+		/// on the served site 2027-01-01), and a part of its own would give one content a second
+		/// canonical address and a second set of alternates.
+		/// </summary>
+		private static bool TheRootKeyTakesTheBareViewsUrls(string block) =>
+			block.Contains("(match.Groups[1].Value == \"0\" ? \"\" : \"/pk/\" + match.Groups[1].Value)", StringComparison.Ordinal);
+
+		/// <summary>
+		/// The line of the gate that decides: the active tab is one of the two named by a constant.
+		/// </summary>
+		private const string GateReturn =
+			"return tab != null && (tab.TabID == FallaciesTabId || tab.TabID == VirtuesTabId);";
+
+		/// <summary>
+		/// The key is read on the two encyclopedia tabs ALONE, as the portal's CURRENT tab says
+		/// (<c>PortalSettings.Current.ActiveTab.TabID</c>): 173 (the fallacies, /Sophismes) and 174
+		/// (the virtues, /Vertus) -- the tabid=173 and tabid=174 of the served site (measured
+		/// 2027-01-01). Elsewhere the segment means nothing: the served site answers the news list at
+		/// /en/Actus/pk/1045 (measured 2027-01-01), and that address must keep what it has today, a
+		/// canonical of its own and no alternate -- instead of a set of nine that would declare it
+		/// the twin of every /Actus. The gate reads the tab, never the request path: the path is
+		/// what the rule is about.
+		/// </summary>
+		private static bool TheFicheViewIsReadOnTheTwoEncyclopediaTabsOnly(string block) =>
+			block.Contains("private const int FallaciesTabId = 173;", StringComparison.Ordinal)
+			&& block.Contains("private const int VirtuesTabId = 174;", StringComparison.Ordinal)
+			&& block.Contains("var tab = portal == null ? null : portal.ActiveTab;", StringComparison.Ordinal)
+			&& block.Contains(GateReturn, StringComparison.Ordinal)
+			&& block.Contains(FichePartCall, StringComparison.Ordinal);
+
+		/// <summary>
+		/// The tab IDs the gate names, read off its two constants (<c>private const int …TabId =
+		/// N;</c>): exactly two, in rising order.
+		/// </summary>
+		private static int[] GatedTabIds(string block)
+		{
+			var ids = System.Text.RegularExpressions.Regex.Matches(block, @"private const int \w+TabId = (\d+);");
+			Assert.True(ids.Count == 2, "the gate must name exactly two tab IDs (found " + ids.Count + ")");
+			return ids.Cast<System.Text.RegularExpressions.Match>()
+				.Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
+				.OrderBy(n => n).ToArray();
+		}
+
+		/// <summary>
+		/// The key the emitter accepts is the key the page accepts: "0100" and "+100" are not keys
+		/// (one page keeps one address), and the page itself answers 404 on them (measured
+		/// 2027-01-01). A wider gate would announce alternates for addresses the page refuses —
+		/// the same dishonesty as an alternate pointing back at the list. The name "pk" is read
+		/// without case for the same reason: /PK/1045 is served like /pk/1045.
+		/// </summary>
+		private static bool TheKeyRuleIsThePagesOwnRule(string block) =>
+			block.Contains("^/pk/(0|[1-9][0-9]{0,8})$", StringComparison.Ordinal)
+			&& block.Contains("RegexOptions.IgnoreCase", StringComparison.Ordinal);
+
+		/// <summary>
+		/// The emitter's <c>"/pk/"</c> and the page's key must stay one convention. They live in two
+		/// carriers of the repository: the skin gates on the path segment, while the 2sxc view
+		/// (_FallacyDetail_Root.cshtml, which serves BOTH tabs -- its kind comes from the view
+		/// identifier) reads the same segment as its parameter and builds the page's own links with
+		/// it. A rename on the view's side would leave the emitter gating a segment the page no
+		/// longer serves: every page would silently lose its alternates, which reads exactly like
+		/// "the defect was never there".
+		/// </summary>
+		private static bool TheEmitterAndThePageShareTheKeyName(string block, string view) =>
+			block.Contains(FichePartReturn, StringComparison.Ordinal)
+			&& view.Contains("MyPage.Parameters.Get(\"pk\")", StringComparison.Ordinal)
+			&& view.Contains("Link.To(parameters: \"pk=\" + key)", StringComparison.Ordinal);
+
+		/// <summary>The key bound the emitter's regex carries: ^/pk/(0|[1-9][0-9]{0,N})$ gives N.</summary>
+		private static int KeyDigitsAfterTheFirst(string block)
+		{
+			var gate = System.Text.RegularExpressions.Regex.Match(block, @"\^/pk/\(0\|\[1-9\]\[0-9\]\{0,(\d+)\}\)\$");
+			Assert.True(gate.Success, "the emitter no longer gates the key with ^/pk/(0|[1-9][0-9]{0,N})$");
+			return int.Parse(gate.Groups[1].Value);
+		}
+
+		/// <summary>
+		/// The longest key the page accepts, read off its own rule (AppCode/Encyclopedia/EntryPage.cs,
+		/// <c>IsKey</c>): digits only, at most N of them, "0" or no leading zero. The page's text is
+		/// a parameter so that the derivation can be exercised on a mutated copy of it.
+		/// </summary>
+		private static int LongestKeyOfThePage(string page)
+		{
+			var bounds = System.Text.RegularExpressions.Regex.Matches(page, @"text\.Length <= (\d+)");
+			Assert.True(bounds.Count == 1,
+				"EntryPage.cs must bound the key with exactly one 'text.Length <= N' (found " + bounds.Count + ")");
+			Assert.Contains("text.All(c => c >= '0' && c <= '9')", page, StringComparison.Ordinal);
+			Assert.Contains("(text == \"0\" || text[0] != '0')", page, StringComparison.Ordinal);
+			return int.Parse(bounds[0].Groups[1].Value);
+		}
 
 		/// <summary>
 		/// #131 (P23-56): both sides of the bare-view equality are DECODED before they are
@@ -576,6 +749,379 @@ namespace Argumentum.AssetConverter.Tests
 				// The failure must be the BEHAVIOUR, not an accident of the bench (a missing marker,
 				// a compile error): the mutant compiles, and the bench must say it chose the wrong row.
 				Assert.Contains("UNEXPECTED", output, StringComparison.Ordinal);
+			}
+			finally
+			{
+				File.Delete(path);
+			}
+		}
+
+		// --- #2812: a fallacy or virtue page is the one detail view whose address is translated ---
+
+		[Fact]
+		public void AFallacyOrVirtuePageGetsItsAlternatesInEveryLanguage()
+		{
+			var block = EmitterBlock();
+			Assert.True(ADetailPageWithATranslatedAddressGetsItsAlternates(block),
+				"a fallacy or virtue page (<its tab URL>/pk/<key>) has one address per culture: it must get the "
+				+ "composed canonical, one alternate per culture and x-default, each carrying the key");
+			Assert.True(TheKeyRuleIsThePagesOwnRule(block),
+				"the key the emitter accepts must be the key the page accepts (EntryPage.IsKey), read without case");
+			Assert.True(TheEmitterAndThePageShareTheKeyName(block, File.ReadAllText(FicheViewFile)),
+				"the emitter's /pk/ and the view's parameter \"pk\" must stay one convention");
+			Assert.True(TheFicheViewIsReadOnTheTwoEncyclopediaTabsOnly(block),
+				"the key must be read on the two encyclopedia tabs alone (173, 174): any other tab ignores the segment");
+		}
+
+		/// <summary>
+		/// The tabs the emitter gates on are the tabs the theme names. Two carriers of the grain,
+		/// one pair of IDs: the emitter's constants (this grain's hreflang half) and the labels
+		/// <c>Menu.Tab&lt;id&gt;.Text</c> of the theme's seven language files (its breadcrumb and menu
+		/// half). A tab ID moved on one side alone would leave the emitter gating a tab that no
+		/// longer serves the pages -- every page silently losing its alternates -- or a label that
+		/// names a tab nobody gates.
+		/// </summary>
+		[Fact]
+		public void TheGatedTabsAreTheTabsTheThemeNamesInEveryLanguage()
+		{
+			var ids = GatedTabIds(EmitterBlock());
+			Assert.Equal(new[] { 173, 174 }, ids);
+			foreach (var file in ThemeCultureFiles)
+			{
+				var resx = XDocument.Load(Path.Combine(ThemeResxDir, file));
+				foreach (var id in ids)
+				{
+					var label = resx.Descendants("data")
+						.Where(d => (string?)d.Attribute("name") == "Menu.Tab" + id + ".Text")
+						.Select(d => (string?)d.Element("value"))
+						.SingleOrDefault();
+					Assert.False(string.IsNullOrWhiteSpace(label), file + " carries no Menu.Tab" + id + ".Text");
+				}
+			}
+		}
+
+		/// <summary>
+		/// The gate check distinguishes: a gate that forgets one of the two tabs -- or names another
+		/// tab in its place -- must fail it. The fiche check does NOT see the first mutant (asserted):
+		/// its call and every pinned literal are intact, which is why this check exists.
+		/// </summary>
+		[Fact]
+		public void WithTheGateTakenOffOneTabTheGateCheckFails()
+		{
+			var withoutTheVirtues = Mutate(EmitterBlock(), GateReturn, "return tab != null && tab.TabID == FallaciesTabId;");
+			Assert.False(TheFicheViewIsReadOnTheTwoEncyclopediaTabsOnly(withoutTheVirtues),
+				"the gate check passed on an emitter that no longer reads the virtues tab -- it is vacuous");
+			Assert.True(ADetailPageWithATranslatedAddressGetsItsAlternates(withoutTheVirtues),
+				"control is broken: the fiche check sees this mutant, so the gate check has no reason to exist");
+			var anotherTab = Mutate(EmitterBlock(), "private const int FallaciesTabId = 173;", "private const int FallaciesTabId = 172;");
+			Assert.False(TheFicheViewIsReadOnTheTwoEncyclopediaTabsOnly(anotherTab),
+				"the gate check passed on an emitter that gates another tab than the fallacies' -- it is vacuous");
+			Assert.Equal(new[] { 172, 174 }, GatedTabIds(anotherTab));
+			Assert.True(TheFicheViewIsReadOnTheTwoEncyclopediaTabsOnly(EmitterBlock()),
+				"control is broken: the gate check is red on the skin itself");
+		}
+
+		/// <summary>
+		/// The emitter's key gate is checked against the page's rule rather than trusted: the page
+		/// bounds the key by a length (EntryPage.IsKey) and refuses a leading zero, and the emitter's
+		/// regex must admit exactly the same keys -- a page the emitter announces that the page
+		/// refuses (404) is an alternate to nowhere.
+		/// </summary>
+		[Fact]
+		public void TheLongestKeyTheEmitterAcceptsIsTheLongestKeyThePageAccepts()
+		{
+			Assert.Equal(LongestKeyOfThePage(File.ReadAllText(EntryPageFile)), KeyDigitsAfterTheFirst(EmitterBlock()) + 1);
+		}
+
+		[Fact]
+		public void WithAWiderKeyGateTheKeyRuleChecksFail()
+		{
+			// the emitter side of the derivation: one more digit than the page accepts
+			var digits = KeyDigitsAfterTheFirst(EmitterBlock());
+			var mutated = Mutate(EmitterBlock(), "{0," + digits + "})$", "{0," + (digits + 1) + "})$");
+			Assert.False(TheKeyRuleIsThePagesOwnRule(mutated),
+				"the key-rule check passed on a gate wider than the page's rule -- it is vacuous");
+			Assert.NotEqual(LongestKeyOfThePage(File.ReadAllText(EntryPageFile)), KeyDigitsAfterTheFirst(mutated) + 1);
+		}
+
+		[Fact]
+		public void WithThePageBoundingTheKeyDifferentlyTheDerivationFails()
+		{
+			// the page side of the derivation: the bound read from EntryPage.cs must be what is compared
+			var page = LongestKeyOfThePage(File.ReadAllText(EntryPageFile));
+			var mutatedPage = Mutate(File.ReadAllText(EntryPageFile), "text.Length <= " + page, "text.Length <= " + (page + 1));
+			Assert.NotEqual(LongestKeyOfThePage(mutatedPage), KeyDigitsAfterTheFirst(EmitterBlock()) + 1);
+		}
+
+		[Fact]
+		public void WithACaseSensitiveKeyNameTheKeyRuleCheckFails()
+		{
+			// /PK/1045 is served like /pk/1045 (measured 2027-01-01): read with case, the upper-case
+			// spelling would keep its own canonical and lose its alternates
+			var mutated = Mutate(EmitterBlock(),
+				"RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled",
+				"System.Text.RegularExpressions.RegexOptions.Compiled");
+			Assert.False(TheKeyRuleIsThePagesOwnRule(mutated),
+				"the key-rule check passed on a case-sensitive /pk/ -- it is vacuous");
+		}
+
+		[Fact]
+		public void WithoutTheKeyOnTheAlternatesTheFicheCheckFails()
+		{
+			var mutated = Mutate(EmitterBlock(),
+				".Append(urlByCulture[culture]).Append(fichePart)", ".Append(urlByCulture[culture])");
+			Assert.False(ADetailPageWithATranslatedAddressGetsItsAlternates(mutated),
+				"the fiche check passed while the alternates of a page pointed at the bare tab -- it is vacuous");
+		}
+
+		[Fact]
+		public void WithoutTheKeyOnXDefaultTheFicheCheckFails()
+		{
+			var mutated = Mutate(EmitterBlock(),
+				".Append(defaultUrl).Append(fichePart)", ".Append(defaultUrl)");
+			Assert.False(ADetailPageWithATranslatedAddressGetsItsAlternates(mutated),
+				"the fiche check passed while x-default pointed at the bare tab -- it is vacuous");
+		}
+
+		[Fact]
+		public void WithoutTheComposedCanonicalTheFicheCheckFails()
+		{
+			var mutated = Mutate(EmitterBlock(),
+				"if (ficheView) { canonicalUrl = currentUrl + fichePart; }", "if (false) { canonicalUrl = currentUrl + fichePart; }");
+			Assert.False(ADetailPageWithATranslatedAddressGetsItsAlternates(mutated),
+				"the fiche check passed while a page kept the request's own spelling as canonical -- it is vacuous");
+		}
+
+		[Fact]
+		public void WithoutTheFicheBranchTheFicheCheckFails()
+		{
+			var mutated = Mutate(EmitterBlock(),
+				"else if (ficheView && emitted >= 2)", "else if (false && emitted >= 2)");
+			Assert.False(ADetailPageWithATranslatedAddressGetsItsAlternates(mutated),
+				"the fiche check passed with the branch that emits a page's alternates disabled -- it is vacuous");
+		}
+
+		[Fact]
+		public void WithTheRecognitionDisconnectedTheFicheCheckFails()
+		{
+			// the helper and its regex are intact; only its call no longer uses it
+			var mutated = Mutate(EmitterBlock(),
+				FichePartCall, "var fichePart = (string)null;");
+			Assert.False(ADetailPageWithATranslatedAddressGetsItsAlternates(mutated),
+				"the fiche check passed on an emitter that never recognises a page -- it is vacuous");
+		}
+
+		[Fact]
+		public void WithTheKeyRenamedOnEitherSideTheKeyNameCheckFails()
+		{
+			var block = EmitterBlock();
+			var view = File.ReadAllText(FicheViewFile);
+			var renamedOnThePage = Mutate(view, "MyPage.Parameters.Get(\"pk\")", "MyPage.Parameters.Get(\"id\")");
+			Assert.False(TheEmitterAndThePageShareTheKeyName(block, renamedOnThePage),
+				"the key-name check passed on a view that reads another parameter -- it is vacuous");
+			var renamedInTheEmitter = Mutate(block,
+				FichePartReturn, FichePartReturn.Replace("/pk/", "/key/", StringComparison.Ordinal));
+			Assert.False(TheEmitterAndThePageShareTheKeyName(renamedInTheEmitter, view),
+				"the key-name check passed on an emitter gating another segment -- it is vacuous");
+		}
+
+		[Fact]
+		public void WithEitherHalfOfTheAddressKeptInItsRequestCaseTheFicheCheckFails()
+		{
+			// The tab is served in any case (/en/sophismes, /en/SOPHISMES) and so is the segment
+			// (/PK): the comparison must ignore case on both, and the part written into the URLs
+			// must be the composed, lower-case one. One mutant per half.
+			var tabComparedWithCase = Mutate(EmitterBlock(),
+				"normalizedCurrentUrl.Length), normalizedCurrentUrl, StringComparison.OrdinalIgnoreCase))",
+				"normalizedCurrentUrl.Length), normalizedCurrentUrl, StringComparison.Ordinal))");
+			Assert.False(ADetailPageWithATranslatedAddressGetsItsAlternates(tabComparedWithCase),
+				"the fiche check passed on a tab prefix compared with case -- it is vacuous");
+			var partKeptAsRequested = Mutate(EmitterBlock(),
+				FichePartReturn, "return match.Success ? (match.Groups[1].Value == \"0\" ? \"\" : match.Value) : null;");
+			Assert.False(ADetailPageWithATranslatedAddressGetsItsAlternates(partKeptAsRequested),
+				"the fiche check passed while the request's spelling of the key was written into the URLs -- it is vacuous");
+		}
+
+		/// <summary>
+		/// The source predicates pin the shape; this pins the BEHAVIOUR on the emitter's own text.
+		/// The bench cuts the decision block and its helper out of the skin, compiles them with the
+		/// framework compiler and replays them on the production alias table: 26 cases -- 10 pages
+		/// (both tabs, fr/en/zh, /PK, a percent-encoded key, a trailing slash, nine digits, a single
+		/// culture emitted), 6 bare views (4 of the bare tab, and the root key /pk/0 on both tabs:
+		/// the served site gives it the bare page's content, 2027-01-01) and 10 addresses that are
+		/// NOT such a page (three keys the page refuses, an extra segment, another detail shape, a
+		/// foreign tab, an article, a host without alias row, and the key asked on ANOTHER tab --
+		/// /en/Actus/pk/1045 and /en/Actus/pk/0, which must keep a canonical of their own and no
+		/// alternate). Each case names its active tab (173, 174 or 148, the tabid= of the served
+		/// site). Each head is compared whole with a three-line model, and the composed tab URLs must
+		/// equal the 8 the served site gives for the bare tab.
+		/// And the rule BEFORE the fix must reproduce the reported defect of #2812: on a page, the
+		/// request's own path as canonical and 0 alternate.
+		/// </summary>
+		[Fact]
+		public void ThePagesGetTheirAlternatesOnTheFrameworkCompiler()
+		{
+			var (exit, output) = RunAliasChoiceBench(SkinFile);
+			Assert.Equal(0, exit);
+			Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+			Assert.Contains("RESULT|OK", output, StringComparison.Ordinal);
+			Assert.Contains("FICHE|cases=26|failures=0|served_urls=true", output, StringComparison.Ordinal);
+			Assert.Contains("FICHE-OLD|old_alternates=0|new_alternates=9|old_canonical_self=true", output, StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// Bench-ONLY: every source predicate stays GREEN on this mutant (asserted below). The helper,
+		/// its call and each pinned literal are intact -- the composed canonical is still COMPUTED --
+		/// but the line that writes it in place of the fallback is narrowed back to the bare view, so
+		/// a page asked in another spelling (a trailing slash, a lower-case tab, /PK, percent-encoded
+		/// digits) keeps the request's own path as canonical while its alternates point at the
+		/// composed addresses. The 6 pages asked in the composed spelling cannot tell: only a bench
+		/// that reads the emitted head can. Neither can the 4 bare views (they still take the branch)
+		/// nor the 10 addresses that are not a page. The 2 root-key addresses lose the bare view's
+		/// canonical as well.
+		/// </summary>
+		[Fact]
+		public void WithTheComposedCanonicalNeverWrittenTheBehaviouralBenchSeesIt()
+		{
+			var (exit, output, mutant) = BenchOfMutant("if (bareView || ficheView)", "if (bareView)");
+			var block = mutant.Substring(mutant.IndexOf(EmitterStart, StringComparison.Ordinal));
+			Assert.True(ADetailPageWithATranslatedAddressGetsItsAlternates(block), "control is broken: the source sees this mutant");
+			Assert.True(TheKeyRuleIsThePagesOwnRule(block), "control is broken: the source sees this mutant");
+			Assert.True(TheRootKeyTakesTheBareViewsUrls(block), "control is broken: the source sees this mutant");
+			Assert.True(TheFicheViewIsReadOnTheTwoEncyclopediaTabsOnly(block), "control is broken: the source sees this mutant");
+			Assert.NotEqual(0, exit);
+			// The failure must be the BEHAVIOUR, not an accident of the bench: the mutant compiles.
+			Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+			Assert.Contains("RESULT|FAIL|fiche|cases=26|failures=6|served_urls=true|first=fiche_trailing_slash ", output, StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// Bench-ONLY as well (asserted): the branch that emits a BARE view's alternates is disabled.
+		/// Every literal the fiche check and the gate check pin is intact, and the links are still
+		/// written somewhere in the emitter (the fiche branch), so no predicate that reads the text
+		/// can tell. The 3 bare views that emit alternates lose them (the fourth emits a single
+		/// culture: nothing to lose); the 2 root-key addresses keep theirs, since they take the fiche
+		/// branch, whose part is empty -- the same links; the pages are not concerned.
+		/// </summary>
+		[Fact]
+		public void WithTheBareViewSilencedTheBehaviouralBenchSeesIt()
+		{
+			var (exit, output, mutant) = BenchOfMutant("if (bareView && emitted >= 2)", "if (false && emitted >= 2)");
+			var block = mutant.Substring(mutant.IndexOf(EmitterStart, StringComparison.Ordinal));
+			Assert.True(EmitsAlternate(block), "control is broken: the source sees this mutant");
+			Assert.True(ADetailPageWithATranslatedAddressGetsItsAlternates(block), "control is broken: the source sees this mutant");
+			Assert.True(TheFicheViewIsReadOnTheTwoEncyclopediaTabsOnly(block), "control is broken: the source sees this mutant");
+			Assert.NotEqual(0, exit);
+			Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+			Assert.Contains("RESULT|FAIL|fiche|cases=26|failures=3|served_urls=true|first=bare_en ", output, StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// The other half of the contract: an address that is NOT a page must stay one. This mutant
+		/// makes the helper answer the root key for anything behind the tab, so the keys the page
+		/// refuses (404) and every other detail shape of the encyclopedia tab are announced as the
+		/// root page. The 6 bare views (the root key matches, so it is not answered by the mutant's
+		/// half) and the 10 pages still pass, and so do the 5 addresses asked on another tab (3 of
+		/// them: the gate is closed there, so the helper is not even asked), on a foreign path behind
+		/// the tab or without an alias row (2: the helper's own prefix check answers null): the bench
+		/// sees exactly the half that broke.
+		/// </summary>
+		[Fact]
+		public void WithTheGateOpenedBehindTheTabTheBehaviouralBenchSeesIt()
+		{
+			var (exit, output, _) = BenchOfMutant(FichePartReturn, FichePartReturn.Replace(": null;", ": \"/pk/0\";", StringComparison.Ordinal));
+			Assert.NotEqual(0, exit);
+			Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+			Assert.Contains("RESULT|FAIL|fiche|cases=26|failures=5|served_urls=true|first=refused_leading_zero ", output, StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// The reported defect itself, re-created: the helper and its regex are intact, only the
+		/// call no longer uses it -- the shape a revert of the wiring would have. The 15 addresses
+		/// that then behave alike (the 4 bare views, the 10 that are not a page, and the one page
+		/// asked in the composed spelling with a single culture emitted) still pass; the 9 pages
+		/// that emit alternates lose them with their composed canonical, and the 2 root-key
+		/// addresses lose the bare view's canonical and alternates.
+		/// </summary>
+		[Fact]
+		public void WithTheRecognitionDisconnectedTheBehaviouralBenchSeesIt()
+		{
+			var (exit, output, _) = BenchOfMutant(
+				FichePartCall, "var fichePart = (string)null;");
+			Assert.NotEqual(0, exit);
+			Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+			Assert.Contains("RESULT|FAIL|fiche|cases=26|failures=11|served_urls=true|first=fiche_en ", output, StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// The third half of the contract, found before the first pose: the same segment on another
+		/// tab is NOT a page. This mutant removes the gate (the helper is asked on every tab): the
+		/// fiche check sees it (asserted -- its call is one of its operands), and the bench names the
+		/// two addresses that would change on the served site -- /en/Actus/pk/1045, which would get
+		/// a composed canonical and nine alternates, and /en/Actus/pk/0, which the helper answers as
+		/// the root (its part is empty), i.e. as the bare news tab. The 24 others do not move.
+		/// </summary>
+		[Fact]
+		public void WithTheGateTakenOffTheTabsTheBehaviouralBenchSeesIt()
+		{
+			var (exit, output, mutant) = BenchOfMutant(
+				FichePartCall, "var fichePart = FichePart(normalizedRequestPath, normalizedCurrentUrl);");
+			var block = mutant.Substring(mutant.IndexOf(EmitterStart, StringComparison.Ordinal));
+			Assert.False(TheFicheViewIsReadOnTheTwoEncyclopediaTabsOnly(block), "control is broken: the gate check does not see the gate removed");
+			Assert.False(ADetailPageWithATranslatedAddressGetsItsAlternates(block), "control is broken: the fiche check does not see the gate removed");
+			Assert.NotEqual(0, exit);
+			Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+			Assert.Contains("RESULT|FAIL|fiche|cases=26|failures=2|served_urls=true|first=other_tab_with_a_key ", output, StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// Invisible to the fiche check (asserted): the gate narrowed to the fallacies tab. The
+		/// call, the helper and every literal the fiche check pins are intact; what breaks is the
+		/// virtues tab, where a page (/Vertus/pk/1) and the root key (/Vertus/pk/0) are no longer
+		/// read. The gate check sees it; so does the bench, on exactly those two addresses.
+		/// </summary>
+		[Fact]
+		public void WithTheVirtuesTabOutOfTheGateTheBehaviouralBenchSeesIt()
+		{
+			var (exit, output, mutant) = BenchOfMutant(GateReturn, "return tab != null && tab.TabID == FallaciesTabId;");
+			var block = mutant.Substring(mutant.IndexOf(EmitterStart, StringComparison.Ordinal));
+			Assert.True(ADetailPageWithATranslatedAddressGetsItsAlternates(block), "control is broken: the fiche check sees this mutant");
+			Assert.False(TheFicheViewIsReadOnTheTwoEncyclopediaTabsOnly(block), "control is broken: the gate check does not see the gate narrowed");
+			Assert.NotEqual(0, exit);
+			Assert.Contains("COMPILED|OK", output, StringComparison.Ordinal);
+			Assert.Contains("RESULT|FAIL|fiche|cases=26|failures=2|served_urls=true|first=fiche_virtue ", output, StringComparison.Ordinal);
+		}
+
+		[Fact]
+		public void WithTheRootKeyTakenForAnEntryTheRootKeyCheckFails()
+		{
+			// the key is still appended for every key, the root one included: one content would get
+			// a second canonical address and a second set of alternates under /pk/0
+			var takenForAnEntry = Mutate(EmitterBlock(),
+				"(match.Groups[1].Value == \"0\" ? \"\" : \"/pk/\" + match.Groups[1].Value)",
+				"\"/pk/\" + match.Groups[1].Value");
+			Assert.False(TheRootKeyTakesTheBareViewsUrls(takenForAnEntry),
+				"the root-key check passed on an emitter that appends the root key -- it is vacuous");
+			Assert.False(ADetailPageWithATranslatedAddressGetsItsAlternates(takenForAnEntry),
+				"the fiche check passed on an emitter that appends the root key -- it is vacuous");
+			Assert.True(TheRootKeyTakesTheBareViewsUrls(EmitterBlock()), "control is broken: the check is red on the skin itself");
+		}
+
+		/// <summary>
+		/// Runs the behavioural bench on a mutated copy of the WHOLE skin, written in the runner's
+		/// temp folder and deleted afterwards. Returns the verdict and the mutant's text, so that a
+		/// fact can also say what the source predicates see -- or do not see -- on it.
+		/// </summary>
+		private static (int exit, string output, string mutant) BenchOfMutant(string from, string to)
+		{
+			var mutant = Mutate(File.ReadAllText(SkinFile), from, to);
+			var path = Path.Combine(Path.GetTempPath(),
+				"p2812-mutant-" + Guid.NewGuid().ToString("N") + ".ascx");
+			File.WriteAllText(path, mutant);
+			try
+			{
+				var (exit, output) = RunAliasChoiceBench(path);
+				return (exit, output, mutant);
 			}
 			finally
 			{

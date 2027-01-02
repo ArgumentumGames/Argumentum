@@ -57,8 +57,8 @@ namespace AppCode.Encyclopedia
     public List<EntryLink> Children = new List<EntryLink>();
     public string MindMapUrl;
 
-    // Les cles dont l'illustration peut servir au partage : la fiche, puis ses ancetres,
-    // du plus proche au plus lointain. La carte, elle, ne montre que la sienne.
+    // Les cles dont l'illustration peut servir, sur la carte comme au partage : la fiche, puis ses
+    // ancetres, du plus proche au plus lointain. La page prend la premiere qui a une image.
     public List<string> PictureKeys = new List<string>();
 
     // La fiche (jamais une version) : la barre d'outils et les blocs s'accrochent a elle.
@@ -66,6 +66,9 @@ namespace AppCode.Encyclopedia
     // La version elue dans la langue de la page, ou null.
     public IEntry Elected;
     public List<EntryProposal> Proposals = new List<EntryProposal>();
+    // Faux tant que le type n'a pas les champs d'une version : une correction y perdrait sa langue
+    // et son etat sans que rien ne le dise, et ne paraitrait nulle part.
+    public bool TakesVersions;
 
     public static readonly string[] Languages = { "fr", "en", "ru", "pt", "es", "ar", "fa", "zh" };
 
@@ -123,6 +126,8 @@ namespace AppCode.Encyclopedia
       page.Found = true;
       page.Entry = entry;
       page.Elected = texts.ElectedFor(entry);
+      page.TakesVersions = new[] { EntryFields.Original, EntryFields.Language, EntryFields.State, EntryFields.Reason }
+        .All(entry.Has);
       page.Name = texts.Of(entry, EntryFields.Name);
       page.Description = texts.Of(entry, EntryFields.Description);
       page.Example = texts.Of(entry, EntryFields.Example);

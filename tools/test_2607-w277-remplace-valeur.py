@@ -108,6 +108,19 @@ creation) ne se voit plus par le retrait du fichier etranger -- la relecture l i
 la ligne ATTENTION qui en parle comme d une temporaire de cette execution. Huit mutants, chacun tue
 par une assertion qui tient sur l outil non mute.
 
+C62 (W2-122, #2607) : l essai a blanc dit ce que -Apply refuserait de ces arguments. -Apply lit sept gardes
+avant sa premiere creation (fenetre de pose, feu vert, dossier de sauvegarde fourni, marqueur du banc, puis
+volume, arbre servi, nature du chemin) ; la fonction Annonce-Gardes les relit sans rien creer et ecrit les
+motifs de celles qui refuseraient, dans l ordre de -Apply. Chaque scenario joue l essai a blanc PUIS -Apply
+avec les memes arguments : les motifs annonces sont ceux du refus reel, la premiere garde annoncee est celle
+qui arrete -Apply, le dossier du scenario est identique avant et apres l essai a blanc, et -Apply reussit
+quand rien n est annonce. Une entree que l essai a blanc ne lit pas (horloge factice ou chemin illisible)
+est dite non lue : -Apply s arrete dessus (sortie 1) s il allait jusqu a elle. Le texte de l outil est tenu
+aussi : sept refus d un cote, sept lectures de l autre, chaque motif porte deux fois. Vingt-deux mutants
+otent une lecture, un motif, l ordre, un filet ou l absence de creation a l annonce : chacun rougit une
+assertion de son scenario, l outil mute sortant encore 0. Le scenario d un autre volume demande une lettre
+de lecteur libre ; sans elle sur l hote, il n est pas joue ni ses deux mutants, et le banc l ecrit.
+
 Rien ici ne lit ni n'ecrit un webroot reel : chaque passage cree son propre dossier neuf sous
 <racine du checkout>/.tmp/w277-bench-<horodatage>-<pid> (ignore par git ; la racine vient de
 l'emplacement du banc, jamais du repertoire courant) et ne supprime rien -- un dossier deja
@@ -2571,6 +2584,348 @@ if __name__ == "__main__":
     check("C61", "MUTANT retour-echec-sans-cause : tue (l echec du retour arriere s affiche sans dire ce qui a ete lu)",
           read(cfg) == TIER and CAUSE_RETOUR not in out, out[-400:])
 
+    # ---------------- W2-122 : l essai a blanc dit ce que -Apply refuserait de ces arguments (C62).
+    # Sept refus de -Apply ne dependent que des arguments (fenetre de pose, feu vert, dossier de
+    # sauvegarde fourni, marqueur du banc, volume, arbre servi, nature du chemin) ; la fonction
+    # Annonce-Gardes les relit sans rien creer et ecrit les motifs de ceux qui refuseraient. Chaque
+    # scenario joue l essai a blanc PUIS -Apply avec les memes arguments : les motifs annonces sont ceux
+    # du refus reel, la premiere garde annoncee est celle qui arrete -Apply, le dossier du scenario est
+    # identique avant et apres l essai a blanc, et -Apply reussit quand rien n est annonce. Les attentes
+    # sont construites par le banc. Une entree que l essai a blanc ne lit pas (horloge factice ou chemin
+    # illisible) est dite non lue : -Apply s arrete dessus (sortie 1) s il allait jusqu a elle. Des
+    # mutants otent une lecture, un motif, l ordre, un filet ou l absence de creation a l annonce :
+    # chacun doit rougir une assertion de son scenario, l outil mute sortant encore 0 -- jamais par un
+    # plantage. Le scenario d un autre volume demande une lettre de lecteur libre ; sans elle sur l hote,
+    # il n est pas joue ni ses deux mutants, et le banc l ecrit.
+    ANN_TETE = "function Annonce-Gardes {\n"
+    ANN_MODE = "$mode = 'DRY-RUN (aucune ecriture)'\n"
+    ANN_APPLY = "# ---------------------------------------------------------------- apply\n"
+    ANN_FIN_GARDES = "if (-not $dirExisted) { $script:DirNew = $BackupDir }\n"
+    sec_annonce = tool_txt[tool_txt.index(ANN_TETE):tool_txt.index(ANN_MODE)]
+    sec_gardes = tool_txt[tool_txt.index(ANN_APPLY):tool_txt.index(ANN_FIN_GARDES)]
+    n_gardes = len(re.findall(r"\bRefuse\b", sec_gardes))
+    n_annonces = len(re.findall(r"\$refusA \+= ", sec_annonce))
+    check("C62", "texte : la section apply porte %d refus avant le premier fichier de la pose, Annonce-Gardes en relit %d (attendu 7 et 7)"
+          % (n_gardes, n_annonces), n_gardes == 7 and n_annonces == 7, "gardes %d / lectures %d" % (n_gardes, n_annonces))
+    check("C62", "texte : Annonce-Gardes ne refuse pas et ne cree rien (ni Refuse, ni cmdlette qui ecrit, copie ou retire)",
+          re.search(r"\bRefuse\b|\bNew-Item\b|\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bRemove-Item\b|\bCopy-Item\b"
+                    r"|\bMove-Item\b|\[System\.IO\.File\]::Write|\[System\.IO\.Directory\]::Create", sec_annonce) is None,
+          sec_annonce[-400:])
+    M_FEU = "-Apply exige -GreenLight (reference du feu vert nomme, ASCII imprimable sans espace)"
+    M_SAUVEGARDE = "-Apply exige -BackupDir (dossier de sauvegarde hors de l arbre servi)"
+    M_MARQUEUR = "-NowForTest est reserve au banc : la racine ne porte pas le marqueur .w277-bench-fixture (horloge reelle imposee)"
+    M_ARBRE = "-BackupDir est dans l arbre servi"
+    M_DOSSIER = "-BackupDir n est pas un dossier"
+    for lit in (M_FEU, M_SAUVEGARDE, M_MARQUEUR, M_ARBRE, M_DOSSIER,
+                "'hors de la fenetre de pose 00:00-05:00Z (horloge '", "'-BackupDir doit etre sur le volume du webroot ('"):
+        check("C62", "texte : un motif de -Apply est porte tel quel par Annonce-Gardes -- deux occurrences dans l outil, "
+              "la garde et l annonce (%s...)" % lit[1:41], tool_txt.count(lit) == 2, str(tool_txt.count(lit)) + " occurrence(s)")
+    L_FEN, L_FEU, L_SAUVE, L_MARQ = ("  fenetre de pose       : ", "  feu vert              : ",
+                                     "  dossier de sauvegarde : ", "  marqueur du banc      : ")
+    ANN_ENTETE = ("ce que -Apply refuserait de ces arguments -- gardes de -Apply relues par cet essai a blanc, "
+                  "dans l ordre ou -Apply les lit ; rien n a ete cree pour le savoir :")
+    ANN_NON_ANNONCE = ("non annonce ici, ne se sait qu au moment de la pose : l horloge et le disque sont relus par -Apply ; "
+                       "un fichier de la pose du meme horodatage deja pris ; web.config modifie depuis cet essai ; "
+                       "un echec d ecriture (retour arriere alors tente et relu).")
+    ANN_NON_VERIFIE = ("non verifie par l outil : la reference du feu vert -- il l ecrit dans sa sortie de -Apply "
+                       "et dans la fiche de pose, sans la controler.")
+    V_AUCUN = "=> -Apply ne refuserait sur aucune des gardes lues ici"
+    V_REFUS = ("=> -Apply refuserait (sortie 2) sur %d garde(s), dans l ordre ou il les lit ; la premiere l arreterait, "
+               "avant toute creation. Motifs tels que -Apply les ecrirait :")
+    V_ARRET = "=> -Apply s arreterait en sortie 1 (ARRET INATTENDU), avant toute creation, sur une entree qu il ne lit pas : %s"
+    FEU_LU = (" -- ASCII imprimable sans espace ; reference verifiee par personne "
+              "(l outil l ecrit dans sa sortie de -Apply et dans la fiche de pose)")
+    NON_LUE = "non lue par cet essai (-Apply s arrete avant, sur l horloge factice)"
+    NON_LISIBLE = "non lisible par cet essai (%s)"
+
+    def photo62(d):
+        """Ce qu un passage a laisse dans le dossier d un scenario : ses repertoires et, par fichier, sa taille
+        et son empreinte (chemins relatifs)."""
+        etat = ([], {})
+        for r, ds, fs in os.walk(d):
+            for x in ds:
+                etat[0].append(os.path.relpath(os.path.join(r, x), d))
+            for f in fs:
+                p = os.path.join(r, f)
+                etat[1][os.path.relpath(p, d)] = (os.path.getsize(p), sha(open(p, "rb").read()))
+        return etat
+
+    def lire62(out):
+        """De l annonce dans une sortie : ses lignes de statut, ses motifs, sa ligne de verdict."""
+        ls = out.split("\n")
+        return ([l.rstrip("\r") for l in ls if l.startswith((L_FEN, L_FEU, L_SAUVE, L_MARQ))],
+                [m.rstrip("\r") for m in re.findall(r"^  REFUSERAIT \(2\) : (.*)$", out, re.M)],
+                [l.rstrip("\r") for l in ls if l.startswith("=> -Apply ")])
+
+    def sans_appli(a):
+        """Les memes arguments, sans -Apply : l essai a blanc de la meme commande."""
+        a = list(a)
+        del a[a.index("-Apply")]
+        return a
+
+    def monter62(nom, kw, marker, fichier, outil=None):
+        """Monte le scenario dans son dossier neuf et joue son essai a blanc."""
+        d, cfg = setup("c62-" + nom, raw, marker=marker)
+        if fichier:
+            open(os.path.join(d, "backup", "pas-un-dossier"), "wb").write(b"bench\n")
+            kw = {"backup": os.path.join(d, "backup", "pas-un-dossier")}
+        kwa = kw(d) if callable(kw) else dict(kw)
+        a = apply_args(d, raw, **kwa)
+        avant = photo62(d)
+        rc, out = run(sans_appli(a), tool=outil or TOOL)
+        return {"d": d, "cfg": cfg, "a": a, "avant": avant, "rc": rc, "out": out,
+                "clock": kwa.get("clock", "2026-12-16 02:00"), "green": kwa.get("green", "TEST-W277"),
+                "backup": kwa.get("backup", os.path.join(d, "backup"))}
+
+    def attendus62(s, marker):
+        """Motifs annonces, lignes de statut et verdict attendus de l essai a blanc, construits par le banc --
+        les gardes dans l ordre ou -Apply les lit : fenetre, feu vert, sauvegarde fournie, marqueur, puis
+        volume, arbre servi, nature du chemin."""
+        d, clock, green, backup = s["d"], s["clock"], s["green"], s["backup"]
+        motifs, lignes = [], []
+        if int(clock[11:13]) >= 5:
+            motifs.append("hors de la fenetre de pose 00:00-05:00Z (horloge %sZ)" % clock)
+            lignes.append(L_FEN + "hors de la fenetre 00:00-05:00Z (horloge %sZ, factice : -NowForTest)" % clock)
+        else:
+            lignes.append(L_FEN + "dans la fenetre 00:00-05:00Z (horloge %sZ, factice : -NowForTest)" % clock)
+        if green is False:
+            motifs.append(M_FEU)
+            lignes.append(L_FEU + "absent de la commande")
+        elif re.fullmatch(r"[\x21-\x7e]+", green):
+            lignes.append(L_FEU + green + FEU_LU)
+        else:
+            motifs.append(M_FEU)
+            lignes.append(L_FEU + green + " -- pas ASCII imprimable sans espace")
+        m_chemin = None
+        if backup is False:
+            motifs.append(M_SAUVEGARDE)
+            l_sauve = L_SAUVE + "absent de la commande"
+        else:
+            # L outil resout le webroot (Resolve-Path) avant d en tirer son volume : il ecrit le nom reel du
+            # disque. Le banc en fait autant -- son propre chemin suit l orthographe du dossier de lancement,
+            # dont la casse peut differer (mesure 01/01 : trois assertions rouges sous un lancement en chemin
+            # relatif depuis un dossier epelle en minuscule). La garde de l outil compare les deux volumes sans
+            # tenir compte de la casse (-ine) : la decision du banc aussi ; le texte attendu, lui, est exact.
+            volume = os.path.splitdrive(backup)[0] + "\\"
+            vol_racine = os.path.splitdrive(os.path.realpath(os.path.join(d, "root")))[0] + "\\"
+            racine = os.path.join(d, "root")
+            if volume.lower() != vol_racine.lower():
+                m_chemin = "-BackupDir doit etre sur le volume du webroot (%s) : %s" % (vol_racine, volume)
+                l_sauve = L_SAUVE + backup + " -- autre volume que le webroot (%s au lieu de %s)" % (volume, vol_racine)
+            elif backup.rstrip("\\").lower() == racine.lower() or backup.lower().startswith(racine.lower() + "\\"):
+                m_chemin = M_ARBRE
+                l_sauve = L_SAUVE + backup + " -- dans l arbre servi"
+            elif os.path.isfile(backup):
+                m_chemin = M_DOSSIER
+                l_sauve = L_SAUVE + backup + " -- present et n est pas un dossier"
+            elif os.path.isdir(backup):
+                l_sauve = L_SAUVE + backup + " -- dossier deja present, sur le volume du webroot, hors de l arbre servi"
+            else:
+                l_sauve = L_SAUVE + backup + (" -- absent a la lecture : -Apply tenterait de le creer "
+                                              "(premiere creation de la pose ; un echec de creation est un arret 1)")
+        if marker:
+            l_marq = L_MARQ + "present a la racine : -Apply accepte l horloge factice"
+        else:
+            motifs.append(M_MARQUEUR)
+            l_marq = L_MARQ + "absent de la racine, alors que -NowForTest est fourni"
+        if m_chemin:
+            motifs.append(m_chemin)
+        return motifs, lignes + [l_sauve, l_marq], (V_AUCUN if not motifs else V_REFUS % len(motifs))
+
+    def verifier62(nom, s, attendu, appli):
+        """Tient l essai a blanc du scenario a ses attentes, puis -Apply a ce que l essai a blanc a annonce.
+        appli : 'ok' (la pose reussit), 'refus' (sortie 2 sur le premier motif annonce, rien cree), 'arret'
+        (sortie 1 avant toute creation), ou une fonction (sortie, texte) -> (conforme, ce qui a ete vu)."""
+        motifs_att, lignes_att, verdict_att = attendu
+        d, cfg, a, avant, rc, out = s["d"], s["cfg"], s["a"], s["avant"], s["rc"], s["out"]
+        lignes, motifs, verdicts = lire62(out)
+        apres = photo62(d)
+        check("C62", "%s : essai a blanc sortie 0, web.config intact" % nom, rc == 0 and read(cfg) == raw, out[-400:])
+        check("C62", "%s : essai a blanc ne cree rien (repertoires et fichiers du scenario identiques avant et apres)" % nom,
+              apres == avant, "repertoires %s -> %s :: fichiers %s -> %s" % (sorted(avant[0]), sorted(apres[0]), sorted(avant[1]), sorted(apres[1])))
+        check("C62", "%s : motifs annonces = attendus (%d)" % (nom, len(motifs_att)), motifs == motifs_att,
+              str(motifs) + " :: " + out[-700:])
+        check("C62", "%s : quatre lignes de statut" % nom, lignes == lignes_att, str(lignes) + " :: " + out[-900:])
+        check("C62", "%s : ligne de verdict" % nom, verdicts == [verdict_att], str(verdicts) + " :: " + out[-700:])
+        compte = (out.count(ANN_ENTETE), out.count(ANN_NON_ANNONCE), out.count(ANN_NON_VERIFIE))
+        check("C62", "%s : en-tete et deux lignes de limite, une fois chacune, apres la fin DRY-RUN" % nom,
+              compte == (1, 1, 1) and out.index("DRY-RUN : rien n a ete ecrit") < out.index(ANN_ENTETE),
+              str(compte) + " :: " + out[-900:])
+        rc2, out2 = run(a)
+        reels = [m.rstrip("\r") for m in re.findall(r"^REFUSE \(2\) : (.*)$", out2, re.M)]
+        if appli == "ok":
+            check("C62", "%s : -Apply reussit (sortie 0, octets attendus), comme l essai a blanc l annoncait" % nom,
+                  rc2 == 0 and read(cfg) == new_raw and "EFFECTUE : web.config modifie" in out2, out2[-600:])
+        elif appli == "refus":
+            check("C62", "%s : -Apply refuse (sortie 2) sur le premier motif annonce, un seul refus, rien cree" % nom,
+                  rc2 == 2 and reels == motifs_att[:1] and read(cfg) == raw and photo62(d) == avant,
+                  "refus reels %s :: attendu %s :: %s" % (reels, motifs_att[:1], out2[-500:]))
+        elif appli == "arret":
+            check("C62", "%s : -Apply s arrete (sortie 1, ARRET INATTENDU) avant toute creation, comme l essai a blanc l annoncait" % nom,
+                  rc2 == 1 and "ARRET INATTENDU (1) : " in out2 and reels == [] and read(cfg) == raw and photo62(d) == avant, out2[-600:])
+        else:
+            conforme, vu = appli(rc2, out2)
+            check("C62", "%s : -Apply fait ce que sa propre lecture de l horloge commande (%s)" % (nom, vu), conforme, out2[-500:])
+        check("C62", "%s : pas de fuite du faux secret" % nom, SECRET not in out and SECRET not in out2)
+
+    LETTRE = next((x for x in "ZYXWVUTSRQPONMLKJIHGFED" if not os.path.exists(x + ":\\")), "")
+    SC62 = [
+        ("tout-passe", {}, True, False, "ok"),
+        ("sauvegarde-neuve", lambda d: {"backup": os.path.join(d, "backup", "neuf")}, True, False, "ok"),
+        ("fenetre", {"clock": "2026-12-16 05:00"}, True, False, "refus"),
+        ("feu-vert-absent", {"green": False}, True, False, "refus"),
+        ("feu-vert-a-espace", {"green": "A B"}, True, False, "refus"),
+        ("sauvegarde-absente", {"backup": False}, True, False, "refus"),
+        ("marqueur-absent", {}, False, False, "refus"),
+        ("dans-arbre-servi", lambda d: {"backup": os.path.join(d, "root", "tmp")}, True, False, "refus"),
+        ("pas-un-dossier", None, True, True, "refus"),
+        ("trois-failles", lambda d: {"clock": "2026-12-16 05:00", "green": False, "backup": os.path.join(d, "root", "tmp")},
+         True, False, "refus"),
+    ]
+    if LETTRE:
+        SC62.insert(7, ("autre-volume", lambda d: {"backup": LETTRE + ":\\w277-absent"}, True, False, "refus"))
+    else:
+        print("INFO C62 autre volume : aucune lettre de lecteur libre sur l hote -- le scenario et ses deux mutants ne sont pas joues")
+    ATTENDU_62, SCENES_62, s_neuf = {}, {}, None
+    for nom, kw, marker, fichier, appli in SC62:
+        s = monter62(nom, kw, marker, fichier)
+        ATTENDU_62[nom], SCENES_62[nom] = attendus62(s, marker), (kw, marker, fichier)
+        verifier62(nom, s, ATTENDU_62[nom], appli)
+        if nom == "sauvegarde-neuve":
+            s_neuf = s
+    neuf = os.path.join(s_neuf["d"], "backup", "neuf")
+    check("C62", "sauvegarde-neuve : le dossier que l essai a blanc n a pas cree (photo identique, ci-dessus) l a ete par -Apply, qui y a mis les trois fichiers de la pose",
+          os.path.isdir(neuf) and len(poses(neuf)) == 3, str(os.listdir(neuf)) if os.path.isdir(neuf) else "absent")
+
+    # Horloge reelle : l essai a blanc et -Apply lis chacun l horloge a leur instant ; le banc attend de
+    # chacun ce que sa propre lecture commande (le banc peut tourner a toute heure).
+    s = monter62("horloge-reelle", {"clock": None}, True, False)
+    m62 = re.search(r"^  fenetre de pose       : (dans la|hors de la) fenetre 00:00-05:00Z \(horloge (\d{4}-\d\d-\d\d \d\d:\d\d)Z, "
+                    r"reelle : -Apply la relit au moment de la pose\)\r?$", s["out"], re.M)
+    hors62 = bool(m62) and m62.group(1) == "hors de la"
+    check("C62", "horloge-reelle : ligne de fenetre lue a l horloge reelle (%s), hors fenetre s il est 05:00Z ou plus"
+          % (m62.group(2) + "Z" if m62 else "absente"),
+          s["rc"] == 0 and m62 is not None and hors62 == (int(m62.group(2)[11:13]) >= 5), s["out"][-700:])
+
+    def appli_reelle(rc2, out2, cfg=s["cfg"]):
+        h2 = re.search(r"^horloge (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)Z \| ", out2, re.M)
+        vu = re.findall(r"^REFUSE \(2\) : hors de la fenetre de pose 00:00-05:00Z \(horloge (\d{4}-\d\d-\d\d \d\d:\d\d)Z\)\r?$", out2, re.M)
+        if vu:
+            return int(vu[0][11:13]) >= 5 and rc2 == 2 and read(cfg) == raw, "refus hors fenetre a %sZ" % vu[0]
+        return (rc2 == 0 and read(cfg) == new_raw and "EFFECTUE : web.config modifie" in out2 and (h2 is None or int(h2.group(1)[11:13]) < 5),
+                "pose reussie, horloge d entree %s" % (h2.group(1) + "Z" if h2 else "illisible"))
+
+    if m62:
+        verifier62("horloge-reelle", s, (["hors de la fenetre de pose 00:00-05:00Z (horloge %sZ)" % m62.group(2)] if hors62 else [],
+                                         [m62.group(0).rstrip("\r"), L_FEU + "TEST-W277" + FEU_LU,
+                                          L_SAUVE + os.path.join(s["d"], "backup") + " -- dossier deja present, sur le volume du webroot, hors de l arbre servi",
+                                          L_MARQ + "sans objet : pas de -NowForTest, -Apply lit l horloge reelle"],
+                                         V_REFUS % 1 if hors62 else V_AUCUN), appli_reelle)
+
+    # Entrees que l essai a blanc ne lit pas : dites non lues (sortie 0) ; -Apply s arrete (sortie 1) s il
+    # allait jusqu a elles, et refuse (sortie 2) si une garde anterieure le retient.
+    ILLISIBLE = NON_LISIBLE % "ArgumentException"
+    s = monter62("horloge-illisible", {"clock": "pas-une-horloge"}, True, False)
+    att_h = ([], [L_FEN + "non lue par cet essai", L_FEU + NON_LUE, L_SAUVE + NON_LUE, L_MARQ + NON_LUE],
+             V_ARRET % "horloge factice -NowForTest (FormatException)")
+    verifier62("horloge-illisible", s, att_h, "arret")
+    ATTENDU_62["horloge-illisible"], SCENES_62["horloge-illisible"] = att_h, ({"clock": "pas-une-horloge"}, True, False)
+    for nom, kw, vert, appli in (
+            ("chemin-illisible", lambda d: {"backup": os.path.join(d, "backup", "a|b")},
+             V_ARRET % "chemin -BackupDir (ArgumentException)", "arret"),
+            ("chemin-illisible-apres-refus", lambda d: {"backup": os.path.join(d, "backup", "a|b"), "green": False}, V_REFUS % 1, "refus")):
+        s = monter62(nom, kw, True, False)
+        att = attendus62(s, True)
+        att = (att[0], att[1][:2] + [L_SAUVE + ILLISIBLE] + att[1][3:], vert)
+        verifier62(nom, s, att, appli)
+        ATTENDU_62[nom], SCENES_62[nom] = att, (kw, True, False)
+
+    def ecart62(nom, s):
+        """Premier ecart de l essai a blanc mute aux attentes de son scenario ; '' s il n y en a aucun."""
+        motifs_att, lignes_att, verdict_att = ATTENDU_62[nom]
+        if s["rc"] != 0:
+            return "sortie %d" % s["rc"]
+        lignes, motifs, verdicts = lire62(s["out"])
+        if motifs != motifs_att:
+            return "%d motif(s) annonce(s) au lieu de %d" % (len(motifs), len(motifs_att))
+        if lignes != lignes_att:
+            return "lignes de statut : %d differentes sur %d" % (
+                sum(1 for x, y in zip(lignes, lignes_att) if x != y) + abs(len(lignes) - len(lignes_att)), len(lignes_att))
+        if verdicts != [verdict_att]:
+            return "ligne de verdict differente"
+        return ""
+
+    ANN_MUT = [
+        ("appel", "\n        Annonce-Gardes\n", "\n", "tout-passe",
+         "l appel de l annonce est retire"),
+        ("fenetre", "if ($nowA.Hour -ge 5) { $refusA += ", "if ($false) { $refusA += ", "fenetre",
+         "la fenetre de pose n est plus lue"),
+        ("feu-vert", "if ($feuKoA) { $refusA += ", "if ($false) { $refusA += ", "feu-vert-absent",
+         "le feu vert n est plus lu"),
+        ("sauvegarde", "if (-not $BackupDir) { $refusA += ", "if ($false) { $refusA += ", "sauvegarde-absente",
+         "la presence de -BackupDir n est plus lue"),
+        ("marqueur", "if (-not (Test-Path -LiteralPath $testMarkerA -PathType Leaf)) {", "if ($false) {", "marqueur-absent",
+         "le marqueur du banc n est plus lu"),
+        ("volume", "if (-not $bakVolA -or ($bakVolA -ine $rootVolA)) {", "if ($false) {", "autre-volume",
+         "le volume du dossier de sauvegarde n est plus lu"),
+        ("arbre", "if ($bakNoSlashA -eq $Root -or $bakNoSlashA.StartsWith($Root + '\\', [System.StringComparison]::OrdinalIgnoreCase)) {",
+         "if ($false) {", "dans-arbre-servi", "l arbre servi n est plus lu"),
+        ("dossier", "if ($existeA -and -not (Test-Path -LiteralPath $backupA -PathType Container)) {",
+         "if ($false) {", "pas-un-dossier", "la nature du dossier de sauvegarde n est plus lue"),
+        ("motif-fenetre", "$refusA += ('hors de la fenetre de pose 00:00-05:00Z (horloge ' + $nowA.ToString('yyyy-MM-dd HH:mm') + 'Z)')",
+         "$refusA += ('hors de la fenetre de pose 00:00-05:00Z (horloge ' + $nowA.ToString('yyyy-MM-dd HH:mm:ss') + 'Z)')", "fenetre",
+         "le motif annonce de la fenetre differe de celui de -Apply"),
+        ("motif-feu-vert", "if ($feuKoA) { $refusA += '-Apply exige -GreenLight (reference du feu vert nomme, ASCII imprimable sans espace)'",
+         "if ($feuKoA) { $refusA += '-Apply exige -GreenLight (mutant : autre texte)'", "feu-vert-absent",
+         "le motif annonce du feu vert differe de celui de -Apply"),
+        ("motif-volume", "$refusA += ('-BackupDir doit etre sur le volume du webroot (' + $rootVolA + ') : ' + $bakVolA)",
+         "$refusA += ('-BackupDir doit etre sur le volume du webroot (' + $rootVolA + ') ; ' + $bakVolA)", "autre-volume",
+         "le motif annonce du volume differe de celui de -Apply"),
+        ("ordre", "foreach ($rA in @($refusA)) {", "foreach ($rA in @([array]::Reverse($refusA); $refusA)) {", "trois-failles",
+         "les motifs sont annonces dans l ordre inverse de celui de -Apply"),
+        ("compte", "'=> -Apply refuserait (sortie 2) sur ' + $refusA.Count + ' garde(s),",
+         "'=> -Apply refuserait (sortie 2) sur ' + ($refusA.Count - 1) + ' garde(s),", "trois-failles",
+         "le nombre de gardes annonce est faux"),
+        ("horloge-factice", "    if ($NowForTest) {\n        $horlogeA = 'factice : -NowForTest'\n",
+         "    if ($false) {\n        $horlogeA = 'factice : -NowForTest'\n", "fenetre",
+         "l horloge factice n est plus lue : l annonce lit l horloge reelle"),
+        ("arret-faux", "            $tA = [DateTime]::ParseExact(",
+         "            $tA = $null\n            if ($null -eq $tA) { throw 'annonce-arret-faux' }\n            $tA = [DateTime]::ParseExact(",
+         "tout-passe", "l annonce dit un arret 1 la ou -Apply reussit"),
+        ("arret-chemin", "if ($refusA.Count -eq 0) { $arretA = 'chemin -BackupDir ('",
+         "if ($true) { $arretA = 'chemin -BackupDir ('", "chemin-illisible-apres-refus",
+         "l annonce dit un arret 1 la ou une garde anterieure refuse (sortie 2)"),
+        ("filet-horloge", "} catch { $arretA = 'horloge factice -NowForTest ('",
+         "} catch { throw; $arretA = 'horloge factice -NowForTest ('", "horloge-illisible",
+         "l horloge factice illisible n est plus dite : l annonce passe par son filet"),
+        ("filet-chemin", "catch { $typeA = $_.Exception.GetBaseException().GetType().Name }",
+         "catch { throw; $typeA = $_.Exception.GetBaseException().GetType().Name }", "chemin-illisible",
+         "le chemin illisible n est plus dit : l annonce passe par son filet"),
+        ("creation", "                    $existeA = Test-Path -LiteralPath $backupA\n",
+         "                    if (-not (Test-Path -LiteralPath $backupA)) { New-Item -ItemType Directory -Path $backupA | Out-Null }\n"
+         "                    $existeA = Test-Path -LiteralPath $backupA\n", "sauvegarde-neuve",
+         "l essai a blanc cree le dossier de sauvegarde"),
+        ("ligne-fenetre", "$fenetreA = 'dans la fenetre 00:00-05:00Z' }",
+         "$fenetreA = 'hors de la fenetre 00:00-05:00Z' }", "tout-passe",
+         "la ligne de statut de la fenetre est fausse"),
+        ("ligne-feu-vert", "        else { $feuA = $GreenLight + ' -- ASCII imprimable sans espace ; reference verifiee par personne",
+         "        else { $feuA = $GreenLight + ' -- lue", "tout-passe",
+         "la ligne de statut du feu vert est fausse"),
+        ("ligne-dossier", "$dossierA = $backupA + ' -- dossier deja present, sur le volume du webroot, hors de l arbre servi'",
+         "$dossierA = $backupA + ' -- lue'", "tout-passe",
+         "la ligne de statut du dossier de sauvegarde est fausse"),
+    ]
+    if not LETTRE:
+        ANN_MUT = [m for m in ANN_MUT if m[3] != "autre-volume"]
+    for label, ndl, rep, nom, quoi in ANN_MUT:
+        kw, marker, fichier = SCENES_62[nom]
+        mp = mutant("annonce-" + label, ndl, rep)
+        s = monter62("m-annonce-" + label, kw, marker, fichier, outil=mp)
+        ecart = ecart62(nom, s)
+        cree = label == "creation" and photo62(s["d"]) != s["avant"]
+        check("C62", "MUTANT annonce-%s : tue (%s -- %s)" % (label, quoi, ecart or ("dossier cree par l essai a blanc" if cree else "AUCUN ECART")),
+              s["rc"] == 0 and bool(ecart or cree), s["out"][-400:])
+
     # ---------------- environnement herite degrade (joue seulement s il se presente) :
     # Get-Acl ou Set-Acl introuvable => refus avant lecture, rien d ecrit.
     if ctx == "degrade":
@@ -2666,8 +3021,9 @@ if __name__ == "__main__":
     n_c58 = 6 if reproduit else 0   # C58 : joues seulement si le temoin New-Item se reproduit sur l hote
     n_c59 = 10                     # C59 : defauts injectes seulement, joues sur tout hote Windows
     n_c60 = 4                      # C60 : libelles de la reussite retablies (refus x2, arret x2), defauts injectes seulement
+    n_c62 = len(ANN_MUT)           # C62 : annonce de ce que -Apply refuserait (22 mutants au plus : lecture, motif, ordre, filet, absence de creation)
     n_c61 = 8                      # C61 : substitution d une temporaire ou de la sauvegarde (retrait, relecture avant remplacement x2, sauvegarde relue, illisible, octets attendus x2, cause de l echec), defauts injectes seulement
-    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + n_c58 + n_c59 + n_c60 + n_c61 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2) ; 6 = C58 (relecture, tentative, arret, parent pretendu, refus x2) ; 7 = C59 (note du non lisible, sa ligne, sa place parmi les presents, refus « rien n a ete ecrit », attribution, lignes de l arret, lignes du refus) ; 4 = C60 (refus x2, arret x2) ; 8 = C61 (retrait, relecture avant remplacement x2, sauvegarde relue, illisible, octets attendus x2, cause de l echec)
+    nmut_total = len(MUT) + 8 + 12 + 10 + 14 + n_c58 + n_c59 + n_c60 + n_c61 + n_c62 + (1 if ctx == "degrade" else 0)   # 12 : reserve du 17/12 (C51 x4, C52 x5, C53 x3) ; 10 : pieds de sortie (C54) ; 14 : 4 = C55 (creation nommee x2, cas 1, cas 2, retrait verifie), 8 = C56 (arret, echec d ecriture, retour, dossier existant, parents x4), 2 = C57 (ordre de suivi x2) ; 6 = C58 (relecture, tentative, arret, parent pretendu, refus x2) ; 7 = C59 (note du non lisible, sa ligne, sa place parmi les presents, refus « rien n a ete ecrit », attribution, lignes de l arret, lignes du refus) ; 4 = C60 (refus x2, arret x2) ; 8 = C61 (retrait, relecture avant remplacement x2, sauvegarde relue, illisible, octets attendus x2, cause de l echec)
     assert n_mut_checks == nmut_total, "denominateur des mutants : %d tues-comptes pour %d attendus" % (n_mut_checks, nmut_total)
     groupes = {}
     for lab, k in kinds.items():

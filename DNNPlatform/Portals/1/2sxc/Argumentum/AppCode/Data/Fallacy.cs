@@ -13,5 +13,6 @@ namespace AppCode.Data
     IEntry IEntry.ParentEntry { get { return Parent; } }
     IEntry IEntry.OriginalEntry { get { return Original; } }
     string IEntry.Read(string field) { return _item.String(field, required: false) ?? ""; }
+    bool IEntry.Has(string field) { return _item.ContainsKey(field); }
   }
 }

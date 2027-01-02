@@ -32,6 +32,8 @@ sont stables.
   - registre non-vide == base                  -> deja present, on saute
   - registre non-vide != base (les deux pleins) -> CONFLIT : aucune ecriture, liste
   - registre vide                              -> on saute (pas d'effacement)
+  - fiche au francais deplace (W2-123)         -> DEPLACEE / FR_DEPLACEE : aucune ecriture,
+                                                  la fiche est nommee, dry-run et apply refusent
 
 ECRASEMENT NOMME (--force ; ne de P24-32, 24/11). Un conflit reste un refus, SAUF si
 l'operateur nomme la cellule entiere : --force GUID:CHAMP:LANGUE (cumulable, GUID
@@ -56,9 +58,12 @@ n'est pas en production. Aucune option ne levait
 l'exclusion. --fr-force la leve pour UN seul nom, le sien (GUID complet, champ Text).
 Depuis P24-81 (02/12), le levier accepte une LISTE FERMEE (FR_FORCE_NAMES) : le bloc, et
 la base fr `Link` des deux cartes de telechargement (6A24AE92…, C50AC298… — decision de
-coordination du 02/12, #135 c.7345303588). Depuis P24-87 (03/12), la liste compte CINQ
-noms : s'y ajoutent les deux bases fr de W2-40 (830C93A5… `Link`, 857B89C4… `Content` —
-decision d'ai-01 du 03/12, #2173 c.7378251852, volet (a)). Chaque entree cite sa decision ;
+coordination du 02/12, #135 c.7345303588). Depuis P24-87 (03/12), s'y ajoute la base fr
+`Link` de W2-40 (830C93A5… — decision d'ai-01 du 03/12, #2173 c.7378251852, volet (a)).
+Sa seconde base fr (857B89C4… `Content`) en est SORTIE le 02/01 (decision d'ai-01 du
+01/01, #2847 c.8290446788) : cette actu a ete enregistree depuis l'ecran d'edition du
+site, l'outil refuse sa fiche (FR_DEPLACEE) qu'on la nomme ou non, et une fiche deplacee
+se corrige par cet ecran, pas par l'outil. Chaque entree cite sa decision ;
 tout autre nom est un REFUS. Le bloc s'ecrit seul ; nommer une carte ne leve pas
 l'exclusion du bloc.
 Nomme, le bloc est reecrit depuis le registre sous la
@@ -108,6 +113,21 @@ ce que le dry-run a mesure — comparaison ORDINALE, comme --force (P24-71) : un
 qui n'en differe que par la casse est un ROLLBACK, pas une ecriture. Une base fr NULL
 est un ROLLBACK aussi, nomme comme tel.
 
+FICHE AU FRANCAIS DEPLACE (W2-123, #2457 c.8270650833). Quand 2sxc enregistre une fiche
+depuis l'ecran d'edition du site, le francais quitte la rangee sans langue pour celle de
+la dimension fr-FR de la zone de l'app. Les deux outils lisent desormais le francais sur
+la rangee sans langue, sinon sur celle de fr-FR (export : `resolve_fr`). L'ECRITURE, elle,
+ne sait pas ecrire une telle fiche : le writer n'ecrit le francais que sur la rangee sans
+langue, et une traduction ecrite sans sa base comparee ne garantit plus qu'elle traduit
+le texte servi. L'outil refuse donc ces fiches en les NOMMANT : FR_DEPLACEE pour la base
+fr (au lieu de FR_MISSING), DEPLACEE pour chacune de ses traductions (au lieu de
+MISSING_ENTITY_OR_FIELD). Le dry-run a un verdict a lui ; --apply refuse avant tout
+dossier de sauvegarde, et le writer n'est pas appele. Deux francais DIFFERENTS, l'un sur
+la rangee sans langue et l'autre sur la rangee fr-FR, sont refuses de meme, et dits. Les
+autres fiches s'ecrivent par --only-cell, qui borne l'EVALUATION aux cellules nommees :
+une fiche deplacee hors du perimetre ne bloque ni le dry-run ni l'apply des autres.
+Rien n'est jamais ecrit sur la rangee fr-FR.
+
 PRESERVATION (controle avant ET apres, dans la meme transaction). Le contenu propre a
 la cible ne doit pas bouger : bloc #2181 et les 7 entites #2182 (recherchees par
 (app, GUID) via la carte, jamais par ValueId ni EntityId — ids dependants de la base).
@@ -138,10 +158,10 @@ USAGE
   # commune) ; pour ne traiter QUE les deux cartes, borner par --only-cell <GUID>:Link:<langue>
   # sur les 8 langues de chacune.
   python tools/458-eav-reinject.py --config <web.config cible> --fr-force 6A24AE92-8177-44EF-841B-6A7C41937597:Link --fr-force C50AC298-0283-46F8-A86D-72E5115F7BF5:Link
-  # levier NOMME des deux bases fr de W2-40 (P24-87) : le plan est BORNE aux 9 cellules
-  # de W2-40 (la base fr `Link`, puis `Content` sur ses 8 langues) ; le plan attendu est
-  # 2 FR_FORCE + 7 INSERT, « plan coherent »
-  python tools/458-eav-reinject.py --config <web.config cible> --fr-force 830C93A5-68F0-423B-B385-20E72251A3CC:Link --fr-force 857B89C4-AE62-4376-AC23-C728213800D9:Content --only-cell 830C93A5-68F0-423B-B385-20E72251A3CC:Link:fr --only-cell 857B89C4-AE62-4376-AC23-C728213800D9:Content:fr ...
+  # levier NOMME de la base fr `Link` de W2-40 (P24-87). L'autre base fr de W2-40
+  # (857B89C4… `Content`) a quitte la liste fermee le 02/01 : la nommer est un REFUS ;
+  # cette actu, enregistree depuis l'ecran d'edition du site, se corrige par cet ecran.
+  python tools/458-eav-reinject.py --config <web.config cible> --fr-force 830C93A5-68F0-423B-B385-20E72251A3CC:Link --only-cell 830C93A5-68F0-423B-B385-20E72251A3CC:Link:fr
   # carte d'apps NOMMEE (P24-67) : l'app 48 du registre joue vers l'app 48 de la cible
   python tools/458-eav-reinject.py --config <web.config cible> --app-map 48:48
 """
@@ -165,6 +185,10 @@ _spec.loader.exec_module(EXP)
 
 REGISTRY = EXP.REPO_ROOT / "docs" / "dnn-localization" / "eav-content.csv"
 LANGS = EXP.LANGS  # ["en","ru","pt","es","ar","fa","zh"]
+# La cle externe de la dimension fr-FR (W2-123) : celle que lit l'outil d'export, sans
+# tenir compte de la casse ni des espaces. Le francais d'une fiche enregistree depuis
+# l'ecran d'edition du site vit sur cette rangee, pas sur la rangee sans langue.
+FR_EXTERNAL_KEY = str(EXP.FR_EXTERNAL_KEY).strip().casefold()
 CURRENT_PLAN: list[dict] = []      # cellules traductibles (7 langues)
 CURRENT_FR_PLAN: list[dict] = []   # cellules de base fr (comparaison FR_* )
 # Carte NOMMEE par --app-map (P24-67) : {app du registre: app de la cible}. Lu par
@@ -197,13 +221,12 @@ PRESERVED_2181_FIELD = "Text"
 DOWNLOAD_LIGHT_GUID = "6A24AE92-8177-44EF-841B-6A7C41937597"  # Print and Play allegee
 DOWNLOAD_A0_GUID = "C50AC298-0283-46F8-A86D-72E5115F7BF5"     # affiche A0
 
-# Les deux cellules francaises de BASE de W2-40 (P24-87) : le lien « En savoir plus » de
-# la page des sophismes (app 33, champ Link) et le corps de l'actu « Lancement
-# d'Argumentum » (app 52, champ Content). Les 9 cellules de W2-40 se posent par cet
-# outil, et l'outil n'ecrit une base francaise que par --fr-force : ces deux noms
-# doivent etre dans la liste fermee.
+# La cellule francaise de BASE `Link` de W2-40 (P24-87) : le lien « En savoir plus » de
+# la page des sophismes (app 33, champ Link). L'outil n'ecrit une base francaise que par
+# --fr-force : ce nom doit etre dans la liste fermee. La seconde base fr de W2-40, le
+# corps de l'actu « Lancement d'Argumentum » (857B89C4…, app 52, champ Content), en est
+# sortie depuis le 02/01 (voir la liste).
 W2_40_LINK_GUID = "830C93A5-68F0-423B-B385-20E72251A3CC"
-W2_40_CONTENT_GUID = "857B89C4-AE62-4376-AC23-C728213800D9"
 
 # LISTE FERMEE des noms que --fr-force accepte (P24-81) : (GUID majuscule, champ) -> la
 # decision qui l'y met. Tout autre nom est un REFUS, avant toute lecture du registre et
@@ -212,14 +235,18 @@ W2_40_CONTENT_GUID = "857B89C4-AE62-4376-AC23-C728213800D9"
 #   borne a cette seule cellule par l'arbitrage du 29/11 (c.7256008446, decision 2) ;
 # - les deux cartes : decision de coordination du 02/12, revocable par l'owner — la page
 #   passe tout de suite sur v2.1.0-review, le motif de la protection du 29/11 tombe ;
-# - les deux cellules de base de W2-40 : decision d'ai-01 du 03/12 (c.7378251852, volet
-#   (a)), revocable par l'owner — la pose attend l'essai a blanc de cet outil.
+# - la base fr `Link` de W2-40 : decision d'ai-01 du 03/12 (c.7378251852, volet (a)),
+#   revocable par l'owner — la pose attend l'essai a blanc de cet outil.
+# En est SORTIE, le 02/01 : la base fr `Content` de W2-40 (857B89C4-AE62-4376-AC23-
+# C728213800D9), entree par la meme decision du 03/12. Cette actu a ete enregistree
+# depuis l'ecran d'edition du site : l'outil refuse sa fiche (FR_DEPLACEE) qu'on la nomme
+# ou non, et une fiche deplacee se corrige par cet ecran, pas par l'outil (ai-01, #2847
+# c.8290446788).
 FR_FORCE_NAMES = {
     (PRESERVED_2181_GUID, PRESERVED_2181_FIELD): "#2181 c.7218258887 ; #2181 c.7256008446 (decision 2)",
     (DOWNLOAD_LIGHT_GUID, "Link"): "#135 c.7345303588 (decision de coordination du 02/12)",
     (DOWNLOAD_A0_GUID, "Link"): "#135 c.7345303588 (decision de coordination du 02/12)",
     (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 (decision d'ai-01 du 03/12)",
-    (W2_40_CONTENT_GUID, "Content"): "#2173 c.7378251852 (decision d'ai-01 du 03/12)",
 }
 
 
@@ -369,6 +396,17 @@ def build_app_map(conn, reg_rows) -> dict:
     moins un GUID, et qu'aucun rival n'en partage autant (G4, G5 : named_candidate).
     G3 s'applique a la carte entiere, nommee ou non. Sans levier, ce qui suit ne
     change pas : la carte, la preuve imprimee et l'evidence sont celles d'avant.
+
+    DEUX RANGEES DE FRANCAIS (W2-123). Le contenu fr d'une fiche enregistree depuis
+    l'ecran d'edition du site a quitte la rangee sans langue pour celle de fr-FR : la
+    lecture « sans langue seulement » ne reconnaissait plus ces cellules (mesure le 01/01
+    sur la base servie, app 52 : 101 cellules reconnues sur 116 par l'outil d'avant, les
+    15 autres deplacees ; 116 par celui-ci). Le francais se lit donc comme dans l'outil
+    d'export : sur la rangee sans langue quand elle en porte un, sinon sur celle de
+    fr-FR. La requete lit les deux rangees ; sans rangee fr-FR dans la cible, la preuve
+    est octet pour octet celle d'avant. Avec elles, « fr reconnu » compte les cellules
+    lues sur cette rangee, et la preuve en porte le nombre (`lus_sur_fr_fr`, cle absente
+    sans elles).
     """
     per_app = {}  # app registre -> {"guids", "cts", "cells": [(guid, field, fr)]}
     for r in reg_rows:
@@ -382,34 +420,58 @@ def build_app_map(conn, reg_rows) -> dict:
     for a, d in sorted(per_app.items()):
         in_g = ", ".join("'" + g + "'" for g in sorted(d["guids"]))
         cts = ", ".join("'" + c.replace("'", "''") + "'" for c in sorted(d["cts"]))
+        # La rangee de BASE (sans langue, `vd.ValueId IS NULL`) et, depuis W2-123, la rangee
+        # fr-FR. La cle de la dimension est comparee en minuscules dans la requete : la
+        # casse ne doit pas dependre du classement de la base.
         vals = EXP.run_query(conn, f"""
 SET NOCOUNT ON;
 SELECT e.AppId AS app, CONVERT(nvarchar(64), e.EntityGuid) AS g, a.StaticName AS f,
-       CONVERT(nvarchar(max), v.[Value]) AS val
+       CONVERT(nvarchar(max), v.[Value]) AS val, dd.ExternalKey AS dext
 FROM TsDynDataEntity e
 JOIN TsDynDataContentType ct ON ct.ContentTypeId = e.ContentTypeId
 JOIN TsDynDataValue v ON v.EntityId = e.EntityId
 JOIN TsDynDataAttribute a ON a.AttributeId = v.AttributeId AND a.TransDeletedId IS NULL
 LEFT JOIN TsDynDataValueDimension vd ON vd.ValueId = v.ValueId
-WHERE e.TransDeletedId IS NULL AND vd.ValueId IS NULL
+LEFT JOIN TsDynDataDimension dd ON dd.DimensionId = vd.DimensionId
+WHERE e.TransDeletedId IS NULL AND (vd.ValueId IS NULL OR LOWER(dd.ExternalKey) = N'{FR_EXTERNAL_KEY}')
   AND ct.Name IN ({cts})
   AND CONVERT(nvarchar(64), e.EntityGuid) IN ({in_g});
 """)
-        by_cand = {}  # app -> {(g, f): set(values)}
+        by_cand = {}  # app -> {(g, f): set(values)}  (rangee sans langue)
+        fr_cand = {}  # app -> {(g, f): set(values)}  (rangee fr-FR : fiches deplacees)
         for r in vals:
             key = (r["g"].upper(), r["f"])
-            by_cand.setdefault(int(r["app"]), {}).setdefault(key, set()).add(r["val"] or "")
+            cle = str(r.get("dext") or "").strip().casefold()
+            if cle == FR_EXTERNAL_KEY:
+                fr_cand.setdefault(int(r["app"]), {}).setdefault(key, set()).add(r["val"] or "")
+            else:
+                by_cand.setdefault(int(r["app"]), {}).setdefault(key, set()).add(r["val"] or "")
         # GUIDs communs de chaque candidat avec l'app du registre — intersection,
         # pas `overlap_guids` (qui compte les GUIDs portes par le candidat, sans
         # intersection avec ceux du registre). Mesure a part : `scored` reste la
         # structure imprimee par G2 et ecrite au rapport, octet pour octet.
-        common = {cand: len({g for g, _ in kv} & d["guids"]) for cand, kv in by_cand.items()}
+        candidats = set(by_cand) | set(fr_cand)
+        common = {cand: len(({g for g, _ in by_cand.get(cand, {})}
+                             | {g for g, _ in fr_cand.get(cand, {})}) & d["guids"])
+                  for cand in candidats}
         cells = d["cells"] or []
         scored = []
-        for cand, kv in sorted(by_cand.items()):
-            matched = sum(1 for (g, f, fr) in cells if fr in kv.get((g, f), ()))
+        lus_fr = {}  # app -> cellules reconnues par la seule rangee fr-FR
+        for cand in sorted(candidats):
+            kv = by_cand.get(cand, {})
+            sur_fr = fr_cand.get(cand, {})
+            matched = 0
+            for (g, f, fr) in cells:
+                valeurs = kv.get((g, f), set())
+                if fr in valeurs:
+                    matched += 1
+                elif not any(valeurs) and fr in sur_fr.get((g, f), ()):
+                    # La rangee sans langue ne porte rien (absente ou vide) : le francais
+                    # de cette cellule se lit sur la rangee fr-FR.
+                    matched += 1
+                    lus_fr[cand] = lus_fr.get(cand, 0) + 1
             scored.append({"app": cand, "cells_fr": len(cells), "matched": matched,
-                           "overlap_guids": len({g for g, _ in kv})})
+                           "overlap_guids": len({g for g, _ in kv} | {g for g, _ in sur_fr})})
         scored.sort(key=lambda s: (-s["matched"], -s["overlap_guids"]))
         if not scored:
             raise SystemExit(f"REFUS: app {a} du registre introuvable sur la cible (aucun GUID reconnu)")
@@ -424,7 +486,8 @@ WHERE e.TransDeletedId IS NULL AND vd.ValueId IS NULL
                              "matched": f"{win['matched']}/{win['cells_fr']}",
                              "candidats": scored,
                              "nommee": f"--app-map {a}:{win['app']}",
-                             "guids_communs": f"{common[win['app']]}/{len(d['guids'])}"})
+                             "guids_communs": f"{common[win['app']]}/{len(d['guids'])}"}
+                            | preuve_fr_fr(lus_fr, win["app"]))
             continue
         win = scored[0]
         # G2 (revue ai-01 c.7053569313) : un vainqueur sans marge = un choix au hasard.
@@ -442,7 +505,8 @@ WHERE e.TransDeletedId IS NULL AND vd.ValueId IS NULL
         amap[a] = win["app"]
         evidence.append({"registry_app": a, "target_app": win["app"],
                          "matched": f"{win['matched']}/{win['cells_fr']}",
-                         "candidats": scored})
+                         "candidats": scored}
+                        | preuve_fr_fr(lus_fr, win["app"]))
     # G3 (revue ai-01 c.7053569313) : carte non injective — deux apps du registre
     # vers la meme app cible. Les cles (app, guid) du plan se confondraient et les
     # memes entites seraient ecrites sous deux identites : carte cassee, pas un mapping.
@@ -469,9 +533,27 @@ def print_app_map(evidence) -> None:
             print(f"  app {e['registry_app']} -> {e['target_app']} "
                   f"(carte NOMMEE {e['nommee']} ; GUID communs {e['guids_communs']} ; "
                   f"fr reconnu {e['matched']} ; candidats {cands})")
+            ligne_lus_sur_fr_fr(e)
             continue
         print(f"  app {e['registry_app']} -> {e['target_app']} "
               f"(fr reconnu {e['matched']} ; candidats {cands})")
+        ligne_lus_sur_fr_fr(e)
+
+
+def ligne_lus_sur_fr_fr(e) -> None:
+    """W2-123 : autant de cellules fr reconnues par la seule rangee fr-FR — des fiches
+    enregistrees depuis l'ecran d'edition du site, que l'outil refuse d'ecrire
+    (FR_DEPLACEE). Rien n'est imprime sans elles : la carte est celle d'avant."""
+    if e.get("lus_sur_fr_fr"):
+        print(f"    dont {e['lus_sur_fr_fr']} lue(s) sur la rangee fr-FR (fiches "
+              f"enregistrees depuis l ecran d edition du site)")
+
+
+def preuve_fr_fr(lus_fr, app) -> dict:
+    """Cle de preuve `lus_sur_fr_fr` (W2-123) : absente quand l'app n'a reconnu aucune
+    cellule par la rangee fr-FR — la preuve d'un run sans fiche deplacee est celle d'avant."""
+    return ({"lus_sur_fr_fr": lus_fr[app]}
+            if app in lus_fr else {})
 
 
 def resolve_target(conn, reg_rows):
@@ -559,6 +641,15 @@ def fetch_target(conn, app_map) -> dict:
                 raise SystemExit(f"dimension {lang} absente de la zone {zone} (app {app})")
             m[lang] = d
         lang_dim_by_app[app] = m
+    # Le francais d'une fiche enregistree depuis l'ecran d'edition du site vit sur la
+    # rangee de la dimension fr-FR de la zone de l'app (W2-123). Dimension resolue par
+    # ZONE, comme les 7 autres ; sa cle est comparee sans tenir compte de la casse. Absente
+    # de la zone : None, et aucune fiche ne peut etre lue comme deplacee.
+    fr_dim_by_app = {}  # app -> DimensionId de fr-FR dans la zone de l'app (None si absente)
+    for app, zone in app_zone.items():
+        fr_dim_by_app[app] = next((int(r["id"]) for r in dimrows
+                                   if int(r["zone"]) == zone
+                                   and str(r["ext"]).strip().casefold() == FR_EXTERNAL_KEY), None)
 
     guids = sorted({p["entity_guid"] for p in CURRENT_PLAN}
                    | {p["entity_guid"] for p in CURRENT_FR_PLAN})
@@ -641,7 +732,8 @@ ORDER BY app, entity_guid, field, dimension_id, vid;
     # rangee du bloc pour toute base nommee). Ce n'est pas une epingle : le writer choisit
     # et verifie SA rangee in-tx, sous verrou.
     return {"lang_dim_by_app": lang_dim_by_app, "existing": existing, "entities": entities,
-            "existing_vid": existing_vid, "null_base": null_base}
+            "existing_vid": existing_vid, "null_base": null_base,
+            "fr_dim_by_app": fr_dim_by_app}
 
 
 def preservation_probe(conn, app_map=None) -> dict:
@@ -696,6 +788,38 @@ def preservation_probe(conn, app_map=None) -> dict:
     return out
 
 
+def fr_deplacee(target, ta, g, field) -> tuple:
+    """Le francais d'une fiche « au francais deplace » (W2-123) : (sur_fr, deplacee, dim0).
+
+    - sur_fr   = ce que porte la rangee fr-FR de la zone de l'app ("" si rien, ou si la
+                 zone n'a pas de dimension fr-FR) ;
+    - deplacee = True quand l'outil refuse d'ecrire cette cellule : la rangee fr-FR porte
+                 un francais et la rangee sans langue n'en porte pas (absente ou vide) —
+                 ou bien elle en porte un AUTRE (deux francais differents : lequel le site
+                 rend n'a pas ete mesure, l'outil ne choisit pas) ;
+    - dim0     = ce que porte la rangee sans langue : "absente", "vide", "NULL" ou
+                 "pleine". NULL reste dit NULL (P24-76) : la mesure du 01/01 n'en a
+                 trouve aucun dans le perimetre, la regle ne le confond pas avec vide.
+
+    Hors fiche deplacee, la lecture est celle d'avant W2-123, a la ligne pres : la base fr
+    est la valeur de la rangee sans langue (FR_SAME, FR_DRIFT…). Le rang du francais sur
+    la rangee fr-FR n'est pas une epingle : c'est la mesure de la cible a l'instant du
+    dry-run. Une cible sans dimension fr-FR dans la zone de l'app ne declare aucune fiche
+    deplacee — y compris une cible lue qui ne porte pas la cle `fr_dim_by_app`.
+    """
+    existing = target["existing"]
+    base = existing.get((ta, g, field, 0))
+    dim_fr = (target.get("fr_dim_by_app") or {}).get(ta)
+    sur_fr = (existing.get((ta, g, field, dim_fr)) or "") if dim_fr is not None else ""
+    if base is None:
+        return (sur_fr, bool(sur_fr), "absente")
+    if (ta, g, field, 0) in (target.get("null_base") or set()):
+        return (sur_fr, bool(sur_fr), "NULL")
+    if base == "":
+        return (sur_fr, bool(sur_fr), "vide")
+    return (sur_fr, bool(sur_fr) and sur_fr != base, "pleine")
+
+
 def compute_fr_actions(fr_plan, target, app_map, excludes: set, named=frozenset()) -> list[dict]:
     """Classe chaque cellule de base fr du registre contre la cible.
 
@@ -707,6 +831,9 @@ def compute_fr_actions(fr_plan, target, app_map, excludes: set, named=frozenset(
                   la discipline de --force (une rangee, comparaison ordinale in-tx)
     FR_EXCLUDED   exclue explicitement (defaut : bloc #2181, prod en avance)
     FR_DB_LOCAL   reference adam 'file:NNN' divergente -> JAMAIS ecrite (voir ci-dessous)
+    FR_DEPLACEE   fiche au francais deplace sur la rangee fr-FR (W2-123) -> refuse
+                  l'apply, en nommant la fiche ; `db_value` = le francais lu sur la
+                  rangee fr-FR, `dim0` = ce que porte la rangee sans langue
     FR_MISSING    aucune valeur de base sur la cible -> refuse l'apply
     FR_NULL       base lue NULL -> refuse l'apply (« la base fr est NULL (le dry-run l'a
                   lue comme vide) ») ; le dry-run la refuse DES MAINTENANT, avec ce motif
@@ -723,7 +850,18 @@ def compute_fr_actions(fr_plan, target, app_map, excludes: set, named=frozenset(
         g, field = p["entity_guid"], p["field"]
         ta = app_map[p["app_id"]]
         base = existing.get((ta, g, field, 0))
-        if base is None:
+        sur_fr, deplacee, dim0 = fr_deplacee(target, ta, g, field)
+        if deplacee:
+            # Refuse AVANT l'exclusion et avant la nomination : un reglage qui dit « n'ecris
+            # pas cette base » ne dit pas que l'outil sait lire cette fiche. `db_value` =
+            # le francais de la rangee fr-FR : c'est lui que l'operateur compare au
+            # registre (quand la rangee sans langue est pleine, elle en porte un AUTRE,
+            # dit par `dim0`).
+            actions.append({**p, "op": "FR_DEPLACEE", "db_value": sur_fr,
+                            "dim0": dim0,
+                            "fr_dim": (target.get("fr_dim_by_app") or {}).get(ta),
+                            "target_app": ta})
+        elif base is None:
             actions.append({**p, "op": "FR_MISSING"})
         elif (g, field) in excludes:
             actions.append({**p, "op": "FR_EXCLUDED", "db_value": base})
@@ -792,6 +930,16 @@ def compute_actions(plan, target, app_map, allow_preserved=False, force=None):
         ta = app_map[p["app_id"]]
         dim = lang_dim_by_app[ta][lang]
         base = existing.get((ta, g, field, 0))
+        sur_fr, deplacee, dim0 = fr_deplacee(target, ta, g, field)
+        if deplacee:
+            # Fiche au francais deplace (W2-123) : sa base n'est pas la ou le writer cherche
+            # une rangee sans langue, et la traduction n'a pas sa base comparee. Refusee,
+            # nommee — pas rangee parmi les cibles manquantes. `db_value` = le francais de
+            # la rangee fr-FR.
+            actions.append({**p, "op": "DEPLACEE", "db_value": sur_fr, "dim0": dim0,
+                            "fr_dim": (target.get("fr_dim_by_app") or {}).get(ta),
+                            "target_app": ta})
+            continue
         if base is None:
             actions.append({**p, "op": "MISSING_ENTITY_OR_FIELD"})
             continue
@@ -1196,6 +1344,14 @@ def main(argv=None) -> int:
               + "; ".join(f"{g[:8]}… {f} [{lang}]" for g, f, lang in unknown))
         return 1
 
+    # Fiches au francais deplace (W2-123) : une base fr refusee (FR_DEPLACEE) et, pour
+    # chacune de ses traductions au registre, une cellule refusee (DEPLACEE).
+    deplacees_fr = [a for a in fr_actions if a["op"] == "FR_DEPLACEE"]
+    deplacees_tr = [a for a in actions if a["op"] == "DEPLACEE"]
+    deplacees = deplacees_fr + deplacees_tr
+    fiches_deplacees = sorted({(a["target_app"], a["entity_guid"], a["content_type"])
+                               for a in deplacees})
+
     counts = {}
     for a in actions:
         counts[a["op"]] = counts.get(a["op"], 0) + 1
@@ -1258,6 +1414,19 @@ def main(argv=None) -> int:
             {"key": f"{a['entity_guid']}/{a['field']}", "len_base": None,
              "len_registre": len(a["value"])}
             for a in fr_actions if a["op"] == "FR_NULL"]}
+            # `fr_moved_refused` (W2-123) n'apparait que si une base fr est refusee pour
+            # fiche au francais deplace : sans elles, cette cle est absente.
+            | ({"fr_moved_refused": [
+                # `dim0` = ce que porte la rangee sans langue : "absente", "vide", ou
+                # "pleine" (un AUTRE francais y reste). `len_fr_fr` = longueur du francais
+                # lu sur la rangee fr-FR ; `fr_dim` = sa DimensionId dans la zone de l'app.
+                # `same_as_registry` = ce francais lu est celui du registre (comparaison
+                # ordinale) : dit s'il y a un ecart a arbitrer, en plus du refus d'ecrire.
+                {"key": f"{a['entity_guid']}/{a['field']}", "content_type": a["content_type"],
+                 "field": a["field"], "dim0": a["dim0"], "fr_dim": a["fr_dim"],
+                 "len_fr_fr": len(a["db_value"]), "len_registre": len(a["value"]),
+                 "same_as_registry": a["db_value"] == a["value"]}
+                for a in deplacees_fr]} if deplacees_fr else {})
                    | ({"fr_named": named_report} if named_report else {}),
             ensure_ascii=False, indent=1))
     if report_path is None:
@@ -1285,6 +1454,30 @@ def main(argv=None) -> int:
     missing = [a for a in actions if a["op"] == "MISSING_ENTITY_OR_FIELD"]
     fr_missing = [a for a in fr_actions if a["op"] == "FR_MISSING"]
     fr_null = [a for a in fr_actions if a["op"] == "FR_NULL"]
+    if deplacees:
+        # Pas de troncature : un refus NOMME ses fiches (ai-01, #2457 c.8270650833 — « au
+        # lieu de MISSING »). Une ligne par fiche : ses bases fr, ses traductions.
+        print(f"\n{len(fiches_deplacees)} fiche(s) au francais DEPLACE sur la rangee fr-FR "
+              f"(enregistree(s) depuis l ecran d edition du site) — {len(deplacees_fr)} base(s) fr "
+              f"et {len(deplacees_tr)} traduction(s) refusees : le writer n ecrit le francais que "
+              f"sur la rangee sans langue")
+        for _ta, _g, _ct in fiches_deplacees:
+            bases = [a for a in deplacees_fr
+                     if (a["target_app"], a["entity_guid"]) == (_ta, _g)]
+            trads = [a for a in deplacees_tr
+                     if (a["target_app"], a["entity_guid"]) == (_ta, _g)]
+            autres = sorted({a["field"] for a in bases if a["dim0"] == "pleine"})
+            # Par base : le francais LU sur la rangee fr-FR est-il celui du registre ?
+            # Ordinal, comme la comparaison de base. Le refus de l'outil ne depend pas de
+            # l'ecart : il dit seulement s'il y a quelque chose a arbitrer.
+            lus = [a["field"] + (" (=registre)" if a["db_value"] == a["value"]
+                                 else f" (registre {len(a['value'])}c, "
+                                      f"lu fr-FR {len(a['db_value'])}c)") for a in bases]
+            print(f"  - {_g} {_ct} : base fr = "
+                  f"{', '.join(lus) or '(aucune au registre)'}"
+                  f" ; traductions = {len(trads)} cellule(s)"
+                  + (f" ; AUTRE francais plein sur la rangee sans langue : {', '.join(autres)}"
+                     if autres else ""))
     if missing:
         print(f"\n{len(missing)} cellule(s) sans entite/champ resolu sur la cible (extrait):")
         for a in missing[:15]:
@@ -1363,13 +1556,22 @@ def main(argv=None) -> int:
         # l'operateur chercher un conflit qui n'existe pas (contre-revue po-2023
         # 6093174887 §4.4). Le verdict imprime deja la liste juste au-dessus, il
         # doit la nommer ici aussi.
-        hard = conflicts or missing or fr_missing or fr_null
+        hard = conflicts or missing or fr_missing or fr_null or deplacees
         if hard:
-            if fr_null and not (conflicts or missing or fr_missing):
+            if deplacees and not (conflicts or missing or fr_missing or fr_null):
+                # La cause est NOMMEE quand elle est seule (W2-123) : une fiche au francais
+                # deplace n'est pas une « cible manquante » — elle est la, lue, et l'outil
+                # refuse de l'ecrire.
+                verdict = (f"ECHEC ({len(fiches_deplacees)} fiche(s) au francais deplace sur la "
+                           f"rangee fr-FR — l apply les refuse)")
+            elif fr_null and not (conflicts or missing or fr_missing or deplacees):
                 # La cause est NOMMEE quand elle est seule : une base NULL n'est pas une
                 # « cible manquante » — elle est la, et l'apply refuse de l'ecrire.
                 verdict = (f"ECHEC ({len(fr_null)} base(s) fr NULL en base — l'apply refuse "
                            f"de les reecrire)")
+            elif deplacees:
+                verdict = ("ECHEC (conflits, cibles manquantes, bases fr NULL ou fiches au "
+                           "francais deplace a arbitrer)")
             else:
                 verdict = "ECHEC (conflits ou cibles manquantes a arbitrer)"
         elif noop:
@@ -1388,6 +1590,16 @@ def main(argv=None) -> int:
             write_fr_report(report_path, report_payload)
         return 1 if (hard or noop) else 0
 
+    if deplacees:
+        # W2-123 : refuse AVANT tout dossier de sauvegarde et avant tout appel du writer.
+        # Les fiches sont nommees ; le levier pour les autres est le perimetre borne.
+        print(f"REFUS d'appliquer: {len(fiches_deplacees)} fiche(s) au francais deplace sur la "
+              f"rangee fr-FR (enregistree(s) depuis l ecran d edition du site) — "
+              f"{len(deplacees_fr)} base(s) fr et {len(deplacees_tr)} traduction(s) ne s ecrivent "
+              f"pas par cet outil. Fiches : "
+              + "; ".join(f"{_g} {_ct}" for _ta, _g, _ct in fiches_deplacees)
+              + ". Les autres fiches s ecrivent par --only-cell.")
+        return 1
     if fr_null:
         print("REFUS d'appliquer: base(s) fr NULL en base — l'apply n'en remplit aucune : "
               + FR_NULL_REASON + " (retirer ces cellules du plan, ou remplir la base par "
