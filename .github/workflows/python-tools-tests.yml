@@ -460,15 +460,16 @@
 #        instructions lit des lexemes : elle ne prouve pas la grammaire T-SQL.
 #        Cable par P23-69 (#2457). Mode isole (`-I`).
 #        Condition d'execution documentee dans la docstring du fichier.
-#    29. tools/test_2457-p23-70-fallacy-detail.py -- std-lib + `dotnet`, OFFLINE, 9 regles
-#        textuelles, 25 mutants de texte, 15 mutants d'execution, 39 scenarios (171 attendus
-#        ecrits a la main), les 1 631 fiches du corpus, --self-test (16 controles). Eprouve
+#    29. tools/test_2457-p23-70-fallacy-detail.py -- std-lib + `dotnet`, OFFLINE, + --self-test
+#        (ses comptes sont epingles dans l'outil, et le dernier dans le job). Eprouve
 #        la page d'une fiche, sophisme ou vertu (#2812, grain A01-26 ; prototype #2457,
-#        P23-70) : AppCode/Encyclopedia/*.cs est compile TEL QUEL (niveau C# 7.3) et EXECUTE
-#        sur des fiches fictives (blocs, versions elues et proposees, cle inconnue) puis sur
-#        les deux CSV vivants. La vue Razor, les classes AppCode/Data et la feuille de style
-#        sont LUES, pas executees : le rendu par le vrai moteur est dans
-#        docs/dnn/2812-a01-26-page-sophisme-2026-12-31.md. `dotnet` absent = code 1, jamais
+#        P23-70) et la correction dans la carte (#2865, A01-33) : AppCode/Encyclopedia/*.cs
+#        est compile TEL QUEL (niveau C# 7.3) et EXECUTE sur des fiches et des envois fictifs
+#        (blocs, versions elues et proposees, cle inconnue, envois refuses) puis sur les deux
+#        CSV vivants. La vue Razor, les classes AppCode/Data, le point d'entree de l'API, le
+#        script et la feuille de style sont LUS, pas executes : le rendu par le vrai moteur
+#        est dans docs/dnn/2812-a01-26-page-sophisme-2026-12-31.md et
+#        docs/dnn/2865-a01-33-corriger-dans-la-carte-2027-01-01.md. `dotnet` absent = code 1, jamais
 #        un saut ; le SDK .NET 9 est installe par le job (global.json latestFeature).
 #        Cable par P23-70 (#2457), reecrit par A01-26 (#2812).
 #        Condition d'execution documentee dans la docstring du fichier.
@@ -2795,8 +2796,7 @@ jobs:
           dotnet-version: '9.0.x'
 
       - name: Run the fallacy detail contract (#2812, A01-26)
-        # 9 regles, 25 mutants de texte, 15 mutants d'execution, 39 scenarios / 171 attendus
-        # et les 1 631 fiches du corpus, OFFLINE : aucune page demandee, aucun reseau.
+        # Fiches et envois fictifs, puis les deux corpus, OFFLINE : aucune page demandee, aucun reseau.
         # AppCode/Encyclopedia/*.cs est compile par `dotnet` et execute ; la vue Razor est lue,
         # pas executee (docs/dnn/2812-a01-26-page-sophisme-2026-12-31.md dit ce qui a ete
         # mesure sur le site). Un mutant qui survit sort en 1.
@@ -2813,5 +2813,5 @@ jobs:
           python -I tools/test_2457-p23-70-fallacy-detail.py --self-test > selftest.log 2>&1 && rc=0 || rc=$?
           if [ $rc -eq 0 ]; then tail -3 selftest.log; else cat selftest.log; fi
           test $rc -eq 0
-          grep -q "self-test : 16 controles joues, 0 echecs" selftest.log
+          grep -q "self-test : 17 controles joues, 0 echecs" selftest.log
 

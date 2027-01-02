@@ -25,6 +25,9 @@ namespace AppCode.Encyclopedia
 
     // La valeur d'un champ texte dans la langue de la page, jamais null.
     string Read(string field);
+
+    // Le type porte-t-il ce champ ? Ecrire dans un champ absent ne leve rien : 2sxc l'ignore.
+    bool Has(string field);
   }
 
   // Les noms des champs, une seule fois.
@@ -41,6 +44,7 @@ namespace AppCode.Encyclopedia
     public const string Language = "Langue";
     public const string State = "State";
     public const string Reason = "Reason";
+    public const string Original = "Original";
 
     public const string StateProposed = "proposed";
     public const string StateElected = "elected";

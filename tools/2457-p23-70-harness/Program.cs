@@ -4,7 +4,10 @@
 //   { "sets": { "<name>": [ { "id": 15, "pk": "100", "rank": 7, "parent": 12, "original": 0,
 //                             "fields": { "Name": { "fr": "...", "en": "..." } } } ] },
 //     "requests": [ { "set": "<name>", "kind": "fallacy", "culture": "ar-SA", "key": "100" } ] }
-// and prints the page models, one per request, as ONE line of JSON.
+// and prints the page models, one per request, as ONE line of JSON. A request with a "send" object
+// prints what ProposalDraft.From decides instead (#2865, A01-33); a request with "roles" prints
+// whether ProposalDraft.MayWrite lets that account write. An entity with "bare": true belongs to a
+// type without the fields of a version.
 //
 // EntryPage.Build - AppCode/Encyclopedia of the 2sxc app, copied verbatim next to this file -
 // does the work. The expectations are NOT here: they are written by hand in
@@ -24,6 +27,7 @@ public sealed class FakeEntry : IEntry
     public string Lang;
     public int ParentId;
     public int OriginalId;
+    public bool Bare;
     public Dictionary<int, FakeEntry> Index;
     public Dictionary<string, Dictionary<string, string>> Fields = new Dictionary<string, Dictionary<string, string>>();
 
@@ -32,6 +36,11 @@ public sealed class FakeEntry : IEntry
     public int Rank { get; set; }
     public IEntry ParentEntry { get { return Find(ParentId); } }
     public IEntry OriginalEntry { get { return Find(OriginalId); } }
+
+    public bool Has(string field)
+    {
+        return !Bare || (field != EntryFields.Language && field != EntryFields.State && field != EntryFields.Reason);
+    }
 
     private IEntry Find(int id)
     {
@@ -72,7 +81,8 @@ public static class Program
             var entry = new FakeEntry
             {
                 Lang = lang, Index = index, Number = Number(item, "id"), Key = Text(item, "pk"),
-                Rank = Number(item, "rank"), ParentId = Number(item, "parent"), OriginalId = Number(item, "original")
+                Rank = Number(item, "rank"), ParentId = Number(item, "parent"), OriginalId = Number(item, "original"),
+                Bare = item.TryGetProperty("bare", out var bare) && bare.GetBoolean()
             };
             foreach (var field in item.GetProperty("fields").EnumerateObject())
             {
@@ -87,6 +97,17 @@ public static class Program
     private static object Link(EntryLink link)
     {
         return link == null ? null : new[] { link.Key, link.Name, link.Url };
+    }
+
+    // null: the input itself is missing, as when the body of the request is not readable.
+    private static ProposalInput Input(JsonElement send)
+    {
+        if (send.ValueKind != JsonValueKind.Object) { return null; }
+        return new ProposalInput
+        {
+            Kind = Text(send, "Kind"), Key = Text(send, "Key"), Lang = Text(send, "Lang"), Name = Text(send, "Name"),
+            Description = Text(send, "Description"), Example = Text(send, "Example"), Reason = Text(send, "Reason")
+        };
     }
 
     public static int Main(string[] args)
@@ -104,6 +125,14 @@ public static class Program
             var sets = document.RootElement.GetProperty("sets");
             foreach (var request in document.RootElement.GetProperty("requests").EnumerateArray())
             {
+                JsonElement extra;
+                if (request.TryGetProperty("roles", out extra))
+                {
+                    var roles = extra.ValueKind == JsonValueKind.Array ? extra.EnumerateArray().Select(r => r.GetString()).ToList() : null;
+                    results.Add(new Dictionary<string, object>
+                        { { "mayWrite", ProposalDraft.MayWrite(request.GetProperty("editor").GetBoolean(), roles) } });
+                    continue;
+                }
                 var culture = Text(request, "culture");
                 var lang = (culture ?? "fr").Split('-')[0];
                 var name = Text(request, "set");
@@ -113,6 +142,13 @@ public static class Program
                     entries = Read(sets.GetProperty(name), lang);
                     cache[name + "/" + lang] = entries;
                 }
+                if (request.TryGetProperty("send", out extra))
+                {
+                    var draft = ProposalDraft.From(Input(extra), entries);
+                    results.Add(new Dictionary<string, object>
+                        { { "refusal", draft.Refusal }, { "type", draft.ContentType }, { "values", draft.Values } });
+                    continue;
+                }
                 var page = EntryPage.Build(Text(request, "kind"), culture, Text(request, "key"), entries, key => "url:" + key);
                 results.Add(new Dictionary<string, object>
                 {
@@ -120,7 +156,7 @@ public static class Program
                     { "id", page.Entry == null ? 0 : page.Entry.Number },
                     { "elected", page.Elected == null ? 0 : page.Elected.Number },
                     { "name", page.Name }, { "description", page.Description }, { "example", page.Example },
-                    { "link", page.Link }, { "family", page.Family }, { "level", page.Level },
+                    { "takesVersions", page.TakesVersions }, { "link", page.Link }, { "family", page.Family }, { "level", page.Level },
                     { "printedLevel", page.PrintedLevel }, { "header", page.Header },
                     { "path", page.Path.Select(Link) }, { "parent", Link(page.Parent) },
                     { "siblings", page.Siblings.Select(Link) }, { "children", page.Children.Select(Link) },
