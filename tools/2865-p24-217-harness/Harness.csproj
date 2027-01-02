@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Banc des articles qui citent une fiche (#2865, P24-217).
+
+    Pas un projet de la solution : tools/test_2865-p24-217-liens-articles-cartes.py copie ce
+    fichier, Program.cs et les fichiers de l'application dans un dossier temporaire, et les
+    compile la, avec un global.json qui epingle le SDK .NET 9 (la version du job CI).
+    Aucune reference de paquet : rien n'est telecharge.
+
+    LangVersion 7.3 epingle le NIVEAU DE LANGAGE des fichiers de l'application. Le site les
+    compile lui-meme, avec Roslyn et contre .NET Framework 4.8 : une syntaxe plus recente, ou
+    un type qui n'existe que dans .NET 9, se construirait ici et casserait la-bas. Le banc ne
+    voit pas ce second cas.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>Harness</AssemblyName>
+    <RootNamespace>Harness</RootNamespace>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

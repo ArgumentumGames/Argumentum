@@ -1420,6 +1420,56 @@ jobs:
           # cas rouge par mutant tue.
           test "$(grep -c '^  FAIL:' mutants.log)" -ge "$mutants"
 
+  p24-217-liens-articles-cartes:
+    name: "P24-217 : les articles qui citent les fiches (#2865)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET SDK 9 (the bench compiles the brick with it)
+        # Le banc ecrit un global.json qui epingle 9.0.100 (latestFeature) ; le harnais n'a
+        # aucune reference de paquet : rien n'est telecharge.
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: "P24-217 : les articles qui citent les fiches (#2865)"
+        # Le banc des articles qui citent les fiches (#2865, grain P24-217) : std-lib + dotnet, OFFLINE.
+        # Quatre controles : la liste (redérivee par le banc, chaque phrase relue dans sa ligne), le fichier de donnees de l'application (projection de la liste et titres du registre), le code de la brique AppCode/Encyclopedia/ArticleCitations.cs COMPILE (C# 7.3) et EXECUTE par le harnais (39 demandes : 3 sophismes cites et la vertu citee, chacun dans les 8 langues ; une fiche non citee ; les 6 homonymes de l'autre genre ; un fichier absent a part), la vue et le libelle en huit langues.
+        # Les deux taxonomies partagent leurs cles (les 223 cles des vertus sont aussi des cles de sophismes) : une fiche se demande par son genre ET sa cle, et un homonyme de l'autre genre n'herite d'aucune citation.
+        # 9 mutants joues (liste, phrase, donnees, outil, code x3, vue x2) ; un mutant qui ne compile pas est CASSE, pas tue : le verdict est rouge. Les planchers (VERDICT, BATTERIE, CAS) sont lus dans le journal par le pas suivant, HORS de l'outil.
+        # Ce que ce job NE prouve PAS : le rendu par le vrai moteur du site (la vue est lue, pas executee), ni la pose du champ sur le site. Cable par P24-217 (#2865). Mode isole (-I). Condition d'execution documentee dans la docstring du fichier.
+        # Les planchers sont lus dans le journal, HORS de l'outil : un banc qui n'imprimerait
+        # rien sort ici en 1. Comptes mesures le 2027-01-02 en local (po-2024) : 110 cas,
+        # 9 mutants joues, 9 tues ; un controle ajoute passe, un controle retire rougit.
+        shell: bash
+        run: |
+          # `bash -e` arrete le pas des que le banc sort en erreur : sans `&& rc=0 || rc=$?`, le journal ne s'imprimait jamais (#1460).
+          python -I -X utf8 tools/test_2865-p24-217-liens-articles-cartes.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          grep -q '^VERDICT : VERT$' banc.log || { echo 'LE BANC N EST PAS VERT'; exit 1; }
+          grep -q '^BATTERIE : 9 mutants joues, 9 tues, 0 non vus, 0 casses, 0 leves$' banc.log || { echo 'BATTERIE ABSENTE OU NON SOLDEE'; exit 1; }
+          cas=$(sed -n 's/^CAS : \([0-9]\+\)$/\1/p' banc.log)
+          test -n "$cas" || { echo 'AUCUN COMPTE DE CAS'; exit 1; }
+          test "$cas" -ge 110 || { echo "PLANCHER DE CAS : $cas < 110"; exit 1; }
+          echo "cas $cas (plancher 110) | mutants tues 9/9"
+
+      - name: Inverse control (#2865, P24-217) - the rules of the tool, on synthetic data
+        # Les 14 controles de l'auto-test : les 11 des regles de la mention (nom unique, nom
+        # ambigu, chemin cite, carte imprimee, phrase portante, normalisation, coupure) et
+        # les 3 de la mutation d'un fichier copie (une ancre absente fait lever la mutation
+        # et laisse le fichier intact ; une ancre presente est remplacee). Le compte final est
+        # epingle HORS de l'outil, ici -- un controle ajoute ou retire rougit ce pas.
+        shell: bash
+        run: |
+          python -I -X utf8 tools/test_2865-p24-217-liens-articles-cartes.py --self-test > selftest.log 2>&1 && rc=0 || rc=$?
+          if [ $rc -eq 0 ]; then tail -3 selftest.log; else cat selftest.log; fi
+          test $rc -eq 0
+          grep -q '^SELFTEST: 14/14$' selftest.log || { echo 'AUTO-TEST INCOMPLET'; exit 1; }
+
 # --- slots 78-7b ---
 # --- slots 7c-7f ---
 # --- slots 80-83 ---
