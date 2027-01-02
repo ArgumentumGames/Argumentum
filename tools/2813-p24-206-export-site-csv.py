@@ -35,6 +35,40 @@ CE QUE FAIT L'OUTIL
   LOT ENTIER (contre-revue po-2023, 01/01). Deuter sur la colonne francaise etait
   possible, et silencieux.
 
+  LA FORME REELLE D'UN RELEVE QUI PORTE DES VERSIONS (contre-revue ai-01, 01/01).
+  L'export natif du site ecrit une entite dans les HUIT langues : le meme `Guid`
+  revient dans huit blocs, et toute valeur vide s'ecrit `[]` — « rien ici », pour
+  tout champ, `Pk`, `State` et `Langue` compris (`[""]` s'y lit comme une chaine
+  vide saisie). Une version est donc LUE UNE FOIX par `Guid` : avec l'option
+  `Link`, sept de ses blocs ne portent que des `[]` ; avec `Resolve`, les huit
+  repetent les memes valeurs. Les deux options d'export se lisent.
+
+  LA CHAINE. Le champ `Original` d'une version designe ce que le visiteur avait
+  sous les yeux : la fiche, ou la version ELUE quand il y en avait une. L'outil
+  remonte d'`Original` en `Original` jusqu'a la fiche. Un champ se lit sur la
+  version elue, sinon sur la version dont elle part (dans la meme langue), et ainsi
+  de suite, puis sur la fiche : c'est ainsi que la page du site le lit
+  (`Texts.Of`, `AppCode/Encyclopedia/EntryPage.cs`). Une version ne porte que ses
+  champs remplis : un champ vide n'efface rien.
+
+  UNE VERSION ELUE N'EST JAMAIS ECARTEE EN SILENCE. Chaine perdue ou bouclee,
+  langue inconnue, fiche de reference absente, cle absente ou dupliquee dans le
+  CSV, deux blocs qui disent deux choses : le lot est REFUSE entier, et le refus
+  nomme chaque version ecartee (code 2). Une version NON elue reste une ligne.
+
+  LE BALISAGE. Une valeur qui contient un element (`Humor <strong>effect</strong>`
+  dans le XML) n'est pas une valeur de texte : le parseur n'en lit que le debut,
+  et le reste se perdait sans rien dire. Une valeur qui porte une balise echappee
+  (`&lt;strong&gt;`) n'en est pas une non plus. L'une et l'autre sont REFUSEES,
+  nommees, avant toute ecriture.
+
+  LA LECTURE, COMME LE SITE. L'outil lit ce que la page lit (`Texts.Of`,
+  `AppCode/Encyclopedia/EntryPage.cs`) : l'etat se compare SANS REGARD A LA CASSE
+  (`IsState`, `OrdinalIgnoreCase`), et la langue se NORMALISE comme
+  `NormalizeLanguage` (la partie avant `-` ou `_`, en minuscules). Une reference
+  (`Original`) doit etre un guid : un element enfant n'est pas une reference, et
+  le releve est refuse, nomme.
+
   LA POSE. Les octets a ecrire sont tous calcules et verifies (par P24-78) AVANT la
   premiere pose. Chaque fichier est ecrit sous un nom temporaire, dans le dossier de
   sa cible, et les cibles ne sont remplacees que lorsque TOUS les temporaires sont
@@ -69,6 +103,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -123,6 +158,20 @@ JEUX = {
 }
 
 ETAT_ELU = "elected"
+
+# Ce que l'export du site ecrit pour une valeur vide : « rien ici », pour tout champ
+# (mesure ai-01, 01/01 : 148 864 fois dans un releve `Link` de 21 584 blocs). `[""]`
+# s'y lit comme une chaine vide saisie (suppose par ai-01 ; traite comme vide).
+VIDE = ("[]", '[""]')
+
+# Une balise echappee dans un texte (`&lt;strong&gt;`) : le texte n'est pas du texte
+# seul. Une lettre doit suivre le `<` : « x < y » n'est pas une balise.
+BALISE = re.compile(r"</?[A-Za-z][^<>]*>")
+
+# Les champs d'une version qui decident de ce qu'elle ecrit. Deux blocs d'une meme
+# version qui portent deux valeurs pour l'un de ceux-ci (ou pour un champ compare)
+# sont un refus nomme.
+CHAMPS_VERSION = ("Original", "State", "Langue")
 
 
 def colonnes(type_jeu: str, code: str) -> dict:
@@ -193,15 +242,22 @@ def p78():
 
 # ---------------------------------------------------------------- le releve
 class Entite:
-    """Une entite du releve : son type, son guid, sa culture, ses champs."""
+    """Une entite du releve : son type, son guid, sa culture, ses champs.
 
-    __slots__ = ("type", "guid", "culture", "champs")
+    `balises` nomme les champs dont l'element XML contient un element enfant : le
+    parseur n'en lit que le texte situe avant. `ecarts` nomme les champs dont deux
+    blocs d'une meme version portent deux valeurs differentes (voir `fusionner`).
+    """
 
-    def __init__(self, type_, guid, culture, champs):
+    __slots__ = ("type", "guid", "culture", "champs", "balises", "ecarts")
+
+    def __init__(self, type_, guid, culture, champs, balises=()):
         self.type = type_
         self.guid = guid
         self.culture = culture
         self.champs = champs
+        self.balises = set(balises)
+        self.ecarts = {}
 
     @property
     def version(self) -> bool:
@@ -216,15 +272,25 @@ class Entite:
     def etat(self) -> str:
         return self.champs.get("State", "").strip()
 
-    def code(self) -> str:
-        """La langue DECLAREE de la version : le champ `Langue`, vide s'il est absent.
+    def est_elue(self) -> bool:
+        """L'etat « elected », compare SANS REGARD A LA CASSE.
 
-        Le repli sur la culture est INTERDIT : 2sxc ecrit toutes les versions dans la
-        langue principale du site, si bien qu'une `Langue` absente ne veut pas dire
-        « francais » — elle ne veut rien dire (contre-revue po-2023, 01/01). Le
-        repli, lui, existe pour l'affichage : voir `langue_affichee`.
+        La page compare ainsi (`Texts.IsState`, `OrdinalIgnoreCase`) : un etat ecrit
+        `Elected` est elu pour le site, et doit l'etre pour l'outil — sinon la
+        version que le site montre n'ecrirait rien, en silence.
         """
-        return self.champs.get("Langue", "").strip()
+        return self.etat.lower() == ETAT_ELU
+
+    def code(self) -> str:
+        """La langue DECLAREE de la version, normalisee comme le site le fait.
+
+        `NormalizeLanguage` (`EntryPage.cs`) : la partie avant `-` ou `_`, en
+        minuscules. Le repli sur la culture est INTERDIT : 2sxc ecrit toutes les
+        versions dans la langue principale du site, si bien qu'une `Langue` absente
+        ne veut pas dire « francais » — elle ne veut rien dire (contre-revue po-2023,
+        01/01). Le repli, lui, existe pour l'affichage : voir `langue_affichee`.
+        """
+        return self.champs.get("Langue", "").strip().lower().replace("_", "-").split("-")[0]
 
     def langue_affichee(self) -> str:
         """La langue pour l'affichage : la declaree, sinon celle de l'entite."""
@@ -236,7 +302,19 @@ class Entite:
 
 
 def lire_releve(chemins) -> list:
-    """Lit un ou plusieurs exports XML natifs. Leve ValueError si le XML est illisible."""
+    """Lit un ou plusieurs exports XML natifs. Leve ValueError si le XML est illisible.
+
+    Un BLOC est un element `Entity` : l'export ecrit une entite dans les huit
+    langues, sous le meme `Guid` (voir `fusionner`). Une valeur se lit ainsi :
+
+    - `[]` et `[""]` : « rien ici » — c'est ce que l'export ecrit pour toute valeur
+      vide, `Pk`, `State` et `Langue` compris (contre-revue ai-01, 01/01) ;
+    - un element present mais vide vaut la chaine vide ; un element ABSENT est une
+      information absente, pas une valeur vide ;
+    - un element qui contient un element enfant n'est pas une valeur de texte : le
+      parseur n'en lit que le debut. Sa valeur est garde telle quelle et le champ
+      est marque dans `balises` : c'est un refus nomme au moment de decider.
+    """
     entites = []
     for chemin in chemins:
         try:
@@ -248,18 +326,101 @@ def lire_releve(chemins) -> list:
         for noeud in noeuds:
             type_ = (noeud.get("Type") or "").strip()
             champs = {}
+            balises = set()
             for enfant in noeud:
-                # Un element present mais vide vaut la chaine vide ; un element ABSENT
-                # est une information absente, pas une valeur vide : la distinction
-                # decide qu'une version sans `Example` n'ecrase pas l'exemple du CSV.
-                champs[enfant.tag] = enfant.text or ""
+                texte = enfant.text or ""
+                if texte.strip() in VIDE:
+                    texte = ""
+                champs[enfant.tag] = texte
+                if len(enfant):
+                    balises.add(enfant.tag)
             entites.append(Entite(
                 type_,
                 champs.get("Guid", "").strip(),
                 champs.get("Language", "").strip(),
                 champs,
+                balises,
             ))
     return entites
+
+
+def fusionner(blocs: list) -> list:
+    """Les blocs d'un releve lus comme des VERSIONS : une par `Guid`.
+
+    L'export ecrit une version dans les huit langues : le meme `Guid` revient dans
+    huit blocs (contre-revue ai-01, 01/01 : 11 versions, comptees 88 fois par
+    l'ancien outil). Avec `Link`, sept blocs ne portent que des `[]` ; avec
+    `Resolve`, les huit repetent les memes valeurs. Compter les blocs comptait une
+    version pour huit, et voyait sept fois « deux versions elues pour la meme
+    fiche et la meme langue ».
+
+    Un champ prend sa premiere valeur non vide. Deux valeurs non vides et
+    differentes pour un meme champ sont un ECART, garde dans `ecarts` : la decision
+    d'en refuser le lot se prend sur les champs qui decident (`CHAMPS_VERSION` et
+    les champs compares). `Language` n'en est pas un : il differe par bloc.
+    """
+    groupes = {}
+    for bloc in blocs:
+        groupes.setdefault(bloc.guid or "\x00%d" % id(bloc), []).append(bloc)
+    versions = []
+    for groupe in groupes.values():
+        champs = {}
+        ecarts = {}
+        for bloc in groupe:
+            for champ, valeur in bloc.champs.items():
+                if not valeur:
+                    continue
+                if champ not in champs:
+                    champs[champ] = valeur
+                elif champs[champ] != valeur and champ != "Language":
+                    ecarts[champ] = (champs[champ], valeur)
+        premier = groupe[0]
+        version = Entite(premier.type, premier.guid, premier.culture, champs,
+                         set().union(*(bloc.balises for bloc in groupe)))
+        version.ecarts = ecarts
+        versions.append(version)
+    return versions
+
+
+def remonter(version: Entite, par_guid: dict, fiches: dict):
+    """La fiche dont part une version, en remontant d'`Original` en `Original`.
+
+    Rend `(fiche, chaine, raison)`. `fiche` vaut None quand la chaine boucle ou se
+    perd, et `raison` dit laquelle des deux. `chaine` est la liste des versions de
+    chaine, de celle qu'on lit (en tete) vers la fiche. Chaque pas ajoute une
+    version jamais vue : la chaine s'arrete au plus tard apres avoir passe par
+    toutes les versions du releve.
+    """
+    chaine = []
+    vus = set()
+    pas = version
+    while pas is not None:
+        if id(pas) in vus:
+            return None, chaine, "boucle (%s revient sur ses pas)" % pas.guid
+        vus.add(id(pas))
+        chaine.append(pas)
+        cible = pas.original
+        if cible in fiches:
+            return fiches[cible], chaine, ""
+        pas = par_guid.get(cible)
+    return None, chaine, "se perd (Original=%s ne figure pas dans le releve)" % (
+        chaine[-1].original or "?")
+
+
+def valeur_du(chaine: list, champ: str, code: str, base: Entite):
+    """La valeur d'un champ sur la chaine d'une version elue, comme la page la lit.
+
+    Une version ne porte que les champs qu'elle change ; les autres se lisent sur
+    celle dont elle part, puis sur la fiche. Une etape ecrite dans une autre langue
+    est sautee. Rend `(valeur, source)` : `source` est l'entite qui porte la valeur.
+    """
+    for pas in chaine:
+        if pas.code() != code:
+            continue
+        texte = pas.champs.get(champ)
+        if texte is not None and texte.strip():
+            return texte, pas
+    return base.champs.get(champ, ""), base
 
 
 # ---------------------------------------------------------------- le CSV
@@ -303,14 +464,38 @@ class Refus(Exception):
     """Un refus nomme : rien n'est ecrit."""
 
 
+class Ecart(object):
+    """Les motifs d'une version elue ecartee : chacun nomme la version et sa raison.
+
+    Un meme motif se lit a trois endroits : dans le refus (code 2), dans le banc
+    (`tools/test_2813-p24-206-export-site-csv.py`, qui cherche le mot) et dans la
+    fiche. Il s'ecrit donc une seule fois.
+    """
+
+    SANS_FICHE = "%s : sans fiche, la chaine %s"
+    LANGUE = "%s : langue inconnue (« %s »)"
+    REFERENCE = "%s : pas de fiche de reference en %s pour la cle %s"
+    CLE = "%s : cle %s (%s)"
+    COURTE = "%s : enregistrement trop court pour la colonne « %s »"
+    DESACCORD = "%s : deux blocs de la version portent deux valeurs pour « %s » (%s)"
+    ELEMENT = ("%s, champ « %s » : la valeur contient un element — le parseur n'en lit "
+               "qu'un morceau")
+    BALISE = ("%s, champ « %s » : la valeur contient une balise (%s) — du texte balise "
+              "n'entre pas dans le CSV")
+
+
 def construire_plan(entites: list, repo: str, module) -> dict:
     """Compare le releve aux CSV du depot. Ne rien ecrire ici.
 
-    Rend un plan : par jeu, la liste des changements (cellule visee, valeur du site) et
-    la liste des conflits. Un changement porte le `span` de la cellule : l'ecriture
-    remplace l'octet, jamais la ligne, jamais le fichier.
+    Rend un plan : par jeu, la liste des changements (cellule visee, valeur du site),
+    la liste des conflits, celles des anomalies (versions non elues) et des versions
+    elues portees par une autre. Un changement porte le `span` de la cellule :
+    l'ecriture remplace l'octet, jamais la ligne, jamais le fichier.
+
+    Un refus nomme (`Refus`) porte sur le LOT ENTIER. Les versions elues ecartees
+    d'un meme jeu sont dites en une fois, chacune avec sa raison.
     """
-    plan = {"jeux": {}, "conflits": [], "anomalies": [], "mesures": {}}
+    plan = {"jeux": {}, "conflits": [], "anomalies": [], "portees": [], "mesures": {}}
 
     par_type = {}
     for entite in entites:
@@ -320,12 +505,22 @@ def construire_plan(entites: list, repo: str, module) -> dict:
         type_jeu = conf["type"]
         brut = par_type.get(type_jeu, [])
         fiches = {}
-        versions = []
+        blocs_versions = []
         sans_cle = 0
         for entite in brut:
             if entite.version:
-                versions.append(entite)
+                blocs_versions.append(entite)
                 continue
+            if "Original" in entite.balises:
+                # Une reference ecrite EN LIGNE (un element enfant) n'est pas un
+                # guid : l'outil ne sait pas lire ce releve. Il le dit plutot que
+                # de traiter le bloc comme une fiche sans cle — une version
+                # invisible n'est jamais « rien a signaler ».
+                raise Refus(
+                    "%s : le bloc %s porte un element dans « Original » — la "
+                    "reference n'y est pas un guid ; l'outil lit l'export ou chaque "
+                    "reference est un guid (`resourcesReferences=Link`). Le lot est "
+                    "refuse entier." % (nom, entite.guid or "?"))
             cle = entite.champs.get(conf["cle_site"], "").strip()
             if not cle:
                 # Les noeuds de groupe synthetises par l'export n'ont pas de rangee
@@ -335,10 +530,15 @@ def construire_plan(entites: list, repo: str, module) -> dict:
             fiche = fiches.setdefault(entite.guid, {"cle": cle, "cultures": {}})
             if entite.culture:
                 fiche["cultures"].setdefault(entite.culture, entite)
+        # Une version se lit UNE FOIX par `Guid` : l'export l'ecrit dans les huit
+        # langues (contre-revue ai-01, 01/01).
+        versions = fusionner(blocs_versions)
         plan["mesures"][nom] = {
-            "entites": len(brut),
+            "blocs": len(brut),
             "fiches": len(fiches),
             "versions": len(versions),
+            "blocs_versions": len(blocs_versions),
+            "elues": sum(1 for version in versions if version.est_elue()),
             "sans_cle": sans_cle,
         }
 
@@ -355,15 +555,40 @@ def construire_plan(entites: list, repo: str, module) -> dict:
         changements = []
         deja = []
         vues = set()
+        ecartees = []
 
-        for version in versions:
-            fiche = fiches.get(version.original)
-            if fiche is None:
-                plan["anomalies"].append(
-                    "%s : version sans fiche (Original=%s) — ecartee"
-                    % (nom, version.original or "?"))
+        par_guid = {version.guid: version for version in versions if version.guid}
+        chaines = [remonter(version, par_guid, fiches) for version in versions]
+        # La page du site garde UNE version elue par fiche et par langue : la plus
+        # recente (`Texts`, par `Number` croissant). Une version part de ce que le
+        # visiteur voyait : celle dont une autre version elue de la meme langue part
+        # est donc l'AIEULE, et elle est PORTEE par sa descendante — ses champs se
+        # lisent sur celle-ci. Deux elues SŒURS (meme fiche, meme langue, aucune ne
+        # part de l'autre) restent un conflit : l'export ne porte pas leur ordre.
+        portees = {}
+        for version, (fiche, chaine, _raison) in zip(versions, chaines):
+            if not version.est_elue() or fiche is None:
                 continue
-            if version.etat != ETAT_ELU:
+            for basse in chaine[1:]:
+                if basse.est_elue() and basse.code() == version.code():
+                    portees.setdefault(id(basse), version.etiquette())
+
+        for version, (fiche, chaine, raison) in zip(versions, chaines):
+            etiquette = version.etiquette()
+            if not version.est_elue():
+                # Une version non elue n'ecrit rien : une ligne au plus, jamais un refus.
+                if fiche is None:
+                    plan["anomalies"].append(
+                        "%s : version non elue sans fiche : la chaine %s — ecartee"
+                        % (etiquette, raison))
+                continue
+            if id(version) in portees:
+                plan["portees"].append(
+                    "%s : version elue portee par %s, qui en part — ses champs se "
+                    "lisent sur celle-ci" % (etiquette, portees[id(version)]))
+                continue
+            if fiche is None:
+                ecartees.append(Ecart.SANS_FICHE % (etiquette, raison))
                 continue
             code = version.code()
             if not code:
@@ -373,9 +598,17 @@ def construire_plan(entites: list, repo: str, module) -> dict:
                 # le lot entier (contre-revue po-2023, 01/01).
                 raise Refus("%s : version elue sans langue declaree (champ `Langue` vide) — le lot est refuse entier" % nom)
             if code not in CODE_CULTURE:
-                plan["anomalies"].append(
-                    "%s : version de langue inconnue (« %s ») — ecartee"
-                    % (nom, code or "?"))
+                ecartees.append(Ecart.LANGUE % (etiquette, code))
+                continue
+            colonnes_jeu = colonnes(type_jeu, code)
+            decidants = [champ for champ in version.ecarts
+                         if champ in CHAMPS_VERSION or champ in colonnes_jeu]
+            if decidants:
+                # La version est ecrite dans les huit langues : ses blocs repetent la
+                # meme valeur. Deux valeurs pour un champ qui decide, on ne choisit pas.
+                deux = " | ".join(
+                    repr(valeur)[:60] for valeur in version.ecarts[decidants[0]])
+                ecartees.append(Ecart.DESACCORD % (etiquette, decidants[0], deux))
                 continue
             if (fiche["cle"], code) in vues:
                 plan["conflits"].append({
@@ -388,43 +621,45 @@ def construire_plan(entites: list, repo: str, module) -> dict:
             vues.add((fiche["cle"], code))
             base = fiche["cultures"].get(CODE_CULTURE[code])
             if base is None:
-                plan["anomalies"].append(
-                    "%s : pas de fiche de reference en %s pour la cle %s — version ecartee"
-                    % (nom, code, fiche["cle"]))
+                ecartees.append(Ecart.REFERENCE % (etiquette, code, fiche["cle"]))
                 continue
             ridx = table.get(fiche["cle"])
             if ridx is None:
-                if fiche["cle"] in table:
-                    plan["anomalies"].append(
-                        "%s : cle dupliquee dans le CSV (%s) — version ecartee"
-                        % (nom, fiche["cle"]))
-                else:
-                    plan["anomalies"].append(
-                        "%s : cle absente du CSV (%s) — version ecartee"
-                        % (nom, fiche["cle"]))
+                ou = "dupliquee dans le CSV" if fiche["cle"] in table else "absente du CSV"
+                ecartees.append(Ecart.CLE % (etiquette, ou, fiche["cle"]))
                 continue
             rec = records[ridx]
-            for champ_site, colonne in colonnes(type_jeu, code).items():
-                if champ_site not in version.champs or champ_site not in base.champs:
-                    # Un champ absent d'un des deux bouts est une information absente :
-                    # on ne compare pas, on n'ecrit pas.
+            for champ_site, colonne in colonnes_jeu.items():
+                if champ_site not in base.champs:
+                    # Un champ absent de la fiche est une information absente : on ne
+                    # compare pas, on n'ecrit pas. Absent ou vide sur la version, il se
+                    # lit sur celle dont elle part, puis sur la fiche (`valeur_du`).
                     continue
                 if colonne not in header:
                     raise Refus("%s : la colonne « %s » est absente de l'en-tete du CSV"
                                 % (nom, colonne))
                 ci = header.index(colonne)
                 if ci >= len(rec.cells):
-                    plan["anomalies"].append(
-                        "%s : enregistrement trop court pour la colonne « %s » — ecartee"
-                        % (nom, colonne))
+                    ecartees.append(Ecart.COURTE % (etiquette, colonne))
                     continue
                 span = rec.cells[ci]
                 valeur_depot = module.decode_cell(body, span)
-                valeur_site = version.champs[champ_site]
+                valeur_site, source = valeur_du(chaine, champ_site, code, base)
                 valeur_base = base.champs[champ_site]
                 if valeur_site == valeur_base:
                     continue
+                if champ_site in source.balises or champ_site in base.balises:
+                    # Un element enfant : le parseur n'a lu que le debut de la valeur.
+                    ecartees.append(Ecart.ELEMENT % (etiquette, champ_site))
+                    continue
+                balise = BALISE.search(valeur_site)
                 if valeur_depot == valeur_base:
+                    if balise:
+                        # Une balise echappee : le texte n'est pas du texte seul. Le
+                        # refus ne porte que sur une valeur qui serait ECRITE.
+                        ecartees.append(
+                            Ecart.BALISE % (etiquette, champ_site, balise.group(0)))
+                        continue
                     changements.append({
                         "p": {"proposed_value": valeur_site},
                         "ridx": ridx,
@@ -455,6 +690,12 @@ def construire_plan(entites: list, repo: str, module) -> dict:
                         "site": valeur_site,
                         "base": valeur_base,
                     })
+
+        if ecartees:
+            # Une version elue n'est JAMAIS ecartee en silence (contre-revue ai-01,
+            # 01/01) : le lot est refuse entier, et le refus nomme chacune.
+            raise Refus("%s : %d version(s) elue(s) ecartee(s) — le lot est refuse entier : %s"
+                        % (nom, len(ecartees), " ; ".join(ecartees)))
 
         plan["jeux"][nom] = {
             "chemin": chemin,
@@ -612,10 +853,11 @@ def decrire(plan: dict, module) -> list:
     for nom, jeu in plan["jeux"].items():
         mesures = plan["mesures"][nom]
         lignes.append(
-            "%s : %d entite(s) relevee(s), %d fiche(s), %d version(s), %d sans cle ; "
-            "%d cellule(s) a ecrire, %d deja appliquee(s)"
-            % (nom, mesures["entites"], mesures["fiches"], mesures["versions"],
-               mesures["sans_cle"], len(jeu["changes"]), len(jeu["deja"]))
+            "%s : %d bloc(s) releve(s), %d fiche(s), %d version(s) (%d bloc(s)), "
+            "%d elue(s), %d sans cle ; %d cellule(s) a ecrire, %d deja appliquee(s)"
+            % (nom, mesures["blocs"], mesures["fiches"], mesures["versions"],
+               mesures["blocs_versions"], mesures["elues"], mesures["sans_cle"],
+               len(jeu["changes"]), len(jeu["deja"]))
         )
         for changement in jeu["changes"]:
             lignes.append(
@@ -637,6 +879,8 @@ def decrire(plan: dict, module) -> list:
             )
     for anomalie in plan["anomalies"]:
         lignes.append("  ANOMALIE %s" % anomalie)
+    for portee in plan["portees"]:
+        lignes.append("  PORTEE %s" % portee)
     return lignes
 
 
@@ -705,6 +949,64 @@ def releve(blocs: str) -> str:
 
 
 FIXTURE_XML = releve(ENTITES_BASE)
+
+
+# La forme REELLE d'un releve qui porte des versions (contre-revue ai-01, 01/01) :
+# l'export du site ecrit une entite dans les huit langues, sous le meme `Guid`, et
+# toute valeur vide s'ecrit `[]`. Ces fixtures la reproduisent : le premier bloc
+# d'apres celui qu'ai-01 a cite (ordre des champs, `[]`, elements vides), les sept
+# autres d'apres sa mesure (« avec Link, ces sept blocs ne portent que des [] ;
+# avec Resolve, ils repetent les memes valeurs »). Sur une fiche, `Original` est un
+# element vide et non `[]` : l'outil d'avant annoncait 88 versions, pas 21 584.
+LANGUES_BLOC = ("fr-FR", "en-US", "ru-RU", "pt-BR", "es-ES", "ar-SA", "fa-IR", "zh-CN")
+CHAMPS_BLOC = ("Name", "Description", "Example", "Parent", "Order", "Original", "Pk",
+               "InnerContent", "Langue", "State", "Reason")
+# Les champs que le bloc cite porte comme elements vides, et non comme `[]`.
+ELEMENT_VIDE = ("Parent", "Original", "InnerContent")
+
+
+def bloc_reel(guid: str, culture: str, valeurs: dict) -> str:
+    """Un bloc `Entity` comme l'export du site l'ecrit ; un champ absent vaut vide."""
+    lignes = ['  <Entity Type="Fallacy">', "    <Guid>%s</Guid>" % guid,
+              "    <Language>%s</Language>" % culture]
+    for nom in CHAMPS_BLOC:
+        valeur = valeurs.get(nom, "")
+        if valeur == "" and nom in ELEMENT_VIDE:
+            lignes.append("    <%s></%s>" % (nom, nom))
+        else:
+            lignes.append("    <%s>%s</%s>" % (nom, valeur if valeur != "" else "[]", nom))
+    lignes.append("  </Entity>")
+    return "\n".join(lignes) + "\n"
+
+
+def fiche_reelle(guid: str, pk: str, textes: dict) -> str:
+    """Une fiche en huit blocs : `textes` donne, par culture, ses champs remplis."""
+    return "".join(bloc_reel(guid, culture, dict(textes.get(culture, {}), Pk=pk))
+                   for culture in LANGUES_BLOC)
+
+
+def version_reelle(guid: str, original: str, langue: str, textes: dict,
+                   mode: str = "Link", etat: str = ETAT_ELU) -> str:
+    """Une version en huit blocs. Avec `Link`, sept blocs ne portent que des `[]` —
+    sauf `Original`, la reference : sans elle, le bloc ne serait pas une version.
+    Avec `Resolve`, les huit portent les memes valeurs."""
+    propre = dict(textes, Original=original, Langue=langue, State=etat)
+    return "".join(bloc_reel(guid, culture,
+                             propre if (mode == "Resolve" or i == 0) else {"Original": original})
+                   for i, culture in enumerate(LANGUES_BLOC))
+
+
+# La fiche 1 de FIXTURE_CSV, dans les deux cultures qu'elle remplit.
+FICHE_REELLE = fiche_reelle("g1", "1", {
+    "fr-FR": {"Name": "texte, avec virgule", "Description": "description",
+              "Example": "exemple"},
+    "en-US": {"Name": "english one", "Description": "english desc", "Example": "example"},
+})
+
+# La version elue de la contre-revue : elle change le nom et la description
+# anglais, pas l'exemple (`[]`).
+TEXTE_ELU = {"Name": "Humor effect",
+             "Description": "You remember a joke better than a plain fact."}
 
 
 def _jeu_de_test(dossier: str, csv: bytes, xml: str, module=None):
@@ -803,9 +1105,12 @@ def auto_test() -> int:
         verifie("6-proposee", not plan["jeux"]["Fallacies"]["changes"],
                 str(plan["jeux"]["Fallacies"]["changes"]))
 
-        # deux versions elues pour la meme fiche et la meme langue : conflit
+        # deux versions elues pour la meme fiche et la meme langue : conflit. Deux
+        # Guids : une version est lue UNE FOIS par `Guid`, ses blocs ne font pas
+        # deux versions.
         xml_double = releve(ENTITES_BASE + VERSION_EN
-                            + VERSION_EN.replace("english version", "english other"))
+                            + VERSION_EN.replace("english version", "english other").replace(
+                                "<Guid>v1</Guid>", "<Guid>v9</Guid>"))
         racine, xml = _jeu_de_test(dossier, FIXTURE_CSV, xml_double, module)
         plan = construire_plan(lire_releve([xml]), racine, module)
         verifie("7-double", len(plan["conflits"]) == 1, str(plan["conflits"]))
@@ -872,7 +1177,9 @@ def auto_test() -> int:
             construire_plan(lire_releve([xml]), racine, module)
             verifie("13-langue", False, "aucun refus")
         except Refus as exc:
-            verifie("13-langue", "langue" in str(exc), str(exc))
+            # le refus NOMME la langue absente : sans la garde dediee, l'ecart « langue
+            # inconnue » refuserait encore, sous un autre nom
+            verifie("13-langue", "sans langue declaree" in str(exc), str(exc))
 
         # un echec de pose au second fichier ne laisse pas de lot partiel
         out = os.path.join(dossier, "out4")
@@ -895,6 +1202,171 @@ def auto_test() -> int:
             verifie("14-echec", not os.path.exists(os.path.join(out, "premier.csv")),
                     "le premier fichier est reste : le lot est partiel")
             verifie("14-intact", exc.intact, "l'etat du lot n'a pas ete verifie")
+
+        # --- la forme reelle d'un releve qui porte des versions (contre-revue ai-01) --
+
+        def plan_de(xml, csv=FIXTURE_CSV):
+            racine, chemin = _jeu_de_test(dossier, csv, xml, module)
+            return construire_plan(lire_releve([chemin]), racine, module)
+
+        def refuse(nom, xml, motif, csv=FIXTURE_CSV):
+            """Le lot est refuse, et le refus nomme le motif."""
+            try:
+                plan_de(xml, csv)
+            except Refus as exc:
+                verifie(nom, motif in str(exc), str(exc))
+                return
+            verifie(nom, False, "aucun refus")
+
+        def colonnes_de(plan):
+            return sorted(c["colonne"] for c in plan["jeux"]["Fallacies"]["changes"])
+
+        # 15. les huit blocs d'une version font UNE version, avec `Link` comme avec
+        # `Resolve` ; `[]` est « rien ici » : l'exemple anglais n'est pas ecrase.
+        for mode in ("Link", "Resolve"):
+            plan = plan_de(releve(FICHE_REELLE
+                                  + version_reelle("v1", "g1", "en", TEXTE_ELU, mode)))
+            mesures = plan["mesures"]["Fallacies"]
+            verifie("15-%s-mesures" % mode,
+                    (mesures["blocs"], mesures["fiches"], mesures["versions"],
+                     mesures["blocs_versions"], mesures["elues"], mesures["sans_cle"])
+                    == (16, 1, 1, 8, 1, 0), str(mesures))
+            verifie("15-%s-conflits" % mode, not plan["conflits"], str(plan["conflits"]))
+            verifie("15-%s-cellules" % mode, colonnes_de(plan) == ["desc_en", "text_en"],
+                    str(colonnes_de(plan)))
+            apres, _ = module.apply_plan(plan["jeux"]["Fallacies"])
+            verifie("15-%s-exemple" % mode,
+                    b',"exemple","example"\r\n' in apres and b"[]" not in apres,
+                    "l'exemple anglais a change : %r" % apres[-90:])
+
+        # 16. `[""]` (une chaine vide saisie) se lit vide, comme `[]` ; et une fiche
+        # sans cle (`Pk` = `[]`) est comptee « sans cle », pas comme la cle « [] ».
+        plan = plan_de(releve(FICHE_REELLE + version_reelle(
+            "v1", "g1", "en", dict(TEXTE_ELU, Example='[""]'), "Resolve")))
+        verifie("16-vide-saisi", colonnes_de(plan) == ["desc_en", "text_en"],
+                str(colonnes_de(plan)))
+        plan = plan_de(releve(FICHE_REELLE + fiche_reelle("groupe", "", {})
+                              + version_reelle("v1", "g1", "en", TEXTE_ELU)))
+        verifie("16-sans-cle", plan["mesures"]["Fallacies"]["sans_cle"] == 8
+                and plan["mesures"]["Fallacies"]["fiches"] == 1
+                and colonnes_de(plan) == ["desc_en", "text_en"],
+                "%s %s" % (plan["mesures"], colonnes_de(plan)))
+
+        # 17. une version elue qui part d'une version elue : ses champs se lisent sur
+        # elle, sinon sur celle dont elle part, puis sur la fiche ; l'aieule est portee
+        # par celle-ci, ce n'est pas un conflit.
+        premiere = {"Name": "Humor effect", "Example": "a joke"}
+        seconde = {"Description": "You remember a joke better than a plain fact."}
+        for mode in ("Link", "Resolve"):
+            plan = plan_de(releve(FICHE_REELLE
+                                  + version_reelle("v1", "g1", "en", premiere, mode)
+                                  + version_reelle("v2", "v1", "en", seconde, mode)))
+            valeurs = dict((c["colonne"], c["site"])
+                           for c in plan["jeux"]["Fallacies"]["changes"])
+            verifie("17-%s-chaine" % mode, valeurs == {
+                "text_en": "Humor effect",
+                "desc_en": "You remember a joke better than a plain fact.",
+                "example_en": "a joke"}, str(valeurs))
+            verifie("17-%s-portee" % mode,
+                    not plan["conflits"] and len(plan["portees"]) == 1
+                    and "guid=v1 " in plan["portees"][0] and "guid=v2 " in plan["portees"][0],
+                    "%s %s" % (plan["conflits"], plan["portees"]))
+        # une etape ecrite dans une autre langue est sautee : la page du site aussi
+        plan = plan_de(releve(FICHE_REELLE
+                              + version_reelle("v1", "g1", "en", premiere)
+                              + version_reelle("v2", "v1", "fr", {"Name": "texte version"})))
+        verifie("17-autre-langue", colonnes_de(plan) == ["example_en", "text_en", "text_fr"],
+                str(colonnes_de(plan)))
+
+        # 18. une chaine qui se perd : refus nomme pour une version elue, une ligne
+        # pour une version non elue.
+        refuse("18-perdue", releve(FICHE_REELLE + version_reelle(
+            "v1", "absente", "en", TEXTE_ELU)), "sans fiche")
+        plan = plan_de(releve(FICHE_REELLE + version_reelle(
+            "v1", "absente", "en", TEXTE_ELU, etat="proposed")))
+        verifie("18-perdue-non-elue",
+                colonnes_de(plan) == [] and len(plan["anomalies"]) == 1,
+                "%s %s" % (colonnes_de(plan), plan["anomalies"]))
+
+        # 19. une chaine qui boucle : refus nomme
+        refuse("19-boucle", releve(FICHE_REELLE + version_reelle(
+            "v1", "v2", "en", TEXTE_ELU)
+            + version_reelle("v2", "v1", "en", {})), "boucle")
+
+        # 20. une valeur qui contient un element, ou une balise echappee : refus
+        # nomme, jamais le debut du texte.
+        refuse("20-element", releve(FICHE_REELLE + version_reelle(
+            "v1", "g1", "en", dict(TEXTE_ELU, Name="Humor <strong>effect</strong>"))),
+            "element")
+        refuse("20-echappee", releve(FICHE_REELLE + version_reelle(
+            "v1", "g1", "en",
+            dict(TEXTE_ELU, Name="Humor &lt;strong&gt;effect&lt;/strong&gt;"))), "balise")
+        refuse("20-fiche", releve(FICHE_REELLE.replace(
+            "<Name>english one</Name>", "<Name>english <em>one</em></Name>")
+            + version_reelle("v1", "g1", "en", TEXTE_ELU)), "element")
+
+        # 21. deux blocs d'une version qui disent deux choses : refus nomme
+        blocs = version_reelle("v1", "g1", "en", TEXTE_ELU, "Resolve").split("  </Entity>\n")
+        blocs[2] = blocs[2].replace("<Name>Humor effect</Name>", "<Name>autre</Name>")
+        refuse("21-desaccord", releve(FICHE_REELLE + "  </Entity>\n".join(blocs)),
+               "deux blocs")
+
+        # 22. une version elue n'est jamais ecartee en silence : langue inconnue,
+        # fiche de reference absente, cle absente ou dupliquee dans le CSV,
+        # enregistrement trop court — le lot est refuse. Une version non elue reste
+        # une ligne.
+        refuse("22-langue", releve(FICHE_REELLE + version_reelle(
+            "v1", "g1", "xx", TEXTE_ELU)), "langue inconnue")
+        plan = plan_de(releve(FICHE_REELLE + version_reelle(
+            "v1", "g1", "xx", TEXTE_ELU, etat="proposed")))
+        verifie("22-langue-non-elue", colonnes_de(plan) == [] and not plan["anomalies"],
+                "%s %s" % (colonnes_de(plan), plan["anomalies"]))
+        refuse("22-reference", releve(ENTITES_BASE + VERSION_EN.replace(
+            "<Langue>en</Langue>", "<Langue>ru</Langue>")), "pas de fiche de reference")
+        refuse("22-absente", releve(ENTITES_BASE
+                                    + bloc_reel("g9", "en-US", {"Pk": "9", "Name": "nine"})
+                                    + version_reelle("v1", "g9", "en", TEXTE_ELU)),
+               "absente du CSV")
+        refuse("22-dupliquee", releve(ENTITES_BASE + VERSION_EN), "dupliquee dans le CSV",
+               csv=FIXTURE_CSV.replace(b"2,deux", b"1,deux"))
+        refuse("22-courte", releve(FICHE_REELLE
+                                   + version_reelle("v1", "g1", "en", TEXTE_ELU)),
+               "trop court",
+               csv=FIXTURE_CSV.replace(b',"exemple","example"\r\n', b',"exemple"\r\n'))
+
+        # 23. l'etat se compare SANS REGARD A LA CASSE (`IsState` sur le site) et la
+        # langue se NORMALISE comme `NormalizeLanguage` : la version que la page
+        # montre est celle que l'outil ecrit.
+        plan = plan_de(releve(FICHE_REELLE + version_reelle(
+            "v1", "g1", "en", TEXTE_ELU, etat="Elected")))
+        verifie("23-etat", colonnes_de(plan) == ["desc_en", "text_en"],
+                str(colonnes_de(plan)))
+        plan = plan_de(releve(FICHE_REELLE + version_reelle(
+            "v1", "g1", "EN-US", TEXTE_ELU)))
+        verifie("23-langue", colonnes_de(plan) == ["desc_en", "text_en"],
+                str(colonnes_de(plan)))
+
+        # 24. une reference ecrite EN LIGNE (un element enfant) n'est pas un guid :
+        # le lot est refuse, nomme — jamais un bloc passe pour une fiche sans cle.
+        refuse("24-reference-en-ligne", releve(
+            '  <Entity Type="Fallacy">\n'
+            '    <Guid>g1</Guid>\n'
+            '    <Language>fr-FR</Language>\n'
+            '    <Name>texte, avec virgule</Name>\n'
+            '    <Original><Entity Type="Fallacy"><Guid>autre</Guid></Entity></Original>\n'
+            '    <Pk>1</Pk>\n'
+            '  </Entity>\n'), "Original")
+
+        # 25. un texte BLANC (des espaces seuls) sur une version se lit vide : la page ne
+        # retient un texte que s'il n'est pas vide apres Trim (`Texts.Of`). Le champ se
+        # lit donc sur la fiche, et la cellule du depot n'est pas blanchie.
+        plan = plan_de(releve(FICHE_REELLE + version_reelle(
+            "v1", "g1", "en", dict(TEXTE_ELU, Name="   "))))
+        verifie("25-blanc", colonnes_de(plan) == ["desc_en"], str(colonnes_de(plan)))
+        if plan["jeux"]["Fallacies"]["changes"]:
+            verifie("25-blanc-valeur",
+                    all(c["site"].strip() for c in plan["jeux"]["Fallacies"]["changes"]),
+                    "une valeur blanche serait ecrite")
     finally:
         shutil.rmtree(dossier, ignore_errors=True)
 
@@ -999,6 +1471,7 @@ def _ecrire_rapport(chemin: str, plan: dict) -> None:
         ],
         "conflits": plan["conflits"],
         "anomalies": plan["anomalies"],
+        "portees": plan["portees"],
     }
     with open(chemin, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(rapport, fh, ensure_ascii=False, indent=2)

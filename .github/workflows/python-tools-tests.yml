@@ -726,7 +726,7 @@
 #        batterie soldee (18 mutants joues, 18 tues, 0 non vus, 0 casses, 0 leves) et
 #        un plancher de 36 cas : un banc qui ne joue plus ses controles rougit.
 #        Cable par P24-205 (po-2024, #2813). Mode isole (`-I`).
-#    36. tools/test_2813-p24-206-export-site-csv.py -- std-lib, OFFLINE, 19 cas + 12
+#    36. tools/test_2813-p24-206-export-site-csv.py -- std-lib, OFFLINE, 28 cas + 38
 #        mutants ; joue l'outil tools/2813-p24-206-export-site-csv.py sur un releve du
 #        site (l'export XML natif d'un type 2sxc) et sur les CSV du depot. La suite
 #        prend l'outil par la ligne de commande, sur un depot jetable dont les en-tetes
@@ -739,11 +739,21 @@
 #        inverse (le meme releve AVEC `Langue` ecrit la colonne anglaise) ; un echec de
 #        pose au second fichier ne laisse AUCUN lot partiel, et l'etat annonce est
 #        verifie. Un cas joue le corpus REEL (l'export des fallacies du depot) : la
-#        table de correspondance vise les vraies colonnes du vrai CSV. Le job exige un
-#        auto-test complet (31 verifications, 0 echec), une batterie soldee (12 mutants
-#        joues, 12 tues, 0 non vus, 0 casses, 0 leves) et un plancher de 19 cas : un
-#        banc qui ne joue plus ses controles rougit. Cable par P24-206 (po-2024, #2813).
-#        Mode isole (`-I`).
+#        table de correspondance vise les vraies colonnes du vrai CSV. Huit cas et 23
+#        temoins jouent la FORME REELLE d'un releve (contre-revue ai-01 du 01/01) : le
+#        site exporte une entite dans les huit langues, sous un seul `Guid`, et ecrit
+#        `[]` pour toute valeur vide. Un `[]` ne devient jamais une valeur ; une
+#        version compte pour une, pas pour huit ; une version elue qui part d'une
+#        version elue se lit sur sa chaine ; un element ou une balise echappee dans une
+#        valeur est un refus nomme ; une version elue ecartee, quelle qu'en soit la
+#        raison, refuse le lot. Onze versions dont une elue rendent deux cellules, dans
+#        les deux options d'export (`Link`, `Resolve`) : le critere d'acceptation
+#        d'ai-01, joue sur une forme CONSTRUITE — le resultat attendu sur ses releves
+#        reels. Chaque temoin est d'abord joue contre l'outil SAIN, et
+#        doit etre rendu. Le job exige un auto-test complet (64 verifications,
+#        0 echec), une batterie soldee (38 mutants joues, 38 tues, 0 non vus, 0 casses,
+#        0 leves) et un plancher de 28 cas : un banc qui ne joue plus ses controles
+#        rougit. Cable par P24-206 (po-2024, #2813). Mode isole (`-I`).
 #
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -1792,11 +1802,11 @@ jobs:
           joues=${BASH_REMATCH[1]} tues=${BASH_REMATCH[2]}
           [[ "$(grep '^Ran ' banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo 'AUCUN CAS JOUE'; exit 1; }
           cas=${BASH_REMATCH[1]}
-          echo "cas $cas (plancher 19) | auto-test $verifs (plancher 31) | mutants tues $tues/$joues (plancher 12)"
-          test "$cas" -ge 19
-          test "$verifs" -ge 31
+          echo "cas $cas (plancher 28) | auto-test $verifs (plancher 64) | mutants tues $tues/$joues (plancher 38)"
+          test "$cas" -ge 28
+          test "$verifs" -ge 64
           test "$tues" -eq "$joues"
-          test "$joues" -ge 12
+          test "$joues" -ge 38
 
 # --- slots a4-a7 ---
 # --- slots a8-ab ---
