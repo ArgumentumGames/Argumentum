@@ -727,6 +727,34 @@
 #        batterie soldee (18 mutants joues, 18 tues, 0 non vus, 0 casses, 0 leves) et
 #        un plancher de 36 cas : un banc qui ne joue plus ses controles rougit.
 #        Cable par P24-205 (po-2024, #2813). Mode isole (`-I`).
+#    36. tools/test_2813-p24-206-export-site-csv.py -- std-lib, OFFLINE, 28 cas + 38
+#        mutants ; joue l'outil tools/2813-p24-206-export-site-csv.py sur un releve du
+#        site (l'export XML natif d'un type 2sxc) et sur les CSV du depot. La suite
+#        prend l'outil par la ligne de commande, sur un depot jetable dont les en-tetes
+#        sont ceux du depot reel (copies a la volee), et joue les quatre verdicts du
+#        grain : un releve sans changement rend un CSV identique a l'octet, une
+#        version elue change une cellule et une seule, une version anglaise ne change
+#        que la colonne anglaise, un conflit est liste et rien n'est ecrit. Deux cas
+#        jouent les reserves de la contre-revue po-2023 du 01/01 : une version elue
+#        sans `Langue` declaree est REFUSEE (le lot entier), avec son controle
+#        inverse (le meme releve AVEC `Langue` ecrit la colonne anglaise) ; un echec de
+#        pose au second fichier ne laisse AUCUN lot partiel, et l'etat annonce est
+#        verifie. Un cas joue le corpus REEL (l'export des fallacies du depot) : la
+#        table de correspondance vise les vraies colonnes du vrai CSV. Huit cas et 23
+#        temoins jouent la FORME REELLE d'un releve (contre-revue ai-01 du 01/01) : le
+#        site exporte une entite dans les huit langues, sous un seul `Guid`, et ecrit
+#        `[]` pour toute valeur vide. Un `[]` ne devient jamais une valeur ; une
+#        version compte pour une, pas pour huit ; une version elue qui part d'une
+#        version elue se lit sur sa chaine ; un element ou une balise echappee dans une
+#        valeur est un refus nomme ; une version elue ecartee, quelle qu'en soit la
+#        raison, refuse le lot. Onze versions dont une elue rendent deux cellules, dans
+#        les deux options d'export (`Link`, `Resolve`) : le critere d'acceptation
+#        d'ai-01, joue sur une forme CONSTRUITE — le resultat attendu sur ses releves
+#        reels. Chaque temoin est d'abord joue contre l'outil SAIN, et
+#        doit etre rendu. Le job exige un auto-test complet (64 verifications,
+#        0 echec), une batterie soldee (38 mutants joues, 38 tues, 0 non vus, 0 casses,
+#        0 leves) et un plancher de 28 cas : un banc qui ne joue plus ses controles
+#        rougit. Cable par P24-206 (po-2024, #2813). Mode isole (`-I`).
 #
 #
 # DEPLOIEMENT -- lire le bloc `on:` ci-dessous, il fait foi
@@ -1802,6 +1830,34 @@ jobs:
         # seule : 9 s. Le budget du job est porte a 25 minutes pour ce pas : chaque mutation rejoue la
         # garde, qui joue un essai de plus par bloc depuis le 2026-12-29.
         run: python -I -X utf8 tools/p24-178-campagne-verdits.py
+
+  p2813-p24-206-export-site-csv:
+    name: "P24-206 : l'export du site vers le CSV (#2813)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "P24-206 : l'export du site vers le CSV (#2813)"
+        # Suite de l'export du site vers le CSV (tools/2813-p24-206-export-site-csv.py) : std-lib, hors ligne, aucun artefact, aucune base, aucun appel au site. Le releve est un fichier. Le bilan des mutants est lu dans le journal : un banc vide de ses controles rougit.
+        run: |
+          python -I -X utf8 tools/test_2813-p24-206-export-site-csv.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          python -I -X utf8 tools/2813-p24-206-export-site-csv.py --selftest > auto.log 2>&1 && rc=0 || rc=$?
+          cat auto.log
+          test $rc -eq 0
+          [[ "$(grep '^auto-test : ' auto.log)" =~ ^auto-test\ :\ ([0-9]+)\ verifications,\ 0\ echecs ]] || { echo 'AUTO-TEST ABSENT OU ROUGE'; exit 1; }
+          verifs=${BASH_REMATCH[1]}
+          [[ "$(grep '^BATTERIE : ' banc.log)" =~ ^BATTERIE\ :\ ([0-9]+)\ mutants\ joues,\ ([0-9]+)\ tues,\ 0\ non\ vus,\ 0\ casses,\ 0\ leves ]] || { echo 'BATTERIE ABSENTE OU NON SOLDEE'; exit 1; }
+          joues=${BASH_REMATCH[1]} tues=${BASH_REMATCH[2]}
+          [[ "$(grep '^Ran ' banc.log)" =~ ^Ran\ ([0-9]+)\ tests ]] || { echo 'AUCUN CAS JOUE'; exit 1; }
+          cas=${BASH_REMATCH[1]}
+          echo "cas $cas (plancher 28) | auto-test $verifs (plancher 64) | mutants tues $tues/$joues (plancher 38)"
+          test "$cas" -ge 28
+          test "$verifs" -ge 64
+          test "$tues" -eq "$joues"
+          test "$joues" -ge 38
 
 # --- slots a4-a7 ---
 # --- slots a8-ab ---
