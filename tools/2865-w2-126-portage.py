@@ -327,12 +327,12 @@ def verifier_app(racine, app):
             if locaux != cibles:
                 verdicts.append({"fichier": chemin, "verdict": "a abandonner",
                                  "pourquoi": "l'amont cible a regenere son verrou : la chaine "
-                                            "local n'est plus celle de la cible",
+                                            "locale n'est plus celle de la cible",
                                  "detail": {"abandonnes": len(locaux - cibles),
                                             "ajoutes": len(cibles - locaux)}})
             else:
                 verdicts.append({"fichier": chemin, "verdict": "a reporter",
-                                 "pourquoi": "le verrou cible eingle la meme chaine",
+                                 "pourquoi": "le verrou cible epingle la meme chaine",
                                  "detail": {"abandonnes": 0, "ajoutes": 0}})
             continue
         # une vue ou un fichier qui n'existe plus dans l'amont cible
