@@ -20,6 +20,11 @@ CE QUI EST ÉPINGLÉ :
      formulaire pour l'app 50, et ne touche pas aux autres types.
   4. Les témoins : une entrée qui ne rapporte rien fait échouer l'export au lieu de
      produire un vert silencieux (le défaut de l'ancienne entrée `(52, "Content")`).
+     Trois depuis la suite de #2847 (c.8290446788) : le témoin suit la source, jamais
+     l'inverse — un corps HTML se reconnaît à son balisage et à l'hôte du formulaire
+     qu'il intègre, un bouton et un titre à leur libellé ; le registre committé passe
+     chaque témoin ; les deux états mesurés du fragment newsletter passent, un autre
+     fragment sans le formulaire est refusé.
   5. L'app 48 est bornée à l'entité mesurée E10181 : un autre fragment HTML de la même
      app, ou une rangée sans EntityId, ne sort jamais (fermé, pas ouvert).
   6. Le registre committé passe toujours la garde (le jeton `RawData` ajouté ne casse pas
@@ -183,10 +188,30 @@ class FieldAllowIsDerivedFromTheConsumer(unittest.TestCase):
         self.assertEqual(eav.KIND_BY_TYPE[APP50], "label")
 
 
+def tool_with(needle, replacement):
+    """Une COPIE de l'outil, un texte changé : l'aiguille doit exister, sinon la
+    mutation serait muette et le cas épinglerait autre chose que cette ligne."""
+    src = TOOL.read_text(encoding="utf-8")
+    assert needle in src, f"aiguille de mutation introuvable: {needle!r}"
+    ns = {"__file__": str(TOOL)}
+    exec(compile(src.replace(needle, replacement), str(TOOL), "exec"), ns)  # noqa: S102
+    return ns
+
+
+# La forme mesurée des trois valeurs (base servie et pages servies, 2027-01-02) : le
+# fragment newsletter ouvre sur une balise et nomme l'hôte du formulaire ; le bouton et
+# le titre portent leur libellé. L'URL du formulaire est raccourcie : son hôte est ce
+# que le témoin lit.
+IFRAME = ('<p><iframe src="https://exemple.sibforms.com/serve/UIE" width="540" '
+          'height="800"></iframe></p>')
+TITRE_ACTUS = "Dernières nouvelles"
+
+
 def witness_rows():
     return [
-        row(48, "HtmlFragment", "Html", fr="<!-- Begin Sendinblue Form --><style>", guid="a"),
+        row(48, "HtmlFragment", "Html", fr=IFRAME, guid="a"),
         row(50, "App-Resources", "ButtonSend", fr="Envoyer", guid="b"),
+        row(52, "ViewConfiguration", "Title", fr=TITRE_ACTUS, guid="c"),
     ]
 
 
@@ -194,33 +219,146 @@ class WitnessesFailLoud(unittest.TestCase):
     def rows(self):
         return witness_rows()
 
-    def test_both_witnesses_present_pass(self):
+    def test_every_witness_present_passes(self):
         eav.assert_witnesses(self.rows())
 
+    def test_every_witness_names_an_exported_cell(self):
+        # Un témoin sur une cellule que l'outil n'exporte pas est toujours absent.
+        for app, ctype, field, *_reste in eav.WITNESSES:
+            with self.subTest(temoin=(app, ctype, field)):
+                self.assertIn((app, ctype), eav.KIND_BY_TYPE)
+                self.assertIn(field, eav.FIELD_ALLOW.get((app, ctype), {field}))
+
     def test_missing_carrier_fails(self):
-        for drop in (0, 1):
+        for drop in range(len(self.rows())):
             rows = [r for i, r in enumerate(self.rows()) if i != drop]
             with self.assertRaises(SystemExit) as ctx:
                 eav.assert_witnesses(rows)
             self.assertIn("témoin absent", str(ctx.exception))
 
-    def test_wrong_value_fails(self):
-        rows = self.rows()
-        rows[0]["fr"] = "<div>autre fragment</div>"
-        with self.assertRaises(SystemExit):
-            eav.assert_witnesses(rows)
+    def test_wrong_label_fails_by_name(self):
+        for i, cellule in ((1, "(50, App-Resources).ButtonSend commençant par 'Envoyer'"),
+                           (2, "(52, ViewConfiguration).Title commençant par 'Dernières nouvelles'")):
+            rows = self.rows()
+            rows[i]["fr"] = "autre libellé"
+            with self.assertRaises(SystemExit) as ctx:
+                eav.assert_witnesses(rows)
+            self.assertEqual(str(ctx.exception), "témoin absent: " + cellule)
 
     def test_null_value_is_a_missing_witness_not_a_crash(self):
         # A NULL cell can reach the guard as None: it must read as "absent"
         # (SystemExit with the reason), never as an AttributeError.
-        rows = self.rows()
-        rows[1]["fr"] = None
-        with self.assertRaises(SystemExit) as ctx:
-            eav.assert_witnesses(rows)
-        self.assertIn("témoin absent", str(ctx.exception))
-        # ...and a None row before the real carrier does not hide it.
+        for i in range(len(self.rows())):
+            rows = self.rows()
+            rows[i]["fr"] = None
+            with self.assertRaises(SystemExit) as ctx:
+                eav.assert_witnesses(rows)
+            self.assertIn("témoin absent", str(ctx.exception))
+        # ...and a None row before the real carriers does not hide them.
         eav.assert_witnesses([row(50, "App-Resources", "ButtonSend", fr=None, guid="c"),
+                              row(48, "HtmlFragment", "Html", fr=None, guid="d"),
                               *self.rows()])
+
+
+class WitnessFollowsTheSource(unittest.TestCase):
+    """Le témoin suit la source, jamais l'inverse (ai-01, #2847 c.8290446788) : le libellé
+    d'une cellule appartient à l'owner.
+
+    Épinglé sur `<!-- Begin Sendinblue Form -->`, le témoin de l'app 48 a refusé tout
+    `selftest` de la base servie à partir du 30/11 (P24-65, #2428) : le bloc Sendinblue
+    était devenu une iframe Brevo (W2-123, #2457). Mesuré sur le registre d'avant et
+    d'après : 13 314 caractères, puis 447 ; l'hôte `sibforms.com` est dans les deux.
+    """
+
+    ANCIEN_BLOC = ('<!-- Begin Sendinblue Form --><script>'
+                   ' src="https://sibforms.com/c/start.js"></script>')
+    LIGNE_TEMOIN = '    (48, "HtmlFragment", "Html", "<", "sibforms.com"),\n'
+    LIGNE_TITRE = '    (52, "ViewConfiguration", "Title", "Dernières nouvelles"),\n'
+    LIGNE_MARQUEUR = "and (marker is None or marker in fr)"
+
+    def sans(self, valeur):
+        """Les trois porteurs, le fragment newsletter portant `valeur`."""
+        return [row(48, "HtmlFragment", "Html", fr=valeur, guid="a"), *witness_rows()[1:]]
+
+    # -- la cellule passe dans chacun de ses états mesurés ---------------------------
+    def test_both_measured_states_of_the_newsletter_cell_pass(self):
+        for valeur in (self.ANCIEN_BLOC, IFRAME):
+            with self.subTest(valeur=valeur[:34]):
+                eav.assert_witnesses(self.sans(valeur))
+
+    def test_a_layout_change_around_the_form_keeps_the_witness(self):
+        # Le changement du 30/11, rejoué : la mise en page du fragment bouge, le
+        # formulaire reste — le témoin ne suit pas la mise en page.
+        for valeur in ('<div class="encadre">' + IFRAME + "</div>",
+                       "<section>" + IFRAME + "</section>",
+                       IFRAME.replace("<p>", '<p style="text-align:center">', 1)):
+            with self.subTest(valeur=valeur[:44]):
+                eav.assert_witnesses(self.sans(valeur))
+
+    def test_another_markup_fragment_is_refused_by_name(self):
+        # Une iframe qui n'est pas le formulaire, un fragment sans formulaire : la
+        # balise ouvrante seule ne dit pas quelle cellule on lit.
+        for valeur in ("<div>autre fragment</div>", "<p>Texte sans formulaire</p>",
+                       '<iframe src="https://exemple.org/"></iframe>'):
+            with self.subTest(valeur=valeur):
+                with self.assertRaises(SystemExit) as ctx:
+                    eav.assert_witnesses(self.sans(valeur))
+                self.assertEqual(
+                    str(ctx.exception),
+                    "témoin absent: (48, HtmlFragment).Html commençant par '<' "
+                    "et portant 'sibforms.com'")
+
+    # -- le défaut, rejoué : le témoin d'avant refuse la forme servie ------------------
+    def test_the_witness_of_before_refuses_the_served_shape(self):
+        ancien = tool_with(self.LIGNE_TEMOIN,
+                           '    (48, "HtmlFragment", "Html", "<!-- Begin Sendinblue Form -->"),\n')
+        for valeur in (IFRAME, IFRAME.replace("800", "305")):  # P24-73, puis P24-65
+            with self.assertRaises(SystemExit) as ctx:
+                ancien["assert_witnesses"](self.sans(valeur))
+            self.assertIn("commençant par '<!-- Begin Sendinblue Form -->'", str(ctx.exception))
+        # ...et passait l'ancien bloc : c'est la source qui a bougé, pas la lecture.
+        ancien["assert_witnesses"](self.sans(self.ANCIEN_BLOC))
+
+    def test_a_copy_that_reads_one_condition_only_accepts_what_the_other_refuses(self):
+        # Le marqueur tient l'identité de la cellule : sans lui, un fragment de démo
+        # de la même app passe pour le formulaire.
+        sans_marqueur = tool_with(self.LIGNE_MARQUEUR, "and (marker is None or True)")
+        sans_marqueur["assert_witnesses"](self.sans("<div>autre fragment</div>"))
+        with self.assertRaises(SystemExit):
+            eav.assert_witnesses(self.sans("<div>autre fragment</div>"))
+        # Le préfixe tient la nature de la cellule : sans lui, du texte qui cite
+        # l'hôte en passant passe pour un fragment.
+        sans_prefixe = tool_with(
+            "return fr.startswith(prefix) and (marker is None or marker in fr)",
+            "return (marker is None or marker in fr)")
+        sans_prefixe["assert_witnesses"](self.sans("lisez sibforms.com"))
+        with self.assertRaises(SystemExit):
+            eav.assert_witnesses(self.sans("lisez sibforms.com"))
+
+    # -- le témoin de titre ------------------------------------------------------------
+    def test_the_title_witness_is_the_news_page_h1_of_the_committed_registry(self):
+        porteur = next(r for r in eav.read_csv(REGISTRY)
+                       if r["key"] == "438836CC-C11A-4B56-B81C-9919E8BD44F1|Title")
+        self.assertEqual((porteur["app_id"], porteur["content_type"]),
+                         ("52", "ViewConfiguration"))
+        self.assertEqual(porteur["fr"], TITRE_ACTUS)
+        temoins = {(w[0], w[1], w[2]): w[3:] for w in eav.WITNESSES}
+        self.assertEqual(temoins[(52, "ViewConfiguration", "Title")], (porteur["fr"],))
+
+    def test_a_copy_without_the_title_witness_stays_silent_without_the_h1(self):
+        # Un titre disparu de la base doit arrêter l'export : sans ce témoin, la
+        # copie exporte sans rien dire.
+        sans_titre = tool_with(self.LIGNE_TITRE, "")
+        sans_titre["assert_witnesses"](witness_rows()[:2])
+        with self.assertRaises(SystemExit) as ctx:
+            eav.assert_witnesses(witness_rows()[:2])
+        self.assertIn("(52, ViewConfiguration).Title commençant par 'Dernières nouvelles'",
+                      str(ctx.exception))
+
+    def test_the_committed_registry_passes_every_witness(self):
+        # Le registre committé porte les trois valeurs : le contrôle qui, sans la
+        # correction, est rouge — le témoin d'avant refusait le registre lui-même.
+        eav.assert_witnesses(eav.read_csv(REGISTRY))
 
 
 class HtmlFragmentIsBoundToTheMeasuredEntity(unittest.TestCase):
@@ -280,7 +418,7 @@ class HtmlFragmentIsBoundToTheMeasuredEntity(unittest.TestCase):
             del r["entity_id"]
         with self.assertRaises(SystemExit) as ctx:
             eav.assert_witnesses(eav.apply_entity_allow(rows))
-        self.assertIn("Sendinblue", str(ctx.exception))
+        self.assertIn("témoin absent: (48, HtmlFragment).Html", str(ctx.exception))
 
 
 class CommittedRegistryStillPasses(unittest.TestCase):
