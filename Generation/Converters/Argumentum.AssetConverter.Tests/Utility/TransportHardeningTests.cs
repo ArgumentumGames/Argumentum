@@ -438,7 +438,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 		public void FlakyServer_RecordsExpiryWhenAcceptIsDelayedPastTheOldFixedWait() => CheckExpiryAfterDelayedAccept(true);
 
 		[Fact]
-		public async Task FlakyServer_RecordsExpiryWithOccupiedThreadPool()
+		public async Task FlakyServer_RecordsExpiryWithFourOccupiedWorkers()
 		{
 			using var release = new ManualResetEventSlim(false);
 			using var started = new CountdownEvent(4);
@@ -457,6 +457,18 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				release.Set();
 				await Task.WhenAll(workers).WaitAsync(TimeSpan.FromSeconds(10));
 			}
+		}
+
+		private static void AssertExpiryUpperBound(TimeSpan waited) =>
+			waited.Should().BeLessThan(TimeSpan.FromSeconds(3),
+				"the receive timeout is measured from acceptance, not the earlier connection attempt");
+
+		[Fact]
+		public void ExpiryUpperBoundRejectsAnExcessiveWait()
+		{
+			Action act = () => AssertExpiryUpperBound(TimeSpan.FromSeconds(4));
+			act.Should().Throw<Exception>();
+			AssertExpiryUpperBound(TimeSpan.FromSeconds(1));
 		}
 
 		private static void CheckExpiryAfterDelayedAccept(bool delayAccept)
@@ -482,6 +494,8 @@ namespace Argumentum.AssetConverter.Tests.Utility
 				// on Windows a 1 s timeout was observed at 994 ms. Keep a 100 ms tolerance.
 				expiry.WaitedFor.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(900),
 					"the bench must not expire the connection substantially before its 1 s timeout");
+				if (delayAccept)
+					AssertExpiryUpperBound(expiry.WaitedFor);
 			}
 			finally
 			{
@@ -1982,7 +1996,7 @@ namespace Argumentum.AssetConverter.Tests.Utility
 
 			/// <summary>
 			/// #2499 (P24-108, suite): a connection accepted and closed without any request read. The count
-			/// is taken first, so a reader that sees the count also sees the record.
+			/// is incremented before the record is appended; readers must wait for both.
 			/// </summary>
 			private void RecordExpiry(int connectionNumber, DateTimeOffset acceptedAtUtc)
 			{
