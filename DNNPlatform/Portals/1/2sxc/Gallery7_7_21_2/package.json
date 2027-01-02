@@ -13,12 +13,12 @@
   "devDependencies": {
     "@types/fancybox": "^3.5.7",
     "autoprefixer": "^10.5.4",
-    "concurrently": "^10.0.3",
+    "concurrently": "^10.1.0",
     "cross-env": "^10.1.0",
-    "postcss": "^8.5.22",
+    "postcss": "^8.5.35",
     "sass": "^1.101.6",
     "typescript": "^6.0.3",
-    "vite": "^8.1.5"
+    "vite": "^8.1.7"
   },
   "dependencies": {
     "bs5": "npm:bootstrap@^5.3.8"
