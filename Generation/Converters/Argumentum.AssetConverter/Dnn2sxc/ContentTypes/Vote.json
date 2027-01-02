@@ -1,0 +1,317 @@
+{
+  "_": {
+    "V": 1
+  },
+  "ContentType": {
+    "Id": "Vote",
+    "Name": "Vote",
+    "Scope": "Default",
+    "Description": "Un vote porte sur une version : la personne, et la valeur +1 ou -1.",
+    "Attributes": [
+      {
+        "Name": "Version",
+        "Type": "Entity",
+        "InputType": "entity-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "49a50c13-15f5-579f-bf92-91e8af010de4",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "entity-default"
+                },
+                "Name": {
+                  "en-us": "Version"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "83e7cb72-45e6-5459-ad40-4a2a23006d8a",
+            "Type": {
+              "Id": "@Entity",
+              "Name": "@Entity"
+            },
+            "Attributes": {
+              "Boolean": {
+                "AllowMultiValue": {
+                  "en-us": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Voter",
+        "Type": "String",
+        "InputType": "string-default",
+        "IsTitle": true,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "76081077-677d-51e3-9fba-4f5341bc9664",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "string-default"
+                },
+                "Name": {
+                  "en-us": "Voter"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "Value",
+        "Type": "Number",
+        "InputType": "number-dropdown",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "8c6e8e20-ec2d-5bc3-baa0-028aebfe47c1",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "number-dropdown"
+                },
+                "Name": {
+                  "en-us": "Value"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          },
+          {
+            "Version": 1,
+            "Guid": "844ff798-020b-51f2-a44f-fadb5ebc884c",
+            "Type": {
+              "Id": "@number-dropdown",
+              "Name": "@number-dropdown"
+            },
+            "Attributes": {
+              "String": {
+                "DropdownValues": {
+                  "en-us": "1:+1\n-1:-1"
+                },
+                "DropdownValuesFormat": {
+                  "en-us": "value-label"
+                }
+              },
+              "Boolean": {
+                "EnableTextEntry": {
+                  "en-us": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Name": "CreatedAt",
+        "Type": "DateTime",
+        "InputType": "datetime-default",
+        "IsTitle": false,
+        "Metadata": [
+          {
+            "Version": 1,
+            "Guid": "0556ce7c-6979-59ad-b0ce-710e919adcce",
+            "Type": {
+              "Id": "@All",
+              "Name": "@All"
+            },
+            "Attributes": {
+              "String": {
+                "CustomJavaScript": {
+                  "en-us": ""
+                },
+                "DefaultValue": {
+                  "en-us": ""
+                },
+                "InputType": {
+                  "en-us": "datetime-default"
+                },
+                "Name": {
+                  "en-us": "CreatedAt"
+                },
+                "Notes": {
+                  "en-us": ""
+                },
+                "Placeholder": {
+                  "en-us": ""
+                },
+                "ValidationRegExJavaScript": {
+                  "en-us": ""
+                }
+              },
+              "Entity": {
+                "Errors": {
+                  "*": []
+                },
+                "Formulas": {
+                  "*": []
+                },
+                "Warnings": {
+                  "*": []
+                }
+              },
+              "Boolean": {
+                "Disabled": {
+                  "en-us": false
+                },
+                "DisableTranslation": {
+                  "en-us": false
+                },
+                "Required": {
+                  "en-us": false
+                },
+                "VisibleInEditUI": {
+                  "en-us": true
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "Metadata": [],
+    "Entities": []
+  }
+}

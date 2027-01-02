@@ -2,16 +2,18 @@
 """#2812 / A01-26 — copies allegees des illustrations, pour la page d'une fiche.
 
 La vue `_FallacyDetail_Root.cshtml` cherche `images/fallacy/<PK>.png` et `images/virtue/0.png` a cote
-d'elle, dans le dossier de l'application. Cet outil les fabrique depuis les illustrations du jeu
-imprime (`Cards/Fallacies/Assets/`), nommees par `path`. Elles ne sont pas committees : elles se
-refont a l'identique, et le depot porte deja les originaux.
+d'elle, dans le dossier de l'application ; une fiche sans image prend celle de son groupe le plus
+proche. Cet outil les fabrique depuis les illustrations du jeu imprime (`Cards/Fallacies/Assets/`),
+nommees par `path`. Elles ne sont pas committees : elles se refont a l'identique, et le depot porte
+deja les originaux.
 
     python tools/2812-a01-26-illustrations.py --out <dossier>     fabrique images/ dans <dossier>
     python tools/2812-a01-26-illustrations.py --check             ne fabrique rien, compte seulement
 
 Un sophisme : l'image est posee sur la couleur de sa famille, celle de la carte, lue dans
 `src/styles/entry.css`. Elle se partage ainsi telle quelle sur un reseau, ou la transparence
-donnerait un fond noir. Les vertus n'ont qu'une image pour sept couleurs : elle reste detouree.
+donnerait un fond noir. La racine des sophismes, sans famille, porte les deux oiseaux du dos des
+cartes, sur du blanc. Les vertus n'ont qu'une image pour sept couleurs : elle reste detouree.
 
 Sortie 0 : toutes les cartes du jeu ont leur image. 1 : il en manque. Demande Pillow pour fabriquer.
 """
@@ -24,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv"
 FACES = ROOT / "Cards/Fallacies/Assets/Fallacy-front"
+ROOT_PICTURE = ROOT / "Cards/Fallacies/Assets/Fallacy-back/birds.png"
 VIRTUE = ROOT / "Cards/Fallacies/Assets/Virtues-front/1.1.1.png"
 STYLES = ROOT / "DNNPlatform/Portals/1/2sxc/Argumentum/src/styles/entry.css"
 SIDE = 640  # deux fois la largeur affichee
@@ -73,13 +76,14 @@ def main(argv=None):
         rows = list(csv.DictReader(handle))
     todo, missing, orphans = plan(rows, {p.name for p in FACES.iterdir()})
     colors = family_colors(STYLES.read_text(encoding="utf-8"))
-    print(f"{len(todo)} images de fiche, 1 image de vertu ; cartes sans image : {missing or 'aucune'} ; "
+    print(f"{len(todo)} images de fiche, 1 de racine, 1 de vertu ; cartes sans image : {missing or 'aucune'} ; "
           f"images sans fiche, laissees de cote : {', '.join(orphans) or 'aucune'}")
     if args.out:
         weight = sum(convert(FACES / f, args.out / "images/fallacy" / f"{row['PK']}.png",
                              colors.get(int(row["path"].split(".")[0]))) for f, row in todo)
+        weight += convert(ROOT_PICTURE, args.out / "images/fallacy/0.png", "#ffffff")
         weight += convert(VIRTUE, args.out / "images/virtue/0.png", None)
-        print(f"{len(todo) + 1} fichiers ecrits, {weight / 1048576:.1f} Mo")
+        print(f"{len(todo) + 2} fichiers ecrits, {weight / 1048576:.1f} Mo")
     return 1 if missing else 0
 
 

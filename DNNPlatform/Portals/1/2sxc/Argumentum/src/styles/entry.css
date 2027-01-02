@@ -63,6 +63,8 @@
 .argu-card {
     position: relative;
     background: #fff;
+    /* La colonne du site coupe l'ombre a gauche : le filet garde le bord visible. */
+    border: 1px solid rgba(0, 0, 0, .1);
     border-radius: 14px;
     box-shadow: 0 2px 14px rgba(0, 0, 0, .22);
     padding: 1.5rem 1.75rem 2.75rem;
@@ -102,6 +104,10 @@
     max-height: 17rem;
     height: auto;
 }
+/* L'image d'un groupe, pretee a une fiche qui n'a pas encore la sienne. */
+.argu-card-picture-borrowed img { opacity: .5; }
+/* La racine des sophismes n'a pas de famille : ses deux oiseaux sont poses sur du blanc. */
+[data-kind="fallacy"].argu-family-0 .argu-card-picture { background: #fff; }
 .argu-entry .argu-card-title {
     margin: 0;
     padding: .7rem .75rem;
@@ -149,6 +155,44 @@
 }
 .argu-entry:lang(ar) .argu-card *, .argu-entry:lang(fa) .argu-card * { letter-spacing: normal; }
 
+/* La correction dans la carte (#2865, A01-33). Les capitales de la carte viennent du style : on
+   les leve pendant la saisie, pour que chacun voie la casse qu'il ecrit vraiment. */
+.argu-entry .argu-card-editing [data-field] {
+    text-transform: none;
+    white-space: pre-wrap;
+    min-height: 1.5em;
+    outline: 2px dashed var(--argu-color);
+    outline-offset: 2px;
+}
+.argu-entry .argu-card-editing [data-field]:focus { outline-style: solid; }
+.argu-propose { margin-top: 1.25rem; }
+.argu-propose label { display: block; font-weight: 700; }
+.argu-propose textarea {
+    display: block;
+    width: 100%;
+    margin: .35rem 0 .75rem;
+    padding: .5rem;
+    border: 1px solid #767676;
+    font: inherit;
+    font-weight: 400;
+}
+.argu-propose button {
+    margin-inline-end: .5rem;
+    padding: .45rem .9rem;
+    border: 1px solid var(--argu-title);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--argu-title);
+    font: inherit;
+}
+.argu-propose button:hover, .argu-propose button:focus-visible, .argu-propose .argu-propose-send {
+    background: var(--argu-title);
+    color: #fff;
+}
+.argu-propose button:disabled { opacity: .5; }
+.argu-propose [hidden] { display: none; }
+.argu-propose-note { margin: .75rem 0 0; color: #a4120c; }
+
 /* Sa place dans l'arbre */
 .argu-entry-place h2, .argu-entry-proposals h2 {
     margin: 0 0 .75rem;
@@ -188,8 +232,26 @@
     border-inline-start: 4px solid var(--argu-color);
     background: #f6f6f6;
 }
+/* L'en-tete du site reste affiche en haut : sans marge, il couvrirait la version que l'adresse vise. */
+.argu-entry-proposals article { scroll-margin-top: 15rem; }
+.argu-entry-proposals article:target { outline: 2px solid var(--argu-title); }
+.argu-entry-proposed-example { white-space: pre-line; }
 .argu-entry-reason { font-style: italic; }
 .argu-entry-blocks-error { color: #a4120c; }
+
+/* Les articles du site qui parlent de la fiche (#2865, P24-217). */
+.argu-entry-articles { margin-top: 2.5rem; }
+.argu-entry-articles h2 {
+    margin: 0 0 .75rem;
+    padding-bottom: .35rem;
+    border-bottom: 3px solid var(--argu-color);
+    color: var(--argu-title);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+.argu-entry-articles ul { margin: 0; padding-inline-start: 1.2rem; }
+.argu-entry-articles li { margin-bottom: .35rem; }
+.argu-entry-articles-error { color: #a4120c; }
 
 @media (max-width: 767.98px) {
     .argu-entry-main { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }

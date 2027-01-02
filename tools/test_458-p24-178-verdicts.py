@@ -115,6 +115,7 @@ SCRIPTS_HORS_TEST = (
     "tools/2586-seo-sondes.py",
     "tools/2616-owl-seealso-vs-csv.py",
     "tools/2634-w278-liens-owl.py",
+    "tools/2813-p24-206-export-site-csv.py",
     "tools/458-eav-translate.py",
     "tools/large-blob-guard.py",
     "tools/p24-178-campagne-verdits.py",

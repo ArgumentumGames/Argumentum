@@ -384,8 +384,13 @@ racine `6` — le même chiffre par l’égalité stricte du texte de la défini
 ### 6.5 Le contrôle des fragments cités
 
 Les fragments guillemetés du §5 sont des sous-chaînes exactes de la définition ou du titre de la source ou de la cible
-de leur ligne, après normalisation des blancs, de l’apostrophe et de la casse. Un instrument **versionné** le vérifie
-et sort en erreur dès qu’un fragment ne se retrouve pas :
+de leur ligne, après normalisation des blancs, de l’apostrophe et de la casse. Un instrument **versionné** le vérifie : il **collecte** les problèmes et les affiche tous
+(`PROBLEMES (n)`, puis un par ligne) avant de sortir en 1 — il ne s’arrête pas à la première
+faute ; il sort en 0 quand il n’en trouve aucun. Le contrôle est **aveugle aux jugements** : il
+ne vérifie du verdict que son **vocabulaire** (`garder`, `retirer`, `changer le verbe`,
+`inverser le sens` ; la forme `changer → <verbe>` est admise et se compte comme « changer le verbe »),
+jamais
+le bien-fondé de la raison, et il ne lit pas les mentions de fragilité (« Lecture fragile »).
 
 ```
 python -I tools/2438-p24-183-tricherie-liens.py --base d9647bfc --family Tricherie --sub 6.1 \
@@ -406,7 +411,7 @@ prévue par l’ordre : **30 liens disparaissent**, **un lien change de colonne*
 La sous-famille `6.1` passe de **45 à 15 liens sortants** : 9 `exploite`, 2 `permet`, 3 `est apparenté à`, 1 `inverse`.
 **Cette sous-famille seule appliquée**, la famille « Tricherie » passerait de 210 à 180 liens sortants, et la couche de
 **568 à 538** liens : `PredatesOn` 31 → 30, `Denounces` 9 → 9, `Leverages` 314 → 292, `Allows` 60 → 56, `Opposes` 25 → 25,
-`Opposes` 25 → 25, `Inverts` 41 → 41, `Mirrors` 1 → 1, `IsRelatedTo` 87 → 84. Le n° 28 quitte la colonne `Leverages`
+`Inverts` 41 → 41, `Mirrors` 1 → 1, `IsRelatedTo` 87 → 84. Le n° 28 quitte la colonne `Leverages`
 pour la colonne `IsRelatedTo` ; 21 liens `exploite` et 4 liens `est apparenté à` disparaissent.
 
 La famille « Tricherie » passe de **210 à 62 liens sortants** si les six tranches sont lues ensemble — **mesuré**, au
@@ -415,8 +420,10 @@ sur la couche de `d9647bfc` les six tables du §5 des six dossiers de tranche (l
 147 retirer, 16 changer de verbe, 1 inverser le sens** — 164 opérations sur 168 cellules. La couche passe de **568 à 421**
 liens : `Leverages` 314 → 209, `Allows` 60 → 29, `IsRelatedTo` 87 → 79, `Opposes` 25 → 23, `Inverts` 41 → 42,
 `PredatesOn` 31 → 29, `Denounces` 9 → 9, `Mirrors` 1 → 1. De ces 62 liens, 26 vont à un nœud de la famille (25 entre
-frères, 1 à un cousin). La sous-famille `6.1` y garde ses 15 liens sortants ; les cinq autres tranches lui laissent
-7 liens entrants (**dérivé** du même plan).
+frères, 1 à un cousin). La sous-famille `6.1` y garde ses 15 liens sortants ; aucun lien des cinq autres tranches
+n’y arrive, ni avant ni après (**mesuré**) : les 7 liens restants sont **internes** à la
+sous-famille (27 avant, 7 après) ; les entrants venus de l’extérieur sont les 6 du début de
+ce dossier (5 une fois les autres pilotes appliqués).
 
 Ce que la PR d’application demandera aussi, hors de ce dossier : la régénération des cartes mentales et de l’OWL, et
 la relecture des tests de couche (`CrossLinkArrowCountTests`, `CrossLinkSiblingRedundancyTests`,

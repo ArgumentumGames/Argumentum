@@ -2,6 +2,8 @@
 
 **Date** : 2026-12-03 · **Grain** : P24-77 (po-2024) · **Statut** : proposition de modèle, à contre-lire par po-2023 ; la **valeur** du seuil est arbitrée par l'owner le 2026-12-04 ; **ce que le seuil déclenche** — ouvrir une PR, ou fusionner — est **tranché par l'owner le 2026-12-06** : le seuil **ouvre une PR**, qui suit les règles actuelles (`AGENTS.md` §6-§7) — « OK pour une PR », rapporté par ai-01 dans l'arbitrage en bloc (§8, §10).
 
+**Révisée le 2027-01-01** (grain P24-205, #2813, po-2024). Le **maître des données est le site**, et plus le CSV : décision du propriétaire du 30/12 (#2457, `c.8222411536`). Une proposition est désormais une **version** (`ChangeProposal` disparaît), les trois types de fiches portent les trois champs de version (`Reason`, `State`, `Langue`), et les six définitions de types sont **au dépôt** (`Generation/Converters/Argumentum.AssetConverter/Dnn2sxc/ContentTypes/`), avec deux contrôles en CI. La fiche du grain : [`2813-p24-205-types-modele-2027-01-01.md`](2813-p24-205-types-modele-2027-01-01.md). Les passages corrigés ici sont signalés « révision du 2027-01-01 ».
+
 **Objet** : donner un modèle lisible du site collaboratif demandé par l'owner le 02/12/2026 ([#2457](https://github.com/ArgumentumGames/Argumentum/issues/2457)) : une page par sophisme, par vertu et par scénario, des blocs rattachés, des contributions votées qui reviennent au dépôt par des PR. Ce document est un **modèle**, pas un import : il ne modifie aucun CSV, ne crée aucun type, ne pose aucune vue. Les champs des types de 2021 arrivent avec W2-35 ; les endroits qu'ils complètent sont marqués.
 
 **Ce que ce document n'est pas** : ni un plan d'import (c'est P23-60, #136 partie 2), ni le prototype de page (P23-70), ni l'outil « proposition → PR » (P24-78). Il dit ce que le site porte, comment chaque objet s'identifie, qui peut quoi, et où le seuil d'approbation se place dans la gouvernance actuelle (`AGENTS.md` §6-§7).
@@ -18,6 +20,7 @@ Chaque champ des tableaux qui suivent porte sa source, sous l'une de ces formes 
 - **LU** — lu dans le code du dépôt, fichier et lignes donnés.
 - **RAPPORTÉ** — rapporté par une mesure antérieure, non rejouée ici ; la référence est donnée.
 - **À VENIR W2-35** — le champ d'un type de 2021 que le script P23-69 lu en production doit rendre ; ce document ne l'invente pas.
+- **W2-35** — les champs des types de 2021, relevés dans l'app 60 **servie** par web2 le 31/12 (lecture seule). **RAPPORTÉ** dans cette révision : le relevé lui-même n'est pas encore au dépôt, et la fiche du grain (`2813-p24-205-types-modele-2027-01-01.md`) dit, champ par champ, ce que la lane en a retenu.
 
 Mesures de cette note, sur `master` `23371de7` :
 
@@ -51,7 +54,7 @@ Niveau 2 — sous-entités rattachées par un champ de relation 2sxc
 
 **Deux niveaux, et pas davantage.** Une sous-entité ne porte pas de sous-entité : un commentaire sur un field report est un commentaire dont la cible est le field report (même type, cible différente), pas un troisième niveau. Cette règle évite l'arbre arbitraire que 2sxc ne sait pas interroger.
 
-**Le maître des données reste le CSV du dépôt** (décision de coordination d'ai-01 du 02/12, #2457) : tout changement d'une carte revient par une PR ; ce qui n'existe que sur le site (commentaires, field reports, galeries, actualités) vit sur le site, avec un export versionné. Le modèle ci-dessous ne crée donc **aucun champ qui doublerait une colonne du CSV sans dire lequel des deux fait foi**.
+**Le maître des données est le site** (révision du 2027-01-01 : décision du propriétaire du 30/12, #2457 `c.8222411536`). Ce que la décision énonce : *la fiche* d'une carte est une entité de son type dont `Original` est vide ; *une version* est une entité du même type dont `Original` pointe vers la fiche (ou vers la version dont elle part), qui ne porte que les champs qu'elle change ; *la version élue* est celle que la page montre ; *cinq votes de cinq personnes* élisent la version, et l'export ouvre ensuite la PR — **il ne fusionne rien**. Un changement revient donc au dépôt **par une PR**, alimentée par l'export du site : le CSV n'est plus la source de vérité, il en est le point de retour. Ce qui n'existe que sur le site (commentaires, field reports, galeries, actualités) vit sur le site, avec un export versionné. Le modèle ci-dessous ne crée donc **aucun champ qui doublerait une colonne du CSV sans dire lequel des deux fait foi** — et il ne présume plus que le CSV fait foi.
 
 ---
 
@@ -68,9 +71,14 @@ Niveau 2 — sous-entités rattachées par un champ de relation 2sxc
 | `Parent` | Entity (relation vers `Fallacy`) | MESURÉ + OWNER | La hiérarchie. Le schéma de l'app déclare déjà un `Parent` de type `Entity` (0/52 valeurs sur `Game Rule`) ; l'export actuel écrit le parent en **GUID texte**, pas en relation (`Entity.cs` ne connaît que des chaînes). Le modèle demande la relation : la page montre le parent et les enfants sans requête CSV. |
 | `Family`, `Subfamily`, `SubsubFamily` | String | LU | Présents dans l'export. **Dérivables** de la chaîne de `Parent` : à terme, la page les calcule et ne les stocke pas — sinon deux sources de vérité pour la même famille. Conservés dans l'import tant que la relation n'est pas posée. |
 | `Card` | Boolean | MESURÉ | Appartenance au deck imprimé : 175 rangées où `carte` ∈ {1,2} (03/12). **Jamais éditable sur le site** : il dérive du CSV. |
-| `Difficulty`, `Date`, `Author`, `Original`, `Licence` | Number / DateTime / String | LU | Présents dans l'export ; dans l'app, seuls `Difficulty`, `Card`, `Date` portent des valeurs (RAPPORTÉ, inventaire de zone 3). Lesquels sont déclarés dans le schéma du type : **À VENIR W2-35**. |
+| `Difficulty`, `Date`, `Author`, `Original`, `Licence` | Number / DateTime / Entity | LU + W2-35 | Présents dans l'export ; dans l'app, seuls `Difficulty`, `Card`, `Date` portent des valeurs (RAPPORTÉ, inventaire de zone 3). Le type les déclare tous (W2-35, 31/12) : `Difficulty` Number, `Date` DateTime, `Author` Entity, `Original` Entity, `Licence` Entity. |
 | `Link` | Hyperlink | MESURÉ | **Absent** de l'export (0 bloc sur 11 264) et du type. La page le réclame (références externes, #136) : à ajouter au type et à l'export, puis second import reconnu par GUID (plan P23-60 §5.1). |
 | `Order` | Number | MESURÉ + RAPPORTÉ | Le type le déclare, le fichier ne le porte pas : 0 élément `<Order>` — et 0 occurrence de la chaîne `Order`, casse respectée — dans l'export (11 264 blocs) et dans la fixture 2021, comptés sur les deux fichiers de `Data/Dnn2sxc/`. L'import **conserve** la valeur existante, avec une portée : sur la réécriture d'une entité qui en porte déjà une ; une entité **créée** ne reçoit que les attributs du fichier, donc pas d'`Order` (RAPPORTÉ : contre-relecture de la PR, source 2sxc à la révision du plan, `EntitySaver.cs` l.129). Et `AttributeNamesNotImported = ['Order']` liste les attributs du **type** absents du fichier : ce n'est pas un refus (plan P23-60, l.157 et l.173 ; confirmé sur la source 2sxc par la contre-relecture de la PR : `XmlImportPreparations.cs` l.54–62, et `ImportListXml.cs` l.343, qui passe `preserveUntouchedAttributes` à vrai). Ne pas en dépendre pour l'ordre d'affichage : l'ordre se dérive du `path` ou de la position dans la famille. |
+
+| `InnerContent` | Entity (`entity-content-blocks`) | W2-35 + révision du 2027-01-01 | Les blocs de contenu de la page ; ajouté par l'administration native **avec son mode de saisie** (30/12), absent de l'export — le dépôt ne l'écrit pas, et la définition le déclare en `entity-content-blocks`. |
+| `Reason` | String | révision du 2027-01-01 (décision du 30/12) | La raison du changement. Portée par une **version** ; une fiche n'en porte pas. |
+| `State` | String (énum : `proposed`, `elected`, `rejected`) | révision du 2027-01-01 (décision du 30/12) | L'état de la version : proposée, élue, refusée. |
+| `Langue` | String (les 8 codes du dépôt : `fr`, `en`, `ru`, `pt`, `es`, `ar`, `fa`, `zh`) | révision du 2027-01-01 (décision du 30/12, commentaire `c.8222910455`) | La langue **dans laquelle la version est écrite** : l'API de données écrit toujours dans la langue principale du site, donc sans ce champ une version anglaise passerait pour une version française. Ce n'est pas une dimension : une version est écrite dans une seule langue. |
 
 ### 3.2 `Virtue`
 
@@ -80,7 +88,7 @@ Même forme que `Fallacy`, avec trois différences mesurées ou lues :
 - **Projection des libellés** : le dialecte XML n'a que `Name`/`Description`/`Example` comme champs textuels ; Title → `Name`, Description → `Description`, Remark → **`Example`** (LU, `Dnn2sxcConfig.cs`, en-tête de classe).
 - **Pas de fixture 2021** : la racine est bootstrappée depuis la rangée `pk = 0` (« Valid argument ») (LU). Le deck des vertus fait **131** cartes (`card == "1"`, MESURÉ).
 
-Champs : `Pk`, `Name`, `Description`, `Example`, `Parent` (relation), `Family`/`Subfamily`/`Subsubfamily` (dérivables), `Card` (dérivé). Les champs de 2021 du type `Virtue` dans l'app : **À VENIR W2-35** (le type `Virtue` n'apparaît pas dans l'inventaire de l'app 60 au 16/11 — à confirmer, l'import des vertus n'est pas encore posé).
+Champs : `Pk`, `Name`, `Description`, `Example`, `Parent` (relation), `Family`/`Subfamily`/`Subsubfamily` (dérivable), `Card` (dérivé). Les champs de 2021 du type `Virtue` dans l'app : **À VENIR W2-35** (le type `Virtue` n'apparaît pas dans l'inventaire de l'app 60 au 16/11 — à confirmer, l'import des vertus n'est pas encore posé). *Révision du 2027-01-01 :* le type `Virtue` **a été posé le 30/12** (`StaticName` `9464c618-6e42-4907-b089-cb6260732a85`) avec **cinq** champs — `Name` (titre), `Description`, `Example`, `Parent` (Entity), `Pk` — et **zéro entité** (W2-35, 31/12). La définition du dépôt y ajoute `Original` (Entity vers `Virtue`, une seule valeur) et les trois champs de version `Reason`, `State`, `Langue` ; le plan de pose serveur (W2-70, `tools/2581-w2-70-types-cle.py`) ne porte que les cinq champs du 30/12 : **les quatre champs de plus sont à poser par la lane du serveur** (A01-19).
 
 ### 3.3 `Scenario`
 
@@ -89,17 +97,21 @@ Champs : `Pk`, `Name`, `Description`, `Example`, `Parent` (relation), `Family`/`
 | `ScenarioGuid` | String (GUID) | #136 + MESURÉ | La clé stable. Le CSV n'en a pas : la seule colonne d'identité est `path` (`1.1.1`…), **unique 167/167 mais positionnelle** — une insertion de scénario décale tous les suivants (#136 `c.5246556676`). Le GUID est frappé **une fois**, au premier import, et **écrit dans le CSV** (colonne `guid`) avant l'import, pour que la correspondance soit relue en revue et pas seulement en base. |
 | `Path` | String | MESURÉ | Indice d'affichage et de recherche, **pas une clé**. |
 | `Title` | String (titre) | MESURÉ (en-tête CSV) | Par langue (`titre`, `title`, `title_ru`… `title_fa`). |
-| `Category`, `Subcategory` | String **ou** relation vers `Scenario Category` | #136 + À VENIR W2-35 | Aujourd'hui deux colonnes texte par langue (`catégorie`/`sous-catégorie`, `category`…). Le type `Scenario Category` de 2021 existe (0 entité) : W2-35 dira s'il porte assez de champs pour devenir la relation ; d'ici là, le texte reste la source. |
+| `Category`, `Subcategory` | Entity (relation vers `Scenario`) | #136 + W2-35 | Aujourd'hui deux colonnes texte par langue (`catégorie`/`sous-catégorie`, `category`…). Le type `Scenario Category` de 2021 existe (0 entité) : W2-35 dira s'il porte assez de champs pour devenir la relation ; d'ici là, le texte reste la source. *Révision du 2027-01-01 :* le type `Scenario` de 2021 déclare déjà `Category` et `Subcategory` en **Entity** (W2-35, 31/12), et son `Original` **existe déjà** (Entity, ordre 3) — l'énoncé du propriétaire selon lequel « `Scenario` n'a pas de champ `Original` : il le reçoit » ne décrit donc pas l'état mesuré de l'app ; la définition du dépôt porte `Original` dans tous les cas. Le nom `Scenario Category` **porte une espace** : le générateur de classes de 2sxc écrirait du code qui ne compile pas (mesuré le 30/12) ; le type est à nommer `ScenarioCategory`. La définition du dépôt vise **`Scenario`** : les nœuds de catégorie que l'export fabrique sont des entités `Scenario` (`Dnn2sxcConfig.cs`, en-tête `Scenarii`), et le type `Scenario Category` de 2021 porte 0 entité. |
 | `SmoothTalker`, `Drawer` | String | MESURÉ (en-tête CSV) | `baratineur`/`smoothTalker`, `piocheur`/`drawer`, par langue. |
 | `Context`, `Issue`, `Suggestion` | String | MESURÉ (en-tête CSV) | `contexte`/`context`, `enjeu`/`issue`, `suggestion`, par langue. |
+| `Original` | Entity (relation vers `Scenario`) | révision du 2027-01-01 (décision du 30/12) | La version dont celle-ci part. **Une seule valeur** : une version a un seul original. Déjà déclaré par le type de 2021 (W2-35). |
+| `Reason` | String | révision du 2027-01-01 (décision du 30/12) | La raison du changement. |
+| `State` | String (énum : `proposed`, `elected`, `rejected`) | révision du 2027-01-01 (décision du 30/12) | L'état de la version. |
+| `Langue` | String (les 8 codes du dépôt) | révision du 2027-01-01 (décision du 30/12) | La langue **dans laquelle la version est écrite**. |
 
-Le type 2sxc `Scenario` de l'app 60 porte **0 entité** (RAPPORTÉ, 16/11) : rien n'existe encore à réutiliser ou à casser. Ses champs de 2021 sont **À VENIR W2-35**.
+Le type 2sxc `Scenario` de l'app 60 porte **0 entité** (RAPPORTÉ, 16/11) : rien n'existe encore à réutiliser ou à casser. Ses champs de 2021 sont **À VENIR W2-35** — *remplis* : le type déclare `Title` (titre), `Category`, `Subcategory`, `Original`, `Smooth talker` (renommé `SmoothTalker` le 30/12), `Drawer`, `Context`, `Issue`, `Suggestion` (W2-35, 31/12).
 
 ---
 
 ## 4. Niveau 2 — les sous-entités, champ par champ
 
-Règle commune : chaque sous-entité porte **un champ de relation** vers son entité principale (type `Entity`), **jamais une copie de la clé** en texte. La relation est ce que 2sxc sait filtrer et afficher. Quand une sous-entité doit aussi rejoindre le dépôt (une proposition), elle porte la clé **en plus** de la relation — c'est le seul cas où la duplication est voulue, parce que la destination n'est pas le site.
+Règle commune : chaque sous-entité porte **un champ de relation** vers son entité principale (type `Entity`), **jamais une copie de la clé** en texte. La relation est ce que 2sxc sait filtrer et afficher. Quand une sous-entité doit aussi rejoindre le dépôt, elle porte la clé **en plus** de la relation — c'est le seul cas où la duplication est voulue, parce que la destination n'est pas le site. *Révision du 2027-01-01 :* il y a **deux** exceptions, et non une — une **version** (qui est une entité du type de sa fiche, et ne porte donc pas de clé : c'est son `Original` qui la rattache) et un **field report**, qui porte les relations `Fallacy` et `Scenario` **et** leurs clés (`Pk`, `ScenarioGuid`) : le rapport est écrit par des joueurs, hors du site, et l'export doit pouvoir le rattacher à la rangée du CSV sans repasser par 2sxc.
 
 ### 4.1 Galerie — `GalleryImage`
 
@@ -119,6 +131,7 @@ Le schéma est **arrêté** par #136 (`c.5246556676`), à une exception près : 
 |---|---|---|---|
 | `Fallacy` | Entity (relation) | #136 (`fallacy_pk`) | Joint par la `PK`, **jamais par le `path`**. |
 | `Scenario` | Entity (relation) | #136 (`scenario_path`) | Joint par le GUID stable de §3.3. |
+| `Pk`, `ScenarioGuid` | String | grain P24-205 (#2813) | Les **clés**, en plus des relations : le rapport vient d'une partie jouée hors du site, et l'export doit le rattacher à la rangée du CSV. Seule duplication voulue du modèle (révision du 2027-01-01). |
 | `Lang` | String (énum 8 langues) | #136 | La langue **de la partie**, pas celle de la page. Ce champ n'est donc **pas une dimension** : un field report n'a pas huit traductions, il a une langue d'origine. |
 | `Argument` | String | #136 (`argument_text`) | Le texte produit pendant la partie, dans `Lang`. |
 | `Provenance` | String (énum : `synthetic-llm`, `human-play-session`, `field-report-2sxc`) | #136, **champ décisif** | Sans lui, les corpus se mélangent et l'écart entre ce qu'un modèle propose et ce que des joueurs font disparaît. Jamais dérivé, jamais hérité d'un parent. |
@@ -151,19 +164,21 @@ Le schéma est **arrêté** par #136 (`c.5246556676`), à une exception près : 
 | `LastReviewedOn` | DateTime | proposition | Une collection est éditoriale : elle se date. |
 | `Items` | Entity (relation multiple) **ou** entités `CollectionItem` | proposition | Si l'ordre compte, une entité de jointure `CollectionItem { Collection, Fallacy/Virtue, Position }` est plus sûre qu'un champ `Order` : `Order` n'est **pas dans le fichier importé** (0 élément `<Order>` sur 11 264 blocs) et l'import **conserve** la valeur existante au lieu de l'écrire — sur une entité qui en porte une (§3.1, ligne `Order` ; plan P23-60). |
 
-### 4.5 Proposition de modification — `ChangeProposal`
+### 4.5 La version — un changement porté par le site
+
+*Révision du 2027-01-01 : la section remplace celle de `ChangeProposal`, que le propriétaire a **supprimé** le 30/12 (« `ChangeProposal` disparaît, une proposition est une version »).*
 
 | Champ | Type | Source | Note |
 |---|---|---|---|
-| `Dataset` | String (énum : `Fallacies`, `Virtues`, `Scenarii`, `Rules`) | OWNER + P24-78 | Le jeu visé ; une seule PR CSV ouverte par jeu à la fois (`AGENTS.md` §4). |
-| `Pk` | String | OWNER + P24-78 | `PK` pour sophismes/vertus, `ScenarioGuid` pour les scénarios, `pk` pour les règles. |
-| `Column` | String (liste fermée) | OWNER + P24-78 | Le nom exact de la colonne CSV ; l'outil refuse tout nom hors liste. |
-| `CurrentValue` | String | OWNER + P24-78 | **Photographie** à la soumission : l'outil P24-78 refuse si le CSV ne porte plus cette valeur. |
-| `ProposedValue` | String | OWNER | La valeur proposée, pour la colonne et la langue visées. |
-| `Reason` | String | OWNER | La raison, exigée. |
-| `State` | String (énum : `open`, `threshold-reached`, `pr-open`, `closed`) | proposition | L'état vit sur le site ; la PR porte le reste. |
-| `PrUrl` | Hyperlink | proposition | Le lien vers la PR ouverte, pour que le voteur voie où va sa proposition. |
-| `Author`, `CreatedAt` | String, DateTime | proposition | Auteur pseudonyme, date. |
+| *(aucun champ propre)* | — | décision du 30/12 | Une version est une entité **du type de sa fiche** (`Fallacy`, `Virtue` ou `Scenario`) : elle ne porte que les champs qu'elle change. |
+| `Original` | Entity (relation vers le **même** type) | décision du 30/12 | Pointe vers la fiche (dont `Original` est vide) ou vers la version dont elle part. **Une seule valeur** : une version n'a qu'un seul original. |
+| `Reason` | String | décision du 30/12 | La raison du changement. Absente d'une fiche. |
+| `State` | String (énum : `proposed`, `elected`, `rejected`) | décision du 30/12 | L'état de la version : proposée, élue, refusée. |
+| `Langue` | String (les 8 codes du dépôt) | décision du 30/12 | La langue **dans laquelle la version est écrite**. L'API de données écrit toujours dans la langue principale du site : sans ce champ, une version anglaise passerait pour une version française. |
+
+**Ce que la version ne dit pas, et que l'export déduit.** Le jeu visé, la colonne et la valeur courante ne sont pas des champs de la version : l'export les lit dans le CSV au moment où il écrit. La **photographie de la valeur courante** (l'ancien `CurrentValue`) devient une **vérification de l'export** : l'export n'écrit une valeur que si le CSV porte encore celle de la dernière exportation ; sinon l'écart est listé comme **conflit** et **rien n'est écrit**.
+
+**Ce qui reste du grain P24-78.** L'outil « proposition → PR » garde son rôle : il vérifie que la valeur courante est encore celle du CSV (refus nommé), ne modifie que la cellule visée, et rédige le corps de la PR. Ce qu'il ne lit plus, c'est une table de propositions : il lira les **versions élues** exportées par le site.
 
 ### 4.6 Commentaire et vote — `Comment`, `Vote`
 
@@ -177,8 +192,10 @@ Le schéma est **arrêté** par #136 (`c.5246556676`), à une exception près : 
 | `CreatedAt`, `Hidden` | DateTime, Boolean | proposition | `Hidden` sert la modération : on masque, on ne supprime pas (la preuve reste). |
 | `ParentComment` | Entity (relation vers `Comment`) | proposition | Fil de discussion à un seul niveau de réponse. |
 | `Value` | Number | OWNER | Vote : `+1`/`-1`, ou 1–5 à trancher par l'owner ; l'échelle ne conditionne pas le seuil. **Un vote par (votant, cible)** : contrainte vérifiée à l'écriture, pas dérivée. La **valeur** du seuil est fixée à 5 votes (§8) ; ce que le seuil déclenche est **tranché le 2026-12-06** — il ouvre une PR (§10). |
+| `Version` | Entity (relation, cible **non typée**) | révision du 2027-01-01 (décision du 30/12) | Le vote porte sur **une version** : « `Vote` relie une version ». La relation n'est pas typée parce qu'une version peut être de `Fallacy`, de `Virtue` ou de `Scenario` ; c'est `Original` qui dit de quel type elle est. |
+| `Voter` | String | révision du 2027-01-01 (décision du 30/12) | La personne qui vote ; le pseudonymat reste la règle. |
 
-Le type `Comment` de 2021 existe dans l'app 60 (**0 entité**) ; ses champs sont **À VENIR W2-35**. On le lit avant de le réutiliser ; s'il porte déjà `TargetKind`/`TargetKey`, le modèle ci-dessus s'y projette, sinon il le remplace.
+Le type `Comment` de 2021 existe dans l'app 60 (**0 entité**) ; ses champs sont **À VENIR W2-35**. On le lit avant de le réutiliser ; s'il porte déjà `TargetKind`/`TargetKey`, le modèle ci-dessus s'y projette, sinon il le remplace. *Révision du 2027-01-01 :* W2-35 (31/12) les a lus — le type de 2021 déclare **sept** champs : `Title` (titre), `Text`, `Icon`, `Parent` (Entity), `ParentTopic` (Entity), `Date` (DateTime), `Author` (Entity). Il ne porte **ni `TargetKind` ni `TargetKey`** : le modèle ci-dessus **le remplace** donc, et la définition du dépôt (`Comment.json`, huit champs) suit le modèle. Deux points restent à la lane du serveur (A01-19) : la définition porte le **nom** du type de 2021 (`Comment`) — le format JSON mesuré dans le dépôt n'a pas de clef `StaticName`, c'est la pose SQL qui épingle l'identifiant statique (`5766e607-c202-479e-a464-7dbcffc2f7e8`, W2-70 D1) — et les cinq champs de 2021 que le modèle ne déclare pas (`Title`, `Icon`, `Parent`, `ParentTopic`, `Date`) resteront tant que personne n'a décidé de les retirer. La **fiche** de la définition est dans le dépôt ; la **pose** est ailleurs.
 
 ---
 
@@ -190,8 +207,8 @@ Le type `Comment` de 2021 existe dans l'app 60 (**0 entité**) ; ses champs sont
 | `Virtue` | `PK` (entier 0–222, unique 223/223) | idem (MESURÉ). |
 | `Scenario` | `ScenarioGuid` frappé au premier import, **écrit dans le CSV** | Le `path` est unique (167/167) mais positionnel : une insertion décale tout (#136). |
 | Sous-entités | `EntityGuid` 2sxc (auto) + relation vers le parent | Identité propre à l'objet de site ; la relation porte le rattachement. |
-| Proposition | `(Dataset, Pk, Column)` | Ce que l'outil P24-78 vérifie et applique ; une seule proposition ouverte par triplet. |
-| Vote | `(Votant, TargetKind, TargetKey)` | Unicité à l'écriture. |
+| Version | `(type, Original)` | *Révision du 2027-01-01 :* une version est identifiée par son type et son original — une version a **un seul** original. |
+| Vote | `(Votant, Version)` | *Révision du 2027-01-01 :* le vote porte sur une version ; unicité à l'écriture — une personne, un vote, par version. |
 
 **Ce qui n'est pas une clé** : le nom. Mesuré dans le plan P23-60 §5.2 sur l'export : 1 316 noms français distincts pour 1 408 entités, 85 noms portés par plusieurs entités (92 entités en trop) ; `(Parent, nom)` est unique, mais l'application n'a pas encore de `Parent`. Un site qui apparierait par nom créerait des doublons silencieux.
 
@@ -201,7 +218,7 @@ Le type `Comment` de 2021 existe dans l'app 60 (**0 entité**) ; ses champs sont
 
 - **Huit langues** : `ar-SA`, `en-US`, `es-ES`, `fa-IR`, `fr-FR`, `pt-BR`, `ru-RU`, `zh-CN` (MESURÉ sur l'export, 1 408 entités × 8).
 - **Entités principales** : une valeur par dimension 2sxc, une entité par GUID et par langue dans l'export actuel. La page sert la langue demandée → `en-US` → la valeur sans dimension ; c'est la cascade déjà mesurée sur l'explorateur (#136 P23-55).
-- **Sous-entités rédigées** (field report, exemple, commentaire, proposition) : **un champ `Lang`, pas une dimension**. Un field report a une langue d'origine ; le traduire en huit le dénaturerait et fausserait la statistique.
+- **Sous-entités rédigées** (field report, exemple, commentaire, version) : **un champ `Lang`, pas une dimension**. Un field report a une langue d'origine ; le traduire en huit le dénaturerait et fausserait la statistique. *Révision du 2027-01-01 :* le champ s'appelle `Langue` sur les **versions** (les trois types de fiches) et `Lang` sur les **sous-entités** ; la décision du 30/12 nomme `Langue` pour la version, l'API de données écrivant toujours dans la langue principale du site.
 - **Ce qui reste à mesurer** : si l'app 60 stocke réellement des valeurs dimensionnées (aujourd'hui 0 valeur sur 1 013 entités porte de langue, RAPPORTÉ). Tant que ce n'est pas le cas, l'import en 8 langues est une projection du CSV, pas une donnée du site.
 
 ---
@@ -225,7 +242,7 @@ Quatre rôles, alignés sur les rôles DNN et les permissions par entité de 2sx
 | Ouvrir / fusionner une PR | — | — | — | **jamais depuis le site** |
 | Gérer types, champs, permissions | — | — | — | oui |
 
-Deux lignes portent la décision de gouvernance : **personne n'édite le contenu d'une carte depuis le site, admin compris** — le maître est le CSV, et un changement passe par une PR (`AGENTS.md` §6-§7) ; **personne ne fusionne depuis le site** — la fusion reste GitHub, CI verte, relecture d'une autre lane, décision de l'owner pour le contenu existant — que le seuil n'ouvre qu'une PR, sans jamais fusionner, est une **proposition** des lanes, pas un arbitrage de l'owner (§8, *Où se place le seuil*, et §10). Le rôle admin du site administre le **site** (types, droits, modération), pas les données.
+Deux lignes portent la décision de gouvernance : **personne n'édite le contenu d'une carte depuis le site, admin compris** — le maître est le site, et un changement revient au dépôt **par une PR** : il y est porté par une *version* (une entité dont `Original` pointe vers la fiche), votée sur le site, et c'est l'export qui ouvre la PR (`AGENTS.md` §6-§7) ; **personne ne fusionne depuis le site** — la fusion reste GitHub, CI verte, relecture d'une autre lane, décision de l'owner pour le contenu existant — que le seuil n'ouvre qu'une PR, sans jamais fusionner, est une **proposition** des lanes, pas un arbitrage de l'owner (§8, *Où se place le seuil*, et §10). Le rôle admin du site administre le **site** (types, droits, modération), pas les données. *Révision du 2027-01-01 : le maître n'est plus le CSV (décision du propriétaire du 30/12) ; la phrase « le maître est le CSV » a été retirée de ce paragraphe et du §2.*
 
 ---
 
@@ -233,12 +250,12 @@ Deux lignes portent la décision de gouvernance : **personne n'édite le contenu
 
 Les six étapes ci-dessous sont le chemin que **les lanes proposent** ; deux choses y sont arbitrées par l'owner : la **valeur** du seuil (5 votes, le 2026-12-04, étape 2) et **ce qu'il déclenche** — l'étape 3, donc une PR —, tranché le 2026-12-06 (*Où se place le seuil*, ci-dessous, et §10).
 
-1. **Soumission** — un inscrit ouvre une `ChangeProposal` : jeu, clé, colonne, valeur actuelle (photographiée), valeur proposée, raison.
-2. **Vote** — les votes s'accumulent ; l'état passe à `threshold-reached` à **5 votes** (arbitrage owner du 2026-12-04, un seul vote par personne ; §8, *Le seuil, décidé*).
-3. **Export** — un export versionné des propositions retenues rejoint le dépôt (ce qui n'existe que sur le site vit sur le site, mais s'exporte : décision 2 de #2457).
-4. **Outil** (P24-78) — pour chaque proposition : vérifie que la valeur actuelle est **encore** celle du CSV (sinon refus nommé), modifie **la seule cellule** (BOM et fins de ligne conservés), regroupe par jeu de données, rédige le corps de la PR.
+1. **Soumission** — un inscrit écrit une **version** : une entité du type de sa fiche, qui ne porte que les champs qu'il change, plus `Reason` et `Langue`. *Révision du 2027-01-01 : il n'y a plus de `ChangeProposal` — la proposition est une version (décision du 30/12).*
+2. **Vote** — les votes s'accumulent ; l'état de la version passe à `elected` à **5 votes** (arbitrage owner du 2026-12-04, un seul vote par personne ; §8, *Le seuil, décidé*) ; la version élue est celle que la page montre.
+3. **Export** — un export versionné des **versions élues** rejoint le dépôt (ce qui n'existe que sur le site vit sur le site, mais s'exporte : décision 2 de #2457).
+4. **Outil** (P24-78) — pour chaque version élue : vérifie que la valeur courante est **encore** celle du CSV (sinon refus nommé), modifie **la seule cellule** (BOM et fins de ligne conservés), regroupe par jeu de données, rédige le corps de la PR.
 5. **PR** — les quatre contrôles CI requis, une contre-relecture par une lane autre que l'auteur, la décision de l'owner pour le contenu d'une carte existante (`AGENTS.md` §7) ; fusion par ai-01.
-6. **Retour au site** — l'état de la proposition passe à `pr-open`, puis `closed`, avec le lien de la PR.
+6. **Retour au site** — l'export **ne fusionne rien** : la PR est ouverte, et c'est la fusion, faite par la coordination, qui referme le cycle.
 
 **Où se place le seuil — décidé par l'owner le 2026-12-06.** Les lanes proposaient que le seuil **ouvre la PR et ne la fusionne pas** ; l'owner a retenu cette portée (« OK pour une PR », rapporté par ai-01) : il filtre le bruit et donne un mandat communautaire ; il ne remplace ni la CI, ni la relecture, ni la décision de l'owner.
 
@@ -249,10 +266,10 @@ L'exemple commenté ici vient d'ailleurs : c'est **ai-01** qui l'a écrit, dans 
 L'exemple d'ai-01 se lit ainsi :
 
 - **Contenu ajouté, propre au site** (commentaire, exemple, field report, galerie) : publié sur le site après validation éditeur ; **aucune PR**, le CSV n'est pas concerné. La modération est la barrière.
-- **Contenu d'une carte existante** (titre, description, exemple d'une carte du CSV) : proposition → seuil → PR → CI + contre-relecture + décision de l'owner. Le seuil raccourcit la file ; il ne décide pas.
-- **Typographie** (accents, guillemets, espaces) : corrigée sans demander, dans toutes les langues (`AGENTS.md` §7) — mais toujours par PR, puisque le CSV est le maître.
+- **Contenu d'une carte existante** (titre, description, exemple d'une carte du CSV) : **version** → 5 votes → l'export ouvre la PR → CI + contre-relecture + décision de l'owner. Le seuil raccourcit la file ; il ne décide pas. *Révision du 2027-01-01 : l'énoncé du 02/12 disait « proposition » ; la proposition est une version (décision du 30/12).*
+- **Typographie** (accents, guillemets, espaces) : corrigée sans demander, dans toutes les langues (`AGENTS.md` §7) — mais toujours par PR : **la PR est le chemin de retour vers le dépôt**, et le dépôt n'est plus le maître (révision du 2027-01-01 ; la phrase « puisque le CSV est le maître » a été retirée).
 
-**Le seuil, décidé.** L'owner a arbitré le 2026-12-04 : le choix **(a)**, un seuil fixe — **5 votes, un seul vote par personne sur une proposition**, la valeur que la lane recommandait dans (a) — « pour commencer », selon ses mots. Le registre po-2024 a porté la question (`Q-po2024-2026-12-03-1`). Cet arbitrage fixait la **valeur** du seuil. **Ce qu'il déclenche est tranché depuis le 2026-12-06** : il **ouvre une PR**, que la CI, la contre-relecture d'une autre lane et la décision de l'owner pour le contenu existant traitent ensuite (§10). Rien n'est figé : la valeur se révise sans migration, et une portée par type ne se rouvre que si l'usage la demande (§10).
+**Le seuil, décidé.** L'owner a arbitré le 2026-12-04 : le choix **(a)**, un seuil fixe — **5 votes, un seul vote par personne sur une proposition** (désormais sur une **version**, révision du 2027-01-01), la valeur que la lane recommandait dans (a) — « pour commencer », selon ses mots. Le registre po-2024 a porté la question (`Q-po2024-2026-12-03-1`). Cet arbitrage fixait la **valeur** du seuil. **Ce qu'il déclenche est tranché depuis le 2026-12-06** : il **ouvre une PR**, que la CI, la contre-relecture d'une autre lane et la décision de l'owner pour le contenu existant traitent ensuite (§10). Rien n'est figé : la valeur se révise sans migration, et une portée par type ne se rouvre que si l'usage la demande (§10).
 
 Le grain P24-78 applique exactement ce chemin, hors ligne, sans écriture GitHub.
 
@@ -264,14 +281,14 @@ L'app 60 porte 13 types (RAPPORTÉ, 16/11). Ceux de 2021 sont le **premier dessi
 
 | Type 2021 | Entités (16/11) | Place dans ce modèle | Ce qui manque |
 |---|---:|---|---|
-| `License` | 2 | Licences des images et des exemples (galerie, `UsageNote`) | champs : **À VENIR W2-35** |
-| `ImageMetadata` | 1 | Métadonnées d'image de la galerie, si elles ne tiennent pas dans `GalleryImage` | champs : **À VENIR W2-35** |
+| `License` | 2 | Licences des images et des exemples (galerie, `UsageNote`) | champs : relevés par W2-35 le 31/12, **hors du grain P24-205** (non repris ici) |
+| `ImageMetadata` | 1 | Métadonnées d'image de la galerie, si elles ne tiennent pas dans `GalleryImage` | champs : relevés par W2-35 le 31/12, **hors du grain P24-205** (non repris ici) |
 | `Album` | 2 | Galerie : conteneur d'images ; une vue existe sur disque (`_Album List.cshtml`), posée nulle part | champs et vue servie : W2-35 + un besoin de compilation à blanc (apps Razor12, #2398) |
-| `Comment` | 0 | Commentaires (§4.6) | champs : **À VENIR W2-35** |
-| `Contributor` | 1 | Auteur d'un field report, d'un exemple, d'un commentaire | champs : **À VENIR W2-35** |
-| `Scenario` | 0 | Le niveau 1 des scénarios (§3.3) | champs : **À VENIR W2-35** |
-| `Scenario Category` | 0 | La catégorie/sous-catégorie des scénarios, si W2-35 montre qu'elle porte assez de champs pour devenir une relation | champs : **À VENIR W2-35** |
-| `Fallacy` | 1 013 | Le niveau 1 des sophismes, déjà peuplé | 0 valeur de langue, 0 `Link`, `Parent` non relation (MESURÉ/RAPPORTÉ) |
+| `Comment` | 0 | Commentaires (§4.6) | champs : **relevés** (W2-35, 31/12 : `Title` titre, `Text`, `Icon`, `Parent`, `ParentTopic`, `Date`, `Author`) ; le modèle du §4.6 **les remplace** (décision du 30/12) |
+| `Contributor` | 1 | Auteur d'un field report, d'un exemple, d'un commentaire | champs : relevés par W2-35 le 31/12, **hors du grain P24-205** (non repris ici) |
+| `Scenario` | 0 | Le niveau 1 des scénarios (§3.3) | champs : **relevés** (W2-35, 31/12 : `Title` titre, `Category`, `Subcategory`, `Original`, `Smooth talker`, `Drawer`, `Context`, `Issue`, `Suggestion`) |
+| `Scenario Category` | 0 | La catégorie/sous-catégorie des scénarios, si W2-35 montre qu'elle porte assez de champs pour devenir une relation | champs : relevés par W2-35 le 31/12, **hors du grain P24-205** (non repris ici) ; le nom **porte une espace** : à nommer `ScenarioCategory` |
+| `Fallacy` | 1 013 | Le niveau 1 des sophismes, déjà peuplé | 0 valeur de langue, 0 `Link`, `Parent` non relation (MESURÉ/RAPPORTÉ) ; champs : **relevés** (W2-35, 31/12) |
 | `Game Rule` | 5 | Hors modèle collaboratif : la page `/Règles` | — |
 
 Deux constats mesurés à garder en tête : **un seul type est affiché** (`Game Rule`, 5/5, sur `/Règles`) et **les types de 2021 ne portent presque rien** (0 entité pour `Comment`, `Scenario`, `Scenario Category`). Les réutiliser n'est donc pas un risque de casser du contenu : c'est un risque de casser une **vue** — 22 des 26 apps sont écrites pour l'ancienne API Razor12, et deux vues de ce type ont déjà cassé en production (#2398). Toute réutilisation d'une vue de 2021 passe par une compilation à blanc (`docs/dnn/136-compilation-vue-hors-ligne.ps1`) avant d'être posée.
@@ -280,7 +297,7 @@ Deux constats mesurés à garder en tête : **un seul type est affiché** (`Game
 
 ## 10. Ce que la note ne mesure pas, et ce qu'elle laisse ouvert
 
-- **Les champs des types de 2021** : pas dans le dépôt. W2-35 (lecture seule en production, après la fusion de P23-69) les rend ; cette note marque chaque endroit qu'ils complètent. Le script P23-69 et sa sortie sont la seule source admise pour ces champs.
+- **Les champs des types de 2021** : pas dans le dépôt. W2-35 (lecture seule en production, après la fusion de P23-69) les rend ; cette note marque chaque endroit qu'ils complètent. Le script P23-69 et sa sortie sont la seule source admise pour ces champs. *Révision du 2027-01-01 :* W2-35 a rendu le relevé des champs de l'app 60 servie le 31/12 ; **les champs que le grain P24-205 concernait** sont reportés ici (§3.1, §3.2, §3.3, §4.6, §9) et **les six définitions de types sont au dépôt** ; les champs des autres types de 2021 restent hors du grain et ne sont pas reportés ici.
 - **La valeur du seuil d'approbation** : **fixée** à 5 votes, un seul par personne (arbitrage owner du 2026-12-04, §8) ; sur la valeur, ne reste ouverte qu'une éventuelle portée **par type**, rouverte seulement si l'usage la demande.
 - **Ce que déclenche le seuil** — ouvrir une PR, ou fusionner : **décidé le 2026-12-06 — le seuil ouvre une PR** (« OK pour une PR », rapporté par ai-01 dans l'arbitrage en bloc ; registre po-2024 `Q-po2024-2026-12-04-1`, provenance à un saut). Ses mots du 02/12 dans #2457 disent « sont mergées » : la fusion suit les règles actuelles (`AGENTS.md` §6-§7), et **aucune ligne d'exception n'y est écrite**. Rien n'est construit qui fusionne seul.
 - **Le dessin exact des relations** : deux champs typés (galerie) contre un couple (type, clé) (commentaires) est une proposition ; le prototype P23-70 et un essai sur l'app 60 trancheront ce que 2sxc 22 accepte et ce qu'il sait interroger.

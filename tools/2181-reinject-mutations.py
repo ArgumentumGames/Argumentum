@@ -5,9 +5,9 @@
     python tools/2181-reinject-mutations.py [--work-dir <dossier>]
 
 Chaque mutation est une reecriture textuelle de `tools/458-eav-reinject.py` appliquee a
-une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE (192 cas) est
-rejouee sur la copie et doit rougir sur le cas nomme d'avance. La copie NON mutee
-(temoin) doit rester 192/192 : sans ce temoin, un rouge ne prouverait rien.
+une COPIE (outil + module d'export + suite de gardes) ; la suite ENTIERE est jouee sur
+la copie et doit rougir sur le cas nomme d'avance. La copie NON mutee (temoin) doit
+rester toute verte : sans ce temoin, un rouge ne prouverait rien.
 
 LES SERIES. N1-N13 : l'ecrasement nomme `--force` (P24-51). N14-N29 : le mode borne
 `--only-cell` (P24-55) — d'abord jouees en batterie de session non commise, elles sont
@@ -22,6 +22,9 @@ AVANT tout appel du writer. N67-N81 : la carte d'apps NOMMEE `--app-map` (P24-67
 #2421) — les deux motifs de G4 (N67, N77, N70) et la comparaison de G5 (N68, N81), G3
 sur une carte nommee (N69), les trois refus de la ligne de commande — forme (N78-N80),
 deux cibles (N76), app absente du registre (N75) — et le chemin du nom (N71-N74).
+L'aiguille de N70 suit l'expression de `common` ecrite par W2-123 (adaptee le 02/01,
+suite de #2847) : l'ancienne ne se retrouvait plus dans l'outil, et la batterie
+refusait a N70 — aucune mutation suivante ne se jouait.
 N82-N87 : les quatre gardes de P24-68 — G5 dit « autant » ou « plus » (N82), G6 (N83), G2
 fermee pour toute app sous un nom, M-SCOPE (N84), et les trois refus d'apply restants
 place apres un appel du writer (N85-N87).
@@ -44,8 +47,11 @@ entree retiree de la liste, pour chacune des trois (N101-N103 : le nom retire do
 refuse, et son cas de liste rougir) ; l'exclusion du bloc levee des qu'une carte est
 nommee (N104) ; le bloc nomme avec une autre base accepte (N105) ; la sauvegarde d'avant
 qui porte la rangee du bloc pour toute base nommee (N106).
-N107-N108 : les deux entrees de W2-40 dans cette liste (P24-87, #2173 c.7378251852) —
+N107-N108 : les entrees de W2-40 dans cette liste (P24-87, #2173 c.7378251852) —
 une entree retiree, une fois chacune ; le cas de liste rougit comme pour les trois autres.
+Depuis le 02/01 (suite de #2847, c.8290446788), le nom `Content` de W2-40 a quitte la
+liste : N108 le REINTRODUIT, et le cas qui epingle son refus rougit ; N117 fait lire le
+refus d'une fiche deplacee APRES sa nomination (elle tombe alors en FR_MISSING).
 Le refus d'arbre du depot n'a PAS de mutant ici : la batterie travaille sur une copie
 hors de tout depot, ou cette garde est silencieuse par construction ; ses sept cas
 SAUTENT, nommes, dans la copie. Il est tenu par son jumeau DANS la suite
@@ -425,8 +431,16 @@ MUTATIONS = [
     ("N69 --app-map : G3 neutralisee sur une carte NOMMEE",
      [('raise SystemExit(f"REFUS (G3)', 'print(f"REFUS (G3)')],
      "test_g3_une_carte_nommee_non_injective_refuse"),
+    # N70 : l'aiguille suit l'expression de `common` telle que W2-123 l'a ecrite (la rangee
+    # fr-FR s'ajoute a la rangee de base dans l'union) — sans changer le sens de la mutation.
+    # L'aiguille d'avant (`len({g for g, _ in kv} & d["guids"])`) ne se retrouve plus dans
+    # l'outil depuis W2-123 : la batterie refusait sur N70 (« aiguille absente ») et aucune
+    # mutation suivante ne se jouait.
     ("N70 --app-map : les GUID communs sont l'overlap, pas l'intersection",
-     [('len({g for g, _ in kv} & d["guids"])', 'len({g for g, _ in kv})')],
+     [('len(({g for g, _ in by_cand.get(cand, {})}\n'
+       '                             | {g for g, _ in fr_cand.get(cand, {})}) & d["guids"])',
+       'len({g for g, _ in by_cand.get(cand, {})}\n'
+       '                             | {g for g, _ in fr_cand.get(cand, {})})')],
      "test_g4_aucun_guid_commun_refuse"),
     ("N71 --app-map : la carte nommee n'entre jamais dans build_app_map",
      [("        if a in named_map:", "        if False:")],
@@ -575,10 +589,18 @@ MUTATIONS = [
     ("N104 exclusion du bloc levee par toute carte", [('    if levier in named:', '    if named:')], "test_nommer_une_carte_ne_leve_pas_l_exclusion_du_bloc"),
     ("N105 bloc et carte acceptes", [('    if len(named) > 1 and levier in named:', '    if False:')], "test_le_bloc_nomme_avec_une_autre_base_est_refuse"),
     ("N106 mauvais identifiant sauvegarde", [('(target.get("existing_vid") or {}).get(', '(lambda *_: b2181.get("value_id"))(')], "test_la_sauvegarde_d_avant_porte_la_rangee_de_chaque_base"),
-    # N107-N108 (P24-87) : les deux entrees de W2-40 dans la liste fermee. Meme principe
-    # que N101-N103 — une entree retiree, une fois chacune ; le cas de liste rougit.
+    # N107-N108 : les entrees de W2-40 dans la liste fermee. Meme principe que N101-N103
+    # — une entree retiree, une fois ; le cas de liste rougit.
+    # N108, depuis le 02/01 (suite de #2847, c.8290446788) : le nom `Content` de W2-40
+    # (857B89C4…) a QUITTE la liste — son actu est une fiche deplacee. Retiree, elle ne
+    # peut plus l'etre deux fois : la mutation la REINTRODUIT apres celle du lien, et le
+    # cas qui epingle le refus de ce nom rougit.
     ("N107 entree W2-40 lien retiree", [('    (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 (decision d\'ai-01 du 03/12)",\n', '')], "test_la_liste_est_fermee_et_chaque_entree_cite_sa_decision"),
-    ("N108 entree W2-40 actu retiree", [('    (W2_40_CONTENT_GUID, "Content"): "#2173 c.7378251852 (decision d\'ai-01 du 03/12)",\n', '')], "test_la_liste_est_fermee_et_chaque_entree_cite_sa_decision"),
+    ("N108 entree W2-40 actu reintroduite",
+     [('    (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 (decision d\'ai-01 du 03/12)",\n',
+       '    (W2_40_LINK_GUID, "Link"): "#2173 c.7378251852 (decision d\'ai-01 du 03/12)",\n'
+       '    ("857B89C4-AE62-4376-AC23-C728213800D9", "Content"): "avant le 02/01",\n')],
+     "test_le_nom_sorti_de_la_liste_est_refuse_et_son_retour_est_vu"),
     ("N100 FR_UPDATE : le refus ordinal est commente (bloc vide)",
      [('            throw "FR_UPDATE $guid.$field : la valeur en base n\'est plus celle du '
        'dry-run - ROLLBACK"\n',
@@ -664,6 +686,14 @@ MUTATIONS = [
        '[string]$payload.expected_2181_value))) { throw "preservation #2181: valeur de '
        'base MODIFIEE (attendu identique au dry-run) - ROLLBACK" } #>\n')],
      "test_la_garde_est_lue_dans_le_script"),
+    # N117 (suite de #2847) : une fiche deplacee NOMMEE passe pour une base absente. Le
+    # refus d'une fiche au francais deplace precede la nomination ; lu apres elle, un nom
+    # de la liste ferait tomber la fiche dans FR_MISSING — le refus ne la nommerait plus.
+    ("N117 FR : une fiche deplacee nommee n'est plus refusee comme deplacee",
+     [("        if deplacee:\n            # Refuse AVANT l'exclusion et avant la nomination",
+       "        if deplacee and not ((g.upper(), field) in named):\n"
+       "            # Refuse AVANT l'exclusion et avant la nomination")],
+     "test_aucun_levier_ne_fait_passer_une_fiche_deplacee"),
 ]
 
 
