@@ -1,7 +1,7 @@
 # #2607 — bench of the W2-77 value-replacement tool, executed in CI.
 #
 # The tool (docs/dnn/2607-w277-remplace-valeur.ps1) rewrites ONE value of a served web.config and
-# must restore it on any failure. Its bench plays 61 cases and kills 87 mutants, each mutant being
+# must restore it on any failure. Its bench plays 62 cases and kills 109 mutants, each mutant being
 # a copy of the tool with one protection removed. Until this workflow the bench only ran by hand,
 # on the seat of whoever edited the tool.
 #
@@ -15,8 +15,8 @@
 # Case C58 depends on the host: it needs a New-Item that stops halfway on a 300-character path, which
 # does not happen where Windows accepts long paths (LongPathsEnabled = 1). The bench then skips the
 # case and its 6 mutants, prints one INFO line, and stays green:
-#   long paths refused:  BANC: 484/484 assertions OK | 61 cas | mutants tues 87/87
-#   long paths accepted: BANC: 472/472 assertions OK | 60 cas | mutants tues 81/81
+#   long paths refused:  BANC: 637/637 assertions OK | 62 cas | mutants tues 109/109
+#   long paths accepted: BANC: 625/625 assertions OK | 61 cas | mutants tues 103/103
 # So the job turns the setting off on the runner (a throwaway machine), and fails if C58 was skipped
 # all the same. (Only the degraded-environment part of C40 stays out: it needs an inherited
 # PowerShell 7 PSModulePath.)
