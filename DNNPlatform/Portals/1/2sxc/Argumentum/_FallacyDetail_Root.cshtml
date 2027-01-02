@@ -20,6 +20,11 @@
 
   La correction dans la carte (#2865, A01-33) : un compte autorise tape dans la carte, et
   api/ProposalController.cs en fait une version. Elle n'ecrit jamais sur la fiche.
+
+  Les articles qui citent la fiche (#2865, P24-217) : AppCode/Encyclopedia/ArticleCitations.cs
+  lit la liste que l'outil tools/2865-p24-217-liens-articles-cartes.py etablit, et la vue
+  n'ecrit que les titres, dans la langue du visiteur. Une fiche que personne ne cite
+  n'ecrit rien.
 *@
 @{
   var kind = MyView.Identifier == "virtue" ? "virtue" : "fallacy";
@@ -64,6 +69,14 @@
     try { blocks = new HtmlString(Kit.Render.All(item, field: "InnerContent").ToString()); }
     catch (Exception x) { blocksError = x.Message; }
   }
+
+  // Les articles qui citent la fiche (#2865, P24-217). La liste est etablie par
+  // tools/2865-p24-217-liens-articles-cartes.py : une citation porte la phrase de
+  // l'article qui la prouve. Une fiche que aucun article ne cite n'ecrit rien. La fiche
+  // est prise par son genre ET sa cle : les deux taxonomies partagent leurs cles.
+  var citationsUrl = App.Folder.Url + "/data/articles-cartes.tsv";
+  var citationsPath = System.Web.Hosting.HostingEnvironment.MapPath(citationsUrl);
+  var citations = ArticleCitations.For(citationsPath, kind, detail.Key, detail.Lang);
 
   if (detail.Found) {
     // Sans repere, 2sxc colle le titre DEVANT celui de la page : le titre de la page sert de repere.
@@ -179,6 +192,20 @@
           <p class="argu-entry-blocks-error">2sxc : @blocksError</p>
         }
       </section>
+    }
+    @* Les articles du site qui parlent de cette fiche (#2865, P24-217). Une fiche que
+       personne ne cite n'ecrit rien : la section n'est pas rendue du tout. *@
+    @if (citations.Items.Count > 0) {
+      <section class="argu-entry-articles">
+        <h2>@detail.Labels.Articles</h2>
+        <ul>
+          @foreach (var citation in citations.Items) {
+            <li data-article="@citation.Article" data-url-key="@citation.UrlKey">@citation.Title</li>
+          }
+        </ul>
+      </section>
+    } else if (MyUser.IsContentAdmin && citations.FileMissing) {
+      <p class="argu-entry-articles-error">2sxc : @citations.Error</p>
     }
     @* Une proposition n'est montree qu'a ceux qui peuvent en ecrire, jusqu'aux votes (#2582). *@
     @if (detail.Proposals.Count > 0 && mayPropose) {
