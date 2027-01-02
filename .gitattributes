@@ -60,6 +60,20 @@ Cards/Scenarii/*Cards.csv -text
 # export. `-text` PREVENTS a conversion, it does not REPAIR one.
 Generation/Converters/Argumentum.AssetConverter/Data/Dnn2sxc/2sxcContentExport_Argumentum_*.xml -text
 
+# The illustrations manifest (tools/2864-p24-216-manifeste.csv, P24-216 #2864) is a
+# byte-exact artefact too: tools/2864-p24-216-illustrations.py writes it with a BOM and
+# CRLF terminators (csv.writer, lineterminator="\r\n"), and the committed blob carries
+# both (measured 2027-01-02: 189 CRLF, 0 bare LF, BOM present). `-text` tells git never
+# to convert it: without it, a `git add` on a core.autocrlf=true machine - the
+# Git-for-Windows default, so every Windows box of the cluster - normalizes every CRLF
+# to LF, and the diff of a regenerated manifest becomes the size of the file (188 lines)
+# instead of the rows that actually changed - the defect the 5 CSVs above had.
+# The rule is not covered by tools/test_dataset-byte-contract.py, which watches
+# Cards/*.csv and the DNN export folder only; the manifest's own shape is watched by
+# tools/test_2864-p24-216-illustrations.py (the written manifest keeps its BOM and its
+# CRLF terminators).
+tools/2864-p24-216-manifeste.csv -text
+
 # The 2shine skin twins and the auth-provider Login twins are resx files the
 # repo carries with LF-only blobs. The visible-residual langpack guard
 # (DnnVisibleResidualLangpackGuardTests, #457 P24-01) asserts byte-level
