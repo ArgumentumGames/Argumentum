@@ -1,6 +1,6 @@
 # W2-126 — trois mini-applications de plus : Image Compare, Timeline, FAQ
 
-**Lane** : web2 · **Grain** : W2-126 de #458 · **Issue** : #2865 (briques 7, 8 et 9) · **Date** : 2027-01-02, 12:39Z
+**Lane** : web2 · **Grain** : W2-126 de #458 · **Issue** : #2865 (briques 7, 8 et 9) · **Date** : 2027-01-02, 12:43Z
 
 La demande de #2865 : « **W2-126 (web2, dépôt seul, prêt) — trois mini-applications de plus.** Image Compare, Timeline et FAQ, prises à leur dernière version publiée, comme la galerie dans #2850. Aucune pose sans feu vert nommé d'ai-01. **Fini quand :** la PR montre que chaque fichier est celui de l'auteur, et dit pour chacune ce que la pose demandera. »
 
@@ -119,7 +119,7 @@ MESURÉ dans nos trois portages : seule la **FAQ** dépend de l'API Bootstrap 5 
 - **La base servie n'est pas lue ici.** Les réglages des modules, l'état des items, et la liste des pages qui affichent ces briques sont **rapportés** de W2-116 (`docs/dnn/2812-w2-116-mini-applications-2sxc-22-2026-12-30.md`, mesuré le 30/12) : les modules de type « App » relevés alors ne nommaient pas ces trois applications. Ce que la fiche dit de l'affichage vient de là, pas d'une mesure de ce cycle.
 - **Aucun rendu.** La compilation des vues de l'amont contre notre pile a été mesurée par W2-116 ; elle n'est pas rejouée ici, et le portage **n'est ni installé, ni testé, ni activé**.
 - **Le GUID de l'application installée** n'est pas lisible hors ligne (nos applications installées n'ont pas de `app.xml` dans le dépôt : leur identifiant vit dans la base). Ce que la fiche donne est le GUID **amont** du tag d'origine, qui est très probablement celui de l'installée, mais ce n'est pas vérifié.
-- **Le câblage CI du banc est à faire par ai-01.** Mesuré le 02/01/2027 : le compte `MyIA-Web1` n'a que la portee `pull` sur le dépôt, et le jeton de `jsboige` n'a pas la portee `workflow` — la lane web2 **ne peut pas** pousser un fichier de `.github/workflows/`. Le banc `tools/test_2865-w2-126-portage.py` est donc versionné **sans** job de CI, et inscrit comme **exemption** dans la garde des verdicts (`tools/test_458-p24-178-verdicts.py`), qui reste verte (47 contrôles joués, 47 OK, 0 rouge). **Le geste d'ai-01 est en deux temps.** (1) Poser le job par l'outil d'insertion, qui lui donne son slot (`a9`, mesuré sur une copie du workflow : `check` VERT, YAML analysable, 84 → 85 jobs) :
+- **Le câblage CI du banc est à faire par ai-01.** Mesuré le 02/01/2027 : le compte `MyIA-Web1` n'a que la portee `pull` sur le dépôt, et le jeton de `jsboige` n'a pas la portee `workflow` — la lane web2 **ne peut pas** pousser un fichier de `.github/workflows/`. Le banc `tools/test_2865-w2-126-portage.py` est donc versionné **sans** job de CI, et inscrit comme **exemption** dans la garde des verdicts (`tools/test_458-p24-178-verdicts.py`), qui reste verte (47 contrôles joués, 47 OK, 0 rouge). **Le geste d'ai-01 est en deux temps.** (1) Poser le job par l'outil d'insertion, qui lui donne son slot (`a9`, mesuré sur une copie du workflow : `check` VERT, YAML analysable, 87 → 88 jobs) :
 
   ```bash
   python -I tools/458-p24-97-insert.py ci-job .github/workflows/python-tools-tests.yml \
