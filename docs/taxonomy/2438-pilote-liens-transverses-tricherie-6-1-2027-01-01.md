@@ -387,7 +387,9 @@ Les fragments guillemetés du §5 sont des sous-chaînes exactes de la définiti
 de leur ligne, après normalisation des blancs, de l’apostrophe et de la casse. Un instrument **versionné** le vérifie : il **collecte** les problèmes et les affiche tous
 (`PROBLEMES (n)`, puis un par ligne) avant de sortir en 1 — il ne s’arrête pas à la première
 faute ; il sort en 0 quand il n’en trouve aucun. Le contrôle est **aveugle aux jugements** : il
-ne vérifie du verdict que son **vocabulaire** (`garder`, `retirer`, `changer le verbe`, `inverser le sens`), jamais
+ne vérifie du verdict que son **vocabulaire** (`garder`, `retirer`, `changer le verbe`,
+`inverser le sens` ; la forme `changer → <verbe>` est admise et se compte comme « changer le verbe »),
+jamais
 le bien-fondé de la raison, et il ne lit pas les mentions de fragilité (« Lecture fragile »).
 
 ```

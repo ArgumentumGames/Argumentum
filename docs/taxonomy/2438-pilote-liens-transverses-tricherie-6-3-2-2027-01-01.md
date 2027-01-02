@@ -324,10 +324,12 @@ le septième verdict de l’arbitrage du 06/12.
 table de couche des cinq pilotes fusionnés après le premier (erreur de raisonnement 19/12, erreur
 mathématique 26/12, insuffisance 26/12, obstruction 26/12, influence 29/12) et des quatre tranches de la
 famille déjà lues (6.1, 6.2, 6.3.1.1, 6.3.1.2).
-Deux réserves, mesurées par la contre-lecture du 01/01 : le tableau de « erreur de raisonnement » est
-à son §6.2 — son §6.3 est, comme celui du premier pilote (abus de langage, 05/12), celui des verbes
-symétriques, et n’est pas comparé ici — et le décompte par famille d’origine manque au seul pilote
-« insuffisance » ; les tranches de la famille le portent toutes. La couche est identique depuis `0a24a16b`.
+Une réserve, mesurée par la contre-lecture du 01/01, et une différence de forme relevée par la
+contre-lecture du 02/01 (PR #2862) : le tableau de « erreur de raisonnement » est à son §6.2 — son §6.3
+est, comme celui du premier pilote (abus de langage, 05/12), celui des verbes symétriques, et n’est pas
+comparé ici — et le pilote « insuffisance » porte le même décompte par famille d’origine, mais en deux
+séries (les liens sortants, puis les liens entre frères) au lieu des paires ; les tranches de la
+famille le portent en paires. La couche est identique depuis `0a24a16b`.
 Par famille d’origine (liens entre frères / liens sortants) :
 1 (Insuffisance) : 28/64 ; 2 (Influence) : 78/134 ; 3 (Erreur mathématique) : 29/55 ;
 4 (Erreur de raisonnement) : 16/29 ; 5 (Abus de langage) : 17/30 ; **6 (Tricherie) : 126/210** ;
@@ -408,8 +410,9 @@ python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
 Ce que le contrôle fait, exactement : il **collecte** les problèmes dans une liste et les imprime
 ensemble (`PROBLEMES (n)`) avant de sortir en 1 — il ne s’arrête pas à la première anomalie. Il
 confronte le nombre de lignes, le numéro, la source, le verbe et la cible de chaque ligne à la
-tranche ; le **verdict**, lui, n’est confronté qu’au **vocabulaire** (`garder`, `retirer`, `changer le
-verbe`, `inverser le sens`), jamais à la tranche, qui ne porte aucun verdict : remplacer un `garder`
+tranche ; le **verdict**, lui, n’est confronté qu’au **vocabulaire** (`garder`, `retirer`,
+`changer le verbe`, `inverser le sens` ; la forme `changer → <verbe>` est admise et se compte comme
+« changer le verbe »), jamais à la tranche, qui ne porte aucun verdict : remplacer un `garder`
 par un `retirer` — un verdict faux mais légal — laisse le contrôle sortir en 0. Preuve par mutation,
 rejouée par la contre-lecture du 01/01.
 

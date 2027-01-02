@@ -275,10 +275,12 @@ pas écrire (§6.4 B).
 table de couche des cinq pilotes fusionnés après le premier (erreur de raisonnement 19/12, erreur
 mathématique 26/12, insuffisance 26/12, obstruction 26/12, influence 29/12) et des deux tranches de la
 famille déjà lues (6.1, 6.2).
-Deux réserves, mesurées par la contre-lecture du 01/01 : le tableau de « erreur de raisonnement » est
-à son §6.2 — son §6.3 est, comme celui du premier pilote (abus de langage, 05/12), celui des verbes
-symétriques, et n’est pas comparé ici — et le décompte par famille d’origine manque au seul pilote
-« insuffisance » ; les tranches de la famille le portent toutes. La couche est identique depuis `0a24a16b`.
+Une réserve, mesurée par la contre-lecture du 01/01, et une différence de forme relevée par la
+contre-lecture du 02/01 (PR #2862) : le tableau de « erreur de raisonnement » est à son §6.2 — son §6.3
+est, comme celui du premier pilote (abus de langage, 05/12), celui des verbes symétriques, et n’est pas
+comparé ici — et le pilote « insuffisance » porte le même décompte par famille d’origine, mais en deux
+séries (les liens sortants, puis les liens entre frères) au lieu des paires ; les tranches de la
+famille le portent en paires. La couche est identique depuis `0a24a16b`.
 Par famille d’origine
 (liens entre frères / liens sortants) : 1 : 28/64 ; 2 : 78/134 ; 3 : 29/55 ; 4 : 16/29 ; 5 : 17/30 ;
 **6 : 126/210** ; 7 : 20/46.
@@ -372,8 +374,9 @@ python -I tools/2438-p24-183-tricherie-liens-tranche.py --base d9647bfc \
 Il **collecte** les problèmes et les affiche tous (`PROBLEMES (n)`, puis un par ligne) avant de sortir
 en 1 ; il sort en 0 quand il n’en trouve aucun — il ne s’arrête pas à la première faute. Ce qu’il
 confronte à la tranche, ligne par ligne : le **nombre de lignes, le numéro, la source, le verbe et
-la cible**. Le **verdict**, lui, n’est vérifié que **par son vocabulaire** (`garder`, `retirer`, `changer le verbe`,
-`inverser le sens`) : il n’est jamais confronté à la couche, qui ne porte aucun verdict — remplacer
+la cible**. Le **verdict**, lui, n’est vérifié que **par son vocabulaire** (`garder`, `retirer`,
+`changer le verbe`, `inverser le sens` ; la forme `changer → <verbe>` est admise et se compte comme
+« changer le verbe ») : il n’est jamais confronté à la couche, qui ne porte aucun verdict — remplacer
 un `garder` par un `retirer` laisse le contrôle sortir en 0.
 
 **Ce que le contrôle ne lit pas.** Il est **aveugle aux jugements** : il vérifie le vocabulaire du
