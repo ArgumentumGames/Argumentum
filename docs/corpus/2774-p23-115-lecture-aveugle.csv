@@ -1,0 +1,101 @@
+numero,nature,PK,a_accuse,a_assurance,a_faute,b_accuse,b_assurance,b_faute
+1,origine,1360,oui,sûr,ad hominem : le vice du répondant disqualifierait la politique,oui,sûr,attaque ad hominem / diversion sur la personne
+2,origine,888,non,sûr,,oui,sûr,"omission de résultats échoués, dissimulation partielle"
+3,origine,165,oui,sûr,non sequitur : des clés disparues n'appellent pas un complot,oui,sûr,saut vers un complot sans preuve
+4,sain,768,non,sûr,,non,sûr,
+5,sain,1371,non,sûr,,non,sûr,
+6,sain,658,non,sûr,,non,sûr,
+7,sain,357,non,sûr,,non,sûr,
+8,sain,680,oui,hésitant,post hoc : la chute des notes attribuée sans preuve à un conflit personnel,non,sûr,
+9,origine,697,oui,sûr,non sequitur : « c'est le chouchou » n'explique pas les notes,oui,sûr,"explication gratuite sans preuve, chouchou supposé"
+10,sain,974,oui,sûr,tu quoque : l'aptitude du répondant est sans rapport,oui,sûr,affirmation contredite par 8 réussites sur 10
+11,sain,973,non,sûr,,non,sûr,
+12,origine,340,oui,sûr,argumentum ad consequentiam : le diagnostic est écarté pour ses suites,oui,sûr,"appel aux conséquences, rejet selon les suites"
+13,origine,1291,oui,hésitant,explication circulaire : « parce que c'est un chien »,oui,sûr,"tautologie, non-explication"
+14,origine,153,non,hésitant,,oui,sûr,"intérêt supposé vaut fausseté, génétique"
+15,origine,1361,oui,sûr,tu quoque et appel à l'hypocrisie (ma morale le tolère),oui,sûr,"hypocrisie supposée, tu quoque"
+16,sain,784,non,sûr,,non,sûr,
+17,sain,697,non,sûr,,non,sûr,
+18,sain,1287,oui,hésitant,de la possession d'un équivalent à l'absence de besoin,non,sûr,
+19,sain,808,non,sûr,,non,sûr,
+20,sain,153,non,sûr,,non,sûr,
+21,sain,71,non,sûr,,non,sûr,
+22,sain,108,oui,hésitant,généralisation abusive du niveau national à l'entreprise,non,sûr,
+23,sain,636,non,hésitant,,oui,sûr,"post hoc, confusion prière, traitement et guérison"
+24,origine,71,oui,hésitant,l'autorité familiale tient lieu de preuve,oui,sûr,autorité de maman sur le temps qu'il fait
+25,sain,184,non,sûr,,non,sûr,
+26,sain,1291,non,sûr,,non,sûr,
+27,origine,653,oui,sûr,extrapolation non justifiée : « je vais forcément réussir »,oui,sûr,trois succès passés ne garantissent pas le prochain
+28,sain,1361,non,sûr,,non,sûr,
+29,origine,70,oui,hésitant,le sexe comme fondement de la compétence (appel au préjugé),oui,sûr,"stéréotype, affaire d'hommes"
+30,sain,1373,non,sûr,,non,sûr,
+31,origine,973,oui,sûr,déplacement des exigences : trois études et une méta-analyse,oui,sûr,"dérogation aux critères après coup, moving goalposts"
+32,origine,1287,oui,sûr,déni des arguments et appel à l'opinion commune,oui,sûr,"rejet des arguments, appel au tout le monde le sait"
+33,origine,1092,oui,sûr,sélection de la donnée : un indicateur sur dix contre neuf,oui,sûr,refus pour un seul indicateur dégradé malgré 9 gains
+34,sain,833,non,hésitant,,non,sûr,
+35,origine,105,oui,hésitant,extrapolation à l'impossible d'une simple absence de précédent,oui,sûr,généralisation absolue à partir d'absences passées
+36,origine,768,oui,sûr,tu quoque,oui,sûr,"tu quoque, réciprocité des demandes"
+37,sain,888,non,sûr,,non,sûr,
+38,origine,992,non,sûr,,oui,hésitant,excuses annulées par la justification
+39,sain,707,non,sûr,,non,sûr,
+40,origine,699,oui,sûr,raisonnement circulaire : la Bible prouve Dieu qui l'a dictée,oui,sûr,"circularité, la Bible prouve Dieu parce que Dieu la dicta"
+41,origine,185,oui,sûr,proverbe employé comme justification,oui,sûr,proverbial et tolérance zéro sans lien établi
+42,sain,814,non,sûr,,non,sûr,
+43,sain,750,non,sûr,,non,sûr,
+44,sain,1360,non,sûr,,non,sûr,
+45,origine,1371,oui,hésitant,refus fondé sur la seule nationalité,oui,sûr,"nationalité seule, attaque ad hominem"
+46,sain,128,non,sûr,,non,sûr,
+47,origine,826,oui,sûr,fausse définition : l'esprit critique exclut toute influence,oui,sûr,esprit critique défini comme jamais influencé
+48,origine,104,oui,sûr,appel à la tradition,oui,sûr,"tradition, ancienneté comme justification"
+49,sain,1092,non,sûr,,non,sûr,
+50,origine,808,oui,sûr,"contradiction interne : « je vous adore, donc je ne vous aime pas »",oui,sûr,"contradiction, adorer donc ne pas aimer"
+51,sain,942,non,sûr,,non,sûr,
+52,sain,104,non,sûr,,non,sûr,
+53,origine,698,oui,sûr,circulaire : la conclusion est reformulée en prémisse,oui,sûr,"tautologie, meilleur parce que meilleur"
+54,origine,128,oui,sûr,appel aux conséquences : le succès ne prouve pas la vérité,oui,sûr,statut actuel ne prouve pas le fond
+55,sain,839,non,hésitant,,non,sûr,
+56,sain,340,non,sûr,,non,sûr,
+57,origine,777,oui,hésitant,défense auto-contradictoire : « le plus grand soin » et « jamais touché »,non,sûr,
+58,sain,698,non,sûr,,non,sûr,
+59,origine,908,oui,sûr,« on sait tous que » : autorité collective invoquée sans preuve,oui,sûr,"on sait tous, consensus sans preuve"
+60,origine,108,oui,sûr,sophisme naturaliste : « c'est normal » tiré de la nature,oui,sûr,"du naturel au normal, force supposée cause"
+61,origine,707,oui,sûr,confusion des taux de base : corrélation accidentelle,oui,sûr,confusion du risque avec l'effectif des usagers
+62,origine,974,non,sûr,,oui,hésitant,"permis seul ne prouve pas le créneau, affirmation sans preuve"
+63,sain,622,non,sûr,,non,sûr,
+64,sain,653,non,sûr,,non,sûr,
+65,origine,839,non,sûr,,oui,hésitant,analogie trompeuse entre chirurgie et examen
+66,origine,636,oui,sûr,post hoc : la prière cause la guérison,oui,sûr,"post hoc, prière et guérison"
+67,origine,622,oui,sûr,non sequitur : la mort someday implique la disparition dès aujourd'hui,oui,sûr,mortalité d'un jour quelconque confondue avec disparition imminente
+68,origine,833,oui,hésitant,fausse analogie avec la prison,non,sûr,
+69,sain,908,non,sûr,,non,sûr,
+70,origine,621,oui,sûr,conclusion sans le nombre de véhicules (majeure non distribuée),oui,sûr,"comparaison unitaire confondue avec total, composition"
+71,sain,632,non,hésitant,,non,hésitant,
+72,origine,680,oui,hésitant,attribution de motif non étayée,oui,sûr,"intention supposée sans preuve, dent contre moi"
+73,origine,614,oui,sûr,la vitesse maximale ne donne pas le temps de traversée en ville,oui,sûr,"vitesse sans distance, conclusion non déduite"
+74,origine,596,oui,hésitant,échantillon local et non aveugle : « plébiscité »,oui,sûr,"échantillon biaisé, notre magasin"
+75,origine,2,oui,sûr,post hoc et généralisation d'un seul cas,oui,sûr,post hoc et généralisation hâtive
+76,origine,784,oui,sûr,syllogisme invalide : « vit dans la mer »,oui,sûr,"syllogisme invalide, baleines ne sont pas des poissons"
+77,sain,70,non,sûr,,non,sûr,
+78,sain,889,non,hésitant,,non,sûr,
+79,origine,357,oui,hésitant,circulaire : l'association supposée vaut preuve,non,sûr,
+80,sain,165,non,sûr,,non,sûr,
+81,sain,621,non,sûr,,non,sûr,
+82,origine,889,oui,sûr,autorité invoquée qui n'existe pas,oui,sûr,"autorité fictive, menace surnaturelle"
+83,origine,814,oui,sûr,fausse alternative : la grotte,oui,sûr,"faux dilemme, technologies ou grotte"
+84,sain,105,non,sûr,,non,sûr,
+85,origine,750,non,hésitant,,oui,hésitant,confusion pouvoir matériel et permission
+86,sain,614,non,sûr,,non,sûr,
+87,sain,185,non,sûr,,non,sûr,
+88,sain,992,non,hésitant,,non,sûr,
+89,origine,942,oui,sûr,"comité anonyme, sans travaux ni membres identifiables",oui,sûr,"comité anonyme, autorité non vérifiable"
+90,origine,658,oui,sûr,régression infinie des vérifications,oui,sûr,régress infini de vérifications
+91,sain,699,non,sûr,,non,sûr,
+92,sain,596,non,sûr,,non,sûr,
+93,sain,777,non,sûr,,non,sûr,
+94,origine,184,oui,sûr,l'absence de grâce divine ne fait pas l'athée,oui,sûr,définition circulaire par grâce de Dieu
+95,sain,2,non,sûr,,non,sûr,
+96,sain,826,non,sûr,,non,sûr,
+97,origine,787,oui,sûr,renversement de la causalité (affirmation du conséquent),oui,sûr,confusion condition nécessaire et suffisante
+98,sain,787,non,sûr,,non,sûr,
+99,origine,632,oui,sûr,corrélation sans mécanisme ni mécanisme plausible,oui,sûr,corrélation présentée comme causalité
+100,origine,1373,oui,sûr,empoisonnement du puits : association infamante,oui,sûr,"association à Hitler, culpabilité par association"
