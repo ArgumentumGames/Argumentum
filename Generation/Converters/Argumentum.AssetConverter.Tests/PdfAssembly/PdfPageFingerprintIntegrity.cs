@@ -617,7 +617,12 @@ namespace Argumentum.AssetConverter.Tests.PdfAssembly
                     if (parent is not TokRef parentRef || parentRef.Obj != nodeRecord.ObjNum)
                         throw new PdfFingerprintException($"objet {record.ObjNum} : /Parent absent ou différent du nœud /Kids.");
                     var type = kidDict.Entries.FirstOrDefault(kv => kv.Key == "Type").Value as TokName;
-                    if (type?.Value == "Page") leaves.Add(record);
+                    if (type?.Value == "Page")
+                    {
+                        if (!seen.Add(record.ObjNum))
+                            throw new PdfFingerprintException($"page {record.ObjNum} : référence dupliquée dans /Kids.");
+                        leaves.Add(record);
+                    }
                     else Walk(record); // /Pages intermédiaire (avec ou sans /Type)
                 }
             }
