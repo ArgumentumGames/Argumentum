@@ -92,6 +92,13 @@ EXEMPTIONS = {
     "tools/dnn-visual-diff/test_visual_diff.py":
         "banc de l'outil dnn-visual-diff ; importe Pillow (`from PIL import Image`) et le module "
         "voisin `visual_diff` : pas un banc std-lib autonome",
+    "tools/test_2865-w2-126-portage.py":
+        "banc du portage des trois mini-applications 2sxc (W2-126) ; std-lib seule, hors ligne ; "
+        "ce qu'il mesure : 10 cas de l'outil `tools/2865-w2-126-portage.py` et 9 mutants, tous "
+        "tues. Son câblage CI est le geste d'ai-01 : la lane web2 ne peut pas pousser un "
+        "workflow (mesure du 02/01/2027 -- le compte MyIA-Web1 n'a que la portee `pull` sur le "
+        "depot, et le jeton jsboige n'a pas la portee `workflow`) ; le jour ou un workflow "
+        "appelle ce banc, l'exemption doit etre retiree",
 }
 
 # Les scripts appeles par un workflow -- dans un item `run:` -- dont le nom n'est pas
