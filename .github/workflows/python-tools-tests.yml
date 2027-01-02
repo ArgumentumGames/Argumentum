@@ -2108,6 +2108,34 @@ jobs:
         # Verifie aussi que les cartes de tools/2652-banc-essai-paquets.json sont dans le jeu et ont un niveau : un titre renomme dans la taxonomie met ce job au rouge, et c est ce fichier qu on corrige.
         run: python -I tools/test_2652-banc-essai.py
 
+  p24-215-plan-liens:
+    name: "Plan d'application des liens de la famille Tricherie (#2438, P24-215)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "Plan d'application des liens de la famille Tricherie (#2438, P24-215)"
+        # 24 cas, std-lib seule, hors ligne, ~0,3 s. L'outil lit les six documents de
+        # tranche de la famille « Tricherie », les confronte a la couche `crossLink_*`
+        # du CSV des Sophismes, et chacun de ses sept controles (C1 a C7) a son mutant :
+        # un controle retire fait rougir son cas (verifie a la main, hors de la CI).
+        # Les six documents de tranche sont dans le depot (PR #2862) : le cas qui construit
+        # le plan sur eux joue, les 24 cas jouent, et le plancher les compte : un banc vide
+        # de ses cas rougit le job.
+        shell: bash
+        run: |
+          python -I tools/test_2438-p24-215-plan-liens.py > banc.log 2>&1 && rc=0 || rc=$?
+          cat banc.log
+          test $rc -eq 0
+          grep -E '^OK( \(skipped=[0-9]+\))?$' banc.log >/dev/null || { echo 'VERDICT ILLISIBLE'; exit 1; }
+          cas=$(grep -m1 -oE '^Ran [0-9]+ tests?' banc.log | grep -m1 -oE '[0-9]+')
+          sautes=$(grep -m1 -oE '^OK \(skipped=[0-9]+\)$' banc.log | grep -m1 -oE '[0-9]+' || true)
+          sautes=${sautes:-0}
+          echo "joues $((cas - sautes)) (plancher 24) | sautes $sautes (plafond 0)"
+          test $((cas - sautes)) -ge 24
+          test "$sautes" -le 0
+
 # --- slots dc-df ---
 # --- slots e0-e3 ---
   mobiusforms5-p24-197-corps-vide:
