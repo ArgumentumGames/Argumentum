@@ -23,9 +23,12 @@ CE QUE L'AUTO-TEST NE PEUT PAS VOIR
      plusieurs valeurs, un `Original` qui vise un autre type, un champ de version
      absent, un `Vote` sans version, un `FieldReport` sans ses cles, un champ d'Entity.cs
      que personne ne declare, une definition qui perd un champ attendu, une exclusion
-     devenue obsolete, un `Entity.cs` illisible. Trois refus de plus (P24-219) : une
+     devenue obsolete, un `Entity.cs` illisible. Quatre refus de plus (P24-219) : une
      relation qui vise un autre type, une cible posee sur un champ qui n'en a pas par
      construction, le champ titre d'un type, l'identifiant lisible d'un type recree.
+     Deux de plus apres la relecture de po-2023 (02/01) : un champ sans cible qui
+     devient du texte -- la relation qui portait les blocs de la page a disparu, le
+     champ reste --, et une relation ciblee qui devient du texte.
   3. LES DEUX CONTENUS. Le conteneur a un type (le format que l'install 2sxc 22 lit
      encore sur le disque) et le conteneur en bundle (le format que 2sxc 22 livre) sont
      acceptes tous les deux ; un type ecrit a la main est accepte comme celui du lane.
@@ -64,6 +67,15 @@ DOSSIERS_BUNDLES = [
     os.path.join(RACINE, "DNNPlatform", "DesktopModules", "ToSIC_SexyContent", "App_Data", "system", "bundles"),
 ]
 TYPES_ATTENDUS = ["Comment", "Fallacy", "FieldReport", "Scenario", "Virtue", "Vote"]
+# Les quatre champs sans cible (P24-219) : la relation qui porte les blocs de la page,
+# sur les trois types de fiches, et la version d'un vote. Sans cible ne veut pas dire
+# sans relation (relecture de po-2023 du 02/01, avis d'ai-01).
+SANS_CIBLE_TEMOIN = (
+    ("Fallacy", "InnerContent"),
+    ("Virtue", "InnerContent"),
+    ("Scenario", "InnerContent"),
+    ("Vote", "Version"),
+)
 
 
 def run_outil(*args, **kwargs):
@@ -483,6 +495,22 @@ class ClausesDuGrain(unittest.TestCase):
             "Vote.Version : vise « Fallacy » (sans cible : c'est voulu)",
         )
 
+    # --- Relecture de po-2023 (02/01) : sans cible ne veut pas dire sans relation ------
+    def test_une_relation_sans_cible_devenue_texte_est_refusee(self):
+        for type_nom, nom in SANS_CIBLE_TEMOIN:
+            with self.subTest(champ="%s.%s" % (type_nom, nom)):
+                self.refuser(
+                    mutation_relation_devenue_texte(type_nom, nom),
+                    "%s.%s : type « String » (attendu « Entity » : sans cible ne veut pas dire sans relation)"
+                    % (type_nom, nom),
+                )
+
+    def test_une_relation_ciblee_devenue_texte_est_refusee(self):
+        self.refuser(
+            mutation_relation_devenue_texte("Virtue", "Family"),
+            "Virtue.Family : type « String » (attendu « Entity »)",
+        )
+
 
 # --------------------------------------------------------------------------------------
 # 4 bis. L'identite des types de fiches et les lignes de saisie
@@ -623,6 +651,15 @@ ANCRE_LIGNES = (
 ANCRE_CIBLES = "    problemes += controle_cibles(definitions)"
 ANCRE_TITRES = "    problemes += controle_titres(definitions)"
 ANCRE_LISIBLES = "    problemes += controle_identifiants_lisibles(definitions)"
+# --- Relecture de po-2023 (02/01) : une ancre par moitie de l'exigence de type --------
+# Les dix-huit relations ciblees d'un cote, les quatre champs sans cible de l'autre.
+ANCRE_CIBLES_TYPE = """            problemes.append(
+                "%s.%s : type « %s » (attendu « Entity »)" % (type_nom, nom, attribut.get("Type"))
+            )"""
+ANCRE_SANS_CIBLE_TYPE = """            problemes.append(
+                "%s.%s : type « %s » (attendu « Entity » : sans cible ne veut pas dire sans relation)"
+                % (type_nom, nom, attribut.get("Type"))
+            )"""
 
 PASS = "            pass  # mutant : la garde est neutralisee"
 PASS_LONG = "                pass  # mutant : la garde est neutralisee"
@@ -698,6 +735,25 @@ def mutation_cible_absente(nom_type, nom_champ, cible):
             raise AssertionError("metadonnee @Entity absente : %s %s" % (nom_champ, nom_type))
         groupe = (meta.setdefault("Attributes", {})).setdefault("String", {})
         groupe["EntityType"] = {"en-us": cible}
+        fixture.ecrire(nom_type, doc)
+
+    return mutation
+
+
+def mutation_relation_devenue_texte(nom_type, nom_champ, mode="string-default"):
+    """Un champ de type `Entity` devient du texte : le champ reste, la relation disparait.
+
+    Mutation de la relecture de po-2023 (02/01) : `Type` passe de `Entity` a `String`,
+    le mode de saisie suit (`@All` comprise), la metadonnee `@Entity` reste. Une seule
+    regle est violee : le type du champ.
+    """
+
+    def mutation(fixture):
+        doc = fixture.doc(nom_type)
+        attribut = fixture.attribut(doc, nom_champ)
+        attribut["Type"] = "String"
+        attribut["InputType"] = mode
+        fixture.meta_de(doc, nom_champ, "@All")["Attributes"]["String"]["InputType"]["en-us"] = mode
         fixture.ecrire(nom_type, doc)
 
     return mutation
@@ -832,6 +888,12 @@ MUTANTS = [
      mutation_titre_perdu("Virtue", "Name", "Example"), "champ titre"),
     ("un identifiant lisible peut devenir un guid", ANCRE_LISIBLES, PASS_CLAUSE,
      mutation_id("Vote", "11111111-2222-3333-4444-555555555555"), "identifiant"),
+    # --- Relecture de po-2023 (02/01) : un mutant par moitie de l'exigence de type -----
+    ("un champ sans cible peut devenir du texte", ANCRE_SANS_CIBLE_TYPE, PASS,
+     mutation_relation_devenue_texte("Fallacy", "InnerContent"),
+     "sans cible ne veut pas dire sans relation"),
+    ("une relation ciblee peut devenir du texte", ANCRE_CIBLES_TYPE, PASS,
+     mutation_relation_devenue_texte("Virtue", "Family"), "attendu « Entity »"),
 ]
 
 

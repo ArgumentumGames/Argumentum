@@ -43,7 +43,9 @@ CE QUE LA GARDE REGARDE
      `Fallacy`, `Virtue.Family` vise `Virtue`, `Scenario.Category` vise `Scenario`,
      `FieldReport.Fallacy` vise `Fallacy`, `Comment.ParentComment` vise `Comment`...
      `InnerContent` et `Vote.Version` restent SANS cible : c'est voulu (les blocs de
-     la page ; une version, de quel que soit type), et la garde le dit. Chaque type
+     la page ; une version, de quel que soit type), et la garde le dit. Sans cible ne
+     veut pas dire sans relation : ils restent de type `Entity` (relecture de po-2023
+     du 02/01), comme les dix-huit autres. Chaque type
      porte le champ titre attendu (`Name`, `Title`, `Text`, `Argument`, `Voter`), et
      les trois types que l'import recree (`Vote`, `FieldReport`, `Comment`) gardent
      un identifiant LISIBLE : un GUID y creerait un second type du meme nom, a cote
@@ -150,7 +152,9 @@ CIBLES = {
 }
 # Les deux qui n'ont PAS de cible, c'est voulu : les blocs de la page, et une version
 # (de `Fallacy`, de `Virtue` ou de `Scenario` : c'est `Original` qui dit de quel type
-# elle est). La garde le dit, et refuse une cible qui viendrait s'y poser.
+# elle est). La garde le dit, et refuse une cible qui viendrait s'y poser. Sans cible
+# ne veut pas dire sans relation : chacun reste de type `Entity` (relecture de po-2023
+# du 02/01) -- un champ devenu texte etait accepte, la page perdait ses blocs.
 SANS_CIBLE = (
     ("Fallacy", "InnerContent"),
     ("Virtue", "InnerContent"),
@@ -603,10 +607,15 @@ def controle_clauses(definitions):
 # Famille 3 bis : les cibles, les titres et les identifiants lisibles (P24-219)
 # --------------------------------------------------------------------------------------
 def controle_cibles(definitions):
-    """La cible de chaque relation, et les deux qui n'en ont pas.
+    """La cible de chaque relation ; et les quatre sans cible restent des relations.
 
     Les trois `Original` sont epingles par la clause du grain (une seule valeur, et
     sa propre cible) : ils ne sont pas repris ici.
+
+    Les quatre champs sans cible (`InnerContent` des trois types de fiches,
+    `Vote.Version`) ne visent aucun type, et c'est voulu ; mais ils restent des
+    relations. Un champ sans cible devenu texte passait la garde (relecture de
+    po-2023 du 02/01) : la page perdait ses blocs, le champ etant toujours la.
     """
     problemes = []
     for (type_nom, nom), attendu in sorted(CIBLES.items()):
@@ -631,6 +640,12 @@ def controle_cibles(definitions):
     for type_nom, nom in SANS_CIBLE:
         attribut = attribut_de(definitions, type_nom, nom)
         if attribut is None:
+            continue
+        if attribut.get("Type") != "Entity":
+            problemes.append(
+                "%s.%s : type « %s » (attendu « Entity » : sans cible ne veut pas dire sans relation)"
+                % (type_nom, nom, attribut.get("Type"))
+            )
             continue
         meta = meta_de(attribut, "@Entity")
         if meta is None:
